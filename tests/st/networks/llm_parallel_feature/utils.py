@@ -24,7 +24,7 @@ def replace_config(net_config, file_path):
         'dataset_dir: ""', 'enable_parallel_optimizer: True', 'vocab_emb_dp: True',
         'full_batch: True', 'num_layers: 32', 'gradient_accumulation_steps: 8', 'batch_size: 1',
         'batch_size: 6', 'micro_batch_num: 1', 'data_parallel: 8', 'model_parallel: 1', 'pipeline_stage: 1',
-        'epochs: 2', 'sink_size: 2', 'recompute: False', 'select_recompute: False', 'use_seq_parallel: False',
+        'epochs: 2', 'sink_size: 2', 'recompute: False', 'select_recompute: True', 'use_seq_parallel: False',
         'offset: 0', "output_dir: './output'", 'save_graphs: False', 'save_graphs_path: "./graph"',
         "parallel_mode: 1"
     ]

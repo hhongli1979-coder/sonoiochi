@@ -20,7 +20,8 @@
 import os
 import pytest
 from tests.st.networks.llm_parallel_feature.utils import prepare_testcase_env, check_log, LLMConfig, \
-    log_path_preprocess, graph_path_preprocess, check_peak_memory, check_compile_time, check_graph, check_node_strategy
+    log_path_preprocess, graph_path_preprocess, check_peak_memory, check_compile_time, check_graph, check_node_strategy, \
+    check_param_shape
 
 from tests.mark_utils import arg_mark
 
@@ -77,10 +78,22 @@ def test_llama2_dp4mp4pp1op_recompute():
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 16 {rank_list} {file_path} {output_file} {case_name}")
     check_pair = {"Training Over": 1}
     real_graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)
+    validate_name = "18_validate_0706.ir"
+    step_parallel_end_name = "step_parallel_end_0146.ir"
     graph_path = real_graph_path[0]
+    attrs_check_pairs = {", recompute: Bool(1)": 206}
+    check_graph(graph_path, "18_validate_0706.ir", attrs_check_pairs)
+    gather_strategy_check_pairs = {"PrimFunc_Gather": {"CNode_625": "((4, 1), (4, 1))"}}
+    check_node_strategy(graph_path, validate_name, gather_strategy_check_pairs)
+    param_opt_shape_check_pairs = {"layers.0.attention.wq.weight": "(256, 4096)",
+                                   "layers.0.attention.wk.weight": "(256, 4096)",
+                                   "layers.0.attention.wv.weight": "(256, 4096)"}
+    check_param_shape(graph_path, step_parallel_end_name, 100, param_opt_shape_check_pairs)
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     for log_path in real_log_path:
         check_log(log_path, check_pair)
+        check_peak_memory(log_path, "10213")
+        check_compile_time(log_path, 15)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
