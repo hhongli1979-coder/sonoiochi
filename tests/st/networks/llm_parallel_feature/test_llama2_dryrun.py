@@ -35,18 +35,16 @@ def test_llama2_dp2mp4pp1_recompute():
     Expectation: st pass
     """
     case_name = "llama2_dp2mp4pp1_recompute"
-    graph_path = f"{case_name}/graphs"
     rank_list = "0"
-    llama2_config = LLMConfig(data_parallel=2, model_parallel=4,
+    llama2_config = LLMConfig(case_name=case_name, data_parallel=2, model_parallel=4,
                               enable_parallel_optimizer=False, batch_size=4, vocab_emb_dp=False,
-                              save_graphs=True, save_graphs_path=graph_path,
                               parallel_speed_up_json={
                                   'matmul_grad_comm_overlap': 'true'})
     output_file, file_path = prepare_testcase_env(case_name, llama2_config, MF_COMMIT_ID)
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 8 {rank_list} {file_path} {output_file} {case_name}")
     check_pair = {"Training Over": 1}
-    real_graph_path = graph_path_preprocess(graph_path, rank_list)
+    real_graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     graph_path = real_graph_path[0]
     attrs_check_pairs = {"recompute: Bool(1)": 18}
@@ -68,11 +66,9 @@ def test_llama2_dp4mp4pp1op_recompute():
     Expectation: st pass
     """
     case_name = "llama2_dp4mp4pp1op_recompute"
-    graph_path = f"{case_name}/graphs"
     rank_list = "0"
-    llama2_config = LLMConfig(data_parallel=4, model_parallel=4,
+    llama2_config = LLMConfig(case_name=case_name, data_parallel=4, model_parallel=4,
                               recompute=True, batch_size=2, vocab_emb_dp=False,
-                              save_graphs=True, save_graphs_path=graph_path,
                               parallel_speed_up_json={
                                   'enable_grad_comm_opt': 'true',
                                   'enable_opt_shard_comm_opt': 'true'})
@@ -80,7 +76,7 @@ def test_llama2_dp4mp4pp1op_recompute():
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 16 {rank_list} {file_path} {output_file} {case_name}")
     check_pair = {"Training Over": 1}
-    real_graph_path = graph_path_preprocess(graph_path, rank_list)
+    real_graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)
     graph_path = real_graph_path[0]
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     for log_path in real_log_path:
@@ -95,11 +91,10 @@ def test_llama2_cell_dp2mp4pp1op_grad_accu():
     Expectation: st pass
     """
     case_name = "llama2_cell_dp2mp4pp1op_grad_accu"
-    graph_path = f"{case_name}/graphs"
     rank_list = "0"
-    llama2_config = LLMConfig(data_parallel=2, model_parallel=4,
+    llama2_config = LLMConfig(case_name=case_name, data_parallel=2, model_parallel=4,
                               gradient_accumulation_steps=4, batch_size=1,
-                              recompute=False, save_graphs=True, save_graphs_path=graph_path,
+                              recompute=False,
                               parallel_speed_up_json={
                                   'enable_grad_comm_opt': 'true',
                                   'enable_opt_shard_comm_opt': 'true'})

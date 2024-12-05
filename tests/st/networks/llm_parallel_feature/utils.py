@@ -431,6 +431,7 @@ def check_comm_op_groups(graph_path, graph_name, check_pairs):
 class LLMConfig:
     # add default config for LLM
     def __init__(self,
+                 case_name,
                  dataset_dir="/home/workspace/mindspore_dataset/wiki4096/wiki4096.mindrecord",
                  enable_parallel_optimizer=True,
                  vocab_emb_dp=True,
@@ -449,8 +450,8 @@ class LLMConfig:
                  use_seq_parallel=False,
                  offset=0,
                  output_dir="./output",
-                 save_graphs=False,
-                 save_graphs_path="./graph",
+                 save_graphs=True,
+                 save_graphs_path=None,
                  num_samples=64,
                  fine_grain_interleave=1,
                  context_parallel=False,
@@ -467,7 +468,7 @@ class LLMConfig:
 
         # context
         self.save_graphs = save_graphs
-        self.save_graphs_path = save_graphs_path
+        self.save_graphs_path = f"{case_name}/graphs"
         self.parallel_speed_up_json = parallel_speed_up_json
 
         # dataset
