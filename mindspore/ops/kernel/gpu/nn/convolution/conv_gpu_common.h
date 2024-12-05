@@ -23,6 +23,7 @@
 #include <utility>
 #include <map>
 #include <unordered_map>
+#include "mindspore/ccsrc/plugin/device/gpu/device_context_conf/op_precision_conf.h"
 
 namespace mindspore {
 namespace kernel {
@@ -254,8 +255,8 @@ static std::string GetConvBwdFilterInfo(const std::string &msg, const cudnnTenso
 
 static void SetConvolutionMathType(const cudnnConvolutionDescriptor_t &conv_desc,
                                    const cudnnDataType_t &cudnn_data_type) {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto op_precision_conf = OpPrecisionConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(op_precision_conf);
   auto math_type = CUDNN_DEFAULT_MATH;
   // for gpu volta architecture
   if (cudnn_data_type == CUDNN_DATA_HALF) {
@@ -263,7 +264,7 @@ static void SetConvolutionMathType(const cudnnConvolutionDescriptor_t &conv_desc
   } else if (cudnn_data_type == CUDNN_DATA_FLOAT) {
 // for gpu amper architecture
 #if CUDNN_VERSION >= 8000
-    auto conv_allow_tf32 = context_ptr->get_param<bool>(MS_CTX_CONV_ALLOW_TF32);
+    auto conv_allow_tf32 = op_precision_conf->conv_allow_tf32();
     if (conv_allow_tf32) {
       math_type = CUDNN_TENSOR_OP_MATH;
     } else {

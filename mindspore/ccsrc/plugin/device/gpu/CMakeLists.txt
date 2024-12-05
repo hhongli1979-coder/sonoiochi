@@ -6,6 +6,7 @@ add_subdirectory(${MS_OPS_KERNEL_DIR}/gpu/cuda_impl kernel/cuda_impl)
 
 ########### mindspore_gpu.so #####
 set(GPU_SUB_COMP
+        device_context_conf
         hal/device
         hal/hardware
         hal/profiler

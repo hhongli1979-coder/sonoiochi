@@ -329,7 +329,11 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/multiprocessing
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/hal
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/utils
+<<<<<<< HEAD
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/runtime
+=======
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/device_context_conf
+>>>>>>> f43198aa727 (gpu_config)
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )
