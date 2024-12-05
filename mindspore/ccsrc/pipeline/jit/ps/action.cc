@@ -24,6 +24,7 @@
 #include <string>
 #include <algorithm>
 #include <functional>
+#include <iostream>
 
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -1173,7 +1174,12 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
     auto profile_context = MsProfile::GetProfile()->Step(pass.first);
     auto pass_func = [&pass, &resource, &counter]() {
       MS_LOG(INFO) << "Pass " << pass.first << " start ...";
+      MSLogTime msTime;
+      msTime.Start();
       auto result = pass.second(resource);
+      msTime.End();
+      uint64_t time = msTime.GetRunTimeUS();
+      std::cout << "name:" << pass.first << "use time" << time << endl;
       if (!result) {
         MS_LOG(INTERNAL_EXCEPTION) << "Pass running to end, failed in pass:" << pass.first;
       }
