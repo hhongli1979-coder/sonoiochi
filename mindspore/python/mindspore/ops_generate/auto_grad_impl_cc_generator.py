@@ -75,18 +75,24 @@ class AutoGradImplGenerator(BaseGenerator):
         Returns:
             str: The generated DoGrad function string.
         """
-        input_args_str = self._get_input_args(op_proto, False)
-        input_args_with_type_str = self._get_input_args(op_proto, True)
+        input_args_str = self._get_input_args(op_proto, False, False)
+        input_args_with_optional_str = self._get_input_args(op_proto, False, True)
+        input_args_with_type_str = self._get_input_args(op_proto, True, False)
         multi_output_str = 'Multi' if is_op_multi_output(op_proto.op_returns) else ''
         view_arg_str = self._get_view_str(op_proto.op_view, input_args_str)
         grad_args_with_type_str = self.do_grad_op_args_with_type.replace(input_args_with_type=input_args_with_type_str)
+        op_def_name_str = "g" + op_proto.op_class.name
+        has_derivative = "true" if op_proto.has_derivative else "false"
         return self.DO_GRAD_FUNCTION_BODY_TEMPLATE.replace(class_name=op_proto.op_class.name,
                                                            grad_args_with_type=grad_args_with_type_str,
                                                            grad_input_args=input_args_str,
+                                                           grad_input_args_with_optional=input_args_with_optional_str,
                                                            is_multi=multi_output_str,
-                                                           view_arg=view_arg_str)
+                                                           view_arg=view_arg_str,
+                                                           op_def_name=op_def_name_str,
+                                                           has_derivative=has_derivative)
 
-    def _get_input_args(self, op_proto, has_type):
+    def _get_input_args(self, op_proto, has_type, with_optional):
         """
         Get the input arguments for the DoGrad function.
 
@@ -103,7 +109,7 @@ class AutoGradImplGenerator(BaseGenerator):
             if has_type:
                 args_list.append(f"const {input_dtype} &{op_arg.arg_name}_tensor")
             else:
-                if is_optional_param(op_arg):
+                if not with_optional and is_optional_param(op_arg):
                     args_list.append(f"PyNativeAlgo::PyBoost::OptionalToValue({op_arg.arg_name}_tensor)")
                 else:
                     args_list.append(f"{op_arg.arg_name}_tensor")

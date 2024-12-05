@@ -33,11 +33,6 @@ namespace {
 inline const std::string &GetDeviceTarget() { return OpGlobalStatus::Get().device_target(); }
 
 using BaseTensorPtr = std::shared_ptr<tensor::BaseTensor>;
-
-inline bool NeedAutoGrad() {
-  MS_LOG(DEBUG) << "require grad " << OpGlobalStatus::Get().RequireGrad();
-  return OpGlobalStatus::Get().RequireGrad();
-}
 }
 
 ${op_call_with_grad}

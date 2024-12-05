@@ -24,7 +24,7 @@
 
 namespace mindspore::pynative {
 namespace {
-AsyncStatus GetAsyncStatus() {
+inline AsyncStatus GetAsyncStatus() {
   const auto &op_status = kernel::pyboost::OpGlobalStatus::Get().op_status();
   AsyncStatus status = {
     op_status.disable_mix_precision,
@@ -32,6 +32,11 @@ AsyncStatus GetAsyncStatus() {
     op_status.custom_bprop_cell_count,
   };
   return status;
+}
+
+inline bool NeedAutoGrad() {
+  MS_LOG(DEBUG) << "require grad " << kernel::pyboost::OpGlobalStatus::Get().RequireGrad();
+  return kernel::pyboost::OpGlobalStatus::Get().RequireGrad();
 }
 }
 
