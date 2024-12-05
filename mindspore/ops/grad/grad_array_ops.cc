@@ -2356,7 +2356,8 @@ REG_BPROP_BUILDER("SliceExt").FreeUselessValues_IO({i0}, {}).SetBody(BODYFUNC(ib
   auto dout = ib->GetInput(kIndex6);
 
   auto dx = ib->Zeros(x);
-  (void)ib->InplaceCopy(ib->Emit("SliceExt", {dx, axis, begin, end, step}), dout);
+  auto temp = ib->InplaceCopy(ib->Emit("SliceExt", {dx, axis, begin, end, step}), dout);
+  dx = ib->Depend(dx, temp);
   return {dx, ib->OutZeros(axis), ib->OutZeros(begin), ib->OutZeros(end), ib->OutZeros(step)};
 });
 
@@ -3386,7 +3387,8 @@ REG_BPROP_BUILDER("AsStrided").FreeUselessValues_IO({i0}, {}).SetBody(BODYFUNC(i
   } else {
     auto view_output =
       ib->AsStrided(storage, ib->Value(out_shape), ib->Value(out_strides), ib->Value(output_effective_offset));
-    (void)ib->InplaceCopy(view_output, dout);
+    auto temp = ib->InplaceCopy(view_output, dout);
+    storage = ib->Depend(storage, temp);
   }
 
   // For input overlap, all change to base tensor should be dived by count.
