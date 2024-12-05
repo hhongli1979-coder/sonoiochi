@@ -1279,11 +1279,6 @@ void RegTensorPy(const py::module *m) {
         param[name[i][0].c_str()] = kw[name[i][0].c_str()];
       }
     }
-    if (py::isinstance<py::none>(param["input_data"]) && !py::isinstance<py::none>(param["dtype"]) &&
-        !py::isinstance<py::none>(param["shape"]) && py::isinstance<py::none>(param["init"]) &&
-        !(param["internal"].cast<bool>())) {
-      return std::make_shared<TensorPython>(param);
-    }
     auto p = GetPythonTensor().attr("_init")(param["input_data"], param["dtype"], param["shape"], param["init"],
                                              param["internal"], param["const_arg"], param["device"]);
     return std::make_shared<TensorPython>(p);

@@ -146,6 +146,11 @@ def _init(input_data=None, dtype=None, shape=None, init=None, internal=False, co
         return {"dtype": dtype, "shape": shape, "init": init, "const_arg": const_arg, "device": device,
                 "symbolic_shape": symbolic_shape}
 
+    if input_data is None and dtype is not None and shape is not None:
+        validator.check_type_name('dtype', dtype, mstype.number_type + (mstype.bool_, mstype.string), "Tensor")
+        return {"dtype": dtype, "shape": shape, "init": init, "const_arg": const_arg, "device": device,
+                "symbolic_shape": symbolic_shape}
+
     _check_input_data_type(input_data)
     if dtype is not None:
         validator.check_type_name('dtype', dtype, mstype.number_type + (mstype.bool_, mstype.string), "Tensor")
