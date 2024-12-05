@@ -156,7 +156,6 @@ def _init(input_data=None, dtype=None, shape=None, init=None, internal=False, co
 
     # If input data is numpy number, convert it to np array
     input_data = _convert_numpy_array(input_data)
-    
     shape, symbolic_shape = _set_symbolic_shape(shape)
     _check_tensor_input(input_data, dtype, shape, init)
 
