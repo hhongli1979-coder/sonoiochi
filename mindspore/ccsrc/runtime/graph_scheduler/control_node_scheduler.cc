@@ -179,7 +179,7 @@ void ControlNodeScheduler::BuildGraphParameterStoreForControlNode(const GraphCom
                   << " backend node:" << node_with_index.first->DebugString() << " index:" << node_with_index.second;
     // control_node_parameters are flattened. so parameter_with_index is flattened.It's already naturally adapted to
     // tuple
-    size_t real_outer_idx = cur_graph_parameter_store->get_front_node_to_index(parameter_with_index.first.get());
+    size_t real_outer_idx = cur_graph_parameter_store->GetFrontNodeToIndex(parameter_with_index.first.get());
     size_t real_inner_idx = parameter_with_index.second;
     auto cur_device_type = device_context->GetDeviceType();
     // Determine whether the scenario is heterogeneous
@@ -755,7 +755,7 @@ void ControlNodeScheduler::Link(ActorSet *const actor_set, const GraphCompilerIn
   LinkArrowForControlActor(actor_set->control_actors_.get(), graph_compiler_info);
 
   // Link arrows from host data source actor or data prepare actor to entrance actor of root graph.
-  LinkArrowForRootGraphEntranceActor(graph_compiler_info);
+  LinkArrowForRootGraphEntranceActor(actor_set, graph_compiler_info);
 
   // Link output data arrows from control actors to output actor.
   LinkDataArrowForOutputActor(actor_set, graph_compiler_info);
@@ -1546,7 +1546,7 @@ void ControlNodeScheduler::LinkArrowByParameter(const AnfNodePtr &parameter, Con
   if (parser->IsRootGraphPersistentDeviceTensor(parameter)) {
     if (EnableInputOptimize()) {
       auto cur_graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
-      auto real_outer_idx = cur_graph_parameter_store->get_front_node_to_index(parameter.get());
+      auto real_outer_idx = cur_graph_parameter_store->GetFrontNodeToIndex(parameter.get());
       ParameterInfo cur_param_info{from_node_with_index, real_outer_idx};
       to_actor->InsertParameterIndexs(to_node_with_index.second, cur_param_info);
       return;
@@ -2426,7 +2426,8 @@ void ControlNodeScheduler::LinkDataArrowForOutputActor(ActorSet *const actor_set
   to_actor->device_contexts_ = iter->second;
 }
 
-void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const GraphCompilerInfo &graph_compiler_info) const {
+void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const ActorSet *actor_set,
+                                                              const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(graph_compiler_info.control_node_parser_);
   const auto &root_graph = graph_compiler_info.control_node_parser_->root_func_graph_;
   MS_EXCEPTION_IF_NULL(root_graph);
@@ -2435,24 +2436,42 @@ void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const GraphCompile
   MS_EXCEPTION_IF_NULL(to_actor);
   auto cur_graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   if (EnableInputOptimize()) {
+    bool all_weights = true;
+    for (auto &node : graph_compiler_info.origin_parameters_order_) {
+      auto parameter = node->cast<ParameterPtr>();
+      MS_EXCEPTION_IF_NULL(parameter);
+      if (!common::AnfAlgo::IsParameterWeight(parameter)) {
+        all_weights = false;
+      }
+    }
+    if (all_weights) {
+      const auto &data_prepare_actor_name = graph_compiler_info.name_ + kDataPrepareActorNameSuffix;
+      auto data_prepare_actor = FetchActor(data_prepare_actor_name);
+      MS_EXCEPTION_IF_NULL(data_prepare_actor);
+      SchedulerHelper::AddControlArrow(data_prepare_actor, to_actor);
+      return;
+    }
     for (size_t i = 0; i < to_actor->formal_parameters_.size(); ++i) {
       const auto &formal_parameter = to_actor->formal_parameters_[i];
       MS_EXCEPTION_IF_NULL(formal_parameter.first);
       MS_LOG(DEBUG) << "Formal parameter:" << formal_parameter.first->DebugString()
                     << " index:" << formal_parameter.second;
-      size_t real_outer_idx = cur_graph_parameter_store->get_front_node_to_index(formal_parameter.first.get());
+      size_t real_outer_idx = cur_graph_parameter_store->GetFrontNodeToIndex(formal_parameter.first.get());
       // parameter-weight not support tuple
       size_t real_inner_idx = formal_parameter.second;
       auto device_tensors = cur_graph_parameter_store->Fetch(real_outer_idx, real_inner_idx);
       // input but not parameter-weight won't be heter.
-      if (device_tensors.empty()) continue;
+      if (device_tensors.empty()) {
+        continue;
+      }
       MS_EXCEPTION_IF_NULL(device_tensors[0]);
       auto cur_device_tensor = device_tensors[0];
       ParameterInfo cur_param_info{formal_parameter, real_outer_idx};
       to_actor->InsertParameterIndexs(i, cur_param_info);
       // cal ref count
-      cur_graph_parameter_store->set_user_cnt(real_outer_idx, real_inner_idx, SIZE_MAX,
-                                              cur_device_tensor->GetDeviceType());
+      cur_graph_parameter_store->SetUserCnt(real_outer_idx, real_inner_idx, SIZE_MAX,
+                                            cur_device_tensor->GetDeviceType());
+      SchedulerHelper::AddControlArrow(actor_set->data_prepare_actor_.get(), to_actor);
     }
   } else {
     const auto &host_ds_actor_name = graph_compiler_info.name_ + kHostDSActorNameSuffix;
