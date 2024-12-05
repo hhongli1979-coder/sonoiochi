@@ -84,11 +84,9 @@ if(ENABLE_GPU)
     endif()
 endif()
 
-if(ENABLE_DEBUGGER)
-    # debugger: link grpc
-    if(ENABLE_GPU)
-        target_link_libraries(mindspore_gpu PRIVATE -Wl,--no-as-needed mindspore::grpc++)
-    endif()
+# debugger: link grpc
+if(ENABLE_GPU)
+    target_link_libraries(mindspore_gpu PRIVATE -Wl,--no-as-needed mindspore::grpc++)
 endif()
 
 if(ENABLE_GPU)

@@ -22,21 +22,21 @@ ms_protobuf_generate_py(PROFILER_MEM_PROTO_PY PROFILER_MEM_PROTO_HDRS_PY PROFILE
         ${PROFILER_PROTO_LIST})
 list(APPEND MINDSPORE_PROTO_LIST ${PROFILER_MEM_PROTO_PY})
 
-if(ENABLE_DEBUGGER)
-    # debugger: compile proto files
-    include_directories("${CMAKE_BINARY_DIR}/debug/debugger")
-    file(GLOB_RECURSE DEBUGGER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "debug/debugger/debug_graph.proto")
-    ms_protobuf_generate(DEBUGGER_PROTO_SRCS DEBUGGER_PROTO_HDRS ${DEBUGGER_PROTO_LIST})
-    file(GLOB_RECURSE DUMP_DATA_PROTO_LIST FOLLOW_SYMLINKS "${ASCEND_PATH}/latest/include/proto/dump_data.proto")
-    list(LENGTH DUMP_DATA_PROTO_LIST PROTO_LEN)
-    if(PROTO_LEN EQUAL 0)
-        message("Can't find dump_data.proto in path: ${ASCEND_PATH}/latest/include/proto, use proto in mindspore path.")
-        file(GLOB_RECURSE DUMP_DATA_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "debug/debugger/dump_data.proto")
-    endif()
-    ms_protobuf_generate(DUMP_DATA_PROTO_SRCS DUMP_DATA_PROTO_HDRS ${DUMP_DATA_PROTO_LIST})
-    list(APPEND MINDSPORE_PROTO_LIST ${DEBUGGER_PROTO_SRCS})
-    list(APPEND MINDSPORE_PROTO_LIST ${DUMP_DATA_PROTO_SRCS})
+
+# debugger: compile proto files
+include_directories("${CMAKE_BINARY_DIR}/debug/debugger")
+file(GLOB_RECURSE DEBUGGER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "debug/debugger/debug_graph.proto")
+ms_protobuf_generate(DEBUGGER_PROTO_SRCS DEBUGGER_PROTO_HDRS ${DEBUGGER_PROTO_LIST})
+file(GLOB_RECURSE DUMP_DATA_PROTO_LIST FOLLOW_SYMLINKS "${ASCEND_PATH}/latest/include/proto/dump_data.proto")
+list(LENGTH DUMP_DATA_PROTO_LIST PROTO_LEN)
+if(PROTO_LEN EQUAL 0)
+    message("Can't find dump_data.proto in path: ${ASCEND_PATH}/latest/include/proto, use proto in mindspore path.")
+    file(GLOB_RECURSE DUMP_DATA_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "debug/debugger/dump_data.proto")
 endif()
+ms_protobuf_generate(DUMP_DATA_PROTO_SRCS DUMP_DATA_PROTO_HDRS ${DUMP_DATA_PROTO_LIST})
+list(APPEND MINDSPORE_PROTO_LIST ${DEBUGGER_PROTO_SRCS})
+list(APPEND MINDSPORE_PROTO_LIST ${DUMP_DATA_PROTO_SRCS})
+
 
 if(ENABLE_DUMP_PROTO)
     include_directories(${CMAKE_BINARY_DIR})

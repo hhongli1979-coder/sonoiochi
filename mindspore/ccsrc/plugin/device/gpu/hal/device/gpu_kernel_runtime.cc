@@ -44,9 +44,7 @@
 #include "utils/shape_utils.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "kernel/gpu/gpu_kernel.h"
-#ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
-#endif
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #include "debug/rdr/mem_address_recorder.h"
@@ -105,11 +103,7 @@ bool GPUKernelRuntime::Init() {
 #endif
   }
   device_init_ = true;
-
-#ifdef ENABLE_DEBUGGER
   SetDebugger();
-#endif
-
   return ret;
 }
 
@@ -137,7 +131,6 @@ std::vector<int> CheckRealOutput(const std::string &node_name, const size_t &out
  * Runtime category: Old runtime.
  * Description: Load data and dump the node if needed.
  */
-#ifdef ENABLE_DEBUGGER
 void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
                     const std::vector<mindspore::kernel::KernelTensor *> &kernel_inputs,
                     const std::vector<mindspore::kernel::KernelTensor *> &kernel_workspaces,
@@ -216,7 +209,6 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
     }
   }
 }
-#endif
 }  // namespace
 
 bool GPUKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size, int32_t kind, void *stream) {
@@ -731,9 +723,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
   AllocCommunicationOpDynamicRes(graph);
   AllocInplaceNodeMemory(graph);
 
-#ifdef ENABLE_DEBUGGER
   bool dump_enabled = GPUKernelRuntime::DumpDataEnabledIteration();
-#endif
   auto &kernels = graph->execution_order();
   int exec_order = 1;
 #ifdef ENABLE_DUMP_IR
@@ -769,13 +759,11 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
     KernelTensorList kernel_outputs;
     auto ret = AllocKernelDynamicRes(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs, mock);
     if (!ret) {
-#ifdef ENABLE_DEBUGGER
       if (!mock) {
         MS_EXCEPTION_IF_NULL(debugger_);
         // invalidate current data collected by the debugger
         debugger_->ClearCurrentData();
       }
-#endif
       return false;
     }
 #ifdef ENABLE_DUMP_IR
@@ -791,23 +779,19 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
       if (gpu_kernel != nullptr && common::AnfAlgo::IsDynamicShape(kernel)) {
         kernel::UpdateNodeShape(kernel);
       }
-#ifdef ENABLE_DEBUGGER
       MS_EXCEPTION_IF_NULL(debugger_);
       // called once per kernel to collect the outputs to the kernel (does a SyncDeviceToHost)
       LoadKernelData(debugger_.get(), kernel, kernel_inputs, kernel_workspaces, kernel_outputs, exec_order, stream_,
                      dump_enabled, kernel == last_kernel);
-#endif
     }
     exec_order = exec_order + 1;
     FreeKernelDynamicRes(kernel);
     if (!UpdateMemorySwapTask(kernel, mock, profiling)) {
-#ifdef ENABLE_DEBUGGER
       if (!mock) {
         MS_EXCEPTION_IF_NULL(debugger_);
         // invalidate current data collected by the debugger
         debugger_->ClearCurrentData();
       }
-#endif
       return false;
     }
   }

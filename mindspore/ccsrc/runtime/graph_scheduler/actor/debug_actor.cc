@@ -24,10 +24,8 @@
 #include "debug/data_dump/cpu_e2e_dump.h"
 #include "include/backend/debug/data_dump/e2e_dump.h"
 #include "utils/ms_context.h"
-#ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #include "debug/debugger/debugger_utils.h"
-#endif
 #include "debug/data_dump/data_dumper.h"
 #include "include/common/debug/common.h"
 #include "utils/file_utils.h"
@@ -139,9 +137,7 @@ void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<Devic
   MS_EXCEPTION_IF_NULL(cnode);
   MS_LOG(DEBUG) << "kernel by kernel debug for node: " << cnode->fullname_with_scope() << ".";
   if (device_context->GetDeviceType() == device::DeviceType::kAscend) {
-#ifdef ENABLE_DEBUGGER
     AscendKbkDump(cnode, input_device_tensors, output_device_tensors, device_context);
-#endif
   } else if (device_context->GetDeviceType() == device::DeviceType::kCPU) {
     if (DumpJsonParser::GetInstance().op_debug_mode() == DumpJsonParser::DUMP_LITE_EXCEPTION) {
       MS_LOG(WARNING) << "Abnormal dump is not supported on CPU backend.";
@@ -154,7 +150,6 @@ void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<Devic
       CPUE2eDump::DumpRunIter(kernel_graph);
     }
   } else if (device_context->GetDeviceType() == device::DeviceType::kGPU) {
-#ifdef ENABLE_DEBUGGER
     if (DumpJsonParser::GetInstance().op_debug_mode() == DumpJsonParser::DUMP_LITE_EXCEPTION) {
       MS_LOG(WARNING) << "Abnormal dump is not supported on GPU backend.";
       return;
@@ -169,7 +164,6 @@ void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<Devic
       }
     }
     exec_order_ += 1;
-#endif
   }
 }
 
@@ -180,7 +174,6 @@ void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<Devic
  * Description: Dump data for the given node if needed. It can be normal dump and overflow dump and exception dump
  * (ascend kernel-by-kernel e2e dump).
  */
-#ifdef ENABLE_DEBUGGER
 void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<DeviceTensor *> &input_device_tensors,
                                const std::vector<DeviceTensor *> &output_device_tensors,
                                const DeviceContext *device_context) {
@@ -225,7 +218,7 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<DeviceTe
   }
   exec_order_ += 1;
 }
-#endif
+
 /*
  * Feature group: Dump, Online debugger.
  * Target device group: Ascend, GPU.
@@ -268,7 +261,6 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
   }
   MS_EXCEPTION_IF_NULL(op_context);
   std::lock_guard<std::mutex> locker(debug_mutex_);
-#ifdef ENABLE_DEBUGGER
   if (!graphs.empty()) {
     // First graph is the dataset graph when dataset_sink_mode = True
     auto graph = graphs[0];
@@ -281,7 +273,6 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
   if (debugger != nullptr && debugger->DebuggerBackendEnabled()) {
     debugger->PreExecuteGraphDebugger(graphs, origin_parameters_order);
   }
-#endif
   if (DumpJsonParser::GetInstance().e2e_dump_enabled()) {
     DumpJsonParser::GetInstance().ClearGraph();
     if (graphs.size() != device_contexts.size()) {
@@ -333,7 +324,6 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const, const AID *, int
     CPUE2eDump::DumpConstantsData();
   }
 
-#ifdef ENABLE_DEBUGGER
   auto debugger = Debugger::GetInstance();
   if (debugger != nullptr) {
     if (backend == "ge" && !debugger->GetAscendKernelByKernelFlag()) {
@@ -346,7 +336,6 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const, const AID *, int
   }
   DumpJsonParser::GetInstance().UpdateDumpIter(step_count_);
   MS_LOG(INFO) << "UpdateDumpIter: " << step_count_;
-#endif
 }
 void DebugActor::Finalize() { DumpJsonParser::GetInstance().PrintUnusedKernel(); }
 }  // namespace runtime

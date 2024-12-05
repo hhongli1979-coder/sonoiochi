@@ -160,9 +160,8 @@ if(ENABLE_DEBUGGER)
     add_compile_definitions(ENABLE_DEBUGGER)
 endif()
 
-if(ENABLE_DEBUGGER OR ENABLE_TESTCASES)
-    set(MS_BUILD_GRPC ON)
-endif()
+set(MS_BUILD_GRPC ON)
+
 if(ENABLE_MINDDATA AND NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
     set(MS_BUILD_GRPC ON)
 endif()

@@ -27,9 +27,7 @@
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
 #include "runtime/pipeline/pipeline.h"
-#ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/profiler/profiling.h"
-#endif
 
 namespace mindspore {
 namespace device {
@@ -76,15 +74,13 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
     }
   }
 
-// report memory data to profiler
-#ifdef ENABLE_DEBUGGER
+  // report memory data to profiler
   static auto profiler_inst = profiler::Profiler::GetInstance(kCPUDevice);
   MS_EXCEPTION_IF_NULL(profiler_inst);
   if (profiler_inst->GetEnableFlag() && profiler_inst->GetProfileMemoryFlag()) {
     profiler_inst->RecordMemoryPoolInfo(TotalUsedMemStatistics(), TotalMemStatistics(),
                                         TotalUsedByEventMemStatistics());
   }
-#endif
 
   if (common::IsNeedProfileMemory()) {
     MS_LOG(WARNING) << "Need Profile Memory, Memory pool alloc, total mem: " << TotalMemStatistics()
@@ -634,15 +630,13 @@ void DynamicMemPoolBestFit::CombineMemBuf(const DynamicMemBlockPtr &mem_block,
   const auto &mem_buf = iter->second;
   MS_LOG(DEBUG) << "Combine mem buf release mem buf, device_addr : " << mem_buf->device_addr_ << ".";
 
-// report memory data to profiler
-#ifdef ENABLE_DEBUGGER
+  // report memory data to profiler
   static auto profiler_inst = profiler::Profiler::GetInstance(kCPUDevice);
   MS_EXCEPTION_IF_NULL(profiler_inst);
   if (profiler_inst->GetEnableFlag() && profiler_inst->GetProfileMemoryFlag()) {
     profiler_inst->RecordMemoryPoolInfo(TotalUsedMemStatistics(), TotalMemStatistics(),
                                         TotalUsedByEventMemStatistics());
   }
-#endif
 
   if (common::IsNeedProfileMemory()) {
     MS_LOG(WARNING) << "Need Profile Memory, Memory pool free, total mem: " << TotalMemStatistics()

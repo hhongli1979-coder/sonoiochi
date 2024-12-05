@@ -27,9 +27,7 @@
 #include "include/backend/device_address.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/dump_utils.h"
-#ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
-#endif
 #include "include/backend/visible.h"
 
 #ifndef ENABLE_DEBUGGER

@@ -310,9 +310,7 @@ bool AscendKernelRuntime::Init() {
       return ret;
     }
     init_device = true;
-#ifdef ENABLE_DEBUGGER
     SetDebugger();
-#endif
     mem_manager_ = std::make_shared<AscendMemoryManager>();
     MS_EXCEPTION_IF_NULL(mem_manager_);
     mem_manager_->Initialize();

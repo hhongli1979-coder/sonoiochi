@@ -60,12 +60,10 @@
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
-#ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/data_dump/e2e_dump.h"
 #include "debug/debugger/proto_exporter.h"
 #include "include/backend/debug/data_dump/dump_utils.h"
 #include "debug/tensor_load.h"
-#endif
 #include "include/backend/debug/debugger/proto_exporter.h"
 #include "plugin/device/gpu/hal/device/gpu_kernel_build.h"
 #include "plugin/device/gpu/hal/device/gpu_kernel_runtime.h"
@@ -474,11 +472,9 @@ GraphId GPUSession::CompileGraphImpl(const KernelGraphPtr &graph) {
 
   DumpGraphs({graph});
 
-#ifdef ENABLE_DEBUGGER
   if (debugger_ && debugger_->DebuggerBackendEnabled()) {
     debugger_->LoadGraphs(graph);
   }
-#endif
   MS_LOG(INFO) << "CompileGraph graph_id: " << graph->graph_id();
   return graph->graph_id();
 }
@@ -486,13 +482,11 @@ GraphId GPUSession::CompileGraphImpl(const KernelGraphPtr &graph) {
 // GPU old runtime.
 void GPUSession::PreExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph,
                                  const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
-#ifdef ENABLE_DEBUGGER
   if (debugger_) {
     debugger_->PreExecute(kernel_graph);
   }
 
   E2eDump::UpdateIterOldRTDump(kernel_graph.get());
-#endif
 }
 
 // GPU old runtime.
@@ -504,7 +498,6 @@ void GPUSession::PostExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_gra
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_GPU_SUMMARY)) {
     Summary(kernel_graph.get());
   }
-#ifdef ENABLE_DEBUGGER
   if (debugger_ && debugger_->DebuggerBackendEnabled()) {
     debugger_->LoadParametersAndConst(kernel_graph);
   }
@@ -517,7 +510,6 @@ void GPUSession::PostExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_gra
   if (debugger_) {
     debugger_->PostExecute();
   }
-#endif
 }
 
 void GPUSession::ExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph) {
@@ -616,8 +608,6 @@ void GPUSession::Execute(const std::shared_ptr<KernelGraph> &kernel_graph) const
   }
 }
 
-#ifdef ENABLE_DEBUGGER
-
 void GPUSession::Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   // Dump graph and graph history file if e2e_dump is enabled and update cur_dump_iter for GPU old runtime.
   if (debugger_->DebuggerBackendEnabled()) {
@@ -634,7 +624,6 @@ bool GPUSession::DumpDataEnabledIteration() const {
   MS_EXCEPTION_IF_NULL(runtime_instance);
   return runtime_instance->DumpDataEnabledIteration();
 }
-#endif
 
 void GPUSession::SyncStream() const {
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
