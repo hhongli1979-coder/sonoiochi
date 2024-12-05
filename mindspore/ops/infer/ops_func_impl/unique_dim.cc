@@ -173,6 +173,11 @@ class OPS_API UniqueDimFrontendFuncImpl : public OpFrontendFuncImpl {
   AbstractBasePtr InferAbstract(const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) const override {
     MS_EXCEPTION_IF_NULL(primitive);
+    static auto simu = !common::GetEnv(kSimulationLevel).empty();
+    if (simu) {
+      MS_LOG(kWarning) << "The output shape of " << primitive->name()
+                      << " depends on the actual execution, and it will affect the accuracy of memory in dryrun mode."
+    }
     auto infer_type = UniqueDimInferType(primitive, input_args);
     auto infer_shape = UniqueDimFrontendInferShape(primitive, input_args);
     return abstract::MakeAbstract(infer_shape, infer_type);

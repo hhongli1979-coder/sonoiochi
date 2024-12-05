@@ -16,6 +16,7 @@
 from __future__ import absolute_import
 from mindspore._c_expression import stress_detect
 from .utils import ExitByRequest
+import dryrun
 
 # Symbols from utils module.
 __all__ = ["stress_detect", "ExitByRequest"]
