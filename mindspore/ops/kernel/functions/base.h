@@ -25,6 +25,8 @@ enum class OperatorType {
   kViewOp,
   kInplaceOp,
 };
+
+inline OperatorType GetOpTypeFromOpdef(const ops::OpDef &op_def);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
