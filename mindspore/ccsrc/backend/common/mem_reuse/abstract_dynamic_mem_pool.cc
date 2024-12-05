@@ -1114,6 +1114,11 @@ MemoryTimeEventPtr AbstractEnhancedDynamicMemPool::GenFreeMemoryTimeEvent(const 
   time_event->addr_ = const_cast<void *>(addr);
   const size_t time_event_free_size = -1;
   time_event->size_ = time_event_free_size;
+  time_event->used_size_ = mem_stat_.used_size_;
+  time_event->peak_size_ = mem_stat_.peak_size_;
+  time_event->alloc_size_ = mem_stat_.alloc_size_;
+  time_event->used_by_event_size_ = mem_stat_.used_by_event_size_;
+  time_event->eager_free_size_ = mem_stat_.eager_free_size_;
   return time_event;
 }
 }  // namespace device
