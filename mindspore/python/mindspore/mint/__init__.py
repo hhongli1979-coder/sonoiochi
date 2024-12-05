@@ -109,7 +109,7 @@ from mindspore.ops.functional import reciprocal
 # 28
 from mindspore.ops.functional import exp
 # 29
-from mindspore.ops.function.math_func import addcdiv_ext as addcdiv
+from mindspore.ops.auto_generate import addcdiv_ext as addcdiv
 # 30
 from mindspore.ops.functional import searchsorted
 # 31
@@ -495,9 +495,6 @@ def add(input, other, *, alpha=1):
         Float32
     """
     return ops.auto_generate.add_ext(input, other, alpha)
-
-def addcdiv_ext(input, tensor1, tensor2, *, value=1):
-    return addcdiv_ext(input, tensor1, tensor2, value=value)
 
 def any(input, dim=None, keepdim=False):
     r"""
@@ -1920,7 +1917,7 @@ __all__ = [
     # 22
     'cumprod',
     # 23
-
+    'addcdiv'
     # 24
 
     # 25

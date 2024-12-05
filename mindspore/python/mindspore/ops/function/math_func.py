@@ -37,7 +37,6 @@ from mindspore.ops.auto_generate import Cummin, BatchMatMul, BernoulliExt, lin_s
     RemainderTensorScalar, RemainderScalarTensor, std_mean_op, var_mean_op
 from mindspore.ops import auto_generate
 from mindspore.ops.operations.math_ops import STFT
-from mindspore.ops.operations.math_ops import AddcdivExt
 from mindspore.ops.operations.math_ops import LuUnpack
 from mindspore.ops.auto_generate.pyboost_inner_prim import roll_impl, cross_impl
 from mindspore.ops.operations.math_ops import Ormqr
@@ -53,7 +52,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          acosh_ext, asin_ext, asinh_ext, atan_ext, tan, median_ext_op, median_dim_op,
                                          xlogy_op, xlogy_scalar_other_op, xlogy_scalar_self_op, trunc, histc_ext,
                                          bincount_ext, rotated_iou_op, cat, narrow, var_op, pow, pow_scalar_tensor_op,
-                                         frac_ext, pow_tensor_scalar_op, not_equal_op, isinf)
+                                         frac_ext, pow_tensor_scalar_op, not_equal_op, isinf, addcdiv_ext_op)
 
 
 from mindspore.ops.auto_generate.gen_ops_def import add_ext, sub_ext, bmm_ext
@@ -154,7 +153,6 @@ accumulate_ = P.AccumulateNV2()
 acos_ = P.ACos()
 acosh_ = P.Acosh()
 addcdiv_ = P.Addcdiv()
-addcdiv_ext_ = AddcdivExt()
 addcuml_ = P.Addcmul()
 addn_ = P.AddN()
 angle_ = Angle()
@@ -379,7 +377,7 @@ def addcdiv_ext(input, tensor1, tensor2, value=1):
         >>> print(y)
         [1.25      1.6666667 2.5       5.       ]
     """
-    return addcdiv_ext_(input, tensor1, tensor2, Tensor(value))
+    return addcdiv_ext_op(input, tensor1, tensor2, Tensor(value))
 
 def addcmul(input, tensor1, tensor2, value=1):
     r"""
