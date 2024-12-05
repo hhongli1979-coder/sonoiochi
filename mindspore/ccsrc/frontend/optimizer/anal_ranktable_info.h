@@ -23,8 +23,8 @@ namespace mindspore {
 /* namespace to support opt */
 namespace opt {
 
-bool AnalyzeRankTableForReassign(std::unordered_map<std:string, std::vector<std::int>> &pod_rankList_map);
-bool GenerateRankTableByReassign(std::unordered_map<std:string, std::vector<std::int>> assignResult);
+bool AnalyzeRankTableForReassign(std::unordered_map<std::string, std::vector<std::int>> &pod_rankList_map);
+bool GenerateRankTableByReassign(std::unordered_map<std::string, std::vector<std::int>> assignResult);
 
 }  // namespace opt
 }  // namespace mindspore

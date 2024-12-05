@@ -28,7 +28,7 @@ namespace opt {
 
 std::unordered_map<std::string, std::string> g_server_pod_map;
 
-bool AnalyzeRankTableForReassign(std::unordered_map<std:string, std::vector<std::int>> &pod_rankList_map) {
+bool AnalyzeRankTableForReassign(std::unordered_map<std::string, std::vector<std::int>> &pod_rankList_map) {
   std::string rank_table_file_path = common::GetEnv("RANK_TABLE_FILE");
 
   if (!rank_table_file_path.empty()) {
@@ -84,7 +84,7 @@ bool AnalyzeRankTableForReassign(std::unordered_map<std:string, std::vector<std:
     for (int i = 0; i < each_stage_device_num; i++) {
       int64_t rank_id = global_rank + i;
       std::string super_pod_id = rank_pod_map[rank_id];
-      pod_rankList_map[super_pod_id].pushback(rank_id);
+      pod_rankList_map[super_pod_id].push_back(rank_id);
     }
     jsonFile.close();
     return true;
@@ -95,7 +95,7 @@ bool AnalyzeRankTableForReassign(std::unordered_map<std:string, std::vector<std:
   }
 }
 
-bool GenerateRankTableByReassign(std::unordered_map<std:string, std::vector<std::int>> assignResult){
+bool GenerateRankTableByReassign(std::unordered_map<std::string, std::vector<std::int>> assignResult){
   std::string rank_table_file_path = common::GetEnv("NEW_RANK_TABLE_FILE");
   if (!rank_table_file_path.empty()) {
 
@@ -119,7 +119,7 @@ bool GenerateRankTableByReassign(std::unordered_map<std:string, std::vector<std:
       return false;
     }
     
-    std::unordered_map<std:string, std::int> pod_rank_map;
+    std::unordered_map<std::string, std::int> pod_rank_map;
     for (const auto &pod : assignResult) {
       std::string super_pod_id = pod.first;
       pod_rank_map["super_pod_id"] = 0;
