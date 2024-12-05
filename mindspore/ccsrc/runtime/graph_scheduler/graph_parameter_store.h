@@ -45,12 +45,12 @@ class BACKEND_EXPORT GraphParameterStore {
   GraphParameterStore() = default;
   ~GraphParameterStore() = default;
 
-  void Init(size_t front_parameter_size) {
+  void Resize(size_t front_parameter_size) {
     parameter_device_tensors_.resize(front_parameter_size);
     heter_device_tensors_.resize(front_parameter_size);
   }
 
-  void InitInner(size_t outer_index, size_t tuple_unfold_length) {
+  void ResizePosition(size_t outer_index, size_t tuple_unfold_length) {
     if (outer_index >= parameter_device_tensors_.size()) {
       MS_LOG(EXCEPTION) << "inner index is larger than the size of parameter device tensors [" << outer_index << "].";
     }
@@ -60,10 +60,12 @@ class BACKEND_EXPORT GraphParameterStore {
 
   void CheckIndexValid(size_t outer_index, size_t inner_index) {
     if (outer_index >= parameter_device_tensors_.size()) {
-      MS_LOG(EXCEPTION) << "Outer index is larger than the size of parameter device tensors.";
+      MS_LOG(EXCEPTION) << "Outer index is larger than the size of parameter device tensors ["
+                        << parameter_device_tensors_.size() << "].";
     }
     if (inner_index >= parameter_device_tensors_[outer_index].size()) {
-      MS_LOG(EXCEPTION) << "inner index is larger than the size of parameter device tensors [" << outer_index << "].";
+      MS_LOG(EXCEPTION) << "inner index is larger than the size of parameter device tensors ["
+                        << parameter_device_tensors_[outer_index].size() << "].";
     }
   }
 
@@ -85,24 +87,24 @@ class BACKEND_EXPORT GraphParameterStore {
     return false;
   }
 
-  void set_input_args(const VectorRef &args) {
+  void SetInputArgs(const VectorRef &args) {
     input_args_ = const_cast<VectorRef *>(&args);
     buffers_.resize(args.size());
   }
-  VectorRef *get_input_args() const { return input_args_; }
+  VectorRef *GetInputArgs() const { return input_args_; }
 
-  void set_device_tensor_prepared(size_t outer_idx, size_t inner_idx, bool is_prepared) {
+  void SetDeviceTensorPrepared(size_t outer_idx, size_t inner_idx, bool is_prepared) {
     CheckIndexValid(outer_idx, inner_idx);
     auto &device_tensor_with_info = parameter_device_tensors_[outer_idx][inner_idx];
     device_tensor_with_info.second.second = is_prepared;
   }
-  bool get_device_tensor_prepared(size_t outer_idx, size_t inner_idx) {
+  bool GetDeviceTensorPrepared(size_t outer_idx, size_t inner_idx) {
     CheckIndexValid(outer_idx, inner_idx);
     auto &device_tensor_with_info = parameter_device_tensors_[outer_idx][inner_idx];
     return device_tensor_with_info.second.second;
   }
 
-  void set_user_cnt(size_t outer_idx, size_t inner_idx, size_t cnt, DeviceTensorType value_type) {
+  void SetUserCnt(size_t outer_idx, size_t inner_idx, size_t cnt, DeviceTensorType value_type) {
     auto is_heter = CheckDeviceTensorHeter(outer_idx, inner_idx, value_type);
     if (!is_heter) {
       auto &device_tensor_with_info = parameter_device_tensors_[outer_idx][inner_idx];
@@ -113,7 +115,7 @@ class BACKEND_EXPORT GraphParameterStore {
     device_tensor_with_info.second = cnt;
   }
 
-  void increase_user_cnt(size_t outer_idx, size_t inner_idx, DeviceTensorType value_type) {
+  void IncreaseUserCnt(size_t outer_idx, size_t inner_idx, DeviceTensorType value_type) {
     auto is_heter = CheckDeviceTensorHeter(outer_idx, inner_idx, value_type);
     if (!is_heter) {
       auto &device_tensor_with_info = parameter_device_tensors_[outer_idx][inner_idx];
@@ -124,7 +126,7 @@ class BACKEND_EXPORT GraphParameterStore {
     device_tensor_with_info.second++;
   }
 
-  size_t get_user_cnt(size_t outer_idx, size_t inner_idx, DeviceTensorType value_type) {
+  size_t GetUserCnt(size_t outer_idx, size_t inner_idx, DeviceTensorType value_type) {
     auto is_heter = CheckDeviceTensorHeter(outer_idx, inner_idx, value_type);
     if (!is_heter) {
       auto &device_tensor_with_info = parameter_device_tensors_[outer_idx][inner_idx];
@@ -134,7 +136,8 @@ class BACKEND_EXPORT GraphParameterStore {
     return device_tensor_with_info.second;
   }
 
-  void set_front_node_to_index(AnfNode *node, size_t index) {
+  void SetFrontNodeToIndex(AnfNode *node, size_t index) {
+    MS_EXCEPTION_IF_NULL(node);
     const auto &iter = front_node_to_index_.find(node);
     if (iter != front_node_to_index_.end()) {
       MS_LOG(INFO) << "Update index for front node " << node->DebugString() << " in graph parameter store.";
@@ -142,7 +145,8 @@ class BACKEND_EXPORT GraphParameterStore {
     }
     front_node_to_index_.emplace(node, index);
   }
-  size_t get_front_node_to_index(AnfNode *node) {
+  size_t GetFrontNodeToIndex(AnfNode *node) {
+    MS_EXCEPTION_IF_NULL(node);
     auto iter = front_node_to_index_.find(node);
     if (iter == front_node_to_index_.end()) {
       MS_LOG(EXCEPTION) << "Can not find index for front node " << node->DebugString() << " in graph parameter store.";
@@ -150,12 +154,20 @@ class BACKEND_EXPORT GraphParameterStore {
     return iter->second;
   }
 
-  void insert_non_weight_ref_max_inputs(size_t outer_index, size_t inner_index) {
+  bool IsFrontNodeInStore(AnfNode *node) {
+    auto iter = front_node_to_index_.find(node);
+    if (iter == front_node_to_index_.end()) {
+      return false;
+    }
+    return true;
+  }
+
+  void InsertNonWeightRefMaxInputs(size_t outer_index, size_t inner_index) {
     CheckIndexValid(outer_index, inner_index);
     non_weight_ref_max_inputs_.emplace(outer_index, inner_index);
   }
 
-  std::set<std::pair<size_t, size_t>> get_non_weight_ref_max_inputs() { return non_weight_ref_max_inputs_; }
+  const std::set<std::pair<size_t, size_t>> &GetNonWeightRefMaxInputs() const { return non_weight_ref_max_inputs_; }
 
   // Reset the prepare state at the step beginning.
   void ResetPrepareState();
@@ -163,24 +175,30 @@ class BACKEND_EXPORT GraphParameterStore {
   void ResetAddrRefCount(size_t outer_index, size_t inner_index, DeviceTensorType value_type);
 
   // Fetch device tensor with index from parameter_device_tensors_.
-  DeviceTensorPtr Fetch(size_t outer_index, size_t inner_index, DeviceTensorType value_type);
+  DeviceTensor *Fetch(size_t outer_index, size_t inner_index, DeviceTensorType value_type);
+  DeviceTensorPtr FetchMutableAddr(size_t outer_index, size_t inner_index, DeviceTensorType value_type);
 
-  std::vector<DeviceTensorPtr> Fetch(size_t outer_index, size_t inner_index);
+  std::vector<DeviceTensor *> Fetch(size_t outer_index, size_t inner_index);
+  std::vector<DeviceTensorPtr> FetchMutableAddr(size_t outer_index, size_t inner_index);
 
   // Push the device tensor and user count to parameter_device_tensors_.
   void Push(size_t outer_index, size_t inner_index, const DeviceTensorPtr &value, DeviceTensorType value_type,
             size_t cnt);
 
   // Fetch Tensor with index from input_args_.
-  TensorPtr FetchTensor(size_t args_index, const KernelWithIndex &node) const;
+  Tensor *FetchTensor(size_t args_index, const KernelWithIndex &node) const;
 
-  // Release non weight input data at the end of run graph.
-  void ReleaseNonWeightInput();
+  // Release input data at the end of run graph.
+  void ReleaseData();
 
   void Clear() {
     std::unique_lock<std::shared_mutex> lock(param_mutex_);
     parameter_device_tensors_.clear();
     heter_device_tensors_.clear();
+    for (auto &buffer : buffers_) {
+      buffer.clear();
+    }
+    buffers_.clear();
   }
 
   const std::vector<std::vector<std::pair<DeviceTensorPtr, UserCntWithPrepared>>> &GetAll() const {

@@ -132,6 +132,42 @@ void CopyActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   PostRun(context);
 }
 
+void CopyActor::FetchParameterInput(OpContext<DeviceTensor> *const context) {
+  if (!enable_input_optimize_) {
+    return;
+  }
+  if (parameter_indexs_.size() > 0) {
+    input_device_tensor_[0] =
+      FetchParameter(parameter_indexs_[0].second, context, device_contexts_[kInputDeviceContextIndex], GetAID());
+    if (input_device_tensor_[0] == nullptr) {
+      std::string error_info =
+        GetAID().Name() +
+        " get graph parameter store failed: " + parameter_indexs_[0].second.first.first->fullname_with_scope() +
+        ", device type:" +
+        std::to_string(static_cast<int>(device_contexts_[kInputDeviceContextIndex]->GetDeviceType()));
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
+
+    // Get non-weight parameter addr.
+    MS_EXCEPTION_IF_NULL(output_);
+    output_device_tensor_[0] = output_.get();
+    if (output_device_tensor_[0] == nullptr) {
+      // Get weight parameter addr.
+      auto device_tensor =
+        FetchParameter(parameter_indexs_[0].second, context, device_contexts_[kOutputDeviceContextIndex], GetAID());
+      if (device_tensor == nullptr) {
+        std::string error_info =
+          GetAID().Name() +
+          " get device tensor store failed: " + parameter_indexs_[0].second.first.first->fullname_with_scope() +
+          ", device type:" +
+          std::to_string(static_cast<int>(device_contexts_[kOutputDeviceContextIndex]->GetDeviceType()));
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+      }
+      output_device_tensor_[0] = device_tensor;
+    }
+  }
+}
+
 void CopyActor::FetchDeviceTensor(OpContext<DeviceTensor> *const context) {
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name());
   MS_EXCEPTION_IF_NULL(context);
@@ -163,16 +199,20 @@ void CopyActor::FetchDeviceTensor(OpContext<DeviceTensor> *const context) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
   } else {
-    const auto &data_iter = input_op_datas_.find(context->sequential_num_);
-    if (data_iter == input_op_datas_.end()) {
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "No input data.");
-    }
-    const auto &input_data = data_iter->second[0];
-    MS_EXCEPTION_IF_NULL(input_data);
-    input_device_tensor_[0] = input_data->data_;
+    if (input_op_datas_.empty()) {
+      FetchParameterInput(context);
+    } else {
+      const auto &data_iter = input_op_datas_.find(context->sequential_num_);
+      if (data_iter == input_op_datas_.end()) {
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "No input data.");
+      }
+      const auto &input_data = data_iter->second[0];
+      MS_EXCEPTION_IF_NULL(input_data);
+      input_device_tensor_[0] = input_data->data_;
 
-    MS_EXCEPTION_IF_NULL(output_);
-    output_device_tensor_[0] = output_.get();
+      MS_EXCEPTION_IF_NULL(output_);
+      output_device_tensor_[0] = output_.get();
+    }
   }
 
   if (!WaitRuntimePipelineFinish(context)) {
