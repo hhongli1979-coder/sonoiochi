@@ -14,3 +14,20 @@
 # ============================================================================
 
 """Op precision interfaces."""
+
+from mindspore._c_expression import OpPrecisionConf
+
+def matmul_allow_tf32(value):
+    '''
+    todo
+    '''
+    is_enable = "1" if value else "0"
+    OpPrecisionConf.get_instance().matmul_allow_tf32(is_enable)
+
+def conv_allow_tf32():
+    '''
+    todo
+    '''
+    is_enable = "1" if value else "0"
+    OpPrecisionConf.get_instance().conv_allow_tf32(is_enable)
+
