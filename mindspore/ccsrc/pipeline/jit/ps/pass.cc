@@ -1358,6 +1358,7 @@ std::vector<PassItem> kVmPasses = {
   {"py_interpret_to_execute", PyInterpretToExecutePass},
   {"rewriter_before_opt_a", RewriterBeforeOptAPass},
   {"opt_a", OptPassAGroup},
+  {"comm_op_add_attrs", CommOpAddAttrs},
   {"py_interpret_to_execute_after_opt_a", PyInterpretToExecutePass},
   {"slice_cell_reuse_recomputed_activation", SliceReuseRecomputedActivationPass},
   {"rewriter_after_opt_a", RewriterAfterOptAPass},
