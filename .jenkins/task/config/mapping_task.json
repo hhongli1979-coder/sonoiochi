@@ -19,6 +19,7 @@
       "NOTICE",
       "SECURITY.md",
       "Third_Party_Open_Source_Software",
+      "third_party/patch",
       ".gitattributes"
     ],
     "ENVIRONMENT": "BASE"
@@ -98,7 +99,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/st"
+      "tests/st",
+      "third_party/patch"
     ],
     "LLT": [
       "Smoke_CPU_Win_Level0"
@@ -222,7 +224,8 @@
       "mindspore/ops/op_def",
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
-      "mindspore/python"
+      "mindspore/python",
+      "third_party/patch"
     ],
     "ENVIRONMENT": "MACOS"
   },
@@ -328,7 +331,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/st"
+      "tests/st",
+      "third_party/patch"
     ],
     "LLT": [
       "Smoke_Ascend",
@@ -416,7 +420,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/st"
+      "tests/st",
+      "third_party/patch"
     ],
     "LLT": [
       "Smoke_GPU"
@@ -502,7 +507,8 @@
       "mindspore/ops/op_def",
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
-      "mindspore/python"
+      "mindspore/python",
+      "third_party/patch"
     ],
     "ENVIRONMENT": "LINUX"
   },
@@ -581,7 +587,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/st"
+      "tests/st",
+      "third_party/patch"
     ],
     "LLT": [
       "Smoke_CPU_CentOS_Level0_Group1",
@@ -672,7 +679,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "tests/ut",
-      "mindspore/python"
+      "mindspore/python",
+      "third_party/patch"
     ],
     "LLT": [
       "UT_CPP",
