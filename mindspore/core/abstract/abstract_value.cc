@@ -547,7 +547,7 @@ AbstractTensor::AbstractTensor(const TypePtr &element_type, const BaseShapePtr &
 std::size_t AbstractTensor::hash() const {
   // We have to exclude value pointer from hash, because CSE (Common Subexpression Elimination)
   // will use this hash to find duplicate ValueNodes that Tensor values are equal.
-  auto hash_sum = hash_combine(tid(), element_->hash());
+  auto hash_sum = hash_combine(AbstractTensor::tid(), element_->hash());
   const auto &shape = GetShapeTrack();
   if (shape != nullptr) {
     hash_sum = hash_combine(hash_sum, shape->hash());
@@ -1798,7 +1798,7 @@ bool AbstractTensor::operator==(const AbstractBase &other) const {
   if (this == &other) {
     return true;
   }
-  if (tid() != other.tid()) {
+  if (!other.isa<AbstractTensor>()) {
     return false;
   }
   return equal_to(static_cast<const AbstractTensor &>(other));
@@ -2097,7 +2097,7 @@ bool AbstractRefTensor::operator==(const AbstractBase &other) const {
   if (this == &other) {
     return true;
   }
-  if (!other.isa<AbstractRefTensor>()) {
+  if (!other.isa<AbstractTensor>()) {
     return false;
   }
   return AbstractTensor::equal_to(dynamic_cast<const AbstractTensor &>(other));
@@ -2397,11 +2397,13 @@ std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_abs_list) {
   constexpr size_t kMaxLastElements = 4;
   const size_t n_args = args_abs_list.size();
   // Hash from list size and the first element.
-  std::size_t hash_value = hash_combine(n_args, args_abs_list[0]->hash());
+  auto first_arg = args_abs_list[0]->isa<AbstractRefTensor>() ? args_abs_list[0]->Broaden() : args_abs_list[0];
+  std::size_t hash_value = hash_combine(n_args, first_arg->hash());
   // Hash from last few elements.
   const size_t start = ((n_args > kMaxLastElements) ? (n_args - kMaxLastElements) : 1);
   for (size_t i = start; i < n_args; ++i) {
-    hash_value = hash_combine(hash_value, args_abs_list[i]->hash());
+    auto arg = args_abs_list[i]->isa<AbstractRefTensor>() ? args_abs_list[i]->Broaden() : args_abs_list[i];
+    hash_value = hash_combine(hash_value, arg->hash());
   }
   return hash_value;
 }
