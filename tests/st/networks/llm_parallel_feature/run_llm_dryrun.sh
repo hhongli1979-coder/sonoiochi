@@ -38,6 +38,7 @@ if [ "$CELL_REUSE" = "no_pp" ]; then
   export ENABLE_LAZY_INLINE_NO_PIPELINE=1
 fi
 
+bash env_compile_config.sh
 for rank_id in "${array[@]}"
 do
   export RANK_ID=$rank_id
@@ -46,3 +47,4 @@ do
   python "$BASE_PATH"/"$CASE_NAME"/mindformers/run_mindformer.py \
         --config "$CONFIG_FILE" > "$BASE_PATH"/"$CASE_NAME"/"rank_$RANK_ID"/"$OUTPUT_FILE" 2>&1
 done
+bash clear_env_compile_config.sh
