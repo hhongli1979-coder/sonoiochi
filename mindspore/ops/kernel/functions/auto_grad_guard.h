@@ -58,7 +58,8 @@ class BACKEND_EXPORT OpGlobalStatus {
   void ResetSpliceGrad(bool splice_grad) { splice_grad_ = splice_grad; }
 
   void SetLastOp(const OpPtr &op) { last_op_ = op; }
-  const OpPtr &GetLastOp() const { return last_op_; }
+
+  OpPtr &&GetLastOp() { return std::move(last_op_); }
 
  private:
   OpGlobalStatus() = default;

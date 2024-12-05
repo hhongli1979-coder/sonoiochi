@@ -57,11 +57,6 @@ py::object ME_EXPORT PyboostCustomExtBase(const PrimitivePtr &prim, const py::li
       auto [cast_tensors_tensor_list] =
         PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<0>(op_run_info, same_type_table, tensors_tensor_list);
 
-      kernel::pyboost::OpGlobalStatus::Get().set_run_info(kernel::pyboost::OpStatus(
-        op_run_info->async_status.disable_mix_precision, op_run_info->async_status.is_jit_compiling,
-        op_run_info->async_status.custom_bprop_cell_count, op_run_info->base_op_run_info.device_target));
-      kernel::pyboost::RequireGradGuard require_grad_guard(op_run_info->requires_grad);
-
       // Create op
       auto op = CREATE_PYBOOST_OP(CustomExt, op_run_info->base_op_run_info.device_target);
       // Run op
