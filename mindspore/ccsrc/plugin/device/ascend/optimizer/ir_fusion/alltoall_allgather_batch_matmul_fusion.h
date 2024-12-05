@@ -17,6 +17,9 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ALLTOALL_ALLGATHER_BATCH_MATMUL_FUSION_H_
 
 #include <memory>
+#include <utility>
+#include <string>
+#include <vector>
 #include "include/backend/optimizer/node_pass.h"
 #include "mindspore/ops/op_def/other_ops.h"
 
@@ -42,13 +45,13 @@ class AllToAllAllGatherBatchMatMulFusion : public NodePass {
   void SetOutputTypeAndShapeForAllToAllAllGatherBatchMatMul(const AnfNodePtr &alltoall_allgather_batch_matmul_node,
                                                             bool output_y2_flag, bool output_y3_flag);
   void InferInputDimByAllToAllCNode();
+  CNodePtr FindReshapeBeforeBatchMatMul(const FuncGraphPtr &func_graph, const AnfNodePtr &node);
   bool IsValidAllToAll(const AnfNodePtr &node);
   void ReplaceGraph(const FuncGraphPtr &func_graph, const CNodePtr &fusion_cnode,
                     const AnfNodeIndexList &allgather_last_node_other_users,
                     const AnfNodeIndexList &bias_add_other_users, bool output_y2_flag, bool output_y3_flag);
-
+  void FindFirstNonReshapeAllToAllUser(const AnfNodePtr &node, bool *is_grad_);
   CNodePtr reshape_before_batch_matmul_cnode_;
-  CNodePtr first_concat_user_cnode_;
   CNodePtr alltoall_cnode_;
   CNodePtr allgather_cnode_;
   CNodePtr batch_matmul_cnode_;
