@@ -23,7 +23,7 @@ the necessary header files for the generated functions.
 import os
 
 import pyboost_utils
-from pyboost_utils import get_convert_type_str, is_optional_param, is_op_multi_output, get_input_dtype, get_return_type
+from pyboost_utils import get_convert_type_str, is_optional_param, is_op_multi_output
 import template
 from template import Template
 import gen_constants as K
