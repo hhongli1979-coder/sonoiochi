@@ -17,6 +17,9 @@
 #ifndef MINDSPORE_MINDSPORE_OPS_KERNEL_FUNCTIONS_BASE_H_
 #define MINDSPORE_MINDSPORE_OPS_KERNEL_FUNCTIONS_BASE_H_
 
+#include "ops/op_def.h"
+#include "include/backend/visible.h"
+
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
@@ -26,7 +29,7 @@ enum class OperatorType {
   kInplaceOp,
 };
 
-inline OperatorType GetOpTypeFromOpdef(const ops::OpDef &op_def);
+OperatorType BACKEND_EXPORT GetOpTypeFromOpdef(const ops::OpDef &op_def);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

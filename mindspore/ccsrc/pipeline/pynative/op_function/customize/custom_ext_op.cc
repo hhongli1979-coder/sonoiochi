@@ -23,6 +23,7 @@
 #include "pipeline/pynative/forward/forward_task.h"
 #include "op_def/auto_generate/gen_ops_def.h"
 #include "kernel/functions/auto_grad_guard.h"
+#include "mindspore/ops/kernel/functions/base.h"
 #include "mindspore/ops/kernel/common/pyboost/auto_generate/custom_ext.h"
 
 namespace mindspore::pynative {
@@ -38,7 +39,7 @@ py::object ME_EXPORT PyboostCustomExtBase(const PrimitivePtr &prim, const py::li
   static auto top_type = PredictOutType(op_run_info);
   auto node = stub::MakeTopNode(top_type);
   GilReleaseWithCheck release_gil;
-  static auto op_type = PyNativeAlgo::Common::GetOpTypeFromOpdef(ops::gCustomExt);
+  static auto op_type = kernel::pyboost::GetOpTypeFromOpdef(ops::gCustomExt);
   op_run_info->stub_output = node.second;
   op_run_info->source_type = converter.source_type();
   op_run_info->op_grad_info->operator_type = op_type;

@@ -38,16 +38,6 @@ inline bool NeedAutoGrad() {
   MS_LOG(DEBUG) << "require grad " << OpGlobalStatus::Get().RequireGrad();
   return OpGlobalStatus::Get().RequireGrad();
 }
-
-inline OperatorType GetOpTypeFromOpdef(const ops::OpDef &op_def) {
-  if (op_def.is_view_) {
-    return OperatorType::kViewOp;
-  }
-  if (op_def.returns_[kIndex0].inplace_input_index_ == 0) {
-    return OperatorType::kInplaceOp;
-  }
-  return OperatorType::kDefault;
-}
 }
 
 ${op_call_with_grad}

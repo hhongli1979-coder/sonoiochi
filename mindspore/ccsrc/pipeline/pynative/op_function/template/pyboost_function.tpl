@@ -10,10 +10,8 @@ py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list 
     static auto top_type = PredictOutType(op_run_info);
     auto node = stub::MakeTopNode(top_type);
     GilReleaseWithCheck release_gil;
-    static auto op_type = PyNativeAlgo::Common::GetOpTypeFromOpdef(ops::${op_def_name});
     op_run_info->stub_output = node.second;
     op_run_info->source_type = converter.source_type();
-    op_run_info->op_grad_info->operator_type = op_type;
     DispatchOp(
       std::make_shared<FrontendTask>(
         [${op_args}, prim](const FrontendOpRunInfoPtr &op_run_info) {

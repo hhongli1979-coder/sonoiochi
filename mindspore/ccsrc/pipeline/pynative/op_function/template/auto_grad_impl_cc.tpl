@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "op_def/auto_generate/gen_ops_def.h"
 #include "mindspore/ops/kernel/functions/auto_grad_reg.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "mindspore/ops/kernel/common/pyboost/op_runner.h"

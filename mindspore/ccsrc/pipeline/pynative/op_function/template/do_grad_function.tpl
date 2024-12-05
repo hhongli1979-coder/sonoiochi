@@ -1,6 +1,6 @@
 void DoGrad${class_name}(${grad_args_with_type}) {
   MS_LOG(DEBUG) << "In DoGrad${class_name}";
-  static auto op_type = kernel::pyboost::GetOpTypeFromOpdef(ops::g${class_name})
+  static auto op_type = kernel::pyboost::GetOpTypeFromOpdef(ops::g${class_name});
   auto grad_info = std::make_shared<OpGradInfo>();
   grad_info->op_prim = prim::kPrim${class_name};
   grad_info->input_value = {${grad_input_args}};

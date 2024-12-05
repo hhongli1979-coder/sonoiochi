@@ -15,6 +15,7 @@
  */
 
 #include "mindspore/ops/kernel/functions/base.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace kernel {

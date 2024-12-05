@@ -129,7 +129,7 @@ class FunctionsGenerator(BaseGenerator):
         input_args_with_type = self._get_input_args(op_proto, True)
         return_type_str = _get_return_type_str(op_proto)
         op_def_name_str = "g" + op_proto.op_class.name
-        has_derivative = op_proto.has_derivative
+        has_derivative = "true" if op_proto.has_derivative else "false"
         return self.FUNCTION_BODY_TEMPLATE.replace(op_name=op_proto.op_name,
                                                    class_name=op_proto.op_class.name,
                                                    op_def_name=op_def_name_str,
