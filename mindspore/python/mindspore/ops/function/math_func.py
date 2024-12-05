@@ -40,6 +40,7 @@ from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations.math_ops import LuUnpack
 from mindspore.ops.auto_generate.pyboost_inner_prim import roll_impl, cross_impl
 from mindspore.ops.operations.math_ops import Ormqr
+from mindspore.ops.auto_generate import addcdiv_ext_op
 from mindspore.ops.operations.math_ops import DivMod
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3, Transpose
 from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh, cummax, real, conj, add, sub, cos,
@@ -52,7 +53,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          acosh_ext, asin_ext, asinh_ext, atan_ext, tan, median_ext_op, median_dim_op,
                                          xlogy_op, xlogy_scalar_other_op, xlogy_scalar_self_op, trunc, histc_ext,
                                          bincount_ext, rotated_iou_op, cat, narrow, var_op, pow, pow_scalar_tensor_op,
-                                         frac_ext, pow_tensor_scalar_op, not_equal_op, isinf)
+                                         frac_ext, pow_tensor_scalar_op, not_equal_op, isinf, addmv_op)
 
 
 from mindspore.ops.auto_generate.gen_ops_def import add_ext, sub_ext, bmm_ext
@@ -338,6 +339,46 @@ def addcdiv(input, tensor1, tensor2, value=1):
     """
     return addcdiv_(input, tensor1, tensor2, Tensor(value))
 
+def addcdiv_ext(input, tensor1, tensor2, value=1):
+    r"""
+    Performs the element-wise division of tensor tensor1 by tensor tensor2,
+    multiply the result by the scalar value and add it to input data.
+    .. math::
+        y[i] = input[i] + value * (tensor1[i] / tensor2[i])
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): The tensor to be added.
+        tensor1 (Tensor): The numerator tensor.
+        tensor2 (Tensor): The denominator tensor.
+        value (Number, optional): The multiplier for tensor1/tensor2. Default: ``1`` .
+
+    Returns:
+        Tensor, has the same shape and dtype as tensor1/tensor2.
+
+    Raises:
+    TypeError: If dtype of `tensor1`, `tensor2`, `input` is not tensor.
+    ValueError: If `tensor1` could not be broadcast to a tensor with shape of `tensor2`.
+    ValueError: If `value` could not be broadcast to tensors with shapes of `tensor1/tensor2`.
+    ValueError: If `input` could not be broadcast to tensors with shapes of `value*(tensor1/tensor2)`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input_data = Tensor(np.array([1, 1, 1, 1]), mindspore.float32)
+        >>> x1 = Tensor(np.array([1, 2, 3, 4]), mindspore.float32)
+        >>> x2 = Tensor(np.array([4, 3, 2, 1]), mindspore.float32)
+        >>> y = ops.addcdiv(input_data, x1, x2, value=1)
+        >>> print(y)
+        [1.25      1.6666667 2.5       5.       ]
+    """
+    return addcdiv_ext_op(input, tensor1, tensor2, Tensor(value))
 
 def addcmul(input, tensor1, tensor2, value=1):
     r"""
@@ -4300,6 +4341,8 @@ def logspace(start, end, steps, base=10, *, dtype=mstype.float32):
         end (Union[float, Tensor]): End value of interval.
         steps (int): The steps must be a non-negative integer.
         base (int, optional): The base must be a non-negative integer. Default: ``10`` .
+
+    Keyword Args:
         dtype (mindspore.dtype, optional): The dtype of output. Default: ``mstype.float32`` .
 
     Returns:
@@ -5266,6 +5309,53 @@ def addmv(input, mat, vec, *, beta=1, alpha=1):
         beta = ops.scalar_cast(beta, mstype.int64)
     out = beta * input + alpha * mv(mat, vec)
     return out
+
+
+def addmv_ext(input, mat, vec, *, beta=1, alpha=1):
+    """
+    Performs a matrix-vector product of `mat` and `vec`, and add the input vector `input` to the final result.
+
+    If `mat` is a tensor of size :math:`(N, M)` , `vec` is a 1-D tensor of size :math:`M` , then `input` must be
+    broadcastable with a 1-D tensor of size :math:`N` . In this case, `output` is a 1-D Tensor of size :math:`N` .
+
+    .. math::
+        output = \beta input + \alpha (mat @ vec)
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): Vector to be added.
+        mat (Tensor): The first tensor needs to be multiplied.
+        vec (Tensor): The second tensor needs to be multiplied.
+
+    Keyword Args:
+        beta (Union[float, int], optional): Coefficient of `input`, Default: ``1``.
+        alpha (Union[float, int], optional): Coefficient of :math:`mat @ vec` , Default: ``1``.
+
+    Returns:
+        Tensor, with a shape of :math:`(N,)` , and its dtype is the same as `input`.
+
+    Raises:
+        TypeError: If dtype of `input`, `mat`, `vec` is not tensor.
+        TypeError: If dtype of `mat`, `vec` are not the same.
+        ValueError: If `mat` is not a 2-D tensor.
+        ValueError: If `vec` is not a 1-D tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, mint
+        >>> input = Tensor(np.array([2., 3.]).astype(np.float32))
+        >>> mat = Tensor(np.array([[2., 5., 3.], [4., 2., 2.]]).astype(np.float32))
+        >>> vec = Tensor(np.array([3., 2., 4.]).astype(np.float32))
+        >>> output = mint.addmv(input, mat, vec)
+        >>> print(output)
+        [30. 27.]
+    """
+    return addmv_op(input, mat, vec, beta, alpha)
 
 
 def adjoint(x):
@@ -12251,6 +12341,8 @@ def vecdot(x, y, *, axis=-1):
         y (Tensor): Second batch of vectors. The shape of Tensor is :math:`(*,N)`
             where :math:`*` means, any number of additional dimensions. Supporting broadcasting.
             The dtype of Tensor should be one of the following types: float, double, int, complex64 and complex128.
+
+    Keyword Args:
         axis (int): Dimension across which to calculate the dot product. Default: ``-1`` .
 
     Returns:

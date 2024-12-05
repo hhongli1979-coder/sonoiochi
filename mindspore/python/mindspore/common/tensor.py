@@ -31,7 +31,6 @@ from mindspore.common.hook_handle import _TensorHookHandle
 
 from mindspore.common._utils import get_slice_num
 from mindspore.common._register_for_tensor import tensor_operator_registry
-from mindspore.common._tensor_overload import (item_mint)
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore import _checkparam as validator
 from mindspore._checkparam import check_is_number, is_stub_tensor, check_hook_fn
@@ -496,6 +495,18 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             self.__dict__.update(state)
         Tensor_.__setstate__(self, value)
 
+    def __array__(self, dtype=None):
+        """support create numpy array from tensor."""
+        if dtype is None:
+            return self.asnumpy()
+        return self.asnumpy().astype(dtype, copy=False)
+
+    def __contains__(self, element):
+        """support 'in' operator."""
+        if isinstance(element, (Tensor, numbers.Number)):
+            return (element == self).any().item()
+        return False
+
     def _getitem_origin(self, index):
         """__getitem__ origin process, called by TensorPy::TensorGetItem"""
         out = tensor_operator_registry.get('_tensor_getitem_origin')(self, index)
@@ -529,6 +540,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def shape(self):
         """
         For details, please refer to :func:`mindspore.ops.shape`.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> print(x.shape)
+            (2, 2)
         """
         return self._shape
 
@@ -541,7 +559,16 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     @property
     def dtype(self):
-        """Return the dtype of the tensor (:class:`mindspore.dtype`)."""
+        """
+        Return the dtype of the tensor (:class:`mindspore.dtype`).
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([1, 2], dtype=np.float32))
+            >>> print(x.dtype)
+            Float32
+        """
         return self._dtype
 
     @property
@@ -937,41 +964,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('bincount')(self, weights, minlength)
 
-
-    @item_mint
-    def item(self, index=None):
-        """
-        Get the item at the specified index of the tensor.
-
-        Args:
-            index (Union[None, int, tuple(int)]): The index in Tensor. Default: ``None``.
-
-        Returns:
-            A scalar, type is defined by the dtype of the Tensor.
-
-        Raises:
-            ValueError: If the length of the `index` is not equal to self.ndim.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> import mindspore as ms
-            >>> from mindspore import Tensor
-            >>> x = Tensor([[1, 2, 3], [4, 5, 6]], ms.float32)
-            >>> print(x.item((0, 1)))
-            2.0
-            >>> x = Tensor(1.2, ms.float32)
-            >>> print(x.item())
-            1.2
-        """
-
-        if index is not None:
-            output = self.asnumpy().item(index)
-        else:
-            output = self.asnumpy().item()
-        return output
-
     def itemset(self, *args):
         r"""
         Insert scalar into a tensor (scalar is cast to tensor's dtype, if possible).
@@ -1329,6 +1321,14 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ret = tensor_operator_registry.get("add_")(self, other, alpha)
         return ret
 
+    def sub_(self, other, *, alpha=1):
+        """
+        For details, please refer to :func:`mindspore.mint.sub`.
+        """
+        if isinstance(other, Tensor):
+            return tensor_operator_registry.get("sub_tensor_")(self, other, alpha)
+        return tensor_operator_registry.get("sub_scalar_")(self, other, alpha)
+
     def subtract(self, other, *, alpha=1):
         r"""
         For details, please refer to :func:`mindspore.ops.subtract`.
@@ -1379,13 +1379,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('adjoint')(self)
 
-
     def angle(self):
         r"""
         For details, please refer to :func:`mindspore.ops.angle`.
         """
         return tensor_operator_registry.get('angle')(self)
-
 
     def baddbmm(self, batch1, batch2, beta=1, alpha=1):
         r"""
@@ -1726,7 +1724,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('isclose')(self, x2, rtol, atol, equal_nan)
 
-
     def isposinf(self):
         r"""
         For details, please refer to :func:`mindspore.ops.isposinf`.
@@ -1940,7 +1937,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.positive`.
         """
         return tensor_operator_registry.get("positive")(self)
-
 
     def float_power(self, other):
         r"""
@@ -3161,6 +3157,45 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('bernoulli')(self, p, seed)
 
+    def random_(self, from_=0, to=None, *, generator=None):
+        r"""
+        Fill the tensor with numbers sampled from a discrete uniform distribution over an
+        interval :math:`[from_, to-1]`.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        Args:
+            from_ (int, optional): the lower bound of the generated random number. It can be a scalar value
+                or a tensor of any dimension with only a single element. Default: 0.
+            to (int, optional): the upper bound of the generated random number. By default it's the upper limit of
+                the input data type. It can be a scalar value or a tensor of any dimension with only a single element.
+                Default: ``None``.
+
+        Keyword Args:
+            generator (:class:`mindspore.Generator`, optional): a pseudorandom number generator.
+                Default: ``None``, uses the default pseudorandom number generator.
+
+        Returns:
+            The input tensor.
+
+        Raises:
+            TypeError: If `from_` or `to` is not integer.
+            RuntimeError: If `from_` >= `to`.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> a = Tensor([[2, 3, 4], [1, 2, 3]])
+            >>> from_ = 0
+            >>> to = 5
+            >>> print(a.random_(low, high).shape)
+            (2, 3)
+        """
+        return tensor_operator_registry.get('random_')(self, from_=from_, to=to, generator=generator)
+
     def random_categorical(self, num_sample, seed=0, dtype=mstype.int64):
         r"""
         For details, please refer to :func:`mindspore.ops.random_categorical`.
@@ -3888,6 +3923,15 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         r"""
         Accessing this property is equivalent to Calling self.adjoint().
         For details, please refer to :func:`mindspore.ops.adjoint`.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[0. + 0.j, 1. + 1.j], [2. + 2.j, 3. + 3.j]]))
+            >>> output = x.mH
+            >>> print(output)
+            [[0.-0.j 2.-2.j]
+             [1.-1.j 3.-3.j]]
         """
         return self.adjoint()
 
@@ -3897,6 +3941,14 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Returns the Tensor that exchanges the last two dimensions.
         Accessing the attribute, x.mT, is equal to calling the method, x.swapaxes(-2, -1).
         For details, please refer to :func:`mindspore.Tensor.swapaxes`.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.ones((2, 3, 4)))
+            >>> output = x.mT
+            >>> print(output.shape)
+            (2, 4, 3)
         """
         return self.swapaxes(-2, -1)
 
@@ -3905,7 +3957,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.mvlgamma`.
         """
         return tensor_operator_registry.get('mvlgamma')(self, p)
-
 
     def inner(self, other):
         r"""
@@ -4190,7 +4241,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         _index_put = tensor_operator_registry.get('index_put')(0 if accumulate is False else 1)
         return _index_put(self, values, indices)
 
-
     def index_put_(self, indices, values, accumulate=False):
         r"""
         Returns a Tensor. According to the index number of `indices` ,
@@ -4242,7 +4292,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         index_put_ = tensor_operator_registry.get('index_put_')
         return index_put_(self, indices, values, accumulate)
 
-
     def move_to(self, to, blocking=True):
         r"""
         Copy Tensor to target device synchronously or asynchronously, default synchronously. only support PyNative mode.
@@ -4292,6 +4341,46 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> x._offload()
         """
         return Tensor_._offload(self)
+
+
+    def normal_(self, mean=0, std=1, *, generator=None):
+        r"""
+        Update the `self` tensor in place by generating random numbers sampled from the normal
+        distribution which constructed by the parameters `mean` and `std`.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        Args:
+            mean (number, optional): the mean of normal distribution. With float data type.
+                Default: ``0``.
+            std (number, optional): the std of normal distribution. With float data type.
+                Default: ``1``.
+
+        Keyword Args:
+            generator (:class:`mindspore.Generator`, optional): a pseudorandom number generator.
+                Default: ``None``, uses the default pseudorandom number generator.
+
+        Returns:
+            A tensor that is filled with random numbers that follow a normal distribution and
+            that has the same type and shape as the `self` tensor.
+
+        Raises:
+            TypeError: If the dtype of `mean` or `std` is not one of: bool, int, float, complex.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> x = mindspore.Tensor(np.array([[1, 2], [3, 4]]), dtype=mindspore.float32)
+            >>> output = x.normal_()
+            >>> print(output)
+            [[0.2788825 1.3305743]
+             [1.244194 1.16303174]]
+        """
+        return tensor_operator_registry.get('normal_')(self, mean=mean, std=std, generator=generator)
 
 
 def _vm_compare(*args):
