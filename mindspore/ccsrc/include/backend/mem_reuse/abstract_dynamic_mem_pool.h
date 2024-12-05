@@ -82,7 +82,7 @@ class BACKEND_EXPORT LockGuard {
 struct MemBlock;
 
 using MemBufStatus = DynamicMemBufStatus;
-struct MemBuf : EventBase {
+struct BACKEND_EXPORT MemBuf : EventBase {
   explicit MemBuf(size_t size, void *addr, uint32_t stream_id, MemBlock *mem_block, MemBufStatus status);
 
   MemBuf() = delete;
@@ -422,6 +422,10 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
     return addr_mem_buf_allocators_;
   }
 
+  std::unordered_map<std::pair<uint32_t, uint32_t>, std::set<MemBuf *>, pair_hash> &stream_pair_mem_bufs() {
+    return stream_pair_mem_bufs_;
+  }
+
   const std::pair<size_t, size_t> FreeIdleMemsByEagerFree() override;
 
   MemStat &mem_stat() { return mem_stat_; }
@@ -462,18 +466,6 @@ struct BACKEND_EXPORT MemoryTimeEvent {
   // Size of memory allocation.
   size_t size_{0};
 
-  // Whether allocation from persistent memory.
-  uint8_t from_persistent_{false};
-
-  // Whether allocated memory is persistent.
-  uint8_t is_persistent_{false};
-
-  // Stream id of address.
-  uint32_t stream_id_{0};
-
-  // pynative or graph or ge.
-  uint8_t run_mode_{0};
-
   // Used size of memory pool.
   size_t used_size_{0};
 
@@ -489,11 +481,23 @@ struct BACKEND_EXPORT MemoryTimeEvent {
   // Eager free memory size.
   size_t eager_free_size_{0};
 
-  // Owner of this address.
-  std::string owner_;
+  // Whether allocation from persistent memory.
+  uint8_t from_persistent_{false};
+
+  // Whether allocated memory is persistent.
+  uint8_t is_persistent_{false};
+
+  // pynative or graph or ge.
+  uint8_t run_mode_{0};
 
   // Data type of this address.
   uint8_t alloc_type_;
+
+  // Stream id of address.
+  uint32_t stream_id_{0};
+
+  // Owner of this address.
+  std::string owner_;
 
   std::string ToJson() {
     JsonBuilder builder;
