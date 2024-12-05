@@ -275,11 +275,7 @@ class BACKEND_EXPORT DynamicMemAllocatorDebugInfo {
   DynamicMemAllocatorDebugInfo(const DynamicMemAllocatorDebugInfo &) = delete;
   DynamicMemAllocatorDebugInfo &operator=(const DynamicMemAllocatorDebugInfo &) = delete;
 
-#if !defined(_WIN32) && !defined(_WIN64)
-  static thread_local AllocatorDebugInfo debug_info_;
-#else
   static AllocatorDebugInfo debug_info_;
-#endif
 };
 
 using TaskIdOnStreamEvent = std::pair<int64_t, DeviceEventPtr>;
