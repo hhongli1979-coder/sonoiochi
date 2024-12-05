@@ -55,8 +55,6 @@ class MindCompiler {
   MindCompiler() = default;
 };
 
-GuardItemPtr AdjustGuardItemPass(GuardItemPtr item, const std::string &phase);
-
 }  // namespace pijit
 }  // namespace mindspore
 

@@ -550,13 +550,7 @@ static void CollectTraceBack(JitCompileResults *c, PyCodeObject *code, bool is_g
 }
 
 static void OptimizeGuard(JitCompileResults *c) {
-  c->code()->GetGuard()->Optimize(*(c->conf()), {[c](GuardItemPtr item) -> GuardItemPtr {
-    if (c->code()->GetNativeFunc() != nullptr) {
-      return AdjustGuardItemPass(item, c->code()->GetPhase());
-    } else {
-      return item;
-    }
-  }});
+  c->code()->GetGuard()->Optimize(*(c->conf()), {});
 }
 
 std::string GetFuncGraphPhase(const PyFrameWrapper &frame, const OptCodePtr &oc) {

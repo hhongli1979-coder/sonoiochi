@@ -35,13 +35,19 @@ def test_guard_for_const_value():
     def func(x, y):
         return x[0] + y
     a = (Tensor([1,2]),1)
+    a = mutable(a)
+    a.const_arg = True
     b = Tensor([1,2])
     c = func(a, b)
     match_array(c, Tensor([2,4]))
     a = (Tensor([1,4]),1)
+    a = mutable(a)
+    a.const_arg = True
     c = func(a, b)
     match_array(c, Tensor([2,6]))
     a = (Tensor([2,1]),1)
+    a = mutable(a)
+    a.const_arg = True
     c = func(a, b)
     match_array(c, Tensor([3,3]))
     a = (Tensor([2,2]),1)

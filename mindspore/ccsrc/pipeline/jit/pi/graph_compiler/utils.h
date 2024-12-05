@@ -68,10 +68,6 @@ class GraphUtils {
 
   static AnfNodePtr ConvertPythonObjectToAnfNode(const py::object &object);
 
-  static void StoreParamInfo(AnfNodePtr param, int index);
-
-  static void LoadParamInfo(AnfNodePtr param, int *index, bool *broaden);
-
  private:
   // object has the attr and the value of attr is true
   static bool IsAttrEnabled(const py::object &obj, const std::string &attr) {
