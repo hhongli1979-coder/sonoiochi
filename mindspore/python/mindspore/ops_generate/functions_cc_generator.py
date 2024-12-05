@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """
-This module provides classes for generating C++ header and implementation files for backend functions based on operator prototypes.
+This module provides classes for generating C++ header and implementation files for functions based on op_protos.
 """
 
 import os
