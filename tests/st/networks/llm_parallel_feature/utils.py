@@ -283,6 +283,15 @@ def log_path_preprocess(log_file_name, rank_list, testcase_name):
     return log_path_list
 
 
+def graph_path_preprocess(graph_path, rank_list):
+    # return the graph path list, combining with rank list
+    graph_path_list = []
+    split_rank_list = rank_list.split(",")
+    for rank in split_rank_list:
+        graph_path_list.append(f"./{graph_path}/rank_{rank}/")
+    return graph_path_list
+
+
 def clear_directory(directory_path):
     """Delete all contents inside the specified directory."""
     for filename in os.listdir(directory_path):
