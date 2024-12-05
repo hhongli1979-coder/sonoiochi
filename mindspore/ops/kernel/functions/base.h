@@ -28,4 +28,4 @@ enum class OperatorType {
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
-#endif //MINDSPORE_MINDSPORE_OPS_KERNEL_FUNCTIONS_BASE_H_
+#endif  // MINDSPORE_MINDSPORE_OPS_KERNEL_FUNCTIONS_BASE_H_
