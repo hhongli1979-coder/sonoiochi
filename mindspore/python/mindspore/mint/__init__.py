@@ -257,7 +257,7 @@ from mindspore.ops.function.math_func import diff_ext as diff
 # 102
 
 # 103
-
+from mindspore.ops.auto_generate import addcdiv_ext as addcdiv
 # 104
 
 # 105
@@ -498,7 +498,6 @@ def add(input, other, *, alpha=1):
         Float32
     """
     return ops.auto_generate.add_ext(input, other, alpha)
-
 
 def any(input, dim=None, keepdim=False):
     r"""
@@ -2186,7 +2185,7 @@ __all__ = [
     # 102
 
     # 103
-
+    'addcdiv'
     # 104
 
     # 105
