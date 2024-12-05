@@ -21,7 +21,6 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
-#include "include/backend/mem_reuse/mem_tracker.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_pool.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
@@ -215,11 +214,6 @@ void AscendProfiler::Start() {
   MemoryProfiling::GetInstance().StartMemoryProfiling();
   if (enable_prof_mem_) {
     MS_LOG(INFO) << "Start profiling memory.";
-    auto &mem_tracker = device::tracker::MemTrackerManager::GetInstance();
-    mem_tracker.UpdateProfilingPos();
-    // Note: enable prof mem need to be removed.
-    auto &&ms_context = MsContext::GetInstance();
-    ms_context->set_param<bool>(MS_CTX_ENABLE_PROF_MEM, true);
     // Set enhanced memory pool and start time event.
     device::ascend::AscendMemoryPool::SetEnhancedMemoryPool(true);
     device::ascend::AscendMemoryPool::GetInstance().SetEnableTimeEvent(true);
@@ -263,14 +257,7 @@ void AscendProfiler::Stop() {
   MemoryProfiling::GetInstance().StopMemoryProfiling();
 
   if (enable_prof_mem_) {
-    std::string csvPrefix = "operator_memory";
-    device::tracker::MemTrackerManager::GetInstance().DumpProfilingMemInfo(profile_data_path_, csvPrefix);
-    device::tracker::MemTrackerManager::GetInstance().Dump();
-
     MS_LOG(INFO) << "End profiling memory.";
-    // Note: enable prof mem need to be removed.
-    auto &&ms_context = MsContext::GetInstance();
-    ms_context->set_param<bool>(MS_CTX_ENABLE_PROF_MEM, false);
     // Disable time event and set back memory pool.
     device::ascend::AscendMemoryPool::GetInstance().SetEnableTimeEvent(false);
     device::ascend::AscendMemoryPool::SetEnhancedMemoryPool(false);

@@ -305,6 +305,9 @@ class BACKEND_EXPORT AscendMemoryPool {
   AscendMemoryPool() {}
 
   static bool UseOldMemoryPool() {
+    if (common::IsDisableAllocConfig(common::kAllocMemoryPool)) {
+      return false;
+    }
     return IsDisableGeKernel() || common::IsEnableAllocConfig(common::kAllocMemoryPool);
   }
 
