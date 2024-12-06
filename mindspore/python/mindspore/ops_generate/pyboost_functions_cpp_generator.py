@@ -149,29 +149,6 @@ class PyboostFunctionsGenerator(BaseGenerator):
         return list(args_with_type)
 
 
-    def _get_forward_return_types_str(self, op_proto):
-        returns_type = []
-        type_convert_to_base = {
-            'std::vector<tensor::TensorPtr>': 'std::vector<tensor::BaseTensorPtr>',
-            'tensor::TensorPtr': 'tensor::BaseTensorPtr'
-        }
-        for return_obj in op_proto.op_returns:
-            temp_return = get_return_type(return_obj.arg_dtype)
-            if temp_return in type_convert_to_base:
-                returns_type.append(type_convert_to_base[temp_return])
-            else:
-                raise Exception("Not return found")
-        if len(returns_type) == 1:
-            cpp_func_return = returns_type[0]
-        elif len(returns_type) > 1:
-            cpp_func_return = "std::tuple<"
-            cpp_func_return += ','.join(s for s in returns_type)
-            cpp_func_return += ">"
-        else:
-            raise Exception("Not return found")
-        return cpp_func_return
-
-
     def _get_function_class_register(self, op_protos) -> str:
         """
         Generates a function class registration string for tensor functions.
@@ -185,7 +162,7 @@ class PyboostFunctionsGenerator(BaseGenerator):
         """
         function_class_register = ''
         for op_proto in op_protos:
-            if op_proto.op_dispatch is None or not op_proto.op_dispatch:
+            if op_proto.op_dispatch is None or not op_proto.op_dispatch.enable:
                 continue
             class_name, op_name = op_proto.op_class.name, op_proto.op_name
             function_class_register += self.TENSOR_FUNC_CLASS_REG.replace(class_name=class_name,
