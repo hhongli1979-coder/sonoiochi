@@ -745,8 +745,9 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &output, const py::tuple
       if (!param->has_default()) {
         MS_LOG(EXCEPTION) << "Can not determine value of Parameter " << index << " (" << param->name() << ")";
       }
-      auto tensor = param->default_param();
-      *ret_val = py::cast(tensor);
+      tensor::TensorPtr tensor = std::dynamic_pointer_cast<tensor::Tensor>(param->default_param());
+      tensor::TensorPyPtr tensorpy = std::make_shared<tensor::TensorPython>(tensor);
+      *ret_val = py::cast(tensorpy);
     }
     *ret_val = SetAdaptedAttrToTensor(*ret_val, output->abstract());
     auto abs = output->abstract();
@@ -882,7 +883,7 @@ tensor::TensorPtr ConvertStubTensor(const py::handle &obj) {
   auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
   auto stub = py_stub.cast<stub::StubNodePtr>();
   if (stub == nullptr) {
-     tensor::TensorPtr tensor = tensor::ConvertPyObject2Tensor(py::getattr(obj, stub::PY_ATTR_TENSOR));
+    tensor::TensorPtr tensor = tensor::ConvertPyObject2Tensor(py::getattr(obj, stub::PY_ATTR_TENSOR));
     MS_EXCEPTION_IF_NULL(tensor);
     if (is_jit && tensor->device_address() != nullptr) {
       tensor->data_sync();
