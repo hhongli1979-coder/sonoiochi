@@ -49,6 +49,10 @@ def memory_stats(device_target=None):
         {<capsule object NULL at 0x7f7e8c27b030>: {'block_stream_id': 0, 'block_memory_size': 1073741824}}},
         'persistent_mem_pool_stats': {'block_unit_size': 1073741824, 'block_counts': 0, 'blocks_info': {}}}
     """
+    logger.warning(
+        "WARN_DEPRECATED: The usage of mindspore.hal.memory_stats() is deprecated."
+        " Please use mindspore.runtime.memory_stats()"
+    )
     if not is_initialized(device_target):
         logger.warning(f"Backend {device_target} is not initialized yet. Return empty dict.")
         return {}
@@ -81,6 +85,10 @@ def memory_reserved(device_target=None):
         >>> print(ms.hal.memory_reserved())
         1073741824
     """
+    logger.warning(
+        "WARN_DEPRECATED: The usage of mindspore.hal.memory_reserved() is deprecated."
+        " Please use mindspore.runtime.memory_reserved()"
+    )
     return _memory_stats(device_target).get("total_reserved_memory", 0)
 
 
@@ -110,6 +118,10 @@ def max_memory_reserved(device_target=None):
         >>> print(ms.hal.max_memory_reserved())
         1073741824
     """
+    logger.warning(
+        "WARN_DEPRECATED: The usage of mindspore.hal.max_memory_reserved() is deprecated."
+        " Please use mindspore.runtime.max_memory_reserved()"
+    )
     return _memory_stats(device_target).get("max_reserved_memory", 0)
 
 
@@ -155,6 +167,10 @@ def reset_peak_memory_stats(device_target=None):
         >>> print(ms.hal.max_memory_allocated())
         0
     """
+    logger.warning(
+        "WARN_DEPRECATED: The usage of mindspore.hal.reset_peak_memory_stats() is deprecated."
+        " Please use mindspore.runtime.reset_peak_memory_stats()"
+    )
     _reset_max_mem_reserved(device_target)
     _reset_max_mem_allocated(device_target)
 
@@ -174,6 +190,10 @@ def memory_summary(device_target=None):
     Returns:
         str, readable memory pool status information in tabular form.
     """
+    logger.warning(
+        "WARN_DEPRECATED: The usage of mindspore.hal.memory_summary() is deprecated."
+        " Please use mindspore.runtime.memory_summary()"
+    )
     stats = _memory_stats(device_target)
 
     def _format_size(sz, pref_sz):
@@ -238,6 +258,10 @@ def memory_allocated(device_target=None):
         >>> print(ms.hal.memory_allocated())
         1024
     """
+    logger.warning(
+        "WARN_DEPRECATED: The usage of mindspore.hal.memory_allocated() is deprecated."
+        " Please use mindspore.runtime.memory_allocated()"
+    )
     return _memory_stats(device_target).get("total_allocatd_memory", 0)
 
 
@@ -267,6 +291,10 @@ def max_memory_allocated(device_target=None):
         >>> print(ms.hal.max_memory_allocated())
         1536
     """
+    logger.warning(
+        "WARN_DEPRECATED: The usage of mindspore.hal.max_memory_allocated() is deprecated."
+        " Please use mindspore.runtime.max_memory_allocated()"
+    )
     return _memory_stats(device_target).get("max_allocated_memory", 0)
 
 
@@ -295,6 +323,10 @@ def reset_max_memory_reserved(device_target=None):
         >>> print(ms.hal.max_memory_reserved())
         0
     """
+    logger.warning(
+        "WARN_DEPRECATED: The usage of mindspore.hal.reset_max_memory_reserved() is deprecated."
+        " Please use mindspore.runtime.reset_max_memory_reserved()"
+    )
     _reset_max_mem_reserved(device_target)
 
 
@@ -323,4 +355,8 @@ def reset_max_memory_allocated(device_target=None):
         >>> print(ms.hal.max_memory_allocated())
         0
     """
+    logger.warning(
+        "WARN_DEPRECATED: The usage of mindspore.hal.reset_max_memory_allocated() is deprecated."
+        " Please use mindspore.runtime.reset_max_memory_allocated()"
+    )
     _reset_max_mem_allocated(device_target)
