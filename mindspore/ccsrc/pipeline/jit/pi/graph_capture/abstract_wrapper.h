@@ -28,6 +28,8 @@
 namespace py = pybind11;
 
 namespace mindspore {
+constexpr auto kPijitNamedtupleType = "pijit_namedtuple_type";
+
 class AbstractWrapper;
 using AbstractWrapperPtr = std::shared_ptr<AbstractWrapper>;
 using AbstractWrapperPtrList = std::vector<AbstractWrapperPtr>;
@@ -38,6 +40,10 @@ class AbstractWrapper {
   std::string ToString() const;
   AbstractBasePtr abstract() const { return abstract_; }
   bool IsConstant() const;
+  size_t size() const;
+  bool IsDict() const;
+
+  std::vector<py::object> GetDictKeysObject() const;
 
   static py::object ConvertToPyObject(const AbstractWrapperPtr &wrapper);
   static py::object ConvertToPyObject(const AbstractBasePtr &abstract);
