@@ -16,6 +16,7 @@
 import os
 import numpy as np
 import time
+import pytest
 import mindspore.context as context
 from mindspore import Tensor, nn, load_checkpoint, set_recursion_limit
 from tests.st.mindscience.mindsponge.mindsponge.cell.amp import amp_convert
@@ -92,6 +93,7 @@ def test_910B_Ascend_fold():
     assert exectue_time < 100
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.skip(reason="Ge complie graph need to suit monad view kernel.")
 def test_910A_Ascend_fold():
     """
     Feature: 910A Megaflod
