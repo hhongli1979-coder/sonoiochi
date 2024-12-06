@@ -15,9 +15,10 @@
 
 """ define marks """
 import pytest
+from tests.st.common.random_generator import get_numpy_global_seed, set_numpy_random_seed
 
 
-def arg_mark(plat_marks, level_mark, card_mark, essential_mark):
+def arg_mark(plat_marks, level_mark, card_mark, essential_mark, seed=get_numpy_global_seed()):
     optional_plat_marks = ['platform_ascend', 'platform_ascend910b', 'platform_gpu', 'cpu_linux', 'cpu_windows',
                            'cpu_macos']
     optional_level_marks = ['level0', 'level1', 'level2', 'level3', 'level4']
@@ -38,6 +39,7 @@ def arg_mark(plat_marks, level_mark, card_mark, essential_mark):
         func = getattr(pytest.mark, level_mark)(func)
         func = getattr(pytest.mark, card_mark)(func)
         func = getattr(pytest.mark, essential_mark)(func)
+        set_numpy_random_seed(seed)
         return func
 
     return decorator
