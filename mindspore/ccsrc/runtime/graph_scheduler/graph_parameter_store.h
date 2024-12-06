@@ -49,6 +49,7 @@ class BACKEND_EXPORT GraphParameterStore {
   void Resize(size_t front_parameter_size) {
     parameter_device_tensors_.resize(front_parameter_size);
     heter_device_tensors_.resize(front_parameter_size);
+    is_dynamic_.resize(front_parameter_size);
   }
 
   void ResizePosition(size_t outer_index, size_t tuple_unfold_length) {
@@ -57,6 +58,7 @@ class BACKEND_EXPORT GraphParameterStore {
     }
     parameter_device_tensors_[outer_index].resize(tuple_unfold_length);
     heter_device_tensors_[outer_index].resize(tuple_unfold_length);
+    is_dynamic_[outer_index].resize(tuple_unfold_length, false);
   }
 
   void CheckIndexValid(size_t outer_index, size_t inner_index) {
@@ -160,12 +162,44 @@ class BACKEND_EXPORT GraphParameterStore {
     return iter->second;
   }
 
+  void CorrectFrontNodeMap(const KernelWithIndex &node_with_index, const KernelWithIndex &real_node_with_index) {
+    MS_EXCEPTION_IF_NULL(node_with_index.first);
+    MS_EXCEPTION_IF_NULL(real_node_with_index.first);
+    const auto &iter = node_to_real_front_node_.find(node_with_index);
+    if (iter != node_to_real_front_node_.end()) {
+      MS_LOG(INFO) << "Node: " << node_with_index.first->DebugString() << ", index: " << node_with_index.second
+                   << ", is already map to real front node: " << real_node_with_index.first->DebugString()
+                   << ", index: " << real_node_with_index.second << " in graph parameter store.";
+      return;
+    }
+    node_to_real_front_node_.emplace(node_with_index, real_node_with_index);
+  }
+  KernelWithIndex GetRealFrontNode(const KernelWithIndex &node_with_index) {
+    MS_EXCEPTION_IF_NULL(node_with_index.first);
+    auto iter = node_to_real_front_node_.find(node_with_index);
+    if (iter == node_to_real_front_node_.end()) {
+      MS_LOG(EXCEPTION) << "Can not find real front node for node " << node_with_index.first->DebugString()
+                        << ", index: " << node_with_index.second << " in graph parameter store.";
+    }
+    return iter->second;
+  }
+
   bool IsFrontNodeInStore(AnfNode *node) {
     auto iter = front_node_to_index_.find(node);
     if (iter == front_node_to_index_.end()) {
       return false;
     }
     return true;
+  }
+
+  void SetIsPositionDynamic(size_t outer_index, size_t inner_index, bool is_dynamic) {
+    CheckIndexValid(outer_index, inner_index);
+    is_dynamic_[outer_index][inner_index] = is_dynamic;
+  }
+
+  bool IsPositionDynamic(size_t outer_index, size_t inner_index) {
+    CheckIndexValid(outer_index, inner_index);
+    return is_dynamic_[outer_index][inner_index];
   }
 
   void InsertNonWeightRefMaxInputs(size_t outer_index, size_t inner_index) {
@@ -205,6 +239,11 @@ class BACKEND_EXPORT GraphParameterStore {
     std::unique_lock<std::shared_mutex> lock(param_mutex_);
     parameter_device_tensors_.clear();
     heter_device_tensors_.clear();
+    release_data_info_.clear();
+    front_node_to_index_.clear();
+    node_to_real_front_node_.clear();
+    index_to_front_node_.clear();
+    ref_device_tensors_.clear();
     for (auto &buffer : buffers_) {
       buffer.clear();
     }
@@ -217,6 +256,9 @@ class BACKEND_EXPORT GraphParameterStore {
 
   void FillBuffer(size_t idx, const std::vector<TensorPtr> &tensors);
 
+  std::pair<TypePtr, KernelWithIndex> GetReleasePositionInfo(const std::pair<size_t, size_t> &position,
+                                                             DeviceTensorType type);
+
  private:
   // The input args refresh in every step.
   VectorRef *input_args_;
@@ -228,11 +270,17 @@ class BACKEND_EXPORT GraphParameterStore {
   std::vector<std::vector<std::pair<DeviceTensorPtr, size_t>>> heter_device_tensors_;
   // Record non-weight ref max input, so that do not tranverse the store when releasing data.
   std::set<std::pair<size_t, size_t>> non_weight_ref_max_inputs_;
+  std::map<DeviceTensorPosition, std::pair<TypePtr, KernelWithIndex>> release_data_info_;
 
   std::map<AnfNode *, size_t> front_node_to_index_;
+
+  // When front node to index failed, use the map to find real front node.
+  std::map<KernelWithIndex, KernelWithIndex> node_to_real_front_node_;
   std::map<size_t, AnfNode *> index_to_front_node_;
   // Store tensor from args.
   std::vector<std::vector<TensorPtr>> buffers_;
+  // Record the dynamic shape for each position.
+  std::vector<std::vector<bool>> is_dynamic_;
   // Record the ref map of device tensor in store.
   std::map<DeviceTensorPosition, std::set<DeviceTensor *>> ref_device_tensors_;
   // Read/Write lock for map.

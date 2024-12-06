@@ -161,14 +161,11 @@ void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::s
     valid_indexes = GetValidDumpIndex(node, output_size, false, device_context);
   }
   for (size_t j = 0; j < output_size; ++j) {
-    if (!AnfAlgo::OutputAddrExist(node, j) ||
-        (device_context != nullptr &&
+    if ((device_context != nullptr &&
          std::find(valid_indexes.begin(), valid_indexes.end(), j) == valid_indexes.end())) {
       continue;
     }
-    auto addr = AnfAlgo::GetOutputAddr(node, j);
     std::string node_name = GetKernelNodeName(node);
-    MS_EXCEPTION_IF_NULL(addr);
     auto type = common::AnfAlgo::GetOutputInferDataType(node, j);
     std::string op_type = common::AnfAlgo::GetCNodeName(node);
     std::string op_name = *kernel_name;
@@ -187,6 +184,11 @@ void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::s
       if (IsMindRTKernelByKernel()) {
         DumpMemFromTensorLoaderToFile(debugger, file_path, node_name, j);
       } else {
+        if (!AnfAlgo::OutputAddrExist(node, j, true)) {
+          continue;
+        }
+        auto addr = AnfAlgo::GetOutputAddr(node, j);
+        MS_EXCEPTION_IF_NULL(addr);
         ShapeVector int_shapes;
         GetDumpIntShape(node, j, NOT_NULL(&int_shapes), trans_flag);
         DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
@@ -368,9 +370,6 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
     auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, j);
     auto input = kernel_with_index.first;
     auto index = kernel_with_index.second;
-    if (!AnfAlgo::OutputAddrExist(input, index)) {
-      continue;
-    }
     std::string node_name = GetKernelNodeName(node);
     size_t slot = j;
     if (IsMindRTKernelByKernel()) {
@@ -390,13 +389,16 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
     }
     std::string file_path = dump_path + '/' + op_type + '.' + op_name + '.' + std::to_string(task_id) + '.' +
                             std::to_string(stream_id) + '.' + std::to_string(timestamp) + ".input." + std::to_string(j);
-    auto addr = AnfAlgo::GetOutputAddr(input, index);
-    MS_EXCEPTION_IF_NULL(addr);
     if (DumpJsonParser::GetInstance().IsTensorDump()) {
       if (IsMindRTKernelByKernel()) {
         DumpMemFromTensorLoaderToFile(debugger, file_path, node_name, slot);
       } else {
         ShapeVector int_shapes;
+        if (!AnfAlgo::OutputAddrExist(input, index)) {
+          continue;
+        }
+        auto addr = AnfAlgo::GetOutputAddr(input, index);
+        MS_EXCEPTION_IF_NULL(addr);
         GetDumpIntShape(input, index, NOT_NULL(&int_shapes), trans_flag);
         DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
       }
