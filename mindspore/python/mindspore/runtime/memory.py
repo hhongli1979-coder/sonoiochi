@@ -15,12 +15,15 @@
 
 """Memory interfaces."""
 
-from mindspore._c_expression import RuntimeConf
+from mindspore._c_expression import RuntimeConf, DeviceManagerConf, _memory_stats, \
+    _reset_max_mem_reserved, _reset_max_mem_allocated
 from mindspore import _checkparam as Validator
 from mindspore.device_manager import _check_runtime_conf_env_valid
 from mindspore._checkparam import args_type_check
+from mindspore import log as logger
 
 _MEMORY_PATTERN = r'[1-9][0-9]*(\.)?[0-9]*GB|0\.[0-9]*GB'
+
 
 @args_type_check(init_size=str, increase_size=str, max_size=str, optimize_level=str)
 def set_memory(init_size, increase_size, max_size, optimize_level):
@@ -62,6 +65,7 @@ def set_memory(init_size, increase_size, max_size, optimize_level):
 
     return RuntimeConf.get_instance().set_memory(init_value, increase_value, max_value, optimize_value)
 
+
 def _check_memory_conf_valid(memory_size):
     """
     Check whether the configuration memory value format is "xxGB" and can not be "0G".
@@ -73,3 +77,342 @@ def _check_memory_conf_valid(memory_size):
                          .format(memory_size))
     if memory_size == "0G" or memory_size == "0.0G":
         raise ValueError("The memory value should not be \"0GB\".")
+
+
+def memory_stats():
+    """
+    Returns status information queried from the memory pool.
+
+    Note:
+        - If `device_target` is not specified, get the device capability of the current backend set by context.
+        - For the `CPU` backend, a dictionary with empty data is always returned.
+
+    Args:
+        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            Default value: ``None``.
+
+    Returns:
+        dict, the queried memory information.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> a = Tensor(np.ones([1, 2]), ms.float32)
+        >>> b = Tensor(np.ones([1, 2]), ms.float32)
+        >>> c = ops.add(a, b).asnumpy()
+        >>> print(ms.runtime.memory_stats())
+        {'total_reserved_memory': 1073741824, 'total_allocated_memory': 1024, 'total_idle_memory': 1073740800,
+        'total_eager_free_memory': 0, 'max_reserved_memory': 1073741824, 'max_allocated_memory': 1536,
+        'common_mem_pool_stats': {'block_unit_size': 1073741824, 'block_counts': 1, 'blocks_info':
+        {<capsule object NULL at 0x7f7e8c27b030>: {'block_stream_id': 0, 'block_memory_size': 1073741824}}},
+        'persistent_mem_pool_stats': {'block_unit_size': 1073741824, 'block_counts': 0, 'blocks_info': {}}}
+    """
+    if not DeviceManagerConf.get_instance().is_device_enable():
+        raise RuntimeError(
+            "The device has not been initialized, please set 'mindspore.set_device' first."
+        )
+    device_target = DeviceManagerConf.get_instance().get_device_target()
+    return _memory_stats(device_target)
+
+
+def memory_reserved():
+    """
+    Returns the total amount of memory currently managed by the memory pool.
+
+    Note:
+        - If `device_target` is not specified, get the device capability of the current backend set by context.
+        - For the `CPU` backend, 0 is always returned.
+
+    Args:
+        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            Default value: ``None``.
+
+    Returns:
+        int, in Byte.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> a = Tensor(np.ones([1, 2]), ms.float32)
+        >>> b = Tensor(np.ones([1, 2]), ms.float32)
+        >>> c = ops.add(a, b).asnumpy()
+        >>> print(ms.runtime.memory_reserved())
+        1073741824
+    """
+    if not DeviceManagerConf.get_instance().is_device_enable():
+        raise RuntimeError(
+            "The device has not been initialized, please set 'mindspore.set_device' first."
+        )
+    device_target = DeviceManagerConf.get_instance().get_device_target()
+    return _memory_stats(device_target).get("total_reserved_memory", 0)
+
+
+def max_memory_reserved():
+    """
+    Returns the peak value of the total memory managed by the memory pool since the process was started.
+
+    Note:
+        - If `device_target` is not specified, get the device capability of the current backend set by context.
+        - For the `CPU` backend, 0 is always returned.
+
+    Args:
+        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            Default value: ``None``.
+
+    Returns:
+        int, in Byte.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> a = Tensor(np.ones([1, 2]), ms.float32)
+        >>> b = Tensor(np.ones([1, 2]), ms.float32)
+        >>> c = ops.add(a, b).asnumpy()
+        >>> print(ms.runtime.max_memory_reserved())
+        1073741824
+    """
+    if not DeviceManagerConf.get_instance().is_device_enable():
+        raise RuntimeError(
+            "The device has not been initialized, please set 'mindspore.set_device' first."
+        )
+    device_target = DeviceManagerConf.get_instance().get_device_target()
+    return _memory_stats(device_target).get("max_reserved_memory", 0)
+
+
+def empty_cache():
+    """
+    Release all memory fragments in the memory pool, so that memory arrangement
+    will be optimized.
+
+    Note:
+        Currently, the MindSpore memory pool does not have the function of releasing memory fragments.
+        This interface is reserved but implemented as an empty method and prompted in log mode.
+    """
+    logger.warning(f"The empty_cache operation is currently not supported.")
+
+
+def reset_peak_memory_stats():
+    """
+    Reset the "peak" stats tracked by memory manager.
+
+    Note:
+        If `device_target` is not specified, get the device capability of the current backend set by context.
+
+    Args:
+        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            Default value: ``None``.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> a = Tensor(np.ones([1, 2]), ms.float32)
+        >>> b = Tensor(np.ones([1, 2]), ms.float32)
+        >>> c = ops.add(a, b).asnumpy()
+        >>> print(ms.runtime.max_memory_reserved())
+        1073741824
+        >>> print(ms.runtime.max_memory_allocated())
+        1536
+        >>> ms.runtime.reset_peak_memory_stats()
+        >>> print(ms.runtime.max_memory_reserved())
+        0
+        >>> print(ms.runtime.max_memory_allocated())
+        0
+    """
+    if not DeviceManagerConf.get_instance().is_device_enable():
+        raise RuntimeError(
+            "The device has not been initialized, please set 'mindspore.set_device' first."
+        )
+    device_target = DeviceManagerConf.get_instance().get_device_target()
+    _reset_max_mem_reserved(device_target)
+    _reset_max_mem_allocated(device_target)
+
+
+def memory_summary():
+    """
+    Returns readable memory pool status information.
+
+    Note:
+        If `device_target` is not specified, get the device capability of the current backend set by context.
+
+    Args:
+        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            Default value: ``None``.
+
+    Returns:
+        str, readable memory pool status information in tabular form.
+    """
+    if not DeviceManagerConf.get_instance().is_device_enable():
+        raise RuntimeError(
+            "The device has not been initialized, please set 'mindspore.set_device' first."
+        )
+    device_target = DeviceManagerConf.get_instance().get_device_target()
+    stats = _memory_stats(device_target)
+
+    def _format_size(sz, pref_sz):
+        prefixes = ["B  ", "KB", "MB", "GB", "TB", "PB"]
+        prefix = prefixes[0]
+        for new_prefix in prefixes[1:]:
+            if pref_sz < 768 * 1024:
+                break
+            prefix = new_prefix
+            sz //= 1024
+            pref_sz /= 1024
+        return f"{sz:6d} {prefix}"
+
+    metrics_to_display = [
+        ("total_reserved_memory", "Reserved memory", _format_size),
+        ("total_allocatd_memory", "Allocated memory", _format_size),
+        ("total_idle_memory", "Idle memory", _format_size),
+        ("total_eager_free_memory", "Eager free memory", _format_size),
+        ("max_reserved_memory", "Max reserved memory", _format_size),
+        ("max_allocated_memory", "Max allocated memory", _format_size),
+    ]
+
+    lines = []
+    lines.append("=" * 45)
+    lines.append(" {:^43} ".format("Memory summary"))
+    lines.append("=" * 45)
+    lines.append(" {:<20} | {:<20} ".format("Metric", "Data"))
+
+    for metric_key, metric_name, formatter in metrics_to_display:
+        lines.append("-" * 45)
+        data = stats[metric_key]
+        lines.append(" {:<20} | {:<20} ".format(metric_name, formatter(data, data)))
+
+    lines.append("=" * 45)
+
+    return "|" + "|\n|".join(lines) + "|\n"
+
+
+def memory_allocated():
+    """
+    Returns the actual memory size currently occupied by Tensor.
+
+    Note:
+        - If `device_target` is not specified, get the device capability of the current backend set by context.
+        - For the `CPU` backend, 0 is always returned.
+
+    Args:
+        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            Default value: ``None``.
+
+    Returns:
+        int, in Byte.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> a = Tensor(np.ones([1, 2]), ms.float32)
+        >>> b = Tensor(np.ones([1, 2]), ms.float32)
+        >>> c = ops.add(a, b).asnumpy()
+        >>> print(ms.runtime.memory_allocated())
+        1024
+    """
+    if not DeviceManagerConf.get_instance().is_device_enable():
+        raise RuntimeError(
+            "The device has not been initialized, please set 'mindspore.set_device' first."
+        )
+    device_target = DeviceManagerConf.get_instance().get_device_target()
+    return _memory_stats(device_target).get("total_allocatd_memory", 0)
+
+
+def max_memory_allocated():
+    """
+    Returns the peak memory size of the memory pool actually occupied by Tensor since the process was started.
+
+    Note:
+        - If `device_target` is not specified, get the device capability of the current backend set by context.
+        - For the `CPU` backend, 0 is always returned.
+
+    Args:
+        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            Default value: ``None``.
+
+    Returns:
+        int, in Byte.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> a = Tensor(np.ones([1, 2]), ms.float32)
+        >>> b = Tensor(np.ones([1, 2]), ms.float32)
+        >>> c = ops.add(a, b).asnumpy()
+        >>> print(ms.runtime.max_memory_allocated())
+        1536
+    """
+    if not DeviceManagerConf.get_instance().is_device_enable():
+        raise RuntimeError(
+            "The device has not been initialized, please set 'mindspore.set_device' first."
+        )
+    device_target = DeviceManagerConf.get_instance().get_device_target()
+    return _memory_stats(device_target).get("max_allocated_memory", 0)
+
+
+def reset_max_memory_reserved():
+    """
+    Reset the peak memory size managed by the memory pool.
+
+    Note:
+        If `device_target` is not specified, get the device capability of the current backend set by context.
+
+    Args:
+        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            Default value: ``None``.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> a = Tensor(np.ones([1, 2]), ms.float32)
+        >>> b = Tensor(np.ones([1, 2]), ms.float32)
+        >>> c = ops.add(a, b).asnumpy()
+        >>> print(ms.runtime.max_memory_reserved())
+        1073741824
+        >>> ms.runtime.reset_max_memory_reserved()
+        >>> print(ms.runtime.max_memory_reserved())
+        0
+    """
+    if not DeviceManagerConf.get_instance().is_device_enable():
+        raise RuntimeError(
+            "The device has not been initialized, please set 'mindspore.set_device' first."
+        )
+    device_target = DeviceManagerConf.get_instance().get_device_target()
+    _reset_max_mem_reserved(device_target)
+
+
+def reset_max_memory_allocated():
+    """
+    Reset the peak memory size of the memory pool actually occupied by Tensor.
+
+    Note:
+        If `device_target` is not specified, get the device capability of the current backend set by context.
+
+    Args:
+        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
+            Default value: ``None``.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> a = Tensor(np.ones([1, 2]), ms.float32)
+        >>> b = Tensor(np.ones([1, 2]), ms.float32)
+        >>> c = ops.add(a, b).asnumpy()
+        >>> print(ms.runtime.max_memory_allocated())
+        1536
+        >>> ms.runtime.reset_max_memory_allocated()
+        >>> print(ms.runtime.max_memory_allocated())
+        0
+    """
+    if not DeviceManagerConf.get_instance().is_device_enable():
+        raise RuntimeError(
+            "The device has not been initialized, please set 'mindspore.set_device' first."
+        )
+    device_target = DeviceManagerConf.get_instance().get_device_target()
+    _reset_max_mem_allocated(device_target)
