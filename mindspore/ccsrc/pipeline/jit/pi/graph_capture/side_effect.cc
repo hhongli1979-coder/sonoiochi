@@ -91,7 +91,7 @@ SideEffect::CacheResult SideEffect::LoadAttr(ValueNode *src, const std::string &
   PyObject *src_object = src->GetVobj() ? src->GetVobj()->GetPyObject().ptr() : nullptr;
   if (src_object == nullptr) {
     Find(src);
-  } else {
+  } else if (!CheckConstPyObject(src_object)) {
     auto iter = data()->id_map().find(src_object);
     MS_EXCEPTION_IF_CHECK_FAIL(iter != data()->id_map().end(), "missing track for node " + src->ToString());
     (void)std::find_if(iter->second.begin(), iter->second.end(), Find);
@@ -154,6 +154,8 @@ bool SideEffect::Record(ValueNode *node, Type type, std::string name) {
     type = kDefault;
     name = opcode == STORE_SUBSCR ? kSetItem : kDelItem;
   } else if (Opcode(opcode).IsCall() && CheckCallRecord(node, type, name)) {
+  } else if (opcode == STORE_DEREF) {
+    // No action needed
   } else {
     MS_LOG(INFO) << "unimplemented side-effect " << node->ToString();
     return false;
@@ -192,14 +194,9 @@ std::vector<ValueNode *> SideEffect::GetKeepAlive(const Entry &e) const {
   if (Opcode(opcode).IsCall() && type >= kBuiltinMethod) {
     alive[0] = GetSelfFromKnownMethod(node);  // replace function
   }
-  auto erase_iter = alive.begin();
-  for (auto iter = erase_iter; iter != alive.end(); ++iter) {
-    if (!IsNonLocalValue(*iter)) {
-      *erase_iter = GetSource(*iter);
-      ++erase_iter;
-    }
+  for (auto iter = alive.begin(); iter != alive.end(); ++iter) {
+    *iter = GetSource(*iter);
   }
-  alive.erase(erase_iter, alive.end());
   return alive;
 }
 
