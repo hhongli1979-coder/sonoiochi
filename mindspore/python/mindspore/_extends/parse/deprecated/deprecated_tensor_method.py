@@ -377,4 +377,8 @@ deprecated_tensor_method_map = {
     "addmv": "deprecated_tensor_addmv",
     # 1028
     "var": "deprecated_tensor_var",
+    # 162
+
+    # 732
+    "take": "deprecated_tensor_take",
 }
