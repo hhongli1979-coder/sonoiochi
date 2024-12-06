@@ -23,6 +23,8 @@
 #include <string>
 #include <utility>
 #include "transform/acl_ir/convert_utils.h"
+#include "transform/acl_ir/convert_type/convert_type_open.h"
+#include "transform/acl_ir/convert_type/convert_types.h"
 #include "custom/tensor.h"
 #include "custom/visible.h"
 
@@ -40,8 +42,6 @@ class BACKEND_API CustomUtils {
  public:
   static void *GetCurrentStream();
   static bool IsSimulation();
-  static aclTensor *ConvertTensorImpl(const Tensor &api_tensor);
-  static void PrintErrorMessage(const std::string &);
   static void GetCrossStreamAddressImpl(std::vector<std::pair<uint32_t, void *>> *cross_stream_addresses,
                                         const Tensor &api_tensor);
   static void ProcessCrossStreamAddress(const std::string &op_name,
@@ -66,77 +66,66 @@ static std::vector<std::pair<uint32_t, void *>> GetCrossStreamAddress(const T &.
   return cross_stream_addresses;
 }
 
-inline aclTensor *ConvertType(const Tensor &tensor) { return CustomUtils::ConvertTensorImpl(tensor); }
-
-template <typename T, typename = std::enable_if_t<std::is_scalar_v<T>>>
-T ConvertType(T value) {
-  return value;
-}
-
-template <typename... Ts>
-constexpr auto ConvertTypes(const Ts &... args) {
-  return std::make_tuple(ConvertType(args)...);
-}
-
-#define CUSTOM_LAUNCH_CMD(aclnn_api, ...)                                                                              \
-  do {                                                                                                                 \
-    static auto simu = mindspore::transform::custom::CustomUtils::IsSimulation();                                      \
-    if (simu) {                                                                                                        \
-      break;                                                                                                           \
-    }                                                                                                                  \
-    static const auto initMemAddr = mindspore::transform::GetOpApiFunc("InitHugeMemThreadLocal");                      \
-    static const auto getWorkspaceSizeFuncAddr = mindspore::transform::GetOpApiFunc(#aclnn_api "GetWorkspaceSize");    \
-    static const auto opApiFuncAddr = mindspore::transform::GetOpApiFunc(#aclnn_api);                                  \
-    static const auto unInitMemAddr = mindspore::transform::GetOpApiFunc("UnInitHugeMemThreadLocal");                  \
-    static const auto releaseMemAddr = mindspore::transform::GetOpApiFunc("ReleaseHugeMem");                           \
-    auto api_name = std::string(#aclnn_api);                                                                           \
-    if (getWorkspaceSizeFuncAddr == nullptr) {                                                                         \
-      mindspore::transform::custom::CustomUtils::PrintErrorMessage(api_name +                                          \
-                                                                   "GetWorkspaceSize can not be find, please check!"); \
-    }                                                                                                                  \
-    if (opApiFuncAddr == nullptr) {                                                                                    \
-      mindspore::transform::custom::CustomUtils::PrintErrorMessage(api_name + " can not be find, please check!");      \
-    }                                                                                                                  \
-    auto init_mem_func = reinterpret_cast<int (*)(void *, bool)>(initMemAddr);                                         \
-    if (init_mem_func) {                                                                                               \
-      init_mem_func(nullptr, false);                                                                                   \
-    }                                                                                                                  \
-    uint64_t workspace_size = 0;                                                                                       \
-    mindspore::transform::aclOpExecutor *executor = nullptr;                                                           \
-    uint64_t *workspace_size_addr = &workspace_size;                                                                   \
-    mindspore::transform::aclOpExecutor **executor_addr = &executor;                                                   \
-    auto converted_params =                                                                                            \
-      mindspore::transform::custom::ConvertTypes(__VA_ARGS__, workspace_size_addr, executor_addr);                     \
-    static auto get_workspace_size_func =                                                                              \
-      mindspore::transform::ConvertToOpApiFunc(converted_params, getWorkspaceSizeFuncAddr);                            \
-    auto workspace_status = mindspore::transform::call(get_workspace_size_func, converted_params);                     \
-    if (workspace_status != 0) {                                                                                       \
-      mindspore::transform::custom::CustomUtils::PrintErrorMessage("GetWorkspace call failed, please check!");         \
-    }                                                                                                                  \
-    void *workspace_addr = nullptr;                                                                                    \
-    if (workspace_size != 0) {                                                                                         \
-      auto work_ptr = std::make_shared<mindspore::transform::custom::MemBlock>(workspace_size);                        \
-      workspace_addr = work_ptr->ptr_;                                                                                 \
-    }                                                                                                                  \
-    auto run_api_func =                                                                                                \
-      reinterpret_cast<int (*)(void *, uint64_t, mindspore::transform::aclOpExecutor *, const aclrtStream)>(           \
-        opApiFuncAddr);                                                                                                \
-    auto acl_stream = mindspore::transform::custom::CustomUtils::GetCurrentStream();                                   \
-    auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                                 \
-    if (api_ret != 0) {                                                                                                \
-      mindspore::transform::custom::CustomUtils::PrintErrorMessage("Call " + api_name +                                \
-                                                                   " failed, detail:" + aclGetRecentErrMsg());         \
-    }                                                                                                                  \
-    auto releaseMemFunc = reinterpret_cast<void (*)(void *, bool)>(releaseMemAddr);                                    \
-    if (releaseMemFunc) {                                                                                              \
-      releaseMemFunc(nullptr, false);                                                                                  \
-    }                                                                                                                  \
-    auto unInitMemFunc = reinterpret_cast<void (*)(void *, bool)>(unInitMemAddr);                                      \
-    if (unInitMemFunc) {                                                                                               \
-      unInitMemFunc(nullptr, false);                                                                                   \
-    }                                                                                                                  \
-    auto cross_stream_address = mindspore::transform::custom::GetCrossStreamAddress(__VA_ARGS__);                      \
-    mindspore::transform::custom::CustomUtils::PostProcessForCustom(api_name, cross_stream_address);                   \
+#define CUSTOM_LAUNCH_CMD(aclnn_api, ...)                                                                             \
+  do {                                                                                                                \
+    static auto simu = mindspore::transform::custom::CustomUtils::IsSimulation();                                     \
+    if (simu) {                                                                                                       \
+      break;                                                                                                          \
+    }                                                                                                                 \
+    static const auto initMemAddr = mindspore::transform::GetOpApiFunc("InitHugeMemThreadLocal");                     \
+    static const auto getWorkspaceSizeFuncAddr = mindspore::transform::GetOpApiFunc(#aclnn_api "GetWorkspaceSize");   \
+    static const auto opApiFuncAddr = mindspore::transform::GetOpApiFunc(#aclnn_api);                                 \
+    static const auto unInitMemAddr = mindspore::transform::GetOpApiFunc("UnInitHugeMemThreadLocal");                 \
+    static const auto releaseMemAddr = mindspore::transform::GetOpApiFunc("ReleaseHugeMem");                          \
+    auto api_name = std::string(#aclnn_api);                                                                          \
+    if (getWorkspaceSizeFuncAddr == nullptr) {                                                                        \
+      mindspore::transform::ConvertTypesUtils::PrintLog(api_name + "GetWorkspaceSize can not be find, please check!", \
+                                                        mindspore::transform::ConvertLog::ERROR);                     \
+    }                                                                                                                 \
+    if (opApiFuncAddr == nullptr) {                                                                                   \
+      mindspore::transform::ConvertTypesUtils::PrintLog(api_name + " can not be find, please check!",                 \
+                                                        mindspore::transform::ConvertLog::ERROR);                     \
+    }                                                                                                                 \
+    auto init_mem_func = reinterpret_cast<int (*)(void *, bool)>(initMemAddr);                                        \
+    if (init_mem_func) {                                                                                              \
+      init_mem_func(nullptr, false);                                                                                  \
+    }                                                                                                                 \
+    uint64_t workspace_size = 0;                                                                                      \
+    mindspore::transform::aclOpExecutor *executor = nullptr;                                                          \
+    uint64_t *workspace_size_addr = &workspace_size;                                                                  \
+    mindspore::transform::aclOpExecutor **executor_addr = &executor;                                                  \
+    auto converted_params = mindspore::transform::ConvertTypes(__VA_ARGS__, workspace_size_addr, executor_addr);      \
+    static auto get_workspace_size_func =                                                                             \
+      mindspore::transform::ConvertToOpApiFunc(converted_params, getWorkspaceSizeFuncAddr);                           \
+    auto workspace_status = mindspore::transform::call(get_workspace_size_func, converted_params);                    \
+    if (workspace_status != 0) {                                                                                      \
+      mindspore::transform::ConvertTypesUtils::PrintLog("GetWorkspace call failed, please check!",                    \
+                                                        mindspore::transform::ConvertLog::ERROR);                     \
+    }                                                                                                                 \
+    void *workspace_addr = nullptr;                                                                                   \
+    if (workspace_size != 0) {                                                                                        \
+      auto work_ptr = std::make_shared<mindspore::transform::custom::MemBlock>(workspace_size);                       \
+      workspace_addr = work_ptr->ptr_;                                                                                \
+    }                                                                                                                 \
+    auto run_api_func =                                                                                               \
+      reinterpret_cast<int (*)(void *, uint64_t, mindspore::transform::aclOpExecutor *, const aclrtStream)>(          \
+        opApiFuncAddr);                                                                                               \
+    auto acl_stream = mindspore::transform::custom::CustomUtils::GetCurrentStream();                                  \
+    auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                                \
+    if (api_ret != 0) {                                                                                               \
+      mindspore::transform::ConvertTypesUtils::PrintLog(                                                              \
+        "Call " + api_name + " failed, detail:" + aclGetRecentErrMsg(), mindspore::transform::ConvertLog::ERROR);     \
+    }                                                                                                                 \
+    static const auto releaseMemFunc = reinterpret_cast<void (*)(void *, bool)>(releaseMemAddr);                      \
+    if (releaseMemFunc) {                                                                                             \
+      releaseMemFunc(nullptr, false);                                                                                 \
+    }                                                                                                                 \
+    static const auto unInitMemFunc = reinterpret_cast<void (*)(void *, bool)>(unInitMemAddr);                        \
+    if (unInitMemFunc) {                                                                                              \
+      unInitMemFunc(nullptr, false);                                                                                  \
+    }                                                                                                                 \
+    auto cross_stream_address = mindspore::transform::custom::GetCrossStreamAddress(__VA_ARGS__);                     \
+    mindspore::transform::custom::CustomUtils::PostProcessForCustom(api_name, cross_stream_address);                  \
   } while (false)
 
 }  // namespace mindspore::transform::custom

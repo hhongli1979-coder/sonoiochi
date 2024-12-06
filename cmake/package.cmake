@@ -466,4 +466,13 @@ if(ENABLE_D)
         DESTINATION ${INSTALL_ASCEND_DIR}/include/transform/acl_ir/
         COMPONENT mindspore
     )
+
+    install(
+            FILES
+            ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/transform/acl_ir/convert_type/convert_types.h
+            ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/transform/acl_ir/convert_type/convert_type_common.h
+            ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/transform/acl_ir/convert_type/convert_type_open.h
+            DESTINATION ${INSTALL_ASCEND_DIR}/include/transform/acl_ir/convert_type
+            COMPONENT mindspore
+    )
 endif()
