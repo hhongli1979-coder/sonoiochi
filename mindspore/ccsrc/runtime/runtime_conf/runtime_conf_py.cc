@@ -21,7 +21,8 @@ namespace runtime {
 void RegRuntimeConf(py::module *m) {
   (void)py::class_<RuntimeConf, std::shared_ptr<RuntimeConf>>(*m, "RuntimeConf")
     .def_static("get_instance", &RuntimeConf::GetInstance, "Get Runtime Instance")
-    .def("launch_blocking", &RuntimeConf::set_launch_blocking, "set block");
+    .def("launch_blocking", &RuntimeConf::set_launch_blocking, "set block")
+    .def("is_launch_blocking", &RuntimeConf::IsSetLaunchBlocking, "Check whether launch blocking configured.");
 }
 }  // namespace runtime
 }  // namespace mindspore
