@@ -19,12 +19,16 @@
 
 #include <memory>
 #include <string>
+#include <map>
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {
 namespace runtime {
+const char kMemoryConf[] = "MemoryConf";
+const char kDispatchThreadsNumConf[] = "DispatchThreadsNumConf";
+
 class BACKEND_EXPORT RuntimeConf {
  public:
   RuntimeConf();
@@ -39,19 +43,33 @@ class BACKEND_EXPORT RuntimeConf {
     return launch_blocking_ || ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
   }
 
+  void set_dispatch_threads_num(uint32_t threads_num) {
+    dispatch_threads_num_ = threads_num;
+    conf_status_[kDispatchThreadsNumConf] = true;
+  }
+  bool IsDispatchThreadsNumConfigured() { return conf_status_.count(kDispatchThreadsNumConf); }
+
+  void set_memory(float mem_init_size, float mem_block_increase_size, float mem_max_size, int mem_optimize_level) {
+    mem_init_size_ = mem_init_size;
+    mem_block_increase_size_ = mem_block_increase_size;
+    mem_max_size_ = mem_max_size;
+    mem_optimize_level_ = mem_optimize_level;
+    conf_status_[kMemoryConf] = true;
+  }
+  bool IsMemoryConfigured() { return conf_status_.count(kMemoryConf); }
+
  private:
   static std::shared_ptr<RuntimeConf> inst_context_;
 
-  std::string device_target_;
-  uint32_t device_id_;
-
   bool launch_blocking_;
-  uint32_t threads_num_;
+  uint32_t dispatch_threads_num_;
 
   float mem_init_size_;
   float mem_block_increase_size_;
   float mem_max_size_;
-  std::string mem_optimize_level_;
+  int mem_optimize_level_;
+
+  std::map<std::string, bool> conf_status_;
 };
 }  // namespace runtime
 }  // namespace mindspore
