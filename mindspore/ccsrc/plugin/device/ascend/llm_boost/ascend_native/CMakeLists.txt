@@ -19,7 +19,7 @@ set_property(SOURCE ${MS_LLM_BOOST_910B} PROPERTY COMPILE_DEFINITIONS
         SUBMODULE_ID=mindspore::SubModuleId::SM_LLM_BOOST)
 
 if(ENABLE_D OR ENABLE_ACL)
-        set(MS_KERNELS_INTERNAL_LIB_PATH ${ORIGIN_PATH}/ascend/ms_kernels_internal/internal_kernel/lib)
+        set(INTERNAL_LPATH ${ORIGIN_PATH}/ms_kernels_internal/internal_kernel/lib)
         include_directories($ENV{MS_INTERNAL_KERNEL_HOME})
         include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/asdops/include)
         include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/lccl/include)
@@ -35,6 +35,6 @@ if(ENABLE_D OR ENABLE_ACL)
         target_link_libraries(ms_ascend_native_boost PRIVATE ${ASCENDCL})
         target_link_libraries(ms_ascend_native_boost PRIVATE ${LLAMA_OP} ${MS_KERNELS_LIB})
         set_target_properties(ms_ascend_native_boost PROPERTIES INSTALL_RPATH
-                              ${ORIGIN_PATH}:${ORIGIN_PATH}/ascend:${ORIGIN_PATH}/../:${MS_KERNELS_INTERNAL_LIB_PATH})
+                              ${ORIGIN_PATH}:${ORIGIN_PATH}/ascend:${ORIGIN_PATH}/../:${INTERNAL_LPATH})
 
 endif()

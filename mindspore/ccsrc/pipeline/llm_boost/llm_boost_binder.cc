@@ -121,7 +121,6 @@ int64_t LlmBoostBinder::InitModel(const pybind11::dict &dict) {
 }
 
 int64_t LlmBoostBinder::SetWeightMap(const pybind11::dict &dict) {
-  std::cout << " enter set weights" << std::endl;
   std::map<std::string, mindspore::tensor::TensorPtr> weight_map;
   for (auto &item : dict) {
     auto str = std::string(pybind11::str(item.first));
