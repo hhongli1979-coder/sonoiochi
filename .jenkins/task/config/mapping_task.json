@@ -241,6 +241,7 @@
   },
   "Compile_Ascend_ARM_CentOS": {
     "DIR_ARRAY": [
+      "graphengine",
       ".gitignore",
       ".gitattributes",
       "mindspore/ccsrc/include",
@@ -630,6 +631,7 @@
   },
   "Compile_UT": {
     "DIR_ARRAY": [
+      "graphengine",
       ".gitignore",
       ".gitattributes",
       "mindspore/ccsrc/include",
@@ -734,6 +736,7 @@
   },
   "Compile_Lite_X86_CLOUD_FUSION_TRITON": {
     "DIR_ARRAY": [
+      "graphengine",
       ".gitignore",
       ".gitattributes",
       "mindspore/lite/cmake",
@@ -816,6 +819,7 @@
   },
   "Compile_Lite_ARM64_CLOUD_FUSION_TRITON": {
     "DIR_ARRAY": [
+      "graphengine",
       ".gitignore",
       ".gitattributes",
       "mindspore/lite/cmake",
