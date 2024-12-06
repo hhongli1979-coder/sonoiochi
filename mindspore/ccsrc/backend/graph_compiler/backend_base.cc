@@ -1676,6 +1676,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
     MS_EXCEPTION_IF_NULL(ms_context);
     if (ms_context->IsEnableInferBoost()) {
       auto &llm_manager = LLMManager::GetInstance();
+        MS_LOG(ERROR) << "reset";
       llm_manager.reset_graph_inputs();
     }
     PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kOutputProcess, actor_set->name_,
