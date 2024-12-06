@@ -1090,7 +1090,10 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
   }
   const EvalResultPtr &conf_eval_result = GetEvalResult(conf);
   MS_EXCEPTION_IF_NULL(conf_eval_result);
+<<<<<<< HEAD
   SyncInplaceAbstractAtJoint(conf_eval_result);
+=======
+>>>>>>> fix polynode bug for view and inplace ops
   new_node->set_abstract(conf_eval_result->abstract());
   MS_EXCEPTION_IF_NULL(new_node->abstract());
 
