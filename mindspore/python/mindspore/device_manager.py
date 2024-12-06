@@ -19,7 +19,7 @@ from mindspore._c_expression import DeviceManagerConf, DeviceContextManager
 
 __all__ = ['set_device', 'set_deterministic']
 
-def set_device(device_target, device_id=0):
+def set_device(device_target, device_id=-1):
     """
     Set device target and device id for running environment.
 
@@ -34,7 +34,18 @@ def set_device(device_target, device_id=0):
         >>> import mindspore as ms
         >>> ms.set_device("Ascend", 1)
     """
-    DeviceManagerConf.get_instance().set_device(device_target, device_id)
+    if DeviceManagerConf.get_instance().is_device_enable():
+        raise RuntimeError("The 'mindspore.set_device' can not be set repeatedly.")
+
+    device_context = DeviceContextManager.get_instance().get_device_context(device_target)
+    if device_context is not None and device_context.initialized():
+        raise RuntimeError("The runtime has been initialized, please set it before the kernel is executed."
+                           "Suggest setting it as early as possible.")
+
+    if device_id == -1:
+        DeviceManagerConf.get_instance().set_device(device_target, 0, True)
+    else:
+        DeviceManagerConf.get_instance().set_device(device_target, device_id, False)
 
 def set_deterministic(deterministic):
     """
@@ -46,10 +57,34 @@ def set_deterministic(deterministic):
         >>> import mindspore as ms
         >>> ms.set_deterministic(True)
     """
-    # Check the configuration environment whether valid
+    # Check the configuration environment whether valid.
     _check_runtime_conf_env_valid()
     if DeviceManagerConf.get_instance().is_deterministic_configured():
         raise RuntimeError("The 'mindspore.set_deterministic' can not be set repeatedly.")
+
+    # Check the hccl_deterministic and te_parallel_compiler.
+    hccl_deterministic = os.getenv("HCCL_DETERMINISTIC")
+    te_parallel_compiler = os.getenv("TE_PARALLEL_COMPILER")
+    if deterministic:
+        if hccl_deterministic and hccl_deterministic != "true":
+            logger.warning(f"Environment 'HCCL_DETERMINISTIC' should be 'true' when set deterministic='True', but "
+                           f"got '{hccl_deterministic}'. 'HCCL_DETERMINISTIC' will be set to 'true'.")
+        if te_parallel_compiler and te_parallel_compiler != "1":
+            logger.warning(f"Environment 'TE_PARALLEL_COMPILER' should be '1' when set deterministic='True', but "
+                           f"got '{te_parallel_compiler}'. 'TE_PARALLEL_COMPILER' will be set to '1'.")
+        os.environ["HCCL_DETERMINISTIC"] = "true"
+        os.environ["TE_PARALLEL_COMPILER"] = "1"
+    else:
+        if hccl_deterministic and hccl_deterministic != "false":
+            logger.warning(f"Environment 'HCCL_DETERMINISTIC' should not be set or be 'false' when set "
+                           f"deterministic='False', but got '{hccl_deterministic}'. 'HCCL_DETERMINISTIC' "
+                           f"will be unset.")
+            del os.environ["HCCL_DETERMINISTIC"]
+        if te_parallel_compiler and te_parallel_compiler != "0":
+            logger.warning(f"Environment 'TE_PARALLEL_COMPILER' should not be set or be '0' when set "
+                           f"deterministic='False', but got '{te_parallel_compiler}'. 'TE_PARALLEL_COMPILER' "
+                           f"will be unset.")
+            del os.environ["TE_PARALLEL_COMPILER"]
 
     DeviceManagerConf.get_instance().set_deterministic(deterministic)
 
