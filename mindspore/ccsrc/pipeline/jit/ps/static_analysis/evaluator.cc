@@ -161,6 +161,7 @@ AbstractBasePtrList EvaluateArguments(const ConfigPtrList &args_conf_list) {
     const auto &abs = result->abstract();
     // Check if there's an inplace abstract and use it.
     MS_EXCEPTION_IF_NULL(abs);
+    (void)args_abs_list.emplace_back(abs);
   }
   return args_abs_list;
 }
