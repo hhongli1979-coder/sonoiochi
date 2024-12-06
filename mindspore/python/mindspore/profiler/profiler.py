@@ -265,7 +265,8 @@ class Profiler:
         self._metadata.clear()
 
     def __enter__(self) -> 'Profiler':
-        self.start()
+        if not self._has_started:
+            self.start()
         return self
 
     def __exit__(self, exc_type, exc_value, traceback) -> None:
