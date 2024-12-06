@@ -205,7 +205,7 @@ def test_llama2_cell_dp2mp1pp2vpp2cp4_1f1b_select_recompute():
     Expectation: st pass
     """
     case_name = "llama2_cell_dp2mp1pp2vpp2cp4_1f1b_select_recompute"
-    rank_list = "0"
+    rank_list = "0,8"
     llama2_config = LLMConfig(case_name, data_parallel=2, model_parallel=1, pipeline_stage=2,
                               micro_batch_num=4, batch_size=1, pp_interleave_num=2,
                               pipeline_interleave=True, pipeline_scheduler="1f1b",
@@ -216,12 +216,34 @@ def test_llama2_cell_dp2mp1pp2vpp2cp4_1f1b_select_recompute():
                                   'enable_opt_shard_comm_opt': 'true',
                                   'recompute_allgather_overlap_fagrad': 'true'})
     output_file, file_path = prepare_testcase_env(case_name, llama2_config, MF_COMMIT_ID)
+    graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)
     sh_path = os.path.split(os.path.realpath(__file__))[0]
+    # stage0
+    validate_name = "18_validate_0789.ir"
+    gather_strategy_check_pairs = {"PrimFunc_Gather": {"CNode_1022": "((4, 1), (2, 1))"}}
+    dependency_list_key_0 = ["AllGather(%48)", 0, "PrimFunc_MatMul"]
+    dependency_list_value_0 = ["AllGather(%56)", 0, "PrimFunc_MatMul"]
+    attrs_check_pairs = {"recompute: Bool(1)": 288, "recompute_ag_grad_rs_depend": 4}
+    check_node_strategy(graph_path[0], validate_name, gather_strategy_check_pairs)
+    check_graph(graph_path[0], validate_name, attrs_check_pairs)
+    check_node_dependency_backward_search(graph_path[0], validate_name, 100, dependency_list_key_0)
+    check_node_dependency_backward_search(graph_path[0], validate_name, 100, dependency_list_value_0)
+    # stage1
+    validate_name_1 = "18_validate_0793.ir"
+    dependency_list_key_1 = ["AllGather(%42)", 0, "PrimFunc_MatMul"]
+    dependency_list_value_1 = ["AllGather(%46)", 0, "PrimFunc_MatMul"]
+    attrs_check_pairs_1 = {"recompute: Bool(1)": 285, "recompute_ag_grad_rs_depend": 4}
+    check_graph(graph_path[1], validate_name_1, attrs_check_pairs_1)
+    check_node_dependency_backward_search(graph_path[1], validate_name_1, 100, dependency_list_key_1)
+    check_node_dependency_backward_search(graph_path[1], validate_name_1, 100, dependency_list_value_1)
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 16 {rank_list} {file_path} {output_file} {case_name} pp")
     check_pair = {"Training Over": 1}
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     for log_path in real_log_path:
         check_log(log_path, check_pair)
+        check_compile_time(log_path, 15)
+    check_peak_memory(real_log_path[0], "10213")
+    check_peak_memory(real_log_path[1], "10213")
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
