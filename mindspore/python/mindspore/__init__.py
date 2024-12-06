@@ -17,7 +17,8 @@ from __future__ import absolute_import
 
 from mindspore.run_check import run_check
 from mindspore import common, dataset, mindrecord, train, log, amp
-from mindspore import profiler, communication, numpy, parallel, hal
+from mindspore import profiler, communication, numpy, parallel, hal, device_context, runtime
+from mindspore.device_context import cpu, gpu, ascend
 from mindspore.common import *
 from mindspore.common import _tensor_docs
 del _tensor_docs

@@ -15,6 +15,7 @@
 
 """Executor manager interfaces."""
 from mindspore._c_expression import RuntimeConf
+from mindspore import device_manager
 
 def launch_blocking():
     """
@@ -30,6 +31,9 @@ def launch_blocking():
         >>> ms.set_device("Ascend", 1)
         >>> ms.runtime.launch_blocking()
     """
+    device_manager.check_runtime_conf_env_valid()
+    if RuntimeConf.get_instance().is_launch_blocking():
+        raise RuntimeError("The 'mindspore.runtime.launch_blocking()' cannot be set repeatedly.")
     return RuntimeConf.get_instance().set_launch_blocking()
 
 def dispatch_threads_num(threads_num):

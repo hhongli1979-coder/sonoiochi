@@ -31,11 +31,7 @@
 namespace mindspore::compile {
 namespace {
 #if !defined(__APPLE__)
-bool EnablePyNativeSyncRunning() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  return runtime::RuntimeConf::GetInstance()->launch_blocking();
-}
+bool EnablePyNativeSyncRunning() { return runtime::RuntimeConf::GetInstance()->launch_blocking(); }
 #endif
 
 bool DisableRunOpAsync(const OpCompilerInfoPtr &op_compiler_info, const session::BackendOpRunInfoPtr &op_run_info) {
