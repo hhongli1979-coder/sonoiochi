@@ -8,6 +8,8 @@ else()
     set(KERNEL_OPC_PATH /usr/local/Ascend)
 endif()
 
+message("ascendc set KERNEL_OPC_PATH: " ${KERNEL_OPC_PATH})
+
 if(${CMAKE_SYSTEM_PROCESSOR} STREQUAL x86_64)
   set(OPC_PATH ${KERNEL_OPC_PATH}/x86_64-linux/bin/opc)
 else()

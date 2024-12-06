@@ -26,6 +26,7 @@ endif()
 include(${PROJECT_SOURCE_DIR}/cmake/config.cmake)
 include(${PROJECT_SOURCE_DIR}/cmake/func.cmake)
 include(${PROJECT_SOURCE_DIR}/cmake/intf.cmake)
+message("######################### running local cmakelist for ascendc project")
 
 execute_process(COMMAND mkdir -p ${PKG_PATH})
 

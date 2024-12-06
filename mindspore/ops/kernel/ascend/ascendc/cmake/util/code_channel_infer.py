@@ -4,8 +4,13 @@
 Created on Feb  28 20:56:45 2020
 Copyright (c) Huawei Technologies Co., Ltd. 2020-2021. All rights reserved.
 """
+import os
+import stat
+import ctypes
 import collections
-
+import shutil
+import subprocess
+import copy
 
 """CODE_* is used to cube/vector api is called in operator code
 CODE_MIX means both cube and vector api is called
@@ -23,7 +28,7 @@ def _is_v220(op_product: str):
     Returns:
         res: True means V220
     """
-    if op_product in ["ascend910b", "ascend910_93"]:
+    if op_product == "ascend910_93" or op_product == "ascend910b":
         return True
     return False
 
