@@ -162,6 +162,8 @@ void GraphParameterStore::ReleaseData() {
     auto &device_tensor = device_tensor_with_info.first;
     if (device_tensor != nullptr && device_tensor->original_ref_count() == SIZE_MAX &&
         !device_tensor->is_ptr_persisted()) {
+      MS_LOG(DEBUG) << "Set store device tensor: " << device_tensor.get() << " null, outer idx: " << index.first
+                    << ", inner idx: " << index.second;
       device_tensor_with_info.first = nullptr;
     }
 
@@ -169,7 +171,9 @@ void GraphParameterStore::ReleaseData() {
     auto &heter_device_tensor = heter_device_tensor_with_info.first;
     if (heter_device_tensor != nullptr && heter_device_tensor->original_ref_count() == SIZE_MAX &&
         !heter_device_tensor->is_ptr_persisted()) {
-      device_tensor_with_info.first = nullptr;
+      MS_LOG(DEBUG) << "Set store heter device tensor: " << heter_device_tensor.get()
+                    << " null, outer idx: " << index.first << ", inner idx: " << index.second;
+      heter_device_tensor_with_info.first = nullptr;
     }
   }
 
