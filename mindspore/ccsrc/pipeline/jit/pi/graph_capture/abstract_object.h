@@ -138,6 +138,7 @@ class AbstractObjectBase {
   static std::string ToString(PyObject *, bool print_type = true, size_t limit = SIZE_MAX);
 
  protected:
+  static AObject *Convert(const abstract::AbstractBasePtr &abstract);
   static AObject *MakeAObject(Type type, PyTypeObject *tp, PyObject *op, RecMap *rec = nullptr);
   PyTypeObject *type_object_;
   const Type type_;
@@ -237,6 +238,25 @@ class AbstractTuple : public AbstractSequence {
   Type element_type_;
   bool element_valid_;
   bool modify_;
+};
+
+class AbstractNamedTuple : public AbstractObject {
+ public:
+  AbstractNamedTuple(const py::object &o, PyTypeObject *tp);
+  ~AbstractNamedTuple() override = default;
+
+  static bool IsNamedTuple(PyTypeObject *tp);
+
+  bool HasKey(const std::string &name) const { return std::find(keys_.begin(), keys_.end(), name) != keys_.end(); }
+  int GetIndexOfKey(const std::string &name) const;
+
+  const std::string &type_name() const { return type_name_; }
+  const std::vector<std::string> &keys() const { return keys_; }
+  size_t Size() const { return keys_.size(); }
+
+ private:
+  std::string type_name_;
+  std::vector<std::string> keys_;
 };
 
 class AbstractList : public AbstractTuple {
