@@ -1,0 +1,26 @@
+take:
+  description: |
+    take(index) -> Tensor
+
+    Select the self element at the given index.
+
+    .. warning::
+
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        index (LongTensor): The index tensor of self tensor.
+
+    Returns:
+        Tensor, has the same data type as index tensor.
+
+    Raises:
+        TypeError: If the dtype of `index` is not long type.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> input = ms.Tensor([[4, 3, 5],[6, 7, 8]], ms.float32)
+        >>> index = ms.Tensor([0, 2, 5], ms.int64)
+        >>> output = input.take(index)
+        >>> print(output)
+        [4, 5, 8]
