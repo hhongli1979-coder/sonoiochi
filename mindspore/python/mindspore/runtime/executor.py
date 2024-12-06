@@ -15,6 +15,7 @@
 
 """Executor manager interfaces."""
 from mindspore._c_expression import RuntimeConf
+from mindspore._c_expression import DeviceManagerConf, DeviceContextManager
 
 def launch_blocking():
     """
@@ -29,4 +30,7 @@ def launch_blocking():
         >>> import mindspore.runtime as rt
         >>> rt.launch_blocking()
     """
+    device_manager._check_runtime_conf_env_valid()
+    if RuntimeConf.get_instance().is_launch_blocking():
+        raise RuntimeError("The 'mindspore.runtime.launch_blocking()' cannot be set repeatedly.")
     return RuntimeConf.get_instance().launch_blocking()

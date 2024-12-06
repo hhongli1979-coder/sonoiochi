@@ -25,6 +25,7 @@
 
 namespace mindspore {
 namespace runtime {
+constexpr char kLaunchBlocking[] = "launch_blocking";
 class BACKEND_EXPORT RuntimeConf {
  public:
   RuntimeConf();
@@ -33,12 +34,16 @@ class BACKEND_EXPORT RuntimeConf {
   RuntimeConf &operator=(const RuntimeConf &) = delete;
   static std::shared_ptr<RuntimeConf> GetInstance();
 
-  void set_launch_blocking() { launch_blocking_ = true; }
+  void set_launch_blocking() {
+    conf_status_[kLaunchBlocking] = true;
+    launch_blocking_ = true;
+  }
   bool launch_blocking() {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     return launch_blocking_ || ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
   }
+  bool IsSetLaunchBlocking() { return conf_status_.count(kLaunchBlocking); }
 
  private:
   static std::shared_ptr<RuntimeConf> inst_context_;
@@ -53,6 +58,7 @@ class BACKEND_EXPORT RuntimeConf {
   float mem_block_increase_size_;
   float mem_max_size_;
   std::string mem_optimize_level_;
+  std::map<std::string, bool> conf_status_;
 };
 }  // namespace runtime
 }  // namespace mindspore
