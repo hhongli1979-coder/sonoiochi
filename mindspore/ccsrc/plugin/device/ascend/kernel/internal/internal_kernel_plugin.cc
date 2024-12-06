@@ -59,8 +59,7 @@ static const std::unordered_map<std::string, std::unordered_map<size_t, int64_t>
   {kFlashAttentionScoreOpName,
    {{0, internal::TransDataParam::ATTENTION_INPUT_QKV},
     {1, internal::TransDataParam::ATTENTION_INPUT_QKV},
-    {2, internal::TransDataParam::ATTENTION_INPUT_QKV},
-    {6, internal::TransDataParam::ATTENTION_INPUT_MASK}}}};
+    {2, internal::TransDataParam::ATTENTION_INPUT_QKV}}}};
 
 bool IsAscend310PSoc() {
   const char *soc_name_c = aclrtGetSocName();
