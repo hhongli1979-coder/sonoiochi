@@ -17,11 +17,17 @@
 #include "frontend/optimizer/comm_op_attrs.h"
 #include <memory>
 #include <vector>
+#include <iostream>
 #include <string>
 #include <algorithm>
+#include <utility>
+#include <set>
+#include "frontend/optimizer/anal_comm_op_info.h"
+#include "frontend/optimizer/anal_ranktable_info.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/utils/ms_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -55,7 +61,33 @@ void CommOpAttrs(const FuncGraphPtr &graph) {
     (void)std::transform(long_rank_list.begin(), long_rank_list.end(), std::back_inserter(rank_list),
                          [](int64_t d) -> unsigned int { return IntToUint(LongToInt(d)); });
     (void)comm_prim->AddAttr(kAttrGroupRankIds, MakeValue<std::vector<unsigned int>>(rank_list));
+
+    bool is_opt_ranktbl = (common::GetEnv("ENABLE_OPT_RANKTABLE") == "1");
+    if (is_opt_ranktbl == false) {
+      return;
+    }
+    GetCommGrpInfo(rank_list, node);
+    ClassifyCommGrp();
+    CalculateCommGrpVolume();
+    GenerateAllRankAbstractCommGrp();
+  }
+  
+  std::unordered_map<std::string, std::vector<std::int32_t>> pod_rankList_map;
+  if (!AnalyzeRankTableForReassign(pod_rankList_map)) {
+    MS_LOG(ERROR) << "analyze rankTable error.";
+    return;
+  } else {
+    for (const auto &super_pod : pod_rankList_map) {
+      std::cout << "supre pod id: " << super_pod.first;
+      std::cout << " rank id: "
+      std::vector<std::int32_t> rank_list = super_pod.second;
+      for (std::int8_t i = 0; i < rank_list.size(); i++) {
+        std::cout << rank_list[i];
+      }
+      std::cout << std::endl;
+    }
+    // reassign_comm_group
   }
 }
-}  // namespace opt
+}  // namespace optl
 }  // namespace mindspore
