@@ -21,11 +21,29 @@ import os
 import pytest
 from tests.st.networks.llm_parallel_feature.utils import prepare_testcase_env, check_log, LLMConfig, \
     log_path_preprocess, graph_path_preprocess, check_peak_memory, check_compile_time, check_graph, \
-    check_node_strategy, check_param_shape, check_node_dependency_backward_search
+    check_node_strategy, check_param_shape, check_node_dependency_backward_search, check_comm_op_groups
 
 from tests.mark_utils import arg_mark
 
 MF_COMMIT_ID = "73fa80658"
+
+
+# 获取 XX.ir 图的文件名称，最大的那个文件
+def find_graph_file_name(graph_path, file_name_keyword):
+    largest_size = 0
+    ir_graph_name = None
+    
+    for root, dirs, files in os.walk(graph_path):
+        for file in files:
+            if file.endswith('.ir') and file_name_keyword in file:
+                file_path = os.path.join(root, file)
+                file_size = os.path.getsize(file_path)
+                
+                if file_size > largest_size:
+                    largest_size = file_size
+                    ir_graph_name = file
+    
+    return ir_graph_name
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -283,7 +301,7 @@ def test_llama2_cell_dp2mp1pp2vpp2cpulysse_1f1b_select_recompute():
     """
     case_name = "llama2_cell_dp2mp1pp2vpp2cpulysse_1f1b_select_recompute"
     rank_list = "0"
-    llama2_config = LLMConfig(data_parallel=2,
+    llama2_config = LLMConfig(case_name=case_name, data_parallel=2,
                               model_parallel=1,
                               pipeline_stage=2, micro_batch_num=2,
                               pp_interleave_num=2, pipeline_interleave=True, pipeline_scheduler="1f1b",
@@ -297,9 +315,39 @@ def test_llama2_cell_dp2mp1pp2vpp2cpulysse_1f1b_select_recompute():
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 16 {rank_list} {file_path} {output_file} {case_name} pp")
     check_pair = {"Training Over": 1}
+    graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)  # 返回路径 list
+    validate_ir_graph_name = find_graph_file_name(graph_path[0], 'validate')  # 返回 validate.ir 的 graph_name
+    parallel_end_ir_graph_name = find_graph_file_name(graph_path[0],
+                                                      'step_parallel_end')  # 返回 step_parallel_end.ir 的 graph_name
+    parm_dpmp_node_strategy_check_pairs = {'PrimFunc_Gather': {'CNode_1004': '((4, 1), (2, 1))', }}
+    parm_recompute_graph_check_pairs = {'recompute: Bool(1)': '7'}
+    parm_opt_shape_check_pairs = {'_model.layers.0.attention.wq.weight': '(512, 4096)',
+                                  '_model.layers.0.attention.wk.weight': '(512, 4096)',
+                                  '_model.layers.0.attention.wv.weight': '(512, 4096)',
+                                  '_accu_grads.model.layers.0.attention.wq.weight': '(4096, 4096)',
+                                  '_accu_grads.model.layers.0.attention.wk.weight': '(4096, 4096)',
+                                  '_accu_grads.model.layers.0.attention.wv.weight': '(4096, 4096)',
+                                  '_adam_m.model.layers.0.attention.wq.weight': '(512, 4096)',
+                                  '_adam_m.model.layers.0.attention.wk.weight': '(512, 4096)',
+                                  '_adam_m.model.layers.0.attention.wv.weight': '(512, 4096)',
+                                  }
+    parm1_dependency_list = ['CNode_874', 8, 0, '_MicroStepAllGather']  # 验证权重，两组
+    parm2_dependency_list = ['CNode_874', 9, 0, '_MicroStepAllGather']
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     for log_path in real_log_path:
         check_log(log_path, check_pair)
+        check_compile_time(log_path, 15)  # 检查编译时间，是否大于15、20
+        check_peak_memory(log_path, '5112')  # 检查内存，是否与预期相等
+    check_node_strategy(graph_path[0], validate_ir_graph_name,
+                        parm_dpmp_node_strategy_check_pairs)  # 检查 dp、mp，PrimFunc_Gather 的策略是否符合预期
+    check_graph(graph_path[0], validate_ir_graph_name,
+                parm_recompute_graph_check_pairs)  # 检查选择重计算，recompute: Bool(1) 的个数
+    check_param_shape(graph_path[0], parallel_end_ir_graph_name, 100,
+                      parm_opt_shape_check_pairs)  # 检查优化器，优化器/权重是否被切分(step_parallel_end.ir)
+    check_node_dependency_backward_search(graph_path[0], parallel_end_ir_graph_name, 100,
+                                          parm1_dependency_list)  # 检查优化器, _MirrorMicroStepOperator，(step_parallel_end)
+    check_node_dependency_backward_search(graph_path[0], parallel_end_ir_graph_name, 100,
+                                          parm2_dependency_list)  # 检查优化器, _MirrorMicroStepOperator，(step_parallel_end)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -311,7 +359,7 @@ def test_llama2_cell_dp2mp4pp2_fgi():
     """
     case_name = "llama2_cell_dp2mp4pp2_fgi"
     rank_list = "0"
-    llama2_config = LLMConfig(data_parallel=2, model_parallel=4, pipeline_stage=2,
+    llama2_config = LLMConfig(case_name=case_name, data_parallel=2, model_parallel=4, pipeline_stage=2,
                               recompute=False, batch_size=1, vocab_emb_dp=False,
                               fine_grain_interleave=2, micro_batch_num=4,
                               use_seq_parallel=True, enable_parallel_optimizer=False,
@@ -320,10 +368,38 @@ def test_llama2_cell_dp2mp4pp2_fgi():
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 16 {rank_list} {file_path} {output_file} {case_name} pp")
     check_pair = {"Training Over": 1}
+    graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)  # 返回路径 list
+    validate_ir_graph_name = find_graph_file_name(graph_path[0], 'validate')  # 返回 validate.ir 的 graph_name
+    parm_dpmp_strategy_check_pairs = {'PrimFunc_Gather': {'CNode_600': '((4, 1), (2, 1))', }}  # PrimFunc_Gather 的策略
+    parm_micro_interleaved_depend_begin_check_pairs = {
+        'micro_interleaved_depend_begin: Bool(1)': '4'}  # micro_interleaved_depend_begin 个数
+    parm_tp_groups_check_pairs = {
+        'AllGather': {'group_rank_ids': '((0, 1, 2, 3))', }}  # 校验 rmsnorm 后面是否插入 tp 域的 allgather
+    pram_rmsnorm_reducescatter_dependency_list = ['CNode_837', 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                                                  'PrimFunc_RmsNorm']  # 明确 reducescatter 的位置（rmsnorm后面）
+    parm_reducescatter_allgather_check_pairs = {'ReduceScatter': '48',
+                                                'AllGather': '48'}  # 序列并行, ReduceScatter 应和 AllGather 个数相等
+    parm_parallel_speed_up_check_pairs = {'grad_overlap_matmul': '20', 'matmul_grad_depend1': '0',
+                                          'matmul_grad_depend2: Bool(1)': '10',
+                                          'matmul_grad_depend3: Bool(1)': '10'}  # 反向掩盖（mp/cp场景都开启）控制边名字个数
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     for log_path in real_log_path:
         check_log(log_path, check_pair)
-
+        check_compile_time(log_path, 15)
+        check_peak_memory(log_path, '3067')
+    check_node_strategy(graph_path[0], validate_ir_graph_name,
+                        parm_dpmp_strategy_check_pairs)  # 检查 dp、mp，PrimFunc_Gather 的策略是否符合预期
+    check_graph(graph_path[0], validate_ir_graph_name,
+                parm_micro_interleaved_depend_begin_check_pairs)  # fine_grain_interleave, 正常执行（不成环）统计控制边个数符合预期(micro_interleaved_depend_begin个数）
+    check_comm_op_groups(graph_path[0], validate_ir_graph_name,
+                         parm_tp_groups_check_pairs)  # 校验 rmsnorm 后面是否插入 tp 域的 allgather
+    check_node_dependency_backward_search(graph_path[0], validate_ir_graph_name, 700,
+                                          pram_rmsnorm_reducescatter_dependency_list)
+    check_graph(graph_path[0], validate_ir_graph_name,
+                parm_reducescatter_allgather_check_pairs)  # 序列并行, reducescatter 应和 allgather 个数相等
+    check_graph(graph_path[0], validate_ir_graph_name,
+                parm_parallel_speed_up_check_pairs)  # 并行加速控制，parallel_speed_up_json ={'matmul_grad_comm_overlap': 'true'}
+    
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_llama2_cell_dp2mp1pp2cp4_fgi_grad_accu_select_recompute():
@@ -334,7 +410,7 @@ def test_llama2_cell_dp2mp1pp2cp4_fgi_grad_accu_select_recompute():
     """
     case_name = "llama2_cell_dp2mp1pp2cp4_fgi_grad_accu_select_recompute"
     rank_list = "0"
-    llama2_config = LLMConfig(data_parallel=2, model_parallel=1, pipeline_stage=2,
+    llama2_config = LLMConfig(case_name=case_name, data_parallel=2, model_parallel=1, pipeline_stage=2,
                               recompute=True, select_recompute=True, batch_size=1, vocab_emb_dp=False,
                               micro_batch_num=4, fine_grain_interleave=2,
                               enable_parallel_optimizer=False, context_parallel=4,
@@ -343,9 +419,29 @@ def test_llama2_cell_dp2mp1pp2cp4_fgi_grad_accu_select_recompute():
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 16 {rank_list} {file_path} {output_file} {case_name} pp")
     check_pair = {"Training Over": 1}
+    graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)  # 返回路径 list
+    validate_ir_graph_name = find_graph_file_name(graph_path[0], 'validate')  # 返回 validate.ir 的 graph_name
+    parm_dpmp_strategy_check_pairs = {'PrimFunc_Gather': {'CNode_649': '((4, 1), (2, 1))', }}  # PrimFunc_Gather 的策略
+    parm_recompute_graph_check_pairs = {'recompute: Bool(1)': '281'}  # recompute: Bool(1) 数量
+    parm_micro_interleaved_depend_begin_check_pairs = {
+        'micro_interleaved_depend_begin: Bool(1)': '0'}  # 控制边数量 micro_interleaved_depend_begin 
+    parm_parallel_speed_up_check_pairs = {'grad_overlap_matmul': '0', 'matmul_grad_depend1': '0',
+                                          'matmul_grad_depend2: Bool(1)': '0',
+                                          'matmul_grad_depend3: Bool(1)': '0'}  # 反向掩盖控制边个数
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     for log_path in real_log_path:
         check_log(log_path, check_pair)
+        check_compile_time(log_path, 15)
+        check_peak_memory(log_path, '8173')
+    check_node_strategy(graph_path[0], validate_ir_graph_name,
+                        parm_dpmp_strategy_check_pairs)  # 检查 dp、mp，PrimFunc_Gather 的策略是否符合预期
+    check_graph(graph_path[0], validate_ir_graph_name,
+                parm_recompute_graph_check_pairs)  # 检查选择重计算，recompute: Bool(1) 的个数
+    check_graph(graph_path[0], validate_ir_graph_name,
+                parm_micro_interleaved_depend_begin_check_pairs)  # 细粒度多副本 fine_grain_interleave, 统计控制边个数符合预期
+    check_graph(graph_path[0], validate_ir_graph_name,
+                parm_parallel_speed_up_check_pairs)  # 并行加速控制，parallel_speed_up_json ={'matmul_grad_comm_overlap': 'true'}
+    check_graph(graph_path[0], validate_ir_graph_name, parm_parallel_speed_up_check_pairs)  # 并行加速控制，反向掩盖控制边个数
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -357,7 +453,7 @@ def test_llama2_cell_dp2mp2pp1opcp2_fgi_grad_accu():
     """
     case_name = "llama2_dp2mp2pp1opcp2_fgi_grad_accu"
     rank_list = "0"
-    llama2_config = LLMConfig(data_parallel=2, model_parallel=2, pipeline_stage=1,
+    llama2_config = LLMConfig(case_name=case_name, data_parallel=2, model_parallel=2, pipeline_stage=1,
                               recompute=False, batch_size=1, vocab_emb_dp=False,
                               gradient_accumulation_steps=4, fine_grain_interleave=2,
                               context_parallel=2,
@@ -370,9 +466,46 @@ def test_llama2_cell_dp2mp2pp1opcp2_fgi_grad_accu():
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 8 {rank_list} {file_path} {output_file} {case_name} no_pp")
     check_pair = {"Training Over": 1}
+    graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)  # 返回路径 list   
+    validate_ir_graph_name = find_graph_file_name(graph_path[0], 'validate')  # 返回 validate.ir 的 graph_name
+    parallel_end_ir_graph_name = find_graph_file_name(graph_path[0],
+                                                      'step_parallel_end')  # 返回 step_parallel_end.ir 的 graph_name
+    parm_dpmp_strategy_check_pairs = {'PrimFunc_Gather': {'CNode_1039': '((4, 1), (2, 1))', }}  # PrimFunc_Gather 的策略
+    parm_micro_interleaved_depend_begin_check_pairs = {
+        'micro_interleaved_depend_begin: Bool(1)': '6'}  # 控制边数量 micro_interleaved_depend_begin 
+    parm_virtualassignadd_check_pairs = {'virtualassignadd': '0'}  # virtualassignadd 数量
+    parm_parallel_speed_up_check_pairs = {'grad_overlap_matmul': '54', 'matmul_grad_depend1': '0',
+                                          'matmul_grad_depend2: Bool(1)': '27',
+                                          'matmul_grad_depend3: Bool(1)': '27'}  # 反向掩盖控制边个数
+    parm_opt_shape_check_pairs = {'_model.layers.0.attention.wq.weight': '(512, 4096)',
+                                  '_model.layers.0.attention.wk.weight': '(512, 4096)',
+                                  '_model.layers.0.attention.wv.weight': '(512, 4096)',
+                                  '_accu_grads.model.layers.0.attention.wq.weight': '(2048, 4096)',
+                                  '_accu_grads.model.layers.0.attention.wk.weight': '(2048, 4096)',
+                                  '_accu_grads.model.layers.0.attention.wv.weight': '(2048, 4096)',
+                                  '_adam_m.model.layers.0.attention.wq.weight': '(512, 4096)',
+                                  '_adam_m.model.layers.0.attention.wk.weight': '(512, 4096)',
+                                  '_adam_m.model.layers.0.attention.wv.weight': '(512, 4096)',
+                                  }
+    # parm1_dependency_list = ['CNode_874', 8, 0, '_MicroStepAllGather'] # 判断 _MirrorMicroStepOperator 的位置，查找 _MicroStepAllGather
+    # parm2_dependency_list = ['CNode_874', 9, 0, '_MicroStepAllGather']
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     for log_path in real_log_path:
         check_log(log_path, check_pair)
+        check_compile_time(log_path, 15)
+        check_peak_memory(log_path, '6137')
+    check_node_strategy(graph_path[0], validate_ir_graph_name,
+                        parm_dpmp_strategy_check_pairs)  # 校验 dp、mp 的 Gather 的切分策略
+    check_graph(graph_path[0], validate_ir_graph_name,
+                parm_micro_interleaved_depend_begin_check_pairs)  # 细粒度多副本 fine_grain_interleave, 正常执行（不成环）统计控制边个数符合预期
+    check_graph(graph_path[0], parallel_end_ir_graph_name,
+                parm_virtualassignadd_check_pairs)  # 梯度累加，检查 virtualassignadd 数量
+    check_graph(graph_path[0], validate_ir_graph_name, parm_parallel_speed_up_check_pairs)  # 并行加速控制，校验反向掩盖控制边个数
+    check_param_shape(graph_path[0], parallel_end_ir_graph_name, 100,
+                      parm_opt_shape_check_pairs)  # 检查优化器，优化器/权重是否被切分(step_parallel_end.ir)
+    # check_node_dependency_backward_search(graph_path[0], parallel_end_ir_graph_name, 100, parm1_dependency_list ) # 检查优化器, _MirrorMicroStepOperator，(step_parallel_end)
+    # check_node_dependency_backward_search(graph_path[0], parallel_end_ir_graph_name, 100, parm2_dependency_list ) # 检查优化器, _MirrorMicroStepOperator，(step_parallel_end
+
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -384,7 +517,7 @@ def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b_grad_accu():
     """
     case_name = "llama2_cell_dp2mp2pp2vpp4opcp2_1f1b_grad_accu"
     rank_list = "0"
-    llama2_config = LLMConfig(data_parallel=2,
+    llama2_config = LLMConfig(case_name=case_name, data_parallel=2,
                               model_parallel=2,
                               pipeline_stage=2, micro_batch_num=2,
                               pp_interleave_num=4, pipeline_interleave=True, pipeline_scheduler="1f1b",
@@ -403,9 +536,42 @@ def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b_grad_accu():
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 16 {rank_list} {file_path} {output_file} {case_name} pp")
     check_pair = {"Training Over": 1}
+    graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)  # 返回路径 list   
+    validate_ir_graph_name = find_graph_file_name(graph_path[0], 'validate')  # 返回 validate.ir 的 graph_name
+    parallel_end_ir_graph_name = find_graph_file_name(graph_path[0],
+                                                      'step_parallel_end')  # 返回 step_parallel_end.ir 的 graph_name
+ 
+    parm_dpmp_strategy_check_pairs = {'PrimFunc_Gather': {'CNode_1753': '((4, 1), (2, 1))', }}  # PrimFunc_Gather 的策略
+    parm_virtualassignadd_check_pairs = {'virtualassignadd': '0'}  # virtualassignadd 数量
+    parm_parallel_speed_up_check_pairs = {'grad_overlap_matmul': '8', 'matmul_grad_depend1': '0',
+                                          'matmul_grad_depend2: Bool(1)': '4',
+                                          'matmul_grad_depend3: Bool(1)': '4'}  # 反向掩盖控制边个数
+    parm_opt_shape_check_pairs = {'_model.layers.0.attention.wq.weight': '(512, 4096)',
+                                  '_model.layers.0.attention.wk.weight': '(512, 4096)',
+                                  '_model.layers.0.attention.wv.weight': '(512, 4096)',
+                                  '_accu_grads.model.layers.0.attention.wq.weight': '(2048, 4096)',
+                                  '_accu_grads.model.layers.0.attention.wk.weight': '(2048, 4096)',
+                                  '_accu_grads.model.layers.0.attention.wv.weight': '(2048, 4096)',
+                                  '_adam_m.model.layers.0.attention.wq.weight': '(512, 4096)',
+                                  '_adam_m.model.layers.0.attention.wk.weight': '(512, 4096)',
+                                  '_adam_m.model.layers.0.attention.wv.weight': '(512, 4096)',
+                                  }
+    # parm1_dependency_list = ['CNode_874', 8, 0, '_MicroStepAllGather'] # 判断 _MirrorMicroStepOperator 的位置，查找 _MicroStepAllGather
+    # parm2_dependency_list = ['CNode_874', 9, 0, '_MicroStepAllGather']
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     for log_path in real_log_path:
         check_log(log_path, check_pair)
+        check_compile_time(log_path, 15)
+        check_peak_memory(log_path, '6138')
+    check_node_strategy(graph_path[0], validate_ir_graph_name,
+                        parm_dpmp_strategy_check_pairs)  # 校验 dp、mp 的 Gather 的切分策略
+    check_graph(graph_path[0], parallel_end_ir_graph_name,
+                parm_virtualassignadd_check_pairs)  # 梯度累加，检查 virtualassignadd 数量
+    check_graph(graph_path[0], validate_ir_graph_name, parm_parallel_speed_up_check_pairs)  # 并行加速控制，校验反向掩盖控制边个数
+    check_param_shape(graph_path[0], parallel_end_ir_graph_name, 100,
+                      parm_opt_shape_check_pairs)  # 检查优化器，优化器/权重是否被切分(step_parallel_end.ir)
+    # check_node_dependency_backward_search(graph_path[0], parallel_end_ir_graph_name, 100, parm1_dependency_list ) # 检查优化器, _MirrorMicroStepOperator，(step_parallel_end)
+    # check_node_dependency_backward_search(graph_path[0], parallel_end_ir_graph_name, 100, parm2_dependency_list ) # 检查优化器, _MirrorMicroStepOperator，(step_parallel_end)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
