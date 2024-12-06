@@ -17,6 +17,7 @@
 #include "frontend/optimizer/comm_op_attrs.h"
 #include <memory>
 #include <vector>
+#include <iostream>
 #include <string>
 #include <algorithm>
 #include <utility>
@@ -71,13 +72,22 @@ void CommOpAttrs(const FuncGraphPtr &graph) {
     GenerateAllRankAbstractCommGrp();
   }
   
-  std::unordered_map<std:string, std::vector<std::int>> pod_rankList_map;
+  std::unordered_map<std::string, std::vector<std::int32_t>> pod_rankList_map;
   if (!AnalyzeRankTableForReassign(pod_rankList_map)) {
     MS_LOG(ERROR) << "analyze rankTable error.";
     return;
   } else {
+    for (const auto &super_pod : pod_rankList_map) {
+      std::cout << "supre pod id: " << super_pod.first;
+      std::cout << " rank id: "
+      std::vector<std::int32_t> rank_list = super_pod.second;
+      for (std::int8_t i = 0; i < rank_list.size(); i++) {
+        std::cout << rank_list[i];
+      }
+      std::cout << std::endl;
+    }
     // reassign_comm_group
   }
 }
-}  // namespace opt
+}  // namespace optl
 }  // namespace mindspore

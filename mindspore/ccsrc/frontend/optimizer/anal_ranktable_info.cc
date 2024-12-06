@@ -21,6 +21,8 @@
 #include <unordered_map>
 #include <set>
 #include "utils/file_utils.h"
+#include "frontend/parallel/step_parallel_utils.h"
+#include "include/common/utils/parallel_context.h"
 #include "nlohmann/json.hpp"
 
 namespace mindspore {
@@ -28,7 +30,7 @@ namespace opt {
 
 std::unordered_map<std::string, std::string> g_server_pod_map;
 
-bool AnalyzeRankTableForReassign(std::unordered_map<std::string, std::vector<std::int>> &pod_rankList_map) {
+bool AnalyzeRankTableForReassign(std::unordered_map<std::string, std::vector<std::int32_t>> &pod_rankList_map) {
   std::string rank_table_file_path = common::GetEnv("RANK_TABLE_FILE");
 
   if (!rank_table_file_path.empty()) {
@@ -62,22 +64,24 @@ bool AnalyzeRankTableForReassign(std::unordered_map<std::string, std::vector<std
       } 
     }
 
-    std::unordered_map<std::int, std::string> rank_pod_map;
+    std::unordered_map<std::int32_t, std::string> rank_pod_map;
     for (const auto &server : rank_table_file_data["server_list"]) {
       std::string server_id = server["server_id"].asString();
       for (const auto &device : server["device"]) {
-        std::int rank_id = stoi(device["rank_id"].asString()); 
+        std::int32_t rank_id = stoi(device["rank_id"].asString()); 
         rank_pod_map[rank_id] = g_server_pod_map[server_id];
       }
     }
 
-    int32_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
+    auto parallel_context = parallel::ParallelContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(parallel_context);
+    int32_t split_stage_num = parallel_context->pipeline_stage_split_num();
     if (split_stage_num <= 0) {
       MS_LOG(ERROR) << "The parameter 'split_stage_num' must be a positive number, but got the value : "
                     << split_stage_num;
       return false;
     }
-    auto comm_info = GetCommInfo();
+    auto comm_info = parallel::GetCommInfo();
     int64_t device_num = comm_info.device_num;
     int64_t global_rank = comm_info.global_rank;
     int64_t each_stage_device_num = device_num / split_stage_num;
@@ -95,7 +99,7 @@ bool AnalyzeRankTableForReassign(std::unordered_map<std::string, std::vector<std
   }
 }
 
-bool GenerateRankTableByReassign(std::unordered_map<std::string, std::vector<std::int>> assignResult){
+bool GenerateRankTableByReassign(std::unordered_map<std::string, std::vector<std::int32_t>> assignResult){
   std::string rank_table_file_path = common::GetEnv("NEW_RANK_TABLE_FILE");
   if (!rank_table_file_path.empty()) {
 
@@ -119,29 +123,31 @@ bool GenerateRankTableByReassign(std::unordered_map<std::string, std::vector<std
       return false;
     }
     
-    std::unordered_map<std::string, std::int> pod_rank_map;
+    std::unordered_map<std::string, std::int32_t> pod_rank_map;
     for (const auto &pod : assignResult) {
       std::string super_pod_id = pod.first;
       pod_rank_map["super_pod_id"] = 0;
     }
 
-    int32_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
+    auto parallel_context = parallel::ParallelContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(parallel_context);
+    int32_t split_stage_num = parallel_context->pipeline_stage_split_num();
     if (split_stage_num <= 0) {
       MS_LOG(ERROR) << "The parameter 'split_stage_num' must be a positive number, but got the value : "
                     << split_stage_num;
       return false;
     }
-    auto comm_info = GetCommInfo();
+    auto comm_info = parallel::GetCommInfo();
     int64_t device_num = comm_info.device_num;
     int64_t global_rank = comm_info.global_rank;
     int64_t each_stage_device_num = device_num / split_stage_num;
     
     int64_t rank_idx;
-    for (const auto &server : rank_table_file_data["server_list"]) {
+    for (auto &server : rank_table_file_data["server_list"]) {
       std::string server_id = server["server_id"].asString();
       std::string super_pod_id = g_server_pod_map[server_id];
       if (assignResult.find(super_pod_id) != assignResult.end()) {
-        for (const auto &device : server["device"]) {
+        for (auto &device : server["device"]) {
           if (device["rank_id"] >= global_rank && device["rank_id"] < global_rank + each_stage_device_num) {
             rank_idx = pod_rank_map[super_pod_id];
             device["rank_id"] = assignResult[super_pod_id][rank_idx];
