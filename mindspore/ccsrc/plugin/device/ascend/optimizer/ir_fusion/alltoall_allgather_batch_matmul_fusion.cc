@@ -570,9 +570,11 @@ CNodePtr AllToAllAllGatherBatchMatMulFusion::FindReshapeBeforeBatchMatMul(const 
       auto reshape_cnode = user_node->cast<CNodePtr>();
       auto reshape_node_users = GetNodeUsers(func_graph, reshape_cnode);
 
-      // Check if there is a single or multiple user nodes, and if the first user is a BatchMatMul node.
-      if (!reshape_node_users.empty() && IsPrimitiveCNode(reshape_node_users.front(), prim::kPrimBatchMatMul)) {
-        return reshape_cnode;
+      // Check if there is a single or multiple user nodes, and if the user is a BatchMatMul node.
+      for (const auto &reshape_node_user : reshape_node_users) {
+        if (IsPrimitiveCNode(reshape_node_user, prim::kPrimBatchMatMul)) {
+          return reshape_cnode;
+        }
       }
 
       // If Reshape has multiple users but none lead to BatchMatMul, return nullptr as it can't be uniquely determined.
@@ -632,9 +634,10 @@ AnfNodePtr AllToAllAllGatherBatchMatMulFusion::Run(const FuncGraphPtr &func_grap
   AnfNodeIndex allgather_user;
   AnfNodeIndexList alltoall_other_users;
   if (!is_grad_) {
-    if (!GetExpectedUserAndOtherUserList(alltoall_cnode_, {prim::kPrimAllGather},
-                                         {prim::kPrimStridedSlice, prim::kPrimReshape}, false, &allgather_user,
-                                         &alltoall_other_users)) {
+    if (!GetExpectedUserAndOtherUserList(
+          alltoall_cnode_, {prim::kPrimAllGather},
+          {prim::kPrimStridedSlice, prim::kPrimReshape, prim::kPrimSplit, prim::kPrimConcat, prim::kPrimTupleGetItem},
+          false, &allgather_user, &alltoall_other_users)) {
       MS_LOG(DEBUG) << "Cannot find expect AllGather user";
       return nullptr;
     }
