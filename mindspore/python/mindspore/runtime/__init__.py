@@ -14,14 +14,14 @@
 # ============================================================================
 
 """
-wait to supply
+The runtime interface.
 """
 
-from mindspore.runtime.executor import launch_blocking
-from .executor import launch_blocking
+from mindspore.runtime.executor import launch_blocking, dispatch_threads_num
+from mindspore.runtime.memory import set_memory
 
 __all__ = [
-    "launch_blocking"
+    "launch_blocking", "dispatch_threads_num", "set_memory"
 ]
 
 __all__.sort()

@@ -14,3 +14,21 @@
 # ============================================================================
 
 """Op tuning interfaces."""
+
+from mindspore._c_expression import CPUOpTuningConf
+
+def threads_num(num):
+    """
+    Set the threads number of CPU kernel used.
+
+    Args:
+        num (int): The threads number of CPU kernel used. Default: ``25``.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.set_device("Ascend", 1)
+        >>> ms.device_context.cpu.op_tuning.threads_num(10)
+    """
+    if num < 0:
+        raise ValueError("The num of thread must bigger than or equal to 0.")
+    return CPUOpTuningConf.get_instance().set_threads_num(num)

@@ -26,7 +26,24 @@ def launch_blocking():
         - Calling this function enables synchronous execution.
 
     Examples:
-        >>> import mindspore.runtime as rt
-        >>> rt.launch_blocking()
+        >>> import mindspore as ms
+        >>> ms.set_device("Ascend", 1)
+        >>> ms.runtime.launch_blocking()
     """
-    return RuntimeConf.get_instance().launch_blocking()
+    return RuntimeConf.get_instance().set_launch_blocking()
+
+def dispatch_threads_num(threads_num):
+    """
+    Set the threads number of runtime used.
+
+    Args:
+        threads_num (int): The threads number of runtime used. Default: ``5``.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.set_device("Ascend", 1)
+        >>> ms.runtime.dispatch_threads_num(6)
+    """
+    if threads_num < 0:
+        raise ValueError("The num of thread must bigger than or equal to 0.")
+    return RuntimeConf.get_instance().set_dispatch_threads_num(threads_num)
