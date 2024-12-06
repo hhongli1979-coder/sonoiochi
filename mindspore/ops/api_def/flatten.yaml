@@ -2,8 +2,8 @@ flatten:
   - op_yaml: flatten_ext_op.yaml
     py_method: tensor_flatten
     Ascend: pyboost
-    CPU: py_method
-    GPU: py_method
+    CPU: pyboost
+    GPU: pyboost
     interface: tensor
 
   - op_yaml: deprecated/flatten_method.yaml
