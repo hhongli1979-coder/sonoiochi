@@ -32,18 +32,21 @@ class MS_CORE_API DeviceManagerConf {
   DeviceManagerConf &operator=(const DeviceManagerConf &) = delete;
   static std::shared_ptr<DeviceManagerConf> GetInstance();
 
-  void set_device(const std::string &device_target, uint32_t device_id) {
+  void set_device(const std::string &device_target, uint32_t device_id, bool default_device_id) {
     device_target_ = device_target;
     device_id_ = device_id;
+    default_device_id_ = default_device_id;
   }
-  std::string device_target() { return device_target_; }
-  uint32_t device_id() { return device_id_; }
+  const std::string &device_target() { return device_target_; }
+  const uint32_t &device_id() { return device_id_; }
+  bool default_device_id() { return default_device_id_; }
   bool IsDeviceEnable() { return !device_target_.empty(); }
 
   void set_deterministic(bool deterministic) {
-    deterministic_ = deterministic;
+    deterministic_ = deterministic ? "ON" : "OFF";
     conf_status_[kDeterministic] = true;
   }
+  const std::string &deterministic() { return deterministic_; }
   bool IsDeterministicConfigured() { return conf_status_.count(kDeterministic); }
 
  private:
@@ -51,8 +54,9 @@ class MS_CORE_API DeviceManagerConf {
 
   std::string device_target_{""};
   uint32_t device_id_{0};
+  bool default_device_id_{false};
 
-  bool deterministic_{false};
+  std::string deterministic_{"OFF"};
 
   std::map<std::string, bool> conf_status_;
 };
