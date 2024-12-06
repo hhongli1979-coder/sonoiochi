@@ -17,22 +17,38 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_DEVICE_CONTEXT_CONF_OP_TUNING_CONF_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_DEVICE_CONTEXT_CONF_OP_TUNING_CONF_H_
 
-#include "utils/ms_utils.h"
+#include <memory>
+#include <string>
+#include <map>
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace device {
 namespace cpu {
-class OpTuningConf {
+const char kThreadsNumConf[] = "ThreadsNumConf";
+
+void RegOpTuningConf(py::module *m);
+
+class CPUOpTuningConf {
  public:
-  static OpTuningConf &GetInstance() {
-    static OpTuningConf instance;
-    return instance;
+  CPUOpTuningConf();
+  ~CPUOpTuningConf();
+  CPUOpTuningConf(const CPUOpTuningConf &) = delete;
+  CPUOpTuningConf &operator=(const CPUOpTuningConf &) = delete;
+  static std::shared_ptr<CPUOpTuningConf> GetInstance();
+
+  void set_threads_num(uint32_t threads_num) {
+    threads_num_ = threads_num;
+    conf_status_[kThreadsNumConf] = true;
   }
+  bool IsThreadsNumConfigured() { return conf_status_.count(kThreadsNumConf); }
 
  private:
-  OpTuningConf() = default;
-  ~OpTuningConf() = default;
-  DISABLE_COPY_AND_ASSIGN(OpTuningConf);
+  static std::shared_ptr<CPUOpTuningConf> inst_context_;
+
+  uint32_t threads_num_;
+
+  std::map<std::string, bool> conf_status_;
 };
 }  // namespace cpu
 }  // namespace device

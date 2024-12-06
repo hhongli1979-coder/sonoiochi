@@ -21,7 +21,12 @@ namespace runtime {
 void RegRuntimeConf(py::module *m) {
   (void)py::class_<RuntimeConf, std::shared_ptr<RuntimeConf>>(*m, "RuntimeConf")
     .def_static("get_instance", &RuntimeConf::GetInstance, "Get Runtime Instance")
-    .def("launch_blocking", &RuntimeConf::set_launch_blocking, "set block");
+    .def("set_launch_blocking", &RuntimeConf::set_launch_blocking, "Set launch blocking")
+    .def("set_dispatch_threads_num", &RuntimeConf::set_dispatch_threads_num, "Set dispatch threads num")
+    .def("is_dispatch_threads_num_configured", &RuntimeConf::IsDispatchThreadsNumConfigured,
+         "Is dispatch threads num configured")
+    .def("set_memory", &RuntimeConf::set_memory, "Set memory")
+    .def("is_memory_configured", &RuntimeConf::IsMemoryConfigured, "Is memory configured");
 }
 }  // namespace runtime
 }  // namespace mindspore
