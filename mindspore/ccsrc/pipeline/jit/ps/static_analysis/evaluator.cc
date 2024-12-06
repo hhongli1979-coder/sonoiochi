@@ -168,15 +168,8 @@ AbstractBasePtrList EvaluateArguments(const ConfigPtrList &args_conf_list) {
     MS_EXCEPTION_IF_NULL(result);
     const auto &abs = result->abstract();
     // Check if there's an inplace abstract and use it.
-    AbstractBasePtr real_abs;
     MS_EXCEPTION_IF_NULL(abs);
-    if (abs->inplace_abstract() == nullptr) {
-      real_abs = abs;
-    } else {
-      real_abs = abs->inplace_abstract();
-      MS_LOG(INFO) << "Use inplace abstract, " << abs->ToString() << " -> " << real_abs->ToString();
-    }
-    (void)args_abs_list.emplace_back(real_abs);
+    (void)args_abs_list.emplace_back(abs);
   }
   return args_abs_list;
 }
@@ -677,6 +670,14 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
         }
       }
     }
+    for (size_t i = 0; i < args_abs_list.size(); ++i) {
+      // Update inputs inplace abstract.
+      const auto &old_arg = iter->first[i];
+      const auto &new_arg = args_abs_list[i];
+      if (old_arg != nullptr && old_arg->inplace_abstract() != nullptr && new_arg != nullptr) {
+        new_arg->set_inplace_abstract(old_arg->inplace_abstract());
+      }
+    }
   }
   return eval_result;
 }
@@ -913,10 +914,8 @@ AbstractBasePtr GetLogicalViewAbs(const AbstractBasePtr &physical_view_abs, cons
                            }
                            return GetLogicalViewAbs(sub_abs, sub_in_axes, axis_size);
                          });
-    if (physical_view_abs->isa<AbstractList>()) {
-      return std::make_shared<AbstractList>(logical_view_abs_list, physical_view_abs_sequence->sequence_nodes());
-    }
-    return std::make_shared<AbstractTuple>(logical_view_abs_list, physical_view_abs_sequence->sequence_nodes());
+    physical_view_abs_sequence->set_elements(logical_view_abs_list);
+    return physical_view_abs;
   }
   ValuePtr in_axis = in_axes;
   if (in_axis->isa<Int64Imm>()) {
@@ -1005,10 +1004,8 @@ AbstractBasePtr GetPhysicalViewAbs(const AbstractBasePtr &logical_view_abs, cons
         MS_LOG(EXCEPTION) << "The axis in vmap's 'out_axes' should be a None or a scalar of type Int64Imm, but got a "
                           << sub_out_axes->ToString() << ".";
       });
-    if (logical_view_abs->isa<AbstractList>()) {
-      return std::make_shared<AbstractList>(physical_view_abs_list);
-    }
-    return std::make_shared<AbstractTuple>(physical_view_abs_list);
+    logical_view_abs_sequence->set_elements(physical_view_abs_list);
+    return logical_view_abs;
   }
 
   // for the single output case, outputs: A, and out_axes: 1 or (1,).
