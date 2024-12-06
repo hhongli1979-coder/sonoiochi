@@ -17,23 +17,54 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_DEVICE_CONTEXT_CONF_OP_TUNING_CONF_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_DEVICE_CONTEXT_CONF_OP_TUNING_CONF_H_
 
+#include <memory>
+#include <map>
+#include <string>
+#include "runtime/hardware/device_context_manager.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace device {
 namespace gpu {
-class OpTuningConf {
+const char kConvFpropAlgo[] = "convFpropAlgo";
+const char kConvWgradAlgo[] = "convWgradAlgo";
+const char kConvDgradAlgo[] = "convDgradAlgo";
+class GPUOpTuningConf {
  public:
-  static OpTuningConf &GetInstance() {
-    static OpTuningConf instance;
-    return instance;
+  GPUOpTuningConf() = default;
+  ~GPUOpTuningConf() = default;
+  GPUOpTuningConf(const GPUOpTuningConf &) = delete;
+  GPUOpTuningConf &operator=(const GPUOpTuningConf &) = delete;
+  static std::shared_ptr<GPUOpTuningConf> GetInstance();
+  void set_conv_fprop_algo(const std::string &value) {
+    conv_fprop_algo_ = value;
+    conf_status_[kConvFpropAlgo] = true;
   }
+  std::string conv_fprop_algo() const;
+  void set_conv_wgrad_algo(const std::string &value) {
+    conv_wgrad_algo_ = value;
+    conf_status_[kConvWgradAlgo] = true;
+  }
+  std::string conv_wgrad_algo() const;
+  void set_conv_dgrad_algo(const std::string &value) {
+    conv_dgrad_algo_ = value;
+    conf_status_[kConvDgradAlgo] = true;
+  }
+  std::string conv_dgrad_algo() const;
+  bool IsConvFpropAlgoConfigured() { return conf_status_.count(kConvFpropAlgo); }
+  bool IsConvWgradAlgoConfigured() { return conf_status_.count(kConvWgradAlgo); }
+  bool IsConvDgradAlgoConfigured() { return conf_status_.count(kConvDgradAlgo); }
 
  private:
-  OpTuningConf() = default;
-  ~OpTuningConf() = default;
-  DISABLE_COPY_AND_ASSIGN(OpTuningConf);
+  static std::shared_ptr<GPUOpTuningConf> inst_context_;
+  std::string conv_fprop_algo_{"normal"};
+  std::string conv_wgrad_algo_{"normal"};
+  std::string conv_dgrad_algo_{"normal"};
+  std::map<std::string, bool> conf_status_;
 };
+
+void RegGPUOpTuningConf(py::module *m);
+
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore

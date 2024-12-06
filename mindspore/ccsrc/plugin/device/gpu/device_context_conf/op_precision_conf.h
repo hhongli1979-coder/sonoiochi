@@ -17,23 +17,46 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_DEVICE_CONTEXT_CONF_OP_PRECISION_CONF_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_DEVICE_CONTEXT_CONF_OP_PRECISION_CONF_H_
 
+#include <memory>
+#include <map>
+#include <string>
+#include "runtime/hardware/device_context_manager.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace device {
 namespace gpu {
-class OpPrecisionConf {
+const char kMatmulAllowTf32[] = "matmulAllowTf32";
+const char kConvAllowTf32[] = "convAllowTf32";
+
+class GPUOpPrecisionConf {
  public:
-  static OpPrecisionConf &GetInstance() {
-    static OpPrecisionConf instance;
-    return instance;
+  GPUOpPrecisionConf() = default;
+  ~GPUOpPrecisionConf() = default;
+  GPUOpPrecisionConf(const GPUOpPrecisionConf &) = delete;
+  GPUOpPrecisionConf &operator=(const GPUOpPrecisionConf &) = delete;
+  static std::shared_ptr<GPUOpPrecisionConf> GetInstance();
+  void set_matmul_allow_tf32(const bool &value) {
+    matmul_allow_tf32_ = value;
+    conf_status_[kMatmulAllowTf32] = true;
   }
+  bool matmul_allow_tf32();
+  void set_conv_allow_tf32(const bool &value) {
+    conv_allow_tf32_ = value;
+    conf_status_[kConvAllowTf32] = true;
+  }
+  bool conv_allow_tf32();
+  bool IsMatmulAllowTf32Configured() { return conf_status_.count(kMatmulAllowTf32); }
+  bool IsConvAllowTf32Configured() { return conf_status_.count(kConvAllowTf32); }
 
  private:
-  OpPrecisionConf() = default;
-  ~OpPrecisionConf() = default;
-  DISABLE_COPY_AND_ASSIGN(OpPrecisionConf);
+  static std::shared_ptr<GPUOpPrecisionConf> inst_context_;
+  bool matmul_allow_tf32_{true};
+  bool conv_allow_tf32_{false};
+  std::map<std::string, bool> conf_status_;
 };
+
+void RegGPUOpPrecisionConf(py::module *m);
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore
