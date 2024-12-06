@@ -1790,6 +1790,8 @@ void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_com
           continue;
         }
 
+        // Avoid store and node both have addr, which can not free memory.
+        AnfAlgo::SetOutputAddr(nullptr, 0, input_node.get());
         (void)cur_graph_parameter_store->Push(real_outer_idx, real_inner_idx, cur_device_tensor, cur_device_type, 0);
         MS_LOG(DEBUG) << "Build graph parameter :" << input_node->DebugString()
                       << " for front node:" << front_node_with_index.first->DebugString()
