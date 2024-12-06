@@ -929,6 +929,52 @@ void SyncHostToDeviceForParameter(size_t outer_index, size_t inner_index, tensor
   }
 }
 
+DeviceTensor *PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size_t> &parameter_index, Tensor *tensor,
+                                         const DeviceContext *device_context, OpContext<DeviceTensor> *const context,
+                                         const AID &from_aid) {
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  auto outer_index = parameter_index.second;
+  auto inner_index = parameter_index.first.second;
+  auto device_tensor =
+    graph_parameter_store->FetchMutableAddr(outer_index, inner_index, device_context->GetDeviceType());
+  if (device_tensor == nullptr) {
+    abstract::BaseShapePtr shape;
+    if (tensor->base_shape_ptr() == nullptr || (!tensor->base_shape_ptr()->isa<abstract::SequenceShape>())) {
+      shape = tensor->ToAbstract()->GetShape();
+    } else {
+      shape = tensor->base_shape_ptr();
+    }
+    MS_EXCEPTION_IF_NULL(shape);
+    auto old_addr_info =
+      graph_parameter_store->GetReleasePositionInfo({outer_index, inner_index}, device_context->GetDeviceType());
+    TypePtr type = old_addr_info.first;
+    MS_EXCEPTION_IF_NULL(type);
+    auto kernel_tensor = std::make_shared<kernel::KernelTensor>(shape, type, nullptr);
+    kernel_tensor->set_size(LongToSize(tensor->data().nbytes()));
+    auto new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+    MS_LOG(DEBUG) << "Refresh store device tensor, from: " << new_device_tensor.get() << ", to null,"
+                  << ", outer index: " << outer_index << ", inner index: " << inner_index
+                  << ", device type: " << device::GetDeviceNameByType(new_device_tensor->GetDeviceType());
+    new_device_tensor->SetNodeIndex(old_addr_info.second.first, old_addr_info.second.second);
+    graph_parameter_store->Push(outer_index, inner_index, new_device_tensor, device_context->GetDeviceType(), SIZE_MAX);
+    device_tensor = new_device_tensor;
+  }
+
+  // New kernel tensor if has no one.
+  if (device_tensor->kernel_tensor() == nullptr) {
+    DeviceAddressUtils::CreateKernelTensor(device_tensor, tensor);
+  }
+  SyncHostToDeviceForParameter(outer_index, inner_index, tensor, context, from_aid);
+  auto front_node = parameter_index.first;
+  MS_EXCEPTION_IF_NULL(front_node.first);
+  if (front_node.first->isa<Parameter>() &&
+      common::AnfAlgo::IsParameterWeight(front_node.first->cast<ParameterPtr>())) {
+    tensor->set_device_address(device_tensor);
+  }
+  graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
+  return device_tensor.get();
+}
+
 DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
                                const DeviceContext *device_context, OpContext<DeviceTensor> *const context,
                                const AID &from_aid) {
@@ -936,10 +982,9 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto outer_index = parameter_index.second;
   auto inner_index = parameter_index.first.second;
-  auto device_tensor =
-    graph_parameter_store->FetchMutableAddr(outer_index, inner_index, device_context->GetDeviceType());
+  auto device_tensor = graph_parameter_store->Fetch(outer_index, inner_index, device_context->GetDeviceType());
   if (graph_parameter_store->GetDeviceTensorPrepared(outer_index, inner_index)) {
-    return device_tensor.get();
+    return device_tensor;
   }
   auto front_node = parameter_index.first;
   MS_EXCEPTION_IF_NULL(front_node.first);
@@ -962,23 +1007,21 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
 
       UpdateRefCount(tensor_address.get(), true);
       graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
-      if (tensor_address == device_tensor) {
+      if (tensor_address.get() == device_tensor) {
         return tensor_address.get();
-      }
-      bool is_parameter_data = front_node.first->isa<Parameter>() &&
-                               (!common::AnfAlgo::IsParameterWeight(front_node.first->cast<ParameterPtr>()));
-      if (is_parameter_data) {
-        graph_parameter_store->InsertNonWeightRefMaxInputs(outer_index, inner_index);
       }
       // Set tensor address to graph parameter store.
       if (device_tensor == nullptr || tensor_address->GetDeviceType() == device_tensor->GetDeviceType()) {
-        DeviceTensor *dst_addr = device_tensor == nullptr ? nullptr : device_tensor.get();
-        MS_LOG(DEBUG) << "Refresh store device tensor, from: " << tensor_address.get() << ", to: " << dst_addr
+        MS_LOG(DEBUG) << "Refresh store device tensor, from: " << tensor_address.get() << ", to: " << device_tensor
                       << ", outer index: " << outer_index << ", inner index: " << inner_index
                       << ", device type: " << device::GetDeviceNameByType(tensor_address->GetDeviceType());
         graph_parameter_store->Push(outer_index, inner_index, tensor_address, tensor_address->GetDeviceType(),
                                     SIZE_MAX);
-        device_tensor = tensor_address;
+        if (device_tensor != nullptr) {
+          const auto &node_with_index = device_tensor->GetNodeIndex();
+          tensor_address->SetNodeIndex(node_with_index.first, node_with_index.second);
+        }
+        device_tensor = tensor_address.get();
       }
 
       if (tensor_address->GetDeviceType() != device_tensor->GetDeviceType()) {
@@ -987,31 +1030,8 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
       return tensor_address.get();
     }
 
-    if (device_tensor == nullptr) {
-      auto abstract = tensor->ToAbstract();
-      MS_EXCEPTION_IF_NULL(abstract);
-      auto kernel_tensor =
-        std::make_shared<kernel::KernelTensor>(abstract->GetShape(), abstract->GetType(), abstract->GetValue());
-      kernel_tensor->set_size(LongToSize(tensor->data().nbytes()));
-      auto new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
-      MS_LOG(DEBUG) << "Refresh store device tensor, from: " << new_device_tensor.get() << ", to null,"
-                    << ", outer index: " << outer_index << ", inner index: " << inner_index
-                    << ", device type: " << device::GetDeviceNameByType(new_device_tensor->GetDeviceType());
-      graph_parameter_store->Push(outer_index, inner_index, new_device_tensor, device_context->GetDeviceType(),
-                                  SIZE_MAX);
-      device_tensor = new_device_tensor;
-    }
-
-    // New kernel tensor if has no one.
-    if (device_tensor->kernel_tensor() == nullptr) {
-      DeviceAddressUtils::CreateKernelTensor(device_tensor, tensor);
-    }
-    SyncHostToDeviceForParameter(outer_index, inner_index, tensor, context, from_aid);
-    if (front_node.first->isa<Parameter>() &&
-        common::AnfAlgo::IsParameterWeight(front_node.first->cast<ParameterPtr>())) {
-      tensor->set_device_address(device_tensor);
-    }
-    graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
+    // Prepare data for device tensor not from tensor.
+    device_tensor = PrepareForNonTensorAddress(parameter_index, tensor, device_context, context, from_aid);
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
     std::string error_info =
@@ -1022,7 +1042,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
     }
     (*context).SetFailed(kFailure);
   }
-  return device_tensor.get();
+  return device_tensor;
 }
 
 DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
@@ -1051,6 +1071,11 @@ DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter
   std::unique_lock<std::shared_mutex> write_lock(mtx);
   auto prepared_device_tensor = PrepareParameter(parameter_index, device_context, context, from_aid);
   MS_EXCEPTION_IF_NULL(prepared_device_tensor);
+  bool is_non_weight_parameter =
+    front_node->isa<Parameter>() && (!common::AnfAlgo::IsParameterWeight(front_node->cast<ParameterPtr>()));
+  if (is_non_weight_parameter && prepared_device_tensor->original_ref_count() == SIZE_MAX) {
+    graph_parameter_store->InsertNonWeightRefMaxInputs(outer_index, inner_index);
+  }
   return prepared_device_tensor;
 }
 }  // namespace runtime
