@@ -191,6 +191,8 @@ class MS_CORE_API TensorPython {
   const py::object GetUserData(const py::str &key) const;
   uint64_t RegisterTensorBackwardHook(const py::function &hook);
   void RemoveTensorBackwardHook(uint64_t handle_id);
+  void *GetTensorDataObject() const;
+  const DeviceSyncPtr GetDeviceAddress() const;
 
  private:
   TensorPtr tensorData{nullptr};

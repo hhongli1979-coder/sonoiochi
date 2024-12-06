@@ -1135,6 +1135,10 @@ uint64_t TensorPython::RegisterTensorBackwardHook(const py::function &hook) {
   return pynative::autograd::RegisterHook::RegisterTensorBackwardHook(*tensor, hook);
 }
 
+void *TensorPython::GetTensorDataObject() const { return GetTensor()->data_c(); }
+
+const DeviceSyncPtr TensorPython::GetDeviceAddress() const { return GetTensor()->device_address(); }
+
 void TensorPython::RemoveTensorBackwardHook(uint64_t handle_id) {
   pynative::autograd::RegisterHook::RemoveTensorBackwardHook(handle_id);
 }
