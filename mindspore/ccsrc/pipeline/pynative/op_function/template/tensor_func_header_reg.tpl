@@ -18,7 +18,7 @@
 #define MINDSPORE_MINDSPORE_CCSRC_PYBIND_API_IR_TENSOR_FUNC_REG_H_
 
 #include <memory>
-#include "mindspore/core/include/ir/tensor.h"
+#include "mindspore/ccsrc/pybind_api/ir/tensor_py.h"
 #include "mindspore/core/include/ir/base_tensor.h"
 #include "utils/ms_context.h"
 #include "pybind11/pybind11.h"
@@ -48,7 +48,7 @@ ${func_def_list}
 
 inline py::object ToPython(const py::object &object) { return StubTensorConverter::GetInstance().ToPython(object); };
 
-void RegTensorFunc(py::class_<Tensor, BaseTensor, std::shared_ptr<Tensor>> *tensor_class);
+void RegTensorFunc(py::class_<TensorPython, std::shared_ptr<TensorPython>> *tensor_class);
 }  // namespace tensor
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PYBIND_API_IR_TENSOR_FUNC_REG_H_

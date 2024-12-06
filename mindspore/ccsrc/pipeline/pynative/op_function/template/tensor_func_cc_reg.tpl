@@ -55,7 +55,7 @@ py::object StubTensorConverter::ToPython(const py::object &object) {
 
 ${func_call_body}
 
-void RegTensorFunc(py::class_<Tensor, BaseTensor, std::shared_ptr<Tensor>> *tensor_class) {
+void RegTensorFunc(py::class_<TensorPython, std::shared_ptr<TensorPython>> *tensor_class) {
     ${func_def_body}
 }
 }  // namespace tensor
