@@ -23,11 +23,6 @@ AutoGradFactory &AutoGradFactory::Get() {
   static AutoGradFactory instance;
   return instance;
 }
-
-BumpVersion &BumpVersion::Get() {
-  static BumpVersion instance;
-  return instance;
-}
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

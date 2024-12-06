@@ -360,9 +360,6 @@ void ForwardExecutor::Init() {
   tensor::Tensor::RegisterLazyCallback([]() { runtime::Pipeline::Get().WaitAll(); });
   runtime::OpExecutor::GetInstance().RegisterCallbackForMemoryPool();
   op_backend_ = std::make_unique<compile::OpBackend>();
-  kernel::pyboost::BumpVersion::Get().Register([](const tensor::BaseTensorPtr &tensor){
-    PyNativeAlgo::PyBoost::BumpVersionAsync(tensor);
-  });
 }
 
 void ForwardExecutor::RefreshForwardCallback() {

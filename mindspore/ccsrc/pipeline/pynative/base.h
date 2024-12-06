@@ -71,6 +71,12 @@ struct AsyncStatus {
 using OperatorType = kernel::pyboost::OperatorType;
 
 struct OpGradInfo {
+  OpGradInfo() = default;
+  OpGradInfo(OperatorType op_type, PrimitivePtr prim, std::vector<ValuePtr> inputs, ValuePtr output)
+      : operator_type(op_type),
+        op_prim(std::move(prim)),
+        input_value(std::move(inputs)),
+        out_value(std::move(output)) {}
   ~OpGradInfo() {
     input_value.clear();
     out_value = nullptr;
