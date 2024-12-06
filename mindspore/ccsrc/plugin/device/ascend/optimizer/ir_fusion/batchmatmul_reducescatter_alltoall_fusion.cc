@@ -94,6 +94,30 @@ bool GetExpectedInput(const AnfNodePtr &node, const PrimitivePtr expect_prim,
       MS_LOG(DEBUG) << "IsPrimitiveCNode for prenode: " << prenode->fullname_with_scope();
       return false;
     }
+    auto cnode = prenode->cast<CNodePtr>();
+    auto from_shape = common::AnfAlgo::GetOutputInferShape(cnode->input(kIndex1), kIndex0);
+    auto to_shape = common::AnfAlgo::GetOutputInferShape(cnode, kIndex0);
+    if (skip_prim == prim::kPrimStridedSlice || skip_prim == prim::kPrimStridedSliceGrad) {
+      if (from_shape.size() != to_shape.size() || !std::equal(from_shape.begin(), from_shape.end(), to_shape.begin())) {
+        MS_LOG(DEBUG) << "StridedSlice or StridedSliceGrad input shape is not equal to output shape.";
+        return false;
+      }
+    }
+    if (skip_prim == prim::kPrimReshape) {
+      auto in = common::AnfAlgo::GetInputNode(prenode->cast<CNodePtr>(), idx0);
+      if (!IsPrimitiveCNode(in, prim::kPrimBatchMatMul)) {
+        auto from = from_shape.rbegin();
+        auto to = to_shape.rbegin();
+        while (from != from_shape.rend() && to != to_shape.rend()) {
+          if (*from != *to) {
+            MS_LOG(DEBUG) << "Reshape shape mismatch rules.";
+            return false;
+          }
+          ++from;
+          ++to;
+        }
+      }
+    }
     if (skip_prim == prim::kPrimBiasAdd && expect_bias != nullptr) {
       *expect_bias = prenode;
     }
@@ -259,14 +283,17 @@ CNodePtr BatchMatMulReduceScatterAllToAllFusion::PreProcessAndCreateBatchMatMulR
   return reshape_node2;
 }
 
-// BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose ->  StridedSlice -> AllToAll ok
-// BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose -> Reshape ->  StridedSlice -> Reshape -> AllToAll
-// BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose -> Reshape ->  StridedSlice -> AllToAll
-// BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose -> Reshape ->  StridedSlice -> StridedSlice ->
-// AllToAll ok BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose ->  Reshape -> BiasAdd -> Reshape ->
-// StridedSlice -> AllToAll BatchMatMul -> StridedSliceGrad -> Split -> TupleGetItem -> MakeTuple ->  Concat ->
-// ReduceScatter -> StridedSliceGrad -> AllToAll ok
-//                                          -> TupleGetItem ->
+// 1、BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose ->  StridedSlice -> AllToAll
+// 2、BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose -> Reshape ->  StridedSlice -> Reshape ->
+//    AllToAll
+// 3、BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose -> Reshape ->  StridedSlice -> AllToAll
+// 4、BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose -> Reshape ->  StridedSlice -> StridedSlice ->
+//    AllToAll
+// 5、BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose ->  Reshape -> BiasAdd -> Reshape ->
+//    StridedSlice -> AllToAll
+// 6、BatchMatMul -> StridedSliceGrad -> Split -> TupleGetItem -> MakeTuple ->  Concat ->
+//                                             -> TupleGetItem ->
+//    ReduceScatter -> StridedSliceGrad -> AllToAll
 AnfNodePtr BatchMatMulReduceScatterAllToAllFusion::Run(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
