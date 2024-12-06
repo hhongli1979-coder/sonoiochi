@@ -1799,6 +1799,7 @@ void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_com
     }
   }
   control_node_scheduler_.BuildGraphParameterStoreForControlNode(graph_compiler_info, memory_manager_aid_);
+}
 std::map<KernelWithIndex, std::vector<DeviceTensor *>> CollectRefDeviceTensor(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   std::map<KernelWithIndex, std::vector<DeviceTensor *>> ref_device_tensors;

@@ -28,10 +28,7 @@ void BroadcastToView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &
   auto shape = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
 
   info_ = ops::BroadCastToStrideCalc(old_info, shape);
-  auto out_shape = outputs[0]->GetShapeVector();
-  auto type_size = GetTypeByte(TypeIdToType(outputs[0]->dtype_id()));
-  auto out_size = std::accumulate(out_shape.begin(), out_shape.end(), type_size, std::multiplies<size_t>());
-  info_[0]->ori_size = out_size;
+  info_[0]->ori_size = GetOriginInputSize(inputs[0]);
   outputs[kIndex0]->set_tensor_storage_info(info_[0]);
 
   GEN_EXECUTOR_FOR_VIEW(op_type_, inputs, outputs);
