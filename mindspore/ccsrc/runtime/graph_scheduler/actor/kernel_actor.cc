@@ -980,7 +980,17 @@ void KernelActor::ExecuteResizeKernelModTask(OpContext<DeviceTensor> *const cont
     return;
   }
 
-  if (has_dynamic_) {
+  bool view_input = false;
+  if (!need_check_tensor_contiguous_) {
+    for (auto i : input_kernel_tensors_) {
+      if (i->tensor_storage_info()) {
+        view_input = true;
+        break;
+      }
+    }
+  }
+
+  if (has_dynamic_ || view_input) {
     device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
     ResizeKernelMod();
 
@@ -1061,9 +1071,23 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
 }
 
 void KernelActor::InferAndUpdateDeviceTensorSize(OpContext<DeviceTensor> *const context) {
+  bool view_input = false;
+  if (!need_check_tensor_contiguous_) {
+    for (auto i : input_kernel_tensors_) {
+      if (i->tensor_storage_info()) {
+        view_input = true;
+        break;
+      }
+    }
+  }
+
   if (has_dynamic_) {
     // Infer shape and resize for dynamic shape or dynamice value case when disable runtime multi pipeline.
     InferAndResize(context);
+    FetchOutputDeviceTensor(context);
+    FetchWorkspaceDeviceTensor();
+  } else if (view_input) {
+    ResizeKernelMod();
     FetchOutputDeviceTensor(context);
     FetchWorkspaceDeviceTensor();
   } else {
