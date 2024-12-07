@@ -280,8 +280,7 @@ def test_llama2_cell_dp2mp1pp2vpp2cpring_1f1b_recompute():
     
     real_graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)
     graph_path = real_graph_path[0]
-    validate_name = "18_validate_0814.ir"
-    # "step_parallel_end_0163.ir"
+    validate_name = find_graph_file_name(graph_path, "validate")
     step_parallel_end_name = find_graph_file_name(graph_path, "step_parallel_end")
     # op 权重切分
     param_opt_shape_check_pairs = {"_model.layers.0.attention.wq.weight":"(512, 4096)",
@@ -289,7 +288,7 @@ def test_llama2_cell_dp2mp1pp2vpp2cpring_1f1b_recompute():
                                    "_model.layers.0.attention.wv.weight":"(512, 4096)"}
     check_param_shape(graph_path, step_parallel_end_name, 100, param_opt_shape_check_pairs)
     # op load 前有 allgather
-    param1_dependency_list = ['CNode_893', 9, 0, '_MicroStepAllGather']
+    param1_dependency_list = ['CNode_753', 0, '_MicroStepAllGather']
     check_node_dependency_backward_search(graph_path, step_parallel_end_name, 200, param1_dependency_list)
     # recompute
     attrs_check_pairs = {" recompute: Bool(1)": '8'}
@@ -699,7 +698,7 @@ def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b():
     real_graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)
     graph_path = real_graph_path[0]
     # stage 0
-    validate_name = "18_validate_0881.ir"
+    validate_name = find_graph_file_name(graph_path, "validate")
     # "step_parallel_end_0164.ir"
     step_parallel_end_name_0 = find_graph_file_name(graph_path, "step_parallel_end")
     # op 权重切分
@@ -733,7 +732,7 @@ def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b():
     gather_strategy_check_pairs = {"PrimFunc_Gather": {"CNode_2755": "((4, 1), (2, 1))"}}
     check_node_strategy(graph_path, validate_name, gather_strategy_check_pairs)
     # 梯度累加，检查 virtualassignadd 数量
-    parm_virtualassignadd_check_pairs = {'virtualassignadd': '0'} # yzl 待确认一哈
+    parm_virtualassignadd_check_pairs = {'VirtualAssignAdd': '0'}
     check_graph(graph_path[0], step_parallel_end_name_0, parm_virtualassignadd_check_pairs)
     
     # stage 1
@@ -812,8 +811,7 @@ def test_llama2_dp4mp4pp1op_recompute_2():
     real_graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)
     graph_path = real_graph_path[0]
 
-    validate_name = "18_validate_0855.ir"
-    # step_parallel_end_0146.ir
+    validate_name = find_graph_file_name(graph_path, "validate")
     step_parallel_end_name = find_graph_file_name(graph_path, "step_parallel_end")
     # op 权重切分
     param_opt_shape_check_pairs = {"_model.layers.0.attention.wq.weight":"(512, 4096)",
@@ -864,8 +862,7 @@ def test_llama2_dp8mp1pp1op():
 
     real_graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)
     graph_path = real_graph_path[0]
-    validate_name = "18_validate_0694.ir"
-    # "step_parallel_end_0146.ir"
+    validate_name = find_graph_file_name(graph_path, "validate")
     step_parallel_end_name = find_graph_file_name(graph_path, "step_parallel_end")
     # op 权重切分
     param_opt_shape_check_pairs = {"_model.layers.0.attention.wq.weight":"(512, 4096)",
