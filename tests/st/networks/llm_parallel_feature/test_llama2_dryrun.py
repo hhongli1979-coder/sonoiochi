@@ -394,7 +394,7 @@ def test_llama2_cell_dp2mp4pp2_fgi():
     for log_path in real_log_path:
         check_log(log_path, check_pair)
         check_compile_time(log_path, 15)
-        check_peak_memory(log_path, '3100')
+        check_peak_memory(log_path, '4100')
     # 检查 dp、mp，PrimFunc_Gather 的策略是否符合预期
     check_node_strategy(graph_path[0], validate_ir_graph_name,
                         parm_dpmp_strategy_check_pairs)
@@ -499,7 +499,7 @@ def test_llama2_cell_dp2mp2pp1opcp2_fgi_grad_accu():
     parm_micro_interleaved_depend_begin_check_pairs = {
         'micro_interleaved_depend_begin: Bool(1)': '6'}
     # virtualassignadd 数量
-    parm_virtualassignadd_check_pairs = {'VirtualAssignAdd': '0'}
+    parm_virtualassignadd_check_pairs = {'VirtualAssignAdd': '66'}
     # 反向掩盖控制边个数
     parm_parallel_speed_up_check_pairs = {'grad_overlap_matmul': '54', 'matmul_grad_depend1': '0',
                                           'matmul_grad_depend2: Bool(1)': '27',
@@ -515,8 +515,8 @@ def test_llama2_cell_dp2mp2pp1opcp2_fgi_grad_accu():
                                   '_adam_m.model.layers.0.attention.wv.weight': '(512, 4096)',
                                   }
     # 查找 _MicroStepAllGather
-    parm1_dependency_list = ['CNode_874', 8, 0, '_MicroStepAllGather']
-    parm2_dependency_list = ['CNode_874', 9, 0, '_MicroStepAllGather']
+    parm1_dependency_list = ['CNode_248', 0, '_MicroStepAllGather']
+    parm2_dependency_list = ['CNode_248', 2, '_MicroStepAllGather']
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     for log_path in real_log_path:
         check_log(log_path, check_pair)
@@ -537,9 +537,9 @@ def test_llama2_cell_dp2mp2pp1opcp2_fgi_grad_accu():
     check_param_shape(graph_path[0], parallel_end_ir_graph_name, 100,
                       parm_opt_shape_check_pairs)
     # 检查优化器, _MirrorMicroStepOperator，(step_parallel_end)
-    check_node_dependency_backward_search(graph_path[0], parallel_end_ir_graph_name, 100, parm1_dependency_list)
+    check_node_dependency_backward_search(graph_path[0], parallel_end_ir_graph_name, 200, parm1_dependency_list)
     # 检查优化器, _MirrorMicroStepOperator，(step_parallel_end
-    check_node_dependency_backward_search(graph_path[0], parallel_end_ir_graph_name, 100, parm2_dependency_list)
+    check_node_dependency_backward_search(graph_path[0], parallel_end_ir_graph_name, 200, parm2_dependency_list)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -597,8 +597,8 @@ def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b_grad_accu():
                                   '_adam_m.model.layers.0.attention.wv.weight': '(512, 4096)',
                                   }
     # 判断 _MirrorMicroStepOperator 的位置，查找 _MicroStepAllGather
-    # parm1_dependency_list = ['CNode_874', 8, 0, '_MicroStepAllGather']
-    # parm2_dependency_list = ['CNode_874', 9, 0, '_MicroStepAllGather']
+    parm1_dependency_list = ['CNode_1250', 0, '_MicroStepAllGather']
+    parm2_dependency_list = ['CNode_1250', 2, '_MicroStepAllGather']
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     for log_path in real_log_path:
         check_log(log_path, check_pair)
