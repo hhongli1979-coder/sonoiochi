@@ -42,3 +42,6 @@ mindspore.hal.get_device_properties
               }
 
         - CPU后端，返回None。
+
+    .. note::
+        - 接口即将废弃。

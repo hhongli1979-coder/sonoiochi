@@ -19,3 +19,6 @@ mindspore.hal.get_device_capability
         - param2：int，cuda minor版本号。
 
         对于CPU以及Ascend后端，返回None。
+
+    .. note::
+        - 接口即将废弃。

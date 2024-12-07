@@ -13,3 +13,6 @@ mindspore.hal.get_arch_list
 
     返回：
         GPU后端返回str，Ascend以及CPU后端返回None。
+
+    .. note::
+        - 接口即将废弃。

@@ -3,6 +3,9 @@ mindspore.hal.Event
 
 .. py:class:: mindspore.hal.Event(enable_timing=False, blocking=False)
 
+    .. note::
+        - 接口即将废弃，请使用接口 :class: `mindspore.runtime.Event`。
+
     设备事件的封装器。
 
     设备事件是同步标记，可用于监视设备的执行进度、准确计时和同步设备流。
@@ -63,3 +66,4 @@ mindspore.hal.Event
 
         异常：
             - **TypeError** - 参数 `stream` 即不是一个 :class:`mindspore.hal.Stream` 也不是一个 ``None``。
+    
