@@ -283,6 +283,7 @@ def check_node_dependency_backward_search(graph_path, graph_name, backward_lines
             if len(dependency_list) == 0:
                 # if the end node name is not in the last line, return False
                 assert use_idx in line, f"Failed to find {use_idx} in {line}"
+                break
             else:
                 # find use node mark
                 if use_idx >= len(all_use_node_mark):

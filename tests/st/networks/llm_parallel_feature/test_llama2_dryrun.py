@@ -145,8 +145,8 @@ def test_llama2_cell_dp2mp4pp1op_grad_accu():
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_llama2_cell_dp2mp4pp2vpp4op_1f1b():
     """
-    Feature: test llama2 cell_dp2mp4pp1op_grad_accu
-    Description: test llama2 cell_dp2mp4pp1op_grad_accu
+    Feature: test llama2_cell_dp2mp4pp2vpp4op_1f1b
+    Description: test llama2_cell_dp2mp4pp2vpp4op_1f1b
     Expectation: st pass
     """
     case_name = "llama2_cell_dp2mp4pp2vpp4op_1f1b"
@@ -201,8 +201,8 @@ def test_llama2_cell_dp2mp4pp2vpp4op_1f1b():
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_llama2_cell_dp2mp1pp2vpp2cp4_1f1b_select_recompute():
     """
-    Feature: test llama2 cell_dp2mp4pp1op_grad_accu
-    Description: test llama2 cell_dp2mp4pp1op_grad_accu
+    Feature: test lama2_cell_dp2mp1pp2vpp2cp4_1f1b_select_recompute
+    Description: test lama2_cell_dp2mp1pp2vpp2cp4_1f1b_select_recompute
     Expectation: st pass
     """
     case_name = "llama2_cell_dp2mp1pp2vpp2cp4_1f1b_select_recompute"
@@ -219,6 +219,7 @@ def test_llama2_cell_dp2mp1pp2vpp2cp4_1f1b_select_recompute():
     output_file, file_path = prepare_testcase_env(case_name, llama2_config, MF_COMMIT_ID)
     graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)
     sh_path = os.path.split(os.path.realpath(__file__))[0]
+    os.system(f"bash {sh_path}/run_llm_dryrun.sh 16 {rank_list} {file_path} {output_file} {case_name} pp")
     # stage0
     validate_name = find_graph_file_name(graph_path[0], "validate")
     gather_strategy_check_pairs = {"PrimFunc_Gather": {"CNode_1022": "((4, 1), (2, 1))"}}
@@ -237,14 +238,13 @@ def test_llama2_cell_dp2mp1pp2vpp2cp4_1f1b_select_recompute():
     check_graph(graph_path[1], validate_name_1, attrs_check_pairs_1)
     check_node_dependency_backward_search(graph_path[1], validate_name_1, 100, dependency_list_key_1)
     check_node_dependency_backward_search(graph_path[1], validate_name_1, 100, dependency_list_value_1)
-    os.system(f"bash {sh_path}/run_llm_dryrun.sh 16 {rank_list} {file_path} {output_file} {case_name} pp")
     check_pair = {"Training Over": 1}
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     for log_path in real_log_path:
         check_log(log_path, check_pair)
         check_compile_time(log_path, 15)
-    check_peak_memory(real_log_path[0], "10213")
-    check_peak_memory(real_log_path[1], "10213")
+    check_peak_memory(real_log_path[0], "8124")
+    check_peak_memory(real_log_path[1], "8748")
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
