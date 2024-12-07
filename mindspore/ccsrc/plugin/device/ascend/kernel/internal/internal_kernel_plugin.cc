@@ -40,6 +40,7 @@ namespace mindspore::kernel {
 namespace {
 static const char k310PKey[] = "Ascend310P";
 const std::string kPhaseNameDecode = "decode";
+const std::string kPhaseNameIncre = "incre";
 const std::string kQuantLinearSparseName = "QuantLinearSparse";
 const std::string kQuantBatchMatmulName = "QuantBatchMatmul";
 const int CONST_2 = 2;
@@ -248,7 +249,7 @@ void InternalKernelPlugin::GetValidKernelBuildInfoWithInternalFormat(const AnfNo
   size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
   auto phase = PhaseManager::GetInstance().phase();
   auto phase_idx = 0;
-  if (phase.rfind(kPhaseNameDecode) != std::string::npos) {
+  if (phase.rfind(kPhaseNameDecode) != std::string::npos || phase.rfind(kPhaseNameIncre) != std::string::npos) {
     phase_idx = 1;
   }
 
