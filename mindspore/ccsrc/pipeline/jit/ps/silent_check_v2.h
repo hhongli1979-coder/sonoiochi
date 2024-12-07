@@ -41,14 +41,12 @@ class SilentCheckV2 {
   bool HasFloat16Input();
   void GetLastGradNode();
   bool Run(const FuncGraphPtr &func_graph);
-  void UpdateNodes();
 
  private:
   void GetLossScale();
   AnfNodePtr FindGetNextNode();
   AnfNodePtrList &GetRootGraphTopoNodes();
   CNodePtr GetLastGradNode(const FuncGraphPtr &func_graph, const AnfNodePtr &start_node);
-  AnfNodePtr CreateSlientCheckNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node);
 
   // root graph
   FuncGraphPtr root_ = nullptr;
