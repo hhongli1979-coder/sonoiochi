@@ -16,3 +16,5 @@ mindspore.hal.get_device_name
 
     返回：
         str。
+
+    接口即将废弃

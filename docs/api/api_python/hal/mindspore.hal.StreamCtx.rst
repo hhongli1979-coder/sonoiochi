@@ -12,3 +12,5 @@ mindspore.hal.StreamCtx
 
     异常：
         - **TypeError** - 参数 `ctx_stream` 即不是一个 :class:`mindspore.hal.Stream` 也不是一个 ``None``。
+
+    接口即将废弃，请使用接口 mindspore.runtime.StreamCtx    

@@ -10,3 +10,5 @@ mindspore.hal.reset_max_memory_allocated
 
     参数：
         - **device_target** (str，可选) - 用户指定的后端类型，必须是 ``"CPU"`` ， ``"GPU"`` 以及 ``"Ascend"`` 的其中一个。默认值：``None``。
+
+    接口即将废弃，请使用接口 mindspore.runtime.reset_max_memory_allocated    

@@ -26,3 +26,5 @@ mindspore.hal.contiguous_tensors_handle.ContiguousTensorsHandle
         异常：
             - **TypeError** - 参数 `start`，参数 `end`，不是一个 ``int``，也不是一个 ``None``。
             - **ValueError** - 参数 `start`，参数 `end`，为负数，或者超出list范围，或start >= end。
+    
+    接口即将废弃

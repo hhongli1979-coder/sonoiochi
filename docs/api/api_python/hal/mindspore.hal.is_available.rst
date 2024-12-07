@@ -12,3 +12,5 @@ mindspore.hal.is_available
 
     返回：
         bool，指定后端在当前MindSpore包中是否可用。
+
+    接口即将废弃，请使用接口 mindspore.device_context.cpu/gpu/ascend.is_available    

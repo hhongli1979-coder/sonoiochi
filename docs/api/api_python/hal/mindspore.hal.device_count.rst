@@ -14,3 +14,5 @@ mindspore.hal.device_count
 
     返回：
         int。
+
+    接口即将废弃，请使用接口 mindspore.device_context.cpu/gpu/ascend.device_count    
