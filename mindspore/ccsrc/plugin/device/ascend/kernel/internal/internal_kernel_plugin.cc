@@ -39,14 +39,14 @@
 namespace mindspore::kernel {
 namespace {
 static const char k310PKey[] = "Ascend310P";
-const std::string kPhaseNameDecode = "decode";
-const std::string kPhaseNameIncre = "incre";
-const std::string kQuantLinearSparseName = "QuantLinearSparse";
-const std::string kQuantBatchMatmulName = "QuantBatchMatmul";
-const int CONST_2 = 2;
-const int Align16 = 16;
-constexpr size_t kQuantLinearSparseBiasIdx = 5;  // primitve input weight deq_scale compress_idx bias
-constexpr size_t kMatMulWeightIdx = 2;           // primitve input weight ...
+constexpr auto kPhaseNameDecode = "decode";
+constexpr auto kPhaseNameIncre = "incre";
+constexpr auto kQuantLinearSparseName = "QuantLinearSparse";
+constexpr auto kQuantBatchMatmulName = "QuantBatchMatmul";
+constexpr auto CONST_2 = 2;
+constexpr auto Align16 = 16;
+constexpr auto kQuantLinearSparseBiasIdx = 5;  // primitive input weight deq_scale compress_idx bias
+constexpr auto kMatMulWeightIdx = 2;           // primitive input weight ...
 
 // unordered_map value vector<vector<size_t>> mean:
 // the first vector is input_idx, the second is output_idx
@@ -62,7 +62,7 @@ static const std::unordered_map<std::string, std::vector<std::vector<std::vector
 // key is input_idx, value is special_format value
 // ATTENTION_INPUT_QKV: ms_nd_shape{b, s, h} need convert to {b * s, h}, then transform nz format
 // ATTENTION_INPUT_MASK: ms_nd_shape{b, 1, s, s} need convert to {b, 1, s, s}, then transform nz format
-static const std::unordered_map<std::string, std::unordered_map<size_t, int64_t> > kSpecialNzFormatOpsList = {
+static const std::unordered_map<std::string, std::unordered_map<size_t, int64_t>> kSpecialNzFormatOpsList = {
   {kPagedAttentionOpName, {{0, acme::TransDataParam::ATTENTION_INPUT_QKV}}},
   {kFlashAttentionScoreOpName,
    {{0, acme::TransDataParam::ATTENTION_INPUT_QKV},
@@ -234,6 +234,10 @@ bool CheckMatMulWeightIsUnAlign(const AnfNodePtr &node) {
   return false;
 }
 
+bool IsDecodePhase(const std::string &phase) {
+  return phase.rfind(kPhaseNameDecode) != std::string::npos || phase.rfind(kPhaseNameIncre) != std::string::npos;
+}
+
 void InternalKernelPlugin::GetValidKernelBuildInfoWithInternalFormat(const AnfNodePtr &node,
                                                                      std::vector<std::string> *input_formats,
                                                                      std::vector<std::string> *output_formats) {
@@ -248,10 +252,7 @@ void InternalKernelPlugin::GetValidKernelBuildInfoWithInternalFormat(const AnfNo
 
   size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
   auto phase = PhaseManager::GetInstance().phase();
-  auto phase_idx = 0;
-  if (phase.rfind(kPhaseNameDecode) != std::string::npos || phase.rfind(kPhaseNameIncre) != std::string::npos) {
-    phase_idx = 1;
-  }
+  auto phase_idx = static_cast<int>(IsDecodePhase(phase));
 
   auto format_idx_iter = kNzFormatOpsList.find(AnfUtils::GetCNodeName(node));
   if (format_idx_iter != kNzFormatOpsList.end()) {
