@@ -15,6 +15,9 @@
 
 """Executor manager interfaces."""
 from mindspore._c_expression import RuntimeConf
+from mindspore.device_manager import _check_runtime_conf_env_valid
+from mindspore._checkparam import args_type_check
+from mindspore import _checkparam as Validator
 
 def launch_blocking():
     """
@@ -32,6 +35,7 @@ def launch_blocking():
     """
     return RuntimeConf.get_instance().set_launch_blocking()
 
+@args_type_check(threads_num=int)
 def dispatch_threads_num(threads_num):
     """
     Set the threads number of runtime used.
@@ -44,6 +48,10 @@ def dispatch_threads_num(threads_num):
         >>> ms.set_device("Ascend", 1)
         >>> ms.runtime.dispatch_threads_num(6)
     """
-    if threads_num < 0:
-        raise ValueError("The num of thread must bigger than or equal to 0.")
+    _check_runtime_conf_env_valid()
+    if RuntimeConf.get_instance().is_dispatch_threads_num_configured():
+        raise RuntimeError("The 'dispatch_threads_num' can not be set repeatedly.")
+
+    threads_num = Validator.check_positive_int(threads_num, "threads_num")
+
     return RuntimeConf.get_instance().set_dispatch_threads_num(threads_num)

@@ -21,6 +21,7 @@
 #include <string>
 #include <map>
 #include "runtime/hardware/device_context_manager.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace device {
@@ -29,7 +30,7 @@ const char kThreadsNumConf[] = "ThreadsNumConf";
 
 void RegOpTuningConf(py::module *m);
 
-class CPUOpTuningConf {
+class BACKEND_EXPORT CPUOpTuningConf {
  public:
   CPUOpTuningConf();
   ~CPUOpTuningConf();
@@ -41,6 +42,7 @@ class CPUOpTuningConf {
     threads_num_ = threads_num;
     conf_status_[kThreadsNumConf] = true;
   }
+  uint32_t threads_num() { return threads_num_; }
   bool IsThreadsNumConfigured() { return conf_status_.count(kThreadsNumConf); }
 
  private:
