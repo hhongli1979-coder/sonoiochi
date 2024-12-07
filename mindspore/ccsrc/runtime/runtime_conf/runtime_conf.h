@@ -57,6 +57,22 @@ class BACKEND_EXPORT RuntimeConf {
     conf_status_[kMemoryConf] = true;
   }
   bool IsMemoryConfigured() { return conf_status_.count(kMemoryConf); }
+  float mem_init_size() { return IsMemoryConfigured() ? mem_init_size_ : 0; }
+  float mem_block_increase_size() {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    return IsMemoryConfigured() ? mem_block_increase_size_ : ms_context->get_param<float>(MS_CTX_MEMPOOL_BLOCK_SIZE);
+  }
+  float mem_max_size() {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    return IsMemoryConfigured() ? mem_max_size_ : ms_context->get_param<float>(MS_CTX_MAX_DEVICE_MEMORY);
+  }
+  int mem_optimize_level() {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    return IsMemoryConfigured() ? mem_optimize_level_ : ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL);
+  }
 
  private:
   static std::shared_ptr<RuntimeConf> inst_context_;
