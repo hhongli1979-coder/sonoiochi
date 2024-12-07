@@ -14,3 +14,131 @@
 # ============================================================================
 
 """Op precision interfaces."""
+import os
+from mindspore._c_expression import AscendOpPrecisionConf
+from mindspore._checkparam import args_type_check
+from .device import check_runtime_conf_env_valid
+
+
+def precision_mode(mode):
+    """
+    Mixed precision mode setting
+    For detailed information, please refer to `Ascend community
+    <https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/apiref/appdevgapi/aclcppdevg_03_1371.html/>`_ .
+    Note:
+        - The default value of `precision_mode` is experimental parameter, may change in the future.
+
+    Args:
+        mode (str): The operator precision mode, should be one of "force_fp16", "allow_fp32_to_fp16",
+          "allow_mix_precision", "must_keep_origin_dtype", "force_fp32", "allow_fp32_to_bf16",
+          "allow_mix_precision_fp16" or "allow_mix_precision_bf16".
+          Default value: ``force_fp16``.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.device_context.ascend.op_precision.precision_mode("force_fp16")
+    """
+    # Check the configuration environment whether valid
+    check_runtime_conf_env_valid()
+    if AscendOpPrecisionConf.get_instance().is_precision_mode_configured():
+        raise RuntimeError("The 'precision_mode' can not be set repeatedly.")
+    supported_modes = [
+        "force_fp16",
+        "allow_fp32_to_fp16",
+        "allow_mix_precision",
+        "must_keep_origin_dtype",
+        "force_fp32",
+        "allow_fp32_to_bf16",
+        "allow_mix_precision_fp16",
+        "allow_mix_precision_bf16",
+    ]
+    if mode not in supported_modes:
+        raise ValueError(f"For 'precision_mode', the value of mode {mode} must be one of "
+                         f"{supported_modes}, but got {mode}.")
+    AscendOpPrecisionConf.get_instance().set_precision_mode(mode)
+
+@args_type_check(path=str)
+def op_precision_mode(path):
+    """
+    Path to config file of op precision mode
+    For detailed information, please refer to `Ascend community
+    <https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/apiref/appdevgapi/aclcppdevg_03_1371.html/>`_ .
+
+    Args:
+        path (str): Directory of the configuration file (.ini format) for setting the operator precision mode.
+          The directory can contain letters, digits, underscores (_), hyphens (-), and periods (.).
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.device_context.ascend.op_precision.op_precision_mode("./op_precision_config_file")
+    """
+    # Check the configuration environment whether valid
+    check_runtime_conf_env_valid()
+    if AscendOpPrecisionConf.get_instance().is_op_precision_mode_configured():
+        raise RuntimeError("The 'op_precision_mode' can not be set repeatedly.")
+    op_precision_path = path
+    real_path = os.path.realpath(op_precision_path)
+    if not os.path.exists(real_path):
+        raise ValueError(
+            f"For 'op_precision_mode', the 'path' is invalid, "
+            f"got '{op_precision_path}'."
+        )
+    AscendOpPrecisionConf.get_instance().set_op_precision_mode(path)
+
+
+def matmul_allow_hf32(value):
+    """
+    Whether to convert FP32 to HF32 for Matmul operators.
+    For detailed information, please refer to `Ascend community
+    <https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/apiref/appdevgapi/aclcppdevg_03_1371.html/>`_ .
+
+    Note:
+        - This is an experimental prototype that is subject to change and/or deletion.
+
+    Args:
+        value (bool) : Whether to convert FP32 to HF32 for Matmul operators
+          Default value: ``False``.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.device_context.ascend.op_precision.matmul_allow_hf32(true)
+    """
+    # Check the configuration environment whether valid
+    check_runtime_conf_env_valid()
+    if AscendOpPrecisionConf.get_instance().is_matmul_allow_hf32_configured():
+        raise RuntimeError("The 'matmul_allow_hf32' can not be set repeatedly.")
+    supported_modes = [True, False]
+    if value not in supported_modes:
+        raise TypeError(f"For 'matmul_allow_hf32', the type of input value must be one of "
+                        f"{supported_modes}, but got {value}.")
+    is_enable = "1" if value else "0"
+    AscendOpPrecisionConf.get_instance().matmul_allow_hf32(is_enable)
+
+
+def conv_allow_hf32(value):
+    """
+    Whether to convert FP32 to HF32 for Conv operators.
+    For detailed information, please refer to `Ascend community
+    <https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/apiref/appdevgapi/aclcppdevg_03_1371.html/>`_ .
+
+    Note:
+        - This is an experimental prototype that is subject to change and/or deletion.
+
+    Args:
+        value (bool) : Whether to convert FP32 to HF32 for Conv operators.
+          Default value: ``True``.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.device_context.ascend.op_precision.conv_allow_hf32(true)
+    """
+    # Check the configuration environment whether valid
+    check_runtime_conf_env_valid()
+    if AscendOpPrecisionConf.get_instance().is_conv_allow_hf32_configured():
+        raise RuntimeError("The 'conv_allow_hf32' can not be set repeatedly.")
+    supported_modes = [True, False]
+    if value not in supported_modes:
+        raise TypeError(f"For 'conv_allow_hf32', the type of input value must be one of "
+                        f"{supported_modes}, but got {value}.")
+    is_enable = "1" if value else "0"
+    AscendOpPrecisionConf.get_instance().conv_allow_hf32(is_enable)

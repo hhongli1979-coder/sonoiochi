@@ -17,6 +17,9 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_DEVICE_CONTEXT_CONF_OP_TUNING_CONF_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_DEVICE_CONTEXT_CONF_OP_TUNING_CONF_H_
 
+#include <memory>
+#include <string>
+#include "runtime/hardware/device_context_manager.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
@@ -24,16 +27,31 @@ namespace device {
 namespace ascend {
 class OpTuningConf {
  public:
-  static OpTuningConf &GetInstance() {
-    static OpTuningConf instance;
-    return instance;
-  }
-
- private:
   OpTuningConf() = default;
   ~OpTuningConf() = default;
-  DISABLE_COPY_AND_ASSIGN(OpTuningConf);
+  OpTuningConf(const OpTuningConf &) = delete;
+  OpTuningConf &operator=(const OpTuningConf &) = delete;
+  static std::shared_ptr<OpTuningConf> GetInstance();
+  void set_jit_compile(const std::string &value) { jit_compile_ = value; }
+  void set_aoe_tune_mode(const std::string &tune_mode) { aoe_tune_mode_ = tune_mode; }
+  void set_aoe_job_type(const std::string &aoe_config) { aoe_job_type_ = aoe_config; }
+  std::string jit_compile() const;
+  std::string aoe_job_type() const;
+  bool EnableAoeOnline() const;
+  bool EnableAoeOffline() const;
+  bool IsJitCompileConfigured() const { return !jit_compile_.empty(); }
+  bool IsAoeTuneModeConfigured() const { return !aoe_tune_mode_.empty(); }
+  bool IsAoeJobTypeConfigured() const { return !aoe_job_type_.empty(); }
+
+ private:
+  std::string aoe_tune_mode() const;
+  static std::shared_ptr<OpTuningConf> inst_context_;
+  std::string jit_compile_{""};
+  std::string aoe_tune_mode_{""};
+  std::string aoe_job_type_{""};
 };
+
+void RegOpTuningConf(py::module *m);
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

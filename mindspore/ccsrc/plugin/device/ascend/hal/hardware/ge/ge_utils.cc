@@ -29,6 +29,7 @@
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "abstract/abstract_value.h"
 #include "utils/phase.h"
+#include "plugin/device/ascend/device_context_conf/op_tuning_conf.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "utils/file_utils.h"
 #include "utils/ms_context.h"
@@ -416,7 +417,7 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
     MS_LOG(ERROR) << "Convert df graph failed, err:" << err_code;
     return false;
   }
-  if (MsContext::GetInstance()->EnableAoeOnline()) {
+  if (OpTuningConf::GetInstance()->EnableAoeOnline()) {
     need_aoe = true;
   }
   auto graph_name = GetGraphName(anf_graph);
