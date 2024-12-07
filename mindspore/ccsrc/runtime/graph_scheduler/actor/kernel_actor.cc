@@ -1089,7 +1089,7 @@ void KernelActor::DispatchDebugActor(OpContext<DeviceTensor> *const context) {
 }
 
 bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context) {
-  MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
+  MS_LOG(INFO) << "Begin launch kernel: " << kernel_->fullname_with_scope();
   auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
     kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
   MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
