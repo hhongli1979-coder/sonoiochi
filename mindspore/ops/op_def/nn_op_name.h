@@ -154,6 +154,7 @@ constexpr auto kPagedAttentionMaskOpName = "PagedAttentionMask";
 constexpr auto kReshapeAndCacheOpName = "ReshapeAndCache";
 constexpr auto kRmsNormOpName = "RmsNorm";
 constexpr auto kRmsNormGradOpName = "RmsNormGrad";
+constexpr auto kAddRmsNormOpName = "AddRmsNorm";
 constexpr auto kRNNTLossOpName = "RNNTLoss";
 constexpr auto kAllFiniteOpName = "AllFinite";
 constexpr auto kWeightQuantMatmulQkvOpName = "WeightQuantMatmulQkv";
