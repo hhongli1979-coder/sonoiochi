@@ -19,9 +19,15 @@ The runtime interface.
 
 from mindspore.runtime.executor import launch_blocking, dispatch_threads_num
 from mindspore.runtime.memory import set_memory
+from mindspore.runtime.stream import Stream, synchronize, set_cur_stream, current_stream, default_stream,\
+                                 communication_stream, StreamCtx
+from mindspore.runtime.event import Event
+from .executor import launch_blocking
 
 __all__ = [
-    "launch_blocking", "dispatch_threads_num", "set_memory"
+    "launch_blocking", "Event", "communication_stream", "Stream", "synchronize",
+    "set_cur_stream", "current_stream", "default_stream", "StreamCtx", "dispatch_threads_num", "set_memory"
+
 ]
 
 __all__.sort()

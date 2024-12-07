@@ -26,7 +26,8 @@ void RegRuntimeConf(py::module *m) {
     .def("is_dispatch_threads_num_configured", &RuntimeConf::IsDispatchThreadsNumConfigured,
          "Is dispatch threads num configured")
     .def("set_memory", &RuntimeConf::set_memory, "Set memory")
-    .def("is_memory_configured", &RuntimeConf::IsMemoryConfigured, "Is memory configured");
+    .def("is_memory_configured", &RuntimeConf::IsMemoryConfigured, "Is memory configured")
+    .def("is_launch_blocking", &RuntimeConf::IsSetLaunchBlocking, "Check whether launch blocking configured.");
 }
 }  // namespace runtime
 }  // namespace mindspore
