@@ -30,7 +30,7 @@ from mindspore.ops.operations import _map_tensor_ops
 
 class MapParameter(Parameter):
     """
-    MapParameter is a parameter that stores a map like data structure.
+    MapParameter is .
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
