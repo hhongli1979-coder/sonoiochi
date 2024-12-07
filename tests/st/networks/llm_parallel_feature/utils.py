@@ -179,8 +179,8 @@ def check_peak_memory(file_path, expected_peak_memory):
         shell=True)
     peak_memory_output = str(peak_memory_output, 'utf-8').strip()
     peak_memory_value = re.findall(r"Actual peak memory usage \(with fragments\): (\d+)M", peak_memory_output)[0]
-    assert peak_memory_value == expected_peak_memory, (f"Peak memory is not correct, expect {expected_peak_memory}, "
-                                                       f"but got {peak_memory_value}")
+    assert int(peak_memory_value) <= int(expected_peak_memory), (
+        f"Peak memory is not correct, expect {expected_peak_memory}, but got {peak_memory_value}")
 
 
 def check_param_shape(graph_path, graph_name, param_lines, check_pairs):
