@@ -282,7 +282,7 @@ def test_llama2_cell_dp2mp1pp2vpp2cpring_1f1b_recompute():
     graph_path = real_graph_path[0]
     validate_name = "18_validate_0814.ir"
     # "step_parallel_end_0163.ir"
-    step_parallel_end_name = find_graph_file_name(graph_path[1], "step_parallel_end")
+    step_parallel_end_name = find_graph_file_name(graph_path, "step_parallel_end")
     # op 权重切分
     param_opt_shape_check_pairs = {"_model.layers.0.attention.wq.weight":"(512, 4096)",
                                    "_model.layers.0.attention.wk.weight":"(512, 4096)",
@@ -701,7 +701,7 @@ def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b():
     # stage 0
     validate_name = "18_validate_0881.ir"
     # "step_parallel_end_0164.ir"
-    step_parallel_end_name_0 = find_graph_file_name(graph_path[1], "step_parallel_end")
+    step_parallel_end_name_0 = find_graph_file_name(graph_path, "step_parallel_end")
     # op 权重切分
     param_opt_shape_check_pairs = {"_model.layers.0.attention.wq.weight":"(512, 4096)",
                                    "_model.layers.0.attention.wk.weight":"(512, 4096)",
@@ -737,14 +737,14 @@ def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b():
     check_graph(graph_path[0], step_parallel_end_name_0, parm_virtualassignadd_check_pairs)
     
     # stage 1
-    step_parallel_end_name_1 = find_graph_file_name(graph_path[1], "step_parallel_end")
+    step_parallel_end_name_1 = find_graph_file_name(real_graph_path[1], "step_parallel_end")
     ops_check_pairs_1 = {"VirtualAssignAdd": 76}
-    check_graph(graph_path[1], step_parallel_end_name_1, ops_check_pairs_1)
-    check_param_shape(graph_path[0], validate_name, 100, param_opt_shape_check_pairs)
+    check_graph(real_graph_path[1], step_parallel_end_name_1, ops_check_pairs_1)
+    check_param_shape(real_graph_path[0], validate_name, 100, param_opt_shape_check_pairs)
     dependency_list_1_0 = ["CNode_1237", 0, "_MicroStepAllGather"]
     dependency_list_1_1 = ["CNode_1237", 3, "_MicroStepAllGather"]
-    check_node_dependency_backward_search(graph_path[1], step_parallel_end_name_1, 100, dependency_list_1_0)
-    check_node_dependency_backward_search(graph_path[1], step_parallel_end_name_1, 100, dependency_list_1_1)
+    check_node_dependency_backward_search(real_graph_path[1], step_parallel_end_name_1, 100, dependency_list_1_0)
+    check_node_dependency_backward_search(real_graph_path[1], step_parallel_end_name_1, 100, dependency_list_1_1)
 
     check_pair = {"Training Over": 1}
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
@@ -814,7 +814,7 @@ def test_llama2_dp4mp4pp1op_recompute_2():
 
     validate_name = "18_validate_0855.ir"
     # step_parallel_end_0146.ir
-    step_parallel_end_name = find_graph_file_name(graph_path[1], "step_parallel_end")
+    step_parallel_end_name = find_graph_file_name(graph_path, "step_parallel_end")
     # op 权重切分
     param_opt_shape_check_pairs = {"_model.layers.0.attention.wq.weight":"(512, 4096)",
                                    "_model.layers.0.attention.wk.weight":"(512, 4096)",
@@ -866,7 +866,7 @@ def test_llama2_dp8mp1pp1op():
     graph_path = real_graph_path[0]
     validate_name = "18_validate_0694.ir"
     # "step_parallel_end_0146.ir"
-    step_parallel_end_name = find_graph_file_name(graph_path[1], "step_parallel_end")
+    step_parallel_end_name = find_graph_file_name(graph_path, "step_parallel_end")
     # op 权重切分
     param_opt_shape_check_pairs = {"_model.layers.0.attention.wq.weight":"(512, 4096)",
                                    "_model.layers.0.attention.wk.weight":"(512, 4096)",
