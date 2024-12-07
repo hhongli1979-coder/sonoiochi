@@ -21,29 +21,12 @@ import os
 import pytest
 from tests.st.networks.llm_parallel_feature.utils import prepare_testcase_env, check_log, LLMConfig, \
     log_path_preprocess, graph_path_preprocess, check_peak_memory, check_compile_time, check_graph, \
-    check_node_strategy, check_param_shape, check_node_dependency_backward_search, check_comm_op_groups
+    check_node_strategy, check_param_shape, check_node_dependency_backward_search, check_comm_op_groups, \
+    find_graph_file_name
 
 from tests.mark_utils import arg_mark
 
 MF_COMMIT_ID = "73fa80658"
-
-
-# 获取 XX.ir 图的文件名称，最大的那个文件
-def find_graph_file_name(graph_path, file_name_keyword):
-    largest_size = 0
-    ir_graph_name = None
-    
-    for root, dirs, files in os.walk(graph_path):
-        for file in files:
-            if file.endswith('.ir') and file_name_keyword in file:
-                file_path = os.path.join(root, file)
-                file_size = os.path.getsize(file_path)
-                
-                if file_size > largest_size:
-                    largest_size = file_size
-                    ir_graph_name = file
-    
-    return ir_graph_name
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -67,7 +50,7 @@ def test_llama2_dp2mp4pp1_recompute():
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     graph_path = real_graph_path[0]
     attrs_check_pairs = {"recompute: Bool(1)": 18}
-    validate_name = "18_validate_0776.ir"
+    validate_name = find_graph_file_name(graph_path, "validate")
     check_graph(graph_path, validate_name, attrs_check_pairs)
     gather_strategy_check_pairs = {"PrimFunc_Gather": {"CNode_625": "((4, 1), (2, 1))"}}
     check_node_strategy(graph_path, validate_name, gather_strategy_check_pairs)
@@ -96,8 +79,8 @@ def test_llama2_dp4mp4pp1op_recompute():
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 16 {rank_list} {file_path} {output_file} {case_name}")
     check_pair = {"Training Over": 1}
     real_graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)
-    validate_name = "18_validate_0706.ir"
-    step_parallel_end_name = "step_parallel_end_0146.ir"
+    validate_name = find_graph_file_name(real_graph_path[0], "validate")
+    step_parallel_end_name = find_graph_file_name(real_graph_path[0], "step_parallel_end")
     graph_path = real_graph_path[0]
     attrs_check_pairs = {", recompute: Bool(1)": 206}
     check_graph(graph_path, "18_validate_0706.ir", attrs_check_pairs)
@@ -134,10 +117,10 @@ def test_llama2_cell_dp2mp4pp1op_grad_accu():
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 8 {rank_list} {file_path} {output_file} {case_name} no_pp")
     check_pair = {"Training Over": 1}
-    step_parallel_end_name = "step_parallel_end_0146.ir"
-    validate_name = "18_validate_0750.ir"
     ops_check_pairs = {"VirtualAssignAdd": 39}
     graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)[0]
+    validate_name = find_graph_file_name(graph_path, "validate")
+    step_parallel_end_name = find_graph_file_name(graph_path, "step_parallel_end")
     check_graph(graph_path, step_parallel_end_name, ops_check_pairs)
     gather_strategy_check_pairs = {"PrimFunc_Gather": {"298_output": "((1, 1), (2, 1))"}}
     check_node_strategy(graph_path, validate_name, gather_strategy_check_pairs)
@@ -179,10 +162,10 @@ def test_llama2_cell_dp2mp4pp2vpp4op_1f1b():
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 16 {rank_list} {file_path} {output_file} {case_name} pp")
     graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)
-    # stage 1
+    # stage 0
     ops_check_pairs_0 = {"VirtualAssignAdd": 74}
-    validate_name = "18_validate_0876.ir"
-    step_parallel_end_name = "step_parallel_end_0163.ir"
+    validate_name = find_graph_file_name(graph_path[0], "validate")
+    step_parallel_end_name = find_graph_file_name(graph_path[0], "step_parallel_end")
     gather_strategy_check_pairs = {"PrimFunc_Gather": {"CNode_1671": "((4, 1), (2, 1))"}}
     param_opt_shape_check_pairs = {"_model.layers.0.attention.wq.weight": "(512, 4096)",
                                    "_model.layers.0.attention.wk.weight": "(512, 4096)",
@@ -198,7 +181,7 @@ def test_llama2_cell_dp2mp4pp2vpp4op_1f1b():
     check_node_dependency_backward_search(graph_path[0], step_parallel_end_name, 100, dependency_list_0_0)
     check_node_dependency_backward_search(graph_path[0], step_parallel_end_name, 100, dependency_list_0_1)
     # stage 1
-    step_parallel_end_name_1 = "step_parallel_end_0146.ir"
+    step_parallel_end_name_1 = find_graph_file_name(graph_path[1], "step_parallel_end")
     ops_check_pairs_1 = {"VirtualAssignAdd": 76}
     check_graph(graph_path[1], step_parallel_end_name_1, ops_check_pairs_1)
     check_param_shape(graph_path[0], validate_name, 100, param_opt_shape_check_pairs)
@@ -237,7 +220,7 @@ def test_llama2_cell_dp2mp1pp2vpp2cp4_1f1b_select_recompute():
     graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     # stage0
-    validate_name = "18_validate_0789.ir"
+    validate_name = find_graph_file_name(graph_path[0], "validate")
     gather_strategy_check_pairs = {"PrimFunc_Gather": {"CNode_1022": "((4, 1), (2, 1))"}}
     dependency_list_key_0 = ["AllGather(%48)", 0, "PrimFunc_MatMul"]
     dependency_list_value_0 = ["AllGather(%56)", 0, "PrimFunc_MatMul"]
@@ -247,7 +230,7 @@ def test_llama2_cell_dp2mp1pp2vpp2cp4_1f1b_select_recompute():
     check_node_dependency_backward_search(graph_path[0], validate_name, 100, dependency_list_key_0)
     check_node_dependency_backward_search(graph_path[0], validate_name, 100, dependency_list_value_0)
     # stage1
-    validate_name_1 = "18_validate_0793.ir"
+    validate_name_1 = find_graph_file_name(graph_path[1], "validate")
     dependency_list_key_1 = ["AllGather(%42)", 0, "PrimFunc_MatMul"]
     dependency_list_value_1 = ["AllGather(%46)", 0, "PrimFunc_MatMul"]
     attrs_check_pairs_1 = {"recompute: Bool(1)": 285, "recompute_ag_grad_rs_depend": 4}

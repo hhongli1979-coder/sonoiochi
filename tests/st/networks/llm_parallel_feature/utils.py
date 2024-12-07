@@ -124,6 +124,24 @@ def replace_config(net_config, file_path):
     return True
 
 
+# 获取 XX.ir 图的文件名称，最大的那个文件
+def find_graph_file_name(graph_path, file_name_keyword):
+    largest_size = 0
+    ir_graph_name = None
+
+    for root, dirs, files in os.walk(graph_path):
+        for file in files:
+            if file.endswith('.ir') and file_name_keyword in file:
+                file_path = os.path.join(root, file)
+                file_size = os.path.getsize(file_path)
+
+                if file_size > largest_size:
+                    largest_size = file_size
+                    ir_graph_name = file
+
+    return ir_graph_name
+
+
 def check_log(file_path, check_pairs=None):
     # check the number of key in check_pairs in log file is equal to the value
     log_error_count = subprocess.check_output(
