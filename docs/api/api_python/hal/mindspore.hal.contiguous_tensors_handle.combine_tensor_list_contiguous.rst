@@ -11,3 +11,5 @@ mindspore.hal.contiguous_tensors_handle.combine_tensor_list_contiguous
 
     返回：
         ContiguousTensorsHandle，一个连续内存管理器。
+    
+    接口即将废弃

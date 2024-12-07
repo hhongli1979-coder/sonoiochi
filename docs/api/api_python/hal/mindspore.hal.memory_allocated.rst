@@ -14,3 +14,5 @@ mindspore.hal.memory_allocated
 
     返回：
         int，单位为Byte。
+
+    接口即将废弃，请使用接口 mindspore.runtime.memory_allocated    

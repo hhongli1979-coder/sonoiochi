@@ -57,3 +57,5 @@ mindspore.hal.Stream
 
         异常：
             - **TypeError** - 参数 `stream` 不是一个 :class:`mindspore.hal.Stream` 。
+
+    接口即将废弃，请使用接口 mindspore.runtime.Stream    

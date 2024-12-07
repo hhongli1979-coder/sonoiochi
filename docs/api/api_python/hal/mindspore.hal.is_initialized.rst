@@ -16,3 +16,5 @@ mindspore.hal.is_initialized
 
     返回：
         bool，指定后端是否已被初始化。
+
+    接口即将废弃  
