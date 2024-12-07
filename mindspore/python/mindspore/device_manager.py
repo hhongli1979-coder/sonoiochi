@@ -15,25 +15,37 @@
 
 """Device manager interfaces."""
 
+import os
 from mindspore._c_expression import DeviceManagerConf, DeviceContextManager
+from mindspore._checkparam import args_type_check
+from mindspore.parallel._ps_context import _need_reset_device_target_for_ps
 
 __all__ = ['set_device', 'set_deterministic']
 
-def set_device(device_target, device_id=-1):
+@args_type_check(device_target=str, device_id=int)
+def set_device(device_target, device_id=None):
     """
     Set device target and device id for running environment.
 
     Note:
-        - The `device_target` must be set, there is no default value.
+        - The `device_target` must be set in the ["CPU", "GPU", "Ascend"], there is no default value.
 
     Args:
-        device_target (str): The target device to run, support "Ascend", "GPU", and "CPU".
+        device_target (str): The target device to run, only support "Ascend", "GPU", and "CPU".
         device_id (int): ID of the target device, the value must be in [0, device_num_per_host-1], Default: ``0`` .
 
     Examples:
         >>> import mindspore as ms
         >>> ms.set_device("Ascend", 1)
     """
+    valid_targets = ["CPU", "GPU", "Ascend"]
+    if device_target not in valid_targets:
+        raise ValueError(f"The argument 'device_target' must be one of {valid_targets}, but got {device_target}.")
+    # If in Parameter Server mode, Ascend card should not be used by server and scheduler.
+    if _need_reset_device_target_for_ps(device_target):
+        logger.info("Reset device target to CPU when set_device.")
+        device_target = "CPU"
+
     if DeviceManagerConf.get_instance().is_device_enable():
         raise RuntimeError("The 'mindspore.set_device' can not be set repeatedly.")
 
@@ -42,11 +54,14 @@ def set_device(device_target, device_id=-1):
         raise RuntimeError("The runtime has been initialized, please set it before the kernel is executed."
                            "Suggest setting it as early as possible.")
 
-    if device_id == -1:
+    if device_id is None:
         DeviceManagerConf.get_instance().set_device(device_target, 0, True)
     else:
+        if device_id < 0:
+            raise ValueError("The device id must bigger than or equal to 0.")
         DeviceManagerConf.get_instance().set_device(device_target, device_id, False)
 
+@args_type_check(deterministic=bool)
 def set_deterministic(deterministic):
     """
     Whether to enable op run in deterministic mode.

@@ -28,6 +28,7 @@ namespace mindspore {
 namespace runtime {
 const char kMemoryConf[] = "MemoryConf";
 const char kDispatchThreadsNumConf[] = "DispatchThreadsNumConf";
+const char kOpThreadsNumConf[] = "OpThreadsNumConf";
 
 class BACKEND_EXPORT RuntimeConf {
  public:
@@ -47,7 +48,15 @@ class BACKEND_EXPORT RuntimeConf {
     dispatch_threads_num_ = threads_num;
     conf_status_[kDispatchThreadsNumConf] = true;
   }
+  uint32_t dispatch_threads_num() { return dispatch_threads_num_; }
   bool IsDispatchThreadsNumConfigured() { return conf_status_.count(kDispatchThreadsNumConf); }
+
+  void set_op_threads_num(uint32_t threads_num) {
+    op_threads_num_ = threads_num;
+    conf_status_[kOpThreadsNumConf] = true;
+  }
+  uint32_t op_threads_num() { return op_threads_num_; }
+  bool IsOpThreadsNumConfigured() { return conf_status_.count(kOpThreadsNumConf); }
 
   void set_memory(float mem_init_size, float mem_block_increase_size, float mem_max_size, int mem_optimize_level) {
     mem_init_size_ = mem_init_size;
@@ -79,6 +88,7 @@ class BACKEND_EXPORT RuntimeConf {
 
   bool launch_blocking_;
   uint32_t dispatch_threads_num_;
+  uint32_t op_threads_num_;
 
   float mem_init_size_;
   float mem_block_increase_size_;

@@ -17,9 +17,12 @@
 
 from mindspore._c_expression import RuntimeConf
 from mindspore import _checkparam as Validator
+from mindspore.device_manager import _check_runtime_conf_env_valid
+from mindspore._checkparam import args_type_check
 
 _MEMORY_PATTERN = r'[1-9][0-9]*(\.)?[0-9]*GB|0\.[0-9]*GB'
 
+@args_type_check(init_size=str, increase_size=str, max_size=str, optimize_level=str)
 def set_memory(init_size, increase_size, max_size, optimize_level):
     """
     Set the memory parameters of runtime device memory management that is implemented using a memory pool.
@@ -38,6 +41,10 @@ def set_memory(init_size, increase_size, max_size, optimize_level):
         >>> ms.set_device("Ascend", 1)
         >>> ms.runtime.set_memory("10G", "2G", "60G", "O1")
     """
+    _check_runtime_conf_env_valid()
+    if RuntimeConf.get_instance().is_memory_configured():
+        raise RuntimeError("The 'set_memory' can not be set repeatedly.")
+
     _check_memory_conf_valid(init_size)
     _check_memory_conf_valid(increase_size)
     _check_memory_conf_valid(max_size)

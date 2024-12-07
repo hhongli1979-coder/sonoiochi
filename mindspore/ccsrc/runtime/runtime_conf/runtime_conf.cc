@@ -23,6 +23,7 @@ std::shared_ptr<RuntimeConf> RuntimeConf::inst_context_ = nullptr;
 RuntimeConf::RuntimeConf()
     : launch_blocking_(false),
       dispatch_threads_num_(5),
+      op_threads_num_(25),
       mem_init_size_(2.0),
       mem_block_increase_size_(1.0),
       mem_max_size_(1024.0),
