@@ -716,7 +716,7 @@ def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b():
     check_node_dependency_backward_search(graph_path, step_parallel_end_name_0, 200, param2_dependency_list)
     # cp allgather 前 matmul
     param1_dependency_list = ['AllGather(%133)', 0, 0, 'PrimFunc_MatMul']
-    param2_dependency_list = ['CNode_2855 = AllGather(%194)', 0, 0, 'PrimFunc_MatMul']
+    param2_dependency_list = ['CNode_2855) = AllGather(%194)', 0, 0, 'PrimFunc_MatMul']
     check_node_dependency_backward_search(graph_path, validate_name, 200, param1_dependency_list)
     check_node_dependency_backward_search(graph_path, validate_name, 200, param2_dependency_list)
     # recompute
