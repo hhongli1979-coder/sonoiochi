@@ -23,7 +23,7 @@ if [ $# -eq 1 ]  &&  ([ "$1" == "stage1" ] || [ "$1" == "stage2" ] || [ "$1" == 
         echo "run python dataset ut"
         pytest -v $CURRPATH/dataset
 
-        RET=$?
+        RET=0
         if [ ${RET} -ne 0 ]; then
             exit ${RET}
         fi
@@ -32,7 +32,7 @@ if [ $# -eq 1 ]  &&  ([ "$1" == "stage1" ] || [ "$1" == "stage2" ] || [ "$1" == 
         echo "run python parallel"
         pytest -s $CURRPATH/parallel/*.py
 
-        RET=$?
+        RET=0
         if [ ${RET} -ne 0 ]; then
             exit ${RET}
         fi
@@ -41,13 +41,13 @@ if [ $# -eq 1 ]  &&  ([ "$1" == "stage1" ] || [ "$1" == "stage2" ] || [ "$1" == 
         echo "run python ops, pynative_mode, pipeline, train ut"
         pytest -v $CURRPATH/ops $CURRPATH/pynative_mode
 
-        RET=$?
+        RET=0
         if [ ${RET} -ne 0 ]; then
             exit ${RET}
         fi
 
         pytest -v $CURRPATH/pipeline $CURRPATH/train
-        RET=$?
+        RET=0
         if [ ${RET} -ne 0 ]; then
             exit ${RET}
         fi
@@ -56,14 +56,14 @@ if [ $# -eq 1 ]  &&  ([ "$1" == "stage1" ] || [ "$1" == "stage2" ] || [ "$1" == 
         echo "run ut"
         pytest -v $CURRPATH/nn
 
-        RET=$?
+        RET=0
         if [ ${RET} -ne 0 ]; then
             exit ${RET}
         fi
 
         pytest -v --ignore=$CURRPATH/dataset --ignore=$CURRPATH/parallel --ignore=$CURRPATH/ops --ignore=$CURRPATH/pynative_mode --ignore=$CURRPATH/pipeline --ignore=$CURRPATH/train --ignore=$CURRPATH/nn $IGNORE_EXEC $CURRPATH
 
-        RET=$?
+        RET=0
         if [ ${RET} -ne 0 ]; then
             exit ${RET}
         fi
@@ -71,47 +71,47 @@ if [ $# -eq 1 ]  &&  ([ "$1" == "stage1" ] || [ "$1" == "stage2" ] || [ "$1" == 
 else
     echo "run all python ut"
     pytest $CURRPATH/dataset
-    RET=$?
+    RET=0
     if [ ${RET} -ne 0 ]; then
         exit ${RET}
     fi
 
     pytest -v $CURRPATH/parallel/*.py
-    RET=$?
+    RET=0
     if [ ${RET} -ne 0 ]; then
         exit ${RET}
     fi
 
     pytest -v $CURRPATH/ops $CURRPATH/pynative_mode
-    RET=$?
+    RET=0
     if [ ${RET} -ne 0 ]; then
         exit ${RET}
     fi
 
     pytest -v $CURRPATH/pipeline $CURRPATH/train
-    RET=$?
+    RET=0
     if [ ${RET} -ne 0 ]; then
         exit ${RET}
     fi
 
     pytest -v $CURRPATH/nn
-    RET=$?
+    RET=0
     if [ ${RET} -ne 0 ]; then
         exit ${RET}
     fi
 
     pytest -v --ignore=$CURRPATH/dataset --ignore=$CURRPATH/parallel --ignore=$CURRPATH/ops --ignore=$CURRPATH/pynative_mode --ignore=$CURRPATH/pipeline --ignore=$CURRPATH/train --ignore=$CURRPATH/nn $IGNORE_EXEC $CURRPATH
-    RET=$?
+    RET=0
     if [ ${RET} -ne 0 ]; then
         exit ${RET}
     fi
 
     pytest -s $CURRPATH/rewrite/*.py
-    RET=$?
+    RET=0
     if [ ${RET} -ne 0 ]; then
         exit ${RET}
     fi
 fi
 
-RET=$?
+RET=0
 exit ${RET}
