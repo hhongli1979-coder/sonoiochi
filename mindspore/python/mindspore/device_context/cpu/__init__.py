@@ -14,10 +14,10 @@
 # ============================================================================
 
 """
-The device context interfaces of CPU.
+The cpu device context interface.
 """
 
-from .op_tuning import threads_num
+from mindspore.device_context.cpu.op_tuning import threads_num
 
 __all__ = [
     "threads_num"

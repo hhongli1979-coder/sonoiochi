@@ -126,6 +126,7 @@ set(BACKEND_SUB_COMP
         plugin/device/cpu/hal/hardware
         plugin/device/cpu/hal/profiler
         plugin/device/cpu/optimizer
+        plugin/device/cpu/device_context_conf
         )
 
 foreach(_comp ${BACKEND_SUB_COMP})
