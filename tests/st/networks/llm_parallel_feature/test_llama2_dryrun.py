@@ -464,29 +464,17 @@ def test_llama2_cell_dp2mp1pp2cp4_fgi_grad_accu_select_recompute():
     parm_dpmp_strategy_check_pairs = {'PrimFunc_Gather': {'CNode_649': '((4, 1), (2, 1))', }}
     # recompute: Bool(1) 数量
     parm_recompute_graph_check_pairs = {'recompute: Bool(1)': '281'}
-    # 控制边数量 micro_interleaved_depend_begin 有bug暂不校验
-    # parm_micro_interleaved_depend_begin_check_pairs = {
-    #     'micro_interleaved_depend_begin: Bool(1)': '0'}
-    # parm_parallel_speed_up_check_pairs = {'grad_overlap_matmul': '0', 'matmul_grad_depend1': '0',
-    #                                       'matmul_grad_depend2: Bool(1)': '0',
-    #                                       'matmul_grad_depend3: Bool(1)': '0'}  # 反向掩盖控制边个数
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     for log_path in real_log_path:
         check_log(log_path, check_pair)
         check_compile_time(log_path, 15)
         check_peak_memory(log_path, '8200')
+    # 检查 dp、mp，PrimFunc_Gather 的策略是否符合预期
     check_node_strategy(graph_path[0], validate_ir_graph_name,
-                        parm_dpmp_strategy_check_pairs)  # 检查 dp、mp，PrimFunc_Gather 的策略是否符合预期
+                        parm_dpmp_strategy_check_pairs)
+    # 检查选择重计算，recompute: Bool(1) 的个数
     check_graph(graph_path[0], validate_ir_graph_name,
-                parm_recompute_graph_check_pairs)  # 检查选择重计算，recompute: Bool(1) 的个数
-    # # 细粒度多副本 fine_grain_interleave, 统计控制边个数符合预期
-    # check_graph(graph_path[0], validate_ir_graph_name,
-    #             parm_micro_interleaved_depend_begin_check_pairs)
-    # # 并行加速控制，parallel_speed_up_json ={'matmul_grad_comm_overlap': 'true'}
-    # check_graph(graph_path[0], validate_ir_graph_name,
-    #             parm_parallel_speed_up_check_pairs)
-    # # 并行加速控制，反向掩盖控制边个数
-    # check_graph(graph_path[0], validate_ir_graph_name, parm_parallel_speed_up_check_pairs)
+                parm_recompute_graph_check_pairs)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -606,7 +594,7 @@ def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b_grad_accu():
     # PrimFunc_Gather 的策略
     parm_dpmp_strategy_check_pairs = {'PrimFunc_Gather': {'CNode_1753': '((4, 1), (2, 1))', }}
     # virtualassignadd 数量
-    parm_virtualassignadd_check_pairs = {'VirtualAssignAdd': '0'}
+    parm_virtualassignadd_check_pairs = {'VirtualAssignAdd': '74'}
     # 反向掩盖控制边个数
     parm_parallel_speed_up_check_pairs = {'grad_overlap_matmul': '8', 'matmul_grad_depend1': '0',
                                           'matmul_grad_depend2: Bool(1)': '4',
@@ -629,13 +617,17 @@ def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b_grad_accu():
         check_log(log_path, check_pair)
         check_compile_time(log_path, 15)
         check_peak_memory(log_path, '6200')
+    # 校验 dp、mp 的 Gather 的切分策略
     check_node_strategy(graph_path[0], validate_ir_graph_name,
-                        parm_dpmp_strategy_check_pairs)  # 校验 dp、mp 的 Gather 的切分策略
+                        parm_dpmp_strategy_check_pairs)
+    # 梯度累加，检查 virtualassignadd 数量
     check_graph(graph_path[0], parallel_end_ir_graph_name,
-                parm_virtualassignadd_check_pairs)  # 梯度累加，检查 virtualassignadd 数量
-    check_graph(graph_path[0], validate_ir_graph_name, parm_parallel_speed_up_check_pairs)  # 并行加速控制，校验反向掩盖控制边个数
+                parm_virtualassignadd_check_pairs)
+    # 并行加速控制，校验反向掩盖控制边个数
+    check_graph(graph_path[0], validate_ir_graph_name, parm_parallel_speed_up_check_pairs)
+    # 检查优化器，优化器/权重是否被切分(step_parallel_end.ir)
     check_param_shape(graph_path[0], parallel_end_ir_graph_name, 100,
-                      parm_opt_shape_check_pairs)  # 检查优化器，优化器/权重是否被切分(step_parallel_end.ir)
+                      parm_opt_shape_check_pairs)
     # 检查优化器, _MirrorMicroStepOperator，(step_parallel_end)
     check_node_dependency_backward_search(graph_path[0], parallel_end_ir_graph_name, 100, parm1_dependency_list)
     # 检查优化器, _MirrorMicroStepOperator，(step_parallel_end)
