@@ -23,6 +23,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <map>
 
 #include "utils/hash_map.h"
 #include "pipeline/jit/ps/static_analysis/evaluator.h"
@@ -378,9 +379,9 @@ AnfNodePtrList GeneratePrimitiveDefaultArgs(const std::string &op_name, const st
 
 bool isMonad(const AnfNodePtr &input);
 
-std::map<std::string, AnfNodePtr> GetRefKeyMap(const AbstractBasePtr &input_abs,
-                                               const std::vector<ops::OpInputArg> &op_args, AnfNodePtr &input,
-                                               const FuncGraphPtr &graph, size_t *args_size);
+void GetKeywordArgsMap(const AbstractBasePtr &input_abs, const std::vector<ops::OpInputArg> &op_args,
+                       const AnfNodePtr &input, const FuncGraphPtr &graph, size_t *args_size,
+                       std::map<std::string, AnfNodePtr> *key_map);
 
 // Process the primitive's arguments (such as dtype auto-cast, add argument with default-value...),
 // then generate the primitive CNode and add it to graph.

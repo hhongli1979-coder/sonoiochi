@@ -180,9 +180,20 @@ void GetOpDtypeList(const std::string &prim_name, const abstract::AbstractBasePt
   }
 }
 
-bool NeedPack(const std::string &prim_name, bool is_method) {
-  const auto &varargs_map = is_method ? ops::tensor_method_varargs_map : ops::function_varargs_map;
-  return varargs_map.find(prim_name) != varargs_map.end();
+std::pair<std::string, size_t> *GetVarargs(const std::string &prim_name, bool is_method) {
+  if (is_method) {
+    const auto &iter = ops::tensor_method_varargs_map.find(prim_name);
+    if (iter != ops::tensor_method_varargs_map.end()) {
+      return &iter->second;
+    }
+    return nullptr;
+  } else {
+    const auto &iter = ops::function_varargs_map.find(prim_name);
+    if (iter != ops::function_varargs_map.end()) {
+      return &iter->second;
+    }
+    return nullptr;
+  }
 }
 
 bool CheckKwargs(const std::string &prim_name, const std::map<std::string, ops::OP_DTYPE> &keyword_args_dtype,
@@ -214,14 +225,21 @@ bool CheckKwargs(const std::string &prim_name, const std::map<std::string, ops::
 }
 
 bool CheckPositionArgs(const std::string &functional_name, const std::string &prim_name,
-                       const std::vector<ops::OP_DTYPE> &position_args_dtype, bool is_method) {
+                       const std::vector<ops::OP_DTYPE> &position_args_dtype, bool is_method, bool *need_pack) {
   MS_VLOG(VL_PIPELINE) << "checkposition start: ";
   size_t check_position_size = position_args_dtype.size();
-  if (NeedPack(prim_name, is_method)) {
-    const auto &varargs_map = is_method ? ops::tensor_method_varargs_map : ops::function_varargs_map;
-    size_t var_args_index = varargs_map.find(prim_name)->second.second;
+  if (GetVarargs(prim_name, is_method) != nullptr) {
+    size_t var_args_index = GetVarargs(prim_name, is_method)->second;
+    bool all_int = false;
     if (position_args_dtype.size() > var_args_index) {
       check_position_size = var_args_index;
+      all_int = std::all_of(position_args_dtype.begin() + var_args_index,
+                            position_args_dtype.begin() + position_args_dtype.size(),
+                            [](const auto &op_dtype) { return op_dtype == ops::DT_INT; });
+    }
+    MS_VLOG(VL_PIPELINE) << "all_int " << all_int << " position_args_dtype.size() " << position_args_dtype.size();
+    if ((prim_name.find("Deprecated") != std::string::npos) || all_int) {
+      *need_pack = true;
     }
   }
   const auto kwonly_list = is_method ? GetMethodKwonlyArgs(prim_name) : GetFunctionKwonlyArgs(prim_name);
@@ -242,7 +260,7 @@ bool CheckPositionArgs(const std::string &functional_name, const std::string &pr
 }
 
 bool MatchPrimitiveArgs(const std::string &functional_name, const std::string &prim_name,
-                        const abstract::AbstractBasePtrList &args_abs_list, bool is_method) {
+                        const abstract::AbstractBasePtrList &args_abs_list, bool is_method, bool *need_pack) {
   const auto &op_def = ops::GetOpDef(prim_name);
   if (op_def == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Cannot find OpDef of Primitive[" << prim_name << "].";
@@ -256,13 +274,14 @@ bool MatchPrimitiveArgs(const std::string &functional_name, const std::string &p
   MS_LOG(DEBUG) << "Matching Primitive" << prim_name << "], expect args number: " << op_args.size()
                 << ". The number of position args is " << position_args_dtype.size() << " and that of keyword args is "
                 << keyword_args_dtype.size() << ".";
-  if (!NeedPack(prim_name, is_method) && (position_args_dtype.size() + keyword_args_dtype.size() > op_args.size())) {
+  if (GetVarargs(prim_name, is_method) == nullptr &&
+      (position_args_dtype.size() + keyword_args_dtype.size() > op_args.size())) {
     return false;
   }
   if (!CheckKwargs(prim_name, keyword_args_dtype, position_args_dtype)) {
     return false;
   }
-  if (!CheckPositionArgs(functional_name, prim_name, position_args_dtype, is_method)) {
+  if (!CheckPositionArgs(functional_name, prim_name, position_args_dtype, is_method, need_pack)) {
     return false;
   }
   return true;
@@ -384,8 +403,8 @@ FuncGraphPtr DeprecatedTensorMethod::GenerateFuncGraph(const abstract::AbstractB
   return value->cast<FuncGraphPtr>();
 }
 
-std::map<size_t, ValuePtr> &GetFunctionalConvertCache() {
-  static std::map<size_t, ValuePtr> functional_convert_cache;
+std::map<size_t, std::pair<ValuePtr, bool>> &GetFunctionalConvertCache() {
+  static std::map<size_t, std::pair<ValuePtr, bool>> functional_convert_cache;
   return functional_convert_cache;
 }
 
@@ -395,12 +414,14 @@ bool IsFunctionalMethod(const TypeId &type_id, const std::string &method_name) {
 }
 
 ValuePtr TransformFunctionalToPrimitive(const std::string &functional_name,
-                                        const abstract::AbstractBasePtrList &args_abs_list, bool is_method) {
+                                        const abstract::AbstractBasePtrList &args_abs_list, bool is_method,
+                                        bool *need_pack) {
   // Check cache.
   auto hash_id = GetHashIdForFunctionalCache(functional_name, args_abs_list, is_method);
   const auto &cache_iter = GetFunctionalConvertCache().find(hash_id);
   if (cache_iter != GetFunctionalConvertCache().end()) {
-    const auto &prim = cache_iter->second;
+    const auto &prim = cache_iter->second.first;
+    *need_pack = cache_iter->second.second;
     MS_LOG(DEBUG) << "Get functional cache: " << functional_name << ", primitive name: " << prim->ToString();
     return prim;
   }
@@ -416,7 +437,8 @@ ValuePtr TransformFunctionalToPrimitive(const std::string &functional_name,
   ValuePtr match_prim = nullptr;
   for (const auto &prim : prim_list) {
     const auto &prim_name = GetPrimName(prim);
-    if (MatchPrimitiveArgs(functional_name, prim_name, args_abs_list, is_method)) {
+    if (MatchPrimitiveArgs(functional_name, prim_name, args_abs_list, is_method, need_pack)) {
+      MS_VLOG(VL_PIPELINE) << "prim_name = " << prim_name << " match success";
       match_prim = prim;
       break;
     }
@@ -428,7 +450,7 @@ ValuePtr TransformFunctionalToPrimitive(const std::string &functional_name,
     MS_EXCEPTION(TypeError) << BuildFunctionalErrorMsg(functional_name, arg_info_list, is_method);
   }
   MS_LOG(DEBUG) << "Convert Functional[" << functional_name << "] to Primitive: " << match_prim->ToString();
-  GetFunctionalConvertCache()[hash_id] = match_prim;
+  GetFunctionalConvertCache()[hash_id] = std::make_pair(match_prim, *need_pack);
   return match_prim;
 }
 
@@ -456,7 +478,8 @@ AnfNodePtrList GeneratePrimitivePackPositionArgs(const FuncGraphPtr &func_graph,
 void GeneratePrimitivePackKeywordArgs(const std::string &prim_name, const std::vector<ops::OpInputArg> &op_args,
                                       std::map<std::string, AnfNodePtr> key_map, size_t var_args_index,
                                       AnfNodePtrList *nodes) {
-  for (size_t i = nodes->size(); i < op_args.size(); ++i) {
+  size_t nodes_size = nodes->size();
+  for (size_t i = nodes_size; i < op_args.size(); ++i) {
     auto arg_name = op_args[i].arg_name_;
     const auto &iter = key_map.find(arg_name);
     if (iter != key_map.end()) {
@@ -482,8 +505,7 @@ AnfNodePtrList GeneratePrimitivePackArgs(const std::string &prim_name, const std
                                          const std::vector<ops::OpInputArg> &op_args,
                                          const std::function<AbstractBasePtr(const AnfNodePtr &)> &eval_func,
                                          const FuncGraphPtr &graph, bool is_method) {
-  const auto &varargs_map = is_method ? ops::tensor_method_varargs_map : ops::function_varargs_map;
-  size_t var_args_index = varargs_map.find(prim_name)->second.second;
+  size_t var_args_index = GetVarargs(prim_name, is_method)->second;
   size_t args_size = args_list.size();
   std::map<std::string, AnfNodePtr> key_map;
   for (size_t idx = 0; idx < args_list.size(); ++idx) {
@@ -493,7 +515,7 @@ AnfNodePtrList GeneratePrimitivePackArgs(const std::string &prim_name, const std
     }
     auto input_abs = eval_func(input);
     if (input_abs->isa<abstract::AbstractKeywordArg>()) {
-      key_map = abstract::GetRefKeyMap(input_abs, op_args, input, graph, &args_size);
+      abstract::GetKeywordArgsMap(input_abs, op_args, input, graph, &args_size, &key_map);
     }
   }
   AnfNodePtrList nodes = GeneratePrimitivePackPositionArgs(graph, args_list, args_size, var_args_index);
@@ -512,7 +534,8 @@ AnfNodePtr ConvertFunctionalToPrimitive(const std::string &functional_name, cons
                                         const AbstractBasePtrList &args_abs_list, const CNodePtr &cnode,
                                         const std::function<AbstractBasePtr(const AnfNodePtr &)> &eval_func,
                                         bool is_method) {
-  auto prim = TransformFunctionalToPrimitive(functional_name, args_abs_list, is_method);
+  bool need_pack = false;
+  auto prim = TransformFunctionalToPrimitive(functional_name, args_abs_list, is_method, &need_pack);
   auto prim_name = GetPrimName(prim);
   const auto &op_def = ops::GetOpDef(prim_name);
   MS_EXCEPTION_IF_NULL(op_def);
@@ -526,7 +549,8 @@ AnfNodePtr ConvertFunctionalToPrimitive(const std::string &functional_name, cons
     (void)prim_inputs_list.emplace_back(NewValueNode(prim));
   }
   AnfNodePtrList args_node_list;
-  if (NeedPack(prim_name, is_method)) {
+  if (need_pack) {
+    MS_VLOG(VL_PIPELINE) << "need pack: ";
     args_node_list = GeneratePrimitivePackArgs(prim_name, inputs_list, op_def->args_, eval_func, func_graph, is_method);
   } else {
     MS_VLOG(VL_PIPELINE) << "no pack: ";

@@ -2732,25 +2732,24 @@ void AddLabelsToPrimitiveFunction(const PrimitivePtr &prim_func) {
 }
 }  // namespace
 
-bool isMonad(const AnfNodePtr &input){
-  return HasAbstractMonad(input) || (IsPrimitiveCNode(input, prim::kPrimUpdateState) || IsValueNode<Monad>(input));}
+bool isMonad(const AnfNodePtr &input) {
+  return HasAbstractMonad(input) || (IsPrimitiveCNode(input, prim::kPrimUpdateState) || IsValueNode<Monad>(input));
+}
 
-std::map<std::string, AnfNodePtr> GetRefKeyMap(const AbstractBasePtr &input_abs,
-                                               const std::vector<ops::OpInputArg> &op_args, AnfNodePtr &input,
-                                               const FuncGraphPtr &graph, size_t *args_size) {
-  std::map<std::string, AnfNodePtr> key_map;
+void GetKeywordArgsMap(const AbstractBasePtr &input_abs, const std::vector<ops::OpInputArg> &op_args,
+                       const AnfNodePtr &input, const FuncGraphPtr &graph, size_t *args_size,
+                       std::map<std::string, AnfNodePtr> *key_map) {
   auto input_kwarg_abs = input_abs->cast<AbstractKeywordArgPtr>();
   const auto &key = input_kwarg_abs->get_key();
   bool is_key_valid = std::any_of(op_args.begin(), op_args.end(),
                                   [&key](const ops::OpInputArg &op_arg) { return key == op_arg.arg_name_; });
   if (is_key_valid) {
     const auto &kwarg_value = graph->NewCNode({NewValueNode(prim::kPrimExtractKeywordArg), NewValueNode(key), input});
-    key_map[key] = kwarg_value;
-    args_size--;
+    (*key_map)[key] = kwarg_value;
+    (*args_size)--;
   } else {
     MS_LOG(EXCEPTION) << "Got an unexpected keyword argument '" << key << "'.";
   }
-  return key_map;
 }
 
 AnfNodePtrList GeneratePrimitiveDefaultArgs(const std::string &op_name, const std::vector<AnfNodePtr> &args_list,
@@ -2767,7 +2766,7 @@ AnfNodePtrList GeneratePrimitiveDefaultArgs(const std::string &op_name, const st
     }
     auto input_abs = eval_func(input);
     if (input_abs->isa<AbstractKeywordArg>()) {
-      key_map = GetRefKeyMap(input_abs, op_args, input, graph, &args_size);
+      GetKeywordArgsMap(input_abs, op_args, input, graph, &args_size, &key_map);
     } else {
       (void)nodes.emplace_back(input);
       continue;
