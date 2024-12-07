@@ -1019,7 +1019,7 @@ void GeKernelExecutor::DoSomas(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   // somas
   MS_LOG(DEBUG) << "Status record: start do somas.";
-  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
+  if (runtime::RuntimeConf::GetInstance()->mem_optimize_level() != kOptimizeO0) {
     auto somas = std::make_shared<AclSomas>();
     PROF_START(somas);
     bool ret = somas->Assign(kernel_graph);
