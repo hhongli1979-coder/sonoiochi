@@ -1204,12 +1204,12 @@ void GeKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
   if (cur_step >= (last_triggered_step + save_steps) && kg != nullptr) {
     if (SkipOrResetCopyAction()) {
       MS_LOG(INFO) << "Enable async d2h copy";
-      SavePrevStepWeight(kg->GetRootWeights(), AscendStreamMng::GetInstance().GetCopyStream());
+      SavePrevStepWeight(kg->GetRootWeights(), AscendStreamMng::GetInstance().GetCopyOutStream());
     }
     if (common::AnfAlgo::HasNodeAttr(kFromRefGraph, kernel) &&
         common::AnfAlgo::GetNodeAttr<bool>(kernel, kFromRefGraph) && SkipOrResetSyncAction()) {
       MS_LOG(INFO) << "Ref op sync once action";
-      SyncCopyStream(AscendStreamMng::GetInstance().GetCopyStream());
+      SyncCopyStream(AscendStreamMng::GetInstance().GetCopyOutStream());
     }
   }
 }

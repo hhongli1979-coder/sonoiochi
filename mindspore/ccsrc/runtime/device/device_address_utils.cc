@@ -518,17 +518,7 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
     const bool is_move_to = IsPrimitiveCNode(kernel, prim::kPrimMoveTo);
     std::string move_to;
     if (is_move_to) {
-      const auto &kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(kernel->input(2), 0, true);
-      const auto &second_input = kernel_with_index.first;
-      MS_EXCEPTION_IF_NULL(second_input);
-      if (!second_input->isa<ValueNode>()) {
-        MS_LOG(EXCEPTION) << "Get to value failed, the second input of MoveTo is not a ValueNode.";
-      }
-      auto to_value_node = second_input->cast<ValueNodePtr>();
-      auto to_value = to_value_node->value();
-      if (to_value->isa<StringImm>()) {
-        move_to = to_value->cast<StringImmPtr>()->value();
-      }
+      move_to = common::AnfAlgo::GetMoveToDstStr(kernel);
     }
     for (size_t i = 0; i < output_size; ++i) {
       if (AnfAlgo::OutputAddrExist(kernel, i)) {
@@ -566,10 +556,11 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
       kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(kernel));
       MS_LOG(DEBUG) << "Kernel tensor created without set stream id, but set after device address created.";
       if (is_move_to) {
-        kernel_tensor->set_heterogeneous_info(std::make_shared<kernel::HeterogeneousInfo>());
         if (move_to == kToCpu) {
+          kernel_tensor->set_heterogeneous_info(std::make_shared<kernel::HeterogeneousInfo>());
           kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedHostMem;
         } else if (move_to == kToDisk) {
+          kernel_tensor->set_heterogeneous_info(std::make_shared<kernel::HeterogeneousInfo>());
           kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedDiskFile;
         }
       }
