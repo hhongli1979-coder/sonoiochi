@@ -18,9 +18,8 @@ The cpu device context interface.
 """
 
 from mindspore.device_context.cpu.op_tuning import threads_num
+from mindspore.device_context.cpu.device import is_available, device_count
 
-__all__ = [
-    "threads_num"
-]
+__all__ = ["threads_num", "is_available", "device_count"]
 
 __all__.sort()
