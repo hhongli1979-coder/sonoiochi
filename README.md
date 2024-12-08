@@ -46,7 +46,7 @@ enrichment of the AI software/hardware application ecosystem.
 
 For more details please check out our [Architecture Guide](https://www.mindspore.cn/tutorials/en/master/beginner/introduction.html).
 
-### Automatic Differentiation
+### Automatic Differentiation1
 
 Currently, there are two automatic differentiation techniques in mainstream deep learning frameworks:
 
