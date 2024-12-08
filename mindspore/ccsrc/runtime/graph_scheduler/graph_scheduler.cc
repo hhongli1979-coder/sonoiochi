@@ -671,8 +671,13 @@ void GraphScheduler::Initialize() {
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+
+  auto runtime_threads_num = context_ptr->get_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS);
+  if (runtime::RuntimeConf::GetInstance()->IsDispatchThreadsNumConfigured()) {
+    runtime_threads_num = runtime::RuntimeConf::GetInstance()->dispatch_threads_num();
+  }
   if (default_actor_thread_num_ <= kAsyncLaunchThreadNum && EnableRuntimePipeline() &&
-      context_ptr->get_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS) == static_cast<uint32_t>(1)) {
+      runtime_threads_num == static_cast<uint32_t>(1)) {
     MS_LOG(WARNING)
       << "The number of actor threads is only: " << default_actor_thread_num_
       << ", and pipelined runtime optimization is not enabled, the performance may not reach the optimal level. Please "
