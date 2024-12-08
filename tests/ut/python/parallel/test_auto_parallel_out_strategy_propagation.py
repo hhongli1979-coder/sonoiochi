@@ -21,7 +21,7 @@ from mindspore.common.api import _cell_graph_executor
 from mindspore.nn import Cell
 from mindspore.ops import operations as P
 
-from mindspore.parallel.shard import set_ops_strategy_json_config
+from mindspore.parallel import set_op_strategy_config
 
 
 def test_out_strategy_propagate1():
@@ -271,8 +271,8 @@ def test_out_strategy_propagate6():
 def test_sharding_strategy_save_and_load1():
     """
     Feature: test strategy can be saved and loaded
-    Description: the sharding strategy would be saved or loaded according to the set_ops_strategy_json_config
-    Expectation: when the type is set to SAVE, the config json file requires to be generated; when the type is set to
+    Description: the sharding strategy would be saved or loaded according to the set_op_strategy_config
+    Expectation: when the mode is set to SAVE, the config json file requires to be generated; when the type is set to
     LOAD, the strategy requires to be loaded the same as the SAVEd strategy .
     """
 
@@ -329,7 +329,7 @@ def test_sharding_strategy_save_and_load1():
 
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0,
                                       search_mode="sharding_propagation")
-    set_ops_strategy_json_config(type="SAVE", path="./tmp/strategy.json")
+    set_op_strategy_config(mode="SAVE", path="./tmp/strategy.json")
 
     _in_strategy1 = ((_dp1, _mp1), (1, _mp1))
     _in_strategy2 = ((_dp2, _mp2), (1, _mp2))
@@ -343,7 +343,7 @@ def test_sharding_strategy_save_and_load1():
 
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0,
                                       search_mode="sharding_propagation")
-    set_ops_strategy_json_config(type="LOAD", path="./tmp/strategy.json")
+    set_op_strategy_config(mode="LOAD", path="./tmp/strategy.json")
     _in_strategy1 = None
     _in_strategy2 = None
     _strategies = compile_and_get_strategies(_in_strategy1, _in_strategy2)
@@ -355,8 +355,8 @@ def test_sharding_strategy_save_and_load1():
 def test_sharding_strategy_save_and_load2():
     """
     Feature: test strategy can be saved and loaded when ops has out_strategy
-    Description: the sharding strategy would be saved or loaded according to the set_ops_strategy_json_config
-    Expectation: when the type is set to SAVE, the config json file requires to be generated; when the type is set to
+    Description: the sharding strategy would be saved or loaded according to the set_op_strategy_config
+    Expectation: when the mode is set to SAVE, the config json file requires to be generated; when the type is set to
     LOAD, the strategy requires to be loaded the same as the SAVEd strategy .
     """
 
@@ -414,7 +414,7 @@ def test_sharding_strategy_save_and_load2():
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0,
                                       search_mode="sharding_propagation")
     ms.set_algo_parameters(fully_use_devices=True)
-    set_ops_strategy_json_config(type="SAVE", path="./tmp/strategy.json")
+    set_op_strategy_config(mode="SAVE", path="./tmp/strategy.json")
 
     _in_strategy1 = ((_dp1, _mp1), (1, _mp1))
     _out_strategy1 = ((_dp1 * _mp1, 1),)
@@ -430,7 +430,7 @@ def test_sharding_strategy_save_and_load2():
 
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0,
                                       search_mode="sharding_propagation")
-    set_ops_strategy_json_config(type="LOAD", path="./tmp/strategy.json")
+    set_op_strategy_config(mode="LOAD", path="./tmp/strategy.json")
     _in_strategy1 = None
     _out_strategy1 = None
     _in_strategy2 = None
