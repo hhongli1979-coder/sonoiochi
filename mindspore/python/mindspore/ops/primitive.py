@@ -511,7 +511,7 @@ class Primitive(Primitive_):
         """
         if context.get_context("mode") == context.PYNATIVE_MODE:
             raise ValueError("Offload is not supported in pynative mode currently.")
-        Validator.check_bool("offload", mode)
+        Validator.check_bool(mode, arg_name="offload")
         self.add_prim_attr("offload", mode)
         if mode and backward_prefetch:
             Validator.check_positive_int(backward_prefetch)
