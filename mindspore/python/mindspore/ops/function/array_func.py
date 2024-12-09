@@ -68,7 +68,7 @@ from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked
     inplace_fill_scalar, expand_as, unstack_ext_op, full_like_op, \
     index_fill_scalar, index_fill_tensor, masked_fill_scalar_, masked_fill_tensor_
 from mindspore.ops.auto_generate import take, tensor_scatter_elements as tensor_scatter_elements_ext
-from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op
+from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op, aminmax_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim, tril_ext_impl
 from mindspore._c_expression import pyboost_empty
@@ -6120,6 +6120,56 @@ def aminmax(input, *, axis=0, keepdims=False):
     return output0, output1
 
 
+def aminmax_ext(input, *, dim=None, keepdim=False):
+    """
+    It returns the minimum and maximum value along the given axis of input tensor.
+
+    Args:
+        input (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
+          :math:`(x_1, x_2, ..., x_N)` .
+
+    Keyword Args:
+        dim (int, optional): The dimension to reduce. The value range of `dim` is [-rank, rank),
+            where "rank" is the dimension of `input`. If `dim` is None, computes the minimum and maximum value
+            along the entire input tensor. Default: ``None`` .
+        keepdim (bool, optional): Whether to maintain dimension. When set to True, the output will keep the same
+            dimension as the input, or the dimension specified by `dim` is reduced. Default: ``False`` .
+
+    Returns:
+        tuple (Tensor), containing the minimum value and maximum value of the input tensor.
+
+        - If `keepdim` is True, the shape of output tensors is
+          :math:`(x_1, x_2, ..., x_{dim-1}, 1, x_{dim+1}, ..., x_N)`.
+        - If `keepdim` is False, the shape of output tensors is
+          :math:`(x_1, x_2, ..., x_{dim-1}, x_{dim+1}, ..., x_N)`.
+
+    Raises:
+        TypeError: If `keepdim` is not a bool.
+        TypeError: If `dim` is not an int and not None.
+        ValueError: If `dim` is not in range [-rank, rank).
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, mint
+        >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
+        >>> output0, output1 = mint.aminmax(x)
+        >>> print(output0, output1)
+        0.0 0.7
+        >>> output2, output3 = mint.aminmax(x, dim=-1, keepdim=True)
+        >>> print(output2, output3)
+        [0.] [0.7]
+        >>> x = Tensor(np.array([[0.0, 0.4, 0.6, 0.7, 0.1], [0.78, 0.97, 0.5, 0.82, 0.99]]), mindspore.float32)
+        >>> output4, output5 = mint.aminmax(x, dim=None, keepdim=True)
+        >>> print(output4, output5)
+        [[0.]] [[0.99]]
+    """
+    return aminmax_op(input, dim, keepdim)
+
+
 def narrow(input, axis, start, length):
     """
     Returns a narrowed tensor from input tensor, and
@@ -7668,6 +7718,7 @@ __all__ = [
     'movedim',
     'moveaxis',
     'aminmax',
+    'aminmax_ext',
     'sort',
     'top_k',
     'deepcopy',

@@ -364,7 +364,8 @@ from mindspore.ops.auto_generate import isneginf_ext
 
 # 158
 
-# 159
+# 159 aminmax
+from mindspore.ops.function.array_func import aminmax
 
 # 160
 
@@ -1092,6 +1093,12 @@ def tensor_isneginf(input):
 # 158
 
 # 159
+def tensor_aminmax(input, *, dim=None, keepdim=False):
+    return aminmax(input, axis=dim, keepdims=keepdim)
+
+
+def deprecated_tensor_aminmax(input, *, axis=0, keepdims=False):
+    return aminmax(input, axis=axis, keepdims=keepdims)
 
 # 160
 
