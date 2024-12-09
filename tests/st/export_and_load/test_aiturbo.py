@@ -43,3 +43,15 @@ def test_aiturbo_CheckpointConfig():
     '''
     config = CheckpointConfig(save_checkpoint_seconds=100, keep_checkpoint_per_n_minutes=5, enable_redundance=True)
     assert np.allclose(config.enable_redundance, True)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_aiturbo_CheckpointConfig_format():
+    '''
+    Feature: CheckpointConfig init
+    Description: CheckpointConfig init with format and crc_check
+    Expectation: success
+    '''
+    config = CheckpointConfig(save_checkpoint_seconds=100, keep_checkpoint_per_n_minutes=5, format="safetensors",
+                              crc_check=True, enable_redundance=False)
+    assert not config.enable_redundance
