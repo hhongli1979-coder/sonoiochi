@@ -110,6 +110,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -715,6 +716,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/graph_kernel",
       "mindspore/ccsrc/backend/common/mem_reuse",
@@ -795,6 +797,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/graph_kernel",
       "mindspore/ccsrc/backend/common/mem_reuse",
@@ -871,6 +874,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "mindspore/core/include",
       "mindspore/core/mindrt/src",
       "mindspore/core/utils",
@@ -898,6 +902,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
       "mindspore/ccsrc/minddata/dataset/core",
@@ -935,6 +940,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "mindspore/core/include",
       "mindspore/core/mindrt/src",
       "mindspore/core/utils",
@@ -959,6 +965,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
       "mindspore/ccsrc/minddata/dataset/core",
@@ -988,6 +995,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -1038,6 +1046,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -1117,6 +1126,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
       "mindspore/ccsrc/minddata/dataset/core",
@@ -1154,6 +1164,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "include/api",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -1221,6 +1232,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
       "mindspore/ccsrc/minddata/dataset/core",
@@ -1254,6 +1266,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -1307,6 +1320,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -1360,6 +1374,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -1409,6 +1424,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "mindspore/core/include",
       "mindspore/core/mindrt/src/thread",
       "mindspore/core/utils",
@@ -1436,6 +1452,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
