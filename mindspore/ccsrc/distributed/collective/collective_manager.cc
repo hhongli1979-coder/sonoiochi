@@ -26,6 +26,7 @@
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "distributed/persistent/storage/json_utils.h"
 #include "runtime/collective/dummy_collective_communication_lib.h"
+#include "include/backend/distributed/cluster/topology/compute_graph_node.h"
 
 namespace mindspore {
 namespace distributed {
@@ -356,9 +357,13 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
   MS_EXCEPTION_IF_NULL(group);
   std::string rank_table_file_path = common::GetEnv("RANK_TABLE_FILE");
+  auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(
+    distributed::cluster::ClusterContext::instance()->node_base());
+  MS_EXCEPTION_IF_NULL(cgn);
+  bool rank_table_enable_cross_cluster = cgn->enable_cross_cluster();
   bool ret = false;
   void *root_info;
-  if (rank_table_file_path.empty()) {
+  if (rank_table_file_path.empty() || rank_table_enable_cross_cluster) {
     size_t root_info_size = 0;
     PROF_START(GenerateRootInfo);
     root_info = group->GenerateRootInfo(&root_info_size);
@@ -585,6 +590,13 @@ bool CollectiveManager::InitDeviceCommLib() {
   MS_LOG(INFO) << "Start initializing communication library on device side...";
   RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_, device_id),
                            "Failed to initialize communication library on device side.");
+  auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(
+    distributed::cluster::ClusterContext::instance()->node_base());
+  MS_EXCEPTION_IF_NULL(cgn);
+  if (cgn->enable_cross_cluster()) {
+    MS_LOG(WARNING) << "Set helper for CCOOL collective communication.";
+    device_comm_lib_instance_->SetHelperCommLib(host_comm_lib_instance_);
+  }
   MS_LOG(INFO) << "Communication library on device side is successfully initialized.";
   return true;
 }

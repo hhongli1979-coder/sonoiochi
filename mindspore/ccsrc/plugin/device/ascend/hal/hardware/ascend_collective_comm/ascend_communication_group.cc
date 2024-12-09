@@ -22,6 +22,8 @@
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/acl_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "include/backend/distributed/cluster/cluster_context.h"
+#include "include/backend/distributed/cluster/topology/compute_graph_node.h"
 
 namespace mindspore {
 namespace device {
@@ -65,7 +67,11 @@ bool AscendCommunicationGroup::Initialize(void *root_info) {
 
   bool ret = false;
   std::string rank_table_file_path = common::GetEnv("RANK_TABLE_FILE");
-  if (!rank_table_file_path.empty()) {
+  auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(
+    distributed::cluster::ClusterContext::instance()->node_base());
+  MS_EXCEPTION_IF_NULL(cgn);
+  bool rank_table_enable_cross_cluster = cgn->enable_cross_cluster();
+  if (!rank_table_file_path.empty() && !rank_table_enable_cross_cluster) {
     ret = InitializeByRankTable(rank_table_file_path, group_size, group_rank);
   } else {
     ret = InitializeByRootInfo(root_info, group_size, group_rank);

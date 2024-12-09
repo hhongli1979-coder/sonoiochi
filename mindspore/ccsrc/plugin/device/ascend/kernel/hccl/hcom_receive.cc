@@ -29,6 +29,7 @@
 #include "kernel/cpu/rpc/rpc_recv_kernel.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/distributed/rpc/tcp/constants.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -214,13 +215,8 @@ bool HcomReceiveKernel::Launch(const std::vector<KernelTensor *> &, const std::v
   }
   MS_EXCEPTION_IF_NULL(outputs[0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto hccl_result = hccl::HcclAdapter::GetInstance().HcclRecv(outputs[0]->device_ptr(), hccl_count_,
-                                                               hccl_data_type_list_[0], src_rank_, stream_ptr, comm_);
-  if (hccl_result != HCCL_SUCCESS) {
-    MS_LOG(ERROR) << "HcomReceive failed, ret:" << hccl_result;
-    return false;
-  }
-  return true;
+  auto &comm_lib = mindspore::device::ascend::GetCommLib();
+  return comm_lib.Recv(outputs[0]->device_ptr(), hccl_count_, outputs[0]->dtype_id(), src_rank_, group_, stream_ptr);
 }
 }  // namespace kernel
 }  // namespace mindspore
