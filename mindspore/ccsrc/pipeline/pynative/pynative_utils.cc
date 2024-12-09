@@ -44,6 +44,7 @@
 #include "include/common/pynative/abstract_converter.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "pipeline/pynative/grad/grad_utils.h"
+#include "pybind_api/ir/tensor_py.h"
 
 namespace mindspore {
 namespace pynative {
@@ -1005,6 +1006,9 @@ std::vector<int64_t> Common::BuildShape(const abstract::AbstractBasePtr &abs) {
 void Common::ClearRes() { kGradAbstractConverter.clear(); }
 
 std::string PyParser::GetIdByPyObj(const py::object &obj) {
+  if (tensor::IsPyObjectTensor(obj)) {
+    return tensor::ConvertPyObject2Tensor(obj)->id();
+  }
   if (py::isinstance<tensor::BaseTensor>(obj)) {
     return obj.cast<tensor::BaseTensorPtr>()->id();
   }
@@ -1087,7 +1091,7 @@ void PyParser::SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object
 }
 
 std::string PyParser::BuilidPyInputTypeString(const py::object &obj) {
-  if (py::isinstance<mindspore::tensor::BaseTensor>(obj)) {
+  if (tensor::IsPyObjectTensor(obj) || py::isinstance<mindspore::tensor::BaseTensor>(obj)) {
     return "Tensor";
   }
   if (IsStubTensor(obj)) {
