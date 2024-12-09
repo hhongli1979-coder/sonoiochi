@@ -14,7 +14,7 @@
 # ============================================================================
 
 """Device context GPU interfaces"""
-from mindspore._c_expression import MSContext, gpu_get_device_count
+from mindspore._c_expression import MSContext, DeviceContextManager
 from mindspore import log as logger
 
 def device_count():
@@ -22,8 +22,10 @@ def device_count():
     Return GPU device count
     """
     if not MSContext.get_instance().is_pkg_support_device("GPU") or not is_available():
-        raise RuntimeError(f"device_target GPU not exist.")
-    return gpu_get_device_count()
+        raise RuntimeError(f"Device_target GPU not exist.")
+
+    device_context = DeviceContextManager.get_instance().get_device_context("GPU")
+    return device_context.GetDeviceCount()
 
 def is_available():
     """
@@ -40,7 +42,7 @@ def is_available():
     """
     # MindSpore will try to load plugins in "import mindspore", and availability status will be stored.
     if not MSContext.get_instance().is_pkg_support_device("GPU"):
-        logger.warning(f"Backend GPU is not available.")
+        logger.warning(f"Device GPU is not available.")
         load_plugin_error = MSContext.get_instance().load_plugin_error()
         if load_plugin_error != "":
             logger.warning(f"Here's error when loading plugin for MindSpore package."

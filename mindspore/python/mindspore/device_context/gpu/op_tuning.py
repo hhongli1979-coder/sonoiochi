@@ -15,8 +15,11 @@
 
 """Op tuning interfaces."""
 
-from mindspore._c_expression import GPUOpTuningConf
-from mindspore.device_manager import _check_runtime_conf_env_valid
+from mindspore.device_manager import _check_device_vaild
+try:
+    from mindspore._c_expression import GPUOpTuningConf
+except ImportError:
+    pass
 
 def conv_fprop_algo(mode):
     """
@@ -33,13 +36,9 @@ def conv_fprop_algo(mode):
         >>> import mindspore as ms
         >>> ms.device_context.gpu.op_tuning.conv_fprop_algo("performance")
     """
-    _check_runtime_conf_env_valid()
+    _check_device_vaild()
     conv_fprop_algo_mode = ["normal", "performance", "implicit_gemm", "precomp_gemm", "gemm", "direct",
                             "fft", "fft_tiling", "winograd", "winograd_nonfused"]
-
-    if GPUOpTuningConf.get_instance().is_conv_fprop_algo_configured():
-        raise RuntimeError("The 'mindspore.device_context.gpu.op_tuning.conv_fprop_algo' can not be set repeatedly.")
-
     if mode in conv_fprop_algo_mode:
         GPUOpTuningConf.get_instance().set_conv_fprop_algo(mode)
     else:
@@ -63,12 +62,9 @@ def conv_wgrad_algo(mode):
         >>> import mindspore as ms
         >>> ms.device_context.gpu.op_tuning.conv_wgrad_algo("performance")
     """
-    _check_runtime_conf_env_valid()
+    _check_device_vaild()
     conv_wgrad_algo_mode = ["normal", "performance", "algo_0", "algo_1", "fft", "algo_3",
                             "fft_tiling", "winograd_nonfused"]
-
-    if GPUOpTuningConf.get_instance().is_conv_wgrad_algo_configured():
-        raise RuntimeError("The 'mindspore.device_context.gpu.op_tuning.conv_wgrad_algo' can not be set repeatedly.")
 
     if mode in conv_wgrad_algo_mode:
         GPUOpTuningConf.get_instance().set_conv_wgrad_algo(mode)
@@ -94,12 +90,9 @@ def conv_dgrad_algo(mode):
         >>> import mindspore as ms
         >>> ms.device_context.gpu.op_tuning.conv_dgrad_algo("performance")
     """
-    _check_runtime_conf_env_valid()
+    _check_device_vaild()
     conv_dgrad_algo_mode = ["normal", "performance", "algo_0", "algo_1", "fft", "fft_tiling",
                             "winograd", "winograd_nonfused"]
-
-    if GPUOpTuningConf.get_instance().is_conv_dgrad_algo_configured():
-        raise RuntimeError("The 'mindspore.device_context.gpu.op_tuning.conv_fprop_algo' can not be set repeatedly.")
 
     if mode in conv_dgrad_algo_mode:
         GPUOpTuningConf.get_instance().set_conv_dgrad_algo(mode)

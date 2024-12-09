@@ -16,5 +16,5 @@
 """
 The device context interface.
 """
-
+import mindspore.device_context.gpu
 import mindspore.device_context.cpu
