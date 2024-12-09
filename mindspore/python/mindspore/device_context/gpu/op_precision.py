@@ -15,9 +15,12 @@
 
 """Op precision interfaces."""
 
-from mindspore._c_expression import GPUOpPrecisionConf
-from mindspore.device_manager import _check_runtime_conf_env_valid
+from mindspore.device_manager import _check_device_vaild
 from mindspore._checkparam import args_type_check
+try:
+    from mindspore._c_expression import GPUOpPrecisionConf
+except ImportError:
+    pass
 
 @args_type_check(value=bool)
 def matmul_allow_tf32(value):
@@ -34,11 +37,7 @@ def matmul_allow_tf32(value):
         >>> import mindspore as ms
         >>> ms.device_context.gpu.op_precision.matmul_allow_tf32(true)
     """
-    _check_runtime_conf_env_valid()
-    if GPUOpPrecisionConf.get_instance().is_matmul_allow_tf32_configured():
-        raise RuntimeError("The 'mindspore.device_context.gpu.op_precision.matmul_allow_tf32'"
-                           "can not be set repeatedly.")
-
+    _check_device_vaild()
     GPUOpPrecisionConf.get_instance().matmul_allow_tf32(value)
 
 @args_type_check(value=bool)
@@ -56,8 +55,5 @@ def conv_allow_tf32(value):
         >>> import mindspore as ms
         >>> ms.device_context.gpu.op_precision.conv_allow_tf32(true)
     """
-    _check_runtime_conf_env_valid()
-    if GPUOpPrecisionConf.get_instance().is_conv_allow_tf32_configured():
-        raise RuntimeError("The 'mindspore.device_context.gpu.op_precision.conv_allow_tf32' can not be set repeatedly.")
-
+    _check_device_vaild()
     GPUOpPrecisionConf.get_instance().conv_allow_tf32(value)
