@@ -26,6 +26,10 @@
 #include "transform/symbol/acl_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 #include "include/common/debug/common.h"
+#include "include/backend/distributed/cluster/cluster_context.h"
+#include "include/backend/distributed/cluster/topology/compute_graph_node.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ccool_collective_comm_lib.h"
 
 namespace mindspore {
 namespace device {
@@ -255,6 +259,21 @@ std::string GetFormatMode() {
     }
   }
   return format_mode;
+}
+
+CollectiveCommunicationLib &GetCommLib() {
+  static std::optional<bool> enable_cross_cluster = std::nullopt;
+  if (!enable_cross_cluster) {
+    auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(
+      distributed::cluster::ClusterContext::instance()->node_base());
+    MS_EXCEPTION_IF_NULL(cgn);
+    enable_cross_cluster = cgn->enable_cross_cluster();
+  }
+  if (enable_cross_cluster.value()) {
+    return CcoolCollectiveCommLib::GetInstance();
+  } else {
+    return AscendCollectiveCommLib::GetInstance();
+  }
 }
 }  // namespace ascend
 }  // namespace device

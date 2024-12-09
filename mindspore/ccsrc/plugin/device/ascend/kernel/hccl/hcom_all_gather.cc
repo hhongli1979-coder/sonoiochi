@@ -56,23 +56,17 @@ bool HcomAllGatherKernel::Launch(const std::vector<KernelTensor *> &inputs, cons
     if (lccl_result != Lcal::LCAL_SUCCESS) {
       MS_LOG(EXCEPTION) << "LCCL AllGather failed.";
     }
+    return true;
   } else {
-    auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllGather(
-      inputs[0]->device_ptr(), outputs[0]->device_ptr(), hccl_count_, hccl_data_type_list_[0], stream_ptr, comm_);
-    if (hccl_result != HCCL_SUCCESS) {
-      MS_LOG(ERROR) << "HcclAllGather failed, ret:" << hccl_result;
-      return false;
-    }
+    auto &comm_lib = mindspore::device::ascend::GetCommLib();
+    return comm_lib.AllGather(inputs[0]->device_ptr(), outputs[0]->device_ptr(), hccl_count_, inputs[0]->dtype_id(),
+                              group_, stream_ptr);
   }
 #else
-  auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllGather(
-    inputs[0]->device_ptr(), outputs[0]->device_ptr(), hccl_count_, hccl_data_type_list_[0], stream_ptr, comm_);
-  if (hccl_result != HCCL_SUCCESS) {
-    MS_LOG(ERROR) << "HcclAllGather failed, ret:" << hccl_result;
-    return false;
-  }
+  auto &comm_lib = mindspore::device::ascend::GetCommLib();
+  return comm_lib.AllGather(inputs[0]->device_ptr(), outputs[0]->device_ptr(), hccl_count_, inputs[0]->dtype_id(),
+                            group_, stream_ptr);
 #endif
-  return true;
 }
 }  // namespace kernel
 }  // namespace mindspore
