@@ -1,0 +1,28 @@
+bitwise_not:
+    description: |
+        Returns bitwise `not` of the input tensor.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        Args:
+            input (Tensor): The input tensor must be of integral or Boolean types.
+
+        Returns:
+            Tensor, has the same shape and type as `input`.
+
+        Raises:
+            TypeError: If `input` is not a Tensor.
+            RuntimeError: If dtype of `input` is not an integral or Boolean type.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> from mindspore import Tensor, mint
+            >>> input = Tensor(np.array([True, False, True, False]))
+            >>> output = mint.bitwise_not()
+            >>> print(output)
+            [False True False True]

@@ -377,6 +377,9 @@ from mindspore.ops.auto_generate.gen_ops_prim import bitwise_not_op
 # 162 log10
 from mindspore.ops.function.math_func import log10
 
+# 521
+from mindspore.ops.auto_generate.gen_ops_prim import bitwise_not_op
+
 from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
 from mindspore.ops.function.array_func import new_zeros
@@ -1420,6 +1423,11 @@ def tensor_addmv(input, mat, vec, *, beta=1, alpha=1):
 
 def deprecated_tensor_addmv(input, mat, vec, *, beta=1, alpha=1):
     return addmv_op(input, mat, vec, beta, alpha)
+
+
+# 521
+def tensor_bitwise_not(input):
+    return bitwise_not_op(input)
 
 
 def tensor_clone(input):
