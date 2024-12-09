@@ -93,6 +93,7 @@ inline void *GetOpApiLibHandler(const std::string &lib_path) {
   return handler;
 }
 
+
 inline void *GetOpApiFunc(const char *api_name) {
   static std::map<string, void *> opapi_cache;
   auto res = opapi_cache.find(string(api_name));
