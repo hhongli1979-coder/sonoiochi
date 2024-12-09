@@ -15,10 +15,13 @@
 
 """Op precision interfaces."""
 import os
-from mindspore._c_expression import AscendOpPrecisionConf
 from mindspore._checkparam import args_type_check
-from .device import check_runtime_conf_env_valid
+from mindspore.device_manager import _check_runtime_conf_env_valid
 
+try:
+    from mindspore._c_expression import AscendOpPrecisionConf
+except ImportError:
+    pass
 
 def precision_mode(mode):
     """
@@ -39,7 +42,7 @@ def precision_mode(mode):
         >>> ms.device_context.ascend.op_precision.precision_mode("force_fp16")
     """
     # Check the configuration environment whether valid
-    check_runtime_conf_env_valid()
+    _check_runtime_conf_env_valid()
     if AscendOpPrecisionConf.get_instance().is_precision_mode_configured():
         raise RuntimeError("The 'precision_mode' can not be set repeatedly.")
     supported_modes = [
@@ -73,7 +76,7 @@ def op_precision_mode(path):
         >>> ms.device_context.ascend.op_precision.op_precision_mode("./op_precision_config_file")
     """
     # Check the configuration environment whether valid
-    check_runtime_conf_env_valid()
+    _check_runtime_conf_env_valid()
     if AscendOpPrecisionConf.get_instance().is_op_precision_mode_configured():
         raise RuntimeError("The 'op_precision_mode' can not be set repeatedly.")
     op_precision_path = path
@@ -104,7 +107,7 @@ def matmul_allow_hf32(value):
         >>> ms.device_context.ascend.op_precision.matmul_allow_hf32(true)
     """
     # Check the configuration environment whether valid
-    check_runtime_conf_env_valid()
+    _check_runtime_conf_env_valid()
     if AscendOpPrecisionConf.get_instance().is_matmul_allow_hf32_configured():
         raise RuntimeError("The 'matmul_allow_hf32' can not be set repeatedly.")
     supported_modes = [True, False]
@@ -133,7 +136,7 @@ def conv_allow_hf32(value):
         >>> ms.device_context.ascend.op_precision.conv_allow_hf32(true)
     """
     # Check the configuration environment whether valid
-    check_runtime_conf_env_valid()
+    _check_runtime_conf_env_valid()
     if AscendOpPrecisionConf.get_instance().is_conv_allow_hf32_configured():
         raise RuntimeError("The 'conv_allow_hf32' can not be set repeatedly.")
     supported_modes = [True, False]
