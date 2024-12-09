@@ -28,9 +28,22 @@
 namespace py = pybind11;
 
 namespace mindspore {
+constexpr auto kPijitNamedtupleType = "pijit_namedtuple_type";
+
 class AbstractWrapper;
 using AbstractWrapperPtr = std::shared_ptr<AbstractWrapper>;
 using AbstractWrapperPtrList = std::vector<AbstractWrapperPtr>;
+
+struct GradInfo {
+  bool get_all_;
+  bool get_by_list_;
+  bool sens_param_;
+  bool get_by_position_;
+  bool has_aux_;
+  bool get_value_;
+  bool return_ids_;
+  bool merge_forward_;
+};
 
 class AbstractWrapper {
  public:
@@ -38,6 +51,14 @@ class AbstractWrapper {
   std::string ToString() const;
   AbstractBasePtr abstract() const { return abstract_; }
   bool IsConstant() const;
+  size_t size() const;
+  bool IsDict() const;
+
+  std::vector<py::object> GetDictKeysObject() const;
+
+  GradInfo grad_info() const { return grad_info_; }
+  void UpdateGradInfo(const ValuePtr &meta);
+  std::vector<py::object> GetSliceInputsPyObject() const;
 
   static py::object ConvertToPyObject(const AbstractWrapperPtr &wrapper);
   static py::object ConvertToPyObject(const AbstractBasePtr &abstract);
@@ -46,6 +67,7 @@ class AbstractWrapper {
 
  private:
   AbstractBasePtr abstract_;
+  GradInfo grad_info_;
 };
 }  // namespace mindspore
 
