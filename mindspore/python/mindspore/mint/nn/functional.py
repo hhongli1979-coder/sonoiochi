@@ -22,6 +22,7 @@ from mindspore.ops.primitive import constexpr
 from mindspore.ops.function.nn_func import max_pool2d_ext as max_pool2d
 from mindspore.ops.functional import (
     conv_transpose2d,
+    conv_transpose3d,
     grid_sample
 )
 # 1
@@ -811,6 +812,7 @@ def normalize(input, p=2.0, dim=1, eps=1e-12):
 
 __all__ = [
     'conv_transpose2d',
+    'conv_transpose3d',
     'max_pool2d',
     # 1
     'binary_cross_entropy_with_logits',
