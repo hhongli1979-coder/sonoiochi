@@ -367,9 +367,12 @@ from mindspore.ops.function.math_func import median
 # 157
 from mindspore.ops.auto_generate import xlogy_op
 # 158
+from mindspore.ops.function.array_func import aminmax
 
 # 159 histc
 from mindspore.ops.function.math_func import histc
+
+# 160
 
 # 160 frac
 from mindspore.ops.function.math_func import frac
@@ -1400,6 +1403,11 @@ def tensor_xlogy(input, other):
     return xlogy_op(input, other)
 
 # 158
+def tensor_aminmax(input, *, dim=None, keepdim=False):
+    return aminmax(input, axis=dim, keepdims=keepdim)
+
+def deprecated_tensor_aminmax(input, *, axis=0, keepdims=False):
+    return aminmax(input, axis=axis, keepdims=keepdims)
 
 # 159 histc
 def tensor_histc(input, bins=100, min=0, max=0):

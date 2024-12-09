@@ -1,0 +1,51 @@
+#operator aminmax
+aminmax:
+    description: |
+      It returns the minimum and maximum value along the given axis of input tensor.
+
+      .. warning::
+          - This is an experimental API that is subject to change.
+
+      Args:
+          input (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
+            :math:`(x_1, x_2, ..., x_N)` .
+
+      Keyword Args:
+          dim (int, optional): The dimension to reduce. The value range of `dim` is [-rank, rank),
+              where "rank" is the dimension of `input`. If `dim` is None, computes the minimum and maximum value
+              along the entire input tensor. Default: ``None`` .
+          keepdim (bool, optional): Whether to maintain dimension. When set to True, the output will keep the same
+              dimension as the input, or the dimension specified by `dim` is reduced. Default: ``False`` .
+
+      Returns:
+          tuple (Tensor), containing the minimum value and maximum value of the input tensor.
+
+          - If `keepdim` is True, the shape of output tensors is
+            :math:`(x_1, x_2, ..., x_{dim-1}, 1, x_{dim+1}, ..., x_N)`.
+          - If `keepdim` is False, the shape of output tensors is
+            :math:`(x_1, x_2, ..., x_{dim-1}, x_{dim+1}, ..., x_N)`.
+
+      Raises:
+          TypeError: If `keepdim` is not a bool.
+          TypeError: If `dim` is not an int and not None.
+          ValueError: If `dim` is not in range [-rank, rank).
+
+      Supported Platforms:
+          ``Ascend``
+
+      Examples:
+          >>> import mindspore
+          >>> import numpy as np
+          >>> from mindspore import Tensor, ops
+          >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
+          >>> aminmax = ops.Aminmax()
+          >>> output0, output1 = aminmax(x)
+          >>> print(output0, output1)
+          0.0 0.7
+          >>> output2, output3 = aminmax(x, dim=-1, keepdim=True)
+          >>> print(output2, output3)
+          [0.] [0.7]
+          >>> x = Tensor(np.array([[0.0, 0.4, 0.6, 0.7, 0.1], [0.78, 0.97, 0.5, 0.82, 0.99]]), mindspore.float32)
+          >>> output4, output5 = aminmax(x, dim=None, keepdim=True)
+          >>> print(output4, output5)
+          [[0.]] [[0.99]]
