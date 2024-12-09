@@ -169,7 +169,7 @@ class FuncGraphBuilder {
   /// \param[in] name The func_graph name to set.
   void SetGraphName(const std::string &name);
 
-  static AbstractBasePtr EvalValue(const ValuePtr &value, const AbstractBasePtrList &inputs_abs_list);
+  static std::pair<AbstractBasePtr, bool> EvalValue(const ValuePtr &value, const AbstractBasePtrList &inputs_abs_list);
 
   static bool IsParameterSequence(const py::object &object);
 
@@ -253,8 +253,8 @@ class FuncGraphBuilder {
                                  std::vector<AnfNodePtr> *input_node_list,
                                  std::vector<AbstractBasePtr> *input_abs_list);
 
-  static AbstractBasePtr DoInferAndCheck(const ValuePtr &callable_value,
-                                         const std::vector<AbstractBasePtr> &input_abs_list);
+  static std::pair<AbstractBasePtr, bool> DoInferAndCheck(const ValuePtr &callable_value,
+                                                          const std::vector<AbstractBasePtr> &input_abs_list);
 
   CNodePtr DoPrimitiveInferAndCheck(const PrimitivePtr &primitive, const AnfNodePtrList &input_node_list,
                                     const AbstractBasePtrList &args_abs_list);
@@ -281,7 +281,7 @@ class FuncGraphBuilder {
 
   static void SetParameterName(const ParameterPtr &param);
 
-  void MarkNodeIsolated(const AnfNodePtr &node);
+  void MarkNodeIsolated(const AnfNodePtr &node, bool force);
 
   void EraseCandidateIsolatedNode(const AnfNodePtr &node);
 
