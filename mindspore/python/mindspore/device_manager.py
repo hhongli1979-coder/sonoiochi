@@ -16,6 +16,7 @@
 """Device manager interfaces."""
 
 import os
+from mindspore import log as logger
 from mindspore._c_expression import DeviceManagerConf, DeviceContextManager
 from mindspore._checkparam import args_type_check
 from mindspore.parallel._ps_context import _need_reset_device_target_for_ps
