@@ -44,8 +44,7 @@ uint64_t GetNewModelId() {
 void BoostModelATB::RunTask(std::string taskName, std::function<int()> task) {
   MS_LOG(INFO) << "run task: " << taskName;
   auto &executor = runtime::OpExecutor::GetInstance();
-  auto ms_task = std::make_shared<runtime::PyBoostDeviceTask>(task);
-  executor.PushOpRunTask(ms_task);
+  executor.DispatchLaunchTask(task);
 }
 
 void *BoostModelATB::GetWorkSpace(uint64_t bufferSize) {
