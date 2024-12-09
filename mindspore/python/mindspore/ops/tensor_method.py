@@ -369,6 +369,8 @@ from mindspore.ops.auto_generate import isneginf_ext
 
 # 162
 
+# 239
+from mindspore.ops.auto_generate import lerp_op, lerp_scalar_op
 from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
 from mindspore.ops.function.array_func import new_zeros
@@ -1088,6 +1090,15 @@ def tensor_isneginf(input):
 # 161
 
 # 162
+
+# 239
+def lerp_tensor(input, end, weight):
+    return lerp_op(input, end, weight)
+
+
+def lerp_scalar(input, end, weight):
+    return lerp_scalar_op(input, end, weight)
+
 
 def tensor_clone(input):
     return clone(input)
