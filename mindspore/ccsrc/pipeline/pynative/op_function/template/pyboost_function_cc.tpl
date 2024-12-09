@@ -15,6 +15,16 @@
  */
 
 #include "pipeline/pynative/op_function/auto_generate/pyboost_functions/${op_name}.h"
+#include "include/common/pybind_api/api_register.h"
+#include "pipeline/pynative/pynative_execute.h"
+#include "pipeline/pynative/grad/grad_utils.h"
+#include "pipeline/pynative/pynative_utils.h"
+#include "pipeline/pynative/op_function/converter.h"
+#include "pybind_api/gil_scoped_long_running.h"
+#include "pipeline/pynative/predict_out_type_map.h"
+#include "pipeline/pynative/forward/forward_task.h"
+#include "op_def/auto_generate/gen_ops_def.h"
+#include "pybind_api/hal/comm_handle_py.h"
 
 namespace mindspore::pynative {
 

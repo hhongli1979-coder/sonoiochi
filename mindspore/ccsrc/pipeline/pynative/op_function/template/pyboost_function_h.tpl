@@ -17,18 +17,10 @@
 #ifndef MINDSPORE_CCSRC_PIPELINE_PYBOOST_FUNCTION_${macro_name}_H
 #define MINDSPORE_CCSRC_PIPELINE_PYBOOST_FUNCTION_${macro_name}_H
 
-#include "include/common/pybind_api/api_register.h"
-#include "pipeline/pynative/pynative_execute.h"
-#include "pipeline/pynative/grad/grad_utils.h"
-#include "pipeline/pynative/pynative_utils.h"
-#include "pipeline/pynative/op_function/converter.h"
-#include "pybind_api/gil_scoped_long_running.h"
-#include "pipeline/pynative/predict_out_type_map.h"
-#include "pipeline/pynative/forward/forward_task.h"
-#include "op_def/auto_generate/gen_ops_def.h"
-#include "pybind_api/hal/comm_handle_py.h"
 ${include_op_header}
+#include "pybind11/pybind11.h"
 
+namespace py = pybind11;
 namespace mindspore::pynative {
 
 py::object ME_EXPORT Pyboost_${class_name}(const py::args &args);
