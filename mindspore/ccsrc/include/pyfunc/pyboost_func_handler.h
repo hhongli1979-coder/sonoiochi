@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CCSRC_INCLUDE_MINDTORCH_FETCH_PYBOOST_FUNC_HANDLER_H_
 #define MINDSPORE_CCSRC_INCLUDE_MINDTORCH_FETCH_PYBOOST_FUNC_HANDLER_H_
 
-#include "include/api/visible.h"
+#include "api/visible.h"
 #include "pybind11/pybind11.h"
 
 namespace py = pybind11;
