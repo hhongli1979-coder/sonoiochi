@@ -3,7 +3,7 @@ adaptive_avg_pool3d_grad_ext:
   args:
     input_grad:
       dtype: tensor
-    x:
+    input:
       dtype: tensor
   returns:
     output_grad:

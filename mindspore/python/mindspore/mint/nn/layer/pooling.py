@@ -129,7 +129,7 @@ class AdaptiveAvgPool3d(Cell):
 
     .. warning::
         For Ascend, it is only supported on Atlas A2 Training Series Products.
-        This is an experimental optimizer API that is subject to change.
+        This is an experimental optimizer API that is subject to change or deletion.
 
     Args:
         output_size (Union[int, tuple]): The target output size. `output_size` can be a tuple :math:`(D, H, W)`,
