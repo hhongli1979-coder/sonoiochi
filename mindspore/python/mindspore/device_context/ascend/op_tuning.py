@@ -24,17 +24,19 @@ except ImportError:
 
 def op_compile(value):
     """
-    Whether to select online compilation.
+    Whether to select online compilation.The default settings are online compilation
+    for static shape, and compiled operator binary files for dynamic shape.
     For detailed information, please refer to `Ascend community
     <https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/apiref/appdevgapi/aclcppdevg_03_1371.html/>`_ .
 
     Note:
-        - The default value of `op_compile` is experimental parameter, may change in the future.
+        - The default settings of `op_compile` is experimental parameter, may change in the future.
 
     Args:
-        value (bool): When set to 'True', online compilation is prioritized. When set to 'False', compiled
-          operator binary files are prioritized to improve compilation performance. The default settings are
-          online compilation for static shape, and compiled operator binary files for dynamic shape.
+        value (bool): Whether to select online compilation or not.
+
+            - ''True'': online compilation is prioritized.
+            - ''False'': compiled operator binary files are prioritized to improve compilation performance.
 
     Examples:
         >>> import mindspore as ms
@@ -55,12 +57,14 @@ def op_compile(value):
 def aoe_tune_mode(tune_mode):
     """
     AOE tuning mode setting, which is not set by default.
-    For detailed information, please refer to `Ascend community
-    <https://www.mindspore.cn/docs/zh-CN/master/model_train/optimize/aoe.html>`_ .
+    For detailed information, please refer to `Ascend Optimization Enging
+    <https://www.mindspore.cn/docs/en/master/model_train/optimize/aoe.html>`_ .
 
     Args:
-        tune_mode (str): "online" and "offline". When set to ``"online"`` , the tuning in online
-          function is turned on. When set to ``"offline"`` , ge graph will be save for offline tuning.
+        tune_mode (str): AOE tuning mode setting.
+
+          - ``"online"``: the tuning in online function is turned on.
+          - ``"offline"``: ge graph will be save for offline tuning.
 
     Examples:
         >>> import mindspore as ms
@@ -81,15 +85,15 @@ def aoe_tune_mode(tune_mode):
 
 def aoe_job_type(config):
     """
-    Set the parameters specific to Ascend Optimization Engine.
-    For detailed information, please refer to `Ascend community
-    <https://www.mindspore.cn/docs/zh-CN/master/model_train/optimize/aoe.html>`_ .
+    Set the parameters specific to Ascend Optimization Engine, which is not set by default.
+    For detailed information, please refer to `Ascend Optimization Enging
+    <https://www.mindspore.cn/docs/en/master/model_train/optimize/aoe.html>`_ .
 
     Args:
-        job_type (str): ``"1"``, ``"2"``. Default: ``"2"`` .
+        job_type (str): Choose the tuning type. Default: ``"2"`` .
 
-            - ``"1"``: subgraph tuning.
-            - ``"2"``: operator tuning.
+            - ``"1"``: Set to subgraph tuning.
+            - ``"2"``: Set to operator tuning.
 
      Examples:
         >>> import mindspore as ms

@@ -19,10 +19,10 @@ from mindspore import log as logger
 
 def device_count():
     """
-    Return device count of Ascend
+    Return compute-capable device count of Ascend.
 
     Returns:
-        int, the number of Ascend devices.
+        int, the number of compute-capable Ascend devices.
 
     Examples:
         >>> import mindspore as ms
@@ -37,7 +37,6 @@ def device_count():
 def is_available():
     """
     Returns whether ascend backend is available.
-    All dependent libraries should be successfully loaded if ascend backend is available.
 
     Returns:
         Bool, whether the ascend backend is available for this MindSpore package.
