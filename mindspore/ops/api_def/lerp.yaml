@@ -1,0 +1,14 @@
+lerp:
+  - op_yaml: lerp_op.yaml
+    py_method: lerp_tensor
+    Ascend: pyboost
+    CPU: pyboost
+    GPU: pyboost
+    interface: function
+
+  - op_yaml: lerp_scalar_op.yaml
+    py_method: lerp_scalar
+    Ascend: pyboost
+    CPU: pyboost
+    GPU: pyboost
+    interface: function
