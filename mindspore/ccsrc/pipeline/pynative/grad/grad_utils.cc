@@ -818,7 +818,7 @@ void AutoGradUtil::CheckAndCloneInplaceInput(const kernel::pyboost::OpPtr &inpla
 
 bool BpropCallback::IsNotRequiresGrad(size_t index) const {
   // Check Tensor need grad.
-  runtime::Pipeline::Get().WaitBpropStage();
+  runtime::Pipeline::Get().WaitBprop();
   return !PyNativeAlgo::AutoGradUtil::NeedGrad({(*inputs_)[index]});
 }
 

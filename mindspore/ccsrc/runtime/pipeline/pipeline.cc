@@ -54,9 +54,9 @@ void Pipeline::WaitFrontend() {
   frontend_stage_->Wait();
 }
 
-void Pipeline::WaitBpropStage() {
+void Pipeline::WaitBprop() {
   GilReleaseWithCheck gil_release;
-  bprop_stage()->Wait();
+  bprop_stage_->Wait();
 }
 
 void Pipeline::SetSpin(bool spin) {
