@@ -372,6 +372,13 @@ OUTPUT_MAP(RmsNormGrad) = {
 };
 REG_ADPT_DESC(RmsNormGrad, kRmsNormGradOpName, ADPT_DESC(RmsNormGrad))
 
+// AddRmsNorm
+INPUT_MAP(AddRmsNorm) = {{kIndex1, INPUT_DESC(x1)}, {kIndex2, INPUT_DESC(x2)}, {kIndex3, INPUT_DESC(gamma)}};
+INPUT_ATTR_MAP(AddRmsNorm) = {{kIndex3, ATTR_DESC(epsilon, AnyTraits<float>())}};
+ATTR_MAP(AddRmsNorm) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(AddRmsNorm) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(rstd)}, {2, OUTPUT_DESC(x)}};
+REG_ADPT_DESC(AddRmsNorm, kAddRmsNormOpName, ADPT_DESC(AddRmsNorm))
+
 // MultilabelMarginLossGrad
 CUST_INPUT_MAP(MultilabelMarginLossGrad) = {
   {1, INPUT_DESC(y_grad)}, {2, INPUT_DESC(x)}, {3, INPUT_DESC(target)}, {4, INPUT_DESC(is_target)}};
