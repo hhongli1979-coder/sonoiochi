@@ -35,9 +35,6 @@ def test_ascend_graph_mode_profiler_with_static_shape_all_parameters_on():
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     context.set_context(jit_level="O2")
-    # Disable old memory pool
-    old_conf = os.environ.get("MS_ALLOC_CONF", "")
-    os.environ["MS_ALLOC_CONF"] = "older_pool:false"
     with tempfile.TemporaryDirectory() as tmpdir:
         rank_id = int(os.getenv('RANK_ID')) if os.getenv('RANK_ID') else 0
         profiler = Profiler(
@@ -63,7 +60,6 @@ def test_ascend_graph_mode_profiler_with_static_shape_all_parameters_on():
             net(src, tgt)
         profiler.analyse()
         check_ascend_profiler_graph_files(tmpdir, rank_id)
-    os.environ["MS_ALLOC_CONF"] = old_conf
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -75,9 +71,6 @@ def test_ascend_pynative_mode_profiler_with_static_shape_all_parameters_on():
     Expectation: The profiler collects and analyzes data successfully, and the output files are correctly generated
                  in the temporary directory.
     """
-    # Disable old memory pool
-    old_conf = os.environ.get("MS_ALLOC_CONF", "")
-    os.environ["MS_ALLOC_CONF"] = "older_pool:false"
     context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
     with tempfile.TemporaryDirectory() as tmpdir:
         rank_id = int(os.getenv('RANK_ID')) if os.getenv('RANK_ID') else 0
@@ -104,7 +97,6 @@ def test_ascend_pynative_mode_profiler_with_static_shape_all_parameters_on():
             net(src, tgt)
         profiler.analyse()
         check_ascend_profiler_pynative_files(tmpdir, rank_id)
-    os.environ["MS_ALLOC_CONF"] = old_conf
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -118,9 +110,6 @@ def test_ascend_kbk_mode_profiler_with_static_shape_all_parameters_on():
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     context.set_context(jit_level="O0")
-    # Disable old memory pool
-    old_conf = os.environ.get("MS_ALLOC_CONF", "")
-    os.environ["MS_ALLOC_CONF"] = "older_pool:false"
     with tempfile.TemporaryDirectory() as tmpdir:
         rank_id = int(os.getenv('RANK_ID')) if os.getenv('RANK_ID') else 0
         profiler = Profiler(
@@ -146,7 +135,6 @@ def test_ascend_kbk_mode_profiler_with_static_shape_all_parameters_on():
             net(src, tgt)
         profiler.analyse()
         check_ascend_profiler_kbk_files(tmpdir, rank_id)
-    os.environ["MS_ALLOC_CONF"] = old_conf
 
 
 def check_ascend_profiler_all_parameters_on_common_files(profiler_path: str, rank_id: int):
