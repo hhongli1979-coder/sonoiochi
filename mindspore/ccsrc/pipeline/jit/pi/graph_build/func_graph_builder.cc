@@ -324,9 +324,10 @@ AnfNodePtr FuncGraphBuilder::ConvertPyDictToNode(const py::dict &dict) {
   return node;
 }
 
-AbstractBasePtr FuncGraphBuilder::EvalValue(const ValuePtr &value, const AbstractBasePtrList &inputs_abs_list) {
+std::pair<AbstractBasePtr, bool> FuncGraphBuilder::EvalValue(const ValuePtr &value,
+                                                             const AbstractBasePtrList &inputs_abs_list) {
   if (value == nullptr) {
-    return nullptr;
+    return std::make_pair(nullptr, false);
   }
   try {
     MS_LOG_TRY_CATCH_SCOPE;
@@ -334,18 +335,18 @@ AbstractBasePtr FuncGraphBuilder::EvalValue(const ValuePtr &value, const Abstrac
       auto prim = value->cast<PrimitivePtr>();
       auto eval_res = abstract::EvalOnePrim(prim, inputs_abs_list);
       if (eval_res != nullptr) {
-        return eval_res->abstract();
+        return std::make_pair(eval_res->abstract(), IsSideEffectPrimitive(prim));
       }
     } else if (value->ToAbstract()->isa<abstract::AbstractFunction>()) {
       auto analyze_res = pipeline::AbstractAnalyze(value, inputs_abs_list);
       if (analyze_res.eval_result != nullptr) {
-        return analyze_res.eval_result->abstract();
+        return std::make_pair(analyze_res.eval_result->abstract(), analyze_res.eval_result->has_side_effect_node());
       }
     }
-    return nullptr;
+    return std::make_pair(nullptr, false);
   } catch (const std::exception &e) {
     MS_LOG(INFO) << "Failed to EvalValue for value: " << value->ToString() << ". The exception:\n" << e.what();
-    return nullptr;
+    return std::make_pair(nullptr, false);
   }
 }
 
@@ -856,7 +857,7 @@ AbstractWrapperPtr FuncGraphBuilder::AddAttrPythonObject(const py::object &objec
   return abstract_wrapper;
 }
 
-void FuncGraphBuilder::MarkNodeIsolated(const AnfNodePtr &node) {
+void FuncGraphBuilder::MarkNodeIsolated(const AnfNodePtr &node, bool force) {
   if (!node->isa<CNode>()) {
     return;
   }
@@ -871,7 +872,7 @@ void FuncGraphBuilder::MarkNodeIsolated(const AnfNodePtr &node) {
   }
   if (callable->isa<Primitive>()) {
     auto prim = callable->cast<PrimitivePtr>();
-    if (IsSideEffectPrimitive(prim)) {
+    if (force || IsSideEffectPrimitive(prim)) {
       (void)isolated_nodes_.emplace_back(cnode);
       cnode->set_has_side_effect_node(true);
       graph_->set_has_side_effect_node(true);
@@ -880,7 +881,7 @@ void FuncGraphBuilder::MarkNodeIsolated(const AnfNodePtr &node) {
     return;
   }
   auto fg = callable->cast<FuncGraphPtr>();
-  if (!fg->has_side_effect_node()) {
+  if (!force && !fg->has_side_effect_node()) {
     return;
   }
   (void)isolated_nodes_.emplace_back(cnode);
@@ -1016,24 +1017,25 @@ AbstractBasePtr FuncGraphBuilder::GetAbstractOf(const AnfNodePtr &node) {
                      }
                      return node->abstract();
                    });
-    return EvalValue(value, abs_list);
+    return EvalValue(value, abs_list).first;
   }
   MS_LOG(INFO) << "Unsupported Node type for GetAbstractOf() method, node: " << node->DebugString();
   return nullptr;
 }
 
-AbstractBasePtr FuncGraphBuilder::DoInferAndCheck(const ValuePtr &callable_value,
-                                                  const vector<AbstractBasePtr> &input_abs_list) {
-  auto abs = EvalValue(callable_value, input_abs_list);
+std::pair<AbstractBasePtr, bool> FuncGraphBuilder::DoInferAndCheck(const ValuePtr &callable_value,
+                                                                   const vector<AbstractBasePtr> &input_abs_list) {
+  const auto &res  = EvalValue(callable_value, input_abs_list);
+  auto abs = res.first;
   if (abs == nullptr) {
     MS_LOG(DEBUG) << "Eval failed for value: " << callable_value->ToString();
-    return nullptr;
+    return std::make_pair(nullptr, false);
   }
   if (!CheckCallable(callable_value, abs)) {
     MS_LOG(DEBUG) << "Check callable failed for value: " << callable_value->ToString() << ", abs: " << abs->ToString();
-    return nullptr;
+    return std::make_pair(nullptr, false);
   }
-  return abs;
+  return res;
 }
 
 AbstractWrapperPtr FuncGraphBuilder::BuildGradNetNode(const ValuePtr &callable_value, const py::object &callable_obj,
@@ -1236,6 +1238,7 @@ AbstractWrapperPtr FuncGraphBuilder::TryToAddNode(const ValuePtr &callable_value
 
   AnfNodePtr new_node;
   AbstractBasePtr abs;
+  bool is_side_effect_fg = false;
   if (callable_value->isa<Primitive>()) {
     new_node = DoPrimitiveInferAndCheck(callable_value->cast<PrimitivePtr>(), input_node_list, input_abs_list);
     if (new_node != nullptr) {
@@ -1243,7 +1246,9 @@ AbstractWrapperPtr FuncGraphBuilder::TryToAddNode(const ValuePtr &callable_value
     }
   } else {
     // Do infer and check callable.
-    abs = DoInferAndCheck(callable_value, input_abs_list);
+    const auto &ret = DoInferAndCheck(callable_value, input_abs_list);
+    abs = ret.first;
+    is_side_effect_fg = ret.second;
     if (abs != nullptr) {
       new_node = graph_->NewCNodeInOrder(input_node_list);
     }
@@ -1260,7 +1265,7 @@ AbstractWrapperPtr FuncGraphBuilder::TryToAddNode(const ValuePtr &callable_value
     }
   }
   new_node->set_abstract(abs);
-  MarkNodeIsolated(new_node);
+  MarkNodeIsolated(new_node, is_side_effect_fg);
   auto ret_abstract_wrapper = std::make_shared<AbstractWrapper>(new_node->abstract());
   (void)key_to_node_.emplace(ret_abstract_wrapper, new_node);
   MS_LOG(INFO) << "Add node: " << new_node->DebugString()
@@ -1461,7 +1466,7 @@ AbstractWrapperPtr FuncGraphBuilder::AddNodeWithAbstract(const ValuePtr &value,
 
     auto new_node = graph_->NewCNodeInOrder(input_node_list);
     new_node->set_abstract(abstract);
-    MarkNodeIsolated(new_node);
+    MarkNodeIsolated(new_node, false);
 
     ret = std::make_shared<AbstractWrapper>(abstract);
     (void)key_to_node_.emplace(ret, new_node);
