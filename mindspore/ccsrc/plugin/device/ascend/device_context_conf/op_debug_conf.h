@@ -17,23 +17,37 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_DEVICE_CONTEXT_CONF_OP_DEBUG_CONF_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_DEVICE_CONTEXT_CONF_OP_DEBUG_CONF_H_
 
+#include <memory>
+#include <string>
+#include "runtime/hardware/device_context_manager.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
+const uint32_t kOpTimeout = 900;
 class OpDebugConf {
  public:
-  static OpDebugConf &GetInstance() {
-    static OpDebugConf instance;
-    return instance;
-  }
-
- private:
   OpDebugConf() = default;
   ~OpDebugConf() = default;
-  DISABLE_COPY_AND_ASSIGN(OpDebugConf);
+  OpDebugConf(const OpDebugConf &) = delete;
+  OpDebugConf &operator=(const OpDebugConf &) = delete;
+  static std::shared_ptr<OpDebugConf> GetInstance();
+  void set_execute_timeout(uint32_t op_timeout);
+  void set_debug_option(const std::string &option_value) { debug_option_ = option_value; }
+  uint32_t execute_timeout() const;
+  std::string debug_option() const;
+  bool IsExecuteTimeoutConfigured() const { return is_execute_timeout_configured_; }
+  bool IsDebugOptionConfigured() const { return !debug_option_.empty(); }
+
+ private:
+  static std::shared_ptr<OpDebugConf> inst_context_;
+  uint32_t execute_timeout_{kOpTimeout};
+  bool is_execute_timeout_configured_{false};
+  std::string debug_option_{};
 };
+
+void RegOpDebugConf(py::module *m);
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
