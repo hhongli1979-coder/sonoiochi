@@ -293,8 +293,9 @@ class BACKEND_EXPORT MemoryTrackerDisabled : public MemTracker {
 class BACKEND_EXPORT MemTrackerManager {
  public:
   static MemTracker &GetInstance() {
-    static bool enable_trace_mem = common::IsEnableAllocConfig(common::kAllocMemoryTracker);
-    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PROF_MEM) || enable_trace_mem) {
+    static bool enable_trace_mem = common::IsEnableAllocConfig(common::kAllocMemoryTracker) ||
+                                   MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PROF_MEM);
+    if (enable_trace_mem) {
       return MemoryTrackerEnabled::getInstance();
     } else {
       return MemoryTrackerDisabled::getInstance();
