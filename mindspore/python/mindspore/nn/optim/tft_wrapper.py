@@ -23,6 +23,7 @@ from mindspore import ops, context
 from mindspore.common.parameter import Parameter
 import mindspore.common.dtype as mstype
 from mindio_ttp import framework_ttp
+from mindspore.common.api import _pynative_executor
 
 class OptTFTWrapper(Optimizer):
     r"""
@@ -116,9 +117,10 @@ class OptTFTWrapper(Optimizer):
         self.param_length = opt.param_length
         self.enable_tuple_broaden = opt.enable_tuple_broaden
         self.barrier = ops.Barrier()
-        self.construct = self.construct1 if context.get_context("mode") == context.GRAPH_MODE else self.construct2
+        self.py_exec = _pynative_executor
+        self.construct = self.constructx if context.get_context("mode") == context.GRAPH_MODE else self.construct3
 
-    def construct(self, gradients):
+    def constructx(self, gradients):
         tft_g_one_flag = self.depend(self.tft_g_one_flag, gradients)
         self.tft_g_one_flag = self.allreduce_sum(tft_g_one_flag)
 
@@ -148,6 +150,7 @@ class OptTFTWrapper(Optimizer):
     # pynative mode
     def construct3(self, gradients):
         self.barrier()
+        self.py_exec.sync()
         print("###### before tft start updating", flush=True)
         framework_ttp.tft_start_updating_os(-1)
         print("###### after* tft start updating", flush=True)
