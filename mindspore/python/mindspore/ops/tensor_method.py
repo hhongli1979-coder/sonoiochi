@@ -369,6 +369,9 @@ from mindspore.ops.auto_generate import isneginf_ext
 
 # 162
 
+# 521
+from mindspore.ops.auto_generate.gen_ops_prim import bitwise_not_op
+
 from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
 from mindspore.ops.function.array_func import new_zeros
@@ -1088,6 +1091,11 @@ def tensor_isneginf(input):
 # 161
 
 # 162
+
+# 521
+def tensor_bitwise_not(input):
+    return bitwise_not_op(input)
+
 
 def tensor_clone(input):
     return clone(input)
