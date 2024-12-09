@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/availability/silent_check/dynamic_graph_check.h"
+#include "kernel/ascend/availability/silent_check/ascend_silent_check.h"
 #include <sys/param.h>
 #include <cassert>
 #include <cstddef>
@@ -40,6 +40,7 @@
 #include "kernel/common/pyboost/auto_generate/silent_check_v3.h"
 #include "kernel/common/pyboost/auto_generate/square.h"
 #include "kernel/common/pyboost/op_register.h"
+#include "kernel/kernel.h"
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/type_id.h"
 #include "op_def/op_name.h"
@@ -63,6 +64,11 @@ using mindspore::kernel::pyboost::OpRunner;
 using mindspore::kernel::pyboost::PyBoostUtils;
 using mindspore::kernel::pyboost::SilentCheckV2;
 using mindspore::kernel::pyboost::Square;
+
+using transform::_aclCreateTensor;
+using transform::aclOpExecutor;
+using transform::aclTensor;
+using transform::GetOpApiFunc;
 
 namespace {
 constexpr char kNpuAsdEnable[] = "NPU_ASD_ENABLE";
@@ -141,7 +147,9 @@ int GetNpuAsdDetectValue() {
     auto var_val = common::GetEnv(kNpuAsdEnable);
 
     if (var_val.size() != 1 || var_val[0] < '0' || var_val[0] > '3') {
-      MS_LOG(WARNING) << "Valid values of " << kNpuAsdEnable << " are 0, 1, 2 and 3, but got " << var_val << ".";
+      if (!var_val.empty()) {
+        MS_LOG(WARNING) << "Valid values of " << kNpuAsdEnable << " are 0, 1, 2 and 3, but got " << var_val << ".";
+      }
       return 0;
     }
 
@@ -164,9 +172,8 @@ bool HasApiSilentCheckV3() {
   }();
   return has_silent_check_v3;
 }
-}  // namespace
 
-bool DynamicSilentChecker::IsNpuAsdEnable() {
+bool IsAsdEnable() {
   static bool is_npu_asd_enable = []() -> bool {
     bool enable_check = true;
     auto ctx = MsContext::GetInstance();
@@ -182,6 +189,32 @@ bool DynamicSilentChecker::IsNpuAsdEnable() {
   }();
   return is_npu_asd_enable;
 }
+
+std::vector<int64_t> GetTensorStride(const KernelTensor *tensor) {
+  auto storage = tensor->tensor_storage_info();
+  if (storage != nullptr) {
+    return storage->strides;
+  }
+  auto &shape = tensor->GetShapeVector();
+  if (shape.empty()) {
+    return {};
+  }
+  std::vector<int64_t> ret(shape.size(), 1);
+  int64_t stride = 1;
+  for (size_t i = shape.size() - 1; i > 0; --i) {
+    stride *= shape[i];
+    ret[i - 1] = stride;
+  }
+  return ret;
+}
+
+int64_t GetTensorOffset(const KernelTensor *tensor) {
+  auto storage = tensor->tensor_storage_info();
+  return storage == nullptr ? 0 : SizeToLong(storage->storage_offset);
+}
+}  // namespace
+
+bool DynamicSilentChecker::IsNpuAsdEnable() { return IsAsdEnable(); }
 
 CheckObject::CheckObject() {
   if (HasApiSilentCheckV3()) {
@@ -469,7 +502,7 @@ void CheckObject::LaunchMax() {
 
 void DynamicSilentChecker::DoSilentCheck(const std::string &op_name, const std::string &comm_group,
                                          const BaseTensorPtr &input_grad) {
-  static bool is_npu_asd_enable = IsNpuAsdEnable();
+  static bool is_npu_asd_enable = IsAsdEnable();
   if (!is_npu_asd_enable) {
     return;
   }
@@ -497,6 +530,371 @@ DynamicCheckStatePtr DynamicSilentChecker::CreateDynamicCheckState(const BaseTen
 }
 
 SILENT_CHECK_REG(kAscendDevice, DynamicSilentChecker);
+
+// silent checker implementation for static graph
+SilentChecker::SilentChecker(const DeviceContext *device_context) : device_context_(device_context) {
+  if (device_context_ == nullptr) {
+    device_context_ = mindspore::device::DeviceContextManager::GetInstance().GetDeviceContext(kAscendDevice).get();
+  }
+  MS_EXCEPTION_IF_NULL(device_context_->device_res_manager_);
+
+  // create kernel modules
+  kernel_norm_ = device_context_->GetKernelExecutor(false)->CreateKernelMod(ops::kNameNorm);
+  MS_EXCEPTION_IF_NULL(kernel_norm_);
+  kernel_square_ = device_context_->GetKernelExecutor(false)->CreateKernelMod(ops::kNameSquare);
+  MS_EXCEPTION_IF_NULL(kernel_square_);
+  kernel_notequal_ = device_context_->GetKernelExecutor(false)->CreateKernelMod(ops::kNameNotEqual);
+  MS_EXCEPTION_IF_NULL(kernel_notequal_);
+  kernel_masked_select_ = device_context_->GetKernelExecutor(false)->CreateKernelMod(ops::kNameMaskedSelect);
+  MS_EXCEPTION_IF_NULL(kernel_masked_select_);
+  kernel_median_ = device_context_->GetKernelExecutor(false)->CreateKernelMod(ops::kNameMedianExt);
+  MS_EXCEPTION_IF_NULL(kernel_median_);
+  kernel_max_ = device_context_->GetKernelExecutor(false)->CreateKernelMod(ops::kNameMax);
+  MS_EXCEPTION_IF_NULL(kernel_max_);
+
+  if (HasApiSilentCheckV3()) {
+    kernel_silent_check_ = device_context_->GetKernelExecutor(false)->CreateKernelMod(ops::kNameSilentCheckV3);
+  } else {
+    kernel_silent_check_ = device_context_->GetKernelExecutor(false)->CreateKernelMod(ops::kNameSilentCheckV2);
+  }
+  MS_EXCEPTION_IF_NULL(kernel_silent_check_);
+
+  // create constants used by aclnnNorm
+  p_scalar_ = std::make_shared<KernelTensor>(nullptr, kTypeNone, kNone);
+  dim_ = std::make_shared<KernelTensor>(std::make_shared<abstract::TensorShape>(std::vector<int64_t>{}), kInt64,
+                                        MakeValue(std::vector<int64_t>{}));
+  // p_scalar_ = GenerateKernelTensor(kNumberTypeFloat32, ShapeVector{}, MakeValue<float>(2.0));
+  keep_dim_ = std::make_shared<KernelTensor>(nullptr, kBool, MakeValue(false));
+  zero_ = GenerateKernelTensor(kNumberTypeInt8, ShapeVector{1}, MakeValue<int8_t>(0));
+
+  // create constants used by aclnnSilentCheck
+  auto upper_thresh = parse_thresh("NPU_ASD_UPPER_THRESH", "1000000,10000", 3);
+  auto sigma_thresh = parse_thresh("NPU_ASD_SIGMA_THRESH", "100000,5000", 3);
+  c_min_steps_ = std::make_shared<KernelTensor>(nullptr, kInt64, MakeValue<int64_t>(100));
+  c_thresh_l1_ = std::make_shared<KernelTensor>(nullptr, kFloat32, MakeValue<float>(upper_thresh.front()));
+  c_coeff_l1_ = std::make_shared<KernelTensor>(nullptr, kFloat32, MakeValue<float>(sigma_thresh.front()));
+  c_thresh_l2_ = std::make_shared<KernelTensor>(nullptr, kFloat32, MakeValue<float>(upper_thresh.back()));
+  c_coeff_l2_ = std::make_shared<KernelTensor>(nullptr, kFloat32, MakeValue<float>(sigma_thresh.back()));
+  npu_asd_detect_ = std::make_shared<KernelTensor>(nullptr, kInt64, MakeValue<int64_t>(GetNpuAsdDetectValue()));
+  beta1_ = std::make_shared<KernelTensor>(nullptr, kFloat32, MakeValue<float>(kSilentCheckV3Beta));
+}
+
+SilentChecker &SilentChecker::GetInstance() {
+  static std::unique_ptr<SilentChecker> inst_ptr = nullptr;
+  if (inst_ptr == nullptr) {
+    inst_ptr.reset(new SilentChecker(nullptr));
+    MS_EXCEPTION_IF_NULL(inst_ptr);
+  }
+  return *inst_ptr;
+}
+
+SilentChecker::~SilentChecker() {}
+
+void SilentChecker::RegisterCheck(const kernel::KernelModPtr &kernel_mod) {
+  check_states_[kernel_mod.get()] = std::make_shared<CheckState>();
+}
+
+void SilentChecker::InitializeCheck(const kernel::KernelModPtr &kernel_mod, const kernel::KernelTensor *dout) {
+  auto iter = check_states_.find(kernel_mod.get());
+  if (iter == check_states_.end()) {
+    MS_LOG(EXCEPTION) << "Not find check state for kernel mod with name " << kernel_mod->primitive()->name();
+  }
+  auto &state = iter->second;
+  state->is_first_call = true;
+  state->max = GenerateKernelTensor(dout->dtype_id(), ShapeVector{1});
+  if (HasApiSilentCheckV3()) {
+    state->val = GenerateKernelTensor(dout->dtype_id(), ShapeVector{1});
+  } else {
+    state->val = GenerateKernelTensor(dout->dtype_id(), ShapeVector{});
+  }
+  state->square = GenerateKernelTensor(dout->dtype_id(), dout->GetShapeVector());
+  state->ne = GenerateKernelTensor(kNumberTypeBool, dout->GetShapeVector());
+  int64_t num_elems = std::accumulate(dout->GetShapeVector().begin(), dout->GetShapeVector().end(), 1,
+                                      [](int64_t x, int64_t y) { return x * y; });
+  state->masked_select = GenerateKernelTensor(dout->dtype_id(), ShapeVector{num_elems});
+  state->sfda = GenerateKernelTensor(kNumberTypeFloat32, ShapeVector{3});
+  state->step = GenerateKernelTensor(kNumberTypeInt64, ShapeVector{1});
+  state->result = GenerateKernelTensor(kNumberTypeInt32, ShapeVector{1});
+
+  auto &shape = dout->GetShapeVector();
+  state->dst_size = GenerateKernelTensor(kNumberTypeInt64, ShapeVector{SizeToLong(shape.size())},
+                                         MakeValue<std::vector<int64_t>>(shape));
+  auto stride = GetTensorStride(dout);
+  state->dst_stride = GenerateKernelTensor(kNumberTypeInt64, ShapeVector{SizeToLong(stride.size())},
+                                           MakeValue<std::vector<int64_t>>(stride));
+  state->dst_offset = GenerateKernelTensor(kNumberTypeInt64, ShapeVector{1}, MakeValue<int64_t>(GetTensorOffset(dout)));
+}
+
+void SilentChecker::ExecuteCheck(const kernel::KernelMod *kernel_mod, const kernel::KernelTensor *dout,
+                                 void *stream_ptr) {
+  if (!IsAsdEnable()) {
+    return;
+  }
+
+  MS_EXCEPTION_IF_NULL(dout);
+  MS_EXCEPTION_IF_NULL(stream_ptr);
+
+  auto iter = check_states_.find(kernel_mod);
+  if (iter == check_states_.end()) {
+    MS_LOG(WARNING) << "Not found check state for kernel mod with name " << kernel_mod->primitive()->name()
+                    << ", ignore it.";
+    return;
+  }
+  auto &state = iter->second;
+
+  if (HasApiSilentCheckV3()) {
+    LaunchSquareAsync(dout, state, stream_ptr);
+    LaunchMaxAsync(dout, state, stream_ptr);
+    if (state->is_first_call) {
+      LaunchNotEqualAsync(dout, state, stream_ptr);
+      LaunchMaskedSelectAsync(dout, state, stream_ptr);
+      LaunchMedainAsync(dout, state, stream_ptr);
+      state->is_first_call = false;
+    }
+    LaunchSilentCheckV3Async(dout, state, stream_ptr);
+  } else {
+    LaunchNormAsync(dout, state, stream_ptr);
+    LaunchSilentCheckV2Async(dout, state, stream_ptr);
+  }
+}
+
+void SilentChecker::LaunchNormAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr) {
+  MS_EXCEPTION_IF_NULL(kernel_norm_);
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op norm start.";
+  vector<KernelTensor *> inputs{const_cast<KernelTensor *>(dout), p_scalar_.get(), dim_.get(), keep_dim_.get()};
+  vector<KernelTensor *> outputs{state->val.get()};
+  vector<KernelTensor *> workspace;
+
+  auto ret = kernel_norm_->Resize(inputs, outputs);
+  if (ret) {
+    MS_LOG(EXCEPTION) << "Call Resize error, error id is " << ret;
+  }
+  auto work_space = kernel_norm_->GetWorkspaceSizeList();
+  if (!work_space.empty() && work_space[0] != 0) {
+    state->worspace_norm =
+      runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context_, kDefaultStreamIndex, work_space[0]);
+    workspace.emplace_back(state->worspace_norm->kernel_tensor().get());
+  }
+
+  if (!kernel_norm_->Launch(inputs, workspace, outputs, stream_ptr)) {
+    MS_LOG(EXCEPTION) << "Device do silent check, launch op norm failed.";
+  }
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op norm finish.";
+}
+
+void SilentChecker::LaunchSquareAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr) {
+  MS_EXCEPTION_IF_NULL(kernel_square_);
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op square start.";
+  vector<KernelTensor *> inputs{const_cast<KernelTensor *>(dout)};
+  vector<KernelTensor *> outputs{state->square.get()};
+  vector<KernelTensor *> workspace;
+
+  auto ret = kernel_square_->Resize(inputs, outputs);
+  if (ret) {
+    MS_LOG(EXCEPTION) << "Call Resize error, error id is " << ret;
+  }
+  auto work_space = kernel_square_->GetWorkspaceSizeList();
+  if (!work_space.empty() && work_space[0] != 0) {
+    state->worspace_square =
+      runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context_, kDefaultStreamIndex, work_space[0]);
+    workspace.emplace_back(state->worspace_square->kernel_tensor().get());
+  }
+
+  if (!kernel_square_->Launch(inputs, workspace, outputs, stream_ptr)) {
+    MS_LOG(EXCEPTION) << "Device do silent check, launch op square failed.";
+  }
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op square finish.";
+}
+
+void SilentChecker::LaunchNotEqualAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr) {
+  MS_EXCEPTION_IF_NULL(kernel_notequal_);
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op not_equal start.";
+  vector<KernelTensor *> inputs{state->square.get(), zero_.get()};
+  vector<KernelTensor *> outputs{state->ne.get()};
+  vector<KernelTensor *> workspace;
+
+  auto ret = kernel_notequal_->Resize(inputs, outputs);
+  if (ret) {
+    MS_LOG(EXCEPTION) << "Call Resize error, error id is " << ret;
+  }
+  auto work_space = kernel_notequal_->GetWorkspaceSizeList();
+  if (!work_space.empty() && work_space[0] != 0) {
+    state->worspace_ne =
+      runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context_, kDefaultStreamIndex, work_space[0]);
+    workspace.emplace_back(state->worspace_ne->kernel_tensor().get());
+  }
+
+  if (!kernel_notequal_->Launch(inputs, workspace, outputs, stream_ptr)) {
+    MS_LOG(EXCEPTION) << "Device do silent check, launch op not_equal failed.";
+  }
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op not_equal finish.";
+}
+
+void SilentChecker::LaunchMaskedSelectAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr) {
+  MS_EXCEPTION_IF_NULL(kernel_masked_select_);
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op masked_select start.";
+  vector<KernelTensor *> inputs{state->square.get(), state->ne.get()};
+  vector<KernelTensor *> outputs{state->masked_select.get()};
+  vector<KernelTensor *> workspace;
+  int64_t num_elems = std::accumulate(dout->GetShapeVector().begin(), dout->GetShapeVector().end(), 1,
+                                      [](int64_t x, int64_t y) { return x * y; });
+  state->masked_select->SetShapeVector({num_elems});
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "before shape=" << state->masked_select->GetShapeVector();
+
+  auto ret = kernel_masked_select_->Resize(inputs, outputs);
+  if (ret) {
+    MS_LOG(EXCEPTION) << "Call Resize error, error id is " << ret;
+  }
+  auto work_space = kernel_masked_select_->GetWorkspaceSizeList();
+  if (!work_space.empty() && work_space[0] != 0) {
+    state->worspace_masked_select =
+      runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context_, kDefaultStreamIndex, work_space[0]);
+    workspace.emplace_back(state->worspace_masked_select->kernel_tensor().get());
+  }
+
+  if (!kernel_masked_select_->Launch(inputs, workspace, outputs, stream_ptr)) {
+    MS_LOG(EXCEPTION) << "Device do silent check, launch op masked_select failed.";
+  }
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op masked_select finish.";
+  kernel_masked_select_->UpdateOutputShapeAndSize(inputs, outputs);
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Update op masked_select output shape, shape="
+                                  << state->masked_select->GetShapeVector();
+}
+
+void SilentChecker::LaunchMedainAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr) {
+  MS_EXCEPTION_IF_NULL(kernel_median_);
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op median start.";
+  vector<KernelTensor *> inputs{state->masked_select.get()};
+  vector<KernelTensor *> outputs{state->val.get()};
+  vector<KernelTensor *> workspace;
+
+  auto ret = kernel_median_->Resize(inputs, outputs);
+  if (ret) {
+    MS_LOG(EXCEPTION) << "Call Resize error, error id is " << ret;
+  }
+  auto work_space = kernel_median_->GetWorkspaceSizeList();
+  if (!work_space.empty() && work_space[0] != 0) {
+    state->worspace_median =
+      runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context_, kDefaultStreamIndex, work_space[0]);
+    workspace.emplace_back(state->worspace_median->kernel_tensor().get());
+  }
+
+  if (!kernel_median_->Launch(inputs, workspace, outputs, stream_ptr)) {
+    MS_LOG(EXCEPTION) << "Device do silent check, launch op median failed.";
+  }
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op median finish.";
+}
+
+void SilentChecker::LaunchMaxAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr) {
+  MS_EXCEPTION_IF_NULL(kernel_max_);
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op max start.";
+  vector<KernelTensor *> inputs{state->square.get()};
+  vector<KernelTensor *> outputs{state->max.get()};
+  vector<KernelTensor *> workspace;
+
+  auto ret = kernel_max_->Resize(inputs, outputs);
+  if (ret) {
+    MS_LOG(EXCEPTION) << "Call Resize error, error id is " << ret;
+  }
+  auto work_space = kernel_max_->GetWorkspaceSizeList();
+  if (!work_space.empty() && work_space[0] != 0) {
+    state->worspace_max =
+      runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context_, kDefaultStreamIndex, work_space[0]);
+    workspace.emplace_back(state->worspace_max->kernel_tensor().get());
+  }
+
+  if (!kernel_max_->Launch(inputs, workspace, outputs, stream_ptr)) {
+    MS_LOG(EXCEPTION) << "Device do silent check, launch max failed.";
+  }
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op max finish.";
+}
+
+void SilentChecker::LaunchSilentCheckV2Async(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr) {
+  MS_EXCEPTION_IF_NULL(kernel_silent_check_);
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op silent_check_v2 start.";
+  vector<KernelTensor *> inputs{state->val.get(),   const_cast<KernelTensor *>(dout),
+                                state->sfda.get(),  state->step.get(),
+                                c_min_steps_.get(), c_thresh_l1_.get(),
+                                c_coeff_l1_.get(),  c_thresh_l2_.get(),
+                                c_coeff_l2_.get(),  npu_asd_detect_.get()};
+  vector<KernelTensor *> outputs{const_cast<KernelTensor *>(dout), state->sfda.get(), state->step.get(),
+                                 state->result.get()};
+  vector<KernelTensor *> workspace;
+
+  auto ret = kernel_silent_check_->Resize(inputs, outputs);
+  if (ret) {
+    MS_LOG(EXCEPTION) << "Call Resize error, error id is " << ret;
+  }
+  auto work_space = kernel_silent_check_->GetWorkspaceSizeList();
+  if (!work_space.empty() && work_space[0] != 0) {
+    auto addr =
+      runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context_, kDefaultStreamIndex, work_space[0]);
+    workspace.emplace_back(addr->kernel_tensor().get());
+  }
+
+  if (!kernel_silent_check_->Launch(inputs, workspace, outputs, stream_ptr)) {
+    MS_LOG(EXCEPTION) << "Device do silent check, launch op silent_check_v2 failed.";
+  }
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op silent_check_v2 finish.";
+}
+
+void SilentChecker::LaunchSilentCheckV3Async(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr) {
+  MS_EXCEPTION_IF_NULL(kernel_silent_check_);
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op silent_check_v3 start.";
+  // args_index: | 0   | 1   | 2   | 3          | 4    | 5        | 6          | 7          | 8           |
+  // args_name : | val | max | avg | input_grad | step | dst_size | dst_stride | dst_offset | c_thresh_l1 |
+  // ------------------------------------------------------------------------------------------------------
+  // args_index: | 9           | 10    | 11             |
+  // args_name : | c_thresh_l2 | beta1 | npu_asd_detect |
+  vector<KernelTensor *> inputs{state->max.get(),
+                                state->max.get(),
+                                state->val.get(),
+                                const_cast<KernelTensor *>(dout),
+                                state->step.get(),
+                                state->dst_size.get(),
+                                state->dst_stride.get(),
+                                state->dst_offset.get(),
+                                c_thresh_l1_.get(),
+                                c_thresh_l2_.get(),
+                                beta1_.get(),
+                                npu_asd_detect_.get()};
+  vector<KernelTensor *> outputs{state->val.get(), const_cast<KernelTensor *>(dout), state->step.get(),
+                                 state->result.get()};
+  vector<KernelTensor *> workspace;
+
+  auto ret = kernel_silent_check_->Resize(inputs, outputs);
+  if (ret) {
+    MS_LOG(EXCEPTION) << "Call Resize error, error id is " << ret;
+  }
+  auto work_space = kernel_silent_check_->GetWorkspaceSizeList();
+  if (!work_space.empty() && work_space[0] != 0) {
+    state->worspace_check =
+      runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context_, kDefaultStreamIndex, work_space[0]);
+    workspace.emplace_back(state->worspace_check->kernel_tensor().get());
+  }
+
+  if (!kernel_silent_check_->Launch(inputs, workspace, outputs, stream_ptr)) {
+    MS_LOG(EXCEPTION) << "Device do silent check, launch op silent_check_v3 failed.";
+  }
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op silent_check_v3 finish.";
+}
+
+KernelTensorPtr SilentChecker::GenerateKernelTensor(TypeId dtype_id, const ShapeVector &shape, const ValuePtr &value) {
+  int64_t num_elems = std::accumulate(shape.begin(), shape.end(), 1, [](int64_t x, int64_t y) { return x * y; });
+  auto mem_size = UnitSizeInBytes(dtype_id) * num_elems;
+  auto addr = device_context_->device_res_manager_->AllocateMemory(mem_size, kDefaultStreamIndex);
+  MS_EXCEPTION_IF_NULL(addr);
+  auto tensor = std::make_shared<kernel::KernelTensor>(addr, mem_size, Format::DEFAULT_FORMAT, dtype_id, shape,
+                                                       device_context_->device_context_key().device_name_,
+                                                       device_context_->device_context_key().device_id_);
+  tensor->set_stream_id(kDefaultStreamIndex);
+  tensor->SetType(std::make_shared<TensorType>(TypeIdToType(dtype_id)));
+  tensor->SetShape(std::make_shared<abstract::TensorShape>(shape));
+  if (value) {
+    tensor->SetValue(value);
+  }
+  return tensor;
+}
 }  // namespace ascend
 }  // namespace silentcheck
 }  // namespace mindspore
