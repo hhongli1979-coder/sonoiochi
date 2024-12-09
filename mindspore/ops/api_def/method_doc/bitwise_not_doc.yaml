@@ -9,7 +9,7 @@ bitwise_not:
 
     Raises:
         TypeError: If `self` is not a Tensor.
-        RuntimeError: If dtype of `self` is not an integral or Boolean type.
+        RuntimeError: If dtype of `self` is not int or bool.
 
     Supported Platforms:
         ``Ascend``

@@ -13,7 +13,7 @@ bitwise_not:
 
         Raises:
             TypeError: If `input` is not a Tensor.
-            RuntimeError: If dtype of `input` is not an integral or Boolean type.
+            RuntimeError: If dtype of `input` is not int or bool.
 
         Supported Platforms:
             ``Ascend``
