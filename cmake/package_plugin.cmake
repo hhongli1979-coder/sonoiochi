@@ -87,7 +87,7 @@ if(ENABLE_D)
             ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/transform/acl_ir/ms_npu_extension.h
             ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/transform/acl_ir/op_api_lib.h
             ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/transform/acl_ir/convert_utils.h
-            DESTINATION ${INSTALL_PLUGIN_DIR}/include/transform/acl_ir/
+            DESTINATION ${INSTALL_PLUGIN_DIR}/ascend/include/transform/acl_ir/
             COMPONENT mindspore
     )
 endif()
