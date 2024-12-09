@@ -26,29 +26,16 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore::ops {
-BaseShapePtr MulsFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                      const std::vector<AbstractBasePtr> &input_args) const {
-  auto input_shape = input_args[kIndex0]->GetShape();
-  return input_shape->Clone();
+
+ShapeArray MulsFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
+  return {input_infos[kInputIndex0]->GetShape()};
 }
 
-TypePtr MulsFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
-  auto input_type = input_args[kIndex0]->GetType();
-  return input_type;
-}
+std::vector<TypeId> MulsFuncImpl::InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
+  TypeId input_type_id = input_infos[kInputIndex0]->GetType();
+  TypeId other_type_id = input_infos[kInputIndex1]->GetType();
 
-TypePtrList MulsFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  const auto &input_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
-  MS_EXCEPTION_IF_NULL(input_tensor);
-  const auto &input_type = input_tensor->Dtype();
-  return {input_type};
+  auto promote_type_id = (TypeToLevel(input_type_id) < TypeToLevel(other_type_id)) ? other_type_id : input_type_id;
+  return {promote_type_id};
 }
-
-ShapeArray MulsFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  const auto &input_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
-  MS_EXCEPTION_IF_NULL(input_tensor);
-  return {input_tensor->shape()};
-}
-
-REGISTER_SIMPLE_INFER(kNameMuls, MulsFuncImpl)
 }  // namespace mindspore::ops
