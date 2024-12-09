@@ -78,6 +78,10 @@ Status TreeAdapterLite::BuildTree(std::shared_ptr<DatasetNode> root_ir) {
 Status TreeAdapterLite::GetNextRow(TensorRow *const row) {
   RETURN_UNEXPECTED_IF_NULL(row);
   RETURN_UNEXPECTED_IF_NULL(root_);
+  if (gMyTask == nullptr) {
+    TaskManager &task_manager = TaskManager::GetInstance();
+    gMyTask = task_manager.master_.get();
+  }
   VLOG_FLOW("Dataset Pipeline TreeAdapterLite GetNextRow started.");
   row->reset();  // Ensure TensorRow is empty and flags are initialized
   RETURN_IF_NOT_OK(root_->GetNextRowPullMode(row));

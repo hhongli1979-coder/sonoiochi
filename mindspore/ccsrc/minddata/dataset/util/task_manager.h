@@ -105,13 +105,14 @@ class TaskManager : public Service {
 
   Status WatchDog();
 
+  std::shared_ptr<Task> master_;
+
  private:
   static std::once_flag init_instance_flag_;
   static TaskManager *instance_;
   RWLock lru_lock_;
   SpinLock free_lock_;
   SpinLock tg_lock_;
-  std::shared_ptr<Task> master_;
   List<Task> lru_;
   List<Task> free_lst_;
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
