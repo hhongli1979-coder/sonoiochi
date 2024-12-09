@@ -33,10 +33,10 @@ class OpDebugConf {
   OpDebugConf(const OpDebugConf &) = delete;
   OpDebugConf &operator=(const OpDebugConf &) = delete;
   static std::shared_ptr<OpDebugConf> GetInstance();
-  void set_execute_timeout(uint32_t op_timeout);
-  void set_debug_option(const std::string &option_value) { debug_option_ = option_value; }
   uint32_t execute_timeout() const;
+  void set_execute_timeout(uint32_t op_timeout);
   std::string debug_option() const;
+  void set_debug_option(const std::string &option_value) { debug_option_ = option_value; }
   bool IsExecuteTimeoutConfigured() const { return is_execute_timeout_configured_; }
   bool IsDebugOptionConfigured() const { return !debug_option_.empty(); }
 
