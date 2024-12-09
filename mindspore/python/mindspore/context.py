@@ -1283,7 +1283,31 @@ def _check_context_deprecated(key):
                                'grad_for_scalar': 'tensor derivative',
                                'enable_compile_cache': 'env MS_COMPILER_CACHE_ENABLE',
                                'enable_cache_path': 'env MS_COMPILER_CACHE_PATH',
-                               'debug_level': ''}
+                               'debug_level': '',
+                               'device_target': 'api mindspore.set_device()',
+                               'device_id': 'api mindspore.set_device()',
+                               'deterministic': 'api mindspore.set_deterministic()',
+                               'inter_op_parallel_num': 'api mindspore.runtime.dispatch_threads_num()',
+                               'pynative_synchronize': 'api mindspore.runtime.launch_blocking()',
+                               'max_device_memory': 'api mindspore.runtime.set_memory()',
+                               'variable_memory_max_size': 'api mindspore.runtime.set_memory()',
+                               'mempool_block_size': 'api mindspore.runtime.set_memory()',
+                               'memory_optimize_level': 'api mindspore.runtime.set_memory()',
+                               'ascend_config': '''api mindspore.device_context.ascend.op_precision.precision_mode(),
+                                                       mindspore.device_context.ascend.op_precision.op_precision_mode(),
+                                                       mindspore.device_context.ascend.op_precision.matmul_allow_hf32(),
+                                                       mindspore.device_context.ascend.op_precision.conv_allow_hf32(),
+                                                       mindspore.device_context.ascend.op_tuning.op_compile()''',
+                               'aoe_tune_mode': 'api mindspore.device_context.ascend.op_tuning.aoe_tune_mode()',
+                               'aoe_config': 'api mindspore.device_context.ascend.op_tuning.aoe_job_type()',
+                               'op_timeout': 'api mindspore.device_context.ascend.op_debug.execute_timeout()',
+                               'op_debug_option': 'api mindspore.device_context.ascend.op_debug.debug_option()',
+                               'gpu_config': '''api mindspore.device_context.gpu.op_precision.conv_allow_tf32(),
+                                                     mindspore.device_context.gpu.op_precision.matmul_allow_tf32(),
+                                                     mindspore.device_context.gpu.op_precision.conv_fprop_algo(),
+                                                     mindspore.device_context.gpu.op_precision.conv_wgrad_algo(),
+                                                     mindspore.device_context.gpu.op_precision.conv_dgrad_algo()''',
+                               'runtime_num_threads': 'api mindspore.device_context.cpu.op_tuning.threads_num'}
     if key in deprecated_context_dict:
         log = f"For 'context.set_context', the parameter '{key}' will be deprecated and removed in a future version."
         if deprecated_context_dict.get(key) != '':
