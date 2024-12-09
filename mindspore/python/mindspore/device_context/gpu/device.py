@@ -19,7 +19,10 @@ from mindspore import log as logger
 
 def device_count():
     """
-    Return GPU device count
+    Return the number of GPUs available.
+
+    Returns:
+        Bool, the number of GPUs available.
     """
     if not MSContext.get_instance().is_pkg_support_device("GPU") or not is_available():
         raise RuntimeError(f"Device_target GPU not exist.")
@@ -29,16 +32,10 @@ def device_count():
 
 def is_available():
     """
-    Returns whether GPU backend is available.
-    All dependent libraries should be successfully loaded if GPU backend is available.
+    Return a bool indicating if CUDA is currently available.
 
     Returns:
-        Bool, whether the GPU backend is available for this MindSpore package.
-
-    Examples:
-        >>> import mindspore as ms
-        >>> print(ms.device_context.gpu.is_available())
-        True
+        Bool, indicating if CUDA is currently available.
     """
     # MindSpore will try to load plugins in "import mindspore", and availability status will be stored.
     if not MSContext.get_instance().is_pkg_support_device("GPU"):
