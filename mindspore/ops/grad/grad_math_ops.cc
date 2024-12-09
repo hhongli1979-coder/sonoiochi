@@ -1008,22 +1008,22 @@ REG_BPROP_BUILDER("InplaceAddExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("InplaceMul")
-  .FreeUselessValues(FreeTensorsOfInplaceMul)
-  .CloneInplaceInput(CloneInplaceInputFuncForInplaceMul)
-  .SetBody(BODYFUNC(ib) {
-    auto x = ib->GetInput(kIndex0);
-    auto y = ib->GetInput(kIndex1);
-    auto dout = ib->GetInput(kIndex3);
-    NodePtr bc_dx = nullptr;
-    NodePtr bc_dy = nullptr;
-    if (x->need_compute_grad_out()) {
-      bc_dx = ib->Mul(y, dout);
-    }
-    if (y->need_compute_grad_out()) {
-      bc_dy = ib->Mul(x, dout);
-    }
-    return BinopGradCommon(ib, x, y, bc_dx, bc_dy);
-  });
+.FreeUselessValues(FreeTensorsOfInplaceMul)
+.CloneInplaceInput(CloneInplaceInputFuncForInplaceMul)
+.SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr bc_dx = nullptr;
+  NodePtr bc_dy = nullptr;
+  if (x->need_compute_grad_out()) {
+    bc_dx = ib->Mul(y, dout);
+  }
+  if (y->need_compute_grad_out()) {
+    bc_dy = ib->Mul(x, dout);
+  }
+  return BinopGradCommon(ib, x, y, bc_dx, bc_dy);
+});
 
 REG_BPROP_BUILDER("InplaceMuls").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 
