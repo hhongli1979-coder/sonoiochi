@@ -1210,6 +1210,18 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNode(const CNodePtr &cnode, con
   return specialized_node;
 }
 
+AbstractBasePtrList GetOriginAbsForArgs(const AbstractBasePtrList &args_abs_list) {
+  AbstractBasePtrList orig_args_abs_list;
+  orig_args_abs_list.reserve(args_abs_list.size());
+  for (auto &abs : args_abs_list) {
+    // Check if there's an origin abstract and use it.
+    MS_EXCEPTION_IF_NULL(abs);
+    auto orig_abs = abs->origin_abstract() == nullptr ? abs : abs->origin_abstract();
+    (void)orig_args_abs_list.emplace_back(orig_abs);
+  }
+  return orig_args_abs_list;
+}
+
 AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const CNodePtr &cnode, const AnfNodePtr &func,
                                                            const AbstractBasePtr &abs,
                                                            const AbstractFunctionPtr &func_abs,
@@ -1228,6 +1240,9 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const CNodePtr &cnode
   MS_EXCEPTION_IF_NULL(eval);
   eval->set_bound_node(cnode);
   AbstractBasePtrList args_abs_list = eval->NormalizeArgs(args);
+  bool exist_origin_abs = std::any_of(args_abs_list.begin(), args_abs_list.end(),
+                                      [](const AbstractBasePtr &abs) { return abs->origin_abstract() != nullptr; });
+  args_abs_list = exist_origin_abs ? GetOriginAbsForArgs(args_abs_list) : args_abs_list;
   std::pair<AbstractBasePtrList, AbstractBasePtr> result;
   SpecializeStatusCode status = AcquireUniqueEvalResult(func_abs, eval, args_abs_list, &result);
   if (status != kSpecializeSuccess) {
