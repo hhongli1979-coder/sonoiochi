@@ -21,6 +21,10 @@ group_norm:
       dtype: tensor
     rstdOut:
       dtype: tensor
+  args_signature:
+    rw_write: weight, bias
+  labels:
+    side_effect_mem: True
   class:
     name: GroupNorm
   function:
