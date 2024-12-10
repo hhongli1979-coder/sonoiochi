@@ -427,7 +427,8 @@ void NodeDynamicDetect::CheckNodeDynamic(const TopCellInfoPtr &top_cell, const V
     (void)cell_id_with_dynamic_detect_nodes_.erase(top_cell->obj_id_with_grad_order());
   }
   if (node_is_dynamic) {
-    if (runtime::RuntimeConf::GetInstance()->launch_blocking()) {
+    static bool sync_stream = runtime::RuntimeConf::GetInstance()->launch_blocking();
+    if (sync_stream) {
       MS_LOG(WARNING) << "Detect dynamic shape or dynamic graph structure, the python stack is: ";
       py::gil_scoped_acquire acquire_gil;
       py::exec(R"(
