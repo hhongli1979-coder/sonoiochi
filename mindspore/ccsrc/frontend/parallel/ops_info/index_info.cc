@@ -34,7 +34,6 @@ constexpr size_t kInput = 0;
 constexpr size_t kInputIndex = 1;
 constexpr size_t validSizeOfInput = 2;
 constexpr size_t validNumsOfIndex = 2;
-
 constexpr size_t validSizeOfIndex = 1;
 constexpr size_t validShardSizeOfIndex = 2;
 constexpr size_t validShardElementSizeOfIndex = 1;
