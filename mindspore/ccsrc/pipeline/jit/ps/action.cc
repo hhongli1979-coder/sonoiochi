@@ -1315,10 +1315,6 @@ bool EliminateSpecialOpNode(const ResourcePtr &resource) {
   return EliminateSpecialOpOptPass(resource);
 }
 
-bool WaitDistCommInitDone(const ResourcePtr &resource) {
-  return distributed::collective::CollectiveManager::instance()->WaitAllCommInitDone();
-}
-
 bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
   for (const auto &node : all_nodes) {
     if (node == nullptr || !node->isa<CNode>()) {
@@ -1985,9 +1981,6 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
   (void)actions.emplace_back(std::make_pair(kInline, OptInlineAction));
 
   (void)actions.emplace_back(std::make_pair("parallel-infer-symbol", AutoParallelSymbolWithReNormalizeAction));
-
-  // Wait for each device communicator to be initialized.
-  (void)actions.emplace_back(std::make_pair(kWaitDistCommInitDone, WaitDistCommInitDone));
 
   // Do prepositive auto parallel.
   (void)actions.emplace_back(std::make_pair(kPreAutoParallel, AutoParallelAction));
