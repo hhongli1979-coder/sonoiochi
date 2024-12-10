@@ -57,7 +57,7 @@ class Stream(Stream_):
 
         Args:
             event (Event, optional): event to record. If not given, a new one
-                will be allocated.
+                will be allocated. Default is ``None``.
 
         Returns:
             Event, recorded event. If this argument is ``None``, a new one will be allocated. Default is ``None``.
