@@ -113,6 +113,7 @@
       "mindspore/python",
       "tests/mark_utils.py",
       "tests/st",
+      "tests/mindspore_test_framework",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
       "third_party/patch/openssl"
@@ -380,6 +381,7 @@
       "mindspore/python",
       "tests/mark_utils.py",
       "tests/st",
+      "tests/mindspore_test_framework",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
       "third_party/patch/openssl"
@@ -486,6 +488,7 @@
       "mindspore/python",
       "tests/mark_utils.py",
       "tests/st",
+      "tests/mindspore_test_framework",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
       "third_party/patch/openssl"
@@ -684,6 +687,7 @@
       "mindspore/python",
       "tests/mark_utils.py",
       "tests/st",
+      "tests/mindspore_test_framework",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
       "third_party/patch/openssl"
