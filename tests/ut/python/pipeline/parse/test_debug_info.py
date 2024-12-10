@@ -51,7 +51,8 @@ def test_jit():
         return x + 1
 
     context.set_context(mode=context.GRAPH_MODE)
-    context.set_context(save_graphs=3, save_graphs_path="ir_dump_path")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "3"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("ir_dump_path")
     input1 = np.random.randn(5, 5)
     add(Tensor(input1, ms.float32))
     result = find_files("./ir_dump_path/*validate*.ir", "test_debug_info.py:51, 15~20/        return x + 1/")
@@ -59,7 +60,7 @@ def test_jit():
     result = find_files("./ir_dump_path/*validate*.ir", "test_debug_info.py:51, 8~20/        return x + 1/")
     assert result == '1'
     remove_path("./ir_dump_path/")
-    context.set_context(save_graphs=False)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
 
 
 @security_off_wrap
@@ -76,14 +77,15 @@ def test_cell_jit():
             return x
 
     context.set_context(mode=context.GRAPH_MODE)
-    context.set_context(save_graphs=3, save_graphs_path="ir_dump_path")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "3"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("ir_dump_path")
     input1 = np.random.randn(5, 5)
     net = Net()
     net(Tensor(input1, ms.float32))
-    result = find_files("./ir_dump_path/*validate*.ir", "test_debug_info.py:76, 12~20/            return x/")
+    result = find_files("./ir_dump_path/*validate*.ir", "test_debug_info.py:77, 12~20/            return x/")
     assert result == '1'
     remove_path("./ir_dump_path/")
-    context.set_context(save_graphs=False)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
 
 
 def test_parse_slice_location():

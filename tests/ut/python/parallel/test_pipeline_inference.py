@@ -163,7 +163,8 @@ def test_pipeline_inference_without_lazy_inline_first_stage():
     context.set_context(mode=context.GRAPH_MODE)
     context.set_auto_parallel_context(device_num=4, global_rank=0, parallel_mode="semi_auto_parallel",
                                       full_batch=True, pipeline_stages=2)
-    context.set_context(save_graphs=True, save_graphs_path="./pp_no_send_embed")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./pp_no_send_embed")
 
     batch_size, hidden_size = 8, 32
     net = PipelineInferenceWrapper(ShareParaNet(shape=(hidden_size, hidden_size)), micro_batch_num=2)
@@ -179,7 +180,7 @@ def test_pipeline_inference_without_lazy_inline_first_stage():
         shell=True)
     out = str(output, 'utf-8').strip()
     assert out == '2'
-    context.set_context(save_graphs=False)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
 
 
 def test_pipeline_inference_without_lazy_inline_last_stage():
@@ -191,7 +192,8 @@ def test_pipeline_inference_without_lazy_inline_last_stage():
     context.set_context(mode=context.GRAPH_MODE)
     context.set_auto_parallel_context(device_num=4, global_rank=2, parallel_mode="semi_auto_parallel",
                                       full_batch=True, pipeline_stages=2)
-    context.set_context(save_graphs=True, save_graphs_path="./pp_no_send_embed")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./pp_no_send_embed")
 
     batch_size, hidden_size = 8, 32
     net = PipelineInferenceWrapper(ShareParaNet(shape=(hidden_size, hidden_size)), micro_batch_num=2)
@@ -207,7 +209,7 @@ def test_pipeline_inference_without_lazy_inline_last_stage():
         shell=True)
     out = str(output, 'utf-8').strip()
     assert out == '2'
-    context.set_context(save_graphs=False)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
 
 
 def test_pipeline_inference_result_broadcast():

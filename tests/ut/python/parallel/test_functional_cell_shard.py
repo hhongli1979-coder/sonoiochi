@@ -96,7 +96,8 @@ def test_cell_shard_with_layout_be_set_and_propagate():
                                       device_num=8, global_rank=0)
     case_name = "test_cell_shard_with_layout_be_set_and_propagate"
     ir_graph_path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "layout_ir", case_name)
-    context.set_context(save_graphs=True, save_graphs_path=ir_graph_path)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(ir_graph_path)
     layout = Layout((2, 4, 1), ("dp", "sp", "mp"))
     in_layout1 = (layout("dp", "mp"),)
     x = Tensor(np.ones([1024, 1024]), dtype=ms.float32)
@@ -124,7 +125,8 @@ def test_ms_shard_with_layout_be_set_and_propagate():
                                       device_num=8, global_rank=0)
     case_name = "test_ms_shard_with_layout_be_set_and_propagate"
     ir_graph_path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "layout_ir", case_name)
-    context.set_context(save_graphs=True, save_graphs_path=ir_graph_path)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(ir_graph_path)
     layout = Layout((2, 4, 1), ("dp", "sp", "mp"))
     in_layout1 = (layout("dp", "mp"),)
     x = Tensor(np.ones([1024, 1024]), dtype=ms.float32)
@@ -152,7 +154,8 @@ def test_ms_shard_with_multi_dim_and_interleaved_parallel_layout():
                                       device_num=16, global_rank=0)
     case_name = "test_ms_shard_with_multi_dim_and_interleaved_parallel_layout"
     ir_graph_path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "layout_ir", case_name)
-    context.set_context(save_graphs=True, save_graphs_path=ir_graph_path)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(ir_graph_path)
     layout = Layout((2, 4, 2, 2), ("dp", "mp", "sp", "interleaved_parallel"))
     in_layout1 = (layout(("dp", "interleaved_parallel", "mp"), "sp"),)
     x = Tensor(np.ones([1024, 1024]), dtype=ms.float32)

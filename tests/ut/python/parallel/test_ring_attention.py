@@ -331,7 +331,8 @@ def test_ring_attention_semi_auto_parallel_alltoallv(input_layout):
     """
     set_auto_parallel_context(device_num=4, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    context.set_context(save_graphs=True, save_graphs_path="./ring_attention_semi_auto_parallel_alltoallv")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./ring_attention_semi_auto_parallel_alltoallv")
     dp = 1
     mp = 1
     sp = 4
@@ -367,7 +368,8 @@ def test_ring_attention_semi_auto_parallel_send_recv(input_layout):
     """
     set_auto_parallel_context(device_num=4, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    context.set_context(save_graphs=True, save_graphs_path="./ring_attention_semi_auto_parallel_send_recv")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./ring_attention_semi_auto_parallel_send_recv")
     dp = 1
     mp = 1
     sp = 4
@@ -411,7 +413,8 @@ def test_flash_sp_semi_auto_parallel(input_layout):
     """
     set_auto_parallel_context(device_num=8, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    context.set_context(save_graphs=True, save_graphs_path="./flash_sp_semi_auto_parallel")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./flash_sp_semi_auto_parallel")
     dp = 1
     mp = 1
     sp = 8
@@ -455,7 +458,8 @@ def test_flash_sp_semi_auto_parallel_bf16(input_layout):
     """
     set_auto_parallel_context(device_num=8, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    context.set_context(save_graphs=True, save_graphs_path="./flash_sp_semi_auto_parallel_bf16")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./flash_sp_semi_auto_parallel_bf16")
     dp = 1
     mp = 1
     sp = 8
@@ -499,7 +503,8 @@ def test_flash_sp_semi_auto_parallel_not_full(input_layout):
     """
     set_auto_parallel_context(device_num=8, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    context.set_context(save_graphs=True, save_graphs_path="./test_flash_sp_semi_auto_parallel_not_full")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./test_flash_sp_semi_auto_parallel_not_full")
     dp = 1
     mp = 1
     sp = 4
@@ -543,7 +548,8 @@ def test_flash_sp_semi_auto_parallel_multi_fa(input_layout):
     """
     set_auto_parallel_context(device_num=8, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    context.set_context(save_graphs=True, save_graphs_path="./flash_sp_semi_auto_parallel_multi_fa")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./flash_sp_semi_auto_parallel_multi_fa")
     dp = 1
     mp = 1
     sp = 8
@@ -588,7 +594,7 @@ def test_ring_attention_user_define_mask_semi_auto_parallel(input_layout):
 
     set_auto_parallel_context(device_num=4, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    context.set_context(save_graphs=False)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
     dp = 1
     mp = 1
     sp = 4
@@ -610,7 +616,9 @@ def test_ring_attention_semi_auto_parallel_cp(input_layout):
     """
     set_auto_parallel_context(device_num=4, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    context.set_context(save_graphs=True, save_graphs_path="./ring_attention_semi_auto_parallel_cp")
+    save_path = os.path.realpath("./ring_attention_semi_auto_parallel_cp")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = save_path
     dp = 1
     mp = 1
     sp = 4
@@ -618,10 +626,10 @@ def test_ring_attention_semi_auto_parallel_cp(input_layout):
     query, key, value, real_shift, attn_mask, _, _ = generate_inputs(B, N, S, D,
                                                                      input_layout)
     net = Net(N, input_layout=input_layout, dp=dp, mp=mp, sp=sp, enable_ring_attention=True, use_cp=True)
-    if os.path.exists("./ring_attention_semi_auto_parallel_cp/rank_0"):
-        shutil.rmtree("./ring_attention_semi_auto_parallel_cp/rank_0")
+    if os.path.exists(os.path.join(save_path, "rank_0")):
+        shutil.rmtree(os.path.join(save_path, "rank_0"))
     compile_net(net, query, key, value, real_shift, attn_mask)
-    file = "./ring_attention_semi_auto_parallel_cp/rank_0/*validate*.ir"
+    file = os.path.join(save_path, "rank_0/*validate*.ir")
     para = "PrimFunc_FlashAttentionScore"
     output = subprocess.check_output(
         ["grep -r '%s' %s | wc -l" % (para, file)],
@@ -654,7 +662,7 @@ def test_ring_attention_semi_auto_parallel_eod_reset_attn_mask(input_layout):
     """
     set_auto_parallel_context(device_num=4, global_rank=0)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    context.set_context(save_graphs=False)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
     dp = 1
     mp = 1
     sp = 4

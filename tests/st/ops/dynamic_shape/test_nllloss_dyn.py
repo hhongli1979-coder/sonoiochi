@@ -12,12 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from tests.mark_utils import arg_mark
-
 """test NLLLoss forward and backward dynamic shape"""
 
-import pytest
+import os
 import numpy as np
+
+from tests.mark_utils import arg_mark
 
 from mindspore import context
 from mindspore import Tensor
@@ -25,7 +25,8 @@ from mindspore import nn
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 
-context.set_context(mode=context.GRAPH_MODE, device_target="CPU", save_graphs=True)
+context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
 
 
 class NLLLoss(nn.Cell):

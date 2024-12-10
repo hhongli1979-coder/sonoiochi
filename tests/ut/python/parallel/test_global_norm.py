@@ -132,8 +132,8 @@ def auto_parallel_compile_net(mode, dev_num, net, strategy1=None, strategy2=None
 class TestGlobalNormInserted:
     def setup_method(self):
         self.output_path = './graphs' + self.__str__()
-        context.set_context(save_graphs=True,
-                            save_graphs_path=self.output_path)
+        os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+        os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(self.output_path)
 
     def teardown_method(self):
         shutil.rmtree(self.output_path)

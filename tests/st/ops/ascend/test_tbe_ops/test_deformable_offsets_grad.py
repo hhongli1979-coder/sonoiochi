@@ -14,8 +14,8 @@
 # ============================================================================
 from tests.mark_utils import arg_mark
 
+import os
 import numpy as np
-import pytest
 
 import mindspore.context as context
 import mindspore.nn as nn
@@ -67,7 +67,8 @@ def test_deformable_conv2d_grad():
     Description: Test case for simplest deformable_conv2d_grad
     Expectation: The results are as expected
     """
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True)
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
     kernel_size = 2
     stride = 1
     pad = 0
