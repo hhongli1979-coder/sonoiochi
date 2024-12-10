@@ -84,12 +84,7 @@ def memory_stats():
     Returns status information queried from the memory pool.
 
     Note:
-        - If `device_target` is not specified, get the device capability of the current backend set by context.
         - For the `CPU` backend, a dictionary with empty data is always returned.
-
-    Args:
-        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
-            Default value: ``None``.
 
     Returns:
         dict, the queried memory information.
@@ -121,12 +116,7 @@ def memory_reserved():
     Returns the total amount of memory currently managed by the memory pool.
 
     Note:
-        - If `device_target` is not specified, get the device capability of the current backend set by context.
         - For the `CPU` backend, 0 is always returned.
-
-    Args:
-        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
-            Default value: ``None``.
 
     Returns:
         int, in Byte.
@@ -154,12 +144,7 @@ def max_memory_reserved():
     Returns the peak value of the total memory managed by the memory pool since the process was started.
 
     Note:
-        - If `device_target` is not specified, get the device capability of the current backend set by context.
         - For the `CPU` backend, 0 is always returned.
-
-    Args:
-        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
-            Default value: ``None``.
 
     Returns:
         int, in Byte.
@@ -198,13 +183,6 @@ def reset_peak_memory_stats():
     """
     Reset the "peak" stats tracked by memory manager.
 
-    Note:
-        If `device_target` is not specified, get the device capability of the current backend set by context.
-
-    Args:
-        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
-            Default value: ``None``.
-
     Examples:
         >>> import mindspore as ms
         >>> import numpy as np
@@ -234,13 +212,6 @@ def reset_peak_memory_stats():
 def memory_summary():
     """
     Returns readable memory pool status information.
-
-    Note:
-        If `device_target` is not specified, get the device capability of the current backend set by context.
-
-    Args:
-        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
-            Default value: ``None``.
 
     Returns:
         str, readable memory pool status information in tabular form.
@@ -293,12 +264,7 @@ def memory_allocated():
     Returns the actual memory size currently occupied by Tensor.
 
     Note:
-        - If `device_target` is not specified, get the device capability of the current backend set by context.
         - For the `CPU` backend, 0 is always returned.
-
-    Args:
-        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
-            Default value: ``None``.
 
     Returns:
         int, in Byte.
@@ -326,12 +292,7 @@ def max_memory_allocated():
     Returns the peak memory size of the memory pool actually occupied by Tensor since the process was started.
 
     Note:
-        - If `device_target` is not specified, get the device capability of the current backend set by context.
         - For the `CPU` backend, 0 is always returned.
-
-    Args:
-        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
-            Default value: ``None``.
 
     Returns:
         int, in Byte.
@@ -358,13 +319,6 @@ def reset_max_memory_reserved():
     """
     Reset the peak memory size managed by the memory pool.
 
-    Note:
-        If `device_target` is not specified, get the device capability of the current backend set by context.
-
-    Args:
-        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
-            Default value: ``None``.
-
     Examples:
         >>> import mindspore as ms
         >>> import numpy as np
@@ -389,13 +343,6 @@ def reset_max_memory_reserved():
 def reset_max_memory_allocated():
     """
     Reset the peak memory size of the memory pool actually occupied by Tensor.
-
-    Note:
-        If `device_target` is not specified, get the device capability of the current backend set by context.
-
-    Args:
-        device_target (str, optional): The device name of backend, should be one of "CPU", "GPU" and "Ascend".
-            Default value: ``None``.
 
     Examples:
         >>> import mindspore as ms
