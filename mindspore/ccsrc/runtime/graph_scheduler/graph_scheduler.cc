@@ -1158,13 +1158,14 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   MS_EXCEPTION_IF_NULL(op_context_setter);
 #endif
 
-  // Store step parameter input.
-  RefreshGraphParameterStore(actor_set, args);
   // Trigger data prepare actor running.
   MS_EXCEPTION_IF_NULL(ActorMgr::GetActorMgrRef());
   auto thread_pool = ActorMgr::GetActorMgrRef()->GetActorThreadPool();
   MS_EXCEPTION_IF_NULL(thread_pool);
   UpdateEnableSubGraphExecForCurActorSet(actor_set);
+  // Store step parameter input.
+  UpdateInputOptimizeForCurActorSet(actor_set);
+  RefreshGraphParameterStore(actor_set, args);
   SpawnMultiPipelineActor(actor_set, thread_pool);
   RefreshContextAndThreadPool(actor_set, thread_pool);
   if (actor_set->is_multi_thread_execution_) {
@@ -1840,7 +1841,7 @@ void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_com
         size_t real_inner_idx = front_node_with_index.second;
         auto cur_device_type = cur_device_tensor->GetDeviceType();
         if (front_node_position_temp_map.count(front_node_with_index) > 0 &&
-            cur_graph_parameter_store->CheckDeviceTensorHeter(real_outer_idx, real_inner_idx, cur_device_type)) {
+            !cur_graph_parameter_store->CheckDeviceTensorHeter(real_outer_idx, real_inner_idx, cur_device_type)) {
           continue;
         }
 
@@ -2570,7 +2571,9 @@ void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, Abs
   auto real_from_kernel_with_output_idx = from_kernel_with_output_idx;
   AbstractActor *real_from_actor = nullptr;
   KernelTransformType kernel_type;
-  if (IsPersistentDeviceTensor(front_output_node)) {
+  if (EnableInputOptimize() && front_output_node->isa<Parameter>()) {
+    kernel_type = KernelTransformType::kGraphParameterStore;
+  } else if (IsPersistentDeviceTensor(front_output_node)) {
     kernel_type = KernelTransformType::kDeviceTensorStore;
   } else {
     // front node ---> actor.
@@ -2784,7 +2787,17 @@ void GraphScheduler::LinkDataArrowForGraphParameterStore(AbstractActor *const, A
                                                          const KernelWithIndex &to_kernel_with_input_idx,
                                                          const KernelGraphPtr &graph) {
   // Obtain the corresponding front node from back node.
-  auto front_node_with_idx = GetFrontNodeByKernelGraph(from_kernel_with_output_idx.first, graph.get());
+  MS_EXCEPTION_IF_NULL(from_kernel_with_output_idx.first);
+  KernelWithIndex front_node_with_idx{nullptr, 0};
+  if (IsInternalParameter(from_kernel_with_output_idx.first, graph)) {
+    front_node_with_idx = graph->GetFrontNodeByInternalParameter(from_kernel_with_output_idx.first);
+  } else {
+    front_node_with_idx = graph->GetElementInTupleBackendFrontIndexMap(from_kernel_with_output_idx.first);
+    if (front_node_with_idx.first == nullptr) {
+      front_node_with_idx = {AnfAlgo::FetchFrontNodeByBackendNode(from_kernel_with_output_idx.first, *graph), 0};
+    }
+  }
+
   // from actor is null, set data prepare actor as from actor.
   auto data_prepare_actor_name = ParameterStore::GetInstance().GetChosenGraphName() + kDataPrepareActorNameSuffix;
   auto data_prepare_actor = FetchActor(data_prepare_actor_name);
