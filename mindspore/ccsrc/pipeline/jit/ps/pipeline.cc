@@ -55,6 +55,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/python_utils.h"
+#include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/shape_utils.h"
@@ -1022,6 +1023,15 @@ void GraphExecutorPy::ClearRes() {
   executor_ = nullptr;
 }
 
+void GraphExecutorPy::ClearInfo() {
+  MS_LOG(INFO) << "Clean graph resource!";
+  for (auto &item : info_) {
+    if (item.second && item.second->resource) {
+      item.second->resource->CleanBackend();
+    }
+  }
+}
+
 std::string GraphExecutorPy::get_queue_name(const std::string &dataset_phase) {
   return CompileCacheManager::GetCachedDataQueueName(dataset_phase);
 }
@@ -1509,7 +1519,7 @@ void CacheFuncGraph(const ResourcePtr &resource) {
     return;
   }
   {
-    MsProfileStatGuard stat_guard("SaveCacheFuncGraph");
+    MsProfileStatGuard stat_guard("SaveCacheFuncGraph", "compile_cache", true);
     resource->CacheFuncGraph();
   }
 }
@@ -1653,6 +1663,8 @@ void Pipeline::Run() {
   ProfileExecute(MsProfile::GetProfile(), [this, &user_graph, &last_compile_action, &already_print_profile]() {
     size_t i = 0;
     for (auto &action : actions_) {
+      std::string action_name = action.first;
+      MsProfileStatGuard stat_guard(std::move(action_name), "compile_action", true);
 #ifdef ENABLE_TIMELINE
       DumpTime &dump_time = DumpTime::GetInstance();
       dump_time.Record(action.first, GetTime(), true);
@@ -1690,7 +1702,7 @@ void Pipeline::Run() {
       } else if (action.first == last_compile_action) {
         CheckInterpretNodeLineInfos();
         CacheFuncGraph(resource_);
-#ifdef WITH_BACKEND
+#ifndef ENABLE_TEST
         MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
         if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
           const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
@@ -1903,7 +1915,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
       return *ret_val;
     }
   }
-#ifndef WITH_BACKEND
+#ifdef ENABLE_TEST
   if (ms_context->backend_policy() == "ge") {
     // Virtual output constructed for test cases.
     if (!args.empty()) {
@@ -2073,7 +2085,7 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   std::string name = ms_context->backend_policy();
-#ifdef WITH_BACKEND
+#ifndef ENABLE_TEST
   if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
@@ -2086,7 +2098,7 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
 #endif
 
   if (name == kMsConvert || name == kMsVm || name == "ge") {
-#ifdef WITH_BACKEND
+#ifndef ENABLE_TEST
     if (iter_num == -1) {
       iter_num = INT32_MAX;
     }
@@ -2210,7 +2222,7 @@ void InitHccl() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
-#ifdef WITH_BACKEND
+#ifndef ENABLE_TEST
   auto backend = ms_context->backend_policy();
   if (backend == "ge") {
     if (!mindspore::distributed::Initialize()) {
@@ -2232,7 +2244,7 @@ void InitHccl() {
 void FinalizeHccl() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-#ifdef WITH_BACKEND
+#ifndef ENABLE_TEST
   auto backend = ms_context->backend_policy();
   if (backend == "ge") {
     FinalizeBackend();
@@ -2517,7 +2529,7 @@ void InitPipeline() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   CompileConfigManager::GetInstance().CollectCompileConfig();
-#ifdef WITH_BACKEND
+#ifndef ENABLE_TEST
   auto backend = ms_context->backend_policy();
   auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (backend == "ge") {
@@ -2604,6 +2616,9 @@ void ClearResPart1() {
   abstract::ClearPrimEvaluatorMap();
   pipeline::GetMethodMap().clear();
   pipeline::GetAttrMap().clear();
+#ifndef ENABLE_TEST
+  pipeline::GraphExecutorPy::GetInstance()->ClearInfo();
+#endif
   pipeline::GraphExecutorPy::ClearRes();
   pipeline::ReclaimOptimizer();
 }
@@ -2613,7 +2628,7 @@ void ClearResPart2() {
   pynative::PyNativeExecutor::GetInstance()->ClearRes();
   MS_LOG(INFO) << "End clear PyNativeExecutor.";
 
-#ifdef WITH_BACKEND
+#ifndef ENABLE_TEST
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->backend_policy() == "ge") {
@@ -2713,6 +2728,7 @@ void ClearSingleton() {
   device::DataQueueMgr::GetInstance().Clear();
   session::SessionFactory::Get().Clear();
   device::KernelRuntimeManager::Instance().Clear();
+  ExecuteOrderTracker::GetInstance().Clear();
   OpPrimPyRegister::GetInstance().Clear();
   DumpJsonParser::Finalize();
   AclDumpJsonWriter::Finalize();

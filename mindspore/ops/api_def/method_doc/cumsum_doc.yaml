@@ -1,6 +1,6 @@
 cumsum:
   description: |
-    cumsum(dim, dtype=None) -> Tensor
+    cumsum(dim, *, dtype=None) -> Tensor
 
     Computes the cumulative sum of self Tensor along `dim`.
 
@@ -10,6 +10,8 @@ cumsum:
 
     Args:
         dim (int): Dim along which the cumulative sum is computed.
+
+    Keyword Args:
         dtype (:class:`mindspore.dtype`, optional): The desired dtype of returned Tensor. If specified,
             the self Tensor will be cast to `dtype` before the computation. This is useful for preventing overflows.
             If not specified, stay the same as original Tensor. Default: ``None`` .
@@ -31,16 +33,16 @@ cumsum:
         >>> y = x.cumsum(dim=0)
         >>> print(y)
         [[ 3.  4.  6. 10.]
-        [ 4. 10. 13. 19.]
-        [ 8. 13. 21. 26.]
-        [ 9. 16. 28. 35.]]
+         [ 4. 10. 13. 19.]
+         [ 8. 13. 21. 26.]
+         [ 9. 16. 28. 35.]]
         >>> # case 2: along the dim 1
         >>> y = x.cumsum(dim=1)
         >>> print(y)
         [[ 3.  7. 13. 23.]
-        [ 1.  7. 14. 23.]
-        [ 4.  7. 15. 22.]
-        [ 1.  4. 11. 20.]]
+         [ 1.  7. 14. 23.]
+         [ 4.  7. 15. 22.]
+         [ 1.  4. 11. 20.]]
 
     .. method:: Tensor.cumsum(axis=None, dtype=None) -> Tensor
         :noindex:
@@ -79,13 +81,13 @@ cumsum:
         >>> y = x.cumsum(axis=0)
         >>> print(y)
         [[ 3.  4.  6. 10.]
-            [ 4. 10. 13. 19.]
-            [ 8. 13. 21. 26.]
-            [ 9. 16. 28. 35.]]
+         [ 4. 10. 13. 19.]
+         [ 8. 13. 21. 26.]
+         [ 9. 16. 28. 35.]]
         >>> # case 2: along the axis 1
         >>> y = x.cumsum(axis=1)
         >>> print(y)
         [[ 3.  7. 13. 23.]
-            [ 1.  7. 14. 23.]
-            [ 4.  7. 15. 22.]
-            [ 1.  4. 11. 20.]]
+         [ 1.  7. 14. 23.]
+         [ 4.  7. 15. 22.]
+         [ 1.  4. 11. 20.]]

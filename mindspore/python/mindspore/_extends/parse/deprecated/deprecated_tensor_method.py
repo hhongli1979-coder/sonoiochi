@@ -26,15 +26,15 @@ deprecated_tensor_method_map = {
     # 4 __abs__
 
     # 5 add
-
+    "add": "deprecated_tensor_add",
     # 6 all
-
+    "all": "tensor_all",
     # 7 allclose
 
     # 8 any
-
+    "any": "tensor_any",
     # 9 arctan2
-
+    "arctan2": "tensor_arctan2",
     # 10 argmax
     "argmax": "deprecated_tensor_argmax",
     # 11 argmin
@@ -42,7 +42,7 @@ deprecated_tensor_method_map = {
     # 12 argsort
 
     # 13 atan2
-
+    "atan2": "tensor_atan2",
     # 14 bfloat16
 
     # 15 bmm
@@ -108,7 +108,7 @@ deprecated_tensor_method_map = {
     # 45 int
 
     # 46 inverse
-
+    "inverse": "deprecated_tensor_inverse",
     # 47 is_contiguous
 
     # 48 isclose
@@ -151,7 +151,7 @@ deprecated_tensor_method_map = {
     # 66 maximum
 
     # 67 mean
-
+    "mean": "deprecated_tensor_mean",
     # 68 min
     "min": "deprecated_tensor_min",
     # 69 minimum
@@ -192,7 +192,7 @@ deprecated_tensor_method_map = {
     # 86 repeat
 
     # 87 repeat_interleave
-    "repeat_interleave": "tensor_repeat_interleave",
+    "repeat_interleave": "deprecated_tensor_repeat_interleave",
     # 88 reshape
 
     # 89 round
@@ -202,9 +202,9 @@ deprecated_tensor_method_map = {
     # 91 scatter
 
     # 92 scatter_add
-
+    "scatter_add": "deprecated_tensor_scatter_add",
     # 93 select
-
+    "select": "deprecated_tensor_select",
     # 94 sigmoid
 
     # 95 sin
@@ -224,9 +224,9 @@ deprecated_tensor_method_map = {
     # 102 std
 
     # 103 sub
-
+    "sub": "deprecated_tensor_sub",
     # 104 sum
-
+    "sum": "deprecated_tensor_sum",
     # 105 swapaxes
 
     # 106 t
@@ -238,7 +238,7 @@ deprecated_tensor_method_map = {
     # 109 tolist
 
     # 110 topk
-
+    "topk": "deprecated_tensor_topk",
     # 111 transpose
 
     # 112 tril

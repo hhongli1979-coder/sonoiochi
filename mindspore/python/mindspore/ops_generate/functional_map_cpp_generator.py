@@ -47,12 +47,13 @@ class FunctionalMapCppGenerator(BaseGenerator):
                                 "dtype_to_type_id": ["int", "type"],
                                 "to_kernel_size": ["tuple[int]", "list[int]", "int"],
                                 "to_strides": ["tuple[int]", "list[int]", "int"],
-                                "str_to_enum": ["int", "str"],
+                                "str_to_enum": ["str"],
                                 "to_pair": ["tuple[int]", "list[int]", "int", "float"],
                                 "to_dilations": ["tuple[int]", "list[int]", "int"],
                                 "to_output_padding": ["tuple[int]", "list[int]", "int"],
                                 "to_rates": ["tuple[int]", "list[int]", "int"]}
-        self.prompt_type_map = {"int": "int",
+        self.prompt_type_map = {"any": "any",
+                                "int": "int",
                                 "float": "float",
                                 "str": "str",
                                 "bool": "bool",
@@ -176,7 +177,10 @@ class FunctionalMapCppGenerator(BaseGenerator):
             arg_valid_types = self._parse_arg_type_list(func_api_name, arg_name, arg_valid_types)
             single_arg = f'{arg_name}=<' + ','.join(arg_valid_types) + '>'
             if first_arg:
-                args_str += single_arg
+                if tensor_proto.kw_only_args and not kw_args_init_flag and arg_name == tensor_proto.kw_only_args[0]:
+                    args_str += "*, " + single_arg
+                else:
+                    args_str += single_arg
                 first_arg = False
             else:
                 if tensor_proto.kw_only_args and not kw_args_init_flag and arg_name == tensor_proto.kw_only_args[0]:
@@ -275,9 +279,10 @@ class FunctionalMapCppGenerator(BaseGenerator):
                                                             sort_func_method_list_str=sort_func_method_list))
 
             if func_api_name in alias_func_mapping:
-                deprecated_method_decl_list.append(
-                    self.functional_method_map_template.replace(op_name=alias_func_mapping[func_api_name],
-                                                                sort_func_method_list_str=sort_func_method_list))
+                for alias in alias_func_mapping[func_api_name]:
+                    deprecated_method_decl_list.append(
+                        self.functional_method_map_template.replace(op_name=alias,
+                                                                    sort_func_method_list_str=sort_func_method_list))
 
         return deprecated_method_decl_list
 
@@ -304,9 +309,10 @@ class FunctionalMapCppGenerator(BaseGenerator):
                 self.functional_method_map_template.replace(op_name=func_api_name,
                                                             sort_func_method_list_str=mint_func_list))
             if func_api_name in alias_func_mapping:
-                mint_func_decl_list.append(
-                    self.functional_method_map_template.replace(op_name=alias_func_mapping[func_api_name],
-                                                                sort_func_method_list_str=mint_func_list))
+                for alias in alias_func_mapping[func_api_name]:
+                    mint_func_decl_list.append(
+                        self.functional_method_map_template.replace(op_name=alias,
+                                                                    sort_func_method_list_str=mint_func_list))
         return mint_func_decl_list
 
     def _get_and_append_single_op_kw_only_args_list(self, func_api_name, func_protos, single_op_kw_only_args_list):
@@ -365,7 +371,8 @@ class FunctionalMapCppGenerator(BaseGenerator):
                                                              mint_kw_only_args_list)
 
             if mint_kw_only_args_list and func_api_name in alias_func_mapping:
-                self._get_and_append_single_op_kw_only_args_list(alias_func_mapping[func_api_name],
-                                                                 func_protos,
-                                                                 mint_kw_only_args_list)
+                for alias_func_name in alias_func_mapping[func_api_name]:
+                    self._get_and_append_single_op_kw_only_args_list(alias_func_name,
+                                                                     func_protos,
+                                                                     mint_kw_only_args_list)
         return mint_kw_only_args_list

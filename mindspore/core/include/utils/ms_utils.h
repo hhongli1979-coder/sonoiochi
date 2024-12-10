@@ -83,6 +83,7 @@ const char kRuntimeSwitchInline[] = "switch_inline";
 const char kRuntimeControlFlowOptimize[] = "control_flow_optimize";
 const char kRuntimeMultiStream[] = "multi_stream";
 const char kRuntimePipeline[] = "pipeline";
+const char kRuntimeGraphPipeline[] = "graph_pipeline";
 const char kRuntimeKbkSubGraphMode[] = "kbk_sub_graph_mode";
 const char kRuntimeView[] = "view";
 const char kRuntimeInsertTensorMove[] = "insert_tensormove";
@@ -91,6 +92,8 @@ const char kRuntimeParalletAssignAddOpt[] = "parallel_assignadd_opt";
 const char kRuntimeGeKernel[] = "ge_kernel";
 const char kAclnnViewOp[] = "MS_DEV_VIEW_OP";
 const char kRuntimeCache[] = "backend_compile_cache";
+const char kRuntimeCopyAsync[] = "copy_async";
+const char kRuntimeClusterThreadNum[] = "cluster_thread_num";
 // Runtime debug config.
 const char kRuntimeSynchronize[] = "synchronize";
 const char kRuntimeMemoryTrack[] = "memory_track";
@@ -241,12 +244,22 @@ inline bool IsNeedMemoryStatistic() {
   return !need_statistic.empty() && need_statistic != "0";
 }
 
-inline bool IsNeedProfileMemory() {
-  static const char kLaunchSkippedEnv[] = "MS_KERNEL_LAUNCH_SKIP";
-  static const char kSimulationLevel[] = "MS_SIMULATION_LEVEL";
-  static const auto launch_skipped = GetEnv(kLaunchSkippedEnv);
+inline bool SimulateCompile() {
+  static const auto kSimulationLevel = "MS_SIMULATION_LEVEL";
+  static const auto kSimulationLevelCompileGraph = "0";
+  static const auto kSimulationLevelCompileKernel = "1";
+  static const auto kSimulationLevelCompileWithDeivce = "2";
   static const auto simulation_level = common::GetEnv(kSimulationLevel);
-  static const bool skip_launch = (launch_skipped == "all" || launch_skipped == "ALL" || !simulation_level.empty());
+  static const auto simu_compile =
+    (simulation_level == kSimulationLevelCompileGraph || simulation_level == kSimulationLevelCompileKernel ||
+     simulation_level == kSimulationLevelCompileWithDeivce);
+  return simu_compile;
+}
+
+inline bool IsDryRun() {
+  static const char kLaunchSkippedEnv[] = "MS_KERNEL_LAUNCH_SKIP";
+  static const auto launch_skipped = GetEnv(kLaunchSkippedEnv);
+  static const bool skip_launch = (launch_skipped == "all" || launch_skipped == "ALL" || SimulateCompile());
   return skip_launch;
 }
 }  // namespace common

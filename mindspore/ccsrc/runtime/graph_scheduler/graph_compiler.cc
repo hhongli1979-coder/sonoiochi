@@ -182,20 +182,21 @@ void OptimizeNopNode(KernelGraph *graph) {
   const auto &ref_map = graph->GetRefMap();
   std::set<std::pair<AnfNodePtr, size_t>> ref_out_value;
   for (const auto &iter : ref_map) {
+    ref_out_value.insert(iter.first);
     ref_out_value.insert(iter.second);
   }
   MS_EXCEPTION_IF_NULL(output_node);
   const auto &graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(output_node);
+  auto is_graph_output = [&graph_outputs](const AnfNodePtr &node) {
+    return std::any_of(graph_outputs.begin(), graph_outputs.end(), [&node](const KernelWithIndex &output) {
+      const auto &real_output = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
+      return real_output == KernelWithIndex(node, 0);
+    });
+  };
   // Collect all the nopnodes that can be eliminated.
   for (const auto &cnode : graph->execution_order()) {
     MS_EXCEPTION_IF_NULL(cnode);
-    if ((!common::AnfAlgo::IsNopNode(cnode)) || ref_map.count({cnode, 0}) != 0 ||
-        ref_out_value.count({cnode, 0}) != 0 ||
-        std::find_if(graph_outputs.begin(), graph_outputs.end(),
-                     [&cnode](const KernelWithIndex &output) {
-                       const auto &real_output = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
-                       return real_output == KernelWithIndex(cnode, 0);
-                     }) != graph_outputs.end() ||
+    if ((!common::AnfAlgo::IsNopNode(cnode)) || ref_out_value.count({cnode, 0}) != 0 || is_graph_output(cnode) ||
         IsSwitchInlineNopNode(cnode)) {
       continue;
     }
@@ -214,7 +215,8 @@ void OptimizeNopNode(KernelGraph *graph) {
     MS_EXCEPTION_IF_NULL(origin_pair.first);
     // The device address of parameter as input may be not the running used in the heterogeneous or control flow
     // scenarios, and not set the ref node.
-    if (origin_pair.first->isa<Parameter>() || origin_pair.first->isa<ValueNode>()) {
+    if (origin_pair.first->isa<Parameter>() || origin_pair.first->isa<ValueNode>() ||
+        ref_out_value.find(origin_pair) != ref_out_value.end()) {
       continue;
     }
     // The ref node cannot be set for node pairs from different device target(appears in the kernel backoff scene).
@@ -520,6 +522,7 @@ KernelGraphPtr GraphCompiler::ConvertGraphToGeNode(KernelGraphPtr kernel_graph, 
 
   auto new_graph_inputs = new_kernel_graph->MutableInputs();
   MS_EXCEPTION_IF_NULL(new_graph_inputs);
+  std::vector<AnfNodePtr> new_parameters;
   // the weight index that will update through rungraph
   std::vector<uint32_t> need_update_inputs_index;
   size_t index = 0;
@@ -555,6 +558,7 @@ KernelGraphPtr GraphCompiler::ConvertGraphToGeNode(KernelGraphPtr kernel_graph, 
       MS_LOG(EXCEPTION) << "node not in map, node: " << input->DebugString() << ", ptr:" << input;
     }
     call_inline_inputs.emplace_back(new_node);
+    new_parameters.push_back(new_node);
     new_graph_inputs->push_back(new_node);
     MS_LOG(DEBUG) << "Create new node: " << new_node->DebugString() << " for old node: " << input->DebugString();
     // for need_update_inputs_index, for parameter copy in heterogeneous
@@ -607,6 +611,7 @@ KernelGraphPtr GraphCompiler::ConvertGraphToGeNode(KernelGraphPtr kernel_graph, 
                                call_inline);
 
   kernel_graph->set_flag(kFlagGeKernel, true);
+  new_kernel_graph->set_parameters(new_parameters);
   new_kernel_graph->SetInputNodes();
   new_kernel_graph->set_output(call_inline);
   new_kernel_graph->SetExecOrderByDefault();
@@ -717,7 +722,7 @@ GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
   session_->SetInputNodeUsage(kernel_graph, manager);
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (context_ptr->backend_policy() == "ge" && device_context->GetDeviceType() == device::DeviceType::kAscend &&
-      !IsEnableRefMode()) {
+      kernel_graph->is_graph_run_mode() && !IsEnableRefMode()) {
     MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
     device_context->GetKernelExecutor(false)->OptimizeGraph(kernel_graph);
     if (!device_context->graph_executor_->CompileGraph(kernel_graph, {})) {
@@ -1051,14 +1056,12 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     AnfAlgo::AddOutInRefToGraph(graph);
 
     // Optimize the nop node.
-    if (!run_in_pynative) {
-      OptimizeNopNode(graph.get());
+    OptimizeNopNode(graph.get());
 #ifdef ENABLE_DUMP_IR
-      if (context->CanDump(kIntroductory)) {
-        DumpIR("hwopt_comm_after_eliminate_nopnode_" + graph->ToString() + ".ir", graph, true);
-      }
-#endif
+    if (context->CanDump(kIntroductory)) {
+      DumpIR("hwopt_comm_after_eliminate_nopnode_" + graph->ToString() + ".ir", graph, true);
     }
+#endif
 
     session_->RecurseSetSummaryNodesForAllGraphs(graph.get());
     // Update needed dump kernels for mindRT.

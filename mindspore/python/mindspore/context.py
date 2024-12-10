@@ -846,6 +846,8 @@ class _Context:
                                 (ms_ctx_param.enable_allreduce_slice_to_reducescatter, bool),
                             "enable_interleave_split_concat_branch":
                                 (ms_ctx_param.enable_interleave_split_concat_branch, bool),
+                            "enable_interleave_parallel_branch":
+                                (ms_ctx_param.enable_interleave_parallel_branch, bool),
                             "enable_offloading_packed_experts": (ms_ctx_param.enable_offloading_packed_experts, bool),
                             "compute_communicate_fusion_level":
                                 (ms_ctx_param.compute_communicate_fusion_level, int),
@@ -1015,7 +1017,7 @@ def set_auto_parallel_context(**kwargs):
 
                         - pipeline_interleave(bool): Indicates whether to enable the interleaved execution mode.
                         - pipeline_scheduler(str): Indicates the scheduling mode for pipeline parallelism. Only support
-                          ``gpipe/1f1b``.
+                          ``gpipe/1f1b/seqpipe``.
         parallel_optimizer_config (dict): A dict contains the keys and values for setting the parallel optimizer
                         configure. The configure provides more detailed behavior control about parallel training
                         when parallel optimizer is enabled. The configure will be effective when we use
@@ -1652,6 +1654,10 @@ def set_context(**kwargs):
                 used in MoE parallel scenario. After splitting the input data, each slice of data is processed by the
                 MoE module, and then the branch results are concatenated. When the optimization is enable,
                 communication and computation will be executed in parallel between branches. Default: ``False``.
+              - enable_interleave_parallel_branch (bool): Enable communication computation parallel optimization
+                for parallel branches with ``parallel_branch`` attribute in branches merge node. It is typical
+                used in MoE parallel scenario with routed and shared expert. When the optimization is enable,
+                communication and computation will be executed in parallel between branches. Default: ``False``.
             - host_scheduling_max_threshold(int): The max threshold to control whether the dynamic shape process is
               used when run the static graph, the default value is 0. When the number of operations in the static graph
               is less than the max threshold, this graph will be executed in dynamic shape process. In large model
@@ -1750,7 +1756,7 @@ def set_context(**kwargs):
             When both exist simultaneously, the global jit config will not overwrite the local network's jit config.
 
             - jit_level (str): Used to control the compilation optimization level. Default: ``""`` , The framework
-              automatically selects the execution method based on product, Altas training product is O2, and all other
+              automatically selects the execution method based on product, Atlas training product is O2, and all other
               products are O0. In addition, The option of the dynamic shape must be O0 or O1, O2 is not supported.
               The value range is as follows:
 

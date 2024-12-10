@@ -2,6 +2,7 @@ approvers:
 - gemini524
 - Hanshize
 - tjulyj33
+- liangchenghui
 
 options:
     no_parent_owners: true

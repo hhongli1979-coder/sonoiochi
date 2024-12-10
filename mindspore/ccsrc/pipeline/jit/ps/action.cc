@@ -77,6 +77,7 @@
 #endif
 #include "common/debug/profiler/profiling_framework_data.h"
 #include "include/common/profiler.h"
+#include "availability/silent_check/silent_check.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -1167,6 +1168,8 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
   MS_EXCEPTION_IF_NULL(resource);
   size_t counter = 0;
   for (auto &pass : passes) {
+    std::string pass_name = pass.first;
+    MsProfileStatGuard stat_guard(std::move(pass_name), "compile_irpass", true);
     ProcessStatus::GetInstance().RecordStart(pass.first);
     uint64_t start_time = profiler::GetClockSyscnt();
     auto profile_context = MsProfile::GetProfile()->Step(pass.first);
@@ -2014,11 +2017,13 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
     // Eliminate the virtual mirror node
     (void)actions.emplace_back(std::make_pair(kEliminateSpecialOpNode, EliminateSpecialOpNode));
 
-#if defined(__linux__) && defined(WITH_BACKEND)
+#if defined(__linux__) && !defined(ENABLE_TEST)
     if (!pipeline::IsPhaseExport(phase)) {
       (void)actions.emplace_back(std::make_pair(kDistributedSplit, DistributedSplitAction));
     }
-    if (IsNpuAsdEnable()) {
+    auto checker = silentcheck::SilentCheckerBase::GetInstance();
+    if (checker != nullptr && checker->IsNpuAsdEnable() &&
+        MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
       (void)actions.emplace_back(std::make_pair(kSilentCheckV2, SilentCheckAction));
     }
     if (ps::PSContext::instance()->is_worker()) {
@@ -2050,7 +2055,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-#ifndef WITH_BACKEND
+#ifdef ENABLE_TEST
   if (ms_context->backend_policy() != "ge") {
 #endif
     // Phase with "export" prefix need to skip backend compilation.
@@ -2062,7 +2067,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
 
     // Execute the graph
     (void)actions.emplace_back(std::make_pair(kExecute, ExecuteAction));
-#ifndef WITH_BACKEND
+#ifdef ENABLE_TEST
   }
 #endif
   return actions;

@@ -1,3 +1,5 @@
 divide:
   description: |
-    For details, please refer to :func:'mindspore.Tensor.div'
+    divide(other, *, rounding_mode=None) -> Tensor
+
+    Alias for :func:`mindspore.Tensor.div`.

@@ -21,7 +21,7 @@ if(ENABLE_GPU)
     set(CPACK_MS_BACKEND "ms")
 elseif(ENABLE_D)
     set(CPACK_MS_BACKEND "ms")
-elseif(ENABLE_CPU)
+elseif(ENABLE_CPU AND NOT ENABLE_TESTCASES)
     set(CPACK_MS_BACKEND "ms")
 else()
     set(CPACK_MS_BACKEND "debug")
@@ -437,9 +437,9 @@ if(ENABLE_D)
     install(
         DIRECTORY
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/custom_compiler
+        ${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/ascend/ascendc/custom_ascendc_910
+        ${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/ascend/ascendc/custom_ascendc_910b
         DESTINATION ${INSTALL_ASCEND_DIR}
         COMPONENT mindspore
     )
 endif()
-
-

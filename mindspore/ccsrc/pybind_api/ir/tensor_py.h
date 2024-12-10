@@ -133,6 +133,10 @@ class TensorPy {
   static TensorPtr ConvertBytesToTensor(const py::bytes &bytes_obj, const py::tuple &dims,
                                         const TypePtr &type_ptr = nullptr);
 
+  static py::object Item(const Tensor &tensor);
+  static py::object ItemWithIndex(const Tensor &tensor, const int index);
+  static py::object ItemWithTupleIndex(const Tensor &tensor, const py::tuple &index);
+
   static py::array SyncAsNumpy(const Tensor &tensor);
 
   static py::array AsNumpy(const Tensor &tensor);
@@ -167,7 +171,7 @@ class TensorPy {
     ~TensorPyUserData() {
       // cppcheck-suppress unreadVariable
       py::gil_scoped_acquire acquire_gil;
-      obj = py::none();
+      obj = py::object();
     }
   };
 
