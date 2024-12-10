@@ -50,6 +50,7 @@
 #include "pybind_api/ir/base_ref_py.h"
 #include "include/common/utils/stub_tensor.h"
 #endif
+#include "pybind_api/ir/tensor_py.h"
 
 namespace mindspore::session {
 using abstract::AbstractTensor;
@@ -2299,7 +2300,7 @@ void AnfRuntimeAlgorithm::FlattenInputArg(const BaseRef &arg, const AnfNodePtr &
 #ifndef BUILD_LITE
   if (utils::isa<PyObjectRef>(arg)) {
     auto value = utils::cast<PyObjectRef>(arg).object_;
-    flatten_tensors->push_back(py::cast<tensor::TensorPtr>(value));
+    flatten_tensors->push_back(tensor::ConvertPyObject2Tensor(value));
     return;
   }
 #endif
