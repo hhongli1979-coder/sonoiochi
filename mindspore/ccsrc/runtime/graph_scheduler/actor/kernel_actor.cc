@@ -1050,10 +1050,83 @@ void KernelActor::DispatchDebugActor(OpContext<DeviceTensor> *const context) {
   }
 }
 
+namespace {
+std::string GetValueByDeviceAddress(device::DeviceAddress *const device_address, size_t element_num) {
+  if (device_address == nullptr || device_address->GetPtr() == nullptr) {
+    return "";
+  }
+  size_t size = device_address->GetSize();
+  std::string value;
+  char *buf = new char[size];
+  if (device_address->GetDeviceType() == device::DeviceType::kCPU) {
+    delete[] buf;
+    buf = reinterpret_cast<char *>(device_address->GetMutablePtr());
+  }
+  device_address->SyncDeviceToHost(size, buf);
+  auto is_vaild_index = [element_num](size_t index, size_t total) { return index < total && index < element_num; };
+  std::string result;
+  if (device_address->type_id() == TypeId::kNumberTypeInt32) {
+    for (size_t i = 0; is_vaild_index(i, size / 4); ++i) {
+      value += std::to_string((reinterpret_cast<int *>(buf))[i]);
+      value += ", ";
+    }
+    result = " type int, value:" + value;
+  } else if (device_address->type_id() == TypeId::kNumberTypeInt64) {
+    for (size_t i = 0; is_vaild_index(i, size / 8); ++i) {
+      value += std::to_string((reinterpret_cast<int64_t *>(buf))[i]);
+      value += ", ";
+    }
+    result = " type int64, value:" + value;
+  } else if (device_address->type_id() == TypeId::kNumberTypeFloat32) {
+    for (size_t i = 0; is_vaild_index(i, size / 4); ++i) {
+      value += std::to_string(reinterpret_cast<float *>((reinterpret_cast<void *>(buf)))[i]);
+      value += ", ";
+    }
+    result = " type float32, value:" + value;
+  } else if (device_address->type_id() == TypeId::kNumberTypeFloat64) {
+    for (size_t i = 0; is_vaild_index(i, size / 8); ++i) {
+      value += std::to_string((reinterpret_cast<double *>(reinterpret_cast<void *>(buf)))[i]);
+      value += ", ";
+    }
+    result = " type floa64, value:" + value;
+  } else if (device_address->type_id() == TypeId::kNumberTypeBool) {
+    for (size_t i = 0; is_vaild_index(i, size); ++i) {
+      value += std::to_string((reinterpret_cast<bool *>(buf))[i]);
+      value += ", ";
+    }
+    result = " type bool, value:" + value;
+  } else if (device_address->type_id() == TypeId::kNumberTypeFloat16) {
+    for (size_t i = 0; is_vaild_index(i, size / 2); ++i) {
+      float fp32 = 0;
+      device::HalfToFloat(&fp32, buf + i * 2, 1);
+      value += std::to_string(fp32);
+      value += ", ";
+    }
+    result = " type float16, value:" + value;
+  }
+  if (device_address->GetDeviceType() != device::DeviceType::kCPU) {
+    delete[] buf;
+  }
+  return result;
+}
+}  // namespace
+
 bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context) {
   MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
+  for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
+    if (input_device_tensors_[i] != nullptr) {
+      MS_LOG(WARNING) << "Actor:" << GetAID() << " input " << i << ":"
+                      << GetValueByDeviceAddress(input_device_tensors_[i], 100);
+    }
+  }
   auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
     kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
+  for (size_t i = 0; i < output_device_tensors_.size(); ++i) {
+    if (output_device_tensors_[i] != nullptr) {
+      MS_LOG(WARNING) << "Actor:" << GetAID() << " output " << i << ":"
+                      << GetValueByDeviceAddress(output_device_tensors_[i], 100);
+    }
+  }
   MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
 
   DispatchDebugActor(context);
