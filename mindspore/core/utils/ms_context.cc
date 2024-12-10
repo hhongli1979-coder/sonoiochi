@@ -138,7 +138,7 @@ void MsContext::RefreshMemoryOffload() {
     return;
   }
   if (target == kAscendDevice && get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode && !IsKByKExecutorMode()) {
-    MS_LOG(WARNING) << "Run graph mode with kernel by kernel because memory offload is ON.";
+    MS_LOG(INFO) << "Run graph mode with kernel by kernel because memory offload is ON.";
     set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
     return;
   }
