@@ -20,6 +20,8 @@
 #include <utility>
 #include <unordered_map>
 #include <algorithm>
+
+#include "include/common/utils/tensor_py.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/jit/ps/pipeline.h"
@@ -46,6 +48,7 @@ struct PyDataToValueRegister {
   }
 } callback_register;
 }  // namespace
+
 using Tensor = mindspore::tensor::Tensor;
 using TensorPtr = mindspore::tensor::TensorPtr;
 using BaseTensor = mindspore::tensor::BaseTensor;
@@ -487,9 +490,11 @@ ValuePtr ConvertSlice(const py::object &obj) {
       auto value = py::cast<int64_t>(py_attr);
       return MakeValue(value);
     }
-    if (py::isinstance<Tensor>(py_attr)) {
-      return py::cast<TensorPtr>(py_attr);
+
+    if (tensor::IsTensorPythonOrTensor(py_attr)) {
+      return tensor::ConvertToTensor(py_attr);
     }
+
     if (IsStubTensor(py_attr)) {
       return ConvertStubTensor(py_attr);
     }
@@ -900,6 +905,7 @@ static const std::vector<DataConvertFuncPtr> &GetDataConvertFuncs() {
     // AdapterTensor needs to be processed before Tensor because it inherits from Tensor.
     std::make_shared<ByFuncDataConvertFunc>(IsStubTensor, ConvertStubTensor),
     std::make_shared<ByFuncDataConvertFunc>(IsNamedTuple, ConvertNamedTuple),
+    std::make_shared<ByFuncDataConvertFunc>(tensor::IsTensorPython, ConvertTensorAndSyncCompiling),
     std::make_shared<ByTypeDataConvertFunc<Tensor>>(ConvertTensorAndSyncCompiling),
     std::make_shared<ByAttrDataConvertFunc>(ConvertMsClass, PYTHON_MS_CLASS),
     std::make_shared<ByTypeDataConvertFunc<BaseTensor>>(ObjCast<BaseTensorPtr>),
@@ -1363,11 +1369,11 @@ ValuePtr ConvertTensor(const py::object &obj) {
     return PyStubNodeCast(obj);
   }
 
-  if (!py::isinstance<mindspore::tensor::Tensor>(obj)) {
-    return nullptr;
+  if (tensor::IsTensorPythonOrTensor(obj)) {
+    return tensor::ConvertToTensor(obj);
   }
 
-  return ObjCast<TensorPtr>(obj);
+  return nullptr;
 }
 
 TensorPtr ConvertTensorValue(const py::object &obj) {
@@ -1377,7 +1383,7 @@ TensorPtr ConvertTensorValue(const py::object &obj) {
     auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
     auto stub = py_stub.cast<stub::StubNodePtr>();
     if (stub == nullptr) {
-      return py::getattr(obj, stub::PY_ATTR_TENSOR).cast<tensor::TensorPtr>();
+      return tensor::ConvertToTensor(py::getattr(obj, stub::PY_ATTR_TENSOR));
     }
     auto value = stub->WaitValue();
     auto tensor = value->cast<TensorPtr>();
@@ -1390,10 +1396,12 @@ TensorPtr ConvertTensorValue(const py::object &obj) {
     }
     return tensor;
   }
-  if (!py::isinstance<mindspore::tensor::Tensor>(obj)) {
-    return nullptr;
+
+  if (tensor::IsTensorPythonOrTensor(obj)) {
+    return tensor::ConvertToTensor(obj);
   }
-  return obj.cast<TensorPtr>();
+
+  return nullptr;
 }
 
 static inline void *GetTensorDataPtr(const tensor::TensorPtr &tensor) {
