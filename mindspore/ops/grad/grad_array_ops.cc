@@ -1879,7 +1879,8 @@ REG_BPROP_BUILDER("InplaceMaskedFillTensor").SetUnusedInputs({i0, i2, i3}).SetBo
     input_grad = ib->OutZeros(input);
   }
   if (value->need_compute_grad_out()) {
-    value_grad = ib->Emit("Select", {mask, grad, ib->ZerosLikeExt(grad, ib->EmitValue(kNone))});
+    auto temp = ib->Emit("Select", {mask, grad, ib->ZerosLikeExt(grad, ib->EmitValue(kNone))});
+    value_grad = ib->SumExt(temp, ib->EmitValue(kNone), ib->Value(false));
   } else {
     value_grad = ib->OutZeros(value);
   }
