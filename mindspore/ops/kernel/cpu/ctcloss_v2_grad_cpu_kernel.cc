@@ -20,7 +20,7 @@
 #include <string>
 #include <cmath>
 #include "abstract/utils.h"
-#include "mindspore/ops/infer/ctc_loss_v2_grad.h"
+#include "mindspore/ops/infer/ops_func_impl/ctc_loss_v2_grad.h"
 namespace mindspore {
 namespace kernel {
 namespace {

@@ -1,0 +1,38 @@
+#operator ctc_loss_v2
+ctc_loss_v2:
+  args:
+    log_probs:
+      dtype: tensor
+    targets:
+      dtype: tensor
+    input_lengths:
+      dtype: tensor
+      type_cast: tuple[int]
+    target_lengths:
+      dtype: tensor
+      type_cast: tuple[int]
+    blank: 
+      dtype: int
+      default: 0
+      prim_init: True
+    reduction:
+        dtype: int
+        default: "'none'"
+        prim_init: True
+        arg_handler: str_to_enum
+    zero_infinity:
+      dtype: bool
+      default: False
+      prim_init: True
+  returns:
+    neg_log_likelihood:
+      dtype: tensor
+    log_alpha:
+      dtype: tensor
+  function:
+      disable: true
+  class:
+      name: CTCLossV2
+  dispatch:
+    enable: True
+    Ascend: CTCLossV2Ascend

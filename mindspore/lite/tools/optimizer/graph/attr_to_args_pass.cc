@@ -308,6 +308,17 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
   {"AdaptiveMaxPool2D",
    {
      "output_size",
+  {"CTCLossV2",
+   {
+     "blank",
+     "reduction",
+     "zeroInfinity",
+   }},
+  {"CTCLossV2Grad",
+   {
+     "blank",
+     "reduction",
+     "zeroInfinity",
    }},
 };
 

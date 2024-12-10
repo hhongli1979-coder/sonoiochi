@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_CTCLOSS_V2_GRAD_GPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_CTCLOSS_V2_GRAD_GPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_NN_CTCLOSS_V2_GRAD_GPU_KERNEL_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_NN_CTCLOSS_V2_GRAD_GPU_KERNEL_H_
 
 #include <map>
 #include <vector>
@@ -22,6 +22,7 @@
 #include <utility>
 #include "kernel/gpu/gpu_kernel.h"
 #include "kernel/gpu/cuda_impl/cuda_ops/ctcloss_v2_impl.cuh"
+#include "mindspore/ops/infer/ops_func_impl/ctc_loss_v2_grad.h"
 
 namespace mindspore {
 namespace kernel {

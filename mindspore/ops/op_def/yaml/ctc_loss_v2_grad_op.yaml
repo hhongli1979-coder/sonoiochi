@@ -1,0 +1,42 @@
+# operator ctc_loss_v2_grad
+ctc_loss_v2_grad:
+  args:
+    grad_out:
+      dtype: tensor
+    log_probs:
+      dtype: tensor
+    targets:
+      dtype: tensor
+    input_lengths:
+      dtype: tensor
+      type_cast: tuple[int]
+    target_lengths:
+      dtype: tensor
+      type_cast: tuple[int]
+    neg_log_likelihood:
+      dtype: tensor
+    log_alpha:
+      dtype: tensor
+    blank:
+      dtype: int
+      default: 0
+      prim_init: True
+    reduction:
+        dtype: int
+        default: "'none'"
+        prim_init: True
+        arg_handler: str_to_enum
+    zero_infinity:
+      dtype: bool
+      default: false
+      prim_init: True
+  returns:
+    grad:
+      dtype: tensor
+  function:
+      disable: True
+  class:
+      name: CTCLossV2Grad
+  dispatch:
+    enable: True
+    Ascend: CTCLossV2GradAscend
