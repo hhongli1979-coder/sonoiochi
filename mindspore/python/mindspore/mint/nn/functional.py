@@ -836,7 +836,7 @@ def adaptive_avg_pool3d(input, output_size):
 
     .. warning::
         For Ascend, it is only supported on Atlas A2 Training Series Products.
-        This is an experimental optimizer API that is subject to change.
+        This is an experimental optimizer API that is subject to change or deletion.
 
     Args:
         input (Tensor): The input of adaptive_avg_pool3d, which is a 4D or 5D Tensor.
