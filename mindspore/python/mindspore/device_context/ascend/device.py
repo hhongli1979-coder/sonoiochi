@@ -14,7 +14,7 @@
 # ============================================================================
 
 """Device context ascend interfaces"""
-from mindspore._c_expression import MSContext, ascend_get_device_count, DeviceManagerConf, DeviceContextManager
+from mindspore._c_expression import MSContext, DeviceContextManager
 from mindspore import log as logger
 
 def device_count():
@@ -30,8 +30,9 @@ def device_count():
         8
     """
     if not MSContext.get_instance().is_pkg_support_device("Ascend") or not is_available():
-        raise RuntimeError(f"device_target Ascend not exist.")
-    return ascend_get_device_count()
+        raise RuntimeError(f"Device Ascend not exist.")
+    device_context = DeviceContextManager.get_instance().get_device_context("Ascend")
+    return device_context.GetDeviceCount()
 
 def is_available():
     """
@@ -48,28 +49,10 @@ def is_available():
     """
     # MindSpore will try to load plugins in "import mindspore", and availability status will be stored.
     if not MSContext.get_instance().is_pkg_support_device("Ascend"):
-        logger.warning(f"Backend Ascend is not available.")
+        logger.warning(f"Device Ascend is not available.")
         load_plugin_error = MSContext.get_instance().load_plugin_error()
         if load_plugin_error != "":
             logger.warning(f"Here's error when loading plugin for MindSpore package."
                            f"Error message: {load_plugin_error}")
         return False
     return True
-
-def check_runtime_conf_env_valid():
-    """
-    Check whether the configuration environment of runtime is valid. If the environment is invalid, throw an exception.
-    The two checks are as follows:
-    1. Check the device must be initialized:
-    The 'mindspore.set_device' is configured to indicate that the device has been initialized.
-    2. Check the runtime cannot be initialized:
-    The kernel on the device has been executed to indicate that the runtime has been initialized.
-    """
-    if not DeviceManagerConf.get_instance().is_device_enable():
-        raise RuntimeError("The device has not been initialized, please set 'mindspore.set_device' first.")
-
-    device_target = DeviceManagerConf.get_instance().get_device_target()
-    device_context = DeviceContextManager.get_instance().get_device_context(device_target)
-    if device_context is not None and device_context.initialized():
-        raise RuntimeError("The runtime has been initialized, please set it before the kernel is executed."
-                           "Suggest setting it as early as possible, but after the 'mindspore.set_device'.")
