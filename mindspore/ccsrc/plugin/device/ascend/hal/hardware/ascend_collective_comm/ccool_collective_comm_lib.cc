@@ -19,6 +19,7 @@
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/leaper_trans.h"
 #include "include/common/factory/ms_factory.h"
 #include "include/backend/debug/tensor_data.h"
+#include "transform/symbol/symbol_utils.h"
 namespace mindspore {
 namespace device {
 namespace ascend {
@@ -30,6 +31,10 @@ constexpr char kRankTableServerID[] = "server_id";
 constexpr char kRankTableServerIP[] = "server_ip";
 constexpr char kRankTableServerList[] = "server_list";
 constexpr char kRankTableClusterList[] = "cluster_list";
+constexpr size_t kPtrIndex0 = 0;
+constexpr size_t kPtrIndex1 = 1;
+constexpr size_t kPtrIndex2 = 2;
+constexpr size_t kPtrIndex3 = 3;
 
 #define CCOOL_GROUP_CHECK_EMPTY(group)                             \
   do {                                                             \
@@ -124,7 +129,7 @@ bool CcoolCollectiveCommLib::CreateCommunicationGroup(const std::string &group_n
   return true;
 }
 
-static std::map<TypeId, size_t> kCcoolCollectiveCommLibDtypeSizeMap = {
+static const std::map<TypeId, size_t> kCcoolCollectiveCommLibDtypeSizeMap = {
   {TypeId::kNumberTypeBool, sizeof(bool)},       {TypeId::kNumberTypeInt8, sizeof(int8_t)},
   {TypeId::kNumberTypeInt16, sizeof(int16_t)},   {TypeId::kNumberTypeInt32, sizeof(int32_t)},
   {TypeId::kNumberTypeInt64, sizeof(int64_t)},   {TypeId::kNumberTypeUInt8, sizeof(uint8_t)},
@@ -148,59 +153,56 @@ bool CcoolCollectiveCommLib::LaunchReduceOperations(void *dst_buff, void *src_bu
   // step1: create KernelTensor from buff ptr
   abstract::BaseShapePtr tensor_shape = std::make_shared<abstract::TensorShape>();
   tensor_shape->SetShapeVector({static_cast<int64_t>(count)});
-  KernelTensor *src_tensor = new KernelTensor();
+  std::shared_ptr<KernelTensor> src_tensor = std::make_shared<KernelTensor>();
   src_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(data_type)));
   src_tensor->SetShape(tensor_shape);
   src_tensor->set_device_ptr(src_buff);
   src_tensor->set_size(data_size);
 
-  KernelTensor *dst_tensor = new KernelTensor();
+  std::shared_ptr<KernelTensor> dst_tensor = std::make_shared<KernelTensor>();
   dst_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(data_type)));
   dst_tensor->SetShape(tensor_shape);
   dst_tensor->set_device_ptr(dst_buff);
   dst_tensor->set_size(data_size);
 
-  KernelTensor *temp_tensor = new KernelTensor();
+  std::shared_ptr<KernelTensor> temp_tensor = std::make_shared<KernelTensor>();
   temp_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(data_type)));
   temp_tensor->SetShape(tensor_shape);
   temp_tensor->set_device_ptr(workspace_buff);
   temp_tensor->set_size(data_size);
 
-  MS_LOG(DEBUG) << " data_type =  " << data_type;
-  MS_LOG(DEBUG) << " data_size =  " << data_size;
-
   // step2: create AclnnKernelMod from reduce_op
   std::shared_ptr<kernel::AclnnKernelMod> ops;
   switch (reduce_op) {
     case CollectiveOpReduceType::Reduce_Max: {
-      MS_LOG(DEBUG) << " reduce_op: MAX start:" << std::endl;
+      MS_LOG(DEBUG) << "Run reduce_op: MAX start:";
       ops = kernel::Factory<kernel::AclnnKernelMod>::Instance().Create("Maximum");
     } break;
     case CollectiveOpReduceType::Reduce_Min: {
-      MS_LOG(DEBUG) << " reduce_op: MIN start:" << std::endl;
+      MS_LOG(DEBUG) << "Run reduce_op: MIN start:";
       ops = kernel::Factory<kernel::AclnnKernelMod>::Instance().Create("Minimum");
     } break;
     case CollectiveOpReduceType::Reduce_Prod: {
-      MS_LOG(DEBUG) << " reduce_op: PROD start:" << std::endl;
+      MS_LOG(DEBUG) << "Run reduce_op: PROD start:";
       ops = kernel::Factory<kernel::AclnnKernelMod>::Instance().Create("Mul");
     } break;
     case CollectiveOpReduceType::Reduce_Sum: {
-      MS_LOG(DEBUG) << " reduce_op: SUM start: " << std::endl;
+      MS_LOG(DEBUG) << "Run reduce_op: SUM start:";
       ops = std::make_shared<kernel::AddAscend>();
     } break;
     default: {
-      MS_LOG(EXCEPTION) << "Unexpected reduce_op: " << reduce_op;
+      MS_LOG(EXCEPTION) << "Get unexpected reduce_op: " << reduce_op;
       ops = nullptr;
     } break;
   }
   if (ops == nullptr) {
-    MS_LOG(EXCEPTION) << " reduce_op init failed" << std::endl;
+    MS_LOG(EXCEPTION) << "Run reduce_op init failed.";
     return false;
   }
 
   // step3: launch reduce op
-  ops->GetWorkSpaceInfo({src_tensor, dst_tensor}, {dst_tensor});
-  ops->Launch({src_tensor, dst_tensor}, {temp_tensor}, {dst_tensor}, stream_ptr);
+  ops->GetWorkSpaceInfo({src_tensor.get(), dst_tensor.get()}, {dst_tensor.get()});
+  ops->Launch({src_tensor.get(), dst_tensor.get()}, {temp_tensor.get()}, {dst_tensor.get()}, stream_ptr);
   return true;
 }
 
@@ -208,20 +210,41 @@ bool CcoolCollectiveCommLib::InterClusterSimpleAllReduce(void *buff, size_t coun
                                                          CollectiveOpReduceType reduce_op,
                                                          CcoolCommunicationGroupPtr group, void *stream_ptr,
                                                          const std::vector<uint32_t> &inter_cluster_ranks) {
+  constexpr size_t kSendDataSize = 8;
   size_t dtype_size = GetDtypeSize(data_type);
   size_t size = count * dtype_size;
   void *send_data = nullptr, *recv_data = nullptr, *npu_data = nullptr, *workspace_data = nullptr;
   AscendEvent event, mem_event;
   size_t stream_id = AscendStreamMng::GetInstance().GetStreamId(stream_ptr);
-  aclrtMallocHost(&send_data, size);
-  aclrtMallocHost(&recv_data, size);
-  aclrtMalloc(&npu_data, size, ACL_MEM_MALLOC_NORMAL_ONLY);
-  aclrtMalloc(&workspace_data, size, ACL_MEM_MALLOC_NORMAL_ONLY);
-  aclrtMemcpyAsync(send_data, size, buff, size, ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+  auto acl_ret = CALL_ASCEND_API(aclrtMallocHost, &send_data, size);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterSimpleAllReduce aclrtMallocHost for send_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtMallocHost, &recv_data, size);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterSimpleAllReduce aclrtMallocHost for recv_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtMalloc, &npu_data, size, ACL_MEM_MALLOC_NORMAL_ONLY);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterSimpleAllReduce aclrtMalloc for npu_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtMalloc, &workspace_data, size, ACL_MEM_MALLOC_NORMAL_ONLY);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterSimpleAllReduce aclrtMalloc for workspace_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtMemcpyAsync, send_data, size, buff, size, ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterSimpleAllReduce aclrtMemcpyAsync Device to Host failed!";
+    return false;
+  }
   mem_event.RecordEvent(stream_id);
   mem_event.SyncEvent();
   // TODO(CCOOL) print data according to data type&size
-  if (size >= 8) {
+  if (size >= kSendDataSize) {
     MS_LOG(WARNING) << "inter cluster sendrecv send_data = " << reinterpret_cast<float *>(send_data)[0] << ", "
                     << reinterpret_cast<float *>(send_data)[1];
   }
@@ -230,67 +253,75 @@ bool CcoolCollectiveCommLib::InterClusterSimpleAllReduce(void *buff, size_t coun
   LeaperConnInfo conn_info = group->GetConnInfo(dst_rank);
   LeaperTrans::GetInstance().SendRecv(send_data, recv_data, size, size, conn_info);
 
-  if (size >= 8) {
+  if (size >= kSendDataSize) {
     MS_LOG(WARNING) << "inter cluster sendrecv recv_data = " << reinterpret_cast<float *>(recv_data)[0] << ", "
                     << reinterpret_cast<float *>(recv_data)[1];
   }
 
-  aclrtMemcpyAsync(npu_data, size, recv_data, size, ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
+  acl_ret = CALL_ASCEND_API(aclrtMemcpyAsync, npu_data, size, recv_data, size, ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterSimpleAllReduce aclrtMemcpyAsync Host to Device failed!";
+    return false;
+  }
 
   bool ret = LaunchReduceOperations(buff, npu_data, workspace_data, size, count, data_type, reduce_op, stream_ptr);
+  if (!ret) {
+    MS_LOG(ERROR) << "InterClusterSimpleAllReduce LaunchReduceOperations failed!";
+    return false;
+  }
   event.RecordEvent(stream_id);
   event.SyncEvent();
 
-  aclrtFree(npu_data);
-  aclrtFree(workspace_data);
-  aclrtFreeHost(send_data);
-  aclrtFreeHost(recv_data);
+  acl_ret = CALL_ASCEND_API(aclrtFree, npu_data);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterSimpleAllReduce aclrtFree npu_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtFree, workspace_data);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterSimpleAllReduce aclrtFree workspace_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtFreeHost, send_data);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterSimpleAllReduce aclrtFreeHost send_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtFreeHost, recv_data);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterSimpleAllReduce aclrtFreeHost recv_data failed!";
+    return false;
+  }
 
   return ret;
 }
 
-bool CcoolCollectiveCommLib::InterClusterAllReduce(void *buff, size_t count, TypeId data_type,
-                                                   CollectiveOpReduceType reduce_op, CcoolCommunicationGroupPtr group,
-                                                   void *stream_ptr) {
-  const std::vector<uint32_t> inter_cluster_ranks = group->GetInterClusterRanks();
-  MS_LOG(WARNING) << "inter cluster allreduce ranks = " << inter_cluster_ranks;
-  // Simplify the process by using send recv instead of allreduce in two AZ communication sets.
-  if (inter_cluster_ranks.size() == 2) {
-    return InterClusterSimpleAllReduce(buff, count, data_type, reduce_op, group, stream_ptr, inter_cluster_ranks);
-  }
-  AscendEvent event, mem_event;
+bool CcoolCollectiveCommLib::InterClusterAllReduceCompute(const std::vector<void *> &ptr_vector, size_t count,
+                                                          const std::vector<uint32_t> &inter_cluster_ranks,
+                                                          CollectiveOpReduceType reduce_op, TypeId data_type,
+                                                          CcoolCommunicationGroupPtr group, const size_t &stream_id,
+                                                          void *stream_ptr, AscendEvent *mem_event) {
   LeaperConnInfo conn_info, conn_info_recv;
   size_t recv_size, recv_start, send_size, send_start;
-  size_t stream_id = AscendStreamMng::GetInstance().GetStreamId(stream_ptr);
-  auto iter = std::find(inter_cluster_ranks.begin(), inter_cluster_ranks.end(), global_rank_id_);
-  uint32_t local_rank = static_cast<uint32_t>(std::distance(inter_cluster_ranks.begin(), iter));
   size_t rank_size = inter_cluster_ranks.size();
   size_t dtype_size = GetDtypeSize(data_type);
-  size_t size = count * dtype_size;
+  auto iter = std::find(inter_cluster_ranks.begin(), inter_cluster_ranks.end(), global_rank_id_);
+  uint32_t local_rank = static_cast<uint32_t>(std::distance(inter_cluster_ranks.begin(), iter));
   size_t segment_size = count / rank_size;
   const size_t residual = count % rank_size;
   MS_LOG(INFO) << "[AZ > 2] local_rank = " << local_rank << ", rank_size = " << rank_size << ", count = " << count
-               << ", segment_size = " << segment_size << ", dtype_size = " << dtype_size << ", size = " << size
-               << ", residual = " << residual;
+               << ", segment_size = " << segment_size << ", dtype_size = " << dtype_size << ", residual = " << residual;
 
   std::vector<size_t> segment_sizes(rank_size, segment_size);
   for (size_t i = 0; i < residual; ++i) {
     segment_sizes[i]++;
-    MS_LOG(INFO) << "[AZ > 2] segment_sizes[" << i << "] = " << segment_sizes[i];
   }
-
   std::vector<size_t> segment_starts(rank_size);
   segment_starts[0] = 0;
   for (size_t i = 1; i < segment_starts.size(); ++i) {
     segment_starts[i] = segment_starts[i - 1] + segment_sizes[i - 1];
   }
-  void *send_data = nullptr, *npu_data = nullptr, *workspace_data = nullptr;
-  aclrtMallocHost(&send_data, size);
-  aclrtMalloc(&npu_data, size, ACL_MEM_MALLOC_NORMAL_ONLY);
-  aclrtMalloc(&workspace_data, size, ACL_MEM_MALLOC_NORMAL_ONLY);
-  aclrtMemcpyAsync(send_data, size, buff, size, ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
-  mem_event.RecordEvent(stream_id);
-  mem_event.SyncEvent();
+
   // avoid deadlock
   if (local_rank % 2 == 0) {
     conn_info_recv = group->GetConnInfo(inter_cluster_ranks[(local_rank - 1 + rank_size) % rank_size]);
@@ -300,11 +331,16 @@ bool CcoolCollectiveCommLib::InterClusterAllReduce(void *buff, size_t count, Typ
     conn_info_recv = group->GetConnInfo(inter_cluster_ranks[(local_rank - 1 + rank_size) % rank_size]);
   }
   conn_info.recv_fds = conn_info_recv.recv_fds;
+
+  auto acl_ret = 0;
+  auto buff = ptr_vector[kPtrIndex0];
+  auto send_data = ptr_vector[kPtrIndex1];
+  auto npu_data = ptr_vector[kPtrIndex2];
+  auto workspace_data = ptr_vector[kPtrIndex3];
   // ring-reducescatter
   for (size_t i = 0; i < rank_size - 1; i++) {
     const size_t send_seg_id = ((local_rank - i) + rank_size) % rank_size;
     const size_t recv_seg_id = ((local_rank - i - 1) + rank_size) % rank_size;
-
     send_start = segment_starts[send_seg_id] * dtype_size;
     recv_start = segment_starts[recv_seg_id] * dtype_size;
     send_size = segment_sizes[send_seg_id] * dtype_size;
@@ -313,16 +349,25 @@ bool CcoolCollectiveCommLib::InterClusterAllReduce(void *buff, size_t count, Typ
                                         reinterpret_cast<uint8_t *>(send_data) + recv_start, send_size, recv_size,
                                         conn_info);
     // Wait for recv to complete before reduction
-    aclrtMemcpyAsync(reinterpret_cast<uint8_t *>(npu_data) + recv_start, recv_size,
-                     reinterpret_cast<uint8_t *>(send_data) + recv_start, recv_size, ACL_MEMCPY_HOST_TO_DEVICE,
-                     stream_ptr);
+    acl_ret = CALL_ASCEND_API(aclrtMemcpyAsync, reinterpret_cast<uint8_t *>(npu_data) + recv_start, recv_size,
+                              reinterpret_cast<uint8_t *>(send_data) + recv_start, recv_size, ACL_MEMCPY_HOST_TO_DEVICE,
+                              stream_ptr);
+    if (acl_ret != ACL_RT_SUCCESS) {
+      MS_LOG(ERROR) << "InterClusterAllReduce aclrtMemcpyAsync Host to Device failed!";
+      return false;
+    }
     LaunchReduceOperations(reinterpret_cast<uint8_t *>(buff) + recv_start,
                            reinterpret_cast<uint8_t *>(npu_data) + recv_start, workspace_data, recv_size,
                            segment_sizes[recv_seg_id], data_type, reduce_op, stream_ptr);
-    aclrtMemcpyAsync(reinterpret_cast<uint8_t *>(send_data) + recv_start, recv_size,
-                     reinterpret_cast<uint8_t *>(buff) + recv_start, recv_size, ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
-    mem_event.RecordEvent(stream_id);
-    mem_event.SyncEvent();
+    acl_ret =
+      CALL_ASCEND_API(aclrtMemcpyAsync, reinterpret_cast<uint8_t *>(send_data) + recv_start, recv_size,
+                      reinterpret_cast<uint8_t *>(buff) + recv_start, recv_size, ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+    if (acl_ret != ACL_RT_SUCCESS) {
+      MS_LOG(ERROR) << "InterClusterAllReduce aclrtMemcpyAsync Device to Host failed!";
+      return false;
+    }
+    mem_event->RecordEvent(stream_id);
+    mem_event->SyncEvent();
   }
 
   // ring-allgather
@@ -333,17 +378,83 @@ bool CcoolCollectiveCommLib::InterClusterAllReduce(void *buff, size_t count, Typ
     recv_start = segment_starts[recv_seg_id] * dtype_size;
     send_size = segment_sizes[send_seg_id] * dtype_size;
     recv_size = segment_sizes[recv_seg_id] * dtype_size;
-
     LeaperTrans::GetInstance().SendRecv(reinterpret_cast<uint8_t *>(send_data) + send_start,
                                         reinterpret_cast<uint8_t *>(send_data) + recv_start, send_size, recv_size,
                                         conn_info);
   }
-  aclrtMemcpyAsync(buff, size, send_data, size, ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterAllReduceCompute failed!";
+    return false;
+  }
+  return true;
+}
+
+bool CcoolCollectiveCommLib::InterClusterAllReduce(void *buff, size_t count, TypeId data_type,
+                                                   CollectiveOpReduceType reduce_op, CcoolCommunicationGroupPtr group,
+                                                   void *stream_ptr) {
+  const std::vector<uint32_t> inter_cluster_ranks = group->GetInterClusterRanks();
+  // Simplify the process by using send recv instead of allreduce in two AZ communication sets.
+  if (inter_cluster_ranks.size() == 2) {
+    return InterClusterSimpleAllReduce(buff, count, data_type, reduce_op, group, stream_ptr, inter_cluster_ranks);
+  }
+  AscendEvent event, mem_event;
+  size_t stream_id = AscendStreamMng::GetInstance().GetStreamId(stream_ptr);
+  size_t dtype_size = GetDtypeSize(data_type);
+  size_t size = count * dtype_size;
+  void *send_data = nullptr, *npu_data = nullptr, *workspace_data = nullptr;
+  auto acl_ret = CALL_ASCEND_API(aclrtMallocHost, &send_data, size);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterAllReduce aclrtMallocHost for send_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtMalloc, &npu_data, size, ACL_MEM_MALLOC_NORMAL_ONLY);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterAllReduce aclrtMalloc for npu_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtMalloc, &workspace_data, size, ACL_MEM_MALLOC_NORMAL_ONLY);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterAllReduce aclrtMalloc for workspace_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtMemcpyAsync, send_data, size, buff, size, ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterAllReduce aclrtMemcpyAsync Device to Host failed!";
+    return false;
+  }
+  mem_event.RecordEvent(stream_id);
+  mem_event.SyncEvent();
+  std::vector<void *> ptr_vector = {buff, send_data, npu_data, workspace_data};
+
+  auto ret = InterClusterAllReduceCompute(ptr_vector, count, inter_cluster_ranks, reduce_op, data_type, group,
+                                          stream_id, stream_ptr, &mem_event);
+  if (!ret) {
+    MS_LOG(ERROR) << "InterClusterAllReduce run compute failed!";
+    return false;
+  }
+
+  acl_ret = CALL_ASCEND_API(aclrtMemcpyAsync, buff, size, send_data, size, ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterAllReduce aclrtMemcpyAsync Host to Device failed!";
+    return false;
+  }
   event.RecordEvent(stream_id);
   event.SyncEvent();
-  aclrtFree(npu_data);
-  aclrtFree(workspace_data);
-  aclrtFreeHost(send_data);
+  acl_ret = CALL_ASCEND_API(aclrtFree, npu_data);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterAllReduce aclrtFree npu_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtFree, workspace_data);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterAllReduce aclrtFree workspace_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtFreeHost, send_data);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterAllReduce aclrtFreeHost send_data failed!";
+    return false;
+  }
   return true;
 }
 
@@ -357,12 +468,30 @@ bool CcoolCollectiveCommLib::InterClusterAllGather(void *send_buff, std::vector<
   AscendEvent event, mem_event;
   LeaperConnInfo conn_info, conn_info_recv;
   size_t stream_id = AscendStreamMng::GetInstance().GetStreamId(stream_ptr);
-  aclrtMemcpyAsync(recv_buff_list[local_rank], size, send_buff, size, ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
+  auto acl_ret = CALL_ASCEND_API(aclrtMemcpyAsync, recv_buff_list[local_rank], size, send_buff, size,
+                                 ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterAllGather aclrtMemcpyAsync device to device failed!";
+    return false;
+  }
   void *send_data = nullptr, *recv_data = nullptr;
   size_t rank_size = inter_cluster_ranks.size();
-  aclrtMallocHost(&send_data, size);
-  aclrtMallocHost(&recv_data, size);
-  aclrtMemcpyAsync(send_data, size, recv_buff_list[local_rank], size, ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+  acl_ret = CALL_ASCEND_API(aclrtMallocHost, &send_data, size);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterAllGather aclrtMallocHost for send_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtMallocHost, &recv_data, size);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterAllGather aclrtMallocHost for recv_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtMemcpyAsync, send_data, size, recv_buff_list[local_rank], size,
+                            ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterAllGather aclrtMemcpyAsync device to host failed!";
+    return false;
+  }
   mem_event.RecordEvent(stream_id);
   mem_event.SyncEvent();
   if (local_rank % 2 == 0) {
@@ -377,14 +506,32 @@ bool CcoolCollectiveCommLib::InterClusterAllGather(void *send_buff, std::vector<
   for (size_t i = 0; i < rank_size - 1; ++i) {
     const size_t recv_seg_id = ((local_rank - i - 1) + rank_size) % rank_size;
     LeaperTrans::GetInstance().SendRecv(send_data, recv_data, size, size, conn_info);
-    aclrtMemcpyAsync(recv_buff_list[recv_seg_id], size, recv_data, size, ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
-    aclrtMemcpyAsync(send_data, size, recv_buff_list[recv_seg_id], size, ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+    acl_ret = CALL_ASCEND_API(aclrtMemcpyAsync, recv_buff_list[recv_seg_id], size, recv_data, size,
+                              ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
+    if (acl_ret != ACL_RT_SUCCESS) {
+      MS_LOG(ERROR) << "InterClusterAllGather aclrtMemcpyAsync host to device failed!";
+      return false;
+    }
+    acl_ret = CALL_ASCEND_API(aclrtMemcpyAsync, send_data, size, recv_buff_list[recv_seg_id], size,
+                              ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+    if (acl_ret != ACL_RT_SUCCESS) {
+      MS_LOG(ERROR) << "InterClusterAllGather aclrtMemcpyAsync device to host failed!";
+      return false;
+    }
     event.RecordEvent(stream_id);
     event.SyncEvent();
   }
 
-  aclrtFreeHost(send_data);
-  aclrtFreeHost(recv_data);
+  acl_ret = CALL_ASCEND_API(aclrtFreeHost, send_data);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterAllGather aclrtFreeHost send_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtFreeHost, recv_data);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterAllGather aclrtFreeHost recv_data failed!";
+    return false;
+  }
   return true;
 }
 
@@ -405,9 +552,21 @@ bool CcoolCollectiveCommLib::InterClusterReduceScatter(const std::vector<void *>
   size_t dtype_size = GetDtypeSize(data_type);
   size_t size = recv_count * dtype_size;
 
-  aclrtMallocHost(&send_data, size);
-  aclrtMallocHost(&recv_data, size);
-  aclrtMalloc(&npu_data, size, ACL_MEM_MALLOC_NORMAL_ONLY);
+  auto acl_ret = CALL_ASCEND_API(aclrtMallocHost, &send_data, size);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterReduceScatter aclrtMallocHost for send_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtMallocHost, &recv_data, size);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterReduceScatter aclrtMallocHost for recv_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtMalloc, &npu_data, size, ACL_MEM_MALLOC_NORMAL_ONLY);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterReduceScatter aclrtMalloc for npu_data failed!";
+    return false;
+  }
 
   if (local_rank % 2 == 0) {
     conn_info_recv = group->GetConnInfo(inter_cluster_ranks[(local_rank - 1 + rank_size) % rank_size]);
@@ -418,8 +577,13 @@ bool CcoolCollectiveCommLib::InterClusterReduceScatter(const std::vector<void *>
   }
   conn_info.recv_fds = conn_info_recv.recv_fds;
 
-  aclrtMemcpyAsync(send_data, size, send_buff_list[((local_rank - 1) + rank_size) % rank_size], size,
-                   ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+  acl_ret =
+    CALL_ASCEND_API(aclrtMemcpyAsync, send_data, size, send_buff_list[((local_rank - 1) + rank_size) % rank_size], size,
+                    ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterReduceScatter aclrtMemcpyAsync device to host failed!";
+    return false;
+  }
   mem_event.RecordEvent(stream_id);
   mem_event.SyncEvent();
   // ring-reducescatter
@@ -427,22 +591,47 @@ bool CcoolCollectiveCommLib::InterClusterReduceScatter(const std::vector<void *>
     const size_t recv_seg_id = ((local_rank - i - 2) + rank_size) % rank_size;
     LeaperTrans::GetInstance().SendRecv(send_data, recv_data, size, size, conn_info);
     // Wait for recv to complete before reduction
-    aclrtMemcpyAsync(npu_data, size, recv_data, size, ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
+    acl_ret = CALL_ASCEND_API(aclrtMemcpyAsync, npu_data, size, recv_data, size, ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
+    if (acl_ret != ACL_RT_SUCCESS) {
+      MS_LOG(ERROR) << "InterClusterReduceScatter aclrtMemcpyAsync host to device failed!";
+      return false;
+    }
     LaunchReduceOperations(send_buff_list[recv_seg_id], npu_data, send_buff_list[recv_seg_id], size, recv_count,
                            data_type, reduce_op, stream_ptr);
-    aclrtMemcpyAsync(send_data, size, send_buff_list[recv_seg_id], size, ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+    acl_ret = CALL_ASCEND_API(aclrtMemcpyAsync, send_data, size, send_buff_list[recv_seg_id], size,
+                              ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+    if (acl_ret != ACL_RT_SUCCESS) {
+      MS_LOG(ERROR) << "InterClusterReduceScatter aclrtMemcpyAsync device to host failed!";
+      return false;
+    }
 
     mem_event.RecordEvent(stream_id);
     mem_event.SyncEvent();
   }
 
-  aclrtMemcpyAsync(recv_buff, size, send_data, size, ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
+  acl_ret = CALL_ASCEND_API(aclrtMemcpyAsync, recv_buff, size, send_data, size, ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterReduceScatter aclrtMemcpyAsync host to device failed!";
+    return false;
+  }
   event.RecordEvent(stream_id);
   event.SyncEvent();
 
-  aclrtFree(npu_data);
-  aclrtFreeHost(send_data);
-  aclrtFreeHost(recv_data);
+  acl_ret = CALL_ASCEND_API(aclrtFree, npu_data);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterReduceScatter aclrtFree npu_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtFreeHost, send_data);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterReduceScatter aclrtFreeHost send_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtFreeHost, recv_data);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "InterClusterReduceScatter aclrtFreeHost recv_data failed!";
+    return false;
+  }
   return true;
 }
 
@@ -524,9 +713,22 @@ bool CcoolCollectiveCommLib::AllReduce(const void *send_buff, void *recv_buff, s
   } else {
     count++;
     size_t padding_size = (send_count + hccl_rank_size - remain) * GetDtypeSize(data_type);
-    aclrtMalloc(&send_buff_padding, padding_size, ACL_MEM_MALLOC_NORMAL_ONLY);
-    aclrtMalloc(&recv_buff_padding, padding_size, ACL_MEM_MALLOC_NORMAL_ONLY);
-    aclrtMemcpyAsync(send_buff_padding, padding_size, send_buff, buff_size, ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
+    auto acl_ret_0 = CALL_ASCEND_API(aclrtMalloc, &send_buff_padding, padding_size, ACL_MEM_MALLOC_NORMAL_ONLY);
+    if (acl_ret_0 != ACL_RT_SUCCESS) {
+      MS_LOG(ERROR) << "CcoolAllReduce aclrtMalloc for send_buff_padding failed!";
+      return false;
+    }
+    acl_ret_0 = CALL_ASCEND_API(aclrtMalloc, &recv_buff_padding, padding_size, ACL_MEM_MALLOC_NORMAL_ONLY);
+    if (acl_ret_0 != ACL_RT_SUCCESS) {
+      MS_LOG(ERROR) << "CcoolAllReduce aclrtMalloc for recv_buff_padding failed!";
+      return false;
+    }
+    acl_ret_0 = CALL_ASCEND_API(aclrtMemcpyAsync, send_buff_padding, padding_size, send_buff, buff_size,
+                                ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
+    if (acl_ret_0 != ACL_RT_SUCCESS) {
+      MS_LOG(ERROR) << "CcoolAllReduce aclrtMemcpyAsync device to device failed!";
+      return false;
+    }
   }
 
   event.RecordEvent(stream_id);
@@ -552,11 +754,24 @@ bool CcoolCollectiveCommLib::AllReduce(const void *send_buff, void *recv_buff, s
   ret = comm_lib.AllGather(recv_buff_padding, recv_buff_padding, count, data_type, group_name, stream);
 
   if (remain != 0) {
-    aclrtMemcpyAsync(recv_buff, buff_size, recv_buff_padding, buff_size, ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
+    auto acl_ret_1 = CALL_ASCEND_API(aclrtMemcpyAsync, recv_buff, buff_size, recv_buff_padding, buff_size,
+                                     ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
+    if (acl_ret_1 != ACL_RT_SUCCESS) {
+      MS_LOG(ERROR) << "CcoolAllReduce aclrtMemcpyAsync device to device failed!";
+      return false;
+    }
     ag_event.RecordEvent(stream_id);
     ag_event.SyncEvent();
-    aclrtFree(send_buff_padding);
-    aclrtFree(recv_buff_padding);
+    acl_ret_1 = CALL_ASCEND_API(aclrtFree, send_buff_padding);
+    if (acl_ret_1 != ACL_RT_SUCCESS) {
+      MS_LOG(ERROR) << "CcoolAllReduce aclrtFree send_buff_padding failed!";
+      return false;
+    }
+    acl_ret_1 = CALL_ASCEND_API(aclrtFree, recv_buff_padding);
+    if (acl_ret_1 != ACL_RT_SUCCESS) {
+      MS_LOG(ERROR) << "CcoolAllReduce aclrtFree recv_buff_padding failed!";
+      return false;
+    }
   }
 
   return ret;
@@ -606,12 +821,17 @@ bool CcoolCollectiveCommLib::ReduceScatter(const void *send_buff, void *recv_buf
   std::vector<void *> send_data_list, recv_data_list;
   size_t recv_size = recv_count * GetDtypeSize(data_type);
   size_t stride_size = recv_size * group->GetInnerClusterRanks().size();
+  auto acl_ret = 0;
   for (size_t i = 0; i < cluster_count; i++) {
     send_data_list.push_back(static_cast<uint8_t *>(const_cast<void *>(send_buff)) + i * stride_size);
 
     void *recv_data_buff = nullptr;
-    aclrtMalloc(&recv_data_buff, recv_size, ACL_MEM_MALLOC_NORMAL_ONLY);
+    acl_ret = CALL_ASCEND_API(aclrtMalloc, &recv_data_buff, recv_size, ACL_MEM_MALLOC_NORMAL_ONLY);
     recv_data_list.push_back(recv_data_buff);
+  }
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "CcoolReduceScatter aclrtMalloc for recv_data_buff failed!";
+    return false;
   }
 
   // step1: inner az reduce scatter
@@ -628,11 +848,15 @@ bool CcoolCollectiveCommLib::ReduceScatter(const void *send_buff, void *recv_buf
 
   // step2: cross az reduce scatter
   ret = InterClusterReduceScatter(recv_data_list, recv_buff, recv_count, data_type, reduce_op, group, stream);
-  for (size_t i = 0; i < cluster_count; i++) {
-    aclrtFree(recv_data_list[i]);
-  }
   if (!ret) {
     MS_LOG(EXCEPTION) << "CcoolReduceScatter failed on InterClusterReduceScatter";
+  }
+  for (size_t i = 0; i < cluster_count; i++) {
+    acl_ret = CALL_ASCEND_API(aclrtFree, recv_data_list[i]);
+  }
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "CcoolReduceScatter aclrtFree recv_data_list failed!";
+    return false;
   }
 
   return ret;
@@ -664,15 +888,27 @@ bool CcoolCollectiveCommLib::Send(const void *send_buff, size_t count, TypeId da
   size_t dtype_size = GetDtypeSize(data_type);
   size_t size = count * dtype_size;
   size_t stream_id = AscendStreamMng::GetInstance().GetStreamId(stream);
-  aclrtMallocHost(&send_data, size);
-  aclrtMemcpyAsync(send_data, size, send_buff, size, ACL_MEMCPY_DEVICE_TO_HOST, stream);
+  auto acl_ret = CALL_ASCEND_API(aclrtMallocHost, &send_data, size);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "Ccool Send aclrtMallocHost for send_data failed!";
+    return false;
+  }
+  acl_ret = CALL_ASCEND_API(aclrtMemcpyAsync, send_data, size, send_buff, size, ACL_MEMCPY_DEVICE_TO_HOST, stream);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "Ccool Send aclrtMemcpyAsync device to host failed!";
+    return false;
+  }
   mem_event.RecordEvent(stream_id);
   mem_event.SyncEvent();
   MS_LOG(INFO) << "Ccool Send, src_port = " << 21234 + global_rank_id_ << ", dest_port = " << 21234 + peer;
   LeaperConnInfo conn_info = group->GetConnInfo(peer);
 
   LeaperTrans::GetInstance().SendRecv(send_data, nullptr, size, size, conn_info);
-  aclrtFreeHost(send_data);
+  acl_ret = CALL_ASCEND_API(aclrtFreeHost, send_data);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "Ccool Send aclrtFreeHost send_data failed!";
+    return false;
+  }
   return true;
 }
 
@@ -702,15 +938,27 @@ bool CcoolCollectiveCommLib::Recv(void *recv_buff, size_t count, TypeId data_typ
   size_t dtype_size = GetDtypeSize(data_type);
   size_t size = count * dtype_size;
   size_t stream_id = AscendStreamMng::GetInstance().GetStreamId(stream);
-  aclrtMallocHost(&recv_data, size);
+  auto acl_ret = CALL_ASCEND_API(aclrtMallocHost, &recv_data, size);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "Ccool Recv aclrtMallocHost for recv_data failed!";
+    return false;
+  }
   MS_LOG(INFO) << "Ccool Recv, src_port = " << 21234 + global_rank_id_ << ", dest_port = " << 21234 + peer;
   LeaperConnInfo conn_info = group->GetConnInfo(peer);
 
   LeaperTrans::GetInstance().SendRecv(nullptr, recv_data, size, size, conn_info);
-  aclrtMemcpyAsync(recv_buff, size, recv_data, size, ACL_MEMCPY_HOST_TO_DEVICE, stream);
+  acl_ret = CALL_ASCEND_API(aclrtMemcpyAsync, recv_buff, size, recv_data, size, ACL_MEMCPY_HOST_TO_DEVICE, stream);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "Ccool Recv aclrtMemcpyAsync host to device failed!";
+    return false;
+  }
   mem_event.RecordEvent(stream_id);
   mem_event.SyncEvent();
-  aclrtFreeHost(recv_data);
+  acl_ret = CALL_ASCEND_API(aclrtFreeHost, recv_data);
+  if (acl_ret != ACL_RT_SUCCESS) {
+    MS_LOG(ERROR) << "Ccool Recv aclrtFreeHost recv_data failed!";
+    return false;
+  }
   return true;
 }
 

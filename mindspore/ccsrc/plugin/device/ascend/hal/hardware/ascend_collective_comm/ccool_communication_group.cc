@@ -16,6 +16,10 @@
 
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ccool_communication_group.h"
 
+constexpr uint16_t kBeginBasePort = 21234;
+constexpr uint16_t kConnMaxPort = 65535;
+constexpr uint16_t kConnPortStride = 10;
+
 namespace mindspore {
 namespace device {
 namespace ascend {
@@ -104,9 +108,9 @@ const std::vector<uint32_t> &CcoolCommunicationGroup::GetInnerClusterRanks() con
 
 LeaperConnInfo &CcoolCommunicationGroup::GetConnInfo(uint32_t dst_rank) {
   std::hash<std::string> hash_fn;
-  uint16_t base_port = (hash_fn(this->name_) % 40001) + 21234;
-  uint16_t src_port = base_port + 10 * global_rank_ + dst_rank;
-  uint16_t dst_port = base_port + 10 * dst_rank + global_rank_;
+  uint16_t base_port = (hash_fn(this->name_) % kConnMaxPort) + kBeginBasePort;
+  uint16_t src_port = base_port + kConnPortStride * global_rank_ + dst_rank;
+  uint16_t dst_port = base_port + kConnPortStride * dst_rank + global_rank_;
   MS_LOG(INFO) << "src_port = " << src_port << ", dst_port = " << dst_port;
   if (rank_conn_info_map_.count(dst_rank) == 0) {
     rank_conn_info_map_[dst_rank] = LeaperTrans::GetInstance().Connect(rank_ip_map_[dst_rank], src_port, dst_port);

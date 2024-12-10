@@ -75,6 +75,7 @@ class EXPORT_WRAPPER CcoolCollectiveCommLib : public CollectiveCommunicationLib 
   bool Recv(void *recv_buff, size_t count, TypeId data_type, uint32_t peer, const std::string &group_name,
             void *stream = nullptr) override;
 
+  // A helper func to pass the host comm lib into CCOOL to assist in creating a ccool comm group
   void SetHelperCommLib(CollectiveCommunicationLib *comm_lib) override;
 
  private:
@@ -83,6 +84,10 @@ class EXPORT_WRAPPER CcoolCollectiveCommLib : public CollectiveCommunicationLib 
   bool InterClusterSimpleAllReduce(void *buff, size_t count, TypeId data_type, CollectiveOpReduceType reduce_op,
                                    CcoolCommunicationGroupPtr group, void *stream_ptr,
                                    const std::vector<uint32_t> &inter_cluster_ranks);
+  bool InterClusterAllReduceCompute(const std::vector<void *> &ptr_vector, size_t count,
+                                    const std::vector<uint32_t> &inter_cluster_ranks, CollectiveOpReduceType reduce_op,
+                                    TypeId data_type, CcoolCommunicationGroupPtr group, const size_t &stream_id,
+                                    void *stream_ptr, AscendEvent *mem_event);
   bool InterClusterAllReduce(void *buff, size_t count, TypeId data_type, CollectiveOpReduceType reduce_op,
                              CcoolCommunicationGroupPtr group, void *stream_ptr);
   bool InterClusterAllGather(void *send_buff, std::vector<void *> recv_buff_list, size_t size,
@@ -98,6 +103,7 @@ class EXPORT_WRAPPER CcoolCollectiveCommLib : public CollectiveCommunicationLib 
   std::vector<std::string> rank_ip_map_;
   size_t inner_stream_id_;
 
+  // A helper instance to pass the host comm lib into CCOOL to assist in creating a ccool comm group
   CollectiveCommunicationLib *helper_comm_lib_instance_;
 };
 }  // namespace ascend

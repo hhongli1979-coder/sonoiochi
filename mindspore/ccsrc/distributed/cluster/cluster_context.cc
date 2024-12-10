@@ -39,39 +39,6 @@
 namespace mindspore {
 namespace distributed {
 namespace cluster {
-namespace {
-bool IsEnableCrossCluster() {
-  constexpr char kRankTableClusterList[] = "cluster_list";
-  std::string rank_table_file_path = common::GetEnv("RANK_TABLE_FILE");
-  if (rank_table_file_path.empty()) {
-    return false;
-  }
-  auto realpath = FileUtils::GetRealPath(rank_table_file_path.c_str());
-  if (!realpath.has_value()) {
-    MS_LOG(WARNING) << "Failed to get real path.";
-    return false;
-  }
-  std::ifstream jsonFile(realpath.value(), std::ifstream::in);
-  if (!jsonFile.is_open()) {
-    MS_LOG(WARNING)
-      << "Failed to open rank table file. This may be because the path of rank table file is incorrect or the access"
-      << " of json file is not permitted.";
-    return false;
-  }
-  try {
-    nlohmann::json rank_table_file_data;
-    rank_table_file_data = nlohmann::json::parse(jsonFile);
-    if (rank_table_file_data.is_null()) {
-      MS_LOG(WARNING) << "Failed to read data from rank table file.";
-      return false;
-    }
-    return rank_table_file_data.contains(kRankTableClusterList);
-  } catch (const std::exception &e) {
-    MS_LOG(WARNING) << "Rank table file is incorrect. Json error: " << e.what();
-    return false;
-  }
-}
-}  // namespace
 ClusterContext::ClusterContext()
     : inited_(false),
       finalized_(true),
@@ -332,6 +299,38 @@ void ClusterContext::InitSchedulerPort() {
                                "The environment variable MS_SCHED_PORT is invalid.");
   if (scheduler_port_ > kMaxPort) {
     MS_LOG(EXCEPTION) << "The port: " << scheduler_port_ << " is invalid.";
+  }
+}
+
+bool ClusterContext::IsEnableCrossCluster() {
+  constexpr char kRankTableClusterList[] = "cluster_list";
+  std::string rank_table_file_path = common::GetEnv("RANK_TABLE_FILE");
+  if (rank_table_file_path.empty()) {
+    return false;
+  }
+  auto realpath = FileUtils::GetRealPath(rank_table_file_path.c_str());
+  if (!realpath.has_value()) {
+    MS_LOG(WARNING) << "Failed to get real path.";
+    return false;
+  }
+  std::ifstream jsonFile(realpath.value(), std::ifstream::in);
+  if (!jsonFile.is_open()) {
+    MS_LOG(WARNING)
+      << "Failed to open rank table file. This may be because the path of rank table file is incorrect or the access"
+      << " of json file is not permitted.";
+    return false;
+  }
+  try {
+    nlohmann::json rank_table_file_data;
+    rank_table_file_data = nlohmann::json::parse(jsonFile);
+    if (rank_table_file_data.is_null()) {
+      MS_LOG(WARNING) << "Failed to read data from rank table file.";
+      return false;
+    }
+    return rank_table_file_data.contains(kRankTableClusterList);
+  } catch (const std::exception &e) {
+    MS_LOG(WARNING) << "Rank table file is incorrect. Json error: " << e.what();
+    return false;
   }
 }
 
