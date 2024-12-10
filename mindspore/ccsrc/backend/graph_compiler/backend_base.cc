@@ -19,7 +19,6 @@
 #include <map>
 #include <vector>
 #include <queue>
-#include <regex>
 #if defined(_WIN32) || defined(_WIN64)
 #include <windows.h>
 #endif
@@ -183,8 +182,6 @@ void InitCommGroup(const FuncGraphPtr &root_graph) {
     } else {
       std::string env_name = "HCCL_BUFFSIZE";
       bool is_dynamic = false;
-      bool is_p2p = true;
-      bool is_all2all = false;
       size_t max_comm_size = 0;
       for (auto comm_node : comm_ops_group[group_name]) {
         if (common::AnfAlgo::IsDynamicShape(comm_node)) {
