@@ -568,6 +568,7 @@ __all__ = [
     "Cholesky",
     "CholeskySolve",
     "CTCLossV2",
+    "CTCLossV2Grad",
     "Betainc",
     "FFTWithSize",
     "GridSampler3D",

@@ -105,7 +105,9 @@ static const std::map<std::string, std::vector<std::pair<std::string, size_t>>> 
   {"Cross", {{"dim", 3}}},
   {"Triu", {{"diagonal", 2}}},
   {"SmoothL1Loss", {{"beta", 3}, {"reduction", 4}}},
-  {"TensorScatterElements", {{"axis", 4}, {"reduction", 5}, {"reduce", 5}}}  // reduce OR reduction is passed
+  {"TensorScatterElements", {{"axis", 4}, {"reduction", 5}, {"reduce", 5}}},  // reduce OR reduction is passed
+  {"CTCLossV2",{{"blank", 5}, {"reduction", 6}, {"zeroInfinity", 7}}},
+  {"CTCLossV2Grad",{{"blank", 6}, {"reduction", 7}, {"zeroInfinity", 8}}}
 };
 
 constexpr size_t kMatMulInputSizeWithBias = 6;  // primitive, x1, x2, bias, transpose_a, transpose_b

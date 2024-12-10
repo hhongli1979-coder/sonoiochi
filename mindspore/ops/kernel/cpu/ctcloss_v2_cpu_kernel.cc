@@ -20,7 +20,7 @@
 #include <string>
 #include <limits>
 #include <algorithm>
-#include "mindspore/ops/infer/ctc_loss_v2.h"
+#include "mindspore/ops/infer/ops_func_impl/ctc_loss_v2.h"
 #include "abstract/utils.h"
 namespace mindspore {
 namespace kernel {

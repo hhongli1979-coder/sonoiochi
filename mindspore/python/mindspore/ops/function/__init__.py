@@ -532,6 +532,7 @@ from .nn_func import (
     grid_sample,
     ctc_greedy_decoder,
     ctc_loss,
+    ctc_loss_v2,
     dropout,
     conv3d_transpose,
     conv1d,
