@@ -106,10 +106,9 @@ def _chg_ckpt_file_name_if_same_exist(directory, prefix, exception=False):
     return prefix
 
 
-def _check_format_and_other_params(format, enc_key, enc_mode, crc_check=False, async_save=False, exception_save=False,
-                                   map_param_inc=False, global_step_num=None):
-    param_not_default = (enc_key is not None or enc_mode != "AES-GCM" or crc_check or async_save
-                         or exception_save or map_param_inc or global_step_num is not None)
+def _check_format_and_other_params(format, enc_key, enc_mode, async_save=False, exception_save=False,
+                                   map_param_inc=False):
+    param_not_default = (enc_key is not None or enc_mode != "AES-GCM" or async_save or exception_save or map_param_inc)
     if format == "safetensors" and param_not_default:
         raise ValueError("For 'save_checkpoint', when format is 'safetensors', other param must be default.")
 
@@ -258,8 +257,7 @@ class CheckpointConfig:
         self.enable_redundance = kwargs.get('enable_redundance', False)
         self.remove_redundancy = Validator.check_isinstance('remove_redundancy', remove_redundancy, bool)
 
-        _check_format_and_other_params(format, enc_key, enc_mode, crc_check, async_save, exception_save,
-                                       self._map_param_inc)
+        _check_format_and_other_params(format, enc_key, enc_mode, async_save, exception_save, self._map_param_inc)
 
     @property
     def save_checkpoint_steps(self):
@@ -527,7 +525,7 @@ class ModelCheckpoint(Callback):
         # get existing checkpoint files
         if self._aiturbo_init_flag:
             from aiturbo.checkpoint.aiturbo_mindspore_ckpt import CheckpointShmManager
-            self._manager = CheckpointShmManager()
+            self._manager = CheckpointShmManager(self._config.format)
         else:
             self._manager = CheckpointManager(self._config.format)
         if not callable(directory) and not callable(prefix):
@@ -681,8 +679,8 @@ class ModelCheckpoint(Callback):
             if os.getenv("AITURBO") == "1":
                 save_checkpoint(network, cur_file, self._config.integrated_save, self._config.async_save,
                                 self._append_dict, self._config.enc_key, self._config.enc_mode,
-                                crc_check=self._config.crc_check, incremental=self._map_param_inc,
-                                global_step_num=cb_params.cur_step_num)
+                                crc_check=self._config.crc_check, format=self._config.format,
+                                incremental=self._map_param_inc, global_step_num=cb_params.cur_step_num)
             elif self._config.remove_redundancy:
                 parallel_mode = context.get_auto_parallel_context("parallel_mode")
                 if parallel_mode == "stand_alone":
