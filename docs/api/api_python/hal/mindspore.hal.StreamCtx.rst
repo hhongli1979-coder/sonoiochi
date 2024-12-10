@@ -3,6 +3,9 @@ mindspore.hal.StreamCtx
 
 .. py:class:: mindspore.hal.StreamCtx(ctx_stream)
 
+    .. note::
+        - 接口即将废弃，请使用接口 :class: `mindspore.runtime.StreamCtx`。
+
     上下文管理器，用于选择给定的流。
 
     上下文范围内的所有算子，都将在指定流上执行。

@@ -14,3 +14,6 @@ mindspore.hal.memory_stats
 
     返回：
         dict，查询到的内存信息。
+
+    .. note::
+        - 接口即将废弃，请使用接口 :func: `mindspore.runtime.memory_stats`。 

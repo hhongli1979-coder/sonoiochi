@@ -3,6 +3,9 @@ mindspore.hal.Stream
 
 .. py:class:: mindspore.hal.Stream(priority=0, **kwargs)
 
+    .. note::
+        - 接口即将废弃，请使用接口 :class: `mindspore.runtime.Stream`。
+
     基于设备流的封装器。
     设备流是属于特定设备的线性执行序列，流之间相互独立。
 
@@ -56,4 +59,4 @@ mindspore.hal.Stream
             - **stream** (Stream) - 需要同步的流。
 
         异常：
-            - **TypeError** - 参数 `stream` 不是一个 :class:`mindspore.hal.Stream` 。
+            - **TypeError** - 参数 `stream` 不是一个 :class:`mindspore.hal.Stream` 。 

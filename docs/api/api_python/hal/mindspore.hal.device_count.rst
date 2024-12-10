@@ -14,3 +14,10 @@ mindspore.hal.device_count
 
     返回：
         int。
+
+    .. note::
+        - 接口即将废弃。
+        - CPU环境，请使用接口 :func: `mindspore.device_context.cpu.device_count`。
+        - GPU环境，请使用接口 :func: `mindspore.device_context.gpu.device_count`。
+        - Ascend环境，请使用接口 :func: `mindspore.device_context.ascend.device_count`。
+

@@ -14,3 +14,6 @@ mindspore.hal.max_memory_reserved
 
     返回：
         int，单位为Byte。
+  
+    .. note::
+        - 接口即将废弃，请使用接口 :func: `mindspore.runtime.max_memory_reserved`。

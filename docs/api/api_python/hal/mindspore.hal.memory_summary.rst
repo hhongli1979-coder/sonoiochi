@@ -13,3 +13,6 @@ mindspore.hal.memory_summary
 
     返回：
         str，表格形式的可读内存池状态信息。
+
+    .. note::
+        - 接口即将废弃，请使用接口 :func: `mindspore.runtime.memory_summary`。  

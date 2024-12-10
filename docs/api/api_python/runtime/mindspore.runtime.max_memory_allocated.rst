@@ -1,0 +1,9 @@
+mindspore.runtime.max_memory_allocated
+=======================================
+
+.. py:function:: mindspore.runtime.max_memory_allocated()
+
+    返回从进程启动开始，内存池真实被Tensor占用的内存大小的峰值。
+
+    返回：
+        int，单位为Byte。
