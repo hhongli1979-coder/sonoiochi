@@ -1230,6 +1230,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
               which may be modified by returning a new output gradient.
             - The 'hook_fn' should have the following signature:
               hook_fn(grad) -> New output gradient, but can not return None or not set return value.
+            - The following constraints must be met under graph mode:
+              - Hook function must satisfy the syntax constraints of the graph mode.
+              - Register hook function on Parameter inside graph(i.e., in function `construct` or function
+                decorated with `@jit`) are not supported.
+              - It is not supported to delete Hooks inside graph.
+              - Reigster hook inside graph should not return value.
 
         Args:
             hook_fn (function): Python function. Tensor backward hook function.
