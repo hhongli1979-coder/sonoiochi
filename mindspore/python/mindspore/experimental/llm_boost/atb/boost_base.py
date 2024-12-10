@@ -205,7 +205,7 @@ class AtbBoostBase():
                                                      block_tables=block_tables, slots=slot_mapping,
                                                      input_lengths=batch_valid_length, lm_head_indices=lm_head_indices,
                                                      seqLen=seqLen)
-        ms.hal.synchronize()
+        ms.runtime.synchronize()
         logits = self._execute_operator(acl_inputs, acl_param)
         logits = self.cast(logits, mstype.float32)
         return logits

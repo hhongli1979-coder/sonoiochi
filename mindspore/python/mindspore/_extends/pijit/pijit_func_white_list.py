@@ -131,8 +131,8 @@ from mindspore.profiler.profiling import Profiler
 from mindspore.communication._hccl_management import get_rank_size, get_rank_id
 from mindspore.communication._comm_helper import _create_group_helper, _destroy_group_helper
 from mindspore.communication.management import _set_rank_from_mpi, init as cinit, release as crelease
-from mindspore.hal.stream import Stream, synchronize, set_cur_stream, current_stream, default_stream
-from mindspore.hal.event import Event
+from mindspore.runtime.stream import Stream, synchronize, set_cur_stream, current_stream, default_stream
+from mindspore.runtime.event import Event
 from mindspore.hal.memory import memory_stats, memory_reserved, max_memory_allocated, reset_peak_memory_stats, \
     memory_summary, memory_allocated, max_memory_reserved, reset_max_memory_allocated, reset_max_memory_reserved
 from mindspore.multiprocessing import Process

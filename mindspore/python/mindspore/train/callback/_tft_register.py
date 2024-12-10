@@ -273,12 +273,12 @@ class TFTRegister(Callback):
         self.ckpt_save_path = ckpt_save_path
         self.assign = mindspore.ops.Assign()
         self.g_one = Parameter(Tensor([1], dtype=mstype.int32))
-        self.s1 = mindspore.hal.Stream()
+        self.s1 = mindspore.runtime.Stream()
 
     def _is_params_consistent(self):
         for key, param in self.cb_params.train_network.parameters_and_names():
             if "tft_g_one_flag" in key:
-                with mindspore.hal.StreamCtx(self.s1):
+                with mindspore.runtime.StreamCtx(self.s1):
                     tft_g_one_flag = Tensor(Tensor_.move_to(param, "CPU", False))
                 self.s1.synchronize()
                 return int(tft_g_one_flag) == 1

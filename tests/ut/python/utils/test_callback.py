@@ -640,7 +640,7 @@ def test_mindio_ttp_adapter():
     Description: Test tft register callback.
     Expectation: run success.
     """
-    with mock.patch("mindspore.hal.Stream", return_value={"test": 1}):
+    with mock.patch("mindspore.runtime.Stream", return_value={"test": 1}):
         # case1: not set MS_ENABLE_TFT, raise ERROR
         with pytest.raises(ValueError):
             mindio_cb = TFTRegister(

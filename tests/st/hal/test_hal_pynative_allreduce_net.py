@@ -35,7 +35,7 @@ class AllReduceNet(nn.Cell):
         self.mul = P.Mul()
         self.all_reduce = P.AllReduce()
         self.add = P.Add()
-        self.s1 = ms.hal.Stream()
+        self.s1 = ms.runtime.Stream()
         self.conv1 = nn.Conv2d(3, 64, kernel_size=3, stride=1, padding=1, pad_mode='pad')
         self.relu1 = ops.ReLU()
         self.conv2 = nn.Conv2d(64, 128, kernel_size=3, stride=1, padding=1, pad_mode='pad')
