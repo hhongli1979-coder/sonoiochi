@@ -26,6 +26,7 @@ from mindspore import context
 from mindspore import log as logger
 
 
+
 def launch_blocking():
     """
     Control the execution mode of device operations.
@@ -40,7 +41,13 @@ def launch_blocking():
         >>> ms.set_device("Ascend", 1)
         >>> ms.runtime.launch_blocking()
     """
+    _check_runtime_conf_env_valid()
+    if RuntimeConf.get_instance().is_launch_blocking():
+        raise RuntimeError(
+            "The 'mindspore.runtime.launch_blocking()' cannot be set repeatedly."
+        )
     return RuntimeConf.get_instance().set_launch_blocking()
+
 
 @args_type_check(threads_num=int)
 def dispatch_threads_num(threads_num):
