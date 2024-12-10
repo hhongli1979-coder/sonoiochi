@@ -1176,6 +1176,8 @@ class CustomOpBuilder:
         self.ldflags = ldflags
         if CustomOpBuilder._mindspore_path is None:
             CustomOpBuilder._mindspore_path = os.path.dirname(os.path.abspath(ms.__file__))
+        if self.backend == "Ascend":
+            self.ascend_cann_path = os.getenv("ASCEND_OPP_PATH").split('opp')[0]
 
     def get_sources(self):
         """source files"""
@@ -1186,6 +1188,13 @@ class CustomOpBuilder:
         include_list = []
         include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include"))
         include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include", "third_party"))
+
+        if self.backend == "Ascend":
+            include_list.append(os.path.join(self.ascend_cann_path, "include"))
+            include_list.append(
+                os.path.join(CustomOpBuilder._mindspore_path, "lib/plugin/ascend/include/transform/acl_ir/"))
+            include_list.append(
+                os.path.join(CustomOpBuilder._mindspore_path, "lib/plugin/ascend/include/"))
         return include_list
 
     def get_cflags(self):
@@ -1203,6 +1212,13 @@ class CustomOpBuilder:
             '-lmindspore_core',
             '-lmindspore_backend'
         ]
+
+        if self.backend == "Ascend":
+            flags.append('-L' + os.path.join(CustomOpBuilder._mindspore_path, 'lib/plugin'))
+            flags.append('-L' + os.path.join(self.ascend_cann_path, "lib64"))
+            flags.append('-lascendcl')
+            flags.append('-l:libmindspore_ascend.so.2')
+
         if self.ldflags is not None:
             flags.append(self.ldflags)
         return flags
