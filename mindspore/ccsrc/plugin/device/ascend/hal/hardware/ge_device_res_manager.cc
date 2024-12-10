@@ -457,15 +457,15 @@ void GeDeviceResManager::CreateSessionAndGraphRunner() {
 }
 
 bool GeDeviceResManager::LoadCollectiveCommLib() {
-  auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(
-    distributed::cluster::ClusterContext::instance()->node_base());
-  MS_EXCEPTION_IF_NULL(cgn);
   // If this is simulation, load dummy collective communication library.
   if (!common::GetEnv(kSimulationLevel).empty()) {
     collective_comm_lib_ = &DummyAscendCollectiveCommLib::GetInstance();
     return true;
-  } else if (cgn->enable_cross_cluster()) {
+  }
+  if (distributed::cluster::ClusterContext::instance()->enable_cross_cluster()) {
     collective_comm_lib_ = &CcoolCollectiveCommLib::GetInstance();
+    MS_EXCEPTION_IF_NULL(collective_comm_lib_);
+    MS_LOG(INFO) << "Loading CCOOL collective library successfully.";
     return true;
   }
 

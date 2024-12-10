@@ -36,11 +36,8 @@ struct ClusterConfig;
 }  // namespace ps::core
 namespace distributed {
 namespace cluster {
-constexpr char kTrue[] = "true";
 // The environment variable name represents the node id of a certain process(compute graph node).
 constexpr char kNodeId[] = "MS_NODE_ID";
-// The Indentation to find whether enable cross cluster communication.
-constexpr char kEnableCrossCluster[] = "enable_cross_cluster";
 // The Indentation to format json information.
 constexpr int kJsonIndentation = 4;
 class ActorRouteTableProxy;
@@ -88,6 +85,12 @@ class BACKEND_EXPORT ClusterContext {
   // Get and set whether this process exits with exception.
   void set_cluster_exit_with_exception();
   bool cluster_exit_with_exception() const;
+
+ // Set whether enable cross cluster communication.
+ void set_enable_cross_cluster(bool enable_cross_cluster) { enable_cross_cluster_ = enable_cross_cluster; }
+
+ // Return whether enable cross cluster communication.
+ bool enable_cross_cluster() const { return enable_cross_cluster_; }
 
   // Return server range of this node.
   const std::pair<uint32_t, uint32_t> &port_range() const { return port_range_; }
@@ -146,6 +149,9 @@ class BACKEND_EXPORT ClusterContext {
   std::shared_ptr<ActorRouteTableProxy> actor_route_table_proxy_;
 
   std::pair<uint32_t, uint32_t> port_range_;
+
+  // Indicate whether enable cross cluster communication.
+  bool enable_cross_cluster_;
 };
 }  // namespace cluster
 }  // namespace distributed
