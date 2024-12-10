@@ -107,3 +107,17 @@ def test_swiglu_interleaved():
     net = NetSwiGlu(dim=1, in_strategy=int_layout, out_strategy=None)
     input_data = Tensor(np.zeros((8, 8)), dtype=ms.float32)
     compile_graph(net, input_data)
+
+
+def test_swiglu_extend_dynamic():
+    """
+    Feature: test dynamic shape for swiglu extend
+    Description: no redistribution
+    Expectation: compile success
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    strategy1 = ((1, 1),)
+    net = NetSwiGlu(dim=0, in_strategy=strategy1)
+    input_data = Tensor(shape=[None, 8], dtype=ms.float32)
+    net.set_inputs(input_data)
+    compile_graph(net, input_data)
