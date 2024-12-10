@@ -45,7 +45,6 @@
 #include "frontend/parallel/strategy_loader.h"
 #include "frontend/parallel/dynamic_shape/dynamic_shape.h"
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
-#include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "include/common/utils/parallel_context.h"
 #include "ir/anf.h"
 #include "ir/param_info.h"
@@ -75,7 +74,7 @@ void SearchParallelStrategy(const std::string &strategy_search_mode, const FuncG
       MS_LOG(INFO) << "Load strategies success, jump search strategy.";
       return;
     }
-    MS_LOG(WARNING) << "Load strategies success, redo search strategy.";
+    MS_LOG(EXCEPTION) << "Load strategies failed, please check whether your config is changed.";
   }
   if ((strategy_search_mode == kDynamicProgramming) || (strategy_search_mode == kShardingPropagation)) {
     if (ParallelStrategySearch(all_nodes, root) != SUCCESS) {
@@ -89,7 +88,7 @@ void SearchParallelStrategy(const std::string &strategy_search_mode, const FuncG
   } else {
     MS_LOG(EXCEPTION) << "Auto-parallel strategy searching mode unexpected: " << strategy_search_mode;
   }
-  if (StrategyCheckpoint::GetInstance().SaveAutoOpStrategyOn() && GetRank() % 8 == 0) {
+  if (StrategyCheckpoint::GetInstance().SaveAutoOpStrategyOn()) {
     StrategyLoader::SaveStrategyToFile(all_nodes);
   }
 }
