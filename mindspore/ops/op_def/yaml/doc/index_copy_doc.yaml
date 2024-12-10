@@ -2,14 +2,14 @@ index_copy:
     description: |
         Copies the elements of tensor into the self tensor by selecting the indices in the order given in index.
         The dimth dimension of tensor must have the same size as the length of index (which must be a vector),
-        and all other dimensions must match self, or an error will be raised.
+        and all other dimensions must match themselves, or an error will be raised.
 
         .. warning::
             This is an experimental API and may be modified or removed in the future.
             
         .. note::
-        If index contains duplicate entries, multiple elements from tensor will be copied to the same index of self.
-        The result is nondeterministic since it depends on which copy occurs last.
+            If index contains duplicate entries, multiple elements from tensor will be copied to the same index of self.
+            The result is nondeterministic since it depends on which copy occurs last.
         
         Args:
             input (Tensor): The input Tensor.
@@ -38,5 +38,5 @@ index_copy:
             >>> source = Tensor(np.random.random((2, 2)).astype(np.float32))
             >>> y = mint.index_copy(input, 1, index, source)
             >>> print(y)
-            [[ 0.8010268  0.47996864  2.  3.]
-            [ 0.2774327  0.31202144  4.  7.]]
+            [[ 0.80102638  0.47993686  2.  3.]
+             [ 0.27734327  0.31202134  4.  7.]]
