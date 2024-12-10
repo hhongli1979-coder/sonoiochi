@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -259,21 +259,6 @@ std::string GetFormatMode() {
     }
   }
   return format_mode;
-}
-
-CollectiveCommunicationLib &GetCommLib() {
-  static std::optional<bool> enable_cross_cluster = std::nullopt;
-  if (!enable_cross_cluster) {
-    auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(
-      distributed::cluster::ClusterContext::instance()->node_base());
-    MS_EXCEPTION_IF_NULL(cgn);
-    enable_cross_cluster = cgn->enable_cross_cluster();
-  }
-  if (enable_cross_cluster.value()) {
-    return CcoolCollectiveCommLib::GetInstance();
-  } else {
-    return AscendCollectiveCommLib::GetInstance();
-  }
 }
 }  // namespace ascend
 }  // namespace device

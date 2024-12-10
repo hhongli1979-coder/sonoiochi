@@ -22,7 +22,7 @@
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "kernel/ascend/pyboost/customize/comm_common.h"
-#include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 
 namespace mindspore {
 namespace kernel {
@@ -46,8 +46,8 @@ void InnerCommIrecvAscendCustomize(const std::shared_ptr<OpRunner> &op, const In
     std::string group_name = GetValue<std::string>(group);
     auto launch_func = [output_data_ptr, hccl_count, output_dtype, src_imm, group_name](const HcclComm &,
                                                                                         void *comm_stream_ptr) {
-      auto &comm_lib = mindspore::device::ascend::GetCommLib();
-      auto comm_result = comm_lib.Recv(output_data_ptr, hccl_count, output_dtype, src_imm, group_name, comm_stream_ptr);
+      auto comm_lib = distributed::collective::CollectiveManager::instance()->device_comm_lib();
+      auto comm_result = comm_lib->Recv(output_data_ptr, hccl_count, output_dtype, src_imm, group_name, comm_stream_ptr);
       if (!comm_result) {
         MS_LOG(EXCEPTION) << "InnerCommIrecv failed, ret:" << comm_result;
       }
