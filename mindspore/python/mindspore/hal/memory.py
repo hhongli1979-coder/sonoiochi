@@ -25,6 +25,9 @@ def memory_stats(device_target=None):
     Returns status information queried from the memory pool.
 
     Note:
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.memory_stats`.
+
+    Note:
         - If `device_target` is not specified, get the device capability of the current backend set by context.
         - For the `CPU` backend, a dictionary with empty data is always returned.
 
@@ -65,6 +68,9 @@ def memory_reserved(device_target=None):
     Returns the total amount of memory currently managed by the memory pool.
 
     Note:
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.memory_reserved`.
+
+    Note:
         - If `device_target` is not specified, get the device capability of the current backend set by context.
         - For the `CPU` backend, 0 is always returned.
 
@@ -96,6 +102,9 @@ def memory_reserved(device_target=None):
 def max_memory_reserved(device_target=None):
     """
     Returns the peak value of the total memory managed by the memory pool since the process was started.
+
+    Note:
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.max_memory_reserved`.
 
     Note:
         - If `device_target` is not specified, get the device capability of the current backend set by context.
@@ -132,6 +141,9 @@ def empty_cache():
     will be optimized.
 
     Note:
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.empty_cache`.
+
+    Note:
         Currently, the MindSpore memory pool does not have the function of releasing memory fragments.
         This interface is reserved but implemented as an empty method and prompted in log mode.
     """
@@ -142,6 +154,9 @@ def empty_cache():
 def reset_peak_memory_stats(device_target=None):
     """
     Reset the "peak" stats tracked by memory manager.
+
+    Note:
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.communication_stream`.
 
     Note:
         If `device_target` is not specified, get the device capability of the current backend set by context.
@@ -179,6 +194,9 @@ def reset_peak_memory_stats(device_target=None):
 def memory_summary(device_target=None):
     """
     Returns readable memory pool status information.
+
+    Note:
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.memory_summary`.
 
     Note:
         If `device_target` is not specified, get the device capability of the current backend set by context.
@@ -238,6 +256,9 @@ def memory_allocated(device_target=None):
     Returns the actual memory size currently occupied by Tensor.
 
     Note:
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.memory_allocated`.
+
+    Note:
         - If `device_target` is not specified, get the device capability of the current backend set by context.
         - For the `CPU` backend, 0 is always returned.
 
@@ -269,6 +290,9 @@ def memory_allocated(device_target=None):
 def max_memory_allocated(device_target=None):
     """
     Returns the peak memory size of the memory pool actually occupied by Tensor since the process was started.
+
+    Note:
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.max_memory_allocated`.
 
     Note:
         - If `device_target` is not specified, get the device capability of the current backend set by context.
@@ -304,6 +328,9 @@ def reset_max_memory_reserved(device_target=None):
     Reset the peak memory size managed by the memory pool.
 
     Note:
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.reset_max_memory_reserved`.
+
+    Note:
         If `device_target` is not specified, get the device capability of the current backend set by context.
 
     Args:
@@ -334,6 +361,9 @@ def reset_max_memory_reserved(device_target=None):
 def reset_max_memory_allocated(device_target=None):
     """
     Reset the peak memory size of the memory pool actually occupied by Tensor.
+
+    Note:
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.reset_max_memory_allocated`.
 
     Note:
         If `device_target` is not specified, get the device capability of the current backend set by context.
