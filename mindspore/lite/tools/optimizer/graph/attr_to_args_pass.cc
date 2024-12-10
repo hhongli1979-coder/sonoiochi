@@ -90,6 +90,7 @@ static const std::map<std::string, std::vector<std::pair<std::string, size_t>>> 
     {"antiquant_mode", 27},
     {"softmax_lse_flag", 28}}},
   {"IncreFlashAttention",
+<<<<<<< HEAD
    {{"num_heads", 16},
     {"input_layout", 17},
     {"scale_value", 18},
@@ -106,6 +107,72 @@ static const std::map<std::string, std::vector<std::pair<std::string, size_t>>> 
   {"Triu", {{"diagonal", 2}}},
   {"SmoothL1Loss", {{"beta", 3}, {"reduction", 4}}},
   {"TensorScatterElements", {{"axis", 4}, {"reduction", 5}, {"reduce", 5}}}  // reduce OR reduction is passed
+=======
+   {
+     "num_heads",
+     "input_layout",
+     "scale_value",
+     "num_key_value_heads",
+     "block_size",
+     "inner_precise",
+   }},
+  {"GridSampler3D",
+   {
+     "interpolation_mode",
+     "padding_mode",
+     "align_corners",
+   }},
+  {"GridSampler2D",
+   {
+     "interpolation_mode",
+     "padding_mode",
+     "align_corners",
+   }},
+  {"WeightQuantBatchMatmul",
+   {
+     "transpose_x",
+     "transpose_weight",
+     "antiquant_group_size",
+   }},
+  {"QuantBatchMatmul",
+   {
+     "transpose_x1",
+     "transpose_x2",
+     "dtype",
+   }},
+  {"GroupedMatmul",
+   {
+     "split_item",
+     "group_type",
+   }},
+  {"BinaryCrossEntropy",
+   {
+     "reduction",
+   }},
+  {"Cross",
+   {
+     "dim",
+   }},
+  {"Triu",
+   {
+     "diagonal",
+   }},
+  {"SmoothL1Loss",
+   {
+     "beta",
+     "reduction",
+   }},
+  {"TensorScatterElements",
+   {
+     "axis",
+     "reduction",
+     "reduce",
+   }},
+  {"AdaptiveMaxPool2D",
+   {
+     "output_size",
+   }},
+>>>>>>> 85adeb5662d (add adaptive_max_pool2d)
 };
 
 constexpr size_t kMatMulInputSizeWithBias = 6;  // primitive, x1, x2, bias, transpose_a, transpose_b
