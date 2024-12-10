@@ -19,7 +19,6 @@
 #include <map>
 #include <vector>
 #include <queue>
-#include <regex>
 #if defined(_WIN32) || defined(_WIN64)
 #include <windows.h>
 #endif
@@ -164,16 +163,14 @@ int GetHcclBuffsizeFromEnv(const std::string &env_name) {
       MS_LOG(EXCEPTION) << "the value of `HCCL_BUFFSIZE` must be greater than zero.";
     }
   }
-  return hccl_buffer_size;
+  return static_cast<size_t>(hccl_buffer_size);
 }
 void InitCommGroup(const FuncGraphPtr &root_graph) {
   if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
     return;
   }
   auto comm_ops_group = CollectCommOps(root_graph);
-  int32_t default_size = GetHcclBuffsizeFromEnv("HCCL_BUFFSIZE");
-  int32_t p2p_size = GetHcclBuffsizeFromEnv("MS_DEV_P2P_HCCL_BUFFSIZE");
-  int32_t all2all_size = GetHcclBuffsizeFromEnv("MS_DEV_ALL2ALL_HCCL_BUFFSIZE");
+  size_t default_size = GetHcclBuffsizeFromEnv("HCCL_BUFFSIZE");
   auto instance = distributed::collective::CollectHcclInitInfo::GetInstance();
   auto init_order = instance->GetInitOrder();
   for (auto group_name : init_order) {
@@ -183,9 +180,7 @@ void InitCommGroup(const FuncGraphPtr &root_graph) {
                       << ", and the hccl_buffsize is set to 10M.";
       init_hccl_buffsize = 10;
     } else {
-      std::string env_name = "HCCL_BUFFSIZE";
       bool is_dynamic = false;
-      bool is_p2p = true;
       size_t max_comm_size = 0;
       for (auto comm_node : comm_ops_group[group_name]) {
         if (common::AnfAlgo::IsDynamicShape(comm_node)) {
@@ -209,22 +204,11 @@ void InitCommGroup(const FuncGraphPtr &root_graph) {
           }
         }
         auto node_name = AnfUtils::GetCNodeName(comm_node);
-        if (p2p_size < 0 || (node_name != "Send" && node_name != "Receive")) {
-          is_p2p = false;
-        }
-        std::regex all2all("all2all", std::regex_constants::icase);
-        if (all2all_size > 0 && std::regex_search(node_name, all2all)) {
-          init_hccl_buffsize = all2all_size;
-          env_name = "MS_DEV_ALL2ALL_HCCL_BUFFSIZE";
-        }
       }
       if (!is_dynamic) {
         size_t max_size_mb = static_cast<size_t>(static_cast<float>(max_comm_size) / 1024 / 1024) + 1;
         MS_LOG(WARNING) << "In group: " << group_name << ", the max communication size is " << max_size_mb << " MB.";
-      }
-      if (is_p2p) {
-        init_hccl_buffsize = p2p_size;
-        env_name = "MS_DEV_P2P_HCCL_BUFFSIZE";
+        init_hccl_buffsize = max_size_mb < default_size ? max_size_mb : default_size;
       }
       MS_LOG(WARNING) << "For group: " << group_name << ", the hccl_buffsize is inited by " << env_name
                       << ", and the value is " << init_hccl_buffsize << " MB.";
