@@ -14,9 +14,13 @@
 # ============================================================================
 
 """Op tuning interfaces."""
-from mindspore._c_expression import AscendOpTuningConf
-from .device import check_runtime_conf_env_valid
+from mindspore.device_manager import _check_runtime_conf_env_valid
 
+
+try:
+    from mindspore._c_expression import AscendOpTuningConf
+except ImportError:
+    pass
 
 def op_compile(value):
     """
@@ -37,7 +41,7 @@ def op_compile(value):
         >>> ms.device_context.ascend.op_tuning.op_compile(True)
     """
     # Check the configuration environment whether valid
-    check_runtime_conf_env_valid()
+    _check_runtime_conf_env_valid()
     if AscendOpTuningConf.get_instance().is_jit_compile_configured():
         raise RuntimeError("The 'op_compile' can not be set repeatedly.")
     supported_modes = [True, False]
@@ -52,7 +56,7 @@ def aoe_tune_mode(tune_mode):
     """
     AOE tuning mode setting, which is not set by default.
     For detailed information, please refer to `Ascend community
-    <https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/devaids/devtools/aoe/aoeep_16_001.html/>`_ .
+    <https://www.mindspore.cn/docs/zh-CN/master/model_train/optimize/aoe.html>`_ .
 
     Args:
         tune_mode (str): "online" and "offline". When set to ``"online"`` , the tuning in online
@@ -63,7 +67,7 @@ def aoe_tune_mode(tune_mode):
         >>> ms.device_context.ascend.op_tuning.aoe_tune_mode("online")
     """
     # Check the configuration environment whether valid
-    check_runtime_conf_env_valid()
+    _check_runtime_conf_env_valid()
     if AscendOpTuningConf.get_instance().is_aoe_tune_mode_configured():
         raise RuntimeError("The 'aoe_tune_mode' can not be set repeatedly.")
     candidate = ["online", "offline"]
@@ -79,7 +83,7 @@ def aoe_job_type(config):
     """
     Set the parameters specific to Ascend Optimization Engine.
     For detailed information, please refer to `Ascend community
-    <https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/devaids/devtools/aoe/aoeep_16_001.html/>`_ .
+    <https://www.mindspore.cn/docs/zh-CN/master/model_train/optimize/aoe.html>`_ .
 
     Args:
         job_type (str): ``"1"``, ``"2"``. Default: ``"2"`` .
@@ -92,7 +96,7 @@ def aoe_job_type(config):
         >>> ms.device_context.ascend.op_tuning.aoe_job_type("1")
     """
     # Check the configuration environment whether valid
-    check_runtime_conf_env_valid()
+    _check_runtime_conf_env_valid()
     if AscendOpTuningConf.get_instance().is_aoe_job_type_configured():
         raise RuntimeError("The 'aoe_job_type' can not be set repeatedly.")
     aoe_cfgs = ["1", "2"]

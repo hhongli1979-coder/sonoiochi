@@ -14,9 +14,13 @@
 # ============================================================================
 
 """Op debug interfaces."""
-from mindspore._c_expression import AscendOpDebugConf
 from mindspore._checkparam import args_type_check
-from .device import check_runtime_conf_env_valid
+from mindspore.device_manager import _check_runtime_conf_env_valid
+
+try:
+    from mindspore._c_expression import AscendOpDebugConf
+except ImportError:
+    pass
 
 @args_type_check(op_timeout=int)
 def execute_timeout(op_timeout):
@@ -36,7 +40,7 @@ def execute_timeout(op_timeout):
         >>> ms.device_context.ascend.op_debug.execute_timeout(100)
     """
     # Check the configuration environment whether valid
-    check_runtime_conf_env_valid()
+    _check_runtime_conf_env_valid()
     if AscendOpDebugConf.get_instance().is_execute_timeout_configured():
         raise RuntimeError("The 'execute_timeout' can not be set repeatedly.")
     if op_timeout < 0:
@@ -59,7 +63,7 @@ def debug_option(option_value):
         >>> ms.device_context.ascend.op_debug.debug_option("oom")
     """
     # Check the configuration environment whether valid
-    check_runtime_conf_env_valid()
+    _check_runtime_conf_env_valid()
     if AscendOpDebugConf.get_instance().is_debug_option_configured():
         raise RuntimeError("The 'debug_option' can not be set repeatedly.")
     valid_order = {"oom"}
