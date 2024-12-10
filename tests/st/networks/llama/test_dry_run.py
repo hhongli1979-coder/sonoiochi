@@ -114,3 +114,15 @@ def test_train_grad_accu():
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     run_command(f"bash {sh_path}/dry.sh 1 grad_accu", f"{sh_path}/grad_accu.log",
                 f"{sh_path}/grad_accu/rank_0", 8, 2, 10)
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+def test_train_compile_cache():
+    """
+    Feature: Trainer.train()
+    Description: Test llama2 70b compile cache time.
+    Expectation: AssertionError
+    """
+    sh_path = os.path.split(os.path.realpath(__file__))[0]
+    compile_cache_second_run_path = os.path.join(sh_path, 'compile_run2.log')
+    run_command_compile(f"bash {sh_path}/dry_compile_cache.sh compile", compile_cache_second_run_path, 25000, 60000)
