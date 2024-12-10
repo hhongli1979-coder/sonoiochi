@@ -1020,7 +1020,7 @@ int ConverterImpl::UnifyInputShape(const std::shared_ptr<ConverterPara> &param) 
     }
     if (dim_num > kMaxDimNum) {
       MS_LOG(ERROR) << "The dynamic dim model supports a maximum total winput shape of 128! Current num:" << dim_num
-                    << "!";
+                    << "!"; 
       return RET_ERROR;
     }
   }
