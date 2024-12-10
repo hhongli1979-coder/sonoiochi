@@ -5177,7 +5177,7 @@ static bool MindFGForbiddenConvertFunc(const py::handle &func) {
   //   1. function with side effect such as list.__setitem__.
   //   2. function return iterator, such as enumerate.
   static std::vector<std::string> forbidden_list = {
-    "Tensor.__setitem__",
+    // "Tensor.__setitem__",
     // tolist require tensor value
     "Tensor.tolist",
     "list.append",
@@ -5947,6 +5947,14 @@ AbstractWrapperPtr MindGraphBuilder::HandleBuildStringOp(const PrimitivePtr &pri
 bool MindGraphBuilder::DoGetItem(const Instr &instr) {
   auto r = pop();
   auto l = pop();
+
+  AObject::Type type = l->GetVobj()->GetType();
+  if (type == AObject::kTypeTensor) {
+    push(l);
+    DoAttrAccess({LOAD_ATTR, 0, "__getitem__"});
+    push(r);
+    return DoCall({CALL_FUNCTION, 1});
+  }
   auto o = HandleMultiOp(instr, {l, r}, false);
   if (o != nullptr) {
     auto v = NewValueNode(AObject::Convert(o), instr, {l, r});
