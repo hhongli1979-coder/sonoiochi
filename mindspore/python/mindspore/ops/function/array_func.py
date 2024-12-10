@@ -67,7 +67,7 @@ from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked
     broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, view_as, type_as, inplace_fill_tensor, \
     inplace_fill_scalar, expand_as, unstack_ext_op, full_like_op, \
     index_fill_scalar, index_fill_tensor, masked_fill_scalar_, masked_fill_tensor_
-from mindspore.ops.auto_generate import tensor_scatter_elements as tensor_scatter_elements_ext
+from mindspore.ops.auto_generate import take, tensor_scatter_elements as tensor_scatter_elements_ext
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim, tril_ext_impl
@@ -7531,6 +7531,7 @@ def from_numpy(array):
     """
     return Tensor.from_numpy(array)
 
+
 __all__ = [
     'unique',
     'unique_with_pad',
@@ -7541,6 +7542,7 @@ __all__ = [
     'fill',
     'fills',
     'tile',
+    'take',
     'size',
     'ger',
     'ones',

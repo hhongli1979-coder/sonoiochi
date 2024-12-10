@@ -3378,6 +3378,18 @@ REG_BPROP_BUILDER("AsStrided").FreeUselessValues_IO({i0}, {}).SetBody(BODYFUNC(i
   return {input_grad, ib->OutZeros(size), ib->OutZeros(strides_node), ib->OutZeros(offset)};
 });
 
+REG_BPROP_BUILDER("Take").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto index = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  if (input->need_compute_grad_out()) {
+    auto input_zero = ib->ZerosLikeExt(input, ib->Value(static_cast<int64_t>(ib->GetDtypeId(input))));
+    auto grad = ib->Emit("InplacePut", {input_zero, index, dout, ib->Value<bool>(true)});
+    return {grad, ib->OutZeros(index)};
+  }
+  return {ib->OutZeros(input), ib->OutZeros(index)};
+});
+
 REG_BPROP_BUILDER("InplacePut").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto index = ib->GetInput(kIndex1);
@@ -3407,9 +3419,9 @@ REG_BPROP_BUILDER("InplacePut").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
   if (source->need_compute_grad_out()) {
     source_grad = ib->Reshape(ib->Emit("Take", {dout, index}), ib->Shape(source));
   } else {
-    source_grad = ib->ZerosLikeExt(source, ib->Value(static_cast<int64_t>(ib->GetDtypeId(source))));
+    source_grad = ib->OutZeros(source);
   }
-  auto index_grad = ib->ZerosLikeExt(index, ib->Value(static_cast<int64_t>(ib->GetDtypeId(index))));
+  auto index_grad = ib->OutZeros(index);
   return {grad, index_grad, source_grad, ib->OutZeros(accumulate)};
 });
 REG_BPROP_BUILDERS_END

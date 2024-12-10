@@ -343,4 +343,6 @@ deprecated_tensor_method_map = {
 
     # 162
 
+    # 732
+    "take": "deprecated_tensor_take",
 }
