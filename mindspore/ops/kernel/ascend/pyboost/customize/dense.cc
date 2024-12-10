@@ -17,14 +17,7 @@
 #include "kernel/ascend/pyboost/customize/dense.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
-#include "kernel/common/pyboost/pyboost_utils.h"
-#include "kernel/ascend/pyboost/auto_generate/transpose.h"
-#include "kernel/ascend/pyboost/auto_generate/matmul_ext.h"
-#include "kernel/ascend/pyboost/auto_generate/matmul.h"
-#include "kernel/ascend/pyboost/auto_generate/addmm.h"
-#include "kernel/ascend/pyboost/auto_generate/add.h"
-#include "kernel/common/pyboost/auto_generate/reshape.h"
-#include "kernel/common/pyboost/auto_generate/view.h"
+#include "kernel/functions/auto_generate/functions.h"
 
 namespace mindspore {
 namespace kernel {
@@ -77,22 +70,18 @@ void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorP
     MS_EXCEPTION(ValueError) << "For Dense, the dim of weight should be equal to 1 or 2"
                              << ", but got dim of weight is " << w_rank << ".";
   }
-  auto device_context = op->device_context();
-  const auto &device_name = device_context->device_context_key_.device_name_;
 
   auto perm = GetTransposePerm(weight_tensor);
-  auto transpose_op = CREATE_PYBOOST_OP(Transpose, device_name);
-  auto weight_transposed = transpose_op->Call(weight_tensor, perm);
+  auto weight_transposed = transpose(weight_tensor, perm);
 
   auto input_tensor_shape = input_tensor->shape();
   auto input_tensor_rank = input_tensor_shape.size();
 
   if (input_tensor_rank == kDim2 && bias_tensor.has_value()) {
     auto bias_tensor_ = bias_tensor.value();
-    auto addmm_op = CREATE_PYBOOST_OP(Addmm, device_name);
     const auto beta = std::make_shared<Int64Imm>(1);
     const auto alpha = std::make_shared<Int64Imm>(1);
-    auto addmm_out = addmm_op->Call(bias_tensor_, input_tensor, weight_transposed, beta, alpha);
+    auto addmm_out = addmm(bias_tensor_, input_tensor, weight_transposed, beta, alpha);
     op->set_outputs({addmm_out});
     MS_LOG(DEBUG) << "Dense Launch end";
     return;
@@ -107,14 +96,12 @@ void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorP
     flattened_vector[kIndex0] = MakeValue(static_cast<int64_t>(flattened_dim));
     flattened_vector[kIndex1] = MakeValue(static_cast<int64_t>(input_tensor_shape[input_tensor_rank - 1]));
     ValueTuplePtr flattened_size = std::make_shared<ValueTuple>(flattened_vector);
-    auto reshape_op = CREATE_PYBOOST_OP(Reshape, device_name);
-    auto inp_reshape = reshape_op->Call(input_tensor, flattened_size);
+    auto inp_reshape = reshape(input_tensor, flattened_size);
     // addmm
     auto bias_tensor_ = bias_tensor.value();
-    auto addmm_op = CREATE_PYBOOST_OP(Addmm, device_name);
     const auto beta = std::make_shared<Int64Imm>(1);
     const auto alpha = std::make_shared<Int64Imm>(1);
-    auto addmm_out = addmm_op->Call(bias_tensor_, inp_reshape, weight_transposed, beta, alpha);
+    auto addmm_out = addmm(bias_tensor_, inp_reshape, weight_transposed, beta, alpha);
     // view update shape
     std::vector<ValuePtr> out_shape;
     std::transform(input_tensor_shape.begin(), input_tensor_shape.end(), std::back_inserter(out_shape),
@@ -123,18 +110,15 @@ void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorP
     out_shape[input_tensor_rank - 1] = MakeValue(static_cast<int64_t>(addmm_out_shape[kIndex1]));
     auto new_shape = std::make_shared<ValueTuple>(out_shape);
 
-    auto view_op = CREATE_PYBOOST_OP(View, device_name);
-    view_op->Call(addmm_out, new_shape);
-    op->set_outputs(view_op->outputs());
+    auto view_out = view(addmm_out, new_shape);
+    op->set_outputs({view_out});
     MS_LOG(DEBUG) << "Dense Launch end";
     return;
   } else {
-    auto matmul_op = CREATE_PYBOOST_OP(MatMulExt, device_name);
-    auto matmul_out = matmul_op->Call(input_tensor, weight_transposed);
+    auto matmul_out = matmul_ext(input_tensor, weight_transposed);
     if (bias_tensor.has_value()) {
       auto bias_tensor_ = bias_tensor.value();
-      auto add_op = CREATE_PYBOOST_OP(Add, device_name);
-      auto add_out = add_op->Call(matmul_out, bias_tensor_);
+      auto add_out = add(matmul_out, bias_tensor_);
       op->set_outputs({add_out});
       MS_LOG(DEBUG) << "Dense Launch end";
       return;
