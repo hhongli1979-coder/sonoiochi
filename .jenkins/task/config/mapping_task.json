@@ -100,6 +100,7 @@
       "mindspore/ops/view",
       "mindspore/python",
       "tests/st",
+      "tests/mindspore_test_framework",
       ".gitignore"
     ],
     "LLT": [
@@ -333,6 +334,7 @@
       "mindspore/ops/view",
       "mindspore/python",
       "tests/st",
+      "tests/mindspore_test_framework",
       ".gitignore"
     ],
     "LLT": [
@@ -423,6 +425,7 @@
       "mindspore/ops/view",
       "mindspore/python",
       "tests/st",
+      "tests/mindspore_test_framework",
       ".gitignore"
     ],
     "LLT": [
@@ -591,6 +594,7 @@
       "mindspore/ops/view",
       "mindspore/python",
       "tests/st",
+      "tests/mindspore_test_framework",
       ".gitignore"
     ],
     "LLT": [
