@@ -17,6 +17,7 @@
 @Desc   : common fixtures for pytest
 """
 
+import os
 import pytest
 from _pytest.runner import runtestprotocol
 
@@ -50,6 +51,21 @@ def shard(request):
     """
     return request.config.getoption("--shard")
 
+@pytest.fixture
+def env_manager():
+    reserved_env_dict = {
+        "MS_DEV_SAVE_GRAPHS": os.getenv("MS_DEV_SAVE_GRAPHS"),
+        "MS_DEV_SAVE_GRAPHS_PATH": os.getenv("MS_DEV_SAVE_GRAPHS_PATH"),
+    }
+
+    try:
+        yield
+    finally:
+        for env in reserved_env_dict:
+            if env is not None:
+                os.environ[env] = reserved_env_dict[env]
+            else:
+                os.unsetenv(env)
 
 # https://stackoverflow.com/questions/14121657/how-to-get-test-name-and-test-result-during-run-time-in-pytest
 def pytest_runtest_protocol(item, nextitem):

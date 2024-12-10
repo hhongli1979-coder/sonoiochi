@@ -12,8 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from tests.mark_utils import arg_mark
 
+import os
 import pytest
 import numpy as np
 import mindspore as ms
@@ -39,7 +39,8 @@ def test_padv3grad_circular_3d(mode):
     Description: test PadV3Grad circular mode.
     Expectation: Success
     """
-    context.set_context(mode=mode, save_graphs=False, device_target="Ascend")
+    context.set_context(mode=mode, device_target="Ascend")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
     net = PadV3GradNet('circular')
 
     x = Tensor([1, 2, 3, 4, 5, 6, 7, 8], dtype=ms.float32).reshape((1, 2, 4))
@@ -57,7 +58,8 @@ def test_padv3grad_circular_4d(mode):
     Description: test PadV3Grad circular mode.
     Expectation: Success
     """
-    context.set_context(mode=mode, save_graphs=False, device_target="Ascend")
+    context.set_context(mode=mode, device_target="Ascend")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
     net = PadV3GradNet('circular')
 
     x = Tensor(np.arange(18).reshape(1, 1, 3, 6).astype(np.float32))
@@ -75,7 +77,8 @@ def test_padv3grad_circular_5d(mode):
     Description: test PadV3Grad circular mode.
     Expectation: Success
     """
-    context.set_context(mode=mode, save_graphs=False, device_target="Ascend")
+    context.set_context(mode=mode, device_target="Ascend")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
     net = PadV3GradNet('circular')
 
     x = Tensor(np.arange(80).reshape(1, 1, 5, 4, 4).astype(np.float64))

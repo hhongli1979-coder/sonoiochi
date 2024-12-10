@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
-import pytest
+import os
 from mindspore.nn import Cell
 from mindspore.common import Tensor, Parameter
 from mindspore import context, ops, lazy_inline, nn, no_inline, jit
@@ -121,7 +121,9 @@ def test_nest():
             out = self.blocks(out)
             return out
 
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=0, save_graphs_path="./lazy")
+    context.set_context(mode=context.GRAPH_MODE)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./lazy")
     x = Tensor(10)
     net = Net1()
     net(x)

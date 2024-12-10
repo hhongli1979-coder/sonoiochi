@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
+import os
 import pytest
 from tests.mark_utils import arg_mark
 import numpy as np
@@ -124,8 +125,9 @@ def test_multi_custom_aclnn(context_mode):
     Description: test case for multi custom
     Expectation: the result match with numpy result
     """
-    context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs",
-                        jit_config={"jit_level": "O0"})
+    context.set_context(jit_config={"jit_level": "O0"})
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.ones([8, 2048]).astype(np.float16)
@@ -143,8 +145,9 @@ def test_custom_add_aclnn(context_mode):
     Description: test case for "aclnnAddCustom"
     Expectation: the result match with numpy result
     """
-    context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs",
-                        jit_config={"jit_level": "O0"})
+    context.set_context(jit_config={"jit_level": "O0"})
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048).astype(np.float16)
@@ -162,8 +165,9 @@ def test_custom_add_aclnn_add_prefix(context_mode):
     Description: test case for "AddCustom"
     Expectation: the result match with numpy result
     """
-    context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs",
-                        jit_config={"jit_level": "O0"})
+    context.set_context(jit_config={"jit_level": "O0"})
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048).astype(np.float16)
@@ -181,8 +185,9 @@ def test_custom_add_aclnn_dynamic(context_mode):
     Description: test case for aclnnAddCustom op in dynamic shape
     Expectation: the result match with numpy result
     """
-    context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs",
-                        jit_config={"jit_level": "O0"})
+    context.set_context(jit_config={"jit_level": "O0"})
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048).astype(np.float16)
@@ -202,8 +207,9 @@ def test_custom_add_aclnn_cpp_infer(context_mode):
     Description: test case for aclnnAddCustom, infer shape by cpp.
     Expectation: the result match with numpy result
     """
-    context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs",
-                        jit_config={"jit_level": "O0"})
+    context.set_context(jit_config={"jit_level": "O0"})
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048).astype(np.float16)
@@ -225,8 +231,9 @@ def test_custom_add_aclnn_bprop(context_mode):
     def bprop(x, y, out, dout):
         return dout, dout
 
-    context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs",
-                        jit_config={"jit_level": "O0"})
+    context.set_context(jit_config={"jit_level": "O0"})
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048).astype(np.float16)

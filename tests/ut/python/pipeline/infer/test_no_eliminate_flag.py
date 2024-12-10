@@ -71,7 +71,9 @@ def test_no_eliminate_flag_do_not_insert():
     Expectation: No exception.
     """
     save_path = "./test_no_eliminate_flag_do_not_insert"
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=True, save_graphs_path=save_path)
+    context.set_context(mode=context.GRAPH_MODE)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_path)
 
     np_data = np.array([1] * 4, dtype=np.int32)
     tensor_input = Tensor(np_data)
@@ -81,7 +83,7 @@ def test_no_eliminate_flag_do_not_insert():
     content = read_file(save_path)
     depend_set = re.findall('= Depend', content)
     allreduce_set = re.findall('= AllReduce', content)
-    context.set_context(save_graphs=False)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
     try:
         shutil.rmtree(save_path)
     except FileNotFoundError:
@@ -97,7 +99,9 @@ def test_no_eliminate_flag_need_insert():
     Expectation: No exception.
     """
     save_path = "./test_no_eliminate_flag_need_insert"
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=True, save_graphs_path=save_path)
+    context.set_context(mode=context.GRAPH_MODE)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_path)
 
     np_data = np.array([1] * 4, dtype=np.int32)
     tensor_input = Tensor(np_data)
@@ -107,7 +111,7 @@ def test_no_eliminate_flag_need_insert():
     content = read_file(save_path)
     depend_set = re.findall('= Depend', content)
     allreduce_set = re.findall('= AllReduce', content)
-    context.set_context(save_graphs=False)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
     try:
         shutil.rmtree(save_path)
     except FileNotFoundError:
