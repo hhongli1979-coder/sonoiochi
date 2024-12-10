@@ -34,6 +34,9 @@ class Stream(Stream_):
 
     For a quick start of using Stream, please refer to `Illustration of stream management <https://www.mindspore.cn/docs/en/master/api_python/samples/hal/stream_manager.html>`_ .
 
+    Note:
+        - The api will be deprecated, please use the api :class:`mindspore.runtime.Stream`.
+    
     Args:
         priority (int, optional): priority of the stream, lower numbers represent higher priorities.
             By default, streams have priority ``0``.
@@ -99,7 +102,7 @@ class Stream(Stream_):
         return event
 
     def wait_event(self, event):
-        r"""
+        r"""        
         Makes all future work submitted to the stream wait for an event.
 
         Args:
@@ -238,6 +241,9 @@ class Stream(Stream_):
 def synchronize():
     r"""
     Synchronize all streams on current device.(Each MindSpore process only occupies one device)
+    
+    Note:
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.synchronize`.
 
     Examples:
         >>> import mindspore as ms
@@ -252,8 +258,8 @@ def synchronize():
         >>> assert s1.query()
     """
     logger.warning(
-        "WARN_DEPRECATED: The usage of mindspore.hal.Stream() is deprecated."
-        " Please use mindspore.runtime.Stream()"
+        "WARN_DEPRECATED: The usage of mindspore.hal.synchronize() is deprecated."
+        " Please use mindspore.runtime.synchronize()"
     )
     synchronize_()
 
@@ -262,6 +268,9 @@ def set_cur_stream(stream):
     r"""
     Sets the current stream.This is a wrapper API to set the stream.
     Usage of this function is discouraged in favor of the ``stream`` context manager.
+    
+    Note:
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.set_cur_stream`.
 
     Args:
         stream (Stream): selected stream. This function is a no-op
@@ -294,6 +303,9 @@ def set_cur_stream(stream):
 def current_stream():
     r"""
     Return current stream used on this device.
+    
+    Note:
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.current_stream`.
 
     Returns:
         stream (Stream), current stream.
@@ -313,6 +325,9 @@ def current_stream():
 def default_stream():
     r"""
     Return default stream on this device.
+    
+    Note:
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.default_stream`.
 
     Returns:
         stream (Stream), default stream.
@@ -332,6 +347,9 @@ def default_stream():
 def communication_stream():
     r"""
     Return communication stream on this device.
+    
+    Note:
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.communication_stream`.
 
     Returns:
         stream (Stream), communication stream.
@@ -351,6 +369,9 @@ def communication_stream():
 class StreamCtx():
     r"""
     Context-manager that selects a given stream.
+    
+    Note:
+        - The api will be deprecated, please use the api :class:`mindspore.runtime.StreamCtx`.
 
     All kernels queued within its context will be enqueued on a selected
     stream.

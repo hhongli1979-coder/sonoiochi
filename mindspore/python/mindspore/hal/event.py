@@ -28,6 +28,9 @@ class Event(Event_):
     to accurately measure timing, and to synchronize device streams.
 
     The underlying device events are lazily initialized when the event is first recorded.
+    
+    Note:
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.Event`.
 
     Args:
         enable_timing (bool, optional): indicates if the event should measure time (default: ``False``)
