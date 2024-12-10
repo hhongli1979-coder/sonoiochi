@@ -21,6 +21,7 @@
 #include "kernel/cpu/pyboost/auto_generate/contiguous.h"
 #include "kernel/cpu/pyboost/auto_generate/matmul_ext.h"
 #include "kernel/cpu/pyboost/auto_generate/add.h"
+#include "kernel/functions/auto_generate/functions.h"
 
 namespace mindspore {
 namespace kernel {
@@ -48,18 +49,10 @@ void DenseCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr 
                        const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor) {
   MS_LOG(DEBUG) << "Dense Launch start";
   OpRunner::InferOpOutput(op, input_tensor, weight_tensor, bias_tensor);
-  auto device_context = op->device_context();
-  const auto &device_name = device_context->device_context_key_.device_name_;
-  auto transpose_op = CREATE_PYBOOST_OP(Transpose, device_name);
-  auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, device_name);
   auto perm = GetTransposePerm(weight_tensor);
-  auto matmul_op = CREATE_PYBOOST_OP(MatMulExt, device_name);
-
-  auto output = matmul_op->Call(input_tensor, contiguous_op->Call(transpose_op->Call(weight_tensor, perm)));
-
+  auto output = matmul_ext(input_tensor, contiguous(transpose(weight_tensor, perm)));
   if (bias_tensor.has_value()) {
-    auto add_op = CREATE_PYBOOST_OP(Add, device_name);
-    output = add_op->Call(output, bias_tensor.value());
+    output = add(output, bias_tensor.value());
   }
   op->set_outputs({output});
   MS_LOG(DEBUG) << "Dense Launch end";
