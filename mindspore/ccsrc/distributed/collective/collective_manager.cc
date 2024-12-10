@@ -26,6 +26,7 @@
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "distributed/persistent/storage/json_utils.h"
 #include "runtime/collective/dummy_collective_communication_lib.h"
+#include "include/backend/distributed/collective/collect_hccl_init_info.h"
 
 namespace mindspore {
 namespace distributed {
@@ -355,34 +356,80 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   // Step 3: Generate device information of the root node.
   CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
   MS_EXCEPTION_IF_NULL(group);
-  size_t root_info_size = 0;
-  PROF_START(GenerateRootInfo);
-  void *root_info = group->GenerateRootInfo(&root_info_size);
-  PROF_END(GenerateRootInfo);
-  MS_EXCEPTION_IF_NULL(root_info);
+  std::string rank_table_file_path = common::GetEnv("RANK_TABLE_FILE");
+  void *root_info = nullptr;
+  if (rank_table_file_path.empty()) {
+    bool ret = false;
+    size_t root_info_size = 0;
+    PROF_START(GenerateRootInfo);
+    root_info = group->GenerateRootInfo(&root_info_size);
+    PROF_END(GenerateRootInfo);
+    MS_EXCEPTION_IF_NULL(root_info);
 
-  bool ret = false;
-  // Step 4: Broadcast the device root information to all nodes on host side.
-  PROF_START(BroadcastUniqueID);
-  while (!ret) {
-    RETURN_IF_FALSE_WITH_LOG(host_comm_lib_instance_->BroadcastUniqueID(group_name, root_info_size, root_info),
-                             "Broadcast for device root info failed on the host side.");
-    ret = true;
-    // In disaster recovery scenarios, it is necessary to ensure that the unique id obtained from the Scheduler is a
-    // newly generated one.
-    if (RecoveryContext::GetInstance()->enable_recovery()) {
-      ret = CheckUniqueIDLatest(group_name, root_info_size, root_info);
-      if (!ret) {
-        // The time interval for querying latest unique id from scheduler: 3 second.
-        constexpr uint32_t kWaitDuration = 3;
-        std::this_thread::sleep_for(std::chrono::seconds(kWaitDuration));
+    // Step 4: Broadcast the device root information to all nodes on host side.
+    PROF_START(BroadcastUniqueID);
+    while (!ret) {
+      RETURN_IF_FALSE_WITH_LOG(host_comm_lib_instance_->BroadcastUniqueID(group_name, root_info_size, root_info),
+                               "Broadcast for device root info failed on the host side.");
+      ret = true;
+      // In disaster recovery scenarios, it is necessary to ensure that the unique id obtained from the Scheduler is a
+      // newly generated one.
+      if (RecoveryContext::GetInstance()->enable_recovery()) {
+        ret = CheckUniqueIDLatest(group_name, root_info_size, root_info);
+        if (!ret) {
+          // The time interval for querying latest unique id from scheduler: 3 second.
+          constexpr uint32_t kWaitDuration = 3;
+          std::this_thread::sleep_for(std::chrono::seconds(kWaitDuration));
+        }
       }
+      MS_LOG(INFO) << "Successfully send/fetch unqiueid for communication group " << group_name;
     }
-    MS_LOG(INFO) << "Successfully send/fetch unqiueid for communication group " << group_name;
+    PROF_END(BroadcastUniqueID);
   }
-  PROF_END(BroadcastUniqueID);
+  auto instance = CollectHcclInitInfo::GetInstance();
+  instance->SetRootInfo(group_name, root_info);
+  auto global_group_name = device_comm_lib_instance_->global_group_name();
+  if (group_name == global_group_name ||
+      MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    return InitCommunicationGroup(group_name);
+  }
+  // world group is already inited, so do not emplace_back global_group_name.
+  instance->SetInitOrder(group_name);
+  PROF_END(distributed_create_group);
+  return true;
+}
 
+bool CollectiveManager::InitCommunicationGroup(const std::string &group_name, int32_t hccl_buffsize) {
+  auto instance = CollectHcclInitInfo::GetInstance();
+  uint32_t buffsize = 0;
+  if (hccl_buffsize > 0) {
+    buffsize = hccl_buffsize;
+  } else {
+    static std::string hccl_buffer_size_env = common::GetEnv("HCCL_BUFFSIZE");
+    if (!hccl_buffer_size_env.empty()) {
+      MS_LOG(INFO) << "The hccl buff size is: " << hccl_buffer_size_env;
+      int default_size = 0;
+      try {
+        default_size = stoi(hccl_buffer_size_env);
+      } catch (const std::exception &e) {
+        MS_LOG(EXCEPTION) << "Invalid argument: " << e.what() << " when parse " << hccl_buffer_size_env;
+      }
+      if (default_size < 0) {
+        MS_LOG(EXCEPTION) << "the value of `HCCL_BUFFSIZE` must be greater than zero.";
+      }
+      buffsize = default_size;
+    }
+  }
+  instance->SetBuffsize(group_name, buffsize);
   // Step 5: Initialize communication group on the device side.
+  if (!common::GetEnv(kSimulationLevel).empty()) {
+    MS_LOG(WARNING) << "This is simulation mode with level " << common::GetEnv(kSimulationLevel)
+                    << ". Skip init communication group.";
+    return true;
+  }
+  void *root_info = instance->GetRootInfo(group_name);
+  CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
+  MS_EXCEPTION_IF_NULL(group);
   std::function<bool()> init_device_comm_group_func = [&, this]() {
     MS_EXCEPTION_IF_NULL(device_ctx_);
     device_ctx_->Initialize();
@@ -394,14 +441,12 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   int64_t comm_init_timout = GetCommunicatorInitTimeout();
   PROF_START(InitDeviceCommunicator);
   // Initialize communication group on the device side in thread with timeout limit.
-  ret = ExecuteFuncInThread(init_device_comm_group_func, comm_init_timout, "init_device_comm_group_func",
-                            "to initialize communicator for group " + group_name);
+  bool ret = ExecuteFuncInThread(init_device_comm_group_func, comm_init_timout, "init_device_comm_group_func",
+                                 "to initialize communicator for group " + group_name);
   PROF_END(InitDeviceCommunicator);
   if (!ret) {
     MS_LOG(ERROR) << "Failed to create comm group on device side for " << group_name;
   }
-
-  PROF_END(distributed_create_group);
   MS_LOG(WARNING) << "End initialize communication group on the device side: " << group_name;
   return ret;
 }
