@@ -29,7 +29,13 @@ from mindspore import log as logger
 
 def launch_blocking():
     """
-    Control the execution mode of device operations.
+    Whether to enable synchronous execution.
+    Default: ``False`` . When the value is set to ``False`` , the operator is executed asynchronously on the
+    device. When an error occurs in the execution of the operator, the specific error script code location
+    cannot be located. When this API is called , the value will be changed to true, the operator is executed
+    synchronously on the device. It will reduce the execution performance of the program. At this time, when
+    an error occurs in the execution of the operator, the location of the error script code can be located
+    according to the call stack of the error.
 
     Note:
         - No parameters are required.
