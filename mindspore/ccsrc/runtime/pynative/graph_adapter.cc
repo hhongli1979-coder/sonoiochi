@@ -69,6 +69,7 @@ HashMap<ValueNodePtr, size_t> GetGraphValueNodeRefCounts(const KernelGraphPtr &g
     std::vector<session::KernelWithIndex> real_inputs;
     common::AnfAlgo::GetRealInputs(node, &real_inputs);
     for (auto &real_input : real_inputs) {
+
       auto input = real_input.first;
       MS_EXCEPTION_IF_NULL(input);
       if (input->isa<ValueNode>()) {
