@@ -149,7 +149,7 @@ std::map<std::string, std::vector<CNodePtr>> CollectCommOps(const FuncGraphPtr &
   }
   return comm_ops_group;
 }
-int GetHcclBuffsizeFromEnv(const std::string &env_name) {
+size_t GetHcclBuffsizeFromEnv(const std::string &env_name) {
   std::string hccl_buffer_size_env = common::GetEnv(env_name);
   int hccl_buffer_size = 200;
   if (!hccl_buffer_size_env.empty()) {
@@ -163,14 +163,14 @@ int GetHcclBuffsizeFromEnv(const std::string &env_name) {
       MS_LOG(EXCEPTION) << "the value of `HCCL_BUFFSIZE` must be greater than zero.";
     }
   }
-  return hccl_buffer_size;
+  return static_cast<size_t>(hccl_buffer_size);
 }
 void InitCommGroup(const FuncGraphPtr &root_graph) {
   if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
     return;
   }
   auto comm_ops_group = CollectCommOps(root_graph);
-  int32_t default_size = GetHcclBuffsizeFromEnv("HCCL_BUFFSIZE");
+  size_t default_size = GetHcclBuffsizeFromEnv("HCCL_BUFFSIZE");
   auto instance = distributed::collective::CollectHcclInitInfo::GetInstance();
   auto init_order = instance->GetInitOrder();
   for (auto group_name : init_order) {
