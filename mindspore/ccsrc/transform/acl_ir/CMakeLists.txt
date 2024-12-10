@@ -1,4 +1,5 @@
 if(ENABLE_D OR ENABLE_ACL)
+    include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/kernel/include)
     file(GLOB_RECURSE _ACL_IR_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
     set_property(SOURCE ${_ACL_IR_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
             SUBMODULE_ID=mindspore::SubModuleId::SM_GE_ADPT)
