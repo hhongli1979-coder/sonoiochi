@@ -27,6 +27,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "cmake/package_win.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -159,6 +160,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "cmake/package_mac.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
