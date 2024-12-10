@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,7 +33,10 @@ namespace parallel {
 constexpr size_t kInput = 0;
 constexpr size_t kInputIndex = 1;
 constexpr size_t validSizeOfInput = 2;
+constexpr size_t validNumsOfIndex = 2;
 constexpr size_t validSizeOfIndex = 1;
+constexpr size_t validShardSizeOfIndex = 2;
+constexpr size_t validShardElementSizeOfIndex = 1;
 // 1.get attr
 Status IndexInfo::GetAttrs() { return SUCCESS; }
 
@@ -54,28 +57,32 @@ Status IndexInfo::InferRepeatedCalcProcess(const NewStrategies &input_dim) {
   return SUCCESS;
 }
 
-// two index must have the same size
+// two index must have the same size and equals to validSizeOfIndex
 Status IndexInfo::CheckIndex() {
   auto index_shape = inputs_shape_new_.at(kInputIndex);
   MS_EXCEPTION_IF_NULL(index_shape);
-  if (index_shape->size() != validSizeOfInput) {
-    MS_LOG(ERROR) << name_ << ": The index_shape size not valid, now:" << index_shape->size();
+  if (index_shape->size() != validNumsOfIndex) {
+    MS_LOG(ERROR) << name_ << ": The index_shape size not valid, only support 2, now:" << index_shape->size();
     return FAILED;
   }
-  if ((index_shape->GetElement(0)->GetValue().size() == index_shape->GetElement(1)->GetValue().size()) &&
-      (index_shape->GetElement(0)->GetValue().size() == validSizeOfIndex)) {
-    return SUCCESS;
+  if ((index_shape->GetElement(0)->GetValue().size() != index_shape->GetElement(1)->GetValue().size()) ||
+      (index_shape->GetElement(0)->GetValue().size() != validSizeOfIndex) ||
+      (index_shape->GetElement(1)->GetValue().size() != validSizeOfIndex)) {
+    MS_LOG(ERROR) << name_ << "index_shape 0 GetValue:" << index_shape->GetElement(0)->GetValue();  // shape of index 0
+    MS_LOG(ERROR) << name_ << "index_shape 1 GetValue:" << index_shape->GetElement(1)->GetValue();  // shape of index 1
+    return FAILED;
   }
-  MS_LOG(INFO) << name_ << "index_shape 0 GetValue:" << index_shape->GetElement(0)->GetValue();  // shape of index 0
-  MS_LOG(INFO) << name_ << "index_shape 1 GetValue:" << index_shape->GetElement(1)->GetValue();  // shape of index 1
-  return FAILED;
+  return SUCCESS;
 }
 
 // 2.checkstra
 Status IndexInfo::CheckStrategy(const StrategyPtr &strategy) {
   MS_EXCEPTION_IF_NULL(strategy);
   auto input_data_shard_dim = strategy->GetInputNewDim();
-  if (input_data_shard_dim.empty()) {
+  // check shape of input
+  auto input_shape = inputs_shape_new_.at(kInput);
+  MS_EXCEPTION_IF_NULL(input_shape);
+  if ((input_data_shard_dim.empty()) || (input_shape->GetAllElements()[0].size() != validSizeOfInput)) {
     MS_LOG(ERROR) << name_ << ": The strategy is empty";
     return FAILED;
   }
@@ -84,18 +91,28 @@ Status IndexInfo::CheckStrategy(const StrategyPtr &strategy) {
                << input_data_shard_dim[0]->GetAllElements();  // 0 shard shape of input
   MS_LOG(INFO) << name_ << ":input_data_shard_dim GetElement(1): "
                << input_data_shard_dim[1]->GetAllElements();  // 1 shard shape of index
+  // check strategy shape of index
+  if ((input_data_shard_dim[1]->GetAllElements().size() != validShardSizeOfIndex) ||
+      (input_data_shard_dim[1]->GetElement(0)->GetValue().size() != validShardElementSizeOfIndex) ||
+      (input_data_shard_dim[1]->GetElement(1)->GetValue().size() != validShardElementSizeOfIndex)) {
+    MS_LOG(ERROR) << name_ << ":input_data_shard_dim GetAllElements support 2, now: "
+                  << input_data_shard_dim[1]->GetAllElements();
+    MS_LOG(ERROR) << name_ << ":input_data_shard_dim GetAllElements support 1, now: "
+                  << input_data_shard_dim[1]->GetElement(0)->GetValue().size();
+    MS_LOG(ERROR) << name_ << ":input_data_shard_dim GetAllElements support 1, now: "
+                  << input_data_shard_dim[1]->GetElement(0)->GetValue().size();
+    return FAILED;
+  }
   if (CheckIndex() != SUCCESS) {
     return FAILED;
   }
-  auto input_shape = inputs_shape_new_.at(kInput);
-  MS_EXCEPTION_IF_NULL(input_shape);
   MS_LOG(INFO) << name_ << ":input_shape GetAllElements size:" << input_shape->GetAllElements()[0].size();
   MS_LOG(INFO) << name_ << ":input_shape GetAllElements size:" << input_shape->GetAllElements()[0];  // shape of input
   // dynamic shape judge
   if (IsForwardDynamicShape() == true && IsDynamicShapes(input_shape->GetAllElements()) == true) {
     set_dynamic_shape_flag(true);
   }
-  // check strategy
+  // check strategy shape of input
   if (CheckStrategyByVector(input_data_shard, input_shape->GetAllElements()) != SUCCESS) {
     MS_LOG(ERROR) << name_ << ":input_shape:" << input_shape->GetAllElements();
     MS_LOG(ERROR) << name_ << ":shard policy:" << input_data_shard;
@@ -109,7 +126,7 @@ Status IndexInfo::CheckStrategy(const StrategyPtr &strategy) {
     shard_input_data_height_ =
       LongToInt(input_shape->GetElement(0)->GetValue().at(0)) / LongToInt(input_data_shard[0].at(0));
   } else {
-    // dynamic shape，no need to calc shard_input_data_height_, use calc graph instead
+    // dynamic shape, no need to calc shard_input_data_height_, use calc graph instead
     MS_LOG(INFO) << name_ << ": dynamic shape";
   }
   InferRepeatedCalcProcess(input_data_shard_dim);
