@@ -421,6 +421,16 @@ BestFitAscendMemoryPool::BestFitAscendMemoryPool() {
   SetEnableVmm(AscendVmmAdapter::GetInstance().IsEnabled());
 }
 
+void BestFitAscendMemoryPool::ReportMemoryTimeEvent(const MemoryTimeEventPtr &time_event) {
+  int32_t device_id = GetDeviceId();
+  auto ascend_memory_time_event = std::make_unique<AscendMemoryTimeEvent>(device_id, time_event);
+  if (time_event->stream_id_ != UINT32_MAX) {
+    ascend_memory_time_event->stream_ptr_ = AscendStreamMng::GetInstance().GetStream(time_event->stream_id_);
+  }
+  FillTidAndPid(ascend_memory_time_event);
+  profiler::ascend::ProfilingDataDumper::GetInstance().Report(std::move(ascend_memory_time_event));
+}
+
 // Initialize static member in AscendMemoryPool.
 AbstractAscendMemoryPoolSupportPtr AscendMemoryPool::pool_ = nullptr;
 

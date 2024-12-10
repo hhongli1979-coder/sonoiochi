@@ -273,6 +273,8 @@ class BACKEND_EXPORT BestFitAscendMemoryPool : public AbstractAscendMemoryPoolSu
   const bool IsEnableEagerFree() const override { return AbstractAscendMemoryPoolSupport::IsEnableEagerFree(); }
 
   std::string GetMemoryPoolType() const override { return "BestFitAscendMemoryPool"; }
+
+  void ReportMemoryTimeEvent(const MemoryTimeEventPtr &time_event) override;
 };
 
 class BACKEND_EXPORT AscendMemoryPool {
