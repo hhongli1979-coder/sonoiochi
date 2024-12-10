@@ -38,6 +38,7 @@ from mindspore._checkparam import check_is_number, is_stub_tensor, check_hook_fn
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common.symbol import Symbol
 
+
 np_types = (np.int8, np.int16, np.int32, np.int64,
             np.uint8, np.uint16, np.uint32, np.uint64, np.float16,
             np.float32, np.float64, np.bool_, np.complex64, np.complex128)
@@ -1225,7 +1226,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Registers a backward hook for tensor.
 
         Note:
-            - The `register_backward_hook(hook_fn)` does not work in graph mode or functions decorated with 'jit'.
             - The 'hook_fn' must be defined as the following code. `grad` is the gradient passed to the tensor,
               which may be modified by returning a new output gradient.
             - The 'hook_fn' should have the following signature:

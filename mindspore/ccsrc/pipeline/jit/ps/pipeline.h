@@ -155,6 +155,9 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   void ParentAfterFork();
   void ChildAfterFork();
 
+  bool NeedRecompile(const std::string &phase) const;
+  void SetNeedRecompile(bool value);
+
  private:
   GraphExecutorPy() = default;
   void ParallelPostProcess(const string &phase, bool use_compile_cache);
@@ -192,6 +195,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   std::map<PyObject *, std::pair<ValuePtr, AbstractBasePtr>> cur_convert_input_;
   bool executor_running_{false};
   uint32_t max_call_depth_{1000};
+  bool need_recompile_{true};
 };
 using GraphExecutorPyPtr = std::shared_ptr<GraphExecutorPy>;
 
