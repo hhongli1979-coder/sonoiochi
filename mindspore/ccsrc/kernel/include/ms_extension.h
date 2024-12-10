@@ -20,4 +20,8 @@
 #include "custom/tensor.h"
 #include "pybind11/pybind11.h"
 
+#if __has_include("ms_npu_extension.h")
+#include "transform/acl_ir/ms_npu_extension.h"
+#endif
+
 #endif  // MINDSPORE_CCSRC_KERNEL_MS_EXTENSION_H_
