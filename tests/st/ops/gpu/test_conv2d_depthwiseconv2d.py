@@ -21,7 +21,8 @@ import mindspore.nn as nn
 import mindspore.common.dtype as mstype
 from mindspore.common.initializer import Normal
 from mindspore import Tensor
-from mindspore import context
+from mindspore import context, set_device
+from mindspore.device_context.gpu.op_tuning import conv_fprop_algo
 
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
@@ -35,8 +36,9 @@ def test_conv2d_depthwiseconv2d_str(algo, mode):
     Description: Test conv2d depth wise op
     Expectation: The value is processed as expected
     """
-    gpu_config = {"conv_fprop_algo": algo}
-    context.set_context(mode=mode, device_target="GPU", gpu_config=gpu_config)
+    context.set_context(mode=mode)
+    set_device("GPU")
+    conv_fprop_algo(algo)
     net = nn.Conv2d(128, 128, (2, 3), stride=4, pad_mode='valid', padding=0, group=128, weight_init='normal')
     input_data = Tensor(np.ones([3, 128, 127, 114]), dtype=mstype.float32)
     output = net(input_data)
