@@ -22,6 +22,7 @@
 #include <unordered_map>
 #include <fstream>
 #include "nlohmann/json.hpp"
+#include "utils/ms_context.h"
 #include "utils/ms_exception.h"
 #include "proto/topology.pb.h"
 #include "include/backend/distributed/ps/ps_context.h"
@@ -48,6 +49,7 @@ constexpr char kDeviceId[] = "device_id";
 
 // The keys for parsed information of rank table file.
 constexpr char kRankTableServerList[] = "server_list";
+constexpr char kRankTableClusterList[] = "cluster_list";
 constexpr char kRankTableDevice[] = "device";
 constexpr char kRankTablePodIp[] = "pod_ip";
 constexpr char kRankTableRankId[] = "rank_id";
@@ -751,6 +753,18 @@ bool MetaServerNode::ReassignNodeRankFromRanktablefile() {
             node_info->rank_id = std::stoul(new_rank);
             (void)metadata_.insert(std::make_pair(role + node_info->node_id, std::to_string(node_info->rank_id)));
           }
+        }
+      }
+
+      if (rank_table_file_data.contains(kRankTableClusterList)) {
+        auto ms_context = MsContext::GetInstance();
+        const bool pynative_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
+        if (pynative_mode) {
+          MS_LOG(WARNING) << "Find the keyword 'cluster_list' in rank table, enable the cross cluster process.";
+          (void)metadata_.insert(std::make_pair("enable_cross_cluster", "true"));
+        } else {
+          MS_LOG(WARNING) << "Find the keyword 'cluster_list' in rank table, but the cross cluster feature only "
+                          << "supports PYNATIVE_MODE and does not support GRAPH_MODE now.";
         }
       }
     } catch (const std::exception &e) {
