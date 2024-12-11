@@ -16,7 +16,7 @@
 #include "kernel/ascend/opapi/aclnn/view/strided_slice_view.h"
 
 #include "kernel/ascend/opapi/aclnn/view/view_utils.h"
-#include "mindspore/ops/view/stridedslice_strides_calc.h"
+#include "mindspore/ops/view/strided_slice_strides_calc.h"
 #include "mindspore/ops/view/view_strides_calculator.h"
 #include "runtime/device/kernel_runtime.h"
 

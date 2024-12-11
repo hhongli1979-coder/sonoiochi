@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "view/stridedslice_strides_calc.h"
+#include "view/strided_slice_strides_calc.h"
 #include <vector>
 #include <memory>
 #include "mindspore/ccsrc/include/common/utils/utils.h"
