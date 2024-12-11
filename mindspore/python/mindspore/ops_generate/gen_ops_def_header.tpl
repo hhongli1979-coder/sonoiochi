@@ -13,8 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+#ifndef MINDSPORE_CORE_OPS_GEN_OPS_DEF_H_
+#define MINDSPORE_CORE_OPS_GEN_OPS_DEF_H_
+
 #include "ops/op_def.h"
 
 namespace mindspore::ops {
 ${extern_variable}
 }// namespace mindspore::ops
+#endif  // MINDSPORE_CORE_OPS_GEN_OPS_DEF_H_

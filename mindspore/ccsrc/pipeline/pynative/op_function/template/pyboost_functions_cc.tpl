@@ -13,23 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "pipeline/pynative/op_function/auto_generate/pyboost_functions.h"
-#include "include/common/pybind_api/api_register.h"
-#include "pipeline/pynative/pynative_execute.h"
-#include "pipeline/pynative/grad/grad_utils.h"
-#include "pipeline/pynative/pynative_utils.h"
-#include "pipeline/pynative/op_function/converter.h"
-#include "pybind_api/gil_scoped_long_running.h"
-#include "pipeline/pynative/predict_out_type_map.h"
-#include "pipeline/pynative/forward/forward_task.h"
-#include "op_def/auto_generate/gen_ops_def.h"
-#include "pybind_api/hal/comm_handle_py.h"
-#include "pybind_api/ir/tensor_func_reg.h"
-${include_op_header}
+#include "pipeline/pynative/op_function/auto_generate/pyboost_functions_reg.h"
+#include "pybind_api/ir/tensor_func_utils.h"
+#include "pybind11/pybind11.h"
 
+namespace py = pybind11;
 namespace mindspore::pynative {
-${function_body}
-
 ${register_function_body}
 
 ${function_class_register}

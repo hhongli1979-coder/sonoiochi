@@ -14,7 +14,7 @@
 # ============================================================================
 """
 This module defines the `PyboostFunctionsHeaderGenerator` class, which is responsible for generating
-the header file (`pyboost_functions.h`) for Pyboost function declarations.
+the header file (`pyboost_functions_reg.h`) for Pyboost function declarations.
 
 The class uses templates and operation prototypes to create function declarations based on the
 operation's primitive and arguments. The generated file is saved to the specified path.
@@ -27,13 +27,12 @@ import template
 from template import Template
 import gen_constants as K
 from gen_utils import save_file
-from op_template_parser import OpTemplateParser
 from base_generator import BaseGenerator
 
 
 class PyboostFunctionsHeaderGenerator(BaseGenerator):
     """
-    A class to generate the `pyboost_functions.h` header file, which contains Pyboost function declarations.
+    A class to generate the `pyboost_functions_reg.h` header file, which contains Pyboost function declarations.
     """
 
     def __init__(self):
@@ -42,6 +41,9 @@ class PyboostFunctionsHeaderGenerator(BaseGenerator):
 
         self.pyboost_func_template = Template(
             'py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list &args);'
+        )
+        self.pyboost_functions_header_template = Template(
+            "#include \"pipeline/pynative/op_function/auto_generate/pyboost_functions/${op_name}.h\"\n"
         )
 
     def generate(self, work_path, op_protos):
@@ -55,14 +57,13 @@ class PyboostFunctionsHeaderGenerator(BaseGenerator):
         Returns:
             None: The method writes the generated header file to the specified directory.
         """
-        func_list = []
+        pyboost_functions_header = ""
         for op_proto in op_protos:
-            if op_proto.op_dispatch is None:
+            if op_proto.op_dispatch is None or not op_proto.op_dispatch.enable:
                 continue
-            op_parser = OpTemplateParser(op_proto)
-            op_pyboost_func_name = op_parser.get_pyboost_func_name()
-            func_list.append(self.pyboost_func_template.replace(func_name=op_pyboost_func_name))
-        pyboost_func_h_str = self.PYBOOST_FUNCTION_HEADER_TEMPLATE.replace(prim_func_list=func_list)
+            pyboost_functions_header += self.pyboost_functions_header_template.replace(op_name=op_proto.op_name)
+        pyboost_func_h_str = self.PYBOOST_FUNCTION_HEADER_TEMPLATE.replace(
+            pyboost_functions_header=pyboost_functions_header)
         save_path = os.path.join(work_path, K.PIPELINE_PYBOOST_FUNC_GEN_PATH)
-        file_name = "pyboost_functions.h"
+        file_name = "pyboost_functions_reg.h"
         save_file(save_path, file_name, pyboost_func_h_str)

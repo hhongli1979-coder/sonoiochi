@@ -82,14 +82,15 @@ py::object ME_EXPORT ${func_name}(const py::args &args) {
   return ${func_name}_Base(prim, args[1]);
 }
 
-class ME_EXPORT ${class_name}PrimAdapter: public PrimitiveFunctionAdapter {
-  public:
-   ${class_name}PrimAdapter() : PrimitiveFunctionAdapter() {}
-   ~${class_name}PrimAdapter() = default;
-   std::string name() override { return "${class_name}"; }
-   py::object Call(const py::list &args) {
-     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
-                                        "${class_name}", false, true);
-     return ${func_name}_Base(prim::kPrim${class_name}, args);
-   }
-};
+
+${class_name}PrimAdapter::${class_name}PrimAdapter() : PrimitiveFunctionAdapter() {}
+
+${class_name}PrimAdapter::~${class_name}PrimAdapter() = default;
+
+std::string ${class_name}PrimAdapter::name() { return "${class_name}"; }
+
+py::object ${class_name}PrimAdapter::Call(const py::list &args) {
+ runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
+                                    "${class_name}", false, true);
+ return ${func_name}_Base(prim::kPrim${class_name}, args);
+}

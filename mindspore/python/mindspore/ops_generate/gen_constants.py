@@ -22,7 +22,6 @@ Constants:
     Other constant strings in the module are used for generation paths
 """
 
-import os
 
 # py license
 PY_LICENSE = f"""# Copyright 2024 Huawei Technologies Co., Ltd
@@ -95,9 +94,8 @@ MS_OPS_VIEW_PATH = "mindspore/ops/view"
 
 # kernel
 MS_OPS_KERNEL_PATH = "mindspore/ops/kernel"
-MS_COMMON_PYBOOST_KERNEL_PATH = os.path.join(MS_OPS_KERNEL_PATH, "common/pyboost")
+MS_COMMON_PYBOOST_KERNEL_PATH = "mindspore/ops/kernel/common/pyboost"
 
-MS_COMMON_PYBOOST_KERNEL_PATH = os.path.join(MS_OPS_KERNEL_PATH, "common/pyboost")
 
 OP_NAME_OP_DEF = """
 #ifndef MINDSPORE_CORE_OP_NAME_H_

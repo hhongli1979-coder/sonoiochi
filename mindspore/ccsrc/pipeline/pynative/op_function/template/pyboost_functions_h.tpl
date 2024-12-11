@@ -14,11 +14,4 @@
  * limitations under the License.
  */
 
-#include "pipeline/pynative/pynative_utils.h"
-#include "pybind11/pybind11.h"
-
-namespace py = pybind11;
-namespace mindspore::pynative {
-${prim_func_list}
-
-}// namespace mindspore::pynative
+${pyboost_functions_header}

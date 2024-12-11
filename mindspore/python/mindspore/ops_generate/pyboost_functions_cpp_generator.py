@@ -66,6 +66,8 @@ class PyboostFunctionsGenerator(BaseGenerator):
         self.REGISTER_TEMPLATE = template.REGISTER_TEMPLATE
         self.PYBOOST_HEADER_TEMPLATE = template.PYBOOST_FUNCTIONS_CC_TEMPLATE
         self.TENSOR_FUNC_CLASS_REG = template.TENSOR_FUNC_CLASS_REG
+        self.PYBOOST_FUNCTION_H_TEMPLATE = template.PYBOOST_FUNCTION_H_TEMPLATE
+        self.PYBOOST_FUNCTION_CC_TEMPLATE = template.PYBOOST_FUNCTION_CC_TEMPLATE
 
     def generate(self, work_path, op_protos, tensor_func_protos_data):
         """
@@ -83,7 +85,6 @@ class PyboostFunctionsGenerator(BaseGenerator):
         Returns:
             None
         """
-        pyboost_func_str = ''
         pyboost_func_pybind_def = ''
         pyboost_func_include_headers_str = ''
         for op_proto in op_protos:
@@ -105,22 +106,22 @@ class PyboostFunctionsGenerator(BaseGenerator):
             # communication operators have different func template
             function_tpl = self.PYBOOST_COMM_FUNCTION_TEMPLATE \
                 if op_proto.op_dispatch.is_comm_op else self.PYBOOST_FUNCTION_TEMPLATE
-            pyboost_func_str += function_tpl.replace(func_name=op_pyboost_func_name,
-                                                     op_def_name=op_def_name_str,
-                                                     type_num=type_num,
-                                                     same_type=same_type,
-                                                     parser_body=parser_body_str,
-                                                     op_name=op_proto.op_class.name,
-                                                     class_name=op_proto.op_class.name,
-                                                     op_args=op_args_str,
-                                                     convert_stub=convert_stub_str,
-                                                     optional_to_value=optional_to_value_str,
-                                                     call_args=call_args_str,
-                                                     grad_args=grad_args_str,
-                                                     cast_args=cast_args_str,
-                                                     view_arg=view_arg_str,
-                                                     is_multi=multi_ouptut_str)
-            pyboost_func_str = pyboost_func_str + template.NEW_LINE + template.NEW_LINE
+            single_pyboost_func_str = function_tpl.replace(func_name=op_pyboost_func_name,
+                                                           op_def_name=op_def_name_str,
+                                                           type_num=type_num,
+                                                           same_type=same_type,
+                                                           parser_body=parser_body_str,
+                                                           op_name=op_proto.op_class.name,
+                                                           class_name=op_proto.op_class.name,
+                                                           op_args=op_args_str,
+                                                           convert_stub=convert_stub_str,
+                                                           optional_to_value=optional_to_value_str,
+                                                           call_args=call_args_str,
+                                                           grad_args=grad_args_str,
+                                                           cast_args=cast_args_str,
+                                                           view_arg=view_arg_str,
+                                                           is_multi=multi_ouptut_str)
+            self._gen_single_pyboost_function_file(op_proto, single_pyboost_func_str, work_path)
             pyboost_op_name = op_parser.get_pyboost_name()
             pyboost_func_name = op_parser.get_pyboost_func_name()
             pyboost_func_pybind_def += self.REGISTER_DEFINE_TEMPLATE.replace(
@@ -131,13 +132,37 @@ class PyboostFunctionsGenerator(BaseGenerator):
                 operator_name=op_proto.op_name)
         register_func_str = self.REGISTER_TEMPLATE.replace(register_func=pyboost_func_pybind_def)
         function_class_register = self._get_function_class_register(op_protos)
-        pyboost_func_file = self.PYBOOST_HEADER_TEMPLATE.replace(include_op_header=pyboost_func_include_headers_str,
-                                                                 function_body=pyboost_func_str,
-                                                                 register_function_body=register_func_str,
+        pyboost_func_file = self.PYBOOST_HEADER_TEMPLATE.replace(register_function_body=register_func_str,
                                                                  function_class_register=function_class_register)
         save_path = os.path.join(work_path, K.PIPELINE_PYBOOST_FUNC_GEN_PATH)
-        file_name = "pyboost_functions.cc"
+        file_name = "pyboost_functions_reg.cc"
         save_file(save_path, file_name, pyboost_func_file)
+
+    def _gen_single_pyboost_function_file(self, op_proto, single_pyboost_func_str, work_path):
+        """
+        Generate a single pyboost function file based on the provided operation prototype and function string.
+
+        Args:
+            op_proto (OpProto): The operation prototype containing metadata about the operation (e.g., name).
+            single_pyboost_func_str (str): The string representation of the function body for the pyboost function.
+            work_path (str): The base directory path where the generated `.cc` file should be saved.
+        """
+        pyboost_func_str = single_pyboost_func_str + template.NEW_LINE + template.NEW_LINE
+        single_pyboost_func_include_headers_str = self.pyboost_func_include_header_template.replace(
+            operator_name=op_proto.op_name)
+        pyboost_func_cc_file = self.PYBOOST_FUNCTION_CC_TEMPLATE.replace(
+            op_name=op_proto.op_name,
+            function_body=pyboost_func_str)
+        save_path = os.path.join(work_path, K.PIPELINE_PYBOOST_FUNC_GEN_PATH, "pyboost_functions")
+        func_cc_file_name = f"{op_proto.op_name}.cc"
+        save_file(save_path, func_cc_file_name, pyboost_func_cc_file)
+
+        pyboost_func_h_file = self.PYBOOST_FUNCTION_H_TEMPLATE.replace(
+            include_op_header=single_pyboost_func_include_headers_str,
+            class_name=op_proto.op_class.name,
+            macro_name=op_proto.op_class.name.upper())
+        func_h_file_name = f"{op_proto.op_name}.h"
+        save_file(save_path, func_h_file_name, pyboost_func_h_file)
 
     def _get_function_class_register(self, op_protos) -> str:
         """
