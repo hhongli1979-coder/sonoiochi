@@ -32,9 +32,20 @@ const ShapeVector &Tensor::shape() const { return impl_->shape(); }
 TypeId Tensor::dtype() const { return impl_->data_type(); }
 
 void *Tensor::device_data() const {
-  const auto &addr = impl_->device_address();
+  auto addr = impl_->device_address();
   if (addr == nullptr) {
-    return nullptr;
+    auto context = mindspore::MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    auto device_target = context->get_param<std::string>(mindspore::MS_CTX_DEVICE_TARGET);
+    auto device_context = mindspore::runtime::OpRunner::GetDeviceContext(device_target);
+    auto stream_id = mindspore::kernel::pyboost::PyBoostUtils::cur_stream_id();
+    auto impl = impl_->cast<mindspore::tensor::BaseTensorPtr>();
+    mindspore::runtime::DeviceAddressUtils::CreateInputTensorAddress(device_context, stream_id, 0, impl);
+    mindspore::runtime::DeviceAddressUtils::MallocForInput(device_context, {impl}, false);
+    addr = impl_->device_address();
+    if (addr == nullptr) {
+      MS_LOG(EXCEPTION) << "Failed to create device address for input tensor " << impl_->ToString();
+    }
   }
   return addr->GetMutablePtr();
 }
