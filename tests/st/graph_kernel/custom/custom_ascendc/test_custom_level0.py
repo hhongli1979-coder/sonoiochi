@@ -17,7 +17,7 @@ import pytest
 from tests.mark_utils import arg_mark
 import numpy as np
 import mindspore as ms
-from mindspore import context, Tensor
+from mindspore import context, Tensor, mint
 from mindspore.nn import Cell
 import mindspore.ops as ops
 from mindspore.ops import DataType, CustomRegOp
@@ -45,6 +45,33 @@ class CustomNet(Cell):
         res = self.add(x, y)
         res = self.custom_mul(res, y)
         res = self.sub(res, z)
+        return res
+
+
+class CustomMultiOutputNet(Cell):
+    def __init__(self):
+        super(CustomMultiOutputNet, self).__init__()
+        aclnn_reg_info = CustomRegOp("aclnnSort") \
+            .input(0, "input", "required") \
+            .input(1, "dim", "required") \
+            .input(2, "descending", "required") \
+            .input(2, "stable", "required") \
+            .output(0, "output", "required") \
+            .output(1, "indices", "required") \
+            .dtype_format(DataType.F16_Default, DataType.I64_Default, DataType.BOOL_Default, DataType.BOOL_Default,
+                          DataType.F16_Default, DataType.I64_Default) \
+            .target("Ascend") \
+            .get_op_info()
+
+        self.custom_sort = ops.Custom("aclnnSort", out_shape=lambda x, y, z, _: (x, x),
+                                      out_dtype=lambda x, y, z, _: (x, y),
+                                      func_type="aot", bprop=None,
+                                      reg_info=aclnn_reg_info)
+        self.add = P.Add()
+        self.sub = P.Sub()
+
+    def construct(self, w, x, y, z):
+        res, _ = self.custom_sort(w, x, y, z)
         return res
 
 
@@ -107,6 +134,25 @@ class BaseNet(Cell):
         res = self.mul(res, y)
         res = self.sub(res, z)
         return res
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_custom_multi_output(context_mode):
+    """
+    Feature: Custom op testcase
+    Description: test case for mul by custom
+    Expectation: the result match with numpy result
+    """
+    context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs",
+                        jit_config={"jit_level": "O0"})
+    x = np.array([[8, 2, 1], [5, 9, 3], [4, 6, 7]]).astype(np.float16)
+    y = np.array([1]).astype(np.int)
+    z = np.array([1]).astype(np.bool)
+    net = CustomMultiOutputNet()
+    expect_out = mint.sort(Tensor(x))
+    out = net(Tensor(x), Tensor(y), Tensor(z), Tensor(z))
+    assert np.allclose(out.asnumpy(), expect_out.asnumpy(), 0.001, 0.001)
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')

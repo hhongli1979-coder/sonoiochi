@@ -191,11 +191,17 @@ BaseShapePtr CustomFuncImplInferShape(const PrimitivePtr &primitive, const std::
     auto py_args = PreparePyInputs(inputs);
     auto out_dict = prim_py->RunInfer(py_args);
     auto shape_obj = out_dict[ATTR_SHAPE];
-    auto res_vec = shape_obj.cast<ShapeVector>();
-    return std::make_shared<abstract::Shape>(res_vec);
+    auto shape_tuple = shape_obj.cast<py::tuple>();
+    std::vector<abstract::BaseShapePtr> shape_vector;
+    for (auto &&shape : shape_tuple) {
+      (void)shape_vector.emplace_back(std::make_shared<abstract::Shape>(shape.cast<ShapeVector>()));
+    }
+    // return std::make_shared<abstract::Shape>(res_vec);
+    return std::make_shared<abstract::TupleShape>(shape_vector);
   }
   auto inputs = GetInputAbstract(op_type, input_args);
-  return CustomInferShapeByCPP(primitive, inputs);
+  auto res_vec = CustomInferShapeByCPP(primitive, inputs);
+  return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>({res_vec}));
 #else
   MS_LOG(EXCEPTION) << "Custom Operators of type AOT doesn't support Windows currently";
   return mindspore::abstract::kNoShape;
@@ -217,13 +223,13 @@ TypePtr CustomFuncImplInferType(const PrimitivePtr &primitive, const std::vector
   auto prim_py = dyn_cast<PrimitivePy>(primitive);
   auto py_args = PreparePyInputs(inputs);
   auto output = prim_py->RunInfer(py_args);
-  auto res_dtype = output[ATTR_DTYPE].cast<TypePtr>();
-  if (res_dtype == nullptr) {
-    MS_LOG(EXCEPTION)
-      << "For custom ops with cpp infer shape functions, we support the case that the output is a tensor."
-      << "Thus the inferred dtype should be a type object, but get inferred dtype in: " << output;
+  auto dtype_tuple = output[ATTR_DTYPE].cast<py::tuple>();
+  std::vector<TypePtr> dtype_vector;
+  for (size_t i = 0; i < dtype_tuple.size(); i++) {
+    (void)dtype_vector.emplace_back(dtype_tuple[i].cast<TypePtr>());
   }
-  return res_dtype;
+  // return res_dtype;
+  return std::make_shared<Tuple>(dtype_vector);
 #else
   MS_LOG(EXCEPTION) << "Custom Operators of type AOT doesn't support Windows currently";
 #endif

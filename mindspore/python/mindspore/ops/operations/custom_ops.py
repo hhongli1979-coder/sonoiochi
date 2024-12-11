@@ -508,6 +508,9 @@ class Custom(ops.PrimitiveWithInfer):
 
         self.add_prim_attr("func_type", self.func_type)
         self._update_attr()
+
+        # TODO(jiarui): set multi output
+        self.multi_output = False
         self.enable_pyboost = False
         self.custom_pyboost = _CustomExt(self.func, self.out_shape, self.out_dtype, self.bprop)
         if context.get_context("device_target") == "Ascend" and self.func_type == "aot":
@@ -1123,7 +1126,8 @@ class Custom(ops.PrimitiveWithInfer):
 
     def __call__(self, *args):
         if self.enable_pyboost:
-            return _convert_stub(pyboost_custom_ext(self.custom_pyboost, [args]))
+            res = _convert_stub(pyboost_custom_ext(self.custom_pyboost, [args]))
+            return res if self.multi_output else res[0]
         should_elim, output = self.check_elim(*args)
         if should_elim:
             return output
