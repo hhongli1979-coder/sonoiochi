@@ -121,8 +121,7 @@ def test_dump_ir_parallel_detail_semi():
     Description: net with strategy in semi auto parallel, print Dump IR parallel detail.
     Expectation: compile done without error.
     """
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
+    context.set_context(save_graphs=True, save_graphs_path="./graphs")
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 2), (4,))
     strategy2 = ((4, 2), (4, 2))
@@ -146,8 +145,7 @@ def test_dump_ir_parallel_detail_auto():
     Description: net with strategy in auto parallel & sharding_propagation  model, print Dump IR parallel detail.
     Expectation: compile done without error.
     """
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
+    context.set_context(save_graphs=True, save_graphs_path="./graphs")
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8, global_rank=0,
                                       search_mode="sharding_propagation")
     strategy1 = ((2, 4),)

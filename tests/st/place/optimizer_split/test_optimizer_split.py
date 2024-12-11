@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 
-import os
 import mindspore.context as context
 from mindspore import set_seed
 from mindspore.train import Accuracy
@@ -39,8 +38,7 @@ device_target = cluster_args.device_target
 net_name = cluster_args.net_name
 
 
-context.set_context(mode=context.GRAPH_MODE, device_target=device_target)
-os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+context.set_context(mode=context.GRAPH_MODE, device_target=device_target, save_graphs=False)
 
 net_name_map = {
     "split_ref_without_optim": SplitRefWithoutOptimNet,

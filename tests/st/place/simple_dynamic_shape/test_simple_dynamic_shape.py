@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 
-import os
 import mindspore.context as context
 from mindspore import set_seed
 from mindspore.train import Accuracy
@@ -38,8 +37,7 @@ device_target = cluster_args.device_target
 
 
 set_seed(2)
-context.set_context(mode=context.GRAPH_MODE, device_target=device_target)
-os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+context.set_context(mode=context.GRAPH_MODE, device_target=device_target, save_graphs=False)
 
 
 def run():

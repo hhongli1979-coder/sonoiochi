@@ -227,8 +227,8 @@ class BasicValidator:
 
     def setup_method(self):
         self.output_path = './graphs' + self.__str__()
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "3"
-        os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(self.output_path)
+        context.set_context(save_graphs=3,
+                            save_graphs_path=self.output_path)
 
     def teardown_method(self):
         shutil.rmtree(self.output_path)

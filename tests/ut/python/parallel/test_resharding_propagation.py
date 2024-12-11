@@ -122,8 +122,7 @@ def before_test(case_name, device_num=4):
                                       global_rank=0, search_mode="sharding_propagation")
     context.set_context(mode=ms.GRAPH_MODE)
     ir_graph_path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "reshard_ir", case_name)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(ir_graph_path)
+    context.set_context(save_graphs=True, save_graphs_path=ir_graph_path)
     net = Net()
     x = Tensor(np.ones(shape=(32, 1, 28, 28)), dtype=ms.float32)
     return net, x, ir_graph_path

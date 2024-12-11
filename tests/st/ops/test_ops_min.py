@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import os
 import pytest
 import numpy as np
 from mindspore import Tensor, context, ParameterTuple
@@ -49,8 +48,7 @@ def min_max_case(op_func, np_func, data_dtype=np.float32, has_nan=False, save_gr
     input_args = (x,)
     # forward:
     if save_graphs:
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-        os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("graph_forward")
+        context.set_context(save_graphs=True, save_graphs_path="graph_forward")
     output = net(*input_args)
     expect = np_func(x_np)
     if is_bfloat16:
@@ -60,8 +58,7 @@ def min_max_case(op_func, np_func, data_dtype=np.float32, has_nan=False, save_gr
         return
     # backward:
     if save_graphs:
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-        os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("graph_backward")
+        context.set_context(save_graphs=True, save_graphs_path="graph_backward")
     output_grad = ops.grad(net)(*input_args)  # pylint: disable=not-callable
     if is_bfloat16:
         output_grad = output_grad.float()

@@ -12,12 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import os
+
 import numpy as np
 import mindspore
-
-from mindspore import context, nn, Tensor
+import mindspore.context as context
+import mindspore.nn as nn
 from mindspore.ops.operations import nn_ops
+from mindspore import Tensor
 from tests.mark_utils import arg_mark
 
 
@@ -43,8 +44,7 @@ def test_padv3_circular_dynamic_shape_3d():
     Description: test padv3 dynamic shape
     Expectation: Success
     """
-    context.set_context(device_target="CPU")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(device_target="CPU", save_graphs=False)
     x = Tensor(np.arange(9).reshape(1, 3, 3).astype(np.float32))
     padding = Tensor((1, 2), dtype=mindspore.int64)
 
@@ -69,8 +69,7 @@ def test_padv3_circular_dynamic_shape_4d():
     Description: test padv3 dynamic shape
     Expectation: Success
     """
-    context.set_context(device_target="CPU")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(device_target="CPU", save_graphs=False)
     x = Tensor(np.arange(9).reshape(1, 1, 3, 3).astype(np.float64))
     padding = Tensor((1, -1, 1, 2), dtype=mindspore.int32)
 
@@ -94,8 +93,7 @@ def test_padv3_circular_dynamic_shape_5d():
     Description: test padv3 dynamic shape
     Expectation: Success
     """
-    context.set_context(device_target="CPU")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(device_target="CPU", save_graphs=False)
     x = Tensor(np.arange(18).reshape(1, 1, 2, 3, 3).astype(np.float64))
     padding = Tensor((0, 1, 1, -1, 0, -1), dtype=mindspore.int32)
 
@@ -121,8 +119,7 @@ def test_padv3_x_padding_dynamic_shape():
     Expectation: Success
     """
     mode = 'constant'
-    context.set_context(device_target="CPU")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(device_target="CPU", save_graphs=False)
     x = Tensor(np.arange(9).reshape(3, 3).astype(np.float32))
     padding = Tensor((1, 1, 2, 2), dtype=mindspore.int64)
     value = Tensor(1.5)
@@ -153,8 +150,7 @@ def test_padv3_x_dynamic_shape():
     Expectation: Success
     """
     mode = 'constant'
-    context.set_context(device_target="CPU")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(device_target="CPU", save_graphs=False)
     x = Tensor(np.arange(9).reshape(3, 3).astype(np.float32))
     padding = Tensor((1, 1, 2, 2), dtype=mindspore.int64)
     value = Tensor(1.5)
@@ -184,8 +180,7 @@ def test_padv3_padding_dynamic_shape():
     Expectation: Success
     """
     mode = 'constant'
-    context.set_context(device_target="CPU")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(device_target="CPU", save_graphs=False)
     x = Tensor(np.arange(9).reshape(3, 3).astype(np.float32))
     padding = Tensor((1, 1, 2, 2), dtype=mindspore.int32)
     value = Tensor(1.5)
@@ -215,8 +210,7 @@ def test_padv3_padding_list():
     Expectation: Success
     """
     mode = 'constant'
-    context.set_context(device_target="CPU")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(device_target="CPU", save_graphs=True)
     x = Tensor(np.arange(9).reshape(3, 3).astype(np.float32))
     padding = (1, 1, 2, 2)
     value = Tensor(1.5)

@@ -74,9 +74,7 @@ def test_ir_fusion_combine_weight_decay_scale_momentum_weight():
     Description: Test weight decay scale momentum fusion
     Expectation: The results are as expected
     """
-    set_context(mode=ms.GRAPH_MODE, device_target="GPU")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(SAVE_GRAPHS_PATH)
+    set_context(mode=ms.GRAPH_MODE, device_target="GPU", save_graphs=True, save_graphs_path=SAVE_GRAPHS_PATH)
     clear_files(SAVE_GRAPHS_PATH + "/verbose_ir_files/*")
     batch_size = 1
     num_classes = 3
@@ -113,9 +111,7 @@ def test_ir_fusion_combine_momentum():
     Description: Test momentum fusion
     Expectation: The results are as expected
     """
-    set_context(mode=ms.GRAPH_MODE, device_target="GPU")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(SAVE_GRAPHS_PATH)
+    set_context(mode=ms.GRAPH_MODE, device_target="GPU", save_graphs=True, save_graphs_path=SAVE_GRAPHS_PATH)
     clear_files(SAVE_GRAPHS_PATH + "/verbose_ir_files/*")
     batch_size = 1
     num_classes = 3

@@ -14,19 +14,16 @@
 # ============================================================================
 """test NLLLoss forward and backward dynamic shape"""
 
-import os
 import numpy as np
 
 from tests.mark_utils import arg_mark
-
 from mindspore import context
 from mindspore import Tensor
 from mindspore import nn
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 
-context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+context.set_context(mode=context.GRAPH_MODE, device_target="CPU", save_graphs=True)
 
 
 class NLLLoss(nn.Cell):

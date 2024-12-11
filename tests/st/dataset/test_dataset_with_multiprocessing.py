@@ -157,8 +157,7 @@ def create_dataset():
 
 def set_parameter(config):
     """set_parameter"""
-    ms.set_context(mode=ms.PYNATIVE_MODE, device_target=config.device_target)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    ms.set_context(mode=ms.PYNATIVE_MODE, device_target=config.device_target, save_graphs=False)
 
 
 @pytest.mark.skip(reason="to be adjust case")

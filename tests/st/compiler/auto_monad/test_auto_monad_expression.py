@@ -203,8 +203,7 @@ def test_load_convert_tensormove():
             # set MS_DEV_SIDE_EFFECT_LOAD_ELIM = 0/1/2
             os.environ['MS_DEV_SIDE_EFFECT_LOAD_ELIM'] = '1'
             save_path = "./test_load_convert_tensormove"
-            os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-            os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_path)
+            context.set_context(save_graphs=True, save_graphs_path=save_path)
             x = Tensor(np.array(1), ms.int32)
             graph_forword_net = ForwardNet()
             graph_backword_net = BackwardNet(graph_forword_net)
@@ -212,7 +211,7 @@ def test_load_convert_tensormove():
             graph_mode_grads = graph_backword_net(x)
             content2 = read_file(save_path)
             tensormove_set = re.findall('= TensorMove', content2)
-            os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+            context.set_context(save_graphs=False)
             try:
                 shutil.rmtree(save_path)
             except FileNotFoundError:
@@ -248,14 +247,13 @@ def test_load_convert_tensormove_2():
     if ms.context.get_context('mode') == 0:
         os.environ['MS_DEV_SIDE_EFFECT_LOAD_ELIM'] = '1'
         save_path = "./test_load_convert_tensormove2"
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-        os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_path)
+        context.set_context(save_graphs=True, save_graphs_path=save_path)
         graph_forword_net = ForwardNet2()
         forward_res = graph_forword_net()
         assert forward_res == 3
         content = read_file(save_path)
         tensormove_set = re.findall('= TensorMove', content)
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+        context.set_context(save_graphs=False)
         assert len(tensormove_set) == 3
 
 

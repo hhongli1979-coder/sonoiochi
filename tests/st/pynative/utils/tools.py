@@ -16,6 +16,7 @@
 import os
 import re
 import shutil
+from mindspore import context
 
 
 def clean_all_ir_files(folder_path):
@@ -50,14 +51,13 @@ class _CheckPyNativeRunMode:
     """PyNative Run mode."""
 
     def __enter__(self):
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-        os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("ir")
+        context.set_context(save_graphs=True, save_graphs_path="ir")
         clean_all_ir_files("ir")
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         clear_folder("ir")
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+        context.set_context(save_graphs=False)
 
     def is_run_by_func_grad(self):
         if count_ir_files_num("ir", "func_grad") != 0:

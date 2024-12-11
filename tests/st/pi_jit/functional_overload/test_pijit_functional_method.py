@@ -14,7 +14,6 @@
 # ============================================================================
 """test the feature of functional"""
 import pytest
-import os
 import numpy as np
 import mindspore as ms
 from tests.mark_utils import arg_mark
@@ -99,8 +98,7 @@ def test_method_clamp_asnumpy():
     def func(x, min, max):
       return x.clamp(min, ms.Tensor(max.asnumpy()))
 
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("ir_pijit_method_clamp_asnumpy")
+    ms.set_context(save_graphs=True, save_graphs_path="ir_pijit_method_clamp_asnumpy")
     out = func(ms.Tensor([1, 2, 3, 4, 5]), ms.Tensor(2), ms.Tensor(4))
     assert np.all(out.asnumpy() == ms.Tensor([2, 2, 3, 4, 4]).asnumpy())
 

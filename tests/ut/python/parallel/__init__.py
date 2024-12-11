@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
 import mindspore.context as context
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.parallel._cost_model_context import reset_cost_model_context
@@ -32,7 +31,7 @@ def setup_module():
 
 def teardown_module():
     context.reset_auto_parallel_context()
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(save_graphs=False)
     GlobalComm.INITED = False
     reset_cost_model_context()
     reset_algo_parameters()

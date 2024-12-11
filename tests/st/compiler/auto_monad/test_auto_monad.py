@@ -41,11 +41,9 @@ context.set_context(mode=context.GRAPH_MODE)
 
 @pytest.fixture(name="pynative_save_graphs")
 def _pynative_save_graphs():
-    context.set_context(mode=context.PYNATIVE_MODE)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=True)
     yield
-    context.set_context(mode=context.GRAPH_MODE)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=False)
     clean_all_ir_files('./')
 
 

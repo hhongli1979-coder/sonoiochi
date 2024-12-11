@@ -15,7 +15,6 @@
 
 """test hccl communication op fusion feature"""
 
-import os
 import subprocess
 import numpy as np
 import mindspore.nn as nn
@@ -59,7 +58,7 @@ def test_hccl_allreduce_fusion_by_attr():
     Description: test 'AllReduce' op fusion feature.
     Expectation: expect correct result and ir.
     """
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True)
     comm_fusion_dict = {"allreduce": {"mode": "auto", "config": None}}
     context.set_auto_parallel_context(parallel_mode=context.ParallelMode.DATA_PARALLEL, comm_fusion=comm_fusion_dict)
     input_x = np.ones([3, 4]).astype(np.float32)
@@ -113,7 +112,7 @@ def test_hccl_allgather_fusion_by_attr():
     Description: test 'AllGather' op fusion feature.
     Expectation: expect correct result and ir.
     """
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True)
     comm_fusion_dict = {"allgather": {"mode": "auto", "config": None}}
     context.set_auto_parallel_context(parallel_mode=context.ParallelMode.DATA_PARALLEL, comm_fusion=comm_fusion_dict)
     input_x = np.ones([1]).astype(np.float32)
@@ -171,7 +170,7 @@ def test_hccl_reducescatter_fusion_by_attr():
     Description: test 'ReduceScatter' op fusion feature.
     Expectation: expect correct result and ir.
     """
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True)
     comm_fusion_dict = {"reducescatter": {"mode": "auto", "config": None}}
     context.set_auto_parallel_context(parallel_mode=context.ParallelMode.DATA_PARALLEL, comm_fusion=comm_fusion_dict)
     input_x = np.ones([8]).astype(np.float32)

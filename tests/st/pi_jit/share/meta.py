@@ -118,6 +118,5 @@ class MetaFactory:
 
     @staticmethod
     def _save_graphs(save_graph_flag=False, save_graph_path="."):
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "0" if save_graph_flag is False else "2"
-        os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
+        context.set_context(save_graphs=save_graph_flag, save_graphs_path=save_graph_path)
 

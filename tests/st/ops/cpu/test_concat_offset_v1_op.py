@@ -15,7 +15,6 @@
 from tests.mark_utils import arg_mark
 
 import sys
-import os
 import numpy as np
 import mindspore.nn as nn
 import mindspore.context as context
@@ -45,8 +44,7 @@ def test_concat_offset_v1():
     if sys.platform != 'linux':
         return
     context.set_context(mode=context.GRAPH_MODE,
-                        device_target="CPU")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+                        device_target="CPU", save_graphs=True)
 
     axis = Tensor(1, dtype=mstype.int32)
     x1 = Tensor(np.array([1, 2, 3]).astype(np.int32))

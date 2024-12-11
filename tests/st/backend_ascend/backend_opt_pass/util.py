@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-import os
 import glob
 import shutil
 import random
@@ -30,8 +29,7 @@ class Capture():
         self.ir_path = f'IRs-{opt_pass_name}-{random.randint(0, 65535)}'.upper()
 
     def start(self):
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-        os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(self.ir_path)
+        ms.set_context(save_graphs=True, save_graphs_path=self.ir_path)
 
     def stop(self):
         pattern = r'.+\d_' + self.pass_name

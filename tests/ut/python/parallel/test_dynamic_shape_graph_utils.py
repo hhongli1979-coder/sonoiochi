@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """Test graph_utils.cc model"""
-import os
 import numpy as np
 import mindspore.nn as nn
 import mindspore.common.dtype as mstype
@@ -1123,8 +1122,7 @@ def test_llama2_70b_embedding_shard():
             return x
 
     dump_ir_path = "./test_llama2_70b_embedding_shard"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(dump_ir_path)
+    context.set_context(save_graphs=True, save_graphs_path=dump_ir_path)
     dataset_shard = (1, 1)
     context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
                                       global_rank=0, device_num=8,
@@ -1177,8 +1175,7 @@ def test_moe_shape_uniform():
             return x
 
     dump_ir_path = "./test_moe_shape_uniform"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(dump_ir_path)
+    context.set_context(save_graphs=True, save_graphs_path=dump_ir_path)
     dataset_shard = (1, 1, 1, 1)
     context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
                                       global_rank=0, device_num=8, full_batch=True,
@@ -1226,8 +1223,7 @@ def test_multi_model_static_shape_gen():
             return x
 
     dump_ir_path = "./test_multi_model_static_shape_gen"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(dump_ir_path)
+    context.set_context(save_graphs=True, save_graphs_path=dump_ir_path)
     dataset_shard = (1, 1, 1)
     context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
                                       global_rank=0, device_num=4, full_batch=True,
@@ -1266,8 +1262,7 @@ def test_pangu_reshape_directly_use_shape():
             return x
 
     dump_ir_path = "./test_pangu_reshape_directly_use_shape"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(dump_ir_path)
+    context.set_context(save_graphs=True, save_graphs_path=dump_ir_path)
     dataset_shard = (1, 1)
     context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
                                       global_rank=0, device_num=8,
@@ -1305,8 +1300,7 @@ def test_parallel_dynamic_shape_with_multi_prime_dim():
             return x
 
     dump_ir_path = "./test_parallel_dynamic_shape_with_multi_prime_dim"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(dump_ir_path)
+    context.set_context(save_graphs=True, save_graphs_path=dump_ir_path)
     dataset_shard = (8, 1)
     context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
                                       global_rank=0, device_num=8,
@@ -1344,8 +1338,7 @@ def test_parallel_dynamic_shape_with_prime_dim():
             return x
 
     dump_ir_path = "./test_parallel_dynamic_shape_with_prime_dim"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(dump_ir_path)
+    context.set_context(save_graphs=True, save_graphs_path=dump_ir_path)
     dataset_shard = (1, 8)
     context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
                                       global_rank=0, device_num=8,
@@ -1385,8 +1378,7 @@ def test_parallel_dynamic_shape_with_prime_dim_in_to_layout():
             return x
 
     dump_ir_path = "./test_parallel_dynamic_shape_with_prime_dim_in_to_layout"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(dump_ir_path)
+    context.set_context(save_graphs=True, save_graphs_path=dump_ir_path)
     dataset_shard = (1, 8)
     context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
                                       global_rank=0, device_num=8,

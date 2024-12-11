@@ -119,8 +119,7 @@ def test_pipeline_split_stage0_custom_insert_depend_kbk():
     os.environ["RANK_SIZE"] = "16"
     os.environ["RANK_ID"] = "1"
     os.environ["GRAPH_OP_RUN"] = "1"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./")
+    context.set_context(save_graphs=True, save_graphs_path="./")
     if os.path.exists("./depend.json"):
         os.remove("./depend.json")
     a = {
@@ -173,7 +172,7 @@ def test_pipeline_split_stage0_custom_insert_depend_kbk():
         shutil.rmtree("./rank_1")
     if os.path.exists("./depend.json"):
         os.remove("./depend.json")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(save_graphs=False)
 
 
 def test_pipeline_split_stage1_custom_insert_depend_kbk():
@@ -186,8 +185,7 @@ def test_pipeline_split_stage1_custom_insert_depend_kbk():
     os.environ["RANK_SIZE"] = "16"
     os.environ["RANK_ID"] = "8"
     os.environ["GRAPH_OP_RUN"] = "1"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./")
+    context.set_context(save_graphs=True, save_graphs_path="./")
     if os.path.exists("./depend.json"):
         os.remove("./depend.json")
     a = {
@@ -240,7 +238,7 @@ def test_pipeline_split_stage1_custom_insert_depend_kbk():
         shutil.rmtree("./rank_8")
     if os.path.exists("./depend.json"):
         os.remove("./depend.json")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(save_graphs=False)
 
 
 def test_pipeline_split_stage1_custom_insert_depend():
@@ -252,8 +250,7 @@ def test_pipeline_split_stage1_custom_insert_depend():
     os.environ["MS_SIMULATION_LEVEL"] = "1"
     os.environ["RANK_SIZE"] = "16"
     os.environ["RANK_ID"] = "8"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./")
+    context.set_context(save_graphs=True, save_graphs_path="./")
     if os.path.exists("./depend.json"):
         os.remove("./depend.json")
     a = {
@@ -299,4 +296,4 @@ def test_pipeline_split_stage1_custom_insert_depend():
         shutil.rmtree("./rank_8")
     if os.path.exists("./depend.json"):
         os.remove("./depend.json")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(save_graphs=False)

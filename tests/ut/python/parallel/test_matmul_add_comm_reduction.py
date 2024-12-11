@@ -29,8 +29,7 @@ from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 def setup_function():
     context.set_auto_parallel_context(dataset_strategy="full_batch", parallel_mode="semi_auto_parallel")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graph_comm_reduction")
+    context.set_context(save_graphs=True, save_graphs_path="./graph_comm_reduction")
 
 
 class NetWithLoss(nn.Cell):
@@ -118,7 +117,7 @@ def test_matmul_add_comm_reduction_normal():
     # compile
     compile_net(net, x, w1, w2, b1, b2)
     check_output()
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(save_graphs=False)
 
 
 def test_matmul_add_comm_reduction_two_matmul_left():
@@ -173,7 +172,7 @@ def test_matmul_add_comm_reduction_two_matmul_left():
     # compile
     compile_net(net, x, w1, w2, b1, b2)
     check_output(0)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(save_graphs=False)
 
 
 def test_matmul_add_comm_reduction_one_matmul_one_batch_matmul():
@@ -235,4 +234,4 @@ def test_matmul_add_comm_reduction_one_matmul_one_batch_matmul():
     # compile
     compile_net(grad_net, x, w1, w2, b1, w3)
     check_output()
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(save_graphs=False)

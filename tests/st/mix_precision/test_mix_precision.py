@@ -132,8 +132,7 @@ def test_sit_auto_mix_precision_model_o0():
     dataset1.set_label_data_type(np.float16)
     # graph mode
     context.set_context(mode=context.GRAPH_MODE)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "3"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath('./test_amp_o0')
+    context.set_context(save_graphs=3, save_graphs_path='./test_amp_o0')
     net = Net(3, 10)
     net.to_float(dtype.float16)
     opt = nn.Momentum(params=net.trainable_params(), learning_rate=0.001, momentum=0.0009)
@@ -170,8 +169,7 @@ def test_sit_auto_mix_precision_model_o2():
                         fakedata_mode=FakeDataInitMode.OnesInit)
     # graph mode
     context.set_context(mode=context.GRAPH_MODE)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "3"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath('./test_amp_o2')
+    context.set_context(save_graphs=3, save_graphs_path='./test_amp_o2')
     net = Net(3, 10)
     opt = nn.Momentum(params=net.trainable_params(), learning_rate=0.001, momentum=0.0009)
     loss = nn.SoftmaxCrossEntropyWithLogits(sparse=False)
@@ -215,8 +213,7 @@ def test_sit_auto_mix_precision_model_o1():
                         fakedata_mode=FakeDataInitMode.OnesInit)
     # graph mode
     context.set_context(mode=context.GRAPH_MODE)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "3"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath('./test_amp_o1')
+    context.set_context(save_graphs=3, save_graphs_path='./test_amp_o1')
     net = Net(3, 10)
     opt = nn.Momentum(params=net.trainable_params(), learning_rate=0.001, momentum=0.0009)
     loss = nn.SoftmaxCrossEntropyWithLogits(sparse=False)
@@ -390,8 +387,7 @@ def test_amp_bfloat16(amp_level):
     # graph mode
     context.set_context(mode=context.GRAPH_MODE)
     context.set_context(jit_config={"jit_level": "O2"})
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(f'./test_amp_{amp_level}')
+    context.set_context(save_graphs=True, save_graphs_path=f'./test_amp_{amp_level}')
     x = Tensor(np.random.rand(1, 3, 16, 16), ms.float32)
     net_graph = TestAmpNet()
     net_graph = amp.auto_mixed_precision(net_graph, amp_level=amp_level, dtype=ms.bfloat16)
@@ -400,7 +396,7 @@ def test_amp_bfloat16(amp_level):
     assert re.search(r"Conv2D(.*?)\n(.*) -> \(\<Tensor\[BFloat16\]", content), content
     # pynative mode
     context.set_context(mode=context.PYNATIVE_MODE)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(save_graphs=False)
     net_pynative = TestAmpNet()
     net_pynative = amp.auto_mixed_precision(net_pynative, amp_level=amp_level, dtype=ms.bfloat16)
     out_pynative = net_pynative(x)
@@ -417,8 +413,7 @@ def test_custom_mixed_precision_bfloat16():
     # graph mode
     context.set_context(mode=context.GRAPH_MODE)
     context.set_context(jit_config={"jit_level": "O2"})
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(f'./test_custom_amp')
+    context.set_context(save_graphs=True, save_graphs_path=f'./test_custom_amp')
     x = Tensor(np.random.rand(1, 3, 16, 16), ms.float32)
     net_graph = TestAmpNet()
     white_list = [nn.ReLU, nn.Conv2d]
@@ -428,7 +423,7 @@ def test_custom_mixed_precision_bfloat16():
     assert re.search(r"Conv2D(.*?)\n(.*) -> \(\<Tensor\[BFloat16\]", content), content
     # pynative mode
     context.set_context(mode=context.PYNATIVE_MODE)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(save_graphs=False)
     net_pynative = TestAmpNet()
     white_list = [nn.ReLU, nn.Conv2d]
     net_pynative = amp.custom_mixed_precision(net_pynative, white_list=white_list, dtype=ms.bfloat16)

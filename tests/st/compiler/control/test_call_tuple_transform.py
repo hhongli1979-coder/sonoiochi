@@ -19,7 +19,6 @@ from mindspore.common.api import jit
 from mindspore.common.tensor import Tensor
 import mindspore.nn as nn
 
-import os
 import numpy as np
 from tests.st.compiler.control.cases_register import case_register
 
@@ -87,9 +86,7 @@ def test_net():
     Description: Test the pass: transform tuple arg to tensor arg.
     Expectation: Compile done without error.
     """
-    context.set_context(mode=context.GRAPH_MODE)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graph_ir")
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path="./graph_ir")
     actor_list = nn.CellList()
     for _ in range(3):
         net = MAPPOCriticNet()

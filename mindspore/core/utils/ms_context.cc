@@ -348,7 +348,7 @@ std::string MsContext::GetSaveGraphsPath() const {
 }
 
 int MsContext::GetSaveGraphsLevel() const {
-  std::string save_env = common::GetEnv("MS_DEV_SAVE_GRAPHS");
+  static std::string save_env = common::GetEnv("MS_DEV_SAVE_GRAPHS");
   if (save_env.size() == 1) {
     int save_graphs_by_env = -1;
     try {
