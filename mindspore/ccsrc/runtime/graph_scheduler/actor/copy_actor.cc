@@ -201,6 +201,7 @@ void CopyActor::FetchDeviceTensor(OpContext<DeviceTensor> *const context) {
   const auto &input_device_context = device_contexts_[kInputDeviceContextIndex];
   const auto &output_device_context = device_contexts_[kOutputDeviceContextIndex];
   MS_EXCEPTION_IF_NULL(input_device_context);
+  MS_LOG(DEBUG) << "test";
   MS_EXCEPTION_IF_NULL(output_device_context);
 
   if (device_tensor_store_keys_.size() > 0) {
