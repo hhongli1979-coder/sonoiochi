@@ -30,6 +30,10 @@ def matmul_allow_tf32(value):
 
     Args:
         - value (bool) : Whether to convert FP32 to TF32 for Matmul operators. Default value: ``False``.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.device_count.gpu.op_precision.matmul_allow_tf32(True)
     """
     _check_device_vaild()
     GPUOpPrecisionConf.get_instance().matmul_allow_tf32(value)
@@ -42,6 +46,10 @@ def conv_allow_tf32(value):
 
     Args:
         - value (bool) : Whether to convert FP32 to HF32 for Conv operators. Default value: ``True``.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.device_count.gpu.op_precision.conv_allow_tf32(False)
     """
     _check_device_vaild()
     GPUOpPrecisionConf.get_instance().conv_allow_tf32(value)
