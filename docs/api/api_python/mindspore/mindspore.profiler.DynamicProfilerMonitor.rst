@@ -23,3 +23,10 @@ mindspore.profiler.DynamicProfilerMonitor
 
     异常：
         - **RuntimeError** - 创建监控进程失败次数超过最大限制。
+
+    .. py:method:: step()
+
+        用于在Ascend设备上，区分step收集和解析性能数据。
+
+        异常：
+            - **RuntimeError** - 如果 `start_step` 参数设置大于 `stop_step` 参数设置 。
