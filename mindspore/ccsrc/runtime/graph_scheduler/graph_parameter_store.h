@@ -149,6 +149,7 @@ class BACKEND_EXPORT GraphParameterStore {
       iter->second = index;
     }
     front_node_to_index_.emplace(node, index);
+    index_to_front_node_.emplace(index, node);
   }
   size_t GetFrontNodeToIndex(AnfNode *node) {
     MS_EXCEPTION_IF_NULL(node);
@@ -229,6 +230,7 @@ class BACKEND_EXPORT GraphParameterStore {
   std::set<std::pair<size_t, size_t>> non_weight_ref_max_inputs_;
 
   std::map<AnfNode *, size_t> front_node_to_index_;
+  std::map<size_t, AnfNode *> index_to_front_node_;
   // Store tensor from args.
   std::vector<std::vector<TensorPtr>> buffers_;
   // Record the ref map of device tensor in store.
