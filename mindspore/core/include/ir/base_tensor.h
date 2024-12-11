@@ -42,6 +42,7 @@
 #include "base/complex_storage.h"
 #include "utils/temp_file_manager.h"
 #include "utils/system/env.h"
+#include <chrono>
 
 // brief mindspore namespace.
 //
@@ -444,6 +445,12 @@ class TensorDataImpl : public TensorData {
   bool has_sub_data() const override { return false; }
 
   void *data() override {
+    auto get_ms = [] () {
+      auto now = std::chrono::steady_clock::now();
+      auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch());
+      return duration.count();
+    };
+
     if (data_ != nullptr) {
       return data_.get();
     }
@@ -451,17 +458,31 @@ class TensorDataImpl : public TensorData {
     if (data_size_ > INT32_MAX) {
       MS_LOG(WARNING) << "Try to alloca a large memory, size is:" << data_size_ * sizeof(T);
     }
+
+    auto t1 = get_ms();
     // Lazy allocation.
     data_ = std::make_unique<T[]>(data_size_);
+    auto t2 = get_ms();
+    MS_LOG(WARNING) << "###|" << "tensor_lazy|" << t2 - t1;
 
     // Load data from file
     if (!file_path_.empty()) {
       auto fs = mindspore::system::Env::GetFileSystem();
       MS_EXCEPTION_IF_NULL(fs);
       if (fs->FileExist(file_path_)) {
+
+        auto t3 = get_ms();
         auto file = fs->CreateWriteFile(file_path_, "r+");
+        auto t4 = get_ms();
+        MS_LOG(WARNING) << "###|" << "tensor_Create|" << t4 - t3;
+
         MS_EXCEPTION_IF_NULL(file);
+
+        auto t5 = get_ms();
         bool success = file->PRead(data_.get(), data_size_ * sizeof(T), 0);
+        auto t6 = get_ms();
+        MS_LOG(WARNING) << "###|" << "tensor_PRead|" << t6 - t5;
+
         if (!success) {
           MS_LOG(WARNING) << "Tensor load data from file: " << file_path_ << " failed!";
         }
