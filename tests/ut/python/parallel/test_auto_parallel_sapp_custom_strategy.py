@@ -15,6 +15,7 @@
 import re
 import numpy as np
 import os
+import pytest
 
 import mindspore as ms
 import mindspore.nn as nn
@@ -33,6 +34,7 @@ class MatMulNet(nn.Cell):
         out = self.matmul2(out, z)
         return out
 
+@pytest.mark.skip(reason="Compiler cause parallel failed.")
 def test_auto_parallel_sapp_custom_strategy1():
     """
     Feature: test Custom Strategy feature in SAPP

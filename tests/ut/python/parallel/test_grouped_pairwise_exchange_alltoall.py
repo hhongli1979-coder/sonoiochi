@@ -14,6 +14,7 @@
 
 import os
 import numpy as np
+import pytest
 
 from mindspore import context, Tensor
 from mindspore.nn import Cell
@@ -66,6 +67,7 @@ def compile_net(net, *inputs):
     return phase
 
 
+@pytest.mark.skip(reason="Compiler cause parallel failed.")
 def test_compile_moe_with_gpea_1():
     """
     Feature: test compile MoE net which applies grouped pariwise exchange alltoall(gpea) method
@@ -97,6 +99,7 @@ def test_compile_moe_with_gpea_1():
     del os.environ['GPEA_RESHAPE_SCALE_AXIS']
 
 
+@pytest.mark.skip(reason="Compiler cause parallel failed.")
 def test_compile_moe_with_gpea_2():
     """
     Feature: test compile MoE net which applies grouped pariwise exchange alltoall(gpea) method

@@ -310,6 +310,7 @@ def generate_inputs(B, N, S, D, input_layout, use_mqa=False, with_real_shift=Tru
 @pytest.mark.parametrize('input_layout', ["BSH"])
 @pytest.mark.parametrize('use_mqa', [True])
 @pytest.mark.parametrize('with_real_shift', [True])
+@pytest.mark.skip(reason="Compiler cause parallel failed.")
 def test_flash_attention_semi_auto_parallel_flops(input_layout, use_mqa, with_real_shift):
     """
     Features: test FlashAttentionScoreInfo

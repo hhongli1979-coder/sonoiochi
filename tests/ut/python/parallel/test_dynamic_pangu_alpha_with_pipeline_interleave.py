@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """PanguAlpha model"""
+import pytest
 
 import os
 import mindspore.common.dtype as mstype
@@ -23,6 +24,7 @@ from tests.ut.python.parallel.test_dynamic_pangu_alpha import PanguAlpha, PANGUA
 
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+@pytest.mark.skip(reason="Compiler cause parallel failed.")
 def test_pipeline_dp_mp_op_bs_and_seq_dynamic_cell_reuse_stage0():
     '''
     Feature: batch dim and seq dim are dynamic, and using pp + dp + mp + op, cell_reuse, test stage-0

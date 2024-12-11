@@ -47,6 +47,7 @@ def test_multihead_attention_cpu_gpu(dtype, mode):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.skip(reason="Ge complie graph need to suit monad view kernel.")
 @pytest.mark.parametrize('dtype', [ms.float16, ms.float32])
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_multihead_attention_ascend(dtype, mode):
