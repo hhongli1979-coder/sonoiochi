@@ -611,6 +611,7 @@ constexpr char SQUARE[] = "Square";
 constexpr char TOPK[] = "TopK";
 constexpr char IN_TOPK[] = "InTopK";
 constexpr char GATHER_ND[] = "GatherNd";
+constexpr char EMBEDDING[] = "Embedding";
 constexpr char UNSORTEF_SEGMENT_MIND[] = "UnsortedSegmentMinD";
 constexpr char UNSORTEF_SEGMENT_PRODD[] = "UnsortedSegmentProdD";
 constexpr char UNSORTED_SEGMENT_SUM[] = "UnsortedSegmentSum";
