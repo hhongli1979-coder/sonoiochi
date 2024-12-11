@@ -140,7 +140,7 @@ void GPUDeviceContext::Initialize() {
     rank_id = device_context_key().device_id_;
   }
 
-  MS_LOG(INFO) << "Set rank id " << rank_id << " for dumping.";
+  MS_LOG(WARNING) << "Set rank id " << rank_id << " for dumping.";
   auto &json_parser = DumpJsonParser::GetInstance();
   json_parser.Parse();
   json_parser.CopyDumpJsonToDir(rank_id);
