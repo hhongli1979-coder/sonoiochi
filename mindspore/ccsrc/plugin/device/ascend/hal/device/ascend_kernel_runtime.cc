@@ -238,10 +238,6 @@ void AscendKernelRuntime::TaskExceptionCallback(aclrtExceptionInfo *task_fail_in
         UCEException::GetInstance().set_force_stop_flag(true);
         MS_LOG(ERROR) << "ForceStopError occurs, wait to catch.";
       }
-      if (common::GetEnv("ENABLE_DEBUG_UCE") == "1" && error_code == ACL_ERROR_RT_AICPU_EXCEPTION) {
-        UCEException::GetInstance().set_uce_flag(true);
-        MS_LOG(ERROR) << "UCEError occurs, wait to catch.(Simulated by AICPU RT ERROR)";
-      }
     }
   }
   MS_LOG(ERROR) << "Run Task failed, task_id: " << task_id << ", stream_id: " << stream_id << ", tid: " << tid

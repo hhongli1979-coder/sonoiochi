@@ -228,9 +228,6 @@ uint32_t GenerateEodMaskV2CpuKernel::ComputeKernel(CpuKernelContext &ctx) {
   Tensor *ele_pos_tensor = ctx.Input(1);
   ele_pos_ptr_ = reinterpret_cast<int64_t *>(ele_pos_tensor->GetData());
 
-  Tensor *cur_step = ctx.Input(2);
-  auto step_val = *(reinterpret_cast<int64_t *>(cur_step->GetData()));
-
   auto output_shape = ctx.Output(0)->GetTensorShape()->GetDimSizes();
   auto output_num = std::accumulate(output_shape.begin(), output_shape.end(), int64_t(1), std::multiplies<int64_t>());
   if (output_num != ele_num) {
@@ -245,9 +242,9 @@ uint32_t GenerateEodMaskV2CpuKernel::ComputeKernel(CpuKernelContext &ctx) {
                            "GenerateEodMaskV2 CopyData failed.");
 
   // inject faults
-  // CUST_KERNEL_HANDLE_ERROR(ctx, FaultInjection(ctx, output, ele_num), "GenerateEodMaskV2 injected errors failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx, FaultInjection(ctx, output, ele_num), "GenerateEodMaskV2 injected errors failed.");
 
-  return step_val == 5 && flip_mode_ == FlipMode::BITFLIP_DESIGNED ? KERNEL_STATUS_INNER_ERROR : KERNEL_STATUS_OK;
+  return KERNEL_STATUS_OK;
 }
 
 uint32_t GenerateEodMaskV2CpuKernel::ParamCheck(CpuKernelContext &ctx) {

@@ -16,14 +16,16 @@
 
 #include "transform/acl_ir/acl_utils.h"
 #include <algorithm>
-#include <cstddef>
 #include <mutex>
 #include <set>
+<<<<<<< HEAD
 <<<<<<< HEAD
 #include "plugin/device/ascend/device_context_conf/op_tuning_conf.h"
 =======
 #include <sstream>
 >>>>>>> 563d85d3c13 (support uce in pynative mode)
+=======
+>>>>>>> 2a10616b97f (remove stub code for simulate uce error)
 #include "utils/ms_context.h"
 #include "transform/acl_ir/acl_convert.h"
 #include "transform/acl_ir/acl_allocator.h"
@@ -375,18 +377,6 @@ void AclRunner::Run(void *stream_ptr, bool is_sync) {
     op_type_ = "ApplyAdamW";
   }
   MS_LOG(DEBUG) << "Start aclopCompileAndExecute of op_type: " << op_type_;
-  auto output_addrs = [this]() -> std::string {
-    std::ostringstream oss;
-    oss << "op_type: " << op_type_;
-    for (size_t i = 0; i < acl_param_.input_buffer.size(); ++i) {
-      oss << " input" << i << ".addr=" << aclGetDataBufferAddr(acl_param_.input_buffer[i])
-          << " .size=" << aclGetDataBufferSizeV2(acl_param_.input_buffer[i]);
-    }
-    return oss.str();
-  };
-  if (op_type_ == "Conv2D") {
-    MS_VLOG(30000) << output_addrs();
-  }
   if (is_sync) {
     bool ret = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream_ptr, -1);
     if (ret != ACL_SUCCESS) {
