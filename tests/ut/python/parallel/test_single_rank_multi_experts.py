@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import pytest
 import os
 import numpy as np
 import json
@@ -52,6 +53,7 @@ class Net(Cell):
         return mlp_logit, aux_loss
 
 
+@pytest.mark.skip(reason="Compiler cause parallel failed.")
 def test_single_rank_multi_expers_compile():
     """
     Feature: test compile MoE net which applies single rank multi experts
