@@ -1763,6 +1763,45 @@ void GraphScheduler::Optimize(const ActorSetPtr &actor_set, const GraphCompilerI
   any_type_graph_scheduler_.Optimize(actor_set, graph_output_to_actor_);
 }
 
+DeviceTensorPosition GetDeviceTensorPosition(const KernelWithIndex &front_node_with_index,
+                                             const KernelWithIndex &origin_node_with_index,
+                                             const KernelGraphPtr &graph) {
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  MS_EXCEPTION_IF_NULL(graph_parameter_store);
+  auto device_tensor = AnfAlgo::GetMutableOutputAddr(origin_node_with_index.first, 0, false);
+  auto index_in_store = std::make_pair(graph_parameter_store->GetFrontNodeToIndex(front_node_with_index.first.get()),
+                                       front_node_with_index.second);
+  DeviceTensorPosition device_tensor_position = std::make_pair(index_in_store, device_tensor->GetDeviceType());
+  return device_tensor_position;
+}
+
+void CollectRefDeviceTensorForStore(const GraphCompilerInfo &graph_compiler_info) {
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  MS_EXCEPTION_IF_NULL(graph_parameter_store);
+  for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
+    const auto &graph = graph_compiler_info.graphs_[i];
+    MS_EXCEPTION_IF_NULL(graph);
+    for (const auto &pair : graph->GetRefMap()) {
+      MS_EXCEPTION_IF_NULL(pair.first.first);
+      const auto &origin_node_with_index = graph->GetRefNodeRecursive(pair.first);
+      MS_EXCEPTION_IF_NULL(origin_node_with_index.first);
+      KernelWithIndex front_node_with_index =
+        graph->GetElementInTupleBackendFrontIndexMap(origin_node_with_index.first);
+      if (front_node_with_index.first == nullptr) {
+        front_node_with_index = {AnfAlgo::FetchFrontNodeByBackendNode(origin_node_with_index.first, *graph), 0};
+      }
+      MS_EXCEPTION_IF_NULL(front_node_with_index.first);
+      if (origin_node_with_index.first->isa<Parameter>() && front_node_with_index.first->isa<Parameter>() &&
+          AnfAlgo::OutputAddrExist(pair.first.first, pair.first.second) &&
+          AnfAlgo::OutputAddrExist(origin_node_with_index.first, origin_node_with_index.second)) {
+        auto key = GetDeviceTensorPosition(front_node_with_index, origin_node_with_index, graph);
+        auto value = AnfAlgo::GetMutableOutputAddr(pair.first.first, pair.first.second, false);
+        graph_parameter_store->InsertRefDeviceTensors(key, value.get());
+      }
+    }
+  }
+}
+
 void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_compiler_info) {
   std::map<KernelWithIndex, size_t> front_node_position_temp_map;
   ParameterStore &parameterStore = ParameterStore::GetInstance();
@@ -1813,6 +1852,7 @@ void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_com
       }
     }
   }
+  CollectRefDeviceTensorForStore(graph_compiler_info);
   control_node_scheduler_.BuildGraphParameterStoreForControlNode(graph_compiler_info, memory_manager_aid_);
 }
 

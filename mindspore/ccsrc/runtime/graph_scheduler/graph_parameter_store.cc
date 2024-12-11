@@ -123,12 +123,14 @@ void GraphParameterStore::Push(size_t outer_index, size_t inner_index, const Dev
     auto &device_tensor_with_info = parameter_device_tensors_[outer_index][inner_index];
     device_tensor_with_info.first = value;
     device_tensor_with_info.second.first = cnt;
+    RefreshRefDeviceTensor({{outer_index, inner_index}, value_type});
     return;
   }
 
   auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
   heter_device_tensor_with_info.first = value;
   heter_device_tensor_with_info.second = cnt;
+  RefreshRefDeviceTensor({{outer_index, inner_index}, value_type});
 }
 
 Tensor *GraphParameterStore::FetchTensor(size_t args_index, const KernelWithIndex &node) const {
@@ -195,5 +197,41 @@ void GraphParameterStore::FillBuffer(size_t idx, const std::vector<TensorPtr> &t
   buffers_[idx] = tensors;
 }
 
+void GraphParameterStore::InsertRefDeviceTensors(const DeviceTensorPosition &key, DeviceTensor *value) {
+  const auto &iter = ref_device_tensors_.find(key);
+  if (iter == ref_device_tensors_.end()) {
+    ref_device_tensors_[key] = {value};
+    return;
+  }
+  ref_device_tensors_[key].insert(value);
+}
+
+void GraphParameterStore::RefreshRefDeviceTensor(const DeviceTensorPosition &key) {
+  const auto &iter = ref_device_tensors_.find(key);
+  if (iter == ref_device_tensors_.end()) {
+    return;
+  }
+  const auto &ref_input_index = key.first;
+  const auto &ref_input_device_type = key.second;
+  DeviceTensorPtr ref_input_device_tensor = nullptr;
+  CheckIndexValid(ref_input_index.first, ref_input_index.second);
+  const auto &device_tensor_with_info = parameter_device_tensors_[ref_input_index.first][ref_input_index.second];
+  const auto &device_tensor = device_tensor_with_info.first;
+  const auto &heter_device_tensor_with_info = heter_device_tensors_[ref_input_index.first][ref_input_index.second];
+  const auto &heter_device_tensor = heter_device_tensor_with_info.first;
+  if (device_tensor != nullptr && device_tensor->GetDeviceType() == ref_input_device_type) {
+    ref_input_device_tensor = device_tensor;
+  }
+  if (heter_device_tensor != nullptr && heter_device_tensor->GetDeviceType() == ref_input_device_type) {
+    ref_input_device_tensor = heter_device_tensor;
+  }
+  MS_EXCEPTION_IF_NULL(ref_input_device_tensor);
+  for (const auto &ref_output_device_tensor : iter->second) {
+    ref_output_device_tensor->set_pointer_ref_count(ref_input_device_tensor->pointer_ref_count());
+    MS_LOG(DEBUG) << "Refresh ref device tensor, ref output device tensor: " << ref_output_device_tensor
+                  << ", ref input outer idx: " << ref_input_index.first << ", inner idx: " << ref_input_index.second
+                  << ", device tensor: " << ref_input_device_tensor.get();
+  }
+}
 }  // namespace runtime
 }  // namespace mindspore

@@ -35,6 +35,7 @@ using DeviceTensorType = mindspore::device::DeviceType;
 using DeviceTensorPtr = std::shared_ptr<DeviceTensor>;
 using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 using UserCntWithPrepared = std::pair<size_t, bool>;
+using DeviceTensorPosition = std::pair<std::pair<size_t, size_t>, DeviceTensorType>;
 // The device tensor mainly includes address ptr, size and reference count,
 // which represents the basic data structure of kernel launch and transfers between actors.
 // The args are input from the front every step.
@@ -191,6 +192,10 @@ class BACKEND_EXPORT GraphParameterStore {
   // Release input data at the end of run graph.
   void ReleaseData();
 
+  // Insert and refresh ref device tensor when device tensor changed in store.
+  void InsertRefDeviceTensors(const DeviceTensorPosition &key, DeviceTensor *value);
+  void RefreshRefDeviceTensor(const DeviceTensorPosition &key);
+
   void Clear() {
     std::unique_lock<std::shared_mutex> lock(param_mutex_);
     parameter_device_tensors_.clear();
@@ -222,6 +227,8 @@ class BACKEND_EXPORT GraphParameterStore {
   std::map<AnfNode *, size_t> front_node_to_index_;
   // Store tensor from args.
   std::vector<std::vector<TensorPtr>> buffers_;
+  // Record the ref map of device tensor in store.
+  std::map<DeviceTensorPosition, std::set<DeviceTensor *>> ref_device_tensors_;
   // Read/Write lock for map.
   mutable std::shared_mutex param_mutex_;
 };
