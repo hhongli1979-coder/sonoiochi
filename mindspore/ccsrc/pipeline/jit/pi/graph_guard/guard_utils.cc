@@ -2362,7 +2362,7 @@ GuardItemPtr GuardType(TracePtr obj) { return std::make_shared<TypeGuard>(obj); 
 
 GuardItemPtr GuardId(TracePtr obj) {
   auto pyObj = py::cast<py::object>(obj->GetObject());
-  bool is_param = py::hasattr(pyObj, "__parameter__") && tensor::IsTensorPy(pyObj);
+  bool is_param = IsParameterObject(obj->GetObject());
   if (!is_param && (IsStubTensor(pyObj) || tensor::IsTensorPy(pyObj))) {
     return GuardEqual(obj, false, INT_MAX);
   } else {
