@@ -27,6 +27,7 @@
 
 #include "include/backend/kernel_graph.h"
 #include "utils/ms_context.h"
+#include "runtime/collective/collective_communication_lib.h"
 
 namespace mindspore {
 namespace device {
@@ -91,6 +92,8 @@ bool EnableLccl();
 void InitializeAcl();
 
 BACKEND_EXPORT std::string GetFormatMode();
+
+CollectiveCommunicationLib &GetCommLib();
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
