@@ -1,17 +1,7 @@
 mindspore.runtime
 ==================
 
-Runtime encapsulates interfaces for device, stream, event, and memory. MindSpore abstracts the corresponding modules from different backends, allowing users to schedule hardware resources at the Python layer.
-
-Device
------------
-
-.. msplatformautosummary::
-    :toctree: runtime
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.runtime.launch_blocking
+Runtime encapsulates interfaces for stream, event, memory, and executor. MindSpore abstracts the corresponding modules from different backends, allowing users to schedule hardware resources at the Python layer.
 
 Stream
 ---------
@@ -57,3 +47,15 @@ Memory
     mindspore.runtime.reset_max_memory_allocated
     mindspore.runtime.reset_peak_memory_stats
     mindspore.runtime.empty_cache
+
+Excutor
+------------
+
+.. msplatformautosummary::
+    :toctree: runtime
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.runtime.set_cpu_affinity
+    mindspore.runtime.launch_blocking
+    mindspore.runtime.dispatch_threads_num
