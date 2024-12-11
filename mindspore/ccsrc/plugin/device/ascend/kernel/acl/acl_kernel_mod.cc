@@ -30,6 +30,7 @@
 #include "runtime/device/ms_device_shape_transfer.h"
 
 namespace mindspore {
+extern void print_op_info(const std::string &op_type, const std::string &file, const int line);
 namespace kernel {
 namespace {
 std::string MsTensorDescString(const TensorParams &param) {
@@ -233,6 +234,8 @@ bool AclKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::
     MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
     return false;
   }
+
+  print_op_info(primitive_->name(), __func__, __LINE__);
 
   // Process value depend arguments, value depend arguments reside both on device and host (which were synchronized at
   // type and shape inference stage). Inside the ACL internal, it may also need to sync there arguments to host for

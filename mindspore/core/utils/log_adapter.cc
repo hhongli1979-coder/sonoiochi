@@ -935,6 +935,12 @@ std::string GetRealLogPath(const std::string &log_dir) {
   }
   return log_dir + "/rank_" + rank + "/logs";
 }
+
+MS_CORE_API void print_op_info(const std::string &op_type, const std::string &file, const int line) {
+  static int64_t count = 0;
+  MS_VLOG(50001) << "op_type: " << op_type << ", count=" << count << " from " << file << ":" << line;
+  count += 1;
+}
 }  // namespace mindspore
 
 extern "C" {
