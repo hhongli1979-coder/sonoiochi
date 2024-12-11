@@ -208,6 +208,22 @@ MemBuf *MemBufAllocator::MallocExpandBlock(size_t size) {
   return MapAndSplitMemBuf(candidate, size);
 }
 
+bool MemBufAllocator::PreOccupyMemory(size_t size) {
+  if (enable_eager_free_) {
+    MS_LOG(INFO) << "Pre occupy memory failed, since vmm is enabled.";
+    return false;
+  }
+  MemBlock *mem_block = ExpandBlock(size);
+  if (mem_block == nullptr) {
+    MS_LOG(WARNING) << "Pre occupy memory failed, size : " << size << ".";
+    return false;
+  }
+  MemBuf *mem_buf =
+    new MemBuf(mem_block->size_, mem_block->addr_, mem_block->stream_id_, mem_block, MemBufStatus::kMemBufIdle);
+  (void)free_mem_bufs_.emplace(mem_buf);
+  return true;
+}
+
 const std::pair<size_t, size_t> MemBufAllocator::FreeIdleMemsByEagerFree() {
   // Free all idle mem bufs.
   size_t eager_free_size = 0;
@@ -329,6 +345,29 @@ MemBlock *MemBufAllocator::ExpandBlock(size_t size) {
 }
 
 AbstractDynamicMemPool::AbstractDynamicMemPool() {}
+
+void AbstractDynamicMemPool::Initialize(size_t init_size, size_t increase_size, size_t max_size) {
+  MS_LOG(INFO) << "Initialize dynamic memory pool : " << GetMemoryPoolType() << ", init size : " << init_size
+               << ", increase size : " << increase_size << ", max size : " << max_size << ".";
+  init_size_ = init_size >> 1;
+  increase_size_ = increase_size;
+  max_size_ = max_size;
+
+  // Do initialization with init size.
+  auto persistent_allocator = GetMemBufAllocator(init_size_, true, kDefaultStreamIndex);
+  bool ret = persistent_allocator->PreOccupyMemory(AlignMemorySize(init_size_));
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Initialize persistent memory pool exception, pre occupy memory with init size : "
+                      << init_size_ << " failed.";
+  }
+  auto common_allocator = GetMemBufAllocator(init_size_, false, kDefaultStreamIndex);
+  ret = common_allocator->PreOccupyMemory(AlignMemorySize(init_size_));
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Initialize common memory pool exception, pre occupy memory with init size : " << init_size_
+                      << " failed.";
+  }
+  SetMemAllocUintSize(AlignMemorySize(increase_size_), AlignMemorySize(increase_size_));
+}
 
 void AbstractDynamicMemPool::ReleaseDeviceRes() {
   LockGuard lock(lock_);
@@ -784,6 +823,7 @@ bool AbstractDynamicMemPool::DoSyncAllEvents() {
 
 size_t AbstractDynamicMemPool::CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool) {
   auto device_free_mem_size = free_mem_size();
+  // Make sure available mem is enough.
   if (device_free_mem_size < size) {
     MS_LOG(WARNING) << "Memory not enough: current free memory size[" << device_free_mem_size
                     << "] is smaller than required size[" << size << "].";
@@ -794,7 +834,11 @@ size_t AbstractDynamicMemPool::CalMemBlockAllocSize(size_t size, bool from_persi
     MS_LOG(WARNING) << "Device memory size [" << device_free_mem_size << "] is smaller than unit size [" << unit_size
                     << "].";
   }
-  auto alloc_size = std::max(unit_size, size);
+  // Calculate alloc size.
+  size_t alloc_size = unit_size;
+  if (size > unit_size) {
+    alloc_size = ((size + unit_size - 1) / unit_size) * unit_size;
+  }
   return std::min(alloc_size, device_free_mem_size);
 }
 

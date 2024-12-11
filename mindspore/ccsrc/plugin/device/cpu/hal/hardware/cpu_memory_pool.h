@@ -18,19 +18,33 @@
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_CPU_MEMORY_POOL_H_
 
 #include <memory>
+#include <mutex>
 #include <string>
+
+#include "include/backend/mem_reuse/abstract_dynamic_mem_pool.h"
+#include "runtime/runtime_conf/runtime_conf.h"
+#include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
-#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 
 namespace mindspore {
 namespace device {
 namespace cpu {
-class BACKEND_EXPORT CPUMemoryPool : public DynamicMemPoolBestFit {
+class BACKEND_EXPORT CPUMemoryPool : public AbstractEnhancedDynamicMemPool {
  public:
   ~CPUMemoryPool() override = default;
 
   static CPUMemoryPool &GetInstance() {
     static CPUMemoryPool instance;
+    static std::once_flag flag;
+    std::call_once(flag, [&]() {
+      float max_size_config = runtime::RuntimeConf::GetInstance()->mem_max_size();
+      size_t max_size = FloatToSize(max_size_config * kGBToByte);
+      float init_size_config = runtime::RuntimeConf::GetInstance()->mem_init_size();
+      size_t init_size = FloatToSize(init_size_config * kGBToByte);
+      float increase_size_config = runtime::RuntimeConf::GetInstance()->mem_block_increase_size();
+      size_t increase_size = FloatToSize(increase_size_config * kGBToByte);
+      instance.Initialize(init_size, increase_size, max_size);
+    });
     return instance;
   }
 
