@@ -1,0 +1,100 @@
+# Copyright 2024 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+
+import pytest
+import numpy as np
+import mindspore as ms
+from mindspore import nn, Tensor
+from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.utils import test_utils
+from tests.mark_utils import arg_mark
+from tests.st.pynative.utils import GradOfAllInputs
+
+
+def genetate_random_input(shape, dtype):
+    return np.random.randn(*shape).astype(dtype)
+
+
+class Net(nn.Cell):
+
+    def construct(self, input, dim, index, source, alpha):
+        output = input.index_add_(dim, index, source, alpha=alpha)
+        return output
+
+
+def index_add__forward_func(input, dim, index, source, alpha):
+    return Net()(input, dim, index, source, alpha)
+
+
+def index_add__forward_func_grad(input, dim, index, source, alpha):
+    return Net()(input * 1, dim, index, source, alpha)
+
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
+def test_tensor_index_add_(mode):
+    """
+    Feature: tensor.index_add_
+    Description: Verify the result of tensor.index_add_
+    Expectation: success
+    """
+    ms.set_context(mode=mode)
+    x = ms.Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]],
+                           dtype=np.float32))
+    axis = 1
+    index = ms.Tensor([0, 2], ms.int32)
+    source = ms.Tensor(
+        np.array([[1., 3.], [4., 6.], [7., 9.]], dtype=np.float32))
+    expect_output = ms.Tensor(
+        np.array([[2., 2., 6.], [8., 5, 12.], [14., 8., 18.]],
+                 dtype=np.float32))
+    output = index_add__forward_func(x, axis, index, source, 1)
+    assert np.allclose(output.asnumpy(), expect_output.asnumpy())
+
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level1',
+          card_mark='onecard',
+          essential_mark='unessential')
+def test_index_add__dynamic_shape():
+    """
+    Feature: dynamic shape forward, backward features.
+    Description: Verify the result of tensor.index_add_
+    Expectation: success
+    """
+    tensor_x1 = ms.Tensor(genetate_random_input((3, 3), np.float32))
+    tensor_x2 = ms.Tensor(genetate_random_input((3, 3, 3), np.float32))
+
+    axis1 = 0
+    axis2 = 1
+
+    index1 = ms.Tensor([0, 2], ms.int32)
+    index2 = ms.Tensor([0, 1, 2], ms.int32)
+
+    tensor_source1 = ms.Tensor(genetate_random_input((2, 3), np.float32))
+    tensor_source2 = ms.Tensor(genetate_random_input((3, 3, 3), np.float32))
+
+    alpha1 = 1
+    alpha2 = 2
+
+    TEST_OP(index_add__forward_func_grad,
+            [[tensor_x1, axis1, index1, tensor_source1, alpha1],
+             [tensor_x2, axis2, index2, tensor_source2, alpha2]],
+            "index_add_",
+            disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'],
+            disable_input_check=True)
