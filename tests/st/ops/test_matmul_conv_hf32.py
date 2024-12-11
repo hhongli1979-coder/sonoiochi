@@ -15,7 +15,6 @@
 import pytest
 import numpy as np
 from tests.st.utils import test_utils
-from tests.mark_utils import arg_mark
 from mindspore import Tensor, context
 from mindspore import ops, mint
 
@@ -40,7 +39,7 @@ def baddbmm_forward_func(input_x, batch1, batch2):
 
 @test_utils.run_with_cell
 def addmm_forward_func(input_x, mat1, mat2):
-    return ops.auto_generate.addmm(input_x, mat1, mat2, 1, 1)
+    return ops.auto_generate.addmm_op(input_x, mat1, mat2, 1, 1)
 
 
 @test_utils.run_with_cell
@@ -63,8 +62,6 @@ def set_mode(mode):
         context.set_context(mode=context.PYNATIVE_MODE)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0',
-          card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("mode", ["KBK", "PYBOOST"])
 def test_hf32(mode):
     """

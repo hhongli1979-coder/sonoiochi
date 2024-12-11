@@ -109,6 +109,7 @@ Tensor
     mindspore.mint.erfc
     mindspore.mint.erfinv
     mindspore.mint.exp
+    mindspore.mint.exp2
     mindspore.mint.expm1
     mindspore.mint.fix
     mindspore.mint.floor
@@ -119,6 +120,7 @@ Tensor
     mindspore.mint.logical_or
     mindspore.mint.logical_xor
     mindspore.mint.mul
+    mindspore.mint.mv
     mindspore.mint.nan_to_num
     mindspore.mint.neg
     mindspore.mint.negative
@@ -455,6 +457,7 @@ mindspore.mint.special
     :template: classtemplate.rst
 
     mindspore.mint.special.erfc
+    mindspore.mint.special.exp2
     mindspore.mint.special.expm1
     mindspore.mint.special.log1p
     mindspore.mint.special.log_softmax
@@ -469,7 +472,30 @@ mindspore.mint.distributed
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.mint.distributed.init_process_group
+    mindspore.mint.distributed.all_gather
+    mindspore.mint.distributed.all_gather_into_tensor
+    mindspore.mint.distributed.all_reduce
+    mindspore.mint.distributed.all_to_all
+    mindspore.mint.distributed.all_to_all_single
+    mindspore.mint.distributed.barrier
+    mindspore.mint.distributed.batch_isend_irecv
+    mindspore.mint.distributed.broadcast
     mindspore.mint.distributed.destroy_process_group
+    mindspore.mint.distributed.gather
+    mindspore.mint.distributed.get_backend
+    mindspore.mint.distributed.get_global_rank
+    mindspore.mint.distributed.get_group_rank
+    mindspore.mint.distributed.get_process_group_ranks
     mindspore.mint.distributed.get_rank
     mindspore.mint.distributed.get_world_size
+    mindspore.mint.distributed.init_process_group
+    mindspore.mint.distributed.irecv
+    mindspore.mint.distributed.isend
+    mindspore.mint.distributed.new_group
+    mindspore.mint.distributed.P2POp
+    mindspore.mint.distributed.recv
+    mindspore.mint.distributed.reduce
+    mindspore.mint.distributed.reduce_scatter
+    mindspore.mint.distributed.reduce_scatter_tensor
+    mindspore.mint.distributed.scatter
+    mindspore.mint.distributed.send

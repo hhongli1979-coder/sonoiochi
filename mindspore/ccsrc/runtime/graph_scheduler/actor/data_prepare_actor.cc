@@ -176,7 +176,10 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
       SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, *context, *device_context, node->fullname_with_scope(),
                                                   device_tensor->GetSize());
     }
-    if (common::IsNeedProfileMemory()) {
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+      MarkTensorAsOutput, "SyncTensorData", device_tensor->device_name(), device_tensor->GetPtr(),
+      device_tensor->type_id(), device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
+    if (IsNeedProfilieMemoryLog()) {
       auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor.get());
       MS_LOG(WARNING) << "Need Profile Memory, alloc type: SyncTensorData, device address class ptr: " << output_address
                       << ", node: " << node->fullname_with_scope() << ", graph: " << graph_str
@@ -395,14 +398,6 @@ void DataPrepareActor::Init() {
   if (graph_compiler_info_->graphs_.size() != graph_compiler_info_->device_contexts_.size()) {
     MS_LOG(EXCEPTION) << "The number of graphs is not equal to the number of device contexts.";
   }
-
-  size_t host_data_size = 0;
-  if (host_data_source_actor_ != nullptr) {
-    host_data_size = host_data_source_actor_->data_nodes().size();
-  }
-  has_parameter_input_ = graph_compiler_info_->inputs_num_ > host_data_size;
-  MS_LOG(INFO) << graph_compiler_info_->name_
-               << " has the parameter input num: " << graph_compiler_info_->inputs_num_ - host_data_size;
 
   for (const auto &graph : graph_compiler_info_->graphs_) {
     MS_EXCEPTION_IF_NULL(graph);
@@ -953,7 +948,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
     if (has_dynamic_shape_) {
       ActorDispatcher::set_enable_static_shape(!isDyn);
 
-      const auto &phase = PhaseManager::GetInstance().phase();
+      const auto &phase = graph_compiler_info_->graph_phase_;
       bool is_increment_graph = (phase.find("increment") != std::string::npos);
       if (EnableTraceMemory() && is_increment_graph) {
         if (has_continuous_memory()) {
@@ -1068,7 +1063,10 @@ void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &nod
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context, node->fullname_with_scope(),
                                                 device_tensor->GetSize());
   }
-  if (common::IsNeedProfileMemory()) {
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+    MarkTensorAsOutput, "PrepareDataForControlValueNode", device_tensor->device_name(), device_tensor->GetPtr(),
+    device_tensor->type_id(), device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
+  if (IsNeedProfilieMemoryLog()) {
     auto output_address = reinterpret_cast<uintptr_t>(device_tensor.get());
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: PrepareDataForControlValueNode, device address class ptr: "
                     << output_address << ", node: " << node->fullname_with_scope() << ", graph: " << graph_str
@@ -1120,7 +1118,10 @@ void DataPrepareActor::PrepareDataForStringValue(const ValueNodePtr &node, size_
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context, node->fullname_with_scope(),
                                                 device_tensor->GetSize());
   }
-  if (common::IsNeedProfileMemory()) {
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+    MarkTensorAsOutput, "PrepareDataForStringValue", device_tensor->device_name(), device_tensor->GetPtr(),
+    device_tensor->type_id(), device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
+  if (IsNeedProfilieMemoryLog()) {
     auto output_address = reinterpret_cast<uintptr_t>(device_tensor.get());
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: PrepareDataForValueNode, device address class ptr: "
                     << output_address << ", device address size: " << device_tensor->GetSize()
@@ -1185,7 +1186,10 @@ void DataPrepareActor::PrepareDataForSequenceAndScalarValue(const ValueNodePtr &
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context, node->fullname_with_scope(),
                                                 device_tensor->GetSize());
   }
-  if (common::IsNeedProfileMemory()) {
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+    MarkTensorAsOutput, "PrepareDataForSequenceAndScalarValue", device_tensor->device_name(), device_tensor->GetPtr(),
+    device_tensor->type_id(), device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
+  if (IsNeedProfilieMemoryLog()) {
     auto output_address = reinterpret_cast<uintptr_t>(device_tensor.get());
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: PrepareDataForValueNode, device address class ptr: "
                     << output_address << ", device address size: " << device_tensor->GetSize()
@@ -1268,7 +1272,13 @@ void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_nod
                                                   backend_node->fullname_with_scope(),
                                                   another_device_tensor->GetSize());
     }
-    if (common::IsNeedProfileMemory() && need_alloc_memory) {
+    if (need_alloc_memory) {
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+        MarkTensorAsOutput, "CopyDataFromDeviceTensorStore", another_device_tensor->device_name(),
+        another_device_tensor->GetPtr(), another_device_tensor->type_id(), another_device_tensor->GetShapeVector(),
+        another_device_tensor->GetTensorStorageInfo());
+    }
+    if (IsNeedProfilieMemoryLog() && need_alloc_memory) {
       auto output_address = reinterpret_cast<uintptr_t>(another_device_tensor.get());
       MS_LOG(WARNING) << "Need Profile Memory, alloc type: CopyDataFromDeviceTensorStore, device address class ptr: "
                       << output_address << ", device address size: " << another_device_tensor->GetSize()

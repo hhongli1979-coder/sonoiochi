@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -264,6 +264,7 @@ constexpr auto kAttrGlobalPooling = "global_pooling";
 constexpr auto kAttrNonTask = "non_task";
 constexpr auto kAttrIsGrad = "is_grad";
 constexpr auto kAttrRecompute = "recompute";
+constexpr auto kAttrParallelOptLoad = "parallel_opt_load";
 constexpr auto kAttrCheckpoint = "checkpoint";
 constexpr auto kAttrSliceActivation = "slice_activation";
 constexpr auto kAttrNeedCseAfterRecompute = "need_cse_after_recompute";
@@ -641,6 +642,10 @@ constexpr auto kDefaultGroup = "DefaultGroup";
 constexpr auto kKernelGroup = "KernelGroup";
 constexpr auto kGraphGroup = "GraphGroup";
 
+// dump execute order
+constexpr auto kExecuteOrderFileName = "execute_order/execute_order.csv";
+constexpr auto kCommExecuteOrderFileName = "execute_order/comm_execute_order.csv";
+
 // compile cache
 constexpr auto kUniqueCacheName = "UniqueCacheName";
 constexpr auto kDistributedSplit = "distribtued_split";
@@ -810,7 +815,9 @@ COMMON_EXPORT size_t GetSystemFreeDiskSize(const std::string &path);
 
 COMMON_EXPORT bool IsEnableRefMode();
 COMMON_EXPORT bool IsDisableGeKernel();
+COMMON_EXPORT bool IsNeedProfilieMemoryLog();
 COMMON_EXPORT bool IsMemoryPoolRecycle();
+COMMON_EXPORT bool IsEnableGraphPipeline();
 
 COMMON_EXPORT AnfNodeWeakPtrList SuccDeeperWithAttrGraph(const AnfNodePtr &node);
 

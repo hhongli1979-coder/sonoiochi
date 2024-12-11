@@ -186,7 +186,10 @@ tensor::BaseTensorPtr GetContiguousTensor(const tensor::BaseTensorPtr &input_ten
     contiguous_run_info->input_size = 1;
     contiguous_run_info->base_op_run_info.op_name = ops::kNameContiguous;
     contiguous_run_info->op_grad_info->op_prim = prim::kPrimContiguous;
-    PyBoost::DoGrad(contiguous_op, contiguous_run_info, {input_tensor});
+
+    contiguous_run_info->op_grad_info->input_value = {input_tensor};
+    contiguous_run_info->op_grad_info->out_value = contiguous_run_info->real_out;
+    PyBoost::DoGrad(contiguous_op, contiguous_run_info->op_grad_info, contiguous_run_info->async_status);
   }
   return contiguous_tensor;
 }
@@ -561,7 +564,7 @@ void Common::ReplaceCNodeWithValueNode(const FuncGraphPtr &bprop_graph) {
   DumpGraphIR("replace_cnode_with_valuenode.ir", bprop_graph);
 }
 
-ValuePtr StubNodeToValueInner(const ValuePtr &v) {
+ValuePtr Common::StubNodeToValueInner(const ValuePtr &v) {
   MS_EXCEPTION_IF_NULL(v);
   if (utils::isa<stub::StubNode>(v)) {
     auto stub = utils::cast<stub::StubNodePtr>(v);
@@ -1449,12 +1452,19 @@ void PyBoost::DataSyncForGraph(const kernel::pyboost::OpPtr &op, ValuePtrList &&
     // Mode, if the graph contain no CNode after optimization, the tensor need sync to host.
     for (const auto &output : op->outputs()) {
       auto device_address = std::static_pointer_cast<device::DeviceAddress>(output->device_address());
+      if (device_address == nullptr) {
+        continue;
+      }
       runtime::DeviceAddressUtils::CreateKernelTensor(device_address, output);
+      output->data_sync(true);
     }
     for (const auto &input : op_inputs) {
       if (input->isa<tensor::BaseTensor>()) {
         auto tensor = input->cast<tensor::BaseTensorPtr>();
         auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+        if (device_address == nullptr) {
+          continue;
+        }
         runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
       }
     }
@@ -1511,27 +1521,23 @@ void PyBoost::SetAnyValueForAbstract(const kernel::pyboost::OpPtr &op) {
   Common::SetAbstractValueToAnyValue(op->output_abs());
 }
 
-void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const FrontendOpRunInfoPtr &op_run_info,
-                     ValuePtrList &&op_inputs) {
+void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const OpGradInfoPtr &grad_info,
+                     const AsyncStatus &async_status) {
   static const std::string kDoGradName = "DoGrad";
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
                                      kDoGradName, false);
-  MS_EXCEPTION_IF_NULL(op);
-  // Update op grad info
-  op_run_info->op_grad_info->input_value = std::move(op_inputs);
-  op_run_info->op_grad_info->out_value = op_run_info->real_out;
 
   const auto &pynative_executor = Common::GetPyNativeExecutor();
   const auto &forward = pynative_executor->forward_executor();
   if (op->output_value_simple_info() == nullptr) {
-    op_run_info->op_grad_info->input_abs = op->input_abs();
-    op_run_info->base_op_run_info.abstract = op->output_abs();
+    MS_LOG(EXCEPTION) << "The simple info of " << op->primitive()->name() << " infer is null";
   }
+
   // Check and set input auto grad meta info and InputType
   if (MS_LIKELY(!forward->grad()->top_cell()->is_bprop_need_get_forward_graph())) {
-    MarkPyBoostInputs(op_run_info->op_grad_info, forward->grad()->top_cell());
+    MarkPyBoostInputs(grad_info, forward->grad()->top_cell());
   }
-  forward->ForwardOpGradImpl(op_run_info);
+  forward->ForwardOpGradImpl(grad_info, async_status);
 }
 
 void PyBoost::MarkPyBoostInputs(const OpGradInfoPtr &op_grad_info, const TopCellInfoPtr &top_cell) {

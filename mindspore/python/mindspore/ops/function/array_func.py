@@ -36,9 +36,9 @@ from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, F
     Unique2, SortExt, NonZero, NonZeroExt, Scatter, ScatterValue, NewOnes, NewZeros
 from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor, Meshgrid
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleaveInt, RepeatInterleaveTensor
-from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostSearchSortedPrim, meshgrid_impl
+from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostSearchSortedPrim, meshgrid_impl, \
+    unique_consecutive_impl
 from mindspore.ops.operations.array_ops import (
-    UniqueConsecutive,
     MatrixDiagV3,
     MatrixDiagPartV3,
     MatrixSetDiagV3,
@@ -60,19 +60,20 @@ from mindspore.ops.operations.array_ops import (
 from mindspore.common import Tensor
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore import _checkparam as validator
-from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
     broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, view_as, type_as, inplace_fill_tensor, \
-    inplace_fill_scalar, expand_as, unstack_ext_op
+    inplace_fill_scalar, expand_as, unstack_ext_op, full_like_op, \
+    index_fill_scalar, index_fill_tensor, masked_fill_scalar_, masked_fill_tensor_
 from mindspore.ops.auto_generate import tensor_scatter_elements as tensor_scatter_elements_ext
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim, tril_ext_impl
 from mindspore._c_expression import pyboost_empty
 from mindspore._c_expression import pyboost_empty_like
+from mindspore._c_expression import pyboost_new_empty
 from mindspore.common._stub_tensor import _convert_stub
 
 arg_max_with_value_ = ArgMaxWithValue()
@@ -140,7 +141,7 @@ new_zeros_ = NewZeros()
 fill_scalar_ = FillScalar()
 fill_tensor_ = FillTensor()
 sort_ext_ = SortExt()
-scatter_ = Scatter()
+scatter_prim = Scatter()
 scatter_value_ = ScatterValue()
 arange_ = Arange()
 chunk_ = Chunk()
@@ -615,6 +616,10 @@ def empty_like(input, *, dtype=None, device=None):
     return _convert_stub(pyboost_empty_like([input, dtype, device]))
 
 
+def new_empty(input, size, dtype, device):
+    return _convert_stub(pyboost_new_empty([input, size, dtype, device]))
+
+
 def ravel(input):
     """
     Expand the multidimensional Tensor into 1D along the 0 axis direction.
@@ -853,6 +858,9 @@ def fill_(input, value):
     """
     Fills `input` tensor with the specified `value` .
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         input (Tensor): The tensor to be filled.
         value (Union(Tensor, number.Number, bool)): Value to fill the `input` .
@@ -891,6 +899,58 @@ def fill_(input, value):
     if isinstance(value, Tensor):
         return inplace_fill_tensor(input, value)
     raise TypeError(f"For 'ops.fill_', 'value' must be a number or Tensor, but got {type(value)}.")
+
+
+def masked_fill_(input, mask, value):
+    """
+    Fills elements of Tensor with `value` where `mask` is True.
+    The shapes of `input` and `mask` need to be the same or broadcastable.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): The tensor to be filled.
+        mask (Tensor[bool]): The boolean mask.
+        value (Union[Number, Tensor]): Value to fill the `input` .
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: If the `input` or the `mask` is not a tensor.
+        TypeError: If `value` is neither Number nor Tensor.
+        RunTimeError: If the data type of `input` or `value` is not supported.
+        RunTimeError: If the `value` is a tensor but not a 0-D tensor.
+        RunTimeError: If the shapes of input and mask could not be broadcast.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import ops
+        >>> x = ops.zeros((3, 3))
+        >>> print(x)
+        [[0. 0. 0.]
+         [0. 0. 0.]
+         [0. 0. 0.]]
+        >>> mask = mindspore.Tensor([[True, False, False], [True, False, False], [True, False, False]])
+        >>> output = ops.masked_fill_(x, mask, 1.0)
+        >>> print(output)
+        [[1. 0. 0.]
+         [1. 0. 0.]
+         [1. 0. 0.]]
+        >>> print(x)
+        [[1. 0. 0.]
+         [1. 0. 0.]
+         [1. 0. 0.]]
+    """
+    if isinstance(value, (int, float, bool)):
+        return masked_fill_scalar_(input, mask, value)
+    if isinstance(value, Tensor):
+        return  masked_fill_tensor_(input, mask, value)
+    raise TypeError(f"For 'ops.masked_fill_', 'value' must be a number or Tensor, but got {type(value)}.")
 
 
 def full(size, fill_value, *, dtype=None):  # pylint: disable=redefined-outer-name
@@ -1020,6 +1080,50 @@ def full_like(input, fill_value, *, dtype=None):
     if dtype is None:
         dtype = input.dtype
     return full(input.shape, fill_value, dtype=dtype)
+
+
+def full_like_ext(input, fill_value, *, dtype=None):
+    """
+    Return a Tensor of the same shape as `input` and filled with `fill_value`.
+
+    .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): input Tensor and the output Tensor have the same shape as `input`.
+        fill_value (Number): Value to fill the returned tensor. Complex numbers are not supported for now.
+
+    Keyword Args:
+        dtype (mindspore.dtype, optional): The specified type of output tensor. `bool_` and `number` are supported,
+            for details, please refer to :class:`mindspore.dtype` . Default: ``None`` .
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, mint
+        >>> input = Tensor([[0, 1], [2, 1]], dtype=mindspore.int32)
+        >>> output = mint.full_like(input, 1)
+        >>> print(output)
+        [[1 1]
+         [1 1]]
+        >>> input = Tensor([[0, 1, 1], [2, 1, 2], [1, 3, 4]], dtype=mindspore.int32)
+        >>> output = mint.full_like(input, 0, dtype=mindspore.float32)
+        >>> print(output)
+        [[0. 0. 0.]
+         [0. 0. 0.]
+         [0. 0. 0.]]
+    """
+    if dtype is None:
+        dtype = input.dtype
+    return full_like_op(input, fill_value, dtype)
 
 
 def chunk(input, chunks, axis=0):
@@ -1605,11 +1709,10 @@ def unique_consecutive(input, return_idx=False, return_counts=False, axis=None):
         [2 2 1 2 1]
     """
 
-    if not isinstance(input, (Tensor, Tensor_)):
-        raise TypeError("For 'unique_consecutive', 'input' must be Tensor.")
-    unique_consecutive_op = _get_cache_prim(
-        UniqueConsecutive)(return_idx, return_counts, axis)
-    output, idx, counts = unique_consecutive_op(input)
+    if not F.isconstant(return_idx) or not F.isconstant(return_counts):
+        raise ValueError(
+            f"For 'unique_consecutive', 'return_inverse' and 'return_counts' cannot be mutable")
+    output, idx, counts = unique_consecutive_impl(input, return_idx, return_counts, axis)
     if return_idx and return_counts:
         return output, idx, counts
     if return_idx:
@@ -3660,9 +3763,8 @@ def scatter(input, axis, index, src):
         [0. 0. 0. 0. 0.]]
     """
     if isinstance(src, Tensor):
-        return scatter_(input, axis, index, src)
+        return scatter_prim(input, axis, index, src)
     return scatter_value_(input, axis, index, src)
-
 
 def scatter_add_ext(input, dim, index, src):
     """
@@ -3681,7 +3783,7 @@ def scatter_add_ext(input, dim, index, src):
 
     Args:
         input (Tensor): The target tensor. The rank must be at least 1.
-        dim (int): Which dim to scatter. Accepted range is [-r, r) where r = rank(`input`). Default: ``0``.
+        dim (int): Which dim to scatter. Accepted range is [-r, r) where r = rank(`input`).
         index (Tensor): The index of `input` to do scatter operation whose data type must be mindspore.int32 or
             mindspore.int64. Same rank as `input`. Except for the dimension specified by `dim`,
             the size of each dimension of `index` must be less than or equal to the size of
@@ -3694,10 +3796,10 @@ def scatter_add_ext(input, dim, index, src):
 
     Raises:
         TypeError: If `index` is neither int32 nor int64.
-        ValueError: If anyone of the rank among `input`, `index` and `src` less than 1.
+        ValueError: If anyone of the rank among `input`, `index` and `src` is less than 1.
         ValueError: If the rank of `input`, `index` and `src` is not the same.
-        ValueError: If, outside dimension `dim`, the size of any dimension of `index` is greater than the size of
-            the corresponding dimension of `input` .
+        ValueError: The size of any dimension of `index` except the dimension specified by `dim` is
+            greater than the size of the corresponding dimension of `input`.
         ValueError: If the size of any dimension of `src` is less than that of `index`.
 
     Supported Platforms:
@@ -4244,8 +4346,9 @@ def meshgrid_ext(*tensors, indexing='ij'):
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        tensors (List[Tensor]): List of 1-D tensors.
-            The length of tensors should be greater than 1. The data type is Number.
+        tensors (Union(tuple[Tensor], list[Tensor])): In GRAPH_MODE, a tuple of N 1-D Tensor objects and
+            the length of input should be greater than 1. In PYNATIVE_MODE, a tuple of N 0-D or 1-D Tensor objects
+            and the length of input should be greater than 0. The data type is Number.
 
     Keyword Args:
         indexing (str, optional): Cartesian ('xy', default) or
@@ -4327,8 +4430,9 @@ def meshgrid(*inputs, indexing='xy'):
     coordinate tensors for evaluating expressions on an N-D grid.
 
     Args:
-        inputs (List[Tensor]): List of 1-D tensors.
-            The length of inputs should be greater than 1. The data type is Number.
+        inputs (Union(tuple[Tensor], list[Tensor])): In GRAPH_MODE, a tuple of N 1-D Tensor objects and
+            the length of input should be greater than 1. In PYNATIVE_MODE, a tuple of N 0-D or 1-D Tensor objects
+            and the length of input should be greater than 0. The data type is Number.
 
     Keyword Args:
         indexing (str, optional): Cartesian ('xy', default) or
@@ -4644,6 +4748,58 @@ def index_fill(x, axis, index, value):
     if isinstance(value, (bool, float, int)):
         value = cast_(value, x.dtype)
     return index_fill_(x, axis, index, value)
+
+def index_fill_ext(input, dim, index, value):
+    """
+    Fills the elements under the `dim` dimension of the input Tensor `input` with the input `value`
+    by selecting the indices in the order given in `index`.
+
+    Args:
+        input (Tensor): Input Tensor.  The supported data type is Number or Bool.
+        dim (int): Dimension along which to fill the input Tensor. Only supports
+            an int number, which data type is int32 or int64.
+        index (Tensor): Indices of the input Tensor to fill in. The dtype must be int32 or int64.
+        value (Union[bool, int, float, Tensor]): Value to fill the returned Tensor. If `value` is
+            a Tensor, it must be a 0-dimensional Tensor and has the same dtype as `input`. Otherwise,
+            the `value` will be a value with the same data type as `input`.
+
+    Returns:
+        Tensor, has the same dtype and shape as input Tensor.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `dim` is neither int number nor Tensor.
+        TypeError: When `dim` is a Tensor, its dtype is not int32 or int64.
+        TypeError: If `index` is not a Tensor.
+        TypeError: If dtype of `index` is not int32.
+        TypeError: If `value` is not a bool, int, float, or Tensor.
+        TypeError: When `value` is a Tensor, the dtype of `input` and `value` are not the same.
+        ValueError: If `dim` is a Tensor and its rank is not equal to 0.
+        ValueError: If the rank of `index` is greater than 1D.
+        ValueError: When `value` is a Tensor and its rank is not equal to 0.
+        RuntimeError: If the value of `dim` is out the range of `[-x.ndim, x.ndim - 1]`.
+        RuntimeError: If the values of `index` are out the range of `[-x.shape[dim], x.shape[dim]-1]`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import ops
+        >>> from mindspore import Tensor
+        >>> input = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]).astype(np.float32))
+        >>> index = Tensor([0, 2], mindspore.int32)
+        >>> value = Tensor(-2.0, mindspore.float32)
+        >>> y = ops.index_fill_ext(x, 1, index, value)
+        >>> print(y)
+        [[-2. 2. -2.]
+         [-2. 5. -2.]
+         [-2. 8. -2.]]
+    """
+    if isinstance(value, Tensor):
+        return index_fill_tensor(input, dim, index, value)
+    return index_fill_scalar(input, dim, index, value)
 
 
 @constexpr

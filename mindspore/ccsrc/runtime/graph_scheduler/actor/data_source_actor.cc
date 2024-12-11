@@ -234,6 +234,17 @@ void HostQueueDataSourceActor::FillDataBuffer() {
     (void)device_tensors.emplace_back(device_address.get());
   }
 
+  for (const auto &pair : heter_index_pair_) {
+    if (pair.first >= device_tensors.size() || pair.second >= device_tensors.size()) {
+      MS_LOG(EXCEPTION) << "Invalid index:" << pair.first << " " << pair.second
+                        << " device tensor size:" << device_tensors.size() << " for data source actor.";
+    }
+    MS_LOG(DEBUG) << "Add device tensor copy store for device address:" << device_tensors[pair.second]
+                  << " type:" << device_tensors[pair.second]->GetDeviceType() << " and " << device_tensors[pair.first]
+                  << " type:" << device_tensors[pair.first]->GetDeviceType() << " for actor:" << GetAID();
+    DeviceTensorCopyStore::GetInstance().Insert(device_tensors[pair.second], device_tensors[pair.first]);
+  }
+
   buffers_.push(device_tensors);
 }
 
@@ -286,6 +297,25 @@ void HostQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const 
   }
 }
 
+void HostQueueDataSourceActor::AddCopyDataCallBack(
+  bool enable_async_copy, const mindspore::tensor::TensorPtrList &host_tensors,
+  const std::vector<mindspore::runtime::DeviceTensor *> &device_tensors) {
+  if (!enable_async_copy || device_tensors.empty()) {
+    return;
+  }
+
+  device::CallbackFunc callback_func = [host_tensors]() {
+    // Clear buffer automatically.
+  };
+  auto device_context = device_contexts_[0];
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto callback_ret =
+    device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, device_tensors[0]->stream_id());
+  if (!callback_ret) {
+    MS_LOG(EXCEPTION) << "Async Copy memory launch callback failed";
+  }
+}
+
 void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -312,7 +342,7 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cons
   // Copy data from host tensor to device tensor.
   uint64_t start_time = 0;
   PROFILER_START(start_time);
-  auto enable_async_copy = ms_context->IsEnableInferBoost() || IsTwoPhaseInfer();
+  auto enable_async_copy = ms_context->IsEnableInferBoost() || is_infer_phase_;
   try {
     for (size_t i = 0; i < host_tensors.size(); ++i) {
       auto &host_tensor = host_tensors[i];
@@ -360,6 +390,7 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cons
         device_tensor->set_host_shape(host_tensor->shape());
       }
     }
+    AddCopyDataCallBack(enable_async_copy, host_tensors, device_tensors);
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Host data source actor run exception.");
@@ -396,6 +427,8 @@ bool HostQueueDataSourceActor::IsSameDeviceType() const {
 }
 
 void HostQueueDataSourceActor::ReleaseData() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kOutputProcess,
+                                     "DataSourceActorReleaseData");
   // The step end need free the host queue tensor.
   MS_EXCEPTION_IF_NULL(host_queue_);
   host_queue_->Pop();
@@ -432,6 +465,16 @@ void HostQueueDataSourceActor::ReleaseData() {
       auto [node, index] = old_address->GetNodeIndex();
       new_address->SetNodeIndex(node, index);
       AnfAlgo::SetOutputAddr(new_address, data_node_with_index.second, data_node_with_index.first.get());
+      if (ref_device_tensors_.find(data_node_with_index) == ref_device_tensors_.end()) {
+        continue;
+      }
+      for (const auto &device_tensor : ref_device_tensors_[data_node_with_index]) {
+        if (device_tensor != nullptr) {
+          MS_LOG(DEBUG) << "Set pointer ref count from device address:" << new_address << " to:" << device_tensor
+                        << " for data source node:" << data_node_with_index.first->DebugString();
+          device_tensor->set_pointer_ref_count(new_address->pointer_ref_count());
+        }
+      }
     }
   }
 }

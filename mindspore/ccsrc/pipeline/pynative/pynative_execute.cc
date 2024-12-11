@@ -15,6 +15,7 @@
  */
 
 #include "pipeline/pynative/pynative_execute.h"
+#include "availability/silent_check/silent_check.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "pipeline/pynative/grad/ir/ir_bprop.h"
 #include "pipeline/pynative/predict_out_type_map.h"
@@ -112,10 +113,12 @@ py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
   // 3. create top stub node
   auto node = stub::MakeTopNode(top_type);
   // The task in the AsyncQueue may need to acquire gil.
-  GilReleaseWithCheck release_gil;
-  // 4. set abstract and value in asynchronous thread after infer and run
-  op_run_info->stub_output = node.second;
-  forward_executor()->DispatchFrontendTask(op_run_info);
+  {
+    GilReleaseWithCheck release_gil;
+    // 4. set abstract and value in asynchronous thread after infer and run
+    op_run_info->stub_output = node.second;
+    forward_executor()->DispatchFrontendTask(op_run_info);
+  }
   // 5. return stub node
   return node.first;
 }
@@ -135,8 +138,11 @@ py::object PyNativeExecutor::RunSliceOpStub(const std::vector<ValuePtr> &input_v
   }
   auto top_type = kTensorType;
   auto node = stub::MakeTopNode(top_type);
-  GilReleaseWithCheck release_gil;
-  forward_executor()->DispatchSilceOpFrontendTask(input_values, slice_op_infos, requires_grad, node.second, stream_id);
+  {
+    GilReleaseWithCheck release_gil;
+    forward_executor()->DispatchSilceOpFrontendTask(input_values, slice_op_infos, requires_grad, node.second,
+                                                    stream_id);
+  }
   return node.first;
 }
 
@@ -175,6 +181,7 @@ void PyNativeExecutor::set_kernel_build_server_dir(const py::object &kernel_buil
 
 void PyNativeExecutor::ClearRes() const {
   runtime::Pipeline::Get().WaitAll();
+  silentcheck::SilentCheckerBase::ClearAll();
   // Clear forward tasks before clear op graphs cache.
   pynative::OpCompiler::GetInstance().ClearAllCache();
   kernel::KernelModCache::GetInstance().ClearAllCache();
@@ -211,6 +218,7 @@ void PyNativeExecutor::Init() {
 }
 
 void PyNativeExecutor::Sync() const {
+  GilReleaseWithCheck release_gil;
   forward_executor()->Sync();
   runtime::ProfilerAnalyzer::GetInstance().EndStep();
   runtime::ProfilerAnalyzer::GetInstance().StartStep();

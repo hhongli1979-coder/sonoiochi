@@ -18,14 +18,18 @@ from mindspore import _checkparam as validator
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.composite.multitype_ops import _compile_utils as utils
+from mindspore.ops.composite.multitype_ops._compile_utils import sequence_to_tensor
+from mindspore.ops.auto_generate.gen_ops_prim import (
+    inplace_scatter_src_op, inplace_scatter_src_reduce_op, inplace_scatter_value_op, inplace_scatter_value_reduce_op
+)
 # 1 common import
 
 # 2 common import
-
+from mindspore import Tensor
 # 3 common import
 from mindspore.common import dtype as mstype
 # 4 common import
-
+from mindspore.common import COOTensor
 # 5 common import
 
 # 6 common import
@@ -38,19 +42,19 @@ from mindspore.ops.auto_generate import cast
 # 2 masked_fill
 
 # 3 abs
-
+from mindspore.ops.auto_generate import abs
 # 4 __abs__
 
 # 5 add
-
+from mindspore.ops.auto_generate import add_ext, add
 # 6 all
-
+from mindspore.ops.auto_generate import all
 # 7 allclose
 
 # 8 any
-
+from mindspore.ops.function.math_func import any
 # 9 arctan2
-
+from mindspore.ops.function.math_func import arctan2
 # 10 argmax
 from mindspore.ops.function.array_func import argmax
 # 11 argmin
@@ -58,7 +62,7 @@ from mindspore.ops.function.math_func import argmin
 # 12 argsort
 
 # 13 atan2
-
+from mindspore.ops.function.math_func import atan2
 # 14 bfloat16
 
 # 15 bmm
@@ -72,7 +76,7 @@ from mindspore.ops.function.math_func import argmin
 # 19 ceil
 from mindspore.ops.function.math_func import ceil
 # 20 chunk
-from mindspore.ops.function.array_func import chunk, chunk_ext
+from mindspore.ops.function.array_func import chunk
 # 21 clamp
 from mindspore.ops.auto_generate import clamp_tensor, clamp_scalar
 # 22 clip
@@ -83,7 +87,6 @@ from mindspore.ops.function.math_func import cos
 
 # 25 cumsum
 from mindspore.ops.function.math_func import cumsum
-from mindspore.ops.auto_generate import cumsum_ext
 # 26 dim
 
 # 27 div
@@ -102,7 +105,6 @@ from mindspore.ops.auto_generate import exp
 
 # 34 flatten
 from mindspore.ops.function.array_func import flatten
-from mindspore.ops.auto_generate import flatten_ext
 
 # 35 flip
 
@@ -128,7 +130,7 @@ from mindspore.ops.function.array_func import index_select
 # 45 int
 
 # 46 inverse
-
+from mindspore.ops.function.math_func import inverse
 # 47 is_contiguous
 
 # 48 isclose
@@ -171,6 +173,7 @@ from mindspore.ops.function.array_func import max as max_func
 # 66 maximum
 
 # 67 mean
+from mindspore.ops.auto_generate import mean_ext
 from mindspore.ops.function.math_func import mean
 # 68 min
 from mindspore.ops.auto_generate import min_
@@ -212,7 +215,7 @@ from mindspore.ops.function.math_func import remainder
 # 86 repeat
 
 # 87 repeat_interleave
-from mindspore.ops.function.array_func import repeat_interleave
+from mindspore.ops.function.array_func import repeat_interleave, repeat_interleave_ext
 # 88 reshape
 from mindspore.ops.auto_generate import reshape
 # 89 round
@@ -222,31 +225,31 @@ from mindspore.ops.auto_generate import rsqrt
 # 91 scatter
 
 # 92 scatter_add
-
+from mindspore.ops.function.array_func import tensor_scatter_add
 # 93 select
-
+from mindspore.ops.auto_generate import select, select_ext
 # 94 sigmoid
 from mindspore.ops.auto_generate import sigmoid
 # 95 sin
-
+from mindspore.ops.auto_generate import sin
 # 96 size
 
 # 97 sort
-from mindspore.ops.function.array_func import sort, sort_ext
+from mindspore.ops.function.array_func import sort
 # 98 split
 from mindspore.ops.function.array_func import split
 # 99 sqrt
-
+from mindspore.ops.auto_generate import sqrt
 # 100 square
-
+from mindspore.ops.auto_generate import square
 # 101 squeeze
 
 # 102 std
 
 # 103 sub
-
+from mindspore.ops.auto_generate import sub
 # 104 sum
-
+from mindspore.ops.function.math_func import sum
 # 105 swapaxes
 
 # 106 t
@@ -258,7 +261,7 @@ from mindspore.ops.operations.manually_defined import tile
 # 109 tolist
 
 # 110 topk
-
+from mindspore.ops.function.array_func import topk
 # 111 transpose
 
 # 112 tril
@@ -283,7 +286,6 @@ from mindspore.ops.function.array_func import tril
 
 # 122 where
 from mindspore.ops.function.array_func import where as where_func
-
 
 # 123 div_
 
@@ -332,6 +334,7 @@ from mindspore.ops.function.array_func import where as where_func
 # 145 element_size
 
 # 146 gcd
+from mindspore.ops.auto_generate import gcd
 
 # 147 isinf
 
@@ -341,13 +344,14 @@ from mindspore.ops.function.array_func import where as where_func
 
 # 150 __eq__
 
-# 151
+# 151 fmod
 
 # 152
 
 # 153
 
-# 154
+# 154 isneginf
+from mindspore.ops.auto_generate import isneginf_ext
 
 # 155
 
@@ -369,6 +373,7 @@ from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
 from mindspore.ops.function.array_func import new_zeros
 
+
 ########################################functions########################################
 
 
@@ -383,18 +388,53 @@ def tensor_masked_fill(input_x, mask, value):
 
 
 # 3 abs
+def tensor_abs(input):
+    return abs(input)
+
 
 # 4 __abs__
 
 # 5 add
+def tensor_add_ext(input, other, *, alpha=1):
+    return add_ext(input, other, alpha=alpha)
+
+
+def deprecated_tensor_add(input, other):
+    if isinstance(other, COOTensor):
+        return other + input
+    if isinstance(other, (tuple, list)):
+        other = sequence_to_tensor(other, F.dtype(input))
+    return add(input, other)
+
 
 # 6 all
+def tensor_all(x, axis=None, keep_dims=False):
+    return all(x, axis, keep_dims)
+
+
+def deprecated_tensor_all(x, dim=None, keepdim=False):
+    return all(x, dim, keepdim)
+
 
 # 7 allclose
 
 # 8 any
+def tensor_any(x, axis=None, keep_dims=False):
+    if axis is None:
+        axis = ()
+    return any(x, axis, keep_dims)
+
+
+def deprecated_tensor_any(x, dim=None, keepdim=False):
+    if dim is None:
+        dim = ()
+    return any(x, dim, keepdim)
+
 
 # 9 arctan2
+def tensor_arctan2(input, other):
+    return arctan2(input, other)
+
 
 # 10 argmax
 def tensor_argmax(input, dim=None, keepdim=False):
@@ -417,6 +457,9 @@ def deprecated_tensor_argmin(input, axis=None, keepdims=False):
 # 12 argsort
 
 # 13 atan2
+def tensor_atan2(input, other):
+    return atan2(input, other)
+
 
 # 14 bfloat16
 
@@ -438,8 +481,8 @@ def deprecated_tensor_chunk(input, chunks, axis=0):
     return chunk(input, chunks, axis)
 
 
-def tensor_chunk_ext(input, chunks, dim=0):
-    return chunk_ext(input, chunks, dim)
+def tensor_chunk(input, chunks, dim=0):
+    return chunk(input, chunks, dim)
 
 
 # 21 clamp
@@ -478,8 +521,8 @@ def deprecated_tensor_cumsum(x, axis=None, dtype=None):
     return cumsum(x, axis)
 
 
-def tensor_cumsum_ext(input, dim, dtype=None):
-    return cumsum_ext(input, dim, dtype)
+def tensor_cumsum(input, dim, *, dtype=None):
+    return deprecated_tensor_cumsum(input, dim, dtype)
 
 
 # 26 dim
@@ -515,8 +558,8 @@ def deprecated_tensor_flatten(input, order='C', *, start_dim=0, end_dim=-1):
     return flatten(input, order, start_dim=start_dim, end_dim=end_dim)
 
 
-def tensor_flatten_ext(input, start_dim=0, end_dim=-1):
-    return flatten_ext(input, start_dim, end_dim)
+def tensor_flatten(input, start_dim=0, end_dim=-1):
+    return flatten(input, start_dim=start_dim, end_dim=end_dim)
 
 
 # 35 flip
@@ -567,6 +610,13 @@ def deprecated_tensor_index_select(input, axis, index):
 # 45 int
 
 # 46 inverse
+def tensor_inverse(input):
+    return inverse(input)
+
+
+def deprecated_tensor_inverse(input):
+    return inverse(input)
+
 
 # 47 is_contiguous
 
@@ -658,7 +708,11 @@ def tensor_maximum(input, other):
 
 
 # 67 mean
-def tensor_mean(input, axis=None, keep_dims=False, dtype=None):
+def tensor_mean_ext(input, axis=None, keep_dims=False, dtype=None):
+    return mean_ext(input, axis, keep_dims, dtype)
+
+
+def deprecated_tensor_mean(input, axis=None, keep_dims=False):
     return mean(input, axis, keep_dims)
 
 
@@ -669,7 +723,7 @@ def tensor_min(input):
 
 def deprecated_tensor_min(input, axis=None, keepdims=False, *, initial=None, where=True, return_indices=False):
     if isinstance(axis, (list, tuple)):
-        reduce_min = P.ReduceMin()
+        reduce_min = P.ReduceMin
         minimum = F.minimum
         return utils.reduce_(input, reduce_min(keepdims), cmp_fn=minimum, axis=axis, keepdims=keepdims,
                              initial=initial, where=where)
@@ -751,8 +805,12 @@ def deprecated_tensor_remainder(input, divisor):
 # 86 repeat
 
 # 87 repeat_interleave
-def tensor_repeat_interleave(input, repeats, dim=None):
+def deprecated_tensor_repeat_interleave(input, repeats, dim=None):
     return repeat_interleave(input, repeats, dim)
+
+
+def tensor_repeat_interleave_ext(input, repeats, dim=None, *, output_size=None):
+    return repeat_interleave_ext(input, repeats, dim, output_size)
 
 
 # 88 reshape
@@ -774,8 +832,46 @@ def tensor_rsqrt(input):
 # 91 scatter
 
 # 92 scatter_add
+def tensor_scatter_add_empty(input, dim, index, src):
+    raise ValueError("should not come here for scatter_add method.")
+
+
+def deprecated_tensor_scatter_add(input, indices, updates):
+    return tensor_scatter_add(input, indices, updates)
+
 
 # 93 select
+def tensor_select_ext(input, dim, index):
+    return select_ext(input, dim, index)
+
+
+def deprecated_tensor_select(input, condition, y):
+    r"""
+    For details, please refer to :func:`mindspore.ops.select`.
+    """
+    if not isinstance(condition, Tensor):
+        raise TypeError(f"For 'Tensor.select', the argument 'condition' should be Tensor,"
+                        f" but got {type(condition)}.")
+    if not isinstance(y, (Tensor, int, float)):
+        raise TypeError(f"For 'Tensor.select', the argument 'y' should be Tensor, int or float,"
+                        f" but got {type(y)}.")
+    if isinstance(y, int) and input.dtype != mstype.int32:
+        raise TypeError(f"For 'Tensor.select', if the argument 'y' is int,"
+                        f" then the tensor type should be int32 but got {input.dtype}")
+    if isinstance(y, float) and input.dtype != mstype.float32:
+        raise TypeError(f"For 'Tensor.select', if the argument 'y' is float,"
+                        f" then the tensor type should be float32 but got {input.dtype}")
+    input_y = y
+    if isinstance(y, (int, float)):
+        zeros_like = F.zeros_like
+        cast_f = F.cast
+        input_y = zeros_like(input) + y
+        if isinstance(y, int):
+            input_y = cast_f(input_y, mstype.int32)
+        else:
+            input_y = cast_f(input_y, mstype.float32)
+    return select(condition, input, input_y)
+
 
 # 94 sigmoid
 def tensor_sigmoid(input):
@@ -783,6 +879,9 @@ def tensor_sigmoid(input):
 
 
 # 95 sin
+def tensor_sin(input):
+    return sin(input)
+
 
 # 96 size
 
@@ -791,8 +890,8 @@ def deprecated_tensor_sort(input_x, axis=-1, descending=False):
     return sort(input_x, axis, descending)
 
 
-def tensor_sort_ext(input, *, dim=-1, descending=False, stable=False):
-    return sort_ext(input, dim=dim, descending=descending, stable=stable)
+def tensor_sort(input, dim=-1, descending=False, stable=False):
+    return sort(input, dim, descending)
 
 
 # 98 split
@@ -801,16 +900,40 @@ def deprecated_tensor_split(input, split_size_or_sections, axis=0):
 
 
 # 99 sqrt
+def tensor_sqrt(x):
+    return sqrt(x)
+
 
 # 100 square
+def tensor_square(input):
+    return square(input)
+
 
 # 101 squeeze
 
 # 102 std
 
 # 103 sub
+def deprecated_tensor_sub(input, y):
+    if isinstance(y, COOTensor):
+        return F.tensor_scatter_sub(input, y.indices, y.values)
+    if isinstance(input, (tuple, list)):
+        input = sequence_to_tensor(input, F.dtype(y))
+    if isinstance(y, (tuple, list)):
+        y = sequence_to_tensor(y, F.dtype(input))
+    return sub(input, y)
+
 
 # 104 sum
+def deprecated_tensor_sum(input, axis=None, dtype=None, keepdims=False, initial=None):
+    if initial is None:
+        res = sum(input, axis, keepdims, dtype=dtype)
+    else:
+        res = sum(input, axis, keepdims, dtype=dtype) + initial
+    if dtype is not None and (dtype == mstype.bool_):
+        res = res.astype(mstype.bool_)
+    return res
+
 
 # 105 swapaxes
 
@@ -833,6 +956,13 @@ def deprecated_tensor_tile(input, reps):
 # 109 tolist
 
 # 110 topk
+def tensor_topk(input, k, dim=-1, largest=True, sorted=True):
+    return topk(input, k, dim, largest, sorted)
+
+
+def deprecated_tensor_topk(input, k, dim=None, largest=True, sorted=True):
+    return topk(input, k, dim, largest, sorted)
+
 
 # 111 transpose
 
@@ -863,8 +993,8 @@ def tensor_trunc(input):
 # 121 contiguous
 
 # 122 where
-def tensor_where(input, condition, y):
-    return where_func(condition, input, y)
+def tensor_where(condition, input, other):
+    return where_func(condition, input, other)
 
 
 def deprecated_tensor_where(input, condition, y):
@@ -918,6 +1048,9 @@ def deprecated_tensor_where(input, condition, y):
 # 145 element_size
 
 # 146 gcd
+def tensor_gcd(input, other):
+    return gcd(input, other)
+
 
 # 147 isinf
 
@@ -930,15 +1063,42 @@ def tensor_not_equal(input, other):
 def tensor_triu(input, diagonal=0):
     return F.triu(input, diagonal)
 
+
 # 150 __eq__
 
-# 151
+# 151 scatter_
 
-# 152
+def tensor_inplace_scatter_src(input, dim, index, src):
+    return inplace_scatter_src_op(input, dim, index, src)
+
+
+def tensor_inplace_scatter_src_reduce(input, dim, index, src, *, reduce):
+    return inplace_scatter_src_reduce_op(input, dim, index, src, reduce=reduce)
+
+
+def tensor_inplace_scatter_value(input, dim, index, value):
+    return inplace_scatter_value_op(input, dim, index, value)
+
+
+def tensor_inplace_scatter_value_reduce(input, dim, index, value, *, reduce):
+    return inplace_scatter_value_reduce_op(input, dim, index, value, reduce=reduce)
+
+
+# 152 fmod
+def fmod_tensor(input, other):
+    return
+
+
+def fmod_scalar(input, other):
+    return
+
 
 # 153
 
 # 154
+def tensor_isneginf(input):
+    return isneginf_ext(input)
+
 
 # 155
 

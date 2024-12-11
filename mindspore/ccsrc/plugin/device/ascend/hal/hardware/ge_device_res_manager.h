@@ -100,10 +100,7 @@ class GeDeviceResManager : public DeviceResManager {
     MS_EXCEPTION_IF_NULL(runtime_instance_);
     return runtime_instance_->compute_stream();
   }
-  void *GetCopyDataStream() const {
-    MS_EXCEPTION_IF_NULL(runtime_instance_);
-    return runtime_instance_->copy_data_stream();
-  }
+  void *GetCopyDataStream() const;
 
   // Relevant function to allocate and free device memory of raw ptr.
   bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const override;
@@ -187,6 +184,7 @@ class GeDeviceResManager : public DeviceResManager {
   bool is_use_cpu_memory_ = false;
   MemUceInfo mem_uce_info_;
   std::mutex mem_uce_info_mutex_;
+  DynamicMemPool *mem_pool_;
 };
 }  // namespace ascend
 }  // namespace device
