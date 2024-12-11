@@ -49,5 +49,5 @@ target_link_libraries(kernel_executor
         mindspore_core
         mindspore_ops
         mindspore::json
-        mindspore::flatbuffers
+        ${FLAT_BUFFERS}
         mindspore::glog)

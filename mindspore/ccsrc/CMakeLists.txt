@@ -93,7 +93,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows" OR CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore_common PRIVATE mindspore::pybind11_module)
 endif()
 
-target_link_libraries(mindspore PUBLIC securec mindspore::flatbuffers)
+target_link_libraries(mindspore PUBLIC securec ${FLAT_BUFFERS})
 
 if(NOT WIN32)
     target_link_libraries(mindspore PUBLIC dl)
@@ -195,15 +195,15 @@ endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     if(MSVC)
-        target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::sentencepiece)
+        target_link_libraries(mindspore PUBLIC proto_input ${PROTOBUF_LIB} mindspore::sentencepiece)
     else()
-        target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input mindspore::protobuf
+        target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input ${PROTOBUF_LIB}
                 mindspore::sentencepiece -Wl,--end-group)
     endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    target_link_libraries(mindspore PUBLIC -Wl proto_input mindspore::protobuf mindspore::sentencepiece -Wl)
+    target_link_libraries(mindspore PUBLIC -Wl proto_input ${PROTOBUF_LIB} mindspore::sentencepiece -Wl)
 else()
-    target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input mindspore::protobuf -Wl,--end-group)
+    target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input ${PROTOBUF_LIB} -Wl,--end-group)
 endif()
 
 # set c_expression building
@@ -235,13 +235,13 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
                 mindspore_common mindspore_backend mindspore)
     endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::eigen mindspore::json)
+    target_link_libraries(mindspore PUBLIC proto_input ${PROTOBUF_LIB} mindspore::eigen mindspore::json)
     target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore proto_input -Wl,-noall_load mindspore_core
             mindspore_ops mindspore_common mindspore_backend)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 else()
     if(ENABLE_CPU AND NOT WIN32)
-        target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::eigen mindspore::json)
+        target_link_libraries(mindspore PUBLIC proto_input ${PROTOBUF_LIB} mindspore::eigen mindspore::json)
     endif()
     target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore proto_input -Wl,--no-whole-archive
             mindspore_core mindspore_ops mindspore_common mindspore_backend)

@@ -150,12 +150,12 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     target_link_libraries(mindspore-extendrt mindspore-infer-anfalgo
         mindspore-kernel-graph _mindspore_backend_common_optimizer_obj
         _mindspore_backend_common_pass_obj)
-    target_link_libraries(mindspore-extendrt mindspore_core mindspore_ops mindspore::protobuf)
+    target_link_libraries(mindspore-extendrt mindspore_core mindspore_ops ${PROTOBUF_LIB})
     target_link_libraries(mindspore-extendrt_static mindspore_infer_shared_lib_obj)
     target_link_libraries(mindspore-extendrt_static mindspore-infer-anfalgo
             mindspore-kernel-graph _mindspore_backend_common_optimizer_obj
             _mindspore_backend_common_pass_obj _mindspore_backend_operator_obj)
-    target_link_libraries(mindspore-extendrt_static mindspore_core mindspore_ops mindspore::protobuf)
+    target_link_libraries(mindspore-extendrt_static mindspore_core mindspore_ops ${PROTOBUF_LIB})
     add_dependencies(mindspore-extendrt_static msplugin-ge-litert)
     target_link_libraries(mindspore-extendrt_static msplugin-ge-litert)
 

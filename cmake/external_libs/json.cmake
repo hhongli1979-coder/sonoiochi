@@ -24,10 +24,12 @@ if(EXISTS ${TOP_DIR}/mindspore/lite/providers/json/native_json.cfg)
 endif()
 if(ENABLE_NATIVE_JSON)
     file(STRINGS ${TOP_DIR}/mindspore/lite/providers/json/native_json.cfg native_json_path)
+    set(INCLUDE "./include")
     mindspore_add_pkg(nlohmann_json3101
             VER 3.10.1
             HEAD_ONLY ${INCLUDE}
             DIR ${native_json_path})
+    include_directories(${nlohmann_json3101_INC})
     add_library(mindspore::json ALIAS nlohmann_json3101)
 else()
     mindspore_add_pkg(nlohmann_json3101

@@ -384,7 +384,7 @@ target_link_libraries(mindspore_converter
         mindspore_ops
         mslite_converter_plugin
         mindspore::glog
-        mindspore::protobuf
+        ${PROTOBUF_LIB}
         preprocess_mid
         config_parser_mid
         coder_mid
