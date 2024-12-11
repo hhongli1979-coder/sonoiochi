@@ -420,6 +420,9 @@ def deprecated_tensor_all(x, dim=None, keepdim=False):
 
 
 # 7 allclose
+def tensor_allclose(input, other, rtol=1e-05, atol=1e-08, equal_nan=False):
+    return isclose(input, other, rtol, atol, equal_nan).all().item()
+
 
 # 8 any
 def tensor_any(x, axis=None, keep_dims=False):
@@ -1228,6 +1231,8 @@ def tensor_isneginf(input):
 # 161
 
 # 162
+
+
 def tensor_clone(input):
     return clone(input)
 

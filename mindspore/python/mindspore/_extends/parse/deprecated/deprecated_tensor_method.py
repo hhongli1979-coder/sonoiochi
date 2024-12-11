@@ -30,7 +30,7 @@ deprecated_tensor_method_map = {
     # 6 all
     "all": "tensor_all",
     # 7 allclose
-
+    "allclose": "tensor_allclose",
     # 8 any
     "any": "tensor_any",
     # 9 arctan2
