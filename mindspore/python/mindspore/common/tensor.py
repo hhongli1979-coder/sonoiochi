@@ -3032,13 +3032,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                 nums *= self.shape[ax]
         return tensor_operator_registry.get('__truediv__')(x_sum, nums - ddof)
 
-    def std(self, axis=None, ddof=0, keepdims=False):
-        """
-        For details, please refer to :func:`mindspore.ops.std`.
-        """
-        x_var = self.var(axis, ddof, keepdims)
-        return tensor_operator_registry.get('__pow__')(x_var, 0.5)
-
     def sum_to_size(self, *size):
         r"""
         Sum self Tensor to the `size`. `size` must be expandable to the Tensor size.

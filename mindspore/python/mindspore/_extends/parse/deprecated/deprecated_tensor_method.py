@@ -223,7 +223,7 @@ deprecated_tensor_method_map = {
     # 101 squeeze
 
     # 102 std
-
+    "std": "deprecated_tensor_std",
     # 103 sub
     "sub": "deprecated_tensor_sub",
     # 104 sum
