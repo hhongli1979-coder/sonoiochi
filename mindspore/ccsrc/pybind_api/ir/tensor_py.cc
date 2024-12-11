@@ -669,6 +669,7 @@ const int64_t TensorPy::GetDeviceAddress(const Tensor &tensor) {
 	auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync_);
 	MS_LOG(INFO) << "device_address is " << device_address->GetPtr();
 	return (int64_t)device_address->GetPtr();
+}
 
 TensorPtr TensorPy::MoveTo(const Tensor &self, const std::string &to, bool blocking) {
   py::gil_scoped_release gil_release;
