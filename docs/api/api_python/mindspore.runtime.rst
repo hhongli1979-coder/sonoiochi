@@ -3,10 +3,11 @@ mindspore.runtime
 
 运行时封装了流、事件、内存、执行的接口。MindSpore从不同的后端抽象出相应的模块，允许用户在Python层调度硬件资源。
 
+
 流
 ---------
 
-.. msplatformautosummary::
+.. mscnautosummary::
     :toctree: runtime
     :nosignatures:
     :template: classtemplate.rst
@@ -22,7 +23,7 @@ mindspore.runtime
 事件
 ---------
 
-.. msplatformautosummary::
+.. mscnautosummary::
     :toctree: runtime
     :nosignatures:
     :template: classtemplate.rst
@@ -32,7 +33,7 @@ mindspore.runtime
 内存
 ------------
 
-.. msplatformautosummary::
+.. mscnautosummary::
     :toctree: runtime
     :nosignatures:
     :template: classtemplate.rst
