@@ -284,7 +284,9 @@ PYBIND11_MODULE(_c_expression, m) {
          "Set the optimizer passes.")
     .def("get_running_passes", &GraphExecutorPy::GetRunningPasses, "Get the running passes.")
     .def("set_max_call_depth", &GraphExecutorPy::set_max_call_depth, py::arg("max_call_depth") = py::int_(1000),
-         "Get the running passes.");
+         "Get the running passes.")
+    .def("need_recompile", &GraphExecutorPy::NeedRecompile, py::arg("phase") = py::str(""),
+         "Check whether need recompile.");
 
   (void)m.def("reset_op_id", &mindspore::pipeline::ResetOpId, "Reset Operator Id");
   (void)m.def("reset_op_id_with_offset", &mindspore::pipeline::ResetOpIdWithOffset, "Reset Operator Id With Offset");

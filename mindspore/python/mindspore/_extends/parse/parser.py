@@ -107,7 +107,7 @@ MODULE_FROM_USER_WORKSPACE = 2
 # Process expr statement white list
 # Add as needed, eg: "clear", "extend", "insert", "remove", "reverse"
 parse_expr_statement_white_list = (
-    "append", "insert", "clear", "reverse", "extend", "update",
+    "append", "insert", "clear", "reverse", "extend", "update", "register_hook",
 )
 
 _builtin_function_or_method_type = type(abs)

@@ -156,7 +156,7 @@ def check_outputs(get_all, get_by_list, original_output, after_hook_output, weig
             check_tensor_output(original_output, after_hook_output)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('get_all', [False, True])
 @pytest.mark.parametrize('get_by_list', [False, True])
 @pytest.mark.parametrize('x', [input_x])
@@ -190,7 +190,7 @@ def test_register_single_layer_hook(get_all, get_by_list, x, y, forward_hook, ba
     check_outputs(get_all, get_by_list, original_output, after_hook_output, weight_with_cb_idx)
     compile_config.CELL_PARAMETERS_HOOK = ''
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_register_multi_hooks():
     """
     Feature: ALL TO ALL
@@ -216,7 +216,7 @@ def test_register_multi_hooks():
     check_outputs(True, True, original_output, after_hook_output, [2, 3], quard_gradient)
     compile_config.CELL_PARAMETERS_HOOK = ''
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_register_hook_for_all_cells():
     """
     Feature: ALL TO ALL
@@ -241,7 +241,7 @@ def test_register_hook_for_all_cells():
     check_outputs(True, True, original_output, after_hook_output, [0, 1, 2, 3], double_gradient)
     compile_config.CELL_PARAMETERS_HOOK = ''
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('net1_forward, net1_backward, net2_forward, net2_backward',
                          [(param_hook1, gradient_hook1, param_hook1, gradient_hook1),
                           (param_hook1, gradient_hook1, param_hook2, gradient_hook2)])
@@ -271,7 +271,7 @@ def test_register_multi_layer_hook(net1_forward, net1_backward, net2_forward, ne
     compile_config.CELL_PARAMETERS_HOOK = ''
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_grad_net_hook():
     """
     Feature: ALL TO ALL
@@ -319,7 +319,7 @@ class GradNetNoParameter(nn.Cell):
         return grad
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_no_parameter_net_hook():
     """
     Feature: ALL TO ALL
