@@ -37,7 +37,6 @@ def device_count():
 def is_available():
     """
     Returns whether ascend backend is available.
-    All dependent libraries should be successfully loaded if ascend backend is available.
 
     Returns:
         Bool, whether the ascend backend is available for this MindSpore package.

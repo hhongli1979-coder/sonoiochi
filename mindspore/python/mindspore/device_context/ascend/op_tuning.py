@@ -55,7 +55,7 @@ def op_compile(value):
 def aoe_tune_mode(tune_mode):
     """
     AOE tuning mode setting, which is not set by default.
-    For detailed information, please refer to `Ascend community
+    For detailed information, please refer to `Mindspore community
     <https://www.mindspore.cn/docs/zh-CN/master/model_train/optimize/aoe.html>`_ .
 
     Args:
@@ -82,7 +82,7 @@ def aoe_tune_mode(tune_mode):
 def aoe_job_type(config):
     """
     Set the parameters specific to Ascend Optimization Engine.
-    For detailed information, please refer to `Ascend community
+    For detailed information, please refer to `Mindspore community
     <https://www.mindspore.cn/docs/zh-CN/master/model_train/optimize/aoe.html>`_ .
 
     Args:
