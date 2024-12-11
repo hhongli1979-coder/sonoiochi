@@ -599,7 +599,6 @@ void SilentChecker::RegisterCheck(const kernel::KernelModPtr &kernel_mod, const 
     state->dst_offset =
       GenerateKernelTensor(kNumberTypeInt64, ShapeVector{1}, MakeValue<int64_t>(GetTensorOffset(dout)), true);
 
-    // max_square_addr_size_ = std::max(max_square_addr_size_, state->square->size());
     out_square_.max_size = std::max(out_square_.max_size, state->square->size());
     // max_ne_addr_size_ = std::max(max_square_addr_size_, state->ne->size());
     out_ne_.max_size = std::max(out_ne_.max_size, state->ne->size());
