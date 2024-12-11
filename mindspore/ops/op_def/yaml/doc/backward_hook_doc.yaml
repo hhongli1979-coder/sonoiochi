@@ -1,0 +1,24 @@
+select_ext:
+  description: |
+      Backward Hook Operation
+    
+      Args:
+          input (tuple[Tensor]): the input tuple of tensor.
+    
+      Returns:
+          tuple[Tensor].
+      
+      Raises:
+          TypeError: If input is not a Tensor.
+      
+      Supported Platforms:
+          ``Ascend`` ``GPU`` ``CPU``
+      
+      Examples:
+          >>> import mindspore as ms
+          >>> from mindspore import Tensor, ops
+          >>> input = (Tensor([1, 2, 3, 4]), Tensor([5, 6, 7, 8]))
+          >>> y = ops.backward_hook(input)
+          >>> print(y)
+          [[1, 2, 3, 4],
+          [5, 6, 7, 8]]
