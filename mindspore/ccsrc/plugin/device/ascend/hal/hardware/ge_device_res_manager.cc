@@ -49,6 +49,8 @@
 #include "runtime/device/move_to.h"
 #include "acl/acl_rt.h"
 #include "runtime/device/tensor_array.h"
+#include "include/backend/distributed/cluster/cluster_context.h"
+#include "include/backend/distributed/cluster/topology/compute_graph_node.h"
 
 namespace mindspore {
 namespace device {
@@ -460,6 +462,13 @@ bool GeDeviceResManager::LoadCollectiveCommLib() {
     collective_comm_lib_ = &DummyAscendCollectiveCommLib::GetInstance();
     return true;
   }
+  if (distributed::cluster::ClusterContext::instance()->enable_cross_cluster()) {
+    collective_comm_lib_ = &CcoolCollectiveCommLib::GetInstance();
+    MS_EXCEPTION_IF_NULL(collective_comm_lib_);
+    MS_LOG(INFO) << "Loading CCOOL collective library successfully.";
+    return true;
+  }
+
   // Load Multi ascend collective communication lib using dynamic library.
   collective_comm_lib_ = &MultiAscendCollectiveCommLib::GetInstance();
   MS_EXCEPTION_IF_NULL(collective_comm_lib_);
