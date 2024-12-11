@@ -53,7 +53,8 @@ def debug_option(option_value):
     Enable debugging options for Ascend operators, default not enabled.
 
     Args:
-        option_value(str): The value currently only supports being set to ``"oom"``.
+        option_value(str): Ascend operators debugging configuration.
+        The value currently only supports being set to ``"oom"``.
 
             - ``"oom"``: When there is a memory out of bounds during the execution of an operator,
               AscendCL will return an error code of ``EZ9999``.
