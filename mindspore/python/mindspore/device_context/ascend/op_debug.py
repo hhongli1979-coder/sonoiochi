@@ -30,7 +30,7 @@ def execute_timeout(op_timeout):
     <https://www.hiascend.com/document/detail/en/CANNCommunityEdition/600alphaX/infacldevg/aclcppdevg/aclcppdevg_03_0069.html>`_.
 
     Args:
-        op_timeout (int): Set the maximum duration of executing an operator in seconds.
+        op_timeout (int, optional): Set the maximum duration of executing an operator in seconds.
           If the execution time exceeds this value, system will terminate the task.
           0 means endless wait. The defaults for AI Core and AICPU operators vary on different hardware.
           Default: ``900`` .
@@ -53,8 +53,9 @@ def debug_option(option_value):
     Enable debugging options for Ascend operators, default not enabled.
 
     Args:
-        option_value(str): Ascend operators debugging configuration.
-        The value currently only supports being set to ``"oom"``.
+        option_value(str): Ascend operators debugging configuration. Currently, only memory
+            access violation detection is supported.
+            The value currently only supports being set to ``"oom"``.
 
             - ``"oom"``: When there is a memory out of bounds during the execution of an operator,
               AscendCL will return an error code of ``EZ9999``.
