@@ -21,6 +21,7 @@
 
 #include "utils/ms_context.h"
 #include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
 #include "ir/primitive.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -31,7 +32,7 @@
 namespace mindspore {
 namespace opt {
 const BaseRef AddRmsNormQuantFusion::DefinePattern() const {
-  VectorRef add_rms_norm = VectorRef({prim::kPrimRmsNorm, VectorRef({prim::kPrimAdd, x1_, x2_}), gamma_, eps_});
+  VectorRef add_rms_norm = VectorRef({prim::kPrimAddRmsNorm, x1_, x2_, gamma_, eps_});
   VarPtr index0 = std::make_shared<CondVar>(IsConstant);
   VectorRef tuple_get_item_0 = VectorRef({prim::kPrimTupleGetItem, add_rms_norm, index0});
   sqrt_mode_ = std::make_shared<CondVar>(IsConstant);
@@ -58,18 +59,12 @@ const AnfNodePtr AddRmsNormQuantFusion::Process(const FuncGraphPtr &graph, const
     return nullptr;
   }
   auto tuple_get_item_node = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(node), 0);
-  auto rms_norm_node = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(tuple_get_item_node), 0);
-  auto tensor_add = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(rms_norm_node), 0);
-  auto shape1 = common::AnfAlgo::GetPrevNodeOutputInferShape(tensor_add, 0);
-  auto shape2 = common::AnfAlgo::GetPrevNodeOutputInferShape(tensor_add, 1);
-  auto rms_x_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(rms_norm_node, 0);
-  auto rms_gamma_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(rms_norm_node, 1);
+  auto add_rms_norm_node = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(tuple_get_item_node), 0);
   auto scale_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, 1);
   auto offset_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, 2);
   FuncGraphManagerPtr mng = graph->manager();
   MS_EXCEPTION_IF_NULL(mng);
-  if (shape1 != shape2 || mng->node_users()[tuple_get_item_node].size() != 1 || rms_x_dtype != kNumberTypeFloat16 ||
-      rms_gamma_dtype != kNumberTypeFloat16 || scale_dtype != kNumberTypeFloat16 || offset_dtype != kNumberTypeInt8) {
+  if (mng->node_users()[tuple_get_item_node].size() != 1 || scale_dtype != kNumberTypeFloat16 || offset_dtype != kNumberTypeInt8) {
     return nullptr;
   }
 
@@ -92,14 +87,17 @@ const AnfNodePtr AddRmsNormQuantFusion::Process(const FuncGraphPtr &graph, const
   prim->set_attr("sqrt_mode", sqrt_mode);
   prim->set_attr("rounding_mode", rounding_mode);
   prim->set_attr("dst_type", dst_type);
+
+  auto type_value = std::make_shared<Int64Imm>(static_cast<int64_t>(kNumberTypeFloat16));
+  auto type_node = NewValueNode(type_value);
+  type_node->set_abstract(type_value->ToAbstract());
+
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim), x1, x2, gamma, scale_fp32, offset_int32, eps};
   auto add_rms_norm_quant = graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(add_rms_norm_quant);
 
   std::vector<TypeId> types;
   std::vector<BaseShapePtr> shapes;
-  std::vector<TypeId> add_result_types;
-  std::vector<BaseShapePtr> add_result_shapes;
   std::vector<TypeId> quant_result_types;
   std::vector<BaseShapePtr> quant_result_shapes;
   size_t output_num = AnfAlgo::GetOutputElementNum(node);
@@ -109,8 +107,8 @@ const AnfNodePtr AddRmsNormQuantFusion::Process(const FuncGraphPtr &graph, const
   }
   auto tensor_quant_type = common::AnfAlgo::GetOutputInferDataType(node, 0);
   auto tensor_quant_shape = AnfAlgo::GetOutputDetailShape(node, 0);
-  auto tensor_add_type = common::AnfAlgo::GetOutputInferDataType(tensor_add, 0);
-  auto tensor_add_shape = AnfAlgo::GetOutputDetailShape(tensor_add, 0);
+  auto tensor_add_type = common::AnfAlgo::GetOutputInferDataType(add_rms_norm_node, 2);
+  auto tensor_add_shape = AnfAlgo::GetOutputDetailShape(add_rms_norm_node, 2);
 
   for (size_t i = 0; i < output_num + 1; i++) {
     types.push_back(tensor_quant_type);
@@ -120,22 +118,12 @@ const AnfNodePtr AddRmsNormQuantFusion::Process(const FuncGraphPtr &graph, const
   shapes.push_back(tensor_add_shape);
   quant_result_types.push_back(tensor_quant_type);
   quant_result_shapes.push_back(tensor_quant_shape);
-  add_result_types.push_back(tensor_add_type);
-  add_result_shapes.push_back(tensor_add_shape);
   common::AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, add_rms_norm_quant.get());
   add_rms_norm_quant->set_scope(node->scope());
   auto build_info = GenerateKernelBuildInfo(add_rms_norm_quant);
   AnfAlgo::SetSelectKernelBuildInfo(build_info, add_rms_norm_quant.get());
 
-  auto prim_getitem_2 = std::make_shared<Primitive>("TupleGetItem");
-  std::vector<AnfNodePtr> add_result_inputs = {NewValueNode(prim_getitem_2), add_rms_norm_quant,
-                                               NewValueNode(static_cast<int64_t>(2))};
-  auto add_result = graph->NewCNode(add_result_inputs);
-  common::AnfAlgo::SetOutputTypeAndDetailShape(add_result_types, add_result_shapes, add_result.get());
-  add_result->set_scope(tensor_add->scope());
-  build_info = GenerateKernelBuildInfo(add_result);
-  AnfAlgo::SetSelectKernelBuildInfo(build_info, add_result.get());
-  (void)mng->Replace(tensor_add, add_result);
+  (void)mng->Replace(add_rms_norm_node, add_rms_norm_quant);
 
   auto prim_getitem_0 = std::make_shared<Primitive>("TupleGetItem");
   std::vector<AnfNodePtr> quant_result_inputs = {NewValueNode(prim_getitem_0), add_rms_norm_quant,

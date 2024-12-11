@@ -174,10 +174,10 @@ PassManagerPtr GetBackendFusionGroupPassManager() {
   pm->Add(std::make_shared<opt::AddRmsNormDynamicQuantFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::ShapeReshapeFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::ShapeReshapeFusion2>(), graphkernel::OptLevel_0);
-  pm->Add(std::make_shared<opt::AddRmsNormQuantFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::RmsNormQuantFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::AddRmsNormFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::AddCastRmsNormCastFusion>(), graphkernel::OptLevel_0);
+  pm->Add(std::make_shared<opt::AddRmsNormQuantFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::MatMulAllReduceFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::SplitConcatFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::MatmulElemBiasaddFusion>(), graphkernel::OptLevel_0);
