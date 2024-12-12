@@ -1050,8 +1050,8 @@ bool GPUKernelExecutor::DoLaunchKernel(const CNodePtr &kernel, const std::vector
   PROFILER_START(start_time);
   auto ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
   // Sync running.
-  static bool sync_stream = common::IsEnableRuntimeConfig(common::kRuntimeSynchronize);
-  if ((sync_stream || runtime::RuntimeConf::GetInstance()->launch_blocking()) && !res_manager_->SyncAllStreams()) {
+  static bool sync_stream = runtime::RuntimeConf::GetInstance()->launch_blocking();
+  if (sync_stream && !res_manager_->SyncAllStreams()) {
     return false;
   }
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,

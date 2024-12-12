@@ -343,7 +343,8 @@ void ForwardExecutor::InitOpRunInfo(const FrontendOpRunInfoPtr &op_run_info) {
 
 void ForwardExecutor::ReInit() {
   device_target_ = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  enable_async_ = !runtime::RuntimeConf::GetInstance()->launch_blocking();
+  static bool sync_stream = runtime::RuntimeConf::GetInstance()->launch_blocking();
+  enable_async_ = !sync_stream;
 }
 
 void ForwardExecutor::Init() {

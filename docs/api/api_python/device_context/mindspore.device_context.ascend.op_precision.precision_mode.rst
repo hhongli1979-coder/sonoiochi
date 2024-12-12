@@ -1,7 +1,7 @@
 mindspore.device_context.ascend.op_precision.precision_mode
 ===========================================================
 
-.. py:function:: mindspore.device_context.op_precision.precision_mode(mode)
+.. py:function:: mindspore.device_context.op_precision.precision_mode(mode="force_fp16")
 
     配置混合精度模式。
     如果您想了解更多详细信息，
@@ -11,7 +11,7 @@ mindspore.device_context.ascend.op_precision.precision_mode
         - 该参数的默认值属于实验性质参数，将来可能会发生变化。
 
     参数：
-        - **mode** (str) - 混合精度模式设置。默认值： ``force_fp16`` 。
+        - **mode** (str，可选) - 混合精度模式设置。默认值： ``"force_fp16"`` 。
 
           其值范围如下：
 

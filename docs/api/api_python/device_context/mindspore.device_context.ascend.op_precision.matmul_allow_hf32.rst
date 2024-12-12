@@ -1,7 +1,7 @@
 mindspore.device_context.ascend.op_precision.matmul_allow_hf32
 ==============================================================
 
-.. py:function:: mindspore.device_context.op_precision.matmul_allow_hf32(value)
+.. py:function:: mindspore.device_context.op_precision.matmul_allow_hf32(value=False)
 
     是否为Matmul类算子使能FP32转换为HF32。
     如果您想了解更多详细信息，
@@ -11,4 +11,4 @@ mindspore.device_context.ascend.op_precision.matmul_allow_hf32
         - 这是一个实验特性，可能会被更改或者删除。
 
     参数：
-        - **value** (bool) - 是否为Matmul类算子使能FP32转换为HF32。默认值： ``False``。
+        - **value** (bool，可选) - 是否为Matmul类算子使能FP32转换为HF32。默认值： ``False``。

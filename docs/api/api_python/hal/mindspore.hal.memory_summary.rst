@@ -6,7 +6,7 @@ mindspore.hal.memory_summary
     返回可读的内存池状态信息。
 
     .. note::
-        - 接口即将废弃，请使用接口 :func:`mindspore.runtime.memory_summary`。 
+        - 接口即将废弃，请使用接口 :func:`mindspore.runtime.memory_summary` 代替。 
 
     .. note::
         - 若用户不指定 `device_target` ，将此参数设置为当前已经设置的后端类型。

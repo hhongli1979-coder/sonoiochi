@@ -30,7 +30,7 @@ class Event(Event_):
     The underlying device events are lazily initialized when the event is first recorded.
 
     Note:
-        - The api will be deprecated, please use the api :func:`mindspore.runtime.Event`.
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.Event` instead.
 
     Args:
         enable_timing (bool, optional): indicates if the event should measure time (default: ``False``)

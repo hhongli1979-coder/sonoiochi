@@ -243,7 +243,7 @@ def synchronize():
     Synchronize all streams on current device.(Each MindSpore process only occupies one device)
 
     Note:
-        - The api will be deprecated, please use the api :func:`mindspore.runtime.synchronize`.
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.synchronize` instead.
 
     Examples:
         >>> import mindspore as ms
@@ -270,7 +270,7 @@ def set_cur_stream(stream):
     Usage of this function is discouraged in favor of the ``stream`` context manager.
 
     Note:
-        - The api will be deprecated, please use the api :func:`mindspore.runtime.set_cur_stream`.
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.set_cur_stream` instead.
 
     Args:
         stream (Stream): selected stream. This function is a no-op
@@ -305,7 +305,7 @@ def current_stream():
     Return current stream used on this device.
 
     Note:
-        - The api will be deprecated, please use the api :func:`mindspore.runtime.current_stream`.
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.current_stream` instead.
 
     Returns:
         stream (Stream), current stream.
@@ -327,7 +327,7 @@ def default_stream():
     Return default stream on this device.
 
     Note:
-        - The api will be deprecated, please use the api :func:`mindspore.runtime.default_stream`.
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.default_stream` instead.
 
     Returns:
         stream (Stream), default stream.
@@ -349,7 +349,7 @@ def communication_stream():
     Return communication stream on this device.
 
     Note:
-        - The api will be deprecated, please use the api :func:`mindspore.runtime.communication_stream`.
+        - The api will be deprecated, please use the api :func:`mindspore.runtime.communication_stream` instead.
 
     Returns:
         stream (Stream), communication stream.
