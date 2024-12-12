@@ -179,14 +179,15 @@ const AnfNodePtr AdaptiveMaxPool2DFusion::Process(const FuncGraphPtr &func_graph
 }
 
 const bool IsDynamicShapeGe(const CNodePtr &adaptive_max_pool2d) {
+  auto origin_primitive = GetCNodePrimitive(adaptive_max_pool2d);
   if (common::AnfAlgo::IsDynamicShape(adaptive_max_pool2d)) {
-    MS_LOG(INFO) << "Exit adaptive_max_pool2d in dynamic shape scenario1.";
+    MS_LOG(INFO) << "Exit adaptive_max_pool2d pass, due to dynamic attr:" << origin_primitive->GetAttrsText();
     return true;
   }
 
   auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(adaptive_max_pool2d, kIndex0);
   if (IsDynamicShape(input_shape) || IsDynamicRank(input_shape)) {
-    MS_LOG(INFO) << "Exit adaptive_max_pool2d in dynamic shape scenario2.";
+    MS_LOG(INFO) << "Exit adaptive_max_pool2d pass due to dynamic input shape.";
     return true;
   }
 
@@ -219,13 +220,13 @@ const AnfNodePtr AdaptiveMaxPool2DGeFusion::Process(const FuncGraphPtr &func_gra
   MS_EXCEPTION_IF_NULL(output_size_val);
   const auto output_size_opt = GetArrayValue<int64_t>(output_size_val);
   if (!output_size_opt.has_value()) {
-    MS_LOG(INFO) << "Exit adaptive_max_pool2d in dynamic tuple scenario1.";
+    MS_LOG(INFO) << "Exit adaptive_max_pool2d pass due to tuple value cannot get.";
     return node;
   }
 
   auto output_size_val_get = output_size_opt.value();
   if (output_size_val_get.IsValueUnknown(kDim0) || output_size_val_get.IsValueUnknown(kDim1)) {
-    MS_LOG(INFO) << "Exit adaptive_max_pool2d in dynamic tuple scenario2.";
+    MS_LOG(INFO) << "Exit adaptive_max_pool2d pass due to tuple value unknown.";
     return node;
   }
 
