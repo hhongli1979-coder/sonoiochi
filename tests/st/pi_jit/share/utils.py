@@ -1,4 +1,5 @@
 import numpy as onp
+import types
 from mindspore import Tensor
 from mindspore import dtype as mstype
 from mindspore import ops
@@ -31,6 +32,16 @@ def match_array(actual, expected, error=0, err_msg=''):
     else:
         onp.testing.assert_equal(actual, expected, err_msg=err_msg)
 
+def match_value(actual, expected, error=0, err_msg=''):
+    if isinstance(actual, (tuple, list)) and isinstance(expected, (tuple, list)):
+        assert len(actual) == len(expected)
+        for idx in range(len(actual)):
+            match_value(actual[idx], expected[idx], error, err_msg)
+    elif isinstance(actual, dict) and isinstance(expected, dict):
+        match_value(tuple(actual.keys()), tuple(expected.keys()), error, err_msg)
+        match_value(tuple(actual.values()), tuple(expected.values()), error, err_msg)
+    else:
+        match_array(actual, expected, error, err_msg)
 
 def assert_equal(expected, actual, decimal=7, err_msg=''):
     if isinstance(expected, (list, tuple)):
@@ -126,7 +137,17 @@ def assert_executed_by_graph_mode(func, *, call_count: int = None):
     assert jcr is not None
     assert jcr['stat'] == 'GRAPH_CALLABLE'
     assert jcr['break_count_'] == 0, f'break_count expect: 0, actual: {jcr["break_count_"]}'
-    assert len(jcr['code']['phase_']) > 0
+    if 'phase_' in jcr['code']:
+        assert len(jcr['code']['phase_']) > 0
+    else:
+        checked = False
+        for item in jcr['code']['compiled_code_'].co_consts:
+            if isinstance(item, types.CodeType):
+                j = get_code_extra(item)
+                assert len(j['code']['phase_']) > 0
+                checked = True
+                break
+        assert checked
     if call_count is not None:
         assert jcr['code']['call_count_'] == call_count
 
