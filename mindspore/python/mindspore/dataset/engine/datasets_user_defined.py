@@ -716,9 +716,8 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
             - Random-accessible (map-style) datasets: A dataset object that implements the `__getitem__()`
               and `__len__()` methods, represents a mapping from indexes/keys to data samples.
               For example, such a dataset `source`, when accessed with `source[idx]`, can read the idx-th sample
-              from on disk, see `Random-accessible dataset example
-              <https://www.mindspore.cn/tutorials/en/master/beginner/dataset.html#random-accessible-dataset>`_
-              for details.
+              from disk, see `Random-accessible dataset example <https://www.mindspore.cn/tutorials/en/master/
+              beginner/dataset.html#random-accessible-dataset>`_ for details.
 
             - Iterable-style dataset: An iterable dataset object that implements `__iter__()` and `__next__()` methods,
               represents an iterable over data samples. This type of dataset is suitable for situations where
