@@ -5058,6 +5058,22 @@ py::object MindGraphBuilder::HandleMSCallable(CallNode *call_node, const py::obj
   return py::object();
 }
 
+static void TensorAssignValue(CallNode *call_node, GraphBuilder *parent, ValueNode *old_value, ValueNode *new_value,
+                              SideEffect::Type type, const char *name) {
+  auto old_node = old_value;
+  auto new_node = parent->MakeTensorCopy(new_value);
+
+  call_node->SetSubGraph(nullptr);
+  call_node->SetVobj(new_node->GetVobj());
+
+  // update frame status and record side-effect
+  bool is_referenced = false;
+  parent->ReplaceAll(old_node, new_node, &is_referenced);
+//  parent->ReplaceAll(call_node, new_node, &is_referenced);
+//  parent->GetGraph()->GetSideEffect()->data()->RecordModifiedAndReplacedNode(old_node, new_node);
+//  parent->GetGraph()->GetSideEffect()->Record(call_node, type, name);
+}
+
 py::object MindGraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *stop_reason) {
   py::object callable_info = GetPyObject(call_node->input(0));
   *stop_reason = StopTraceReason::kStopTraceInfer_Fail;
@@ -5089,6 +5105,7 @@ py::object MindGraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReaso
 
   if (should_parse_in_ast) {
     MS_LOG(INFO) << "Should be parsed by ast for object: " << py::str(callable_info);
+    bool is_tensor_setitem = std::string(py::str(callable_info)).find("<function _setitem at") != std::string::npos;
     std::vector<ValueNode *> args;
     auto self_node = GetBoundSelf(call_node);
     if (callable_info.ptr() != original_callable.ptr() && self_node != nullptr) {
@@ -5099,6 +5116,9 @@ py::object MindGraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReaso
     FGAddNodeWithAst(call_node, callable_info, args, stop_reason);
     if (!call_node->has_abstract_wrapper()) {
       MS_LOG(INFO) << "Build graph by ast failed for node: " << call_node->ToString();
+    } else if (is_tensor_setitem) {
+      MS_LOG(INFO) << "Do TensorAssignValue";
+      TensorAssignValue(call_node, this, self_node, call_node, SideEffect::kBuiltinMethod, "__setitem__");
     }
     return py::object();
   }
