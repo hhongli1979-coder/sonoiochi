@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import os
 import time
 import shutil
 import pytest
@@ -66,8 +65,7 @@ def test_lenet_code_trace():
             return x
 
     save_graph_path = "test_lenet_code_trace"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "1"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
+    context.set_context(save_graphs=1, save_graphs_path=save_graph_path)
     net = LeNet5()
     input_tensor = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32) * 0.01)
     _cell_graph_executor.compile(net, input_tensor)
@@ -90,8 +88,7 @@ def test_resnet50_code_trace():
     """
 
     save_graph_path = "test_resnet50_code_trace"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "1"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
+    context.set_context(save_graphs=1, save_graphs_path=save_graph_path)
     predict = Tensor(np.ones([32, 3, 224, 224]), dtype=mindspore.float32)
     label = Tensor(np.ones([32]), dtype=mindspore.int32)
     dataset = DatasetResNet(predict, label, 2)
@@ -120,8 +117,7 @@ def test_resnet50_node_fullname():
     """
 
     save_graph_path = "test_resnet50_node_fullname"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "1"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
+    context.set_context(save_graphs=1, save_graphs_path=save_graph_path)
     predict = Tensor(np.ones([32, 3, 224, 224]), dtype=mindspore.float32)
     label = Tensor(np.ones([32]), dtype=mindspore.int32)
     dataset = DatasetResNet(predict, label, 2)
@@ -155,8 +151,7 @@ def test_code_trace1():
             return res
 
     save_graph_path = "test_code_trace1"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "1"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
+    context.set_context(save_graphs=1, save_graphs_path=save_graph_path)
     net = Net()
     x = Tensor([1], mindspore.float32)
     y = Tensor([2], mindspore.float32)
@@ -191,8 +186,7 @@ def test_code_trace2():
             return x
 
     save_graph_path = "test_code_trace2"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
+    context.set_context(save_graphs=True, save_graphs_path=save_graph_path)
     net = Net()
     x = Tensor([1], mindspore.float32)
     _cell_graph_executor.compile(net, x)
@@ -221,8 +215,7 @@ def test_code_trace3():
         return x + y
 
     save_graph_path = "test_code_trace3"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True, save_graphs_path=save_graph_path)
     _ms_function_executor = _MindsporeFunctionExecutor(
         func, int(time.time() * 1e9))
     x = Tensor(np.arange(10).reshape(10).astype(np.float32))
@@ -259,8 +252,7 @@ def test_code_trace4():
             return x
 
     save_graph_path = "test_code_trace4"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True, save_graphs_path=save_graph_path)
     net = Net()
     x = Tensor(np.array([[180, 234, 154], [244, 48, 247]]), mindspore.float32)
     _cell_graph_executor.compile(net, x)
@@ -289,8 +281,7 @@ def test_code_trace5():
             return x
 
     save_graph_path = "test_code_trace5"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True, save_graphs_path=save_graph_path)
     net = Net()
     x = Tensor(np.ones([1, 120, 1024, 640]), mindspore.float32)
     _cell_graph_executor.compile(net, x)
@@ -462,8 +453,7 @@ def test_code_trace6():
     """
 
     save_graph_path = "test_code_trace6"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True, save_graphs_path=save_graph_path)
     net = Net3()
     x1 = Tensor([[1, 2], [3, 4]])
     x2 = Tensor([[1.0, 2.0], [3.0, 4.0]])
@@ -489,8 +479,7 @@ def test_code_trace7():
     """
 
     save_graph_path = "test_code_trace7"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True, save_graphs_path=save_graph_path)
     net = Net3()
     x1 = Tensor([[1, 2], [3, 4]])
     x2 = Tensor([[1, 2], [3, 4]])
@@ -522,8 +511,7 @@ def test_code_trace8():
             return out2
 
     save_graph_path = "test_code_trace8"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True, save_graphs_path=save_graph_path)
     net = Net_Inner()
     x1 = Tensor([[1, 2], [3, 4]])
     x2 = Tensor([[1.0, 2.0], [3.0, 4.0]])
@@ -547,8 +535,7 @@ def test_code_trace9():
     """
 
     save_graph_path = "test_code_trace9"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True, save_graphs_path=save_graph_path)
     net = Net5()
     x1 = Tensor([[1, 2], [3, 4]])
     x2 = Tensor([[1.0, 2.0], [3.0, 4.0]])
@@ -574,8 +561,7 @@ def test_code_trace10():
     """
 
     save_graph_path = "test_code_trace10"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True, save_graphs_path=save_graph_path)
     net = Net6()
     x1 = Tensor([[1, 2], [3, 4]])
     x2 = Tensor([[1.0, 2.0], [3.0, 4.0]])
@@ -601,8 +587,7 @@ def test_code_trace11():
     """
 
     save_graph_path = "test_code_trace11"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True, save_graphs_path=save_graph_path)
     net = Net8()
     x1 = Tensor([[1, 2], [3, 4]])
     x2 = Tensor([[1.0, 2.0], [3.0, 4.0]])
@@ -628,8 +613,7 @@ def test_code_trace12():
     """
 
     save_graph_path = "test_code_trace12"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True, save_graphs_path=save_graph_path)
     net = Net11()
     x1 = Tensor([[1, 2], [3, 4]])
     x2 = Tensor([[1.0, 2.0], [3.0, 4.0]])
@@ -676,8 +660,7 @@ def test_code_trace13():
     """
 
     save_graph_path = "test_code_trace13"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True, save_graphs_path=save_graph_path)
     net = AddNet(weight_shape=(1, 2), dtype=mindspore.float32)
 
 
@@ -715,8 +698,7 @@ def test_code_trace14():
             return res
 
     save_graph_path = "test_code_trace14"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "1"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
+    context.set_context(save_graphs=1, save_graphs_path=save_graph_path)
     net = Net()
     x = Tensor([1], mindspore.float32)
     y = Tensor([2], mindspore.float32)
@@ -749,8 +731,7 @@ def test_code_trace15():
             return res
 
     save_graph_path = "test_code_trace15"
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "1"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_graph_path)
+    context.set_context(save_graphs=1, save_graphs_path=save_graph_path)
     net = Net()
     x = Tensor([1], mindspore.float32)
     y = Tensor([2], mindspore.float32)

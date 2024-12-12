@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 
-import os
 import pytest
 from tests.mark_utils import arg_mark
 import numpy as np
@@ -118,9 +117,8 @@ def test_custom_mul_aclnn(context_mode):
     Description: test case for mul by custom
     Expectation: the result match with numpy result
     """
-    context.set_context(jit_config={"jit_level": "O0"})
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
+    context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs",
+                        jit_config={"jit_level": "O0"})
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048).astype(np.float16)
@@ -138,9 +136,8 @@ def test_custom_mul_aclnn_dynamic(context_mode):
     Description: test case for mul by custom in dynamic shape
     Expectation: the result match with numpy result
     """
-    context.set_context(jit_config={"jit_level": "O0"})
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
+    context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs",
+                        jit_config={"jit_level": "O0"})
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048).astype(np.float16)
@@ -160,9 +157,8 @@ def test_custom_mul_aclnn_add_prefix(context_mode):
     Description: test case for adding prefix
     Expectation: the result match with numpy result
     """
-    context.set_context(mode=context_mode, jit_config={"jit_level": "O0"})
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
+    context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs",
+                        jit_config={"jit_level": "O0"})
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048).astype(np.float16)
@@ -180,9 +176,8 @@ def test_custom_mul_aclnn_infer_cpp(context_mode):
     Description: test case for inferring shape by cpp
     Expectation: the result match with numpy result
     """
-    context.set_context(mode=context_mode, jit_config={"jit_level": "O0"})
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
+    context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs",
+                        jit_config={"jit_level": "O0"})
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048).astype(np.float16)
@@ -204,9 +199,8 @@ def test_custom_mul_aclnn_bprop(context_mode):
     def bprop(x, y, out, dout):
         return dout, dout
 
-    context.set_context(mode=context_mode, jit_config={"jit_level": "O0"})
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
+    context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs",
+                        jit_config={"jit_level": "O0"})
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048).astype(np.float16)
@@ -225,9 +219,8 @@ def test_custom_mul_aclop(context_mode):
     Description: test case for Adding prefix
     Expectation: the result match with numpy result
     """
-    context.set_context(mode=context_mode, jit_config={"jit_level": "O0"})
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
+    context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs",
+                        jit_config={"jit_level": "O0"})
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048).astype(np.float16)

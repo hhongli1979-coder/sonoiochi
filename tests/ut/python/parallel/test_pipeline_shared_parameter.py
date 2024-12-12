@@ -323,8 +323,7 @@ def test_pipeline_with_begin_end_inline():
     """
     context.set_auto_parallel_context(
         device_num=32, global_rank=0, pipeline_stages=2)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./")
+    context.set_context(save_graphs=True, save_graphs_path="./")
     context.set_context(jit_config={"jit_level": "O2"})
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     if os.path.exists("./speed_up.json"):
@@ -357,7 +356,7 @@ def test_pipeline_with_begin_end_inline():
         shutil.rmtree("./rank_0")
     if os.path.exists("./speed_up.json"):
         os.remove("./speed_up.json")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(save_graphs=False)
 
 
 def test_grad_accumulation_with_begin_end_inline():
@@ -368,8 +367,7 @@ def test_grad_accumulation_with_begin_end_inline():
     """
     context.set_auto_parallel_context(
         device_num=32, global_rank=0, pipeline_stages=2)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./")
+    context.set_context(save_graphs=True, save_graphs_path="./")
     context.set_context(jit_config={"jit_level": "O2"})
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     if os.path.exists("./speed_up.json"):
@@ -402,7 +400,7 @@ def test_grad_accumulation_with_begin_end_inline():
         shutil.rmtree("./rank_0")
     if os.path.exists("./speed_up.json"):
         os.remove("./speed_up.json")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(save_graphs=False)
 
 
 def test_pipeline_split_stage0_flops():
@@ -411,7 +409,7 @@ def test_pipeline_split_stage0_flops():
     Description: parallel subgraph inline in grad parallel
     Expectation: success
     """
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True)
     context.set_auto_parallel_context(
         device_num=32, global_rank=0, pipeline_stages=2)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")

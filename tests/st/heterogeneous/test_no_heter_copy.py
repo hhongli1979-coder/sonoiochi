@@ -45,9 +45,7 @@ def test_range_no_heter_copy():
     Description: no heter copy.
     Expectation: success
     """
-    context.set_context(mode=ms.GRAPH_MODE)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath('./test_no_heter_generalization')
+    context.set_context(mode=ms.GRAPH_MODE, save_graphs=True, save_graphs_path='./test_no_heter_generalization')
     context.set_context(jit_level='O0')
     start = ms.Tensor([0])
     limit = ms.Tensor([10])

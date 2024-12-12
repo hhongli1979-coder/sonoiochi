@@ -187,9 +187,7 @@ def matmul_unary(m, k, n, trans_a=False, trans_b=False, mstype=ms.float16,
     if "ASCEND_HOME_PATH" not in os.environ:
         os.environ['ASCEND_HOME_PATH'] = "/usr/local/Ascend/latest"
     os.environ["MS_INTERNAL_ENABLE_CUSTOM_KERNEL_LIST"] = "MatMulElemwise"
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graph")
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True, save_graphs_path="./graph")
     context.set_context(jit_config={"jit_level": "O0", "infer_boost": "on"})
 
     i0_host_fp32, i1_host_fp32, expect, _ = matmul(m, k, n, trans_a, trans_b, mstype, profiling)

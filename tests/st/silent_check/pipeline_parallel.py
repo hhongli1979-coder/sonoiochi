@@ -14,7 +14,6 @@
 # ============================================================================
 """SilentCheck based on Distributed Pipeline Parallel"""
 import math
-import os
 import numpy as np
 import mindspore as ms
 import mindspore.dataset as ds
@@ -24,8 +23,7 @@ from mindspore.communication import init, get_rank, get_group_size
 from mindspore.common.initializer import initializer, HeUniform
 
 ms.set_context(mode=ms.GRAPH_MODE, jit_level='O0')
-os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath('ms_graphs')
+ms.set_context(save_graphs=True, save_graphs_path='ms_graphs')
 ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.SEMI_AUTO_PARALLEL, pipeline_stages=2)
 init()
 ms.set_seed(1)

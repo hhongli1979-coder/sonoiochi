@@ -114,29 +114,24 @@ def run_llama():
     args = parser.parse_args()
     if args.test_mode == "no_vmm_kbk":
         ms.set_context(jit_config={"jit_level": "O0"}, max_device_memory="30GB", memory_optimize_level="O0")
-        ms.set_context(mode=ms.GRAPH_MODE)
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+        ms.set_context(mode=ms.GRAPH_MODE, save_graphs=False)
         run_llama_1p()
     elif args.test_mode == "no_vmm_ge":
         ms.set_context(jit_config={"jit_level": "O2"}, max_device_memory="30GB", memory_optimize_level="O0")
-        ms.set_context(mode=ms.GRAPH_MODE)
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+        ms.set_context(mode=ms.GRAPH_MODE, save_graphs=False)
         run_llama_1p()
     elif args.test_mode == "no_vmm_ge_two_pointer":
         ms.set_context(jit_config={"jit_level": "O2"}, max_device_memory="30GB", memory_optimize_level="O0")
-        ms.set_context(mode=ms.GRAPH_MODE)
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+        ms.set_context(mode=ms.GRAPH_MODE, save_graphs=False)
         run_llama_1p()
     elif args.test_mode == "no_vmm_kbk_mempool_block":
         ms.set_context(jit_config={"jit_level": "O0"}, max_device_memory="30GB",
                        mempool_block_size="4GB", memory_optimize_level="O0")
-        ms.set_context(mode=ms.GRAPH_MODE)
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+        ms.set_context(mode=ms.GRAPH_MODE, save_graphs=False)
         run_llama_1p()
     elif args.test_mode == "no_vmm_kbk_oom":
         ms.set_context(jit_config={"jit_level": "O0"}, max_device_memory="10GB", memory_optimize_level="O0")
-        ms.set_context(mode=ms.GRAPH_MODE)
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+        ms.set_context(mode=ms.GRAPH_MODE, save_graphs=False)
         run_llama_1p()
 
 run_llama()

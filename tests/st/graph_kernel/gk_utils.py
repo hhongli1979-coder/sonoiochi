@@ -15,6 +15,7 @@
 
 import shutil
 import os
+from mindspore import context
 
 
 class AssertGKEnable:
@@ -29,14 +30,13 @@ class AssertGKEnable:
 
     def __enter__(self):
         if self.enable_gk:
-            self.ir_path = os.path.realpath(os.path.join("./irs_{}".format(os.getpid())))
-            os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-            os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(self.ir_path)
+            self.ir_path = os.path.join("./irs_{}".format(os.getpid()))
+            context.set_context(save_graphs=True, save_graphs_path=self.ir_path)
 
     def __exit__(self, *args):
         if self.enable_gk:
-            graph_kernel_ir_dir = os.path.realpath(os.path.join(self.ir_path, "verbose_ir_files/graph_kernel"))
+            graph_kernel_ir_dir = os.path.join(self.ir_path, "verbose_ir_files/graph_kernel")
             if not os.path.isdir(graph_kernel_ir_dir) or not os.listdir(graph_kernel_ir_dir):
                 self._rm_dir(self.ir_path)
-                raise RuntimeError("Graph Kernel Fusion is not enabled, IR dir: {}".format(graph_kernel_ir_dir))
+                raise RuntimeError("Graph Kernel Fusion is not enabled")
             self._rm_dir(self.ir_path)

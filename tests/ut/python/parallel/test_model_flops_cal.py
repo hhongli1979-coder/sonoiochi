@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
 import numpy as np
 import pytest
 
@@ -37,7 +36,7 @@ def setup_function():
     context.set_auto_parallel_context(dataset_strategy="full_batch")
 
 
-os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+context.set_context(save_graphs=True)
 grad_all = C.GradOperation(get_all=True)
 
 
@@ -239,7 +238,7 @@ def test_conv2d_kernel_size_larger_than_stride_and_split_h_flops():
     Description: split n/c-in/c-out/h
     Expectation: compile success
     """
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True)
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=32, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 1, 1))
