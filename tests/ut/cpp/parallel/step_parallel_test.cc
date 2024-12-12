@@ -414,7 +414,7 @@ TEST_F(TestStepParallel, DISABLED_ExtractInformation) {
   FuncGraphSet graphs = manager->func_graphs();
   FuncGraphPtr graph = *graphs.begin();
   auto ret = graph->get_return();
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  std::vector<AnfNodePtr> all_nodes = edGraphSearch(ret);
   ExtractInformation(all_nodes);
 }
 
