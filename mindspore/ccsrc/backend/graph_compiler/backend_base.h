@@ -190,6 +190,8 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
   bool enable_graph_pipeline_{false};
   bool is_ge_backend_ = false;
   GEBackendPtr ge_backend_;
+
+  bool is_bind_core_{false};
 };
 }  // namespace compile
 }  // namespace mindspore
