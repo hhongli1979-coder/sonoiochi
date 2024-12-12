@@ -472,6 +472,7 @@ bool CollectiveManager::Finalize() {
     finalized_ = true;
     need_init_ = false;
     stop_init_comm_ = true;
+    task_queue_blocker_.notify_one();
     if (run_init_comm_task_thread_.joinable()) {
       run_init_comm_task_thread_.join();
     }
@@ -785,7 +786,7 @@ bool CollectiveManager::WaitAllCommInitDone() {
   // This is a shared lock so the cost is little, but we need to guarantee there's no threa-safe issue.
   // Because WaitCommInitDone also acquires this lock, we just copy this task_list_ and release the lock immediately to
   // avoid dead lock.
-  std::unique_lock<std::shared_mutex> lock(task_queue_mutex_);
+  std::unique_lock<std::mutex> lock(task_queue_mutex_);
   auto group_name_list = task_list_;
   lock.unlock();
   for (const std::string &group_name : group_name_list) {
@@ -799,7 +800,7 @@ bool CollectiveManager::WaitAllCommInitDone() {
 }
 
 bool CollectiveManager::WaitCommInitDone(const std::string &group_name) {
-  std::unique_lock<std::shared_mutex> lock(task_queue_mutex_);
+  std::unique_lock<std::mutex> lock(task_queue_mutex_);
   // If the task is not submitted, throw exception.
   if (!std::any_of(task_list_.begin(), task_list_.end(),
                    [&group_name](const auto &name) { return name == group_name; })) {
@@ -809,24 +810,16 @@ bool CollectiveManager::WaitCommInitDone(const std::string &group_name) {
   }
   lock.unlock();
 
-  // This loop will always exit because there's timeout window for every device communicator.
+  std::unique_lock<std::mutex> result_lock(init_result_mutex_);
   MS_LOG(INFO) << "Start waiting for communciator of " << group_name << " to be done...";
-  while (true) {
-    std::unique_lock<std::shared_mutex> result_lock(init_result_mutex_);
-    bool has_result = group_name_to_result_.count(group_name);
-    if (!has_result) {
-      result_lock.unlock();
-      std::this_thread::sleep_for(std::chrono::milliseconds(kInitCommInterval));
-      continue;
-    } else {
-      if (!group_name_to_result_[group_name].first) {
-        MS_LOG(EXCEPTION) << "Communicator of group " << group_name
-                          << " inited: failed. Result: " << group_name_to_result_[group_name].second;
-      }
-      MS_LOG(INFO) << "Communicator of group " << group_name << " inited: success.";
-      break;
-    }
+  // This will always unblock because there's timeout window for every device communicator.
+  result_blocker_.wait(result_lock, [&]() { return group_name_to_result_.count(group_name) != 0; });
+  if (!group_name_to_result_[group_name].first) {
+    MS_LOG(EXCEPTION) << "Communicator of group " << group_name
+                      << " inited: failed. Result: " << group_name_to_result_[group_name].second;
   }
+  MS_LOG(INFO) << "Communicator of group " << group_name << " inited: success.";
+
   return true;
 }
 
@@ -835,9 +828,10 @@ void CollectiveManager::SubmitCreateDeviceCommTask(const std::string &group_name
     run_init_comm_task_thread_ = std::thread(&CollectiveManager::RunInitCommTasks, this);
     MS_LOG(INFO) << "Launch init comm thread.";
   }
-  std::unique_lock<std::shared_mutex> lock(task_queue_mutex_);
+  std::unique_lock<std::mutex> lock(task_queue_mutex_);
   init_comm_task_queue_.push(std::make_pair(group_name, buffsize));
   task_list_.push_back(group_name);
+  task_queue_blocker_.notify_one();
   MS_LOG(INFO) << "Submit init communicator task for " << group_name
                << ". Call 'WaitCommInitDone' later to wait initialization to be done.";
 }
@@ -868,33 +862,36 @@ void CollectiveManager::SetCommBuffSize(const std::string &group_name, const int
 
 void CollectiveManager::RunInitCommTasks() {
   while (!stop_init_comm_) {
-    std::unique_lock<std::shared_mutex> lock(task_queue_mutex_);
-    // We should use spinlock here to avoid missed notification causing thread hanging.
-    if (init_comm_task_queue_.empty()) {
-      lock.unlock();
-      std::this_thread::sleep_for(std::chrono::milliseconds(kInitCommInterval));
-      continue;
+    std::unique_lock<std::mutex> lock(task_queue_mutex_);
+    // Block until there's task or thread is stopped.
+    task_queue_blocker_.wait(lock, [&]() { return !init_comm_task_queue_.empty() || stop_init_comm_; });
+
+    if (stop_init_comm_) {
+      MS_LOG(INFO) << "Initialize communciator thread is stopped.";
+      break;
     }
 
-    auto group_buffsize = init_comm_task_queue_.front();
+    // When execute to this code, the queue should not be empty.
+    auto task_element = init_comm_task_queue_.front();
     init_comm_task_queue_.pop();
     // Release the lock to avoid blocking when submitting tasks in asynchronize process.
     lock.unlock();
 
-    std::string group_name = group_buffsize.first;
-    int32_t buffsize = group_buffsize.second;
+    std::string group_name = task_element.first;
+    int32_t buffsize = task_element.second;
+    std::unique_lock<std::mutex> result_lock(init_result_mutex_);
     try {
       MS_LOG(INFO) << "Create device communicator in thread for group: " << group_name;
       if (!CreateDeviceCommunicator(group_name, buffsize)) {
         MS_LOG(EXCEPTION) << "Failed to init communicator asynchronizely for group " << group_name
                           << ". Please check ERROR log.";
       }
-      std::unique_lock<std::shared_mutex> result_lock(init_result_mutex_);
       group_name_to_result_[group_name] = std::make_pair(true, "");
+      result_blocker_.notify_one();
     } catch (std::exception &e) {
       std::string err_info = "Init communicator for group " + group_name + " exception info: " + e.what();
-      std::unique_lock<std::shared_mutex> result_lock(init_result_mutex_);
       group_name_to_result_[group_name] = std::make_pair(false, err_info);
+      result_blocker_.notify_one();
       MsException::Instance().SetException();
       // If fail to initialize any communicator, exit immediately and stop the thread.
       stop_init_comm_ = true;

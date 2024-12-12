@@ -25,7 +25,7 @@
 #include <utility>
 #include <thread>
 #include <functional>
-#include <shared_mutex>
+#include <mutex>
 #include <unordered_map>
 #include "utils/ms_utils.h"
 #include "include/backend/distributed/constants.h"
@@ -242,12 +242,14 @@ class BACKEND_EXPORT CollectiveManager {
 
   // Initializing task for every asynchronizely initialized communication group.
   // For each asynchronizely initialized comm, we need to store and wait for them in order to avoid dead lock.
-  mutable std::shared_mutex task_queue_mutex_;
+  mutable std::mutex task_queue_mutex_;
+  std::condition_variable task_queue_blocker_;
   InitCommTaskQueue init_comm_task_queue_;
   InitCommTaskList task_list_;
 
   // Group name to each init comm result map.
-  mutable std::shared_mutex init_result_mutex_;
+  mutable std::mutex init_result_mutex_;
+  std::condition_variable result_blocker_;
   GroupToResultMap group_name_to_result_;
 };
 
