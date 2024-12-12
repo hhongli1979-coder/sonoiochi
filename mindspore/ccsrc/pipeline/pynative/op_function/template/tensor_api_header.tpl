@@ -14,14 +14,19 @@
  * limitations under the License.
  */
 
-#include "pybind_api/ir/arg_handler.h"
-#include "pybind_api/ir/tensor_api/tensor_api.h"
-#include "pipeline/pynative/op_function/converter.h"
+#ifndef MINDSPORE_MINDSPORE_CCSRC_PYBIND_API_IR_TENSOR_API_H_
+#define MINDSPORE_MINDSPORE_CCSRC_PYBIND_API_IR_TENSOR_API_H_
+#include <memory>
+#include "pybind_api/ir/tensor_register/auto_generate/tensor_func_utils.h"
+#include "utils/ms_context.h"
+#include "pybind11/pybind11.h"
 
+namespace py = pybind11;
 namespace mindspore {
 namespace tensor {
 
-${tenosr_func_call_body}
+${tensor_api_declaration_list}
 
 }  // namespace tensor
 }  // namespace mindspore
+#endif  // MINDSPORE_MINDSPORE_CCSRC_PYBIND_API_IR_TENSOR_API_H_
