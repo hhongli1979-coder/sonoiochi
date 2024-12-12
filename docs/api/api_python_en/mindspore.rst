@@ -220,6 +220,7 @@ Debugging and Tuning
     :template: classtemplate.rst
 
     mindspore.Profiler
+    mindspore.profiler.mstx
     mindspore.profiler.DynamicProfilerMonitor
     mindspore.profiler.schedule
     mindspore.profiler.tensor_board_trace_handler
