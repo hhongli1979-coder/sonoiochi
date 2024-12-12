@@ -793,10 +793,6 @@ static void GraphCompile(JitCompileResults *jcr, const PyFrameWrapper &frame) {
 
 extern bool UnsupportedCodeTypeCheck(PyCodeObject *co);
 static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
-#if IS_PYTHON_3_11_PLUS
-  MS_LOG(ERROR) << "not implement in python3.11";
-  return false;
-#else
   const auto &frame = c->origin_frame();
   PyCodeObject *code = frame.GetCode().ptr();
   if (UnsupportedCodeTypeCheck(code)) {
@@ -824,14 +820,18 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
                                   c->code());
       if (enable_dynamicshape) {
         backup = c->code()->GetGuard()->ApplyDynamicShape(frame.frame());
+#if !IS_PYTHON_3_11_PLUS
         PyFrame_FastToLocals(frame.frame());
+#endif
       }
     }
     GraphCapture(c);
     if (c->conf()->GetBoolConfig(GraphJitConfig::kTraceFlag)) {
       if (enable_dynamicshape) {
         c->code()->GetGuard()->RevertDynamicShape(frame.frame(), backup);
+#if !IS_PYTHON_3_11_PLUS
         PyFrame_FastToLocals(frame.frame());
+#endif
       }
       AddGuardForGlobals(frame, c->code()->GetGuard(), c->conf()->GetBoolConfig(GraphJitConfig::kGuardDetachObject));
     }
@@ -868,7 +868,6 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     return false;
   }
   return true;
-#endif
 }
 
 static py::object ResultMutable(py::object obj) {
