@@ -16,6 +16,7 @@
 
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_actor.h"
+#include "utils/llm_manager.h"
 
 namespace mindspore {
 namespace runtime {
@@ -29,6 +30,8 @@ void KernelAsyncLaunchActor::Initialize() {
   Async(this->GetAID(), &KernelAsyncLaunchActor::GetThreadId);
   Wait();
 }
+
+void KernelAsyncLaunchActor::GetThreadId() { thread_id_ = std::this_thread::get_id(); }
 
 void KernelAsyncLaunchActor::LaunchKernel(OpContext<DeviceTensor> *const context, KernelActor *kernel_actor) {
   try {
