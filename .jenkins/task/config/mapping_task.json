@@ -29,6 +29,8 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "third_party",
+      "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
@@ -106,9 +108,7 @@
       "mindspore/python",
       "tests/mark_utils.py",
       "tests/st",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_CPU_Win_Level0"
@@ -118,8 +118,9 @@
   "Compile_Lite_Windows_AVX": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
-      "cmake/package_lite.cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -157,8 +158,6 @@
       "mindspore/ops/op_def",
       "mindspore/ops/CMakeLists.txt",
       "mindspore/ops/cmake/ops_host.cmake",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl",
       ".gitignore"
     ],
     "LLT": [
@@ -169,6 +168,8 @@
   "Compile_CPU_X86_MacOS": {
     "DIR_ARRAY": [
       ".gitignore",
+      "third_party",
+      "cmake",
       ".gitattributes",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
@@ -246,19 +247,17 @@
       "mindspore/ops/kernel/CMakeLists.txt",
       "mindspore/python",
       "tests/mark_utils.py",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "ENVIRONMENT": "MACOS"
   },
   "Compile_Ascend_ARM_CentOS": {
     "DIR_ARRAY": [
       ".gitignore",
+      "third_party",
+      "cmake",
       ".gitattributes",
       "scripts",
-      "cmake/package.cmake",
-      "cmake/package_plugin.cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/availability",
       "mindspore/ccsrc/include",
@@ -361,9 +360,7 @@
       "mindspore/python",
       "tests/mark_utils.py",
       "tests/st",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Ascend",
@@ -374,12 +371,11 @@
   "Compile_GPU_X86_CentOS_Cuda11.6": {
     "DIR_ARRAY": [
       ".gitignore",
+      "third_party",
+      "cmake",
       ".gitattributes",
-      "cmake/package.cmake",
-      "cmake/package_plugin.cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/availability",
-      "cmake/gpu_env_setup.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -462,9 +458,7 @@
       "mindspore/python",
       "tests/mark_utils.py",
       "tests/st",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_GPU"
@@ -475,11 +469,10 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
-      "cmake/package.cmake",
-      "cmake/package_plugin.cmake",
+      "third_party",
+      "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/availability",
-      "cmake/gpu_env_setup.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -560,18 +553,16 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/mark_utils.py",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      "tests/mark_utils.py"
     ],
     "ENVIRONMENT": "LINUX"
   },
   "Compile_CPU_X86_CentOS": {
     "DIR_ARRAY": [
       ".gitignore",
+      "third_party",
       ".gitattributes",
-      "cmake/package.cmake",
-      "cmake/package_plugin.cmake",
+      "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/availability",
       "mindspore/ccsrc/include",
@@ -650,9 +641,7 @@
       "mindspore/python",
       "tests/mark_utils.py",
       "tests/st",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_CPU_CentOS_Level0_Group1",
@@ -666,8 +655,8 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
-      "cmake/package.cmake",
-      "cmake/package_plugin.cmake",
+      "cmake",
+      "third_party",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/availability",
       "mindspore/ccsrc/include",
@@ -751,9 +740,7 @@
       "mindspore/ops/view",
       "tests/ut",
       "mindspore/python",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "UT_CPP",
@@ -778,8 +765,9 @@
   "Compile_Lite_X86_CLOUD_FUSION_TRITON": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
-      "cmake/package_lite.cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/graph_kernel",
@@ -850,9 +838,7 @@
       "mindspore/ops/kernel/gpu/cuda_impl/cuda_ops",
       "mindspore/ops/op_def",
       "mindspore/python",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_MINDIR",
@@ -866,8 +852,9 @@
   "Compile_Lite_ARM64_CLOUD_FUSION_TRITON": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
-      "cmake/package_lite.cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/graph_kernel",
@@ -933,9 +920,7 @@
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/op_def",
       "mindspore/python",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_ARM64_CLOUD_ASCEND",
@@ -950,8 +935,9 @@
   "Compile_Lite_Java": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
-      "cmake/package_lite.cmake",
       "mindspore/core/include",
       "mindspore/core/mindrt/src",
       "mindspore/core/mindrt/include",
@@ -962,9 +948,7 @@
       "mindspore/lite/tools/converter",
       "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_Onnx",
@@ -981,8 +965,9 @@
   "Compile_Lite_ARM64": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
-      "cmake/package_lite.cmake",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
       "mindspore/ccsrc/minddata/dataset/core",
@@ -1000,9 +985,7 @@
       "mindspore/lite/tools/converter",
       "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_ARM64_TF",
@@ -1022,8 +1005,9 @@
   "Compile_Lite_ARM64_SD3403": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
-      "cmake/package_lite.cmake",
       "mindspore/core/include",
       "mindspore/core/mindrt/src",
       "mindspore/core/mindrt/include",
@@ -1038,9 +1022,7 @@
       "mindspore/lite/tools/converter/quantizer",
       "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_SIM_SD3403"
@@ -1050,8 +1032,9 @@
   "Compile_Lite_ARM64_CROP": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
-      "cmake/package_lite.cmake",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
       "mindspore/ccsrc/minddata/dataset/core",
@@ -1071,9 +1054,7 @@
       "mindspore/lite/tools/converter/micro/coder/wrapper/thread",
       "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_ARM64_CROP"
@@ -1083,8 +1064,9 @@
   "Compile_Lite_ARM64_Linux": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
-      "cmake/package_lite.cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -1127,8 +1109,6 @@
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def",
       "mindspore/ops/CMakeLists.txt",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl",
       ".gitignore"
     ],
     "LLT": [
@@ -1139,8 +1119,9 @@
   "Compile_Lite_X86": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
-      "cmake/package_lite.cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -1186,8 +1167,6 @@
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def",
       "mindspore/ops/CMakeLists.txt",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl",
       ".gitignore"
     ],
     "LLT": [
@@ -1224,8 +1203,9 @@
   "Compile_Lite_X86_SSE": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
-      "cmake/package_lite.cmake",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
       "mindspore/ccsrc/minddata/dataset/core",
@@ -1245,9 +1225,7 @@
       "mindspore/lite/tools/schema_gen",
       "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_Onnx",
@@ -1265,9 +1243,10 @@
   "Compile_Lite_X86_AVX": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
       "include/api",
-      "cmake/package_lite.cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -1313,9 +1292,7 @@
       "mindspore/ops/CMakeLists.txt",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_Onnx",
@@ -1338,8 +1315,9 @@
   "Compile_Lite_X86_AVX512": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
-      "cmake/package_lite.cmake",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
       "mindspore/ccsrc/minddata/dataset/core",
@@ -1359,9 +1337,7 @@
       "mindspore/lite/tools/schema_gen",
       "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_X86_AVX512_CAFFE",
@@ -1375,8 +1351,9 @@
   "Compile_Lite_X86_ASAN": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
-      "cmake/package_lite.cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -1421,9 +1398,7 @@
       "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_X86_ASAN"
@@ -1433,8 +1408,9 @@
   "Compile_Lite_X86_SD3403": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
-      "cmake/package_lite.cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -1480,8 +1456,6 @@
       "mindspore/ops/op_def",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/CMakeLists.txt",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl",
       ".gitignore"
     ],
     "LLT": [
@@ -1492,8 +1466,9 @@
   "Compile_Lite_X86_KERNEL_EXECUTOR": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
-      "cmake/package_lite.cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -1538,17 +1513,16 @@
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/api_def",
       "mindspore/ops/op_def",
-      "mindspore/ops/CMakeLists.txt",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      "mindspore/ops/CMakeLists.txt"
     ],
     "ENVIRONMENT": "LITE"
   },
   "Compile_Lite_ARM32_3516D": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
-      "cmake/package_lite.cmake",
       "mindspore/core/include",
       "mindspore/core/mindrt/include",
       "mindspore/core/mindrt/src/thread",
@@ -1566,9 +1540,7 @@
       "mindspore/lite/tools/converter/quantizer",
       "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_ARM32_3516D"
@@ -1578,8 +1550,9 @@
   "Compile_Lite_X86_3516D": {
     "DIR_ARRAY": [
       ".gitignore",
+      "cmake",
+      "third_party",
       ".gitattributes",
-      "cmake/package_lite.cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -1625,9 +1598,7 @@
       "mindspore/ops/CMakeLists.txt",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def",
-      ".gitignore",
-      "cmake/external_libs/openssl.cmake",
-      "third_party/patch/openssl"
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_ARM32_3516D"
