@@ -108,6 +108,7 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
+      "tests/device_utils.py",
       "tests/st"
     ],
     "LLT": [
@@ -237,6 +238,7 @@
       "mindspore/ops/op_def",
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
+      "tests/device_utils.py",
       "mindspore/python"
     ],
     "ENVIRONMENT": "MACOS"
@@ -350,6 +352,7 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
+      "tests/device_utils.py",
       "tests/st"
     ],
     "LLT": [
@@ -445,6 +448,7 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
+      "tests/device_utils.py",
       "tests/st"
     ],
     "LLT": [
@@ -536,6 +540,7 @@
       "mindspore/ops/op_def",
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
+      "tests/device_utils.py",
       "mindspore/python"
     ],
     "ENVIRONMENT": "LINUX"
@@ -620,6 +625,7 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
+      "tests/device_utils.py",
       "tests/st"
     ],
     "LLT": [
