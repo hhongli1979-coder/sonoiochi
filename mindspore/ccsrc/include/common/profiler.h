@@ -525,7 +525,10 @@ class COMMON_EXPORT ProfilerAnalyzer {
 
  private:
   ProfilerAnalyzer() = default;
-  ~ProfilerAnalyzer() { Clear(); }
+  ~ProfilerAnalyzer() { 
+    Clear(); 
+    MS_LOG(WARNING) << "~ProfilerAnalyzer() call ";
+  }
   DISABLE_COPY_AND_ASSIGN(ProfilerAnalyzer);
 
   void Initialize();

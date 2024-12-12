@@ -141,6 +141,7 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
   MS_LOG(INFO) << "Start profiling, options mask is " << mask << " aic_metrics is " << aic_metrics;
 
   init_flag_ = true;
+  MS_LOG(WARNING) << "AscendProfiler::Init call";
 }
 
 uint64_t AscendProfiler::GetOptionsMask(aclprofAicoreMetrics aic_metrics) const {
@@ -240,6 +241,7 @@ void AscendProfiler::Start() {
     PythonTracer::call(Command::kStartOne, rank_id_);
   }
   StepProfilingEnable(true);
+  MS_LOG(WARNING) << "AscendProfiler::Start call";
 }
 
 void AscendProfiler::Stop() {
@@ -271,6 +273,7 @@ void AscendProfiler::Stop() {
 
   ProfilingDataDumper::GetInstance().Stop();
   StepProfilingEnable(false);
+  MS_LOG(WARNING) << "AscendProfiler::Stop call";
 }
 
 struct aclprofStepInfoInner {
@@ -289,6 +292,7 @@ void AscendProfiler::StepStart(uint64_t step_id, void *stream) {
   if (ret != ACL_SUCCESS) {
     MS_LOG(WARNING) << "Failed to call aclprofGetStepTimestamp with tag " << kAclProfStepStartTag << ".";
   }
+  MS_LOG(WARNING) << " AscendProfiler::StepStart call";
 }
 
 void AscendProfiler::StepStop() {
@@ -302,6 +306,7 @@ void AscendProfiler::StepStop() {
     acl_prof_step_info_ = nullptr;
   }
   acl_stream_ = nullptr;
+  MS_LOG(WARNING) << "AscendProfiler::StepStop call";
 }
 
 void AscendProfiler::Finalize() {
@@ -314,6 +319,7 @@ void AscendProfiler::Finalize() {
   if (aclRet != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function. error_code : " << static_cast<int>(aclRet);
   }
+  MS_LOG(WARNING) << "AscendProfiler::Finalize call";
 }
 }  // namespace ascend
 }  // namespace profiler
