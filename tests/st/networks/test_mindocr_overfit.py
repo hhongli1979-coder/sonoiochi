@@ -240,7 +240,6 @@ def test_crnn_vgg7_1p():
     config = Dict(config)
 
     loss_start, loss_end, _, _ = main_test_process(args, config)
-
     assert (
         71.89 <= loss_start <= 71.99
     ), f"Loss start should in [71.89, 71.99], but got {loss_start}"

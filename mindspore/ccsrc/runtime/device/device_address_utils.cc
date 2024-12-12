@@ -1341,18 +1341,6 @@ tensor::BaseTensorPtr DeviceAddressUtils::TensorContiguous(const tensor::BaseTen
   return contiguous_tensor;
 }
 
-void DeviceAddressUtils::ConvertContiguousTensorSync(const tensor::BaseTensorPtr &tensor) {
-  if (tensor == nullptr || tensor->storage_info() == nullptr) {
-    return;
-  }
-
-  MS_LOG(DEBUG) << "Tensor storage_info is not nullptr, need to contiguous, id:" << tensor->id();
-  const auto &new_device_address = ConvertContiguousDeviceAddress(
-    nullptr, std::static_pointer_cast<device::DeviceAddress>(tensor->device_address()), true);
-  MS_EXCEPTION_IF_NULL(new_device_address);
-  tensor->set_device_address(new_device_address);
-}
-
 device::DeviceAddressPtr DeviceAddressUtils::ConvertContiguousDeviceAddress(
   const DeviceContext *input_device_context, const device::DeviceAddressPtr &old_device_address, bool is_sync) {
   MS_EXCEPTION_IF_NULL(old_device_address);

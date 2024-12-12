@@ -250,7 +250,7 @@ inline aclTensor *ConvertType(const mindspore::kernel::KernelTensor *tensor) {
 
   aclTensor *acl_tensor = nullptr;
   const auto &storage_info = tensor->tensor_storage_info();
-  if (storage_info == nullptr || (storage_info != nullptr && storage_info->is_contiguous)) {
+  if (storage_info == nullptr) {
     // Create strides.
     auto strides = shape;
     if (!strides.empty()) {
@@ -273,7 +273,7 @@ inline aclTensor *ConvertType(const mindspore::kernel::KernelTensor *tensor) {
   return acl_tensor;
 }
 
-inline aclTensor *ConvertType(const device::DeviceAddressPtr &device_address) {
+inline aclTensor *ConvertType(device::DeviceAddress *device_address) {
   static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
   if (aclCreateTensor == nullptr) {
     return nullptr;
@@ -325,6 +325,10 @@ inline aclTensor *ConvertType(const device::DeviceAddressPtr &device_address) {
   return acl_tensor;
 }
 
+inline aclTensor *ConvertType(const device::DeviceAddressPtr &device_address) {
+  return ConvertType(device_address.get());
+}
+
 inline aclTensor *ConvertType(mindspore::kernel::KernelTensor *tensor) {
   return ConvertType(reinterpret_cast<const mindspore::kernel::KernelTensor *>(tensor));
 }
@@ -355,7 +359,7 @@ inline aclTensor *ConvertType(std::pair<mindspore::kernel::KernelTensor *, bool>
   }
   aclTensor *acl_tensor = nullptr;
   const auto &storage_info = tensor->tensor_storage_info();
-  if (storage_info == nullptr || (storage_info != nullptr && storage_info->is_contiguous)) {
+  if (storage_info == nullptr) {
     // Create strides.
     auto strides = shape;
     if (!strides.empty()) {
@@ -641,6 +645,8 @@ inline std::vector<void *> GetAddr(const tensor::BaseTensorPtr &tensor) {
 inline std::vector<void *> GetAddr(const device::DeviceAddressPtr &device_address) {
   return {device_address->GetMutablePtr()};
 }
+
+inline std::vector<void *> GetAddr(device::DeviceAddress *device_address) { return {device_address->GetMutablePtr()}; }
 
 inline std::vector<void *> GetAddr(const std::pair<tensor::BaseTensorPtr, bool> &tensor_pair) {
   MS_EXCEPTION_IF_NULL(tensor_pair.first);

@@ -16,6 +16,9 @@ slice_ext:
             dtype: tensor
     function:
         disable: True
+    labels:
+        side_effect_mem: True
+    graph_view: True
     view: True
     class:
         name: SliceExt

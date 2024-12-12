@@ -165,6 +165,8 @@ void GEGraphOptimization::OptimizeACLGraphAfterKernelSelect(const KernelGraphPtr
     graphkernel::KernelPacketOptimize(graph);
     graph->SetExecOrderByDefault();
   }
+  // after kernel packet
+  opt::GEBackendOptimizeACLAfterKernelPacket(graph);
   for (auto &child_graph : graph->child_graph_order()) {
     if (child_graph.lock()->has_flag(kFlagGeKernel)) {
       continue;
