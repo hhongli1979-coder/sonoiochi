@@ -38,6 +38,8 @@ namespace distributed {
 namespace cluster {
 // The environment variable name represents the node id of a certain process(compute graph node).
 constexpr char kNodeId[] = "MS_NODE_ID";
+// The Indentation to find whether enable cross cluster communication.
+constexpr char kEnableCrossCluster[] = "enable_cross_cluster";
 // The Indentation to format json information.
 constexpr int kJsonIndentation = 4;
 class ActorRouteTableProxy;

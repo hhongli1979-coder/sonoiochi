@@ -327,6 +327,13 @@ void ClusterContext::PostProcess() {
     port_range_.first =
       kStartPort + (kNodePortRangeNum / kMaxDeviceNumPerNode) * (cgn->rank_id() % kMaxDeviceNumPerNode);
     port_range_.second = port_range_.first + (kNodePortRangeNum / kMaxDeviceNumPerNode) - 1;
+
+    // 4. Set whether enable cross cluster communication.
+    std::string enable_cross_cluster = cgn->GetMetadata(kEnableCrossCluster);
+    if (!enable_cross_cluster.empty() && enable_cross_cluster == "true") {
+      MS_LOG(WARNING) << "This node enable the cross cluster communication.";
+      cgn->set_enable_cross_cluster(true);
+    }
   }
 }
 }  // namespace cluster
