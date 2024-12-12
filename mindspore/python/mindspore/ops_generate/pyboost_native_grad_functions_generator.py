@@ -23,7 +23,7 @@ while the PyboostGradFunctionsHeaderGenerator creates the corresponding function
 import os
 
 import pyboost_utils
-from pyboost_utils import is_optional_param
+from pyboost_utils import is_optional_param, is_op_multi_output
 import template
 from template import Template
 import gen_constants as K
@@ -87,6 +87,7 @@ class PyboostGradFunctionsCppGenerator(BaseGenerator):
             convert_value_type_str += self._contiguous_tensor_value(op_proto, "device_target_")
             call_args_str = self._get_call_args(op_proto)
             call_args_with_type = self._get_call_args_with_type(op_proto)
+            multi_output_str = 'true' if is_op_multi_output(op_proto.op_returns) else 'false'
 
             first_var_name = op_proto.op_args[0].arg_name
             output_expr = self._get_output_expr(op_proto)
@@ -99,7 +100,8 @@ class PyboostGradFunctionsCppGenerator(BaseGenerator):
                                                                        call_args=call_args_str,
                                                                        call_args_with_type=call_args_with_type,
                                                                        first_var_name=first_var_name,
-                                                                       output_expr=output_expr)
+                                                                       output_expr=output_expr,
+                                                                       is_tuple_output=multi_output_str)
             pyboost_func_str = pyboost_func_str + template.NEW_LINE
             pyboost_func_include_headers_str += (
                 self.native_include_header_template.replace(operator_name=op_proto.op_name))

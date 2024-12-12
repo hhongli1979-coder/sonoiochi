@@ -197,17 +197,20 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
     std::static_pointer_cast<device::DeviceAddress>(tensor->device_address())->address_common()->shape_vector_ = shape;
   }
 
-  void CreateOutputSimpleInfoForView() {
+  void CreateOutputSimpleInfoForView(bool is_tuple_output) {
     if (output_value_simple_info_ != nullptr) {
       MS_LOG(DEBUG) << "op:" << primitive_->name() << ", already have simple-info";
       return;
     }
     output_value_simple_info_ = std::make_shared<ValueSimpleInfo>();
+    output_value_simple_info_->is_tuple_output_ = is_tuple_output;
     output_value_simple_info_->size_ = outputs_.size();
     for (size_t i = 0; i < outputs_.size(); ++i) {
       output_value_simple_info_->shape_vector_.emplace_back(outputs_[i]->shape());
       output_value_simple_info_->dtype_vector_.emplace_back(outputs_[i]->Dtype());
     }
+    MS_LOG(DEBUG) << "Op " << (primitive_ != nullptr ? primitive_->name() : "null") << " is tuple output "
+                  << is_tuple_output;
   }
 
  protected:
