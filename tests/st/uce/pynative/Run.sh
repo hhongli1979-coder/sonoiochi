@@ -5,6 +5,8 @@ if [ $# -gt 0 ]; then
 fi
 
 export VLOG_v='(30000,)'
-export ENABLE_DEBUG_UCE=1
+export FOR_FAULT_INJECTION=1
 
-bash msrun_silent_check.sh data_parallel.py fp16_getnext
+rm -rf logs
+
+bash msrun_silent_check.sh data_parallel.py
