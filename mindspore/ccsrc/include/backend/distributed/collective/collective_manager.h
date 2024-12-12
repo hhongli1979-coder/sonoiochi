@@ -53,8 +53,9 @@ using CommunicationGroupPtr = device::CommunicationGroupPtr;
 
 // Creating communicator function object, refers to CollectiveManager::CreateDeviceCommunicator.
 using CreateDeviceCommFunc = std::function<bool(const std::string &)>;
-// FIFO queue of communicator initialization tasks.
-using InitCommTaskQueue = std::queue<std::string>;
+// FIFO queue of communicator initialization tasks. The element is a pair and group name and its communicator's buffer
+// size.
+using InitCommTaskQueue = std::queue<std::pair<std::string, int32_t>>;
 // Group list to be initialized in order. The element will not be deleted.
 using InitCommTaskList = std::vector<std::string>;
 // Initialization task results for each group.
@@ -80,8 +81,8 @@ class BACKEND_EXPORT CollectiveManager {
   bool Finalize();
 
   // Create communication group.
-  bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &, bool async = false);
-  bool InitCommunicationGroup(const std::string &group_name, const int32_t hccl_buffsize = -1);
+  bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks,
+                                bool async = false);
 
   // Destroy the communication group.
   bool DestroyCommunicationGroup(const std::string &group_name);
@@ -135,10 +136,10 @@ class BACKEND_EXPORT CollectiveManager {
   bool IsAsyncInitGlobalComm();
 
   // This interface will create communicator handle, including preprocessing like root info generating.
-  bool CreateDeviceCommunicator(const std::string &group_name);
+  bool CreateDeviceCommunicator(const std::string &group_name, const int32_t buffsize = -1);
 
   // Submit init task to init_comm_task_queue_.
-  void SubmitCreateDeviceCommTask(const std::string &group_name);
+  void SubmitCreateDeviceCommTask(const std::string &group_name, const int32_t hccl_buffsize = -1);
 
   // Wait all communicator to be initialized.
   bool WaitAllCommInitDone();
@@ -167,6 +168,8 @@ class BACKEND_EXPORT CollectiveManager {
 
   // Get timeout window for communicator initialization.
   int64_t GetCommunicatorInitTimeout();
+
+  void SetCommBuffSize(const std::string &group_name, const int32_t buffsize);
 
   // This method will consume the tasks in init_comm_task_queue_.
   void RunInitCommTasks();
