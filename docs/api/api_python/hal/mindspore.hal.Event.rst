@@ -10,7 +10,7 @@ mindspore.hal.Event
     当事件首次被记录时，底层设备事件才会被初始化。
 
     .. note::
-        - 接口即将废弃，请使用接口 :class:`mindspore.runtime.Event`。
+        - 接口即将废弃，请使用接口 :class:`mindspore.runtime.Event` 代替。
 
     参数：
         - **enable_timing** (bool, 可选) - 事件是否应计时。（默认值： ``False``）
@@ -66,4 +66,3 @@ mindspore.hal.Event
 
         异常：
             - **TypeError** - 参数 `stream` 即不是一个 :class:`mindspore.hal.Stream` 也不是一个 ``None``。
-    

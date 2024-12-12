@@ -7,9 +7,9 @@ mindspore.hal.device_count
 
     .. note::
         - 接口即将废弃。
-        - CPU环境，请使用接口 :func:`mindspore.device_context.cpu.device_count`。
-        - GPU环境，请使用接口 :func:`mindspore.device_context.gpu.device_count`。
-        - Ascend环境，请使用接口 :func:`mindspore.device_context.ascend.device_count`。
+        - CPU环境，请使用接口 :func:`mindspore.device_context.cpu.device_count` 代替。
+        - GPU环境，请使用接口 :func:`mindspore.device_context.gpu.device_count` 代替。
+        - Ascend环境，请使用接口 :func:`mindspore.device_context.ascend.device_count` 代替。
 
 
     .. note::

@@ -8,9 +8,9 @@ mindspore.hal.is_available
 
     .. note::
         - 接口即将废弃。
-        - CPU环境，请使用接口 :func:`mindspore.device_context.cpu.is_available`。
-        - GPU环境，请使用接口 :func:`mindspore.device_context.gpu.is_available`。
-        - Ascend环境，请使用接口 :func:`mindspore.device_context.ascend.is_available`。
+        - CPU环境，请使用接口 :func:`mindspore.device_context.cpu.is_available` 代替。
+        - GPU环境，请使用接口 :func:`mindspore.device_context.gpu.is_available` 代替。
+        - Ascend环境，请使用接口 :func:`mindspore.device_context.ascend.is_available` 代替。
 
     参数：
         - **device_target** (str) - 用户指定的后端类型，必须是 ``"CPU"`` ， ``"GPU"`` 以及 ``"Ascend"`` 的其中一个。
