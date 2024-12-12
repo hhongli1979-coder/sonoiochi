@@ -14,8 +14,13 @@
 # ============================================================================
 
 """Device context ascend interfaces"""
-from mindspore._c_expression import MSContext, DeviceContextManager
+from mindspore._c_expression import MSContext
 from mindspore import log as logger
+
+try:
+    from mindspore._c_expression import ascend_get_device_count
+except ImportError:
+    pass
 
 def device_count():
     """
@@ -31,8 +36,7 @@ def device_count():
     """
     if not MSContext.get_instance().is_pkg_support_device("Ascend") or not is_available():
         raise RuntimeError(f"Device Ascend not exist.")
-    device_context = DeviceContextManager.get_instance().get_device_context("Ascend")
-    return device_context.GetDeviceCount()
+    return ascend_get_device_count()
 
 def is_available():
     """

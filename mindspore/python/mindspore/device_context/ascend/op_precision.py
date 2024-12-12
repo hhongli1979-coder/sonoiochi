@@ -42,7 +42,8 @@ def precision_mode(mode):
             precision float32. If the operator in the network model does not support float32, directly reduce
             the precision to float16.
           - allow_mix_precision: Automatic mixed precision, for all operators in the network, according to the
-            built-in optimization strategy, automatically reduce the precision of some operators to float16 or bfloat16.
+            built-in optimization strategy, automatically reduce the precision of some operators to float16 or
+            bfloat16.
           - must_keep_origin_dtype: Maintain the original precision.
           - force_fp32: When the input of the matrix calculation operator is float16, and the output supports both
             float16 and float32, force the output to be converted to float32.
@@ -130,8 +131,8 @@ def matmul_allow_hf32(value):
         raise RuntimeError("The 'matmul_allow_hf32' can not be set repeatedly.")
     supported_modes = [True, False]
     if value not in supported_modes:
-        raise TypeError(f"For 'matmul_allow_hf32', the type of input value must be one of "
-                        f"{supported_modes}, but got {value}.")
+        raise ValueError(f"For 'matmul_allow_hf32', the type of input value must be one of "
+                         f"{supported_modes}, but got {value}.")
     is_enable = "1" if value else "0"
     AscendOpPrecisionConf.get_instance().matmul_allow_hf32(is_enable)
 
@@ -159,7 +160,7 @@ def conv_allow_hf32(value):
         raise RuntimeError("The 'conv_allow_hf32' can not be set repeatedly.")
     supported_modes = [True, False]
     if value not in supported_modes:
-        raise TypeError(f"For 'conv_allow_hf32', the type of input value must be one of "
-                        f"{supported_modes}, but got {value}.")
+        raise ValueError(f"For 'conv_allow_hf32', the type of input value must be one of "
+                         f"{supported_modes}, but got {value}.")
     is_enable = "1" if value else "0"
     AscendOpPrecisionConf.get_instance().conv_allow_hf32(is_enable)

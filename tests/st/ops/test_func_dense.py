@@ -18,6 +18,7 @@ import pytest
 
 import mindspore as ms
 import mindspore.nn as nn
+from tests.device_utils import set_device
 
 
 class Net(nn.Cell):
@@ -36,8 +37,9 @@ def test_ops_dense(mode):
     Expectation: success
     """
     ms.set_context(mode=mode)
+    set_device()
     if mode == ms.GRAPH_MODE:
-        ms.set_context(ascend_config={"precision_mode": "force_fp32"})
+        ms.device_context.ascend.op_precision.precision_mode("force_fp32")
     x = ms.Tensor([[[195, 41, 17],
                     [-15, 26, 160],
                     [-182, -95, 104]],

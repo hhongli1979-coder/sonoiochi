@@ -21,7 +21,11 @@ from mindspore import Tensor
 from mindspore import ops
 from mindspore.mint.nn import Conv2d
 from mindspore.common.parameter import Parameter
+from tests.device_utils import set_device
 
+
+set_device()
+ms.device_context.ascend.op_precision.conv_allow_hf32(False)
 
 class Net2d(nn.Cell):
     def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True,
@@ -45,7 +49,6 @@ def test_nn_conv2d_default(mode):
     """
     ms.set_context(jit_level='O0')
     ms.set_context(mode=mode)
-    ms.context.set_context(ascend_config={"conv_allow_hf32": False})
     x = Tensor([[[[0.0, 1.0, 2.0], [3.0, 4.0, 5.0], [6.0, 7.0, 8.0]],
                  [[9.0, 10.0, 11.0], [12.0, 13.0, 14.0], [15.0, 16.0, 17.0]]],
                 [[[18.0, 19.0, 20.0], [21.0, 22.0, 23.0], [24.0, 25.0, 26.0]],
@@ -94,7 +97,6 @@ def test_nn_conv2d_padding_same(mode):
     """
     ms.set_context(jit_level='O0')
     ms.set_context(mode=mode)
-    ms.context.set_context(ascend_config={"conv_allow_hf32": False})
     x = Tensor([[[[0.0, 1.0, 2.0], [3.0, 4.0, 5.0], [6.0, 7.0, 8.0]],
                  [[9.0, 10.0, 11.0], [12.0, 13.0, 14.0], [15.0, 16.0, 17.0]]],
                 [[[18.0, 19.0, 20.0], [21.0, 22.0, 23.0], [24.0, 25.0, 26.0]],
@@ -139,7 +141,6 @@ def test_conv2d_with_bf16():
     Description: The weight init of conv 2d is implemented by numpy, test type of bfloat16.
     Expectation: Success.
     """
-    ms.context.set_context(ascend_config={"conv_allow_hf32": False})
     x = ms.Tensor(np.ones([2, 2, 4, 4]), ms.bfloat16)
     weight = ms.Tensor(np.ones([2, 2, 1, 1]), ms.bfloat16)
     bias = ms.Tensor(np.ones([2]), ms.bfloat16)
@@ -174,7 +175,6 @@ def test_conv2d_backward(context_mode):
     """
     ms.set_context(jit_level='O0')
     ms.context.set_context(mode=context_mode)
-    ms.context.set_context(ascend_config={"conv_allow_hf32": False})
     x = Tensor([[[[0.0, 1.0, 2.0], [3.0, 4.0, 5.0], [6.0, 7.0, 8.0]],
                  [[9.0, 10.0, 11.0], [12.0, 13.0, 14.0], [15.0, 16.0, 17.0]]],
                 [[[18.0, 19.0, 20.0], [21.0, 22.0, 23.0], [24.0, 25.0, 26.0]],
