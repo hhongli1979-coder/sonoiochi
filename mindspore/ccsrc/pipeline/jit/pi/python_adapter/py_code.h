@@ -58,6 +58,7 @@ class PyCodeWrapper {
     kCoFastFree,
   };
   LocalKind FastLocalKind(int i) const;
+  int FastLocalIndex(LocalKind kind, int instruction_arg);
 
  private:
   PyCodeObject *ptr_;

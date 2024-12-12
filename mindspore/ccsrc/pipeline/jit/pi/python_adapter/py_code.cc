@@ -159,6 +159,20 @@ PyCodeWrapper::LocalKind PyCodeWrapper::FastLocalKind(int i) const {
   return LocalKind::kCoFastFree;
 }
 
+int PyCodeWrapper::FastLocalIndex(PyCodeWrapper::LocalKind kind, int instruction_arg) {
+  if (kind == LocalKind::kCoFastLocal) {
+    return instruction_arg;
+  }
+  if (kind == LocalKind::kCoFastCell || kind == LocalKind::kCoFastFree) {
+#if IS_PYTHON_3_11_PLUS
+    return instruction_arg;
+#else
+    return ptr_->co_nlocals + instruction_arg;
+#endif
+  }
+  return -1;
+}
+
 py::object PyCodeWrapper::DeepCopy() {
 #if !IS_PYTHON_3_11_PLUS
   PyCodeObject *co = this->ptr_;
