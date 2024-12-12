@@ -23,6 +23,29 @@
 
 namespace mindspore {
 namespace kernel {
+static uint64_t GetClockSyscnt() {
+  uint64_t cycles;
+#if defined(__aarch64__)
+  asm volatile("mrs %0, cntvct_el0" : "=r"(cycles));
+#elif defined(__x86_64__)
+  constexpr uint32_t uint32Bits = 32U;
+  uint32_t hi = 0;
+  uint32_t lo = 0;
+  __asm__ __volatile__("rdtsc" : "=a"(lo), "=d"(hi));
+  cycles = (static_cast<uint64_t>(lo)) | ((static_cast<uint64_t>(hi)) << uint32Bits);
+#elif defined(__arm__)
+  const uint32_t uint32Bits = 32U;
+  uint32_t hi = 0;
+  uint32_t lo = 0;
+  asm volatile("mrrc p15, 1, %0, %1, c14" : "=r"(lo), "=r"(hi));
+  cycles = (static_cast<uint64_t>(lo)) | ((static_cast<uint64_t>(hi)) << uint32Bits);
+#else
+  cycles = 0;
+#endif
+  return cycles;
+}
+
+
 bool HcomAllGatherKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   bool ret = HcclKernel::Init(inputs, outputs);
   if (!ret) {
@@ -49,6 +72,8 @@ bool HcomAllGatherKernel::Launch(const std::vector<KernelTensor *> &inputs, cons
   MS_EXCEPTION_IF_NULL(outputs[0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
 
+  auto start = GetClockSyscnt();
+
 #ifdef ENABLE_INTERNAL_KERNELS
   if (use_lccl_) {
     auto lccl_result = lccl_all_gather_func_(lccl_ptr_, inputs[0]->device_ptr(), outputs[0]->device_ptr(), hccl_count_,
@@ -72,6 +97,8 @@ bool HcomAllGatherKernel::Launch(const std::vector<KernelTensor *> &inputs, cons
     return false;
   }
 #endif
+  auto end = GetClockSyscnt();
+  MS_LOG(ERROR) << "start:" << start << ", end:" << end;
   return true;
 }
 }  // namespace kernel
