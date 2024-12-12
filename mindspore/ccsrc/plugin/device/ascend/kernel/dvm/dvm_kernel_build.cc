@@ -27,7 +27,10 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 #include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"  // collective communication operations
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/dvm_collective_comm_lib.h"
 
 namespace mindspore {
 namespace kernel {
@@ -46,6 +49,7 @@ enum OpType {
   OP_REDUCE,
   OP_SLICE,
   OP_MATMUL,
+  OP_COMM,
 };
 
 ShapeVector GetAxisList(const AnfNodePtr &axis_input) {
@@ -113,6 +117,7 @@ static std::unordered_map<std::string, std::pair<OpType, int>> op_type_map = {
   {"StridedSlice", {OP_SLICE, 1}},
   {ops::kNameMatMul, {OP_MATMUL, 0}},
   {ops::kNameBatchMatMul, {OP_MATMUL, 0}},
+  {"AllReduce", {OP_COMM, 0}},
 };
 
 TypeId GetValueNodeType(const AnfNodePtr &node) {
@@ -261,6 +266,10 @@ class OpBuilder {
         HandlerMatMulOp(node, prim, prim_name);
         break;
       }
+      case OP_COMM: {
+        HandlerCollectiveCommOp(node);
+        break;
+      }
       default:
         MS_LOG(EXCEPTION) << op_type->second << " is unsupported op type.";
         break;
@@ -343,6 +352,16 @@ class OpBuilder {
     }
   }
 
+  void HandlerCollectiveCommOp(const CNodePtr &node) {
+    MS_LOG(WARNING) << "====== HandlerCollectiveCommOp Start";
+    auto prim = GetCNodePrimitive(node);
+    auto group_name = GetValue<std::string>(prim->GetAttr(kAttrGroup));
+    auto comm_ptr = device::ascend::DvmCollectiveCommLib::GetInstance().GetCommunicator(group_name);
+    auto op = kernel_->AllReduce(GetInput(node->input(kIndex1)), comm_ptr.get());
+    EmitOp(node, op);
+    MS_LOG(WARNING) << "====== HandlerCollectiveCommOp End";
+  }
+
   void HandlerMatMulOp(const CNodePtr &node, const PrimitivePtr &prim, const std::string &prim_name) {
     // Input: (prim, a, b)
     constexpr auto kMatMulInputNum = 3;
@@ -352,7 +371,7 @@ class OpBuilder {
     }
     auto transpose_a = GetValue<bool>(prim->GetAttr(kTransposeA));
     auto transpose_b = GetValue<bool>(prim->GetAttr(kTransposeB));
-    auto op = kernel_->MatMul(GetInput(node->input(kIndex1)), GetInput(node->input(kIndex2)), transpose_a, transpose_b);
+    auto op = kernel_->MatMul(GetInput(node->input(kIndex1)), GetInput(node->input(kIndex2)), transpose_a, transpose_b, nullptr);
     EmitOp(node, op);
   }
 
