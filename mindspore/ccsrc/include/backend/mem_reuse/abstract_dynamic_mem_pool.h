@@ -338,9 +338,25 @@ class MemBufAllocator {
 };
 using MemBufAllocatorPtr = std::shared_ptr<MemBufAllocator>;
 
+struct MemPoolMeta {
+  std::map<std::pair<bool, uint32_t>, MemBufAllocatorPtr> stream_id_allocators_;
+  std::unordered_map<void *, std::pair<MemBuf *, MemBufAllocator *>> addr_mem_buf_allocators_;
+  std::unordered_map<std::pair<uint32_t, uint32_t>, std::set<MemBuf *>, pair_hash> stream_pair_mem_bufs_;
+  MemStat mem_stat_;
+
+  bool enable_vmm_{false};
+  size_t common_unit_size_{kDynamicMemAllocUnitSize};
+  size_t persist_unit_size_{kDynamicMemAllocUnitSize};
+
+  size_t eager_free_count_{0};
+  size_t last_eager_free_count_{0};
+  Lock lock_;
+};
+using MemPoolMetaPtr = std::shared_ptr<MemPoolMeta>;
+
 class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
  public:
-  AbstractDynamicMemPool();
+  explicit AbstractDynamicMemPool(const MemPoolMetaPtr &mem_pool_meta);
   ~AbstractDynamicMemPool() override = default;
 
   void ReleaseDeviceRes() override;
@@ -376,11 +392,11 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
   bool DoSyncAllEvents();
 
   void SetMemAllocUintSize(size_t common_size, size_t persist_size = kDynamicMemAllocUnitSize) override {
-    common_unit_size_ = common_size;
-    persist_unit_size_ = persist_size;
+    mem_pool_meta_->common_unit_size_ = common_size;
+    mem_pool_meta_->persist_unit_size_ = persist_size;
   }
   size_t MemAllocUnitSize(bool from_persistent_mem = false) const override {
-    return from_persistent_mem ? persist_unit_size_ : common_unit_size_;
+    return from_persistent_mem ? mem_pool_meta_->persist_unit_size_ : mem_pool_meta_->common_unit_size_;
   }
 
   void DefragMemory() override;
@@ -413,8 +429,8 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
   inline MemBufAllocator *GetMemBufAllocator(size_t size, bool from_persistent_mem, uint32_t stream_id);
 
  protected:
-  const bool IsEnableVmm() const override { return enable_vmm_; }
-  void SetEnableVmm(bool enable_vmm) { enable_vmm_ = enable_vmm; }
+  const bool IsEnableVmm() const override { return mem_pool_meta_->enable_vmm_; }
+  void SetEnableVmm(bool enable_vmm) { mem_pool_meta_->enable_vmm_ = enable_vmm; }
   const std::pair<size_t, size_t> FreeIdleMemsByEagerFree() override;
 #ifndef ENABLE_TEST
 
@@ -423,18 +439,7 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
 
  public:
 #endif
-  std::map<std::pair<bool, uint32_t>, MemBufAllocatorPtr> stream_id_allocators_;
-  std::unordered_map<void *, std::pair<MemBuf *, MemBufAllocator *>> addr_mem_buf_allocators_;
-  std::unordered_map<std::pair<uint32_t, uint32_t>, std::set<MemBuf *>, pair_hash> stream_pair_mem_bufs_;
-  MemStat mem_stat_;
-
-  bool enable_vmm_{false};
-  size_t common_unit_size_{kDynamicMemAllocUnitSize};
-  size_t persist_unit_size_{kDynamicMemAllocUnitSize};
-
-  size_t eager_free_count_{0};
-  size_t last_eager_free_count_{0};
-  Lock lock_;
+  const MemPoolMetaPtr mem_pool_meta_;
 };
 
 class BACKEND_EXPORT SimpleDynamicMemPool : public DynamicMemPool {

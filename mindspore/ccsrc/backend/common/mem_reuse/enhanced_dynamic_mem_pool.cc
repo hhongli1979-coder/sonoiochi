@@ -36,7 +36,7 @@ DeviceMemPtr EnhancedDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
   MS_LOG(DEBUG) << "Allocate tensor mem, size : " << size << ", align_size : " << align_size
                 << ", from_persistent_mem : " << from_persistent_mem << ", need_recycle : " << need_recycle
                 << ", stream_id : " << stream_id << ".";
-  LockGuard lock(lock_);
+  LockGuard lock(mem_pool_meta_->lock_);
   const auto [mem_buf, allocator] = AbstractDynamicMemPool::AllocMemBuf(align_size, from_persistent_mem, stream_id);
   if (mem_buf == nullptr) {
     MS_LOG(DEBUG) << "Allocate tensor mem, return nullptr.";
@@ -46,7 +46,7 @@ DeviceMemPtr EnhancedDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
   }
 
   mem_buf->SetDebugInfo();
-  addr_mem_buf_allocators_.emplace(mem_buf->addr_, std::make_pair(mem_buf, allocator));
+  mem_pool_meta_->addr_mem_buf_allocators_.emplace(mem_buf->addr_, std::make_pair(mem_buf, allocator));
   auto device_addr = mem_buf->addr_;
 
 #ifdef ENABLE_DEBUGGER
@@ -73,7 +73,8 @@ DeviceMemPtr EnhancedDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
                                  ActualPeakStatistics(), TotalUsedMemStatistics(), TotalMemStatistics(), stream_id);
   }
 
-  MS_LOG(DEBUG) << "Allocate tensor mem, return : " << mem_buf->ToJson() << ", stat : " << mem_stat_.ToJson() << ".";
+  MS_LOG(DEBUG) << "Allocate tensor mem, return : " << mem_buf->ToJson()
+                << ", stat : " << mem_pool_meta_->mem_stat_.ToJson() << ".";
   return device_addr;
 }
 
@@ -137,7 +138,7 @@ void EnhancedDynamicMemPool::FreePartTensorMems(const std::vector<DeviceMemPtr> 
                                                 const std::vector<DeviceMemPtr> &keep_addrs,
                                                 const std::vector<size_t> &keep_addr_sizes) {
   MS_LOG(DEBUG) << "Free part tensor mems.";
-  LockGuard lock(lock_);
+  LockGuard lock(mem_pool_meta_->lock_);
   const auto keep_mem_bufs = AbstractDynamicMemPool::DoFreePartTensorMems(free_addrs, keep_addrs, keep_addr_sizes);
   if (tracker::MemTrackerManager::GetInstance().IsEnabled()) {
     for (const auto &free_addr : free_addrs) {

@@ -106,13 +106,38 @@ class BACKEND_EXPORT AscendMemoryPool {
         instance_ = std::make_shared<BestFitAscendMemoryPool>();
       } else {
         if (UseEnhancedMemoryPool()) {
-          instance_ = std::make_shared<DefaultEnhancedAscendMemoryPool>();
+          instance_ = GetEnhancedAscendMemoryPool();
         } else {
-          instance_ = std::make_shared<DefaultAscendMemoryPool>();
+          instance_ = GetDefaultAscendMemoryPool();
         }
       }
     });
     return *instance_;
+  }
+
+  static void EnableEnhancedAscendMemoryPool(bool flag) {
+    if (UseOldMemoryPool()) {
+      return;
+    }
+    if (flag) {
+      instance_ = GetEnhancedAscendMemoryPool();
+    } else {
+      instance_ = GetDefaultAscendMemoryPool();
+    }
+  }
+
+  static std::shared_ptr<AbstractAscendMemoryPoolSupport> GetEnhancedAscendMemoryPool() {
+    static std::once_flag flag;
+    static std::shared_ptr<AbstractAscendMemoryPoolSupport> pool;
+    std::call_once(flag, [&]() { pool = std::make_shared<DefaultEnhancedAscendMemoryPool>(); });
+    return pool;
+  }
+
+  static std::shared_ptr<AbstractAscendMemoryPoolSupport> GetDefaultAscendMemoryPool() {
+    static std::once_flag flag;
+    static std::shared_ptr<AbstractAscendMemoryPoolSupport> pool;
+    std::call_once(flag, [&]() { pool = std::make_shared<DefaultAscendMemoryPool>(); });
+    return pool;
   }
 
   static bool UseOldMemoryPool() {

@@ -150,9 +150,13 @@ TEST_F(TestMemBufAllocator, test_allocate_free) {
   merge_mem_bufs.clear();
 }
 
+MemPoolMetaPtr GetMemPoolMeta() {
+  return std::make_shared<MemPoolMeta>();
+}
+
 class LinearDynamicMemPool : public AbstractDynamicMemPool {
  public:
-  LinearDynamicMemPool() { SetEnableVmm(true); }
+  LinearDynamicMemPool() : AbstractDynamicMemPool(GetMemPoolMeta()) { SetEnableVmm(true); }
   ~LinearDynamicMemPool() override = default;
 
   size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override {
@@ -208,6 +212,8 @@ class LinearDynamicMemPool : public AbstractDynamicMemPool {
  private:
   size_t vmm_mmap_size_{0};
   std::map<void *, size_t> alloc_infos_;
+
+  MemPoolMetaPtr mem_pool_meta_holder_;
 };
 
 class TestAbstractDynamicMemPool : public UT::Common {
@@ -244,8 +250,8 @@ TEST_F(TestAbstractDynamicMemPool, test_basic_allocation) {
   EXPECT_EQ((size_t)addr5, kGBToByte * 3);
 
   mem_pool->FreeTensorMem(addr1);
-  EXPECT_EQ(mem_pool->stream_id_allocators_.size(), 1);
-  auto allocator = mem_pool->stream_id_allocators_.begin()->second;
+  EXPECT_EQ(mem_pool->mem_pool_meta_->stream_id_allocators_.size(), 1);
+  auto allocator = mem_pool->mem_pool_meta_->stream_id_allocators_.begin()->second;
   EXPECT_EQ(allocator->free_mem_bufs_.size(), 1);
 
   // Malloc another 512M
@@ -267,10 +273,10 @@ TEST_F(TestAbstractDynamicMemPool, test_basic_allocation) {
 /// Expectation: all interface work normally and can not throw exception.
 TEST_F(TestAbstractDynamicMemPool, test_alloc_continuous_tensor_mem_with_aligned_size) {
   auto mem_pool = std::make_shared<LinearDynamicMemPool>();
-  std::vector<size_t> alignd_sizes{1 * kDynamicMemAlignSize, 2 * kDynamicMemAlignSize, 3 * kDynamicMemAlignSize,
+  std::vector<size_t> aligned_sizes{1 * kDynamicMemAlignSize, 2 * kDynamicMemAlignSize, 3 * kDynamicMemAlignSize,
                                    4 * kDynamicMemAlignSize};
-  const auto &aligned_addresses = mem_pool->AllocContinuousTensorMem(alignd_sizes, kDefaultStreamIndex);
-  EXPECT_EQ(aligned_addresses.size(), alignd_sizes.size());
+  const auto &aligned_addresses = mem_pool->AllocContinuousTensorMem(aligned_sizes, kDefaultStreamIndex);
+  EXPECT_EQ(aligned_addresses.size(), aligned_sizes.size());
   EXPECT_EQ(reinterpret_cast<size_t>(aligned_addresses[0]) + kDynamicMemAlignSize,
             reinterpret_cast<size_t>(aligned_addresses[1]));
   EXPECT_EQ(reinterpret_cast<size_t>(aligned_addresses[1]) + 2 * kDynamicMemAlignSize,
@@ -278,17 +284,17 @@ TEST_F(TestAbstractDynamicMemPool, test_alloc_continuous_tensor_mem_with_aligned
   EXPECT_EQ(reinterpret_cast<size_t>(aligned_addresses[2]) + 3 * kDynamicMemAlignSize,
             reinterpret_cast<size_t>(aligned_addresses[3]));
   // assert mem buf counts is 4
-  EXPECT_EQ(mem_pool->stream_id_allocators_.size(), (size_t)1);
-  EXPECT_EQ(mem_pool->addr_mem_buf_allocators_.size(), alignd_sizes.size());
+  EXPECT_EQ(mem_pool->mem_pool_meta_->stream_id_allocators_.size(), (size_t)1);
+  EXPECT_EQ(mem_pool->mem_pool_meta_->addr_mem_buf_allocators_.size(), aligned_sizes.size());
   // malloc more mem buf
   void *addr = mem_pool->AllocTensorMem(1);
   EXPECT_EQ(reinterpret_cast<size_t>(aligned_addresses[3]) + 4 * kDynamicMemAlignSize, reinterpret_cast<size_t>(addr));
   // free first two address
   mem_pool->FreeTensorMem(aligned_addresses[0]);
   mem_pool->FreeTensorMem(aligned_addresses[1]);
-  // malloc again to assert reust first two address
-  void *first_addr = mem_pool->AllocTensorMem(alignd_sizes[0]);
-  void *second_addr = mem_pool->AllocTensorMem(alignd_sizes[1]);
+  // malloc again to assert reuse first two address
+  void *first_addr = mem_pool->AllocTensorMem(aligned_sizes[0]);
+  void *second_addr = mem_pool->AllocTensorMem(aligned_sizes[1]);
   EXPECT_EQ(aligned_addresses[0], first_addr);
   EXPECT_EQ(aligned_addresses[1], second_addr);
   // free used addresses
@@ -298,9 +304,9 @@ TEST_F(TestAbstractDynamicMemPool, test_alloc_continuous_tensor_mem_with_aligned
   mem_pool->FreeTensorMem(aligned_addresses[2]);
   mem_pool->FreeTensorMem(aligned_addresses[3]);
   // assert free mem buf size is 1
-  EXPECT_EQ(mem_pool->stream_id_allocators_.size(), 1);
-  EXPECT_EQ(mem_pool->addr_mem_buf_allocators_.size(), 0);
-  auto allocator = mem_pool->stream_id_allocators_.begin()->second;
+  EXPECT_EQ(mem_pool->mem_pool_meta_->stream_id_allocators_.size(), 1);
+  EXPECT_EQ(mem_pool->mem_pool_meta_->addr_mem_buf_allocators_.size(), 0);
+  auto allocator = mem_pool->mem_pool_meta_->stream_id_allocators_.begin()->second;
   EXPECT_EQ(allocator->mem_blocks_.size(), 1);
   EXPECT_EQ(allocator->free_mem_bufs_.size(), 1);
   EXPECT_EQ(allocator->eager_free_mem_bufs_.size(), 1);
@@ -309,7 +315,7 @@ TEST_F(TestAbstractDynamicMemPool, test_alloc_continuous_tensor_mem_with_aligned
 /// Feature: test alloc unaligned continuous tensor mem for abstract dynamic mem pool.
 /// Description: test alloc continuous tensor mem with unaligned size.
 /// Expectation: all interface work normally and can not throw exception.
-TEST_F(TestAbstractDynamicMemPool, test_alloc_continuous_tensor_mem_with_unalignd_size) {
+TEST_F(TestAbstractDynamicMemPool, test_alloc_continuous_tensor_mem_with_unaligned_size) {
   auto mem_pool = std::make_shared<LinearDynamicMemPool>();
   std::vector<size_t> sizes{1, 2, 3, 4};
   const auto &addresses = mem_pool->AllocContinuousTensorMem(sizes, kDefaultStreamIndex);
@@ -318,9 +324,9 @@ TEST_F(TestAbstractDynamicMemPool, test_alloc_continuous_tensor_mem_with_unalign
   EXPECT_EQ(reinterpret_cast<size_t>(addresses[1]) + 2, reinterpret_cast<size_t>(addresses[2]));
   EXPECT_EQ(reinterpret_cast<size_t>(addresses[2]) + 3, reinterpret_cast<size_t>(addresses[3]));
   // assert mem buf counts is 4.
-  EXPECT_EQ(mem_pool->stream_id_allocators_.size(), 1);
-  EXPECT_EQ(mem_pool->addr_mem_buf_allocators_.size(), sizes.size());
-  auto allocator = mem_pool->stream_id_allocators_.begin()->second;
+  EXPECT_EQ(mem_pool->mem_pool_meta_->stream_id_allocators_.size(), 1);
+  EXPECT_EQ(mem_pool->mem_pool_meta_->addr_mem_buf_allocators_.size(), sizes.size());
+  auto allocator = mem_pool->mem_pool_meta_->stream_id_allocators_.begin()->second;
   EXPECT_EQ(allocator->mem_blocks_.size(), 1);
   EXPECT_EQ(allocator->free_mem_bufs_.size(), 0);
   EXPECT_EQ(allocator->eager_free_mem_bufs_.size(), 1);
@@ -348,8 +354,8 @@ TEST_F(TestAbstractDynamicMemPool, test_free_part_tensor_mems_keep_first_part) {
   std::vector<size_t> first_keep_addr_sizes;
   (void)first_keep_addr_sizes.emplace_back(kDynamicMemAlignSize);
   mem_pool->FreePartTensorMems(first_free_addrs, first_keep_addrs, first_keep_addr_sizes);
-  EXPECT_EQ(mem_pool->stream_id_allocators_.size(), 1);
-  auto allocator = mem_pool->stream_id_allocators_.begin()->second;
+  EXPECT_EQ(mem_pool->mem_pool_meta_->stream_id_allocators_.size(), 1);
+  auto allocator = mem_pool->mem_pool_meta_->stream_id_allocators_.begin()->second;
   EXPECT_EQ(allocator->mem_blocks_.size(), 1);
   EXPECT_EQ(allocator->free_mem_bufs_.size(), 1);
   EXPECT_EQ(allocator->eager_free_mem_bufs_.size(), 1);
@@ -368,12 +374,12 @@ TEST_F(TestAbstractDynamicMemPool, test_free_part_tensor_mems_keep_middle_part) 
   std::vector<size_t> middle_keep_addr_sizes;
   (void)middle_keep_addr_sizes.emplace_back(kDynamicMemAlignSize);
   mem_pool->FreePartTensorMems(middle_free_addrs, middle_keep_addrs, middle_keep_addr_sizes);
-  EXPECT_EQ(mem_pool->stream_id_allocators_.size(), 1);
-  auto allocator = mem_pool->stream_id_allocators_.begin()->second;
+  EXPECT_EQ(mem_pool->mem_pool_meta_->stream_id_allocators_.size(), 1);
+  auto allocator = mem_pool->mem_pool_meta_->stream_id_allocators_.begin()->second;
   EXPECT_EQ(allocator->mem_blocks_.size(), 1);
   EXPECT_EQ(allocator->free_mem_bufs_.size(), 2);
   EXPECT_EQ(allocator->eager_free_mem_bufs_.size(), 1);
-  EXPECT_EQ(mem_pool->addr_mem_buf_allocators_.size(), 1);
+  EXPECT_EQ(mem_pool->mem_pool_meta_->addr_mem_buf_allocators_.size(), 1);
 }
 
 /// Feature: test free part tensor mem keep last part for abstract dynamic mem pool.
@@ -389,12 +395,12 @@ TEST_F(TestAbstractDynamicMemPool, test_free_part_tensor_mems_keep_last_part) {
   std::vector<size_t> last_keep_addr_sizes;
   (void)last_keep_addr_sizes.emplace_back(kDynamicMemAlignSize);
   mem_pool->FreePartTensorMems(last_free_addrs, last_keep_addrs, last_keep_addr_sizes);
-  EXPECT_EQ(mem_pool->stream_id_allocators_.size(), 1);
-  auto allocator = mem_pool->stream_id_allocators_.begin()->second;
+  EXPECT_EQ(mem_pool->mem_pool_meta_->stream_id_allocators_.size(), 1);
+  auto allocator = mem_pool->mem_pool_meta_->stream_id_allocators_.begin()->second;
   EXPECT_EQ(allocator->mem_blocks_.size(), 1);
   EXPECT_EQ(allocator->free_mem_bufs_.size(), 1);
   EXPECT_EQ(allocator->eager_free_mem_bufs_.size(), 1);
-  EXPECT_EQ(mem_pool->addr_mem_buf_allocators_.size(), 1);
+  EXPECT_EQ(mem_pool->mem_pool_meta_->addr_mem_buf_allocators_.size(), 1);
 }
 
 /// Feature: test free part tensor mem keep multi part for abstract dynamic mem pool.
@@ -414,12 +420,12 @@ TEST_F(TestAbstractDynamicMemPool, test_free_part_tensor_mems_keep_multi_part) {
   (void)keep_addr_sizes.emplace_back(kDynamicMemAlignSize);
   (void)keep_addr_sizes.emplace_back(kDynamicMemAlignSize);
   mem_pool->FreePartTensorMems(free_addrs, keep_addrs, keep_addr_sizes);
-  EXPECT_EQ(mem_pool->stream_id_allocators_.size(), 1);
-  auto allocator = mem_pool->stream_id_allocators_.begin()->second;
+  EXPECT_EQ(mem_pool->mem_pool_meta_->stream_id_allocators_.size(), 1);
+  auto allocator = mem_pool->mem_pool_meta_->stream_id_allocators_.begin()->second;
   EXPECT_EQ(allocator->mem_blocks_.size(), 1);
   EXPECT_EQ(allocator->free_mem_bufs_.size(), 1);
   EXPECT_EQ(allocator->eager_free_mem_bufs_.size(), 1);
-  EXPECT_EQ(mem_pool->addr_mem_buf_allocators_.size(), 3);
+  EXPECT_EQ(mem_pool->mem_pool_meta_->addr_mem_buf_allocators_.size(), 3);
 }
 
 /// Feature: test memory stats for abstract dynamic mem pool.

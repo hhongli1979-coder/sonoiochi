@@ -30,6 +30,7 @@ namespace device {
 // Enhanced dynamic mem pool, support dry run, profiler, logging and memory tracker.
 class BACKEND_EXPORT EnhancedDynamicMemPool : public AbstractDynamicMemPool {
  public:
+  explicit EnhancedDynamicMemPool(const MemPoolMetaPtr &mem_pool_meta) : AbstractDynamicMemPool(mem_pool_meta) {}
   ~EnhancedDynamicMemPool() override = default;
 
   void ReleaseDeviceRes() override;
