@@ -30,6 +30,7 @@ from mindspore import Tensor
 from mindspore.common import dtype as mstype
 # 4 common import
 from mindspore.common import COOTensor
+
 # 5 common import
 
 # 6 common import
@@ -376,6 +377,10 @@ from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
 from mindspore.ops.function.array_func import new_zeros
 
+# 846
+from mindspore.ops.function.math_func import count_nonzero
+from mindspore.ops.auto_generate import count_nonzero as count_nonzero_ext
+
 ########################################functions########################################
 
 
@@ -392,8 +397,6 @@ def tensor_masked_fill(input_x, mask, value):
 # 3 abs
 def tensor_abs(input):
     return abs(input)
-
-
 # 4 __abs__
 
 # 5 add
@@ -416,7 +419,6 @@ def tensor_all(x, axis=None, keep_dims=False):
 
 def deprecated_tensor_all(x, dim=None, keepdim=False):
     return all(x, dim, keepdim)
-
 
 # 7 allclose
 
@@ -1096,7 +1098,6 @@ def tensor_isneginf(input):
 def tensor_bitwise_not(input):
     return bitwise_not_op(input)
 
-
 def tensor_clone(input):
     return clone(input)
 
@@ -1107,3 +1108,15 @@ def tensor_new_ones(input, size, dtype=None):
 
 def tensor_new_zeros(input, size, dtype=None):
     return new_zeros(input, size, dtype=dtype)
+
+
+# 846
+def deprecated_tensor_count_nonzero(input,
+                                    axis=(),
+                                    keep_dims=False,
+                                    dtype=mstype.int32):
+    return count_nonzero(input, axis=axis, keep_dims=keep_dims, dtype=dtype)
+
+
+def tensor_count_nonzero(input, dim=None):
+    return count_nonzero_ext(input, dim=dim)
