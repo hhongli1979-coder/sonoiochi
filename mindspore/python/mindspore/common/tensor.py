@@ -1226,10 +1226,17 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Registers a backward hook for tensor.
 
         Note:
-            - The 'hook_fn' must be defined as the following code. `grad` is the gradient passed to the tensor,
+            - The `hook_fn` must be defined as the following code. `grad` is the gradient passed to the tensor,
               which may be modified by returning a new output gradient.
-            - The 'hook_fn' should have the following signature:
+            - The `hook_fn` should have the following signature:
               hook_fn(grad) -> New output gradient, but can not return None or not set return value.
+            - The following constraints must be met under graph mode:
+
+              - The `hook_fn` must satisfy the syntax constraints of the graph mode.
+              - Registering `hook_fn` for `Parameter` is not supported in the graph (i.e., function `Cell.construct` or
+                function decorated by `@jit`).
+              - It is not supported to delete `hook_fn` inside graph.
+              - The return value is not supported when `hook_fn` is registered for `Tensor` in the graph.
 
         Args:
             hook_fn (function): Python function. Tensor backward hook function.
