@@ -21,8 +21,10 @@
 #include "pybind11/pybind11.h"
 
 namespace py = pybind11;
+using EvalFunctionPtr = py::object (*)(const py::list &args);
+
 namespace mindspore::pyfunc {
-// TODO this api can change to extern "c"
 MS_API py::object CallEvalFunc(const py::object &key, const py::list &args);
+MS_API EvalFunctionPtr GetEvalFunc(const py::object &key);
 }  // namespace mindspore::pyfunc
 #endif  // MINDSPORE_CCSRC_INCLUDE_MINDTORCH_FETCH_PYBOOST_FUNC_HANDLER_H_

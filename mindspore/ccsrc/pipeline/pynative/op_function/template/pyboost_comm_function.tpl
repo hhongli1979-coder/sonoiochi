@@ -103,4 +103,11 @@ class ${class_name}PrimAdapter: public PrimitiveFunctionAdapter {
    }
 };
 
+py::object ME_EXPORT ${func_name}_PYFUNC(const py::list &args) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
+                                     "${class_name}", false, true);
+  return ${func_name}_Base(prim::kPrim${class_name}, args);
+}
+
+REGISTER_EVAL_FUNCTION(${class_name}, ${func_name}_PYFUNC);
 MS_KERNEL_FACTORY_REG(PrimitiveFunctionAdapter, ${class_name}, ${class_name}PrimAdapter);

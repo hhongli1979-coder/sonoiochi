@@ -17,6 +17,7 @@
 #include "include/pyfunc/pyboost_func_handler.h"
 
 #include "include/common/factory/ms_factory.h"
+#include "mindspore/ccsrc/pipeline/pynative/op_function/func_factory.h"
 #include "pybind_api/ir/primitive_py.h"
 
 namespace mindspore::pyfunc {
@@ -45,4 +46,12 @@ inline py::object CallPrimFuncEvalFunc(const py::object &key, const py::list &ar
 }
 
 py::object CallEvalFunc(const py::object &key, const py::list &args) { return CallPrimFuncEvalFunc(key, args); }
+
+EvalFunctionPtr EvalFunctionPtr(const py::object &key) {
+  if (!py::isinstance<py::str>(key)) {
+    MS_LOG(EXCEPTION) << "Get eval func need key is str.";
+  }
+  auto func_name = py::cast<std::string>(key);
+  return pynative::EvalFunctionFactory::GetEvalFunction(func_name);
+}
 }  // namespace mindspore::pyfunc
