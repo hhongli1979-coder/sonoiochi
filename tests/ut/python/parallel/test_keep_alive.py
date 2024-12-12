@@ -11,6 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import os
 import numpy as np
 
 import mindspore as ms
@@ -50,7 +51,7 @@ def test_keep_alive():
     Expectation: compile success
     """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
-    context.set_context(save_graphs=True)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
     strategy1 = ((8, 1, 1), (8, 1, 1))
     strategy2 = ((1, 1, 8),)
     strategy3 = ((1, 1, 8), (8,))

@@ -79,7 +79,8 @@ def test_bias_add_comm_swap():
 
     context.set_auto_parallel_context(
         device_num=8, global_rank=0)
-    context.set_context(save_graphs=True, save_graphs_path="./")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./")
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     if os.path.exists("./speed_up.json"):
         os.remove("./speed_up.json")
@@ -123,4 +124,4 @@ def test_bias_add_comm_swap():
     context.set_context(ascend_config={"parallel_speed_up_json_path": "speed_up.json"})
     if os.path.exists("./speed_up.json"):
         os.remove("./speed_up.json")
-    context.set_context(save_graphs=False)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"

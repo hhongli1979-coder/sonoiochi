@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
+import os
 import pytest
 import numpy as np
 import mindspore as ms
@@ -27,7 +28,7 @@ def setup_module():
 
 
 def teardown_module():
-    context.set_context(save_graphs=False)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
 
 
 class NetInner(nn.Cell):

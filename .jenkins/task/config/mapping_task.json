@@ -7,6 +7,8 @@
       "docker",
       "docs",
       "scripts",
+      "mindspore/lite/examples",
+      "mindspore/lite/python/api",
       "README.md",
       "Readme.md",
       "readme.md",

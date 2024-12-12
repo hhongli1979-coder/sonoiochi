@@ -1,10 +1,12 @@
+import os
 import numpy as np
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
 
-context.set_context(enable_graph_kernel=False, save_graphs=False, mode=context.PYNATIVE_MODE, device_target="Ascend")
+context.set_context(enable_graph_kernel=False, mode=context.PYNATIVE_MODE, device_target="Ascend")
+os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
 
 
 class Net(nn.Cell):
