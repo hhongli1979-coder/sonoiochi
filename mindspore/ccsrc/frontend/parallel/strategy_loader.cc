@@ -35,10 +35,15 @@
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/strategy_utils.h"
+#include "frontend/parallel/graph_util/pipeline_split_utils.h"
 
 namespace mindspore {
 namespace parallel {
 Status StrategyLoader::LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_nodes) {
+  std::string strategy_search_mode = ParallelContext::GetInstance()->strategy_search_mode();
+  if (strategy_search_mode != kShardingPropagation) {
+    MS_LOG(EXCEPTION) << "Current mode: " << strategy_search_mode << " doesn't support load strategy.";
+  }
   if (!StrategyCheckpoint::GetInstance().LoadAutoOpStrategyOn()) {
     return FAILED;
   }
@@ -88,7 +93,11 @@ Status StrategyLoader::LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_n
 }
 
 void StrategyLoader::SaveStrategyToFile(const std::vector<AnfNodePtr> &all_nodes) {
-  if (!StrategyCheckpoint::GetInstance().SaveAutoOpStrategyOn()) {
+  std::string strategy_search_mode = ParallelContext::GetInstance()->strategy_search_mode();
+  if (strategy_search_mode != kShardingPropagation) {
+    MS_LOG(EXCEPTION) << "Current mode: " << strategy_search_mode << " doesn't support save strategy.";
+  }
+  if (!StrategyCheckpoint::GetInstance().SaveAutoOpStrategyOn() || GetRank() % 8 != 0) {
     return;
   }
   StrategyMap stra_map;
