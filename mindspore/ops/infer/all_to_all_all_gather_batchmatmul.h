@@ -33,7 +33,9 @@ class OPS_API AlltoAllAllGatherBatchMatMul : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(AlltoAllAllGatherBatchMatMul);
   /// \brief Constructor.
-  AlltoAllAllGatherBatchMatMul() : BaseOperator(kNameAlltoAllAllGatherBatchMatMul) { InitIOName({"x", "weight", "bias"}, {"y1", "y2", "y3"}); }
+  AlltoAllAllGatherBatchMatMul() : BaseOperator(kNameAlltoAllAllGatherBatchMatMul) {
+    InitIOName({"x", "weight", "bias"}, {"y1", "y2", "y3"});
+  }
 };
 AbstractBasePtr AlltoAllAllGatherBatchMatMulInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                   const std::vector<AbstractBasePtr> &input_args);

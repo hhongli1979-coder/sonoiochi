@@ -15,17 +15,18 @@
  */
 #include <cstdint>
 #include <string>
-#include "include/common/utils/utils.h"
+#include "mindspore/ops/ops_utils/op_constants.h"
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
 #include "kernel/ascend/opapi/aclnn/batchmatmul_reduce_scatter_all_to_all_aclnn_kernel.h"
+#include "mindspore/ccsrc/transform/acl_ir/op_api_util.h"
 namespace mindspore {
 namespace kernel {
 void BatchMatMulReduceScatterAlltoAllAscend::InitializeCommunicationAttributes() {
   group_ep_ = GetRequiredAttr<std::string>(kAttrGroupEp);
   group_tp_ = GetRequiredAttr<std::string>(kAttrGroupTp);
-  hccl_inner_comm_ep_name_ = GetCommName(group_ep_);
-  hccl_inner_comm_tp_name_ = GetCommName(group_tp_);
+  hccl_inner_comm_ep_name_ = mindspore::transform::OpApiUtil::GetCommName(group_ep_);
+  hccl_inner_comm_tp_name_ = mindspore::transform::OpApiUtil::GetCommName(group_tp_);
   ep_world_size_ = GetRequiredAttr<int64_t>(kAttrEpWorldSize);
   tp_world_size_ = GetRequiredAttr<int64_t>(kAttrTpWorldSize);
   y_shard_type_ = GetRequiredAttr<int64_t>(kAttrYShardType);
@@ -44,15 +45,11 @@ void BatchMatMulReduceScatterAlltoAllAscend::GetWorkSpaceInfo(const std::vector<
 
   if (inputs.size() == kIndex2) {
     GetWorkspaceForResize(input_x_, input_weight_, nullptr, hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-                          ep_world_size_, tp_world_size_, y_shard_type_,
-                          outputs[kIndex0]);
-  }
-  else if (inputs.size() == kIndex3) {
+                          ep_world_size_, tp_world_size_, y_shard_type_, outputs[kIndex0]);
+  } else if (inputs.size() == kIndex3) {
     GetWorkspaceForResize(input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-                          ep_world_size_, tp_world_size_, y_shard_type_,
-                          outputs[kIndex0]);
-  }
-  else {
+                          ep_world_size_, tp_world_size_, y_shard_type_, outputs[kIndex0]);
+  } else {
     MS_LOG(ERROR) << "BatchMatMulReduceScatterAlltoAll: The size of inputs must be 2 or 3, but got " << inputs.size();
   }
 }
@@ -68,12 +65,10 @@ bool BatchMatMulReduceScatterAlltoAllAscend::Launch(const std::vector<KernelTens
   if (inputs.size() == kIndex2) {
     RunOp(stream_ptr, workspace, input_x_, input_weight_, nullptr, hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
           ep_world_size_, tp_world_size_, y_shard_type_, outputs[kIndex0]);
-  }
-  else if (inputs.size() == kIndex3) {
-    RunOp(stream_ptr, workspace, input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-          ep_world_size_, tp_world_size_, y_shard_type_, outputs[kIndex0]);
-  }
-  else {
+  } else if (inputs.size() == kIndex3) {
+    RunOp(stream_ptr, workspace, input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_,
+          hccl_inner_comm_tp_name_, ep_world_size_, tp_world_size_, y_shard_type_, outputs[kIndex0]);
+  } else {
     MS_LOG(ERROR) << "BatchMatMulReduceScatter: The size of inputs must be 2 or 3, but got " << inputs.size();
     return false;
   }

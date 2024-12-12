@@ -15,17 +15,18 @@
  */
 #include <cstdint>
 #include <string>
-#include "include/common/utils/utils.h"
+#include "mindspore/ops/ops_utils/op_constants.h"
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
 #include "kernel/ascend/opapi/aclnn/all_to_all_all_gather_batchmatmul_aclnn_kernel.h"
+#include "mindspore/ccsrc/transform/acl_ir/op_api_util.h"
 namespace mindspore {
 namespace kernel {
 void AlltoAllAllGatherBatchMatMulAscend::InitializeCommunicationAttributes() {
   group_ep_ = GetRequiredAttr<std::string>(kAttrGroupEp);
   group_tp_ = GetRequiredAttr<std::string>(kAttrGroupTp);
-  hccl_inner_comm_ep_name_ = GetCommName(group_ep_);
-  hccl_inner_comm_tp_name_ = GetCommName(group_tp_);
+  hccl_inner_comm_ep_name_ = mindspore::transform::OpApiUtil::GetCommName(group_ep_);
+  hccl_inner_comm_tp_name_ = mindspore::transform::OpApiUtil::GetCommName(group_tp_);
   ep_world_size_ = GetRequiredAttr<int64_t>(kAttrEpWorldSize);
   tp_world_size_ = GetRequiredAttr<int64_t>(kAttrTpWorldSize);
   x_shard_type_ = GetRequiredAttr<int64_t>(kAttrXShardType);
@@ -51,60 +52,49 @@ void AlltoAllAllGatherBatchMatMulAscend::GetWorkSpaceInfo(const std::vector<Kern
       output_y2_ = outputs[kIndex1];
       output_y3_ = outputs[kIndex2];
       GetWorkspaceForResize(input_x_, input_weight_, nullptr, hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-                            ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
-                            output_y1_, output_y2_, output_y3_);
-    }
-    else if (outputs.size() == kIndex1) {
+                            ep_world_size_, tp_world_size_, x_shard_type_, act_type_, output_y1_, output_y2_,
+                            output_y3_);
+    } else if (outputs.size() == kIndex1) {
       GetWorkspaceForResize(input_x_, input_weight_, nullptr, hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-                            ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
-                            output_y1_, nullptr, nullptr);
-    }
-    else if (output_y2_flag_) {
+                            ep_world_size_, tp_world_size_, x_shard_type_, act_type_, output_y1_, nullptr, nullptr);
+    } else if (output_y2_flag_) {
       output_y2_ = outputs[kIndex1];
       GetWorkspaceForResize(input_x_, input_weight_, nullptr, hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-                            ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
-                            output_y1_, output_y2_, nullptr);
-    }
-    else if (output_y3_flag_) {
+                            ep_world_size_, tp_world_size_, x_shard_type_, act_type_, output_y1_, output_y2_, nullptr);
+    } else if (output_y3_flag_) {
       output_y3_ = outputs[kIndex1];
       GetWorkspaceForResize(input_x_, input_weight_, nullptr, hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-                            ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
-                            output_y1_, nullptr, output_y3_);
+                            ep_world_size_, tp_world_size_, x_shard_type_, act_type_, output_y1_, nullptr, output_y3_);
+    } else {
+      MS_LOG(ERROR) << "AlltoAllAllGatherBatchMatMul: The size of outputs must be 1, 2 or 3, but got "
+                    << outputs.size();
     }
-    else {
-      MS_LOG(ERROR) << "AlltoAllAllGatherBatchMatMul: The size of outputs must be 1, 2 or 3, but got " << outputs.size();
-    }
-  }
-  else if (inputs.size() == kIndex3) {
+  } else if (inputs.size() == kIndex3) {
     if (outputs.size() == kIndex3) {
       output_y2_ = outputs[kIndex1];
       output_y3_ = outputs[kIndex2];
-      GetWorkspaceForResize(input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-                            ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
+      GetWorkspaceForResize(input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_,
+                            hccl_inner_comm_tp_name_, ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
                             output_y1_, output_y2_, output_y3_);
-    }
-    else if (outputs.size() == kIndex1) {
-      GetWorkspaceForResize(input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-                            ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
+    } else if (outputs.size() == kIndex1) {
+      GetWorkspaceForResize(input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_,
+                            hccl_inner_comm_tp_name_, ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
                             output_y1_, nullptr, nullptr);
-    }
-    else if (output_y2_flag_) {
+    } else if (output_y2_flag_) {
       output_y2_ = outputs[kIndex1];
-      GetWorkspaceForResize(input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-                            ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
+      GetWorkspaceForResize(input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_,
+                            hccl_inner_comm_tp_name_, ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
                             output_y1_, output_y2_, nullptr);
-    }
-    else if (output_y3_flag_) {
+    } else if (output_y3_flag_) {
       output_y3_ = outputs[kIndex1];
-      GetWorkspaceForResize(input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-                            ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
+      GetWorkspaceForResize(input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_,
+                            hccl_inner_comm_tp_name_, ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
                             output_y1_, nullptr, output_y3_);
+    } else {
+      MS_LOG(ERROR) << "AlltoAllAllGatherBatchMatMul: The size of outputs must be 1, 2 or 3, but got "
+                    << outputs.size();
     }
-    else {
-      MS_LOG(ERROR) << "AlltoAllAllGatherBatchMatMul: The size of outputs must be 1, 2 or 3, but got " << outputs.size();
-    }
-  }
-  else {
+  } else {
     MS_LOG(ERROR) << "AlltoAllAllGatherBatchMatMul: The size of inputs must be 2 or 3, but got " << inputs.size();
   }
 }
@@ -123,66 +113,53 @@ bool AlltoAllAllGatherBatchMatMulAscend::Launch(const std::vector<KernelTensor *
       output_y2_ = outputs[kIndex1];
       output_y3_ = outputs[kIndex2];
       RunOp(stream_ptr, workspace, input_x_, input_weight_, nullptr, hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-            ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
-            output_y1_, output_y2_, output_y3_);
-    }
-    else if (outputs.size() == kIndex1) {
+            ep_world_size_, tp_world_size_, x_shard_type_, act_type_, output_y1_, output_y2_, output_y3_);
+    } else if (outputs.size() == kIndex1) {
       RunOp(stream_ptr, workspace, input_x_, input_weight_, nullptr, hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-            ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
-            output_y1_, nullptr, nullptr);
-    }
-    else if (output_y2_flag_) {
+            ep_world_size_, tp_world_size_, x_shard_type_, act_type_, output_y1_, nullptr, nullptr);
+    } else if (output_y2_flag_) {
       output_y2_ = outputs[kIndex1];
       RunOp(stream_ptr, workspace, input_x_, input_weight_, nullptr, hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-            ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
-            output_y1_, output_y2_, nullptr);
-    }
-    else if (output_y3_flag_) {
+            ep_world_size_, tp_world_size_, x_shard_type_, act_type_, output_y1_, output_y2_, nullptr);
+    } else if (output_y3_flag_) {
       output_y3_ = outputs[kIndex1];
       RunOp(stream_ptr, workspace, input_x_, input_weight_, nullptr, hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-            ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
-            output_y1_, nullptr, output_y3_);
-    }
-    else {
-      MS_LOG(ERROR) << "AlltoAllAllGatherBatchMatMul: The size of outputs must be 1, 2 or 3, but got " << outputs.size();
+            ep_world_size_, tp_world_size_, x_shard_type_, act_type_, output_y1_, nullptr, output_y3_);
+    } else {
+      MS_LOG(ERROR) << "AlltoAllAllGatherBatchMatMul: The size of outputs must be 1, 2 or 3, but got "
+                    << outputs.size();
       return false;
     }
-  }
-  else if (inputs.size() == kIndex3) {
+  } else if (inputs.size() == kIndex3) {
     if (outputs.size() == kIndex3) {
       output_y2_ = outputs[kIndex1];
       output_y3_ = outputs[kIndex2];
-      RunOp(stream_ptr, workspace, input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-            ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
-            output_y1_, output_y2_, output_y3_);
-    }
-    else if (outputs.size() == kIndex1) {
-      RunOp(stream_ptr, workspace, input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-            ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
-            output_y1_, nullptr, nullptr);
-    }
-    else if (output_y2_flag_) {
+      RunOp(stream_ptr, workspace, input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_,
+            hccl_inner_comm_tp_name_, ep_world_size_, tp_world_size_, x_shard_type_, act_type_, output_y1_, output_y2_,
+            output_y3_);
+    } else if (outputs.size() == kIndex1) {
+      RunOp(stream_ptr, workspace, input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_,
+            hccl_inner_comm_tp_name_, ep_world_size_, tp_world_size_, x_shard_type_, act_type_, output_y1_, nullptr,
+            nullptr);
+    } else if (output_y2_flag_) {
       output_y2_ = outputs[kIndex1];
-      RunOp(stream_ptr, workspace, input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-            ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
-            output_y1_, output_y2_, nullptr);
-    }
-    else if (output_y3_flag_) {
+      RunOp(stream_ptr, workspace, input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_,
+            hccl_inner_comm_tp_name_, ep_world_size_, tp_world_size_, x_shard_type_, act_type_, output_y1_, output_y2_,
+            nullptr);
+    } else if (output_y3_flag_) {
       output_y3_ = outputs[kIndex1];
-      RunOp(stream_ptr, workspace, input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
-            ep_world_size_, tp_world_size_, x_shard_type_, act_type_,
-            output_y1_, nullptr, output_y3_);
-    }
-    else {
-      MS_LOG(ERROR) << "AlltoAllAllGatherBatchMatMul: The size of outputs must be 1, 2 or 3, but got " << outputs.size();
+      RunOp(stream_ptr, workspace, input_x_, input_weight_, inputs[kIndex2], hccl_inner_comm_ep_name_,
+            hccl_inner_comm_tp_name_, ep_world_size_, tp_world_size_, x_shard_type_, act_type_, output_y1_, nullptr,
+            output_y3_);
+    } else {
+      MS_LOG(ERROR) << "AlltoAllAllGatherBatchMatMul: The size of outputs must be 1, 2 or 3, but got "
+                    << outputs.size();
       return false;
     }
-  }
-  else {
+  } else {
     MS_LOG(ERROR) << "AlltoAllAllGatherBatchMatMul: The size of inputs must be 2 or 3, but got " << inputs.size();
     return false;
   }
-  
   return true;
 }
 

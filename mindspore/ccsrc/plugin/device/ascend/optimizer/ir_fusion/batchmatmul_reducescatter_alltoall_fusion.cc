@@ -16,6 +16,9 @@
 #include <set>
 #include <memory>
 #include <algorithm>
+#include <utility>
+#include <functional>
+#include <vector>
 #include "base/base.h"
 #include "plugin/device/ascend/optimizer/common/gllo_utils.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/batchmatmul_reducescatter_alltoall_fusion.h"

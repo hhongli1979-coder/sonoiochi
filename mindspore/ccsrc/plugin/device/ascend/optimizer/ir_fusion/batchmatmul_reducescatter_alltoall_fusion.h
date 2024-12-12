@@ -17,6 +17,8 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_BATCH_MATMUL_REDUCESCATTER_ALLTOALL_FUSION_H_
 
 #include <memory>
+#include <string>
+#include <vector>
 #include "include/backend/optimizer/node_pass.h"
 #include "mindspore/ops/op_def/other_ops.h"
 
