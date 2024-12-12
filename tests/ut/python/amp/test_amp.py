@@ -146,7 +146,7 @@ def test_modify_amp_list():
                                      ("CumsumExt", []), ("ProdExt", []), ("SumExt", [])]
     assert amp_c.SetDtypeList == [("Norm", []), ("Test", [0])]
     assert amp_c.AutoPromoteList == [("Addcdiv", []), ("Cross", []), ("_PyboostCrossPrim", []), ("GridSampler2D", []),
-                                     ("GridSampler3D", []), ("BiasAdd", []), ("AddN", [])]
+                                     ("GridSampler3D", []), ("BiasAdd", []), ("AddN", []), ("Concat", [])]
 
 
 class MatmulNet(nn.Cell):
