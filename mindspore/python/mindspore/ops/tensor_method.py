@@ -1369,6 +1369,8 @@ def tensor_median_dim(input, dim=-1, keepdim=False):
 # 156
 
 # 157
+def deprecated_tensor_logaddexp(input, other):
+    return F.logaddexp(input, other)
 
 # 158
 
