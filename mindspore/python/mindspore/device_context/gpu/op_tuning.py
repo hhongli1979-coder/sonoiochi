@@ -24,14 +24,17 @@ except ImportError:
 def conv_fprop_algo(mode):
     """
     Specifies convolution forward algorithm.
-    For detailed information, please refer to `NVIDA cuDNN about cudnnConvolutionForward<https://docs.nvidia.com/deeplearning/cudnn/latest/api/cudnn-cnn-library.html>`_.
+    For detailed information, please refer to `NVIDA cuDNN about cudnnConvolutionForward <https://docs.nvidia.com/deeplearning/cudnn/latest/api/cudnn-cnn-library.html>`_.
 
     Args:
         mode (str): convolution forward algorithm. The default value is 'normal'.
           The value range is as follows:
 
-          - normal: Use the heuristic search algorithm.
-          - performance: Use the trial search algorithm.
+          - normal: Use the cuDNN's heuristic search algorithm, the appropriate convolution algorithm will be quickly
+            selected based on the convolution shape and type. This parameter does not guarantee optimal performance.
+          - performance: Use the cuDNN's trial search algorithm, all convolution algorithms will be trial run based on
+            the convolution shape and type, and the optimal algorithm will be selected. This parameter ensures optimal
+            performance.
           - implicit_gemm: This algorithm expresses the convolution as a matrix product without actually explicitly
             forming the matrix that holds the input tensor data.
           - implicit_precomp_gemm: This algorithm expresses convolution as a matrix product without actually explicitly
@@ -40,8 +43,8 @@ def conv_fprop_algo(mode):
             data.
           - gemm: This algorithm expresses the convolution as an explicit matrix product. A significant memory
             workspace is needed to store the matrix that holds the input tensor data.
-          - direct: This algorithm expresses the convolution as a direct convolution (for example, without implicitly
-            or explicitly doing a matrix multiplication).
+          - direct: This algorithm expresses the convolution as a direct convolution, without implicitly or explicitly
+            doing a matrix multiplication.
           - fft: This algorithm uses the Fast-Fourier Transform approach to compute the convolution. A significant
             memory workspace is needed to store intermediate results.
           - fft_tiling: This algorithm uses the Fast-Fourier Transform approach but splits the inputs into tiles. A
@@ -51,6 +54,10 @@ def conv_fprop_algo(mode):
             sized workspace is needed to store intermediate results.
           - winograd_nonfused: This algorithm uses the Winograd Transform approach to compute the convolution. A
             significant workspace may be needed to store intermediate results.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.device_count.gpu.op_tuning.conv_fprop_algo("performance")
     """
     _check_device_vaild()
     conv_fprop_algo_mode = ["normal", "performance", "implicit_gemm", "precomp_gemm", "gemm", "direct",
@@ -66,28 +73,35 @@ def conv_fprop_algo(mode):
 def conv_wgrad_algo(mode):
     """
     Specifies convolution filter grad algorithm.
-    For detailed information, please refer to `NVIDA cuDNN<https://docs.nvidia.com/deeplearning/cudnn/latest/api/cudnn-cnn-library.html>`_.
+    For detailed information, please refer to `NVIDA cuDNN <https://docs.nvidia.com/deeplearning/cudnn/latest/api/cudnn-cnn-library.html>`_.
 
     Args:
         - mode (str): convolution filter grad algorithm. The default value is 'normal'.
           The value range is as follows:
 
-          - normal: Use the heuristic search algorithm.
-          - performance: Use the trial search algorithm.
+          - normal: Use the cuDNN's heuristic search algorithm, the appropriate convolution algorithm will be quickly
+            selected based on the convolution shape and type. This parameter does not guarantee optimal performance.
+          - performance: Use the cuDNN's trial search algorithm, all convolution algorithms will be trial run based on
+            the convolution shape and type, and the optimal algorithm will be selected. This parameter ensures optimal
+            performance.
           - algo_0: This algorithm expresses the convolution as a sum of matrix products without actually explicitly
             forming the matrix that holds the input tensor data. The sum is done using the atomic add operation, thus
             the results are non-deterministic.
           - algo_1: This algorithm expresses the convolution as a matrix product without actually explicitly forming
             the matrix that holds the input tensor data. The results are deterministic.
-          - fft: This algorithm uses a Fast-Fourier Transform approach to compute the convolution. A significant memory
-            workspace is needed to store intermediate results. The results are deterministic.
           - algo_3: This algorithm is similar to algo_0 but uses some small workspace to precompute some indices. The
             results are also non-deterministic.
-          - winograd_nonfused: This algorithm uses the Winograd Transform approach to compute the convolution. A
-            significant workspace may be needed to store intermediate results. The results are deterministic.
+          - fft: This algorithm uses a Fast-Fourier Transform approach to compute the convolution. A significant memory
+            workspace is needed to store intermediate results. The results are deterministic.
           - fft_tiling: This algorithm uses the Fast-Fourier Transform approach but splits the inputs into tiles. A
             significant memory workspace is needed to store intermediate results but less than fft for large size
             images. The results are deterministic.
+          - winograd_nonfused: This algorithm uses the Winograd Transform approach to compute the convolution. A
+            significant workspace may be needed to store intermediate results. The results are deterministic.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.device_count.gpu.op_tuning.conv_wgrad_algo("performance")
     """
     _check_device_vaild()
     conv_wgrad_algo_mode = ["normal", "performance", "algo_0", "algo_1", "fft", "algo_3",
@@ -105,14 +119,17 @@ def conv_wgrad_algo(mode):
 def conv_dgrad_algo(mode):
     """
     Specifies convolution data grad algorithm.
-    For detailed information, please refer to `NVIDA cuDNN<https://docs.nvidia.com/deeplearning/cudnn/latest/api/cudnn-cnn-library.html>`_.
+    For detailed information, please refer to `NVIDA cuDNN <https://docs.nvidia.com/deeplearning/cudnn/latest/api/cudnn-cnn-library.html>`_.
 
     Args:
         - mode (str): convolution data grad algorithm. The default value is 'normal'.
           The value range is as follows:
 
-          - normal: Use the heuristic search algorithm.
-          - performance: Use the trial search algorithm.
+          - normal: Use the cuDNN's heuristic search algorithm, the appropriate convolution algorithm will be quickly
+            selected based on the convolution shape and type. This parameter does not guarantee optimal performance.
+          - performance: Use the cuDNN's trial search algorithm, all convolution algorithms will be trial run based on
+            the convolution shape and type, and the optimal algorithm will be selected. This parameter ensures optimal
+            performance.
           - algo_0: This algorithm expresses the convolution as a sum of matrix products without actually explicitly
             forming the matrix that holds the input tensor data. The sum is done using the atomic add operation, thus
             the results are non-deterministic.
@@ -127,6 +144,10 @@ def conv_dgrad_algo(mode):
             sized workspace is needed to store intermediate results. The results are deterministic.
           - winograd_nonfused: This algorithm uses the Winograd Transform approach to compute the convolution. A
             significant workspace may be needed to store intermediate results. The results are deterministic.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.device_count.gpu.op_tuning.conv_dgrad_algo("performance")
     """
     _check_device_vaild()
     conv_dgrad_algo_mode = ["normal", "performance", "algo_0", "algo_1", "fft", "fft_tiling",
