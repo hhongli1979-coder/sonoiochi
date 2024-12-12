@@ -787,18 +787,6 @@ bool MetaServerNode::ReassignNodeRankFromRanktablefile() {
           }
         }
       }
-
-      if (rank_table_file_data.contains(kRankTableClusterList)) {
-        auto ms_context = MsContext::GetInstance();
-        const bool pynative_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
-        if (pynative_mode) {
-          MS_LOG(WARNING) << "Find the keyword 'cluster_list' in rank table, enable the cross cluster process.";
-          (void)metadata_.insert(std::make_pair("enable_cross_cluster", "true"));
-        } else {
-          MS_LOG(WARNING) << "Find the keyword 'cluster_list' in rank table, but the cross cluster feature only "
-                          << "supports PYNATIVE_MODE and does not support GRAPH_MODE now.";
-        }
-      }
     } catch (const std::exception &e) {
       MS_LOG(WARNING) << "Rank table file is incorrect. Won't reassign rank id based on rank table file. Json error: "
                       << e.what();
