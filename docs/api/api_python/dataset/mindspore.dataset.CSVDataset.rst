@@ -3,8 +3,8 @@
 
 .. py:class:: mindspore.dataset.CSVDataset(dataset_files, field_delim=',', column_defaults=None, column_names=None, num_samples=None, num_parallel_workers=None, shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, cache=None)
 
-    CSV（Comma-Separated Values）文件数据集。
-    
+    `CSV <https://en.wikipedia.org/wiki/Comma-separated_values>`_ 文件数据集。
+
     生成的数据集的列名和列类型取决于输入的CSV文件。
 
     参数：
