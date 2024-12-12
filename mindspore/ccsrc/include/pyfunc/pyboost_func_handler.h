@@ -25,6 +25,6 @@ using EvalFunctionPtr = py::object (*)(const py::list &args);
 
 namespace mindspore::pyfunc {
 MS_API py::object CallEvalFunc(const py::object &key, const py::list &args);
-MS_API EvalFunctionPtr GetEvalFunc(const py::object &key);
+MS_API EvalFunctionPtr GetEvalFuncPtr(const py::object &key);
 }  // namespace mindspore::pyfunc
 #endif  // MINDSPORE_CCSRC_INCLUDE_MINDTORCH_FETCH_PYBOOST_FUNC_HANDLER_H_

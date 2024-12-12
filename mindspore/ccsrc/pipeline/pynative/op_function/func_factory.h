@@ -33,6 +33,7 @@ class EvalFunctionFactory {
    public:
     RegisterHelper(const std::string &name, EvalFunctionPtr func) { EvalFunctionFactory::Register(name, func); }
   };
+
  private:
   EvalFunctionFactory() = default;
   ~EvalFunctionFactory() = default;
@@ -41,9 +42,7 @@ class EvalFunctionFactory {
   std::unordered_map<std::string, EvalFunctionPtr> functionMap;
 };
 
-
-#define REGISTER_EVAL_FUNCTION(name, func) \
-  static EvalFunctionFactory::RegisterHelper g_register_##name##func(name, func);
+#define REGISTER_EVAL_FUNCTION(name, func) static EvalFunctionFactory::RegisterHelper g_register_##func(#name, func);
 
 }  // namespace mindspore::pynative
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_OP_FUNCTION_FUNC_FACTORY_H
