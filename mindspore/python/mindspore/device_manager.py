@@ -48,10 +48,10 @@ def set_device(device_target, device_id=0):
         logger.info("Reset device target to CPU when set_device.")
         device_target = "CPU"
 
-    if_config = True
+    is_config = True
     if device_id is None:
         device_id = 0
-        if_config = False
+        is_config = False
     if device_id < 0:
         raise ValueError("The device id must bigger than or equal to 0.")
 
@@ -59,14 +59,14 @@ def set_device(device_target, device_id=0):
         old_device_target = DeviceManagerConf.get_instance().get_device_target()
         old_device_id = DeviceManagerConf.get_instance().get_device_id()
         if old_device_target != device_target or old_device_id != device_id:
-            raise RuntimeError("The 'mindspore.set_device' can not be set repeatedly.")
+            raise RuntimeError("The 'mindspore.set_device' can not be modified.")
         return
 
     device_context = DeviceContextManager.get_instance().get_device_context(device_target)
     if device_context is not None and device_context.initialized():
         raise RuntimeError("The runtime has been initialized, please set it before the kernel is executed."
                            "Suggest setting it as early as possible.")
-    DeviceManagerConf.get_instance().set_device(device_target, device_id, if_config)
+    DeviceManagerConf.get_instance().set_device(device_target, device_id, is_config)
 
 @args_type_check(deterministic=bool)
 def set_deterministic(deterministic):
@@ -75,7 +75,7 @@ def set_deterministic(deterministic):
 
     When deterministic computing is enabled, the same output is generated if an operator is executed
     for multiple times with the same hardware and input.This often slows down operator execution.
-    
+
     The framework not enabled deterministic computation by default.
 
     Args:

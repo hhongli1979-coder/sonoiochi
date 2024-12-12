@@ -37,7 +37,7 @@ def conv_fprop_algo(mode):
             performance.
           - implicit_gemm: This algorithm expresses the convolution as a matrix product without actually explicitly
             forming the matrix that holds the input tensor data.
-          - implicit_precomp_gemm: This algorithm expresses convolution as a matrix product without actually explicitly
+          - precomp_gemm: This algorithm expresses convolution as a matrix product without actually explicitly
             forming the matrix that holds the input tensor data, but still needs some memory workspace to precompute
             some indices in order to facilitate the implicit construction of the matrix that holds the input tensor
             data.

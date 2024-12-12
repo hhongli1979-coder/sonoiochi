@@ -51,8 +51,8 @@ class GPUOpPrecisionConf {
 
  private:
   static std::shared_ptr<GPUOpPrecisionConf> inst_context_;
-  bool matmul_allow_tf32_{true};
-  bool conv_allow_tf32_{false};
+  bool matmul_allow_tf32_{false};
+  bool conv_allow_tf32_{true};
   std::map<std::string, bool> conf_status_;
 };
 
