@@ -18,9 +18,12 @@ import pytest
 import mindspore as ms
 from mindspore import ops
 from tests.st.utils import test_utils
+from tests.device_utils import set_device
 from tests.mark_utils import arg_mark
 
-ms.context.set_context(ascend_config={"precision_mode": "force_fp32"})
+
+set_device()
+ms.device_context.ascend.op_precision.precision_mode("force_fp32")
 
 @test_utils.run_with_cell
 def rsqrt_grad_func(dy, x):

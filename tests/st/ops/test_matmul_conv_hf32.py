@@ -18,9 +18,11 @@ from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
 from mindspore import Tensor, context
 from mindspore import ops, mint
+from tests.device_utils import set_device
 
-
-context.set_context(ascend_config={"matmul_allow_hf32": True, "conv_allow_hf32": True})
+set_device()
+ms.device_context.ascend.op_precision.matmul_allow_hf32(True)
+ms.device_context.ascend.op_precision.conv_allow_hf32(True)
 
 
 @test_utils.run_with_cell

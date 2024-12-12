@@ -130,8 +130,8 @@ def matmul_allow_hf32(value):
         raise RuntimeError("The 'matmul_allow_hf32' can not be set repeatedly.")
     supported_modes = [True, False]
     if value not in supported_modes:
-        raise TypeError(f"For 'matmul_allow_hf32', the type of input value must be one of "
-                        f"{supported_modes}, but got {value}.")
+        raise ValueError(f"For 'matmul_allow_hf32', the type of input value must be one of "
+                         f"{supported_modes}, but got {value}.")
     is_enable = "1" if value else "0"
     AscendOpPrecisionConf.get_instance().matmul_allow_hf32(is_enable)
 
@@ -159,7 +159,7 @@ def conv_allow_hf32(value):
         raise RuntimeError("The 'conv_allow_hf32' can not be set repeatedly.")
     supported_modes = [True, False]
     if value not in supported_modes:
-        raise TypeError(f"For 'conv_allow_hf32', the type of input value must be one of "
-                        f"{supported_modes}, but got {value}.")
+        raise ValueError(f"For 'conv_allow_hf32', the type of input value must be one of "
+                         f"{supported_modes}, but got {value}.")
     is_enable = "1" if value else "0"
     AscendOpPrecisionConf.get_instance().conv_allow_hf32(is_enable)

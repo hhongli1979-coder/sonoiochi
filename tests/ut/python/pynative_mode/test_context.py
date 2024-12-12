@@ -17,9 +17,11 @@ import os
 import shutil
 import pytest
 
+import mindspore as ms
 from mindspore import context
 from mindspore._c_expression import security
 from tests.security_utils import security_off_wrap
+from tests.device_utils import set_device
 
 
 # pylint: disable=W0212
@@ -140,6 +142,7 @@ def test_ascend_config():
     Expectation: The results are as expected
     """
     context.set_context(device_target="Ascend")
+    set_device()
     with pytest.raises(ValueError):
         context.set_context(precision_mode="force_fp16")
     with pytest.raises(ValueError):
@@ -153,13 +156,13 @@ def test_ascend_config():
     with pytest.raises(ValueError):
         context.set_context(op_precision_mode="/path")
     with pytest.raises(ValueError):
-        context.set_context(ascend_config={"precision_mode": "xxx"})
+        ms.device_context.ascend.op_precision.precision_mode("xxx")
     with pytest.raises(ValueError):
         context.set_context(ascend_config={"xxxx": 1})
     with pytest.raises(ValueError):
-        context.set_context(ascend_config={"jit_compile": "xxx"})
+        ms.device_context.ascend.op_tuning.op_compile("xxx")
     with pytest.raises(ValueError):
-        context.set_context(ascend_config={"jit_compile": 2})
+        ms.device_context.ascend.op_tuning.op_compile(2)
     with pytest.raises(ValueError):
         context.set_context(ascend_config={"exception_dump": "10"})
     with pytest.raises(ValueError):
@@ -171,19 +174,19 @@ def test_ascend_config():
     with pytest.raises(ValueError):
         context.set_context(ascend_config={"atomic_clean_policy": 3})
     with pytest.raises(ValueError):
-        context.set_context(ascend_config={"precision_mode": 2})
+        ms.device_context.ascend.op_precision.precision_mode(2)
     with pytest.raises(ValueError):
-        context.set_context(ascend_config={"matmul_allow_hf32": 2})
+        ms.device_context.ascend.op_precision.matmul_allow_hf32(2)
     with pytest.raises(ValueError):
         context.set_context(ascend_config={"conv_allow_hf32": 2})
     with pytest.raises(TypeError):
-        context.set_context(ascend_config={"op_precision_mode": 2})
+        ms.device_context.ascend.op_precision.op_precision_mode(2)
     with pytest.raises(ValueError):
-        context.set_context(ascend_config={"op_precision_mode": "./invalid_path"})
+        ms.device_context.ascend.op_precision.op_precision_mode("./invalid_path")
     with pytest.raises(TypeError):
-        context.set_context(ascend_config={"op_debug_option": 2})
+        ms.device_context.ascend.op_debug.debug_option(2)
     with pytest.raises(ValueError):
-        context.set_context(ascend_config={"op_debug_option": "xxx"})
+        ms.device_context.ascend.op_debug.debug_option("xxx")
     with pytest.raises(TypeError):
         context.set_context(ascend_config={"ge_options": 'x'})
     with pytest.raises(TypeError):
