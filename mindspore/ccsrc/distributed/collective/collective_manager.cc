@@ -839,7 +839,7 @@ void CollectiveManager::SubmitCreateDeviceCommTask(const std::string &group_name
   init_comm_task_queue_.push(std::make_pair(group_name, buffsize));
   task_list_.push_back(group_name);
   MS_LOG(INFO) << "Submit init communicator task for " << group_name
-               << ". Call 'WaitCommInitDone' later to wait initialization to be done."
+               << ". Call 'WaitCommInitDone' later to wait initialization to be done.";
 }
 
 void CollectiveManager::SetCommBuffSize(const std::string &group_name, const int32_t buffsize) {
