@@ -36,5 +36,6 @@ class BACKEND_API OpApiLib {
   std::vector<std::pair<void *, std::string>> opapi_lib_handle_{};
 };
 
+
 }  // namespace mindspore::transform
 #endif
