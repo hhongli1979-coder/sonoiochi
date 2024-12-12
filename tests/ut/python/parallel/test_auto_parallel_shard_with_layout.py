@@ -13,7 +13,6 @@
 # limitations under the License.
 
 import numpy as np
-import os
 
 import mindspore as ms
 import mindspore.nn as nn
@@ -85,8 +84,7 @@ def test_layout_in_node_prim_attrs_correct():
     ir_graph_path = f"./ir/{case_name}"
     context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="sharding_propagation",
                                       device_num=16, global_rank=0)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(ir_graph_path)
+    context.set_context(save_graphs=True, save_graphs_path=ir_graph_path)
     layout = Layout((2, 4, 2, 2), ("dp", "mp", "sp", "interleaved_parallel"))
     in_layout1 = (layout(("dp", "interleaved_parallel"), "mp"), layout("mp", "sp"))
     out_layout1 = (layout(("dp", "interleaved_parallel", "mp"), "sp"),)
@@ -131,8 +129,7 @@ def test_layout_propagation_in_two_matmul_net():
     ir_graph_path = f"./ir/{case_name}"
     context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="sharding_propagation",
                                       device_num=16, global_rank=0)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(ir_graph_path)
+    context.set_context(save_graphs=True, save_graphs_path=ir_graph_path)
     set_algo_parameters(fully_use_devices=False)
     layout = Layout((2, 4, 2), ("dp", "mp", "sp"))
     in_layout1 = (layout("dp", "mp"), layout("mp", "sp"))
@@ -157,8 +154,7 @@ def test_layout_propagation_with_mixed_strategy():
     ir_graph_path = f"./ir/{case_name}"
     context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="sharding_propagation",
                                       device_num=16, global_rank=0)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(ir_graph_path)
+    context.set_context(save_graphs=True, save_graphs_path=ir_graph_path)
     set_algo_parameters(fully_use_devices=False)
     layout = Layout((2, 4, 2), ("dp", "mp", "sp"))
     in_layout1 = (layout("dp", "mp"), layout("mp", "sp"))

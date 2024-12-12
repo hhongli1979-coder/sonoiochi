@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """PanguAlpha model"""
-import os
 import numpy as np
 import mindspore.nn as nn
 import mindspore.common.dtype as mstype
@@ -448,8 +447,7 @@ def test_allsplit_parallel_on_multi_dynamic_dims():
     from_shard = (1, 1, 1, 1)
     to_shard = (1, 2, 2, 2)
 
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./test_allsplit_parallel_on_multi_dynamic_dims")
+    context.set_context(save_graphs=True, save_graphs_path="./test_allsplit_parallel_on_multi_dynamic_dims")
     context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
                                       global_rank=0, device_num=8,
                                       dataset_strategy=(from_shard,))
@@ -475,8 +473,7 @@ def test_mixed_parallel_on_dynamic_shape_dim():
     from_shard = (1, 2, 4, 1)
     to_shard = (1, 4, 1, 2)
 
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./test_mixed_parallel_on_dynamic_shape_dim")
+    context.set_context(save_graphs=True, save_graphs_path="./test_mixed_parallel_on_dynamic_shape_dim")
     context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
                                       global_rank=0, device_num=8, dataset_strategy=(dataset_shard,))
     model = TestRedistribution(from_shard, to_shard).to_float(mstype.float16)

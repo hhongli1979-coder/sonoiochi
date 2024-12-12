@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """ test list append operation """
-import os
 import pytest
 import numpy as np
 from mindspore import jit, context, Tensor, dtype
@@ -76,9 +75,7 @@ def test_while_list():
                     x = self.addn(y)
             return x
 
-    context.set_context(mode=context.GRAPH_MODE)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./listir")
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True, save_graphs_path="./listir")
     net = Net()
     x = Tensor([1], dtype.float32)
     print(net(x))

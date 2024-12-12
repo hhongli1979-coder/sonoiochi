@@ -63,8 +63,7 @@ def init_env(cfg):
     elif device_target == "GPU" and cfg.get("ms_enable_graph_kernel", False):
         ms.set_context(enable_graph_kernel=True)
     if run_profilor:
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-        os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("ir")
+        ms.set_context(save_graphs=True, save_graphs_path="ir")
 
     # Set Parallel
     rank, rank_size = get_rank_id(), get_device_num()

@@ -14,7 +14,6 @@
 # ============================================================================
 from tests.mark_utils import arg_mark
 
-import os
 import numpy as np
 import mindspore
 import mindspore.nn as nn
@@ -51,8 +50,7 @@ def test_padv3grad_circular_3d():
     Description: test PadV3Grad circular mode.
     Expectation: Success
     """
-    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=False, device_target="GPU")
     net = PadV3GradNet('circular')
 
     x = Tensor([1, 2, 3, 4, 5, 6, 7, 8], dtype=mindspore.float32).reshape((1, 2, 4))
@@ -70,8 +68,7 @@ def test_padv3grad_circular_4d():
     Description: test PadV3Grad circular mode.
     Expectation: Success
     """
-    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=False, device_target="GPU")
     net = PadV3GradNet('circular')
 
     x = Tensor(np.arange(18).reshape(1, 1, 3, 6).astype(np.float32))
@@ -89,8 +86,7 @@ def test_padv3grad_circular_5d():
     Description: test PadV3Grad circular mode.
     Expectation: Success
     """
-    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=False, device_target="GPU")
     net = PadV3GradNet('circular')
 
     x = Tensor(np.arange(80).reshape(1, 1, 5, 4, 4).astype(np.float64))
@@ -109,8 +105,7 @@ def test_padv3grad_circular_3d_dynamic_rank():
     Description: test PadV3Grad circular mode with dynamic rank in pynative backend.
     Expectation: Success
     """
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, device_target="GPU")
     net = PadV3GradDynamicRankNet('circular')
 
     x = Tensor([1, 2, 3, 4, 5, 6, 7, 8], dtype=mindspore.float32).reshape((1, 1, 2, 4))

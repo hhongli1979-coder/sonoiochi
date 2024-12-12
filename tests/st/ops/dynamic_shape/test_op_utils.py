@@ -339,8 +339,7 @@ def run_in_dynamic_env(prim, inputs, dump_ir, ir_path, dynamic_type, grad, inpla
     compile_inputs = convert_tensor_to_dynamic(inputs, dynamic_type)
     debug_log_args(compile_inputs, tag=f"run_in_dynamic_env compile_inputs")
     if dump_ir:
-        os.environ["MS_DEV_SAVE_GRAPHS"] = str(IR_LEVEL)
-        os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(ir_path)
+        context.set_context(save_graphs=IR_LEVEL, save_graphs_path=ir_path)
 
     dynamic_net = create_net(prim, grad)
     dynamic_net.set_inputs(*compile_inputs)
@@ -457,8 +456,7 @@ def run_with_dynamic_resize(prim, inputs_seq, mode_name, dump_ir, ir_path, expec
     out_actual = None
     global JIT_CONFIG
     if dump_ir:
-        os.environ["MS_DEV_SAVE_GRAPHS"] = str(IR_LEVEL)
-        os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(ir_path)
+        context.set_context(save_graphs=IR_LEVEL, save_graphs_path=ir_path)
 
     if 'DYNAMIC_RANK' in tensor_dynamic_type:
         compile_inputs = convert_tensor_to_dynamic(inputs_seq[0], 'DYNAMIC_RANK')
@@ -812,8 +810,7 @@ def TEST_OP(op, inputs_seq, yaml_name, *, disable_input_check=False, disable_yam
         if dump_ir:
             debug_log(f"dump_ir is True, ir will be saved in {prefix_name}")
             ir_path = f"{prefix_name}/static_first_inputs"
-            os.environ["MS_DEV_SAVE_GRAPHS"] = str(IR_LEVEL)
-            os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(ir_path)
+            context.set_context(save_graphs=IR_LEVEL, save_graphs_path=ir_path)
 
         grad = True
         if disable_grad:
@@ -835,8 +832,7 @@ def TEST_OP(op, inputs_seq, yaml_name, *, disable_input_check=False, disable_yam
                 set_debug_status_info(mode_name, 'STATIC_SHAPE', 'SECOND')
                 if dump_ir:
                     ir_path = f"{prefix_name}/static_second_inputs"
-                    os.environ["MS_DEV_SAVE_GRAPHS"] = str(IR_LEVEL)
-                    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(ir_path)
+                    context.set_context(save_graphs=IR_LEVEL, save_graphs_path=ir_path)
 
                 static_net_second = create_net(op, grad)
                 if JIT_CONFIG:

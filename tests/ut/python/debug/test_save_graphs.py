@@ -81,8 +81,7 @@ def test_save_graphs1():
                 i = i + 2
             return out
 
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "3"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("test_save_graphs1")
+    context.set_context(save_graphs=3, save_graphs_path="test_save_graphs1")
     a = Tensor(np.array(1), mindspore.int32)
     b = Tensor(np.array(3), mindspore.int32)
     graph_forward_net = ForwardNet(max_cycles=10)
@@ -94,7 +93,7 @@ def test_save_graphs1():
     assert dat == 0
     assert dot > 0
     remove_path("./test_save_graphs1")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(save_graphs=False)
 
 
 @security_off_wrap
@@ -128,8 +127,7 @@ def test_save_graphs2():
     forward_net = ForwardNet(max_cycles=4)
     backward_net = BackwardNet(forward_net)
 
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "3"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./test_save_graphs2/tmp")
+    context.set_context(save_graphs=3, save_graphs_path="./test_save_graphs2/tmp")
     backward_net(a, b)
 
     ir, dat, dot = count_ir_files("test_save_graphs2/tmp")
@@ -137,7 +135,7 @@ def test_save_graphs2():
     assert dat == 0
     assert dot > 15
     remove_path("./test_save_graphs2")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(save_graphs=False)
 
 
 @security_off_wrap
@@ -173,8 +171,7 @@ def test_save_graphs3():
     graph_forward_net = ForwardNetNoAssign(max_cycles=4)
     graph_backward_net = BackwardNet(graph_forward_net)
 
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "3"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./test_save_graphs3/../test_save_graphs3")
+    context.set_context(save_graphs=3, save_graphs_path="./test_save_graphs3/../test_save_graphs3")
     graph_backward_net(a, b)
 
     ir, dat, dot = count_ir_files("test_save_graphs3")
@@ -182,7 +179,7 @@ def test_save_graphs3():
     assert dat == 0
     assert dot > 15
     remove_path("./test_save_graphs3")
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(save_graphs=False)
 
 
 class WhileSubGraphParam2(nn.Cell):
@@ -209,8 +206,7 @@ def test_save_graphs_with_fullname():
     x = Tensor(0, mindspore.float32)
     y = Tensor(10, mindspore.float32)
     z = Tensor(100, mindspore.float32)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "1"
-    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./test_save_graphs4")
+    context.set_context(save_graphs=1, save_graphs_path="./test_save_graphs4")
     net = WhileSubGraphParam2()
     net(x, y, z)
     ir_files = glob.glob(os.path.join("test_save_graphs4", '*_validate*.ir'))

@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import os
 import numpy as np
 import pytest
 import mindspore.nn as nn
@@ -350,8 +349,7 @@ def test_hook_backward_with_jit():
     Description: test hook with jit
     Expectation: Success
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=0)
     input_x = Tensor(np.array([1, 2, 3, 4]).astype(np.float32))
     input_y = Tensor(np.array([5, 6, 7, 8]).astype(np.float32))
     net = NetJit()

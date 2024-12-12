@@ -13,7 +13,6 @@
 # limitations under the License.
 
 import numpy as np
-import os
 
 import mindspore as ms
 from mindspore import context, Tensor, Parameter
@@ -63,7 +62,7 @@ def test_dynamic_bs_data_parallel():
     Expectation: compile success
     """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True)
     strategy1 = ((8, 1), (1, 1))
     strategy2 = ((8, 1), (1,))
     strategy3 = ((8, 1, 1, 1),)

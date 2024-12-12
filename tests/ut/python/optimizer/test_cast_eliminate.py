@@ -13,15 +13,13 @@
 # limitations under the License.
 # ============================================================================
 
-import os
 import numpy as np
 from mindspore import nn
 from mindspore import Tensor, Parameter
 from mindspore import context, ops
 import mindspore as ms
 
-context.set_context(mode=context.GRAPH_MODE)
-os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
 
 
 def test_input_not_dtype():

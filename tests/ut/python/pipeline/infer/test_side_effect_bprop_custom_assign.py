@@ -98,9 +98,7 @@ def test_side_effect_bprop():
     """
     with pytest.raises(RuntimeError) as info:
         save_path = "./test_side_effect_bprop"
-        context.set_context(mode=context.GRAPH_MODE)
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
-        os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_path)
+        context.set_context(mode=context.GRAPH_MODE, save_graphs=True, save_graphs_path=save_path)
 
         x = Parameter(Tensor(1, dtype=ms.int32), name='para')
         y = ms.Tensor(2, dtype=ms.int32)
@@ -114,7 +112,7 @@ def test_side_effect_bprop():
         assign_add_input_set = re.findall("%para1_x, %para2_y, %6", content)
         custom_assign_set = re.findall("= CustomAssign", content)
         special_updatestate_set = re.findall("%4, %5", content)
-        os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+        context.set_context(save_graphs=False)
         try:
             shutil.rmtree(save_path)
         except FileNotFoundError:

@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import os
 import pytest
 import numpy as np
 
@@ -241,7 +240,7 @@ def test_layout_redistribution():
 
     strategy1 = ((8, 1, 1), (1,))
     context.set_auto_parallel_context(device_num=8, global_rank=0, gradients_mean=True, full_batch=True)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True)
     net = DynamicMulNet(strategy1)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
 
@@ -311,7 +310,7 @@ def test_layout_for_some_ops():
             return out
 
     context.set_auto_parallel_context(device_num=8, global_rank=0, gradients_mean=True, full_batch=True)
-    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    context.set_context(save_graphs=True)
     net = DynamicMulNet()
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
 
