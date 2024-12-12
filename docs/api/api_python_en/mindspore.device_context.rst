@@ -13,6 +13,7 @@ Cpu Device Backend Management
 
     mindspore.device_context.cpu.device_count
     mindspore.device_context.cpu.is_available
+    mindspore.device_context.cpu.op_tuning.threads_num
 
 Gpu Device Backend Management
 ------------------------------

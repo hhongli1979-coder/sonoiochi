@@ -37,6 +37,7 @@ class Event(Event_):
         >>> import mindspore as ms
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
+        >>> ms.set_device("Ascend", 0)
         >>> start = ms.runtime.Event(enable_timing=True)
         >>> end = ms.runtime.Event(enable_timing=True)
         >>> s1 = ms.runtime.Stream()
@@ -115,6 +116,7 @@ class Event(Event_):
             >>> import mindspore as ms
             >>> import numpy as np
             >>> from mindspore import Tensor, ops
+            >>> ms.set_device("Ascend", 0)
             >>> event = ms.runtime.Event()
             >>> s1 = ms.runtime.Stream()
             >>> s2 = ms.runtime.Stream()
@@ -168,6 +170,7 @@ class Event(Event_):
             >>> import mindspore as ms
             >>> import numpy as np
             >>> from mindspore import Tensor, ops
+            >>> ms.set_device("Ascend", 0)
             >>> a = Tensor(np.ones([1024, 2048]), ms.float32)
             >>> b = Tensor(np.ones([2048, 4096]), ms.float32)
             >>> s1 = ms.runtime.Stream()

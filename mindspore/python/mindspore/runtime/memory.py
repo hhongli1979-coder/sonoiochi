@@ -26,18 +26,20 @@ _MEMORY_PATTERN = r'[1-9][0-9]*(\.)?[0-9]*GB|0\.[0-9]*GB'
 
 
 @args_type_check(init_size=str, increase_size=str, max_size=str, optimize_level=str)
-def set_memory(init_size, increase_size, max_size, optimize_level):
+def set_memory(init_size="2GB", increase_size="2GB", max_size="1024GB", optimize_level="O0"):
     """
     Set the memory parameters of runtime device memory management that is implemented using a memory pool.
+    
+    The framework will set all the args by default as follows.
 
     Args:
-        init_size (string): The init size of memory pool. The format is "xxGB", Default: ``2G`` .
-        increase_size (string): The increase size of memory pool.When the current memory pool has no
-            enough memory, the memory pool will be expanded by this value. The format is "xxGB", Default: ``2G`` .
-        max_size (string): The maximum memory available for memory pool.
+        init_size (str): The init size of memory pool. The format is "xxGB". Default: ``2G`` .
+        increase_size (str): The increase size of memory pool. When the current memory pool has no
+            enough memory, the memory pool will be expanded by this value. The format is "xxGB". Default: ``2G`` .
+        max_size (str): The maximum memory available for memory pool.
             The actual used memory size is the minimum of the available memory of the device and max_device_memory.
-            The format is "xxGB", Default is the maximum available memory of the device, expressed as ``1024G``.
-        optimize_level (string): The memory optimize level. The value must be in ['O0', 'O1'], Default: ``O0`` .
+            The format is "xxGB". Default is the maximum available memory of the device, expressed as ``1024G``.
+        optimize_level (str): The memory optimize level. The value must be in ['O0', 'O1']. Default: ``O0`` .
 
     Examples:
         >>> import mindspore as ms
@@ -93,6 +95,7 @@ def memory_stats():
         >>> import mindspore as ms
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
+        >>> ms.set_device("Ascend", 0)
         >>> a = Tensor(np.ones([1, 2]), ms.float32)
         >>> b = Tensor(np.ones([1, 2]), ms.float32)
         >>> c = ops.add(a, b).asnumpy()
@@ -125,6 +128,7 @@ def memory_reserved():
         >>> import mindspore as ms
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
+        >>> ms.set_device("Ascend", 0)
         >>> a = Tensor(np.ones([1, 2]), ms.float32)
         >>> b = Tensor(np.ones([1, 2]), ms.float32)
         >>> c = ops.add(a, b).asnumpy()
@@ -153,6 +157,7 @@ def max_memory_reserved():
         >>> import mindspore as ms
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
+        >>> ms.set_device("Ascend", 0)
         >>> a = Tensor(np.ones([1, 2]), ms.float32)
         >>> b = Tensor(np.ones([1, 2]), ms.float32)
         >>> c = ops.add(a, b).asnumpy()
@@ -187,6 +192,7 @@ def reset_peak_memory_stats():
         >>> import mindspore as ms
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
+        >>> ms.set_device("Ascend", 0)
         >>> a = Tensor(np.ones([1, 2]), ms.float32)
         >>> b = Tensor(np.ones([1, 2]), ms.float32)
         >>> c = ops.add(a, b).asnumpy()
@@ -273,6 +279,7 @@ def memory_allocated():
         >>> import mindspore as ms
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
+        >>> ms.set_device("Ascend", 0)
         >>> a = Tensor(np.ones([1, 2]), ms.float32)
         >>> b = Tensor(np.ones([1, 2]), ms.float32)
         >>> c = ops.add(a, b).asnumpy()
@@ -301,6 +308,7 @@ def max_memory_allocated():
         >>> import mindspore as ms
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
+        >>> ms.set_device("Ascend", 0)
         >>> a = Tensor(np.ones([1, 2]), ms.float32)
         >>> b = Tensor(np.ones([1, 2]), ms.float32)
         >>> c = ops.add(a, b).asnumpy()
@@ -323,6 +331,7 @@ def reset_max_memory_reserved():
         >>> import mindspore as ms
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
+        >>> ms.set_device("Ascend", 0)
         >>> a = Tensor(np.ones([1, 2]), ms.float32)
         >>> b = Tensor(np.ones([1, 2]), ms.float32)
         >>> c = ops.add(a, b).asnumpy()
@@ -348,6 +357,7 @@ def reset_max_memory_allocated():
         >>> import mindspore as ms
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
+        >>> ms.set_device("Ascend", 0)
         >>> a = Tensor(np.ones([1, 2]), ms.float32)
         >>> b = Tensor(np.ones([1, 2]), ms.float32)
         >>> c = ops.add(a, b).asnumpy()
