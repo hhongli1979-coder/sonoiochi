@@ -16,11 +16,11 @@ adaptive_max_pool2d:
   
         Examples:
             >>> # case 3: output_size=(1, 2)
-            >>> input_x = Tensor(np.array([[[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
+            >>> input = Tensor(np.array([[[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
             ...                             [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
             ...                             [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]]]), mindspore.float32)
             >>> adaptive_max_pool_2d = ops.AdaptiveMaxPool2D((1, 2))
-            >>> output = adaptive_max_pool_2d(input_x)
+            >>> output = adaptive_max_pool_2d(input)
             >>> print(output[0])
             [[[[8. 9.]]
               [[8. 9.]]
