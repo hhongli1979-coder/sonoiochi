@@ -70,10 +70,13 @@ def set_device(device_target, device_id=None):
 @args_type_check(deterministic=bool)
 def set_deterministic(deterministic):
     """
-    Whether to enable op run in deterministic mode.
+    Enables or disables deterministic computing.
+
+    When deterministic computing is enabled, the same output is generated if an operator is executed
+    for multiple times with the same hardware and input.This often slows down operator execution.
 
     Args:
-        deterministic (bool): Whether to enable op run in deterministic mode, Default:  ``false``.
+        deterministic (bool): Whether to enable deterministic computing. Default:  ``false``.
     Examples:
         >>> import mindspore as ms
         >>> ms.set_deterministic(True)

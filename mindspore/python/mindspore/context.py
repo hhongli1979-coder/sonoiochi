@@ -1415,9 +1415,13 @@ def set_context(**kwargs):
 
     Args:
         device_id (int): ID of the target device, the value must be in [0, device_num_per_host-1],
-            while device_num_per_host should be no more than 4096. Default: ``0`` .
+            while device_num_per_host should be no more than 4096. Default: ``0`` . This parameter will be deprecated
+            and will be removed in future versions.Please use api :func:`mindspore.set_device`
+            with 'device_target' instead.
         device_target (str): The target device to run, support "Ascend", "GPU", and "CPU".
-            If device target is not set, the version of MindSpore package is used.
+            If device target is not set, the version of MindSpore package is used. This parameter will be deprecated
+            and will be removed in future versions.Please use api :func:`mindspore.set_device`
+            with 'device_id' instead.
         max_device_memory (str): Set the maximum memory available for devices. The format is "xxGB".
             Default: ``" 1024GB"`` . The actual used memory size is the minimum of the available memory of the device
             and max_device_memory. 'max_device_memory' should be set before the program runs. When virtual memory is
@@ -1465,7 +1469,8 @@ def set_context(**kwargs):
 
             When deterministic mode is on, model ops will be deterministic in Ascend. This means that if op run
             multiple times with the same inputs on the same hardware, it will have the exact same outputs each time.
-            This is useful for debugging models.
+            This is useful for debugging models. This parameter will be deprecated and will be removed in
+            future versions. Please use the api :func:`mindspore.set_deterministic` instead.
         print_file_path (str):This parameter will be deprecated and will be removed in future versions.
         env_config_path (str): This parameter will be deprecated and will be removed in future versions.
 
@@ -1480,7 +1485,8 @@ def set_context(**kwargs):
             cannot be located, when the value is set to ``True`` , the operator is executed synchronously on the
             device. It will reduce the execution performance of the program. At this time, when an error occurs in the
             execution of the operator, the location of the error script code can be located according to the call stack
-            of the error.
+            of the error. This parameter will be deprecated and will be removed in future versions.Please use
+            the api :func:`mindspore.runtime.launch_blocking` instead.
         mode (int): Running in GRAPH_MODE(0) or PYNATIVE_MODE(1).
             Both modes support all backends. Default: ``PYNATIVE_MODE`` .
         enable_reduce_precision (bool): Whether to enable precision reduction.
