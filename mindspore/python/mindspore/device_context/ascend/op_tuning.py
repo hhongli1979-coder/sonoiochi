@@ -24,19 +24,16 @@ except ImportError:
 
 def op_compile(value):
     """
-    Whether to select online compilation.The default settings are online compilation
-    for static shape, and compiled operator binary files for dynamic shape.
+    Whether to select online compilation.The default settings are online compilation for static shape,
+    and compiled operator binary files for dynamic shape. The default settings may change in the future.
     For detailed information, please refer to `Ascend community
     <https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/apiref/appdevgapi/aclcppdevg_03_1371.html/>`_ .
-
-    Note:
-        - The default settings of `op_compile` is experimental parameter, may change in the future.
 
     Args:
         value (bool): Whether to select online compilation or not.
 
-            - ''True'': online compilation is prioritized.
-            - ''False'': compiled operator binary files are prioritized to improve compilation performance.
+            - ``True``: online compilation is prioritized.
+            - ``False``: compiled operator binary files are prioritized to improve compilation performance.
 
     Examples:
         >>> import mindspore as ms
@@ -63,8 +60,8 @@ def aoe_tune_mode(tune_mode):
     Args:
         tune_mode (str): AOE tuning mode setting.
 
-          - ``"online"``: the tuning in online function is turned on.
-          - ``"offline"``: ge graph will be save for offline tuning.
+          - ``"online"``: the online tuning function is turned on.
+          - ``"offline"``: ge graph will be saved for offline tuning.
 
     Examples:
         >>> import mindspore as ms
@@ -90,7 +87,7 @@ def aoe_job_type(config):
     <https://www.mindspore.cn/docs/en/master/model_train/optimize/aoe.html>`_ .
 
     Args:
-        job_type (str): Choose the tuning type. Default: ``"2"`` .
+        job_type (str, optional): Choose the tuning type. Default: ``"2"`` .
 
             - ``"1"``: Set to subgraph tuning.
             - ``"2"``: Set to operator tuning.

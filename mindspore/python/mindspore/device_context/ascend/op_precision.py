@@ -25,7 +25,7 @@ except ImportError:
 
 def precision_mode(mode):
     """
-    Configure mixed precision mode setting
+    Configure mixed precision mode setting.
     For detailed information, please refer to `Ascend community
     <https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/apiref/appdevgapi/aclcppdevg_03_1371.html/>`_ .
 
@@ -33,27 +33,27 @@ def precision_mode(mode):
         - The default value of `precision_mode` is experimental parameter, may change in the future.
 
     Args:
-        mode (str): The operator precision mode setting. Default value: ``force_fp16``.
-          The value range is as follows:
+        mode (str, optional): The operator precision mode setting. Default value: ``force_fp16``.
+            The value range is as follows:
 
-          - force_fp16: When the operator supports both float16 and float32, directly choose float16.
-          - allow_fp32_to_fp16: For matrix-type operators, use float16. For vector-type operators, prioritize
-            the original precision. If the operator in the network model supports float32, retain the original
-            precision float32. If the operator in the network model does not support float32, directly reduce
-            the precision to float16.
-          - allow_mix_precision: Automatic mixed precision, for all operators in the network, according to the
-            built-in optimization strategy, automatically reduce the precision of some operators to float16 or bfloat16.
-          - must_keep_origin_dtype: Maintain the original precision.
-          - force_fp32: When the input of the matrix calculation operator is float16, and the output supports both
-            float16 and float32, force the output to be converted to float32.
-          - allow_fp32_to_bf16: For matrix-type operators, use bfloat16. For vector-type operators, prioritize the
-            original precision. If the operator in the network model supports float32, retain the original precision
-            float32. If the operator in the network model does not support float32, directly reduce the precision
-            to bfloat16.
-          - allow_mix_precision_fp16: Automatic mixed precision, for all operators in the network, according to
-            the built-in optimization strategy, automatically reduce the precision of some operators to float16.
-          - allow_mix_precision_bf16: Automatic mixed precision, for all operators in the network, according to
-            the built-in optimization strategy, automatically reduce the precision of some operators to bfloat16.
+            - force_fp16: When the operator supports both float16 and float32, directly choose float16.
+            - allow_fp32_to_fp16: For matrix-type operators, use float16. For vector-type operators, prioritize
+              the original precision. If the operator in the network model supports float32, retain the original
+              precision float32. If the operator in the network model does not support float32, directly reduce
+              the precision to float16.
+            - allow_mix_precision: Automatic mixed precision, for all operators in the network, according to the
+              built-in optimization strategy, automatically reduce the precision of some operators to float16 or bfloat16.
+            - must_keep_origin_dtype: Maintain the original precision.
+            - force_fp32: When the input of the matrix calculation operator is float16, and the output supports both
+              float16 and float32, force the output to be converted to float32.
+            - allow_fp32_to_bf16: For matrix-type operators, use bfloat16. For vector-type operators, prioritize the
+              original precision. If the operator in the network model supports float32, retain the original precision
+              float32. If the operator in the network model does not support float32, directly reduce the precision
+              to bfloat16.
+            - allow_mix_precision_fp16: Automatic mixed precision, for all operators in the network, according to
+              the built-in optimization strategy, automatically reduce the precision of some operators to float16.
+            - allow_mix_precision_bf16: Automatic mixed precision, for all operators in the network, according to
+              the built-in optimization strategy, automatically reduce the precision of some operators to bfloat16.
 
     Examples:
         >>> import mindspore as ms
@@ -81,7 +81,7 @@ def precision_mode(mode):
 @args_type_check(path=str)
 def op_precision_mode(path):
     """
-    Path to config file of op precision mode
+    Path to config file of op precision mode.
     For detailed information, please refer to `Ascend community
     <https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/apiref/appdevgapi/aclcppdevg_03_1371.html/>`_ .
 
@@ -117,7 +117,7 @@ def matmul_allow_hf32(value):
         - This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        value (bool) : Whether to convert FP32 to HF32 for Matmul operators
+        value (bool, optional) : Whether to convert FP32 to HF32 for Matmul operators
           Default value: ``False``.
 
     Examples:
@@ -146,7 +146,7 @@ def conv_allow_hf32(value):
         - This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        value (bool) : Whether to convert FP32 to HF32 for Conv operators.
+        value (bool, optional) : Whether to convert FP32 to HF32 for Conv operators.
           Default value: ``True``.
 
     Examples:
