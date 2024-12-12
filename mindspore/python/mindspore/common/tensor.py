@@ -931,12 +931,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         self.assign_value_cpp(value)
         return self
 
-    def bincount(self, weights=None, minlength=0):
-        r"""
-        For details, please refer to :func:`mindspore.ops.bincount`.
-        """
-        return tensor_operator_registry.get('bincount')(self, weights, minlength)
-
 
     @item_mint
     def item(self, index=None):
