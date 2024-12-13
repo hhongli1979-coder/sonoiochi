@@ -155,6 +155,21 @@ void RegMapTensor(const py::module *m) {
          }),
          py::arg("key_tensor"), py::arg("value_tensor"), py::arg("default_value"), py::arg("permit_filter_value"),
          py::arg("evict_filter_value"))
+    .def(
+      py::init([](const TensorPython &key_tensor, const TensorPython &value_tensor, const py::object &default_value_obj,
+                  const py::object &permit_filter_obj, const py::object &evict_filter_obj) {
+        auto key_tensor_ptr = std::make_shared<tensor::Tensor>(*(key_tensor.GetTensor().get()));
+        auto value_tensor_ptr = std::make_shared<tensor::Tensor>(*(value_tensor.GetTensor().get()));
+        auto status_tensor_ptr = std::make_shared<Tensor>(kNumberTypeInt, key_tensor.GetShape());
+        auto value_dtype = value_tensor_ptr->Dtype();
+        ValuePtr default_value = ConvertMapTensorDefaultValue(default_value_obj, value_dtype);
+        ValuePtr permit_filter_value = ConvertMapTensorFilterValue(permit_filter_obj);
+        ValuePtr evict_filter_value = ConvertMapTensorFilterValue(evict_filter_obj);
+        return std::make_shared<MapTensor>(key_tensor_ptr, value_tensor_ptr, status_tensor_ptr, default_value,
+                                           permit_filter_value, evict_filter_value);
+      }),
+      py::arg("key_tensor"), py::arg("value_tensor"), py::arg("default_value"), py::arg("permit_filter_value"),
+      py::arg("evict_filter_value"))
     .def_property_readonly("key_dtype", &MapTensor::KeyDtype)
     .def_property_readonly("value_dtype", &MapTensor::ValueDtype)
     .def_property_readonly("value_shape", &MapTensor::value_shape)
