@@ -23,6 +23,21 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr ClampTensorGPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &min_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &max_tensor) {
+    ProfileTrackerTask();
+    Customize(get_op(), input_tensor, min_tensor, max_tensor);
+    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+    if (sync && !device_context_->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name();
+    }
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, min_tensor, max_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(GPU, ClampTensor);
+MS_REG_PYBOOST_GPU_CUSTOM_KERNEL(ClampTensor);
+
 tensor::BaseTensorPtr ClampTensorGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                                               const std::optional<BaseTensorPtr> &min,
                                               const std::optional<BaseTensorPtr> &max) {

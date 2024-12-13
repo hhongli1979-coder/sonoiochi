@@ -20,6 +20,21 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr PowScalarTensorGPU::Call(const mindspore::ScalarPtr &input, const mindspore::tensor::BaseTensorPtr &exponent_tensor) {
+    ProfileTrackerTask();
+    Customize(get_op(), input, exponent_tensor);
+    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+    if (sync && !device_context_->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name();
+    }
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input, exponent_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(GPU, PowScalarTensor);
+MS_REG_PYBOOST_GPU_CUSTOM_KERNEL(PowScalarTensor);
+
 void PowScalarTensorGPU::Customize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &input,
                                  const BaseTensorPtr &exponent_tensor) {
   MS_LOG(DEBUG) << "PowScalarTensor Call start";
