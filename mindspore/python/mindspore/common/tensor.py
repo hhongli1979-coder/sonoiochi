@@ -3350,12 +3350,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('dsplit')(self, indices_or_sections)
 
-    def xlogy(self, y):
-        r"""
-        For details, please refer to :func:`mindspore.ops.xlogy`.
-        """
-        return tensor_operator_registry.get("xlogy")(self, y)
-
     def eigvals(self):
         r"""
         For details, please refer to :func:`mindspore.ops.eigvals`.
