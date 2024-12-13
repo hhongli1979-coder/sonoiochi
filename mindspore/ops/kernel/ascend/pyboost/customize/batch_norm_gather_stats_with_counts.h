@@ -41,7 +41,7 @@ class BatchNormGatherStatsWithCountsAscend : public pyboost::BatchNormGatherStat
     const std::optional<mindspore::tensor::BaseTensorPtr> &running_var_tensor, const mindspore::FP32ImmPtr &momentum,
     const mindspore::FP32ImmPtr &eps, const std::optional<mindspore::tensor::BaseTensorPtr> &counts_tensor) override;
 
-  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> BatchNormGatherStatsWithCountsAscend::Customize(
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> Customize(
     const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BaseTensorPtr &mean_tensor,
     const BaseTensorPtr &invstd_tensor, const std::optional<BaseTensorPtr> &running_mean_tensor,
     const std::optional<BaseTensorPtr> &running_var_tensor, const FP32ImmPtr &momentum, const FP32ImmPtr &eps,

@@ -40,7 +40,7 @@ class SortExtAscend : public pyboost::SortExt {
     const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &dim,
     const mindspore::BoolImmPtr &descending, const mindspore::BoolImmPtr &stable) override;
 
-  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> SortExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> Customize(const std::shared_ptr<OpRunner> &op,
                                                                                     const BaseTensorPtr &input_tensor,
                                                                                     const Int64ImmPtr &dim,
                                                                                     const BoolImmPtr &descending,

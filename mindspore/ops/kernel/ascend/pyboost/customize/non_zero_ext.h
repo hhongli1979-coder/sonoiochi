@@ -36,7 +36,7 @@ class NonZeroExtAscend : public pyboost::NonZeroExt {
 
   std::vector<mindspore::tensor::BaseTensorPtr> Call(const mindspore::tensor::BaseTensorPtr &input_tensor) override;
 
-  std::vector<tensor::BaseTensorPtr> NonZeroExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+  std::vector<tensor::BaseTensorPtr> Customize(const std::shared_ptr<OpRunner> &op,
                                                                  const BaseTensorPtr &input_tensor);
 };
 }  // namespace pyboost

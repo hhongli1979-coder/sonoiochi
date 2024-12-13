@@ -38,7 +38,7 @@ class UnstackExtAscend : public pyboost::UnstackExt {
   std::vector<mindspore::tensor::BaseTensorPtr> Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                                      const mindspore::Int64ImmPtr &dim) override;
 
-  std::vector<tensor::BaseTensorPtr> UnstackExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+  std::vector<tensor::BaseTensorPtr> Customize(const std::shared_ptr<OpRunner> &op,
                                                                  const BaseTensorPtr &x_tensor,
                                                                  const Int64ImmPtr &axis);
 };

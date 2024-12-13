@@ -43,7 +43,7 @@ class ConvolutionGradAscend : public pyboost::ConvolutionGrad {
     const mindspore::BoolImmPtr &transposed, const mindspore::ValueTuplePtr &output_padding,
     const mindspore::Int64ImmPtr &groups, const mindspore::ValueTuplePtr &output_mask) override;
 
-  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> ConvolutionGradAscend::Customize(
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> Customize(
     const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor, const BaseTensorPtr &input_tensor,
     const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor, const ValueTuplePtr &stride,
     const ValueTuplePtr &pad, const ValueTuplePtr &dilation, const BoolImmPtr &transposed,

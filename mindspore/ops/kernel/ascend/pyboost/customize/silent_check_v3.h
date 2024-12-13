@@ -45,7 +45,7 @@ class SilentCheckV3Ascend : public pyboost::SilentCheckV3 {
        const mindspore::FP32ImmPtr &c_thresh_l2, const mindspore::FP32ImmPtr &beta1,
        const mindspore::Int64ImmPtr &npu_asd_detect) override;
 
-  std::vector<tensor::BaseTensorPtr> SilentCheckV3Ascend::Customize(
+  std::vector<tensor::BaseTensorPtr> Customize(
     const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &val, const BaseTensorPtr &max, const BaseTensorPtr &avg,
     const BaseTensorPtr &input_grad, const BaseTensorPtr &step, const BaseTensorPtr &dst_size,
     const BaseTensorPtr &dst_stride, const BaseTensorPtr &dst_offset, const FloatImmPtr &c_thresh_l1,

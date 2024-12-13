@@ -39,7 +39,7 @@ class ArgMinWithValueAscend : public pyboost::ArgMinWithValue {
     const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &axis,
     const mindspore::BoolImmPtr &keep_dims) override;
 
-  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> ArgMinWithValueAscend::Customize(
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> Customize(
     const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const Int64ImmPtr &axis,
     const BoolImmPtr &keep_dims);
 };

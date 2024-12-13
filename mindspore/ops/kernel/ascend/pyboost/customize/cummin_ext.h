@@ -38,7 +38,7 @@ class CumminExtAscend : public pyboost::CumminExt {
   std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
     const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &dim) override;
 
-  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> CumminExtAscend::Customize(
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> Customize(
     const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const Int64ImmPtr &dim);
 };
 }  // namespace pyboost

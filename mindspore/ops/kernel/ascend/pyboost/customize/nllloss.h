@@ -39,7 +39,7 @@ class NLLLossAscend : public pyboost::NLLLoss {
     const mindspore::tensor::BaseTensorPtr &weight_tensor, const mindspore::Int64ImmPtr &reduction,
     const mindspore::Int64ImmPtr &ignore_index) override;
 
-  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> NLLLossAscend::Customize(
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> Customize(
     const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor, const BaseTensorPtr &label_tensor,
     const BaseTensorPtr &weight_tensor, const Int64ImmPtr &reduction, const Int64ImmPtr &ignore_index);
 };

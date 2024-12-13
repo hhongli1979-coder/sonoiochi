@@ -37,7 +37,7 @@ class BatchNormStatsAscend : public pyboost::BatchNormStats {
   std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
     const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::FP32ImmPtr &eps) override;
 
-  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> BatchNormStatsAscend::Customize(
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> Customize(
     const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const FP32ImmPtr &eps);
 };
 }  // namespace pyboost

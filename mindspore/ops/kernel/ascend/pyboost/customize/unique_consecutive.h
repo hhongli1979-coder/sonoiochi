@@ -38,7 +38,7 @@ class UniqueConsecutiveAscend : public pyboost::UniqueConsecutive {
     const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::BoolImmPtr &return_idx,
     const mindspore::BoolImmPtr &return_counts, const std::optional<mindspore::Int64ImmPtr> &axis) override;
 
-  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> UniqueConsecutiveAscend::Customize(
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> Customize(
     const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BoolImmPtr &return_inverse,
     const BoolImmPtr &return_counts, const std::optional<Int64ImmPtr> &dim);
 };

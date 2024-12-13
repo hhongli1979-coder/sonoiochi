@@ -39,7 +39,7 @@ class RmsNormAscend : public pyboost::RmsNorm {
     const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::tensor::BaseTensorPtr &gamma_tensor,
     const mindspore::FP32ImmPtr &epsilon) override;
 
-  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> RmsNormAscend::Customize(const std::shared_ptr<OpRunner> &op,
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> Customize(const std::shared_ptr<OpRunner> &op,
                                                                                     const BaseTensorPtr &x_tensor,
                                                                                     const BaseTensorPtr &gamma_tensor,
                                                                                     const FP32ImmPtr &epsilon);

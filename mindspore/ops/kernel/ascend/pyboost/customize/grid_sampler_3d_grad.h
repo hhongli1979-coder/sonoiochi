@@ -40,7 +40,7 @@ class GridSampler3DGradAscend : public pyboost::GridSampler3DGrad {
     const mindspore::Int64ImmPtr &padding_mode, const mindspore::BoolImmPtr &align_corners,
     const mindspore::ValueTuplePtr &output_mask) override;
 
-  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> GridSampler3DGradAscend::Customize(
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> Customize(
     const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &grad_tensor, const BaseTensorPtr &input_x_tensor,
     const BaseTensorPtr &grid_tensor, const Int64ImmPtr &interpolation_mode, const Int64ImmPtr &padding_mode,
     const BoolImmPtr &align_corners, const ValueTuplePtr &output_mask);

@@ -38,7 +38,7 @@ class CummaxAscend : public pyboost::Cummax {
   std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
     const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &axis) override;
 
-  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> CumMaxAscend::Customize(const std::shared_ptr<OpRunner> &op,
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> Customize(const std::shared_ptr<OpRunner> &op,
                                                                                    const BaseTensorPtr &input_tensor,
                                                                                    const Int64ImmPtr &axis);
 };

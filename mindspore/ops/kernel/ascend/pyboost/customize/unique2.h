@@ -38,7 +38,7 @@ class Unique2Ascend : public pyboost::Unique2 {
     const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::BoolImmPtr &sorted,
     const mindspore::BoolImmPtr &return_inverse, const mindspore::BoolImmPtr &return_counts) override;
 
-  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> Unique2Ascend::Customize(
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> Customize(
     const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BoolImmPtr &sorted,
     const BoolImmPtr &return_inverse, const BoolImmPtr &return_counts);
 };

@@ -37,7 +37,7 @@ class MeshgridAscend : public pyboost::Meshgrid {
   std::vector<mindspore::tensor::BaseTensorPtr> Call(const mindspore::ValueTuplePtr &inputs_tensor_list,
                                                      const mindspore::Int64ImmPtr &indexing) override;
 
-  std::vector<tensor::BaseTensorPtr> MeshgridAscend::Customize(const std::shared_ptr<OpRunner> &op,
+  std::vector<tensor::BaseTensorPtr> Customize(const std::shared_ptr<OpRunner> &op,
                                                                const ValueTuplePtr &tensors_list,
                                                                const Int64ImmPtr &indexing);
 };
