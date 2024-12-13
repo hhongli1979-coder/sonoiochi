@@ -34,103 +34,10 @@
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "runtime/device/ms_device_shape_transfer.h"
+#include "transform/acl_ir/op_api_lib.h"
+#include "transform/acl_ir/convert_utils.h"
 
 namespace mindspore::transform {
-// Api data struct.
-typedef struct aclOpExecutor aclOpExecutor;
-typedef struct aclTensor aclTensor;
-typedef struct aclScalar aclScalar;
-typedef struct aclIntArray aclIntArray;
-typedef struct aclFloatArray aclFloatArray;
-typedef struct aclBoolArray aclBoolArray;
-typedef struct aclTensorList aclTensorList;
-
-// Create operator.
-using _aclCreateTensor = aclTensor *(*)(const int64_t *view_dims, uint64_t view_dims_num, aclDataType data_type,
-                                        const int64_t *stride, int64_t offset, aclFormat format,
-                                        const int64_t *storage_dims, uint64_t storage_dims_num, void *tensor_data);
-using _aclCreateScalar = aclScalar *(*)(void *value, aclDataType data_type);
-using _aclCreateIntArray = aclIntArray *(*)(const int64_t *value, uint64_t size);
-using _aclCreateFloatArray = aclFloatArray *(*)(const float *value, uint64_t size);
-using _aclCreateBoolArray = aclBoolArray *(*)(const bool *value, uint64_t size);
-using _aclCreateTensorList = aclTensorList *(*)(const aclTensor *const *value, uint64_t size);
-// Destroy operator.
-using _aclDestroyTensor = int (*)(const aclTensor *tensor);
-using _aclDestroyScalar = int (*)(const aclScalar *scalar);
-using _aclDestroyIntArray = int (*)(const aclIntArray *array);
-using _aclDestroyFloatArray = int (*)(const aclFloatArray *array);
-using _aclDestroyBoolArray = int (*)(const aclBoolArray *array);
-using _aclDestroyTensorList = int (*)(const aclTensorList *array);
-using _aclDestroyAclOpExecutor = int (*)(aclOpExecutor *executor);
-// Update operator.
-using _aclSetAclOpExecutorRepeatable = int (*)(aclOpExecutor *executor);
-using _aclSetTensorAddr = int (*)(aclOpExecutor *executor, const size_t index, aclTensor *tensor, void *addr);
-using _aclSetDynamicTensorAddr = int (*)(aclOpExecutor *executor, const size_t index, const size_t relativeIndex,
-                                         aclTensorList *tensors, void *addr);
-
-extern std::vector<std::pair<void *, std::string>> opapi_lib_handle;
-extern void LoadOpApiLib();
-
-// Get op api func.
-inline std::string GetOpApiLibName() { return "/lib64/libopapi.so"; }
-
-inline std::string GetCustOpApiLibName() { return "/op_api/lib/libcust_opapi.so"; }
-
-inline void *GetOpApiFuncFromLib(void *handler, const char *lib_name, const char *api_name) {
-  MS_EXCEPTION_IF_NULL(handler);
-  auto func = dlsym(handler, api_name);
-  if (func == nullptr) {
-    MS_LOG(DEBUG) << "Dlsym " << api_name << " from " << lib_name << " failed!" << dlerror();
-  }
-  return func;
-}
-
-inline void *GetOpApiLibHandler(const std::string &lib_path) {
-  auto handler = dlopen(lib_path.c_str(), RTLD_LAZY);
-  if (handler == nullptr) {
-    MS_LOG(INFO) << "Dlopen " << lib_path << " failed!" << dlerror();
-  }
-  return handler;
-}
-
-inline void *GetOpApiFunc(const char *api_name) {
-  static std::map<string, void *> opapi_cache;
-  auto res = opapi_cache.find(string(api_name));
-  if (res != opapi_cache.end()) {
-    MS_LOG(DEBUG) << "OpApi " << api_name << " hit cache.";
-    return res->second;
-  }
-  if (opapi_lib_handle.size() == 0) {
-    LoadOpApiLib();
-  }
-  for (const auto &handle : opapi_lib_handle) {
-    const auto api_func = GetOpApiFuncFromLib(handle.first, handle.second.c_str(), api_name);
-    if (api_func != nullptr) {
-      (void)opapi_cache.emplace(string(api_name), api_func);
-      MS_LOG(DEBUG) << "Get OpApiFunc [" << api_name << "] from " << handle.second;
-      return api_func;
-    }
-  }
-  MS_LOG(WARNING) << "Dlsym " << api_name << " failed!";
-  (void)opapi_cache.emplace(string(api_name), nullptr);
-  return nullptr;
-}
-
-#define GET_OP_API_FUNC(func_name) reinterpret_cast<_##func_name>(GetOpApiFunc(#func_name))
-
-template <typename Tuple, size_t... I>
-auto ConvertToOpApiFunc(const Tuple &params, void *opApiAddr, std::index_sequence<I...>) {
-  using OpApiFunc = int (*)(typename std::decay<decltype(std::get<I>(params))>::type...);
-  auto func = reinterpret_cast<OpApiFunc>(opApiAddr);
-  return func;
-}
-
-template <typename Tuple>
-auto ConvertToOpApiFunc(const Tuple &params, void *opApiAddr) {
-  static constexpr auto size = std::tuple_size<Tuple>::value;
-  return ConvertToOpApiFunc(params, opApiAddr, std::make_index_sequence<size>{});
-}
-
 // Convert Value
 class OpApiTensorConverter : public AttrHelper<OpApiTensorConverter> {
  public:
@@ -387,43 +294,6 @@ inline aclTensor *ConvertType(std::pair<mindspore::kernel::KernelTensor *, bool>
   return acl_tensor;
 }
 
-inline std::tuple<std::vector<int64_t>, std::vector<int64_t>, int64_t, std::vector<int64_t>> GetViewShapeAndStride(
-  const tensor::BaseTensorPtr &tensor, const device::DeviceAddressPtr &device_address) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  MS_EXCEPTION_IF_NULL(device_address);
-
-  const auto &storage_info = tensor->storage_info();
-  // Get dev shape
-  auto get_dev_shape = [device_address, tensor](const std::string &tensor_format, const auto &tensor_shape) {
-    if (transform::AclHelper::CheckDefaultSupportFormat(tensor_format)) {
-      return tensor_shape;
-    }
-    int64_t groups = 1;
-    auto node_idx = device_address->GetNodeIndex();
-    if (node_idx.first != nullptr) {
-      groups = common::AnfAlgo::GetAttrGroups(node_idx.first, node_idx.second);
-    }
-    return trans::TransShapeToDevice(tensor_shape, tensor_format, tensor->data_type(), groups);
-  };
-
-  const auto &tensor_shape = tensor->shape();
-  const auto &tensor_format = device_address->format();
-  if (storage_info == nullptr) {
-    const auto &dev_shape = get_dev_shape(tensor_format, tensor_shape);
-
-    // Get contiguous strides
-    std::vector<int64_t> strides(tensor_shape.size(), 1);
-    for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
-      strides[i] = tensor_shape[i + 1] * strides[i + 1];
-    }
-
-    return std::make_tuple(tensor_shape, strides, 0, dev_shape);
-  } else {
-    const auto &dev_shape = get_dev_shape(tensor_format, storage_info->ori_shape);
-    return std::make_tuple(tensor_shape, storage_info->strides, storage_info->storage_offset, dev_shape);
-  }
-}
-
 inline aclTensor *ConvertType(const tensor::BaseTensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
@@ -452,7 +322,7 @@ inline aclTensor *ConvertType(const tensor::BaseTensorPtr &tensor) {
     MS_LOG(EXCEPTION) << "The device memory is null, please allocate the device memory for tensor "
                       << tensor->ToString();
   }
-  auto [view_shape, strides, offset, ori_dev_shape] = GetViewShapeAndStride(tensor, device_address);
+  auto [view_shape, strides, offset, ori_dev_shape] = AclHelper::GetViewShapeAndStride(tensor, device_address);
   auto acl_tensor = aclCreateTensor(view_shape.data(), view_shape.size(), acl_data_type, strides.data(), offset, format,
                                     ori_dev_shape.data(), ori_dev_shape.size(), device_address->GetMutablePtr());
   return acl_tensor;
