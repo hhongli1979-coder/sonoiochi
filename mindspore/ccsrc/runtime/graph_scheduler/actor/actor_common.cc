@@ -113,10 +113,20 @@ bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph,
 bool IsGraphRootParameter(const AnfNodePtr &node, const KernelGraphPtr &graph,
                           const std::vector<AnfNodePtr> &host_parameters, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(node);
-
-  bool is_parameter_data = node->isa<Parameter>();
-  if (!is_parameter_data) {
-    return false;
+  KernelWithIndex front_node_with_idx{nullptr, 0};
+  if (IsInternalParameter(node, graph)) {
+    front_node_with_idx = graph->GetFrontNodeByInternalParameter(node);
+  } else {
+    front_node_with_idx = graph->GetElementInTupleBackendFrontIndexMap(node);
+    if (front_node_with_idx.first == nullptr) {
+      front_node_with_idx = {AnfAlgo::FetchFrontNodeByBackendNode(node, *graph), 0};
+    }
+  }
+  auto front_node = front_node_with_idx.first;
+  MS_EXCEPTION_IF_NULL(front_node);
+  bool is_parameter_data = front_node->isa<Parameter>();
+  if (is_parameter_data) {
+    return true;
   }
   // Need to be updated every step.
   if (node->has_user_data(kForwardOutput)) {
@@ -133,7 +143,6 @@ bool IsGraphRootParameter(const AnfNodePtr &node, const KernelGraphPtr &graph,
   }
 
   // In control flow, only the parameters of the root funcgraph are in the host data source.
-  const auto &front_node = graph->GetFrontAnfByBackendAnf(node);
   bool is_host = ((front_node == nullptr) ||
                   find(host_parameters.begin(), host_parameters.end(), front_node) != host_parameters.end());
 
@@ -939,6 +948,10 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
   try {
     // Prepare data if got tensor address.
     if (tensor_address != nullptr) {
+      // New kernel tensor if has no one.
+      if (tensor_address->kernel_tensor() == nullptr) {
+        DeviceAddressUtils::CreateKernelTensor(tensor_address, tensor);
+      }
       if (tensor_address->GetPtr() == nullptr) {
         MS_LOG(EXCEPTION) << "Tensor address is not null, but got device ptr null.";
       }
@@ -962,10 +975,6 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
         graph_parameter_store->Push(outer_index, inner_index, tensor_address, tensor_address->GetDeviceType(),
                                     SIZE_MAX);
         device_tensor = tensor_address;
-      }
-
-      if (tensor_address->kernel_tensor() == nullptr) {
-        DeviceAddressUtils::CreateKernelTensor(tensor_address, tensor);
       }
 
       if (tensor_address->GetDeviceType() != device_tensor->GetDeviceType()) {
