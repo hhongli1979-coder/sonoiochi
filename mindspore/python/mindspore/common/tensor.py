@@ -1567,15 +1567,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('floor_')(self)
 
-    def floor_divide(self, other):
-        """
-        For details, please refer to :func:`mindspore.ops.floor_divide`.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
-        """
-        return tensor_operator_registry.get('floor_divide')(self, other)
-
     def lerp(self, end, weight):
         """
         For details, please refer to :func:`mindspore.ops.lerp`.
@@ -1899,6 +1890,42 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.squeeze`.
         """
         return tensor_operator_registry.get('squeeze')(self, axis)
+
+    def put_(self, index, source, accumulate=False):
+        """
+        Copies the elements from source into the positions specified by index.
+        index and source need to have the same number of elements, but not necessarily the same shape.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        Args:
+            index (LongTensor): he indices into self.
+            source (Tensor):  the tensor containing values to copy from.
+            accumulate (bool, optional): whether to accumulate into self, default: ``False``.
+
+        Returns:
+            Tensor, with the same dtype and shape as the `input`.
+
+        Raises:
+            TypeError: If dtype of `index` is not long type.
+            TypeError: If `input` and `source` have different dtypes.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor
+            >>> src = Tensor([[4, 3, 5],[6, 7, 8]], ms.float32)
+            >>> index = Tensor([1, 3], ms.int64)
+            >>> source = Tensor([9, 10], ms.float32)
+            >>> src.put_(index, source)
+            >>> print(src)
+            [[4. 9. 5.]
+             [10. 7. 8.]]
+        """
+        return tensor_operator_registry.get('put_')(self, index, source, accumulate)
 
     def slogdet(self):
         """

@@ -294,6 +294,32 @@ NodePtrList FastGeLUBpropExpander(BpropBuilder *ib) {
   return {dx};
 }
 
+NodePtr MeanExtGrad(BpropBuilder *ib, const NodePtr &input, const NodePtr &out, const NodePtr &dout) {
+  auto input_dtype_id = ib->GetDtypeId(input);
+  if (input_dtype_id == kNumberTypeComplex64 || input_dtype_id == kNumberTypeComplex128) {
+    MS_EXCEPTION(TypeError) << "For 'MeanExt', gradient not support for complex type currently.";
+  }
+
+  auto grad = SumGrad(ib, input, ib->Value<std::vector<int64_t>>({-1, -2, -3}), dout, true);
+  grad = ib->Cast(grad, ib->GetDtype(input));
+
+  NodePtr div_shape_node;
+  if (IsDynamic(ib->GetShape(input)) || IsDynamic(ib->GetShape(out))) {
+    auto shape_out_sz = ib->DynSize(out, kFloat32);
+    auto div_shape = ib->DynSize(input, kFloat32) / shape_out_sz;
+    div_shape_node = ib->Cast(div_shape, ib->GetDtype(grad));
+  } else {
+    auto shape_out_sz = ib->GetSize(out);
+    if (shape_out_sz == 0) {
+      MS_EXCEPTION(ValueError) << "For 'MeanExt', out shape size can not be 0";
+    }
+    auto div_shape = ib->GetSize(input) / shape_out_sz;
+    div_shape_node = ib->Tensor(div_shape, ib->GetDtype(grad));
+  }
+  auto dx = ib->Div(grad, div_shape_node);
+  return dx;
+}
+
 DAttr Conv2DAttrs(BpropBuilder *ib) {
   DAttr attrs{{"pad_mode", ib->GetAttr("pad_mode")},
               {"pad", ib->GetAttr("pad")},
@@ -441,6 +467,18 @@ void FreeTensorsOfLSTM(const PynativeCallback &cb) {
   } else if (device == "GPU") {
     cb.FreeOutputDeviceAddress({i1, i2});
     MS_LOG(DEBUG) << "Clear GPU device address for outputs[1] and outputs[2] of " << cb.opname();
+  }
+}
+
+void FreeTensorsOfThresholdGrad(const PynativeCallback &cb) {
+  cb.FreeOutputDeviceAddress();
+  auto &inputs = *cb.GetInputs();
+  cb.FreeDeviceAddress(&inputs[kIndex3]);
+  cb.FreeOutputDeviceAddress();
+  if (cb.IsConstantInput(kIndex0)) {
+    cb.FreeDeviceAddress(&inputs[kIndex1]);
+    cb.FreeDeviceAddress(&inputs[kIndex4]);
+    MS_LOG(DEBUG) << "Clear device address for inputs[1] and inputs[4] of " << cb.opname();
   }
 }
 
@@ -1373,6 +1411,44 @@ REG_BPROP_BUILDER("InplaceReLU").FreeUselessValues_I({}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   auto dx = ib->ReluGrad(dout, out);
   return {dx};
+});
+
+REG_BPROP_BUILDER("Threshold").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto threshold = ib->GetInput(kIndex1);
+  auto value = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto dx = ib->Emit("ThresholdGrad", {dout, input, threshold});
+  return {dx, ib->OutZeros(threshold), ib->OutZeros(value)};
+});
+
+REG_BPROP_BUILDER("InplaceThreshold").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto threshold = ib->GetInput(kIndex1);
+  auto value = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto dx = ib->Emit("ThresholdGrad", {dout, input, threshold});
+  return {dx, ib->OutZeros(threshold), ib->OutZeros(value)};
+});
+
+REG_BPROP_BUILDER("ThresholdGrad").FreeUselessValues(FreeTensorsOfThresholdGrad).SetBody(BODYFUNC(ib) {
+  auto grad_output = ib->GetInput(kIndex0);
+  auto input = ib->GetInput(kIndex1);
+  auto threshold = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  NodePtr dx = nullptr;
+  NodePtr dy = nullptr;
+  if (grad_output->need_compute_grad_out()) {
+    dx = ib->Emit("ThresholdGrad", {dout, input, threshold});
+  } else {
+    dx = ib->OutZeros(grad_output);
+  }
+  if (input->need_compute_grad_out()) {
+    dy = ib->Emit("ZerosLikeExt", {input, ib->Value(static_cast<int64_t>(ib->GetDtypeId(dout)))});
+  } else {
+    dy = ib->OutZeros(input);
+  }
+  return {dx, dy, ib->OutZeros(threshold)};
 });
 
 DEF_PURE_SHAPE_CALC(g_topk_1)
@@ -3052,12 +3128,13 @@ REG_BPROP_BUILDER("DynamicGRUV2").SetUnusedInputs({i3, i4, i5}).SetBody(BODYFUNC
 
 REG_BPROP_BUILDER("AdaptiveMaxPool2D").FreeUselessValues_O({i0}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
-  auto out = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex2);
+  auto output_size = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex3);
   auto index = ib->TupleGetItem(out, 1);
   auto dy = ib->TupleGetItem(dout, 0);
   auto dx = ib->Emit("AdaptiveMaxPool2DGrad", {dy, x, index});
-  return {dx};
+  return {dx, ib->OutZeros(output_size)};
 });
 
 REG_BPROP_BUILDER("AdaptiveMaxPool3D").FreeUselessValues_O({i0}).SetBody(BODYFUNC(ib) {
@@ -3430,6 +3507,27 @@ REG_BPROP_BUILDER("AdaptiveAvgPool3D").SetUnusedInputs({i0, i1}).SetBody(BODYFUN
   auto x_shape = ib->Shape(x, true);
   auto dx = ib->Emit("AdaptiveAvgPool3DGrad", {dout, ib->Cast(x_shape, kInt32)});
   return {dx};
+});
+
+REG_BPROP_BUILDER("AdaptiveAvgPool3DExt").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto output_size = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex3);
+  auto dim1d = 1;
+  auto out_shape = out->shape();
+
+  if (IsDynamic(out_shape)) {
+    return {ib->Emit("AdaptiveAvgPool3DGradExt", {dout, x}), ib->OutZeros(output_size)};
+  } else {
+    ShapeVector out_shape_last_3d(out_shape.begin() + out_shape.size() - 3, out_shape.end());
+    if (out_shape_last_3d[kIndex0] == dim1d && out_shape_last_3d[kIndex1] == dim1d &&
+        out_shape_last_3d[kIndex2] == dim1d) {
+      return {MeanExtGrad(ib, x, out, dout), ib->OutZeros(output_size)};
+    } else {
+      return {ib->Emit("AdaptiveAvgPool3DGradExt", {dout, x}), ib->OutZeros(output_size)};
+    }
+  }
 });
 
 REG_BPROP_BUILDER("AdaptiveAvgPool2D").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
