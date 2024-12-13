@@ -23,18 +23,21 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "mindspore/ops/ops_utils/memory_overlap.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-mindspore::tensor::BaseTensorPtr InplaceMaskedFillTensorAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &mask_tensor, const mindspore::tensor::BaseTensorPtr &value_tensor) {
-    ProfileTrackerTask();
-    ThrowExpectionWhenInternalOverlap(input_tensor);
-    InplaceMaskedFillTensorAscend::Customize(get_op(), input_tensor, mask_tensor, value_tensor);
-    get_op()->CreateOutputSimpleInfoForView();
-    ProfileTrackerInput(input_tensor, mask_tensor, value_tensor);
-    ProfileTrackerOutput(outputs_[0]);
-    return outputs_[0];
+mindspore::tensor::BaseTensorPtr InplaceMaskedFillTensorAscend::Call(
+  const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &mask_tensor,
+  const mindspore::tensor::BaseTensorPtr &value_tensor) {
+  ProfileTrackerTask();
+  ThrowExpectionWhenInternalOverlap(input_tensor);
+  InplaceMaskedFillTensorAscend::Customize(get_op(), input_tensor, mask_tensor, value_tensor);
+  get_op()->CreateOutputSimpleInfoForView();
+  ProfileTrackerInput(input_tensor, mask_tensor, value_tensor);
+  ProfileTrackerOutput(outputs_[0]);
+  return outputs_[0];
 }
 MS_REG_PYBOOST_OP(Ascend, InplaceMaskedFillTensor);
 tensor::BaseTensorPtr InplaceMaskedFillTensorAscend::Customize(const std::shared_ptr<OpRunner> &op,

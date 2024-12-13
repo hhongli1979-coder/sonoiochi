@@ -22,18 +22,22 @@
 #include "runtime/device/device_address_utils.h"
 #include "kernel/common/pyboost/op_register.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "mindspore/ops/ops_utils/memory_overlap.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-mindspore::tensor::BaseTensorPtr InnerInplaceIndexPutAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &indices_tensor_list, const mindspore::tensor::BaseTensorPtr &values_tensor, const mindspore::BoolImmPtr &accumulate) {
-    ProfileTrackerTask();
-    ThrowExpectionWhenInternalOverlap(input_tensor);
-    InnerInplaceIndexPutAscend::Customize(get_op(), input_tensor, indices_tensor_list, values_tensor, accumulate);
-    get_op()->CreateOutputSimpleInfoForView();
-    ProfileTrackerInput(input_tensor, indices_tensor_list, values_tensor, accumulate);
-    ProfileTrackerOutput(outputs_[0]);
-    return outputs_[0];
+mindspore::tensor::BaseTensorPtr InnerInplaceIndexPutAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                                                  const mindspore::ValueTuplePtr &indices_tensor_list,
+                                                                  const mindspore::tensor::BaseTensorPtr &values_tensor,
+                                                                  const mindspore::BoolImmPtr &accumulate) {
+  ProfileTrackerTask();
+  ThrowExpectionWhenInternalOverlap(input_tensor);
+  InnerInplaceIndexPutAscend::Customize(get_op(), input_tensor, indices_tensor_list, values_tensor, accumulate);
+  get_op()->CreateOutputSimpleInfoForView();
+  ProfileTrackerInput(input_tensor, indices_tensor_list, values_tensor, accumulate);
+  ProfileTrackerOutput(outputs_[0]);
+  return outputs_[0];
 }
 MS_REG_PYBOOST_OP(Ascend, InnerInplaceIndexPut);
 tensor::BaseTensorPtr InnerInplaceIndexPutAscend::Customize(const std::shared_ptr<OpRunner> &op,

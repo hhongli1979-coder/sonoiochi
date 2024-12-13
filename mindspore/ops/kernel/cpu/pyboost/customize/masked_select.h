@@ -42,4 +42,5 @@ class MaskedSelectCPU : public pyboost::MaskedSelect {
 };
 }  // namespace pyboost
 }  // namespace kernel
+}  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_PYBOOST_CPU_KERNRL_MASKED_SELECT_H_

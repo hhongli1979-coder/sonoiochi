@@ -26,6 +26,16 @@ namespace mindspore::kernel::pyboost {
 namespace {
 constexpr size_t kAlignSize = 512;
 }
+tensor::BaseTensorPtr AllFiniteAscend::Call(const ValueTuplePtr &tensors_tensor_list) {
+    ProfileTrackerTask();
+  
+    AllFiniteAscend::Customize(get_op(), tensors_tensor_list);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(tensors_tensor_list);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, AllFinite);
 
 tensor::BaseTensorPtr AllFiniteAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                  const ValueTuplePtr &tensors_tensor_list) {

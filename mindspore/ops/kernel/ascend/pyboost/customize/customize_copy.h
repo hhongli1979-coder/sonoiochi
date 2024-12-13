@@ -29,8 +29,7 @@ namespace kernel {
 namespace pyboost {
 void CustomizeCopyAscend(device::DeviceContext *device_context, const device::DeviceAddressPtr &input_addr,
                          const device::DeviceAddressPtr &output_addr, const size_t &stream_id);
-};
+}  // namespace pyboost
 }  // namespace kernel
-}  // namespace mindspore
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CALL_CUSTOMIZE_COPY_H_

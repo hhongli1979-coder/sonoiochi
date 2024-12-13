@@ -36,5 +36,6 @@ class TileAscend : public pyboost::Tile {
 
   void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                  const ValueTuplePtr &multiples);
+};
 }  // namespace mindspore::kernel::pyboost
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_TILE_H_

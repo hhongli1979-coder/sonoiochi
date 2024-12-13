@@ -24,6 +24,7 @@
 #include "runtime/device/device_address_utils.h"
 #include "ir/base_tensor.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "mindspore/ops/ops_utils/memory_overlap.h"
 
 namespace mindspore {
 namespace kernel {

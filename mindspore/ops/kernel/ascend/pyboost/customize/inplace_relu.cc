@@ -23,18 +23,19 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "mindspore/ops/ops_utils/memory_overlap.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
 mindspore::tensor::BaseTensorPtr InplaceReLUAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor) {
-    ProfileTrackerTask();
-    ThrowExpectionWhenInternalOverlap(input_tensor);
-    InplaceReLUAscend::Customize(get_op(), input_tensor);
-    get_op()->CreateOutputSimpleInfoForView();
-    ProfileTrackerInput(input_tensor);
-    ProfileTrackerOutput(outputs_[0]);
-    return outputs_[0];
+  ProfileTrackerTask();
+  ThrowExpectionWhenInternalOverlap(input_tensor);
+  InplaceReLUAscend::Customize(get_op(), input_tensor);
+  get_op()->CreateOutputSimpleInfoForView();
+  ProfileTrackerInput(input_tensor);
+  ProfileTrackerOutput(outputs_[0]);
+  return outputs_[0];
 }
 MS_REG_PYBOOST_OP(Ascend, InplaceReLU);
 tensor::BaseTensorPtr InplaceReLUAscend::Customize(const std::shared_ptr<OpRunner> &op,

@@ -25,18 +25,22 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "mindspore/ops/ops_utils/memory_overlap.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-mindspore::tensor::BaseTensorPtr DistCommReduceAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::StringImmPtr &op_type, const mindspore::Int64ImmPtr &dst, const mindspore::StringImmPtr &group) {
-    ProfileTrackerTask();
-    ThrowExpectionWhenInternalOverlap(input_tensor);
-    DistCommReduceAscend::Customize(get_op(), input_tensor, op_type, dst, group);
-    get_op()->CreateOutputSimpleInfoForView();
-    ProfileTrackerInput(input_tensor, op_type, dst, group);
-    ProfileTrackerOutput(outputs_[0]);
-    return outputs_[0];
+mindspore::tensor::BaseTensorPtr DistCommReduceAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                                            const mindspore::StringImmPtr &op_type,
+                                                            const mindspore::Int64ImmPtr &dst,
+                                                            const mindspore::StringImmPtr &group) {
+  ProfileTrackerTask();
+  ThrowExpectionWhenInternalOverlap(input_tensor);
+  DistCommReduceAscend::Customize(get_op(), input_tensor, op_type, dst, group);
+  get_op()->CreateOutputSimpleInfoForView();
+  ProfileTrackerInput(input_tensor, op_type, dst, group);
+  ProfileTrackerOutput(outputs_[0]);
+  return outputs_[0];
 }
 MS_REG_PYBOOST_OP(Ascend, DistCommReduce);
 void DistCommReduceAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,

@@ -25,14 +25,23 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-mindspore::tensor::BaseTensorPtr QuantBatchMatmulAscend::Call(const mindspore::tensor::BaseTensorPtr &x1_tensor, const mindspore::tensor::BaseTensorPtr &x2_tensor, const mindspore::tensor::BaseTensorPtr &scale_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &offset_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &pertokenScaleOptional_tensor, const mindspore::BoolImmPtr &transpose_x1, const mindspore::BoolImmPtr &transpose_x2, const mindspore::Int64ImmPtr &dtype) {
-    ProfileTrackerTask();
-  
-    QuantMatmulV4Ascend::Customize(get_op(), x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor, pertokenScaleOptional_tensor, transpose_x1, transpose_x2, dtype);
-    get_op()->CreateOutputSimpleInfoForView();
-    ProfileTrackerInput(x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor, pertokenScaleOptional_tensor, transpose_x1, transpose_x2, dtype);
-    ProfileTrackerOutput(outputs_[0]);
-    return outputs_[0];
+mindspore::tensor::BaseTensorPtr QuantBatchMatmulAscend::Call(
+  const mindspore::tensor::BaseTensorPtr &x1_tensor, const mindspore::tensor::BaseTensorPtr &x2_tensor,
+  const mindspore::tensor::BaseTensorPtr &scale_tensor,
+  const std::optional<mindspore::tensor::BaseTensorPtr> &offset_tensor,
+  const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor,
+  const std::optional<mindspore::tensor::BaseTensorPtr> &pertokenScaleOptional_tensor,
+  const mindspore::BoolImmPtr &transpose_x1, const mindspore::BoolImmPtr &transpose_x2,
+  const mindspore::Int64ImmPtr &dtype) {
+  ProfileTrackerTask();
+
+  QuantBatchMatmulAscend::Customize(get_op(), x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor,
+                                    pertokenScaleOptional_tensor, transpose_x1, transpose_x2, dtype);
+  get_op()->CreateOutputSimpleInfoForView();
+  ProfileTrackerInput(x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor, pertokenScaleOptional_tensor,
+                      transpose_x1, transpose_x2, dtype);
+  ProfileTrackerOutput(outputs_[0]);
+  return outputs_[0];
 }
 MS_REG_PYBOOST_OP(Ascend, QuantBatchMatmul);
 namespace {
@@ -42,14 +51,14 @@ void QuantMatmulV4AscendCall(const std::shared_ptr<OpRunner> &op, const device::
                              const std::optional<BaseTensorPtr> &bias_tensor,
                              const std::optional<BaseTensorPtr> &pertokenScaleOptional_tensor, const bool &transpose_x1,
                              const bool &transpose_x2, const std::vector<tensor::BaseTensorPtr> &outputs) {
-  MS_LOG(DEBUG) << "QuantMatmulV4 call start";
+  MS_LOG(DEBUG) << "QuantBatchMatmulAscend call start";
   LAUNCH_ACLNN(aclnnQuantMatmulV4, device_context, op->stream_id(), x1_tensor, x2_tensor, scale_tensor, offset_tensor,
                pertokenScaleOptional_tensor, bias_tensor, transpose_x1, transpose_x2, outputs[0]);
-  MS_LOG(DEBUG) << "QuantMatmulV4 call end";
+  MS_LOG(DEBUG) << "QuantBatchMatmulAscend call end";
 }
 }  // namespace
 
-tensor::BaseTensorPtr QuantMatmulV4Ascend::Customize(
+tensor::BaseTensorPtr QuantBatchMatmulAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor, const BaseTensorPtr &x2_tensor,
   const BaseTensorPtr &scale_tensor, const std::optional<BaseTensorPtr> &offset_tensor,
   const std::optional<BaseTensorPtr> &bias_tensor, const std::optional<BaseTensorPtr> &pertokenScaleOptional_tensor,
@@ -66,7 +75,7 @@ tensor::BaseTensorPtr QuantMatmulV4Ascend::Customize(
   PyBoostUtils::DispatchRun(
     std::make_shared<runtime::PyBoostDeviceTask>([op, x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor,
                                                   pertokenScaleOptional_tensor, transpose_x1_imm, transpose_x2_imm]() {
-      MS_LOG(DEBUG) << "Run device task QuantMatmulV4 start";
+      MS_LOG(DEBUG) << "Run device task QuantBatchMatmulAscend start";
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
@@ -76,7 +85,7 @@ tensor::BaseTensorPtr QuantMatmulV4Ascend::Customize(
       PyBoostUtils::MallocOpOutputs(device_context, outputs);
       QuantMatmulV4AscendCall(op, device_context, x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor,
                               pertokenScaleOptional_tensor, transpose_x1_imm, transpose_x2_imm, outputs);
-      MS_LOG(DEBUG) << "Run device task QuantMatmulV4 end";
+      MS_LOG(DEBUG) << "Run device task QuantBatchMatmulAscend end";
     }));
   return op->output(0);
 }

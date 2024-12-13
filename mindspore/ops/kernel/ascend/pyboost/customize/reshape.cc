@@ -59,7 +59,7 @@ tensor::BaseTensorPtr ReshapeAscend::Customize(const std::shared_ptr<OpRunner> &
   }
 
   MS_LOG(DEBUG) << "View Reshape Call start";
-  return Reshape::Customize(op, input_tensor, shape, op->device_context()->device_context_key_.device_name_);
+  return ReshapeCustomize(op, input_tensor, shape, op->device_context()->device_context_key_.device_name_);
 }
 }  // namespace pyboost
 }  // namespace kernel

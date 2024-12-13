@@ -27,7 +27,6 @@
 
 namespace mindspore::kernel::pyboost {
 namespace {
-
 void LaunchCustomAclnn(const std::string &aclnn_name, const std::shared_ptr<OpRunner> &op,
                        std::vector<BaseTensorPtr> input_tensors, std::vector<BaseTensorPtr> output_tensors) {
   MS_EXCEPTION_IF_NULL(op);
@@ -56,6 +55,17 @@ void LaunchCustomAclnn(const std::string &aclnn_name, const std::shared_ptr<OpRu
   MS_VLOG(VL_CUSTOM_OP) << "Run device task custom " << aclnn_name << " end";
 }
 }  // namespace
+
+tensor::BaseTensorPtr CustomExtAscend::Call(const ValueTuplePtr &tensors_tensor_list) {
+    ProfileTrackerTask();
+  
+    CustomExtAscend::Customize(get_op(), tensors_tensor_list);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(tensors_tensor_list);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, CustomExt);
 
 tensor::BaseTensorPtr CustomExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                  const ValueTuplePtr &tensors_tensor_list) {

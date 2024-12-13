@@ -26,18 +26,21 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-mindspore::tensor::BaseTensorPtr ArgMaxExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::Int64ImmPtr> &dim, const mindspore::BoolImmPtr &keepdim) {
-    ProfileTrackerTask();
-  
-    ArgMaxAscend::Customize(get_op(), input_tensor, dim, keepdim);
-    get_op()->CreateOutputSimpleInfoForView();
-    ProfileTrackerInput(input_tensor, dim, keepdim);
-    ProfileTrackerOutput(outputs_[0]);
-    return outputs_[0];
+mindspore::tensor::BaseTensorPtr ArgMaxExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                                       const std::optional<mindspore::Int64ImmPtr> &dim,
+                                                       const mindspore::BoolImmPtr &keepdim) {
+  ProfileTrackerTask();
+
+  ArgMaxExtAscend::Customize(get_op(), input_tensor, dim, keepdim);
+  get_op()->CreateOutputSimpleInfoForView();
+  ProfileTrackerInput(input_tensor, dim, keepdim);
+  ProfileTrackerOutput(outputs_[0]);
+  return outputs_[0];
 }
 MS_REG_PYBOOST_OP(Ascend, ArgMaxExt);
-tensor::BaseTensorPtr ArgMaxAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor,
-                                              const std::optional<Int64ImmPtr> &dim, const BoolImmPtr &keepdim) {
+tensor::BaseTensorPtr ArgMaxExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                 const BaseTensorPtr &input_x_tensor,
+                                                 const std::optional<Int64ImmPtr> &dim, const BoolImmPtr &keepdim) {
   OpRunner::InferOpOutput(op, input_x_tensor, dim, keepdim);
   int64_t dim_imm = 0;
   bool keepdim_imm = GetValue<bool>(keepdim);
