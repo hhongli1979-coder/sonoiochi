@@ -222,6 +222,7 @@ class PrimitiveFunctionAdapter {
  public:
   PrimitiveFunctionAdapter() = default;
   virtual ~PrimitiveFunctionAdapter() = default;
+  virtual py::object Call(const py::list &args) { return {}; };
   void set_attached_primitive_function(const PrimitivePtr &prim_func) { attached_primitive_function_ = prim_func; }
   PrimitivePtr attached_primitive_function() { return attached_primitive_function_; }
   virtual std::string name() { return py::str(attached_primitive_function_->name()).cast<std::string>(); }

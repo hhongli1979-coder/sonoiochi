@@ -56,6 +56,12 @@ install(
     COMPONENT mindspore
 )
 
+install(
+    TARGETS pyfunc_adapter
+    DESTINATION ${INSTALL_LIB_DIR}
+    COMPONENT mindspore
+)
+
 if(ENABLE_TESTCASES)
     install(
         TARGETS proto_input
@@ -418,6 +424,14 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/types.h
     DESTINATION ${INSTALL_BASE_DIR}/include/mindapi/base
     COMPONENT mindspore)
+
+install(
+        FILES
+        ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/include/pyfunc/pyboost_func_handler.h
+        ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/include/pyfunc/brop_irbuilder_handler.h
+        DESTINATION ${INSTALL_BASE_DIR}/include/pyfunc
+        COMPONENT mindspore
+)
 
 ## config files
 install(
