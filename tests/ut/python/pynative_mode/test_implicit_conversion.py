@@ -20,6 +20,7 @@ import mindspore as ms
 from mindspore import Tensor, nn, Parameter
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
+from mindspore.common.api import _pynative_executor
 
 
 grad_all_with_sens = C.GradOperation(get_all=True, sens_param=True)
@@ -274,4 +275,5 @@ def test_assign_check_in_sig():
     y = Tensor(3, ms.uint8)
     with pytest.raises(TypeError) as e:
         net(x, y)
+        _pynative_executor.sync()
     assert "Data type conversion of 'Parameter' is not supported" in e.value.args[0]

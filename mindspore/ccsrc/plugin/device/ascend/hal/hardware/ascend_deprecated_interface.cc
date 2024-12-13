@@ -40,6 +40,7 @@
 #include "transform/symbol/acl_base_symbol.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "mindspore/ccsrc/pybind_api/ir/tensor_py.h"
 
 using mindspore::abstract::AbstractScalar;
 using mindspore::abstract::AbstractTensor;
@@ -91,14 +92,13 @@ void ConvertObjectToTensors(const py::dict &dict, transform::TensorOrderMap *con
       // convert int64_t to tensor with shape([1])
       tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt32, std::vector<int64_t>({1}));
       *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
-    } else if (py::isinstance<tensor::Tensor>(item.second.attr("data"))) {
+    } else if (tensor::IsPyObjectTensor(item.second.attr("data"))) {
       // cast tensor
-      tensor = py::cast<std::shared_ptr<tensor::Tensor>>(item.second.attr("data"));
+      tensor = tensor::ConvertPyObject2Tensor(item.second.attr("data"));
     } else if (IsStubTensor(item.second.attr("data"))) {
       // cast stub_tensor
       tensor = ConvertStubTensor(item.second.attr("data"));
     }
-
     if (tensor == nullptr) {
       MS_LOG(EXCEPTION) << "Get default value for " << name << " failed";
     }
