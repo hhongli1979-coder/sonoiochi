@@ -42,13 +42,13 @@ class ThreadBindCore {
   void bind_thread_core(const std::string &thread_name);
   std::vector<int> get_thread_bind_core_list(const std::string &thread_name);
   bool unbind_thread_core(const std::string &thread_name);
+  bool is_enable_thread_bind_core_{false};
 
  private:
   BindCorePolicy process_bind_core_policy_;
   std::vector<int> cpu_bind_core_policy_;
   std::map<std::string, std::vector<int>> thread_bind_core_policy_;
   std::map<std::string, bool> thread_bind_core_status_;
-  bool is_enable_thread_bind_core_{false};
   bool is_enable_with_policy{false};
   ThreadBindCore() = default;
   ~ThreadBindCore() = default;

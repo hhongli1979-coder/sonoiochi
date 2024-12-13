@@ -14,6 +14,8 @@
 # ============================================================================
 import os
 import subprocess
+import pytest
+import mindspore as ms
 from tests.mark_utils import arg_mark
 
 
@@ -42,16 +44,49 @@ def test_bind_core_manual():
     os.environ['GLOG_v'] = str(1)
     os.system("python test_bind_core_manual.py > ./manual.log 2>&1")
     result = subprocess.getoutput("grep 'bind core' ./manual.log")
-    manual_policy_str = ("Module bind core policy generated: {0: {'main': [0], 'runtime': [1, 2, 3, 4, 5], "
-                         "'pynative': [1, 2, 3, 4], 'minddata': [6, 7, 8, 9]}, 1: {'main': [10], "
-                         "'runtime': [11, 12, 13, 14, 15], 'pynative': [11, 12, 13, 14], 'minddata': "
-                         "[16, 17, 18, 19]}, 2: {'main': [20], 'runtime': [21, 22, 23, 24, 25], 'pynative': "
-                         "[21, 22, 23, 24], 'minddata': [26, 27, 28, 29]}, 3: {'main': [30], 'runtime': "
-                         "[31, 32, 33, 34, 35], 'pynative': [31, 32, 33, 34], 'minddata': [36, 37, 38, 39]}, "
-                         "4: {'main': [40], 'runtime': [41, 42, 43, 44, 45], 'pynative': [41, 42, 43, 44], "
-                         "'minddata': [46, 47, 48, 49]}, 5: {'main': [50], 'runtime': [51, 52, 53, 54, 55], "
-                         "'pynative': [51, 52, 53, 54], 'minddata': [56, 57, 58, 59]}, 6: {'main': [60], 'runtime': "
-                         "[61, 62, 63, 64, 65], 'pynative': [61, 62, 63, 64], 'minddata': [66, 67, 68, 69]}, "
-                         "7: {'main': [70], 'runtime': [71, 72, 73, 74, 75], 'pynative': [71, 72, 73, 74], "
-                         "'minddata': [76, 77, 78, 79]}}")
+    manual_policy_str = ("Module bind core policy generated: {0: {'main': [0], 'runtime': "
+                         "[1, 2, 3, 4, 5], 'pynative': [1, 2, 3, 4], 'minddata': [6, 7, 8, 9, 10]}}")
     assert result.find(manual_policy_str) != -1
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1',
+          card_mark='onecard', essential_mark='essential')
+def test_bind_core_repeatly_call():
+    """
+    Feature: Runtime set_cpu_affinity api.
+    Description: Test runtime.set_cpu_affinity api repeatedly called..
+    Expectation: RuntimeError reported.
+    """
+    affinity_cpu_list = {"device0": ["0-10"]}
+    ms.runtime.set_cpu_affinity(True, affinity_cpu_list)
+    with pytest.raises(RuntimeError) as err_info:
+        ms.runtime.set_cpu_affinity(False)
+    assert "The 'mindspore.runtime.set_cpu_affinity' cannot be set repeatedly." in str(err_info)
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1',
+          card_mark='onecard', essential_mark='essential')
+def test_bind_core_manual_no_available_cpus():
+    """
+    Feature: Runtime set_cpu_affinity api.
+    Description: Test runtime.set_cpu_affinity api manually input unavailable cpu list.
+    Expectation: RuntimeError reported.
+    """
+    affinity_cpu_list = {"device0": ["300-500"]}
+    with pytest.raises(RuntimeError) as err_info:
+        ms.runtime.set_cpu_affinity(True, affinity_cpu_list)
+    assert "set in affinity_cpu_list is not available." in str(err_info)
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1',
+          card_mark='onecard', essential_mark='essential')
+def test_bind_core_manual_no_enough_cpus_for_device():
+    """
+    Feature: Runtime set_cpu_affinity api.
+    Description: Test runtime.set_cpu_affinity api manually input with CPUs less than 7 for a device.
+    Expectation: RuntimeError reported.
+    """
+    affinity_cpu_list = {"device0": ["0-2"]}
+    with pytest.raises(RuntimeError) as err_info:
+        ms.runtime.set_cpu_affinity(True, affinity_cpu_list)
+    assert "is less than 7, which is the minimum cpu num need." in str(err_info)
