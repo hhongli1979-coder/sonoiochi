@@ -49,6 +49,7 @@ void AcmePagedAttention::CreateOpParam(const std::vector<KernelTensor *> &ms_inp
     (void)GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "batch_valid_length", &param_.kv_seq_len);
     init_ = true;
   }
+  MS_LOG(ERROR) << "q_seq_len: " << param_.q_seq_len << " kv_seq_len: " << param_.kv_seq_len;
   param_.mask_type = acme::PagedAttentionParam::MaskType::kMaskTypeNone;
   bool enable_lookahead =
     std::any_of(param_.q_seq_len.begin(), param_.q_seq_len.end(), [](int32_t seq_len) { return seq_len > 1; });
@@ -74,6 +75,8 @@ acme::AcmeOpPtr AcmePagedAttention::CreateKernel(const acme::InputsImmutableInfo
 bool AcmePagedAttention::IsParamChanged() {
   bool q_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "q_seq_lens", &param_.q_seq_len);
   bool kv_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "batch_valid_length", &param_.kv_seq_len);
+  MS_LOG(ERROR) << "q_seq_len: " << param_.q_seq_len << " kv_seq_len: " << param_.kv_seq_len;
+  MS_LOG(ERROR) << "q_need_recreate: " << q_need_recreate << " kv_need_recreate: " << kv_need_recreate;
   if (q_need_recreate || kv_need_recreate) {
     return true;
   }

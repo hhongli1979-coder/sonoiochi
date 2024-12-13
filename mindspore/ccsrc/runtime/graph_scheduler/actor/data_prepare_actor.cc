@@ -790,6 +790,15 @@ void DataPrepareActor::RecordGraphInputs(const std::vector<TensorPtr> &host_tens
     auto host_tensor = host_tensors[i];
     auto param_index = host_param_indexes[i];
     const auto &origin_parameter = graph_compiler_info_->origin_parameters_order_[param_index];
+    MS_LOG(ERROR) << "fullname_with_scope: " << origin_parameter->fullname_with_scope()
+                  << " addr: " << host_tensor->data_ptr();
+    if (origin_parameter->fullname_with_scope() == "batch_valid_length") {
+      auto seq_length_values = static_cast<int32_t *>(host_tensor->data_ptr()->data());
+      auto seq_length_values_num = host_tensor->data_ptr()->nbytes() / sizeof(int32_t);
+      for (size_t i = 0; i < seq_length_values_num; i++) {
+        MS_LOG(ERROR) << "batch_valid_length[" << i << "]: " << seq_length_values[i];
+      }
+    }
     // host_tensor must not be nullptr
     llm_manager.add_graph_input(origin_parameter->fullname_with_scope(), host_tensor->data_ptr());
   }

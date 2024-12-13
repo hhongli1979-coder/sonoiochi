@@ -18,6 +18,9 @@
 #include <utility>
 #include <algorithm>
 #include <deque>
+#include <regex>
+#include "include/backend/distributed/collective/collective_manager.h"
+
 #include "include/common/utils/parallel_context.h"
 #include "include/common/profiler.h"
 #include "mindspore/ops/op_def/array_ops.h"
@@ -1148,6 +1151,23 @@ void GeKernelExecutor::CreateEventForCache(const KernelGraphPtr &kernel_graph) c
   AclStreamAssign::GetInstance().CreateEvent(NOT_NULL(kernel_graph));
 }
 
+int WriteToBinnnn(const std::string &file_path, const void *data, const size_t size) {
+  std::ofstream out_file;
+  out_file.open(file_path.c_str(), std::ios::binary);
+  out_file.write(reinterpret_cast<const char *>(data), size);
+  out_file.close();
+  return 0;
+}
+
+std::vector<std::string> StringSplit(const std::string &str, char delim) {
+  std::string s;
+  s.append(1, delim);
+  std::regex reg(s);
+  std::vector<std::string> elems(std::sregex_token_iterator(str.begin(), str.end(), reg, -1),
+                                 std::sregex_token_iterator());
+  return elems;
+}
+
 bool GeKernelExecutor::PySyncRuning(void *stream) const {
   MS_EXCEPTION_IF_NULL(res_manager_);
   static bool sync_stream = common::IsEnableRuntimeConfig(common::kRuntimeSynchronize);
@@ -1229,6 +1249,40 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   } else {
     MS_EXCEPTION_IF_NULL(kernel_mod);
     MS_EXCEPTION_IF_NULL(stream);
+    
+    auto global_rank_id = distributed::collective::CollectiveManager::instance()->global_rank_id();
+
+    static int index = 0;
+    bool findOp = false;
+    std::string kernel_name;
+    std::string dump_op_list = common::GetEnv("dump_op_list");
+    auto dump_op_name_list = StringSplit(dump_op_list, ',');
+    auto kernel_prim_name = common::AnfAlgo::GetCNodePrimitive(kernel)->name();
+    if (std::any_of(
+          dump_op_name_list.begin(), dump_op_name_list.end(),
+          [&kernel_prim_name](const std::string &dump_op_name) { return dump_op_name == kernel_prim_name; })) {
+      index++;
+      findOp = true;
+      kernel_name = kernel->fullname_with_scope();
+    }
+
+    if (findOp) {
+      for (size_t i = 0; i < inputs.size(); i++) {
+        auto datatttsize = inputs[i]->size();
+        void *host_ptr = malloc(datatttsize);
+        aclrtSynchronizeStream(stream);
+        aclrtMemcpyAsync(host_ptr, datatttsize, inputs[i]->device_ptr(), datatttsize, ACL_MEMCPY_DEVICE_TO_HOST, stream);
+        aclrtSynchronizeStream(stream);
+        auto kernel_name_input = kernel_name;
+        std::replace(kernel_name_input.begin(), kernel_name_input.end(), '/', '-');
+        kernel_name_input += "_" + TypeIdToType(inputs[i]->dtype_id())->ToString();
+        std::string path_name = "./add_data/rank_" + std::to_string(global_rank_id) + "_" + kernel_name_input + "_in_" +
+                                std::to_string(i) + "_" + std::to_string(index) + ".bin";
+        WriteToBinnnn(path_name, host_ptr, datatttsize);
+        free(host_ptr);
+      }
+    }
+
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
@@ -1246,6 +1300,23 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
         }
       }
       return false;
+    }
+    if (findOp) {
+      for (size_t i = 0; i < outputs.size(); i++) {
+        auto datatttsize = outputs[i]->size();
+        void *host_ptr = malloc(datatttsize);
+        aclrtSynchronizeStream(stream);
+        aclrtMemcpyAsync(host_ptr, datatttsize, outputs[i]->device_ptr(), datatttsize, ACL_MEMCPY_DEVICE_TO_HOST,
+                         stream);
+        aclrtSynchronizeStream(stream);
+        auto kernel_name_output = kernel_name;
+        std::replace(kernel_name_output.begin(), kernel_name_output.end(), '/', '-');
+        kernel_name_output += "_" + TypeIdToType(outputs[i]->dtype_id())->ToString();
+        std::string path_name = "./add_data/rank_" + std::to_string(global_rank_id) + "_" + kernel_name_output +
+                                "_out_" + std::to_string(i) + "_" + std::to_string(index) + ".bin";
+        WriteToBinnnn(path_name, host_ptr, datatttsize);
+        free(host_ptr);
+      }
     }
   }
   // for PyNative and KBK Sync Run mode

@@ -245,7 +245,7 @@ int AcmeKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::
     MS_LOG(ERROR) << "Kernel " << kernel_name_ << " Resize failed";
     return ret;
   }
-
+  MS_LOG(ERROR) << "Resize_begin kernel_name_: " << kernel_name_;
   // update NZ format output output_size
   for (size_t i = 0; i < nz_output_indices_.size(); ++i) {
     auto index = nz_output_indices_[i];
@@ -293,7 +293,7 @@ int AcmeKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::
       return KRET_RESIZE_FAILED;
     }
   }
-
+  MS_LOG(ERROR) << "Resize_end kernel_name: " << kernel_name_ << " acme_inputs_shape_: " << acme_inputs_shape_ << " acme_outputs_shape_: " << acme_outputs_shape_;
   auto acme_ret = acme_op_->UpdateShape(acme_inputs_shape_, acme_outputs_shape_);
   if (acme_ret != acme::kAcmeOk) {
     MS_LOG(ERROR) << "AcmeKernel UpdateShape failed, kernel_name: " << kernel_name_;
