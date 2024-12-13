@@ -391,6 +391,8 @@ from mindspore.ops.function.math_func import addbmm
 # 502
 from mindspore.ops.auto_generate import addmm_op
 from mindspore.ops.function.math_func import addmm
+# 880
+from mindspore.ops.auto_generate import lerp, lerp_scalar
 
 ########################################functions########################################
 unique_dim_ = UniqueDim()
@@ -1375,3 +1377,12 @@ def tensor_hardshrink(input, lambd=0.5):
 # 244 log1p
 def tensor_log1p(input):
     return log1p(input)
+
+
+# 880
+def tensor_lerp(input, end, weight):
+    return lerp(input, end, weight)
+
+
+def tensor_lerp_scalar(input, end, weight):
+    return lerp_scalar(input, end, weight)
