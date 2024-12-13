@@ -41,12 +41,11 @@ class MaxUnpool2DExtAscend : public pyboost::MaxUnpool2DExt {
                                         const mindspore::ValueTuplePtr &padding,
                                         const std::optional<mindspore::ValueTuplePtr> &output_size) override;
 
-  tensor::BaseTensorPtr MaxUnpool2DExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                        const BaseTensorPtr &input_tensor, const BaseTensorPtr &indices,
-                                                        const std::optional<ValueTuplePtr> &kernel_size,
-                                                        const std::optional<ValueTuplePtr> &stride,
-                                                        const std::optional<ValueTuplePtr> &padding,
-                                                        const std::optional<ValueTuplePtr> &ouput_size);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &indices, const std::optional<ValueTuplePtr> &kernel_size,
+                                  const std::optional<ValueTuplePtr> &stride,
+                                  const std::optional<ValueTuplePtr> &padding,
+                                  const std::optional<ValueTuplePtr> &ouput_size);
 };
 }  // namespace pyboost
 }  // namespace kernel

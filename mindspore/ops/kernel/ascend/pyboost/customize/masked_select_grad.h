@@ -37,10 +37,8 @@ class MaskedSelectGradAscend : public pyboost::MaskedSelectGrad {
                                         const mindspore::tensor::BaseTensorPtr &mask_tensor,
                                         const mindspore::tensor::BaseTensorPtr &grad_tensor) override;
 
-  tensor::BaseTensorPtr MaskedSelectGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                          const BaseTensorPtr &input_tensor,
-                                                          const BaseTensorPtr &mask_tensor,
-                                                          const BaseTensorPtr &grad_tensor);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &mask_tensor, const BaseTensorPtr &grad_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

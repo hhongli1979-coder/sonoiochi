@@ -39,12 +39,10 @@ class MatmulAllReduceAddRmsNormAscend : public pyboost::MatmulAllReduceAddRmsNor
     const mindspore::StringImmPtr &group, const mindspore::Int64ImmPtr &reduce_op,
     const mindspore::Int64ImmPtr &comm_turn, const mindspore::Int64ImmPtr &stream_mode) override;
 
-  void MatmulAllReduceAddRmsNormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
-                                                  const BaseTensorPtr &x2_tensor, const BaseTensorPtr &bias_tensor,
-                                                  const BaseTensorPtr &residual_tensor,
-                                                  const BaseTensorPtr &gamma_tensor, const FP32ImmPtr &epsilon,
-                                                  const StringImmPtr &group, const Int64ImmPtr &reduction,
-                                                  const Int64ImmPtr &comm_turn, const Int64ImmPtr &stream_mode);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor, const BaseTensorPtr &x2_tensor,
+                 const BaseTensorPtr &bias_tensor, const BaseTensorPtr &residual_tensor,
+                 const BaseTensorPtr &gamma_tensor, const FP32ImmPtr &epsilon, const StringImmPtr &group,
+                 const Int64ImmPtr &reduction, const Int64ImmPtr &comm_turn, const Int64ImmPtr &stream_mode);
 };
 }  // namespace pyboost
 }  // namespace kernel

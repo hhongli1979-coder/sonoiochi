@@ -37,7 +37,7 @@ class DistCommBarrierAscend : public pyboost::DistCommBarrier {
 
   mindspore::tensor::BaseTensorPtr Call(const mindspore::StringImmPtr &group) override;
 
-  void DistCommBarrierAscend::Customize(const std::shared_ptr<OpRunner> &op, const StringImmPtr &group);
+  void Customize(const std::shared_ptr<OpRunner> &op, const StringImmPtr &group);
 };
 }  // namespace pyboost
 }  // namespace kernel

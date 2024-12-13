@@ -40,9 +40,9 @@ class NormAscend : public pyboost::Norm {
                                         const mindspore::BoolImmPtr &keepdim,
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
-  void NormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor,
-                             const FP32ImmPtr &p, const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim,
-                             const std::optional<Int64ImmPtr> &dtype);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor, const FP32ImmPtr &p,
+                 const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim,
+                 const std::optional<Int64ImmPtr> &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

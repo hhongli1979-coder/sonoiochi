@@ -39,10 +39,8 @@ class InplaceClampScalarAscend : public pyboost::InplaceClampScalar {
                                         const std::optional<mindspore::ScalarPtr> &min,
                                         const std::optional<mindspore::ScalarPtr> &max) override;
 
-  tensor::BaseTensorPtr InplaceClampScalarAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                            const BaseTensorPtr &input_tensor,
-                                                            const std::optional<ScalarPtr> &min,
-                                                            const std::optional<ScalarPtr> &max);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<ScalarPtr> &min, const std::optional<ScalarPtr> &max);
 };
 }  // namespace pyboost
 }  // namespace kernel

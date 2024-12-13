@@ -36,8 +36,8 @@ class NewZerosGPU : public pyboost::NewZeros {
                                         const mindspore::ValueTuplePtr &size,
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
-  void NewZerosGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                              const ValueTuplePtr &size, const std::optional<Int64ImmPtr> &dtype);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const ValueTuplePtr &size,
+                 const std::optional<Int64ImmPtr> &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

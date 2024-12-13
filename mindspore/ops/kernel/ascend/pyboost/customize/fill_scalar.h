@@ -37,9 +37,8 @@ class FillScalarAscend : public pyboost::FillScalar {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::ValueTuplePtr &size, const mindspore::ScalarPtr &fill_value,
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
-  tensor::BaseTensorPtr FillScalarAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &size,
-                                                    const ScalarPtr &fill_value,
-                                                    const std::optional<Int64ImmPtr> &dtype);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &size,
+                                  const ScalarPtr &fill_value, const std::optional<Int64ImmPtr> &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

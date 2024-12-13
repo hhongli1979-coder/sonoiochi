@@ -39,9 +39,9 @@ class GroupNormAscend : public pyboost::GroupNorm {
     const std::optional<mindspore::tensor::BaseTensorPtr> &weight_tensor,
     const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::FP32ImmPtr &eps) override;
 
-  void GroupNormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                  const Int64ImmPtr &num_groups, const std::optional<BaseTensorPtr> &weight_opt_tensor,
-                                  const std::optional<BaseTensorPtr> &bias_opt_tensor, const FP32ImmPtr &eps);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const Int64ImmPtr &num_groups,
+                 const std::optional<BaseTensorPtr> &weight_opt_tensor,
+                 const std::optional<BaseTensorPtr> &bias_opt_tensor, const FP32ImmPtr &eps);
 };
 }  // namespace pyboost
 }  // namespace kernel

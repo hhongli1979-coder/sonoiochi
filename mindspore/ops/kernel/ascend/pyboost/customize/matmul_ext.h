@@ -36,8 +36,8 @@ class MatMulExtAscend : public pyboost::MatMulExt {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::tensor::BaseTensorPtr &other_tensor) override;
 
-  void MatMulExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                  const BaseTensorPtr &mat2_tensor);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                 const BaseTensorPtr &mat2_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

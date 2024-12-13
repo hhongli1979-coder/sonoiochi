@@ -37,9 +37,8 @@ class CountNonZeroAscend : public pyboost::CountNonZero {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const std::optional<mindspore::ValueTuplePtr> &dim) override;
 
-  tensor::BaseTensorPtr CountNonZeroAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                      const BaseTensorPtr &input_tensor,
-                                                      const std::optional<ValueTuplePtr> &dims);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<ValueTuplePtr> &dims);
 };
 }  // namespace pyboost
 }  // namespace kernel

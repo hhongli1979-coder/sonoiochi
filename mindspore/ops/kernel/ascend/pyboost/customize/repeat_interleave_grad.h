@@ -38,9 +38,8 @@ class RepeatInterleaveGradAscend : public pyboost::RepeatInterleaveGrad {
                                         const mindspore::tensor::BaseTensorPtr &repeats_tensor,
                                         const mindspore::Int64ImmPtr &dim) override;
 
-  tensor::BaseTensorPtr RepeatInterleaveGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                              const BaseTensorPtr &input_tensor,
-                                                              const BaseTensorPtr &repeats, const Int64ImmPtr &dim);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &repeats, const Int64ImmPtr &dim);
 };
 }  // namespace pyboost
 }  // namespace kernel

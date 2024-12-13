@@ -36,8 +36,8 @@ class OuterAscend : public pyboost::Outer {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::tensor::BaseTensorPtr &vec2_tensor) override;
 
-  tensor::BaseTensorPtr OuterAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                               const BaseTensorPtr &vec2);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                  const BaseTensorPtr &vec2);
 };
 }  // namespace pyboost
 }  // namespace kernel

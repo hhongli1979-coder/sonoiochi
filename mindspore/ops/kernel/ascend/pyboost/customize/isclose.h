@@ -39,9 +39,9 @@ class IsCloseAscend : public pyboost::IsClose {
                                         const mindspore::FP32ImmPtr &rtol, const mindspore::FP32ImmPtr &atol,
                                         const mindspore::BoolImmPtr &equal_nan) override;
 
-  tensor::BaseTensorPtr IsCloseAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                 const BaseTensorPtr &other_tensor, const FP32ImmPtr &rtol,
-                                                 const FP32ImmPtr &atol, const BoolImmPtr &equal_nan);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &other_tensor, const FP32ImmPtr &rtol, const FP32ImmPtr &atol,
+                                  const BoolImmPtr &equal_nan);
 };
 }  // namespace pyboost
 }  // namespace kernel

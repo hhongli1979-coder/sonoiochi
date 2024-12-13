@@ -41,12 +41,10 @@ class Conv3DPaddingAscend : public pyboost::Conv3DPadding {
                                         const mindspore::ValueTuplePtr &dilation,
                                         const mindspore::Int64ImmPtr &groups) override;
 
-  tensor::BaseTensorPtr Conv3DPaddingAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                       const BaseTensorPtr &input_tensor,
-                                                       const BaseTensorPtr &weight_tensor,
-                                                       const std::optional<BaseTensorPtr> &bias_tensor,
-                                                       const ValueTuplePtr &stride, const Int64ImmPtr &padding_enum,
-                                                       const ValueTuplePtr &dilation, const Int64ImmPtr &group);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor,
+                                  const ValueTuplePtr &stride, const Int64ImmPtr &padding_enum,
+                                  const ValueTuplePtr &dilation, const Int64ImmPtr &group);
 };
 }  // namespace pyboost
 }  // namespace kernel

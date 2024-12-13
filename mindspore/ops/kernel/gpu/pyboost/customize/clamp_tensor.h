@@ -37,9 +37,8 @@ class ClampTensorGPU : public pyboost::ClampTensor {
                                         const std::optional<mindspore::tensor::BaseTensorPtr> &min_tensor,
                                         const std::optional<mindspore::tensor::BaseTensorPtr> &max_tensor) override;
 
-  tensor::BaseTensorPtr ClampTensorGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                                                  const std::optional<BaseTensorPtr> &min,
-                                                  const std::optional<BaseTensorPtr> &max);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+                                  const std::optional<BaseTensorPtr> &min, const std::optional<BaseTensorPtr> &max);
 };
 }  // namespace pyboost
 }  // namespace kernel

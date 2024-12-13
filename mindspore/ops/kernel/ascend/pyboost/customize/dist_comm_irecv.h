@@ -39,8 +39,8 @@ class DistCommIrecvAscend : public pyboost::DistCommIrecv {
                                         const mindspore::Int64ImmPtr &tag, const mindspore::Int64ImmPtr &src,
                                         const mindspore::StringImmPtr &group) override;
 
-  void DistCommIrecvAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                      const Int64ImmPtr &tag, const Int64ImmPtr &src, const StringImmPtr &group);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const Int64ImmPtr &tag,
+                 const Int64ImmPtr &src, const StringImmPtr &group);
 };
 }  // namespace pyboost
 }  // namespace kernel

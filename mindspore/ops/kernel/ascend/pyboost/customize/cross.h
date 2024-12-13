@@ -35,8 +35,8 @@ class CrossAscend : public pyboost::Cross {
                                         const mindspore::tensor::BaseTensorPtr &other_tensor,
                                         const mindspore::Int64ImmPtr &dim) override;
 
-  tensor::BaseTensorPtr CrossAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                               const BaseTensorPtr &other_tensor, const Int64ImmPtr &dim);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &other_tensor, const Int64ImmPtr &dim);
 };
 }  // namespace pyboost
 }  // namespace kernel

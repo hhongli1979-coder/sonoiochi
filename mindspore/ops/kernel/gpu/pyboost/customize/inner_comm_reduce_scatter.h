@@ -37,9 +37,8 @@ class InnerCommReduceScatterGPU : public pyboost::InnerCommReduceScatter {
                                         const mindspore::Int64ImmPtr &rank_size, const mindspore::StringImmPtr &op_type,
                                         const mindspore::StringImmPtr &group) override;
 
-  void InnerCommReduceScatterGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                            const Int64ImmPtr &rank_size, const StringImmPtr &op_type,
-                                            const StringImmPtr &group);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size,
+                 const StringImmPtr &op_type, const StringImmPtr &group);
 };
 }  // namespace pyboost
 }  // namespace kernel

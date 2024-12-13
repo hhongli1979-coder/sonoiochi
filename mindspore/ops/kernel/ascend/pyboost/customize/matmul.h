@@ -38,9 +38,9 @@ class MatMulAscend : public pyboost::MatMul {
                                         const mindspore::BoolImmPtr &transpose_a,
                                         const mindspore::BoolImmPtr &transpose_b) override;
 
-  tensor::BaseTensorPtr MatMulAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                const BaseTensorPtr &mat2_tensor, const BoolImmPtr &transpose_a,
-                                                const BoolImmPtr &transpose_b);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &mat2_tensor, const BoolImmPtr &transpose_a,
+                                  const BoolImmPtr &transpose_b);
 };
 }  // namespace pyboost
 }  // namespace kernel

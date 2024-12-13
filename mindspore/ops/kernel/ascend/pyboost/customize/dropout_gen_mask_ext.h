@@ -37,10 +37,8 @@ class DropoutGenMaskExtAscend : public pyboost::DropoutGenMaskExt {
                                         const mindspore::Int64ImmPtr &seed, const mindspore::Int64ImmPtr &offset,
                                         const mindspore::Int64ImmPtr &dtype) override;
 
-  tensor::BaseTensorPtr DropoutGenMaskExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                           const ValueTuplePtr &shape, const FP32ImmPtr &p,
-                                                           const Int64ImmPtr &seed, const Int64ImmPtr &offset,
-                                                           const Int64ImmPtr &dtype);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &shape, const FP32ImmPtr &p,
+                                  const Int64ImmPtr &seed, const Int64ImmPtr &offset, const Int64ImmPtr &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

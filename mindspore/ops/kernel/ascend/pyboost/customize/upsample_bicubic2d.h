@@ -39,11 +39,9 @@ class UpsampleBicubic2DAscend : public pyboost::UpsampleBicubic2D {
                                         const std::optional<mindspore::ValueTuplePtr> &scales,
                                         const mindspore::BoolImmPtr &align_corners) override;
 
-  tensor::BaseTensorPtr UpsampleBicubic2DAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                           const BaseTensorPtr &input_tensor,
-                                                           const std::optional<ValueTuplePtr> &output_size,
-                                                           const std::optional<ValueTuplePtr> &scale_factors,
-                                                           const BoolImmPtr &align_corners);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<ValueTuplePtr> &output_size,
+                                  const std::optional<ValueTuplePtr> &scale_factors, const BoolImmPtr &align_corners);
 };
 }  // namespace pyboost
 }  // namespace kernel

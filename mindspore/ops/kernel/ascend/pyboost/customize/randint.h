@@ -39,10 +39,9 @@ class RandIntAscend : public pyboost::RandInt {
                                         const mindspore::tensor::BaseTensorPtr &offset_tensor,
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
-  tensor::BaseTensorPtr RandIntAscend::Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr low,
-                                                 const Int64ImmPtr high, const ValueTuplePtr &shape,
-                                                 const BaseTensorPtr &seed, const BaseTensorPtr &offset,
-                                                 const std::optional<Int64ImmPtr> &dtype);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr low, const Int64ImmPtr high,
+                                  const ValueTuplePtr &shape, const BaseTensorPtr &seed, const BaseTensorPtr &offset,
+                                  const std::optional<Int64ImmPtr> &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

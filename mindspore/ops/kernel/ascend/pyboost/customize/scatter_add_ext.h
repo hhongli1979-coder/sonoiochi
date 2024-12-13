@@ -38,10 +38,9 @@ class ScatterAddExtAscend : public pyboost::ScatterAddExt {
                                         const mindspore::tensor::BaseTensorPtr &index_tensor,
                                         const mindspore::tensor::BaseTensorPtr &src_tensor) override;
 
-  tensor::BaseTensorPtr ScatterAddExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                       const BaseTensorPtr &input_tensor, const Int64ImmPtr &dim,
-                                                       const BaseTensorPtr &index_tensor,
-                                                       const BaseTensorPtr &src_tensor);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const Int64ImmPtr &dim, const BaseTensorPtr &index_tensor,
+                                  const BaseTensorPtr &src_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

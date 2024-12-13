@@ -39,10 +39,9 @@ class MultinomialExtAscend : public pyboost::MultinomialExt {
                                         const mindspore::tensor::BaseTensorPtr &seed_tensor,
                                         const mindspore::tensor::BaseTensorPtr &offset_tensor) override;
 
-  tensor::BaseTensorPtr MultinomialExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                        const BaseTensorPtr &input_tensor,
-                                                        const Int64ImmPtr &num_samples, const BoolImmPtr &replacement,
-                                                        const BaseTensorPtr &seed, const BaseTensorPtr &offset);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const Int64ImmPtr &num_samples, const BoolImmPtr &replacement,
+                                  const BaseTensorPtr &seed, const BaseTensorPtr &offset);
 };
 }  // namespace pyboost
 }  // namespace kernel

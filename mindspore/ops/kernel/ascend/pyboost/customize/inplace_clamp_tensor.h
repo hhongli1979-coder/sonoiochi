@@ -39,10 +39,9 @@ class InplaceClampTensorAscend : public pyboost::InplaceClampTensor {
                                         const std::optional<mindspore::tensor::BaseTensorPtr> &min_tensor,
                                         const std::optional<mindspore::tensor::BaseTensorPtr> &max_tensor) override;
 
-  tensor::BaseTensorPtr InplaceClampTensorAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                            const BaseTensorPtr &input_tensor,
-                                                            const std::optional<BaseTensorPtr> &min_tensor,
-                                                            const std::optional<BaseTensorPtr> &max_tensor);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<BaseTensorPtr> &min_tensor,
+                                  const std::optional<BaseTensorPtr> &max_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

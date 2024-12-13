@@ -37,8 +37,8 @@ class SoftmaxAscend : public pyboost::Softmax {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::ValueTuplePtr &axis) override;
 
-  tensor::BaseTensorPtr SoftmaxAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                 const BaseTensorPtr &logits_tensor, const ValueTuplePtr &axis);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor,
+                                  const ValueTuplePtr &axis);
 };
 }  // namespace pyboost
 }  // namespace kernel

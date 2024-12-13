@@ -38,11 +38,9 @@ class InplaceAddmmAscend : public pyboost::InplaceAddmm {
                                         const mindspore::tensor::BaseTensorPtr &mat2_tensor,
                                         const mindspore::ScalarPtr &beta, const mindspore::ScalarPtr &alpha) override;
 
-  tensor::BaseTensorPtr InplaceAddmmAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                      const BaseTensorPtr &input_tensor,
-                                                      const BaseTensorPtr &mat1_tensor,
-                                                      const BaseTensorPtr &mat2_tensor, const ScalarPtr &beta,
-                                                      const ScalarPtr &alpha);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &mat1_tensor, const BaseTensorPtr &mat2_tensor,
+                                  const ScalarPtr &beta, const ScalarPtr &alpha);
 };
 }  // namespace pyboost
 }  // namespace kernel

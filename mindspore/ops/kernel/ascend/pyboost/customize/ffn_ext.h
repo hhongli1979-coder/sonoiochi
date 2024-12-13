@@ -51,7 +51,7 @@ class FFNExtAscend : public pyboost::FFNExt {
                                         const mindspore::Int64ImmPtr &activation,
                                         const mindspore::Int64ImmPtr &inner_precise) override;
 
-  tensor::BaseTensorPtr FFNExtAscend::Customize(
+  tensor::BaseTensorPtr Customize(
     const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const BaseTensorPtr &weight1_tensor,
     const BaseTensorPtr &weight2_tensor, const std::optional<ValueTuplePtr> &expertTokens,
     const std::optional<BaseTensorPtr> &bias1_tensor, const std::optional<BaseTensorPtr> &bias2_tensor,

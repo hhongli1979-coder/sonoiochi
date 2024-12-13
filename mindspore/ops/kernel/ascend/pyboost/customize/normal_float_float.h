@@ -38,10 +38,9 @@ class NormalFloatFloatAscend : public pyboost::NormalFloatFloat {
                                         const mindspore::tensor::BaseTensorPtr &seed_tensor,
                                         const mindspore::tensor::BaseTensorPtr &offset_tensor) override;
 
-  tensor::BaseTensorPtr NormalFloatFloatAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                          const FP32ImmPtr &mean_float, const FP32ImmPtr &std_float,
-                                                          const ValueTuplePtr &size, const BaseTensorPtr &seed,
-                                                          const BaseTensorPtr &offset);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const FP32ImmPtr &mean_float,
+                                  const FP32ImmPtr &std_float, const ValueTuplePtr &size, const BaseTensorPtr &seed,
+                                  const BaseTensorPtr &offset);
 };
 }  // namespace pyboost
 }  // namespace kernel

@@ -38,9 +38,8 @@ class DropoutExtAscend : public pyboost::DropoutExt {
     const mindspore::tensor::BaseTensorPtr &seed_tensor,
     const mindspore::tensor::BaseTensorPtr &offset_tensor) override;
 
-  tensor::BaseTensorPtr DropoutExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                                    const FP32ImmPtr &p, const BaseTensorPtr &seed,
-                                                    const BaseTensorPtr &offset);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const FP32ImmPtr &p,
+                                  const BaseTensorPtr &seed, const BaseTensorPtr &offset);
 };
 }  // namespace pyboost
 }  // namespace kernel

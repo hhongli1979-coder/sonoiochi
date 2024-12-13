@@ -37,8 +37,8 @@ class OnesAscend : public pyboost::Ones {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::ValueTuplePtr &shape,
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
-  tensor::BaseTensorPtr OnesAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &size,
-                                              const std::optional<Int64ImmPtr> &dtype);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &size,
+                                  const std::optional<Int64ImmPtr> &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

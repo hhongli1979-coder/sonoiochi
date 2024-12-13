@@ -38,9 +38,9 @@ class BaddbmmAscend : public pyboost::Baddbmm {
                                         const mindspore::tensor::BaseTensorPtr &batch2_tensor,
                                         const mindspore::ScalarPtr &beta, const mindspore::ScalarPtr &alpha) override;
 
-  tensor::BaseTensorPtr BaddbmmAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                 const BaseTensorPtr &batch1_tensor, const BaseTensorPtr &batch2_tensor,
-                                                 const ScalarPtr &beta, const ScalarPtr &alpha);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &batch1_tensor, const BaseTensorPtr &batch2_tensor,
+                                  const ScalarPtr &beta, const ScalarPtr &alpha);
 };
 }  // namespace pyboost
 }  // namespace kernel

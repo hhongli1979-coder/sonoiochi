@@ -38,11 +38,9 @@ class NanToNumAscend : public pyboost::NanToNum {
                                         const std::optional<mindspore::FP32ImmPtr> &posinf,
                                         const std::optional<mindspore::FP32ImmPtr> &neginf) override;
 
-  tensor::BaseTensorPtr NanToNumAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                  const BaseTensorPtr &input_tensor,
-                                                  const std::optional<FP32ImmPtr> &nan,
-                                                  const std::optional<FP32ImmPtr> &posinf,
-                                                  const std::optional<FP32ImmPtr> &neginf);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<FP32ImmPtr> &nan, const std::optional<FP32ImmPtr> &posinf,
+                                  const std::optional<FP32ImmPtr> &neginf);
 };
 }  // namespace pyboost
 }  // namespace kernel

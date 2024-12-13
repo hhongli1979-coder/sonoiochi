@@ -37,8 +37,8 @@ class InnerCommIrecvGPU : public pyboost::InnerCommIrecv {
                                         const mindspore::ValueTuplePtr &shape, const mindspore::StringImmPtr &group,
                                         const mindspore::Int64ImmPtr &dtype) override;
 
-  void InnerCommIrecvGPU::Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &tag, const Int64ImmPtr &src,
-                                    const ValueTuplePtr &shape, const StringImmPtr &group, const Int64ImmPtr &dtype);
+  void Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &tag, const Int64ImmPtr &src,
+                 const ValueTuplePtr &shape, const StringImmPtr &group, const Int64ImmPtr &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

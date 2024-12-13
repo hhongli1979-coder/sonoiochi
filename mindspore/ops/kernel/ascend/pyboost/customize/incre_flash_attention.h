@@ -52,7 +52,7 @@ class IncreFlashAttentionAscend : public pyboost::IncreFlashAttention {
     const mindspore::FP32ImmPtr &scale_value, const mindspore::Int64ImmPtr &num_key_value_heads,
     const mindspore::Int64ImmPtr &block_size, const mindspore::Int64ImmPtr &inner_precise) override;
 
-  tensor::BaseTensorPtr IncreFlashAttentionAscend::Customize(
+  tensor::BaseTensorPtr Customize(
     const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &query_tensor, const ValueTuplePtr &key_tensor_list,
     const ValueTuplePtr &value_tensor_list, const std::optional<BaseTensorPtr> &attn_mask_tensor,
     const std::optional<BaseTensorPtr> &actual_seq_lengths_tensor, const std::optional<BaseTensorPtr> &pse_shift_tensor,

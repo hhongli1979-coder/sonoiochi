@@ -36,8 +36,8 @@ class HShrinkAscend : public pyboost::HShrink {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::FP32ImmPtr &lambd) override;
 
-  tensor::BaseTensorPtr HShrinkAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                 const ScalarPtr &lambd);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const ScalarPtr &lambd);
 };
 }  // namespace pyboost
 }  // namespace kernel

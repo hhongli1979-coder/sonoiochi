@@ -38,10 +38,9 @@ class InplaceUniformAscend : public pyboost::InplaceUniform {
                                         const mindspore::tensor::BaseTensorPtr &seed_tensor,
                                         const mindspore::tensor::BaseTensorPtr &offset_tensor) override;
 
-  tensor::BaseTensorPtr InplaceUniformAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                        const BaseTensorPtr &input_tensor, const ScalarPtr &from,
-                                                        const ScalarPtr &to, const BaseTensorPtr &seed,
-                                                        const BaseTensorPtr &offset);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const ScalarPtr &from, const ScalarPtr &to, const BaseTensorPtr &seed,
+                                  const BaseTensorPtr &offset);
 };
 }  // namespace pyboost
 }  // namespace kernel

@@ -43,11 +43,13 @@ class QuantBatchMatmulAscend : public pyboost::QuantBatchMatmul {
     const mindspore::BoolImmPtr &transpose_x1, const mindspore::BoolImmPtr &transpose_x2,
     const mindspore::Int64ImmPtr &dtype) override;
 
-  tensor::BaseTensorPtr QuantMatmulV4Ascend::Customize(
-    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor, const BaseTensorPtr &x2_tensor,
-    const BaseTensorPtr &scale_tensor, const std::optional<BaseTensorPtr> &offset_tensor,
-    const std::optional<BaseTensorPtr> &bias_tensor, const std::optional<BaseTensorPtr> &pertokenScaleOptional_tensor,
-    const BoolImmPtr &transpose_x1, const BoolImmPtr &transpose_x2, const Int64ImmPtr &dtype);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
+                                  const BaseTensorPtr &x2_tensor, const BaseTensorPtr &scale_tensor,
+                                  const std::optional<BaseTensorPtr> &offset_tensor,
+                                  const std::optional<BaseTensorPtr> &bias_tensor,
+                                  const std::optional<BaseTensorPtr> &pertokenScaleOptional_tensor,
+                                  const BoolImmPtr &transpose_x1, const BoolImmPtr &transpose_x2,
+                                  const Int64ImmPtr &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

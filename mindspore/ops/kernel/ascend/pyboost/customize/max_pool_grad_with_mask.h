@@ -43,13 +43,11 @@ class MaxPoolGradWithMaskAscend : public pyboost::MaxPoolGradWithMask {
                                         const mindspore::BoolImmPtr &ceil_mode,
                                         const mindspore::Int64ImmPtr &argmax_type) override;
 
-  tensor::BaseTensorPtr MaxPoolGradWithMaskAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                             const BaseTensorPtr &x_tensor, const BaseTensorPtr &grad,
-                                                             const BaseTensorPtr mask, const ValueTuplePtr &kernel_size,
-                                                             const std::optional<ValueTuplePtr> &strides,
-                                                             const ValueTuplePtr &pads, const ValueTuplePtr &dilation,
-                                                             const BoolImmPtr &ceil_mode,
-                                                             const Int64ImmPtr &argmax_type);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+                                  const BaseTensorPtr &grad, const BaseTensorPtr mask, const ValueTuplePtr &kernel_size,
+                                  const std::optional<ValueTuplePtr> &strides, const ValueTuplePtr &pads,
+                                  const ValueTuplePtr &dilation, const BoolImmPtr &ceil_mode,
+                                  const Int64ImmPtr &argmax_type);
 };
 }  // namespace pyboost
 }  // namespace kernel

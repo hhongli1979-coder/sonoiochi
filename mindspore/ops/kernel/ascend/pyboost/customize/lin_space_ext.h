@@ -37,9 +37,8 @@ class LinSpaceExtAscend : public pyboost::LinSpaceExt {
                                         const mindspore::Int64ImmPtr &steps,
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
-  tensor::BaseTensorPtr LinSpaceExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &start,
-                                                     const ScalarPtr &end, const Int64ImmPtr &steps,
-                                                     const std::optional<Int64ImmPtr> &dtype);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &start, const ScalarPtr &end,
+                                  const Int64ImmPtr &steps, const std::optional<Int64ImmPtr> &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

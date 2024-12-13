@@ -38,10 +38,9 @@ class AddRmsNormQuantV2Ascend : public pyboost::AddRmsNormQuantV2 {
     const mindspore::tensor::BaseTensorPtr &gamma_tensor, const mindspore::tensor::BaseTensorPtr &scale_tensor,
     const mindspore::tensor::BaseTensorPtr &offset_tensor, const mindspore::FP32ImmPtr &epsilon) override;
 
-  void AddRmsNormQuantAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
-                                        const BaseTensorPtr &x2_tensor, const BaseTensorPtr &gamma_tensor,
-                                        const BaseTensorPtr &scale_tensor, const BaseTensorPtr &offset_tensor,
-                                        const FP32ImmPtr &epsilon);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor, const BaseTensorPtr &x2_tensor,
+                 const BaseTensorPtr &gamma_tensor, const BaseTensorPtr &scale_tensor,
+                 const BaseTensorPtr &offset_tensor, const FP32ImmPtr &epsilon);
 };
 }  // namespace pyboost
 }  // namespace kernel

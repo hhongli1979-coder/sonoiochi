@@ -38,9 +38,9 @@ class InplaceNormalAscend : public pyboost::InplaceNormal {
                                         const mindspore::tensor::BaseTensorPtr &seed_tensor,
                                         const mindspore::tensor::BaseTensorPtr &offset_tensor) override;
 
-  tensor::BaseTensorPtr InplaceNormalAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                                       const ScalarPtr &mean, const ScalarPtr &std,
-                                                       const BaseTensorPtr &seed, const BaseTensorPtr &offset);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                  const ScalarPtr &mean, const ScalarPtr &std, const BaseTensorPtr &seed,
+                                  const BaseTensorPtr &offset);
 };
 }  // namespace pyboost
 }  // namespace kernel

@@ -38,10 +38,8 @@ class ReduceAllAscend : public pyboost::ReduceAll {
                                         const std::optional<mindspore::ValueTuplePtr> &axis,
                                         const mindspore::BoolImmPtr &keep_dims) override;
 
-  tensor::BaseTensorPtr ReduceAllAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                   const BaseTensorPtr &input_tensor,
-                                                   const std::optional<ValueTuplePtr> &axis,
-                                                   const BoolImmPtr &keep_dims);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims);
 };
 }  // namespace pyboost
 }  // namespace kernel

@@ -40,13 +40,11 @@ class BatchNormElemtAscend : public pyboost::BatchNormElemt {
                                         const std::optional<mindspore::tensor::BaseTensorPtr> &invstd_tensor,
                                         const mindspore::FP32ImmPtr &eps) override;
 
-  tensor::BaseTensorPtr BatchNormElemtAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                        const BaseTensorPtr &input_tensor,
-                                                        const std::optional<BaseTensorPtr> &weight_tensor,
-                                                        const std::optional<BaseTensorPtr> &bias_tensor,
-                                                        const std::optional<BaseTensorPtr> &mean_tensor,
-                                                        const std::optional<BaseTensorPtr> &invstd_tensor,
-                                                        const FP32ImmPtr &eps);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<BaseTensorPtr> &weight_tensor,
+                                  const std::optional<BaseTensorPtr> &bias_tensor,
+                                  const std::optional<BaseTensorPtr> &mean_tensor,
+                                  const std::optional<BaseTensorPtr> &invstd_tensor, const FP32ImmPtr &eps);
 };
 }  // namespace pyboost
 }  // namespace kernel

@@ -37,8 +37,8 @@ class RoundAscend : public pyboost::Round {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::Int64ImmPtr &decimals) override;
 
-  tensor::BaseTensorPtr RoundAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                               const std::optional<Int64ImmPtr> &decimals);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<Int64ImmPtr> &decimals);
 };
 }  // namespace pyboost
 }  // namespace kernel

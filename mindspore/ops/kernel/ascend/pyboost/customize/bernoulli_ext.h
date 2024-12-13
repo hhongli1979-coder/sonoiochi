@@ -37,9 +37,8 @@ class BernoulliExtAscend : public pyboost::BernoulliExt {
                                         const mindspore::tensor::BaseTensorPtr &seed_tensor,
                                         const mindspore::tensor::BaseTensorPtr &offset_tensor) override;
 
-  tensor::BaseTensorPtr BernoulliExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                      const BaseTensorPtr &input_tensor, const BaseTensorPtr &seed,
-                                                      const BaseTensorPtr &offset);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &seed, const BaseTensorPtr &offset);
 };
 }  // namespace pyboost
 }  // namespace kernel

@@ -39,8 +39,8 @@ class DistCommAllReduceAscend : public pyboost::DistCommAllReduce {
                                         const mindspore::StringImmPtr &op_type,
                                         const mindspore::StringImmPtr &group) override;
 
-  void DistCommAllReduceAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                          const StringImmPtr &op_type, const StringImmPtr &group);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const StringImmPtr &op_type,
+                 const StringImmPtr &group);
 };
 }  // namespace pyboost
 }  // namespace kernel

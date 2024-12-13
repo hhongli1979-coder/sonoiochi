@@ -41,10 +41,9 @@ class DistCommGatherIntoTensorAscend : public pyboost::DistCommGatherIntoTensor 
                                         const mindspore::Int64ImmPtr &rank_id,
                                         const mindspore::StringImmPtr &group) override;
 
-  void DistCommGatherIntoTensorAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
-                                                 const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size,
-                                                 const Int64ImmPtr &dst, const Int64ImmPtr &rank_id,
-                                                 const StringImmPtr &group);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
+                 const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size, const Int64ImmPtr &dst,
+                 const Int64ImmPtr &rank_id, const StringImmPtr &group);
 };
 }  // namespace pyboost
 }  // namespace kernel

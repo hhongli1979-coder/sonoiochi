@@ -43,13 +43,11 @@ class ConvolutionStrAscend : public pyboost::ConvolutionStr {
                                         const mindspore::ValueTuplePtr &output_padding,
                                         const mindspore::Int64ImmPtr &groups) override;
 
-  tensor::BaseTensorPtr ConvolutionStrAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                        const BaseTensorPtr &input_tensor,
-                                                        const BaseTensorPtr &weight_tensor,
-                                                        const std::optional<BaseTensorPtr> &bias_tensor,
-                                                        const ValueTuplePtr &stride, const Int64ImmPtr &padding_enum,
-                                                        const ValueTuplePtr &dilation, const BoolImmPtr &transposed,
-                                                        const ValueTuplePtr &output_padding, const Int64ImmPtr &group);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor,
+                                  const ValueTuplePtr &stride, const Int64ImmPtr &padding_enum,
+                                  const ValueTuplePtr &dilation, const BoolImmPtr &transposed,
+                                  const ValueTuplePtr &output_padding, const Int64ImmPtr &group);
 };
 }  // namespace pyboost
 }  // namespace kernel

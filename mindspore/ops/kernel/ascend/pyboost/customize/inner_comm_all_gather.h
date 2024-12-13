@@ -39,8 +39,8 @@ class InnerCommAllGatherAscend : public pyboost::InnerCommAllGather {
                                         const mindspore::Int64ImmPtr &rank_size,
                                         const mindspore::StringImmPtr &group) override;
 
-  void InnerCommAllGatherAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                           const Int64ImmPtr &rank_size, const StringImmPtr &group);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size,
+                 const StringImmPtr &group);
 };
 }  // namespace pyboost
 }  // namespace kernel

@@ -37,9 +37,8 @@ class SoftShrinkGradAscend : public pyboost::SoftShrinkGrad {
                                         const mindspore::tensor::BaseTensorPtr &input_x_tensor,
                                         const mindspore::FP32ImmPtr &lambd) override;
 
-  tensor::BaseTensorPtr SoftShrinkGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                        const BaseTensorPtr &input_grad_tensor,
-                                                        const BaseTensorPtr &input_x_tensor, const ScalarPtr &lambd);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_grad_tensor,
+                                  const BaseTensorPtr &input_x_tensor, const ScalarPtr &lambd);
 };
 }  // namespace pyboost
 }  // namespace kernel

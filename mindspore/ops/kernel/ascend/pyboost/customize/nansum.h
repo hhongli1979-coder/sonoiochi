@@ -39,9 +39,9 @@ class NanSumAscend : public pyboost::NanSum {
                                         const mindspore::BoolImmPtr &keepdim,
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
-  tensor::BaseTensorPtr NanSumAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keep_dim,
-                                                const std::optional<Int64ImmPtr> &dtype);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keep_dim,
+                                  const std::optional<Int64ImmPtr> &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

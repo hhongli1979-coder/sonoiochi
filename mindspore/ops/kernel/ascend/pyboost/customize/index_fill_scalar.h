@@ -39,9 +39,8 @@ class IndexFillScalarAscend : public pyboost::IndexFillScalar {
                                         const mindspore::tensor::BaseTensorPtr &index_tensor,
                                         const mindspore::ScalarPtr &value) override;
 
-  tensor::BaseTensorPtr IndexFillScalarAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                         const BaseTensorPtr &input, const Int64ImmPtr &dim,
-                                                         const BaseTensorPtr &index, const ScalarPtr &value);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                  const Int64ImmPtr &dim, const BaseTensorPtr &index, const ScalarPtr &value);
 };
 }  // namespace pyboost
 }  // namespace kernel

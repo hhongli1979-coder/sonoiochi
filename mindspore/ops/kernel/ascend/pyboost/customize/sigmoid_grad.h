@@ -37,8 +37,8 @@ class SigmoidGradAscend : public pyboost::SigmoidGrad {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &y_tensor,
                                         const mindspore::tensor::BaseTensorPtr &dy_tensor) override;
 
-  tensor::BaseTensorPtr SigmoidGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &y_tensor,
-                                                     const BaseTensorPtr &dy_tensor);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &y_tensor,
+                                  const BaseTensorPtr &dy_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

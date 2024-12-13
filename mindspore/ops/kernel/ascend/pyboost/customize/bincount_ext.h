@@ -38,10 +38,8 @@ class BincountExtAscend : public pyboost::BincountExt {
                                         const std::optional<mindspore::tensor::BaseTensorPtr> &weights_tensor,
                                         const mindspore::Int64ImmPtr &minlength) override;
 
-  tensor::BaseTensorPtr BincountExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                     const BaseTensorPtr &input_tensor,
-                                                     const std::optional<BaseTensorPtr> &weight_tensor,
-                                                     const Int64ImmPtr &min_length);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<BaseTensorPtr> &weight_tensor, const Int64ImmPtr &min_length);
 };
 }  // namespace pyboost
 }  // namespace kernel

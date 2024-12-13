@@ -38,9 +38,9 @@ class MeanExtAscend : public pyboost::MeanExt {
                                         const mindspore::BoolImmPtr &keepdim,
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
-  tensor::BaseTensorPtr MeanExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                 const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims,
-                                                 const std::optional<Int64ImmPtr> &dtype);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims,
+                                  const std::optional<Int64ImmPtr> &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

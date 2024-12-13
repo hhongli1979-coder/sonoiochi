@@ -36,8 +36,7 @@ class RoundCPU : public pyboost::Round {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::Int64ImmPtr &decimals) override;
 
-  void RoundCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                           const Int64ImmPtr &decimals);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const Int64ImmPtr &decimals);
 };
 }  // namespace pyboost
 }  // namespace kernel

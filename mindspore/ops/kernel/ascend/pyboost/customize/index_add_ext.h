@@ -38,11 +38,9 @@ class IndexAddExtAscend : public pyboost::IndexAddExt {
                                         const mindspore::tensor::BaseTensorPtr &source_tensor,
                                         const mindspore::Int64ImmPtr &axis, const mindspore::ScalarPtr &alpha) override;
 
-  tensor::BaseTensorPtr IndexAddExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                     const BaseTensorPtr &input_tensor,
-                                                     const BaseTensorPtr &index_tensor,
-                                                     const BaseTensorPtr &source_tensor, const Int64ImmPtr &axis,
-                                                     const ScalarPtr &alpha);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &index_tensor, const BaseTensorPtr &source_tensor,
+                                  const Int64ImmPtr &axis, const ScalarPtr &alpha);
 };
 }  // namespace pyboost
 }  // namespace kernel

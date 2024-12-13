@@ -37,9 +37,8 @@ class LogSoftmaxGradAscend : public pyboost::LogSoftmaxGrad {
                                         const mindspore::tensor::BaseTensorPtr &grad_tensor,
                                         const mindspore::Int64ImmPtr &axis) override;
 
-  tensor::BaseTensorPtr LogSoftmaxGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                        const BaseTensorPtr &logits_tensor,
-                                                        const BaseTensorPtr &grad_tensor, const Int64ImmPtr &axis);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor,
+                                  const BaseTensorPtr &grad_tensor, const Int64ImmPtr &axis);
 };
 }  // namespace pyboost
 }  // namespace kernel

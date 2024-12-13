@@ -41,10 +41,9 @@ class QuantV2Ascend : public pyboost::QuantV2 {
                                         const mindspore::Int64ImmPtr &rounding_mode,
                                         const mindspore::Int64ImmPtr &dst_type) override;
 
-  void QuantV2Ascend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                                const BaseTensorPtr &scale_tensor, const BaseTensorPtr &offset_tensor,
-                                const BoolImmPtr &sqrt_mode, const Int64ImmPtr &rounding_mode,
-                                const Int64ImmPtr &dst_type);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const BaseTensorPtr &scale_tensor,
+                 const BaseTensorPtr &offset_tensor, const BoolImmPtr &sqrt_mode, const Int64ImmPtr &rounding_mode,
+                 const Int64ImmPtr &dst_type);
 };
 }  // namespace pyboost
 }  // namespace kernel

@@ -38,9 +38,8 @@ class InplaceMaskedFillTensorAscend : public pyboost::InplaceMaskedFillTensor {
                                         const mindspore::tensor::BaseTensorPtr &mask_tensor,
                                         const mindspore::tensor::BaseTensorPtr &value_tensor) override;
 
-  tensor::BaseTensorPtr InplaceMaskedFillTensorAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                                 const BaseTensorPtr &input, const BaseTensorPtr &mask,
-                                                                 const BaseTensorPtr &value);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                  const BaseTensorPtr &mask, const BaseTensorPtr &value);
 };
 }  // namespace pyboost
 }  // namespace kernel

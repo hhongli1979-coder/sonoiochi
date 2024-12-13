@@ -43,10 +43,11 @@ class MatmulReduceScatterAscend : public pyboost::MatmulReduceScatter {
                                         const mindspore::BoolImmPtr &trans_input,
                                         const mindspore::BoolImmPtr &trans_x2) override;
 
-  tensor::BaseTensorPtr MatmulReduceScatterAscend::Customize(
-    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const BaseTensorPtr &x2, const StringImmPtr &group,
-    const Int64ImmPtr &world_size, const Int64ImmPtr &reduction, const std::optional<BaseTensorPtr> &bias,
-    const Int64ImmPtr &comm_turn, const BoolImmPtr &trans_input, const BoolImmPtr &trans_x2);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                  const BaseTensorPtr &x2, const StringImmPtr &group, const Int64ImmPtr &world_size,
+                                  const Int64ImmPtr &reduction, const std::optional<BaseTensorPtr> &bias,
+                                  const Int64ImmPtr &comm_turn, const BoolImmPtr &trans_input,
+                                  const BoolImmPtr &trans_x2);
 };
 }  // namespace pyboost
 }  // namespace kernel

@@ -38,10 +38,9 @@ class UniformExtAscend : public pyboost::UniformExt {
                                         const mindspore::tensor::BaseTensorPtr &seed_tensor,
                                         const mindspore::tensor::BaseTensorPtr &offset_tensor) override;
 
-  tensor::BaseTensorPtr UniformExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                    const BaseTensorPtr &tensor_tensor, const ScalarPtr &a,
-                                                    const ScalarPtr &b, const BaseTensorPtr &seed,
-                                                    const BaseTensorPtr &offset);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor_tensor,
+                                  const ScalarPtr &a, const ScalarPtr &b, const BaseTensorPtr &seed,
+                                  const BaseTensorPtr &offset);
 };
 }  // namespace pyboost
 }  // namespace kernel

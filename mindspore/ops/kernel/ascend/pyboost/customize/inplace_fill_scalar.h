@@ -37,8 +37,8 @@ class InplaceFillScalarAscend : public pyboost::InplaceFillScalar {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::ScalarPtr &value) override;
 
-  tensor::BaseTensorPtr InplaceFillScalarAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                           const BaseTensorPtr &input, const ScalarPtr &value);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                  const ScalarPtr &value);
 };
 }  // namespace pyboost
 }  // namespace kernel

@@ -38,10 +38,9 @@ class RandLikeExtAscend : public pyboost::RandLikeExt {
                                         const mindspore::tensor::BaseTensorPtr &offset_tensor,
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
-  tensor::BaseTensorPtr RandLikeExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                     const BaseTensorPtr &tensor_tensor, const BaseTensorPtr &seed,
-                                                     const BaseTensorPtr &offset,
-                                                     const std::optional<Int64ImmPtr> &dtype);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor_tensor,
+                                  const BaseTensorPtr &seed, const BaseTensorPtr &offset,
+                                  const std::optional<Int64ImmPtr> &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

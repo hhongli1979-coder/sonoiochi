@@ -41,9 +41,9 @@ class DistCommGatherCPU : public pyboost::DistCommGather {
                                         const mindspore::Int64ImmPtr &rank_id,
                                         const mindspore::StringImmPtr &group) override;
 
-  void DistCommGatherCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                    const ValueTuplePtr &gather_list, const Int64ImmPtr &rank_size,
-                                    const Int64ImmPtr &dst, const Int64ImmPtr &rank_id, const StringImmPtr &group);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                 const ValueTuplePtr &gather_list, const Int64ImmPtr &rank_size, const Int64ImmPtr &dst,
+                 const Int64ImmPtr &rank_id, const StringImmPtr &group);
 };
 }  // namespace pyboost
 }  // namespace kernel

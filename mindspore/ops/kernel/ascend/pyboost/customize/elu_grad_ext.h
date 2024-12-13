@@ -38,8 +38,8 @@ class EluGradExtAscend : public pyboost::EluGradExt {
                                         const mindspore::tensor::BaseTensorPtr &x_tensor,
                                         const mindspore::FP32ImmPtr &alpha) override;
 
-  tensor::BaseTensorPtr EluGradExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
-                                                    const BaseTensorPtr &x_tensor, const ScalarPtr &alpha);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
+                                  const BaseTensorPtr &x_tensor, const ScalarPtr &alpha);
 };
 }  // namespace pyboost
 }  // namespace kernel

@@ -42,10 +42,9 @@ class DistCommAllToAllVAscend : public pyboost::DistCommAllToAllV {
                                         const mindspore::ValueTuplePtr &recv_numel_list,
                                         const mindspore::Int64ImmPtr &rank_size) override;
 
-  void DistCommAllToAllVAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &outputs,
-                                          const BaseTensorPtr &input_tensor, const StringImmPtr &group,
-                                          const ValueTuplePtr &send_numel_list, const ValueTuplePtr &recv_numel_list,
-                                          const Int64ImmPtr &rank_size);
+  void Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &outputs, const BaseTensorPtr &input_tensor,
+                 const StringImmPtr &group, const ValueTuplePtr &send_numel_list, const ValueTuplePtr &recv_numel_list,
+                 const Int64ImmPtr &rank_size);
 };
 }  // namespace pyboost
 }  // namespace kernel

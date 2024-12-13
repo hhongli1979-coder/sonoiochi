@@ -35,8 +35,8 @@ class SubAscend : public pyboost::Sub {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::tensor::BaseTensorPtr &other_tensor) override;
 
-  tensor::BaseTensorPtr SubAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                                             const BaseTensorPtr &y_tensor);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+                                  const BaseTensorPtr &y_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

@@ -54,7 +54,7 @@ class FlashAttentionScoreGradAscend : public pyboost::FlashAttentionScoreGrad {
        const mindspore::Int64ImmPtr &inner_precise, const mindspore::Int64ImmPtr &input_layout,
        const mindspore::Int64ImmPtr &sparse_mode) override;
 
-  tensor::BaseTensorPtr FlashAttentionScoreGradAscend::Customize(
+  tensor::BaseTensorPtr Customize(
     const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &query, const BaseTensorPtr &key,
     const BaseTensorPtr &value, const BaseTensorPtr &dy, const std::optional<BaseTensorPtr> &pse_shift,
     const std::optional<BaseTensorPtr> &drop_mask, const std::optional<BaseTensorPtr> &padding_mask,

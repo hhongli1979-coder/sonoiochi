@@ -40,11 +40,10 @@ class LayerNormGradExtAscend : public pyboost::LayerNormGradExt {
     const mindspore::tensor::BaseTensorPtr &variance_tensor, const mindspore::tensor::BaseTensorPtr &gamma_tensor,
     const mindspore::tensor::BaseTensorPtr &beta_tensor, const mindspore::ValueTuplePtr &output_mask) override;
 
-  void LayerNormGradExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
-                                         const BaseTensorPtr &x_tensor, const ValueTuplePtr &normalized_shape,
-                                         const BaseTensorPtr &mean_tensor, const BaseTensorPtr &variance_tensor,
-                                         const BaseTensorPtr &gamma_tensor, const BaseTensorPtr &beta_tensor,
-                                         const ValueTuplePtr &output_mask);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor, const BaseTensorPtr &x_tensor,
+                 const ValueTuplePtr &normalized_shape, const BaseTensorPtr &mean_tensor,
+                 const BaseTensorPtr &variance_tensor, const BaseTensorPtr &gamma_tensor,
+                 const BaseTensorPtr &beta_tensor, const ValueTuplePtr &output_mask);
 };
 }  // namespace pyboost
 }  // namespace kernel

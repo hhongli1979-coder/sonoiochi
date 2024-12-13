@@ -37,9 +37,8 @@ class InplaceHardtanhAscend : public pyboost::InplaceHardtanh {
                                         const mindspore::ScalarPtr &min_val,
                                         const mindspore::ScalarPtr &max_val) override;
 
-  tensor::BaseTensorPtr InplaceHardtanhAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                         const BaseTensorPtr &input_tensor, const ScalarPtr &min_val,
-                                                         const ScalarPtr &max_val);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const ScalarPtr &min_val, const ScalarPtr &max_val);
 };
 }  // namespace pyboost
 }  // namespace kernel

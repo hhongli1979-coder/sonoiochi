@@ -51,7 +51,7 @@ class PromptFlashAttentionAscend : public pyboost::PromptFlashAttention {
     const mindspore::Int64ImmPtr &input_layout, const mindspore::Int64ImmPtr &num_key_value_heads,
     const mindspore::Int64ImmPtr &sparse_mode, const mindspore::Int64ImmPtr &inner_precise) override;
 
-  tensor::BaseTensorPtr PromptFlashAttentionAscend::Customize(
+  tensor::BaseTensorPtr Customize(
     const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &query, const BaseTensorPtr &key,
     const BaseTensorPtr &value, const std::optional<BaseTensorPtr> &atten_mask,
     const std::optional<ValueTuplePtr> &actual_seq_qlen, const std::optional<ValueTuplePtr> &actual_seq_qlen_kv,

@@ -36,8 +36,8 @@ class IndexAscend : public pyboost::Index {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::ValueTuplePtr &indices_tensor_list) override;
 
-  tensor::BaseTensorPtr IndexAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                               const ValueTuplePtr &indices_tensor_list);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const ValueTuplePtr &indices_tensor_list);
 };
 }  // namespace pyboost
 }  // namespace kernel

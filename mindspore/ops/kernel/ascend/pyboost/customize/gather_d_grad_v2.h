@@ -37,9 +37,8 @@ class GatherDGradV2Ascend : public pyboost::GatherDGradV2 {
                                         const mindspore::tensor::BaseTensorPtr &index_tensor,
                                         const mindspore::tensor::BaseTensorPtr &dout_tensor) override;
 
-  tensor::BaseTensorPtr GatherDGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x,
-                                                     const Int64ImmPtr &dim, const BaseTensorPtr &index,
-                                                     const BaseTensorPtr &d_out);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x, const Int64ImmPtr &dim,
+                                  const BaseTensorPtr &index, const BaseTensorPtr &d_out);
 };
 }  // namespace pyboost
 }  // namespace kernel

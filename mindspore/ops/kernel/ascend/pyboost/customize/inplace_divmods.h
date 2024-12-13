@@ -37,9 +37,8 @@ class InplaceDivModsAscend : public pyboost::InplaceDivMods {
                                         const mindspore::ScalarPtr &other,
                                         const std::optional<mindspore::Int64ImmPtr> &rounding_mode) override;
 
-  tensor::BaseTensorPtr InplaceDivModsAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                        const BaseTensorPtr &input_tensor, const ScalarPtr &other,
-                                                        const std::optional<Int64ImmPtr> &rounding_mode);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const ScalarPtr &other, const std::optional<Int64ImmPtr> &rounding_mode);
 };
 }  // namespace pyboost
 }  // namespace kernel

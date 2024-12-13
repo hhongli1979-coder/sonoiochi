@@ -37,9 +37,8 @@ class HShrinkGradAscend : public pyboost::HShrinkGrad {
                                         const mindspore::tensor::BaseTensorPtr &features_tensor,
                                         const mindspore::FP32ImmPtr &lambd) override;
 
-  tensor::BaseTensorPtr HShrinkGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                     const BaseTensorPtr &gradients_tensor,
-                                                     const BaseTensorPtr &features_tensor, const ScalarPtr &lambd);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &gradients_tensor,
+                                  const BaseTensorPtr &features_tensor, const ScalarPtr &lambd);
 };
 }  // namespace pyboost
 }  // namespace kernel

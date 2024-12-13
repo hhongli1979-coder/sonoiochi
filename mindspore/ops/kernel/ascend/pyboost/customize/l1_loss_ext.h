@@ -37,9 +37,8 @@ class L1LossExtAscend : public pyboost::L1LossExt {
                                         const mindspore::tensor::BaseTensorPtr &target_tensor,
                                         const mindspore::Int64ImmPtr &reduction) override;
 
-  tensor::BaseTensorPtr L1LossExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                   const BaseTensorPtr &input_tensor,
-                                                   const BaseTensorPtr &target_tensor, const Int64ImmPtr &reduction);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &target_tensor, const Int64ImmPtr &reduction);
 };
 }  // namespace pyboost
 }  // namespace kernel

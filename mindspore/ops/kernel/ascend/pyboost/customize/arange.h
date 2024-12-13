@@ -37,9 +37,8 @@ class ArangeAscend : public pyboost::Arange {
                                         const mindspore::ScalarPtr &step,
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
-  tensor::BaseTensorPtr ArangeAscend::Customize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &start,
-                                                const ScalarPtr &end, const ScalarPtr &step,
-                                                const std::optional<Int64ImmPtr> &dtype);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &start, const ScalarPtr &end,
+                                  const ScalarPtr &step, const std::optional<Int64ImmPtr> &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

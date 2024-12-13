@@ -37,8 +37,8 @@ class LerpAscend : public pyboost::Lerp {
                                         const mindspore::tensor::BaseTensorPtr &end_tensor,
                                         const mindspore::tensor::BaseTensorPtr &weight_tensor) override;
 
-  tensor::BaseTensorPtr LerpAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                              const BaseTensorPtr &end_tensor, const BaseTensorPtr &weight_tensor);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &end_tensor, const BaseTensorPtr &weight_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

@@ -42,10 +42,9 @@ class InnerCommAllToAllVAscend : public pyboost::InnerCommAllToAllV {
                                         const mindspore::Int64ImmPtr &rank_size,
                                         const mindspore::BoolImmPtr &split_sizes_empty) override;
 
-  void InnerCommAllToAllVAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                           const StringImmPtr &group, const ValueTuplePtr &send_numel_list,
-                                           const ValueTuplePtr &recv_numel_list, const Int64ImmPtr &rank_size,
-                                           const BoolImmPtr &split_sizes_empty);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const StringImmPtr &group,
+                 const ValueTuplePtr &send_numel_list, const ValueTuplePtr &recv_numel_list,
+                 const Int64ImmPtr &rank_size, const BoolImmPtr &split_sizes_empty);
 };
 }  // namespace pyboost
 }  // namespace kernel

@@ -36,9 +36,8 @@ class InplaceCopyAscend : public pyboost::InplaceCopy {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &variable_tensor,
                                         const mindspore::tensor::BaseTensorPtr &value_tensor) override;
 
-  tensor::BaseTensorPtr InplaceCopyAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                     const BaseTensorPtr &variable_tensor,
-                                                     const BaseTensorPtr &value_tensor);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &variable_tensor,
+                                  const BaseTensorPtr &value_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

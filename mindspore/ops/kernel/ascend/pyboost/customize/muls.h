@@ -36,8 +36,8 @@ class MulsAscend : public pyboost::Muls {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::ScalarPtr &other) override;
 
-  tensor::BaseTensorPtr MulsAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                              const ScalarPtr &other_scalar);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const ScalarPtr &other_scalar);
 };
 }  // namespace pyboost
 }  // namespace kernel

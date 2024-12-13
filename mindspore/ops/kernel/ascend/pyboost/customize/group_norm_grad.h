@@ -41,11 +41,10 @@ class GroupNormGradAscend : public pyboost::GroupNormGrad {
     const mindspore::BoolImmPtr &dx_is_require, const mindspore::BoolImmPtr &dgamma_is_require,
     const mindspore::BoolImmPtr &dbeta_is_require) override;
 
-  void GroupNormGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
-                                      const BaseTensorPtr &input_tensor, const BaseTensorPtr &mean_tensor,
-                                      const BaseTensorPtr &rstd_tensor, const BaseTensorPtr &weight_opt_tensor,
-                                      const Int64ImmPtr &num_groups, const BoolImmPtr &dx_is_require,
-                                      const BoolImmPtr &dgamma_is_require, const BoolImmPtr &dbeta_is_require);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
+                 const BaseTensorPtr &input_tensor, const BaseTensorPtr &mean_tensor, const BaseTensorPtr &rstd_tensor,
+                 const BaseTensorPtr &weight_opt_tensor, const Int64ImmPtr &num_groups, const BoolImmPtr &dx_is_require,
+                 const BoolImmPtr &dgamma_is_require, const BoolImmPtr &dbeta_is_require);
 };
 }  // namespace pyboost
 }  // namespace kernel

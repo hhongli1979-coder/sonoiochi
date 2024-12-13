@@ -38,9 +38,8 @@ class RandpermExtAscend : public pyboost::RandpermExt {
                                         const mindspore::tensor::BaseTensorPtr &offset_tensor,
                                         const mindspore::Int64ImmPtr &dtype) override;
 
-  tensor::BaseTensorPtr RandpermExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &n,
-                                                     const BaseTensorPtr &seed, const BaseTensorPtr &offset,
-                                                     const std::optional<Int64ImmPtr> &dtype);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &n, const BaseTensorPtr &seed,
+                                  const BaseTensorPtr &offset, const std::optional<Int64ImmPtr> &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

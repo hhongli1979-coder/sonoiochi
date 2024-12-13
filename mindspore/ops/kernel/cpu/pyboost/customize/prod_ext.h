@@ -39,9 +39,9 @@ class ProdExtCPU : public pyboost::ProdExt {
                                         const mindspore::BoolImmPtr &keepdim,
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
-  void ProdExtCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                             const std::optional<Int64ImmPtr> &axis, const BoolImmPtr &keep_dims,
-                             const std::optional<Int64ImmPtr> &dtype);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+                 const std::optional<Int64ImmPtr> &axis, const BoolImmPtr &keep_dims,
+                 const std::optional<Int64ImmPtr> &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

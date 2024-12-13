@@ -36,9 +36,8 @@ class InplaceDivAscend : public pyboost::InplaceDiv {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::tensor::BaseTensorPtr &other_tensor) override;
 
-  tensor::BaseTensorPtr InplaceDivAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                    const BaseTensorPtr &input_tensor,
-                                                    const BaseTensorPtr &other_tensor);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &other_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

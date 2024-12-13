@@ -41,11 +41,11 @@ class AvgPool2DAscend : public pyboost::AvgPool2D {
                                         const mindspore::BoolImmPtr &count_include_pad,
                                         const std::optional<mindspore::Int64ImmPtr> &divisor_override) override;
 
-  tensor::BaseTensorPtr AvgPool2DAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                                   const ValueTuplePtr &kernel_size, const ValueTuplePtr &stride,
-                                                   const ValueTuplePtr &padding, const BoolImmPtr &ceil_mode,
-                                                   const BoolImmPtr &count_include_pad,
-                                                   const std::optional<Int64ImmPtr> &divisor_override);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                  const ValueTuplePtr &kernel_size, const ValueTuplePtr &stride,
+                                  const ValueTuplePtr &padding, const BoolImmPtr &ceil_mode,
+                                  const BoolImmPtr &count_include_pad,
+                                  const std::optional<Int64ImmPtr> &divisor_override);
 };
 }  // namespace pyboost
 }  // namespace kernel

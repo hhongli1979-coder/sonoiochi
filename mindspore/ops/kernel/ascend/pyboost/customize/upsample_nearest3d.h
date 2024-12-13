@@ -38,10 +38,9 @@ class UpsampleNearest3DAscend : public pyboost::UpsampleNearest3D {
                                         const std::optional<mindspore::ValueTuplePtr> &output_size,
                                         const std::optional<mindspore::ValueTuplePtr> &scales) override;
 
-  tensor::BaseTensorPtr UpsampleNearest3DAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                           const BaseTensorPtr &input_tensor,
-                                                           const std::optional<ValueTuplePtr> &output_size,
-                                                           const std::optional<ValueTuplePtr> &scale_factors);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<ValueTuplePtr> &output_size,
+                                  const std::optional<ValueTuplePtr> &scale_factors);
 };
 }  // namespace pyboost
 }  // namespace kernel

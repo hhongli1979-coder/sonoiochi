@@ -39,9 +39,8 @@ class DistCommBatchIsendIrecvAscend : public pyboost::DistCommBatchIsendIrecv {
                                         const mindspore::StringImmPtr &group, const mindspore::ValueTuplePtr &op_types,
                                         const mindspore::ValueTuplePtr &remotes_ranks) override;
 
-  void DistCommBatchIsendIrecvAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &input_tensor,
-                                                const StringImmPtr &group, const ValueTuplePtr &op_types,
-                                                const ValueTuplePtr &remotes_ranks);
+  void Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &input_tensor, const StringImmPtr &group,
+                 const ValueTuplePtr &op_types, const ValueTuplePtr &remotes_ranks);
 };
 }  // namespace pyboost
 }  // namespace kernel

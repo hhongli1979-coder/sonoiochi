@@ -39,11 +39,9 @@ class RepeatInterleaveIntAscend : public pyboost::RepeatInterleaveInt {
                                         const std::optional<mindspore::Int64ImmPtr> &dim,
                                         const std::optional<mindspore::Int64ImmPtr> &output_size) override;
 
-  tensor::BaseTensorPtr RepeatInterleaveIntAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                             const BaseTensorPtr &input_tensor,
-                                                             const Int64ImmPtr &repeats,
-                                                             const std::optional<Int64ImmPtr> &dim,
-                                                             const std::optional<Int64ImmPtr> &output_size);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const Int64ImmPtr &repeats, const std::optional<Int64ImmPtr> &dim,
+                                  const std::optional<Int64ImmPtr> &output_size);
 };
 }  // namespace pyboost
 }  // namespace kernel

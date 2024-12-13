@@ -37,9 +37,9 @@ class StdAscend : public pyboost::Std {
                                         const mindspore::Int64ImmPtr &correction,
                                         const mindspore::BoolImmPtr &keepdim) override;
 
-  tensor::BaseTensorPtr StdAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                             const std::optional<ValueTuplePtr> &dim, const Int64ImmPtr &correction,
-                                             const BoolImmPtr &keepdim);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<ValueTuplePtr> &dim, const Int64ImmPtr &correction,
+                                  const BoolImmPtr &keepdim);
 };
 }  // namespace pyboost
 }  // namespace kernel

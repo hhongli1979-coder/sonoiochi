@@ -39,11 +39,9 @@ class UpsampleNearest1DGradAscend : public pyboost::UpsampleNearest1DGrad {
                                         const std::optional<mindspore::ValueTuplePtr> &output_size,
                                         const std::optional<mindspore::ValueTuplePtr> &scales) override;
 
-  tensor::BaseTensorPtr UpsampleNearest1DGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                               const BaseTensorPtr &gradout_tensor,
-                                                               const ValueTuplePtr &input_size,
-                                                               const std::optional<ValueTuplePtr> &output_size,
-                                                               const std::optional<ValueTuplePtr> &scale_factors);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &gradout_tensor,
+                                  const ValueTuplePtr &input_size, const std::optional<ValueTuplePtr> &output_size,
+                                  const std::optional<ValueTuplePtr> &scale_factors);
 };
 }  // namespace pyboost
 }  // namespace kernel

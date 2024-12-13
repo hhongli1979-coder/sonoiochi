@@ -37,7 +37,7 @@ class TExtAscend : public pyboost::TExt {
 
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor) override;
 
-  void TExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

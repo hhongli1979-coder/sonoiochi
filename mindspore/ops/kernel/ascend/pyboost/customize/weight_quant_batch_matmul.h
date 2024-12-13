@@ -45,12 +45,13 @@ class WeightQuantBatchMatmulAscend : public pyboost::WeightQuantBatchMatmul {
                                         const mindspore::BoolImmPtr &transpose_weight,
                                         const mindspore::Int64ImmPtr &antiquant_group_size) override;
 
-  tensor::BaseTensorPtr WeightQuantBatchMatmulV2Ascend::Customize(
-    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const BaseTensorPtr &weight_tensor,
-    const BaseTensorPtr &antiquant_scale_tensor, const std::optional<BaseTensorPtr> &antiquant_offset_tensor,
-    const std::optional<BaseTensorPtr> &quant_scale_tensor, const std::optional<BaseTensorPtr> &quant_offset_tensor,
-    const std::optional<BaseTensorPtr> &bias_tensor, const BoolImmPtr &transpose_x, const BoolImmPtr &transpose_weight,
-    const Int64ImmPtr &antiquant_group_size);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+                                  const BaseTensorPtr &weight_tensor, const BaseTensorPtr &antiquant_scale_tensor,
+                                  const std::optional<BaseTensorPtr> &antiquant_offset_tensor,
+                                  const std::optional<BaseTensorPtr> &quant_scale_tensor,
+                                  const std::optional<BaseTensorPtr> &quant_offset_tensor,
+                                  const std::optional<BaseTensorPtr> &bias_tensor, const BoolImmPtr &transpose_x,
+                                  const BoolImmPtr &transpose_weight, const Int64ImmPtr &antiquant_group_size);
 };
 }  // namespace pyboost
 }  // namespace kernel

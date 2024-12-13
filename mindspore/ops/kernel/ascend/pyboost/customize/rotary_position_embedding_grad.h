@@ -38,10 +38,9 @@ class RotaryPositionEmbeddingGradAscend : public pyboost::RotaryPositionEmbeddin
     const mindspore::tensor::BaseTensorPtr &sin_tensor,
     const std::optional<mindspore::tensor::BaseTensorPtr> &dx_tensor, const mindspore::Int64ImmPtr &mode) override;
 
-  void RotaryPositionEmbeddingGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
-                                                    const BaseTensorPtr &cos_tensor, const BaseTensorPtr &sin_tensor,
-                                                    const std::optional<BaseTensorPtr> &dx_tensor,
-                                                    const Int64ImmPtr &mode);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor, const BaseTensorPtr &cos_tensor,
+                 const BaseTensorPtr &sin_tensor, const std::optional<BaseTensorPtr> &dx_tensor,
+                 const Int64ImmPtr &mode);
 };
 }  // namespace pyboost
 }  // namespace kernel

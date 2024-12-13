@@ -37,9 +37,8 @@ class DivModGPU : public pyboost::DivMod {
                                         const mindspore::tensor::BaseTensorPtr &other_tensor,
                                         const std::optional<mindspore::Int64ImmPtr> &rounding_mode) override;
 
-  tensor::BaseTensorPtr DivModGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                                             const BaseTensorPtr &y_tensor,
-                                             const std::optional<Int64ImmPtr> &rounding_mode);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+                                  const BaseTensorPtr &y_tensor, const std::optional<Int64ImmPtr> &rounding_mode);
 };
 }  // namespace pyboost
 }  // namespace kernel

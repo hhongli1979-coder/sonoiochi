@@ -35,7 +35,7 @@ class IdentityCPU : public pyboost::Identity {
 
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_x_tensor) override;
 
-  tensor::BaseTensorPtr IdentityCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

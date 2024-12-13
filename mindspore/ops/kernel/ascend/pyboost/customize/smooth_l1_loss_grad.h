@@ -40,11 +40,9 @@ class SmoothL1LossGradAscend : public pyboost::SmoothL1LossGrad {
                                         const mindspore::FP32ImmPtr &beta,
                                         const mindspore::Int64ImmPtr &reduction) override;
 
-  tensor::BaseTensorPtr SmoothL1LossGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                          const BaseTensorPtr &prediction_tensor,
-                                                          const BaseTensorPtr &target_tensor,
-                                                          const BaseTensorPtr &dout_tensor, const FP32ImmPtr &beta,
-                                                          const Int64ImmPtr &reduction);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &prediction_tensor,
+                                  const BaseTensorPtr &target_tensor, const BaseTensorPtr &dout_tensor,
+                                  const FP32ImmPtr &beta, const Int64ImmPtr &reduction);
 };
 }  // namespace pyboost
 }  // namespace kernel

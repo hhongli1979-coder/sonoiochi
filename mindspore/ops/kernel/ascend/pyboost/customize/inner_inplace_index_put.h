@@ -39,11 +39,9 @@ class InnerInplaceIndexPutAscend : public pyboost::InnerInplaceIndexPut {
                                         const mindspore::tensor::BaseTensorPtr &values_tensor,
                                         const mindspore::BoolImmPtr &accumulate) override;
 
-  tensor::BaseTensorPtr InnerInplaceIndexPutAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                              const BaseTensorPtr &input_tensor,
-                                                              const ValueTuplePtr &indices_tensor_list,
-                                                              const BaseTensorPtr &values_tensor,
-                                                              const BoolImmPtr &accumulate);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const ValueTuplePtr &indices_tensor_list, const BaseTensorPtr &values_tensor,
+                                  const BoolImmPtr &accumulate);
 };
 }  // namespace pyboost
 }  // namespace kernel

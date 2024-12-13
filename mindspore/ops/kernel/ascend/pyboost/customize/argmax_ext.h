@@ -37,9 +37,8 @@ class ArgMaxExtAscend : public pyboost::ArgMaxExt {
                                         const std::optional<mindspore::Int64ImmPtr> &dim,
                                         const mindspore::BoolImmPtr &keepdim) override;
 
-  tensor::BaseTensorPtr ArgMaxAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                const BaseTensorPtr &input_x_tensor,
-                                                const std::optional<Int64ImmPtr> &dim, const BoolImmPtr &keepdim);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor,
+                                  const std::optional<Int64ImmPtr> &dim, const BoolImmPtr &keepdim);
 };
 }  // namespace pyboost
 }  // namespace kernel

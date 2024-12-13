@@ -39,10 +39,9 @@ class SearchSortedCPU : public pyboost::SearchSorted {
                                         const mindspore::Int64ImmPtr &dtype,
                                         const mindspore::BoolImmPtr &right) override;
 
-  tensor::BaseTensorPtr SearchSortedCPU::Customize(const std::shared_ptr<OpRunner> &op,
-                                                   const BaseTensorPtr &sorted_sequence, const BaseTensorPtr &values,
-                                                   const std::optional<BaseTensorPtr> &sorter, const Int64ImmPtr &dtype,
-                                                   const BoolImmPtr &right);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &sorted_sequence,
+                                  const BaseTensorPtr &values, const std::optional<BaseTensorPtr> &sorter,
+                                  const Int64ImmPtr &dtype, const BoolImmPtr &right);
 };
 }  // namespace pyboost
 }  // namespace kernel

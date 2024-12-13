@@ -38,8 +38,8 @@ class FlattenExtAscend : public pyboost::FlattenExt {
                                         const mindspore::Int64ImmPtr &start_dim,
                                         const mindspore::Int64ImmPtr &end_dim) override;
 
-  void FlattenExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor,
-                                   const Int64ImmPtr &start_dim, const Int64ImmPtr &end_dim);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor, const Int64ImmPtr &start_dim,
+                 const Int64ImmPtr &end_dim);
 };
 }  // namespace pyboost
 }  // namespace kernel

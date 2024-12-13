@@ -35,8 +35,8 @@ class MvAscend : public pyboost::Mv {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::tensor::BaseTensorPtr &vec_tensor) override;
 
-  tensor::BaseTensorPtr MvAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                            const BaseTensorPtr &vec_tensor);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &vec_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

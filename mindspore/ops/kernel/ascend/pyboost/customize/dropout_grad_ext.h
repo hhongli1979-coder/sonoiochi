@@ -37,8 +37,8 @@ class DropoutGradExtAscend : public pyboost::DropoutGradExt {
                                         const mindspore::tensor::BaseTensorPtr &mask_tensor,
                                         const mindspore::FP32ImmPtr &p) override;
 
-  tensor::BaseTensorPtr DropoutGradExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                                        const BaseTensorPtr &mask, const FP32ImmPtr &p);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                  const BaseTensorPtr &mask, const FP32ImmPtr &p);
 };
 }  // namespace pyboost
 }  // namespace kernel

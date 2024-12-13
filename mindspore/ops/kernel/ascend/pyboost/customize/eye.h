@@ -36,8 +36,8 @@ class EyeAscend : public pyboost::Eye {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::Int64ImmPtr &n, const mindspore::Int64ImmPtr &m,
                                         const mindspore::Int64ImmPtr &dtype) override;
 
-  tensor::BaseTensorPtr EyeAscend::Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &n,
-                                             const Int64ImmPtr &m, const Int64ImmPtr &dtype);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &n, const Int64ImmPtr &m,
+                                  const Int64ImmPtr &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

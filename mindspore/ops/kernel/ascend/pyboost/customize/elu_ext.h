@@ -37,8 +37,8 @@ class EluExtAscend : public pyboost::EluExt {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::FP32ImmPtr &alpha) override;
 
-  tensor::BaseTensorPtr EluExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                                const ScalarPtr &alpha);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                  const ScalarPtr &alpha);
 };
 }  // namespace pyboost
 }  // namespace kernel

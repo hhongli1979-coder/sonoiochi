@@ -37,8 +37,8 @@ class ViewAsAscend : public pyboost::ViewAs {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::tensor::BaseTensorPtr &other_tensor) override;
 
-  void ViewAsAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                               const BaseTensorPtr &other_tensor);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                 const BaseTensorPtr &other_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

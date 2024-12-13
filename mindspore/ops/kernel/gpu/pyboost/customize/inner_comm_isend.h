@@ -37,8 +37,8 @@ class InnerCommIsendGPU : public pyboost::InnerCommIsend {
                                         const mindspore::Int64ImmPtr &dst, const mindspore::StringImmPtr &group,
                                         const mindspore::Int64ImmPtr &tag) override;
 
-  void InnerCommIsendGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                    const Int64ImmPtr &dst, const StringImmPtr &group, const Int64ImmPtr &tag);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const Int64ImmPtr &dst,
+                 const StringImmPtr &group, const Int64ImmPtr &tag);
 };
 }  // namespace pyboost
 }  // namespace kernel

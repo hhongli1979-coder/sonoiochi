@@ -40,10 +40,10 @@ class MaxPoolWithIndicesAscend : public pyboost::MaxPoolWithIndices {
     const mindspore::ValueTuplePtr &dilation, const mindspore::BoolImmPtr &ceil_mode,
     const mindspore::Int64ImmPtr &argmax_type) override;
 
-  tensor::BaseTensorPtr MaxPoolWithIndicesAscend::Customize(
-    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const ValueTuplePtr &kernel_size,
-    const std::optional<ValueTuplePtr> &strides, const ValueTuplePtr &pads, const ValueTuplePtr &dilation,
-    const BoolImmPtr &ceil_mode, const Int64ImmPtr &argmax_type);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+                                  const ValueTuplePtr &kernel_size, const std::optional<ValueTuplePtr> &strides,
+                                  const ValueTuplePtr &pads, const ValueTuplePtr &dilation, const BoolImmPtr &ceil_mode,
+                                  const Int64ImmPtr &argmax_type);
 };
 }  // namespace pyboost
 }  // namespace kernel

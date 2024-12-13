@@ -40,9 +40,9 @@ class LinalgVectorNormAscend : public pyboost::LinalgVectorNorm {
                                         const mindspore::BoolImmPtr &keepdim,
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
-  void LinalgVectorNormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                                         const FP32ImmPtr &ord, const std::optional<ValueTuplePtr> &dim,
-                                         const BoolImmPtr &keepdim, const std::optional<Int64ImmPtr> &dtype);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const FP32ImmPtr &ord,
+                 const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim,
+                 const std::optional<Int64ImmPtr> &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

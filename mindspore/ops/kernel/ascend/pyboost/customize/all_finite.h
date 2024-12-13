@@ -35,8 +35,7 @@ class AllFiniteAscend : public pyboost::AllFinite {
 
   mindspore::tensor::BaseTensorPtr Call(const mindspore::ValueTuplePtr &tensors_tensor_list) override;
 
-  tensor::BaseTensorPtr AllFiniteAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                   const ValueTuplePtr &tensors_tensor_list);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &tensors_tensor_list);
 };
 }  // namespace pyboost
 }  // namespace kernel

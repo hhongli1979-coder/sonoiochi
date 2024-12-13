@@ -40,10 +40,9 @@ class OneHotExtAscend : public pyboost::OneHotExt {
                                         const mindspore::tensor::BaseTensorPtr &off_value_tensor,
                                         const mindspore::Int64ImmPtr &axis) override;
 
-  tensor::BaseTensorPtr OneHotExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                   const BaseTensorPtr &tensor_tensor, const Int64ImmPtr &num_classes,
-                                                   const BaseTensorPtr &on_value, const BaseTensorPtr &off_value,
-                                                   const Int64ImmPtr &axis);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor_tensor,
+                                  const Int64ImmPtr &num_classes, const BaseTensorPtr &on_value,
+                                  const BaseTensorPtr &off_value, const Int64ImmPtr &axis);
 };
 }  // namespace pyboost
 }  // namespace kernel

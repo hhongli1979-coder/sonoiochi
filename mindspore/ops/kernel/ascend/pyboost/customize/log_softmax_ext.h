@@ -37,10 +37,8 @@ class LogSoftmaxExtAscend : public pyboost::LogSoftmaxExt {
                                         const std::optional<mindspore::Int64ImmPtr> &dim,
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
-  tensor::BaseTensorPtr LogSoftmaxExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                       const BaseTensorPtr &input_tensor,
-                                                       const std::optional<Int64ImmPtr> &dim,
-                                                       const std::optional<Int64ImmPtr> &dtype);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<Int64ImmPtr> &dim, const std::optional<Int64ImmPtr> &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

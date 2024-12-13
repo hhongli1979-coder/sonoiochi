@@ -39,11 +39,9 @@ class KVCacheScatterUpdateAscend : public pyboost::KVCacheScatterUpdate {
                                         const mindspore::Int64ImmPtr &axis,
                                         const mindspore::Int64ImmPtr &reduce) override;
 
-  tensor::BaseTensorPtr KVCacheScatterUpdateAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                              const BaseTensorPtr &var_tensor,
-                                                              const BaseTensorPtr &indices_tensor,
-                                                              const BaseTensorPtr &updates_tensor,
-                                                              const Int64ImmPtr &axis, const Int64ImmPtr &reduce);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &var_tensor,
+                                  const BaseTensorPtr &indices_tensor, const BaseTensorPtr &updates_tensor,
+                                  const Int64ImmPtr &axis, const Int64ImmPtr &reduce);
 };
 }  // namespace pyboost
 }  // namespace kernel

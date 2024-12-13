@@ -38,8 +38,8 @@ class GeLUGradAscend : public pyboost::GeLUGrad {
                                         const mindspore::tensor::BaseTensorPtr &x_tensor,
                                         const mindspore::tensor::BaseTensorPtr &y_tensor) override;
 
-  tensor::BaseTensorPtr GeLUGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
-                                                  const BaseTensorPtr &x_tensor, const BaseTensorPtr &y_tensor);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
+                                  const BaseTensorPtr &x_tensor, const BaseTensorPtr &y_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

@@ -36,8 +36,7 @@ class MatMulExtGPU : public pyboost::MatMulExt {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::tensor::BaseTensorPtr &other_tensor) override;
 
-  void MatMulExtGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                               const BaseTensorPtr &other);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const BaseTensorPtr &other);
 };
 }  // namespace pyboost
 }  // namespace kernel

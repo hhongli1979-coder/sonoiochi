@@ -34,7 +34,7 @@ class ConcatCPU : public pyboost::Concat {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::ValueTuplePtr &tensors_tensor_list,
                                         const mindspore::Int64ImmPtr &axis) override;
 
-  void ConcatCPU::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &tensors, const Int64ImmPtr &axis);
+  void Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &tensors, const Int64ImmPtr &axis);
 };
 }  // namespace pyboost
 }  // namespace kernel

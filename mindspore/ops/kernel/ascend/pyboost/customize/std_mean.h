@@ -37,9 +37,8 @@ class StdMeanAscend : public pyboost::StdMean {
     const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::ValueTuplePtr> &dim,
     const mindspore::Int64ImmPtr &correction, const mindspore::BoolImmPtr &keepdim) override;
 
-  void StdMeanAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                const std::optional<ValueTuplePtr> &dim, const Int64ImmPtr &correction,
-                                const BoolImmPtr &keepdim);
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                 const std::optional<ValueTuplePtr> &dim, const Int64ImmPtr &correction, const BoolImmPtr &keepdim);
 };
 }  // namespace pyboost
 }  // namespace kernel

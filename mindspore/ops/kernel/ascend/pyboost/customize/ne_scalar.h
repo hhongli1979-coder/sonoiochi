@@ -37,8 +37,8 @@ class NeScalarAscend : public pyboost::NeScalar {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::ScalarPtr &other) override;
 
-  tensor::BaseTensorPtr NeScalarAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                  const BaseTensorPtr &input_tensor, const ScalarPtr &other);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const ScalarPtr &other);
 };
 }  // namespace pyboost
 }  // namespace kernel

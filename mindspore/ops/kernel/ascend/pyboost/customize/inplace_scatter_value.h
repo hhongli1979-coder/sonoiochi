@@ -37,9 +37,8 @@ class InplaceScatterValueAscend : public pyboost::InplaceScatterValue {
                                         const mindspore::tensor::BaseTensorPtr &index_tensor,
                                         const mindspore::ScalarPtr &value) override;
 
-  tensor::BaseTensorPtr InplaceScatterValueAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                             const BaseTensorPtr &input_tensor, const Int64ImmPtr &dim,
-                                                             const BaseTensorPtr &index_tensor, const ScalarPtr &value);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const Int64ImmPtr &dim, const BaseTensorPtr &index_tensor, const ScalarPtr &value);
 };
 }  // namespace pyboost
 }  // namespace kernel

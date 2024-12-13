@@ -37,9 +37,8 @@ class AdaptiveAvgPool1DAscend : public pyboost::AdaptiveAvgPool1D {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::Int64ImmPtr &output_size) override;
 
-  tensor::BaseTensorPtr AdaptiveAvgPool1DAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                           const BaseTensorPtr &input_x_tensor,
-                                                           const Int64ImmPtr &output_size);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor,
+                                  const Int64ImmPtr &output_size);
 };
 }  // namespace pyboost
 }  // namespace kernel

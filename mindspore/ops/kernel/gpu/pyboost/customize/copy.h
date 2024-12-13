@@ -34,7 +34,7 @@ class CopyGPU : public pyboost::Copy {
 
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor) override;
 
-  tensor::BaseTensorPtr CopyGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

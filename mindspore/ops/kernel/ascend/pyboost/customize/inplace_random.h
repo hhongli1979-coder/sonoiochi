@@ -39,10 +39,9 @@ class InplaceRandomAscend : public pyboost::InplaceRandom {
                                         const mindspore::tensor::BaseTensorPtr &seed_tensor,
                                         const mindspore::tensor::BaseTensorPtr &offset_tensor) override;
 
-  tensor::BaseTensorPtr InplaceRandomAscend::Customize(const std::shared_ptr<OpRunner> &op,
-                                                       const BaseTensorPtr &tensor_tensor, const Int64ImmPtr from,
-                                                       const std::optional<Int64ImmPtr> &to, const BaseTensorPtr &seed,
-                                                       const BaseTensorPtr &offset);
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor_tensor,
+                                  const Int64ImmPtr from, const std::optional<Int64ImmPtr> &to,
+                                  const BaseTensorPtr &seed, const BaseTensorPtr &offset);
 };
 }  // namespace pyboost
 }  // namespace kernel
