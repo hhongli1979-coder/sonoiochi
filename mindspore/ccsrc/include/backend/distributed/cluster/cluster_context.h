@@ -110,6 +110,9 @@ class BACKEND_EXPORT ClusterContext {
   void InitSchedulerIp();
   void InitSchedulerPort();
 
+  // Check whether the cluster enables the cross cluster communication.
+  bool IsEnableCrossCluster();
+
   // After cluster is successfully built, some post process should be done. For example, port range assignment and
   // client ip set, etc.
   void PostProcess();
