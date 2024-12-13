@@ -4,6 +4,7 @@ lerp:
 
     If `weight` is a tensor, the shapes of three inputs need to be broadcast;
     If `weight` is a float, the shapes of `input` and `end` need to be broadcast.
+    If `weight` is a float and platform is Ascend, the type of `input` and `end` need to be float32.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
