@@ -14,13 +14,16 @@
 # ============================================================================
 import pytest
 import numpy as np
-from tests.st.utils import test_utils
 import mindspore as ms
 from mindspore import Tensor, context
 from mindspore import ops
+from tests.device_utils import set_device
 from tests.mark_utils import arg_mark
+from tests.st.utils import test_utils
 
-ms.context.set_context(ascend_config={"precision_mode": "force_fp32"})
+
+set_device()
+ms.device_context.ascend.op_precision.precision_mode("force_fp32")
 
 @test_utils.run_with_cell
 def real_div_forward_func(x, y):
