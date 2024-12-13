@@ -54,9 +54,11 @@ def launch_blocking():
 def dispatch_threads_num(threads_num):
     """
     Set the threads number of runtime used.
+    
+    The framework set the runtime number of threads are 5 by default.
 
     Args:
-        threads_num (int): The threads number of runtime used. Default: ``5``.
+        threads_num (int): The threads number of runtime used.
 
     Examples:
         >>> import mindspore as ms

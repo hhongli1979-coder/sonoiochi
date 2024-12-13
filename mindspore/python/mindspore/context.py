@@ -1393,12 +1393,12 @@ def set_context(**kwargs):
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  grad_for_scalar (D)         | CPU/GPU/Ascend            |  derivative                |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |  enable_compile_cache        | CPU/GPU/Ascend            |  MS_COMPILER_CACHE_ENABLE  |
+    |                         |  enable_compile_cache (D)    | CPU/GPU/Ascend            |  MS_COMPILER_CACHE_ENABLE  |
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  inter_op_parallel_num (D)   | CPU/GPU/Ascend            |mindspore.runtime.dispatch_t|
     |                         |                              |                           |hreads_num                  |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |runtime_num_threads (D)       | CPU/GPU/Ascend            |cpu.op_tuning.threads_num   |
+    |                         |  runtime_num_threads (D)     | CPU/GPU/Ascend            |cpu.op_tuning.threads_num   |
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  compile_cache_path          | CPU/GPU/Ascend            |  NA                        |
     |                         +------------------------------+---------------------------+----------------------------+
@@ -1406,7 +1406,7 @@ def set_context(**kwargs):
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  support_binary              | CPU/GPU/Ascend            |  NA                        |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |  memory_optimize_level       | CPU/GPU/Ascend            |mindspore.runtime.set_memory|
+    |                         |  memory_optimize_level (D)   | CPU/GPU/Ascend            |mindspore.runtime.set_memory|
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  memory_offload              | GPU/Ascend                |  NA                        |
     |                         +------------------------------+---------------------------+----------------------------+
@@ -1451,12 +1451,16 @@ def set_context(**kwargs):
             Default: ``" 1024GB"`` . The actual used memory size is the minimum of the available memory of the device
             and max_device_memory. 'max_device_memory' should be set before the program runs. When virtual memory is
             enabled, a too small 'max_device_memory' will cause frequent defragmentation, affecting performance.
-        variable_memory_max_size (str): This parameter is deprecated, and will be removed in a future version.
-            Please use api 'mindspore.runtime.set_memory' instead.
+            This parameter will be deprecated and will be removed in future versions. Please use the
+            api :func:`mindspore.runtime.set_memory` instead.
+        variable_memory_max_size (str): This parameter will be deprecated and will be removed in future versions. Please
+            use the api :func:`mindspore.runtime.set_memory` instead.
         mempool_block_size (str): It takes effect when virtual memory is turned off, set the size of the memory pool
             block for devices. The format is "xxGB". Default: ``"1GB"`` . Minimum size is "1G". The actual used memory
             block size is the minimum of the available memory of the device and mempool_block_size. When there is
             enough memory, the memory will be expanded by this value.
+            This parameter will be deprecated and will be removed in future versions. Please use the
+            api :func:`mindspore.runtime.set_memory` instead.
         op_timeout (int): Set the maximum duration of executing an operator in seconds.
             If the execution time exceeds this value, system will terminate the task.
             0 means endless wait. The defaults for AI Core and AICPU operators vary on different hardware.
@@ -1563,6 +1567,8 @@ def set_context(**kwargs):
             which must bigger than or equal to 0. Default value is ``30`` , if you run many processes at
             the same time, you should set the value smaller to avoid thread contention. If set runtime_num_threads to 1,
             the runtime asynchronous pipeline capability cannot be enabled, which may affect performance.
+            This parameter will be deprecated and will be removed in future versions. Please use the
+            api :func:`mindspore.device_context.cpu.op_tuning.threads_num` instead.
         disable_format_transform (bool): Whether to disable the automatic format transform function from NCHW to NHWC.
             When the network training performance of fp16 is worse than fp32, `disable_format_transform` can be set to
             ``True`` to try to improve training performance. Default: ``False`` .
@@ -1577,6 +1583,10 @@ def set_context(**kwargs):
             - O0: priority performance option, disable SOMAS (Safe Optimized Memory Allocation Solver)
               and some other memory optimizations.
             - O1: priority memory option, enable SOMAS and some other memory optimizations.
+
+            This parameter will be deprecated and will be removed in future versions. Please use the
+            api :func:`mindspore.runtime.set_memory` instead.
+
         memory_offload (str): Whether to enable the memory offload function. When it is enabled, the idle data will be
             temporarily copied to the host side in the case of insufficient device memory. The value must be in the
             range of ['ON', 'OFF'], and the default value is ``'OFF'`` .
