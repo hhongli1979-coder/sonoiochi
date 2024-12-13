@@ -19,10 +19,26 @@
 #include <utility>
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "mindspore/ops/kernel/common/pyboost/customize/meshgrid.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/gpu/pyboost/pyboost_gpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::vector<mindspore::tensor::BaseTensorPtr> MeshgridGPU::Call(const mindspore::ValueTuplePtr &inputs_tensor_list, const mindspore::Int64ImmPtr &indexing) {
+    ProfileTrackerTask();
+    MeshgridGPU::Customize(get_op(), inputs_tensor_list, indexing);
+    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+    if (sync && !device_context_->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name();
+    }
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(inputs_tensor_list, indexing);
+    ProfileTrackerOutput(outputs_);
+    return outputs_;
+}
+MS_REG_PYBOOST_OP(GPU, Meshgrid);
+MS_REG_PYBOOST_GPU_CUSTOM_KERNEL(Meshgrid);
 std::vector<tensor::BaseTensorPtr> MeshgridGPU::Customize(const std::shared_ptr<OpRunner> &op,
                                                           const ValueTuplePtr &tensors_list,
                                                           const Int64ImmPtr &indexing) {
