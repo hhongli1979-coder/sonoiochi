@@ -828,6 +828,7 @@ bool GeDeviceResManager::GetMemUceInfo(int32_t device_id) {
   }
 
   MS_LOG(INFO) << "aclrtGetMemUceInfo get UCE Error, retSize is " << retSize;
+  MS_VLOG(50003) << "aclrtGetMemUceInfo return size is " << retSize;
 
   MemUceInfo mem_uce_info;
   mem_uce_info.device_id = device_id;

@@ -96,7 +96,7 @@ def _tft_repair_callback(step, need_rebuild, error_ranks, repair_info, args, cb_
     if(repair_info["repair_type"] == cb_ctx.tft.RepairType.RT_UCE_HIGHLEVEL.value\
 or repair_info["repair_type"] == cb_ctx.tft.RepairType.RT_UCE_LOWLEVEL.value):
         logger.info("Enter _tft_repair_callback uce REPARI_DEVICE device_id : {}".format(cb_ctx.device_id))
-        # _repair_device(cb_ctx.device_id)
+        _repair_device(cb_ctx.device_id)
 
     if(repair_info["repair_type"] == cb_ctx.tft.RepairType.RT_UCE_HIGHLEVEL.value\
        or repair_info["repair_type"] == cb_ctx.tft.RepairType.RT_SEND.value):
@@ -115,7 +115,8 @@ def _tft_clean_callback(is_uce_error, args, ctx):
     ret = 0
     if is_uce_error:
         _get_uce_mem_info(ctx.device_id)
-        err_strategy = _get_uce_process_strategy()
+        cb_params = args
+        err_strategy = _get_uce_process_strategy(cb_params.train_network.trainable_params())
         logger.info("_tft_clean_callback err_strategy: {}".format(err_strategy))
         if err_strategy == "RS_UCE_HIGHLEVEL":
             ret = 0
@@ -123,7 +124,6 @@ def _tft_clean_callback(is_uce_error, args, ctx):
             ret = 2
         else:
             ret = 1
-    ret = 0
     clean_tdt_channel()
     logger.info("Enter _tft_clean_callback resume_hccl_comm")
     CollectiveManager.get_instance().resume_hccl_comm()

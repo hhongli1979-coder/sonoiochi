@@ -131,6 +131,59 @@ std::string GetUceProcessStrategy() {
   return GetUceProcessStrategyForKbk(persistent_mem_blocks_info, common_mem_blocks_info, mem_uce_addr);
 }
 
+bool HasOverlap(const tensor::TensorPtr &tensor,
+                const std::vector<std::pair<device::DeviceMemPtr, size_t>> &mem_uce_addr) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr) {
+    return false;
+  }
+  void *tensor_start_addr = tensor->device_address()->GetMutablePtr();
+  void *tensor_end_addr = reinterpret_cast<char *>(tensor_start_addr) + tensor->Size() - 1;
+  for (size_t i = 0; i < mem_uce_addr.size(); ++i) {
+    void *mem_uce_start_addr = mem_uce_addr[i].first;
+    void *mem_uce_end_addr = reinterpret_cast<char *>(mem_uce_start_addr) + mem_uce_addr[i].second - 1;
+    // judge if tensor has overlap with uce memory
+    // no overlap cases
+    // type      : case1                           | case2
+    // ----------+---------------------------------+---------------------------------------
+    // tensor    :                [start      end] | [start      end]
+    // uce memory:  [start   end]                  |                   [start   end]
+    if (tensor_start_addr > mem_uce_end_addr || tensor_end_addr < mem_uce_start_addr) {
+      continue;
+    }
+    MS_LOG(INFO) << "Tensor address " << tensor_start_addr << " with size " << tensor->Size()
+                 << " has overlap with uce memory address " << mem_uce_start_addr << " with size "
+                 << mem_uce_addr[i].second << ".";
+    return true;
+  }
+  return false;
+}
+
+std::string GetUceProcessStrategy(const std::vector<tensor::TensorPtr> &params) {
+  auto device_ctx = GetDeviceCtx();
+  MS_EXCEPTION_IF_NULL(device_ctx->device_res_manager_);
+  auto mem_uce_addr = device_ctx->device_res_manager_->GetMemUceAddr();
+  MS_VLOG(50005) << "params.size = " << params.size();
+
+  // TODO(fanrui)
+  // uce memory contains any address not from mindspore memory pool
+  // if (!IsInsideMemoryPool(mem_uce_addr)) {
+  //   return device::RS_NORMAL;
+  // }
+
+  // uce memory has overlap with weight memory
+  for (const auto &param : params) {
+    if (HasOverlap(param, mem_uce_addr)) {
+      MS_VLOG(50005) << "Repair strategy is " << device::RS_UCE_HIGHLEVEL;
+      return device::RS_UCE_HIGHLEVEL;
+    }
+  }
+
+  // uce memory has overlap with mindspore memory pool except weight
+  MS_VLOG(50005) << "Repair strategy is " << device::RS_UCE_LOWLEVEL;
+  return device::RS_UCE_LOWLEVEL;
+}
+
 void UceMemRepair(int32_t device_id) {
   auto device_ctx = GetDeviceCtx();
   device_ctx->device_res_manager_->UceMemRepair(device_id);
@@ -144,7 +197,11 @@ void StopDevice(int32_t device_id) {
 void RegTFT(py::module *m) {
   (void)m->def("_stop_device", &mindspore::StopDevice, "Stop the device.");
   (void)m->def("_repair_device", &mindspore::UceMemRepair, "Repair the device.");
-  (void)m->def("_get_uce_process_strategy", &mindspore::GetUceProcessStrategy, "Get UCE process strategy.");
+  (void)m->def("_get_uce_process_strategy", static_cast<std::string (*)()>(&mindspore::GetUceProcessStrategy),
+               "Get UCE process strategy.");
+  (void)m->def("_get_uce_process_strategy",
+               static_cast<std::string (*)(const std::vector<tensor::TensorPtr> &)>(&mindspore::GetUceProcessStrategy),
+               "Get UCE process strategy with tensor list.");
   (void)m->def("_get_uce_mem_info", &mindspore::GetMemUceInfo, "Get UCE mem info.");
   (void)m->def(
     "_tft_sem_post", []() { mindspore::debug::tft::TFTWaitSem::GetInstance().Post(); }, "TFT sem start post");
