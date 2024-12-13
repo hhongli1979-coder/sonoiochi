@@ -27,9 +27,21 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> NLLLossAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor, const BaseTensorPtr &label_tensor,
-  const BaseTensorPtr &weight_tensor, const Int64ImmPtr &reduction, const Int64ImmPtr &ignore_index);
+class NLLLossAscend : public pyboost::NLLLoss {
+ public:
+  NLLLossAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : NLLLoss(std::move(primitive), device_context) {}
+  ~NLLLossAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &logits_tensor, const mindspore::tensor::BaseTensorPtr &labels_tensor,
+    const mindspore::tensor::BaseTensorPtr &weight_tensor, const mindspore::Int64ImmPtr &reduction,
+    const mindspore::Int64ImmPtr &ignore_index) override;
+
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> NLLLossAscend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor, const BaseTensorPtr &label_tensor,
+    const BaseTensorPtr &weight_tensor, const Int64ImmPtr &reduction, const Int64ImmPtr &ignore_index);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

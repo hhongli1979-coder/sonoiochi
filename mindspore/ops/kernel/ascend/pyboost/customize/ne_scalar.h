@@ -27,8 +27,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr NeScalarAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                              const ScalarPtr &other);
+class NeScalarAscend : public pyboost::NeScalar {
+ public:
+  NeScalarAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : NeScalar(std::move(primitive), device_context) {}
+  ~NeScalarAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::ScalarPtr &other) override;
+
+  tensor::BaseTensorPtr NeScalarAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                  const BaseTensorPtr &input_tensor, const ScalarPtr &other);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

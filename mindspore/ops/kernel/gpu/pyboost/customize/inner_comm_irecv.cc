@@ -21,8 +21,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void InnerCommIrecvGPUCustomize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &tag, const Int64ImmPtr &src,
-                                const ValueTuplePtr &shape, const StringImmPtr &group, const Int64ImmPtr &dtype) {
+void InnerCommIrecvGPU::Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &tag, const Int64ImmPtr &src,
+                                  const ValueTuplePtr &shape, const StringImmPtr &group, const Int64ImmPtr &dtype) {
   // Create Fake tensor for irecv
   auto shape_vector = ConvertValueTupleToVector<int64_t>(shape);
   auto dtype_id = GetValue<int64_t>(dtype);

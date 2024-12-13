@@ -29,8 +29,9 @@ namespace kernel {
 // namespace
 
 namespace pyboost {
-tensor::BaseTensorPtr MSELossExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                const BaseTensorPtr &target_tensor, const Int64ImmPtr &reduction) {
+tensor::BaseTensorPtr MSELossExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                  const BaseTensorPtr &input_tensor, const BaseTensorPtr &target_tensor,
+                                                  const Int64ImmPtr &reduction) {
   MS_LOG(DEBUG) << "MSELossExt call start";
   OpRunner::InferOpOutput(op, input_tensor, target_tensor, reduction);
 

@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommBarrierAscendCustomize(const std::shared_ptr<OpRunner> &op, const StringImmPtr &group) {
+void DistCommBarrierAscend::Customize(const std::shared_ptr<OpRunner> &op, const StringImmPtr &group) {
   auto op_type_enum = HCCL_REDUCE_SUM;
   BaseTensorPtr input_tensor = std::make_shared<tensor::Tensor>(0.0);
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, input_tensor);

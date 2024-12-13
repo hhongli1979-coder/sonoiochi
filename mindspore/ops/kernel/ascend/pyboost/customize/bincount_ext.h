@@ -27,9 +27,21 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BincountExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                 const std::optional<BaseTensorPtr> &weight_tensor,
-                                                 const Int64ImmPtr &min_length);
+class BincountExtAscend : public pyboost::BincountExt {
+ public:
+  BincountExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : BincountExt(std::move(primitive), device_context) {}
+  ~BincountExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &weights_tensor,
+                                        const mindspore::Int64ImmPtr &minlength) override;
+
+  tensor::BaseTensorPtr BincountExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                     const BaseTensorPtr &input_tensor,
+                                                     const std::optional<BaseTensorPtr> &weight_tensor,
+                                                     const Int64ImmPtr &min_length);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

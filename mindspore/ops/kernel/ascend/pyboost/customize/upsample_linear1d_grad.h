@@ -27,12 +27,25 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr UpsampleLinear1DGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                          const BaseTensorPtr &gradout_tensor,
-                                                          const ValueTuplePtr &input_size,
-                                                          const std::optional<ValueTuplePtr> &output_size,
-                                                          const std::optional<ValueTuplePtr> &scale_factors,
-                                                          const BoolImmPtr &align_corners);
+class UpsampleLinear1DGradAscend : public pyboost::UpsampleLinear1DGrad {
+ public:
+  UpsampleLinear1DGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : UpsampleLinear1DGrad(std::move(primitive), device_context) {}
+  ~UpsampleLinear1DGradAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &dy_tensor,
+                                        const mindspore::ValueTuplePtr &input_size,
+                                        const std::optional<mindspore::ValueTuplePtr> &output_size,
+                                        const std::optional<mindspore::ValueTuplePtr> &scales,
+                                        const mindspore::BoolImmPtr &align_corners) override;
+
+  tensor::BaseTensorPtr UpsampleLinear1DGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                              const BaseTensorPtr &gradout_tensor,
+                                                              const ValueTuplePtr &input_size,
+                                                              const std::optional<ValueTuplePtr> &output_size,
+                                                              const std::optional<ValueTuplePtr> &scale_factors,
+                                                              const BoolImmPtr &align_corners);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

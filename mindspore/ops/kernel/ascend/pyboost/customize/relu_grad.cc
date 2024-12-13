@@ -31,8 +31,8 @@ void ReluGradAscendCall(const std::shared_ptr<OpRunner> &op, const device::Devic
 }
 }  // namespace
 
-tensor::BaseTensorPtr ReluGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
-                                              const BaseTensorPtr &y_tensor) {
+tensor::BaseTensorPtr ReluGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
+                                                const BaseTensorPtr &y_tensor) {
   OpRunner::InferOpOutput(op, dy_tensor, y_tensor);
   // Create device address for input/output tensors
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), dy_tensor, y_tensor);

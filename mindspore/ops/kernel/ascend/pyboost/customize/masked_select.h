@@ -26,8 +26,19 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MaskedSelectAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                  const BaseTensorPtr &input_tensor, const BaseTensorPtr &mask_tensor);
+class MaskedSelectAscend : public pyboost::MaskedSelect {
+ public:
+  MaskedSelectAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : MaskedSelect(std::move(primitive), device_context) {}
+  ~MaskedSelectAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &mask_tensor) override;
+
+  tensor::BaseTensorPtr MaskedSelectAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                      const BaseTensorPtr &input_tensor,
+                                                      const BaseTensorPtr &mask_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

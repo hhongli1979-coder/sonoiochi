@@ -34,8 +34,8 @@ void SoftmaxAscendCall(const std::shared_ptr<OpRunner> &op, const device::Device
 }
 }  // namespace
 
-tensor::BaseTensorPtr SoftmaxAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor,
-                                             const ValueTuplePtr &axis) {
+tensor::BaseTensorPtr SoftmaxAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor,
+                                               const ValueTuplePtr &axis) {
   OpRunner::InferOpOutput(op, logits_tensor, axis);
   // ValueTuple to std::vector
   auto axis_vector = ConvertValueTupleToVector<int64_t>(axis);

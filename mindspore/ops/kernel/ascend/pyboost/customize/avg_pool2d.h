@@ -27,11 +27,25 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr AvgPool2DAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                               const ValueTuplePtr &kernel_size, const ValueTuplePtr &stride,
-                                               const ValueTuplePtr &padding, const BoolImmPtr &ceil_mode,
-                                               const BoolImmPtr &count_include_pad,
-                                               const std::optional<Int64ImmPtr> &divisor_override);
+class AvgPool2DAscend : public pyboost::AvgPool2D {
+ public:
+  AvgPool2DAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : AvgPool2D(std::move(primitive), device_context) {}
+  ~AvgPool2DAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::ValueTuplePtr &kernel_size,
+                                        const mindspore::ValueTuplePtr &stride, const mindspore::ValueTuplePtr &padding,
+                                        const mindspore::BoolImmPtr &ceil_mode,
+                                        const mindspore::BoolImmPtr &count_include_pad,
+                                        const std::optional<mindspore::Int64ImmPtr> &divisor_override) override;
+
+  tensor::BaseTensorPtr AvgPool2DAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                                   const ValueTuplePtr &kernel_size, const ValueTuplePtr &stride,
+                                                   const ValueTuplePtr &padding, const BoolImmPtr &ceil_mode,
+                                                   const BoolImmPtr &count_include_pad,
+                                                   const std::optional<Int64ImmPtr> &divisor_override);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -26,8 +26,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SoftShrinkAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                const ScalarPtr &lambd);
+class SoftShrinkAscend : public pyboost::SoftShrink {
+ public:
+  SoftShrinkAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : SoftShrink(std::move(primitive), device_context) {}
+  ~SoftShrinkAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::FP32ImmPtr &lambd) override;
+
+  tensor::BaseTensorPtr SoftShrinkAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                    const BaseTensorPtr &input_tensor, const ScalarPtr &lambd);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -26,7 +26,16 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr IdentityGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor);
+class IdentityGPU : public pyboost::Identity {
+ public:
+  IdentityGPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Identity(std::move(primitive), device_context) {}
+  ~IdentityGPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_x_tensor) override;
+
+  tensor::BaseTensorPtr IdentityGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

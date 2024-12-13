@@ -38,11 +38,11 @@ tensor::BaseTensorPtr UpsampleNearest1DGradAscendCall(
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleNearest1DGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                           const BaseTensorPtr &gradout_tensor,
-                                                           const ValueTuplePtr &input_size,
-                                                           const std::optional<ValueTuplePtr> &output_size,
-                                                           const std::optional<ValueTuplePtr> &scale_factors) {
+tensor::BaseTensorPtr UpsampleNearest1DGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                             const BaseTensorPtr &gradout_tensor,
+                                                             const ValueTuplePtr &input_size,
+                                                             const std::optional<ValueTuplePtr> &output_size,
+                                                             const std::optional<ValueTuplePtr> &scale_factors) {
   MS_LOG(DEBUG) << "UpsampleNearest1DGradAscendCustomize start";
   OpRunner::InferOpOutput(op, gradout_tensor, input_size, output_size, scale_factors);
 

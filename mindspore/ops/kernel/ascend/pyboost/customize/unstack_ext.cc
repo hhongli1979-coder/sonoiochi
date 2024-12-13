@@ -29,8 +29,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::vector<tensor::BaseTensorPtr> UnstackExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                             const BaseTensorPtr &x_tensor, const Int64ImmPtr &dim) {
+std::vector<tensor::BaseTensorPtr> UnstackExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                               const BaseTensorPtr &x_tensor, const Int64ImmPtr &dim) {
   MS_LOG(DEBUG) << "View UnstackExt Call start";
   auto primitive = op->primitive();
   auto storage_info_list = ops::UnstackExtCalc(primitive, {x_tensor, dim});

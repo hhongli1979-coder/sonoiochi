@@ -33,7 +33,7 @@ void SquareAscendCall(const std::shared_ptr<OpRunner> &op, const device::DeviceC
 }
 }  // namespace
 
-tensor::BaseTensorPtr SquareAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor) {
+tensor::BaseTensorPtr SquareAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor) {
   OpRunner::InferOpOutput(op, x_tensor);
   // No need to convert input
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor);

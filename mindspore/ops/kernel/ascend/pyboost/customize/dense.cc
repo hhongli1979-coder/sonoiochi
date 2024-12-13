@@ -48,8 +48,8 @@ ValueTuplePtr GetTransposePerm(const BaseTensorPtr &weight_tensor) {
 }
 }  // namespace
 
-void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                          const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor) {
+void DenseAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                            const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor) {
   MS_LOG(DEBUG) << "Dense Launch start";
   auto x_type = input_tensor->Dtype();
   auto w_type = weight_tensor->Dtype();

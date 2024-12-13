@@ -26,10 +26,23 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr RandIntAscendCustomize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr low,
-                                             const Int64ImmPtr high, const ValueTuplePtr &shape,
-                                             const BaseTensorPtr &seed, const BaseTensorPtr &offset,
-                                             const std::optional<Int64ImmPtr> &dtype);
+class RandIntAscend : public pyboost::RandInt {
+ public:
+  RandIntAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : RandInt(std::move(primitive), device_context) {}
+  ~RandIntAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::Int64ImmPtr &low, const mindspore::Int64ImmPtr &high,
+                                        const mindspore::ValueTuplePtr &shape,
+                                        const mindspore::tensor::BaseTensorPtr &seed_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &offset_tensor,
+                                        const std::optional<mindspore::Int64ImmPtr> &dtype) override;
+
+  tensor::BaseTensorPtr RandIntAscend::Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr low,
+                                                 const Int64ImmPtr high, const ValueTuplePtr &shape,
+                                                 const BaseTensorPtr &seed, const BaseTensorPtr &offset,
+                                                 const std::optional<Int64ImmPtr> &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

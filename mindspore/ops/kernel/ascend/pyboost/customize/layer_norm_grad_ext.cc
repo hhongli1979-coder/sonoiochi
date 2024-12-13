@@ -25,11 +25,11 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void LayerNormGradExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
-                                     const BaseTensorPtr &x_tensor, const ValueTuplePtr &normalized_shape,
-                                     const BaseTensorPtr &mean_tensor, const BaseTensorPtr &variance_tensor,
-                                     const BaseTensorPtr &gamma_tensor, const BaseTensorPtr &beta_tensor,
-                                     const ValueTuplePtr &output_mask) {
+void LayerNormGradExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
+                                       const BaseTensorPtr &x_tensor, const ValueTuplePtr &normalized_shape,
+                                       const BaseTensorPtr &mean_tensor, const BaseTensorPtr &variance_tensor,
+                                       const BaseTensorPtr &gamma_tensor, const BaseTensorPtr &beta_tensor,
+                                       const ValueTuplePtr &output_mask) {
   MS_LOG(DEBUG) << "Call start";
   // Convert ValuePtr to c++ scalr
   OpRunner::InferOpOutput(op, dy_tensor, x_tensor, normalized_shape, mean_tensor, variance_tensor, gamma_tensor,

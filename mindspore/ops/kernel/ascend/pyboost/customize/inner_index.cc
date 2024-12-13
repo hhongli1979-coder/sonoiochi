@@ -44,8 +44,9 @@ std::vector<BaseTensorPtr> ConvertEmptyTensor(const ValueTuplePtr &tuple) {
 }
 }  // namespace
 
-tensor::BaseTensorPtr InnerIndexAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                const ValueTuplePtr &indices_tensor_list) {
+tensor::BaseTensorPtr InnerIndexAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                  const BaseTensorPtr &input_tensor,
+                                                  const ValueTuplePtr &indices_tensor_list) {
   MS_LOG(DEBUG) << "InnerIndex Ascend start";
   OpRunner::InferOpOutput(op, input_tensor, indices_tensor_list);
 

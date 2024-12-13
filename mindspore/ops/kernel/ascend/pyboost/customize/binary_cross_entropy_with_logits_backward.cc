@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BinaryCrossEntropyWithLogitsBackwardAscendCustomize(
+tensor::BaseTensorPtr BinaryCrossEntropyWithLogitsBackwardAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &grad_output_tensor, const BaseTensorPtr &input_tensor,
   const BaseTensorPtr &target_tensor, const std::optional<BaseTensorPtr> &weight_tensor,
   const std::optional<BaseTensorPtr> &posWeight_tensor, const Int64ImmPtr &reduction) {

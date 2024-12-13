@@ -27,9 +27,23 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr OneHotExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor_tensor,
-                                               const Int64ImmPtr &num_classes, const BaseTensorPtr &on_value,
-                                               const BaseTensorPtr &off_value, const Int64ImmPtr &axis);
+class OneHotExtAscend : public pyboost::OneHotExt {
+ public:
+  OneHotExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : OneHotExt(std::move(primitive), device_context) {}
+  ~OneHotExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &tensor_tensor,
+                                        const mindspore::Int64ImmPtr &num_classes,
+                                        const mindspore::tensor::BaseTensorPtr &on_value_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &off_value_tensor,
+                                        const mindspore::Int64ImmPtr &axis) override;
+
+  tensor::BaseTensorPtr OneHotExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                   const BaseTensorPtr &tensor_tensor, const Int64ImmPtr &num_classes,
+                                                   const BaseTensorPtr &on_value, const BaseTensorPtr &off_value,
+                                                   const Int64ImmPtr &axis);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -28,9 +28,9 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommScatterAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
-                                    const ValueTuplePtr &scatter_list, const Int64ImmPtr &rank_size,
-                                    const Int64ImmPtr &src, const Int64ImmPtr &rank_id, const StringImmPtr &group) {
+void DistCommScatterAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
+                                      const ValueTuplePtr &scatter_list, const Int64ImmPtr &rank_size,
+                                      const Int64ImmPtr &src, const Int64ImmPtr &rank_id, const StringImmPtr &group) {
   OpRunner::InferOpOutput(op, other_tensor, scatter_list, rank_size, src, rank_id, group);
   op->set_outputs({other_tensor});
 

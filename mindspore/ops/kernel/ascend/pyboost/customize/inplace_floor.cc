@@ -26,8 +26,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceFloorAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                  const BaseTensorPtr &input_tensor) {
+tensor::BaseTensorPtr InplaceFloorAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                    const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "Call InplaceFloor start";
   OpRunner::InferOpOutput(op, input_tensor);
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);

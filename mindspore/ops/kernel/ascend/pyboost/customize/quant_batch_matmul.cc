@@ -38,13 +38,11 @@ void QuantMatmulV4AscendCall(const std::shared_ptr<OpRunner> &op, const device::
 }
 }  // namespace
 
-tensor::BaseTensorPtr QuantMatmulV4AscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
-                                                   const BaseTensorPtr &x2_tensor, const BaseTensorPtr &scale_tensor,
-                                                   const std::optional<BaseTensorPtr> &offset_tensor,
-                                                   const std::optional<BaseTensorPtr> &bias_tensor,
-                                                   const std::optional<BaseTensorPtr> &pertokenScaleOptional_tensor,
-                                                   const BoolImmPtr &transpose_x1, const BoolImmPtr &transpose_x2,
-                                                   const Int64ImmPtr &dtype) {
+tensor::BaseTensorPtr QuantMatmulV4Ascend::Customize(
+  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor, const BaseTensorPtr &x2_tensor,
+  const BaseTensorPtr &scale_tensor, const std::optional<BaseTensorPtr> &offset_tensor,
+  const std::optional<BaseTensorPtr> &bias_tensor, const std::optional<BaseTensorPtr> &pertokenScaleOptional_tensor,
+  const BoolImmPtr &transpose_x1, const BoolImmPtr &transpose_x2, const Int64ImmPtr &dtype) {
   OpRunner::InferOpOutput(op, x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor,
                           pertokenScaleOptional_tensor, transpose_x1, transpose_x2, dtype);
 

@@ -27,9 +27,20 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> UniqueConsecutiveAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BoolImmPtr &return_inverse,
-  const BoolImmPtr &return_counts, const std::optional<Int64ImmPtr> &dim);
+class UniqueConsecutiveAscend : public pyboost::UniqueConsecutive {
+ public:
+  UniqueConsecutiveAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : UniqueConsecutive(std::move(primitive), device_context) {}
+  ~UniqueConsecutiveAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::BoolImmPtr &return_idx,
+    const mindspore::BoolImmPtr &return_counts, const std::optional<mindspore::Int64ImmPtr> &axis) override;
+
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> UniqueConsecutiveAscend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BoolImmPtr &return_inverse,
+    const BoolImmPtr &return_counts, const std::optional<Int64ImmPtr> &dim);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

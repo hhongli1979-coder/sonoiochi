@@ -25,10 +25,22 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SmoothL1LossAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                  const BaseTensorPtr &prediction_tensor,
-                                                  const BaseTensorPtr &target_tensor, const FP32ImmPtr &beta,
-                                                  const Int64ImmPtr &reduction);
+class SmoothL1LossAscend : public pyboost::SmoothL1Loss {
+ public:
+  SmoothL1LossAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : SmoothL1Loss(std::move(primitive), device_context) {}
+  ~SmoothL1LossAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &prediction_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &target_tensor,
+                                        const mindspore::FP32ImmPtr &beta,
+                                        const mindspore::Int64ImmPtr &reduction) override;
+
+  tensor::BaseTensorPtr SmoothL1LossAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                      const BaseTensorPtr &prediction_tensor,
+                                                      const BaseTensorPtr &target_tensor, const FP32ImmPtr &beta,
+                                                      const Int64ImmPtr &reduction);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

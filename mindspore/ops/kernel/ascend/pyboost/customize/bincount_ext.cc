@@ -51,9 +51,10 @@ int64_t ConvertTensorToInt64(const BaseTensorPtr &tensor) {
 }
 }  // namespace
 
-tensor::BaseTensorPtr BincountExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                 const std::optional<BaseTensorPtr> &weight_tensor,
-                                                 const Int64ImmPtr &min_length) {
+tensor::BaseTensorPtr BincountExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                   const BaseTensorPtr &input_tensor,
+                                                   const std::optional<BaseTensorPtr> &weight_tensor,
+                                                   const Int64ImmPtr &min_length) {
   auto output_shape = GetValue<int64_t>(min_length);
 
   // Check if null tensor

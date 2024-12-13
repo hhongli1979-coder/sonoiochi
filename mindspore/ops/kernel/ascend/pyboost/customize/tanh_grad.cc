@@ -31,8 +31,8 @@ void TanhGradAscendCall(const std::shared_ptr<OpRunner> &op, const device::Devic
 }
 }  // namespace
 
-tensor::BaseTensorPtr TanhGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &y_tensor,
-                                              const BaseTensorPtr &dy_tensor) {
+tensor::BaseTensorPtr TanhGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &y_tensor,
+                                                const BaseTensorPtr &dy_tensor) {
   OpRunner::InferOpOutput(op, dy_tensor, y_tensor);
   // Create device address for input/output tensors
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), dy_tensor, y_tensor);

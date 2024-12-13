@@ -26,9 +26,20 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceHardtanhAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                     const BaseTensorPtr &input_tensor, const ScalarPtr &min_val,
-                                                     const ScalarPtr &max_val);
+class InplaceHardtanhAscend : public pyboost::InplaceHardtanh {
+ public:
+  InplaceHardtanhAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InplaceHardtanh(std::move(primitive), device_context) {}
+  ~InplaceHardtanhAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::ScalarPtr &min_val,
+                                        const mindspore::ScalarPtr &max_val) override;
+
+  tensor::BaseTensorPtr InplaceHardtanhAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                         const BaseTensorPtr &input_tensor, const ScalarPtr &min_val,
+                                                         const ScalarPtr &max_val);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

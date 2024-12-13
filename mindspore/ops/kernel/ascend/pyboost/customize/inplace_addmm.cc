@@ -25,10 +25,10 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceAddmmAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                  const BaseTensorPtr &input_tensor, const BaseTensorPtr &mat1_tensor,
-                                                  const BaseTensorPtr &mat2_tensor, const ScalarPtr &beta,
-                                                  const ScalarPtr &alpha) {
+tensor::BaseTensorPtr InplaceAddmmAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                    const BaseTensorPtr &input_tensor, const BaseTensorPtr &mat1_tensor,
+                                                    const BaseTensorPtr &mat2_tensor, const ScalarPtr &beta,
+                                                    const ScalarPtr &alpha) {
   OpRunner::InferOpOutput(op, input_tensor, mat1_tensor, mat2_tensor, beta, alpha);
 
   // No need to convert input

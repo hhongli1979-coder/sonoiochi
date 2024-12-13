@@ -27,8 +27,19 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ArgMinAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                            const std::optional<Int64ImmPtr> &dim, const BoolImmPtr &keepdim);
+class ArgMinExtAscend : public pyboost::ArgMinExt {
+ public:
+  ArgMinExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : ArgMinExt(std::move(primitive), device_context) {}
+  ~ArgMinExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const std::optional<mindspore::Int64ImmPtr> &dim,
+                                        const mindspore::BoolImmPtr &keepdim) override;
+
+  tensor::BaseTensorPtr ArgMinAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                                const std::optional<Int64ImmPtr> &dim, const BoolImmPtr &keepdim);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -96,10 +96,11 @@ std::function<void(const HcclComm &, void *)> CallAllToAll(const std::shared_ptr
 }
 }  // namespace
 
-void DistCommAllToAllVSingleAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
-                                            const BaseTensorPtr &input_tensor, const StringImmPtr &group,
-                                            const ValueTuplePtr &send_numel_list, const ValueTuplePtr &recv_numel_list,
-                                            const Int64ImmPtr &rank_size, const BoolImmPtr &split_sizes_empty) {
+void DistCommAllToAllVSingleAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
+                                              const BaseTensorPtr &input_tensor, const StringImmPtr &group,
+                                              const ValueTuplePtr &send_numel_list,
+                                              const ValueTuplePtr &recv_numel_list, const Int64ImmPtr &rank_size,
+                                              const BoolImmPtr &split_sizes_empty) {
   OpRunner::InferOpOutput(op, other_tensor, input_tensor, group, send_numel_list, recv_numel_list, rank_size,
                           split_sizes_empty);
 

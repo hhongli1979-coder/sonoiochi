@@ -27,11 +27,26 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr Conv2DExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                               const BaseTensorPtr &weight_tensor,
-                                               const std::optional<BaseTensorPtr> &bias_tensor,
-                                               const ValueTuplePtr &stride, const ValueTuplePtr &pad,
-                                               const ValueTuplePtr &dilation, const Int64ImmPtr &group);
+class Conv2DExtAscend : public pyboost::Conv2DExt {
+ public:
+  Conv2DExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Conv2DExt(std::move(primitive), device_context) {}
+  ~Conv2DExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &weight_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor,
+                                        const mindspore::ValueTuplePtr &stride, const mindspore::ValueTuplePtr &padding,
+                                        const mindspore::ValueTuplePtr &dilation,
+                                        const mindspore::Int64ImmPtr &groups) override;
+
+  tensor::BaseTensorPtr Conv2DExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                   const BaseTensorPtr &input_tensor,
+                                                   const BaseTensorPtr &weight_tensor,
+                                                   const std::optional<BaseTensorPtr> &bias_tensor,
+                                                   const ValueTuplePtr &stride, const ValueTuplePtr &pad,
+                                                   const ValueTuplePtr &dilation, const Int64ImmPtr &group);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

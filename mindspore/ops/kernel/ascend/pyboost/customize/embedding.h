@@ -25,11 +25,25 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr EmbeddingAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                               const BaseTensorPtr &weight,
-                                               const std::optional<Int64ImmPtr> &padding_idx,
-                                               const std::optional<FP32ImmPtr> &max_norm, const FP32ImmPtr &norm_type,
-                                               const BoolImmPtr &scale_grad_by_freq);
+class EmbeddingAscend : public pyboost::Embedding {
+ public:
+  EmbeddingAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Embedding(std::move(primitive), device_context) {}
+  ~EmbeddingAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &weight_tensor,
+                                        const std::optional<mindspore::Int64ImmPtr> &padding_idx,
+                                        const std::optional<mindspore::FP32ImmPtr> &max_norm,
+                                        const mindspore::FP32ImmPtr &norm_type,
+                                        const mindspore::BoolImmPtr &scale_grad_by_freq) override;
+
+  tensor::BaseTensorPtr EmbeddingAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                                   const BaseTensorPtr &weight,
+                                                   const std::optional<Int64ImmPtr> &padding_idx,
+                                                   const std::optional<FP32ImmPtr> &max_norm,
+                                                   const FP32ImmPtr &norm_type, const BoolImmPtr &scale_grad_by_freq);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

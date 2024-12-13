@@ -34,10 +34,10 @@ tensor::BaseTensorPtr UpsampleNearest1dAscendCall(const std::shared_ptr<OpRunner
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleNearest1DAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                       const BaseTensorPtr &input_tensor,
-                                                       const std::optional<ValueTuplePtr> &output_size,
-                                                       const std::optional<ValueTuplePtr> &scale_factors) {
+tensor::BaseTensorPtr UpsampleNearest1DAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                         const BaseTensorPtr &input_tensor,
+                                                         const std::optional<ValueTuplePtr> &output_size,
+                                                         const std::optional<ValueTuplePtr> &scale_factors) {
   OpRunner::InferOpOutput(op, input_tensor, output_size, scale_factors);
 
   const ShapeVector &osize = op->output(kIndex0)->shape();

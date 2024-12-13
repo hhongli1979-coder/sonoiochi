@@ -24,9 +24,9 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr NormalTensorFloatAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                       const BaseTensorPtr &mean_tensor, const FP32ImmPtr &std_float,
-                                                       const BaseTensorPtr &seed, const BaseTensorPtr &offset) {
+tensor::BaseTensorPtr NormalTensorFloatAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                         const BaseTensorPtr &mean_tensor, const FP32ImmPtr &std_float,
+                                                         const BaseTensorPtr &seed, const BaseTensorPtr &offset) {
   MS_LOG(DEBUG) << "NormalTensorFloat call start";
   OpRunner::InferOpOutput(op, mean_tensor, std_float, seed, offset);
   auto std_imm = GetValue<float>(std_float);

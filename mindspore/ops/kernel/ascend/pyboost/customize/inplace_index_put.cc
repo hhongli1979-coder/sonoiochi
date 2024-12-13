@@ -90,10 +90,11 @@ std::vector<BaseTensorPtr> GetNewTensor(const std::shared_ptr<OpRunner> &op, con
 }
 }  // namespace
 
-tensor::BaseTensorPtr InplaceIndexPutAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                     const BaseTensorPtr &input_tensor,
-                                                     const ValueTuplePtr &indices_tensor_list,
-                                                     const BaseTensorPtr &values_tensor, const BoolImmPtr &accumulate) {
+tensor::BaseTensorPtr InplaceIndexPutAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                       const BaseTensorPtr &input_tensor,
+                                                       const ValueTuplePtr &indices_tensor_list,
+                                                       const BaseTensorPtr &values_tensor,
+                                                       const BoolImmPtr &accumulate) {
   MS_LOG(DEBUG) << "InplaceIndexPut Ascend start";
   op->set_outputs({input_tensor});
   const auto &input_shape = input_tensor->shape();

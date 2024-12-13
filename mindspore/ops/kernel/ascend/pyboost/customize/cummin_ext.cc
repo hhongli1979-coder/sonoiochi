@@ -21,9 +21,9 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> CumminExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                                                  const BaseTensorPtr &input_tensor,
-                                                                                  const Int64ImmPtr &dim) {
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> CumminExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                                                    const BaseTensorPtr &input_tensor,
+                                                                                    const Int64ImmPtr &dim) {
   MS_LOG(DEBUG) << op->primitive()->name() << " call start";
   OpRunner::InferOpOutput(op, input_tensor, dim);
   const auto &shape = input_tensor->shape();

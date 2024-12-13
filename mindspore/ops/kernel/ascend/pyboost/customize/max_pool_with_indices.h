@@ -27,11 +27,23 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MaxPoolWithIndicesAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                        const BaseTensorPtr &x_tensor, const ValueTuplePtr &kernel_size,
-                                                        const std::optional<ValueTuplePtr> &strides,
-                                                        const ValueTuplePtr &pads, const ValueTuplePtr &dilation,
-                                                        const BoolImmPtr &ceil_mode, const Int64ImmPtr &argmax_type);
+class MaxPoolWithIndicesAscend : public pyboost::MaxPoolWithIndices {
+ public:
+  MaxPoolWithIndicesAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : MaxPoolWithIndices(std::move(primitive), device_context) {}
+  ~MaxPoolWithIndicesAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::ValueTuplePtr &kernel_size,
+    const std::optional<mindspore::ValueTuplePtr> &strides, const mindspore::ValueTuplePtr &pads,
+    const mindspore::ValueTuplePtr &dilation, const mindspore::BoolImmPtr &ceil_mode,
+    const mindspore::Int64ImmPtr &argmax_type) override;
+
+  tensor::BaseTensorPtr MaxPoolWithIndicesAscend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const ValueTuplePtr &kernel_size,
+    const std::optional<ValueTuplePtr> &strides, const ValueTuplePtr &pads, const ValueTuplePtr &dilation,
+    const BoolImmPtr &ceil_mode, const Int64ImmPtr &argmax_type);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

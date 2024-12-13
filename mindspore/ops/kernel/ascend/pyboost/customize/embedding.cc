@@ -24,11 +24,11 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr EmbeddingAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                               const BaseTensorPtr &weight,
-                                               const std::optional<Int64ImmPtr> &padding_idx,
-                                               const std::optional<FP32ImmPtr> &max_norm, const FP32ImmPtr &norm_type,
-                                               const BoolImmPtr &scale_grad_by_freq) {
+tensor::BaseTensorPtr EmbeddingAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                                 const BaseTensorPtr &weight,
+                                                 const std::optional<Int64ImmPtr> &padding_idx,
+                                                 const std::optional<FP32ImmPtr> &max_norm, const FP32ImmPtr &norm_type,
+                                                 const BoolImmPtr &scale_grad_by_freq) {
   MS_EXCEPTION_IF_NULL(op);
 
   OpRunner::InferOpOutput(op, input, weight, padding_idx, max_norm, norm_type, scale_grad_by_freq);

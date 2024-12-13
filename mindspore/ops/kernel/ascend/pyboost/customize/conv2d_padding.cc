@@ -70,12 +70,12 @@ bool GetSymmetricPadding(std::vector<int64_t> &padding_l, std::vector<int64_t> &
 }
 }  // namespace
 
-tensor::BaseTensorPtr Conv2DPaddingAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                   const BaseTensorPtr &input_tensor,
-                                                   const BaseTensorPtr &weight_tensor,
-                                                   const std::optional<BaseTensorPtr> &bias_tensor,
-                                                   const ValueTuplePtr &stride, const Int64ImmPtr &padding_enum,
-                                                   const ValueTuplePtr &dilation, const Int64ImmPtr &group) {
+tensor::BaseTensorPtr Conv2DPaddingAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                     const BaseTensorPtr &input_tensor,
+                                                     const BaseTensorPtr &weight_tensor,
+                                                     const std::optional<BaseTensorPtr> &bias_tensor,
+                                                     const ValueTuplePtr &stride, const Int64ImmPtr &padding_enum,
+                                                     const ValueTuplePtr &dilation, const Int64ImmPtr &group) {
   OpRunner::InferOpOutput(op, input_tensor, weight_tensor, bias_tensor, stride, padding_enum, dilation, group);
   // Convert ValueTuple to std::vector
   std::vector<int64_t> stride_vector = ConvertValueTupleToVector<int64_t>(stride);

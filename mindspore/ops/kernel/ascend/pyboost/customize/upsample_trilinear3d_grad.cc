@@ -40,12 +40,12 @@ tensor::BaseTensorPtr UpsampleTrilinear3DGradAscendCall(
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleTrilinear3DGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                             const BaseTensorPtr &gradout_tensor,
-                                                             const ValueTuplePtr &input_size,
-                                                             const std::optional<ValueTuplePtr> &output_size,
-                                                             const std::optional<ValueTuplePtr> &scale_factors,
-                                                             const BoolImmPtr &align_corners) {
+tensor::BaseTensorPtr UpsampleTrilinear3DGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                               const BaseTensorPtr &gradout_tensor,
+                                                               const ValueTuplePtr &input_size,
+                                                               const std::optional<ValueTuplePtr> &output_size,
+                                                               const std::optional<ValueTuplePtr> &scale_factors,
+                                                               const BoolImmPtr &align_corners) {
   MS_LOG(DEBUG) << "UpsampleTrilinear3DGradAscendCustomize start";
   OpRunner::InferOpOutput(op, gradout_tensor, input_size, output_size, scale_factors, align_corners);
 

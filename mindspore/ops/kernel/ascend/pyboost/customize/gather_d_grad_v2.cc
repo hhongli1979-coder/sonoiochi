@@ -24,9 +24,9 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr GatherDGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x,
-                                                 const Int64ImmPtr &dim, const BaseTensorPtr &index,
-                                                 const BaseTensorPtr &d_out) {
+tensor::BaseTensorPtr GatherDGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x,
+                                                   const Int64ImmPtr &dim, const BaseTensorPtr &index,
+                                                   const BaseTensorPtr &d_out) {
   MS_EXCEPTION_IF_NULL(dim);
   MS_EXCEPTION_IF_NULL(op);
   MS_EXCEPTION_IF_NULL(x);

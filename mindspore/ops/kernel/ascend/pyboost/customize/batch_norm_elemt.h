@@ -26,13 +26,27 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BatchNormElemtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                    const BaseTensorPtr &input_tensor,
-                                                    const std::optional<BaseTensorPtr> &weight_tensor,
-                                                    const std::optional<BaseTensorPtr> &bias_tensor,
-                                                    const std::optional<BaseTensorPtr> &mean_tensor,
-                                                    const std::optional<BaseTensorPtr> &invstd_tensor,
-                                                    const FP32ImmPtr &eps);
+class BatchNormElemtAscend : public pyboost::BatchNormElemt {
+ public:
+  BatchNormElemtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : BatchNormElemt(std::move(primitive), device_context) {}
+  ~BatchNormElemtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &weight_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &mean_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &invstd_tensor,
+                                        const mindspore::FP32ImmPtr &eps) override;
+
+  tensor::BaseTensorPtr BatchNormElemtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                        const BaseTensorPtr &input_tensor,
+                                                        const std::optional<BaseTensorPtr> &weight_tensor,
+                                                        const std::optional<BaseTensorPtr> &bias_tensor,
+                                                        const std::optional<BaseTensorPtr> &mean_tensor,
+                                                        const std::optional<BaseTensorPtr> &invstd_tensor,
+                                                        const FP32ImmPtr &eps);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

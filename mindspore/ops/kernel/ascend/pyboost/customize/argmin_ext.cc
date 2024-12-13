@@ -25,8 +25,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ArgMinAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                            const std::optional<Int64ImmPtr> &dim, const BoolImmPtr &keepdim) {
+tensor::BaseTensorPtr ArgMinAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                              const std::optional<Int64ImmPtr> &dim, const BoolImmPtr &keepdim) {
   MS_LOG(DEBUG) << "aclnnArgmin call start";
   OpRunner::InferOpOutput(op, input_tensor, dim, keepdim);
 

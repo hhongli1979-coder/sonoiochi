@@ -27,9 +27,20 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceMaskedFillTensorAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                             const BaseTensorPtr &input, const BaseTensorPtr &mask,
-                                                             const BaseTensorPtr &value);
+class InplaceMaskedFillTensorAscend : public pyboost::InplaceMaskedFillTensor {
+ public:
+  InplaceMaskedFillTensorAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InplaceMaskedFillTensor(std::move(primitive), device_context) {}
+  ~InplaceMaskedFillTensorAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &mask_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &value_tensor) override;
+
+  tensor::BaseTensorPtr InplaceMaskedFillTensorAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                                 const BaseTensorPtr &input, const BaseTensorPtr &mask,
+                                                                 const BaseTensorPtr &value);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

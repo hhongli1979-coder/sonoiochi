@@ -27,12 +27,30 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr WeightQuantBatchMatmulV2AscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const BaseTensorPtr &weight_tensor,
-  const BaseTensorPtr &antiquant_scale_tensor, const std::optional<BaseTensorPtr> &antiquant_offset_tensor,
-  const std::optional<BaseTensorPtr> &quant_scale_tensor, const std::optional<BaseTensorPtr> &quant_offset_tensor,
-  const std::optional<BaseTensorPtr> &bias_tensor, const BoolImmPtr &transpose_x, const BoolImmPtr &transpose_weight,
-  const Int64ImmPtr &antiquant_group_size);
+class WeightQuantBatchMatmulAscend : public pyboost::WeightQuantBatchMatmul {
+ public:
+  WeightQuantBatchMatmulAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : WeightQuantBatchMatmul(std::move(primitive), device_context) {}
+  ~WeightQuantBatchMatmulAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &x_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &weight_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &antiquant_scale_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &antiquant_offset_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &quant_scale_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &quant_offset_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor,
+                                        const mindspore::BoolImmPtr &transpose_x,
+                                        const mindspore::BoolImmPtr &transpose_weight,
+                                        const mindspore::Int64ImmPtr &antiquant_group_size) override;
+
+  tensor::BaseTensorPtr WeightQuantBatchMatmulV2Ascend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const BaseTensorPtr &weight_tensor,
+    const BaseTensorPtr &antiquant_scale_tensor, const std::optional<BaseTensorPtr> &antiquant_offset_tensor,
+    const std::optional<BaseTensorPtr> &quant_scale_tensor, const std::optional<BaseTensorPtr> &quant_offset_tensor,
+    const std::optional<BaseTensorPtr> &bias_tensor, const BoolImmPtr &transpose_x, const BoolImmPtr &transpose_weight,
+    const Int64ImmPtr &antiquant_group_size);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

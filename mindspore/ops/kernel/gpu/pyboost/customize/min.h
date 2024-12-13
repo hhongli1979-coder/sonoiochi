@@ -27,7 +27,15 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void MinGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor);
+class MinGPU : public pyboost::Min {
+ public:
+  MinGPU(PrimitivePtr primitive, const DeviceContext *device_context) : Min(std::move(primitive), device_context) {}
+  ~MinGPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor) override;
+
+  void MinGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

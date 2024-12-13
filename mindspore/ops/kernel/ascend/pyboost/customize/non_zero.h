@@ -27,7 +27,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr NonZeroAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor);
+class NonZeroAscend : public pyboost::NonZero {
+ public:
+  NonZeroAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : NonZero(std::move(primitive), device_context) {}
+  ~NonZeroAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor) override;
+
+  tensor::BaseTensorPtr NonZeroAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                 const BaseTensorPtr &input_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

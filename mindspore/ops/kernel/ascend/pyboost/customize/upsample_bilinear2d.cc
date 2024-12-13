@@ -42,11 +42,11 @@ tensor::BaseTensorPtr UpsampleBilinear2DAscendCall(const std::shared_ptr<OpRunne
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleBilinear2DAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                        const BaseTensorPtr &input_tensor,
-                                                        const std::optional<ValueTuplePtr> &output_size,
-                                                        const std::optional<ValueTuplePtr> &scale_factors,
-                                                        const BoolImmPtr &align_corners) {
+tensor::BaseTensorPtr UpsampleBilinear2DAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                          const BaseTensorPtr &input_tensor,
+                                                          const std::optional<ValueTuplePtr> &output_size,
+                                                          const std::optional<ValueTuplePtr> &scale_factors,
+                                                          const BoolImmPtr &align_corners) {
   MS_LOG(INFO) << "UpsampleBilinear2DAscendCustomize start";
 
   OpRunner::InferOpOutput(op, input_tensor, output_size, scale_factors, align_corners);

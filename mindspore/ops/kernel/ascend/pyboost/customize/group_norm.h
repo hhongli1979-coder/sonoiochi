@@ -27,9 +27,21 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void GroupNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                              const Int64ImmPtr &num_groups, const std::optional<BaseTensorPtr> &weight_opt_tensor,
-                              const std::optional<BaseTensorPtr> &bias_opt_tensor, const FP32ImmPtr &eps);
+class GroupNormAscend : public pyboost::GroupNorm {
+ public:
+  GroupNormAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : GroupNorm(std::move(primitive), device_context) {}
+  ~GroupNormAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &num_groups,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &weight_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::FP32ImmPtr &eps) override;
+
+  void GroupNormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const Int64ImmPtr &num_groups, const std::optional<BaseTensorPtr> &weight_opt_tensor,
+                                  const std::optional<BaseTensorPtr> &bias_opt_tensor, const FP32ImmPtr &eps);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

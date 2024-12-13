@@ -27,11 +27,23 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr UpsampleBicubic2DAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                       const BaseTensorPtr &input_tensor,
-                                                       const std::optional<ValueTuplePtr> &output_size,
-                                                       const std::optional<ValueTuplePtr> &scale_factors,
-                                                       const BoolImmPtr &align_corners);
+class UpsampleBicubic2DAscend : public pyboost::UpsampleBicubic2D {
+ public:
+  UpsampleBicubic2DAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : UpsampleBicubic2D(std::move(primitive), device_context) {}
+  ~UpsampleBicubic2DAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &x_tensor,
+                                        const std::optional<mindspore::ValueTuplePtr> &output_size,
+                                        const std::optional<mindspore::ValueTuplePtr> &scales,
+                                        const mindspore::BoolImmPtr &align_corners) override;
+
+  tensor::BaseTensorPtr UpsampleBicubic2DAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                           const BaseTensorPtr &input_tensor,
+                                                           const std::optional<ValueTuplePtr> &output_size,
+                                                           const std::optional<ValueTuplePtr> &scale_factors,
+                                                           const BoolImmPtr &align_corners);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

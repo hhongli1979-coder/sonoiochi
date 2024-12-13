@@ -25,8 +25,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceErfinvAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                   const BaseTensorPtr &input_tensor) {
+tensor::BaseTensorPtr InplaceErfinvAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                     const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "aclnnInplaceErfinv call start";
   OpRunner::InferOpOutput(op, input_tensor);
 

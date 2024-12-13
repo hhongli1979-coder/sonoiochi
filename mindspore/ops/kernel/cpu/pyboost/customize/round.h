@@ -27,7 +27,16 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void RoundCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const Int64ImmPtr &decimals);
+class RoundCPU : public pyboost::Round {
+ public:
+  RoundCPU(PrimitivePtr primitive, const DeviceContext *device_context) : Round(std::move(primitive), device_context) {}
+  ~RoundCPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::Int64ImmPtr &decimals) override;
+
+  void RoundCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const Int64ImmPtr &decimals);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

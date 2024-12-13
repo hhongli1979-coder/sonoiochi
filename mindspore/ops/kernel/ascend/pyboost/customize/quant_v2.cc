@@ -27,10 +27,10 @@ namespace mindspore {
 using mindspore::transform::AscendQuantRoundMode;
 namespace kernel {
 namespace pyboost {
-void QuantV2AscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                            const BaseTensorPtr &scale_tensor, const BaseTensorPtr &offset_tensor,
-                            const BoolImmPtr &sqrt_mode, const Int64ImmPtr &rounding_mode,
-                            const Int64ImmPtr &dst_type) {
+void QuantV2Ascend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+                              const BaseTensorPtr &scale_tensor, const BaseTensorPtr &offset_tensor,
+                              const BoolImmPtr &sqrt_mode, const Int64ImmPtr &rounding_mode,
+                              const Int64ImmPtr &dst_type) {
   OpRunner::InferOpOutput(op, x_tensor, scale_tensor, offset_tensor, sqrt_mode, rounding_mode, dst_type);
 
   // Convert ValuePtr to c++ scalar

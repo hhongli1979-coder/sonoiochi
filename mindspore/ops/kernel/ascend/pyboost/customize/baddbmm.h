@@ -26,9 +26,21 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BaddbmmAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                             const BaseTensorPtr &batch1_tensor, const BaseTensorPtr &batch2_tensor,
-                                             const ScalarPtr &beta, const ScalarPtr &alpha);
+class BaddbmmAscend : public pyboost::Baddbmm {
+ public:
+  BaddbmmAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Baddbmm(std::move(primitive), device_context) {}
+  ~BaddbmmAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &batch1_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &batch2_tensor,
+                                        const mindspore::ScalarPtr &beta, const mindspore::ScalarPtr &alpha) override;
+
+  tensor::BaseTensorPtr BaddbmmAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                                 const BaseTensorPtr &batch1_tensor, const BaseTensorPtr &batch2_tensor,
+                                                 const ScalarPtr &beta, const ScalarPtr &alpha);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

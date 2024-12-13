@@ -26,9 +26,9 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommBatchIsendIrecvAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &input_tensor,
-                                            const StringImmPtr &group, const ValueTuplePtr &op_types,
-                                            const ValueTuplePtr &remotes_ranks) {
+void DistCommBatchIsendIrecvAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &input_tensor,
+                                              const StringImmPtr &group, const ValueTuplePtr &op_types,
+                                              const ValueTuplePtr &remotes_ranks) {
   const auto &op_types_list = ConvertValueTupleToVector<int64_t>(op_types);
   const auto &remotes_rank_list = ConvertValueTupleToVector<int64_t>(remotes_ranks);
   std::vector<BaseTensorPtr> input_tensors = ConvertValueTupleToVector<BaseTensorPtr>(input_tensor);

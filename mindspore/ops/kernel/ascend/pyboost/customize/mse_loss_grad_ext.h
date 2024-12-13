@@ -26,10 +26,23 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MSELossGradExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                    const BaseTensorPtr &grad_output_tensor,
-                                                    const BaseTensorPtr &input_tensor,
-                                                    const BaseTensorPtr &target_tensor, const Int64ImmPtr &reduction);
+class MSELossGradExtAscend : public pyboost::MSELossGradExt {
+ public:
+  MSELossGradExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : MSELossGradExt(std::move(primitive), device_context) {}
+  ~MSELossGradExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &dout_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &x_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &target_tensor,
+                                        const mindspore::Int64ImmPtr &reduction) override;
+
+  tensor::BaseTensorPtr MSELossGradExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                        const BaseTensorPtr &grad_output_tensor,
+                                                        const BaseTensorPtr &input_tensor,
+                                                        const BaseTensorPtr &target_tensor,
+                                                        const Int64ImmPtr &reduction);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

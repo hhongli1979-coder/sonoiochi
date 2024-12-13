@@ -27,8 +27,19 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void InnerCommAllReduceGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                    const StringImmPtr &op_type, const StringImmPtr &group);
+class InnerCommAllReduceGPU : public pyboost::InnerCommAllReduce {
+ public:
+  InnerCommAllReduceGPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InnerCommAllReduce(std::move(primitive), device_context) {}
+  ~InnerCommAllReduceGPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::StringImmPtr &op_type,
+                                        const mindspore::StringImmPtr &group) override;
+
+  void InnerCommAllReduceGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                        const StringImmPtr &op_type, const StringImmPtr &group);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

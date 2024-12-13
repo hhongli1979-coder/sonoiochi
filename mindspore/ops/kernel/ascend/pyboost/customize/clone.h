@@ -27,7 +27,16 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr CloneAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor);
+class CloneAscend : public pyboost::Clone {
+ public:
+  CloneAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Clone(std::move(primitive), device_context) {}
+  ~CloneAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor) override;
+
+  tensor::BaseTensorPtr CloneAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

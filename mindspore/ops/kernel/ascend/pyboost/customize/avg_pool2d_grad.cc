@@ -40,11 +40,11 @@ tensor::BaseTensorPtr AvgPool2DGradAscendCall(const std::shared_ptr<OpRunner> &o
 }
 }  // namespace
 
-tensor::BaseTensorPtr AvgPool2DGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &grad,
-                                                   const BaseTensorPtr &image, const ValueTuplePtr &kernel_size,
-                                                   const ValueTuplePtr &stride, const ValueTuplePtr &padding,
-                                                   const BoolImmPtr &ceil_mode, const BoolImmPtr &count_include_pad,
-                                                   const std::optional<Int64ImmPtr> &divisor_override) {
+tensor::BaseTensorPtr AvgPool2DGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &grad,
+                                                     const BaseTensorPtr &image, const ValueTuplePtr &kernel_size,
+                                                     const ValueTuplePtr &stride, const ValueTuplePtr &padding,
+                                                     const BoolImmPtr &ceil_mode, const BoolImmPtr &count_include_pad,
+                                                     const std::optional<Int64ImmPtr> &divisor_override) {
   MS_LOG(INFO) << "AvgPool2DGradAscendCustomize start";
   OpRunner::InferOpOutput(op, grad, image, kernel_size, stride, padding, ceil_mode, count_include_pad,
                           divisor_override);

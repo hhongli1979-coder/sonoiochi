@@ -26,8 +26,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommBroadcastAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor,
-                                      const Int64ImmPtr &src, const StringImmPtr &group) {
+void DistCommBroadcastAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor,
+                                        const Int64ImmPtr &src, const StringImmPtr &group) {
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, tensor);
   op->set_outputs({tensor});
 

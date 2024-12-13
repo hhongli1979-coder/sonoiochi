@@ -27,10 +27,26 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MatmulReduceScatterAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const BaseTensorPtr &x2, const StringImmPtr &group,
-  const Int64ImmPtr &world_size, const Int64ImmPtr &reduction, const std::optional<BaseTensorPtr> &bias,
-  const Int64ImmPtr &comm_turn, const BoolImmPtr &trans_input, const BoolImmPtr &trans_x2);
+class MatmulReduceScatterAscend : public pyboost::MatmulReduceScatter {
+ public:
+  MatmulReduceScatterAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : MatmulReduceScatter(std::move(primitive), device_context) {}
+  ~MatmulReduceScatterAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &x2_tensor,
+                                        const mindspore::StringImmPtr &group, const mindspore::Int64ImmPtr &world_size,
+                                        const mindspore::Int64ImmPtr &reduce_op,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor,
+                                        const mindspore::Int64ImmPtr &comm_turn,
+                                        const mindspore::BoolImmPtr &trans_input,
+                                        const mindspore::BoolImmPtr &trans_x2) override;
+
+  tensor::BaseTensorPtr MatmulReduceScatterAscend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const BaseTensorPtr &x2, const StringImmPtr &group,
+    const Int64ImmPtr &world_size, const Int64ImmPtr &reduction, const std::optional<BaseTensorPtr> &bias,
+    const Int64ImmPtr &comm_turn, const BoolImmPtr &trans_input, const BoolImmPtr &trans_x2);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

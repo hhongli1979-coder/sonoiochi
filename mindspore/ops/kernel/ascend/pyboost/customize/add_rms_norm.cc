@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> AddRmsNormAscendCustomize(
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> AddRmsNormAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor, const BaseTensorPtr &x2_tensor,
   const BaseTensorPtr &gamma_tensor, const FP32ImmPtr &epsilon) {
   OpRunner::InferOpOutput(op, x1_tensor, x2_tensor, gamma_tensor, epsilon);

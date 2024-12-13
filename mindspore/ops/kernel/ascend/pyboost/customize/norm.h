@@ -27,9 +27,22 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void NormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor, const FP32ImmPtr &p,
-                         const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim,
-                         const std::optional<Int64ImmPtr> &dtype);
+class NormAscend : public pyboost::Norm {
+ public:
+  NormAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Norm(std::move(primitive), device_context) {}
+  ~NormAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::FP32ImmPtr &p,
+                                        const std::optional<mindspore::ValueTuplePtr> &dim,
+                                        const mindspore::BoolImmPtr &keepdim,
+                                        const std::optional<mindspore::Int64ImmPtr> &dtype) override;
+
+  void NormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor,
+                             const FP32ImmPtr &p, const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim,
+                             const std::optional<Int64ImmPtr> &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

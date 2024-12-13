@@ -36,8 +36,9 @@ tensor::BaseTensorPtr ReduceAllAscendCall(const std::shared_ptr<OpRunner> &op,
 }
 }  // namespace
 
-tensor::BaseTensorPtr ReduceAllAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                               const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims) {
+tensor::BaseTensorPtr ReduceAllAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                                 const std::optional<ValueTuplePtr> &axis,
+                                                 const BoolImmPtr &keep_dims) {
   OpRunner::InferOpOutput(op, input_tensor, axis, keep_dims);
 
   std::vector<int64_t> axis_vector{};

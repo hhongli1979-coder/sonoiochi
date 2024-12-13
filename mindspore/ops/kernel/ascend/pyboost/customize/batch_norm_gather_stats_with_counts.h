@@ -27,11 +27,25 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> BatchNormGatherStatsWithCountsAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BaseTensorPtr &mean_tensor,
-  const BaseTensorPtr &invstd_tensor, const std::optional<BaseTensorPtr> &running_mean_tensor,
-  const std::optional<BaseTensorPtr> &running_var_tensor, const FP32ImmPtr &momentum, const FP32ImmPtr &eps,
-  const std::optional<BaseTensorPtr> &counts_tensor);
+class BatchNormGatherStatsWithCountsAscend : public pyboost::BatchNormGatherStatsWithCounts {
+ public:
+  BatchNormGatherStatsWithCountsAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : BatchNormGatherStatsWithCounts(std::move(primitive), device_context) {}
+  ~BatchNormGatherStatsWithCountsAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &mean_tensor,
+    const mindspore::tensor::BaseTensorPtr &invstd_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &running_mean_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &running_var_tensor, const mindspore::FP32ImmPtr &momentum,
+    const mindspore::FP32ImmPtr &eps, const std::optional<mindspore::tensor::BaseTensorPtr> &counts_tensor) override;
+
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> BatchNormGatherStatsWithCountsAscend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BaseTensorPtr &mean_tensor,
+    const BaseTensorPtr &invstd_tensor, const std::optional<BaseTensorPtr> &running_mean_tensor,
+    const std::optional<BaseTensorPtr> &running_var_tensor, const FP32ImmPtr &momentum, const FP32ImmPtr &eps,
+    const std::optional<BaseTensorPtr> &counts_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

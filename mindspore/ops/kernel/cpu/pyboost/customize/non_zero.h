@@ -27,9 +27,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr NonZeroCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor);
+class NonZeroCPU : public pyboost::NonZero {
+ public:
+  NonZeroCPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : NonZero(std::move(primitive), device_context) {}
+  ~NonZeroCPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor) override;
+
+  tensor::BaseTensorPtr NonZeroCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor);
 
 }  // namespace pyboost
+}  // namespace pyboost
 }  // namespace kernel
-}  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_PYBOOST_CPU_KERNRL_NONZERO_H_

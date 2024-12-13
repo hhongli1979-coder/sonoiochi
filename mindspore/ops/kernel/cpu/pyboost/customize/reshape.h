@@ -27,8 +27,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ReshapeCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                          const ValueTuplePtr &shape);
+class ReshapeCPU : public pyboost::Reshape {
+ public:
+  ReshapeCPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Reshape(std::move(primitive), device_context) {}
+  ~ReshapeCPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::ValueTuplePtr &shape) override;
+
+  tensor::BaseTensorPtr ReshapeCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                            const ValueTuplePtr &shape);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

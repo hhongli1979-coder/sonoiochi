@@ -24,8 +24,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr LerpAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                          const BaseTensorPtr &end_tensor, const BaseTensorPtr &weight_tensor) {
+tensor::BaseTensorPtr LerpAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                            const BaseTensorPtr &end_tensor, const BaseTensorPtr &weight_tensor) {
   OpRunner::InferOpOutput(op, input_tensor, end_tensor, weight_tensor);
   // No need to convert input
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, end_tensor, weight_tensor);

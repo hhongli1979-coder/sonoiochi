@@ -26,8 +26,19 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void NewZerosCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                          const ValueTuplePtr &size, const std::optional<Int64ImmPtr> &dtype);
+class NewZerosCPU : public pyboost::NewZeros {
+ public:
+  NewZerosCPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : NewZeros(std::move(primitive), device_context) {}
+  ~NewZerosCPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::ValueTuplePtr &size,
+                                        const std::optional<mindspore::Int64ImmPtr> &dtype) override;
+
+  void NewZerosCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                            const ValueTuplePtr &size, const std::optional<Int64ImmPtr> &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

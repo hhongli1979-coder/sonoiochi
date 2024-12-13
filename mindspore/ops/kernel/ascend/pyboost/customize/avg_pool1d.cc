@@ -33,10 +33,11 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr AvgPool1DAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                               const ValueTuplePtr &kernel_size,
-                                               const std::optional<ValueTuplePtr> &stride, const ValueTuplePtr &padding,
-                                               const BoolImmPtr &ceil_mode, const BoolImmPtr &count_include_pad) {
+tensor::BaseTensorPtr AvgPool1DAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                                 const ValueTuplePtr &kernel_size,
+                                                 const std::optional<ValueTuplePtr> &stride,
+                                                 const ValueTuplePtr &padding, const BoolImmPtr &ceil_mode,
+                                                 const BoolImmPtr &count_include_pad) {
   MS_LOG(DEBUG) << "AvgPool1DAscendCustomize start";
 
   auto input_shape = input->shape_c();

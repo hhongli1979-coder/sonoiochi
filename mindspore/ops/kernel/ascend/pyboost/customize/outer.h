@@ -26,8 +26,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr OuterAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                           const BaseTensorPtr &vec2);
+class OuterAscend : public pyboost::Outer {
+ public:
+  OuterAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Outer(std::move(primitive), device_context) {}
+  ~OuterAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &vec2_tensor) override;
+
+  tensor::BaseTensorPtr OuterAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                               const BaseTensorPtr &vec2);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

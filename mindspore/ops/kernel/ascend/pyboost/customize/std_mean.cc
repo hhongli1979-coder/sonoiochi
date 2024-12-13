@@ -24,9 +24,9 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void StdMeanAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                            const std::optional<ValueTuplePtr> &dim, const Int64ImmPtr &correction,
-                            const BoolImmPtr &keepdim) {
+void StdMeanAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                              const std::optional<ValueTuplePtr> &dim, const Int64ImmPtr &correction,
+                              const BoolImmPtr &keepdim) {
   OpRunner::InferOpOutput(op, input_tensor, dim, correction, keepdim);
 
   std::vector<int64_t> dim_vector{};

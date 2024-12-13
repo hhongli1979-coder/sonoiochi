@@ -26,8 +26,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void PowTensorScalarCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                 const ScalarPtr &exponent);
+class PowTensorScalarCPU : public pyboost::PowTensorScalar {
+ public:
+  PowTensorScalarCPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : PowTensorScalar(std::move(primitive), device_context) {}
+  ~PowTensorScalarCPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::ScalarPtr &exponent) override;
+
+  void PowTensorScalarCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                   const ScalarPtr &exponent);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -23,10 +23,10 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void AddRmsNormQuantAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
-                                    const BaseTensorPtr &x2_tensor, const BaseTensorPtr &gamma_tensor,
-                                    const BaseTensorPtr &scale_tensor, const BaseTensorPtr &offset_tensor,
-                                    const FP32ImmPtr &epsilon) {
+void AddRmsNormQuantAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
+                                      const BaseTensorPtr &x2_tensor, const BaseTensorPtr &gamma_tensor,
+                                      const BaseTensorPtr &scale_tensor, const BaseTensorPtr &offset_tensor,
+                                      const FP32ImmPtr &epsilon) {
   MS_LOG(DEBUG) << "Call start";
   OpRunner::InferOpOutput(op, x1_tensor, x2_tensor, gamma_tensor, scale_tensor, offset_tensor, epsilon);
   // Convert ValuePtr to c++ scalar

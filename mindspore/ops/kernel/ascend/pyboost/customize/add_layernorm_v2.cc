@@ -23,10 +23,10 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void AddLayerNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
-                                 const BaseTensorPtr &x2_tensor, const BaseTensorPtr &gamma_tensor,
-                                 const BaseTensorPtr &beta_tensor, const FP32ImmPtr &epsilon,
-                                 const BoolImmPtr &additional_out) {
+void AddLayerNormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
+                                   const BaseTensorPtr &x2_tensor, const BaseTensorPtr &gamma_tensor,
+                                   const BaseTensorPtr &beta_tensor, const FP32ImmPtr &epsilon,
+                                   const BoolImmPtr &additional_out) {
   MS_LOG(DEBUG) << "Call start";
   OpRunner::InferOpOutput(op, x1_tensor, x2_tensor, gamma_tensor, beta_tensor, epsilon, additional_out);
   // Convert ValuePtr to c++ scalar

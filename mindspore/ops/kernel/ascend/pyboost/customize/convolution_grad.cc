@@ -31,7 +31,7 @@ void ExpandParamIfNeeded(std::vector<int64_t> *const param, size_t expect_dim) {
   }
 }
 }  // namespace
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> ConvolutionGradAscendCustomize(
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> ConvolutionGradAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor, const BaseTensorPtr &input_tensor,
   const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor, const ValueTuplePtr &stride,
   const ValueTuplePtr &pad, const ValueTuplePtr &dilation, const BoolImmPtr &transposed,

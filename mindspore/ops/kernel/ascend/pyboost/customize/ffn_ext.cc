@@ -26,7 +26,7 @@ namespace mindspore {
 using mindspore::transform::FFNActivationMode;
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr FFNExtAscendCustomize(
+tensor::BaseTensorPtr FFNExtAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const BaseTensorPtr &weight1_tensor,
   const BaseTensorPtr &weight2_tensor, const std::optional<ValueTuplePtr> &expertTokens,
   const std::optional<BaseTensorPtr> &bias1_tensor, const std::optional<BaseTensorPtr> &bias2_tensor,

@@ -46,11 +46,11 @@ tensor::BaseTensorPtr UpsampleLinear1DAscendCall(const std::shared_ptr<OpRunner>
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleLinear1DAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                      const BaseTensorPtr &input_tensor,
-                                                      const std::optional<ValueTuplePtr> &output_size,
-                                                      const std::optional<ValueTuplePtr> &scale_factors,
-                                                      const BoolImmPtr &align_corners) {
+tensor::BaseTensorPtr UpsampleLinear1DAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                        const BaseTensorPtr &input_tensor,
+                                                        const std::optional<ValueTuplePtr> &output_size,
+                                                        const std::optional<ValueTuplePtr> &scale_factors,
+                                                        const BoolImmPtr &align_corners) {
   MS_LOG(INFO) << "UpsampleLinear1DAscendCustomize start";
 
   OpRunner::InferOpOutput(op, input_tensor, output_size, scale_factors, align_corners);

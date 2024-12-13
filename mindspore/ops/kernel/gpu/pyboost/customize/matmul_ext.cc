@@ -63,8 +63,8 @@ ValueTuplePtr ReduceTo3D(const ShapeVector &shape) {
   return ShapeVectorToValueTuple(ret);
 }
 }  // namespace
-void MatMulExtGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                           const BaseTensorPtr &mat2_tensor) {
+void MatMulExtGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                             const BaseTensorPtr &mat2_tensor) {
   MS_LOG(DEBUG) << "Call start";
   OpRunner::InferOpOutput(op, input_tensor, mat2_tensor);
   auto device_context = op->device_context();

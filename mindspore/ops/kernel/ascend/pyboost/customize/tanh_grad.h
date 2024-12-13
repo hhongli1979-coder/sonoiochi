@@ -27,8 +27,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr TanhGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &y_tensor,
-                                              const BaseTensorPtr &dy_tensor);
+class TanhGradAscend : public pyboost::TanhGrad {
+ public:
+  TanhGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : TanhGrad(std::move(primitive), device_context) {}
+  ~TanhGradAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &y_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &dy_tensor) override;
+
+  tensor::BaseTensorPtr TanhGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &y_tensor,
+                                                  const BaseTensorPtr &dy_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

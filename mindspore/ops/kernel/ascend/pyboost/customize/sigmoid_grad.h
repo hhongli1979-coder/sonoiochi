@@ -27,8 +27,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SigmoidGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &y_tensor,
-                                                 const BaseTensorPtr &dy_tensor);
+class SigmoidGradAscend : public pyboost::SigmoidGrad {
+ public:
+  SigmoidGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : SigmoidGrad(std::move(primitive), device_context) {}
+  ~SigmoidGradAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &y_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &dy_tensor) override;
+
+  tensor::BaseTensorPtr SigmoidGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &y_tensor,
+                                                     const BaseTensorPtr &dy_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

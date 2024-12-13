@@ -27,8 +27,19 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr GeLUGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
-                                              const BaseTensorPtr &x_tensor, const BaseTensorPtr &y_tensor);
+class GeLUGradAscend : public pyboost::GeLUGrad {
+ public:
+  GeLUGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : GeLUGrad(std::move(primitive), device_context) {}
+  ~GeLUGradAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &dy_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &x_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &y_tensor) override;
+
+  tensor::BaseTensorPtr GeLUGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
+                                                  const BaseTensorPtr &x_tensor, const BaseTensorPtr &y_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

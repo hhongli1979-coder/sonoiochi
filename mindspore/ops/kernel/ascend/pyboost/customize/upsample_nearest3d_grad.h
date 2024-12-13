@@ -27,11 +27,23 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr UpsampleNearest3DGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                           const BaseTensorPtr &gradout_tensor,
-                                                           const ValueTuplePtr &input_size,
-                                                           const std::optional<ValueTuplePtr> &output_size,
-                                                           const std::optional<ValueTuplePtr> &scale_factors);
+class UpsampleNearest3DGradAscend : public pyboost::UpsampleNearest3DGrad {
+ public:
+  UpsampleNearest3DGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : UpsampleNearest3DGrad(std::move(primitive), device_context) {}
+  ~UpsampleNearest3DGradAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &dy_tensor,
+                                        const mindspore::ValueTuplePtr &input_size,
+                                        const std::optional<mindspore::ValueTuplePtr> &output_size,
+                                        const std::optional<mindspore::ValueTuplePtr> &scales) override;
+
+  tensor::BaseTensorPtr UpsampleNearest3DGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                               const BaseTensorPtr &gradout_tensor,
+                                                               const ValueTuplePtr &input_size,
+                                                               const std::optional<ValueTuplePtr> &output_size,
+                                                               const std::optional<ValueTuplePtr> &scale_factors);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

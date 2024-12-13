@@ -27,7 +27,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ContiguousGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor);
+class ContiguousGPU : public pyboost::Contiguous {
+ public:
+  ContiguousGPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Contiguous(std::move(primitive), device_context) {}
+  ~ContiguousGPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor) override;
+
+  tensor::BaseTensorPtr ContiguousGPU::Customize(const std::shared_ptr<OpRunner> &op,
+                                                 const BaseTensorPtr &input_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

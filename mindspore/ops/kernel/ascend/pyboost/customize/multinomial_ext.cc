@@ -24,10 +24,10 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MultinomialExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                    const BaseTensorPtr &input_tensor, const Int64ImmPtr &num_samples,
-                                                    const BoolImmPtr &replacement, const BaseTensorPtr &seed,
-                                                    const BaseTensorPtr &offset) {
+tensor::BaseTensorPtr MultinomialExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                      const BaseTensorPtr &input_tensor, const Int64ImmPtr &num_samples,
+                                                      const BoolImmPtr &replacement, const BaseTensorPtr &seed,
+                                                      const BaseTensorPtr &offset) {
   MS_LOG(DEBUG) << op->primitive()->name() << " call start";
   OpRunner::InferOpOutput(op, input_tensor, num_samples, replacement, seed, offset);
 

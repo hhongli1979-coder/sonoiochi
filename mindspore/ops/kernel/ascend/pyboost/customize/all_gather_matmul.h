@@ -27,11 +27,25 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::vector<tensor::BaseTensorPtr> AllGatherMatmulAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const BaseTensorPtr &x2, const StringImmPtr &group,
-  const Int64ImmPtr &world_size, const std::optional<BaseTensorPtr> &bias, const Int64ImmPtr &gather_index,
-  const BoolImmPtr &gather_output, const Int64ImmPtr &comm_turn, const BoolImmPtr &trans_input,
-  const BoolImmPtr &trans_x2);
+class AllGatherMatmulAscend : public pyboost::AllGatherMatmul {
+ public:
+  AllGatherMatmulAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : AllGatherMatmul(std::move(primitive), device_context) {}
+  ~AllGatherMatmulAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &x2_tensor,
+    const mindspore::StringImmPtr &group, const mindspore::Int64ImmPtr &world_size,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::Int64ImmPtr &gather_index,
+    const mindspore::BoolImmPtr &gather_output, const mindspore::Int64ImmPtr &comm_turn,
+    const mindspore::BoolImmPtr &trans_input, const mindspore::BoolImmPtr &trans_x2) override;
+
+  std::vector<tensor::BaseTensorPtr> AllGatherMatmulAscend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const BaseTensorPtr &x2, const StringImmPtr &group,
+    const Int64ImmPtr &world_size, const std::optional<BaseTensorPtr> &bias, const Int64ImmPtr &gather_index,
+    const BoolImmPtr &gather_output, const Int64ImmPtr &comm_turn, const BoolImmPtr &trans_input,
+    const BoolImmPtr &trans_x2);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

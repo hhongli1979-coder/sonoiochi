@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> NLLLossAscendCustomize(
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> NLLLossAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor, const BaseTensorPtr &label_tensor,
   const BaseTensorPtr &weight_tensor, const Int64ImmPtr &reduction, const Int64ImmPtr &ignore_index) {
   MS_LOG(DEBUG) << "NLLLoss call start";

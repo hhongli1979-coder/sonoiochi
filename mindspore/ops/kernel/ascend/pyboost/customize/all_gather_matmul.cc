@@ -36,7 +36,7 @@ ValueTuplePtr GetTransposePerm(const BaseTensorPtr &tensor) {
 }
 }  // namespace
 
-std::vector<tensor::BaseTensorPtr> AllGatherMatmulAscendCustomize(
+std::vector<tensor::BaseTensorPtr> AllGatherMatmulAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const BaseTensorPtr &x2, const StringImmPtr &group,
   const Int64ImmPtr &world_size, const std::optional<BaseTensorPtr> &bias, const Int64ImmPtr &gather_index,
   const BoolImmPtr &gather_output, const Int64ImmPtr &comm_turn, const BoolImmPtr &trans_input,

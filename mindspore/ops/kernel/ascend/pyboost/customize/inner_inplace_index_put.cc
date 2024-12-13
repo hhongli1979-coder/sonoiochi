@@ -25,11 +25,11 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InnerInplaceIndexPutAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                          const BaseTensorPtr &input_tensor,
-                                                          const ValueTuplePtr &indices_tensor_list,
-                                                          const BaseTensorPtr &values_tensor,
-                                                          const BoolImmPtr &accumulate) {
+tensor::BaseTensorPtr InnerInplaceIndexPutAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                            const BaseTensorPtr &input_tensor,
+                                                            const ValueTuplePtr &indices_tensor_list,
+                                                            const BaseTensorPtr &values_tensor,
+                                                            const BoolImmPtr &accumulate) {
   // Inplace op does not require infer, but for check broadcasts of indexes, inputs and value.
   OpRunner::InferOpOutput(op, input_tensor, indices_tensor_list, values_tensor, accumulate);
   op->set_outputs({input_tensor});

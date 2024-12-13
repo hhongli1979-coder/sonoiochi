@@ -27,11 +27,26 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr AvgPool2DGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &grad,
-                                                   const BaseTensorPtr &image, const ValueTuplePtr &kernel_size,
-                                                   const ValueTuplePtr &stride, const ValueTuplePtr &padding,
-                                                   const BoolImmPtr &ceil_mode, const BoolImmPtr &count_include_pad,
-                                                   const std::optional<Int64ImmPtr> &divisor_override);
+class AvgPool2DGradAscend : public pyboost::AvgPool2DGrad {
+ public:
+  AvgPool2DGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : AvgPool2DGrad(std::move(primitive), device_context) {}
+  ~AvgPool2DGradAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &grad_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &image_tensor,
+                                        const mindspore::ValueTuplePtr &kernel_size,
+                                        const mindspore::ValueTuplePtr &stride, const mindspore::ValueTuplePtr &padding,
+                                        const mindspore::BoolImmPtr &ceil_mode,
+                                        const mindspore::BoolImmPtr &count_include_pad,
+                                        const std::optional<mindspore::Int64ImmPtr> &divisor_override) override;
+
+  tensor::BaseTensorPtr AvgPool2DGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &grad,
+                                                       const BaseTensorPtr &image, const ValueTuplePtr &kernel_size,
+                                                       const ValueTuplePtr &stride, const ValueTuplePtr &padding,
+                                                       const BoolImmPtr &ceil_mode, const BoolImmPtr &count_include_pad,
+                                                       const std::optional<Int64ImmPtr> &divisor_override);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

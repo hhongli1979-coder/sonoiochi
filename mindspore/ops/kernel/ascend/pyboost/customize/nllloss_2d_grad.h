@@ -27,10 +27,25 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr NLLLoss2dGradAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &loss_grad_tensor, const BaseTensorPtr &logits_tensor,
-  const BaseTensorPtr &labels_tensor, const BaseTensorPtr &weight_tensor, const Int64ImmPtr &reduction,
-  const Int64ImmPtr &ignore_index, const BaseTensorPtr &total_weight_tensor);
+class NLLLoss2dGradAscend : public pyboost::NLLLoss2dGrad {
+ public:
+  NLLLoss2dGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : NLLLoss2dGrad(std::move(primitive), device_context) {}
+  ~NLLLoss2dGradAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &loss_grad_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &target_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &weight_tensor,
+                                        const mindspore::Int64ImmPtr &reduction,
+                                        const mindspore::Int64ImmPtr &ignore_index,
+                                        const mindspore::tensor::BaseTensorPtr &total_weight_tensor) override;
+
+  tensor::BaseTensorPtr NLLLoss2dGradAscend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &loss_grad_tensor, const BaseTensorPtr &logits_tensor,
+    const BaseTensorPtr &labels_tensor, const BaseTensorPtr &weight_tensor, const Int64ImmPtr &reduction,
+    const Int64ImmPtr &ignore_index, const BaseTensorPtr &total_weight_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

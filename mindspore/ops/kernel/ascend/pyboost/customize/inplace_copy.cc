@@ -24,9 +24,9 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceCopyAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                 const BaseTensorPtr &variable_tensor,
-                                                 const BaseTensorPtr &value_tensor) {
+tensor::BaseTensorPtr InplaceCopyAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                   const BaseTensorPtr &variable_tensor,
+                                                   const BaseTensorPtr &value_tensor) {
   MS_LOG(DEBUG) << "Call Copy start";
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), variable_tensor, value_tensor);
   op->set_outputs({variable_tensor});

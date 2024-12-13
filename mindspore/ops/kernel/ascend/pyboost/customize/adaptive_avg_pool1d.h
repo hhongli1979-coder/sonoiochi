@@ -27,9 +27,19 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr AdaptiveAvgPool1DAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                       const BaseTensorPtr &input_x_tensor,
-                                                       const Int64ImmPtr &output_size);
+class AdaptiveAvgPool1DAscend : public pyboost::AdaptiveAvgPool1D {
+ public:
+  AdaptiveAvgPool1DAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : AdaptiveAvgPool1D(std::move(primitive), device_context) {}
+  ~AdaptiveAvgPool1DAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::Int64ImmPtr &output_size) override;
+
+  tensor::BaseTensorPtr AdaptiveAvgPool1DAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                           const BaseTensorPtr &input_x_tensor,
+                                                           const Int64ImmPtr &output_size);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

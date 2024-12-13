@@ -27,11 +27,25 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void BatchNormExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                 const BaseTensorPtr &weight_tensor, const BaseTensorPtr &bias_tensor,
-                                 const std::optional<BaseTensorPtr> &mean_tensor,
-                                 const std::optional<BaseTensorPtr> &variance_tensor,
-                                 const BoolImmPtr &training, const FP32ImmPtr &momentum, const FP32ImmPtr &epsilon);
+class BatchNormExtAscend : public pyboost::BatchNormExt {
+ public:
+  BatchNormExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : BatchNormExt(std::move(primitive), device_context) {}
+  ~BatchNormExtAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &weight_tensor,
+    const mindspore::tensor::BaseTensorPtr &bias_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &running_mean_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &runnning_var_tensor, const mindspore::BoolImmPtr &training,
+    const mindspore::FP32ImmPtr &momentum, const mindspore::FP32ImmPtr &epsilon) override;
+
+  void BatchNormExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                     const BaseTensorPtr &weight_tensor, const BaseTensorPtr &bias_tensor,
+                                     const std::optional<BaseTensorPtr> &mean_tensor,
+                                     const std::optional<BaseTensorPtr> &variance_tensor, const BoolImmPtr &training,
+                                     const FP32ImmPtr &momentum, const FP32ImmPtr &epsilon);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

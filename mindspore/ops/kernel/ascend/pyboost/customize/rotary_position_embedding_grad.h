@@ -26,9 +26,22 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void RotaryPositionEmbeddingGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
-                                                const BaseTensorPtr &cos_tensor, const BaseTensorPtr &sin_tensor,
-                                                const std::optional<BaseTensorPtr> &dx_tensor, const Int64ImmPtr &mode);
+class RotaryPositionEmbeddingGradAscend : public pyboost::RotaryPositionEmbeddingGrad {
+ public:
+  RotaryPositionEmbeddingGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : RotaryPositionEmbeddingGrad(std::move(primitive), device_context) {}
+  ~RotaryPositionEmbeddingGradAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &dy_tensor, const mindspore::tensor::BaseTensorPtr &cos_tensor,
+    const mindspore::tensor::BaseTensorPtr &sin_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &dx_tensor, const mindspore::Int64ImmPtr &mode) override;
+
+  void RotaryPositionEmbeddingGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
+                                                    const BaseTensorPtr &cos_tensor, const BaseTensorPtr &sin_tensor,
+                                                    const std::optional<BaseTensorPtr> &dx_tensor,
+                                                    const Int64ImmPtr &mode);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

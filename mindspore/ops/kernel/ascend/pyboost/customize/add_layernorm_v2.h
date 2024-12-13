@@ -26,10 +26,23 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void AddLayerNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
-                                 const BaseTensorPtr &x2_tensor, const BaseTensorPtr &gamma_tensor,
-                                 const BaseTensorPtr &beta_tensor, const FP32ImmPtr &epsilon,
-                                 const BoolImmPtr &additional_out);
+class AddLayerNormV2Ascend : public pyboost::AddLayerNormV2 {
+ public:
+  AddLayerNormV2Ascend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : AddLayerNormV2(std::move(primitive), device_context) {}
+  ~AddLayerNormV2Ascend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr,
+             mindspore::tensor::BaseTensorPtr>
+  Call(const mindspore::tensor::BaseTensorPtr &x1_tensor, const mindspore::tensor::BaseTensorPtr &x2_tensor,
+       const mindspore::tensor::BaseTensorPtr &gamma_tensor, const mindspore::tensor::BaseTensorPtr &beta_tensor,
+       const mindspore::FP32ImmPtr &epsilon, const mindspore::BoolImmPtr &additionalOut) override;
+
+  void AddLayerNormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
+                                     const BaseTensorPtr &x2_tensor, const BaseTensorPtr &gamma_tensor,
+                                     const BaseTensorPtr &beta_tensor, const FP32ImmPtr &epsilon,
+                                     const BoolImmPtr &additional_out);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

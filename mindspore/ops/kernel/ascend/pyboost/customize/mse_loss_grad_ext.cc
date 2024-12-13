@@ -27,10 +27,11 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MSELossGradExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                    const BaseTensorPtr &grad_output_tensor,
-                                                    const BaseTensorPtr &input_tensor,
-                                                    const BaseTensorPtr &target_tensor, const Int64ImmPtr &reduction) {
+tensor::BaseTensorPtr MSELossGradExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                      const BaseTensorPtr &grad_output_tensor,
+                                                      const BaseTensorPtr &input_tensor,
+                                                      const BaseTensorPtr &target_tensor,
+                                                      const Int64ImmPtr &reduction) {
   MS_LOG(DEBUG) << "MSELossGradExt call start";
   OpRunner::InferOpOutput(op, grad_output_tensor, input_tensor, target_tensor, reduction);
 

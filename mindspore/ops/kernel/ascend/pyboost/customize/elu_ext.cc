@@ -24,8 +24,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr EluExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                            const ScalarPtr &alpha) {
+tensor::BaseTensorPtr EluExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                              const ScalarPtr &alpha) {
   OpRunner::InferOpOutput(op, input, alpha);
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input);

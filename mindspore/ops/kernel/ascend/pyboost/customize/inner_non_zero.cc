@@ -27,8 +27,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InnerNonZeroAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                  const BaseTensorPtr &input_tensor) {
+tensor::BaseTensorPtr InnerNonZeroAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                    const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "InnerNonZero Ascend start";
   OpRunner::InferOpOutput(op, input_tensor);
 

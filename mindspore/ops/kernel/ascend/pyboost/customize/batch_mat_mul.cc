@@ -43,9 +43,9 @@ ValueTuplePtr GetTransposePerm(const BaseTensorPtr &weight_tensor) {
   return std::make_shared<ValueTuple>(perm);
 }
 }  // namespace
-tensor::BaseTensorPtr BatchMatMulAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                 const BaseTensorPtr &mat2_tensor, const BoolImmPtr &transpose_a,
-                                                 const BoolImmPtr &transpose_b) {
+tensor::BaseTensorPtr BatchMatMulAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                   const BaseTensorPtr &input_tensor, const BaseTensorPtr &mat2_tensor,
+                                                   const BoolImmPtr &transpose_a, const BoolImmPtr &transpose_b) {
   OpRunner::InferOpOutput(op, input_tensor, mat2_tensor, transpose_a, transpose_b);
   auto transpose_a_imm = GetValue<bool>(transpose_a);
   auto transpose_b_imm = GetValue<bool>(transpose_b);

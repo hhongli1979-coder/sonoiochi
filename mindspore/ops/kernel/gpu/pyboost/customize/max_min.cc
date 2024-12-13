@@ -61,11 +61,11 @@ void MinOrMaxGPUCall(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &i
 }
 }  // namespace
 
-void MinGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
+void MinGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   MinOrMaxGPUCall(op, input_tensor, prim::kPrimReduceMin->name());
 }
 
-void MaxGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
+void MaxGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   MinOrMaxGPUCall(op, input_tensor, prim::kPrimReduceMax->name());
 }
 }  // namespace pyboost

@@ -27,11 +27,24 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SmoothL1LossGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                      const BaseTensorPtr &prediction_tensor,
-                                                      const BaseTensorPtr &target_tensor,
-                                                      const BaseTensorPtr &dout_tensor, const FP32ImmPtr &beta,
-                                                      const Int64ImmPtr &reduction);
+class SmoothL1LossGradAscend : public pyboost::SmoothL1LossGrad {
+ public:
+  SmoothL1LossGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : SmoothL1LossGrad(std::move(primitive), device_context) {}
+  ~SmoothL1LossGradAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &prediction_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &target_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &dout_tensor,
+                                        const mindspore::FP32ImmPtr &beta,
+                                        const mindspore::Int64ImmPtr &reduction) override;
+
+  tensor::BaseTensorPtr SmoothL1LossGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                          const BaseTensorPtr &prediction_tensor,
+                                                          const BaseTensorPtr &target_tensor,
+                                                          const BaseTensorPtr &dout_tensor, const FP32ImmPtr &beta,
+                                                          const Int64ImmPtr &reduction);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

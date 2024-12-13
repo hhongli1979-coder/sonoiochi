@@ -42,11 +42,11 @@ void MaxPoolWithMaskAscendCall(const std::shared_ptr<OpRunner> &op, const device
 }
 }  // namespace
 
-tensor::BaseTensorPtr MaxPoolWithMaskAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                                                     const ValueTuplePtr &kernel_size,
-                                                     const std::optional<ValueTuplePtr> &strides,
-                                                     const ValueTuplePtr &pads, const ValueTuplePtr &dilation,
-                                                     const BoolImmPtr &ceil_mode, const Int64ImmPtr &argmax_type) {
+tensor::BaseTensorPtr MaxPoolWithMaskAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                       const BaseTensorPtr &x_tensor, const ValueTuplePtr &kernel_size,
+                                                       const std::optional<ValueTuplePtr> &strides,
+                                                       const ValueTuplePtr &pads, const ValueTuplePtr &dilation,
+                                                       const BoolImmPtr &ceil_mode, const Int64ImmPtr &argmax_type) {
   OpRunner::InferOpOutput(op, x_tensor, kernel_size, strides, pads, dilation, ceil_mode, argmax_type);
   // Create device address for input/output tensors
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor);

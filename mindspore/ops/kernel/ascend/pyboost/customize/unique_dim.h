@@ -27,9 +27,20 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> UniqueDimAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BoolImmPtr &sorted,
-  const BoolImmPtr &return_inverse, const Int64ImmPtr &dim);
+class UniqueDimAscend : public pyboost::UniqueDim {
+ public:
+  UniqueDimAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : UniqueDim(std::move(primitive), device_context) {}
+  ~UniqueDimAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::BoolImmPtr &sorted,
+    const mindspore::BoolImmPtr &return_inverse, const mindspore::Int64ImmPtr &dim) override;
+
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> UniqueDimAscend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BoolImmPtr &sorted,
+    const BoolImmPtr &return_inverse, const Int64ImmPtr &dim);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

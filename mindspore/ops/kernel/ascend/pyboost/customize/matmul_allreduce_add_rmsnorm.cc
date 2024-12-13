@@ -24,12 +24,12 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void MatmulAllReduceAddRmsNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
-                                              const BaseTensorPtr &x2_tensor, const BaseTensorPtr &bias_tensor,
-                                              const BaseTensorPtr &residual_tensor, const BaseTensorPtr &gamma_tensor,
-                                              const FP32ImmPtr &epsilon, const StringImmPtr &group,
-                                              const Int64ImmPtr &reduction, const Int64ImmPtr &comm_turn,
-                                              const Int64ImmPtr &stream_mode) {
+void MatmulAllReduceAddRmsNormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
+                                                const BaseTensorPtr &x2_tensor, const BaseTensorPtr &bias_tensor,
+                                                const BaseTensorPtr &residual_tensor, const BaseTensorPtr &gamma_tensor,
+                                                const FP32ImmPtr &epsilon, const StringImmPtr &group,
+                                                const Int64ImmPtr &reduction, const Int64ImmPtr &comm_turn,
+                                                const Int64ImmPtr &stream_mode) {
   MS_LOG(DEBUG) << "MatmulAllReduceAddRmsNormAscendCustomize call start.";
   OpRunner::InferOpOutput(op, x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, epsilon, group,
                           reduction, comm_turn, stream_mode);

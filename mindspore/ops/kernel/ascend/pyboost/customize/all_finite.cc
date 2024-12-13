@@ -26,8 +26,8 @@ namespace {
 constexpr size_t kAlignSize = 512;
 }
 
-tensor::BaseTensorPtr AllFiniteAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                               const ValueTuplePtr &tensors_tensor_list) {
+tensor::BaseTensorPtr AllFiniteAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                 const ValueTuplePtr &tensors_tensor_list) {
   MS_EXCEPTION_IF_NULL(op);
   MS_EXCEPTION_IF_NULL(tensors_tensor_list);
   MS_LOG(DEBUG) << "Start AllFinite ascend customize";

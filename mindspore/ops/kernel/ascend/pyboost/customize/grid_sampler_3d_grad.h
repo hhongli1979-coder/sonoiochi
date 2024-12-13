@@ -27,10 +27,23 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> GridSampler3DGradAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &grad_tensor, const BaseTensorPtr &input_x_tensor,
-  const BaseTensorPtr &grid_tensor, const Int64ImmPtr &interpolation_mode, const Int64ImmPtr &padding_mode,
-  const BoolImmPtr &align_corners, const ValueTuplePtr &output_mask);
+class GridSampler3DGradAscend : public pyboost::GridSampler3DGrad {
+ public:
+  GridSampler3DGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : GridSampler3DGrad(std::move(primitive), device_context) {}
+  ~GridSampler3DGradAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &grad_tensor, const mindspore::tensor::BaseTensorPtr &input_x_tensor,
+    const mindspore::tensor::BaseTensorPtr &grid_tensor, const mindspore::Int64ImmPtr &interpolation_mode,
+    const mindspore::Int64ImmPtr &padding_mode, const mindspore::BoolImmPtr &align_corners,
+    const mindspore::ValueTuplePtr &output_mask) override;
+
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> GridSampler3DGradAscend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &grad_tensor, const BaseTensorPtr &input_x_tensor,
+    const BaseTensorPtr &grid_tensor, const Int64ImmPtr &interpolation_mode, const Int64ImmPtr &padding_mode,
+    const BoolImmPtr &align_corners, const ValueTuplePtr &output_mask);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

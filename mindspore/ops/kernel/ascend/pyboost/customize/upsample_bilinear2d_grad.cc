@@ -39,12 +39,12 @@ tensor::BaseTensorPtr UpsampleBilinear2DGradAscendCall(
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleBilinear2DGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                            const BaseTensorPtr &gradout_tensor,
-                                                            const ValueTuplePtr &input_size,
-                                                            const std::optional<ValueTuplePtr> &output_size,
-                                                            const std::optional<ValueTuplePtr> &scale_factors,
-                                                            const BoolImmPtr &align_corners) {
+tensor::BaseTensorPtr UpsampleBilinear2DGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                              const BaseTensorPtr &gradout_tensor,
+                                                              const ValueTuplePtr &input_size,
+                                                              const std::optional<ValueTuplePtr> &output_size,
+                                                              const std::optional<ValueTuplePtr> &scale_factors,
+                                                              const BoolImmPtr &align_corners) {
   MS_LOG(DEBUG) << "UpsampleBilinear2DGradAscendCustomize start";
   OpRunner::InferOpOutput(op, gradout_tensor, input_size, output_size, scale_factors, align_corners);
 

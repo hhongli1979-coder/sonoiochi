@@ -27,11 +27,11 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SmoothL1LossGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                      const BaseTensorPtr &prediction_tensor,
-                                                      const BaseTensorPtr &target_tensor,
-                                                      const BaseTensorPtr &dout_tensor, const FP32ImmPtr &beta,
-                                                      const Int64ImmPtr &reduction) {
+tensor::BaseTensorPtr SmoothL1LossGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                        const BaseTensorPtr &prediction_tensor,
+                                                        const BaseTensorPtr &target_tensor,
+                                                        const BaseTensorPtr &dout_tensor, const FP32ImmPtr &beta,
+                                                        const Int64ImmPtr &reduction) {
   MS_LOG(DEBUG) << "SmoothL1LossGrad call start";
   OpRunner::InferOpOutput(op, prediction_tensor, target_tensor, dout_tensor, beta, reduction);
   // Convert ValuePtr to c++ scalar

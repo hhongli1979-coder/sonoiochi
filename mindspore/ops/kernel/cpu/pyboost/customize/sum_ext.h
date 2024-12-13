@@ -27,9 +27,21 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void SumExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                        const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims,
-                        const std::optional<Int64ImmPtr> &dtype);
+class SumExtCPU : public pyboost::SumExt {
+ public:
+  SumExtCPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : SumExt(std::move(primitive), device_context) {}
+  ~SumExtCPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const std::optional<mindspore::ValueTuplePtr> &dim,
+                                        const mindspore::BoolImmPtr &keepdim,
+                                        const std::optional<mindspore::Int64ImmPtr> &dtype) override;
+
+  void SumExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+                          const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims,
+                          const std::optional<Int64ImmPtr> &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

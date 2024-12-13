@@ -26,9 +26,22 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr RandLikeExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                 const BaseTensorPtr &tensor_tensor, const BaseTensorPtr &seed,
-                                                 const BaseTensorPtr &offset, const std::optional<Int64ImmPtr> &dtype);
+class RandLikeExtAscend : public pyboost::RandLikeExt {
+ public:
+  RandLikeExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : RandLikeExt(std::move(primitive), device_context) {}
+  ~RandLikeExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &tensor_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &seed_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &offset_tensor,
+                                        const std::optional<mindspore::Int64ImmPtr> &dtype) override;
+
+  tensor::BaseTensorPtr RandLikeExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                     const BaseTensorPtr &tensor_tensor, const BaseTensorPtr &seed,
+                                                     const BaseTensorPtr &offset,
+                                                     const std::optional<Int64ImmPtr> &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

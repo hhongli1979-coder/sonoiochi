@@ -27,12 +27,10 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr NLLLossGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                 const BaseTensorPtr &logits_tensor,
-                                                 const BaseTensorPtr &loss_grad_tensor,
-                                                 const BaseTensorPtr &labels_tensor, const BaseTensorPtr &weight_tensor,
-                                                 const BaseTensorPtr &total_weight_tensor, const Int64ImmPtr &reduction,
-                                                 const Int64ImmPtr &ignore_index) {
+tensor::BaseTensorPtr NLLLossGradAscend::Customize(
+  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor, const BaseTensorPtr &loss_grad_tensor,
+  const BaseTensorPtr &labels_tensor, const BaseTensorPtr &weight_tensor, const BaseTensorPtr &total_weight_tensor,
+  const Int64ImmPtr &reduction, const Int64ImmPtr &ignore_index) {
   MS_LOG(DEBUG) << "NLLLossGrad call start";
   OpRunner::InferOpOutput(op, logits_tensor, loss_grad_tensor, labels_tensor, weight_tensor, total_weight_tensor,
                           reduction, ignore_index);

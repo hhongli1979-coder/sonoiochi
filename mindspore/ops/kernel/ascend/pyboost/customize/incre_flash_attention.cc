@@ -55,7 +55,7 @@ std::vector<int64_t> ConvertActualSeqLengthsToVector(const std::optional<tensor:
   return converted_sequence;
 }
 
-tensor::BaseTensorPtr IncreFlashAttentionAscendCustomize(
+tensor::BaseTensorPtr IncreFlashAttentionAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &query_tensor, const ValueTuplePtr &key_tensor_list,
   const ValueTuplePtr &value_tensor_list, const std::optional<BaseTensorPtr> &attn_mask_tensor,
   const std::optional<BaseTensorPtr> &actual_seq_lengths_tensor, const std::optional<BaseTensorPtr> &pse_shift_tensor,

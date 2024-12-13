@@ -27,10 +27,22 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void LayerNormExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                 const ValueTuplePtr &normalized_shape,
-                                 const std::optional<BaseTensorPtr> &weight_opt_tensor,
-                                 const std::optional<BaseTensorPtr> &bias_opt_tensor, const FP32ImmPtr &eps);
+class LayerNormExtAscend : public pyboost::LayerNormExt {
+ public:
+  LayerNormExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : LayerNormExt(std::move(primitive), device_context) {}
+  ~LayerNormExtAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &normalized_shape,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &weight_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::FP32ImmPtr &eps) override;
+
+  void LayerNormExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                     const ValueTuplePtr &normalized_shape,
+                                     const std::optional<BaseTensorPtr> &weight_opt_tensor,
+                                     const std::optional<BaseTensorPtr> &bias_opt_tensor, const FP32ImmPtr &eps);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

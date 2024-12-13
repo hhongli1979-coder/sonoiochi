@@ -34,7 +34,8 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorP
 
 // Get device mutable ptr from tensor
 void *GetDevicePtrFromTensor(const std::string &op_name, const tensor::BaseTensorPtr &tensor);
-}  // namespace pyboost
+};  // namespace pyboost
 }  // namespace kernel
+}  // namespace mindspore
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_COMM_COMMON_H_

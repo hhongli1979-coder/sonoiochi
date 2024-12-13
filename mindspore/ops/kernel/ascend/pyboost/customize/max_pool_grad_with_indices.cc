@@ -43,13 +43,11 @@ void MaxPoolGradWithIndicesAscendCall(const std::shared_ptr<OpRunner> &op, const
 }
 }  // namespace
 
-tensor::BaseTensorPtr MaxPoolGradWithIndicesAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                            const BaseTensorPtr &x_tensor, const BaseTensorPtr &grad,
-                                                            const BaseTensorPtr mask, const ValueTuplePtr &kernel_size,
-                                                            const std::optional<ValueTuplePtr> &strides,
-                                                            const ValueTuplePtr &pads, const ValueTuplePtr &dilation,
-                                                            const BoolImmPtr &ceil_mode,
-                                                            const Int64ImmPtr &argmax_type) {
+tensor::BaseTensorPtr MaxPoolGradWithIndicesAscend::Customize(
+  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const BaseTensorPtr &grad,
+  const BaseTensorPtr mask, const ValueTuplePtr &kernel_size, const std::optional<ValueTuplePtr> &strides,
+  const ValueTuplePtr &pads, const ValueTuplePtr &dilation, const BoolImmPtr &ceil_mode,
+  const Int64ImmPtr &argmax_type) {
   OpRunner::InferOpOutput(op, x_tensor, grad, mask, kernel_size, strides, pads, dilation, ceil_mode, argmax_type);
   // Create device address for input/output tensors
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor, grad, mask);

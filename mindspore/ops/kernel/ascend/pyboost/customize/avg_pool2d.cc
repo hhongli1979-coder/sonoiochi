@@ -39,11 +39,11 @@ tensor::BaseTensorPtr AvgPool2DAscendCall(const std::shared_ptr<OpRunner> &op,
 }
 }  // namespace
 
-tensor::BaseTensorPtr AvgPool2DAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                               const ValueTuplePtr &kernel_size, const ValueTuplePtr &stride,
-                                               const ValueTuplePtr &padding, const BoolImmPtr &ceil_mode,
-                                               const BoolImmPtr &count_include_pad,
-                                               const std::optional<Int64ImmPtr> &divisor_override) {
+tensor::BaseTensorPtr AvgPool2DAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                                 const ValueTuplePtr &kernel_size, const ValueTuplePtr &stride,
+                                                 const ValueTuplePtr &padding, const BoolImmPtr &ceil_mode,
+                                                 const BoolImmPtr &count_include_pad,
+                                                 const std::optional<Int64ImmPtr> &divisor_override) {
   MS_LOG(INFO) << "AvgPool2DAscendCustomize start";
   OpRunner::InferOpOutput(op, input, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override);
 

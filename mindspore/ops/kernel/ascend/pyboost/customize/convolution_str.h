@@ -27,13 +27,29 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ConvolutionStrAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                    const BaseTensorPtr &input_tensor,
-                                                    const BaseTensorPtr &weight_tensor,
-                                                    const std::optional<BaseTensorPtr> &bias_tensor,
-                                                    const ValueTuplePtr &stride, const Int64ImmPtr &padding_enum,
-                                                    const ValueTuplePtr &dilation, const BoolImmPtr &transposed,
-                                                    const ValueTuplePtr &output_padding, const Int64ImmPtr &group);
+class ConvolutionStrAscend : public pyboost::ConvolutionStr {
+ public:
+  ConvolutionStrAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : ConvolutionStr(std::move(primitive), device_context) {}
+  ~ConvolutionStrAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &weight_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor,
+                                        const mindspore::ValueTuplePtr &stride, const mindspore::Int64ImmPtr &padding,
+                                        const mindspore::ValueTuplePtr &dilation,
+                                        const mindspore::BoolImmPtr &transposed,
+                                        const mindspore::ValueTuplePtr &output_padding,
+                                        const mindspore::Int64ImmPtr &groups) override;
+
+  tensor::BaseTensorPtr ConvolutionStrAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                        const BaseTensorPtr &input_tensor,
+                                                        const BaseTensorPtr &weight_tensor,
+                                                        const std::optional<BaseTensorPtr> &bias_tensor,
+                                                        const ValueTuplePtr &stride, const Int64ImmPtr &padding_enum,
+                                                        const ValueTuplePtr &dilation, const BoolImmPtr &transposed,
+                                                        const ValueTuplePtr &output_padding, const Int64ImmPtr &group);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

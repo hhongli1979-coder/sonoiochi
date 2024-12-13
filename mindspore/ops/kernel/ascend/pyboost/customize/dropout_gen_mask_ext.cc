@@ -23,9 +23,10 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr DropoutGenMaskExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &shape,
-                                                       const FP32ImmPtr &p, const Int64ImmPtr &seed,
-                                                       const Int64ImmPtr &offset, const Int64ImmPtr &dtype) {
+tensor::BaseTensorPtr DropoutGenMaskExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                         const ValueTuplePtr &shape, const FP32ImmPtr &p,
+                                                         const Int64ImmPtr &seed, const Int64ImmPtr &offset,
+                                                         const Int64ImmPtr &dtype) {
   OpRunner::InferOpOutput(op, shape, p, seed, offset, dtype);
 
   auto shape_vector = ConvertValueTupleToVector<int64_t>(shape);

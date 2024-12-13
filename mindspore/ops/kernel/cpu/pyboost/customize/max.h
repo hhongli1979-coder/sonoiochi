@@ -27,7 +27,15 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void MaxCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor);
+class MaxCPU : public pyboost::Max {
+ public:
+  MaxCPU(PrimitivePtr primitive, const DeviceContext *device_context) : Max(std::move(primitive), device_context) {}
+  ~MaxCPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor) override;
+
+  void MaxCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

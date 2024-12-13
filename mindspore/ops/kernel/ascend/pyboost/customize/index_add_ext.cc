@@ -23,9 +23,10 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr IndexAddExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                 const BaseTensorPtr &index_tensor, const BaseTensorPtr &source_tensor,
-                                                 const Int64ImmPtr &axis, const ScalarPtr &alpha) {
+tensor::BaseTensorPtr IndexAddExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                   const BaseTensorPtr &input_tensor, const BaseTensorPtr &index_tensor,
+                                                   const BaseTensorPtr &source_tensor, const Int64ImmPtr &axis,
+                                                   const ScalarPtr &alpha) {
   OpRunner::InferOpOutput(op, input_tensor, index_tensor, source_tensor, axis, alpha);
 
   auto axis_imm = GetValue<int64_t>(axis);

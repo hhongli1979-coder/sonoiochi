@@ -62,7 +62,7 @@ void PromptFlashAttentionAscendCall(
 }
 }  // namespace
 
-tensor::BaseTensorPtr PromptFlashAttentionAscendCustomize(
+tensor::BaseTensorPtr PromptFlashAttentionAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &query, const BaseTensorPtr &key, const BaseTensorPtr &value,
   const std::optional<BaseTensorPtr> &atten_mask, const std::optional<ValueTuplePtr> &actual_seq_qlen,
   const std::optional<ValueTuplePtr> &actual_seq_qlen_kv, const std::optional<BaseTensorPtr> &pse_shift,

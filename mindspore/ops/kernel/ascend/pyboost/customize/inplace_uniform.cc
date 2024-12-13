@@ -44,10 +44,10 @@ double GetScalarValue(const std::shared_ptr<Scalar> &scalar, const string &scala
 }
 }  // namespace
 
-tensor::BaseTensorPtr InplaceUniformAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                    const BaseTensorPtr &input_tensor, const ScalarPtr &from,
-                                                    const ScalarPtr &to, const BaseTensorPtr &seed,
-                                                    const BaseTensorPtr &offset) {
+tensor::BaseTensorPtr InplaceUniformAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                      const BaseTensorPtr &input_tensor, const ScalarPtr &from,
+                                                      const ScalarPtr &to, const BaseTensorPtr &seed,
+                                                      const BaseTensorPtr &offset) {
   MS_LOG(DEBUG) << "aclnnInplaceUniform call start";
   OpRunner::InferOpOutput(op, input_tensor, from, to, seed, offset);
 

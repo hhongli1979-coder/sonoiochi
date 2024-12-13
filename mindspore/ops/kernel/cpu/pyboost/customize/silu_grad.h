@@ -27,8 +27,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void SiLUGradCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
-                          const BaseTensorPtr &x_tensor);
+class SiLUGradCPU : public pyboost::SiLUGrad {
+ public:
+  SiLUGradCPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : SiLUGrad(std::move(primitive), device_context) {}
+  ~SiLUGradCPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &dout_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &x_tensor) override;
+
+  void SiLUGradCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
+                            const BaseTensorPtr &x_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

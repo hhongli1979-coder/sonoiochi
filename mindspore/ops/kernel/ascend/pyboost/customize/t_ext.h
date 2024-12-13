@@ -28,7 +28,16 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor);
+class TExtAscend : public pyboost::TExt {
+ public:
+  TExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : TExt(std::move(primitive), device_context) {}
+  ~TExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor) override;
+
+  void TExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

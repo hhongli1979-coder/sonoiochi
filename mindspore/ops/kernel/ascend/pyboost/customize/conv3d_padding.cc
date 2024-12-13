@@ -40,12 +40,12 @@ bool ConvNDBatchify(const ShapeVector &input_shape, const int64_t num_spatial_di
 }
 }  // namespace
 
-tensor::BaseTensorPtr Conv3DPaddingAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                   const BaseTensorPtr &input_tensor,
-                                                   const BaseTensorPtr &weight_tensor,
-                                                   const std::optional<BaseTensorPtr> &bias_tensor,
-                                                   const ValueTuplePtr &stride, const Int64ImmPtr &padding_enum,
-                                                   const ValueTuplePtr &dilation, const Int64ImmPtr &group) {
+tensor::BaseTensorPtr Conv3DPaddingAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                     const BaseTensorPtr &input_tensor,
+                                                     const BaseTensorPtr &weight_tensor,
+                                                     const std::optional<BaseTensorPtr> &bias_tensor,
+                                                     const ValueTuplePtr &stride, const Int64ImmPtr &padding_enum,
+                                                     const ValueTuplePtr &dilation, const Int64ImmPtr &group) {
   OpRunner::InferOpOutput(op, input_tensor, weight_tensor, bias_tensor, stride, padding_enum, dilation, group);
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, weight_tensor, bias_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());

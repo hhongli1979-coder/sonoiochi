@@ -35,10 +35,10 @@ tensor::BaseTensorPtr UpsampleNearest2dAscendCall(const std::shared_ptr<OpRunner
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleNearest2DAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                       const BaseTensorPtr &input_tensor,
-                                                       const std::optional<ValueTuplePtr> &output_size,
-                                                       const std::optional<ValueTuplePtr> &scale_factors) {
+tensor::BaseTensorPtr UpsampleNearest2DAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                         const BaseTensorPtr &input_tensor,
+                                                         const std::optional<ValueTuplePtr> &output_size,
+                                                         const std::optional<ValueTuplePtr> &scale_factors) {
   auto input_dtype_id = input_tensor->data_type();
   if (input_dtype_id == TypeId::kNumberTypeFloat64 || input_dtype_id == TypeId::kNumberTypeDouble) {
     MS_EXCEPTION(ValueError) << "For " << op->primitive()->name()

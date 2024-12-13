@@ -26,9 +26,19 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceSubScalarAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                      const BaseTensorPtr &input_tensor, const ScalarPtr &other,
-                                                      const ScalarPtr &alpha);
+class InplaceSubScalarAscend : public pyboost::InplaceSubScalar {
+ public:
+  InplaceSubScalarAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InplaceSubScalar(std::move(primitive), device_context) {}
+  ~InplaceSubScalarAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::ScalarPtr &other, const mindspore::ScalarPtr &alpha) override;
+
+  tensor::BaseTensorPtr InplaceSubScalarAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                          const BaseTensorPtr &input_tensor, const ScalarPtr &other,
+                                                          const ScalarPtr &alpha);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

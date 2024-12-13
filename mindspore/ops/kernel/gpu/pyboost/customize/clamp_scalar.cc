@@ -23,9 +23,9 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ClampScalarGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                                              const std::optional<ScalarPtr> &min,
-                                              const std::optional<ScalarPtr> &max) {
+tensor::BaseTensorPtr ClampScalarGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+                                                const std::optional<ScalarPtr> &min,
+                                                const std::optional<ScalarPtr> &max) {
   return ClampScalarCustomizeCall(op, x_tensor, min, max, "GPU");
 }
 }  // namespace pyboost

@@ -26,9 +26,20 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void StdMeanAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                            const std::optional<ValueTuplePtr> &dim, const Int64ImmPtr &correction,
-                            const BoolImmPtr &keepdim);
+class StdMeanAscend : public pyboost::StdMean {
+ public:
+  StdMeanAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : StdMean(std::move(primitive), device_context) {}
+  ~StdMeanAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::ValueTuplePtr> &dim,
+    const mindspore::Int64ImmPtr &correction, const mindspore::BoolImmPtr &keepdim) override;
+
+  void StdMeanAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                const std::optional<ValueTuplePtr> &dim, const Int64ImmPtr &correction,
+                                const BoolImmPtr &keepdim);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

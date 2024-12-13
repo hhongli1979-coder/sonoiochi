@@ -55,8 +55,8 @@ void LaunchCustomAclnn(const std::string &aclnn_name, const std::shared_ptr<OpRu
 }
 }  // namespace
 
-tensor::BaseTensorPtr CustomExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                               const ValueTuplePtr &tensors_tensor_list) {
+tensor::BaseTensorPtr CustomExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                 const ValueTuplePtr &tensors_tensor_list) {
   MS_EXCEPTION_IF_NULL(op);
   MS_EXCEPTION_IF_NULL(tensors_tensor_list);
   MS_LOG(DEBUG) << "Start custom ascend customize";

@@ -81,7 +81,7 @@ void FlashAttentionScoreGradAscendCall(
 }
 }  // namespace
 
-tensor::BaseTensorPtr FlashAttentionScoreGradAscendCustomize(
+tensor::BaseTensorPtr FlashAttentionScoreGradAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &query, const BaseTensorPtr &key, const BaseTensorPtr &value,
   const BaseTensorPtr &dy, const std::optional<BaseTensorPtr> &pse_shift, const std::optional<BaseTensorPtr> &drop_mask,
   const std::optional<BaseTensorPtr> &padding_mask, const std::optional<BaseTensorPtr> &attn_mask,

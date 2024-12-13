@@ -26,8 +26,20 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr DropoutDoMaskExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                                      const BaseTensorPtr &mask, const FP32ImmPtr &p);
+class DropoutDoMaskExtAscend : public pyboost::DropoutDoMaskExt {
+ public:
+  DropoutDoMaskExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : DropoutDoMaskExt(std::move(primitive), device_context) {}
+  ~DropoutDoMaskExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &mask_tensor,
+                                        const mindspore::FP32ImmPtr &p) override;
+
+  tensor::BaseTensorPtr DropoutDoMaskExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                          const BaseTensorPtr &input, const BaseTensorPtr &mask,
+                                                          const FP32ImmPtr &p);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

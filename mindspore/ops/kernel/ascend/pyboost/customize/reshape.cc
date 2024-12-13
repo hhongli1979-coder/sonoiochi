@@ -20,8 +20,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ReshapeAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                             const ValueTuplePtr &shape) {
+tensor::BaseTensorPtr ReshapeAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                               const ValueTuplePtr &shape) {
   auto old_storage_info = input_tensor->storage_info();
   if (old_storage_info != nullptr && !old_storage_info->is_contiguous) {
     auto primitive = op->primitive();
@@ -46,7 +46,7 @@ tensor::BaseTensorPtr ReshapeAscendCustomize(const std::shared_ptr<OpRunner> &op
   }
 
   MS_LOG(DEBUG) << "View Reshape Call start";
-  return ReshapeCustomize(op, input_tensor, shape, op->device_context()->device_context_key_.device_name_);
+  return Reshape::Customize(op, input_tensor, shape, op->device_context()->device_context_key_.device_name_);
 }
 }  // namespace pyboost
 }  // namespace kernel

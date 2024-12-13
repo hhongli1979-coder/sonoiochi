@@ -27,14 +27,38 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr FlashAttentionScoreAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &query, const BaseTensorPtr &key, const BaseTensorPtr &value,
-  const std::optional<BaseTensorPtr> &real_shift, const std::optional<BaseTensorPtr> &drop_mask,
-  const std::optional<BaseTensorPtr> &padding_mask, const std::optional<BaseTensorPtr> &attn_mask,
-  const std::optional<ValueTuplePtr> &prefix, const std::optional<ValueTuplePtr> &actual_seq_qlen,
-  const std::optional<ValueTuplePtr> &actual_seq_kvlen, const Int64ImmPtr head_num, const FP32ImmPtr keep_prob,
-  const FP32ImmPtr scale_value, const Int64ImmPtr pre_tokens, const Int64ImmPtr next_tokens,
-  const Int64ImmPtr inner_precise, const Int64ImmPtr input_layout, const Int64ImmPtr sparse_mode);
+class FlashAttentionScoreAscend : public pyboost::FlashAttentionScore {
+ public:
+  FlashAttentionScoreAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : FlashAttentionScore(std::move(primitive), device_context) {}
+  ~FlashAttentionScoreAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr,
+             mindspore::tensor::BaseTensorPtr>
+  Call(const mindspore::tensor::BaseTensorPtr &query_tensor, const mindspore::tensor::BaseTensorPtr &key_tensor,
+       const mindspore::tensor::BaseTensorPtr &value_tensor,
+       const std::optional<mindspore::tensor::BaseTensorPtr> &real_shift_tensor,
+       const std::optional<mindspore::tensor::BaseTensorPtr> &drop_mask_tensor,
+       const std::optional<mindspore::tensor::BaseTensorPtr> &padding_mask_tensor,
+       const std::optional<mindspore::tensor::BaseTensorPtr> &attn_mask_tensor,
+       const std::optional<mindspore::ValueTuplePtr> &prefix,
+       const std::optional<mindspore::ValueTuplePtr> &actual_seq_qlen,
+       const std::optional<mindspore::ValueTuplePtr> &actual_seq_kvlen, const mindspore::Int64ImmPtr &head_num,
+       const mindspore::FP32ImmPtr &keep_prob, const mindspore::FP32ImmPtr &scale_value,
+       const mindspore::Int64ImmPtr &pre_tokens, const mindspore::Int64ImmPtr &next_tokens,
+       const mindspore::Int64ImmPtr &inner_precise, const mindspore::Int64ImmPtr &input_layout,
+       const mindspore::Int64ImmPtr &sparse_mode) override;
+
+  tensor::BaseTensorPtr FlashAttentionScoreAscend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &query, const BaseTensorPtr &key,
+    const BaseTensorPtr &value, const std::optional<BaseTensorPtr> &real_shift,
+    const std::optional<BaseTensorPtr> &drop_mask, const std::optional<BaseTensorPtr> &padding_mask,
+    const std::optional<BaseTensorPtr> &attn_mask, const std::optional<ValueTuplePtr> &prefix,
+    const std::optional<ValueTuplePtr> &actual_seq_qlen, const std::optional<ValueTuplePtr> &actual_seq_kvlen,
+    const Int64ImmPtr head_num, const FP32ImmPtr keep_prob, const FP32ImmPtr scale_value, const Int64ImmPtr pre_tokens,
+    const Int64ImmPtr next_tokens, const Int64ImmPtr inner_precise, const Int64ImmPtr input_layout,
+    const Int64ImmPtr sparse_mode);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

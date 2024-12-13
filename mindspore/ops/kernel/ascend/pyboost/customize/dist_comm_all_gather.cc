@@ -28,9 +28,9 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommAllGatherAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &gather_list,
-                                      const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size,
-                                      const StringImmPtr &group) {
+void DistCommAllGatherAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &gather_list,
+                                        const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size,
+                                        const StringImmPtr &group) {
   OpRunner::InferOpOutput(op, gather_list, input_tensor, rank_size, group);
 
   std::vector<BaseTensorPtr> gather_tensors = ConvertValueTupleToVector<BaseTensorPtr>(gather_list);

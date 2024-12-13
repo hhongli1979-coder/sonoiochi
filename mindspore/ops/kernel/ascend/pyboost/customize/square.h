@@ -27,7 +27,16 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SquareAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor);
+class SquareAscend : public pyboost::Square {
+ public:
+  SquareAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Square(std::move(primitive), device_context) {}
+  ~SquareAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor) override;
+
+  tensor::BaseTensorPtr SquareAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

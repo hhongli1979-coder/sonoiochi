@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::vector<tensor::BaseTensorPtr> SilentCheckV3AscendCustomize(
+std::vector<tensor::BaseTensorPtr> SilentCheckV3Ascend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &val, const BaseTensorPtr &max, const BaseTensorPtr &avg,
   const BaseTensorPtr &input_grad, const BaseTensorPtr &step, const BaseTensorPtr &dst_size,
   const BaseTensorPtr &dst_stride, const BaseTensorPtr &dst_offset, const FloatImmPtr &c_thresh_l1,

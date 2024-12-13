@@ -27,10 +27,21 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr UpsampleNearest2DAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                       const BaseTensorPtr &input_tensor,
-                                                       const std::optional<ValueTuplePtr> &output_size,
-                                                       const std::optional<ValueTuplePtr> &scale_factors);
+class UpsampleNearest2DAscend : public pyboost::UpsampleNearest2D {
+ public:
+  UpsampleNearest2DAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : UpsampleNearest2D(std::move(primitive), device_context) {}
+  ~UpsampleNearest2DAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &x_tensor,
+                                        const std::optional<mindspore::ValueTuplePtr> &output_size,
+                                        const std::optional<mindspore::ValueTuplePtr> &scales) override;
+
+  tensor::BaseTensorPtr UpsampleNearest2DAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                           const BaseTensorPtr &input_tensor,
+                                                           const std::optional<ValueTuplePtr> &output_size,
+                                                           const std::optional<ValueTuplePtr> &scale_factors);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

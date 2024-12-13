@@ -28,10 +28,26 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommAllToAllVSingleAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
-                                            const BaseTensorPtr &input_tensor, const StringImmPtr &group,
-                                            const ValueTuplePtr &send_numel_list, const ValueTuplePtr &recv_numel_list,
-                                            const Int64ImmPtr &rank_size, const BoolImmPtr &split_sizes_empty);
+class DistCommAllToAllVSingleAscend : public pyboost::DistCommAllToAllVSingle {
+ public:
+  DistCommAllToAllVSingleAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : DistCommAllToAllVSingle(std::move(primitive), device_context) {}
+  ~DistCommAllToAllVSingleAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &other_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::StringImmPtr &group,
+                                        const mindspore::ValueTuplePtr &send_numel_list,
+                                        const mindspore::ValueTuplePtr &recv_numel_list,
+                                        const mindspore::Int64ImmPtr &rank_size,
+                                        const mindspore::BoolImmPtr &split_sizes_empty) override;
+
+  void DistCommAllToAllVSingleAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
+                                                const BaseTensorPtr &input_tensor, const StringImmPtr &group,
+                                                const ValueTuplePtr &send_numel_list,
+                                                const ValueTuplePtr &recv_numel_list, const Int64ImmPtr &rank_size,
+                                                const BoolImmPtr &split_sizes_empty);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

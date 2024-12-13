@@ -28,8 +28,19 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommBroadcastCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor,
-                                   const Int64ImmPtr &src, const StringImmPtr &group);
+class DistCommBroadcastCPU : public pyboost::DistCommBroadcast {
+ public:
+  DistCommBroadcastCPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : DistCommBroadcast(std::move(primitive), device_context) {}
+  ~DistCommBroadcastCPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::Int64ImmPtr &src,
+                                        const mindspore::StringImmPtr &group) override;
+
+  void DistCommBroadcastCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor,
+                                     const Int64ImmPtr &src, const StringImmPtr &group);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

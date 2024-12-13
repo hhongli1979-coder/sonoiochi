@@ -28,11 +28,26 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> ConvolutionGradAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor, const BaseTensorPtr &input_tensor,
-  const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor, const ValueTuplePtr &stride,
-  const ValueTuplePtr &pad, const ValueTuplePtr &dilation, const BoolImmPtr &transposed,
-  const ValueTuplePtr &output_padding, const Int64ImmPtr &group, const ValueTuplePtr &output_mask);
+class ConvolutionGradAscend : public pyboost::ConvolutionGrad {
+ public:
+  ConvolutionGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : ConvolutionGrad(std::move(primitive), device_context) {}
+  ~ConvolutionGradAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &dout_tensor, const mindspore::tensor::BaseTensorPtr &input_tensor,
+    const mindspore::tensor::BaseTensorPtr &weight_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::ValueTuplePtr &stride,
+    const mindspore::ValueTuplePtr &padding, const mindspore::ValueTuplePtr &dilation,
+    const mindspore::BoolImmPtr &transposed, const mindspore::ValueTuplePtr &output_padding,
+    const mindspore::Int64ImmPtr &groups, const mindspore::ValueTuplePtr &output_mask) override;
+
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> ConvolutionGradAscend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor, const BaseTensorPtr &input_tensor,
+    const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor, const ValueTuplePtr &stride,
+    const ValueTuplePtr &pad, const ValueTuplePtr &dilation, const BoolImmPtr &transposed,
+    const ValueTuplePtr &output_padding, const Int64ImmPtr &group, const ValueTuplePtr &output_mask);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

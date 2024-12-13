@@ -23,15 +23,15 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void GroupedMatmulGPUCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
-                               const ValueTuplePtr &weight_tensor_list,
-                               const std::optional<ValueTuplePtr> &bias_tensor_list,
-                               const std::optional<ValueTuplePtr> &scale_tensor_list,
-                               const std::optional<ValueTuplePtr> &offset_tensor_list,
-                               const std::optional<ValueTuplePtr> &antiquant_scale_tensor_list,
-                               const std::optional<ValueTuplePtr> &antiquant_offset_tensor_list,
-                               const std::optional<BaseTensorPtr> &group_list, const Int64ImmPtr &split_item,
-                               const Int64ImmPtr &group_type) {
+void GroupedMatmulGPU::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
+                                 const ValueTuplePtr &weight_tensor_list,
+                                 const std::optional<ValueTuplePtr> &bias_tensor_list,
+                                 const std::optional<ValueTuplePtr> &scale_tensor_list,
+                                 const std::optional<ValueTuplePtr> &offset_tensor_list,
+                                 const std::optional<ValueTuplePtr> &antiquant_scale_tensor_list,
+                                 const std::optional<ValueTuplePtr> &antiquant_offset_tensor_list,
+                                 const std::optional<BaseTensorPtr> &group_list, const Int64ImmPtr &split_item,
+                                 const Int64ImmPtr &group_type) {
   MS_LOG(DEBUG) << "Call start";
 
   MS_LOG(DEBUG) << "Launch end";

@@ -27,9 +27,9 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void InnerCommReduceScatterAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                           const Int64ImmPtr &rank_size, const StringImmPtr &op_type,
-                                           const StringImmPtr &group) {
+void InnerCommReduceScatterAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                             const Int64ImmPtr &rank_size, const StringImmPtr &op_type,
+                                             const StringImmPtr &group) {
   OpRunner::InferOpOutput(op, input_tensor, rank_size, op_type, group);
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, input_tensor);

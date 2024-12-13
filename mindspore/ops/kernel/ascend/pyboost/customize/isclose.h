@@ -27,9 +27,21 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr IsCloseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                             const BaseTensorPtr &other_tensor, const FP32ImmPtr &rtol,
-                                             const FP32ImmPtr &atol, const BoolImmPtr &equal_nan);
+class IsCloseAscend : public pyboost::IsClose {
+ public:
+  IsCloseAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : IsClose(std::move(primitive), device_context) {}
+  ~IsCloseAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &other_tensor,
+                                        const mindspore::FP32ImmPtr &rtol, const mindspore::FP32ImmPtr &atol,
+                                        const mindspore::BoolImmPtr &equal_nan) override;
+
+  tensor::BaseTensorPtr IsCloseAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                                 const BaseTensorPtr &other_tensor, const FP32ImmPtr &rtol,
+                                                 const FP32ImmPtr &atol, const BoolImmPtr &equal_nan);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

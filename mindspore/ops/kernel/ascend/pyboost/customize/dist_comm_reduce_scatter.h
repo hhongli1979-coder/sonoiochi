@@ -28,9 +28,21 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommReduceScatterAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
-                                          const ValueTuplePtr &input_list, const Int64ImmPtr &rank_size,
-                                          const StringImmPtr &op_type, const StringImmPtr &group);
+class DistCommReduceScatterAscend : public pyboost::DistCommReduceScatter {
+ public:
+  DistCommReduceScatterAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : DistCommReduceScatter(std::move(primitive), device_context) {}
+  ~DistCommReduceScatterAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &other_tensor,
+                                        const mindspore::ValueTuplePtr &input_list_tensor_list,
+                                        const mindspore::Int64ImmPtr &rank_size, const mindspore::StringImmPtr &op_type,
+                                        const mindspore::StringImmPtr &group) override;
+
+  void DistCommReduceScatterAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
+                                              const ValueTuplePtr &input_list, const Int64ImmPtr &rank_size,
+                                              const StringImmPtr &op_type, const StringImmPtr &group);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

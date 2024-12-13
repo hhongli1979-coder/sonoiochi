@@ -27,10 +27,23 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr RepeatInterleaveIntAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                         const BaseTensorPtr &input_tensor, const Int64ImmPtr &repeats,
-                                                         const std::optional<Int64ImmPtr> &dim,
-                                                         const std::optional<Int64ImmPtr> &output_size);
+class RepeatInterleaveIntAscend : public pyboost::RepeatInterleaveInt {
+ public:
+  RepeatInterleaveIntAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : RepeatInterleaveInt(std::move(primitive), device_context) {}
+  ~RepeatInterleaveIntAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::Int64ImmPtr &repeats,
+                                        const std::optional<mindspore::Int64ImmPtr> &dim,
+                                        const std::optional<mindspore::Int64ImmPtr> &output_size) override;
+
+  tensor::BaseTensorPtr RepeatInterleaveIntAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                             const BaseTensorPtr &input_tensor,
+                                                             const Int64ImmPtr &repeats,
+                                                             const std::optional<Int64ImmPtr> &dim,
+                                                             const std::optional<Int64ImmPtr> &output_size);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

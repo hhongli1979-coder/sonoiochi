@@ -27,11 +27,26 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> AdamWAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &var, const BaseTensorPtr &m, const BaseTensorPtr &v,
-  const BaseTensorPtr &max_v, const BaseTensorPtr &grad, const BaseTensorPtr &step, const FP32ImmPtr &lr,
-  const FP32ImmPtr &beta1, const FP32ImmPtr &beta2, const FP32ImmPtr &decay, const FP32ImmPtr &epsilon,
-  const BoolImmPtr &amsgrad, const BoolImmPtr &maximize);
+class AdamWAscend : public pyboost::AdamW {
+ public:
+  AdamWAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : AdamW(std::move(primitive), device_context) {}
+  ~AdamWAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &var_tensor, const mindspore::tensor::BaseTensorPtr &m_tensor,
+    const mindspore::tensor::BaseTensorPtr &v_tensor, const mindspore::tensor::BaseTensorPtr &max_v_tensor,
+    const mindspore::tensor::BaseTensorPtr &gradient_tensor, const mindspore::tensor::BaseTensorPtr &step_tensor,
+    const mindspore::FP32ImmPtr &lr, const mindspore::FP32ImmPtr &beta1, const mindspore::FP32ImmPtr &beta2,
+    const mindspore::FP32ImmPtr &decay, const mindspore::FP32ImmPtr &eps, const mindspore::BoolImmPtr &amsgrad,
+    const mindspore::BoolImmPtr &maximize) override;
+
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> AdamWAscend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &var, const BaseTensorPtr &m, const BaseTensorPtr &v,
+    const BaseTensorPtr &max_v, const BaseTensorPtr &grad, const BaseTensorPtr &step, const FP32ImmPtr &lr,
+    const FP32ImmPtr &beta1, const FP32ImmPtr &beta2, const FP32ImmPtr &decay, const FP32ImmPtr &epsilon,
+    const BoolImmPtr &amsgrad, const BoolImmPtr &maximize);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

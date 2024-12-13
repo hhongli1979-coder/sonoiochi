@@ -32,15 +32,15 @@ std::vector<BaseTensorPtr> ConvertOptiaonlValueTupleToVector(const std::optional
   return {};
 }
 }  // namespace
-void GroupedMatmulAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
-                                  const ValueTuplePtr &weight_tensor_list,
-                                  const std::optional<ValueTuplePtr> &bias_tensor_list,
-                                  const std::optional<ValueTuplePtr> &scale_tensor_list,
-                                  const std::optional<ValueTuplePtr> &offset_tensor_list,
-                                  const std::optional<ValueTuplePtr> &antiquant_scale_tensor_list,
-                                  const std::optional<ValueTuplePtr> &antiquant_offset_tensor_list,
-                                  const std::optional<BaseTensorPtr> &group_list_tensor, const Int64ImmPtr &split_item,
-                                  const Int64ImmPtr &group_type) {
+void GroupedMatmulAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
+                                    const ValueTuplePtr &weight_tensor_list,
+                                    const std::optional<ValueTuplePtr> &bias_tensor_list,
+                                    const std::optional<ValueTuplePtr> &scale_tensor_list,
+                                    const std::optional<ValueTuplePtr> &offset_tensor_list,
+                                    const std::optional<ValueTuplePtr> &antiquant_scale_tensor_list,
+                                    const std::optional<ValueTuplePtr> &antiquant_offset_tensor_list,
+                                    const std::optional<BaseTensorPtr> &group_list_tensor,
+                                    const Int64ImmPtr &split_item, const Int64ImmPtr &group_type) {
   MS_LOG(DEBUG) << "Call GroupedMatmul start";
   // Convert ValuePtr to c++ scalar
   OpRunner::InferOpOutput(op, x_tensor_list, weight_tensor_list, bias_tensor_list, scale_tensor_list,
