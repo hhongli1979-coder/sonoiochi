@@ -132,18 +132,6 @@ class OpApiParams {
   bool mem_clear_{false};
 };
 
-template <typename Function, typename Tuple, size_t... I>
-auto call(Function f, Tuple t, std::index_sequence<I...>) {
-  return f(std::get<I>(t)...);
-}
-
-template <typename Function, typename Tuple>
-auto call(Function f, Tuple t) {
-  static constexpr auto size = std::tuple_size<Tuple>::value;
-  return call(f, t, std::make_index_sequence<size>{});
-}
-
-void LoadOpApiLib();
 void AclnnInit();
 void AclnnFinalize();
 
