@@ -961,11 +961,6 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
       if (tensor_address == device_tensor) {
         return tensor_address.get();
       }
-      bool is_parameter_data = front_node.first->isa<Parameter>() &&
-                               (!common::AnfAlgo::IsParameterWeight(front_node.first->cast<ParameterPtr>()));
-      if (is_parameter_data) {
-        graph_parameter_store->InsertNonWeightRefMaxInputs(outer_index, inner_index);
-      }
       // Set tensor address to graph parameter store.
       if (device_tensor == nullptr || tensor_address->GetDeviceType() == device_tensor->GetDeviceType()) {
         DeviceTensor *dst_addr = device_tensor == nullptr ? nullptr : device_tensor.get();
@@ -974,6 +969,10 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
                       << ", device type: " << device::GetDeviceNameByType(tensor_address->GetDeviceType());
         graph_parameter_store->Push(outer_index, inner_index, tensor_address, tensor_address->GetDeviceType(),
                                     SIZE_MAX);
+        if (device_tensor != nullptr) {
+          const auto &node_with_index = device_tensor->GetNodeIndex();
+          tensor_address->SetNodeIndex(node_with_index.first, node_with_index.second);
+        }
         device_tensor = tensor_address;
       }
 
