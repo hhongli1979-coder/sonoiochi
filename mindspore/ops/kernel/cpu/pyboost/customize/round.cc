@@ -49,7 +49,7 @@ void RoundCPUCall(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &inpu
 }
 }  // namespace
 
-void RoundCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const Int64ImmPtr &decimals) {
+void RoundCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const Int64ImmPtr &decimals) {
   OpRunner::InferOpOutput(op, input, decimals);
 
   BaseTensorPtr act_tensor = input;

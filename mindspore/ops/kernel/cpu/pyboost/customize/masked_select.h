@@ -36,10 +36,9 @@ class MaskedSelectCPU : public pyboost::MaskedSelect {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::tensor::BaseTensorPtr &mask_tensor) override;
 
-  tensor::BaseTensorPtr MaskedSelectCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+  tensor::BaseTensorPtr MaskedSelectCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                                  const BaseTensorPtr &mask_tensor);
-
-}  // namespace pyboost
+};
 }  // namespace pyboost
 }  // namespace kernel
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_PYBOOST_CPU_KERNRL_MASKED_SELECT_H_

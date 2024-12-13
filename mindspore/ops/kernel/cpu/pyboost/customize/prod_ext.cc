@@ -52,7 +52,7 @@ void ProdExtCPUCall(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &in
 }
 }  // namespace
 
-void ProdExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void ProdExtCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                          const std::optional<Int64ImmPtr> &axis, const BoolImmPtr &keep_dims,
                          const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, input_tensor, axis, keep_dims, dtype);

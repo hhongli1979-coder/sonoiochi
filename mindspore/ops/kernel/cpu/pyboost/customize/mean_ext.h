@@ -38,7 +38,7 @@ class MeanExtCPU : public pyboost::MeanExt {
                                         const mindspore::BoolImmPtr &keepdim,
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
-  void MeanExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+  void MeanExtCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                            const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims,
                            const std::optional<Int64ImmPtr> &dtype);
 };

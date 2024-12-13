@@ -34,7 +34,7 @@ class MaxCPU : public pyboost::Max {
 
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor) override;
 
-  void MaxCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor);
+  void MaxCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

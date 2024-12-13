@@ -37,7 +37,7 @@ class ClampScalarCPU : public pyboost::ClampScalar {
                                         const std::optional<mindspore::ScalarPtr> &min,
                                         const std::optional<mindspore::ScalarPtr> &max) override;
 
-  tensor::BaseTensorPtr ClampScalarCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+  tensor::BaseTensorPtr ClampScalarCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                                                 const std::optional<ScalarPtr> &min,
                                                 const std::optional<ScalarPtr> &max);
 };

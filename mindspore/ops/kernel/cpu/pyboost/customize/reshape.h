@@ -36,7 +36,7 @@ class ReshapeCPU : public pyboost::Reshape {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::ValueTuplePtr &shape) override;
 
-  tensor::BaseTensorPtr ReshapeCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+  tensor::BaseTensorPtr ReshapeCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                             const ValueTuplePtr &shape);
 };
 }  // namespace pyboost

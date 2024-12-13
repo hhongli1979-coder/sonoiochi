@@ -31,7 +31,7 @@ using device::cpu::kMCCLGlobalGroupName;
 using device::cpu::MsCollectiveCommLib;
 #endif
 namespace pyboost {
-void DistCommBroadcastCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor,
+void DistCommBroadcastCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor,
                                    const Int64ImmPtr &src, const StringImmPtr &group) {
 #if defined(__linux__) && defined(WITH_BACKEND)
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, tensor);

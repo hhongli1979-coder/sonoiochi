@@ -64,7 +64,7 @@ ValueTuplePtr ReduceTo3D(const ShapeVector &shape) {
 }
 
 }  // namespace
-void MatMulExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void MatMulExtCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                            const BaseTensorPtr &mat2_tensor) {
   MS_LOG(DEBUG) << "Call start";
   OpRunner::InferOpOutput(op, input_tensor, mat2_tensor);

@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void GroupedMatmulCPUCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
+void GroupedMatmulCPU::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
                                const ValueTuplePtr &weight_tensor_list,
                                const std::optional<ValueTuplePtr> &bias_tensor_list,
                                const std::optional<ValueTuplePtr> &scale_tensor_list,

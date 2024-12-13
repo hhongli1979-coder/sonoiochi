@@ -38,11 +38,10 @@ class UniqueConsecutiveCPU : public pyboost::UniqueConsecutive {
     const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::BoolImmPtr &return_idx,
     const mindspore::BoolImmPtr &return_counts, const std::optional<mindspore::Int64ImmPtr> &axis) override;
 
-  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> UniqueConsecutiveCPUCustomize(
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> UniqueConsecutiveCPU::Customize(
     const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BoolImmPtr &return_inverse,
     const BoolImmPtr &return_counts, const std::optional<Int64ImmPtr> &dim);
-
-}  // namespace pyboost
+};
 }  // namespace pyboost
 }  // namespace kernel
 #endif  // MINDSPORE_MINDSPORE_OPS_KERNEL_CPU_PYBOOST_CUSTOMIZE_UNIQUE_CONSECUTIVE_H_

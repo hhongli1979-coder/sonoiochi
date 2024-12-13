@@ -30,7 +30,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::vector<tensor::BaseTensorPtr> MeshgridCPUCustomize(const std::shared_ptr<OpRunner> &op,
+std::vector<tensor::BaseTensorPtr> MeshgridCPU::Customize(const std::shared_ptr<OpRunner> &op,
                                                         const ValueTuplePtr &tensors_list,
                                                         const Int64ImmPtr &indexing) {
   MS_LOG(DEBUG) << "Nonzero CPU start";

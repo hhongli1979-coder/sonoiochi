@@ -36,7 +36,7 @@ class NewOnesCPU : public pyboost::NewOnes {
                                         const mindspore::ValueTuplePtr &size,
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
-  void NewOnesCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+  void NewOnesCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                            const ValueTuplePtr &size, const std::optional<Int64ImmPtr> &dtype);
 };
 }  // namespace pyboost

@@ -38,7 +38,7 @@ class DistCommBroadcastCPU : public pyboost::DistCommBroadcast {
                                         const mindspore::Int64ImmPtr &src,
                                         const mindspore::StringImmPtr &group) override;
 
-  void DistCommBroadcastCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor,
+  void DistCommBroadcastCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor,
                                      const Int64ImmPtr &src, const StringImmPtr &group);
 };
 }  // namespace pyboost

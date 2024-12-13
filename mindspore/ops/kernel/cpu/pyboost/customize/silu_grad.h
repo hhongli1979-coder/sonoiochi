@@ -36,7 +36,7 @@ class SiLUGradCPU : public pyboost::SiLUGrad {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &dout_tensor,
                                         const mindspore::tensor::BaseTensorPtr &x_tensor) override;
 
-  void SiLUGradCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
+  void SiLUGradCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
                             const BaseTensorPtr &x_tensor);
 };
 }  // namespace pyboost

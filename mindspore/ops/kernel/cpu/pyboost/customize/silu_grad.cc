@@ -48,7 +48,7 @@ OpPtr SiLUGradCPUCall(const device::DeviceContext *device_context, const BaseTen
 }
 }  // namespace
 
-void SiLUGradCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
+void SiLUGradCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
                           const BaseTensorPtr &x_tensor) {
   auto device_context = op->device_context();
   const auto &output = SiLUGradCPUCall(device_context, dout_tensor, x_tensor);

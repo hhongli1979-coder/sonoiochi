@@ -39,7 +39,7 @@ class DistCommAllGatherCPU : public pyboost::DistCommAllGather {
                                         const mindspore::Int64ImmPtr &rank_size,
                                         const mindspore::StringImmPtr &group) override;
 
-  void DistCommAllGatherCPUCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &gather_list,
+  void DistCommAllGatherCPU::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &gather_list,
                                      const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size,
                                      const StringImmPtr &group);
 };

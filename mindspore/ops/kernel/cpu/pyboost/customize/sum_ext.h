@@ -38,7 +38,7 @@ class SumExtCPU : public pyboost::SumExt {
                                         const mindspore::BoolImmPtr &keepdim,
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
-  void SumExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+  void SumExtCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                           const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims,
                           const std::optional<Int64ImmPtr> &dtype);
 };

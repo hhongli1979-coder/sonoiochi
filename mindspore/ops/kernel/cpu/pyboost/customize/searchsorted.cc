@@ -22,7 +22,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SearchSortedCPUCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr SearchSortedCPU::Customize(const std::shared_ptr<OpRunner> &op,
                                                const BaseTensorPtr &sorted_sequence, const BaseTensorPtr &values,
                                                const std::optional<BaseTensorPtr> &sorter, const Int64ImmPtr &dtype,
                                                const BoolImmPtr &right) {

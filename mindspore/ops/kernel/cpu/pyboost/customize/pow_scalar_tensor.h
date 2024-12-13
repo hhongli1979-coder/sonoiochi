@@ -35,7 +35,7 @@ class PowScalarTensorCPU : public pyboost::PowScalarTensor {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::ScalarPtr &input,
                                         const mindspore::tensor::BaseTensorPtr &exponent_tensor) override;
 
-  void PowScalarTensorCPUCustomize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &input,
+  void PowScalarTensorCPU::Customize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &input,
                                    const BaseTensorPtr &exponent_tensor);
 };
 }  // namespace pyboost
