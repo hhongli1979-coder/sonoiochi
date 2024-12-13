@@ -47,6 +47,7 @@ inline void GatherSingleInfo(const std::string &, const T &input) {
 template <>
 inline void GatherSingleInfo(const std::string &kernel_name, const std::vector<KernelTensor *> &inputs) {
   for (auto &input : inputs) {
+    transform::GatherHash(input->format());
     auto type = input->type_id();
     if (type == kObjectTypeTensorType) {
       transform::GatherHash(input);
