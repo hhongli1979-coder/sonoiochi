@@ -29,6 +29,7 @@ namespace mindspore {
 namespace runtime {
 static const int kPrecisionDigits = 2;
 static const double kNsToUs = 1000;
+constexpr size_t kOpNameMaxLength = 1024;
 
 // The string of json file.
 static const char kJsonName[] = "name";
@@ -74,6 +75,13 @@ ProfilerRecorder::ProfilerRecorder(ProfilerModule module, ProfilerEvent event, c
                                    bool is_inner_event, bool need_py_stack, uint64_t flow_id) {
   auto &profiler = ProfilerAnalyzer::GetInstance();
   if (!profiler.profiler_enable()) {
+    return;
+  }
+
+  if (op_name.size() > kOpNameMaxLength) {
+    auto striped_op_name = op_name.substr(0, kOpNameMaxLength);
+    data_ = std::make_unique<Data>(module, event, striped_op_name, profiler.GetBriefName(striped_op_name),
+                                   std::string(), profiler.GetTimeStamp(), flow_id, is_inner_event);
     return;
   }
 
