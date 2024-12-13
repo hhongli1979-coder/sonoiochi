@@ -25,7 +25,9 @@ except ImportError:
 
 def precision_mode(mode):
     """
-    Configure mixed precision mode setting.
+    Configure mixed precision mode setting. The framework set the configuration of Atlas training series
+    products to "force_fp16" by default, and set the configuration for other products such as the Atlas A2
+    training series products to "must_keep_origin_dtype" by default.
     For detailed information, please refer to `Ascend community
     <https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/apiref/appdevgapi/aclcppdevg_03_1371.html/>`_ .
 
@@ -33,7 +35,7 @@ def precision_mode(mode):
         - The default value of `precision_mode` is experimental parameter, may change in the future.
 
     Args:
-        mode (str, optional): The operator precision mode setting. Default value: ``force_fp16``.
+        mode (str): The operator precision mode setting.
             The value range is as follows:
 
             - force_fp16: When the operator supports both float16 and float32, directly choose float16.
@@ -109,7 +111,8 @@ def op_precision_mode(path):
 
 def matmul_allow_hf32(value):
     """
-    Whether to convert FP32 to HF32 for Matmul operators.
+    Whether to convert FP32 to HF32 for Matmul operators. CANN disables FP32 to HF32
+    for Matmul operators by default.
     For detailed information, please refer to `Ascend community
     <https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/apiref/appdevgapi/aclcppdevg_03_1371.html/>`_ .
 
@@ -117,8 +120,7 @@ def matmul_allow_hf32(value):
         - This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        value (bool, optional) : Whether to convert FP32 to HF32 for Matmul operators
-          Default value: ``False``.
+        value (bool) : Whether to convert FP32 to HF32 for Matmul operators
 
     Examples:
         >>> import mindspore as ms
@@ -138,7 +140,8 @@ def matmul_allow_hf32(value):
 
 def conv_allow_hf32(value):
     """
-    Whether to convert FP32 to HF32 for Conv operators.
+    Whether to convert FP32 to HF32 for Conv operators. CANN enables FP32 to HF32
+    for Conv operators by default.
     For detailed information, please refer to `Ascend community
     <https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/apiref/appdevgapi/aclcppdevg_03_1371.html/>`_ .
 
@@ -146,8 +149,7 @@ def conv_allow_hf32(value):
         - This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        value (bool, optional) : Whether to convert FP32 to HF32 for Conv operators.
-          Default value: ``True``.
+        value (bool) : Whether to convert FP32 to HF32 for Conv operators.
 
     Examples:
         >>> import mindspore as ms

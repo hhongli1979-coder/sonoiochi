@@ -25,15 +25,15 @@ except ImportError:
 @args_type_check(op_timeout=int)
 def execute_timeout(op_timeout):
     """
-    Set the maximum duration of executing an operator in seconds.
+    Set the maximum duration of executing an operator in seconds. The framework operator execution timeout time
+    is ``900`` by default.
     please refer to `Ascend Community document about aclrtSetOpExecuteTimeOut
     <https://www.hiascend.com/document/detail/en/CANNCommunityEdition/600alphaX/infacldevg/aclcppdevg/aclcppdevg_03_0069.html>`_.
 
     Args:
-        op_timeout (int, optional): Set the maximum duration of executing an operator in seconds.
+        op_timeout (int): Set the maximum duration of executing an operator in seconds.
           If the execution time exceeds this value, system will terminate the task.
-          0 means endless wait. The defaults for AI Core and AICPU operators vary on different hardware.
-          Default: ``900`` .
+          0 means endless wait. The defaults for AI Core and AICPU operators vary on different hardware. 
 
     Examples:
         >>> import mindspore as ms
