@@ -21,6 +21,7 @@
 #include "kernel/common/pyboost/auto_generate/inplace_scatter_src_reduce.h"
 #include "ir/tensor.h"
 #include "ir/scalar.h"
+#include "kernel/common/pyboost/auto_generate/inplace_scatter_src_reduce.h"
 
 namespace mindspore {
 namespace kernel {

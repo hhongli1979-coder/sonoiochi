@@ -22,6 +22,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/batch_mat_mul.h"
 
 namespace mindspore {
 namespace kernel {

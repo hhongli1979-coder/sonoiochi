@@ -22,6 +22,7 @@
 #include "ir/tensor.h"
 #include "ir/scalar.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/outer.h"
 
 namespace mindspore {
 namespace kernel {

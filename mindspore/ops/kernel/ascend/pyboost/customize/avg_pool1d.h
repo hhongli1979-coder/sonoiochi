@@ -23,6 +23,7 @@
 #include "ir/scalar.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/avg_pool1d.h"
 
 namespace mindspore {
 namespace kernel {

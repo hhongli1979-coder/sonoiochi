@@ -23,6 +23,7 @@
 #include "ir/scalar.h"
 #include "kernel/common/pyboost/op_runner.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "kernel/common/pyboost/auto_generate/index_fill_tensor.h"
 
 namespace mindspore {
 namespace kernel {

@@ -21,6 +21,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/embedding_dense_backward.h"
 
 namespace mindspore {
 namespace kernel {

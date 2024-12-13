@@ -21,6 +21,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/matmul_allreduce_add_rmsnorm.h"
 
 namespace mindspore {
 namespace kernel {

@@ -24,6 +24,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/silent_check_v3.h"
 
 namespace mindspore {
 namespace kernel {

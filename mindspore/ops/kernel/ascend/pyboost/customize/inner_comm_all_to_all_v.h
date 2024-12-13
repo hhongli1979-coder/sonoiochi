@@ -24,6 +24,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/inner_comm_all_to_all_v.h"
 
 namespace mindspore {
 namespace kernel {

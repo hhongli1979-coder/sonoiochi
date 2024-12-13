@@ -23,6 +23,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/upsample_bilinear2d.h"
 
 namespace mindspore {
 namespace kernel {

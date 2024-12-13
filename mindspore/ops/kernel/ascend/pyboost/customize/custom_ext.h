@@ -24,6 +24,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
 #include "kernel/ascend/opapi/aclnn_kernel_utils.h"
+#include "kernel/common/pyboost/auto_generate/custom_ext.h"
 
 namespace mindspore {
 namespace kernel {

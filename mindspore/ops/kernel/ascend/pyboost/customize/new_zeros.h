@@ -22,6 +22,7 @@
 #include "ir/scalar.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/new_zeros.h"
 
 namespace mindspore {
 namespace kernel {

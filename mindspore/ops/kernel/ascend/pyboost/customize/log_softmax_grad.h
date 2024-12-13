@@ -22,6 +22,7 @@
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/log_softmax_grad.h"
 
 namespace mindspore {
 namespace kernel {

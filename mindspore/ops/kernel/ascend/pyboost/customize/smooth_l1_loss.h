@@ -21,6 +21,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/smooth_l1_loss.h"
 
 namespace mindspore {
 namespace kernel {

@@ -24,6 +24,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
 #include "kernel/common/pyboost/auto_generate/unstack_ext.h"
+#include "kernel/common/pyboost/auto_generate/unstack_ext.h"
 
 namespace mindspore {
 namespace kernel {

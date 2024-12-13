@@ -22,6 +22,7 @@
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/inplace_index_put.h"
 
 namespace mindspore {
 namespace kernel {

@@ -22,6 +22,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/normal_tensor_tensor.h"
 
 namespace mindspore {
 namespace kernel {

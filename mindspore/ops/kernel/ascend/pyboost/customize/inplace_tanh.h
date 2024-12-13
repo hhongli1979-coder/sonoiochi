@@ -22,6 +22,7 @@
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "kernel/common/pyboost/auto_generate/inplace_tanh.h"
 
 namespace mindspore {
 namespace kernel {
