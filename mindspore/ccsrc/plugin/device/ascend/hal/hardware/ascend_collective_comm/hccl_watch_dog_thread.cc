@@ -22,6 +22,10 @@
 #include "utils/ms_context.h"
 #include "utils/ms_exception.h"
 #include "utils/ms_utils.h"
+#include "include/common/debug/common.h"
+#include <cstdio>
+#include <iostream>
+#include "include/backend/distributed/collective/collective_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -95,6 +99,18 @@ void HcclWatchDogHandler::HandleException() {
 
 void HcclWatchDogHandler::Terminate() { terminate_.store(true, std::memory_order_acq_rel); }
 
+bool CheckConfigfile() {
+  const std::string file = "/home/liubuyu/workspace/mindspore/tests/st/rebuilt_hccl/stop_1.json";
+  return Common::FileExists(file);
+}
+
+void DelJson() {
+  const char *file = "/home/liubuyu/workspace/mindspore/tests/st/rebuilt_hccl/stop_1.json";
+  if (CheckConfigfile()) {
+    std::remove(file);
+  }
+}
+
 void HcclWatchDogHandler::DoProcess() {
   // check exception in every 2s
   constexpr int64_t kQueryFrequency = 2000;
@@ -102,14 +118,44 @@ void HcclWatchDogHandler::DoProcess() {
   while (!terminate_.load()) {
     std::this_thread::sleep_for(std::chrono::milliseconds(kQueryFrequency));
     std::string error_info;
-    for (const auto &hcom_pair : hcoms_) {
-      error_info.clear();
-      SetException(hcom_pair.second, &error_info);
-      if (exception()) {
-        DestroyHcclComm();
-        HandleException();
-        Terminate();
-        break;
+    // TODO()通信域重建与watchdog冲突，重建时watchdog调用HcclGetCommAsyncError接口时会 core dump
+    //    for (const auto &hcom_pair : hcoms_) {
+    //      error_info.clear();
+    //      SetException(hcom_pair.second, &error_info);
+    //      if (exception()) {
+    //        DestroyHcclComm();
+    //        HandleException();
+    //        Terminate();
+    //        break;
+    //      }
+    //    }
+    // TODO() 模拟stop device
+    // check config file, and call destroy device
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    if (CheckConfigfile()) {
+      MS_LOG(WARNING) << "---stop device by watchdog thread";
+      const auto &device_context =
+        device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({kAscendDevice, device_id});
+      MS_EXCEPTION_IF_NULL(device_context);
+      try {
+        // TODO(1) 通信域需要在stop device之前调用，先stop再销毁，销毁时会卡死
+        // TODO(2) 子通信域需要考虑
+        MS_LOG(WARNING) << "---step 1: destroy hccl comm";
+        auto ret =
+          distributed::collective::CollectiveManager::instance()->DestroyDeviceSideCommunicationGroup(kHcclWorldGroup);
+        if (!ret) {
+          MS_LOG(EXCEPTION) << "Destroy group: " << kHcclWorldGroup << " failed!";
+        }
+        MS_LOG(WARNING) << "---step 2: stop device";
+        (void)device_context->device_res_manager_->StopDevice(device_id);
+        DelJson();
+      } catch (const std::exception &e) {
+        auto msg = e.what();
+        MS_LOG(WARNING) << "CALL StopDevice failed!, " << msg;
+        auto exp = std::make_exception_ptr(std::runtime_error(msg));
+        MsException::Instance().SetException(exp);
       }
     }
   }

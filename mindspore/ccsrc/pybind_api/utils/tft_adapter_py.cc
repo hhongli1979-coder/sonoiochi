@@ -19,6 +19,9 @@
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
+#include "frontend/parallel/device_manager.h"
+#include "include/common/utils/comm_manager.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 
 namespace mindspore {
 using DeviceContext = mindspore::device::DeviceContext;
@@ -138,7 +141,69 @@ void UceMemRepair(int32_t device_id) {
 
 void StopDevice(int32_t device_id) {
   auto device_ctx = GetDeviceCtx();
+  MS_LOG(WARNING) << "Try to stop device: " << device_id;
   device_ctx->device_res_manager_->StopDevice(device_id);
+  MS_LOG(WARNING) << "stop device: " << device_id << " end;";
+}
+
+void FinalizeCommunication();
+void RebuildCommunication();
+
+void FinalizeCommunication() {
+  MS_LOG(WARNING) << "Try to finalize communication";
+  // Finalize HCCL_WORLD_GROUP
+  auto ret =
+    distributed::collective::CollectiveManager::instance()->DestroyDeviceSideCommunicationGroup(kHcclWorldGroup);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Destroy group:" << kHcclWorldGroup << " failed.";
+  }
+  // Finalize sub communication group
+  MS_LOG(WARNING) << "Finalize sub communication";
+  auto group_map = distributed::collective::CollectiveManager::instance()->get_group_map();
+  for (const auto &item : group_map) {
+    if (item.first == kHcclWorldGroup) {
+      continue;
+    }
+    if (!distributed::collective::CollectiveManager::instance()->DestroyDeviceSideCommunicationGroup(item.first)) {
+      MS_LOG(EXCEPTION) << "Destroy group:" << item.first << " failed, ranks: " << item.second;
+    }
+  }
+  MS_LOG(WARNING) << "Finalize communication end";
+}
+
+void RebuildCommunication() {
+  MS_LOG(WARNING) << "Try to rebuild communication";
+  auto ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(kHcclWorldGroup);
+  auto ret = distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(kHcclWorldGroup, ranks);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Rebuild group:" << kHcclWorldGroup << " failed, ranks: " << ranks;
+  }
+  // rebuild sub comm
+  MS_LOG(WARNING) << "Try to rebuild sub communication";
+  auto group_map = distributed::collective::CollectiveManager::instance()->get_group_map();
+  for (const auto &item : group_map) {
+    if (item.first == kHcclWorldGroup) {
+      continue;
+    }
+    if (!distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(item.first, item.second)) {
+      MS_LOG(EXCEPTION) << "Rebuild group:" << item.first << " failed, ranks: " << item.second;
+    }
+  }
+  UCEException::GetInstance().set_force_stop_flag(false);
+  UCEException::GetInstance().set_uce_flag(false);
+  MS_LOG(WARNING) << "Rebuild communication end";
+}
+
+void ForceDestroyStreamAndCtx() {
+  MS_LOG(WARNING) << "Try to destroy stream and context";
+  auto device_ctx = GetDeviceCtx();
+  device_ctx->device_res_manager_->ForceDestroyStreamAndCtx();
+}
+
+void RebuildStreamAndCtx() {
+  MS_LOG(WARNING) << "Try to rebuild stream and context";
+  auto device_ctx = GetDeviceCtx();
+  device_ctx->device_res_manager_->RebuildStreamAndCtx();
 }
 
 void RegTFT(py::module *m) {
@@ -148,5 +213,9 @@ void RegTFT(py::module *m) {
   (void)m->def("_get_uce_mem_info", &mindspore::GetMemUceInfo, "Get UCE mem info.");
   (void)m->def(
     "_tft_sem_post", []() { mindspore::debug::tft::TFTWaitSem::GetInstance().Post(); }, "TFT sem start post");
+  (void)m->def("_finalize_comm", &mindspore::FinalizeCommunication, "Finalize comm.");
+  (void)m->def("_rebuild_comm", &mindspore::RebuildCommunication, "Rebuild comm.");
+  (void)m->def("_destroy_stream_and_ctx", &mindspore::ForceDestroyStreamAndCtx, "Destroy stream and ctx.");
+  (void)m->def("_rebuild_stream_and_ctx", &mindspore::RebuildStreamAndCtx, "Rebuild stream and ctx.");
 }
 }  // namespace mindspore

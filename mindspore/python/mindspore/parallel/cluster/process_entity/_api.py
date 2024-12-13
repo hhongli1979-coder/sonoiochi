@@ -21,6 +21,10 @@ import socket
 import mindspore.log as logger
 from ._utils import _generate_cmd_args_list, _generate_cmd_args_list_with_core, _generate_url,\
                     _is_local_ip, _convert_addr_to_ip, _send_scale_num, _get_local_ip
+import time
+from mindspore._c_expression import _repair_device, _stop_device, _tft_sem_post, clean_tdt_channel
+from mindspore._c_expression import _rebuild_comm, _finalize_comm
+
 
 class _Node:
     """
@@ -168,6 +172,7 @@ class _ProcessManager:
         """`is_scale` flags whether the current task is a scaling task and there is already a
         manager on the current node."""
         self.is_scale = False
+        self.stop_device = False
         self.scheduler_url = _generate_url(self.master_addr, self.master_port)
 
         # Create log directory and set the permission if not exists.
@@ -238,37 +243,63 @@ class _ProcessManager:
             raise ValueError(f"Simulation rank_id is set, worker_num must be 1, but got {self.worker_num}.")
 
         for i in range(self.local_worker_num):
-            os.environ["DEVICE_ID"] = str(i)
-            node_id, log_name = self._get_node_id_and_log_path(i)
-            if node_id is None:
-                logger.warning(f"Rank ids will be assigned automatically, "
-                               "please use 'grep -rn 'rank id:' command to check each worker log's rank id.")
-            else:
-                # If node_id is generated in '_get_node_id_and_log_path' method, export 'RANK_ID' environment variable.
-                # This is for rank_table method's compatibility consideration.
-                os.environ["RANK_ID"] = str(node_id)
-                logger.warning(f"Start worker process with rank id:{node_id}, log file:{log_name}. "
-                               "Environment variable [RANK_ID] is exported.")
-            if self.is_simulation and self.sim_rank_id:
-                # Reset RANK_ID env to sim_rank_id if sim_rank_id is set.
-                os.environ["RANK_ID"] = str(self.sim_rank_id)
+            self.start_single_worker(i)
 
-            cpu_num = subprocess.getoutput("cat /proc/cpuinfo|grep processor|wc -l")
-            if not cpu_num.isdigit():
-                raise RuntimeError("Fail to get cpu number from /proc/cpuinfo.")
-            if self.bind_core:
-                avg = int(cpu_num) // self.local_worker_num
-                cpu_start = avg * i
-                cpu_end = cpu_start + avg - 1
-                cmd = _generate_cmd_args_list_with_core(self.cmd, self.cmd_args, cpu_start, cpu_end)
-            else:
-                cmd = _generate_cmd_args_list(self.cmd, self.cmd_args)
-            cgn = _ComputeGraphNode(self.worker_num, self.master_addr, self.master_port, self.cluster_time_out,
-                                    node_id, cmd, log_name, self.tail_worker_log, self.join, self.is_simulation)
-            process, tail_process = cgn.run()
-            self.cgn_processes.append(process)
-            self.tail_cgn_processes.append(tail_process)
+    def start_single_worker(self, i):
+        os.environ["DEVICE_ID"] = str(i)
+        node_id, log_name = self._get_node_id_and_log_path(i)
+        if node_id is None:
+            logger.warning(f"Rank ids will be assigned automatically, "
+                           "please use 'grep -rn 'rank id:' command to check each worker log's rank id.")
+        else:
+            # If node_id is generated in '_get_node_id_and_log_path' method, export 'RANK_ID' environment variable.
+            # This is for rank_table method's compatibility consideration.
+            os.environ["RANK_ID"] = str(node_id)
+            logger.warning(f"Start worker process with rank id:{node_id}, log file:{log_name}. "
+                           "Environment variable [RANK_ID] is exported.")
+        if self.is_simulation and self.sim_rank_id:
+            # Reset RANK_ID env to sim_rank_id if sim_rank_id is set.
+            os.environ["RANK_ID"] = str(self.sim_rank_id)
 
+        cpu_num = subprocess.getoutput("cat /proc/cpuinfo|grep processor|wc -l")
+        if not cpu_num.isdigit():
+            raise RuntimeError("Fail to get cpu number from /proc/cpuinfo.")
+        if self.bind_core:
+            avg = int(cpu_num) // self.local_worker_num
+            cpu_start = avg * i
+            cpu_end = cpu_start + avg - 1
+            cmd = _generate_cmd_args_list_with_core(self.cmd, self.cmd_args, cpu_start, cpu_end)
+        else:
+            cmd = _generate_cmd_args_list(self.cmd, self.cmd_args)
+        cgn = _ComputeGraphNode(self.worker_num, self.master_addr, self.master_port, self.cluster_time_out,
+                                node_id, cmd, log_name, self.tail_worker_log, self.join, self.is_simulation)
+        process, tail_process = cgn.run()
+        self.cgn_processes.append(process)
+        self.tail_cgn_processes.append(tail_process)
+
+    def kill_all_worker(self):
+        for p in self.cgn_processes:
+            if p.poll() is None:
+                p.kill()
+        self.cgn_processes.clear()
+
+    def kill_single_worker(self, pid):
+        kill_status = False
+        logger.warning(f"There are {len(self.cgn_processes)} workers.")
+        for i in range(len(self.cgn_processes)):
+            p = self.cgn_processes[i]
+            if p.pid == pid and p.poll() is None:
+                p.kill()
+                del self.cgn_processes[i]
+                kill_status = True
+                break
+        if not kill_status:
+            logger.warning(f"There's no active worker with pid: {pid}")
+
+    def start_all_workers(self):
+        if self.cgn_processes:
+            self.kill_all_worker()
+        self.start_workers()
 
     def join_processes(self):
         """
@@ -278,30 +309,59 @@ class _ProcessManager:
         """
         has_exception = False
         success_cgn_processes = set()
+        killed = False
         while True:
             # Traversal all workers and kill immediately if any exception happens.
-            for p in self.cgn_processes:
+            failed_rank = None
+            for i in range(len(self.cgn_processes)):
+                p = self.cgn_processes[i]
+            # for p in self.cgn_processes:
                 ret_code = p.poll()
                 if ret_code is None:
                     # This means the process is still running, poll next process.
                     continue
                 elif ret_code != 0:
                     has_exception = True
-                    logger.error(f"Worker process {p.pid} exit with exception.")
+                    failed_rank = i
+                    logger.error(f"Worker process {p.pid} exit with exception.ID：{i}, total:{len(self.cgn_processes)}")
+                    file = r"/home/liubuyu/workspace/mindspore/tests/st/rebuilt_hccl/stop_1.json"
+                    with open(file, "w") as f:
+                        f.write('{"Stop":1}')
                     break
                 else:
                     success_cgn_processes.add(p)
 
             if has_exception:
-                logger.warning("There's worker exits with exception, kill all other workers.")
-                for p in self.cgn_processes:
-                    if p.poll() is None:
-                        p.kill()
-                for p_tail in self.tail_cgn_processes:
-                    if p_tail is not None:
-                        logger.debug("There's worker exits with exception, kill tail process:{p_tail.pid}.")
-                        p_tail.kill()
-                break
+                # logger.warning("There's worker exits with exception, kill all other workers.")
+                # for p in self.cgn_processes:
+                #     if p.poll() is None:
+                #         p.kill()
+                # for p_tail in self.tail_cgn_processes:
+                #     if p_tail is not None:
+                #         logger.debug("There's worker exits with exception, kill tail process:{p_tail.pid}.")
+                #         p_tail.kill()
+                logger.warning("---simulate failed, delete only one.")
+                if not killed:
+                    del self.cgn_processes[failed_rank]
+                    killed = True
+                if killed:
+                    logger.warning("---simulate failed, continue wait.")
+                    logger.warning("--try destroy device")
+                    # self.do_job()
+                    t = 2
+                    while t != 0:
+                        t -= 1
+                        time.sleep(20)
+                    logger.warning("--restart worker 1")
+                    file = r"/home/liubuyu/workspace/mindspore/tests/st/rebuilt_hccl/reboot_file.json"
+                    with open(file, "w") as f:
+                        f.write('{"reboot":1}')
+                    self.start_single_worker(1)
+                    # while True:
+                    #     time.sleep(5)
+                    #     logger.warning("--sleeping 5s")
+                    has_exception = False
+                continue
             elif len(success_cgn_processes) == len(self.cgn_processes):
                 logger.info("All workers successfully exit!")
                 for p_tail in self.tail_cgn_processes:
@@ -309,7 +369,6 @@ class _ProcessManager:
                         logger.debug("Tial worker log process:{p_tail.pid} successfully exit!.")
                         p_tail.kill()
                 break
-
 
         if self.msn_process:
             self.msn_process.wait()

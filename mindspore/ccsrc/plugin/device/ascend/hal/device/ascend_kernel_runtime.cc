@@ -163,17 +163,22 @@ void AscendKernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id) {
   }
 }
 
-void AscendKernelRuntime::ResetStreamAndCtx() {
+void AscendKernelRuntime::DestroyStreamAndCtx() {
   // 1 destroy stream and ctx;
-  AscendStreamMng::GetInstance().DestroyAllStreams();
+  MS_LOG(WARNING) << "Trying destroy stream and context";
+  AscendStreamMng::GetInstance().ForceDestroyAllStreams();
   stream_ = nullptr;
   rt_context_ = nullptr;
+}
+
+void AscendKernelRuntime::ResetStreamAndCtx() {
   // 2 re-create stream and ct
   auto ret = CALL_ASCEND_API(aclrtCreateContext, &rt_context_, device_id_);
   if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Call aclrtCreateContext failed, ret: " << ret;
   }
   CreateDefaultStream();
+  SetContextForce();
 }
 
 void *AscendKernelRuntime::GetKernelStream(const AnfNodePtr &kernel) const {

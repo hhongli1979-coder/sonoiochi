@@ -355,6 +355,10 @@ class BACKEND_EXPORT DeviceResManager {
   virtual void UceMemRepair(int32_t device_id) { MS_LOG(EXCEPTION) << "Uce repair device is not supported."; }
   virtual void StopDevice(int32_t device_id) { MS_LOG(EXCEPTION) << "Uce stop device is not supported."; }
   virtual std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() { return {}; };
+  virtual void FinalizeCommunication() { MS_LOG(EXCEPTION) << "Unimplemented interface."; }
+  virtual void RebuildCommunication() { MS_LOG(EXCEPTION) << "Unimplemented interface."; }
+  virtual void ForceDestroyStreamAndCtx() { MS_LOG(EXCEPTION) << "Unimplemented interface."; }
+  virtual void RebuildStreamAndCtx() { MS_LOG(EXCEPTION) << "Unimplemented interface."; }
 
  protected:
   // Ensure the thread safety for allocating device memory.

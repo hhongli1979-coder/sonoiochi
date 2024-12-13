@@ -15,10 +15,14 @@
  */
 
 #include "runtime/collective/collective_communication_lib.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {
 bool CollectiveCommunicationLib::Finalize() {
+  MS_LOG(WARNING) << "CollectiveCommunicationLib::Finalize, initialized_:" << initialized_;
+  MS_LOG(WARNING) << "CollectiveCommunicationLib::Finalize, finalized_:" << finalized_;
+  MS_LOG(WARNING) << "CollectiveCommunicationLib::Finalize, groups_size:" << groups_.size();
   if (!initialized_ || finalized_.load()) {
     return true;
   }

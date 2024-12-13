@@ -41,9 +41,10 @@ AscendCommunicationGroup::AscendCommunicationGroup(const std::string &name, cons
 }
 
 bool AscendCommunicationGroup::Initialize(void *root_info) {
-  if (initialized_) {
-    return false;
-  }
+//  TODO() enable uce
+//  if (initialized_) {
+//    return false;
+//  }
   if (hccl::HcclAdapter::GetInstance().UseHcclCM()) {
     // If using hccl CM envs to launch distributed job, no need to call HcclCommInitRootInfo. The group will be
     // initialized in rank table way.
@@ -86,11 +87,13 @@ bool AscendCommunicationGroup::Initialize(void *root_info) {
 
 bool AscendCommunicationGroup::Finalize() {
   if (!initialized_) {
-    return false;
+    MS_LOG(WARNING) << "--AscendCommunicationGroup::Finalize--001";
+    return true;
   }
   if (hccl::HcclAdapter::GetInstance().UseHcclCM()) {
     // If using hccl CM envs to launch distributed job, comm_ is not initialized. So directly return.
     initialized_ = false;
+    MS_LOG(WARNING) << "--AscendCommunicationGroup::Finalize--002";
     return true;
   }
 
@@ -100,6 +103,7 @@ bool AscendCommunicationGroup::Finalize() {
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   (void)CALL_ASCEND_API(aclrtSetDevice, device_id);
+  //  TODO()销毁时卡死 ======>已解决, 先销毁通信域，再stop device。
   RETURN_IF_FALSE_WITH_LOG(HcclCommDestroy(comm_) == static_cast<int32_t>(HCCL_SUCCESS),
                            "Failed to destroy HCCL communicator.");
   (void)CALL_ASCEND_API(aclrtResetDevice, device_id);
@@ -167,11 +171,14 @@ void *AscendCommunicationGroup::GenerateRootInfo(size_t *root_info_size) {
       // If using hccl CM envs to launch distributed job, no need to call HcclGetRootInfo.
       return &unique_id_;
     }
+    MS_LOG(WARNING) << "---start HcclGetRootInfo...";
     if (HcclGetRootInfo(&unique_id_) != static_cast<int32_t>(HCCL_SUCCESS)) {
       MS_LOG(ERROR) << "Failed to get HCCL unique id: " << CALL_ASCEND_API(aclGetRecentErrMsg);
       return nullptr;
     }
   }
+  auto infos = static_cast<const char *>(static_cast<void *>(&unique_id_));
+  MS_LOG(WARNING) << "HcclGetRootInfo: " << infos << ",rank: " << group_rank;
   return &unique_id_;
 }
 

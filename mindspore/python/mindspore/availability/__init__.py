@@ -15,7 +15,7 @@
 """Callback related classes and functions."""
 from __future__ import absolute_import
 
-from mindspore.availability.ha_train import HATrainController
+from mindspore.availability.ha_train import HATrainController, ms_handler, handle_core
 from mindspore.availability.core.utils import TrainPhase
 
-__all__ = ["HATrainController", "TrainPhase"]
+__all__ = ["HATrainController", "TrainPhase", "ms_handler", "handle_core"]

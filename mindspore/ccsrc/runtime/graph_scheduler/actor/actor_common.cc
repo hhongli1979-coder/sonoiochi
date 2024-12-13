@@ -301,7 +301,7 @@ bool EnableRuntimePipeline() {
   }
 
 #ifndef BUILD_LITE
-  if (distributed::recovery::RecoveryContext::GetInstance()->enable_recovery()) {
+  if (distributed::recovery::RecoveryContext::GetInstance()->enable_gpu_recovery()) {
     return false;
   }
 #endif
