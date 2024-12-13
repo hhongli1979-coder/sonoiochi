@@ -610,8 +610,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     _check_format_and_other_params(format, enc_key, enc_mode, crc_check, async_save, map_param_inc, global_step_num)
 
     if append_dict and "__exception_save__" in append_dict:
-        s1 = mindspore.hal.Stream()
-        with mindspore.hal.StreamCtx(s1):
+        s1 = mindspore.runtime.Stream()
+        with mindspore.runtime.StreamCtx(s1):
             save_obj = _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func)
         s1.synchronize()
     else:

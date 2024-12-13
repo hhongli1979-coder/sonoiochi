@@ -84,21 +84,21 @@ class AsyncMoveTo(nn.Cell):
         else:
             self.conv1 = ops.Conv2D(out_channel=64, kernel_size=3).set_device("CPU")
             self.add1 = ops.Add()
-        self.s1 = ms.hal.Stream()
-        self.s2 = ms.hal.Stream()
-        self.e1 = ms.hal.Event(enable_timing=True, blocking=True)
+        self.s1 = ms.runtime.Stream()
+        self.s2 = ms.runtime.Stream()
+        self.e1 = ms.runtime.Event(enable_timing=True, blocking=True)
 
     def construct(self, x, w):
-        with ms.hal.StreamCtx(self.s1):
+        with ms.runtime.StreamCtx(self.s1):
             conv = self.conv1(x, w)
             on_host = conv.move_to(self.to, blocking=False)
             self.e1.record()
 
-        with ms.hal.StreamCtx(self.s2):
+        with ms.runtime.StreamCtx(self.s2):
             self.e1.synchronize()
             add_out = self.add1(on_host, 1)
 
-        ms.hal.synchronize()
+        ms.runtime.synchronize()
         return add_out.asnumpy()
 
 
