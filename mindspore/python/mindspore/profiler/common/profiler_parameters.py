@@ -187,10 +187,22 @@ class ProfilerParameters:
 
         if not self.__dict__.get('mstx') and self.__dict__.get('profiler_level') == ProfilerLevel.LevelNone:
             self.profiler_level = ProfilerLevel.Level0
-            warnings.warn("when 'mstx' is disabled, 'profiler_level' cannot be set to ProfilerLevel.LevelNone, "
-                          "reset to ProfilerLevel.Level0.")
+            warnings.warn("when 'mstx' is disabled, 'profiler_level' cannot be set to 'ProfilerLevel.LevelNone', "
+                          "reset to 'ProfilerLevel.Level0'.")
+
+        if self.__dict__.get('profiler_level') == ProfilerLevel.Level0 and \
+            self.__dict__.get('aicore_metrics') != AicoreMetrics.AiCoreNone:
+            self.aicore_metrics = AicoreMetrics.AiCoreNone
+            warnings.warn("when 'profiler_level' is set to 'ProfilerLevel.Level0', "
+                          "'aicore_metrics' cannot be set to other value except 'AicoreMetrics.AiCoreNone', "
+                          "reset to 'AicoreMetrics.AiCoreNone'.")
+
+        if self.__dict__.get('profiler_level') != ProfilerLevel.Level0 and \
+            self.__dict__.get('aicore_metrics') == AicoreMetrics.AiCoreNone:
+            self.aicore_metrics = AicoreMetrics.PipeUtilization
 
     def __getattr__(self, name):
+
         """
         Get attribute.
         """
