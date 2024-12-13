@@ -34,6 +34,7 @@ constexpr size_t kInput = 0;
 constexpr size_t kInputIndex = 1;
 constexpr size_t validSizeOfInput = 2;
 constexpr size_t validNumsOfIndex = 2;
+
 constexpr size_t validSizeOfIndex = 1;
 constexpr size_t validShardSizeOfIndex = 2;
 constexpr size_t validShardElementSizeOfIndex = 1;
@@ -340,7 +341,7 @@ ReplaceGraphPtr IndexInfo::ReplaceGraphDynamicShape(const CNodePtr &cnode) {
   auto tuple_get_item_1 =
     gen_g.PushBack({gen_g.NewOpInst(TUPLE_GETITEM), gen_g.virtual_input_node(), CreatInt64Imm(1)});
   auto shape_of_input = gen_g.PushBack({gen_g.NewOpInst(SHAPE_OP), gen_g.virtual_input_node()});
-  auto dtype_input = gen_g.PushBack({gen_g.NewOpInst(DTYPE), gen_g.virtual_input_node()});
+  auto dtype_input = gen_g.PushBack({gen_g.NewOpInst(DTYPE), tuple_get_item_0});
   auto dtype_id_input = gen_g.PushBack(
     {gen_g.NewOpInst(DTYPETOENUM), CreateStringImm("DtypeToEnum"), CreateStringImm("dtype"), dtype_input});
   auto shape_of_input_0 = gen_g.PushBack({gen_g.NewOpInst(TUPLE_GETITEM), shape_of_input, CreatInt64Imm(0)});
@@ -386,8 +387,8 @@ ReplaceGraphPtr IndexInfo::ReplaceGraphDynamicShape(const CNodePtr &cnode) {
   // Then aggregate all segments with AllReduce.
   auto index_output_node = gen_g.PushBack({gen_g.NewOpInst(ALL_REDUCE, attrs), mul});
   std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {
-    std::make_pair(index, 1), std::make_pair(shape_of_input, 1), std::make_pair(dtype_input, 1),
-    std::make_pair(tuple_get_item_0, 2), std::make_pair(tuple_get_item_1, 2)};
+    std::make_pair(index, 1), std::make_pair(shape_of_input, 1), std::make_pair(tuple_get_item_0, 2),
+    std::make_pair(tuple_get_item_1, 2)};
   replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
     std::make_pair(input_nodes, index_output_node));
   return replace_graph_;
