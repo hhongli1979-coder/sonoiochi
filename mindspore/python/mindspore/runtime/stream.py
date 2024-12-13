@@ -69,6 +69,7 @@ class Stream(Stream_):
             >>> import mindspore as ms
             >>> import numpy as np
             >>> from mindspore import Tensor, ops
+            >>> ms.set_device("Ascend", 0)
             >>> a = Tensor(np.ones([3, 3]), ms.float32)
             >>> b = Tensor(np.ones([3, 3]), ms.float32)
             >>> s1 = ms.runtime.Stream()
@@ -112,6 +113,7 @@ class Stream(Stream_):
             >>> import mindspore as ms
             >>> import numpy as np
             >>> from mindspore import Tensor, ops
+            >>> ms.set_device("Ascend", 0)
             >>> a = Tensor(np.ones([3, 3]), ms.float32)
             >>> b = Tensor(np.ones([3, 3]), ms.float32)
             >>> s1 = ms.runtime.Stream()
@@ -155,6 +157,7 @@ class Stream(Stream_):
             >>> import mindspore as ms
             >>> import numpy as np
             >>> from mindspore import Tensor, ops
+            >>> ms.set_device("Ascend", 0)
             >>> s1 = ms.runtime.Stream()
             >>> s2 = ms.runtime.Stream()
             >>> a = Tensor(np.ones([1, 2]), ms.float32)
@@ -187,6 +190,7 @@ class Stream(Stream_):
             >>> import mindspore as ms
             >>> import numpy as np
             >>> from mindspore import Tensor, ops
+            >>> ms.set_device("Ascend", 0)
             >>> a = Tensor(np.ones([1024, 2048]), ms.float32)
             >>> b = Tensor(np.ones([2048, 4096]), ms.float32)
             >>> s1 = ms.runtime.Stream()
@@ -213,6 +217,7 @@ class Stream(Stream_):
             >>> import mindspore as ms
             >>> import numpy as np
             >>> from mindspore import Tensor, ops
+            >>> ms.set_device("Ascend", 0)
             >>> a = Tensor(np.ones([1024, 2048]), ms.float32)
             >>> b = Tensor(np.ones([2048, 4096]), ms.float32)
             >>> s1 = ms.runtime.Stream()
@@ -253,6 +258,7 @@ def synchronize():
         >>> import mindspore as ms
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
+        >>> ms.set_device("Ascend", 0)
         >>> a = Tensor(np.ones([1024, 2048]), ms.float32)
         >>> b = Tensor(np.ones([2048, 4096]), ms.float32)
         >>> s1 = ms.runtime.Stream()
@@ -282,6 +288,7 @@ def set_cur_stream(stream):
 
     Examples:
         >>> import mindspore as ms
+        >>> ms.set_device("Ascend", 0)
         >>> cur_stream = ms.runtime.current_stream()
         >>> assert cur_stream == ms.runtime.default_stream()
         >>> s1 = ms.runtime.Stream()
@@ -312,6 +319,7 @@ def current_stream():
 
     Examples:
         >>> import mindspore as ms
+        >>> ms.set_device("Ascend", 0)
         >>> cur_stream = ms.runtime.current_stream()
         >>> assert cur_stream == ms.runtime.default_stream()
     """
@@ -331,6 +339,7 @@ def default_stream():
 
     Examples:
         >>> import mindspore as ms
+        >>> ms.set_device("Ascend", 0)
         >>> cur_stream = ms.runtime.current_stream()
         >>> assert cur_stream == ms.runtime.default_stream()
     """
@@ -350,6 +359,7 @@ def communication_stream():
 
     Examples:
         >>> import mindspore as ms
+        >>> ms.set_device("Ascend", 0)
         >>> ms.runtime.communication_stream()
         Stream(device_name=Ascend, device_id:0, stream id:1)
     """
@@ -377,6 +387,7 @@ class StreamCtx:
         >>> import mindspore as ms
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
+        >>> ms.set_device("Ascend", 0)
         >>> a = Tensor(np.ones([1024, 2048]), ms.float32)
         >>> b = Tensor(np.ones([2048, 4096]), ms.float32)
         >>> s1 = ms.runtime.Stream()
