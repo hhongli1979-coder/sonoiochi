@@ -70,7 +70,7 @@ def print_(*input_x):
 
 
 def tensordump(file_name, tensor, mode='out'):
-    """
+    r"""
     Save Tensor in numpy's npy format.
 
     .. warning::
@@ -78,12 +78,7 @@ def tensordump(file_name, tensor, mode='out'):
 
     In Parallel situation, tensordump will dump slice of data at each rank.
     In Ascend platform with graph mode, Your code OpA --> OpB may compiled as OpA --> RedistributionOps --> OpB.
-
-    Note: The redistribution operator is introduced,
-    Due to inter-device communication and shard strategies in the static graph parallel scenario.
-
     In case of OpA --> OpB, the dump data of OpA's output is equal to OpB's input.
-
     But in case of OpA --> RedistributionOps --> OpB,
     The dump data of OpA's output is not equal to OpB's input (Due to the redistribution operators).
     So the parameter mode is to handle this situation.
@@ -129,9 +124,8 @@ def tensordump(file_name, tensor, mode='out'):
 
     Examples:
         .. note::
-            Using msrun command to run below example: msrun --worker_num=2 --local_worker_num=2
-            --master_port=11450 --log_dir=msrun_log --join=True --cluster_time_out=300 tensordump_example.py
-
+            Using msrun command to run below example: msrun \-\-worker_num=2 \-\-local_worker_num=2
+            \-\-master_port=11450 \-\-log_dir=msrun_log \-\-join=True \-\-cluster_time_out=300 tensordump_example.py
         >>> import numpy as np
         >>> import mindspore as ms
         >>> from mindspore import nn, Tensor, ops, context
@@ -139,24 +133,20 @@ def tensordump(file_name, tensor, mode='out'):
         >>> from mindspore.communication import init, get_rank
         >>> init()
         >>> rank_id = get_rank()
-        >>> dump_path = f'dumps/rank_{rank_id}/mul1_mul2.npy'
         >>> class Net(nn.Cell):
         ...     def __init__(self, strategy1, strategy2):
         ...         super(Net, self).__init__()
         ...         self.matmul1 = P.MatMul().shard(strategy1)
         ...         self.matmul2 = P.MatMul().shard(strategy2)
-        ...
         ...     def construct(self, x, y, b):
         ...         out1 = self.matmul1(x, y)
-        ...         ops.tensordump(dump_path, out1, 'out')
+        ...         ops.tensordump(f'dumps/rank_{rank_id}/mul1_mul2.npy', out1, 'out')
         ...         out2 = self.matmul2(out1, b)
         ...         return out2
-        ...
         >>> ms.set_context(mode=ms.GRAPH_MODE)
         >>> os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
         >>> context.set_auto_parallel_context(parallel_mode='semi_auto_parallel', full_batch=True)
-        >>> strategy1 = ((1, 2), (2, 1))
-        >>> strategy2 = ((1, 2), (2, 1))
+        >>> strategy1, strategy2 = ((1, 2), (2, 1)), ((1, 2), (2, 1))
         >>> net = Net(strategy1, strategy2)
         >>> x = Tensor(0.1 * np.random.randn(64, 64).astype(np.float32))
         >>> y = Tensor(0.1 * np.random.randn(64, 64).astype(np.float32))
@@ -165,7 +155,6 @@ def tensordump(file_name, tensor, mode='out'):
         >>> print(f"out shape is: {out.shape}")
         >>> matmul1_output_slice = np.load('mul1_mul2_float32_0.npy')                       # load matmul1's output slice
     """
-
     if not isinstance(file_name, str):
         raise TypeError(f"Parameter file_name should only be build_in str type but got: {type(file_name)}")
     if not isinstance(tensor, Tensor):
