@@ -75,3 +75,5 @@ def test_scatter_3d():
     phase = compile_net(net, var, indices, updates)
     validator = ParallelValidator(net, phase)
     assert validator.check_parameter_shape('var', [1, 128, 16])
+
+
