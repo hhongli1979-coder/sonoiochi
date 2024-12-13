@@ -470,7 +470,8 @@ def _write_parameter_data(name, value, f, enc_key, plain_data, crc_num=0, crc_ch
 
 def _write_parameter_bytes_data(name, value, f, enc_key, plain_data, crc_num=0, crc_check=False):
     """Write parameter bytes data into protobuf file."""
-    bytes_value = value[2].get_bytes()
+    # bytes_value = value[2].get_bytes()
+    bytes_value = value[2]
     chunk_size = 1024 * SLICE_SIZE
 
     for i in range(0, len(bytes_value), chunk_size):
@@ -623,7 +624,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         TypeError: If the parameter `integrated_save` is not bool type.
         TypeError: If the parameter `ckpt_file_name` is not string type.
         TypeError: If the parameter `async_save` is not bool or string type.
-        ValueError: If the parameter `async_save` is string type but not in ["process", "thread"].
+        ValueError: If the parameter `async_save` is a string but not in ["process", "thread"].
 
     Examples:
         >>> import mindspore as ms
@@ -737,7 +738,13 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     data_list[key].append(dims)
                     tensor_type = str(param["data"].dtype)
                     data_list[key].append(tensor_type)
-                    data = param["data"] if async_save != "process" else param["data"].asnumpy()
+                    # data = param["data"] if async_save != "process" else param["data"].asnumpy()
+                    if async_save == "process":
+                        data = param["data"].asnumpy()
+                    elif async_save:
+                        data = param["data"].get_bytes()
+                    else:
+                        data = param["data"]
                     data_list[key].append(data)
 
     if os.getenv("AITURBO") == "1":
