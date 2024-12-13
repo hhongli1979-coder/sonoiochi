@@ -59,7 +59,6 @@
 #include "include/common/utils/compile_cache_context.h"
 #include "include/common/debug/common.h"
 #include "include/common/utils/stub_tensor.h"
-#include "runtime/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace compile {
@@ -2051,7 +2050,7 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo
   auto strategy = runtime::GraphExecutionStrategy::kPipeline;
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (runtime::RuntimeConf::GetInstance()->mem_optimize_level() != kOptimizeO0 ||
+  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0 ||
       context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     strategy = runtime::GraphExecutionStrategy::kPipelineWithExecutionOrder;
   }
