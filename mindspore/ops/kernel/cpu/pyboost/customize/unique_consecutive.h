@@ -45,4 +45,5 @@ class UniqueConsecutiveCPU : public pyboost::UniqueConsecutive {
 };
 }  // namespace pyboost
 }  // namespace kernel
+}  // mindspore
 #endif  // MINDSPORE_MINDSPORE_OPS_KERNEL_CPU_PYBOOST_CUSTOMIZE_UNIQUE_CONSECUTIVE_H_
