@@ -33,12 +33,28 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+namespace {
+uint64_t GetTime() {
+  auto &&ts = std::chrono::system_clock::now();
+  int64_t system_t = std::chrono::duration_cast<std::chrono::nanoseconds>(ts.time_since_epoch()).count();
+  return static_cast<uint64_t>(system_t);
+}
+}  // namespace
 class BACKEND_EXPORT DefaultAscendMemoryPool : public AbstractAscendMemoryPoolSupport, public AbstractDynamicMemPool {
  public:
   DefaultAscendMemoryPool();
   DefaultAscendMemoryPool(const DefaultAscendMemoryPool &) = delete;
   DefaultAscendMemoryPool &operator=(const DefaultAscendMemoryPool &) = delete;
   ~DefaultAscendMemoryPool() override = default;
+
+  DeviceMemPtr AllocTensorMem(size_t size, bool from_persistent_mem = false, bool need_recycle = false,
+                              uint32_t stream_id = kDefaultStreamIndex) override {
+    auto start = GetTime();
+    auto ret = AbstractDynamicMemPool::AllocTensorMem(size, from_persistent_mem, need_recycle, stream_id);
+    auto cost = GetTime() - start();
+    MS_LOG(ERROR) << "alloc memory cost : " << cost;
+    return ret;
+  }
 
   std::string GetMemoryPoolType() const override { return "DefaultAscendMemoryPool"; }
 
