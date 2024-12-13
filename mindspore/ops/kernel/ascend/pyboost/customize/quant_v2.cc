@@ -27,6 +27,17 @@ namespace mindspore {
 using mindspore::transform::AscendQuantRoundMode;
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr QuantV2Ascend::Call(const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::tensor::BaseTensorPtr &scale_tensor, const mindspore::tensor::BaseTensorPtr &offset_tensor, const mindspore::BoolImmPtr &sqrt_mode, const mindspore::Int64ImmPtr &rounding_mode, const mindspore::Int64ImmPtr &dst_type) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), x_tensor, scale_tensor, offset_tensor, sqrt_mode, rounding_mode, dst_type);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x_tensor, scale_tensor, offset_tensor, sqrt_mode, rounding_mode, dst_type);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, QuantV2);
+
 void QuantV2Ascend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                             const BaseTensorPtr &scale_tensor, const BaseTensorPtr &offset_tensor,
                             const BoolImmPtr &sqrt_mode, const Int64ImmPtr &rounding_mode,

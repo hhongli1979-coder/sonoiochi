@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr UpsampleTrilinear3DGradAscend::Call(const mindspore::tensor::BaseTensorPtr &dy_tensor, const mindspore::ValueTuplePtr &input_size, const std::optional<mindspore::ValueTuplePtr> &output_size, const std::optional<mindspore::ValueTuplePtr> &scales, const mindspore::BoolImmPtr &align_corners) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), dy_tensor, input_size, output_size, scales, align_corners);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(dy_tensor, input_size, output_size, scales, align_corners);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, UpsampleTrilinear3DGrad);
+
 namespace {
 constexpr pyfloat DEFAULT_SCALE_VALUE = 0.;
 tensor::BaseTensorPtr UpsampleTrilinear3DGradAscendCall(

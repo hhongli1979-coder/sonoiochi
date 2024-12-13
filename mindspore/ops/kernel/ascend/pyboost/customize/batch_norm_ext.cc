@@ -24,6 +24,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> BatchNormExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &weight_tensor, const mindspore::tensor::BaseTensorPtr &bias_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &running_mean_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &runnning_var_tensor, const mindspore::BoolImmPtr &training, const mindspore::FP32ImmPtr &momentum, const mindspore::FP32ImmPtr &epsilon) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, weight_tensor, bias_tensor, running_mean_tensor, runnning_var_tensor, training, momentum, epsilon);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, weight_tensor, bias_tensor, running_mean_tensor, runnning_var_tensor, training, momentum, epsilon);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2]);
+}
+MS_REG_PYBOOST_OP(Ascend, BatchNormExt);
+
 void BatchNormExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                  const BaseTensorPtr &weight_tensor, const BaseTensorPtr &bias_tensor,
                                  const std::optional<BaseTensorPtr> &mean_tensor,

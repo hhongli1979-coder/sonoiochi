@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr AvgPool2DAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &kernel_size, const mindspore::ValueTuplePtr &stride, const mindspore::ValueTuplePtr &padding, const mindspore::BoolImmPtr &ceil_mode, const mindspore::BoolImmPtr &count_include_pad, const std::optional<mindspore::Int64ImmPtr> &divisor_override) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, AvgPool2D);
+
 namespace {
 tensor::BaseTensorPtr AvgPool2DAscendCall(const std::shared_ptr<OpRunner> &op,
                                           const device::DeviceContext *device_context, const BaseTensorPtr &input,

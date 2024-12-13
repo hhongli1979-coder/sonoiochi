@@ -26,6 +26,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr IncreFlashAttentionAscend::Call(const mindspore::tensor::BaseTensorPtr &query_tensor, const mindspore::ValueTuplePtr &key_tensor_list, const mindspore::ValueTuplePtr &value_tensor_list, const std::optional<mindspore::tensor::BaseTensorPtr> &attn_mask_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &actual_seq_lengths_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &pse_shift_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &dequant_scale1_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &quant_scale1_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &dequant_scale2_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &quant_scale2_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &quant_offset2_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &antiquant_scale_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &antiquant_offset_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &block_table_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &kv_padding_size_tensor, const mindspore::Int64ImmPtr &num_heads, const mindspore::Int64ImmPtr &input_layout, const mindspore::FP32ImmPtr &scale_value, const mindspore::Int64ImmPtr &num_key_value_heads, const mindspore::Int64ImmPtr &block_size, const mindspore::Int64ImmPtr &inner_precise) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), query_tensor, key_tensor_list, value_tensor_list, attn_mask_tensor, actual_seq_lengths_tensor, pse_shift_tensor, dequant_scale1_tensor, quant_scale1_tensor, dequant_scale2_tensor, quant_scale2_tensor, quant_offset2_tensor, antiquant_scale_tensor, antiquant_offset_tensor, block_table_tensor, kv_padding_size_tensor, num_heads, input_layout, scale_value, num_key_value_heads, block_size, inner_precise);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(query_tensor, key_tensor_list, value_tensor_list, attn_mask_tensor, actual_seq_lengths_tensor, pse_shift_tensor, dequant_scale1_tensor, quant_scale1_tensor, dequant_scale2_tensor, quant_scale2_tensor, quant_offset2_tensor, antiquant_scale_tensor, antiquant_offset_tensor, block_table_tensor, kv_padding_size_tensor, num_heads, input_layout, scale_value, num_key_value_heads, block_size, inner_precise);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, IncreFlashAttention);
+
 
 std::vector<int64_t> ConvertActualSeqLengthsToVector(const std::optional<tensor::BaseTensorPtr> &tensor_opt) {
   if (!tensor_opt.has_value()) {

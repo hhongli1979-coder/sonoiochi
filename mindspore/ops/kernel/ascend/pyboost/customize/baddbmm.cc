@@ -25,6 +25,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr BaddbmmAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &batch1_tensor, const mindspore::tensor::BaseTensorPtr &batch2_tensor, const mindspore::ScalarPtr &beta, const mindspore::ScalarPtr &alpha) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, batch1_tensor, batch2_tensor, beta, alpha);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, batch1_tensor, batch2_tensor, beta, alpha);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Baddbmm);
+
 tensor::BaseTensorPtr BaddbmmAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                              const BaseTensorPtr &batch1_tensor, const BaseTensorPtr &batch2_tensor,
                                              const ScalarPtr &beta, const ScalarPtr &alpha) {

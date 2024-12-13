@@ -26,6 +26,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr HShrinkAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::FP32ImmPtr &lambd) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, lambd);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, lambd);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, HShrink);
+
 tensor::BaseTensorPtr HShrinkAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                              const ScalarPtr &lambd) {
   MS_LOG(DEBUG) << "Hshrink Ascend start";

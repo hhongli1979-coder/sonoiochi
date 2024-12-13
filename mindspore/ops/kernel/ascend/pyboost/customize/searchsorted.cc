@@ -27,6 +27,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr SearchSortedAscend::Call(const mindspore::tensor::BaseTensorPtr &sorted_sequence_tensor, const mindspore::tensor::BaseTensorPtr &values_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &sorter_tensor, const mindspore::Int64ImmPtr &dtype, const mindspore::BoolImmPtr &right) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), sorted_sequence_tensor, values_tensor, sorter_tensor, dtype, right);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(sorted_sequence_tensor, values_tensor, sorter_tensor, dtype, right);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, SearchSorted);
+
 tensor::BaseTensorPtr SearchSortedAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                   const BaseTensorPtr &sorted_sequence, const BaseTensorPtr &values,
                                                   const std::optional<BaseTensorPtr> &sorter, const Int64ImmPtr &dtype,

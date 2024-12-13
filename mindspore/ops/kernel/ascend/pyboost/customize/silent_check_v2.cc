@@ -26,6 +26,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> SilentCheckV2Ascend::Call(const mindspore::tensor::BaseTensorPtr &val_tensor, const mindspore::tensor::BaseTensorPtr &input_grad_tensor, const mindspore::tensor::BaseTensorPtr &sfda_tensor, const mindspore::tensor::BaseTensorPtr &step_tensor, const mindspore::Int64ImmPtr &c_min_steps, const mindspore::FP32ImmPtr &c_thresh_l1, const mindspore::FP32ImmPtr &c_coeff_l1, const mindspore::FP32ImmPtr &c_thresh_l2, const mindspore::FP32ImmPtr &c_coeff_l2, const mindspore::Int64ImmPtr &npu_asd_detect) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), val_tensor, input_grad_tensor, sfda_tensor, step_tensor, c_min_steps, c_thresh_l1, c_coeff_l1, c_thresh_l2, c_coeff_l2, npu_asd_detect);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(val_tensor, input_grad_tensor, sfda_tensor, step_tensor, c_min_steps, c_thresh_l1, c_coeff_l1, c_thresh_l2, c_coeff_l2, npu_asd_detect);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2],outputs_[3]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2],outputs_[3]);
+}
+MS_REG_PYBOOST_OP(Ascend, SilentCheckV2);
+
 std::vector<tensor::BaseTensorPtr> SilentCheckV2Ascend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &val, const BaseTensorPtr &input_grad,
   const BaseTensorPtr &sfda, const BaseTensorPtr &step, const Int64ImmPtr &c_min_steps_ptr,

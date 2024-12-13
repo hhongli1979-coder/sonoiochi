@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr SigmoidGradAscend::Call(const mindspore::tensor::BaseTensorPtr &y_tensor, const mindspore::tensor::BaseTensorPtr &dy_tensor) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), y_tensor, dy_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(y_tensor, dy_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, SigmoidGrad);
+
 namespace {
 void SigmoidGradAscendCall(const std::shared_ptr<OpRunner> &op, const device::DeviceContext *device_context,
                            const BaseTensorPtr &dy_tensor, const BaseTensorPtr &y_tensor,

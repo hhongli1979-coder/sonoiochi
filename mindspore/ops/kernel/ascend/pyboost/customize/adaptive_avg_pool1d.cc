@@ -26,6 +26,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr AdaptiveAvgPool1DAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &output_size) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, output_size);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, output_size);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, AdaptiveAvgPool1D);
+
 namespace {
 constexpr int kShape2dDims = 2;
 }

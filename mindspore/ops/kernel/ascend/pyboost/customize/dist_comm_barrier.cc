@@ -26,6 +26,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr DistCommBarrierAscend::Call(const mindspore::StringImmPtr &group) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), group);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(group);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, DistCommBarrier);
+
 void DistCommBarrierAscend::Customize(const std::shared_ptr<OpRunner> &op, const StringImmPtr &group) {
   auto op_type_enum = HCCL_REDUCE_SUM;
   BaseTensorPtr input_tensor = std::make_shared<tensor::Tensor>(0.0);

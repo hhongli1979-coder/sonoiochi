@@ -26,6 +26,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr BinaryCrossEntropyGradAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &target_tensor, const mindspore::tensor::BaseTensorPtr &grad_output_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &weight_tensor, const mindspore::Int64ImmPtr &reduction) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, target_tensor, grad_output_tensor, weight_tensor, reduction);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, target_tensor, grad_output_tensor, weight_tensor, reduction);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, BinaryCrossEntropyGrad);
+
 tensor::BaseTensorPtr BinaryCrossEntropyGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                             const BaseTensorPtr &input_tensor,
                                                             const BaseTensorPtr &target_tensor,

@@ -29,6 +29,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr L1LossExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &target_tensor, const mindspore::Int64ImmPtr &reduction) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, target_tensor, reduction);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, target_tensor, reduction);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, L1LossExt);
+
 tensor::BaseTensorPtr L1LossExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                                const BaseTensorPtr &target_tensor, const Int64ImmPtr &reduction) {
   MS_LOG(DEBUG) << "L1LossExt call start";

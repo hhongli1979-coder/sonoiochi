@@ -28,6 +28,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr MatmulReduceScatterAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &x2_tensor, const mindspore::StringImmPtr &group, const mindspore::Int64ImmPtr &world_size, const mindspore::Int64ImmPtr &reduce_op, const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::Int64ImmPtr &comm_turn, const mindspore::BoolImmPtr &trans_input, const mindspore::BoolImmPtr &trans_x2) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, x2_tensor, group, world_size, reduce_op, bias_tensor, comm_turn, trans_input, trans_x2);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, x2_tensor, group, world_size, reduce_op, bias_tensor, comm_turn, trans_input, trans_x2);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, MatmulReduceScatter);
+
 namespace {
 ValueTuplePtr GetTransposePerm(const BaseTensorPtr &tensor) {
   std::vector<ValuePtr> perm(tensor->shape().size());

@@ -24,6 +24,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr QuantBatchMatmulAscend::Call(const mindspore::tensor::BaseTensorPtr &x1_tensor, const mindspore::tensor::BaseTensorPtr &x2_tensor, const mindspore::tensor::BaseTensorPtr &scale_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &offset_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &pertokenScaleOptional_tensor, const mindspore::BoolImmPtr &transpose_x1, const mindspore::BoolImmPtr &transpose_x2, const mindspore::Int64ImmPtr &dtype) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor, pertokenScaleOptional_tensor, transpose_x1, transpose_x2, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor, pertokenScaleOptional_tensor, transpose_x1, transpose_x2, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, QuantBatchMatmul);
+
 namespace {
 void QuantMatmulV4AscendCall(const std::shared_ptr<OpRunner> &op, const device::DeviceContext *device_context,
                              const BaseTensorPtr &x1_tensor, const BaseTensorPtr &x2_tensor,

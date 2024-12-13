@@ -27,6 +27,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr BincountExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &weights_tensor, const mindspore::Int64ImmPtr &minlength) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, weights_tensor, minlength);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, weights_tensor, minlength);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, BincountExt);
+
 namespace {
 int64_t ConvertTensorToInt64(const BaseTensorPtr &tensor) {
   if (tensor == nullptr) {

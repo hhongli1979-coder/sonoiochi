@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr RandnLikeAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &seed_tensor, const mindspore::tensor::BaseTensorPtr &offset_tensor, const std::optional<mindspore::Int64ImmPtr> &dtype) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, seed_tensor, offset_tensor, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, seed_tensor, offset_tensor, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, RandnLike);
+
 tensor::BaseTensorPtr RandnLikeAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor_tensor,
                                                const BaseTensorPtr &seed, const BaseTensorPtr &offset,
                                                const std::optional<Int64ImmPtr> &dtype) {

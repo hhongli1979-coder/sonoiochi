@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> AddRmsNormAscend::Call(const mindspore::tensor::BaseTensorPtr &x1_tensor, const mindspore::tensor::BaseTensorPtr &x2_tensor, const mindspore::tensor::BaseTensorPtr &gamma_tensor, const mindspore::FP32ImmPtr &epsilon) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), x1_tensor, x2_tensor, gamma_tensor, epsilon);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x1_tensor, x2_tensor, gamma_tensor, epsilon);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2]);
+}
+MS_REG_PYBOOST_OP(Ascend, AddRmsNorm);
+
 std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> AddRmsNormAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor, const BaseTensorPtr &x2_tensor,
   const BaseTensorPtr &gamma_tensor, const FP32ImmPtr &epsilon) {

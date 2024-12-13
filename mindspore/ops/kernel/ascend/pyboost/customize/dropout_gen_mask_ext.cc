@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr DropoutGenMaskExtAscend::Call(const mindspore::ValueTuplePtr &shape, const mindspore::FP32ImmPtr &p, const mindspore::Int64ImmPtr &seed, const mindspore::Int64ImmPtr &offset, const mindspore::Int64ImmPtr &dtype) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), shape, p, seed, offset, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(shape, p, seed, offset, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, DropoutGenMaskExt);
+
 tensor::BaseTensorPtr DropoutGenMaskExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &shape,
                                                        const FP32ImmPtr &p, const Int64ImmPtr &seed,
                                                        const Int64ImmPtr &offset, const Int64ImmPtr &dtype) {

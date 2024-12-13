@@ -26,6 +26,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr DistCommReduceScatterTensorAscend::Call(const mindspore::tensor::BaseTensorPtr &other_tensor, const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &rank_size, const mindspore::StringImmPtr &op_type, const mindspore::StringImmPtr &group) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), other_tensor, input_tensor, rank_size, op_type, group);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(other_tensor, input_tensor, rank_size, op_type, group);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, DistCommReduceScatterTensor);
+
 void DistCommReduceScatterTensorAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
                                                 const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size,
                                                 const StringImmPtr &op_type, const StringImmPtr &group) {

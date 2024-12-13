@@ -25,6 +25,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> GroupNormGradAscend::Call(const mindspore::tensor::BaseTensorPtr &dy_tensor, const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::tensor::BaseTensorPtr &mean_tensor, const mindspore::tensor::BaseTensorPtr &rstd_tensor, const mindspore::tensor::BaseTensorPtr &gamma_opt_tensor, const mindspore::Int64ImmPtr &num_groups, const mindspore::BoolImmPtr &dx_is_require, const mindspore::BoolImmPtr &dgamma_is_require, const mindspore::BoolImmPtr &dbeta_is_require) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), dy_tensor, x_tensor, mean_tensor, rstd_tensor, gamma_opt_tensor, num_groups, dx_is_require, dgamma_is_require, dbeta_is_require);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(dy_tensor, x_tensor, mean_tensor, rstd_tensor, gamma_opt_tensor, num_groups, dx_is_require, dgamma_is_require, dbeta_is_require);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2]);
+}
+MS_REG_PYBOOST_OP(Ascend, GroupNormGrad);
+
 namespace {
 constexpr size_t kNumberTwo = 2;
 }  // namespace

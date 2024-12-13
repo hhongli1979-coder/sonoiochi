@@ -22,6 +22,17 @@
 #include "acl/acl_rt.h"
 
 namespace mindspore::kernel::pyboost {
+mindspore::tensor::BaseTensorPtr AllFiniteAscend::Call(const mindspore::ValueTuplePtr &tensors_tensor_list) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), tensors_tensor_list);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(tensors_tensor_list);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, AllFinite);
+
 namespace {
 constexpr size_t kAlignSize = 512;
 }

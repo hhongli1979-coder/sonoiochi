@@ -26,6 +26,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr InplaceMaskedFillScalarAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &mask_tensor, const mindspore::ScalarPtr &value) {
+    ProfileTrackerTask();
+    ThrowExpectionWhenInternalOverlap(input_tensor);
+    Customize(get_op(), input_tensor, mask_tensor, value);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, mask_tensor, value);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InplaceMaskedFillScalar);
+
 tensor::BaseTensorPtr InplaceMaskedFillScalarAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                              const BaseTensorPtr &input, const BaseTensorPtr &mask,
                                                              const ScalarPtr &value) {

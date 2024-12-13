@@ -20,6 +20,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr ReshapeAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &shape) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, shape);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, shape);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Reshape);
+
 tensor::BaseTensorPtr ReshapeAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                              const ValueTuplePtr &shape) {
   auto old_storage_info = input_tensor->storage_info();

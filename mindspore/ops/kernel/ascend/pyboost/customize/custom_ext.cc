@@ -24,6 +24,17 @@
 #include "mindspore/ops/kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
 
 namespace mindspore::kernel::pyboost {
+mindspore::tensor::BaseTensorPtr CustomExtAscend::Call(const mindspore::ValueTuplePtr &tensors_tensor_list) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), tensors_tensor_list);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(tensors_tensor_list);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, CustomExt);
+
 namespace {
 
 void LaunchCustomAclnn(const std::string &aclnn_name, const std::shared_ptr<OpRunner> &op,

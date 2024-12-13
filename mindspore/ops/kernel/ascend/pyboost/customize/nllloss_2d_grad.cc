@@ -27,6 +27,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr NLLLoss2dGradAscend::Call(const mindspore::tensor::BaseTensorPtr &loss_grad_tensor, const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &target_tensor, const mindspore::tensor::BaseTensorPtr &weight_tensor, const mindspore::Int64ImmPtr &reduction, const mindspore::Int64ImmPtr &ignore_index, const mindspore::tensor::BaseTensorPtr &total_weight_tensor) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), loss_grad_tensor, input_tensor, target_tensor, weight_tensor, reduction, ignore_index, total_weight_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(loss_grad_tensor, input_tensor, target_tensor, weight_tensor, reduction, ignore_index, total_weight_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, NLLLoss2dGrad);
+
 tensor::BaseTensorPtr NLLLoss2dGradAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &loss_grad_tensor, const BaseTensorPtr &logits_tensor,
   const BaseTensorPtr &labels_tensor, const BaseTensorPtr &weight_tensor, const Int64ImmPtr &reduction,

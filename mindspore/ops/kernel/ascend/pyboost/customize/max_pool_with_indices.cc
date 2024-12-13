@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> MaxPoolWithIndicesAscend::Call(const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::ValueTuplePtr &kernel_size, const std::optional<mindspore::ValueTuplePtr> &strides, const mindspore::ValueTuplePtr &pads, const mindspore::ValueTuplePtr &dilation, const mindspore::BoolImmPtr &ceil_mode, const mindspore::Int64ImmPtr &argmax_type) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), x_tensor, kernel_size, strides, pads, dilation, ceil_mode, argmax_type);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x_tensor, kernel_size, strides, pads, dilation, ceil_mode, argmax_type);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1]));
+    return std::make_tuple(outputs_[0],outputs_[1]);
+}
+MS_REG_PYBOOST_OP(Ascend, MaxPoolWithIndices);
+
 namespace {
 void MaxPoolWithIndicesAscendCall(const std::shared_ptr<OpRunner> &op, const device::DeviceContext *device_context,
                                   const BaseTensorPtr &x_tensor, const ValueTuplePtr &kernel_size,

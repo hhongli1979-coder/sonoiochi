@@ -24,6 +24,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr RoundAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &decimals) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, decimals);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, decimals);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Round);
+
 tensor::BaseTensorPtr RoundAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                            const BaseTensorPtr &input_tensor,
                                            const std::optional<Int64ImmPtr> &decimals) {

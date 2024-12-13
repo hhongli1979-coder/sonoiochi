@@ -24,6 +24,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr NormalFloatFloatAscend::Call(const mindspore::FP32ImmPtr &mean, const mindspore::FP32ImmPtr &std, const mindspore::ValueTuplePtr &size, const mindspore::tensor::BaseTensorPtr &seed_tensor, const mindspore::tensor::BaseTensorPtr &offset_tensor) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), mean, std, size, seed_tensor, offset_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(mean, std, size, seed_tensor, offset_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, NormalFloatFloat);
+
 tensor::BaseTensorPtr NormalFloatFloatAscend::Customize(const std::shared_ptr<OpRunner> &op, const FP32ImmPtr &mean_float,
                                                       const FP32ImmPtr &std_float, const ValueTuplePtr &size,
                                                       const BaseTensorPtr &seed, const BaseTensorPtr &offset) {

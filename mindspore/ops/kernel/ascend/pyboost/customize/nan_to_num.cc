@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr NanToNumAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::FP32ImmPtr> &nan, const std::optional<mindspore::FP32ImmPtr> &posinf, const std::optional<mindspore::FP32ImmPtr> &neginf) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, nan, posinf, neginf);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, nan, posinf, neginf);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, NanToNum);
+
 std::tuple<float, float> GetInfValues(TypeId input_type, const std::optional<FP32ImmPtr> &posinf,
                                       const std::optional<FP32ImmPtr> &neginf, bool posinf_has_value,
                                       bool neginf_has_value) {

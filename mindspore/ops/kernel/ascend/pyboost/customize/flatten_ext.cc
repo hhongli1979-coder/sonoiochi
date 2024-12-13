@@ -27,6 +27,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr FlattenExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &start_dim, const mindspore::Int64ImmPtr &end_dim) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, start_dim, end_dim);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, start_dim, end_dim);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, FlattenExt);
+
 void FlattenExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor,
                                const Int64ImmPtr &start_dim, const Int64ImmPtr &end_dim) {
   MS_LOG(DEBUG) << op->primitive()->name() << " Call start";

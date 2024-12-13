@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr LogSoftmaxGradAscend::Call(const mindspore::tensor::BaseTensorPtr &logits_tensor, const mindspore::tensor::BaseTensorPtr &grad_tensor, const mindspore::Int64ImmPtr &axis) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), logits_tensor, grad_tensor, axis);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(logits_tensor, grad_tensor, axis);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, LogSoftmaxGrad);
+
 
 tensor::BaseTensorPtr LogSoftmaxGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                     const BaseTensorPtr &logits_tensor,

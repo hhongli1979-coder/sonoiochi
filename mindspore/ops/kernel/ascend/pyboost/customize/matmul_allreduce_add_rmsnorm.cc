@@ -24,6 +24,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> MatmulAllReduceAddRmsNormAscend::Call(const mindspore::tensor::BaseTensorPtr &x1_tensor, const mindspore::tensor::BaseTensorPtr &x2_tensor, const mindspore::tensor::BaseTensorPtr &bias_tensor, const mindspore::tensor::BaseTensorPtr &residual_tensor, const mindspore::tensor::BaseTensorPtr &gamma_tensor, const mindspore::FP32ImmPtr &epsilon, const mindspore::StringImmPtr &group, const mindspore::Int64ImmPtr &reduce_op, const mindspore::Int64ImmPtr &comm_turn, const mindspore::Int64ImmPtr &stream_mode) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, epsilon, group, reduce_op, comm_turn, stream_mode);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, epsilon, group, reduce_op, comm_turn, stream_mode);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1]));
+    return std::make_tuple(outputs_[0],outputs_[1]);
+}
+MS_REG_PYBOOST_OP(Ascend, MatmulAllReduceAddRmsNorm);
+
 void MatmulAllReduceAddRmsNormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
                                               const BaseTensorPtr &x2_tensor, const BaseTensorPtr &bias_tensor,
                                               const BaseTensorPtr &residual_tensor, const BaseTensorPtr &gamma_tensor,

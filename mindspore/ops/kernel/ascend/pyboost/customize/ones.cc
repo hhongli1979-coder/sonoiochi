@@ -24,6 +24,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr OnesAscend::Call(const mindspore::ValueTuplePtr &shape, const std::optional<mindspore::Int64ImmPtr> &dtype) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), shape, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(shape, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Ones);
+
 tensor::BaseTensorPtr OnesAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &size,
                                           const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, size, dtype);

@@ -24,6 +24,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr LerpAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &end_tensor, const mindspore::tensor::BaseTensorPtr &weight_tensor) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, end_tensor, weight_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, end_tensor, weight_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Lerp);
+
 tensor::BaseTensorPtr LerpAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                           const BaseTensorPtr &end_tensor, const BaseTensorPtr &weight_tensor) {
   OpRunner::InferOpOutput(op, input_tensor, end_tensor, weight_tensor);

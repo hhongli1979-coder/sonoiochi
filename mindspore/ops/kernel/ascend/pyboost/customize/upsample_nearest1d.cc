@@ -22,6 +22,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr UpsampleNearest1DAscend::Call(const mindspore::tensor::BaseTensorPtr &x_tensor, const std::optional<mindspore::ValueTuplePtr> &output_size, const std::optional<mindspore::ValueTuplePtr> &scales) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), x_tensor, output_size, scales);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x_tensor, output_size, scales);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, UpsampleNearest1D);
+
 namespace {
 tensor::BaseTensorPtr UpsampleNearest1dAscendCall(const std::shared_ptr<OpRunner> &op,
                                                   const device::DeviceContext *device_context,

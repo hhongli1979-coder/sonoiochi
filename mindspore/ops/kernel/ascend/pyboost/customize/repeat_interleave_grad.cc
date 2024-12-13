@@ -25,6 +25,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr RepeatInterleaveGradAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &repeats_tensor, const mindspore::Int64ImmPtr &dim) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, repeats_tensor, dim);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, repeats_tensor, dim);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, RepeatInterleaveGrad);
+
 tensor::BaseTensorPtr RepeatInterleaveGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                           const BaseTensorPtr &input_tensor,
                                                           const BaseTensorPtr &repeats, const Int64ImmPtr &dim) {
