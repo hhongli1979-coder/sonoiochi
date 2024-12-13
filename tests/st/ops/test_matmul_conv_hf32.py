@@ -14,13 +14,16 @@
 # ============================================================================
 import pytest
 import numpy as np
-from tests.st.utils import test_utils
 from mindspore import Tensor, context
 from mindspore import ops, mint
+from tests.device_utils import set_device
+from tests.st.utils import test_utils
+from tests.mark_utils import arg_mark
 
 
-context.set_context(ascend_config={"matmul_allow_hf32": True, "conv_allow_hf32": True})
-
+set_device()
+ms.device_context.ascend.op_precision.matmul_allow_hf32(True)
+ms.device_context.ascend.op_precision.conv_allow_hf32(True)
 
 @test_utils.run_with_cell
 def matmul_forward_func(x, y):
