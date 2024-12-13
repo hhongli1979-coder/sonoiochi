@@ -225,7 +225,9 @@ class GPUEnvChecker(EnvChecker):
             ldd_result = subprocess.Popen(['/bin/grep', lib_name], stdin=ldd_r.stdout, stdout=subprocess.PIPE)
             result = ldd_result.communicate(timeout=5)[0].decode()
             for i in result.split('\n'):
-                path = i.partition("=>")[2]
+                req, sep, path = i.partition("=>")
+                if not sep:
+                    path = req
                 if path.lower().find("not found") > 0:
                     logger.error(f"Cuda {self.version} version({lib_name}*.so need by mindspore-gpu) is not found. "
                                  "Please confirm that the path of cuda is set to the env LD_LIBRARY_PATH, or check "
