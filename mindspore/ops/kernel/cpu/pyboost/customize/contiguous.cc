@@ -16,10 +16,22 @@
 
 #include "kernel/cpu/pyboost/customize/contiguous.h"
 #include "kernel/common/pyboost/customize/op_common.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/cpu/pyboost/pyboost_cpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr ContiguousCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor) {
+    ProfileTrackerTask();
+    ContiguousCPU::Customize(get_op(), input_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, Contiguous);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(Contiguous);
 
 tensor::BaseTensorPtr ContiguousCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "Call start";

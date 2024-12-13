@@ -24,10 +24,21 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "kernel/cpu/pyboost/pyboost_cpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr ConcatCPU::Call(const mindspore::ValueTuplePtr &tensors_tensor_list, const mindspore::Int64ImmPtr &axis) {
+    ProfileTrackerTask();
+    ConcatCPU::Customize(get_op(), tensors_tensor_list, axis);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(tensors_tensor_list, axis);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, Concat);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(Concat);
 void ConcatCPU::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &tensors, const Int64ImmPtr &axis) {
   OpRunner::InferOpOutput(op, tensors, axis);
   std::vector<tensor::BaseTensorPtr> tensors_vector = ConvertValueTupleToVector<tensor::BaseTensorPtr>(tensors);

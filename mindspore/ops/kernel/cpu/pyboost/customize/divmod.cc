@@ -17,10 +17,22 @@
 #include <memory>
 #include <utility>
 #include "mindspore/ops/kernel/common/pyboost/customize/divmod.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/cpu/pyboost/pyboost_cpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr DivModCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &other_tensor, const std::optional<mindspore::Int64ImmPtr> &rounding_mode) {
+    ProfileTrackerTask();
+    DivModCPU::Customize(get_op(), input_tensor, other_tensor, rounding_mode);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, other_tensor, rounding_mode);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, DivMod);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(DivMod);
 tensor::BaseTensorPtr DivModCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                                          const BaseTensorPtr &y_tensor,
                                          const std::optional<Int64ImmPtr> &rounding_mode) {

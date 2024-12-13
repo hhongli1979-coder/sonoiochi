@@ -18,10 +18,22 @@
 #include <memory>
 #include <utility>
 #include "mindspore/ops/kernel/common/pyboost/customize/identity.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/cpu/pyboost/pyboost_cpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr IdentityCPU::Call(const mindspore::tensor::BaseTensorPtr &input_x_tensor) {
+    ProfileTrackerTask();
+    IdentityCPU::Customize(get_op(), input_x_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_x_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, Identity);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(Identity);
 tensor::BaseTensorPtr IdentityCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor) {
   MS_LOG(DEBUG) << "Identity call start";
   IdentityCustomize(op, x_tensor);

@@ -20,10 +20,22 @@
 #include "kernel/cpu/pyboost/auto_generate/sigmoid.h"
 #include "kernel/cpu/pyboost/auto_generate/mul.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/cpu/pyboost/pyboost_cpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr SiLUCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor) {
+    ProfileTrackerTask();
+    SiLUCPU::Customize(get_op(), input_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, SiLU);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(SiLU);
 namespace {
 OpPtr SiLUCPUCall(const device::DeviceContext *device_context, const BaseTensorPtr &x_tensor) {
   MS_LOG(DEBUG) << "Call start";

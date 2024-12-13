@@ -19,10 +19,22 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "kernel/common/pyboost/customize/op_common.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/cpu/pyboost/pyboost_cpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr ClampScalarCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::ScalarPtr> &min, const std::optional<mindspore::ScalarPtr> &max) {
+    ProfileTrackerTask();
+    ClampScalarCPU::Customize(get_op(), input_tensor, min, max);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, min, max);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, ClampScalar);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(ClampScalar);
 tensor::BaseTensorPtr ClampScalarCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                                               const std::optional<ScalarPtr> &min,
                                               const std::optional<ScalarPtr> &max) {
