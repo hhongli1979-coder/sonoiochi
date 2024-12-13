@@ -26,6 +26,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr SiLUGradCPU::Call(const mindspore::tensor::BaseTensorPtr &dout_tensor, const mindspore::tensor::BaseTensorPtr &x_tensor) {
+    ProfileTrackerTask();
+    Customize(get_op(), dout_tensor, x_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(dout_tensor, x_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, SiLUGrad);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(SiLUGrad);
+
 namespace {
 OpPtr SiLUGradCPUCall(const device::DeviceContext *device_context, const BaseTensorPtr &dout_tensor,
                       const BaseTensorPtr &x_tensor) {

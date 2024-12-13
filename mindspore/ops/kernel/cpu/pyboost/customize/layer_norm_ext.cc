@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> LayerNormExtCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &normalized_shape, const std::optional<mindspore::tensor::BaseTensorPtr> &weight_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::FP32ImmPtr &eps) {
+    ProfileTrackerTask();
+    Customize(get_op(), input_tensor, normalized_shape, weight_tensor, bias_tensor, eps);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, normalized_shape, weight_tensor, bias_tensor, eps);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2]);
+}
+MS_REG_PYBOOST_OP(CPU, LayerNormExt);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(LayerNormExt);
+
 void LayerNormExtCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                               const ValueTuplePtr &normalized_shape, const std::optional<BaseTensorPtr> &weight_tensor,
                               const std::optional<BaseTensorPtr> &bias_opt_tensor, const FP32ImmPtr &eps) {

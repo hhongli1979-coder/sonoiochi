@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr BCEWithLogitsLossCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &target_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &weight_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &posWeight_tensor, const mindspore::Int64ImmPtr &reduction) {
+    ProfileTrackerTask();
+    Customize(get_op(), input_tensor, target_tensor, weight_tensor, posWeight_tensor, reduction);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, target_tensor, weight_tensor, posWeight_tensor, reduction);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, BCEWithLogitsLoss);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(BCEWithLogitsLoss);
+
 void BinaryCrossEntropyWithLogitsCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                               const BaseTensorPtr &target_tensor,
                                               const std::optional<BaseTensorPtr> &weight_tensor,

@@ -25,6 +25,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr DenseCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &weight_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor) {
+    ProfileTrackerTask();
+    Customize(get_op(), input_tensor, weight_tensor, bias_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, weight_tensor, bias_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, Dense);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(Dense);
+
 namespace {
 ValueTuplePtr GetTransposePerm(const BaseTensorPtr &weight_tensor) {
   const auto &shape = weight_tensor->shape();

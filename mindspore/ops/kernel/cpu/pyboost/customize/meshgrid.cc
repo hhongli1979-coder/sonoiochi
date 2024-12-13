@@ -30,6 +30,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::vector<mindspore::tensor::BaseTensorPtr> MeshgridCPU::Call(const mindspore::ValueTuplePtr &inputs_tensor_list, const mindspore::Int64ImmPtr &indexing) {
+    ProfileTrackerTask();
+    Customize(get_op(), inputs_tensor_list, indexing);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(inputs_tensor_list, indexing);
+    ProfileTrackerOutput(outputs_);
+    return outputs_;
+}
+MS_REG_PYBOOST_OP(CPU, Meshgrid);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(Meshgrid);
+
 std::vector<tensor::BaseTensorPtr> MeshgridCPU::Customize(const std::shared_ptr<OpRunner> &op,
                                                         const ValueTuplePtr &tensors_list,
                                                         const Int64ImmPtr &indexing) {

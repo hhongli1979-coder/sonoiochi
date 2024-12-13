@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr ClampScalarCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::ScalarPtr> &min, const std::optional<mindspore::ScalarPtr> &max) {
+    ProfileTrackerTask();
+    Customize(get_op(), input_tensor, min, max);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, min, max);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, ClampScalar);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(ClampScalar);
+
 tensor::BaseTensorPtr ClampScalarCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                                               const std::optional<ScalarPtr> &min,
                                               const std::optional<ScalarPtr> &max) {

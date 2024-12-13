@@ -20,6 +20,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr PowTensorScalarCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ScalarPtr &exponent) {
+    ProfileTrackerTask();
+    Customize(get_op(), input_tensor, exponent);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, exponent);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, PowTensorScalar);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(PowTensorScalar);
+
 void PowTensorScalarCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                  const ScalarPtr &exponent) {
   MS_LOG(DEBUG) << "PowTensorScalar Call start";
