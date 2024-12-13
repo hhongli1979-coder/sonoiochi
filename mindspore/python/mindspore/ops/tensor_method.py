@@ -374,6 +374,9 @@ from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
 from mindspore.ops.function.array_func import new_zeros
 
+# 931
+from mindspore.ops.function.math_func import nansum
+from mindspore.ops.auto_generate import nansum_op
 
 ########################################functions########################################
 unique_dim_ = UniqueDim()
@@ -1238,3 +1241,12 @@ def tensor_new_ones(input, size, dtype=None):
 
 def tensor_new_zeros(input, size, dtype=None):
     return new_zeros(input, size, dtype=dtype)
+
+
+# 931
+def deprecated_tensor_nansum(input, axis=(), keep_dims=False, *, dtype=None):
+    return nansum(input, axis, keep_dims, dtype=dtype)
+
+
+def tensor_nansum(input, dim=None, keepdim=False, *, dtype=None):
+    return nansum_op(input, dim, keepdim, dtype=dtype)
