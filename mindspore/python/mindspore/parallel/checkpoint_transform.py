@@ -652,16 +652,30 @@ def load_segmented_checkpoints(ckpt_file_dir, net=None, strict_load=False, filte
 
 def set_op_strategy_config(mode="SAVE", path=""):
     """
-    Set strategy json configuration. Experimental interface, may be changed in the future.
+    Set strategy json configuration when using sharding propagation.
+
+    .. warning::
+        This is an experimental interface, may be changed or canceled in the future.
+
+    Note:
+        - It only works when `parallel_mode=ParallelMode.AUTO_PARALLEL` and `search_mode='sharding_propagation'`.
+        - It only supports saving and reloading with the same configuration for the same network. If the network
+          or training hyperparameters are modified after using the `SAVE` mode to save the strategy, it may lead
+          to the failure of using the `LOAD` mode.
+        - When performing distributed training, users can first save the strategy using dryrun on a single device
+          and then load strategy to perform distributed training.
 
     Args:
         mode (str): The parameter for choosing save or load .json file.
-        path (str): Path to save or load parallel strategy json.
+        path (str): Path to save or load parallel strategy json, must be an absolute path.
 
     Raises:
         KeyError: When type is not 'SAVE' or 'LOAD'.
         KeyError: When path does not end in '.json'.
+        KeyError: When path is not an absolute path.
     """
+    if not os.path.isabs(path):
+        raise KeyError("File path must be an absolute path")
     _, file_type = os.path.splitext(path)
     if file_type != ".json":
         raise KeyError("File type must be .json")
