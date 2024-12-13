@@ -24,8 +24,8 @@ except ImportError:
 
 def op_compile(value):
     """
-    Whether to select online compilation.The default settings are online compilation for static shape,
-    and compiled operator binary files for dynamic shape. The default settings may change in the future.
+    Whether to select online compilation.The default settings by the framework are online compilation for static
+    shape, and compiled operator binary files for dynamic shape. The default settings may change in the future.
     For detailed information, please refer to `Ascend community
     <https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/apiref/appdevgapi/aclcppdevg_03_1371.html/>`_ .
 
@@ -82,12 +82,14 @@ def aoe_tune_mode(tune_mode):
 
 def aoe_job_type(config):
     """
-    Set the parameters specific to Ascend Optimization Engine, which is not set by default.
+    Set the parameters specific to Ascend Optimization Engine.It needs to be used in
+    conjunction with mindspore.device_context.op_tuning.aoe_tune_mode(tune_mode).
+    The framework set to "2" by default.
     For detailed information, please refer to `Ascend Optimization Enging
     <https://www.mindspore.cn/docs/en/master/model_train/optimize/aoe.html>`_ .
 
     Args:
-        job_type (str, optional): Choose the tuning type. Default: ``"2"`` .
+        job_type (str): Choose the tuning type.
 
             - ``"1"``: Set to subgraph tuning.
             - ``"2"``: Set to operator tuning.

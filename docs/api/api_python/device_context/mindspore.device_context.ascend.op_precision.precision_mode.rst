@@ -1,9 +1,9 @@
 mindspore.device_context.ascend.op_precision.precision_mode
 ===========================================================
 
-.. py:function:: mindspore.device_context.op_precision.precision_mode(mode="force_fp16")
+.. py:function:: mindspore.device_context.op_precision.precision_mode(mode)
 
-    配置混合精度模式。
+    配置混合精度模式。框架默认设置Atlas训练系列产品的默认配置为“allow_fp32_to_fp16”，Atlas A2训练系列产品等其他产品的默认配置为“must_keep_origin_dtype”。
     如果您想了解更多详细信息，
     请查询 `昇腾社区 <https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/apiref/appdevgapi/aclcppdevg_03_1371.html/>`_ 了解。
 
@@ -11,7 +11,7 @@ mindspore.device_context.ascend.op_precision.precision_mode
         - 该参数的默认值属于实验性质参数，将来可能会发生变化。
 
     参数：
-        - **mode** (str，可选) - 混合精度模式设置。默认值： ``"force_fp16"`` 。
+        - **mode** (str) - 混合精度模式设置。
 
           其值范围如下：
 
