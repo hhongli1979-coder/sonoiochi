@@ -205,7 +205,7 @@ bool GraphViewReplacePass::Run(const FuncGraphPtr &func_graph) {
     if (!CheckMultiOut(cnode, manager)) {
       continue;
     }
-    MS_LOG(INFO) << "Process view for " << kernel_name;
+    MS_LOG(WARNING) << "Process view for " << kernel_name;
     // Create view node
     auto inputs = cnode->inputs();
     inputs[0] = NewValueNode(std::make_shared<Primitive>(ops->second));
