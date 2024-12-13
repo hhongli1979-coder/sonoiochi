@@ -233,7 +233,7 @@ class AclnnKernelMod : public KernelMod {
       MS_LOG(INFO) << "Set aclnn cache queue length of kbyk to " << capacity_;
     }
   }
-  ~AclnnKernelMod() = default;
+  ~AclnnKernelMod();
 
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
@@ -280,7 +280,6 @@ class AclnnKernelMod : public KernelMod {
     auto attr_value = primitive_->GetAttr(attr_name);
     return GetValue<T>(attr_value);
   }
-  std::string GetCommName(const std::string &group);
 
   aclOpExecutor *executor_{nullptr};
   CallBackFunc release_func_{nullptr};

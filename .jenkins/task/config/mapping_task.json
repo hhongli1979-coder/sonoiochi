@@ -18,12 +18,16 @@
       "LICENSE",
       "NOTICE",
       "SECURITY.md",
-      "Third_Party_Open_Source_Software"
+      "Third_Party_Open_Source_Software",
+      ".gitattributes",
+      ".gitignore"
     ],
     "ENVIRONMENT": "BASE"
   },
   "Compile_CPU_Win": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -85,6 +89,7 @@
       "mindspore/core/ops",
       "mindspore/core/symbolic_shape",
       "mindspore/core/utils",
+      "mindspore/ops/api_def",
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ops/kernel/common/pyboost",
@@ -93,7 +98,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/st"
+      "tests/st",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_CPU_Win_Level0"
@@ -102,6 +108,8 @@
   },
   "Compile_Lite_Windows_AVX": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -131,8 +139,10 @@
       "mindspore/lite/tools/optimizer/fusion",
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      "mindspore/ops/op_def"
+      "mindspore/ops/op_def",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_Windows_AVX"
@@ -141,6 +151,8 @@
   },
   "Compile_CPU_X86_MacOS": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -202,6 +214,7 @@
       "mindspore/core/ops",
       "mindspore/core/symbolic_shape",
       "mindspore/core/utils",
+      "mindspore/ops/api_def",
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ops/kernel/common/pyboost",
@@ -209,12 +222,16 @@
       "mindspore/ops/op_def",
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
-      "mindspore/python"
+      "mindspore/python",
+      ".gitignore"
     ],
     "ENVIRONMENT": "MACOS"
   },
   "Compile_Ascend_ARM_CentOS": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
+      "cmake/package.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -297,6 +314,7 @@
       "mindspore/core/symbolic_shape",
       "mindspore/core/utils",
       "mindspore/lite/tools/kernel_builder/ascend/tbe_and_aicpu/op_proto",
+      "mindspore/ops/api_def",
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ops/kernel/ascend/aicpu/aicpu_ops/cpu_kernel/ms_kernel",
@@ -311,7 +329,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/st"
+      "tests/st",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Ascend",
@@ -321,6 +340,9 @@
   },
   "Compile_GPU_X86_CentOS_Cuda11.6": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
+      "cmake/package.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -386,6 +408,7 @@
       "mindspore/core/ops",
       "mindspore/core/symbolic_shape",
       "mindspore/core/utils",
+      "mindspore/ops/api_def",
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ops/kernel/common/pyboost",
@@ -395,7 +418,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/st"
+      "tests/st",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_GPU"
@@ -404,6 +428,9 @@
   },
   "Compile_GPU_X86_CentOS_Cuda10": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
+      "cmake/package.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -469,6 +496,7 @@
       "mindspore/core/ops",
       "mindspore/core/symbolic_shape",
       "mindspore/core/utils",
+      "mindspore/ops/api_def",
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ops/kernel/common/pyboost",
@@ -483,6 +511,9 @@
   },
   "Compile_CPU_X86_CentOS": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
+      "cmake/package.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -544,6 +575,7 @@
       "mindspore/core/ops",
       "mindspore/core/symbolic_shape",
       "mindspore/core/utils",
+      "mindspore/ops/api_def",
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ops/kernel/common/pyboost",
@@ -552,7 +584,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/st"
+      "tests/st",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_CPU_CentOS_Level0_Group1",
@@ -564,6 +597,9 @@
   },
   "Compile_UT": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
+      "cmake/package.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/expander/fallback",
       "mindspore/ccsrc/backend/common/graph_kernel",
@@ -631,6 +667,7 @@
       "mindspore/core/ops",
       "mindspore/core/symbolic_shape",
       "mindspore/core/utils",
+      "mindspore/ops/api_def",
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ops/kernel/common/pyboost",
@@ -639,7 +676,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "tests/ut",
-      "mindspore/python"
+      "mindspore/python",
+      ".gitignore"
     ],
     "LLT": [
       "UT_CPP",
@@ -663,6 +701,8 @@
   },
   "Compile_Lite_X86_CLOUD_FUSION_TRITON": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/graph_kernel",
       "mindspore/ccsrc/backend/common/mem_reuse",
@@ -723,14 +763,15 @@
       "mindspore/lite/tools/optimizer/fusion",
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/kernel/gpu/cuda_impl/cuda_ops",
       "mindspore/ops/op_def",
-      "mindspore/python"
+      "mindspore/python",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_MINDIR",
-      "Smoke_Lite_X86_Server_Inference_X86_Cloud_Gpu",
       "Smoke_Lite_import_ms_and_mslite",
       "Smoke_Lite_X86_Cloud_Onnx",
       "Smoke_Lite_X86_Cloud_TF",
@@ -740,6 +781,8 @@
   },
   "Compile_Lite_ARM64_CLOUD_FUSION_TRITON": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/graph_kernel",
       "mindspore/ccsrc/backend/common/mem_reuse",
@@ -796,9 +839,11 @@
       "mindspore/lite/tools/optimizer/fusion",
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/op_def",
-      "mindspore/python"
+      "mindspore/python",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_ARM64_CLOUD_ASCEND",
@@ -812,6 +857,8 @@
   },
   "Compile_Lite_Java": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/core/include",
       "mindspore/core/mindrt/src",
       "mindspore/core/utils",
@@ -819,7 +866,9 @@
       "mindspore/lite/tools/benchmark",
       "mindspore/lite/tools/common",
       "mindspore/lite/tools/converter",
-      "mindspore/ops/kernel/cpu/nnacl"
+      "mindspore/ops/api_def",
+      "mindspore/ops/kernel/cpu/nnacl",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_Onnx",
@@ -835,6 +884,8 @@
   },
   "Compile_Lite_ARM64": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
       "mindspore/ccsrc/minddata/dataset/core",
@@ -849,7 +900,9 @@
       "mindspore/lite/tools/benchmark",
       "mindspore/lite/tools/common",
       "mindspore/lite/tools/converter",
-      "mindspore/ops/kernel/cpu/nnacl"
+      "mindspore/ops/api_def",
+      "mindspore/ops/kernel/cpu/nnacl",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_ARM64_TF",
@@ -868,6 +921,8 @@
   },
   "Compile_Lite_ARM64_SD3403": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/core/include",
       "mindspore/core/mindrt/src",
       "mindspore/core/utils",
@@ -879,7 +934,9 @@
       "mindspore/lite/tools/benchmark",
       "mindspore/lite/tools/common",
       "mindspore/lite/tools/converter/quantizer",
-      "mindspore/ops/kernel/cpu/nnacl"
+      "mindspore/ops/api_def",
+      "mindspore/ops/kernel/cpu/nnacl",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_SIM_SD3403"
@@ -888,6 +945,8 @@
   },
   "Compile_Lite_ARM64_CROP": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
       "mindspore/ccsrc/minddata/dataset/core",
@@ -904,7 +963,9 @@
       "mindspore/lite/tools/converter/micro/coder/wrapper/fp32",
       "mindspore/lite/tools/converter/micro/coder/wrapper/int8",
       "mindspore/lite/tools/converter/micro/coder/wrapper/thread",
-      "mindspore/ops/kernel/cpu/nnacl"
+      "mindspore/ops/api_def",
+      "mindspore/ops/kernel/cpu/nnacl",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_ARM64_CROP"
@@ -913,6 +974,8 @@
   },
   "Compile_Lite_ARM64_Linux": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -948,8 +1011,10 @@
       "mindspore/lite/tools/optimizer/fusion",
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      "mindspore/ops/op_def"
+      "mindspore/ops/op_def",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_ARM64_Linux_TFLITE"
@@ -958,6 +1023,8 @@
   },
   "Compile_Lite_X86": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -996,8 +1063,10 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      "mindspore/ops/op_def"
+      "mindspore/ops/op_def",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_Onnx",
@@ -1032,6 +1101,8 @@
   },
   "Compile_Lite_X86_SSE": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
       "mindspore/ccsrc/minddata/dataset/core",
@@ -1048,7 +1119,9 @@
       "mindspore/lite/tools/converter",
       "mindspore/lite/tools/cropper",
       "mindspore/lite/tools/schema_gen",
-      "mindspore/ops/kernel/cpu/nnacl"
+      "mindspore/ops/api_def",
+      "mindspore/ops/kernel/cpu/nnacl",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_Onnx",
@@ -1065,6 +1138,8 @@
   },
   "Compile_Lite_X86_AVX": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "include/api",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -1104,8 +1179,10 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      "mindspore/ops/op_def"
+      "mindspore/ops/op_def",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_Onnx",
@@ -1127,6 +1204,8 @@
   },
   "Compile_Lite_X86_AVX512": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
       "mindspore/ccsrc/minddata/dataset/core",
@@ -1143,7 +1222,9 @@
       "mindspore/lite/tools/converter",
       "mindspore/lite/tools/cropper",
       "mindspore/lite/tools/schema_gen",
-      "mindspore/ops/kernel/cpu/nnacl"
+      "mindspore/ops/api_def",
+      "mindspore/ops/kernel/cpu/nnacl",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_X86_AVX512_CAFFE",
@@ -1156,6 +1237,8 @@
   },
   "Compile_Lite_X86_ASAN": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -1194,8 +1277,10 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      "mindspore/ops/op_def"
+      "mindspore/ops/op_def",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_X86_ASAN"
@@ -1204,6 +1289,8 @@
   },
   "Compile_Lite_X86_SD3403": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -1242,8 +1329,10 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      "mindspore/ops/op_def"
+      "mindspore/ops/op_def",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_SIM_SD3403"
@@ -1252,6 +1341,8 @@
   },
   "Compile_Lite_X86_KERNEL_EXECUTOR": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -1290,6 +1381,7 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -1297,6 +1389,8 @@
   },
   "Compile_Lite_ARM32_3516D": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/core/include",
       "mindspore/core/mindrt/src/thread",
       "mindspore/core/utils",
@@ -1311,7 +1405,9 @@
       "mindspore/lite/tools/converter/micro/coder/wrapper/thread",
       "mindspore/lite/tools/converter/micro/providers/nnie",
       "mindspore/lite/tools/converter/quantizer",
-      "mindspore/ops/kernel/cpu/nnacl"
+      "mindspore/ops/api_def",
+      "mindspore/ops/kernel/cpu/nnacl",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_ARM32_3516D"
@@ -1320,6 +1416,8 @@
   },
   "Compile_Lite_X86_3516D": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -1358,8 +1456,10 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      "mindspore/ops/op_def"
+      "mindspore/ops/op_def",
+      ".gitignore"
     ],
     "LLT": [
       "Smoke_Lite_ARM32_3516D"
