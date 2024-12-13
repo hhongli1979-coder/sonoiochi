@@ -9,6 +9,7 @@ mindspore.Layout
         - 仅在半自动并行或自动并行模式下有效。
         - `device_matrix` 的累乘结果必须等于一个pipeline stage中的设备数。
         - 当Layout来构建切分策略时，每个别名只允许用于一次张量的切分。
+        - 当针对网络中的权重使用Layout进行切分，并且对于权重的一个维度切分了超过一次，此时无法使用权重转换接口进行转换。权重转换请参考：`模型转换 <https://www.mindspore.cn/docs/zh-CN/master/model_train/parallel/model_transformation.html>`_。
 
     参数：
         - **device_matrix** (tuple) - 描述设备排列的形状，其元素类型为int。
