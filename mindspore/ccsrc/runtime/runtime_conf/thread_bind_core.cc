@@ -43,7 +43,7 @@ constexpr char kDataThread[] = "minddata";
 static const std::vector<std::string> kPynativeThreadName = {"frontend_queue", "backend_queue", "launch_queue",
                                                              "bprop_queue"};
 }  // namespace
-
+// test
 int get_device_id() {
   std::string env_device_id = common::GetEnv("DEVICE_ID", "0");
   std::string env_visible_device = common::GetEnv("ASCEND_RT_VISIBLE_DEVICES");
