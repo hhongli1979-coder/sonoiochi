@@ -21,11 +21,11 @@
 #include <algorithm>
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
+#include "kernel/cpu/pyboost/customize/reshape.h"
+#include "kernel/cpu/pyboost/customize/contiguous.h"
 #include "kernel/cpu/pyboost/auto_generate/matmul.h"
 #include "kernel/cpu/pyboost/auto_generate/batch_mat_mul.h"
-#include "kernel/cpu/pyboost/auto_generate/reshape.h"
 #include "kernel/cpu/pyboost/auto_generate/broadcast_to.h"
-#include "kernel/cpu/pyboost/auto_generate/contiguous.h"
 #include "infer/ops_func_impl/matmul_ext.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/cpu/pyboost/pyboost_cpu_custom_kernel_register.h"

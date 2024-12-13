@@ -16,8 +16,8 @@
 
 #include <functional>
 #include "kernel/ascend/pyboost/customize/inplace_index_put.h"
-#include "kernel/ascend/pyboost/auto_generate/inner_inplace_index_put.h"
-#include "kernel/ascend/pyboost/auto_generate/inner_non_zero.h"
+#include "kernel/ascend/pyboost/customize/inner_inplace_index_put.h"
+#include "kernel/ascend/pyboost/customize/inner_non_zero.h"
 #include "kernel/ascend/pyboost/auto_generate/select_ext.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"

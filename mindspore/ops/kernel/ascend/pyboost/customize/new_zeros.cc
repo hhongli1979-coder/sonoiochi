@@ -15,7 +15,7 @@
  */
 
 #include "kernel/ascend/pyboost/customize/new_zeros.h"
-#include "kernel/ascend/pyboost/auto_generate/zeros.h"
+#include "kernel/ascend/pyboost/customize/zeros.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"

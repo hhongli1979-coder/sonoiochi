@@ -15,9 +15,9 @@
  */
 
 #include "kernel/ascend/pyboost/customize/index.h"
-#include "kernel/ascend/pyboost/auto_generate/inner_non_zero.h"
+#include "kernel/ascend/pyboost/customize/inner_non_zero.h"
 #include "kernel/ascend/pyboost/auto_generate/select_ext.h"
-#include "kernel/ascend/pyboost/auto_generate/inner_index.h"
+#include "kernel/ascend/pyboost/customize/inner_index.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"

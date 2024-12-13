@@ -19,8 +19,8 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
-#include "kernel/ascend/pyboost/auto_generate/sum_ext.h"
-#include "kernel/ascend/pyboost/auto_generate/ne_scalar.h"
+#include "kernel/ascend/pyboost/customize/sum_ext.h"
+#include "kernel/ascend/pyboost/customize/ne_scalar.h"
 #include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {

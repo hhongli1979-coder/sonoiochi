@@ -25,7 +25,7 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 
 #include "kernel/ascend/pyboost/auto_generate/expand_dims.h"
-#include "kernel/ascend/pyboost/auto_generate/avg_pool2d.h"
+#include "kernel/ascend/pyboost/customize/avg_pool2d.h"
 #include "kernel/common/pyboost/auto_generate/reshape.h"
 
 #include "utils/profile.h"
