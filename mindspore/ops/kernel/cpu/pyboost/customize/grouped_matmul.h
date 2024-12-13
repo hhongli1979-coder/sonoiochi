@@ -23,6 +23,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/grouped_matmul.h"
 
 namespace mindspore {
 namespace kernel {
@@ -44,14 +45,14 @@ class GroupedMatmulCPU : public pyboost::GroupedMatmul {
     const mindspore::Int64ImmPtr &group_type) override;
 
   void GroupedMatmulCPU::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
-                                 const ValueTuplePtr &weight_tensor_list,
-                                 const std::optional<ValueTuplePtr> &bias_tensor_list,
-                                 const std::optional<ValueTuplePtr> &scale_tensor_list,
-                                 const std::optional<ValueTuplePtr> &offset_tensor_list,
-                                 const std::optional<ValueTuplePtr> &antiquant_scale_tensor_list,
-                                 const std::optional<ValueTuplePtr> &antiquant_offset_tensor_list,
-                                 const std::optional<BaseTensorPtr> &group_list, const Int64ImmPtr &split_item,
-                                 const Int64ImmPtr &group_type);
+                                   const ValueTuplePtr &weight_tensor_list,
+                                   const std::optional<ValueTuplePtr> &bias_tensor_list,
+                                   const std::optional<ValueTuplePtr> &scale_tensor_list,
+                                   const std::optional<ValueTuplePtr> &offset_tensor_list,
+                                   const std::optional<ValueTuplePtr> &antiquant_scale_tensor_list,
+                                   const std::optional<ValueTuplePtr> &antiquant_offset_tensor_list,
+                                   const std::optional<BaseTensorPtr> &group_list, const Int64ImmPtr &split_item,
+                                   const Int64ImmPtr &group_type);
 };
 }  // namespace pyboost
 }  // namespace kernel

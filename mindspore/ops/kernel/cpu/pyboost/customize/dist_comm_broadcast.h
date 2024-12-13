@@ -24,6 +24,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/dist_comm_broadcast.h"
 
 namespace mindspore {
 namespace kernel {
@@ -39,7 +40,7 @@ class DistCommBroadcastCPU : public pyboost::DistCommBroadcast {
                                         const mindspore::StringImmPtr &group) override;
 
   void DistCommBroadcastCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor,
-                                     const Int64ImmPtr &src, const StringImmPtr &group);
+                                       const Int64ImmPtr &src, const StringImmPtr &group);
 };
 }  // namespace pyboost
 }  // namespace kernel

@@ -23,6 +23,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/dense.h"
 
 namespace mindspore {
 namespace kernel {
@@ -37,7 +38,7 @@ class DenseCPU : public pyboost::Dense {
                                         const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor) override;
 
   void DenseCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                         const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor);
+                           const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

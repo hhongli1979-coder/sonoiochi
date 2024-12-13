@@ -23,6 +23,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/clamp_tensor.h"
 
 namespace mindspore {
 namespace kernel {
@@ -38,8 +39,8 @@ class ClampTensorCPU : public pyboost::ClampTensor {
                                         const std::optional<mindspore::tensor::BaseTensorPtr> &max_tensor) override;
 
   tensor::BaseTensorPtr ClampTensorCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                                                const std::optional<BaseTensorPtr> &min,
-                                                const std::optional<BaseTensorPtr> &max);
+                                                  const std::optional<BaseTensorPtr> &min,
+                                                  const std::optional<BaseTensorPtr> &max);
 };
 }  // namespace pyboost
 }  // namespace kernel

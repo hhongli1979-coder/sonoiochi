@@ -23,6 +23,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/contiguous.h"
 
 namespace mindspore {
 namespace kernel {
@@ -35,7 +36,8 @@ class ContiguousCPU : public pyboost::Contiguous {
 
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor) override;
 
-  tensor::BaseTensorPtr ContiguousCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor);
+  tensor::BaseTensorPtr ContiguousCPU::Customize(const std::shared_ptr<OpRunner> &op,
+                                                 const BaseTensorPtr &input_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

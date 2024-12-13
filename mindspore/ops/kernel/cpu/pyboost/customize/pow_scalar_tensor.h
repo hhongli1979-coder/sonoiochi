@@ -22,6 +22,7 @@
 #include "ir/scalar.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/pow_scalar_tensor.h"
 
 namespace mindspore {
 namespace kernel {
@@ -36,7 +37,7 @@ class PowScalarTensorCPU : public pyboost::PowScalarTensor {
                                         const mindspore::tensor::BaseTensorPtr &exponent_tensor) override;
 
   void PowScalarTensorCPU::Customize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &input,
-                                   const BaseTensorPtr &exponent_tensor);
+                                     const BaseTensorPtr &exponent_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel

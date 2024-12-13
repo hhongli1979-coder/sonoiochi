@@ -23,6 +23,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/divmod.h"
 
 namespace mindspore {
 namespace kernel {
@@ -38,8 +39,8 @@ class DivModCPU : public pyboost::DivMod {
                                         const std::optional<mindspore::Int64ImmPtr> &rounding_mode) override;
 
   tensor::BaseTensorPtr DivModCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                                           const BaseTensorPtr &y_tensor,
-                                           const std::optional<Int64ImmPtr> &rounding_mode);
+                                             const BaseTensorPtr &y_tensor,
+                                             const std::optional<Int64ImmPtr> &rounding_mode);
 };
 }  // namespace pyboost
 }  // namespace kernel

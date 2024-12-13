@@ -23,6 +23,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/meshgrid.h"
 
 namespace mindspore {
 namespace kernel {
@@ -37,8 +38,8 @@ class MeshgridCPU : public pyboost::Meshgrid {
                                                      const mindspore::Int64ImmPtr &indexing) override;
 
   std::vector<tensor::BaseTensorPtr> MeshgridCPU::Customize(const std::shared_ptr<OpRunner> &op,
-                                                          const ValueTuplePtr &tensors_list,
-                                                          const Int64ImmPtr &indexing);
+                                                            const ValueTuplePtr &tensors_list,
+                                                            const Int64ImmPtr &indexing);
 };
 }  // namespace pyboost
 }  // namespace kernel

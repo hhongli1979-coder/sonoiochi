@@ -23,6 +23,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/inner_comm_all_reduce.h"
 
 namespace mindspore {
 namespace kernel {
@@ -38,8 +39,8 @@ class InnerCommAllReduceCPU : public pyboost::InnerCommAllReduce {
                                         const mindspore::StringImmPtr &group) override;
 
   tensor::BaseTensorPtr InnerCommAllReduceCPU::Customize(const std::shared_ptr<OpRunner> &op,
-                                                       const BaseTensorPtr &input_tensor, const StringImmPtr &op_type,
-                                                       const StringImmPtr &group);
+                                                         const BaseTensorPtr &input_tensor, const StringImmPtr &op_type,
+                                                         const StringImmPtr &group);
 };
 }  // namespace pyboost
 }  // namespace kernel

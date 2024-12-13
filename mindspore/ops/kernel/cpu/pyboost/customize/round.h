@@ -23,6 +23,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/round.h"
 
 namespace mindspore {
 namespace kernel {
@@ -35,7 +36,8 @@ class RoundCPU : public pyboost::Round {
   mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
                                         const mindspore::Int64ImmPtr &decimals) override;
 
-  void RoundCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const Int64ImmPtr &decimals);
+  void RoundCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                           const Int64ImmPtr &decimals);
 };
 }  // namespace pyboost
 }  // namespace kernel

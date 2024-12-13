@@ -23,6 +23,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/reshape.h"
 
 namespace mindspore {
 namespace kernel {
@@ -37,7 +38,7 @@ class ReshapeCPU : public pyboost::Reshape {
                                         const mindspore::ValueTuplePtr &shape) override;
 
   tensor::BaseTensorPtr ReshapeCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                            const ValueTuplePtr &shape);
+                                              const ValueTuplePtr &shape);
 };
 }  // namespace pyboost
 }  // namespace kernel

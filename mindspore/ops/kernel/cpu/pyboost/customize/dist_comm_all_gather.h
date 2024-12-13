@@ -24,6 +24,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/dist_comm_all_gather.h"
 
 namespace mindspore {
 namespace kernel {
@@ -40,8 +41,8 @@ class DistCommAllGatherCPU : public pyboost::DistCommAllGather {
                                         const mindspore::StringImmPtr &group) override;
 
   void DistCommAllGatherCPU::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &gather_list,
-                                     const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size,
-                                     const StringImmPtr &group);
+                                       const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size,
+                                       const StringImmPtr &group);
 };
 }  // namespace pyboost
 }  // namespace kernel

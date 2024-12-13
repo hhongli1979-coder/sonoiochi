@@ -23,6 +23,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/layer_norm_ext.h"
 
 namespace mindspore {
 namespace kernel {
@@ -39,9 +40,9 @@ class LayerNormExtCPU : public pyboost::LayerNormExt {
     const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::FP32ImmPtr &eps) override;
 
   void LayerNormExtCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                const ValueTuplePtr &normalized_shape,
-                                const std::optional<BaseTensorPtr> &weight_tensor,
-                                const std::optional<BaseTensorPtr> &bias_opt_tensor, const FP32ImmPtr &eps);
+                                  const ValueTuplePtr &normalized_shape,
+                                  const std::optional<BaseTensorPtr> &weight_tensor,
+                                  const std::optional<BaseTensorPtr> &bias_opt_tensor, const FP32ImmPtr &eps);
 };
 }  // namespace pyboost
 }  // namespace kernel

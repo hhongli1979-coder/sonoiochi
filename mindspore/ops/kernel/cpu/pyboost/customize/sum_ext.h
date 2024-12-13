@@ -23,6 +23,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/sum_ext.h"
 
 namespace mindspore {
 namespace kernel {
@@ -39,8 +40,8 @@ class SumExtCPU : public pyboost::SumExt {
                                         const std::optional<mindspore::Int64ImmPtr> &dtype) override;
 
   void SumExtCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                          const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims,
-                          const std::optional<Int64ImmPtr> &dtype);
+                            const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims,
+                            const std::optional<Int64ImmPtr> &dtype);
 };
 }  // namespace pyboost
 }  // namespace kernel

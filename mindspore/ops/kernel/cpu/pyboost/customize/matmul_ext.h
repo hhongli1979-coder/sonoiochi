@@ -23,6 +23,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/matmul_ext.h"
 
 namespace mindspore {
 namespace kernel {
@@ -37,7 +38,7 @@ class MatMulExtCPU : public pyboost::MatMulExt {
                                         const mindspore::tensor::BaseTensorPtr &other_tensor) override;
 
   void MatMulExtCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                             const BaseTensorPtr &other);
+                               const BaseTensorPtr &other);
 };
 }  // namespace pyboost
 }  // namespace kernel

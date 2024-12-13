@@ -20,6 +20,7 @@
 #include <memory>
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/concat.h"
 
 namespace mindspore {
 namespace kernel {

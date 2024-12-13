@@ -24,6 +24,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/dist_comm_scatter.h"
 
 namespace mindspore {
 namespace kernel {
@@ -41,8 +42,8 @@ class DistCommScatterCPU : public pyboost::DistCommScatter {
                                         const mindspore::StringImmPtr &group) override;
 
   void DistCommScatterCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
-                                   const ValueTuplePtr &scatter_list, const Int64ImmPtr &rank_size,
-                                   const Int64ImmPtr &src, const Int64ImmPtr &rank_id, const StringImmPtr &group);
+                                     const ValueTuplePtr &scatter_list, const Int64ImmPtr &rank_size,
+                                     const Int64ImmPtr &src, const Int64ImmPtr &rank_id, const StringImmPtr &group);
 };
 }  // namespace pyboost
 }  // namespace kernel

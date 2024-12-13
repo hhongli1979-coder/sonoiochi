@@ -23,6 +23,7 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/silu_grad.h"
 
 namespace mindspore {
 namespace kernel {
@@ -37,7 +38,7 @@ class SiLUGradCPU : public pyboost::SiLUGrad {
                                         const mindspore::tensor::BaseTensorPtr &x_tensor) override;
 
   void SiLUGradCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
-                            const BaseTensorPtr &x_tensor);
+                              const BaseTensorPtr &x_tensor);
 };
 }  // namespace pyboost
 }  // namespace kernel
