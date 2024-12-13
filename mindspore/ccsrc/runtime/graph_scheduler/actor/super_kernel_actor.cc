@@ -561,11 +561,21 @@ void SuperKernelActor::FetchParameterInput(const KernelActorPtr &kernel_actor, O
   if (!enable_input_optimize_) {
     return;
   }
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
     auto device_tensor =
       FetchParameter(parameter_index.second, context, kernel_actor->device_contexts()[0], kernel_actor->GetAID());
     MS_LOG(DEBUG) << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
-                  << ", device tensor: " << device_tensor;
+                  << ", device tensor: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
+                  << ", ref cnt: " << device_tensor->ref_count();
+    // Device tensor in parameter store only keep one in each device, so the ref relation got lost
+    // in multi heters with ref scenario.
+    if (kernel_actor->modifiable_ref_input_indexes_.count(parameter_index.first) > 0) {
+      auto outer_idx = parameter_index.second.second;
+      auto inner_idx = parameter_index.second.first.second;
+      graph_parameter_store->RefreshRefDeviceTensor(
+        {{outer_idx, inner_idx}, kernel_actor->device_contexts()[0]->GetDeviceType()});
+    }
     kernel_actor->SetInputDeviceTensor(device_tensor, parameter_index.first);
   }
 
@@ -576,6 +586,11 @@ void SuperKernelActor::FetchParameterInput(const KernelActorPtr &kernel_actor, O
       auto graph_input_idx = input_pair.second;
       CorrectRefCountByCondition(graph_input_idx, kernel_actor->input_device_tensors_[actor_input_idx],
                                  &memory_free_lists_.back());
+      MS_LOG(DEBUG) << "Correct ref count for actor" << kernel_actor->GetAID().Name()
+                    << ", actor input: " << actor_input_idx << ", graph input: " << graph_input_idx
+                    << ", device tensor: " << kernel_actor->input_device_tensors_[actor_input_idx]
+                    << ", ptr: " << kernel_actor->input_device_tensors_[actor_input_idx]->GetPtr()
+                    << ", ref cnt: " << kernel_actor->input_device_tensors_[actor_input_idx]->ref_count();
     }
   }
 
