@@ -124,7 +124,9 @@ Status IndexInfo::CheckStrategy(const StrategyPtr &strategy) {
     // static shape
     MS_EXCEPTION_IF_ZERO("inputs_data_shard 1", input_data_shard[0].at(0));
     shard_input_data_height_ =
-      LongToInt(input_shape->GetElement(0)->GetValue().at(0)) / LongToInt(input_data_shard[0].at(0));
+      (LongToInt(input_shape->GetElement(0)->GetValue().at(0)) / LongToInt(input_data_shard[0].at(0))) - 1;
+    shard_input_data_weight_ =
+      (LongToInt(input_shape->GetElement(0)->GetValue().at(1)) / LongToInt(input_data_shard[0].at(1))) - 1;
   } else {
     // dynamic shape, no need to calc shard_input_data_height_, use calc graph instead
     MS_LOG(INFO) << name_ << ": dynamic shape";
@@ -255,34 +257,54 @@ Status IndexInfo::InferBias() {
   auto input_data_shard = (stra.at(0)->GetAllElements())[0];
   std::vector<int64_t> inputs_shape_tmp;
   std::vector<int64_t> inputs_data_shard_tmp;
+  std::vector<float> bias_tmp;
   if (input_shape->GetAllElements()[0].size() != input_data_shard.size()) {
     MS_LOG(ERROR) << name_ << ":input_shape size: " << input_shape->GetAllElements()[0].size()
                   << "not equals to input_data_shard size: " << input_data_shard.size();
     return FAILED;
   }
-
   for (size_t i = 0; i < input_shape->GetAllElements()[0].size(); i++) {
     bias_.push_back(1);
+    bias_tmp.push_back(0.0);
     slice_size_.push_back(0);
     inputs_shape_tmp.push_back(input_shape->GetAllElements()[0].at(i));
     inputs_data_shard_tmp.push_back(input_data_shard.at(i));
     MS_LOG(INFO) << name_ << ":InferBias push back: " << i;
   }
-
   int64_t rank = g_device_manager->rank_index_in_stage();
   if (input_shape->GetAllElements()[0].size() == validSizeOfInput) {
     // input (a, b) index: (index_1, index_2)
+    /* example for repeated calc
+      rank == 0 | 4
+        bias_.at(0) 0
+        bias_.at(1) 0
+      rank == 1 | 5
+        bias_.at(0) 0
+        bias_.at(1) 1
+      rank == 2 | 6
+        bias_.at(0) 1
+        bias_.at(1) 0
+      rank == 3 | 7
+        bias_.at(0) 1
+        bias_.at(1) 1
+    */
     if (repeated_num_in_dev_matrix_right_ == true && repeated_calculation_num_ > 1) {
       MS_EXCEPTION_IF_ZERO("repeated_calculation_num_", repeated_calculation_num_);
-      // bias_0 = rank / (b * c * d * r) = rank / (b * 1 * 1 * r)
-      bias_.at(0) = rank / ((inputs_data_shard_tmp.at(1)) * repeated_calculation_num_);
-      // bias_1 = rank % (b * c * d * r) / (c * d * r) = rank % (b * 1 * 1) / (1 * 1 * r)
-      bias_.at(1) = rank % (inputs_data_shard_tmp.at(1)) / repeated_calculation_num_;
+      MS_LOG(INFO) << name_ << ":rank num: " << rank << " bias_0::" << bias_tmp.at(0) << " bias_1::" << bias_tmp.at(1);
+      MS_LOG(INFO) << name_ << ":repeated calculation num: " << repeated_calculation_num_;
+      MS_LOG(INFO) << name_ << ":inputs_data_shard 1: " << (inputs_data_shard_tmp.at(1));
+      MS_LOG(INFO) << name_ << ":quyu calc vale:" << (rank % (inputs_data_shard_tmp.at(1) * repeated_calculation_num_));
+      // bias_0 = rank % (b * r) % b  = rank / (b * 1 * 1 * r)
+      bias_tmp.at(0) =
+        (rank % ((inputs_data_shard_tmp.at(1)) * repeated_calculation_num_)) % inputs_data_shard_tmp.at(1);
+      // bias_1 = rank % (b * r) / b = rank % (b * 1 * 1 * r) / (1 * 1 * r)
+      bias_tmp.at(1) =
+        ((rank % (inputs_data_shard_tmp.at(1) * repeated_calculation_num_)) / inputs_data_shard_tmp.at(1));
     } else {
       // bias_0 = rank / (b * c * d) = rank / (b * 1 * 1)
-      bias_.at(0) = rank / (inputs_data_shard_tmp.at(1));
+      bias_tmp.at(0) = rank / (inputs_data_shard_tmp.at(1));
       // bias_1 = rank % (b * c * d) / (c * d) = rank % (b * 1 * 1) / (1 * 1)
-      bias_.at(1) = rank % (inputs_data_shard_tmp.at(1));
+      bias_tmp.at(1) = rank % (inputs_data_shard_tmp.at(1));
     }
     if (dynamic_shape_flag() == true) {
       // A/B needs to be calculated by graph.
@@ -292,9 +314,11 @@ Status IndexInfo::InferBias() {
     MS_EXCEPTION_IF_ZERO("inputs_data_shard 1", inputs_data_shard_tmp.at(1));
     slice_size_.at(0) = inputs_shape_tmp.at(0) / (inputs_data_shard_tmp.at(0));  // A/a
     slice_size_.at(1) = inputs_shape_tmp.at(1) / (inputs_data_shard_tmp.at(1));  // B/b
-    bias_.at(0) = bias_.at(0) * slice_size_.at(0);
-    bias_.at(1) = bias_.at(1) * slice_size_.at(1);
-    MS_LOG(INFO) << name_ << "rank num: " << rank << " bias_0::" << bias_.at(0) << " bias_1::" << bias_.at(1);
+    bias_tmp.at(0) = bias_tmp.at(0) * slice_size_.at(0);
+    bias_tmp.at(1) = bias_tmp.at(1) * slice_size_.at(1);
+    bias_.at(0) = (int64_t)bias_tmp.at(0);
+    bias_.at(1) = (int64_t)bias_tmp.at(1);
+    MS_LOG(INFO) << name_ << ":rank num: " << rank << " bias_0::" << bias_.at(0) << " bias_1::" << bias_.at(1);
     return SUCCESS;
   }
   MS_LOG(ERROR) << name_ << ":Only support input_shape size 2. Now:" << input_shape->GetElement(0)->GetValue().size();
@@ -302,30 +326,42 @@ Status IndexInfo::InferBias() {
 }
 
 Status IndexInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
+RankList IndexInfo::GetAllReduceRankList() {
+  RankList reduce_rank_list;
+  std::vector<int64_t> dims;
+  if (!inputs_tensor_map_new_.at(0)->GetAllElements().empty()) {
+    // strategy is set.
+    MS_LOG(INFO) << "index input device_arrangement:" << dev_matrix_shape_;  // 2 2 2
+    MS_LOG(INFO) << "index input tensor_map:" << inputs_tensor_map_new_.at(0)->GetAllElements();
+    Shape in_tensor_map = inputs_tensor_map_new_.at(0)->GetValue();
 
-Status IndexInfo::InferGroup() {
-  size_t dim = 0;
-  int64_t rank = g_device_manager->global_rank();
-  DeviceMatrix dev_matrix(rank, g_device_manager->GetDeviceListInThisStage(), dev_matrix_shape_);
-  RankList group_devices;
-  // the dev_matrix[0] is repeated_calc_num, so the dim need to add 1
-  if (repeated_calculation_num_ > 1 && !repeated_num_in_dev_matrix_right_) {
-    dim = dim + 1;
+    for (size_t i = 0; i < in_tensor_map.size(); ++i) {
+      dims.push_back(SizeToLong(dev_matrix_shape_.size() - kIndex1 - in_tensor_map[i]));
+    }
+
+    auto device_matrix =
+      DeviceMatrix(g_device_manager->global_rank(), g_device_manager->GetDeviceListInThisStage(), dev_matrix_shape_);
+    device_matrix.GetDevicesAlongMultiDim(dims, &reduce_rank_list);
+    for (const auto &element : dims) {
+      MS_LOG(INFO) << "index dims ele:" << element;
+    }
+    for (const auto &element : reduce_rank_list) {
+      MS_LOG(INFO) << "index reduce_rank_list ele (current allreduce ele):" << element;
+    }
+    return reduce_rank_list;
   }
-  if (dev_matrix.GetDevicesAlongDim(SizeToUlong(dim), &group_devices) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Create group failed.";
-    return FAILED;
+  MS_LOG(EXCEPTION) << "index input tensor map empty.";
+  return reduce_rank_list;
+}
+
+std::string IndexInfo::InferGroup() {
+  auto reduce_rank_list = GetAllReduceRankList();
+  Group comm_group;
+  if (g_device_manager->CreateGroup(reduce_rank_list, &comm_group) != SUCCESS) {
+    MS_LOG(EXCEPTION) << "InferGroup Create comm group failed in index";
   }
-  if (group_devices.size() == 1) {
-    MS_LOG(INFO) << name_ << ": The group is empty";
-    return SUCCESS;
-  }
-  MS_LOG(INFO) << name_ << ": The group ranks is " << group_devices;
-  if (g_device_manager->CreateGroup(group_devices, &group_) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": create reduce group failed in table row split.";
-    return FAILED;
-  }
-  return SUCCESS;
+  std::string group_name = comm_group.name();
+  return group_name;
 }
 
 ReplaceGraphPtr IndexInfo::ReplaceGraphDynamicShape(const CNodePtr &cnode) {
@@ -340,7 +376,7 @@ ReplaceGraphPtr IndexInfo::ReplaceGraphDynamicShape(const CNodePtr &cnode) {
   auto tuple_get_item_1 =
     gen_g.PushBack({gen_g.NewOpInst(TUPLE_GETITEM), gen_g.virtual_input_node(), CreatInt64Imm(1)});
   auto shape_of_input = gen_g.PushBack({gen_g.NewOpInst(SHAPE_OP), gen_g.virtual_input_node()});
-  auto dtype_input = gen_g.PushBack({gen_g.NewOpInst(DTYPE), gen_g.virtual_input_node()});
+  auto dtype_input = gen_g.PushBack({gen_g.NewOpInst(DTYPE), tuple_get_item_0});
   auto dtype_id_input = gen_g.PushBack(
     {gen_g.NewOpInst(DTYPETOENUM), CreateStringImm("DtypeToEnum"), CreateStringImm("dtype"), dtype_input});
   auto shape_of_input_0 = gen_g.PushBack({gen_g.NewOpInst(TUPLE_GETITEM), shape_of_input, CreatInt64Imm(0)});
@@ -353,8 +389,11 @@ ReplaceGraphPtr IndexInfo::ReplaceGraphDynamicShape(const CNodePtr &cnode) {
   auto bias_1 = gen_g.PushBack({gen_g.NewOpInst(SCALAR_MUL), slice_size_1, CreatInt64Imm(bias_.at(1))});
   auto bias_0_tensor = gen_g.PushBack({gen_g.NewOpInst(SCALAR_TO_TENSOR), bias_0, dtype_id_input});
   auto bias_1_tensor = gen_g.PushBack({gen_g.NewOpInst(SCALAR_TO_TENSOR), bias_1, dtype_id_input});
-  auto slice_size_0_tensor = gen_g.PushBack({gen_g.NewOpInst(SCALAR_TO_TENSOR), slice_size_0, dtype_id_input});
-  auto slice_size_1_tensor = gen_g.PushBack({gen_g.NewOpInst(SCALAR_TO_TENSOR), slice_size_1, dtype_id_input});
+
+  auto slice_size_for_min_0 = gen_g.PushBack({gen_g.NewOpInst(SCALAR_SUB), slice_size_0, CreatInt64Imm(1)});
+  auto slice_size_for_min_1 = gen_g.PushBack({gen_g.NewOpInst(SCALAR_SUB), slice_size_1, CreatInt64Imm(1)});
+  auto slice_size_0_tensor = gen_g.PushBack({gen_g.NewOpInst(SCALAR_TO_TENSOR), slice_size_for_min_0, dtype_id_input});
+  auto slice_size_1_tensor = gen_g.PushBack({gen_g.NewOpInst(SCALAR_TO_TENSOR), slice_size_for_min_1, dtype_id_input});
   // index_0 process, keepalive is required if sub 0.
   OperatorAttrs keep_alive_attr = {std::make_pair(KEEP_ALIVE, MakeValue(true))};
   auto sub_0 = gen_g.PushBack({gen_g.NewOpInst(SUB, keep_alive_attr), tuple_get_item_0, bias_0_tensor});
@@ -377,17 +416,18 @@ ReplaceGraphPtr IndexInfo::ReplaceGraphDynamicShape(const CNodePtr &cnode) {
   auto valid_mask_cast = gen_g.PushBack({gen_g.NewOpInst(CAST), logicaland, dtype_id_index});
   // valid MASK reshape // don't need expand dim
   auto mul = gen_g.PushBack({gen_g.NewOpInst(MUL), index, valid_mask_cast});
-  if (InferGroup() != SUCCESS) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << ": Infer Group failed.";
-  }
+
+  std::string group_name = InferGroup();
+  MS_LOG(INFO) << "Rmsnorm allreduce group: " << group_name;
+
   Attr attr_op = std::make_pair(OP, MakeValue(REDUCE_OP_SUM));
-  Attr attr_group = std::make_pair(GROUP, MakeValue(group_.name()));
+  Attr attr_group = std::make_pair(GROUP, MakeValue(group_name));
   OperatorAttrs attrs = {attr_op, attr_group};
   // Then aggregate all segments with AllReduce.
   auto index_output_node = gen_g.PushBack({gen_g.NewOpInst(ALL_REDUCE, attrs), mul});
   std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {
-    std::make_pair(index, 1), std::make_pair(shape_of_input, 1), std::make_pair(dtype_input, 1),
-    std::make_pair(tuple_get_item_0, 2), std::make_pair(tuple_get_item_1, 2)};
+    std::make_pair(index, 1), std::make_pair(shape_of_input, 1), std::make_pair(tuple_get_item_0, 2),
+    std::make_pair(tuple_get_item_1, 2)};
   replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
     std::make_pair(input_nodes, index_output_node));
   return replace_graph_;
@@ -421,7 +461,7 @@ ReplaceGraphPtr IndexInfo::replace_graph(const CNodePtr &cnode) {
   auto sub_1 =
     gen_g.PushBack({gen_g.NewOpInst(SUB, keep_alive_attr), tuple_get_item_1, CreateInt32Tensor(bias_.at(1))});
   auto relu_1 = gen_g.PushBack({gen_g.NewOpInst(RELU), sub_1});
-  auto minimum_1 = gen_g.PushBack({gen_g.NewOpInst(MINIMUM), relu_1, CreateInt32Tensor(shard_input_data_height_)});
+  auto minimum_1 = gen_g.PushBack({gen_g.NewOpInst(MINIMUM), relu_1, CreateInt32Tensor(shard_input_data_weight_)});
   auto equal_1 = gen_g.PushBack({gen_g.NewOpInst(EQUAL), sub_1, minimum_1});
 
   auto index_tuple = gen_g.PushBack({gen_g.NewOpInst(MAKE_TUPLE_OP), minimum_0, minimum_1});
@@ -436,11 +476,12 @@ ReplaceGraphPtr IndexInfo::replace_graph(const CNodePtr &cnode) {
 
   // valid MASK reshape // don't need expand dim
   auto mul = gen_g.PushBack({gen_g.NewOpInst(MUL), index, valid_mask_cast});
-  if (InferGroup() != SUCCESS) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << ": Infer Group failed.";
-  }
+
+  std::string group_name = InferGroup();
+  MS_LOG(INFO) << "index allreduce group: " << group_name;
+
   Attr attr_op = std::make_pair(OP, MakeValue(REDUCE_OP_SUM));
-  Attr attr_group = std::make_pair(GROUP, MakeValue(group_.name()));
+  Attr attr_group = std::make_pair(GROUP, MakeValue(group_name));
   OperatorAttrs attrs = {attr_op, attr_group};
   // Then aggregate all segments with AllReduce.
   auto index_output_node = gen_g.PushBack({gen_g.NewOpInst(ALL_REDUCE, attrs), mul});
