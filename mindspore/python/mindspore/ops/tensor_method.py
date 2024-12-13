@@ -22,6 +22,9 @@ from mindspore.ops.composite.multitype_ops._compile_utils import sequence_to_ten
 from mindspore.ops.auto_generate.gen_ops_prim import (
     inplace_scatter_src_op, inplace_scatter_src_reduce_op, inplace_scatter_value_op, inplace_scatter_value_reduce_op
 )
+from mindspore.ops.auto_generate.gen_ops_prim import (
+    floor_div_op, floor_div_scalar_op
+)
 # 1 common import
 
 # 2 common import
@@ -1107,3 +1110,9 @@ def tensor_new_ones(input, size, dtype=None):
 
 def tensor_new_zeros(input, size, dtype=None):
     return new_zeros(input, size, dtype=dtype)
+
+def tensor_floor_div(input, other):
+    return floor_div_op(input, other)
+
+def tensor_floor_div_scalar(input, other):
+    return floor_div_scalar_op(input, other)
