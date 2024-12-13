@@ -27,6 +27,16 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr InnerNonZeroAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor) {
+    ProfileTrackerTask();
+  
+    InnerNonZeroAscend::Customize(get_op(), input_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InnerNonZero);
 tensor::BaseTensorPtr InnerNonZeroAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                     const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "InnerNonZero Ascend start";

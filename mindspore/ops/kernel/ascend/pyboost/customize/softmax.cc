@@ -20,10 +20,21 @@
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr SoftmaxAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &axis) {
+    ProfileTrackerTask();
+  
+    SoftmaxAscend::Customize(get_op(), input_tensor, axis);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, axis);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Softmax);
 namespace {
 void SoftmaxAscendCall(const std::shared_ptr<OpRunner> &op, const device::DeviceContext *device_context,
                        const tensor::BaseTensorPtr &logits_tensor, const int64_t dim,

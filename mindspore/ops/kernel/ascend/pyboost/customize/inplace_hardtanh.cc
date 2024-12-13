@@ -20,10 +20,21 @@
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr InplaceHardtanhAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ScalarPtr &min_val, const mindspore::ScalarPtr &max_val) {
+    ProfileTrackerTask();
+    ThrowExpectionWhenInternalOverlap(input_tensor);
+    InplaceHardtanhAscend::Customize(get_op(), input_tensor, min_val, max_val);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, min_val, max_val);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InplaceHardtanh);
 tensor::BaseTensorPtr InplaceHardtanhAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                        const BaseTensorPtr &input_tensor, const ScalarPtr &min_val,
                                                        const ScalarPtr &max_val) {

@@ -23,6 +23,7 @@
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/pynative/op_executor.h"
 #include "utils/log_adapter.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore::kernel::pyboost {
 void TileAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor,

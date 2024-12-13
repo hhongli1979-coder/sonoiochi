@@ -19,10 +19,21 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/device/device_address_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> DropoutExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::FP32ImmPtr &p, const mindspore::tensor::BaseTensorPtr &seed_tensor, const mindspore::tensor::BaseTensorPtr &offset_tensor) {
+    ProfileTrackerTask();
+  
+    DropoutExtAscend::Customize(get_op(), input_tensor, p, seed_tensor, offset_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, p, seed_tensor, offset_tensor);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1]));
+    return std::make_tuple(outputs_[0],outputs_[1]);
+}
+MS_REG_PYBOOST_OP(Ascend, DropoutExt);
 tensor::BaseTensorPtr DropoutExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
                                                   const FP32ImmPtr &p, const BaseTensorPtr &seed,
                                                   const BaseTensorPtr &offset) {

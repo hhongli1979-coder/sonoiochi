@@ -19,10 +19,21 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/device/device_address_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr InplaceIndexAddExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &dim, const mindspore::tensor::BaseTensorPtr &index_tensor, const mindspore::tensor::BaseTensorPtr &source_tensor, const mindspore::ScalarPtr &alpha) {
+    ProfileTrackerTask();
+    ThrowExpectionWhenInternalOverlap(input_tensor);
+    InplaceIndexAddExtAscend::Customize(get_op(), input_tensor, dim, index_tensor, source_tensor, alpha);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, dim, index_tensor, source_tensor, alpha);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InplaceIndexAddExt);
 tensor::BaseTensorPtr InplaceIndexAddExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                           const BaseTensorPtr &input_tensor, const Int64ImmPtr &dim,
                                                           const BaseTensorPtr &index_tensor,

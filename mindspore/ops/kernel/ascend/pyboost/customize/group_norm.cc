@@ -21,10 +21,21 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "kernel/common/pyboost/auto_generate/contiguous.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> GroupNormAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &num_groups, const std::optional<mindspore::tensor::BaseTensorPtr> &weight_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::FP32ImmPtr &eps) {
+    ProfileTrackerTask();
+  
+    GroupNormAscend::Customize(get_op(), input_tensor, num_groups, weight_tensor, bias_tensor, eps);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, num_groups, weight_tensor, bias_tensor, eps);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2]);
+}
+MS_REG_PYBOOST_OP(Ascend, GroupNorm);
 namespace {
 constexpr size_t kNumberTwo = 2;
 }  // namespace

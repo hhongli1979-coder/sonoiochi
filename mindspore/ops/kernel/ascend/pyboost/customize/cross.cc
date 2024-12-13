@@ -19,10 +19,21 @@
 #include "infer/ops_func_impl/cross.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr CrossAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &other_tensor, const mindspore::Int64ImmPtr &dim) {
+    ProfileTrackerTask();
+  
+    CrossAscend::Customize(get_op(), input_tensor, other_tensor, dim);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, other_tensor, dim);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Cross);
 
 tensor::BaseTensorPtr CrossAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                              const BaseTensorPtr &other_tensor, const Int64ImmPtr &dim) {

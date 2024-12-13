@@ -22,10 +22,21 @@
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "kernel/common/pyboost/auto_generate/reshape.h"
 #include "kernel/common/pyboost/auto_generate/adaptive_avg_pool2d_ext.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr AdaptiveAvgPool1DAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &output_size) {
+    ProfileTrackerTask();
+  
+    AdaptiveAvgPool1DAscend::Customize(get_op(), input_tensor, output_size);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, output_size);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, AdaptiveAvgPool1D);
 namespace {
 constexpr int kShape2dDims = 2;
 }
@@ -60,7 +71,7 @@ tensor::BaseTensorPtr AdaptiveAvgPool1DAscend::Customize(const std::shared_ptr<O
   auto shape_pool2d_dim = SizeToLong(shape_pool2d.size());
   std::vector<ValuePtr> squeeze_input_shape;
   if (shape_pool2d_dim <= kShape2dDims) {
-    MS_LOG(EXCEPTION) << "For AdaptiveAvgPool1DAscendCustomize, the value of shape_pool2d.size is invalid.";
+    MS_LOG(EXCEPTION) << "For AdaptiveAvgPool1DAscend::Customize, the value of shape_pool2d.size is invalid.";
   }
   constexpr int offset = 2;
   for (auto i = 0; i < shape_pool2d_dim - offset; i++) {

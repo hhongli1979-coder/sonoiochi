@@ -24,10 +24,23 @@
 #include "kernel/ascend/pyboost/customize/comm_common.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr DistCommAllToAllVAscend::Call(const mindspore::ValueTuplePtr &other_tensor_list, const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::StringImmPtr &group, const mindspore::ValueTuplePtr &send_numel_list, const mindspore::ValueTuplePtr &recv_numel_list, const mindspore::Int64ImmPtr &rank_size) {
+    ProfileTrackerTask();
+  
+    DistCommAllToAllVAscend::Customize(get_op(), other_tensor_list, input_tensor, group, send_numel_list, recv_numel_list, rank_size);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(other_tensor_list, input_tensor, group, send_numel_list, recv_numel_list, rank_size);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, DistCommAllToAllV);
 namespace {
 
 void GetAllToAllVParam(const ValueTuplePtr &send_numel_list, const ValueTuplePtr &recv_numel_list,

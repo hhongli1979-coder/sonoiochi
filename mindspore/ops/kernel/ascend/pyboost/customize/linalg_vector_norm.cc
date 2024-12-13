@@ -20,10 +20,21 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr LinalgVectorNormAscend::Call(const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::FP32ImmPtr &ord, const std::optional<mindspore::ValueTuplePtr> &dim, const mindspore::BoolImmPtr &keepdim, const std::optional<mindspore::Int64ImmPtr> &dtype) {
+    ProfileTrackerTask();
+  
+    LinalgVectorNormAscend::Customize(get_op(), x_tensor, ord, dim, keepdim, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x_tensor, ord, dim, keepdim, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, LinalgVectorNorm);
 void LinalgVectorNormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                                        const FP32ImmPtr &ord, const std::optional<ValueTuplePtr> &dim,
                                        const BoolImmPtr &keepdim, const std::optional<Int64ImmPtr> &dtype) {

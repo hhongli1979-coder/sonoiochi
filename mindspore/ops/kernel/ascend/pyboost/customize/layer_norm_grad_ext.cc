@@ -21,10 +21,21 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> LayerNormGradExtAscend::Call(const mindspore::tensor::BaseTensorPtr &dy_tensor, const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::ValueTuplePtr &normalized_shape, const mindspore::tensor::BaseTensorPtr &mean_tensor, const mindspore::tensor::BaseTensorPtr &variance_tensor, const mindspore::tensor::BaseTensorPtr &gamma_tensor, const mindspore::tensor::BaseTensorPtr &beta_tensor, const mindspore::ValueTuplePtr &output_mask) {
+    ProfileTrackerTask();
+  
+    LayerNormGradExtAscend::Customize(get_op(), dy_tensor, x_tensor, normalized_shape, mean_tensor, variance_tensor, gamma_tensor, beta_tensor, output_mask);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(dy_tensor, x_tensor, normalized_shape, mean_tensor, variance_tensor, gamma_tensor, beta_tensor, output_mask);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2]);
+}
+MS_REG_PYBOOST_OP(Ascend, LayerNormGradExt);
 void LayerNormGradExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
                                        const BaseTensorPtr &x_tensor, const ValueTuplePtr &normalized_shape,
                                        const BaseTensorPtr &mean_tensor, const BaseTensorPtr &variance_tensor,

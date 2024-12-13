@@ -23,10 +23,21 @@
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "mindapi/base/types.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr SmoothL1LossGradAscend::Call(const mindspore::tensor::BaseTensorPtr &prediction_tensor, const mindspore::tensor::BaseTensorPtr &target_tensor, const mindspore::tensor::BaseTensorPtr &dout_tensor, const mindspore::FP32ImmPtr &beta, const mindspore::Int64ImmPtr &reduction) {
+    ProfileTrackerTask();
+  
+    SmoothL1LossGradAscend::Customize(get_op(), prediction_tensor, target_tensor, dout_tensor, beta, reduction);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(prediction_tensor, target_tensor, dout_tensor, beta, reduction);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, SmoothL1LossGrad);
 tensor::BaseTensorPtr SmoothL1LossGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                         const BaseTensorPtr &prediction_tensor,
                                                         const BaseTensorPtr &target_tensor,

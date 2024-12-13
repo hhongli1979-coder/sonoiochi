@@ -19,10 +19,21 @@
 #include "mindapi/base/types.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr AvgPool2DGradAscend::Call(const mindspore::tensor::BaseTensorPtr &grad_tensor, const mindspore::tensor::BaseTensorPtr &image_tensor, const mindspore::ValueTuplePtr &kernel_size, const mindspore::ValueTuplePtr &stride, const mindspore::ValueTuplePtr &padding, const mindspore::BoolImmPtr &ceil_mode, const mindspore::BoolImmPtr &count_include_pad, const std::optional<mindspore::Int64ImmPtr> &divisor_override) {
+    ProfileTrackerTask();
+  
+    AvgPool2DGradAscend::Customize(get_op(), grad_tensor, image_tensor, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(grad_tensor, image_tensor, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, AvgPool2DGrad);
 namespace {
 tensor::BaseTensorPtr AvgPool2DGradAscendCall(const std::shared_ptr<OpRunner> &op,
                                               const device::DeviceContext *device_context, const BaseTensorPtr &grad,
@@ -45,7 +56,7 @@ tensor::BaseTensorPtr AvgPool2DGradAscend::Customize(const std::shared_ptr<OpRun
                                                      const ValueTuplePtr &stride, const ValueTuplePtr &padding,
                                                      const BoolImmPtr &ceil_mode, const BoolImmPtr &count_include_pad,
                                                      const std::optional<Int64ImmPtr> &divisor_override) {
-  MS_LOG(INFO) << "AvgPool2DGradAscendCustomize start";
+  MS_LOG(INFO) << "AvgPool2DGradAscend::Customize start";
   OpRunner::InferOpOutput(op, grad, image, kernel_size, stride, padding, ceil_mode, count_include_pad,
                           divisor_override);
 
@@ -74,7 +85,7 @@ tensor::BaseTensorPtr AvgPool2DGradAscend::Customize(const std::shared_ptr<OpRun
                               count_include_pad_val, divisor_override_val, outputs);
     }));
 
-  MS_LOG(INFO) << "AvgPool2DGradAscendCustomize end";
+  MS_LOG(INFO) << "AvgPool2DGradAscend::Customize end";
 
   return op->output(0);
 }

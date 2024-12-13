@@ -18,10 +18,21 @@
 #include "mindapi/base/types.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr IsCloseAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &other_tensor, const mindspore::FP32ImmPtr &rtol, const mindspore::FP32ImmPtr &atol, const mindspore::BoolImmPtr &equal_nan) {
+    ProfileTrackerTask();
+  
+    IsCloseAscend::Customize(get_op(), input_tensor, other_tensor, rtol, atol, equal_nan);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, other_tensor, rtol, atol, equal_nan);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, IsClose);
 tensor::BaseTensorPtr IsCloseAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                                const BaseTensorPtr &other_tensor, const FP32ImmPtr &rtol,
                                                const FP32ImmPtr &atol, const BoolImmPtr &equal_nan) {

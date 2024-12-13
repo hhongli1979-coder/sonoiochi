@@ -19,10 +19,21 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/device/device_address_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr TanhGradAscend::Call(const mindspore::tensor::BaseTensorPtr &y_tensor, const mindspore::tensor::BaseTensorPtr &dy_tensor) {
+    ProfileTrackerTask();
+  
+    TanhGradAscend::Customize(get_op(), y_tensor, dy_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(y_tensor, dy_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, TanhGrad);
 namespace {
 void TanhGradAscendCall(const std::shared_ptr<OpRunner> &op, const device::DeviceContext *device_context,
                         const BaseTensorPtr &dy_tensor, const BaseTensorPtr &y_tensor,

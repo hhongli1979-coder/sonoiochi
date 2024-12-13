@@ -20,10 +20,21 @@
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr EmbeddingDenseBackwardAscend::Call(const mindspore::tensor::BaseTensorPtr &grad_tensor, const mindspore::tensor::BaseTensorPtr &indices_tensor, const mindspore::Int64ImmPtr &num_weights, const std::optional<mindspore::Int64ImmPtr> &padding_idx, const mindspore::BoolImmPtr &scale_grad_by_freq) {
+    ProfileTrackerTask();
+  
+    EmbeddingDenseBackwardAscend::Customize(get_op(), grad_tensor, indices_tensor, num_weights, padding_idx, scale_grad_by_freq);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(grad_tensor, indices_tensor, num_weights, padding_idx, scale_grad_by_freq);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, EmbeddingDenseBackward);
 tensor::BaseTensorPtr EmbeddingDenseBackwardAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &grad_tensor, const BaseTensorPtr &indices_tensor,
   const Int64ImmPtr &num_weights, const std::optional<Int64ImmPtr> &padding_idx, const BoolImmPtr &scale_grad_by_freq) {

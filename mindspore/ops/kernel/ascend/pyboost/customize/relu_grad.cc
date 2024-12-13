@@ -19,10 +19,21 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/device/device_address_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr ReluGradAscend::Call(const mindspore::tensor::BaseTensorPtr &y_backprop_tensor, const mindspore::tensor::BaseTensorPtr &x_tensor) {
+    ProfileTrackerTask();
+  
+    ReluGradAscend::Customize(get_op(), y_backprop_tensor, x_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(y_backprop_tensor, x_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, ReluGrad);
 namespace {
 void ReluGradAscendCall(const std::shared_ptr<OpRunner> &op, const device::DeviceContext *device_context,
                         const BaseTensorPtr &dy_tensor, const BaseTensorPtr &y_tensor, const ScalarPtr &threshold,

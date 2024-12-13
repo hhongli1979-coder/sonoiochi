@@ -20,10 +20,21 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> ConvolutionGradAscend::Call(const mindspore::tensor::BaseTensorPtr &dout_tensor, const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &weight_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::ValueTuplePtr &stride, const mindspore::ValueTuplePtr &padding, const mindspore::ValueTuplePtr &dilation, const mindspore::BoolImmPtr &transposed, const mindspore::ValueTuplePtr &output_padding, const mindspore::Int64ImmPtr &groups, const mindspore::ValueTuplePtr &output_mask) {
+    ProfileTrackerTask();
+  
+    ConvolutionGradAscend::Customize(get_op(), dout_tensor, input_tensor, weight_tensor, bias_tensor, stride, padding, dilation, transposed, output_padding, groups, output_mask);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(dout_tensor, input_tensor, weight_tensor, bias_tensor, stride, padding, dilation, transposed, output_padding, groups, output_mask);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2]);
+}
+MS_REG_PYBOOST_OP(Ascend, ConvolutionGrad);
 namespace {
 void ExpandParamIfNeeded(std::vector<int64_t> *const param, size_t expect_dim) {
   if (param->size() == kIndex1) {

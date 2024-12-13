@@ -21,10 +21,21 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "kernel/common/pyboost/auto_generate/mean_ext.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr AdaptiveAvgPool3DExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &output_size) {
+    ProfileTrackerTask();
+  
+    AdaptiveAvgPool3DExtAscend::Customize(get_op(), input_tensor, output_size);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, output_size);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, AdaptiveAvgPool3DExt);
 namespace {
 constexpr int kShapeDim1d = 1;
 constexpr int kShapeDim3d = 3;

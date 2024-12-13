@@ -23,10 +23,21 @@
 #include "kernel/ascend/pyboost/auto_generate/broadcast_to.h"
 #include "op_def/op_enum.h"
 #include "kernel/common/pyboost/customize/meshgrid.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::vector<mindspore::tensor::BaseTensorPtr> MeshgridAscend::Call(const mindspore::ValueTuplePtr &inputs_tensor_list, const mindspore::Int64ImmPtr &indexing) {
+    ProfileTrackerTask();
+  
+    MeshgridAscend::Customize(get_op(), inputs_tensor_list, indexing);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(inputs_tensor_list, indexing);
+    ProfileTrackerOutput(outputs_);
+    return outputs_;
+}
+MS_REG_PYBOOST_OP(Ascend, Meshgrid);
 std::vector<tensor::BaseTensorPtr> MeshgridAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                              const ValueTuplePtr &tensors_list,
                                                              const Int64ImmPtr &indexing) {

@@ -20,10 +20,21 @@
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr UniformExtAscend::Call(const mindspore::tensor::BaseTensorPtr &tensor_tensor, const mindspore::ScalarPtr &a, const mindspore::ScalarPtr &b, const mindspore::tensor::BaseTensorPtr &seed_tensor, const mindspore::tensor::BaseTensorPtr &offset_tensor) {
+    ProfileTrackerTask();
+  
+    UniformExtAscend::Customize(get_op(), tensor_tensor, a, b, seed_tensor, offset_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(tensor_tensor, a, b, seed_tensor, offset_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, UniformExt);
 namespace {
 double GetScalarValue(const std::shared_ptr<Scalar> &scalar) {
   if (scalar->isa<BoolImm>()) {

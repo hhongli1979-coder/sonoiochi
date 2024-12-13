@@ -20,10 +20,21 @@
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr KVCacheScatterUpdateAscend::Call(const mindspore::tensor::BaseTensorPtr &var_tensor, const mindspore::tensor::BaseTensorPtr &indices_tensor, const mindspore::tensor::BaseTensorPtr &updates_tensor, const mindspore::Int64ImmPtr &axis, const mindspore::Int64ImmPtr &reduce) {
+    ProfileTrackerTask();
+    ThrowExpectionWhenInternalOverlap(var_tensor);
+    KVCacheScatterUpdateAscend::Customize(get_op(), var_tensor, indices_tensor, updates_tensor, axis, reduce);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(var_tensor, indices_tensor, updates_tensor, axis, reduce);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, KVCacheScatterUpdate);
 tensor::BaseTensorPtr KVCacheScatterUpdateAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                             const BaseTensorPtr &var_tensor,
                                                             const BaseTensorPtr &indices_tensor,

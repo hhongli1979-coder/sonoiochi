@@ -20,11 +20,22 @@
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/device/device_address_utils.h"
 #include "transform/graph_ir/op_adapter_base.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 using mindspore::transform::FASInputLayoutMode;
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr PromptFlashAttentionAscend::Call(const mindspore::tensor::BaseTensorPtr &query_tensor, const mindspore::tensor::BaseTensorPtr &key_tensor, const mindspore::tensor::BaseTensorPtr &value_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &attn_mask_tensor, const std::optional<mindspore::ValueTuplePtr> &actual_seq_lengths, const std::optional<mindspore::ValueTuplePtr> &actual_seq_lengths_kv, const std::optional<mindspore::tensor::BaseTensorPtr> &pse_shift_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &deq_scale1_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &quant_scale1_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &deq_scale2_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &quant_scale2_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &quant_offset2_tensor, const mindspore::Int64ImmPtr &num_heads, const mindspore::FP32ImmPtr &scale_value, const mindspore::Int64ImmPtr &pre_tokens, const mindspore::Int64ImmPtr &next_tokens, const mindspore::Int64ImmPtr &input_layout, const mindspore::Int64ImmPtr &num_key_value_heads, const mindspore::Int64ImmPtr &sparse_mode, const mindspore::Int64ImmPtr &inner_precise) {
+    ProfileTrackerTask();
+  
+    PromptFlashAttentionAscend::Customize(get_op(), query_tensor, key_tensor, value_tensor, attn_mask_tensor, actual_seq_lengths, actual_seq_lengths_kv, pse_shift_tensor, deq_scale1_tensor, quant_scale1_tensor, deq_scale2_tensor, quant_scale2_tensor, quant_offset2_tensor, num_heads, scale_value, pre_tokens, next_tokens, input_layout, num_key_value_heads, sparse_mode, inner_precise);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(query_tensor, key_tensor, value_tensor, attn_mask_tensor, actual_seq_lengths, actual_seq_lengths_kv, pse_shift_tensor, deq_scale1_tensor, quant_scale1_tensor, deq_scale2_tensor, quant_scale2_tensor, quant_offset2_tensor, num_heads, scale_value, pre_tokens, next_tokens, input_layout, num_key_value_heads, sparse_mode, inner_precise);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, PromptFlashAttention);
 namespace {
 
 void PromptFlashAttentionAscendCall(

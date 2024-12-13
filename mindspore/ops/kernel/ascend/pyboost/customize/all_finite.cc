@@ -20,6 +20,7 @@
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/device/device_address_utils.h"
 #include "acl/acl_rt.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore::kernel::pyboost {
 namespace {

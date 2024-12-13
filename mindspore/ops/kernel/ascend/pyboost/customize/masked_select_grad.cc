@@ -19,10 +19,21 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr MaskedSelectGradAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &mask_tensor, const mindspore::tensor::BaseTensorPtr &grad_tensor) {
+    ProfileTrackerTask();
+  
+    MaskedSelectGradAscend::Customize(get_op(), input_tensor, mask_tensor, grad_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, mask_tensor, grad_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, MaskedSelectGrad);
 
 tensor::BaseTensorPtr MaskedSelectGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                         const BaseTensorPtr &input_tensor,

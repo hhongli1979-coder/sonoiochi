@@ -22,10 +22,23 @@
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "kernel/ascend/pyboost/customize/comm_common.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr DistCommBatchIsendIrecvAscend::Call(const mindspore::ValueTuplePtr &input_tensor_list, const mindspore::StringImmPtr &group, const mindspore::ValueTuplePtr &op_types, const mindspore::ValueTuplePtr &remotes_ranks) {
+    ProfileTrackerTask();
+  
+    DistCommBatchIsendIrecvAscend::Customize(get_op(), input_tensor_list, group, op_types, remotes_ranks);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor_list, group, op_types, remotes_ranks);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, DistCommBatchIsendIrecv);
 void DistCommBatchIsendIrecvAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &input_tensor,
                                               const StringImmPtr &group, const ValueTuplePtr &op_types,
                                               const ValueTuplePtr &remotes_ranks) {

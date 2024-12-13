@@ -22,10 +22,23 @@
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "kernel/ascend/pyboost/customize/comm_common.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr DistCommAllToAllVSingleAscend::Call(const mindspore::tensor::BaseTensorPtr &other_tensor, const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::StringImmPtr &group, const mindspore::ValueTuplePtr &send_numel_list, const mindspore::ValueTuplePtr &recv_numel_list, const mindspore::Int64ImmPtr &rank_size, const mindspore::BoolImmPtr &split_sizes_empty) {
+    ProfileTrackerTask();
+  
+    DistCommAllToAllVSingleAscend::Customize(get_op(), other_tensor, input_tensor, group, send_numel_list, recv_numel_list, rank_size, split_sizes_empty);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(other_tensor, input_tensor, group, send_numel_list, recv_numel_list, rank_size, split_sizes_empty);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, DistCommAllToAllVSingle);
 namespace {
 
 void GetAllToAllVParam(const ValueTuplePtr &send_numel_list, const ValueTuplePtr &recv_numel_list,

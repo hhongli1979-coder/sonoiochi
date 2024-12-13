@@ -33,12 +33,22 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr AvgPool1DAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &kernel_size, const std::optional<mindspore::ValueTuplePtr> &stride, const mindspore::ValueTuplePtr &padding, const mindspore::BoolImmPtr &ceil_mode, const mindspore::BoolImmPtr &count_include_pad) {
+    ProfileTrackerTask();
+  
+    AvgPool1DAscend::Customize(get_op(), input_tensor, kernel_size, stride, padding, ceil_mode, count_include_pad);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, kernel_size, stride, padding, ceil_mode, count_include_pad);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, AvgPool1D);
 tensor::BaseTensorPtr AvgPool1DAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
                                                  const ValueTuplePtr &kernel_size,
                                                  const std::optional<ValueTuplePtr> &stride,
                                                  const ValueTuplePtr &padding, const BoolImmPtr &ceil_mode,
                                                  const BoolImmPtr &count_include_pad) {
-  MS_LOG(DEBUG) << "AvgPool1DAscendCustomize start";
+  MS_LOG(DEBUG) << "AvgPool1DAscend::Customize start";
 
   auto input_shape = input->shape_c();
   auto input_dim = SizeToLong(input_shape.size());
@@ -88,7 +98,7 @@ tensor::BaseTensorPtr AvgPool1DAscend::Customize(const std::shared_ptr<OpRunner>
   auto output = reshape_op->Call(avg_pool2d_output, std::make_shared<ValueTuple>(squeeze_shape));
   op->set_outputs(reshape_op->outputs());
 
-  MS_LOG(DEBUG) << "AvgPool1DAscendCustomize end";
+  MS_LOG(DEBUG) << "AvgPool1DAscend::Customize end";
   return output;
 }
 

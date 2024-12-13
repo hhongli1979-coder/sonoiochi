@@ -20,10 +20,21 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr ConvolutionStrAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &weight_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::ValueTuplePtr &stride, const mindspore::Int64ImmPtr &padding, const mindspore::ValueTuplePtr &dilation, const mindspore::BoolImmPtr &transposed, const mindspore::ValueTuplePtr &output_padding, const mindspore::Int64ImmPtr &groups) {
+    ProfileTrackerTask();
+  
+    ConvolutionStrAscend::Customize(get_op(), input_tensor, weight_tensor, bias_tensor, stride, padding, dilation, transposed, output_padding, groups);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, weight_tensor, bias_tensor, stride, padding, dilation, transposed, output_padding, groups);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, ConvolutionStr);
 tensor::BaseTensorPtr ConvolutionStrAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                       const BaseTensorPtr &input_tensor,
                                                       const BaseTensorPtr &weight_tensor,

@@ -19,10 +19,21 @@
 #include "mindapi/base/types.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr UpsampleBicubic2DAscend::Call(const mindspore::tensor::BaseTensorPtr &x_tensor, const std::optional<mindspore::ValueTuplePtr> &output_size, const std::optional<mindspore::ValueTuplePtr> &scales, const mindspore::BoolImmPtr &align_corners) {
+    ProfileTrackerTask();
+  
+    UpsampleBicubic2DAscend::Customize(get_op(), x_tensor, output_size, scales, align_corners);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x_tensor, output_size, scales, align_corners);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, UpsampleBicubic2D);
 namespace {
 constexpr pyfloat DEFAULT_SCALE_VALUE = -1.;
 tensor::BaseTensorPtr UpsampleBicubic2DAscendCall(const std::shared_ptr<OpRunner> &op,
@@ -46,7 +57,7 @@ tensor::BaseTensorPtr UpsampleBicubic2DAscend::Customize(const std::shared_ptr<O
                                                          const std::optional<ValueTuplePtr> &output_size,
                                                          const std::optional<ValueTuplePtr> &scale_factors,
                                                          const BoolImmPtr &align_corners) {
-  MS_LOG(INFO) << "UpsampleBicubic2DAscendCustomize start";
+  MS_LOG(INFO) << "UpsampleBicubic2DAscend::Customize start";
 
   OpRunner::InferOpOutput(op, input_tensor, output_size, scale_factors, align_corners);
 
@@ -79,7 +90,7 @@ tensor::BaseTensorPtr UpsampleBicubic2DAscend::Customize(const std::shared_ptr<O
                                   outputs);
     }));
 
-  MS_LOG(INFO) << "UpsampleBicubic2DAscendCustomize end";
+  MS_LOG(INFO) << "UpsampleBicubic2DAscend::Customize end";
 
   return op->output(0);
 }

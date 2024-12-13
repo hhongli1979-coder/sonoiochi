@@ -22,6 +22,8 @@
 #include "kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
 #include "runtime/runtime_conf/runtime_conf.h"
 #include "mindspore/ops/kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/ascend/pyboost/aclnn_utils.h"
 
 namespace mindspore::kernel::pyboost {
 namespace {
