@@ -18,3 +18,4 @@ The device context interface.
 """
 
 import mindspore.device_context.cpu
+import mindspore.device_context.ascend
