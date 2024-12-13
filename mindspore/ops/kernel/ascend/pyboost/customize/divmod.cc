@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/divmod.h"
+#include "kernel/ascend/pyboost/auto_generate/divmod.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr DivModAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+tensor::BaseTensorPtr DivModAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                                             const BaseTensorPtr &y_tensor,
                                             const std::optional<Int64ImmPtr> &rounding_mode) {
   OpRunner::InferOpOutput(op, x_tensor, y_tensor, rounding_mode);

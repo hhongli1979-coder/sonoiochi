@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inplace_normal.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_normal.h"
 #include <memory>
 #include <string>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -40,7 +40,7 @@ float GetScalarValueToFloat(const std::shared_ptr<Scalar> &scalar, const string 
   }
 }
 
-tensor::BaseTensorPtr InplaceNormalAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+tensor::BaseTensorPtr InplaceNormalAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
                                                    const ScalarPtr &mean, const ScalarPtr &std,
                                                    const BaseTensorPtr &seed, const BaseTensorPtr &offset) {
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input);

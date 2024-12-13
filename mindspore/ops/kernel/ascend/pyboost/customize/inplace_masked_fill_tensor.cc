@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inplace_masked_fill_tensor.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_masked_fill_tensor.h"
 
 #include <memory>
 
@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceMaskedFillTensorAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr InplaceMaskedFillTensorAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                              const BaseTensorPtr &input, const BaseTensorPtr &mask,
                                                              const BaseTensorPtr &value) {
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input, mask, value);

@@ -15,7 +15,7 @@
  */
 
 #include <memory>
-#include "kernel/ascend/pyboost/customize/inplace_scatter_src_reduce.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_scatter_src_reduce.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "mindapi/base/types.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceScatterSrcReduceAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr InplaceScatterSrcReduceAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                              const BaseTensorPtr &input_tensor, const Int64ImmPtr &dim,
                                                              const BaseTensorPtr &index_tensor,
                                                              const BaseTensorPtr &src_tensor,

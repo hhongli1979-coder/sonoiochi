@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/conv2d_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/conv2d_ext.h"
 #include <memory>
 #include <algorithm>
 #include <string>
@@ -41,7 +41,7 @@ bool Conv2DBatchify(const ShapeVector &input_shape, const int64_t num_spatial_di
 }
 }  // namespace
 
-tensor::BaseTensorPtr Conv2DExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+tensor::BaseTensorPtr Conv2DExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                                const BaseTensorPtr &weight_tensor,
                                                const std::optional<BaseTensorPtr> &bias_tensor,
                                                const ValueTuplePtr &stride, const ValueTuplePtr &pad,

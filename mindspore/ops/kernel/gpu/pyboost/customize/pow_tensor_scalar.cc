@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "kernel/gpu/pyboost/customize/pow_tensor_scalar.h"
+#include "kernel/gpu/pyboost/auto_generate/pow_tensor_scalar.h"
 #include "kernel/gpu/pyboost/auto_generate/pow.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void PowTensorScalarGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void PowTensorScalarGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                  const ScalarPtr &exponent) {
   MS_LOG(DEBUG) << "PowTensorScalar Call start";
   OpRunner::InferOpOutput(op, input_tensor, exponent);

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/dist_comm_all_gather.h"
+#include "kernel/cpu/pyboost/auto_generate/dist_comm_all_gather.h"
 #include <memory>
 #include <utility>
 #include <string>
@@ -34,7 +34,7 @@ using device::cpu::kMCCLGlobalGroupName;
 using device::cpu::MsCollectiveCommLib;
 #endif
 namespace pyboost {
-void DistCommAllGatherCPUCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &gather_list,
+void DistCommAllGatherCPU::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &gather_list,
                                    const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size,
                                    const StringImmPtr &group) {
 #if defined(__linux__) && defined(WITH_BACKEND)

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inplace_tanh.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_tanh.h"
 #include <memory>
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceTanhAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr InplaceTanhAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                  const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "Call InplaceTanh start";
 

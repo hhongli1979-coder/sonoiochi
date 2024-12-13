@@ -14,7 +14,7 @@
  * limitations under the License.plugin/device/cpu/hal/device
  */
 
-#include "kernel/cpu/pyboost/customize/layer_norm_ext.h"
+#include "kernel/cpu/pyboost/auto_generate/layer_norm_ext.h"
 #include <memory>
 #include <functional>
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void LayerNormExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void LayerNormExtCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                               const ValueTuplePtr &normalized_shape, const std::optional<BaseTensorPtr> &weight_tensor,
                               const std::optional<BaseTensorPtr> &bias_opt_tensor, const FP32ImmPtr &eps) {
   MS_LOG(DEBUG) << "Call start";

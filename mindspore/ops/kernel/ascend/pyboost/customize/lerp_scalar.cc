@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/lerp_scalar.h"
+#include "kernel/ascend/pyboost/auto_generate/lerp_scalar.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr LerpScalarAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+tensor::BaseTensorPtr LerpScalarAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                                 const BaseTensorPtr &end_tensor, const ScalarPtr &weight) {
   OpRunner::InferOpOutput(op, input_tensor, end_tensor, weight);
   // No need to convert input

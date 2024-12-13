@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/weight_quant_batch_matmul.h"
+#include "kernel/ascend/pyboost/auto_generate/weight_quant_batch_matmul.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/ascend/pyboost/auto_generate/transpose.h"
@@ -57,7 +57,7 @@ ValueTuplePtr GetTransposePerm(const BaseTensorPtr &weight_tensor) {
   return std::make_shared<ValueTuple>(perm);
 }
 }  // namespace
-tensor::BaseTensorPtr WeightQuantBatchMatmulV2AscendCustomize(
+tensor::BaseTensorPtr WeightQuantBatchMatmulV2Ascend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const BaseTensorPtr &weight_tensor,
   const BaseTensorPtr &antiquant_scale_tensor, const std::optional<BaseTensorPtr> &antiquant_offset_tensor,
   const std::optional<BaseTensorPtr> &quant_scale_tensor, const std::optional<BaseTensorPtr> &quant_offset_tensor,

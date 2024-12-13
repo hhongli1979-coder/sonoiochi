@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/multinomial_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/multinomial_ext.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MultinomialExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr MultinomialExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                     const BaseTensorPtr &input_tensor, const Int64ImmPtr &num_samples,
                                                     const BoolImmPtr &replacement, const BaseTensorPtr &seed,
                                                     const BaseTensorPtr &offset) {

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/full_like.h"
+#include "kernel/ascend/pyboost/auto_generate/full_like.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr FullLikeAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+tensor::BaseTensorPtr FullLikeAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
                                               const ScalarPtr &fill_value, const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, input, fill_value, dtype);
   // No need to convert input

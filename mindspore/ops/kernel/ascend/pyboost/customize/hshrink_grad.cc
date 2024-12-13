@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/hshrink_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/hshrink_grad.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr HShrinkGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr HShrinkGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                  const BaseTensorPtr &gradients_tensor,
                                                  const BaseTensorPtr &features_tensor, const ScalarPtr &lambd) {
   MS_LOG(DEBUG) << "HShrinkGrad Ascend start";

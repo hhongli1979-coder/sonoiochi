@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/rand_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/rand_ext.h"
 #include "op_def/auto_generate/gen_ops_primitive.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr RandExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &shape,
+tensor::BaseTensorPtr RandExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &shape,
                                              const BaseTensorPtr &seed, const BaseTensorPtr &offset,
                                              const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, shape, seed, offset, dtype);

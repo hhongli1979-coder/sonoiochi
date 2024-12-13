@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/add.h"
+#include "kernel/ascend/pyboost/auto_generate/add.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr AddAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+tensor::BaseTensorPtr AddAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                                          const BaseTensorPtr &y_tensor) {
   OpRunner::InferOpOutput(op, x_tensor, y_tensor);
   // No need to convert input

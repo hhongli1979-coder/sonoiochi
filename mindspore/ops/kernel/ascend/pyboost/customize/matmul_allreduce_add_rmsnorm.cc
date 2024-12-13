@@ -19,18 +19,18 @@
 #include "transform/graph_ir/op_adapter_base.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
-#include "kernel/ascend/pyboost/customize/matmul_allreduce_add_rmsnorm.h"
+#include "kernel/ascend/pyboost/auto_generate/matmul_allreduce_add_rmsnorm.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void MatmulAllReduceAddRmsNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
+void MatmulAllReduceAddRmsNormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
                                               const BaseTensorPtr &x2_tensor, const BaseTensorPtr &bias_tensor,
                                               const BaseTensorPtr &residual_tensor, const BaseTensorPtr &gamma_tensor,
                                               const FP32ImmPtr &epsilon, const StringImmPtr &group,
                                               const Int64ImmPtr &reduction, const Int64ImmPtr &comm_turn,
                                               const Int64ImmPtr &stream_mode) {
-  MS_LOG(DEBUG) << "MatmulAllReduceAddRmsNormAscendCustomize call start.";
+  MS_LOG(DEBUG) << "MatmulAllReduceAddRmsNormAscend::Customize call start.";
   OpRunner::InferOpOutput(op, x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, epsilon, group,
                           reduction, comm_turn, stream_mode);
 
@@ -72,7 +72,7 @@ void MatmulAllReduceAddRmsNormAscendCustomize(const std::shared_ptr<OpRunner> &o
       }
       MS_LOG(DEBUG) << "Run device task MatmulAllReduceAddRmsNorm end";
     }));
-  MS_LOG(DEBUG) << "MatmulAllReduceAddRmsNormAscendCustomize call end.";
+  MS_LOG(DEBUG) << "MatmulAllReduceAddRmsNormAscend::Customize call end.";
 }
 }  // namespace pyboost
 }  // namespace kernel

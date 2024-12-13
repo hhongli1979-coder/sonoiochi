@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/argmin_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/argmin_ext.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ArgMinAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+tensor::BaseTensorPtr ArgMinAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                             const std::optional<Int64ImmPtr> &dim, const BoolImmPtr &keepdim) {
   MS_LOG(DEBUG) << "aclnnArgmin call start";
   OpRunner::InferOpOutput(op, input_tensor, dim, keepdim);

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/upsample_bicubic2d.h"
+#include "kernel/ascend/pyboost/auto_generate/upsample_bicubic2d.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "mindapi/base/types.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -41,12 +41,12 @@ tensor::BaseTensorPtr UpsampleBicubic2DAscendCall(const std::shared_ptr<OpRunner
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleBicubic2DAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr UpsampleBicubic2DAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                        const BaseTensorPtr &input_tensor,
                                                        const std::optional<ValueTuplePtr> &output_size,
                                                        const std::optional<ValueTuplePtr> &scale_factors,
                                                        const BoolImmPtr &align_corners) {
-  MS_LOG(INFO) << "UpsampleBicubic2DAscendCustomize start";
+  MS_LOG(INFO) << "UpsampleBicubic2DAscend::Customize start";
 
   OpRunner::InferOpOutput(op, input_tensor, output_size, scale_factors, align_corners);
 
@@ -79,7 +79,7 @@ tensor::BaseTensorPtr UpsampleBicubic2DAscendCustomize(const std::shared_ptr<OpR
                                   outputs);
     }));
 
-  MS_LOG(INFO) << "UpsampleBicubic2DAscendCustomize end";
+  MS_LOG(INFO) << "UpsampleBicubic2DAscend::Customize end";
 
   return op->output(0);
 }

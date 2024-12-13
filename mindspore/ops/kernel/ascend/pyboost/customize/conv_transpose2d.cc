@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/conv_transpose2d.h"
+#include "kernel/ascend/pyboost/auto_generate/conv_transpose2d.h"
 #include <memory>
 #include "ir/scalar.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -41,7 +41,7 @@ bool ConvNDBatchify(const ShapeVector &input_shape, const int64_t num_spatial_di
 }
 }  // namespace
 
-tensor::BaseTensorPtr ConvTranspose2DAscendCustomize(
+tensor::BaseTensorPtr ConvTranspose2DAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BaseTensorPtr &weight_tensor,
   const std::optional<BaseTensorPtr> &bias_tensor, const ValueTuplePtr &stride, const ValueTuplePtr &padding,
   const ValueTuplePtr &output_padding, const Int64ImmPtr &groups, const ValueTuplePtr &dilation) {

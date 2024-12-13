@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "kernel/ascend/pyboost/customize/cummin_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/cummin_ext.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -21,7 +21,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> CumminExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> CumminExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                                                   const BaseTensorPtr &input_tensor,
                                                                                   const Int64ImmPtr &dim) {
   MS_LOG(DEBUG) << op->primitive()->name() << " call start";

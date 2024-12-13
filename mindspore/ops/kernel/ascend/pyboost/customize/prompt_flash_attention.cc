@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/prompt_flash_attention.h"
+#include "kernel/ascend/pyboost/auto_generate/prompt_flash_attention.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -62,7 +62,7 @@ void PromptFlashAttentionAscendCall(
 }
 }  // namespace
 
-tensor::BaseTensorPtr PromptFlashAttentionAscendCustomize(
+tensor::BaseTensorPtr PromptFlashAttentionAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &query, const BaseTensorPtr &key, const BaseTensorPtr &value,
   const std::optional<BaseTensorPtr> &atten_mask, const std::optional<ValueTuplePtr> &actual_seq_qlen,
   const std::optional<ValueTuplePtr> &actual_seq_qlen_kv, const std::optional<BaseTensorPtr> &pse_shift,

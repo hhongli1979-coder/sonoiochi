@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/gather_d_grad_v2.h"
+#include "kernel/ascend/pyboost/auto_generate/gather_d_grad_v2.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr GatherDGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x,
+tensor::BaseTensorPtr GatherDGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x,
                                                  const Int64ImmPtr &dim, const BaseTensorPtr &index,
                                                  const BaseTensorPtr &d_out) {
   MS_EXCEPTION_IF_NULL(dim);

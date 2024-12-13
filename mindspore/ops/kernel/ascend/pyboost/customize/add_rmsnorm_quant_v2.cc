@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/add_rmsnorm_quant_v2.h"
+#include "kernel/ascend/pyboost/auto_generate/add_rmsnorm_quant_v2.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void AddRmsNormQuantAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
+void AddRmsNormQuantAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
                                     const BaseTensorPtr &x2_tensor, const BaseTensorPtr &gamma_tensor,
                                     const BaseTensorPtr &scale_tensor, const BaseTensorPtr &offset_tensor,
                                     const FP32ImmPtr &epsilon) {

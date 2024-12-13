@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inplace_random.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_random.h"
 
 #include <limits>
 
@@ -39,7 +39,7 @@ void GetTypeLimit(int64_t *limit) {
 }
 }  // namespace
 
-tensor::BaseTensorPtr InplaceRandomAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr InplaceRandomAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                    const BaseTensorPtr &tensor_tensor, const Int64ImmPtr from,
                                                    const std::optional<Int64ImmPtr> &to, const BaseTensorPtr &seed,
                                                    const BaseTensorPtr &offset) {

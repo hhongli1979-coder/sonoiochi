@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/all_finite.h"
+#include "kernel/ascend/pyboost/auto_generate/all_finite.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -26,7 +26,7 @@ namespace {
 constexpr size_t kAlignSize = 512;
 }
 
-tensor::BaseTensorPtr AllFiniteAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr AllFiniteAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                const ValueTuplePtr &tensors_tensor_list) {
   MS_EXCEPTION_IF_NULL(op);
   MS_EXCEPTION_IF_NULL(tensors_tensor_list);

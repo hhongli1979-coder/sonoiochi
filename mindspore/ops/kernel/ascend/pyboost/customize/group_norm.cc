@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/group_norm.h"
+#include "kernel/ascend/pyboost/auto_generate/group_norm.h"
 #include <memory>
 #include <functional>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -28,7 +28,7 @@ namespace pyboost {
 namespace {
 constexpr size_t kNumberTwo = 2;
 }  // namespace
-void GroupNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void GroupNormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                               const Int64ImmPtr &num_groups, const std::optional<BaseTensorPtr> &gamma_opt_tensor,
                               const std::optional<BaseTensorPtr> &beta_opt_tensor, const FP32ImmPtr &eps) {
   MS_LOG(DEBUG) << "Call start";

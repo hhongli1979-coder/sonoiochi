@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/max_unpool2d_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/max_unpool2d_ext.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -26,7 +26,7 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 
-tensor::BaseTensorPtr MaxUnpool2DExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr MaxUnpool2DExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                     const BaseTensorPtr &input_tensor, const BaseTensorPtr &indices,
                                                     const std::optional<ValueTuplePtr> &kernel_size,
                                                     const std::optional<ValueTuplePtr> &stride,

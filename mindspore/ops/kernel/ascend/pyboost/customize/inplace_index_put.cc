@@ -15,7 +15,7 @@
  */
 
 #include <functional>
-#include "kernel/ascend/pyboost/customize/inplace_index_put.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_index_put.h"
 #include "kernel/ascend/pyboost/auto_generate/inner_inplace_index_put.h"
 #include "kernel/ascend/pyboost/auto_generate/inner_non_zero.h"
 #include "kernel/ascend/pyboost/auto_generate/select_ext.h"
@@ -90,7 +90,7 @@ std::vector<BaseTensorPtr> GetNewTensor(const std::shared_ptr<OpRunner> &op, con
 }
 }  // namespace
 
-tensor::BaseTensorPtr InplaceIndexPutAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr InplaceIndexPutAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                      const BaseTensorPtr &input_tensor,
                                                      const ValueTuplePtr &indices_tensor_list,
                                                      const BaseTensorPtr &values_tensor, const BoolImmPtr &accumulate) {

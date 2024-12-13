@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/repeat_interleave_tensor.h"
+#include "kernel/ascend/pyboost/auto_generate/repeat_interleave_tensor.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr RepeatInterleaveTensorAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr RepeatInterleaveTensorAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                             const BaseTensorPtr &input_tensor,
                                                             const BaseTensorPtr &repeats,
                                                             const std::optional<Int64ImmPtr> &dim,

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/bincount_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/bincount_ext.h"
 #include <memory>
 #include "kernel/ascend/pyboost/auto_generate/min.h"
 #include "kernel/ascend/pyboost/auto_generate/max.h"
@@ -51,7 +51,7 @@ int64_t ConvertTensorToInt64(const BaseTensorPtr &tensor) {
 }
 }  // namespace
 
-tensor::BaseTensorPtr BincountExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+tensor::BaseTensorPtr BincountExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                                  const std::optional<BaseTensorPtr> &weight_tensor,
                                                  const Int64ImmPtr &min_length) {
   auto output_shape = GetValue<int64_t>(min_length);

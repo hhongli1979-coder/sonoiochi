@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/bmm_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/bmm_ext.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BatchMatMulExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr BatchMatMulExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                     const BaseTensorPtr &input_tensor,
                                                     const BaseTensorPtr &mat2_tensor) {
   OpRunner::InferOpOutput(op, input_tensor, mat2_tensor);

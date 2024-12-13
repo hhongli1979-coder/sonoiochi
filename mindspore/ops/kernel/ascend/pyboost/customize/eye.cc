@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/eye.h"
+#include "kernel/ascend/pyboost/auto_generate/eye.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr EyeAscendCustomize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &n,
+tensor::BaseTensorPtr EyeAscend::Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &n,
                                          const Int64ImmPtr &m, const Int64ImmPtr &dtype) {
   OpRunner::InferOpOutput(op, n, m, dtype);
 

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/masked_select_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/masked_select_grad.h"
 
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -24,7 +24,7 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 
-tensor::BaseTensorPtr MaskedSelectGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr MaskedSelectGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                       const BaseTensorPtr &input_tensor,
                                                       const BaseTensorPtr &mask_tensor,
                                                       const BaseTensorPtr &grad_tensor) {

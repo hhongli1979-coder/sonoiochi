@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/rms_norm.h"
+#include "kernel/ascend/pyboost/auto_generate/rms_norm.h"
 #include "op_def/auto_generate/gen_ops_primitive.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> RmsNormAscendCustomize(const std::shared_ptr<OpRunner> &op,
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> RmsNormAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                                                 const BaseTensorPtr &x_tensor,
                                                                                 const BaseTensorPtr &gamma_tensor,
                                                                                 const FP32ImmPtr &epsilon) {

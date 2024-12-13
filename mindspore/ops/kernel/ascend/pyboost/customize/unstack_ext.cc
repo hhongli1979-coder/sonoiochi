@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/unstack_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/unstack_ext.h"
 
 #include "mindspore/ops/view/unstack_ext_strides_calc.h"
 #include "runtime/hardware/device_context_manager.h"
@@ -29,7 +29,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::vector<tensor::BaseTensorPtr> UnstackExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+std::vector<tensor::BaseTensorPtr> UnstackExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                              const BaseTensorPtr &x_tensor, const Int64ImmPtr &dim) {
   MS_LOG(DEBUG) << "View UnstackExt Call start";
   auto primitive = op->primitive();

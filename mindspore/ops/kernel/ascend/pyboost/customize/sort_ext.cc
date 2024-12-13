@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/sort_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/sort_ext.h"
 #include <tuple>
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> SortExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> SortExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                                                 const BaseTensorPtr &input_tensor,
                                                                                 const Int64ImmPtr &dim,
                                                                                 const BoolImmPtr &descending,

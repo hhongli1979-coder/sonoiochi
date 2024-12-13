@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/kv_cache_scatter_update.h"
+#include "kernel/ascend/pyboost/auto_generate/kv_cache_scatter_update.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr KVCacheScatterUpdateAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr KVCacheScatterUpdateAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                           const BaseTensorPtr &var_tensor,
                                                           const BaseTensorPtr &indices_tensor,
                                                           const BaseTensorPtr &updates_tensor, const Int64ImmPtr &axis,

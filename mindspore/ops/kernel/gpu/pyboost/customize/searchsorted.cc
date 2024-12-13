@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/gpu/pyboost/customize/searchsorted.h"
+#include "kernel/gpu/pyboost/auto_generate/searchsorted.h"
 #include <memory>
 #include <utility>
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SearchSortedGPUCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr SearchSortedGPU::Customize(const std::shared_ptr<OpRunner> &op,
                                                const BaseTensorPtr &sorted_sequence, const BaseTensorPtr &values,
                                                const std::optional<BaseTensorPtr> &sorter, const Int64ImmPtr &dtype,
                                                const BoolImmPtr &right) {

@@ -14,19 +14,19 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/dist_comm_reduce_scatter_tensor.h"
+#include "kernel/ascend/pyboost/auto_generate/dist_comm_reduce_scatter_tensor.h"
 
 #include <memory>
 #include <string>
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#include "kernel/ascend/pyboost/customize/comm_common.h"
+#include "kernel/ascend/pyboost/auto_generate/comm_common.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommReduceScatterTensorAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
+void DistCommReduceScatterTensorAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
                                                 const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size,
                                                 const StringImmPtr &op_type, const StringImmPtr &group) {
   OpRunner::InferOpOutput(op, other_tensor, input_tensor, rank_size, op_type, group);

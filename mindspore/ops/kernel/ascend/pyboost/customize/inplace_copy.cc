@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inplace_copy.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_copy.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceCopyAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr InplaceCopyAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                  const BaseTensorPtr &variable_tensor,
                                                  const BaseTensorPtr &value_tensor) {
   MS_LOG(DEBUG) << "Call Copy start";

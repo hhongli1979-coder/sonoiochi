@@ -16,7 +16,7 @@
 
 #include <limits>
 
-#include "kernel/ascend/pyboost/customize/isinf.h"
+#include "kernel/ascend/pyboost/auto_generate/isinf.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "kernel/common/pyboost/auto_generate/abs.h"
 #include "kernel/common/pyboost/auto_generate/equal.h"
@@ -30,7 +30,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr IsInfAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
+tensor::BaseTensorPtr IsInfAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "IsInfCustomize start";
   OpRunner::InferOpOutput(op, input_tensor);
 

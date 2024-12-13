@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/uniform_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/uniform_ext.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -42,7 +42,7 @@ double GetScalarValue(const std::shared_ptr<Scalar> &scalar) {
 }
 }  // namespace
 
-tensor::BaseTensorPtr UniformExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor_tensor,
+tensor::BaseTensorPtr UniformExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor_tensor,
                                                 const ScalarPtr &a, const ScalarPtr &b, const BaseTensorPtr &seed,
                                                 const BaseTensorPtr &offset) {
   MS_LOG(DEBUG) << "UniformExt call start";

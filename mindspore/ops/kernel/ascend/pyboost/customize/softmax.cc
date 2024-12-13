@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/softmax.h"
+#include "kernel/ascend/pyboost/auto_generate/softmax.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -34,7 +34,7 @@ void SoftmaxAscendCall(const std::shared_ptr<OpRunner> &op, const device::Device
 }
 }  // namespace
 
-tensor::BaseTensorPtr SoftmaxAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor,
+tensor::BaseTensorPtr SoftmaxAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor,
                                              const ValueTuplePtr &axis) {
   OpRunner::InferOpOutput(op, logits_tensor, axis);
   // ValueTuple to std::vector

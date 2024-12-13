@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/quant_batch_matmul.h"
+#include "kernel/ascend/pyboost/auto_generate/quant_batch_matmul.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -38,7 +38,7 @@ void QuantMatmulV4AscendCall(const std::shared_ptr<OpRunner> &op, const device::
 }
 }  // namespace
 
-tensor::BaseTensorPtr QuantMatmulV4AscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
+tensor::BaseTensorPtr QuantMatmulV4Ascend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
                                                    const BaseTensorPtr &x2_tensor, const BaseTensorPtr &scale_tensor,
                                                    const std::optional<BaseTensorPtr> &offset_tensor,
                                                    const std::optional<BaseTensorPtr> &bias_tensor,

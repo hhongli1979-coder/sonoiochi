@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/min.h"
-#include "kernel/cpu/pyboost/customize/max.h"
+#include "kernel/cpu/pyboost/auto_generate/min.h"
+#include "kernel/cpu/pyboost/auto_generate/max.h"
 #include "kernel/cpu/pyboost/auto_generate/min.h"
 #include "kernel/cpu/pyboost/auto_generate/max.h"
 #include "kernel/cpu/pyboost/auto_generate/cast.h"
@@ -77,11 +77,11 @@ void MinOrMaxCPUCall(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &i
 }
 }  // namespace
 
-void MinCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
+void MinCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   MinOrMaxCPUCall(op, input_tensor, prim::kPrimReduceMin->name());
 }
 
-void MaxCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
+void MaxCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   MinOrMaxCPUCall(op, input_tensor, prim::kPrimReduceMax->name());
 }
 }  // namespace pyboost

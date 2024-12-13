@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/max_pool_with_mask.h"
+#include "kernel/ascend/pyboost/auto_generate/max_pool_with_mask.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -42,7 +42,7 @@ void MaxPoolWithMaskAscendCall(const std::shared_ptr<OpRunner> &op, const device
 }
 }  // namespace
 
-tensor::BaseTensorPtr MaxPoolWithMaskAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+tensor::BaseTensorPtr MaxPoolWithMaskAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                                                      const ValueTuplePtr &kernel_size,
                                                      const std::optional<ValueTuplePtr> &strides,
                                                      const ValueTuplePtr &pads, const ValueTuplePtr &dilation,

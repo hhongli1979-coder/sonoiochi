@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inplace_uniform.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_uniform.h"
 #include <memory>
 #include <string>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -44,7 +44,7 @@ double GetScalarValue(const std::shared_ptr<Scalar> &scalar, const string &scala
 }
 }  // namespace
 
-tensor::BaseTensorPtr InplaceUniformAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr InplaceUniformAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                     const BaseTensorPtr &input_tensor, const ScalarPtr &from,
                                                     const ScalarPtr &to, const BaseTensorPtr &seed,
                                                     const BaseTensorPtr &offset) {

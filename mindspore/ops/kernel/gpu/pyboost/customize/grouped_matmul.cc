@@ -14,7 +14,7 @@
  * limitations under the License.plugin/device/cpu/hal/device
  */
 
-#include "kernel/gpu/pyboost/customize/grouped_matmul.h"
+#include "kernel/gpu/pyboost/auto_generate/grouped_matmul.h"
 #include <memory>
 #include <functional>
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void GroupedMatmulGPUCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
+void GroupedMatmulGPU::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
                                const ValueTuplePtr &weight_tensor_list,
                                const std::optional<ValueTuplePtr> &bias_tensor_list,
                                const std::optional<ValueTuplePtr> &scale_tensor_list,

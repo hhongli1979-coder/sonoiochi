@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/quant_v2.h"
+#include "kernel/ascend/pyboost/auto_generate/quant_v2.h"
 #include <string>
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -27,7 +27,7 @@ namespace mindspore {
 using mindspore::transform::AscendQuantRoundMode;
 namespace kernel {
 namespace pyboost {
-void QuantV2AscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+void QuantV2Ascend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                             const BaseTensorPtr &scale_tensor, const BaseTensorPtr &offset_tensor,
                             const BoolImmPtr &sqrt_mode, const Int64ImmPtr &rounding_mode,
                             const Int64ImmPtr &dst_type) {

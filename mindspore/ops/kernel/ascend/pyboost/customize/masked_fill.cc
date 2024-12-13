@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/masked_fill.h"
+#include "kernel/ascend/pyboost/auto_generate/masked_fill.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -35,7 +35,7 @@ tensor::BaseTensorPtr MaskedFillAscendCall(const std::shared_ptr<OpRunner> &op,
 }
 }  // namespace
 
-tensor::BaseTensorPtr MaskedFillAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+tensor::BaseTensorPtr MaskedFillAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                                 const BaseTensorPtr &mask_tensor, const BaseTensorPtr &value_tensor) {
   OpRunner::InferOpOutput(op, input_tensor, mask_tensor, value_tensor);
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, mask_tensor, value_tensor);

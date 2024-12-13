@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/matmul_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/matmul_ext.h"
 #include <string>
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void MatMulExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void MatMulExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                               const BaseTensorPtr &mat2_tensor) {
   OpRunner::InferOpOutput(op, input_tensor, mat2_tensor);
   // No need to convert input

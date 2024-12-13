@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/dropout_grad_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/dropout_grad_ext.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr DropoutGradExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+tensor::BaseTensorPtr DropoutGradExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
                                                     const BaseTensorPtr &mask, const FP32ImmPtr &p) {
   OpRunner::InferOpOutput(op, input, mask, p);
   // Create device address for input/output tensors.

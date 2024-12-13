@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/batch_norm_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/batch_norm_ext.h"
 #include <memory>
 #include <functional>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void BatchNormExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void BatchNormExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                  const BaseTensorPtr &weight_tensor, const BaseTensorPtr &bias_tensor,
                                  const std::optional<BaseTensorPtr> &mean_tensor,
                                  const std::optional<BaseTensorPtr> &variance_tensor,

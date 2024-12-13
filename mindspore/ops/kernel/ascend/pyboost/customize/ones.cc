@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/ones.h"
+#include "kernel/ascend/pyboost/auto_generate/ones.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr OnesAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &size,
+tensor::BaseTensorPtr OnesAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &size,
                                           const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, size, dtype);
   // No need to convert input

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/batch_norm_stats.h"
+#include "kernel/ascend/pyboost/auto_generate/batch_norm_stats.h"
 #include <tuple>
 #include <string>
 #include <memory>
@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> BatchNormStatsAscendCustomize(
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> BatchNormStatsAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const FP32ImmPtr &eps) {
   std::string op_name = op->primitive()->name();
   MS_LOG(DEBUG) << op_name << " call start";

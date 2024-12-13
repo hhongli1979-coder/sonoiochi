@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/convolution_str.h"
+#include "kernel/ascend/pyboost/auto_generate/convolution_str.h"
 #include <memory>
 #include "kernel/ascend/pyboost/auto_generate/constant_pad_nd.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ConvolutionStrAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr ConvolutionStrAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                     const BaseTensorPtr &input_tensor,
                                                     const BaseTensorPtr &weight_tensor,
                                                     const std::optional<BaseTensorPtr> &bias_tensor,

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/binary_cross_entropy_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/binary_cross_entropy_grad.h"
 #include <memory>
 #include <unordered_map>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BinaryCrossEntropyGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr BinaryCrossEntropyGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                             const BaseTensorPtr &input_tensor,
                                                             const BaseTensorPtr &target_tensor,
                                                             const BaseTensorPtr &grad_output_tensor,

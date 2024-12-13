@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/binary_cross_entropy_with_logits.h"
+#include "kernel/ascend/pyboost/auto_generate/binary_cross_entropy_with_logits.h"
 #include <memory>
 #include <unordered_map>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BinaryCrossEntropyWithLogitsAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr BinaryCrossEntropyWithLogitsAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                                   const BaseTensorPtr &input_tensor,
                                                                   const BaseTensorPtr &target_tensor,
                                                                   const std::optional<BaseTensorPtr> &weight_tensor,

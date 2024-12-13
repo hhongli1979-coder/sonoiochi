@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/contiguous.h"
+#include "kernel/ascend/pyboost/auto_generate/contiguous.h"
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/common/pyboost/auto_generate/copy.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ContiguousAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr ContiguousAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                 const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "Call start";
   MS_EXCEPTION_IF_NULL(input_tensor);

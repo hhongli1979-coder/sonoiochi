@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/masked_select.h"
+#include "kernel/cpu/pyboost/auto_generate/masked_select.h"
 
 #include "ir/scalar.h"
 #include "kernel/cpu/cpu_kernel.h"
@@ -29,7 +29,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MaskedSelectCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+tensor::BaseTensorPtr MaskedSelectCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                                const BaseTensorPtr &mask_tensor) {
   MS_LOG(DEBUG) << "MaskedSelect CPU start";
   MS_EXCEPTION_IF_NULL(op);

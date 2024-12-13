@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inplace_divmod.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_divmod.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,10 +24,10 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceDivModAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr InplaceDivModAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                    const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor,
                                                    const std::optional<Int64ImmPtr> &rounding_mode) {
-  MS_LOG(DEBUG) << "Call InplaceDivModAscendCustomize start";
+  MS_LOG(DEBUG) << "Call InplaceDivModAscend::Customize start";
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, other_tensor);
   op->set_outputs({input_tensor});
   auto mode = rounding_mode.has_value() ? GetValue<int64_t>(rounding_mode.value()) : 0;

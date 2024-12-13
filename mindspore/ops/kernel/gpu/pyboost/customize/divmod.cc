@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "kernel/gpu/pyboost/customize/divmod.h"
+#include "kernel/gpu/pyboost/auto_generate/divmod.h"
 #include <memory>
 #include <utility>
 #include "mindspore/ops/kernel/common/pyboost/customize/divmod.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr DivModGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+tensor::BaseTensorPtr DivModGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                                          const BaseTensorPtr &y_tensor,
                                          const std::optional<Int64ImmPtr> &rounding_mode) {
   DivModCustomize(op, x_tensor, y_tensor, rounding_mode);

@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/reshape.h"
+#include "kernel/ascend/pyboost/auto_generate/reshape.h"
 #include "kernel/common/pyboost/customize/reshape.h"
 #include "mindspore/ops/view/reshape_strides_calc.h"
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ReshapeAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+tensor::BaseTensorPtr ReshapeAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                              const ValueTuplePtr &shape) {
   auto old_storage_info = input_tensor->storage_info();
   if (old_storage_info != nullptr && !old_storage_info->is_contiguous) {

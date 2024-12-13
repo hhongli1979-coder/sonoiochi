@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/index_fill_scalar.h"
+#include "kernel/ascend/pyboost/auto_generate/index_fill_scalar.h"
 #include <memory>
 #include <string>
 
@@ -27,7 +27,7 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 
-tensor::BaseTensorPtr IndexFillScalarAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+tensor::BaseTensorPtr IndexFillScalarAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
                                                      const Int64ImmPtr &dim, const BaseTensorPtr &index,
                                                      const ScalarPtr &value) {
   OpRunner::InferOpOutput(op, input, dim, index, value);

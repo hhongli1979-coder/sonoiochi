@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/upsample_trilinear3d.h"
+#include "kernel/ascend/pyboost/auto_generate/upsample_trilinear3d.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "mindapi/base/types.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -42,12 +42,12 @@ tensor::BaseTensorPtr UpsampleTrilinear3DAscendCall(const std::shared_ptr<OpRunn
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleTrilinear3DAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr UpsampleTrilinear3DAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                          const BaseTensorPtr &input_tensor,
                                                          const std::optional<ValueTuplePtr> &output_size,
                                                          const std::optional<ValueTuplePtr> &scale_factors,
                                                          const BoolImmPtr &align_corners) {
-  MS_LOG(INFO) << "UpsampleTrilinear3DAscendCustomize start";
+  MS_LOG(INFO) << "UpsampleTrilinear3DAscend::Customize start";
 
   OpRunner::InferOpOutput(op, input_tensor, output_size, scale_factors, align_corners);
 
@@ -79,7 +79,7 @@ tensor::BaseTensorPtr UpsampleTrilinear3DAscendCustomize(const std::shared_ptr<O
                                     outputs);
     }));
 
-  MS_LOG(INFO) << "UpsampleTrilinear3DAscendCustomize end";
+  MS_LOG(INFO) << "UpsampleTrilinear3DAscend::Customize end";
 
   return op->output(0);
 }

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/elu_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/elu_ext.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr EluExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+tensor::BaseTensorPtr EluExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
                                             const ScalarPtr &alpha) {
   OpRunner::InferOpOutput(op, input, alpha);
 

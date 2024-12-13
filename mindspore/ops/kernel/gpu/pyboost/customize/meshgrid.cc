@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/gpu/pyboost/customize/meshgrid.h"
+#include "kernel/gpu/pyboost/auto_generate/meshgrid.h"
 #include <memory>
 #include <utility>
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::vector<tensor::BaseTensorPtr> MeshgridGPUCustomize(const std::shared_ptr<OpRunner> &op,
+std::vector<tensor::BaseTensorPtr> MeshgridGPU::Customize(const std::shared_ptr<OpRunner> &op,
                                                         const ValueTuplePtr &tensors_list,
                                                         const Int64ImmPtr &indexing) {
   MS_LOG(DEBUG) << "Meshgrid call start";

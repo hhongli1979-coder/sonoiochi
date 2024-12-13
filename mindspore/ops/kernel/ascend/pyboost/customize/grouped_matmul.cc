@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/grouped_matmul.h"
+#include "kernel/ascend/pyboost/auto_generate/grouped_matmul.h"
 #include <memory>
 #include <functional>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -32,7 +32,7 @@ std::vector<BaseTensorPtr> ConvertOptiaonlValueTupleToVector(const std::optional
   return {};
 }
 }  // namespace
-void GroupedMatmulAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
+void GroupedMatmulAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
                                   const ValueTuplePtr &weight_tensor_list,
                                   const std::optional<ValueTuplePtr> &bias_tensor_list,
                                   const std::optional<ValueTuplePtr> &scale_tensor_list,

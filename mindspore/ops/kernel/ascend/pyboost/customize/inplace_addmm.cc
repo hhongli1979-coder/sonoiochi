@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inplace_addmm.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_addmm.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/ascend/pyboost/auto_generate/transpose.h"
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceAddmmAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr InplaceAddmmAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                   const BaseTensorPtr &input_tensor, const BaseTensorPtr &mat1_tensor,
                                                   const BaseTensorPtr &mat2_tensor, const ScalarPtr &beta,
                                                   const ScalarPtr &alpha) {

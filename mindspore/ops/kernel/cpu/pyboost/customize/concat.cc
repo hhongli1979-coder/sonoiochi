@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/concat.h"
+#include "kernel/cpu/pyboost/auto_generate/concat.h"
 
 #include <vector>
 #include "ir/scalar.h"
@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void ConcatCpuCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &tensors, const Int64ImmPtr &axis) {
+void ConcatCPU::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &tensors, const Int64ImmPtr &axis) {
   OpRunner::InferOpOutput(op, tensors, axis);
   std::vector<tensor::BaseTensorPtr> tensors_vector = ConvertValueTupleToVector<tensor::BaseTensorPtr>(tensors);
 

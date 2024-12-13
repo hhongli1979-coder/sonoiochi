@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/rotary_position_embedding_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/rotary_position_embedding_grad.h"
 #include <string>
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void RotaryPositionEmbeddingGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
+void RotaryPositionEmbeddingGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
                                                 const BaseTensorPtr &cos_tensor, const BaseTensorPtr &sin_tensor,
                                                 const std::optional<BaseTensorPtr> &dx_tensor,
                                                 const Int64ImmPtr &mode) {

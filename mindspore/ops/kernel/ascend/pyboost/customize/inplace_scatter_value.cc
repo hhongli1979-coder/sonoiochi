@@ -15,7 +15,7 @@
  */
 
 #include <memory>
-#include "kernel/ascend/pyboost/customize/inplace_scatter_value.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_scatter_value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceScatterValueAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr InplaceScatterValueAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                          const BaseTensorPtr &input_tensor, const Int64ImmPtr &dim,
                                                          const BaseTensorPtr &index_tensor, const ScalarPtr &value) {
   MS_LOG(DEBUG) << "Call InplaceScatterValue start";

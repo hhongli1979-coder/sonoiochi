@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "kernel/gpu/pyboost/customize/min.h"
-#include "kernel/gpu/pyboost/customize/max.h"
+#include "kernel/gpu/pyboost/auto_generate/min.h"
+#include "kernel/gpu/pyboost/auto_generate/max.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
@@ -61,11 +61,11 @@ void MinOrMaxGPUCall(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &i
 }
 }  // namespace
 
-void MinGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
+void MinGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   MinOrMaxGPUCall(op, input_tensor, prim::kPrimReduceMin->name());
 }
 
-void MaxGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
+void MaxGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   MinOrMaxGPUCall(op, input_tensor, prim::kPrimReduceMax->name());
 }
 }  // namespace pyboost

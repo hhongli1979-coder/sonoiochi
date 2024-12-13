@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "kernel/gpu/pyboost/customize/inner_comm_irecv.h"
+#include "kernel/gpu/pyboost/auto_generate/inner_comm_irecv.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/common/pyboost/customize/op_common.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void InnerCommIrecvGPUCustomize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &tag, const Int64ImmPtr &src,
+void InnerCommIrecvGPU::Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &tag, const Int64ImmPtr &src,
                                 const ValueTuplePtr &shape, const StringImmPtr &group, const Int64ImmPtr &dtype) {
   // Create Fake tensor for irecv
   auto shape_vector = ConvertValueTupleToVector<int64_t>(shape);

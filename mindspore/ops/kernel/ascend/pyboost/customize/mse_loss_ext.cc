@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/mse_loss_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/mse_loss_ext.h"
 #include <memory>
 #include <unordered_map>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -29,7 +29,7 @@ namespace kernel {
 // namespace
 
 namespace pyboost {
-tensor::BaseTensorPtr MSELossExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+tensor::BaseTensorPtr MSELossExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                                 const BaseTensorPtr &target_tensor, const Int64ImmPtr &reduction) {
   MS_LOG(DEBUG) << "MSELossExt call start";
   OpRunner::InferOpOutput(op, input_tensor, target_tensor, reduction);

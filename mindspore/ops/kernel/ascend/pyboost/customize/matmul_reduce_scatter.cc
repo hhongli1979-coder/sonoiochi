@@ -17,7 +17,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
-#include "kernel/ascend/pyboost/customize/matmul_reduce_scatter.h"
+#include "kernel/ascend/pyboost/auto_generate/matmul_reduce_scatter.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -37,7 +37,7 @@ ValueTuplePtr GetTransposePerm(const BaseTensorPtr &tensor) {
 }
 }  // namespace
 
-tensor::BaseTensorPtr MatmulReduceScatterAscendCustomize(
+tensor::BaseTensorPtr MatmulReduceScatterAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const BaseTensorPtr &x2, const StringImmPtr &group,
   const Int64ImmPtr &world_size, const Int64ImmPtr &reduction, const std::optional<BaseTensorPtr> &bias,
   const Int64ImmPtr &comm_turn, const BoolImmPtr &trans_input, const BoolImmPtr &trans_x2) {

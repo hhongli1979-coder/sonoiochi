@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/conv2d_padding.h"
+#include "kernel/ascend/pyboost/auto_generate/conv2d_padding.h"
 #include <memory>
 #include <algorithm>
 #include <string>
@@ -70,7 +70,7 @@ bool GetSymmetricPadding(std::vector<int64_t> &padding_l, std::vector<int64_t> &
 }
 }  // namespace
 
-tensor::BaseTensorPtr Conv2DPaddingAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr Conv2DPaddingAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                    const BaseTensorPtr &input_tensor,
                                                    const BaseTensorPtr &weight_tensor,
                                                    const std::optional<BaseTensorPtr> &bias_tensor,

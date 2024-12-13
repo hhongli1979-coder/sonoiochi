@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inner_comm_all_to_all_v.h"
+#include "kernel/ascend/pyboost/auto_generate/inner_comm_all_to_all_v.h"
 
 #include <memory>
 #include <string>
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#include "kernel/ascend/pyboost/customize/comm_common.h"
+#include "kernel/ascend/pyboost/auto_generate/comm_common.h"
 
 namespace mindspore {
 namespace kernel {
@@ -96,7 +96,7 @@ std::function<void(const HcclComm &, void *)> CallAllToAll(const std::shared_ptr
 }
 }  // namespace
 
-void InnerCommAllToAllVAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void InnerCommAllToAllVAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                        const StringImmPtr &group, const ValueTuplePtr &send_numel_list,
                                        const ValueTuplePtr &recv_numel_list, const Int64ImmPtr &rank_size,
                                        const BoolImmPtr &split_sizes_empty) {

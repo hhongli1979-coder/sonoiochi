@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/norm.h"
+#include "kernel/ascend/pyboost/auto_generate/norm.h"
 #include <memory>
 #include <functional>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void NormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor, const FP32ImmPtr &p,
+void NormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor, const FP32ImmPtr &p,
                          const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim,
                          const std::optional<Int64ImmPtr> &dtype) {
   MS_LOG(DEBUG) << "Call Norm start";

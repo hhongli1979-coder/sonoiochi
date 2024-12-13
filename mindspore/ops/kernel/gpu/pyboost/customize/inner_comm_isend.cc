@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "kernel/gpu/pyboost/customize/inner_comm_isend.h"
+#include "kernel/gpu/pyboost/auto_generate/inner_comm_isend.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/common/pyboost/customize/op_common.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void InnerCommIsendGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void InnerCommIsendGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                 const Int64ImmPtr &dst, const StringImmPtr &group, const Int64ImmPtr &tag) {
   auto pre_func = [op, input_tensor]() {
     OpRunner::InferOpOutput(op, input_tensor);

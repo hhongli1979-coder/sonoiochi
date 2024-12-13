@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/avg_pool1d.h"
+#include "kernel/ascend/pyboost/auto_generate/avg_pool1d.h"
 #include <vector>
 #include <memory>
 
@@ -33,11 +33,11 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr AvgPool1DAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+tensor::BaseTensorPtr AvgPool1DAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
                                                const ValueTuplePtr &kernel_size,
                                                const std::optional<ValueTuplePtr> &stride, const ValueTuplePtr &padding,
                                                const BoolImmPtr &ceil_mode, const BoolImmPtr &count_include_pad) {
-  MS_LOG(DEBUG) << "AvgPool1DAscendCustomize start";
+  MS_LOG(DEBUG) << "AvgPool1DAscend::Customize start";
 
   auto input_shape = input->shape_c();
   auto input_dim = SizeToLong(input_shape.size());
@@ -87,7 +87,7 @@ tensor::BaseTensorPtr AvgPool1DAscendCustomize(const std::shared_ptr<OpRunner> &
   auto output = reshape_op->Call(avg_pool2d_output, std::make_shared<ValueTuple>(squeeze_shape));
   op->set_outputs(reshape_op->outputs());
 
-  MS_LOG(DEBUG) << "AvgPool1DAscendCustomize end";
+  MS_LOG(DEBUG) << "AvgPool1DAscend::Customize end";
   return output;
 }
 

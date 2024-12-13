@@ -16,7 +16,7 @@
 
 #include <memory>
 #include <string>
-#include "kernel/ascend/pyboost/customize/all_gather_matmul.h"
+#include "kernel/ascend/pyboost/auto_generate/all_gather_matmul.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -36,7 +36,7 @@ ValueTuplePtr GetTransposePerm(const BaseTensorPtr &tensor) {
 }
 }  // namespace
 
-std::vector<tensor::BaseTensorPtr> AllGatherMatmulAscendCustomize(
+std::vector<tensor::BaseTensorPtr> AllGatherMatmulAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const BaseTensorPtr &x2, const StringImmPtr &group,
   const Int64ImmPtr &world_size, const std::optional<BaseTensorPtr> &bias, const Int64ImmPtr &gather_index,
   const BoolImmPtr &gather_output, const Int64ImmPtr &comm_turn, const BoolImmPtr &trans_input,

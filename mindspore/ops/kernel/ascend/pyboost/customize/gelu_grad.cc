@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/gelu_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/gelu_grad.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr GeLUGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
+tensor::BaseTensorPtr GeLUGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
                                               const BaseTensorPtr &x_tensor, const BaseTensorPtr &y_tensor) {
   OpRunner::InferOpOutput(op, dy_tensor, x_tensor, y_tensor);
   // Create device address for input/output tensors

@@ -14,7 +14,7 @@
  * limitations under the License.plugin/device/cpu/hal/device
  */
 
-#include "kernel/cpu/pyboost/customize/group_norm.h"
+#include "kernel/cpu/pyboost/auto_generate/group_norm.h"
 #include <memory>
 #include <functional>
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void GroupNormCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void GroupNormCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                            const Int64ImmPtr &num_groups, const std::optional<BaseTensorPtr> &gamma_opt_tensor,
                            const std::optional<BaseTensorPtr> &beta_opt_tensor, const FP32ImmPtr &eps) {
   MS_LOG(DEBUG) << "Call start";

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inplace_fill_scalar.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_fill_scalar.h"
 
 #include <memory>
 
@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceFillScalarAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+tensor::BaseTensorPtr InplaceFillScalarAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
                                                        const ScalarPtr &value) {
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input);
   op->set_outputs({input});

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/layer_norm_grad_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/layer_norm_grad_ext.h"
 #include <algorithm>
 #include <memory>
 #include <functional>
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void LayerNormGradExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
+void LayerNormGradExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
                                      const BaseTensorPtr &x_tensor, const ValueTuplePtr &normalized_shape,
                                      const BaseTensorPtr &mean_tensor, const BaseTensorPtr &variance_tensor,
                                      const BaseTensorPtr &gamma_tensor, const BaseTensorPtr &beta_tensor,

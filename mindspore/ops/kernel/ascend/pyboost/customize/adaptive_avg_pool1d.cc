@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/adaptive_avg_pool1d.h"
+#include "kernel/ascend/pyboost/auto_generate/adaptive_avg_pool1d.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -29,7 +29,7 @@ namespace pyboost {
 namespace {
 constexpr int kShape2dDims = 2;
 }
-tensor::BaseTensorPtr AdaptiveAvgPool1DAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr AdaptiveAvgPool1DAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                        const BaseTensorPtr &input_x_tensor,
                                                        const Int64ImmPtr &output_size) {
   OpRunner::InferOpOutput(op, input_x_tensor, output_size);
@@ -60,7 +60,7 @@ tensor::BaseTensorPtr AdaptiveAvgPool1DAscendCustomize(const std::shared_ptr<OpR
   auto shape_pool2d_dim = SizeToLong(shape_pool2d.size());
   std::vector<ValuePtr> squeeze_input_shape;
   if (shape_pool2d_dim <= kShape2dDims) {
-    MS_LOG(EXCEPTION) << "For AdaptiveAvgPool1DAscendCustomize, the value of shape_pool2d.size is invalid.";
+    MS_LOG(EXCEPTION) << "For AdaptiveAvgPool1DAscend::Customize, the value of shape_pool2d.size is invalid.";
   }
   constexpr int offset = 2;
   for (auto i = 0; i < shape_pool2d_dim - offset; i++) {

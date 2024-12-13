@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/zeros.h"
+#include "kernel/ascend/pyboost/auto_generate/zeros.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ZerosAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &size,
+tensor::BaseTensorPtr ZerosAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &size,
                                            const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, size, dtype);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());

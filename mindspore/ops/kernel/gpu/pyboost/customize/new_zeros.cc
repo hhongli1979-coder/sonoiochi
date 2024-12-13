@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "kernel/gpu/pyboost/customize/new_zeros.h"
+#include "kernel/gpu/pyboost/auto_generate/new_zeros.h"
 #include "kernel/gpu/pyboost/auto_generate/zeros.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void NewZerosGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void NewZerosGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                           const ValueTuplePtr &size, const std::optional<Int64ImmPtr> &dtype) {
   MS_LOG(DEBUG) << "NewZeros Call start";
 

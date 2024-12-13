@@ -16,7 +16,7 @@
 
 #include <memory>
 #include <algorithm>
-#include "kernel/ascend/pyboost/customize/conv3d_padding.h"
+#include "kernel/ascend/pyboost/auto_generate/conv3d_padding.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/auto_generate/convolution_str.h"
 #include "kernel/common/pyboost/auto_generate/reshape.h"
@@ -40,7 +40,7 @@ bool ConvNDBatchify(const ShapeVector &input_shape, const int64_t num_spatial_di
 }
 }  // namespace
 
-tensor::BaseTensorPtr Conv3DPaddingAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr Conv3DPaddingAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                    const BaseTensorPtr &input_tensor,
                                                    const BaseTensorPtr &weight_tensor,
                                                    const std::optional<BaseTensorPtr> &bias_tensor,

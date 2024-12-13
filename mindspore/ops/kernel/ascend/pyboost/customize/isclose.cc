@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "kernel/ascend/pyboost/customize/isclose.h"
+#include "kernel/ascend/pyboost/auto_generate/isclose.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "mindapi/base/types.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -22,7 +22,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr IsCloseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+tensor::BaseTensorPtr IsCloseAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                              const BaseTensorPtr &other_tensor, const FP32ImmPtr &rtol,
                                              const FP32ImmPtr &atol, const BoolImmPtr &equal_nan) {
   MS_LOG(DEBUG) << "IsCloseCustomize start";

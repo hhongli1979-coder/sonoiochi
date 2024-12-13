@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/mean_ext.h"
+#include "kernel/cpu/pyboost/auto_generate/mean_ext.h"
 #include "kernel/cpu/pyboost/auto_generate/cast.h"
 #include "kernel/cpu/pyboost/auto_generate/mean_ext.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -52,7 +52,7 @@ void MeanExtCPUCall(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &in
 }
 }  // namespace
 
-void MeanExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void MeanExtCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                          const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims,
                          const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, input_tensor, axis, keep_dims, dtype);

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/smooth_l1_loss.h"
+#include "kernel/ascend/pyboost/auto_generate/smooth_l1_loss.h"
 #include <memory>
 #include <unordered_map>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SmoothL1LossAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr SmoothL1LossAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                   const BaseTensorPtr &prediction_tensor,
                                                   const BaseTensorPtr &target_tensor, const FP32ImmPtr &beta,
                                                   const Int64ImmPtr &reduction) {

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/arange.h"
+#include "kernel/ascend/pyboost/auto_generate/arange.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ArangeAscendCustomize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &start,
+tensor::BaseTensorPtr ArangeAscend::Customize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &start,
                                             const ScalarPtr &end, const ScalarPtr &step,
                                             const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, start, end, step, dtype);

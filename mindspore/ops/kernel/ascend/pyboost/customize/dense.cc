@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/dense.h"
+#include "kernel/ascend/pyboost/auto_generate/dense.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -48,7 +48,7 @@ ValueTuplePtr GetTransposePerm(const BaseTensorPtr &weight_tensor) {
 }
 }  // namespace
 
-void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void DenseAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                           const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor) {
   MS_LOG(DEBUG) << "Dense Launch start";
   auto x_type = input_tensor->Dtype();

@@ -14,21 +14,21 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/dist_comm_gather.h"
+#include "kernel/ascend/pyboost/auto_generate/dist_comm_gather.h"
 
 #include <memory>
 #include <string>
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#include "kernel/ascend/pyboost/customize/comm_common.h"
+#include "kernel/ascend/pyboost/auto_generate/comm_common.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommGatherAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void DistCommGatherAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                    const ValueTuplePtr &gather_list, const Int64ImmPtr &rank_size,
                                    const Int64ImmPtr &dst, const Int64ImmPtr &rank_id, const StringImmPtr &group) {
   OpRunner::InferOpOutput(op, input_tensor, gather_list, rank_size, dst, rank_id, group);

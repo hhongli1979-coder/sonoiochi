@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/count_nonzero.h"
+#include "kernel/ascend/pyboost/auto_generate/count_nonzero.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -26,7 +26,7 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 
-tensor::BaseTensorPtr CountNonZeroAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr CountNonZeroAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                   const BaseTensorPtr &input_tensor,
                                                   const std::optional<ValueTuplePtr> &dims) {
   ScalarPtr other;

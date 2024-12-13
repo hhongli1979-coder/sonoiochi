@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/argmax_with_value.h"
+#include "kernel/ascend/pyboost/auto_generate/argmax_with_value.h"
 
 #include <memory>
 #include <tuple>
@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> ArgMaxWithValueAscendCustomize(
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> ArgMaxWithValueAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const Int64ImmPtr &axis,
   const BoolImmPtr &keep_dims) {
   OpRunner::InferOpOutput(op, input_tensor, axis, keep_dims);

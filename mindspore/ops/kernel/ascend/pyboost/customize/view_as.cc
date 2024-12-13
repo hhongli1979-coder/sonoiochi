@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/view_as.h"
+#include "kernel/ascend/pyboost/auto_generate/view_as.h"
 #include <memory>
 #include <algorithm>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void ViewAsAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void ViewAsAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                            const BaseTensorPtr &other_tensor) {
   MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
   std::vector<ValuePtr> shape;

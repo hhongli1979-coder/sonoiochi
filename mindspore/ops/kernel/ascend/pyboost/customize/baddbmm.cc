@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/baddbmm.h"
+#include "kernel/ascend/pyboost/auto_generate/baddbmm.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/ascend/pyboost/auto_generate/transpose.h"
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BaddbmmAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+tensor::BaseTensorPtr BaddbmmAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                              const BaseTensorPtr &batch1_tensor, const BaseTensorPtr &batch2_tensor,
                                              const ScalarPtr &beta, const ScalarPtr &alpha) {
   OpRunner::InferOpOutput(op, input_tensor, batch1_tensor, batch2_tensor, beta, alpha);

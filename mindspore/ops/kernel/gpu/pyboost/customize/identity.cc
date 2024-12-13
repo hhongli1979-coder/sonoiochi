@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/gpu/pyboost/customize/identity.h"
+#include "kernel/gpu/pyboost/auto_generate/identity.h"
 #include <memory>
 #include <utility>
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr IdentityGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor) {
+tensor::BaseTensorPtr IdentityGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor) {
   MS_LOG(DEBUG) << "Identity call start";
   IdentityCustomize(op, x_tensor);
   auto sync = runtime::RuntimeConf::GetInstance()->launch_blocking();

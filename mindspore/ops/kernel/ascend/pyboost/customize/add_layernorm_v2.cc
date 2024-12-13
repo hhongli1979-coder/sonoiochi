@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/add_layernorm_v2.h"
+#include "kernel/ascend/pyboost/auto_generate/add_layernorm_v2.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void AddLayerNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
+void AddLayerNormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
                                  const BaseTensorPtr &x2_tensor, const BaseTensorPtr &gamma_tensor,
                                  const BaseTensorPtr &beta_tensor, const FP32ImmPtr &epsilon,
                                  const BoolImmPtr &additional_out) {

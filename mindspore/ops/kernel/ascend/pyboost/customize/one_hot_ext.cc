@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/one_hot_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/one_hot_ext.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr OneHotExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor_tensor,
+tensor::BaseTensorPtr OneHotExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor_tensor,
                                                const Int64ImmPtr &num_classes, const BaseTensorPtr &on_value,
                                                const BaseTensorPtr &off_value, const Int64ImmPtr &axis) {
   static const int64_t MIN_DEPTH = 1;

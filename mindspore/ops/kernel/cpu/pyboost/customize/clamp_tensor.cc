@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/clamp_tensor.h"
+#include "kernel/cpu/pyboost/auto_generate/clamp_tensor.h"
 #include "kernel/cpu/cpu_kernel.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ClampTensorCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+tensor::BaseTensorPtr ClampTensorCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                                               const std::optional<BaseTensorPtr> &min,
                                               const std::optional<BaseTensorPtr> &max) {
   auto output_tensor = ClampTensorCustomizeCall(op, x_tensor, min, max, "CPU");

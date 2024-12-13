@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/convolution.h"
+#include "kernel/ascend/pyboost/auto_generate/convolution.h"
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -33,7 +33,7 @@ void ExpandParamIfNeeded(std::vector<int64_t> *const param, size_t expect_dim) {
   }
 }
 }  // namespace
-tensor::BaseTensorPtr ConvolutionAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+tensor::BaseTensorPtr ConvolutionAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                                  const BaseTensorPtr &weight_tensor,
                                                  const std::optional<BaseTensorPtr> &bias_tensor,
                                                  const ValueTuplePtr &stride, const ValueTuplePtr &pad,

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inplace_clamp_tensor.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_clamp_tensor.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceClampTensorAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr InplaceClampTensorAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                         const BaseTensorPtr &input_tensor,
                                                         const std::optional<BaseTensorPtr> &min_tensor,
                                                         const std::optional<BaseTensorPtr> &max_tensor) {

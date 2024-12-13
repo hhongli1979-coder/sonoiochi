@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/silu.h"
+#include "kernel/cpu/pyboost/auto_generate/silu.h"
 #include "kernel/cpu/cpu_kernel.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/cpu/pyboost/auto_generate/sigmoid.h"
@@ -36,7 +36,7 @@ OpPtr SiLUCPUCall(const device::DeviceContext *device_context, const BaseTensorP
 }
 }  // namespace
 
-void SiLUCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor) {
+void SiLUCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor) {
   auto device_context = op->device_context();
   const auto &output = SiLUCPUCall(device_context, x_tensor);
   op->set_outputs(output->outputs());

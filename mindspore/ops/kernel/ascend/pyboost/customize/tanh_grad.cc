@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/tanh_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/tanh_grad.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -31,7 +31,7 @@ void TanhGradAscendCall(const std::shared_ptr<OpRunner> &op, const device::Devic
 }
 }  // namespace
 
-tensor::BaseTensorPtr TanhGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &y_tensor,
+tensor::BaseTensorPtr TanhGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &y_tensor,
                                               const BaseTensorPtr &dy_tensor) {
   OpRunner::InferOpOutput(op, dy_tensor, y_tensor);
   // Create device address for input/output tensors

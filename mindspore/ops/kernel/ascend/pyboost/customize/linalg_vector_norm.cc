@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/linalg_vector_norm.h"
+#include "kernel/ascend/pyboost/auto_generate/linalg_vector_norm.h"
 #include <memory>
 #include <functional>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void LinalgVectorNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+void LinalgVectorNormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                                      const FP32ImmPtr &ord, const std::optional<ValueTuplePtr> &dim,
                                      const BoolImmPtr &keepdim, const std::optional<Int64ImmPtr> &dtype) {
   MS_LOG(DEBUG) << "Call LinalgVectorNorm start";

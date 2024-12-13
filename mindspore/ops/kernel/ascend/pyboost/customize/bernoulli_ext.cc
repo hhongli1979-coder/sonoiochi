@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/bernoulli_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/bernoulli_ext.h"
 #include "op_def/auto_generate/gen_ops_primitive.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BernoulliExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr BernoulliExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                   const BaseTensorPtr &input_tensor, const BaseTensorPtr &seed,
                                                   const BaseTensorPtr &offset) {
   OpRunner::InferOpOutput(op, input_tensor, seed, offset);

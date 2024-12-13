@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "kernel/gpu/pyboost/customize/inner_comm_all_reduce.h"
+#include "kernel/gpu/pyboost/auto_generate/inner_comm_all_reduce.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/common/pyboost/customize/op_common.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void InnerCommAllReduceGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void InnerCommAllReduceGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                     const StringImmPtr &op_type, const StringImmPtr &group) {
   CommonCommFunc(op, input_tensor, nullptr, nullptr);
 }

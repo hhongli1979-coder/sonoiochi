@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inplace_fill_tensor.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_fill_tensor.h"
 
 #include <memory>
 
@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceFillTensorAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+tensor::BaseTensorPtr InplaceFillTensorAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
                                                        const BaseTensorPtr &value) {
   // No need to convert input
   bool is_host_tensor = value->device_address() == nullptr && value->isa<Tensor>();

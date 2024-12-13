@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/normal_tensor_tensor.h"
+#include "kernel/ascend/pyboost/auto_generate/normal_tensor_tensor.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr NormalTensorTensorAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr NormalTensorTensorAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                         const BaseTensorPtr &mean_tensor,
                                                         const BaseTensorPtr &std_tensor, const BaseTensorPtr &seed,
                                                         const BaseTensorPtr &offset) {

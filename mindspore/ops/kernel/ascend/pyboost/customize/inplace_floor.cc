@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inplace_floor.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_floor.h"
 
 #include <memory>
 
@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceFloorAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr InplaceFloorAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                   const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "Call InplaceFloor start";
   OpRunner::InferOpOutput(op, input_tensor);

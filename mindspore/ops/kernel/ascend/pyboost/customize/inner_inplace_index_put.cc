@@ -15,7 +15,7 @@
  */
 
 #include <functional>
-#include "kernel/ascend/pyboost/customize/inner_inplace_index_put.h"
+#include "kernel/ascend/pyboost/auto_generate/inner_inplace_index_put.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InnerInplaceIndexPutAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr InnerInplaceIndexPutAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                           const BaseTensorPtr &input_tensor,
                                                           const ValueTuplePtr &indices_tensor_list,
                                                           const BaseTensorPtr &values_tensor,

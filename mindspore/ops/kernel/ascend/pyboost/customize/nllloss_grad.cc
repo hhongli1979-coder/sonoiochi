@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/nllloss_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/nllloss_grad.h"
 #include <memory>
 #include <unordered_map>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr NLLLossGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr NLLLossGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                  const BaseTensorPtr &logits_tensor,
                                                  const BaseTensorPtr &loss_grad_tensor,
                                                  const BaseTensorPtr &labels_tensor, const BaseTensorPtr &weight_tensor,

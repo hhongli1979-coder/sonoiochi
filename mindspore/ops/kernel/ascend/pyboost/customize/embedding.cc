@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/embedding.h"
+#include "kernel/ascend/pyboost/auto_generate/embedding.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr EmbeddingAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+tensor::BaseTensorPtr EmbeddingAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
                                                const BaseTensorPtr &weight,
                                                const std::optional<Int64ImmPtr> &padding_idx,
                                                const std::optional<FP32ImmPtr> &max_norm, const FP32ImmPtr &norm_type,

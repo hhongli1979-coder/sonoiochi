@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/group_norm_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/group_norm_grad.h"
 #include <memory>
 #include <functional>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -29,7 +29,7 @@ namespace {
 constexpr size_t kNumberTwo = 2;
 }  // namespace
 
-void GroupNormGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
+void GroupNormGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
                                   const BaseTensorPtr &input_tensor, const BaseTensorPtr &mean_tensor,
                                   const BaseTensorPtr &rstd_tensor, const BaseTensorPtr &weight_opt_tensor,
                                   const Int64ImmPtr &num_groups, const BoolImmPtr &dx_is_require,

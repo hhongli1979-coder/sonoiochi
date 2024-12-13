@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/binary_cross_entropy_with_logits.h"
+#include "kernel/cpu/pyboost/auto_generate/binary_cross_entropy_with_logits.h"
 #include "kernel/cpu/pyboost/auto_generate/cast.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/common/pyboost/op_runner.h"
@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void BinaryCrossEntropyWithLogitsCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void BinaryCrossEntropyWithLogitsCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                               const BaseTensorPtr &target_tensor,
                                               const std::optional<BaseTensorPtr> &weight_tensor,
                                               const std::optional<BaseTensorPtr> &posWeight_tensor,

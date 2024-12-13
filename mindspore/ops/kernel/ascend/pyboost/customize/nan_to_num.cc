@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include <tuple>
-#include "kernel/ascend/pyboost/customize/nan_to_num.h"
+#include "kernel/ascend/pyboost/auto_generate/nan_to_num.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -60,7 +60,7 @@ std::tuple<float, float> GetInfValues(TypeId input_type, const std::optional<FP3
   }
   return std::make_tuple(new_posinf, new_neginf);
 }
-tensor::BaseTensorPtr NanToNumAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+tensor::BaseTensorPtr NanToNumAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                               const std::optional<FP32ImmPtr> &nan,
                                               const std::optional<FP32ImmPtr> &posinf,
                                               const std::optional<FP32ImmPtr> &neginf) {

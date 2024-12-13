@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/upsample_nearest1d.h"
+#include "kernel/ascend/pyboost/auto_generate/upsample_nearest1d.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -34,7 +34,7 @@ tensor::BaseTensorPtr UpsampleNearest1dAscendCall(const std::shared_ptr<OpRunner
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleNearest1DAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr UpsampleNearest1DAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                        const BaseTensorPtr &input_tensor,
                                                        const std::optional<ValueTuplePtr> &output_size,
                                                        const std::optional<ValueTuplePtr> &scale_factors) {

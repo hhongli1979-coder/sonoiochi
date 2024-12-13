@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/round.h"
+#include "kernel/cpu/pyboost/auto_generate/round.h"
 #include "kernel/cpu/pyboost/auto_generate/cast.h"
 #include "kernel/cpu/pyboost/auto_generate/round.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -49,7 +49,7 @@ void RoundCPUCall(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &inpu
 }
 }  // namespace
 
-void RoundCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const Int64ImmPtr &decimals) {
+void RoundCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const Int64ImmPtr &decimals) {
   OpRunner::InferOpOutput(op, input, decimals);
 
   BaseTensorPtr act_tensor = input;

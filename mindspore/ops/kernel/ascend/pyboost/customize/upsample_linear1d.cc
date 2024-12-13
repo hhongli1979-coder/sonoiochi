@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/upsample_linear1d.h"
+#include "kernel/ascend/pyboost/auto_generate/upsample_linear1d.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "mindapi/base/types.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -46,12 +46,12 @@ tensor::BaseTensorPtr UpsampleLinear1DAscendCall(const std::shared_ptr<OpRunner>
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleLinear1DAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr UpsampleLinear1DAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                       const BaseTensorPtr &input_tensor,
                                                       const std::optional<ValueTuplePtr> &output_size,
                                                       const std::optional<ValueTuplePtr> &scale_factors,
                                                       const BoolImmPtr &align_corners) {
-  MS_LOG(INFO) << "UpsampleLinear1DAscendCustomize start";
+  MS_LOG(INFO) << "UpsampleLinear1DAscend::Customize start";
 
   OpRunner::InferOpOutput(op, input_tensor, output_size, scale_factors, align_corners);
 
@@ -86,7 +86,7 @@ tensor::BaseTensorPtr UpsampleLinear1DAscendCustomize(const std::shared_ptr<OpRu
                                  outputs);
     }));
 
-  MS_LOG(INFO) << "UpsampleLinear1DAscendCustomize end";
+  MS_LOG(INFO) << "UpsampleLinear1DAscend::Customize end";
 
   return op->output(0);
 }

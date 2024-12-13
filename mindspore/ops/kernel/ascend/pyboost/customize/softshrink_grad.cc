@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/softshrink_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/softshrink_grad.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SoftShrinkGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr SoftShrinkGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                     const BaseTensorPtr &input_grad_tensor,
                                                     const BaseTensorPtr &input_x_tensor, const ScalarPtr &lambd) {
   MS_LOG(DEBUG) << "SoftShrinkGrad Ascend start";

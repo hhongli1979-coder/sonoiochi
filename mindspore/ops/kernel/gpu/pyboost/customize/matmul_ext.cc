@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/gpu/pyboost/customize/matmul_ext.h"
+#include "kernel/gpu/pyboost/auto_generate/matmul_ext.h"
 #include <string>
 #include <memory>
 #include <utility>
@@ -63,7 +63,7 @@ ValueTuplePtr ReduceTo3D(const ShapeVector &shape) {
   return ShapeVectorToValueTuple(ret);
 }
 }  // namespace
-void MatMulExtGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void MatMulExtGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                            const BaseTensorPtr &mat2_tensor) {
   MS_LOG(DEBUG) << "Call start";
   OpRunner::InferOpOutput(op, input_tensor, mat2_tensor);
