@@ -25,12 +25,14 @@
 #include "kernel/functions/auto_grad_guard.h"
 #include "mindspore/ops/kernel/functions/base.h"
 #include "mindspore/ops/kernel/common/pyboost/auto_generate/custom_ext.h"
+#include "mindspore/ops/kernel/common/pyboost/auto_generate/reshape.h"
+#include "mindspore/ops/kernel/common/pyboost/customize/reshape_simple.h"
 
 namespace mindspore::pynative {
 py::object ME_EXPORT PyboostCustomExtBase(const PrimitivePtr &prim, const py::list &args) {
 #ifndef ENABLE_TEST
   MS_LOG(DEBUG) << "Run Pyboost_CustomExt start";
-  auto op_run_info = PyNativeAlgo::PyBoost::Init(prim, args);
+  auto op_run_info = PyNativeAlgo::PyBoost::Init(prim);
   op_run_info->signatures = ops::gCustomExt.signatures_;
   static Converter converter(&ops::gCustomExt);
   converter.Parse(args);
@@ -120,11 +122,68 @@ class ME_EXPORT CustomExtPrimAdapter : public PrimitiveFunctionAdapter {
   }
 };
 
+py::object ME_EXPORT Pyboost_Reshape_Simple(const py::list &args) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
+                                     "ReshapeSimple", false, true);
+  MS_LOG(DEBUG) << "Run Pyboost_Reshape_Simple start";
+  static Converter converter(&ops::gReshape);
+  converter.Parse(args);
+  auto input = converter.ToTensor(args, kIndex0);
+  const auto &shape = converter.ToIntVector(args, kIndex1);
+  GilReleaseWithCheck release_gil;
+  auto op_run_info = PyNativeAlgo::PyBoost::Init(prim::kPrimReshape);
+  op_run_info->signatures = ops::gReshape.signatures_;
+  static auto top_type = PredictOutType(op_run_info);
+  auto node = stub::MakeTopNode(top_type);
+  op_run_info->stub_output = node.second;
+  op_run_info->source_type = converter.source_type();
+  DispatchOp(std::make_shared<FrontendTask>(
+    [input, shape](const FrontendOpRunInfoPtr &op_run_info) {
+      MS_LOG(DEBUG) << "Run frontend task Pyboost_Reshape_Simple start";
+      auto old_stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
+      kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);
+
+      // stub tensor to tensor.
+      auto input_tensor = PyNativeAlgo::Common::ConvertStubNodeToTensor(input, false, op_run_info->requires_grad);
+
+      // Create op
+      auto op = CREATE_PYBOOST_OP(Reshape, op_run_info->base_op_run_info.device_target);
+      op->set_primitive(prim::kPrimReshape);
+
+      // Run op
+      auto res = ReshapeSimpleCustomize(op, input_tensor, shape);
+
+      // Set output value and grad info
+      op_run_info->stub_output->SetValueSimpleInfo(op->output_value_simple_info());
+      op_run_info->stub_output->SetValue(res);
+      auto real_out = PyNativeAlgo::AutoGradUtil::MakeOutput(
+        op_run_info->requires_grad, op,
+        op_run_info->requires_grad
+          ? PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index()
+          : 0);
+
+      // Do auto grad
+      if (op_run_info->requires_grad) {
+        op_run_info->op_grad_info->op_prim = op->primitive();
+        op_run_info->op_grad_info->input_value = {input_tensor, kNone};
+        op_run_info->op_grad_info->out_value = real_out;
+        PyNativeAlgo::PyBoost::DoGrad(op, op_run_info->op_grad_info, op_run_info->async_status);
+      }
+      kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
+
+      MS_LOG(DEBUG) << "Run frontend task Pyboost_Reshape_Simple end";
+    },
+    op_run_info));
+  MS_LOG(DEBUG) << "Run Pyboost_Reshape_Simple end";
+  return node.first;
+}
+
 void RegisterCustomizeFunction(py::module *m) {
   (void)py::class_<CustomExtPrimAdapter, PrimitiveFunctionAdapter, std::shared_ptr<CustomExtPrimAdapter>>(
     *m, "CustomExtPrim_")
     .def(py::init<>())
     .def("__call__", &CustomExtPrimAdapter::Call, "Call CustomExt op.");
   m->def("pyboost_custom_ext", &mindspore::pynative::Pyboost_CustomExt, "Encrypt the data.");
+  m->def("pyboost_reshapesimple", &mindspore::pynative::Pyboost_Reshape_Simple, "Encrypt the data.");
 }
 }  // namespace mindspore::pynative

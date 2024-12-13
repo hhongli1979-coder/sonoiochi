@@ -1455,7 +1455,7 @@ ValuePtr DataConvert::ValueListToValue(const ValuePtrList &values, const abstrac
   return std::make_shared<ValueTuple>(values);
 }
 
-FrontendOpRunInfoPtr PyBoost::Init(const PrimitivePtr &prim, const py::list &args) {
+FrontendOpRunInfoPtr PyBoost::Init(const PrimitivePtr &prim) {
   const auto &pynative_executor = Common::GetPyNativeExecutor();
   const auto &forward_executor = pynative_executor->forward_executor();
   const auto &op_run_info = std::make_shared<FrontendOpRunInfo>();

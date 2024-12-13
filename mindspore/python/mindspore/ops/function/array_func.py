@@ -23,12 +23,14 @@ import numpy as np
 
 import mindspore as ms
 import mindspore.common.dtype as mstype
+from mindspore.common._stub_tensor import StubTensor
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.primitive import constexpr
 from mindspore.ops.primitive import _primexpr
 import mindspore.ops as ops
 from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
+from mindspore._c_expression import pyboost_reshapesimple
 from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.operations._sequence_ops import TensorToList
@@ -989,6 +991,9 @@ def full_like_ext(input, fill_value, *, dtype=None):
         dtype = input.dtype
     return full_like_op(input, fill_value, dtype)
 
+
+def reshape_simple(input, shape):
+    return StubTensor(pyboost_reshapesimple([input, shape]))
 
 def chunk(input, chunks, axis=0):
     """

@@ -1,7 +1,7 @@
 py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
   #ifndef ENABLE_TEST
     MS_LOG(DEBUG) << "Run ${func_name} start";
-    auto op_run_info = PyNativeAlgo::PyBoost::Init(prim, args);
+    auto op_run_info = PyNativeAlgo::PyBoost::Init(prim);
     op_run_info->signatures = ops::${op_def_name}.signatures_;
     static Converter converter(&ops::${op_def_name});
     converter.Parse(args);

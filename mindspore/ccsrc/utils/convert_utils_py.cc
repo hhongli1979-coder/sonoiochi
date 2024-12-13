@@ -903,7 +903,10 @@ py::object MakeCOOTensor(const VectorRef &value_list) {
   return ret[0];
 }
 
-bool IsStubTensor(const py::handle &obj) { return py::hasattr(obj, stub::PY_ATTR_STUB); }
+bool IsStubTensor(const py::handle &obj) {
+  static auto attr_sub = py::str(stub::PY_ATTR_STUB);
+  return PyObject_HasAttr(obj.ptr(), attr_sub.ptr());
+}
 
 tensor::TensorPtr ConvertStubTensor(const py::handle &obj) {
   auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
