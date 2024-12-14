@@ -23,6 +23,7 @@ from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 
 moe_init_routing_op = MoeInitRouting()
 
+
 # MoeInitRouting has 4 inputs and 3 outputs
 # x:                       2D Tensor (num_row, h)
 # rowIdx:                  2D Tensor (num_row, k)
@@ -94,7 +95,7 @@ def test_moe_init_routing_case0(mode):
         context.set_context(mode=ms.GRAPH_MODE)
         expanded_x_ms, expanded_row_idx_ms, expanded_expert_idx_ms = \
             (jit(moe_init_routing_forward_func, jit_config=JitConfig(jit_level="O2")))(x, rowIdx, expertIdx, activeNum)
-
+    print(expanded_x_ms.asnumpy())
     np.testing.assert_allclose(expanded_x_ms.asnumpy(), expanded_x, rtol=1e-3)
     np.testing.assert_allclose(expanded_row_idx_ms.asnumpy(), expanded_row_idx, rtol=1e-3)
     np.testing.assert_allclose(expanded_expert_idx_ms.asnumpy(), expanded_expert_idx, rtol=1e-3)
