@@ -87,6 +87,12 @@ class DynamicMemBlock {
 
   size_t get_actual_peak();
 
+  inline bool IsAddrInside(const void *addr, size_t size) const {
+    void *normal_addr = const_cast<void *>(addr);
+    return reinterpret_cast<size_t>(normal_addr) >= reinterpret_cast<size_t>(min_addr_) &&
+           (reinterpret_cast<size_t>(normal_addr) + size) <= reinterpret_cast<size_t>(max_addr_);
+  }
+
   // The map of all memory buf in this memory block by device address.
   DeviceAddrMapMemBuf block_all_mem_buf_map_;
 
@@ -158,6 +164,11 @@ struct MemStatusManager {
       (void)stream_ids.emplace_back(iter.first);
     }
     return stream_ids;
+  }
+
+  inline bool IsAddrInside(const void *device_addr, size_t size) {
+    return std::any_of(mem_block_list_.begin(), mem_block_list_.end(),
+                       [&](const DynamicMemBlockPtr &mem_block) { return mem_block->IsAddrInside(device_addr, size); });
   }
 
   size_t unit_size_{kDynamicMemAllocUnitSize};
@@ -252,6 +263,8 @@ class BACKEND_EXPORT DynamicMemPoolBestFit : virtual public DynamicMemPool {
   virtual MemoryTimeEventPtr GenFreeMemoryTimeEvent(const void *addr);
 
   virtual void ReportMemoryTimeEvent(const MemoryTimeEventPtr &time_event) {}
+
+  bool IsAddrInside(const void *device_addr, size_t size) override;
 #ifndef ENABLE_TEST
 
  protected:
