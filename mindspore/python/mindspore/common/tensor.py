@@ -1236,7 +1236,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
               - Registering `hook_fn` for `Parameter` is not supported in the graph (i.e., function `Cell.construct` or
                 function decorated by `@jit`).
               - It is not supported to delete `hook_fn` inside graph.
-              - The return value is not supported when `hook_fn` is registered for `Tensor` in the graph.
+
+              - Register `hook_fn` in the graph will return then `Tensor` it self.
 
         Args:
             hook_fn (function): Python function. Tensor backward hook function.
@@ -1270,10 +1271,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             (Tensor(shape=[], dtype=Float32, value=8), Tensor(shape=[], dtype=Float32, value=6))
         """
         if not check_hook_fn("register_hook", hook_fn):
-            return _TensorHookHandle()
-        handle = _TensorHookHandle()
+            return _TensorHookHandle(self)
+        handle = _TensorHookHandle(self)
         handle.id = Tensor_.register_hook(self, hook_fn)
         return handle
+
+    def _remove_hook(self):
+        pass
 
     def flush_from_cache(self):
         """

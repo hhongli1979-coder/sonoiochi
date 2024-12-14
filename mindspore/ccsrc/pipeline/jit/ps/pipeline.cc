@@ -819,10 +819,6 @@ compile::VmEvalFuncPtr GraphExecutorPy::GetVmEvalFunc(const std::string &phase) 
 
 bool GraphExecutorPy::HasCompiled(const std::string &phase) const { return info_.count(phase) != 0; }
 
-bool GraphExecutorPy::NeedRecompile(const std::string &phase) const { return need_recompile_; }
-
-void GraphExecutorPy::SetNeedRecompile(bool value) { need_recompile_ = value; }
-
 py::bytes GraphExecutorPy::GetFuncGraphProto(const std::string &phase, const std::string &ir_type,
                                              const bool &incremental) {
   FuncGraphPtr fg_ptr = GetFuncGraph(phase);
@@ -1511,7 +1507,6 @@ bool GraphExecutorPy::Compile(const py::object &source, const py::tuple &args, c
     [this, &phase]() { ReleaseResourceOnException(phase); }, [this, &phase]() { ReleaseResourceOnException(phase); });
 
   // Set need recompile to false after compile finished.
-  SetNeedRecompile(false);
   return res;
 }
 

@@ -37,7 +37,6 @@ inline uint64_t GetTensorNumId(const std::string &id) { return std::stoull(id.su
 
 std::map<uint64_t, std::vector<uint64_t>> RegisterHook::tensor_id_with_unique_id_ = {};
 std::map<uint64_t, std::weak_ptr<std::map<uint64_t, py::function>>> RegisterHook::tensor_id_with_hook_map_ = {};
-std::set<uint64_t> RegisterHook::parameter_id_set_ = {};
 std::map<uint64_t, std::pair<AutoGradMetaDataWeakPtr, TensorBackwardHookPtr>> RegisterHook::hook_meta_fn_map_ = {};
 
 uint64_t RegisterHook::RegisterTensorBackwardHook(const tensor::Tensor &tensor, const py::function &hook) {
@@ -71,11 +70,6 @@ uint64_t RegisterHook::RegisterTensorBackwardHook(const tensor::Tensor &tensor, 
     if (tensor_id_with_hook_map_.find(tensor_id) == tensor_id_with_hook_map_.end()) {
       tensor_id_with_hook_map_[tensor_id] = hook_map;
     }
-
-    if (tensor.is_parameter()) {
-      parameter_id_set_.insert(tensor_id);
-      mindspore::pipeline::GraphExecutorPy::GetInstance()->SetNeedRecompile(true);
-    }
   }
 
   return unique_id_;
@@ -108,9 +102,6 @@ void RegisterHook::RemoveTensorBackwardHook(uint64_t handle_id) {
               MS_LOG(DEBUG) << "Remove hook, handle id: " << handle_id
                             << ", hook: " << py::cast<std::string>(py::str(iter->second));
               hook_map->erase(iter);
-              if (parameter_id_set_.count(tensor_id)) {
-                mindspore::pipeline::GraphExecutorPy::GetInstance()->SetNeedRecompile(true);
-              }
             } else {
               MS_LOG(WARNING) << "No hook was found for handle id: " << handle_id;
             }

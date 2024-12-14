@@ -13,7 +13,7 @@ mindspore.Tensor.register_hook
           - `hook_fn` 同样需满足静态图模式下的语法约束。
           - 不支持在图内（即 `Cell.construct` 函数或被 `@jit` 修饰的函数）对 `Parameter` 注册 `hook_fn`。
           - 不支持在图内对 `hook_fn` 进行删除。
-          - 在图内对 `Tensor` 注册 `hook_fn` 时不支持返回值。
+          - 图内对 `Tensor` 注册 `hook_fn` 将返回 `Tensor` 本身。
 
     参数：
         - **hook_fn** (function) - 捕获 `Tensor` 反向传播时的梯度，并输出或更改该梯度的 `hook_fn` 函数。

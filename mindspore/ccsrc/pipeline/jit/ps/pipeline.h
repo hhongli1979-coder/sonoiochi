@@ -155,9 +155,6 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   void ParentAfterFork();
   void ChildAfterFork();
 
-  bool NeedRecompile(const std::string &phase) const;
-  void SetNeedRecompile(bool value);
-
  private:
   GraphExecutorPy() = default;
   void ParallelPostProcess(const string &phase, bool use_compile_cache);

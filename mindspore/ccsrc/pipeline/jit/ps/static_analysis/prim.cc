@@ -4228,20 +4228,6 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
       auto arg = args_abs_list[i + 1];
       MS_EXCEPTION_IF_NULL(arg);
 
-      auto real_fn = arg->cast_ptr<FuncGraphAbstractClosure>();
-      if (real_fn != nullptr) {
-        FuncGraphPtr hook_fn = real_fn->func_graph();
-        auto py_obj = hook_fn->python_obj();
-        if (py_obj != nullptr) {
-          (*params)[i] = py_obj->cast<parse::PyObjectWrapperPtr>()->obj();
-        } else {
-          MS_LOG(EXCEPTION) << "Hook function: " << hook_fn->ToString() << " has no corresponding python obj. "
-                            << "May be you should declare your hook function outside of `construct` or outside of "
-                            << "`@jit` decorated function.";
-        }
-        continue;
-      }
-
       auto param_value = arg->BuildValue();
       MS_EXCEPTION_IF_NULL(param_value);
       if (param_value->ContainsValueAny() && !arg->isa<AbstractFunction>()) {
@@ -4253,7 +4239,7 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
                                 << "', all arguments are required to be constants, but input " << i
                                 << " is a variable, which is " << arg->ToString() << ".";
       }
-      py::object param = ValueToPyData(param_value);
+      py::object param = ValueToPyData(param_value, arg);
       (*params)[i] = param;
     }
     return false;
