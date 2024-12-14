@@ -40,6 +40,31 @@ def generate_expect_forward_output(input_np, dim, index_np, source_np):
     np.put_along_axis(output, np.expand_dims(index_np, axis=tuple(range(1, output.ndim))), source_np, axis=dim)
     return output
 
+def index_copy_tensor_forward_func(input, dim, index, source):
+    return input.index_copy(dim, index, source)
+    
+    
+@arg_mark(plat_marks=['platform_ascend910b', 'platform_ascend'], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
+@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_func_index_copy_tensor_normal(context_mode):
+    """
+    Feature: tensor.index_copy
+    Description: Verify the result of index_copy
+    Expectation: success
+    """
+    ms.context.set_context(mode=context_mode)
+    if context_mode == ms.GRAPH_MODE:
+        ms.set_context(jit_level='O0')
+
+    input_np = generate_random_input((4, 6), np.float32)
+    dim = 0
+    index_np = np.array([0, 3, 1]).astype(np.int32)
+    source_np = generate_random_input((3, 6), np.float32)
+    output = index_copy_tensor_forward_func(ms.Tensor(input_np), dim, ms.Tensor(index_np), ms.Tensor(source_np))
+    expect = generate_expect_forward_output(input_np, dim, index_np, source_np)
+    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
+
 
 @arg_mark(plat_marks=['platform_ascend910b', 'platform_ascend'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
