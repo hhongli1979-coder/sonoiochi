@@ -23,6 +23,7 @@ from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 
 moe_init_routing_op = MoeInitRouting()
 
+
 # MoeInitRouting has 4 inputs and 3 outputs
 # x:                       2D Tensor (num_row, h)
 # rowIdx:                  2D Tensor (num_row, k)
