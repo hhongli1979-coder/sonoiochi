@@ -19,6 +19,10 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <utility>
+#include <set>
+#include "frontend/optimizer/anal_comm_op_info.h"
+//#include "frontend/optimizer/anal_ranktable_info.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
 #include "include/common/utils/anfalgo.h"
@@ -50,12 +54,37 @@ void CommOpAttrs(const FuncGraphPtr &graph) {
     if (comm_prim->HasAttr(parallel::GROUP)) {
       group_name = GetValue<std::string>(comm_prim->GetAttr(parallel::GROUP));
     }
-    std::vector<unsigned int> rank_list = {};
+    std::vector<uint16_t> rank_list = {};
     auto long_rank_list = parallel::g_device_manager->FindRankListByHashName(group_name);
     (void)std::transform(long_rank_list.begin(), long_rank_list.end(), std::back_inserter(rank_list),
                          [](int64_t d) -> unsigned int { return IntToUint(LongToInt(d)); });
-    (void)comm_prim->AddAttr(kAttrGroupRankIds, MakeValue<std::vector<unsigned int>>(rank_list));
+    (void)comm_prim->AddAttr(kAttrGroupRankIds, MakeValue<std::vector<uint16_t>>(rank_list));
+
+    bool is_opt_ranktbl = (common::GetEnv("ENABLE_OPT_RANKTABLE") == "1");
+    if (is_opt_ranktbl == false) {
+      return;
+    }
+    ExtractCommGrpInfo(rank_list, node);
+    ClassifyCommGrpInfo();
+    GenerateAllRankAbstractCommGrp();
   }
+  
+  // std::unordered_map<std::string, std::vector<std::int16_t>> pod_rankList_map;
+  // if (!AnalyzeRankTableForReassign(pod_rankList_map)) {
+  //   MS_LOG(ERROR) << "analyze rankTable error.";
+  //   return;
+  // } else {
+  //   for (auto &super_pod : pod_rankList_map) {
+  //     std::string super_pod_id = super_pod.first;
+  //     std::vector<std::int16_t> rank_list = super_pod.second;
+  //     std::cout << "super pod id: " << super_pod_id << "rank id: ";
+  //     for (std::int16_t i = 0; i < rank_list.size(); i++) {
+  //       std::cout << rank_list[i];
+  //     }
+  //     std::cout << std::endl; 
+  //   }
+  //   // reassign_comm_group
+  // }
 }
 }  // namespace opt
 }  // namespace mindspore
