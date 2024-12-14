@@ -334,6 +334,7 @@ from mindspore.ops.function.array_func import where as where_func
 # 143 values
 
 # 144 index_copy
+from mindspore.ops.auto_generate import index_copy
 
 # 145 element_size
 
@@ -1029,6 +1030,8 @@ def deprecated_tensor_where(input, condition, y):
 # 143 values
 
 # 144 index_copy
+def tensor_index_copy(input, dim, index, source):
+    return index_copy(input, dim, index, source)
 
 # 145 element_size
 
