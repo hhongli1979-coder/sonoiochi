@@ -49,6 +49,8 @@
 #include "runtime/device/move_to.h"
 #include "acl/acl_rt.h"
 #include "runtime/device/tensor_array.h"
+#include "transform/symbol/hal_symbol.h"
+#include "driver/ascend_hal_define.h"
 
 namespace mindspore {
 namespace device {
@@ -345,6 +347,37 @@ void GeDeviceResManager::SwapIn(const void *host_ptr, void *device_ptr, size_t m
 void GeDeviceResManager::SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) {
   (void)mem_manager_->SwapOut(device_ptr, host_ptr, mem_size, stream);
 }
+
+bool GeDeviceResManager::RegisterHost(void *host_ptr, size_t mem_size, void **mapped_addr) const {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto soc_version = ms_context->ascend_soc_version();
+  const auto register_flag = soc_version == "ascend910_93" ? HOST_SVM_MAP_DEV : HOST_MEM_MAP_DEV_PCIE_TH;
+  const auto register_flag_str = soc_version == "ascend910_93" ? "HOST_SVM_MAP_DEV" : "HOST_MEM_MAP_DEV_PCIE_TH";
+  const auto device_id = device_context_->device_context_key_.device_id_;
+  const auto ret = CALL_ASCEND_API(halHostRegister, host_ptr, mem_size, register_flag, device_id, mapped_addr);
+  if (ret != DRV_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call halHostRegister " << register_flag_str << "failed, host ptr: " << host_ptr << ", size: " << mem_size
+                  << ", device id:" << device_id << ", mapped addr: " << *mapped_addr;
+    return false;
+  }
+  MS_LOG(INFO) << "Call halHostRegister" << register_flag_str << "success, host ptr: " << host_ptr << ", size: " << mem_size
+               << ", device id:" << device_id << ", mapped addr: " << *mapped_addr;
+  return true;
+}
+
+bool GeDeviceResManager::UnregisterHost(void *host_ptr) const {
+  const auto device_id = device_context_->device_context_key_.device_id_;
+  const auto ret = CALL_ASCEND_API(halHostUnregister, host_ptr, device_id);
+  if (ret != DRV_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call halHostUnregister failed, host ptr: " << host_ptr << ", device id:" << device_id;
+    return false;
+  }
+  MS_LOG(INFO) << "Call halHostUnregister success, host ptr: " << host_ptr << ", device id:" << device_id;
+  return true;;
+}
+
+PinMemPool *GeDeviceResManager::GetPinMemPool() const { return pin_mem_pool_; }
 
 std::vector<void *> GeDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list,
                                                                  uint32_t stream_id) const {

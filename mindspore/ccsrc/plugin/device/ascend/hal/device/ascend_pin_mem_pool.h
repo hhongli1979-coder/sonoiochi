@@ -27,12 +27,16 @@ class AscendPinMemPool : public PinMemPool {
   ~AscendPinMemPool() = default;
   static AscendPinMemPool &GetInstance();
 
+  void RegisterPinnedMem(void *addr, size_t size) override;
+  void UnRegisterPinnedMem(void *addr) override;
+
  private:
   AscendPinMemPool();
   AscendPinMemPool(const AscendPinMemPool &) = delete;
   AscendPinMemPool &operator=(const AscendPinMemPool &) = delete;
   bool FreeDeviceMem(const DeviceMemPtr &addr) override;
   void PinnedMemAlloc(DeviceMemPtr *addr, size_t alloc_size) override;
+  size_t device_id_;
   KernelRuntime *runtime_instance_{nullptr};
 };
 }  // namespace ascend

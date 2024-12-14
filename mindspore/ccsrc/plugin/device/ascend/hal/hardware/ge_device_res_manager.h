@@ -134,6 +134,9 @@ class GeDeviceResManager : public DeviceResManager {
 
   void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) override;
   void SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) override;
+  bool RegisterHost(void *host_ptr, size_t mem_size, void **mapped_addr) const override;
+  bool UnregisterHost(void *host_ptr) const override;
+  PinMemPool *GetPinMemPool() const override;
 
   bool CreateStream(size_t *stream_id) const override;
   bool CreateStreamWithPriority(size_t *stream_id, int32_t priority) const override;
@@ -174,6 +177,7 @@ class GeDeviceResManager : public DeviceResManager {
   void UceMemRepair(int32_t device_id) override;
   void StopDevice(int32_t device_id) override;
   std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() override;
+  PinMemPool *pin_mem_pool_;
 
  private:
   friend class GeGraphExecutor;
