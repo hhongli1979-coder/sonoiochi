@@ -246,6 +246,7 @@ void SelectKernel(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *
     return;
   }
   memo->insert(kernel_graph);
+  kernel_graph->SetExecOrderByDefault();
   const auto &kernels = kernel_graph->execution_order();
   for (const auto &kernel : kernels) {
     SelectKernelInfo(kernel_graph, kernel, op_selected_num);
@@ -331,6 +332,7 @@ void InlineCallGraph(const KernelGraphPtr &graph) {
     DumpIR(file_name, graph, true, kWholeStack);
   }
 #endif
+  graph->SetExecOrderByDefault();
   auto kernel_cnodes = graph->execution_order();
   AnfNodePtr last_call = nullptr;
   std::vector<FuncGraphManagerPtr> subgraph_managers;
@@ -789,6 +791,7 @@ void InlineSwitchGraph(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *co
   }
 #endif
   // process ConditionSwitch/ConditionGather
+  graph->SetExecOrderByDefault();
   auto kernel_cnodes = graph->execution_order();
   auto mng = graph->manager();
   std::vector<CNodePtr> partial_inline_cnode;
@@ -827,7 +830,6 @@ void InlineSwitchGraph(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *co
     }
   }
   FlattenConditionNodeInput(graph);
-  graph->SetExecOrderByDefault();
   PROF_END(InlineSwitchGraph);
 #ifdef ENABLE_DUMP_IR
   if (save_graphs) {
@@ -1056,6 +1058,7 @@ void GeKernelExecutor::OptimizeExecutionOrder(const FuncGraphPtr &graph) const {
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(DEBUG) << "Status record: start optimize execution order. graph id: " << kernel_graph->graph_id();
+  kernel_graph->SetExecOrderByDefault();
   auto execution_order = kernel_graph->execution_order();
   kernel_graph->EnableRuntimeCache();
   common::AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
