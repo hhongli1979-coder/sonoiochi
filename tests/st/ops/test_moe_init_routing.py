@@ -23,6 +23,7 @@ from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 
 moe_init_routing_op = MoeInitRouting()
 
+
 # MoeInitRouting has 4 inputs and 3 outputs
 # x:                       2D Tensor (num_row, h)
 # rowIdx:                  2D Tensor (num_row, k)
@@ -32,6 +33,7 @@ moe_init_routing_op = MoeInitRouting()
 # expandedX:               2D Tensor (min(num_row, activeNum) * k, h)
 # expandedRowIdx           1D Tensor (num_rows * k,)
 # expandedExpertIdx        2D Tensor (num_row, k)
+
 
 def moe_init_routing_exec(x, row_idx, expert_idx, active_num):
     num_rows = x.shape[0]
@@ -73,7 +75,7 @@ def test_moe_init_routing_case0(mode):
     # numpy input
     x = np.random.uniform(-1, 1, size=(n, col)).astype(np.float16)
     rowIdx = np.arange(n * k).reshape([k, n]).transpose(1, 0).astype(np.int32)
-    expertIdx = np.random.randint(0, 100, size=(n, k)).astype(np.int32)
+    expertIdx = np.random.randint(0, 99, size=(n, k)).astype(np.int32)
 
     expanded_x, expanded_row_idx, expanded_expert_idx = moe_init_routing_exec(x, rowIdx, expertIdx, activeNum)
 
