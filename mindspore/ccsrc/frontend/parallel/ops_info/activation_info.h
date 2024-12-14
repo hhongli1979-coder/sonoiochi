@@ -47,6 +47,9 @@ class ActivationBase : public OperatorInfo {
   Status CheckOutputLayout() override;
   Status InferOutputTensorInfo() override;
   virtual Status ComputeReplaceGraphForInterleaved(const CNodePtr &cnode);
+  void set_output_infer_tensor_layout(const TensorLayout &tensor_layout) {
+    output_infer_tensor_layout_ = tensor_layout;
+  }
 
  private:
   TensorLayout output_infer_tensor_layout_;
@@ -538,6 +541,7 @@ class SwigluInfo : public Softmax {
  protected:
   Status GetAttrs() override;
   Status ComputeReplaceGraphForInterleaved(const CNodePtr &cnode) override;
+  Status InferOutputTensorInfo() override;
 };
 }  // namespace parallel
 }  // namespace mindspore
