@@ -30,6 +30,7 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_compiler.h"
 #include "runtime/pynative/op_runner.h"
+#include "runtime/pynative/lazy_fusion_kernel.h"
 #include "include/common/profiler.h"
 #include "ir/cell.h"
 #include "include/common/utils/stub_tensor.h"
@@ -113,10 +114,12 @@ py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
   // 3. create top stub node
   auto node = stub::MakeTopNode(top_type);
   // The task in the AsyncQueue may need to acquire gil.
-  GilReleaseWithCheck release_gil;
-  // 4. set abstract and value in asynchronous thread after infer and run
-  op_run_info->stub_output = node.second;
-  forward_executor()->DispatchFrontendTask(op_run_info);
+  {
+    GilReleaseWithCheck release_gil;
+    // 4. set abstract and value in asynchronous thread after infer and run
+    op_run_info->stub_output = node.second;
+    forward_executor()->DispatchFrontendTask(op_run_info);
+  }
   // 5. return stub node
   return node.first;
 }
@@ -136,8 +139,11 @@ py::object PyNativeExecutor::RunSliceOpStub(const std::vector<ValuePtr> &input_v
   }
   auto top_type = kTensorType;
   auto node = stub::MakeTopNode(top_type);
-  GilReleaseWithCheck release_gil;
-  forward_executor()->DispatchSilceOpFrontendTask(input_values, slice_op_infos, requires_grad, node.second, stream_id);
+  {
+    GilReleaseWithCheck release_gil;
+    forward_executor()->DispatchSilceOpFrontendTask(input_values, slice_op_infos, requires_grad, node.second,
+                                                    stream_id);
+  }
   return node.first;
 }
 
@@ -210,6 +216,7 @@ void PyNativeExecutor::Init() {
   forward_executor_->set_grad_executor(grad_executor_);
   forward_executor_->RefreshForwardCallback();
   runtime::ProfilerAnalyzer::GetInstance().SetThreadIdToName(std::this_thread::get_id(), "Python");
+  LazyFusionInit();
 }
 
 void PyNativeExecutor::Sync() const {
@@ -254,14 +261,13 @@ py::object PyNativeExecutor::RunGrad(const prim::GradOperationPtr &grad, const p
   return PyNativeExecutorTry(grad_executor()->Run, grad, cell, weights, grad_position, args);
 }
 
-py::object PyNativeExecutor::GradJit(const py::object &out, const py::args &args) const {
-  const auto &ret = grad_executor()->jit()->GradJit(out, args);
-  return ret;
+py::object PyNativeExecutor::GradJit(const py::args &args) const {
+  return PyNativeExecutorTry(grad_executor()->GradJit, args);
 }
 
 void PyNativeExecutor::CallCustomBprop(const py::object &cell_obj, const py::object &out, const py::args &args) const {
   MS_EXCEPTION_IF_NULL(grad_executor()->top_cell());
-  grad_executor()->CallCustomBprop(cell_obj, out, args);
+  PyNativeExecutorTry(grad_executor()->CallCustomBpropFunc, cell_obj, out, args);
 }
 
 void PyNativeExecutor::SetMixedPrecisionType(const MixedPrecisionType mix_type, bool is_push) const {

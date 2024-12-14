@@ -909,6 +909,11 @@ void RegMetaTensor(const py::module *m) {
            return TensorPy::MakeTensor(py::array(input), type_ptr);
          }),
          py::arg("input"), py::arg("dtype") = nullptr)
+    .def(py::init([](const py::bytes &input, const TypePtr &type_ptr) {
+           return TensorPy::MakeTensor(py::array(input), type_ptr);
+         }),
+         py::arg("input"), py::arg("dtype") = nullptr)
+
     // We only suppot array/bool_/int_/float_/list/tuple/complex pybind objects as tensor input,
     // and array/bool_/int_/float_/list/tuple init will be matched above, other pybind objects
     // input will raise error except complex data type.
@@ -1182,6 +1187,7 @@ void RegMetaTensor(const py::module *m) {
                               )mydelimiter")
     .def("_set_user_data", &TensorPy::SetUserData)
     .def("_get_user_data", &TensorPy::GetUserData)
+    .def("_has_auto_grad", &Tensor::HasAutoGrad)
     .def("set_cast_dtype", &Tensor::set_cast_dtype, py::arg("dtype") = nullptr)
     .def("data_sync", &Tensor::data_sync)
     .def("wait_pipeline", &Tensor::ExecuteLazyTask)

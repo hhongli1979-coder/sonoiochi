@@ -40,6 +40,7 @@
 #include "plugin/device/ascend/kernel/internal/internal_kernel_build.h"
 #include "kernel/graph_kernel/kernel_packet/kernel_packet_infer_functor.h"
 #include "plugin/device/ascend/kernel/graph_kernel/kernel_packet_ascend_kernel_mod.h"
+#include "utils/log_adapter.h"
 #ifdef ENABLE_DVM
 #include "plugin/device/ascend/kernel/dvm/dvm_kernel_build.h"
 #endif
@@ -65,6 +66,8 @@
 #include "include/backend/debug/data_dump/overflow_dumper.h"
 #include "include/backend/debug/profiler/profiling.h"
 #include "utils/anf_utils.h"
+#include "runtime/runtime_conf/runtime_conf.h"
+#include "kernel/ascend/availability/silent_check/ascend_silent_check.h"
 
 namespace mindspore::device::ascend {
 namespace {
@@ -130,6 +133,17 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels, GeGraphExecutor *gr
     }
     MS_LOG(INFO) << "kernel opname:" << opname << ", kernel type:" << GetKernelTypeStr(kernel_type);
     MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
+    if (kernel_mod_ptr->primitive() != nullptr &&
+        kernel_mod_ptr->primitive()->HasAttr(silentcheck::kAttrNeedSilentCheck)) {
+      std::vector<KernelTensor *> input_kernel_tensors = AnfAlgo::GetOrCreateAllInputKernelTensors(kernel);
+      if (!input_kernel_tensors.empty() && !input_kernel_tensors[0]->GetShapeVector().empty() &&
+          !input_kernel_tensors[0]->IsDynamicShape()) {
+        MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Register silent check for kernel opname:" << opname
+                                        << ", kernel type:" << GetKernelTypeStr(kernel_type) << " "
+                                        << kernel->fullname_with_scope();
+        silentcheck::ascend::SilentChecker::GetInstance().RegisterCheck(kernel_mod_ptr, input_kernel_tensors[0]);
+      }
+    }
     AnfAlgo::SetKernelMod(kernel_mod_ptr, kernel.get());
   }
   return true;
@@ -1021,7 +1035,7 @@ void GeKernelExecutor::DoSomas(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   // somas
   MS_LOG(DEBUG) << "Status record: start do somas.";
-  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
+  if (runtime::RuntimeConf::GetInstance()->mem_optimize_level() != kOptimizeO0) {
     auto somas = std::make_shared<AclSomas>();
     PROF_START(somas);
     bool ret = somas->Assign(kernel_graph);
@@ -1149,10 +1163,9 @@ void GeKernelExecutor::CreateEventForCache(const KernelGraphPtr &kernel_graph) c
 
 bool GeKernelExecutor::PySyncRuning(void *stream) const {
   MS_EXCEPTION_IF_NULL(res_manager_);
-  auto ms_context = MsContext::GetInstance();
   static bool sync_stream = common::IsEnableRuntimeConfig(common::kRuntimeSynchronize);
-  if ((sync_stream || ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) &&
-      !AscendStreamMng::GetInstance().SyncStream(stream)) {
+  auto isSync = mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking();
+  if ((sync_stream || isSync) && !AscendStreamMng::GetInstance().SyncStream(stream)) {
     return false;
   }
   return true;
@@ -1229,6 +1242,10 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   } else {
     MS_EXCEPTION_IF_NULL(kernel_mod);
     MS_EXCEPTION_IF_NULL(stream);
+    if (kernel_mod->primitive() != nullptr && kernel_mod->primitive()->HasAttr(silentcheck::kAttrNeedSilentCheck)) {
+      MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch silent check for " << kernel_mod->kernel_name();
+      silentcheck::ascend::SilentChecker::GetInstance().ExecuteCheck(kernel_mod, inputs[0], stream);
+    }
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();

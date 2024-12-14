@@ -17,8 +17,6 @@
 #include "infer/ops_func_impl/inplace_index_put.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
-#include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore {
 namespace ops {
@@ -26,6 +24,11 @@ namespace ops {
 ShapeArray InplaceIndexPutFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                const InferInfoPtrList &input_infos) const {
   MS_EXCEPTION_IF_NULL(input_infos[kIndex0]);
+  auto &indices = input_infos[kIndex1];
+  ShapeVector output_shape;
+  if (indices->IsSequence() && indices->IsDynamicSequence()) {
+    MS_EXCEPTION(ValueError) << "For `InplaceIndexPut` op, 'indices' shape can not DynamicSequenceShape.";
+  }
   return {input_infos[kIndex0]->GetShape()};
 }
 
@@ -34,6 +37,5 @@ std::vector<TypeId> InplaceIndexPutFuncImpl::InferType(const PrimitivePtr &primi
   MS_EXCEPTION_IF_NULL(input_infos[kIndex0]);
   return {input_infos[kIndex0]->GetType()};
 }
-REGISTER_SIMPLE_INFER(kNameInplaceIndexPut, InplaceIndexPutFuncImpl)
 }  // namespace ops
 }  // namespace mindspore

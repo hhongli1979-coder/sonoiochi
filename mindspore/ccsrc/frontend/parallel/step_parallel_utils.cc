@@ -59,6 +59,7 @@
 #include "utils/symbolic.h"
 #include "utils/trace_base.h"
 #include "symbolic_shape/int_symbol.h"
+#include "runtime/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace parallel {
@@ -3273,7 +3274,7 @@ size_t GetDeviceCapacity() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   size_t size_from_context;
-  auto max_device_memory = context->get_param<float>(MS_CTX_MAX_DEVICE_MEMORY);
+  auto max_device_memory = runtime::RuntimeConf::GetInstance()->mem_max_size();
   float total_device_memory = 32.0f;
   if (context->ascend_soc_version() == kAscendVersion910b || context->ascend_soc_version() == kAscendVersion910_93) {
     total_device_memory = 64.0f;
@@ -3624,13 +3625,18 @@ void InsertVirtualOutput(const FuncGraphPtr &root, const std::vector<AnfNodePtr>
   OperatorAttrs attrs;
   OperatorArgs args = std::make_pair(attrs, params);
   Operator op = std::make_pair(VIRTUAL_OUTPUT, args);
+  bool full_batch = ParallelContext::GetInstance()->full_batch();
+  int64_t dev_num = 1;
+  if (!full_batch && ParallelContext::GetInstance()->dataset_strategy().empty()) {
+    dev_num = g_device_manager->stage_device_num();
+  }
   if (IsPrimitiveCNode(out_node, prim::kPrimMakeTuple)) {
     auto tuple = out_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(tuple);
     for (size_t i = 1; i < tuple->size(); ++i) {
       auto cur_input = tuple->input(i);
       Shapes shape_outputs = GetNodeShape(cur_input);
-      if (shape_outputs[0].empty()) {
+      if (shape_outputs[0].empty() || shape_outputs[0][0] % dev_num != 0) {
         continue;
       }
       InsertNode(op, tuple, i, cur_input, tuple->func_graph(), VIRTUAL_OUTPUT);
@@ -3642,7 +3648,7 @@ void InsertVirtualOutput(const FuncGraphPtr &root, const std::vector<AnfNodePtr>
     }
   } else {
     Shapes shape_outputs = GetNodeShape(out_node);
-    if (shape_outputs[0].empty() || out_node->isa<Parameter>()) {
+    if (shape_outputs[0].empty() || shape_outputs[0][0] % dev_num != 0 || out_node->isa<Parameter>()) {
       return;
     }
     auto node_input = CreateInput(op, out_node, VIRTUAL_OUTPUT);

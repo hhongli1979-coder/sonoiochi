@@ -40,12 +40,14 @@
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/device/multi_stream_controller.h"
+#include "runtime/device/pre_launch_comm.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/graph_adapter.h"
 #include "runtime/pipeline/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "utils/log_adapter.h"
 #include "utils/llm_manager.h"
+#include "utils/ms_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
@@ -59,9 +61,12 @@
 #include "include/common/utils/compile_cache_context.h"
 #include "include/common/debug/common.h"
 #include "include/common/utils/stub_tensor.h"
+#include "runtime/runtime_conf/runtime_conf.h"
+#include "runtime/runtime_conf/thread_bind_core.h"
 
 namespace mindspore {
 namespace compile {
+constexpr char kMainThread[] = "main";
 bool Backend::GetCond(const BaseRef &c, bool *value) {
   mindspore::ScopedLongRunning long_running;
   return BaseRefToBool(c, value);
@@ -1607,6 +1612,10 @@ void MindRTBackendBase::WaitMultiStream(const GraphCompilerInfo &graph_compiler_
 void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kBackendGraphRunInner,
                                      actor_info, true);
+
+  auto &bind_core_manager = runtime::ThreadBindCore::GetInstance();
+  bind_core_manager.bind_thread_core(kMainThread);
+
   MS_EXCEPTION_IF_NULL(root_graph_);
   if (IsGraphOutputValueNodeOrParameter(root_graph_->output(), args, outputs)) {
     return;
@@ -1662,6 +1671,13 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   // Run actor DAG.
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   MS_EXCEPTION_IF_NULL(actor_set);
+  static auto disable_pre_build_comm = common::IsDisableRuntimeConfig(common::kRuntimePreBuildCommKernel);
+  if (!disable_pre_build_comm && !has_pre_build_comm_) {
+    PROF_START(PreLaunchCommKernel);
+    has_pre_build_comm_ = true;
+    runtime::PreLaunchComm::GetInstance().PreLaunchCommKernel(actor_set);
+    PROF_END(PreLaunchCommKernel);
+  }
   runtime::GraphScheduler::GetInstance().Run(actor_set, input_tensors, args);
 
   {
@@ -2050,7 +2066,7 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo
   auto strategy = runtime::GraphExecutionStrategy::kPipeline;
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0 ||
+  if (runtime::RuntimeConf::GetInstance()->mem_optimize_level() != kOptimizeO0 ||
       context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     strategy = runtime::GraphExecutionStrategy::kPipelineWithExecutionOrder;
   }

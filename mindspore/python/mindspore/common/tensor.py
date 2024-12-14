@@ -45,7 +45,7 @@ np_types = (np.int8, np.int16, np.int32, np.int64,
 def _check_input_data_type(input_data):
     """Check the type of input_data for Tensor"""
     validator.check_value_type('input_data', input_data,
-                               (Tensor_, Tensor, np.ndarray, np.str_, list, tuple, float, int, bool, complex),
+                               (Tensor_, Tensor, np.ndarray, np.str_, list, tuple, float, int, bool, complex, bytes),
                                'Tensor')
     valid_dtypes = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64,
                     np.float16, np.float32, np.float64, np.bool_, np.str_, np.complex64, np.complex128)
@@ -323,11 +323,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             Tensor_.data_sync(self, True)
             return Tensor_.__repr__(self)
         return ''
-
-    def __eq__(self, other):
-        if not isinstance(other, (int, float, Tensor)):
-            return False
-        return tensor_operator_registry.get('__eq__')(self, other)
 
     def __ne__(self, other):
         if not isinstance(other, (int, float, Tensor)):
@@ -958,12 +953,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         self.assign_value_cpp(value)
         return self
 
-    def bincount(self, weights=None, minlength=0):
-        r"""
-        For details, please refer to :func:`mindspore.ops.bincount`.
-        """
-        return tensor_operator_registry.get('bincount')(self, weights, minlength)
-
     def itemset(self, *args):
         r"""
         Insert scalar into a tensor (scalar is cast to tensor's dtype, if possible).
@@ -1434,35 +1423,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             shape = shape[0]
         return tensor_operator_registry.get('reshape')(self, shape)
 
-    def view_as(self, other):
-        r"""
-        View self Tensor as the same shape as `other` .
-
-        Args:
-            other(Tensor): The returned Tensor has the same shape as `other`.
-
-        Returns:
-            Tensor, has the same shape as `other`.
-
-        Raises:
-            TypeError: If `other` is not a Tensor.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> from mindspore import Tensor
-            >>> from mindspore import dtype as mstype
-            >>> a = Tensor([[1, 2, 3], [2, 3, 4]], mstype.float32)
-            >>> b = Tensor([1, 1, 1, 1, 1, 1], mstype.float32)
-            >>> output = a.view_as(b)
-            >>> print(output)
-            [1. 2. 3. 2. 3. 4.]
-        """
-        if not isinstance(other, (Tensor, Tensor_)):
-            raise TypeError(f"For view_as, the input other must be a Tensor, but got {type(other)}")
-        return self.view(other.shape)
-
     def t(self):
         r"""
         For details, please refer to :func:`mindspore.ops.t`.
@@ -1501,12 +1461,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         other = _cast(other, self.dtype)
         return tensor_operator_registry.get('bitwise_right_shift')(self, other)
 
-    def scatter(self, axis, index, src):
-        """
-        For details, please refer to :func:`mindspore.ops.scatter`.
-        """
-        return tensor_operator_registry.get('scatter')(self, axis, index, src)
-
     def scatter_mul(self, indices, updates):
         """
         For details, please refer to :func:`mindspore.ops.scatter_mul`.
@@ -1536,30 +1490,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.broadcast_to`.
         """
         return tensor_operator_registry.get('broadcast_to')(self, shape)
-
-    def expand_as(self, x):
-        """
-        Expand the dimension of target tensor to the dimension of input tensor.
-
-        Args:
-            x (Tensor): The input tensor. The shape of the input tensor must obey
-                the broadcasting rule.
-
-        Returns:
-            Tensor, has the same dimension as input tensor.
-
-        Examples:
-            >>> import numpy as np
-            >>> from mindspore import Tensor
-            >>> from mindspore import dtype as mstype
-            >>> x = Tensor([1, 2, 3], dtype=mstype.float32)
-            >>> y = Tensor(np.ones((2, 3)), dtype=mstype.float32)
-            >>> output = x.expand_as(y)
-            >>> print(output)
-            [[1. 2. 3.]
-            [1. 2. 3.]]
-        """
-        return tensor_operator_registry.get('broadcast_to')(self, x.shape)
 
     def real(self):
         r"""
@@ -1732,12 +1662,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('i0')(self)
 
-    def isclose(self, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
-        """
-        For details, please refer to :func:`mindspore.ops.isclose`.
-        """
-        return tensor_operator_registry.get('isclose')(self, x2, rtol, atol, equal_nan)
-
     def isposinf(self):
         r"""
         For details, please refer to :func:`mindspore.ops.isposinf`.
@@ -1762,12 +1686,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('inv')(self)
 
-    def inverse(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.inverse`.
-        """
-        return tensor_operator_registry.get('inverse')(self)
-
     def invert(self):
         r"""
         For details, please refer to :func:`mindspore.ops.invert`.
@@ -1779,12 +1697,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.log10`.
         """
         return tensor_operator_registry.get('log10')(self)
-
-    def log2(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.log2`.
-        """
-        return tensor_operator_registry.get('log2')(self)
 
     def amin(self, axis=None, keepdims=False, *, initial=None, where=None):
         """
@@ -1909,12 +1821,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('dot')(self, other)
 
-    def outer(self, vec2):
-        r"""
-        For details, please refer to :func:`mindspore.ops.outer`.
-        """
-        return tensor_operator_registry.get('outer')(self, vec2)
-
     def rad2deg(self):
         r"""
         For details, please refer to :func:`mindspore.ops.rad2deg`.
@@ -1975,12 +1881,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.fmod`.
         """
         return tensor_operator_registry.get('fmod')(self, other)
-
-    def narrow(self, axis, start, length):
-        """
-        For details, please refer to :func:`mindspore.ops.narrow`.
-        """
-        return tensor_operator_registry.get('narrow')(self, axis, start, length)
 
     def swapaxes(self, axis0, axis1):
         """
@@ -2053,7 +1953,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         dtype = _check_astype_and_convert(dtype)
         if not copy and dtype == self.dtype:
             return self
-        return tensor_operator_registry.get('cast')(self, dtype)
+        return self.to(dtype)
 
     def argmax_with_value(self, axis=0, keep_dims=False):
         """
@@ -2259,11 +2159,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Args:
             dim (int): Which dim to scatter. Accepted range is [-r, r) where r = rank(`self`).
             index (Tensor): The index of `self` to do scatter operation whose data type must
-              be mindspore.int32 or mindspore.int64. Same rank as `self`. Except for the dimension
-              specified by `dim`, size of each dimension of `index` must be less than or equal to the size of
-              the corresponding dimension of `self`.
+                be int32 or int64. Same rank as `self`. Except for the dimension
+                specified by `dim`, size of each dimension of `index` must be less than or equal to the size of
+                the corresponding dimension of `self`.
             src (Tensor): The tensor doing the scatter operation with `self`, has the same type as `self` and
-              the size of each dimension must be greater than or equal to that of `index`.
+                the size of each dimension must be greater than or equal to that of `index`.
 
         Returns:
             Tensor, has the same shape and type as `self`.
@@ -3283,7 +3183,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def random_(self, from_=0, to=None, *, generator=None):
         r"""
         Fill the tensor with numbers sampled from a discrete uniform distribution over an
-        interval :math:`[from_, to-1]`.
+        interval :math:`[from\_, to-1]`.
 
         .. warning::
             This is an experimental API that is subject to change or deletion.
@@ -3334,12 +3234,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         validator.check_value_type('index', index, (Tensor, Tensor_,), 'Tensor.gather_elements')
         return tensor_operator_registry.get('gather_elements')(self, dim, index)
-
-    def nonzero(self, as_tuple=False):
-        """
-        For details, please refer to :func:`mindspore.ops.nonzero`.
-        """
-        return tensor_operator_registry.get('nonzero')(self, as_tuple)
 
     def svd(self, full_matrices=False, compute_uv=True):
         """
@@ -3734,6 +3628,48 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return self.to(mstype.float32)
 
+    def bfloat16(self):
+        r"""
+        Converts input tensor dtype to `bfloat16`.
+
+        Returns:
+            Tensor, converted to the `bfloat16` dtype.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> input_x = Tensor(np.ones([2,2]), mindspore.int32)
+            >>> output = input_x.bfloat16()
+            >>> print(output.dtype)
+            BFloat16
+        """
+        return self.to(mstype.bfloat16)
+
+    def double(self):
+        r"""
+        Converts input tensor dtype to `float64`.
+
+        Returns:
+            Tensor, converted to the `float64` dtype.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> input_x = Tensor(np.ones([2,2]), mindspore.int32)
+            >>> output = input_x.double()
+            >>> print(output.dtype)
+            Float64
+        """
+        return self.to(mstype.float64)
+
     def half(self):
         r"""
         Converts input tensor dtype to `float16`.
@@ -3962,12 +3898,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         source = tensor_operator_registry.get('__mul__')(source, alpha)
         return tensor_operator_registry.get('index_add')(self, indices=index, y=source, axis=dim)
 
-    def greater_equal(self, other):
-        r"""
-        For details, please refer to :func:`mindspore.ops.greater_equal`.
-        """
-        return tensor_operator_registry.get('greater_equal')(self, other)
-
     def igamma(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.igamma`.
@@ -3979,12 +3909,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.igammac`.
         """
         return tensor_operator_registry.get('igammac')(self, other)
-
-    def isinf(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.isinf`.
-        """
-        return tensor_operator_registry.get('isinf')(self)
 
     def isnan(self):
         r"""
@@ -4113,12 +4037,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('matrix_power')(self, n)
 
-    def mm(self, mat2):
-        r"""
-        For details, please refer to :func:`mindspore.ops.mm`.
-        """
-        return tensor_operator_registry.get('mm')(self, mat2)
-
     def msort(self):
         r"""
         For details, please refer to :func:`mindspore.ops.msort`.
@@ -4222,12 +4140,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.sinh`.
         """
         return tensor_operator_registry.get('sinh')(self)
-
-    def argsort(self, axis=-1, descending=False):
-        """
-        For details, please refer to :func:`mindspore.ops.argsort`.
-        """
-        return tensor_operator_registry.get('argsort')(self, axis, descending)
 
     def imag(self):
         r"""
@@ -4383,6 +4295,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             indices (tuple[Tensor], list[Tensor]): the indices of type is bool, uint8, int32 or int64,
                 used to index into the "self Tensor". The rank of tensors in indices should be 1-D,
                 size of indices should <=  the rank of "self Tensor" and the tensors in indices should be broadcastable.
+                When tensor type is bool and uint8, the shape will be the match as the input dimension in turn.
+                For example, the first tensor of `indices` is a bool, shape (1, 2),
+                `input` shape (1, 2, 3), and then (1, 2) matches the shape of `input` (1, 2) at index 0, 1.
             values (Tensor): 1-D Tensor of the same type as "self Tensor". If size == 1, it will be broadcastable.
             accumulate (bool, optional): If `accumulate` is True, the elements in values are added to "self Tensor",
                 else the elements in `values` replace the corresponding element in the "self Tensor".
@@ -4474,7 +4389,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> x._offload()
         """
         return Tensor_._offload(self)
-
 
     def normal_(self, mean=0, std=1, *, generator=None):
         r"""

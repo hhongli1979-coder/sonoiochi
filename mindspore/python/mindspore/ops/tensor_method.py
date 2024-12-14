@@ -60,7 +60,7 @@ from mindspore.ops.function.array_func import argmax
 # 11 argmin
 from mindspore.ops.function.math_func import argmin
 # 12 argsort
-
+from mindspore.ops.function.array_func import argsort
 # 13 atan2
 from mindspore.ops.function.math_func import atan2
 # 14 bfloat16
@@ -70,7 +70,7 @@ from mindspore.ops.function.math_func import atan2
 # 16 bool
 
 # 17 broadcast_to
-
+from mindspore.ops.auto_generate import broadcast_to
 # 18 byte
 
 # 19 ceil
@@ -118,7 +118,7 @@ from mindspore.ops.function.array_func import gather_ext
 # 39 greater
 from mindspore.ops.function.math_func import greater
 # 40 greater_equal
-
+from mindspore.ops.function.math_func import greater_equal
 # 41 gt
 
 # 42 half
@@ -130,11 +130,11 @@ from mindspore.ops.function.array_func import index_select
 # 45 int
 
 # 46 inverse
-
+from mindspore.ops.function.math_func import inverse
 # 47 is_contiguous
 
 # 48 isclose
-
+from mindspore.ops.function.math_func import isclose
 # 49 isfinite
 from mindspore.ops.auto_generate import isfinite
 # 50 isnan
@@ -150,7 +150,7 @@ from mindspore.ops.function.math_func import le
 # 55 log
 
 # 56 log2
-
+from mindspore.ops.function.math_func import log2
 # 57 logical_and
 from mindspore.ops.function.math_func import logical_and
 # 58 logical_not
@@ -223,7 +223,7 @@ from mindspore.ops.function.math_func import round
 # 90 rsqrt
 from mindspore.ops.auto_generate import rsqrt
 # 91 scatter
-
+from mindspore.ops.function.array_func import scatter
 # 92 scatter_add
 from mindspore.ops.function.array_func import tensor_scatter_add
 # 93 select
@@ -247,7 +247,7 @@ from mindspore.ops.auto_generate import square
 # 102 std
 
 # 103 sub
-from mindspore.ops.auto_generate import sub
+from mindspore.ops.auto_generate import sub, sub_ext
 # 104 sum
 from mindspore.ops.function.math_func import sum
 # 105 swapaxes
@@ -277,7 +277,7 @@ from mindspore.ops.function.array_func import tril
 # 117 unfold
 
 # 118 unique
-
+from mindspore.ops.auto_generate import UniqueDim, Unique2
 # 119 unsqeeze
 
 # 120 view
@@ -286,7 +286,6 @@ from mindspore.ops.function.array_func import tril
 
 # 122 where
 from mindspore.ops.function.array_func import where as where_func
-
 
 # 123 div_
 
@@ -309,6 +308,7 @@ from mindspore.ops.function.array_func import where as where_func
 # 132 absolute
 
 # 133 bincount
+from mindspore.ops.function.math_func import bincount
 
 # 134 diff
 
@@ -327,7 +327,7 @@ from mindspore.ops.function.array_func import where as where_func
 # 141 indices
 
 # 142 view_as
-
+from mindspore.ops.auto_generate import view_as
 # 143 values
 
 # 144 index_copy
@@ -335,9 +335,10 @@ from mindspore.ops.function.array_func import where as where_func
 # 145 element_size
 
 # 146 gcd
+from mindspore.ops.auto_generate import gcd
 
 # 147 isinf
-
+from mindspore.ops.auto_generate import isinf
 # 148 not_equal
 
 # 149 triu
@@ -373,7 +374,10 @@ from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
 from mindspore.ops.function.array_func import new_zeros
 
+
 ########################################functions########################################
+unique_dim_ = UniqueDim()
+unique2_ = Unique2()
 
 
 # 1 to
@@ -454,6 +458,13 @@ def deprecated_tensor_argmin(input, axis=None, keepdims=False):
 
 
 # 12 argsort
+def tensor_argsort(input, dim=-1, descending=False):
+    return argsort(input, dim, descending)
+
+
+def deprecated_tensor_argsort(input, axis=-1, descending=False):
+    return argsort(input, axis, descending)
+
 
 # 13 atan2
 def tensor_atan2(input, other):
@@ -538,6 +549,12 @@ def tensor_eq(input, other):
     return eq(input, other)
 
 
+def deprecated_tensor_eq(input, other):
+    if not isinstance(other, (int, float, Tensor)):
+        return False
+    return eq(input, other)
+
+
 # 30 erf
 def tensor_erf(input):
     return erf(input)
@@ -551,6 +568,13 @@ def tensor_exp(input):
 # 32 expand
 
 # 33 expand_as
+def tensor_expand_as(input, other):
+    return broadcast_to(input, other.shape)
+
+
+def deprecated_tensor_expand_as(input, x):
+    return broadcast_to(input, x.shape)
+
 
 # 34 flatten
 def deprecated_tensor_flatten(input, order='C', *, start_dim=0, end_dim=-1):
@@ -590,6 +614,9 @@ def tensor_greater(input, other):
 
 
 # 40 greater_equal
+def tensor_greater_equal(input, other):
+    return greater_equal(input, other)
+
 
 # 41 gt
 
@@ -609,10 +636,20 @@ def deprecated_tensor_index_select(input, axis, index):
 # 45 int
 
 # 46 inverse
+def tensor_inverse(input):
+    return inverse(input)
+
+
+def deprecated_tensor_inverse(input):
+    return inverse(input)
+
 
 # 47 is_contiguous
 
 # 48 isclose
+def deprecated_tensor_isclose(input, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
+    return isclose(input, x2, rtol, atol, equal_nan)
+
 
 # 49 isfinite
 def tensor_isfinite(input):
@@ -641,6 +678,9 @@ def tensor_log(input):
 
 
 # 56 log2
+def tensor_log2(input):
+    return log2(input)
+
 
 # 57 logical_and
 def tensor_logical_and(input, other):
@@ -700,8 +740,8 @@ def tensor_maximum(input, other):
 
 
 # 67 mean
-def tensor_mean_ext(input, axis=None, keep_dims=False, dtype=None):
-    return mean_ext(input, axis, keep_dims, dtype)
+def tensor_mean_ext(input, axis=None, keep_dims=False, *, dtype=None):
+    return mean_ext(input, axis, keep_dims, dtype=dtype)
 
 
 def deprecated_tensor_mean(input, axis=None, keep_dims=False):
@@ -741,6 +781,9 @@ def tensor_nan_to_num(input, nan=0.0, posinf=None, neginf=None):
 
 
 # 72 narrow
+def deprecated_tensor_narrow(input, axis, start, length):
+    return F.narrow(input, axis, start, length)
+
 
 # 73 ne
 def tensor_ne(input, other):
@@ -763,6 +806,9 @@ def tensor_neg(input):
 # 79 numpy
 
 # 80 outer
+def deprecated_tensor_outer(input, vec2):
+    return F.outer(input, vec2)
+
 
 # 81 permute
 
@@ -822,6 +868,13 @@ def tensor_rsqrt(input):
 
 
 # 91 scatter
+def tensor_scatter(input, dim, index, src):
+    return scatter(input, dim, index, src)
+
+
+def deprecated_tensor_scatter(input, axis, index, src):
+    return scatter(input, axis, index, src)
+
 
 # 92 scatter_add
 def tensor_scatter_add_empty(input, dim, index, src):
@@ -906,6 +959,10 @@ def tensor_square(input):
 # 102 std
 
 # 103 sub
+def tensor_sub_ext(input, other, *, alpha=1):
+    return sub_ext(input, other, alpha=alpha)
+
+
 def deprecated_tensor_sub(input, y):
     if isinstance(y, COOTensor):
         return F.tensor_scatter_sub(input, y.indices, y.values)
@@ -917,6 +974,10 @@ def deprecated_tensor_sub(input, y):
 
 
 # 104 sum
+def tensor_sum_ext(input, dim=None, keepdim=False, *, dtype=None):
+    return sum(input, dim, keepdim, dtype=dtype)
+
+
 def deprecated_tensor_sum(input, axis=None, dtype=None, keepdims=False, initial=None):
     if initial is None:
         res = sum(input, axis, keepdims, dtype=dtype)
@@ -977,6 +1038,47 @@ def tensor_trunc(input):
 # 117 unfold
 
 # 118 unique
+def deprecated_tensor_unique(input, sorted=True, return_inverse=False, return_counts=False, dim=None):
+    """
+    Function for computing the unique elements of a tensor along a specified dimension or over the entire tensor.
+
+    Args:
+        input (Tensor): The input tensor from which to find unique elements.
+        sorted (bool, optional): If True, the unique elements will be sorted. Default is True.
+        return_inverse (bool, optional): Return the indices of the unique elements of the input tensor if true.
+        return_counts (bool, optional): Return the count of each unique element of the input tensor if true.
+        dim (int, optional): The dimension along which to find the unique elements.
+
+    Returns:
+        Tensor or tuple:
+            - If `return_inverse` is False and `return_counts` is False, returns a tensor of unique elements.
+            - If `return_inverse` is True, returns a tuple (unique_elements, inverse_indices).
+            - If `return_counts` is True, returns a tuple (unique_elements, counts).
+            - If both `return_inverse` and `return_counts` are True,
+                returns a tuple (unique_elements, inverse_indices, counts).
+
+    Raises:
+        ValueError: If `return_inverse` or `return_counts` are mutable (non-constant).
+        TypeError: If the `return_counts` argument is not a boolean when `dim` is specified.
+    """
+    if not F.isconstant(return_inverse) or not F.isconstant(return_counts):
+        raise ValueError(
+            f"For 'unique_ext', 'return_inverse' and 'return_counts' cannot be mutable")
+    if dim is None:
+        y, inverse_, counts = unique2_(
+            input, sorted, return_inverse, return_counts)
+    else:
+        validator.check_value_type(
+            "return_counts", return_counts, [bool], "unique_ext")
+        y, inverse_, counts = unique_dim_(input, sorted, return_inverse, dim)
+    if return_inverse and return_counts:
+        return y, inverse_, counts
+    if return_inverse:
+        return y, inverse_
+    if return_counts:
+        return y, counts
+    return y
+
 
 # 119 unsqeeze
 
@@ -1014,6 +1116,8 @@ def deprecated_tensor_where(input, condition, y):
 # 132 absolute
 
 # 133 bincount
+def tensor_bincount(input, weights=None, minlength=0):
+    return bincount(input, weights, minlength)
 
 # 134 diff
 
@@ -1022,6 +1126,13 @@ def deprecated_tensor_where(input, condition, y):
 # 136 lcm
 
 # 137 mm
+def tensor_mm(input, mat2):
+    return F.mm(input, mat2)
+
+
+def deprecated_tensor_mm(input, mat2):
+    return F.mm(input, mat2)
+
 
 # 138 ravel
 
@@ -1032,6 +1143,14 @@ def deprecated_tensor_where(input, condition, y):
 # 141 indices
 
 # 142 view_as
+def tensor_view_as(input, other):
+    shape = other.shape
+    return reshape(input, shape)
+
+
+def deprecated_tensor_view_as(input, other):
+    return view_as(input, other)
+
 
 # 143 values
 
@@ -1040,8 +1159,13 @@ def deprecated_tensor_where(input, condition, y):
 # 145 element_size
 
 # 146 gcd
+def tensor_gcd(input, other):
+    return gcd(input, other)
+
 
 # 147 isinf
+def tensor_isinf():
+    return isinf()
 
 # 148 not_equal
 def tensor_not_equal(input, other):
@@ -1051,6 +1175,7 @@ def tensor_not_equal(input, other):
 # 149 triu
 def tensor_triu(input, diagonal=0):
     return F.triu(input, diagonal)
+
 
 # 150 __eq__
 
@@ -1080,11 +1205,13 @@ def fmod_tensor(input, other):
 def fmod_scalar(input, other):
     return
 
+
 # 153
 
 # 154
 def tensor_isneginf(input):
     return isneginf_ext(input)
+
 
 # 155
 
@@ -1101,7 +1228,6 @@ def tensor_isneginf(input):
 # 161
 
 # 162
-
 def tensor_clone(input):
     return clone(input)
 

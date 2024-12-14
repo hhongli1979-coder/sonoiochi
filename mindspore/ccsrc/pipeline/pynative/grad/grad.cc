@@ -578,7 +578,7 @@ void GradExecutor::HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_
   if (IsCreateIrGrad()) {
     top_cell_->set_is_ir_grad(true);
   }
-  // High-order must use ir grad
+  // High-order must use ir grad.
   if (top_cell_->is_ir_grad() || top_cell_->is_high_order_top_cell()) {
     top_cell_->set_auto_grad_cell_ptr(
       std::make_shared<autograd::IrGrad>(input_param_values, abs_list, op_num_in_bprop_graph_ * kContainerRatio,
@@ -990,6 +990,7 @@ void GradExecutor::ClearPreTopCell(const TopCellInfoPtr &new_top_cell, bool is_n
 
 void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info) {
   const auto &already_top_cell_id = top_cell()->already_run_cell_id();
+  const auto &obj_id_with_order = top_cell()->obj_id_with_grad_order();
   bool is_new_cell_id = false;
   // Get new cell id for common grad, even for dynamic shapes; the first step will come in too.
   if (top_cell_->need_compile_graph()) {
@@ -1000,7 +1001,7 @@ void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info
     // find when call GetTopCell
     auto it = std::find_if(
       already_run_top_cell_.begin(), already_run_top_cell_.end(),
-      [&already_top_cell_id](const auto &item) { return item.first.find(already_top_cell_id) != std::string::npos; });
+      [&obj_id_with_order](const auto &item) { return item.second->obj_id_with_grad_order() == obj_id_with_order; });
     if (it != already_run_top_cell_.end()) {
       already_run_top_cell_.erase(it);
     }
@@ -1157,7 +1158,7 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
   GetTopCellWithInputArgsRespectTo(grad, obj, args);
   MS_EXCEPTION_IF_NULL(top_cell_);
   MS_LOG(DEBUG) << "Run top cell " << top_cell_;
-
+  MS_LOG(DEBUG) << "Check size" << SizeofContainer();
   // Inputs args info must be update to current even no need compile graph again
   top_input_args_info_ = top_cell_->input_args_info();
   MS_EXCEPTION_IF_NULL(top_input_args_info_);
@@ -1721,20 +1722,19 @@ void GradExecutor::MakeNestedCnode(bool has_custom_bprop, const std::vector<Valu
 
   // Get input values
   PyNativeAlgo::Common::SetGraphInputAndWeightsInfo(op_run_info, first_grad_fg);
-  auto grad_fg = first_grad_fg;
-  if (has_call_graph) {
-    auto r = std::make_shared<pipeline::Resource>();
-    jit()->set_eliminate_forward(false);
-    (void)first_grad_fg->transforms().erase(kGrad);
-    auto opt = opt::Optimizer::MakeEmptyOptimizer(r);
-    opt->set_is_first_order_j(false);
-    grad_fg = ad::Grad(first_grad_fg, opt);
-    jit()->set_eliminate_forward(true);
-  }
+  (void)first_grad_fg->transforms().erase(kGrad);
   op_run_info->op_grad_info->out_value = out_value;
   op_run_info->op_grad_info->out_abs = first_grad_fg->output()->abstract();
+  jit()->set_eliminate_forward(false);
+  auto resource = std::make_shared<pipeline::Resource>();
+  auto opt = opt::Optimizer::MakeEmptyOptimizer(resource);
+  opt->set_is_first_order_j(false);
+  auto grad_graph = ad::Grad(first_grad_fg, opt);
+  jit()->set_eliminate_forward(true && common::GetCompileConfig("PYNATIVE_JIT_GRAD_MODE") == "1");
+  MS_EXCEPTION_IF_NULL(grad_graph);
+  MS_LOG(INFO) << "Finish using adgrad generate second order graph of graph: " << first_grad_fg->ToString();
   auto grad_param = std::make_shared<GradParam>(op_run_info->op_grad_info, use_dynamic_shape_process);
-  grad_param->fg = grad_fg;
+  grad_param->fg = grad_graph;
   grad_param->source_fg = first_grad_fg;
   grad_param->is_control_flow = has_call_graph;
   // If fun grad and ir grad use the same ad grad graph(hit cache), dout will occur wrong by different type(tuple or
@@ -2349,6 +2349,17 @@ void GradExecutor::ClearBpropTask() const {
     GilReleaseWithCheck gil_release;
     bprop_queue->Clear();
   }
+}
+
+std::string GradExecutor::SizeofContainer() const {
+  std::ostringstream buf;
+  buf << "input_args_info_stack_ size: " << input_args_info_stack_.size();
+  buf << " top_cell_stack_ size: " << top_cell_stack_.size();
+  buf << " already_run_top_cell_ size: " << already_run_top_cell_.size();
+  buf << " pipeline_top_cell_map_ size: " << pipeline_top_cell_map_.size();
+  buf << " dynamic_inputs_cells_ size: " << dynamic_inputs_cells_.size();
+  buf << " need_gc_top_cell_list_ size: " << need_gc_top_cell_list_.size();
+  return buf.str();
 }
 
 void GradExecutor::WaitBpropTask() const {

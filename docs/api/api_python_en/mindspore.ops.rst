@@ -51,6 +51,7 @@ Neural Network
     mindspore.ops.max_unpool1d
     mindspore.ops.max_unpool2d
     mindspore.ops.max_unpool3d
+    mindspore.ops.incre_flash_attention
     mindspore.ops.prompt_flash_attention
     mindspore.ops.rms_norm
     mindspore.ops.unfold
@@ -808,7 +809,7 @@ MC2 Functions
 .. warning::
     These are experimental APIs that are subject to change or deletion.
 
-.. mscnplatwarnautosummary::
+.. msplatwarnautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
