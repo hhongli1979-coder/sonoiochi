@@ -320,9 +320,14 @@ constexpr auto kRealElementsSize = "real_elements_size";
 // };
 
 // MoveTo dst string
-constexpr auto kToNup = "NPU";
+constexpr auto kToNpu = "NPU";
 constexpr auto kToCpu = "CPU";
 constexpr auto kToDisk = "Disk";
+
+// device string
+constexpr int64_t kToAscend = 0;
+constexpr int64_t kToGPU = 1;
+constexpr int64_t kToCPU = 2;
 
 // Return vec<filename, line number, function name>
 COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack_();
