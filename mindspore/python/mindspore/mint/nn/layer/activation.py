@@ -18,6 +18,7 @@ from __future__ import division
 
 from mindspore import mint
 from mindspore.nn.cell import Cell
+from mindspore.nn import LeakyReLUExt as LeakyReLU
 
 
 class SiLU(Cell):
@@ -240,4 +241,5 @@ __all__ = [
     'SiLU',
     'ELU',
     'Tanh',
+    'LeakyReLU',
 ]

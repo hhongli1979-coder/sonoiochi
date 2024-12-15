@@ -1,7 +1,7 @@
 mindspore.mint.nn.functional.leaky_relu
 =======================================
 
-.. py:function:: mindspore.mint.nn.functional.leaky_relu(input, negative_slope=0.01)
+.. py:function:: mindspore.mint.nn.functional.leaky_relu(input, negative_slope=0.01, inplace=False)
 
     leaky_relu激活函数。 `input` 中小于0的元素乘以 `negative_slope` 。
 
@@ -19,10 +19,14 @@ mindspore.mint.nn.functional.leaky_relu
 
     .. image:: ../images/LeakyReLU.png
         :align: center
+    
+    .. warning::
+        这是一个实验性API，后续可能修改或删除。
 
     参数：
         - **input** (Tensor) - 计算leaky_relu的任意维度的Tensor。
-        - **negative_slope** (Union[int, float]) - `input` 的元素小于0时激活函数的斜率，默认值： ``0.01`` 。
+        - **negative_slope** (Union[int, float], 可选) - `input` 的元素小于0时激活函数的斜率，默认值： ``0.01`` 。
+        - **inplace** (bool, 可选) - 是否在采用原地更新模式，默认值： ``False`` 。
 
     返回：
         Tensor，数据类型和shape与 `input` 相同。
