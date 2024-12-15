@@ -149,6 +149,7 @@
       "mindspore/ops/op_def",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "LLT": [
@@ -814,6 +815,7 @@
       "mindspore/python",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "LLT": [
@@ -891,6 +893,7 @@
       "mindspore/python",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "LLT": [
@@ -918,6 +921,7 @@
       "mindspore/ops/kernel/cpu/nnacl",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "LLT": [
@@ -954,6 +958,7 @@
       "mindspore/ops/kernel/cpu/nnacl",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "LLT": [
@@ -990,6 +995,7 @@
       "mindspore/ops/kernel/cpu/nnacl",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "LLT": [
@@ -1021,6 +1027,7 @@
       "mindspore/ops/kernel/cpu/nnacl",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "LLT": [
@@ -1073,6 +1080,7 @@
       "mindspore/ops/op_def",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "LLT": [
@@ -1128,6 +1136,7 @@
       "mindspore/ops/op_def",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "LLT": [
@@ -1185,6 +1194,7 @@
       "mindspore/ops/kernel/cpu/nnacl",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "LLT": [
@@ -1249,6 +1259,7 @@
       "mindspore/ops/op_def",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "LLT": [
@@ -1293,6 +1304,7 @@
       "mindspore/ops/kernel/cpu/nnacl",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "LLT": [
@@ -1352,6 +1364,7 @@
       "mindspore/ops/op_def",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "LLT": [
@@ -1407,6 +1420,7 @@
       "mindspore/ops/op_def",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "LLT": [
@@ -1461,6 +1475,7 @@
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "ENVIRONMENT": "LITE"
@@ -1487,6 +1502,7 @@
       "mindspore/ops/kernel/cpu/nnacl",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "LLT": [
@@ -1542,6 +1558,7 @@
       "mindspore/ops/op_def",
       ".gitignore",
       "cmake/external_libs/openssl.cmake",
+      "mindspore/lite/cmake/ccsrc_converter.cmake",
       "third_party/patch/openssl"
     ],
     "LLT": [
