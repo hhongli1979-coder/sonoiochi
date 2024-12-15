@@ -57,6 +57,7 @@
 #include "plugin/device/ascend/optimizer/ge/scalar_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/ge/tuple_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/ge/add_noop_to_es_grad.h"
+#include "plugin/device/ascend/optimizer/ir_fusion/matmul_assignadd_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fission/seed_adapter.h"
 #include "plugin/device/ascend/optimizer/ir_fission/ascend_convert_tuple_input_to_dynamic_input.h"
 #include "plugin/device/ascend/optimizer/backend_common_unify_mindir.h"
@@ -222,6 +223,9 @@ void GEBackendOptimizeACL(const KernelGraphPtr &kernel_graph) {
   opt_acl_pm->AddPass(std::make_shared<opt::ResizeBilinearAddAttr>());
   opt_acl_pm->AddPass(std::make_shared<opt::AddParallelGroupIdAttr>());
   opt_acl_pm->AddPass(std::make_shared<opt::CustomDefinedDepend>(false, kernel_graph->graph_id()));
+  if (context_ptr->GetJitLevel() != kAttrJitLevelO2) {
+    opt_acl_pm->AddPass(std::make_shared<opt::MatmulAssignAddFusion>());
+  }
   optimizer->AddPassManager(opt_acl_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();

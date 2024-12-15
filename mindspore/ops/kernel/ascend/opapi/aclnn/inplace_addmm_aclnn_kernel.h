@@ -38,6 +38,8 @@ class InplaceAddmmAclnnKernelMod : public AclnnKernelMod {
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
 
   int8_t cube_math_type_;
+  ScalarPtr beta_ = nullptr;
+  ScalarPtr alpha_ = nullptr;
 };
 }  // namespace kernel
 }  // namespace mindspore
