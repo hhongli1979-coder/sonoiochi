@@ -18,7 +18,6 @@
 #include <iostream>
 #include <memory>
 namespace mindspore::ops {
-
 std::unordered_map<std::string, OpDefPtr> &GetOpDefTable() {
   static std::unordered_map<std::string, OpDefPtr> gOpDefTable;
   return gOpDefTable;
