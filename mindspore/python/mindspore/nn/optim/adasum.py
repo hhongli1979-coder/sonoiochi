@@ -389,9 +389,10 @@ def _clone_weight_process(scale, weight):
 
 def _parallel_check():
     """Parallel infos checking"""
-    if context.get_auto_parallel_context("parallel_mode") == "stand_alone":
+    parallel_mode = context.get_auto_parallel_context("parallel_mode")
+    if parallel_mode == "stand_alone":
         raise RuntimeError("Stand alone mode is not supported to apply adasum.")
-    if context.get_auto_parallel_context("parallel_mode") in ["data_parallel", "hybrid_parallel"]:
+    if parallel_mode in ["data_parallel", "hybrid_parallel"]:
         logger.warning("For data parallel mode or hybrid parallel mode, "
                        "it is recommended to using mindspore.boost to enable adasum.")
     if context.get_auto_parallel_context("enable_parallel_optimizer"):

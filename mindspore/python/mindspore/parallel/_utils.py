@@ -475,10 +475,11 @@ def _infer_rank_list(train_map, predict_map=None):
     map value format: [dev_mat, tensor_map, param_split_shape, field_size, opt_shard_stride, opt_shard_size]
     """
     ret = {}
+    global_rank = _get_global_rank()
     if _get_pipeline_stages() > 1:
-        local_rank = int(_get_global_rank() % (_get_device_num() / _get_pipeline_stages()))
+        local_rank = int(global_rank % (_get_device_num() / _get_pipeline_stages()))
     else:
-        local_rank = _get_global_rank()
+        local_rank = global_rank
     for param_name in train_map:
         train_layout = train_map[param_name]
         train_dev_mat = train_layout[0]
