@@ -320,17 +320,18 @@ class Optimizer(Cell):
 
     def _use_parallel_optimizer(self):
         """Indicates whether to use automatic parallelism."""
+        parallel_mode = _get_parallel_mode()
         if context.get_auto_parallel_context("enable_parallel_optimizer"):
-            if _get_parallel_mode() == ParallelMode.DATA_PARALLEL and context.get_context("device_target") == "Ascend":
+            if parallel_mode == ParallelMode.DATA_PARALLEL and context.get_context("device_target") == "Ascend":
                 self.use_parallel = True
-            elif _get_parallel_mode() == ParallelMode.DATA_PARALLEL \
+            elif parallel_mode == ParallelMode.DATA_PARALLEL \
                     and context.get_context("device_target") != "Ascend":
                 raise RuntimeError(f'For "Optimizer", parallel optimizer only supports "Ascend" in data parallel mode, '
                                    f'but got {context.get_context("device_target")}.')
-            elif _get_parallel_mode() in (ParallelMode.STAND_ALONE, ParallelMode.HYBRID_PARALLEL):
+            elif parallel_mode in (ParallelMode.STAND_ALONE, ParallelMode.HYBRID_PARALLEL):
                 raise RuntimeError("For 'Optimizer', parallel optimizer is not supported in {}, you should set "
                                    "parallel mode to 'data_parallel', 'semi_auto_parallel' or 'auto_parallel'."
-                                   .format(_get_parallel_mode()))
+                                   .format(parallel_mode))
 
         if self.use_parallel:
             if not self._support_parallel_optimizer:
