@@ -1258,6 +1258,22 @@ Status SwigluInfo::ComputeReplaceGraphForInterleaved(const CNodePtr &cnode) {
   return SUCCESS;
 }
 
+Status SwigluInfo::InferOutputTensorInfo() {
+  auto output_infer_tensor_layout = inputs_tensor_info_[kIndex0].tensor_layout();
+  TensorLayout output_infer_tensor_layout_new;
+  auto status = output_infer_tensor_layout_new.InitFromExtendVector(
+    output_infer_tensor_layout.device_arrangement_origin().array(), output_infer_tensor_layout.tensor_map_before(),
+    outputs_shape_[kIndex0]);
+  if (status != SUCCESS) {
+    MS_LOG(ERROR) << "Init layout failed";
+    return FAILED;
+  }
+  set_output_infer_tensor_layout(output_infer_tensor_layout_new);
+  TensorInfo output_tensor_info(output_infer_tensor_layout_new);
+  outputs_tensor_info_.push_back(output_tensor_info);
+  return SUCCESS;
+}
+
 REGISTER(ActivationInfo);
 REGISTER(GeLUInfo);
 REGISTER(ClampScalarInfo);
