@@ -39,6 +39,7 @@ class BACKEND_EXPORT AscendMemoryManager : public MemoryManager {
                              uint32_t stream_id = kDefaultStreamIndex) override;
   void FreeMemFromMemPool(void *device_ptr) override;
   size_t GetMaxUsedMemorySize() const override;
+  bool IsAddrInside(const void *device_addr, size_t size) override;
   uint64_t GetMsMaxMemSize() const;
   bool MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t total_size,
                                       std::vector<size_t> size_list, uint32_t stream_id = kDefaultStreamIndex) override;

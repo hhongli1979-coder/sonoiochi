@@ -18,14 +18,8 @@
 #include <algorithm>
 #include <mutex>
 #include <set>
-<<<<<<< HEAD
-<<<<<<< HEAD
 #include "plugin/device/ascend/device_context_conf/op_tuning_conf.h"
-=======
 #include <sstream>
->>>>>>> 563d85d3c13 (support uce in pynative mode)
-=======
->>>>>>> 2a10616b97f (remove stub code for simulate uce error)
 #include "utils/ms_context.h"
 #include "transform/acl_ir/acl_convert.h"
 #include "transform/acl_ir/acl_allocator.h"

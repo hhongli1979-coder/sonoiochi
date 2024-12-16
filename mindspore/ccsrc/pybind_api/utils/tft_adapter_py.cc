@@ -165,11 +165,13 @@ std::string GetUceProcessStrategy(const std::vector<tensor::TensorPtr> &params) 
   auto mem_uce_addr = device_ctx->device_res_manager_->GetMemUceAddr();
   MS_VLOG(50005) << "params.size = " << params.size();
 
-  // TODO(fanrui)
-  // uce memory contains any address not from mindspore memory pool
-  // if (!IsInsideMemoryPool(mem_uce_addr)) {
-  //   return device::RS_NORMAL;
-  // }
+  // uce memory contains any address outsize of mindspore memory pool
+  for (size_t i = 0; i < mem_uce_addr.size(); ++i) {
+    if (!device_ctx->device_res_manager_->IsAddrInside(mem_uce_addr[i].first, mem_uce_addr[i].second)) {
+      MS_VLOG(50005) << "Repair strategy is " << device::RS_NORMAL;
+      return device::RS_NORMAL;
+    }
+  }
 
   // uce memory has overlap with weight memory
   for (const auto &param : params) {

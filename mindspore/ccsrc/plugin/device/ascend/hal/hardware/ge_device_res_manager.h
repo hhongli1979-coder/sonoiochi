@@ -114,6 +114,7 @@ class GeDeviceResManager : public DeviceResManager {
   void DefragMemory() override;
 
   size_t GetMaxUsedMemorySize() const override;
+  bool IsAddrInside(const void *device_addr, size_t size) override;
 
   // Relevant function to manage memory statistics
   size_t GetTotalMemStatistics() const override;

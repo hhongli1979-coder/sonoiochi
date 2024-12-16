@@ -59,6 +59,7 @@ class BACKEND_EXPORT MemoryManager {
   virtual void *MallocMemFromMemPool(size_t size, bool from_persistent_mem, bool need_recycle = false,
                                      uint32_t stream_id = kDefaultStreamIndex);
   virtual size_t GetMaxUsedMemorySize() const { return 0; }
+  virtual bool IsAddrInside(const void *device_addr, size_t size) { MS_LOG(EXCEPTION) << "Unimplemented interface."; }
   virtual void FreeMemFromMemPool(const DeviceAddressPtr address);
   virtual void FreeMemFromMemPool(void *device_ptr);
   virtual bool MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t total_size,

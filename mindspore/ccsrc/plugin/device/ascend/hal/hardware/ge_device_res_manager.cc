@@ -231,6 +231,11 @@ size_t GeDeviceResManager::GetMaxUsedMemorySize() const {
   return mem_manager_->GetMaxUsedMemorySize();
 }
 
+bool GeDeviceResManager::IsAddrInside(const void *device_addr, size_t size) {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->IsAddrInside(device_addr, size);
+}
+
 void GeDeviceResManager::FreeMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
   if (swap_manager_ != nullptr) {

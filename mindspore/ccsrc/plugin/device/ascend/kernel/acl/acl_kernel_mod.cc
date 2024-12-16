@@ -235,7 +235,7 @@ bool AclKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::
     return false;
   }
 
-  print_op_info(primitive_->name(), __func__, __LINE__);
+  print_op_info(primitive_->name(), __FILE__, __LINE__);
 
   // Process value depend arguments, value depend arguments reside both on device and host (which were synchronized at
   // type and shape inference stage). Inside the ACL internal, it may also need to sync there arguments to host for
