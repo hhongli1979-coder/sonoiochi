@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,7 +33,7 @@ Status RotaryPositionEmbeddingInfo::CheckStrategy(const StrategyPtr &strategy) {
   auto strategy_item_size = strategies[0].size();
   for (size_t i = 0; i < strategy_item_size; ++i) {
     for (size_t j = 1; j < strategy_size; ++j) {
-      if ((strategies[j][i] == 1 && inputs_shape_[j][i] == 1) || strategies[j][i] == strategies[0][i] ||
+      if (((strategies[j][i] == 1 && inputs_shape_[j][i] == 1) || strategies[j][i] == strategies[0][i]) &&
           strategies[j][3] == 1) {
         continue;
       } else {
