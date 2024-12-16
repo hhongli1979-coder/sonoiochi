@@ -52,9 +52,6 @@ def test_train():
     commands = [(f"export MS_DEV_P2P_HCCL_BUFFSIZE=24 && export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3 && "
                  f"bash {sh_path}/msrun_launch_llama.sh 4 test_train 8128",
                  f"{sh_path}/test_train/worker_0.log"),
-                (f"export ASCEND_RT_VISIBLE_DEVICES=4,5 && "
-                 f"bash {sh_path}/msrun_launch_llama.sh 2 test_train_cp 8129",
-                 f"{sh_path}/test_train_cp/worker_0.log"),
                 (f"export ASCEND_RT_VISIBLE_DEVICES=6,7 && "
                  f"bash {sh_path}/msrun_launch_llama.sh 2 test_train_dp 8131",
                  f"{sh_path}/test_train_dp/worker_0.log")

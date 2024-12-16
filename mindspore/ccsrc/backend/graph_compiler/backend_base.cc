@@ -242,7 +242,8 @@ void InitCommGroup(const FuncGraphPtr &root_graph) {
                         << " init done in backend phase. Please check ERROR log above.";
     }
   }
-  MS_LOG(WARNING) << "The total memory occupied by HCCL is: " << instance->GetHcclMemSize() << " MB.";
+  MS_LOG(WARNING) << "The HBM occupied by HCCL of graph: " << root_graph->ToString() << " is "
+                  << instance->GetHcclMemSize() << " MB.";
   // Clear initialization info after this step so new graphs could be compiled and not communicator will be initialized
   // twice.
   instance->Clear();
