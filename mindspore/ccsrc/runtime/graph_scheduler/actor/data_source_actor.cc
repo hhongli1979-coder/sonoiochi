@@ -341,7 +341,9 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cons
 
   // Copy data from host tensor to device tensor.
   uint64_t start_time = 0;
+  uint64_t start_time1 = 0;
   PROFILER_START(start_time);
+  PROFILER_START(start_time1);
   auto enable_async_copy = ms_context->IsEnableInferBoost() || is_infer_phase_;
   try {
     for (size_t i = 0; i < host_tensors.size(); ++i) {
@@ -371,19 +373,25 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cons
       }
 
       if (enable_async_copy) {
-        MS_LOG(INFO) << "Index :" << i
+         MS_LOG(ERROR) << "ljkljk branch a";
+        MS_LOG(ERROR) << "Index :" << i
                      << ", data_node_with_indexs_[i].first : " << data_node_with_indexs_[i].first->DebugString();
         if (!device_tensor->AsyncHostToDevice(LongToSize(host_tensor->data().nbytes()), host_tensor->data_type(),
                                               host_tensor->data_ptr()->data())) {
           SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
         }
+          PROFILER_END(start_time1, ProfilerModule::kRuntime, ProfilerEvent::kCopyData, "ljkljk async", false);
+
       } else {
+         MS_LOG(ERROR) << "ljkljk branch b";
+
         if (!device_tensor->SyncHostToDevice(
               trans::GetRuntimePaddingShape(data_node_with_indexs_[i].first, data_node_with_indexs_[i].second),
               LongToSize(host_tensor->data().nbytes()), host_tensor->data_type(),
               host_tensor->device_info().host_format_, host_tensor->data_ptr())) {
           SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
         }
+          PROFILER_END(start_time1, ProfilerModule::kRuntime, ProfilerEvent::kCopyData, "ljkljk sync", false);
       }
 
       if (IsDynamic(device_tensor->host_shape())) {
