@@ -2065,32 +2065,32 @@ class Cell(Cell_):
             raise ValueError(f"Negative 'fusion_size' {fusion_size} is invalid.")
         Tensor._flatten_tensors(self.trainable_params(), fusion_size)  # pylint: disable=W0212
 
-    def register_forward_pre_hook(self, hook_fn):
+    def register_forward_pre_hook(self, hook):
         """
         Register forward pre hook function for Cell object.
 
         Note:
-            - The `register_forward_pre_hook(hook_fn)` does not work in graph mode or functions decorated with 'jit'.
-            - 'hook_fn' must be defined as the following code.
+            - The `register_forward_pre_hook(hook)` does not work in graph mode or functions decorated with 'jit'.
+            - 'hook' must be defined as the following code.
               `cell` is the object of registered Cell. `inputs` is the forward
-              input objects passed to the Cell. The 'hook_fn' can modify the forward input objects by returning new
+              input objects passed to the Cell. The 'hook' can modify the forward input objects by returning new
               forward input objects.
             - It should have the following signature:
-              hook_fn(cell, inputs) -> new input objects or none.
+              hook(cell, inputs) -> new input objects or none.
             - In order to prevent running failed when switching to graph mode, it is not recommended to write it in the
               `construct` function of Cell object. In the pynative mode, if the `register_forward_pre_hook` function is
               called in the `construct` function of the Cell object, a hook function will be added at each run time of
               Cell object.
 
         Args:
-            hook_fn (function): Python function. Forward pre hook function.
+            hook (function): Python function. Forward pre hook function.
 
         Returns:
-            A handle corresponding to the `hook_fn` . The handle can be used to remove the added `hook_fn` by calling
+            A handle corresponding to the `hook` . The handle can be used to remove the added `hook` by calling
             `handle.remove()` .
 
         Raises:
-            TypeError: If the `hook_fn` is not a function of python.
+            TypeError: If the `hook` is not a function of python.
 
         Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2124,10 +2124,10 @@ class Cell(Cell_):
         """
         if context._get_mode() == context.GRAPH_MODE:
             return HookHandle()
-        if not check_hook_fn("register_forward_pre_hook", hook_fn):
+        if not check_hook_fn("register_forward_pre_hook", hook):
             return HookHandle()
         handle = HookHandle(self._forward_pre_hook)
-        self._forward_pre_hook[handle.handle_id] = hook_fn
+        self._forward_pre_hook[handle.handle_id] = hook
         return handle
 
     def _run_forward_pre_hook(self, inputs):
@@ -2161,32 +2161,32 @@ class Cell(Cell_):
                         len(forward_pre_hook_inputs), len(inputs)))
         return forward_pre_hook_inputs
 
-    def register_forward_hook(self, hook_fn):
+    def register_forward_hook(self, hook):
         """
         Set the Cell forward hook function.
 
         Note:
-            - The `register_forward_hook(hook_fn)` does not work in graph mode or functions decorated with 'jit'.
-            - 'hook_fn' must be defined as the following code.
+            - The `register_forward_hook(hook)` does not work in graph mode or functions decorated with 'jit'.
+            - 'hook' must be defined as the following code.
               `cell` is the object of registered Cell. `inputs` is the forward
-              input objects passed to the Cell. `output` is the forward output object of the Cell. The 'hook_fn' can
+              input objects passed to the Cell. `output` is the forward output object of the Cell. The 'hook' can
               modify the forward output object by returning new forward output object.
             - It should have the following signature:
-              hook_fn(cell, inputs, output) -> new output object or none.
+              hook(cell, inputs, output) -> new output object or none.
             - In order to prevent running failed when switching to graph mode, it is not recommended to write it in the
               `construct` function of Cell object. In the pynative mode, if the `register_forward_hook` function is
               called in the `construct` function of the Cell object, a hook function will be added at each run time of
               Cell object.
 
         Args:
-            hook_fn (function): Python function. Forward hook function.
+            hook (function): Python function. Forward hook function.
 
         Returns:
-            A handle corresponding to the `hook_fn` . The handle can be used to remove the added `hook_fn` by calling
+            A handle corresponding to the `hook` . The handle can be used to remove the added `hook` by calling
             `handle.remove()` .
 
         Raises:
-            TypeError: If the `hook_fn` is not a function of python.
+            TypeError: If the `hook` is not a function of python.
 
         Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2222,10 +2222,10 @@ class Cell(Cell_):
         """
         if context._get_mode() == context.GRAPH_MODE:
             return HookHandle()
-        if not check_hook_fn("register_forward_hook", hook_fn):
+        if not check_hook_fn("register_forward_hook", hook):
             return HookHandle()
         handle = HookHandle(self._forward_hook)
-        self._forward_hook[handle.handle_id] = hook_fn
+        self._forward_hook[handle.handle_id] = hook
         return handle
 
     def _run_forward_hook(self, inputs, output):
@@ -2257,31 +2257,31 @@ class Cell(Cell_):
                         len(forward_hook_output), len(output)))
         return forward_hook_output
 
-    def register_backward_pre_hook(self, hook_fn):
+    def register_backward_pre_hook(self, hook):
         """
         Register the backward pre hook function.
 
         Note:
-            - The `register_backward_pre_hook(hook_fn)` does not work in graph mode or functions decorated with 'jit'.
-            - The 'hook_fn' must be defined as the following code.
+            - The `register_backward_pre_hook(hook)` does not work in graph mode or functions decorated with 'jit'.
+            - The 'hook' must be defined as the following code.
               `cell` is the Cell object. `grad_output` is the gradient passed to the Cell.
-            - The 'hook_fn' should have the following signature:
-              hook_fn(cell, grad_output) -> New grad_output gradient or None.
-            - The 'hook_fn' is executed in the python environment. In order to prevent running failed when switching to
+            - The 'hook' should have the following signature:
+              hook(cell, grad_output) -> New grad_output gradient or None.
+            - The 'hook' is executed in the python environment. In order to prevent running failed when switching to
               graph mode, it is not recommended to write it in the `construct` function of Cell object.
             - In the pynative
               mode, if the `register_backward_pre_hook` function is called in the `construct` function of the Cell
               object, a hook function will be added at each run time of Cell object.
 
         Args:
-            hook_fn (function): Python function. Backward pre hook function.
+            hook (function): Python function. Backward pre hook function.
 
         Returns:
-            A handle corresponding to the `hook_fn` . The handle can be used to remove the added `hook_fn` by calling
+            A handle corresponding to the `hook` . The handle can be used to remove the added `hook` by calling
             `handle.remove()` .
 
         Raises:
-            TypeError: If the `hook_fn` is not a function of python.
+            TypeError: If the `hook` is not a function of python.
 
         Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2313,10 +2313,10 @@ class Cell(Cell_):
         """
         if context._get_mode() == context.GRAPH_MODE:
             return HookHandle()
-        if not check_hook_fn("register_backward_pre_hook", hook_fn):
+        if not check_hook_fn("register_backward_pre_hook", hook):
             return HookHandle()
         handle = HookHandle(self._backward_pre_hook)
-        self._backward_pre_hook[handle.handle_id] = hook_fn
+        self._backward_pre_hook[handle.handle_id] = hook
         if self._cell_backward_pre_hook is None:
             # Generate a CellBackwardHook prim, and add function for it
             self._cell_backward_pre_hook = inner.CellBackwardHook(self.cls_name + "(" + str(id(self)) + ")",
@@ -2350,32 +2350,32 @@ class Cell(Cell_):
                         len(ret), len(outputs)))
         return ret
 
-    def register_backward_hook(self, hook_fn):
+    def register_backward_hook(self, hook):
         """
         Register the backward hook function.
 
         Note:
-            - The `register_backward_hook(hook_fn)` does not work in graph mode or functions decorated with 'jit'.
-            - The 'hook_fn' must be defined as the following code.
+            - The `register_backward_hook(hook)` does not work in graph mode or functions decorated with 'jit'.
+            - The 'hook' must be defined as the following code.
               `cell` is the registered Cell object. `grad_input` is the gradient computed and passed to
               the next Cell or primitive, which can be return a new gradient or None. `grad_output` is the gradient
               passed to the Cell.
-            - The 'hook_fn' should have the following signature:
-              hook_fn(cell, grad_input, grad_output) -> New grad_input gradient or none.
-            - The 'hook_fn' is executed in the python environment. In order to prevent running failed when switching to
+            - The 'hook' should have the following signature:
+              hook(cell, grad_input, grad_output) -> New grad_input gradient or none.
+            - The 'hook' is executed in the python environment. In order to prevent running failed when switching to
               graph mode, it is not recommended to write it in the `construct` function of Cell object. In the pynative
               mode, if the `register_backward_hook` function is called in the `construct` function of the Cell object,
               a hook function will be added at each run time of Cell object.
 
         Args:
-            hook_fn (function): Python function. Backward hook function.
+            hook (function): Python function. Backward hook function.
 
         Returns:
-            A handle corresponding to the `hook_fn` . The handle can be used to remove the added `hook_fn` by calling
+            A handle corresponding to the `hook` . The handle can be used to remove the added `hook` by calling
             `handle.remove()` .
 
         Raises:
-            TypeError: If the `hook_fn` is not a function of python.
+            TypeError: If the `hook` is not a function of python.
 
         Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2409,10 +2409,10 @@ class Cell(Cell_):
         """
         if context._get_mode() == context.GRAPH_MODE:
             return HookHandle()
-        if not check_hook_fn("register_backward_hook", hook_fn):
+        if not check_hook_fn("register_backward_hook", hook):
             return HookHandle()
         handle = HookHandle(self._backward_hook)
-        self._backward_hook[handle.handle_id] = hook_fn
+        self._backward_hook[handle.handle_id] = hook
         if self._cell_backward_hook is None:
             # Generate a CellBackwardHook prim, and add function for it
             self._cell_backward_hook = inner.CellBackwardHook(self.cls_name + "(" + str(id(self)) + ")",
