@@ -392,6 +392,7 @@ from .math_func import (
     row_stack,
     combinations,
     dist,
+    dist_ext,
     copysign,
     hann_window,
     log2,

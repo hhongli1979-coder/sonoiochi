@@ -388,6 +388,12 @@ from mindspore.ops.auto_generate import sinc
 from mindspore.ops.auto_generate import sinh
 from mindspore.ops.function.array_func import unsqueeze
 
+# 202 multiply
+from mindspore.ops.function.math_func import mul_ext
+
+# 203 dist
+from mindspore.ops.function.math_func import dist_ext
+
 # 204 erfc
 from mindspore.ops.auto_generate import erfc
 
@@ -1430,6 +1436,15 @@ def tensor_bitwise_not(input):
 # 162
 def tensor_log10(input):
     return log10(input)
+
+
+# 202 multiply
+def tensor_multiply(input, value):
+    return mul_ext(input, value)
+
+# 203 dist
+def tensor_dist(input, other, p=2):
+    return dist_ext(input, other, p)
 
 
 # 501
