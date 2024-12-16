@@ -50,6 +50,9 @@ bool HcomAllGatherKernel::Launch(const std::vector<KernelTensor *> &inputs, cons
 
 #ifdef ENABLE_INTERNAL_KERNELS
   if (use_lccl_) {
+    MS_LOG(WARNING) << "Launch LcclAllGather.";
+    LcalReportTiming report("LcclAllGather");
+    MS_LOG(WARNING) << "End Launch LcclAllGather.";
     auto lccl_result = lccl_all_gather_func_(lccl_ptr_, inputs[0]->device_ptr(), outputs[0]->device_ptr(), hccl_count_,
                                              hccl_data_type_list_[0], stream_ptr);
     if (lccl_result != Lcal::LCAL_SUCCESS) {

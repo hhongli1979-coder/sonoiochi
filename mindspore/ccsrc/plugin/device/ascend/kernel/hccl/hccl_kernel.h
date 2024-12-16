@@ -33,11 +33,13 @@
 #ifdef ENABLE_INTERNAL_KERNELS
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/lowlatency_collective_comm_lib.h"
 #endif
+#include "common/debug/profiler/report_timing_lccl.h"
 
 namespace mindspore {
 namespace kernel {
 using CollectiveCommunicationLib = mindspore::device::CollectiveCommunicationLib;
 using CollectiveCommLibLoader = mindspore::device::CollectiveCommLibLoader;
+using LcalReportTiming = mindspore::profiler::ascend::LcalReportTiming;
 class HcclKernel : public KernelMod {
  public:
   // =========================================New interface==========================================================

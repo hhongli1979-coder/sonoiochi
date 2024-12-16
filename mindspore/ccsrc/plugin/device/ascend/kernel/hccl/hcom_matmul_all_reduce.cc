@@ -112,6 +112,7 @@ bool HcomMatMulAllReduceKernel::Launch(const std::vector<KernelTensor *> &inputs
   Lcal::CoCInputPkg coc_input_args = {
     inputs[0]->device_ptr(), inputs[1]->device_ptr(), nullptr, nullptr, nullptr, nullptr, nullptr};
   Lcal::CoCOutputPkg coc_output_args = {outputs[0]->device_ptr(), nullptr};
+  LcalReportTiming report("LcocMatmulAllReduce");
   auto lccl_result =
     matmul_all_reduce_func_(lcoc_ptr_, coc_input_args, coc_output_args, workspace[0]->device_ptr(), stream_ptr);
   if (lccl_result != Lcal::LCAL_SUCCESS) {
