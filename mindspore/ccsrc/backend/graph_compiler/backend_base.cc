@@ -59,6 +59,7 @@
 
 #include "include/common/utils/compile_cache_context.h"
 #include "include/common/debug/common.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 
 namespace mindspore {
 namespace compile {
@@ -843,6 +844,9 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   auto run_mode = device_context->GetRunMode(func_graph);
 
   auto root_graph = WrapPrimitives(func_graph);
+  PROF_START(WaitAllCommInitDone);
+  (void)distributed::collective::CollectiveManager::instance()->WaitAllCommInitDone();
+  PROF_END(WaitAllCommInitDone);
   MS_EXCEPTION_IF_NULL(root_graph);
   bool pynative_with_jit_call_graph = func_graph->has_flag(kFlagPyNativeWithJitCallGraph);
   if (!pynative_with_jit_call_graph) {

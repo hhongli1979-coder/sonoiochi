@@ -15,8 +15,11 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_communication_group.h"
+#include <map>
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/hccl_watch_dog_thread.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
 #include "utils/ms_context.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/acl_symbol.h"
@@ -73,6 +76,17 @@ bool AscendCommunicationGroup::Initialize(void *root_info) {
     return false;
   }
   initialized_ = true;
+
+  // Initialize watch dog for global communication group.
+  if (name_ == kHCCLGlobalGroupName && ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG)) {
+    MS_LOG(INFO) << "Start initializing hccl watchdog on device side...";
+    std::map<std::string, HcclComm> world_comm_group = {{kHCCLGlobalGroupName, comm_}};
+    HcclWatchDogManager::GetInstance().AddHandler(
+      std::make_unique<HcclWatchDogHandler>(global_rank_, group_rank, group_size, world_comm_group));
+    (void)HcclWatchDogManager::GetInstance().InitHandler();
+    MS_LOG(INFO) << "hccl watchdog on device side is successfully initialized.";
+  }
+
   (void)CALL_ASCEND_API(aclrtResetDevice, device_id);
   return true;
 }
@@ -108,6 +122,12 @@ void *AscendCommunicationGroup::GenerateRootInfo(size_t *root_info_size) {
     }
     return &unique_id_;
   }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  (void)CALL_ASCEND_API(aclrtSetDevice, device_id);
+
   uint32_t group_rank = GetGroupRank(global_rank_);
   if (group_rank == 0) {
     if (hccl::HcclAdapter::GetInstance().UseHcclCM()) {
