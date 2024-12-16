@@ -17,7 +17,7 @@ from __future__ import absolute_import
 import mindspore.ops as ops
 from mindspore.ops.primitive import constexpr
 from mindspore.common.tensor import Tensor
-from mindspore.ops.function.array_func import gather_ext as gather, max_ext as max, min_ext as min
+from mindspore.ops.function.array_func import gather_ext as gather, max_ext as max
 from mindspore.ops.function.nn_func import conv2d_ext as conv2d
 from mindspore.mint.nn.functional import sigmoid
 from mindspore.mint.nn import functional
@@ -47,7 +47,7 @@ from mindspore.ops.function.math_func import sin
 # 3
 from mindspore.mint.functional_overload import clamp
 from mindspore.mint.functional_overload import clip
-from mindspore.mint.functional_overload import fmod
+from mindspore.mint.functional_overload import min
 # 4
 from mindspore.ops.auto_generate import sinc
 from mindspore.ops.auto_generate import sinh
