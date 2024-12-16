@@ -345,12 +345,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         return out
 
     def __bool__(self):
-        data = self.asnumpy()
-        if data.shape == ():
-            return bool(data)
-        if data.shape == (1,):
-            return bool(data[0])
-        raise ValueError("The truth value of an array with more than one element is ambiguous.")
+        return bool(self._item())
 
     @staticmethod
     def _convert_scalar_(data, func, message):
@@ -838,24 +833,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         self.const_arg = const_arg
         return self
 
-    def arccosh(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.arccosh`.
-        """
-        return tensor_operator_registry.get('acosh')(self)
-
-    def arcsin(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.arcsin`.
-        """
-        return tensor_operator_registry.get('asin')(self)
-
-    def arctan(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.arctan`.
-        """
-        return tensor_operator_registry.get('atan')(self)
-
     def cauchy(self, median=0.0, sigma=1.0):
         r"""
         Fills the tensor with numbers drawn from the Cauchy distribution. It is
@@ -952,6 +929,29 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             value = value.stub_sync()
         self.assign_value_cpp(value)
         return self
+
+    def item(self):
+        """
+        Return the value of this tensor as standard Python number.
+        This only works for tensors with one element.
+
+        Returns:
+            A scalar, type is defined by the dtype of the Tensor.
+
+        Raises:
+            ValueError: If the count of value in tensor is more than one.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor
+            >>> x = Tensor(1.2, ms.float32)
+            >>> print(x.item())
+            1.2
+        """
+        return self._item()
 
     def itemset(self, *args):
         r"""
@@ -1423,12 +1423,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             shape = shape[0]
         return tensor_operator_registry.get('reshape')(self, shape)
 
-    def t(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.t`.
-        """
-        return tensor_operator_registry.get("t")(self)
-
     def bitwise_and(self, other):
         """
         For details, please refer to :func:`mindspore.ops.bitwise_and`.
@@ -1497,47 +1491,17 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('real')(self)
 
-    def tan(self):
-        """
-        For details, please refer to :func:`mindspore.ops.tan`.
-        """
-        return tensor_operator_registry.get('tan')(self)
-
     def cosh(self):
         r"""
         For details, please refer to :func:`mindspore.ops.cosh`.
         """
         return tensor_operator_registry.get('cosh')(self)
 
-    def acos(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.acos`.
-        """
-        return tensor_operator_registry.get('acos')(self)
-
-    def arccos(self):
-        r"""
-        Alias for :func:`mindspore.Tensor.acos`.
-        """
-        return self.acos()
-
     def cov(self, *, correction=1, fweights=None, aweights=None):
         r"""
         For details, please refer to :func:`mindspore.ops.cov`.
         """
         return tensor_operator_registry.get('cov')(self, correction=correction, fweights=fweights, aweights=aweights)
-
-    def acosh(self):
-        """
-        For details, please refer to :func:`mindspore.ops.acosh`.
-        """
-        return tensor_operator_registry.get('acosh')(self)
-
-    def asin(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.asin`.
-        """
-        return tensor_operator_registry.get('asin')(self)
 
     def floor_(self):
         r"""
@@ -1814,12 +1778,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.deg2rad`.
         """
         return tensor_operator_registry.get('deg2rad')(self)
-
-    def dot(self, other):
-        r"""
-        For details, please refer to :func:`mindspore.ops.dot`.
-        """
-        return tensor_operator_registry.get('dot')(self, other)
 
     def rad2deg(self):
         r"""
@@ -3497,36 +3455,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('addmv')(self, mat, vec, beta=beta, alpha=alpha)
 
-    def asinh(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.asinh`.
-        """
-        return tensor_operator_registry.get('asinh')(self)
-
-    def arcsinh(self):
-        r"""
-        Alias for :func:`mindspore.Tensor.asinh`.
-        """
-        return tensor_operator_registry.get('arcsinh')(self)
-
-    def atan(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.atan`.
-        """
-        return tensor_operator_registry.get('atan')(self)
-
-    def atanh(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.atanh`.
-        """
-        return tensor_operator_registry.get('atanh')(self)
-
-    def arctanh(self):
-        r"""
-        Alias for :func:`mindspore.Tensor.atanh`.
-        """
-        return tensor_operator_registry.get('arctanh')(self)
-
     def bmm(self, mat2):
         r"""
         For details, please refer to :func:`mindspore.ops.bmm`.
@@ -3897,6 +3825,69 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         check_is_number(alpha, (int, float))
         source = tensor_operator_registry.get('__mul__')(source, alpha)
         return tensor_operator_registry.get('index_add')(self, indices=index, y=source, axis=dim)
+
+    def index_add_(self, dim, index, source, *, alpha=1):
+        r"""
+        Accumulate the elements of `alpha` times `source` into the `self` by adding to the indices
+        in the order given in `index`. For example, if `dim == 0`, `index[i] == j`, and `alpha = -1`,
+        then the `i` th row of `source` is subtracted from the `j` th row of `self` .
+        The `dim` th dimension of `source` must have the same size as the length of `index` ,
+        and all other dimensions must match `self`, or an error will be raised.
+        For a 3-D tensor the output is defined as follows:
+
+        .. math::
+            \begin{array}{ll}
+            self[index[i],\ :,\ :]\ +=\ alpha * src[i,\ :,\ :]  \qquad \#if\ dim == 0 \\
+            self[:,\ \ index[i],\ :]\ +=\ alpha * src[:,\ \ i,\ :]  \qquad \#if\ dim == 1 \\
+            self[:,\ :,\ \ index[i]]\ +=\ alpha * src[:,\ :,\ \ i]  \qquad\#if\ dim == 2 \\
+            \end{array}
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        Args:
+            dim (int): The dimension along which to index.
+            index (Tensor): Add the value of `self` and `source` along the dimension of the `dim` according to
+                the specified index value, with data type int32. The `indices` must be 1D with the same size as
+                the size of `source` in the `dim` dimension. The values of `indices` should be in [0, b),
+                where the b is the size of `self` in the `dim` dimension.
+            source (Tensor): The input tensor with the value to add. Must have same data type as `self`.
+                The shape must be the same as `self` except the `dim` th dimension.
+            alpha (number, optional): The scalar multiplier for source. Default: ``1``.
+
+        Returns:
+            Tensor, has the same shape and dtype as `self`.
+
+        Raises:
+            TypeError: If neither `indices` nor `source` is a Tensor.
+            ValueError: If dim is out of `self` rank's range.
+            ValueError: If `self` rank is not the same as `source` rank.
+            ValueError: If shape of `indices` is not 1D or size of `indices` is not equal to dimension
+                of `source[dim]`.
+            ValueError: If `source`'s shape is not the same as `self` except the `dim` th dimension.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> from mindspore import ops
+            >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+            >>> indices = Tensor(np.array([0, 2]), mindspore.int32)
+            >>> y = Tensor(np.array([[0.5, 1.0], [1.0, 1.5], [2.0, 2.5]]), mindspore.float32)
+            >>> output = x.index_add_(1, indices, y, 1)
+            >>> print(output)
+            [[ 1.5  2.   4. ]
+             [ 5.   5.   7.5]
+             [ 9.   8.  11.5]]
+            >>> print(x)
+            [[ 1.5  2.   4. ]
+             [ 5.   5.   7.5]
+             [ 9.   8.  11.5]]
+        """
+        return tensor_operator_registry.get('index_add_')(self, dim, index, source, alpha)
 
     def igamma(self, other):
         r"""

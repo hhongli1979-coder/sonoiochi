@@ -234,10 +234,14 @@ NodePtrList BpropAddcCommon(BpropBuilder *ib, const std::string &op_name) {
 std::optional<float> GetAlpha(const NodePtr &alpha) {
   auto alpha_value = alpha->BuildValue();
   if (alpha_value->isa<Int64Imm>()) {
-    auto imm_int64 = alpha_value->cast_ptr<Int64Imm>()->value();
+    auto imm_int64_ptr = alpha_value->cast_ptr<Int64Imm>();
+    MS_EXCEPTION_IF_NULL(imm_int64_ptr);
+    auto imm_int64 = imm_int64_ptr->value();
     return std::make_optional(imm_int64);
   } else if (alpha_value->isa<FP32Imm>()) {
-    auto imm_fp32 = alpha_value->cast_ptr<FP32Imm>()->value();
+    auto imm_fp32_ptr = alpha_value->cast_ptr<FP32Imm>();
+    MS_EXCEPTION_IF_NULL(imm_fp32_ptr);
+    auto imm_fp32 = imm_fp32_ptr->value();
     return std::make_optional(imm_fp32);
   }
 
@@ -3674,6 +3678,23 @@ REG_BPROP_BUILDER("Addmm").SetUnusedInputs({i5}).SetBody(BODYFUNC(ib) {
                      ? MaybeMultiply(ib, input_type, ib->BatchMatMul(mat1, dout, true, false), alpha, "alpha")
                      : ib->OutZeros(mat2);
   return {input_grad, mat1_grad, mat2_grad, ib->OutZeros(beta), ib->OutZeros(alpha)};
+});
+
+REG_BPROP_BUILDER("InplaceIndexAddExt").SetUnusedInputs({i0, i5}).SetBody(BODYFUNC(ib) {
+  auto dim = ib->GetInput(kIndex1);
+  auto index = ib->GetInput(kIndex2);
+  auto source = ib->GetInput(kIndex3);
+  auto alpha = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+  NodePtr dsource;
+  if (ib->GetShape(source).size() > 0) {
+    dsource = ib->Emit("ExpandAs", {ib->Emit("IndexSelect", {dout, dim, index}), source});
+  } else {
+    ShapeVector axis{0};
+    dsource = ib->Emit("IndexSelect", {dout, dim, ib->Squeeze(index, MakeValue(axis))});
+  }
+  dsource = MaybeMultiply(ib, ib->GetDtype(source), dsource, alpha, "alpha");
+  return {dout, ib->OutZeros(dim), ib->OutZeros(index), dsource, ib->OutZeros(alpha)};
 });
 
 REG_BPROP_BUILDER("InplaceAddmm").SetUnusedInputs({i0, i3, i5}).SetBody(BODYFUNC(ib) {

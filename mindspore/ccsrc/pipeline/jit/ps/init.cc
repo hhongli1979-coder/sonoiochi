@@ -93,8 +93,13 @@ void RegProfiler(const py::module *m) {
     .def("step_profiling_enable", &Profiler::StepProfilingEnable, py::arg("enable_flag"),
          "enable or disable step profiling")
     .def("enable_op_time", &Profiler::EnableOpTime, "Enable op_time.")
-    .def("enable_profile_memory", &Profiler::EnableProfileMemory, "Enable profile_memory.");
+    .def("enable_profile_memory", &Profiler::EnableProfileMemory, "Enable profile_memory.")
+    .def("mstx_mark", &Profiler::MstxMark, py::arg("message"), py::arg("stream") = py::none(), "Mark a profiling point")
+    .def("mstx_range_start", &Profiler::MstxRangeStart, py::arg("message"), py::arg("stream") = py::none(),
+         "Start a profiling range")
+    .def("mstx_range_end", &Profiler::MstxRangeEnd, py::arg("range_id"), "End a profiling range");
 }
+
 void RegProfilerManager(const py::module *m) {
   (void)py::class_<ProfilerManager, std::shared_ptr<ProfilerManager>>(*m, "ProfilerManager")
     .def_static("get_instance", &ProfilerManager::GetInstance, "ProfilerManager get_instance.")
@@ -190,6 +195,7 @@ void RegModule(py::module *m) {
   mindspore::hal::RegMemory(m);
   mindspore::hal::RegUtils(m);
   mindspore::runtime::RegRuntimeConf(m);
+  mindspore::runtime::RegRuntimeExecutor(m);
   mindspore::pynative::RegPyNativeExecutor(m);
   mindspore::pynative::RegisterPyBoostFunction(m);
   mindspore::pynative::RegisterCustomizeFunction(m);
@@ -292,7 +298,9 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("get_optimize_config", &GraphExecutorPy::GetOptimizeConfig, "Get the optimize config.")
     .def("set_config_passes", &GraphExecutorPy::SetConfigPasses, py::arg("passes") = py::list(),
          "Set the optimizer passes.")
-    .def("get_running_passes", &GraphExecutorPy::GetRunningPasses, "Get the running passes.");
+    .def("get_running_passes", &GraphExecutorPy::GetRunningPasses, "Get the running passes.")
+    .def("set_max_call_depth", &GraphExecutorPy::set_max_call_depth, py::arg("max_call_depth") = py::int_(1000),
+         "Get the running passes.");
 
   (void)m.def("reset_op_id", &mindspore::pipeline::ResetOpId, "Reset Operator Id");
   (void)m.def("reset_op_id_with_offset", &mindspore::pipeline::ResetOpIdWithOffset, "Reset Operator Id With Offset");

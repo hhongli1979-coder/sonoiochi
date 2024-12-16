@@ -1275,6 +1275,48 @@ def _check_key(key):
         raise ValueError(f"Please set '{key}' through parameter ascend_config")
 
 
+def _check_context_deprecated(key):
+    """Checking whether a context key will be deprecated."""
+    deprecated_context_dict = {'save_graphs': 'env MS_DEV_SAVE_GRAPHS',
+                               'save_graphs_path': 'env MS_DEV_SAVE_GRAPHS_PATH',
+                               'precompile_only': 'env MS_DEV_PRECOMPILE_ONLY',
+                               'check_bprop': '',
+                               'max_call_depth': 'api mindspore.set_recursion_limit()',
+                               'grad_for_scalar': 'tensor derivative',
+                               'enable_compile_cache': 'env MS_COMPILER_CACHE_ENABLE',
+                               'enable_cache_path': 'env MS_COMPILER_CACHE_PATH',
+                               'debug_level': '',
+                               'device_target': 'api mindspore.set_device()',
+                               'device_id': 'api mindspore.set_device()',
+                               'deterministic': 'api mindspore.set_deterministic()',
+                               'inter_op_parallel_num': 'api mindspore.runtime.dispatch_threads_num()',
+                               'pynative_synchronize': 'api mindspore.runtime.launch_blocking()',
+                               'max_device_memory': 'api mindspore.runtime.set_memory()',
+                               'variable_memory_max_size': 'api mindspore.runtime.set_memory()',
+                               'mempool_block_size': 'api mindspore.runtime.set_memory()',
+                               'memory_optimize_level': 'api mindspore.runtime.set_memory()',
+                               'ascend_config': '''api mindspore.device_context.ascend.op_precision.precision_mode(),
+                                                       mindspore.device_context.ascend.op_precision.op_precision_mode(),
+                                                       mindspore.device_context.ascend.op_precision.matmul_allow_hf32(),
+                                                       mindspore.device_context.ascend.op_precision.conv_allow_hf32(),
+                                                       mindspore.device_context.ascend.op_tuning.op_compile()''',
+                               'aoe_tune_mode': 'api mindspore.device_context.ascend.op_tuning.aoe_tune_mode()',
+                               'aoe_config': 'api mindspore.device_context.ascend.op_tuning.aoe_job_type()',
+                               'op_timeout': 'api mindspore.device_context.ascend.op_debug.execute_timeout()',
+                               'op_debug_option': 'api mindspore.device_context.ascend.op_debug.debug_option()',
+                               'gpu_config': '''api mindspore.device_context.gpu.op_precision.conv_allow_tf32(),
+                                                     mindspore.device_context.gpu.op_precision.matmul_allow_tf32(),
+                                                     mindspore.device_context.gpu.op_precision.conv_fprop_algo(),
+                                                     mindspore.device_context.gpu.op_precision.conv_wgrad_algo(),
+                                                     mindspore.device_context.gpu.op_precision.conv_dgrad_algo()''',
+                               'runtime_num_threads': 'api mindspore.device_context.cpu.op_tuning.threads_num()'}
+    if key in deprecated_context_dict:
+        log = f"For 'context.set_context', the parameter '{key}' will be deprecated and removed in a future version."
+        if deprecated_context_dict.get(key) != '':
+            log += f" Please use the {deprecated_context_dict.get(key)} instead."
+        logger.warning(log)
+
+
 @args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=(bool, int),
                  save_graphs_path=str, aoe_tune_mode=str, aoe_config=dict,
                  enable_reduce_precision=bool, variable_memory_max_size=str,
@@ -1297,97 +1339,130 @@ def set_context(**kwargs):
         The mode is not recommended to be changed after net was initialized because the implementations of some
         operations are different in graph mode and pynative mode. Default: ``PYNATIVE_MODE`` .
 
-    Some configurations are device specific, see the below table for details:
+    Some configurations are device specific, and some parameters will be deprecated and removed in the future version
+    (marked ``D`` in the second column), please use the replacement in the fourth column.
+    see the below table for details:
 
-    +-------------------------+------------------------------+----------------------------+
-    | Function Classification |   Configuration Parameters   |   Hardware Platform Support|
-    +=========================+==============================+============================+
-    | System Configuration    |   device_id                  |   CPU/GPU/Ascend           |
-    |                         +------------------------------+----------------------------+
-    |                         |   device_target              |   CPU/GPU/Ascend           |
-    |                         +------------------------------+----------------------------+
-    |                         |  max_device_memory           |  GPU/Ascend                |
-    |                         +------------------------------+----------------------------+
-    |                         |  variable_memory_max_size    |  Ascend                    |
-    |                         +------------------------------+----------------------------+
-    |                         |  mempool_block_size          |  GPU/Ascend                |
-    |                         +------------------------------+----------------------------+
-    |                         |  op_timeout                  |  Ascend                    |
-    +-------------------------+------------------------------+----------------------------+
-    | Debug Configuration     |  save_graphs                 |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  save_graphs_path            |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  deterministic               |  Ascend                    |
-    |                         +------------------------------+----------------------------+
-    |                         |  print_file_path             |  Ascend                    |
-    |                         +------------------------------+----------------------------+
-    |                         |  env_config_path             |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  precompile_only             |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  reserve_class_name_in_scope |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  pynative_synchronize        |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  debug_level                 |  CPU/GPU/Ascend            |
-    +-------------------------+------------------------------+----------------------------+
-    | Executive Control       |   mode                       |   CPU/GPU/Ascend           |
-    |                         +------------------------------+----------------------------+
-    |                         |  enable_reduce_precision     |  Ascend                    |
-    |                         +------------------------------+----------------------------+
-    |                         |  aoe_tune_mode               |  Ascend                    |
-    |                         +------------------------------+----------------------------+
-    |                         |  aoe_config                  |  Ascend                    |
-    |                         +------------------------------+----------------------------+
-    |                         |  check_bprop                 |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  max_call_depth              |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  grad_for_scalar             |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  enable_compile_cache        |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  inter_op_parallel_num       |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  runtime_num_threads         |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  compile_cache_path          |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  disable_format_transform    |  GPU                       |
-    |                         +------------------------------+----------------------------+
-    |                         |  support_binary              |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  memory_optimize_level       |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  memory_offload              |  GPU/Ascend                |
-    |                         +------------------------------+----------------------------+
-    |                         |  ascend_config               |  Ascend                    |
-    |                         +------------------------------+----------------------------+
-    |                         |  jit_syntax_level            |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  gpu_config                  |  GPU                       |
-    |                         +------------------------------+----------------------------+
-    |                         |  jit_config                  |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  exec_order                  |  Ascend                    |
-    +-------------------------+------------------------------+----------------------------+
+    +-------------------------+------------------------------+---------------------------+----------------------------+
+    | Function Classification |   Configuration Parameters   |  Hardware Platform Support|   Replacement              |
+    +=========================+==============================+===========================+============================+
+    | System Configuration    |   device_id (D)              |  CPU/GPU/Ascend           |   mindspore.set_device     |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |   device_target (D)          |  CPU/GPU/Ascend           |   mindspore.set_device     |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  max_device_memory(D)        | GPU/Ascend                |mindspore.runtime.set_memory|
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         | variable_memory_max_size (D) | Ascend                    |mindspore.runtime.set_memory|
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  mempool_block_size (D)      | GPU/Ascend                |mindspore.runtime.set_memory|
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  op_timeout (D)              | Ascend                    |mindspore.device_context.asc|
+    |                         |                              |                           |end.op_debug.execute_timeout|
+    +-------------------------+------------------------------+---------------------------+----------------------------+
+    | Debug Configuration     |  save_graphs (D)             | CPU/GPU/Ascend            | MS_DEV_SAVE_GRAPHS         |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  save_graphs_path (D)        | CPU/GPU/Ascend            |  MS_DEV_SAVE_GRAPHS_PATH   |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  deterministic (D)           | Ascend                    |mindspore.set_deterministic |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  print_file_path             | Ascend                    |  NA                        |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  env_config_path             | CPU/GPU/Ascend            |  NA                        |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  precompile_only (D)         | CPU/GPU/Ascend            |  MS_DEV_PRECOMPILE_ONLY    |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  reserve_class_name_in_scope | CPU/GPU/Ascend            |  NA                        |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  pynative_synchronize (D)    | CPU/GPU/Ascend            | mindspore.runtime.launch_bl|
+    |                         |                              |                           | ocking                     |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  debug_level (D)             | CPU/GPU/Ascend            |  NA                        |
+    +-------------------------+------------------------------+---------------------------+----------------------------+
+    | Executive Control       |   mode                       |  CPU/GPU/Ascend           |  NA                        |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  enable_reduce_precision     | Ascend                    |  NA                        |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  aoe_tune_mode (D)           | Ascend                    |ascend.op_tuning.aoe_tune_mo|
+    |                         |                              |                           |de                          |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  aoe_config (D)              | Ascend                    |ascend.op_tuning.aoe_job_typ|
+    |                         |                              |                           |e                           |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  check_bprop (D)             | CPU/GPU/Ascend            |  NA                        |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  max_call_depth (D)          | CPU/GPU/Ascend            |mindspore.set_recursion_limi|
+    |                         |                              |                           |t                           |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  grad_for_scalar (D)         | CPU/GPU/Ascend            |  derivative                |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  enable_compile_cache (D)    | CPU/GPU/Ascend            |  MS_COMPILER_CACHE_ENABLE  |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  inter_op_parallel_num (D)   | CPU/GPU/Ascend            |mindspore.runtime.dispatch_t|
+    |                         |                              |                           |hreads_num                  |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |runtime_num_threads (D)       | CPU/GPU/Ascend            |cpu.op_tuning.threads_num   |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  compile_cache_path          | CPU/GPU/Ascend            |  NA                        |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  disable_format_transform    | GPU                       |  NA                        |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  support_binary              | CPU/GPU/Ascend            |  NA                        |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  memory_optimize_level (D)    | CPU/GPU/Ascend            |mindspore.runtime.set_memory|
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  memory_offload              | GPU/Ascend                |  NA                        |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  ascend_config (D)           | Ascend                    |ascend.op_precision.precisio|
+    |                         |                              |                           |n_mode                      |
+    |                         |                              |                           |ascend.op_precision.op_preci|
+    |                         |                              |                           |sion_mode                   |
+    |                         |                              |                           |ascend.op_precision.matmul_a|
+    |                         |                              |                           |llow_hf32                   |
+    |                         |                              |                           |ascend.op_precision.conv_all|
+    |                         |                              |                           |ow_hf32                     |
+    |                         |                              |                           |ascend.op_tuning.op_compile |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  jit_syntax_level            | CPU/GPU/Ascend            |  NA                        |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  gpu_config (D)              | GPU                       |gpu.op_precision.conv_allow_|
+    |                         |                              |                           |tf32                        |
+    |                         |                              |                           |gpu.op_precision.matmul_allo|
+    |                         |                              |                           |w_tf32                      |
+    |                         |                              |                           |gpu.op_precision.conv_fprop_|
+    |                         |                              |                           |algo                        |
+    |                         |                              |                           |gpu.op_precision.conv_wgrad_|
+    |                         |                              |                           |algo                        |
+    |                         |                              |                           |gpu.op_precision.conv_dgrad_|
+    |                         |                              |                           |algo                        |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  jit_config                  | CPU/GPU/Ascend            |  NA                        |
+    |                         +------------------------------+---------------------------+----------------------------+
+    |                         |  exec_order                  | Ascend                    |  NA                        |
+    +-------------------------+------------------------------+---------------------------+----------------------------+
 
     Args:
         device_id (int): ID of the target device, the value must be in [0, device_num_per_host-1],
-            while device_num_per_host should be no more than 4096. Default: ``0`` .
+            while device_num_per_host should be no more than 4096. Default: ``0`` . This parameter will be deprecated
+            and will be removed in future versions.Please use api :func:`mindspore.set_device`
+            with 'device_target' instead.
         device_target (str): The target device to run, support "Ascend", "GPU", and "CPU".
-            If device target is not set, the version of MindSpore package is used.
+            If device target is not set, the version of MindSpore package is used. This parameter will be deprecated
+            and will be removed in future versions.Please use api :func:`mindspore.set_device`
+            with 'device_id' instead.
         max_device_memory (str): Set the maximum memory available for devices. The format is "xxGB".
             Default: ``" 1024GB"`` . The actual used memory size is the minimum of the available memory of the device
             and max_device_memory. 'max_device_memory' should be set before the program runs. When virtual memory is
             enabled, a too small 'max_device_memory' will cause frequent defragmentation, affecting performance.
-        variable_memory_max_size (str): This parameter is deprecated, and will be removed in a future version.
-            Please use parameter 'max_device_memory' instead.
+            This parameter will be deprecated and will be removed in future versions. Please use the
+            api :func:`mindspore.runtime.set_memory` instead.
+        variable_memory_max_size (str): This parameter will be deprecated and will be removed in future versions. Please
+            use the api :func:`mindspore.runtime.set_memory` instead.
         mempool_block_size (str): It takes effect when virtual memory is turned off, set the size of the memory pool
             block for devices. The format is "xxGB". Default: ``"1GB"`` . Minimum size is "1G". The actual used memory
             block size is the minimum of the available memory of the device and mempool_block_size. When there is
             enough memory, the memory will be expanded by this value.
+            This parameter will be deprecated and will be removed in future versions. Please use the
+            api :func:`mindspore.runtime.set_memory` instead.
         op_timeout (int): Set the maximum duration of executing an operator in seconds.
             If the execution time exceeds this value, system will terminate the task.
             0 means endless wait. The defaults for AI Core and AICPU operators vary on different hardware.
@@ -1409,10 +1484,14 @@ def set_context(**kwargs):
             When the `save_graphs` attribute is set as ``True`` , ``1`` , ``2`` or ``3`` , attribute of
             `save_graphs_path` is used to set the intermediate compilation graph storage path. By default, the graphs
             are saved in the current directory.
+            This parameter will be deprecated and removed in a future version. Please use the environment variable
+            `MS_DEV_SAVE_GRAPHS` instead.
         save_graphs_path (str): Path to save graphs. Default: ``"."``.
             If the specified directory does not exist, the system will automatically create the directory.
             During distributed training, graphs will be saved to the directory of
             `save_graphs_path/rank_${rank_id}/`. `rank_id` is the ID of the current device in the cluster.
+            This parameter will be deprecated and removed in a future version. Please use the environment variable
+            `MS_DEV_SAVE_GRAPHS_PATH` instead.
         deterministic (str): Whether to enable op run in deterministic mode. The value must be in the
             range of ['ON', 'OFF'], and the default value is ``'OFF'`` .
 
@@ -1421,20 +1500,23 @@ def set_context(**kwargs):
 
             When deterministic mode is on, model ops will be deterministic in Ascend. This means that if op run
             multiple times with the same inputs on the same hardware, it will have the exact same outputs each time.
-            This is useful for debugging models.
-        print_file_path (str):This parameter will be deprecated and will be removed in future versions.
+            This is useful for debugging models. This parameter will be deprecated and will be removed in
+            future versions. Please use the api :func:`mindspore.set_deterministic` instead.
+        print_file_path (str): This parameter will be deprecated and will be removed in future versions.
         env_config_path (str): This parameter will be deprecated and will be removed in future versions.
 
         precompile_only (bool): Whether to only precompile the network. Default: ``False`` .
             If set to ``True`` , the network will only be compiled, not executed.
-        reserve_class_name_in_scope (bool) : This parameter will be deprecated and will be removed in future versions.
+            This parameter will be deprecated and removed in a future version. Please use the environment variable
+            `MS_DEV_PRECOMPILE_ONLY` instead.
         pynative_synchronize (bool): Whether to enable synchronous execution of the device in PyNative mode.
             Default: ``False`` . When the value is set to ``False`` , the operator is executed asynchronously on the
             device. When an error occurs in the execution of the operator, the specific error script code location
             cannot be located, when the value is set to ``True`` , the operator is executed synchronously on the
             device. It will reduce the execution performance of the program. At this time, when an error occurs in the
             execution of the operator, the location of the error script code can be located according to the call stack
-            of the error.
+            of the error. This parameter will be deprecated and will be removed in future versions.Please use
+            the api :func:`mindspore.runtime.launch_blocking` instead.
         mode (int): Running in GRAPH_MODE(0) or PYNATIVE_MODE(1).
             Both modes support all backends. Default: ``PYNATIVE_MODE`` .
         enable_reduce_precision (bool): Whether to enable precision reduction.
@@ -1452,32 +1534,42 @@ def set_context(**kwargs):
 
         check_bprop (bool): Whether to check back propagation nodes. The checking ensures that the shape and dtype
             of back propagation node outputs is the same as input parameters. Default: ``False`` .
+            This parameter will be deprecated and removed in a future version.
         max_call_depth (int): Specify the maximum depth of function call. Must be positive integer. Default: ``1000`` .
             The max_call_depth parameter needs to be set when the nested call is too deep or the number
             of subgraphs is too large. If max_call_depth is set larger than before, the system max stack depth should be
             set larger too, otherwise a `core dumped` exception may be raised because of system stack overflow.
+            This parameter will be deprecated and removed in a future version. Please use the api
+            `mindspore.set_recursion_limit()` instead.
         grad_for_scalar (bool):  Whether to get gradient for scalar. Default: ``False`` .
             When grad_for_scalar is set to ``True`` , the function's scalar input can be derived.
             The default value is ``False`` . Because the back-end does not support scaling operations currently,
             this interface only supports simple operations that can be deduced by the front-end.
-        enable_compile_cache (bool): Whether to save or load the cache of the graph compiled by front-end.
-            After enable_compile_cache is set to ``True`` , during the first execution, a hardware-independent
-            compilation cache is generated and exported to a MINDIR file. When the network is executed again,
-            if enable_compile_cache is still set to ``True`` and the network scripts are not changed,
-            the compile cache is loaded. Note that only limited automatic detection for the changes of
-            python scripts is supported by now, which means that there is a correctness risk. Default: ``False`` .
+            This parameter will be deprecated and removed in a future version. Please take the tensor derivative.
+        enable_compile_cache (bool): Whether to save or load the compiled cache of the graph.
+            After enable_compile_cache is set to ``True`` , during the first execution, a compilation cache is
+            generated and exported to a MINDIR file. When the network is executed again, if enable_compile_cache is
+            still set to ``True`` and the network scripts are not changed, the compile cache is loaded.
+            Note that only limited automatic detection for the changes of python scripts is supported by now,
+            which means that there is a correctness risk. Default: ``False`` .
             Currently, do not support the graph which is larger than 2G after compiled.
             This is an experimental prototype that is subject to change and/or deletion.
+            This parameter will be deprecated and removed in a future version. Please use the environment variable
+            `MS_COMPILER_CACHE_ENABLE` instead.
         compile_cache_path (str): Path to save the compile cache. Default: ``"."``.
             If the specified directory does not exist, the system will automatically create the directory.
             The cache will be saved to the directory of `compile_cache_path/rank_${rank_id}/`. The `rank_id` is
             the ID of the current device in the cluster.
+            This parameter will be deprecated and removed in a future version. Please use the environment variable
+            `MS_COMPILER_CACHE_PATH` instead.
         inter_op_parallel_num(int): The thread number of op parallel at the same time. Default value is ``0`` ,
             which means use the default num.
         runtime_num_threads(int): The thread pool number of cpu kernel used in runtime,
             which must bigger than or equal to 0. Default value is ``30`` , if you run many processes at
             the same time, you should set the value smaller to avoid thread contention. If set runtime_num_threads to 1,
             the runtime asynchronous pipeline capability cannot be enabled, which may affect performance.
+            This parameter will be deprecated and will be removed in future versions. Please use the
+            api :func:`mindspore.device_context.cpu.op_tuning.threads_num` instead.
         disable_format_transform (bool): Whether to disable the automatic format transform function from NCHW to NHWC.
             When the network training performance of fp16 is worse than fp32, `disable_format_transform` can be set to
             ``True`` to try to improve training performance. Default: ``False`` .
@@ -1492,6 +1584,10 @@ def set_context(**kwargs):
             - O0: priority performance option, disable SOMAS (Safe Optimized Memory Allocation Solver)
               and some other memory optimizations.
             - O1: priority memory option, enable SOMAS and some other memory optimizations.
+
+            This parameter will be deprecated and will be removed in future versions. Please use the
+            api :func:`mindspore.runtime.set_memory` instead.
+
         memory_offload (str): Whether to enable the memory offload function. When it is enabled, the idle data will be
             temporarily copied to the host side in the case of insufficient device memory. The value must be in the
             range of ['ON', 'OFF'], and the default value is ``'OFF'`` .
@@ -1643,6 +1739,7 @@ def set_context(**kwargs):
               compiling performance.
             - ``DEBUG``: Used for debugging when errors occur, more information will be record in compiling process.
 
+            This parameter will be deprecated and removed in a future version.
         gpu_config (dict): Set the parameters specific to gpu hardware platform. It is not set by default.
             Currently, only setting `conv_fprop_algo` and `conv_dgrad_algo` and `conv_wgrad_algo` and `conv_allow_tf32`
             and `matmul_allow_tf32` are supported on GPU hardware platform.
@@ -1797,6 +1894,7 @@ def set_context(**kwargs):
     _check_ascend_device_context_initialized(device, kwargs)
 
     for key, value in kwargs.items():
+        _check_context_deprecated(key)
         if key in ('enable_sparse', 'auto_tune_mode'):
             logger.warning(f"For 'context.set_context', '{key}' parameter is deprecated, "
                            "and will be removed in the next version.")
@@ -1855,6 +1953,7 @@ def set_context(**kwargs):
 
 
 def get_context(attr_key):
+
     """
     Get context attribute value according to the input key.
     If some attributes are not set, they will be automatically obtained.

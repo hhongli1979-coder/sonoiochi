@@ -29,7 +29,6 @@
 
 namespace mindspore::opt {
 namespace {
-enum MC2FusionLevel { kMC2NotFusion = 0, kMC2FusionForward = 1, kMC2FusionBackward = 2, kMC2FusionFull = 3 };
 
 bool IsForwardNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
@@ -160,6 +159,11 @@ const AnfNodePtr MC2FusionBase::Process(const FuncGraphPtr &func_graph, const An
   return fusion_node;
 }
 
+std::vector<std::string> MatmulReduceScatterFusion::MustExistPrimitiveName() const {
+  std::vector<std::string> ret{prim::kPrimMatMul->name(), prim::kPrimReduceScatter->name()};
+  return ret;
+}
+
 const VectorRef MatmulReduceScatterFusion::DefineFusionPattern() const {
   MS_LOG(DEBUG) << "Do MatmulReduceScatterPattern.";
   // MatMul
@@ -187,6 +191,14 @@ const VectorRef MatmulReduceScatterFusion::DefineFusionPattern() const {
 CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                       const EquivPtr &equiv) const {
   MS_LOG(DEBUG) << "Create MatmulReduceScatter CNode";
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  const auto &soc_version = context_ptr->ascend_soc_version();
+  if (soc_version == "ascend910_93") {
+    // The current feature is not supported on this machine.
+    return nullptr;
+  }
+
   auto reduce_scatter_cnode = node->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(reduce_scatter_cnode != nullptr, {});
 
@@ -224,15 +236,21 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
   MS_CHECK_TRUE_RET(matmul_reduce_scatter_prim, {});
   auto reduce_scatter_prim = GetCNodePrimitive(reduce_scatter_cnode);
   matmul_reduce_scatter_prim->AddAttr(kAttrGroup, reduce_scatter_prim->GetAttr(kAttrGroup));
+  auto reduce_op = GetValue<std::string>(reduce_scatter_prim->GetAttr(kAttrOp));
+  if (reduce_op != "sum") {
+    MS_LOG(WARNING) << "The reduce op is " << reduce_op << ", but aclnnMatmulReduceScatter only support sum.";
+    return nullptr;
+  }
+
   auto kernel_graph = func_graph->cast<std::shared_ptr<mindspore::session::KernelGraph>>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto matmul_reduce_scatter_cnode = func_graph->NewCNode(
     {NewValueNode(matmul_reduce_scatter_prim), input, x2,
      kernel_graph->NewValueNode(reduce_scatter_prim->GetAttr(kAttrGroup)),
      kernel_graph->NewValueNode(reduce_scatter_prim->GetAttr(kAttrRankSize)),
-     kernel_graph->NewValueNode(reduce_scatter_prim->GetAttr(kAttrOp)), kernel_graph->NewValueNode(mindspore::kNone),
-     kernel_graph->NewValueNode(MakeValue<int64_t>(0)), kernel_graph->NewValueNode(MakeValue<bool>(trans_input)),
-     kernel_graph->NewValueNode(MakeValue<bool>(trans_x2))});
+     kernel_graph->NewValueNode(MakeValue<int64_t>(Reduction::REDUCTION_SUM)),
+     kernel_graph->NewValueNode(mindspore::kNone), kernel_graph->NewValueNode(MakeValue<int64_t>(0)),
+     kernel_graph->NewValueNode(MakeValue<bool>(trans_input)), kernel_graph->NewValueNode(MakeValue<bool>(trans_x2))});
   if (matmul_reduce_scatter_cnode == nullptr) {
     MS_LOG(DEBUG) << "New matmul_reduce_scatter_cnode should not be null, but it is null.";
     return nullptr;
@@ -241,6 +259,11 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
   matmul_reduce_scatter_cnode->set_scope(reduce_scatter_cnode->scope());
   MS_LOG(DEBUG) << "Create MatmulReduceScatter cnode success.";
   return matmul_reduce_scatter_cnode;
+}
+
+std::vector<std::string> AllGatherMatmulFusion::MustExistPrimitiveName() const {
+  std::vector<std::string> ret{prim::kPrimAllGather->name(), prim::kPrimMatMul->name()};
+  return ret;
 }
 
 const VectorRef AllGatherMatmulFusion::DefineFusionPattern() const {
@@ -271,8 +294,9 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
   MS_LOG(DEBUG) << "Create AllGatherMatmul CNode";
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->ascend_soc_version() == "ascend310p") {
-    // MC2 on 310p is demo feature, AllGatherMatmul is not support, other is ok.
+  const auto &soc_version = context_ptr->ascend_soc_version();
+  if (soc_version == "ascend310p" || soc_version == "ascend910_93") {
+    // The current feature is not supported on this machine.
     return nullptr;
   }
   auto matmul_cnode = node->cast<CNodePtr>();
@@ -361,6 +385,11 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
 
   MS_LOG(DEBUG) << "Create AllGatherMatmul cnode success.";
   return all_gather_matmul_cnode;
+}
+
+std::vector<std::string> QuantBatchMatmulAllReduceFusion::MustExistPrimitiveName() const {
+  std::vector<std::string> ret{prim::kPrimQuantBatchMatmul->name(), prim::kPrimAllReduce->name()};
+  return ret;
 }
 
 const VectorRef QuantBatchMatmulAllReduceFusion::DefineFusionPattern() const {
