@@ -377,14 +377,17 @@ from mindspore.ops.auto_generate.gen_ops_prim import bitwise_not_op
 # 162 log10
 from mindspore.ops.function.math_func import log10
 
-from mindspore.ops.auto_generate import clone
-from mindspore.ops.function.array_func import new_ones
+from mindspore.ops.auto_generate import clone, index_fill_scalar, index_fill_tensor
+from mindspore.ops.function.array_func import new_ones, index_fill
 from mindspore.ops.function.array_func import new_zeros
 
 # 163
 from mindspore.ops.auto_generate import cosh
 from mindspore.ops.auto_generate import sinc
 from mindspore.ops.auto_generate import sinh
+
+
+#1029
 
 # 204 erfc
 from mindspore.ops.auto_generate import erfc
@@ -1473,6 +1476,17 @@ def tensor_nansum(input, dim=None, keepdim=False, *, dtype=None):
 # 244 log1p
 def tensor_log1p(input):
     return log1p(input)
+
+
+#1029
+def tensor_index_fill_scalar(input, dim, index, value):
+    return index_fill_scalar(input, dim, index, value)
+
+def tensor_index_fill_tensor(input, dim, index, value):
+    return index_fill_tensor(input, dim, index, value)
+
+def deprecated_tensor_index_fill(x, axis, index, value):
+    return index_fill(x, axis, index, value)
 
 
 # 1028

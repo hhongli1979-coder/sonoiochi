@@ -360,6 +360,8 @@ deprecated_tensor_method_map = {
     "fmod": "deprecated_tensor_fmod",
     # 162 log10
     "log10": "tensor_log10",
+    # 163
+    "index_fill": "deprecated_tensor_index_fill",
 
     # 501
     "addbmm": "deprecated_tensor_addbmm",
