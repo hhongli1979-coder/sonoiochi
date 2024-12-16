@@ -27,6 +27,7 @@
 #include "include/common/debug/dump_proto.h"
 #include "include/backend/optimizer/optimizer.h"
 #include "backend/common/pass/add_parallel_group_id_attr.h"
+#include "backend/common/pass/optimize_flash_attention_for_seqpipe.h"
 #include "include/backend/debug/profiler/profiling.h"
 #include "plugin/device/ascend/optimizer/ge/all_to_all_v_for_ge.h"
 #include "plugin/device/ascend/optimizer/ge/maketuple_depend_remover.h"
@@ -347,6 +348,7 @@ void GEAfterInlineOptimize(const KernelGraphPtr &kernel_graph) {
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_GRAD_COMM_OPT)) {
     after_inline_pm->AddPass(std::make_shared<OverlapGradReduce>());
   }
+  after_inline_pm->AddPass(std::make_shared<OptimizeFlashAttentionForSeqpipe>());
   optimizer->AddPassManager(after_inline_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();

@@ -183,6 +183,7 @@ void SeqpipeScheduler::GetBorderNode() {
       if (node.border->HasPrimalAttr(SEQ_CHUNK)) {
         node.seq_chunk = GetValue<int64_t>(node.border->GetPrimalAttr(SEQ_CHUNK));
       }
+      node.border->AddAttr(SEQ_CHUNK, MakeValue<int64_t>(node.seq_chunk));
     }
   };
   set_seq_chunk(fwd_begin_);
