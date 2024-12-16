@@ -353,4 +353,6 @@ deprecated_tensor_method_map = {
 
     # 162
 
+    # 931
+    "nansum": "deprecated_tensor_nansum",
 }
