@@ -547,18 +547,18 @@ class ModelCheckpoint(Callback):
             run_context (RunContext): Context of the train running.
         """
         cb_params = run_context.original_args()
+        device_num = _get_device_num()
         if self._aiturbo_init_flag:
             from aiturbo.checkpoint import aiturbo_mindspore as aiturbo
             ckpt_storage_path = self._directory
             rank_id = get_rank()
             stage_num = _get_auto_parallel_context("pipeline_stages")
-            stage_rank_num = _get_device_num() // stage_num
+            stage_rank_num = device_num // stage_num
             param_layout = cb_params.train_network.parameter_layout_dict
             if not param_layout:
                 layout = {"stage_num": stage_num, "stage_rank_num": stage_rank_num, "stage_layout": None}
                 aiturbo.init(ckpt_storage_path, rank_id, layout, None, False, None)
             else:
-                device_num = _get_device_num()
                 chunk_size = device_num // stage_num
                 initial_rank = (rank_id // chunk_size) * chunk_size
                 param_redundancy_dict = get_parameter_redundancy(param_layout, initial_rank)

@@ -119,13 +119,14 @@ class _NLLLoss(Cell):
                             ", but got the type: {}.".format(type(parallel_config)))
         dp = parallel_config.data_parallel
         mp = parallel_config.model_parallel
+        parallel_mode = _get_parallel_mode()
         self.repeat_loss = 1
         self.eps_const = Tensor(1e-24, mstype.float32)
         # In auto parallel, there will be a virtual div in the back propagation begins. As we use custom bprop function
         # we need to eliminate this virtual div by adding a factor "mp".
-        if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL, ParallelMode.SEMI_AUTO_PARALLEL):
+        if parallel_mode in (ParallelMode.AUTO_PARALLEL, ParallelMode.SEMI_AUTO_PARALLEL):
             self.repeat_loss = mp
-        if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and _is_sharding_propagation():
+        if parallel_mode in (ParallelMode.AUTO_PARALLEL,) and _is_sharding_propagation():
             self.sum = P.ReduceSum()
             self.mul = P.Mul()
             self.neg = P.Neg()
