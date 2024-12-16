@@ -232,6 +232,8 @@
   },
   "Compile_Ascend_ARM_CentOS": {
     "DIR_ARRAY": [
+      "graphengine",
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
@@ -600,6 +602,8 @@
   },
   "Compile_UT": {
     "DIR_ARRAY": [
+      "graphengine",
+      ".gitignore",
       "cmake",
       "setup.py",
       ".gitattributes",
@@ -705,6 +709,8 @@
   },
   "Compile_Lite_X86_CLOUD_FUSION_TRITON": {
     "DIR_ARRAY": [
+      "graphengine",
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
@@ -787,6 +793,8 @@
   },
   "Compile_Lite_ARM64_CLOUD_FUSION_TRITON": {
     "DIR_ARRAY": [
+      "graphengine",
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
