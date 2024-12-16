@@ -584,7 +584,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     @property
     def ndim(self):
         """
-        Return the number of tensor dimensions.
+        Alias for dim()
 
         Examples:
             >>> from mindspore import Tensor
@@ -837,6 +837,20 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         validator.check_value_type('const_arg', const_arg, bool, 'set_const_arg')
         self.const_arg = const_arg
         return self
+
+    def dim(self):
+        """
+        Return the number of tensor dimensions.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> output = x.dim()
+            >>> print(output)
+            2
+        """
+        return self._dim()
 
     def arccosh(self):
         r"""

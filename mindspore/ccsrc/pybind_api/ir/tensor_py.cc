@@ -425,6 +425,8 @@ static std::vector<ssize_t> GetStrides(const std::vector<ssize_t> &shape, ssize_
   return strides;
 }
 
+size_t TensorPy::GetDim(const Tensor &tensor) { return tensor.shape().size(); }
+
 static py::buffer_info GetPyBufferInfo(const Tensor &tensor) {
   std::vector<ssize_t> shape(tensor.shape().begin(), tensor.shape().end());
   std::vector<ssize_t> strides = GetStrides(shape, tensor.data().itemsize());
@@ -1110,6 +1112,17 @@ void RegMetaTensor(const py::module *m) {
                              Examples:
                                  >>> data = mindspore.Tensor(np.ones((2, 3)))
                                  >>> data.set_init_flag(True)
+                             )mydelimiter")
+    .def("_dim", &TensorPy::GetDim, R"mydelimiter(
+                             Get tensor's data dimension.
+
+                             Returns:
+                                 int, the dimension of tensor.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> data.dim()
+                                 2
                              )mydelimiter")
     .def("dim", &Tensor::DataDim, R"mydelimiter(
                              Get tensor's data dimension.

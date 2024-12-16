@@ -128,6 +128,8 @@ class TensorPy {
 
   static py::bytes GetBytes(const Tensor &tensor);
 
+  static size_t GetDim(const Tensor &tensor);
+
   static py::buffer_info GetPyBufferFromPyArray(const py::array &input);
 
   static TensorPtr ConvertBytesToTensor(const py::bytes &bytes_obj, const py::tuple &dims,
