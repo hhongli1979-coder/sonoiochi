@@ -191,7 +191,7 @@ from mindspore.ops.function.array_func import min as min_func
 # 69 minimum
 
 # 70 mul
-
+from mindspore.ops.auto_generate import mul
 # 71 nan_to_num
 
 # 72 narrow
@@ -400,6 +400,11 @@ from mindspore.ops.function.array_func import unsqueeze
 # 186
 from mindspore.ops.function.math_func import addcdiv
 from mindspore.ops.auto_generate import addcdiv_ext_op
+
+# 202 multiply
+
+# 203 dist
+from mindspore.ops.function.math_func import dist_ext
 
 # 204 erfc
 from mindspore.ops.auto_generate import erfc
@@ -872,8 +877,12 @@ def tensor_minimum(input, other):
 
 
 # 70 mul
-def tensor_mul(input, other):
-    return F.mul(input, other)
+def tensor_mul_tensor(input, value):
+    return mul(input, value)
+
+def tensor_mul_scalar(input, value):
+    value_tensor = F.scalar_to_tensor(value)
+    return mul(input, value_tensor)
 
 
 # 71 nan_to_num
@@ -1552,6 +1561,19 @@ def deprecated_tensor_addcdiv(input, tensor1, tensor2, value=1):
 
 def tensor_addcdiv_ext(input, tensor1, tensor2, *, value=1):
     return addcdiv_ext_op(input, tensor1, tensor2, value=value)
+
+# 202 multiply
+def tensor_multiply_tensor(input, value):
+    return mul(input, value)
+
+def tensor_multiply_scalar(input, value):
+    value_tensor = F.scalar_to_tensor(value)
+    return mul(input, value_tensor)
+
+# 203 dist
+def tensor_dist(input, other, p=2):
+    return dist_ext(input, other, p)
+
 
 # 501
 def tensor_addbmm(input, batch1, batch2, *, beta=1, alpha=1):
