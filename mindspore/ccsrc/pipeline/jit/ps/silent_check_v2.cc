@@ -519,9 +519,8 @@ AnfNodePtr SilentCheckV2::CreateSlientCheckNode(const FuncGraphPtr &func_graph, 
   // input1: input_grad
   auto dout = GetGradValue(func_graph, node, cnode->input(kIndexOne), scale_sense_);
   // input0: val
-  auto norm_node = MsContext::GetInstance()->GetJitLevel() == kAttrJitLevelO2
-                     ? CreateNormForGE(func_graph, node, dout)
-                     : CreateNormForKBK(func_graph, node, dout);
+  auto norm_node =
+    common::AnfAlgo::IsBackendGe() ? CreateNormForGE(func_graph, node, dout) : CreateNormForKBK(func_graph, node, dout);
   // input2: sfda
   auto param_sfda =
     CreateValueNode(func_graph, GetSfdaParamNameValue()->second, kNumberTypeFloat32, kernel::KernelObjectType::TENSOR);
