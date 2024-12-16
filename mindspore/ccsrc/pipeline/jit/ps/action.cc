@@ -2037,6 +2037,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  
 #ifdef ENABLE_TEST
   if (ms_context->backend_policy() != "ge") {
 #endif
