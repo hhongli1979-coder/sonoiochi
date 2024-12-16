@@ -811,6 +811,45 @@ def normalize(input, p=2.0, dim=1, eps=1e-12):
     return input / denom
 
 
+def adaptive_max_pool1d(input, output_size, return_indices=False):
+    r"""
+    Performs 1D adaptive max pooling on a multi-plane input signal.
+    That is, for any input size, the size of the specified output is L.
+    The number of output features is equal to the number of input features.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): The input of adaptive_max_pool1d, which is a 2D or 3D tensor,
+            with float16 or float32 data type.
+        output_size (int): The target output feature size. `output_size` is an integer.
+        return_indices (Bool): whether to return pooling indices. Default: False
+
+    Returns:
+       tuple [Tensor], tuple of 2 Tensors, containing the output value and the index.
+
+    Raises:
+        ValueError: If `output_size` is not integer.
+        TypeError: If `input` is not a Tensor.
+        TypeError: If dtype of `input` is not float16, float32.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, mint
+        >>> input = Tensor([[2,3],[3,4]],dtype=mindspore.float16)
+        >>> output = mint.nn.functional.adaptive_max_pool1d(input, 3)
+        >>> print(output)
+        [[2.  3.  3. ]
+         [3.  4.  4. ]]
+    """
+    if return_indices:
+        return ops.auto_generate.gen_ops_prim.adaptive_max_pool1d_op(input, output_size)
+    return ops.auto_generate.gen_ops_prim.adaptive_max_pool1d_op(input, output_size)[0]
+
 
 def adaptive_avg_pool3d(input, output_size):
     r"""
@@ -1117,7 +1156,7 @@ __all__ = [
     'logsigmoid',
 
     # 257
-
+    'adaptive_max_pool1d',
     # 258
     'mse_loss',
     # 259
