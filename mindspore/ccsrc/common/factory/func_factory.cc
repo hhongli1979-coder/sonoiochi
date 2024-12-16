@@ -14,17 +14,17 @@
  * limitations under the License.
  */
 
-#include "pipeline/pynative/op_function/func_factory.h"
+#include "include/common/factory/func_factory.h"
+#include "utils/log_adapter.h"
 
-namespace mindspore::pynative {
-
+namespace mindspore::common {
 void EvalFunctionFactory::Register(const std::string &name, EvalFunctionPtr func) {
-  instance().functionMap[name] = func;
+  Instance().func_maps_[name] = func;
 }
 
 EvalFunctionPtr EvalFunctionFactory::GetEvalFunction(const std::string &name) {
-  auto it = instance().functionMap.find(name);
-  if (it == instance().functionMap.end()) {
+  auto it = Instance().func_maps_.find(name);
+  if (it == Instance().func_maps_.end()) {
     MS_LOG(WARNING) << "Get func ptr failed. func name: " << name;
     return nullptr;
   } else {
@@ -32,7 +32,7 @@ EvalFunctionPtr EvalFunctionFactory::GetEvalFunction(const std::string &name) {
   }
 }
 
-EvalFunctionFactory &EvalFunctionFactory::instance() {
+EvalFunctionFactory &EvalFunctionFactory::Instance() {
   static EvalFunctionFactory factoryInstance;
   return factoryInstance;
 }

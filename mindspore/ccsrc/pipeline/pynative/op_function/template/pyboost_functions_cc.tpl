@@ -16,7 +16,7 @@
 #include "pipeline/pynative/op_function/auto_generate/pyboost_functions.h"
 #include "include/common/pybind_api/api_register.h"
 #include "include/common/factory/ms_factory.h"
-#include "pipeline/pynative/op_function/func_factory.h"
+#include "include/common/factory/func_factory.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "pipeline/pynative/grad/grad_utils.h"
 #include "pipeline/pynative/pynative_utils.h"

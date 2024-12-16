@@ -20,29 +20,34 @@
 #include <unordered_map>
 #include <string>
 
-#include "pipeline/pynative/base.h"
+#include "pybind11/pybind11.h"
+#include "include/common/visible.h"
 
+namespace py = pybind11;
 using EvalFunctionPtr = py::object (*)(const py::list &args);
-namespace mindspore::pynative {
-class EvalFunctionFactory {
+namespace mindspore::common {
+class COMMON_EXPORT EvalFunctionFactory {
  public:
   static void Register(const std::string &name, EvalFunctionPtr func);
   static EvalFunctionPtr GetEvalFunction(const std::string &name);
 
   class RegisterHelper {
    public:
-    RegisterHelper(const std::string &name, EvalFunctionPtr func) { EvalFunctionFactory::Register(name, func); }
+    RegisterHelper(const std::string &name, EvalFunctionPtr func) {
+      mindspore::common::EvalFunctionFactory::Register(name, func);
+    }
   };
 
  private:
   EvalFunctionFactory() = default;
   ~EvalFunctionFactory() = default;
-  static EvalFunctionFactory &instance();
+  static EvalFunctionFactory &Instance();
 
-  std::unordered_map<std::string, EvalFunctionPtr> functionMap;
+  std::unordered_map<std::string, EvalFunctionPtr> func_maps_;
 };
 
-#define REGISTER_EVAL_FUNCTION(name, func) static EvalFunctionFactory::RegisterHelper g_register_##func(#name, func);
+#define REGISTER_EVAL_FUNCTION(name, func) \
+  static mindspore::comomn::EvalFunctionFactory::RegisterHelper g_register_##func(#name, func);
 
-}  // namespace mindspore::pynative
+}  // namespace mindspore::common
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_OP_FUNCTION_FUNC_FACTORY_H

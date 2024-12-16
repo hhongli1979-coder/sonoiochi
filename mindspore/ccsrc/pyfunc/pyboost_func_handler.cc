@@ -17,7 +17,7 @@
 #include "include/pyfunc/pyboost_func_handler.h"
 
 #include "include/common/factory/ms_factory.h"
-#include "mindspore/ccsrc/pipeline/pynative/op_function/func_factory.h"
+#include "include/common/factory/func_factory.h"
 #include "pybind_api/ir/primitive_py.h"
 
 namespace mindspore::pyfunc {
