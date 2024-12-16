@@ -31,6 +31,8 @@ from mindspore.common.hook_handle import _TensorHookHandle
 
 from mindspore.common._utils import get_slice_num
 from mindspore.common._register_for_tensor import tensor_operator_registry
+from mindspore.common._tensor_overload import (repeat_interleave_mint, add_mint, item_mint, isnan_mint, flatten_mint,
+                                               max_mint, mean_mint, min_mint, split_mint, sub_mint)
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore import _checkparam as validator
 from mindspore._checkparam import check_is_number, is_stub_tensor, check_hook_fn
@@ -45,7 +47,7 @@ np_types = (np.int8, np.int16, np.int32, np.int64,
 def _check_input_data_type(input_data):
     """Check the type of input_data for Tensor"""
     validator.check_value_type('input_data', input_data,
-                               (Tensor_, Tensor, np.ndarray, np.str_, list, tuple, float, int, bool, complex, bytes),
+                               (Tensor_, Tensor, np.ndarray, np.str_, list, tuple, float, int, bool, complex),
                                'Tensor')
     valid_dtypes = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64,
                     np.float16, np.float32, np.float64, np.bool_, np.str_, np.complex64, np.complex128)
@@ -324,6 +326,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             return Tensor_.__repr__(self)
         return ''
 
+    def __eq__(self, other):
+        if not isinstance(other, (int, float, Tensor)):
+            return False
+        return tensor_operator_registry.get('__eq__')(self, other)
+
     def __ne__(self, other):
         if not isinstance(other, (int, float, Tensor)):
             return True
@@ -378,6 +385,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def __pos__(self):
         return self
 
+    def __abs__(self):
+        return tensor_operator_registry.get('abs')(self)
+
+    @add_mint
+    def __add__(self, other):
+        return tensor_operator_registry.get('__add__')(self, other)
+
     def __and__(self, other):
         if isinstance(other, (int, bool, float, Tensor)):
             return tensor_operator_registry.get('bitwise_and')(self, other)
@@ -399,8 +413,15 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def __iadd__(self, other):
         return self.__add__(other)
 
+    @sub_mint
+    def __sub__(self, other):
+        return tensor_operator_registry.get('__sub__')(self, other)
+
     def __rsub__(self, other):
         return tensor_operator_registry.get('__sub__')(other, self)
+
+    def __isub__(self, other):
+        return self.__sub__(other)
 
     def __mul__(self, other):
         return tensor_operator_registry.get('__mul__')(self, other)
@@ -458,6 +479,25 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         out = tensor_operator_registry.get('__le__')(self, other)
         return out
 
+    def __getitem__(self, index):
+        out = tensor_operator_registry.get('__getitem__')(self, index)
+        if out is not self:
+            out.parent_tensor_ = self
+            out.index_of_parent_ = index
+        return out
+
+    def __setitem__(self, index, value):
+        out = tensor_operator_registry.get('__setitem__')(self, index, value)
+        if isinstance(out, tuple):
+            if self.parent_tensor_ is not None and self.index_of_parent_ is not None:
+                self.parent_tensor_.__setitem__(self.index_of_parent_, out[0])
+                return self
+            return self
+        self.assign_value(out)
+        if self.parent_tensor_ is not None and self.index_of_parent_ is not None:
+            self.parent_tensor_.__setitem__(self.index_of_parent_, self)
+        return self
+
     def __gt__(self, other):
         out = tensor_operator_registry.get('__gt__')(self, other)
         return out
@@ -490,58 +530,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             self.__dict__.update(state)
         Tensor_.__setstate__(self, value)
 
-    def __array__(self, dtype=None):
-        """support create numpy array from tensor."""
-        if dtype is None:
-            return self.asnumpy()
-        return self.asnumpy().astype(dtype, copy=False)
-
-    def __contains__(self, element):
-        """support 'in' operator."""
-        if isinstance(element, (Tensor, numbers.Number)):
-            return (element == self).any().item()
-        return False
-
-    def _getitem_origin(self, index):
-        """__getitem__ origin process, called by TensorPy::TensorGetItem"""
-        out = tensor_operator_registry.get('_tensor_getitem_origin')(self, index)
-        if out is not self:
-            out.parent_tensor_ = self
-            out.index_of_parent_ = index
-        return out
-
-    def _setitem_origin(self, index, value):
-        """__setitem__ origin process, called by TensorPy::TensorSetItem"""
-        out = tensor_operator_registry.get('_tensor_setitem_origin')(self, index, value)
-        if isinstance(out, tuple):
-            if self.parent_tensor_ is not None and self.index_of_parent_ is not None:
-                self.parent_tensor_.__setitem__(self.index_of_parent_, out[0])
-                return self
-            return self
-        self.assign_value(out)
-        if self.parent_tensor_ is not None and self.index_of_parent_ is not None:
-            self.parent_tensor_.__setitem__(self.index_of_parent_, self)
-        return self
-
-    def _getitem(self, index):
-        """__getitem__ process, called by TensorPy::TensorGetItem"""
-        return tensor_operator_registry.get('_tensor_getitem')(self, index)
-
-    def _setitem(self, index, value):
-        """__setitem__ process, called by TensorPy::TensorSetItem"""
-        return tensor_operator_registry.get('_tensor_setitem')(self, index, value)
-
     @property
     def shape(self):
         """
         For details, please refer to :func:`mindspore.ops.shape`.
-
-        Examples:
-            >>> from mindspore import Tensor
-            >>> import numpy as np
-            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
-            >>> print(x.shape)
-            (2, 2)
         """
         return self._shape
 
@@ -554,16 +546,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     @property
     def dtype(self):
-        """
-        Return the dtype of the tensor (:class:`mindspore.dtype`).
-
-        Examples:
-            >>> from mindspore import Tensor
-            >>> import numpy as np
-            >>> x = Tensor(np.array([1, 2], dtype=np.float32))
-            >>> print(x.dtype)
-            Float32
-        """
+        """Return the dtype of the tensor (:class:`mindspore.dtype`)."""
         return self._dtype
 
     @property
@@ -856,6 +839,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('atan')(self)
 
+    def arctan2(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.arctan2`.
+        """
+        return tensor_operator_registry.get('atan2')(self, other)
+
     def cauchy(self, median=0.0, sigma=1.0):
         r"""
         Fills the tensor with numbers drawn from the Cauchy distribution. It is
@@ -952,6 +941,52 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             value = value.stub_sync()
         self.assign_value_cpp(value)
         return self
+
+    def bincount(self, weights=None, minlength=0):
+        r"""
+        For details, please refer to :func:`mindspore.ops.bincount`.
+        """
+        return tensor_operator_registry.get('bincount')(self, weights, minlength)
+
+    def chunk(self, chunks, axis=0):
+        r"""
+        For details, please refer to :func:`mindspore.ops.chunk`.
+        """
+        return tensor_operator_registry.get('chunk')(self, chunks, axis)
+
+    @item_mint
+    def item(self, index=None):
+        """
+        Get the item at the specified index of the tensor.
+
+        Args:
+            index (Union[None, int, tuple(int)]): The index in Tensor. Default: ``None``.
+
+        Returns:
+            A scalar, type is defined by the dtype of the Tensor.
+
+        Raises:
+            ValueError: If the length of the `index` is not equal to self.ndim.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor
+            >>> x = Tensor([[1, 2, 3], [4, 5, 6]], ms.float32)
+            >>> print(x.item((0, 1)))
+            2.0
+            >>> x = Tensor(1.2, ms.float32)
+            >>> print(x.item())
+            1.2
+        """
+
+        if index is not None:
+            output = self.asnumpy().item(index)
+        else:
+            output = self.asnumpy().item()
+        return output
 
     def itemset(self, *args):
         r"""
@@ -1275,6 +1310,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('addcmul')(self, tensor1, tensor2, value)
 
+    @add_mint
+    def add(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.add`.
+        """
+        return tensor_operator_registry.get('add')(self, other)
+
     def add_(self, other, *, alpha=1):
         """
         inplace update self by following compute:
@@ -1310,28 +1352,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ret = tensor_operator_registry.get("add_")(self, other, alpha)
         return ret
 
-    def sub_(self, other, *, alpha=1):
-        """
-        For details, please refer to :func:`mindspore.mint.sub`.
-        """
-        if isinstance(other, Tensor):
-            return tensor_operator_registry.get("sub_tensor_")(self, other, alpha)
-        return tensor_operator_registry.get("sub_scalar_")(self, other, alpha)
-
-    def div_(self, other, *, rounding_mode=None):
-        """
-        For details, please refer to :func:`mindspore.mint.func_div`.
-        """
-        if rounding_mode is not None and rounding_mode not in ['floor', 'trunc']:
-            raise ValueError("For ops.div, rounding_mode value should be None, 'floor' or 'trunc'.")
-        if isinstance(other, (Tensor)):
-            if rounding_mode:
-                return tensor_operator_registry.get("divmod_tensor_")(self, other, rounding_mode)
-            return tensor_operator_registry.get("div_tensor_")(self, other)
-        if rounding_mode:
-            return tensor_operator_registry.get("divmod_scalar_")(self, other, rounding_mode)
-        return tensor_operator_registry.get("div_scalar_")(self, other)
-
     def subtract(self, other, *, alpha=1):
         r"""
         For details, please refer to :func:`mindspore.ops.subtract`.
@@ -1344,6 +1364,17 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.div`.
         """
         return tensor_operator_registry.get('div')(self, value, rounding_mode=None)
+
+    def triu(self, diagonal=0):
+        r"""
+        For details, please refer to :func:`mindspore.ops.triu`.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        """
+        validator.check_value_type('diagonal', diagonal, [int], 'triu')
+        return tensor_operator_registry.get('triu')(self, diagonal)
 
     def addbmm(self, batch1, batch2, *, beta=1, alpha=1):
         r"""
@@ -1382,11 +1413,31 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('adjoint')(self)
 
+    def all(self, axis=None, keep_dims=False):
+        r"""
+        For details, please refer to :func:`mindspore.ops.all`.
+        """
+        return tensor_operator_registry.get('all')(self, axis, keep_dims)
+
     def angle(self):
         r"""
         For details, please refer to :func:`mindspore.ops.angle`.
         """
         return tensor_operator_registry.get('angle')(self)
+
+    def any(self, axis=None, keep_dims=False):
+        r"""
+        For details, please refer to :func:`mindspore.ops.any`.
+        """
+        if axis is None:
+            axis = ()
+        return tensor_operator_registry.get('any')(self, axis, keep_dims)
+
+    def atan2(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.atan2`.
+        """
+        return tensor_operator_registry.get('atan2')(self, other)
 
     def baddbmm(self, batch1, batch2, beta=1, alpha=1):
         r"""
@@ -1422,6 +1473,35 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                 raise ValueError(f"Only one tuple is needed, but got {shape}")
             shape = shape[0]
         return tensor_operator_registry.get('reshape')(self, shape)
+
+    def view_as(self, other):
+        r"""
+        View self Tensor as the same shape as `other` .
+
+        Args:
+            other(Tensor): The returned Tensor has the same shape as `other`.
+
+        Returns:
+            Tensor, has the same shape as `other`.
+
+        Raises:
+            TypeError: If `other` is not a Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> from mindspore import dtype as mstype
+            >>> a = Tensor([[1, 2, 3], [2, 3, 4]], mstype.float32)
+            >>> b = Tensor([1, 1, 1, 1, 1, 1], mstype.float32)
+            >>> output = a.view_as(b)
+            >>> print(output)
+            [1. 2. 3. 2. 3. 4.]
+        """
+        if not isinstance(other, (Tensor, Tensor_)):
+            raise TypeError(f"For view_as, the input other must be a Tensor, but got {type(other)}")
+        return self.view(other.shape)
 
     def t(self):
         r"""
@@ -1461,6 +1541,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         other = _cast(other, self.dtype)
         return tensor_operator_registry.get('bitwise_right_shift')(self, other)
 
+    def scatter(self, axis, index, src):
+        """
+        For details, please refer to :func:`mindspore.ops.scatter`.
+        """
+        return tensor_operator_registry.get('scatter')(self, axis, index, src)
+
     def scatter_mul(self, indices, updates):
         """
         For details, please refer to :func:`mindspore.ops.scatter_mul`.
@@ -1479,6 +1565,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('ger')(self, vec2)
 
+    def gt(self, x):
+        """
+        For details, please refer to :func:`mindspore.ops.gt`.
+        """
+        return tensor_operator_registry.get('gt')(self, x)
+
     def ge(self, x):
         """
         For details, please refer to :func:`mindspore.ops.ge`.
@@ -1491,17 +1583,84 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('broadcast_to')(self, shape)
 
+    def expand_as(self, x):
+        """
+        Expand the dimension of target tensor to the dimension of input tensor.
+
+        Args:
+            x (Tensor): The input tensor. The shape of the input tensor must obey
+                the broadcasting rule.
+
+        Returns:
+            Tensor, has the same dimension as input tensor.
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> from mindspore import dtype as mstype
+            >>> x = Tensor([1, 2, 3], dtype=mstype.float32)
+            >>> y = Tensor(np.ones((2, 3)), dtype=mstype.float32)
+            >>> output = x.expand_as(y)
+            >>> print(output)
+            [[1. 2. 3.]
+            [1. 2. 3.]]
+        """
+        return tensor_operator_registry.get('broadcast_to')(self, x.shape)
+
+    def exp(self):
+        """
+        For details, please refer to :func:`mindspore.ops.exp`.
+        """
+        return tensor_operator_registry.get('exp')(self)
+
     def real(self):
         r"""
         For details, please refer to :func:`mindspore.ops.real`.
         """
         return tensor_operator_registry.get('real')(self)
 
+    def rsqrt(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.rsqrt`.
+        """
+        return tensor_operator_registry.get('rsqrt')(self)
+
+    def reciprocal(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.reciprocal`.
+        """
+        return tensor_operator_registry.get('reciprocal')(self)
+
+    def sqrt(self):
+        """
+        For details, please refer to :func:`mindspore.ops.sqrt`.
+        """
+        return tensor_operator_registry.get('sqrt')(self)
+
+    def square(self):
+        """
+        For details, please refer to :func:`mindspore.ops.square`.
+        """
+        return tensor_operator_registry.get('square')(self)
+
+    @sub_mint
+    def sub(self, y):
+        r"""
+        For details, please refer to :func:`mindspore.ops.sub`.
+        """
+        return tensor_operator_registry.get('sub')(self, y)
+
     def tan(self):
         """
         For details, please refer to :func:`mindspore.ops.tan`.
         """
         return tensor_operator_registry.get('tan')(self)
+
+    def tanh(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.tanh`.
+        """
+        return tensor_operator_registry.get('tanh')(self)
 
     def cosh(self):
         r"""
@@ -1521,6 +1680,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return self.acos()
 
+    def cos(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.cos`.
+        """
+        return tensor_operator_registry.get('cos')(self)
+
     def cov(self, *, correction=1, fweights=None, aweights=None):
         r"""
         For details, please refer to :func:`mindspore.ops.cov`.
@@ -1538,6 +1703,30 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.asin`.
         """
         return tensor_operator_registry.get('asin')(self)
+
+    def abs(self):
+        """
+        For details, please refer to :func:`mindspore.ops.abs`.
+        """
+        return tensor_operator_registry.get('abs')(self)
+
+    def absolute(self):
+        """
+        Alias for :func:`mindspore.Tensor.abs`.
+        """
+        return self.abs()
+
+    def ceil(self):
+        """
+        For details, please refer to :func:`mindspore.ops.ceil`.
+        """
+        return tensor_operator_registry.get('ceil')(self)
+
+    def floor(self):
+        """
+        For details, please refer to :func:`mindspore.ops.floor`.
+        """
+        return tensor_operator_registry.get('floor')(self)
 
     def floor_(self):
         r"""
@@ -1581,6 +1770,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.lerp`.
         """
         return tensor_operator_registry.get('lerp')(self, end, weight)
+
+    def negative(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.negative`.
+        """
+        return tensor_operator_registry.get("negative")(self)
 
     # pylint: disable=redefined-builtin
     def norm(self, ord=None, dim=None, keepdim=False, *, dtype=None):
@@ -1662,6 +1857,18 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('i0')(self)
 
+    def isclose(self, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
+        """
+        For details, please refer to :func:`mindspore.ops.isclose`.
+        """
+        return tensor_operator_registry.get('isclose')(self, x2, rtol, atol, equal_nan)
+
+    def isneginf(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.isneginf`.
+        """
+        return tensor_operator_registry.get('isneginf')(self)
+
     def isposinf(self):
         r"""
         For details, please refer to :func:`mindspore.ops.isposinf`.
@@ -1673,6 +1880,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.isreal`.
         """
         return tensor_operator_registry.get('isreal')(self)
+
+    def isfinite(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.isfinite`.
+        """
+        return tensor_operator_registry.get('isfinite')(self)
 
     def is_complex(self):
         r"""
@@ -1686,17 +1899,48 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('inv')(self)
 
+    def inverse(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.inverse`.
+        """
+        return tensor_operator_registry.get('inverse')(self)
+
     def invert(self):
         r"""
         For details, please refer to :func:`mindspore.ops.invert`.
         """
         return tensor_operator_registry.get('invert')(self)
 
+    def pow(self, exponent):
+        r"""
+        For details, please refer to :func:`mindspore.ops.pow`.
+        """
+        return tensor_operator_registry.get('pow')(self, exponent)
+
+    def log(self):
+        """
+        For details, please refer to :func:`mindspore.ops.log`.
+        """
+        return tensor_operator_registry.get('log')(self)
+
     def log10(self):
         r"""
         For details, please refer to :func:`mindspore.ops.log10`.
         """
         return tensor_operator_registry.get('log10')(self)
+
+    def log2(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.log2`.
+        """
+        return tensor_operator_registry.get('log2')(self)
+
+    @mean_mint
+    def mean(self, axis=None, keep_dims=False):
+        """
+        For details, please refer to :func:`mindspore.ops.mean`.
+        """
+        return tensor_operator_registry.get('mean')(self, axis, keep_dims)
 
     def amin(self, axis=None, keepdims=False, *, initial=None, where=None):
         """
@@ -1732,6 +1976,37 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get("reverse_sequence")(self, seq_lengths, seq_dim, batch_dim)
 
+    def prod(self, axis=None, keep_dims=False, dtype=None):
+        """
+        For details, please refer to :func:`mindspore.ops.prod`.
+        """
+        return tensor_operator_registry.get('prod')(self, axis, keep_dims, dtype)
+
+    def select(self, condition, y):
+        r"""
+        For details, please refer to :func:`mindspore.ops.select`.
+        """
+        if not isinstance(condition, Tensor):
+            raise TypeError(f"For 'Tensor.select', the argument 'condition' should be Tensor,"
+                            f" but got {type(condition)}.")
+        if not isinstance(y, (Tensor, int, float)):
+            raise TypeError(f"For 'Tensor.select', the argument 'y' should be Tensor, int or float,"
+                            f" but got {type(y)}.")
+        if isinstance(y, int) and self.dtype != mstype.int32:
+            raise TypeError(f"For 'Tensor.select', if the argument 'y' is int,"
+                            f" then the tensor type should be int32 but got {self.dtype}")
+        if isinstance(y, float) and self.dtype != mstype.float32:
+            raise TypeError(f"For 'Tensor.select', if the argument 'y' is float,"
+                            f" then the tensor type should be float32 but got {self.dtype}")
+        input_y = y
+        if isinstance(y, (int, float)):
+            input_y = tensor_operator_registry.get('zeros_like')(self) + y
+            if isinstance(y, int):
+                input_y = tensor_operator_registry.get('cast')(input_y, mstype.int32)
+            else:
+                input_y = tensor_operator_registry.get('cast')(input_y, mstype.float32)
+        return tensor_operator_registry.get('select')(condition, self, input_y)
+
     def transpose(self, *axes):
         r"""
         For details, please refer to :func:`mindspore.ops.transpose`.
@@ -1744,6 +2019,40 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.col2im`.
         """
         return tensor_operator_registry.get('col2im')(self, output_size, kernel_size, dilation, padding_value, stride)
+
+    def reshape(self, *shape):
+        r"""
+        Rearranges the input Tensor based on the given `shape` .
+
+        The `shape` can only have one -1 at most, in which case it's inferred from the remaining dimensions and
+        the number of elements in the input.
+
+        Args:
+            shape (Union[int, tuple[int], list[int]]): If `shape` is a tuple or list, its elements should be
+                integers, and only constant value is allowed. i.e., :math:`(y_1, y_2, ..., y_S)`.
+
+        Returns:
+            Tensor, If the given `shape` does not contain -1, the `shape` of tensor is :math:`(y_1, y_2, ..., y_S)`.
+            If the k-th position in the given `shape` is -1, the `shape` of tensor is :math:`(y_1, ..., y_{k-1},
+            \frac{\prod_{i=1}^{R}x_{i}}{y_1\times ...\times y_{k-1}\times y_{k+1}\times...\times y_S} , y_{k+1},
+            ..., y_S)`, in where the shape of input tensor is :math:`(x_1, x_2, ..., x_R)`.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> from mindspore import Tensor, ops
+            >>> input = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
+            >>> output = input.reshape(3, 2)
+            >>> print(output)
+            [[-0.1  0.3]
+             [ 3.6  0.4]
+             [ 0.5 -3.2]]
+        """
+        new_shape = validator.check_reshape_shp(shape)
+        return tensor_operator_registry.get('reshape')(self, new_shape)
 
     def reshape_as(self, other):
         """
@@ -1797,6 +2106,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         reshape_op = tensor_operator_registry.get('reshape')
         return reshape_op(self, (-1,))
 
+    def round(self, decimals=0):
+        """
+        For details, please refer to :func:`mindspore.ops.round`.
+        """
+        return tensor_operator_registry.get('round')(self, decimals=decimals)
+
     def roll(self, shifts, dims):
         """
         For details, please refer to :func:`mindspore.ops.roll`.
@@ -1820,6 +2135,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.dot`.
         """
         return tensor_operator_registry.get('dot')(self, other)
+
+    def outer(self, vec2):
+        r"""
+        For details, please refer to :func:`mindspore.ops.outer`.
+        """
+        return tensor_operator_registry.get('outer')(self, vec2)
 
     def rad2deg(self):
         r"""
@@ -1858,6 +2179,19 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get("positive")(self)
 
+    def remainder(self, divisor):
+        r"""
+        For details, please refer to :func:`mindspore.ops.remainder`.
+        """
+        return tensor_operator_registry.get('remainder')(self, divisor)
+
+    @flatten_mint
+    def flatten(self, order='C', *, start_dim=0, end_dim=-1):
+        r"""
+        For details, please refer to :func:`mindspore.ops.flatten`.
+        """
+        return tensor_operator_registry.get('flatten')(self, order, start_dim=start_dim, end_dim=end_dim)
+
     def float_power(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.float_power`.
@@ -1882,6 +2216,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('fmod')(self, other)
 
+    def narrow(self, axis, start, length):
+        """
+        For details, please refer to :func:`mindspore.ops.narrow`.
+        """
+        return tensor_operator_registry.get('narrow')(self, axis, start, length)
+
     def swapaxes(self, axis0, axis1):
         """
         For details, please refer to :func:`mindspore.ops.swapaxes`.
@@ -1905,6 +2245,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.slogdet`.
         """
         return tensor_operator_registry.get('slogdet')(self)
+
+    def tril(self, diagonal=0):
+        """
+        For details, please refer to :func:`mindspore.ops.tril`.
+        """
+        return tensor_operator_registry.get('tril')(self, diagonal)
 
     def unsqueeze(self, dim):
         """
@@ -1953,7 +2299,21 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         dtype = _check_astype_and_convert(dtype)
         if not copy and dtype == self.dtype:
             return self
-        return self.to(dtype)
+        return tensor_operator_registry.get('cast')(self, dtype)
+
+    def argmax(self, axis=None, keepdims=False):
+        """
+        For details, please refer to :func:`mindspore.ops.argmax`.
+        """
+        out = tensor_operator_registry.get('argmax')(self, axis, keepdims)
+        return out
+
+    def argmin(self, axis=None, keepdims=False):
+        """
+        For details, please refer to :func:`mindspore.ops.argmin`.
+        """
+        out = tensor_operator_registry.get('argmin')(self, axis, keepdims)
+        return out
 
     def argmax_with_value(self, axis=0, keep_dims=False):
         """
@@ -2051,6 +2411,23 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             return (self, Tensor(0))
         return tensor_operator_registry.get('argmin_with_value')(self, axis, keep_dims)
 
+    def cumsum(self, axis=None, dtype=None):
+        """
+        For details, please refer to :func:`mindspore.ops.cumsum`.
+        """
+        x = self
+        original_dtype = x.dtype
+        # If original tensor is int, and has precision less then int32, convert to int32
+        if x.dtype in (mstype.bool_, mstype.int8, mstype.int16, mstype.uint8, mstype.int16):
+            x = x.astype(mstype.int32)
+        if axis is None:
+            x = x.ravel()
+            axis = 0
+        validator.check_axis_in_range(axis, x.ndim)
+        if dtype is not None and original_dtype != dtype:
+            return tensor_operator_registry.get('cumsum')()(x, axis).astype(dtype, copy=False)
+        return tensor_operator_registry.get('cumsum')()(x, axis)
+
     def cummin(self, axis):
         r"""
         For details, please refer to :func:`mindspore.ops.cummin`.
@@ -2068,6 +2445,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.index_fill`.
         """
         return tensor_operator_registry.get('index_fill')(self, axis, index, value)
+
+    def index_select(self, axis, index):
+        """
+        For details, please refer to :func:`mindspore.ops.index_select`.
+        """
+        return tensor_operator_registry.get('index_select')(self, axis, index)
 
     def inplace_update(self, v, indices):
         """
@@ -2142,75 +2525,164 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get("copy_")(self, src)
 
-    def scatter_add_(self, dim, index, src):
+    def clone(self):
         """
-        Add all elements in `src` to the index specified by `index` to `self` along dimension specified by `dim`.
+        For details, please refer to :func:`mindspore.ops.clone`.
+        """
+        return tensor_operator_registry.get("clone")(self)
 
-        For a 3-D tensor, the operation updates `self` as follows:
+    @max_mint
+    def max(self, axis=None, keepdims=False, *, initial=None, where=True, return_indices=False):
+        """
+        Return the maximum of a tensor or maximum along an axis.
 
-        .. code-block::
-
-            self[index[i][j][k]][j][k] += src[i][j][k]  # if dim == 0
-
-            self[i][index[i][j][k]][k] += src[i][j][k]  # if dim == 1
-
-            self[i][j][index[i][j][k]] += src[i][j][k]  # if dim == 2
+        Note:
+            When `axis` is ``None``, `keepdims` and subsequent parameters
+            have no effect. At the same time, the index is fixed to return 0.
 
         Args:
-            dim (int): Which dim to scatter. Accepted range is [-r, r) where r = rank(`self`).
-            index (Tensor): The index of `self` to do scatter operation whose data type must
-                be int32 or int64. Same rank as `self`. Except for the dimension
-                specified by `dim`, size of each dimension of `index` must be less than or equal to the size of
-                the corresponding dimension of `self`.
-            src (Tensor): The tensor doing the scatter operation with `self`, has the same type as `self` and
-                the size of each dimension must be greater than or equal to that of `index`.
+            axis (Union[None, int, list, tuple of ints], optional): Axis or
+                axes along which to operate. By default, flattened input is used. If
+                this is a tuple of ints, the maximum is selected over multiple axes,
+                instead of a single axis or all the axes as before. Default: ``None`` .
+            keepdims (bool, optional):
+                If this is set to ``True`` , the axes which are reduced are left in the
+                result as dimensions with size one. With this option, the result will
+                broadcast correctly against the input array. Default: ``False`` .
+
+        Keyword Args:
+            initial (scalar, optional):
+                The minimum value of an output element. Must be present to allow
+                computation on empty slice. Default: ``None`` .
+            where (bool Tensor, optional):
+                A boolean tensor which is broadcasted to match the dimensions of array,
+                and selects elements to include in the reduction. If non-default value
+                is passed, initial must also be provided. Default: ``True`` .
+            return_indices (bool, optional): Whether to return the index of the maximum value.
+                Default: ``False`` . If `axis` is a list or tuple of ints, it must be ``False`` .
 
         Returns:
-            Tensor, has the same shape and type as `self`.
+            Tensor or scalar, maximum of input tensor. If `axis` is ``None`` , the result is a scalar
+            value. If `axis` is given, the result is a tensor of dimension ``self.ndim - 1``.
 
         Raises:
-            TypeError: If `index` is neither int32 nor int64.
-            ValueError: If anyone of the rank among `self`, `index` and `src` is less than 1.
-            ValueError: If the ranks of `self`, `index` and `src` are not the same.
-            ValueError: The size of any dimension of `index` except the dimension specified by `dim` is
-                greater than the size of the corresponding dimension of `self`.
-            ValueError: If the size of any dimension of `src` is less than that of `index`.
+            TypeError: If arguments have types not specified above.
+
+        See also:
+            - :func:`mindspore.Tensor.argmin`: Return the indices of the minimum values along an axis.
+            - :func:`mindspore.Tensor.argmax`: Return the indices of the maximum values along an axis.
+            - :func:`mindspore.Tensor.min`: Return the minimum of a tensor or minimum along an axis.
 
         Supported Platforms:
-            ``Ascend``
+            ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
             >>> import numpy as np
-            >>> import mindspore as ms
-            >>> from mindspore import Tensor, ops
-            >>> input = Tensor(np.array([[1, 2, 3, 4, 5]]), dtype=ms.float32)
-            >>> src = Tensor(np.array([[8, 8]]), dtype=ms.float32)
-            >>> index = Tensor(np.array([[2, 4]]), dtype=ms.int64)
-            >>> out = input.scatter_add_(1, index, src)
-            >>> print(out)
-            [[1. 2. 11. 4. 13.]]
-            >>> input = Tensor(np.zeros((5, 5)), dtype=ms.float32)
-            >>> src = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), dtype=ms.float32)
-            >>> index = Tensor(np.array([[0, 0, 0], [2, 2, 2], [4, 4, 4]]), dtype=ms.int64)
-            >>> out = input.scatter_add_(0, index, src)
-            >>> print(out)
-            [[1. 2. 3. 0. 0.]
-            [0. 0. 0. 0. 0.]
-            [4. 5. 6. 0. 0.]
-            [0. 0. 0. 0. 0.]
-            [7. 8. 9. 0. 0.]]
-            >>> input = Tensor(np.zeros((5, 5)), dtype=ms.float32)
-            >>> src = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), dtype=ms.float32)
-            >>> index = Tensor(np.array([[0, 2, 4], [0, 2, 4], [0, 2, 4]]), dtype=ms.int64)
-            >>> out = input.scatter_add_(1, index, src)
-            >>> print(out)
-            [[1. 0. 2. 0. 3.]
-            [4. 0. 5. 0. 6.]
-            [7. 0. 8. 0. 9.]
-            [0. 0. 0. 0. 0.]
-            [0. 0. 0. 0. 0.]]
+            >>> from mindspore import Tensor
+            >>> a = Tensor(np.arange(4).reshape((2, 2)).astype('float32'))
+            >>> output = a.max()
+            >>> print(output)
+            3.0
+            >>> value, indices = a.max(axis=0, return_indices=True)
+            >>> print(value)
+            [2. 3.]
+            >>> print(indices)
+            [1 1]
         """
-        return tensor_operator_registry.get("inplace_scatter_add")(self, dim, index, src)
+        if isinstance(axis, (list, tuple)):
+            reduce_ = tensor_operator_registry.get("reduce")
+            reduce_max = tensor_operator_registry.get("reduce_max")
+            maximum = tensor_operator_registry.get("maximum")
+            return reduce_(self, reduce_max(keepdims), cmp_fn=maximum, axis=axis, keepdims=keepdims,
+                           initial=initial, where=where)
+        values, indices = tensor_operator_registry.get("max")(self, axis, keepdims, initial=initial, where=where)
+        if not return_indices:
+            return values
+        return values, indices
+
+    @min_mint
+    def min(self, axis=None, keepdims=False, *, initial=None, where=True, return_indices=False):
+        """
+        Return the minimum of a tensor or minimum along an axis.
+
+        Note:
+            When `axis` is ``None``, `keepdims` and subsequent parameters
+            have no effect. At the same time, the index is fixed to return 0.
+
+        Args:
+            axis (Union[None, int, list, tuple of ints], optional): An axis or
+                axes along which to operate. By default, flattened input is used. If
+                `axis` is a tuple of ints, the minimum is selected over multiple axes,
+                instead of a single axis or all the axes as before. Default: ``None`` .
+            keepdims (bool, optional):
+                If ``True`` , the axes which are reduced are left in the
+                result as dimensions with size one. With this option, the result will
+                broadcast correctly against the input array. Default: ``False`` .
+
+        Keyword Args:
+            initial (scalar, optional):
+                The minimum value of an output element. Must be present to allow
+                computation on empty slice. Default: ``None`` .
+            where (Tensor[bool], optional):
+                A boolean tensor which is broadcasted to match the dimensions of array,
+                and selects elements to include in the reduction. If non-default value
+                is passed, initial must also be provided. Default: ``True`` .
+            return_indices (bool, optional): Whether to return the index of the minimum value. Default: ``False`` .
+                If `axis` is a list or tuple of ints, it must be ``False`` .
+
+        Returns:
+            Tensor or scalar, minimum of input tensor. If `axis` is ``None`` , the result is a scalar
+            value. If `axis` is given, the result is a tensor of dimension ``self.ndim - 1``.
+
+        Raises:
+            TypeError: If arguments have types not specified above.
+
+        See also:
+            - :func:`mindspore.Tensor.argmin`: Return the indices of the minimum values along an axis.
+            - :func:`mindspore.Tensor.argmax`: Return the indices of the maximum values along an axis.
+            - :func:`mindspore.Tensor.max`: Return the minimum of a tensor or minimum along an axis.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> a = Tensor(np.arange(4).reshape((2, 2)).astype('float32'))
+            >>> output = a.min()
+            >>> print(output)
+            0.0
+            >>> output = a.min(axis=0)
+            >>> print(output)
+            [0. 1.]
+            >>> output = a.min(axis=0, initial=9, where=Tensor([False]))
+            >>> print(output)
+            [9. 9.]
+            >>> output = a.min(axis=0, initial=9, where=Tensor([False, True]))
+            >>> print(output)
+            [9. 1.]
+            >>> value, indices = a.min(axis=0, return_indices=True)
+            >>> print(value)
+            [0. 1.]
+            >>> print(indices)
+            [0 0]
+        """
+        if isinstance(axis, (list, tuple)):
+            reduce_ = tensor_operator_registry.get("reduce")
+            reduce_min = tensor_operator_registry.get("reduce_min")
+            minimum = tensor_operator_registry.get("minimum")
+            return reduce_(self, reduce_min(keepdims), cmp_fn=minimum, axis=axis, keepdims=keepdims,
+                           initial=initial, where=where)
+        values, indices = tensor_operator_registry.get("min")(self, axis, keepdims, initial=initial, where=where)
+        if not return_indices:
+            return values
+        return values, indices
+
+    def scatter_add(self, indices, updates):
+        """
+        For details, please refer to :func:`mindspore.ops.scatter_add`.
+        """
+        return tensor_operator_registry.get("tensor_scatter_add")(self, indices, updates)
 
     def scatter_sub(self, indices, updates):
         """
@@ -2336,6 +2808,18 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('fill_diagonal')(fill_value, wrap)(self)
 
+    def masked_fill(self, mask, value):
+        """
+        For details, please refer to :func:`mindspore.ops.masked_fill`.
+        """
+        if isinstance(value, (float, int)):
+            value = tensor_operator_registry.get("scalar_to_tensor")(value, self.dtype)
+        if not isinstance(mask, Tensor):
+            raise TypeError("For 'Tensor.masked_fill', the type of the argument 'mask' must be Tensor, but "
+                            "got {}.".format(type(mask)))
+        validator.check_type_name('mask', mask.dtype, [mstype.bool_], "Tensor")
+        return tensor_operator_registry.get("masked_fill")(self, mask, value)
+
     def ptp(self, axis=None, keepdims=False):
         """
         The name of the function comes from the acronym for "peak to peak". Calculate the difference between the
@@ -2378,6 +2862,18 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             axis = validator.check_axis_valid(axis, self.ndim)
 
         return self.max(axis, keepdims) - self.min(axis, keepdims)
+
+    def minimum(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.minimum`.
+        """
+        return tensor_operator_registry.get('minimum')(self, other)
+
+    def clamp(self, min=None, max=None):
+        r"""
+        For details, please refer to :func:`mindspore.ops.clamp`.
+        """
+        return tensor_operator_registry.get('clamp')(self, min, max)
 
     def clamp_(self, min=None, max=None):
         r"""
@@ -2437,6 +2933,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             [ 5. 11.  6. 20.]]
         """
         return tensor_operator_registry.get('clamp_')(self, min, max)
+
+    def clip(self, min=None, max=None):
+        r"""
+        Alias for :func:`mindspore.Tensor.clamp`.
+        """
+        return self.clamp(min, max)
 
     def init_data(self, slice_index=None, shape=None, opt_shard_group=None):
         """
@@ -2528,9 +3030,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                     np.random.seed(self._np_seed)
                     self.init.seed, _ = self.seed
 
-        with seed_context(self.init):
-            if not isinstance(self.init, ZeroInitializer) and slice_num_of_persistent_data == 1:
-                self.init(data)
+        if not isinstance(self.init, ZeroInitializer):
+            with seed_context(self.init):
+                if slice_num_of_persistent_data == 1:
+                    self.init(data)
         self.init = None
 
         # At embedding cache scenes. When size of tensor is out of range, we store data to persistent storage
@@ -2895,6 +3398,14 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         validator.check_value_type('indices', indices, (Tensor, Tensor_,), 'Tensor.gather_nd')
         return tensor_operator_registry.get('gather_nd')(self, indices)
 
+    def gather(self, input_indices, axis, batch_dims=0):
+        r"""
+        For details, please refer to :func:`mindspore.ops.gather`.
+        """
+        validator.check_is_int(axis, 'axis')
+        validator.check_is_int(batch_dims, "batch_dims")
+        return tensor_operator_registry.get('gather')(self, input_indices, axis, batch_dims)
+
     def uniform(self, from_=0., to=1., generator=None):
         r"""
         Generates random numbers in the half-open interval [from\_, to).
@@ -2923,51 +3434,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             (4, 2)
         """
         return tensor_operator_registry.get('uniform')(self, from_, to, generator)
-
-    def uniform_(self, from_=0, to=1, *, generator=None):
-        r"""
-        Update the `self` tensor in place by generating random numbers sampled from uniform distribution in the
-        half-open interval :math:`[from\_, to)`.
-
-        .. math::
-            P(x)= \frac{1}{to - from\_}
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
-
-        Args:
-            from_ (Union[number.Number, Tensor], optional): The lower bound of the uniform distribution, it can be a
-                scalar value or a tensor of any dimension with a single element. Default: ``0``.
-            to (Union[number.Number, Tensor], optional): The upper bound of the uniform distribution, it can be a
-                scalar value or a tensor of any dimension with a single element. Default: ``1``.
-
-        Keyword Args:
-            generator (:class:`mindspore.Generator`, optional): a pseudorandom number generator.
-                Default: ``None``, uses the default pseudorandom number generator.
-
-        Returns:
-            Return `self` Tensor.
-
-        Raises:
-            TypeError: If `from_` or `to` is neither a number nor a Tensor.
-            TypeError: If dtype of `from` or `to` is not one of: bool, int8, int16, int32, int64, uint8, float32,
-                float64.
-            ValueError: If `from_` or `to` is Tensor but contains multiple elements.
-            RuntimeError: If `from_` is larger than `to`.
-
-        Supported Platforms:
-            ``Ascend``
-
-        Examples:
-            >>> import mindspore
-            >>> x = mindspore.ops.ones((4, 2))
-            >>> generator = mindspore.Generator()
-            >>> generator.manual_seed(100)
-            >>> output = x.uniform_(1., 2., generator)
-            >>> print(output.shape)
-            (4, 2)
-        """
-        return tensor_operator_registry.get('uniform_')(self, from_=from_, to=to, generator=generator)
 
     def var(self, axis=None, ddof=0, keepdims=False):
         """
@@ -3038,6 +3504,63 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         x_var = self.var(axis, ddof, keepdims)
         return tensor_operator_registry.get('__pow__')(x_var, 0.5)
+
+    def sum(self, axis=None, dtype=None, keepdims=False, initial=None):
+        """
+        Return sum of tensor elements over a given axis.
+
+        Note:
+            Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and `extobj` are not supported.
+            The `axis` with tensor type is only used for compatibility with older versions and is not recommended.
+
+        Args:
+            axis (Union[None, int, tuple(int), list(int), Tensor]): Axis or axes along which a sum is performed.
+                Default: ``None`` .
+                If ``None`` , sum all the elements of the input tensor.
+                If the `axis` is negative, it counts from the last to the first `axis`.
+                If the `axis` is a tuple or list of ints, a sum is performed on all the axes specified in the tuple
+                or list instead of a single `axis` or all the axes as before.
+            dtype (:class:`mindspore.dtype`, optional): defaults to ``None`` . Overrides the dtype of the
+                output Tensor.
+            keepdims (bool): If this is set to ``True`` , the axes which are reduced are left in the result as
+                dimensions with size one. With this option, the result will broadcast correctly against the input
+                array. If the default value is passed, then `keepdims` will not be passed through to the sum method
+                of sub-classes of ndarray, however any non-default value will be. If the sub-class method does not
+                implement `keepdims` any exceptions will be raised. Default: ``False`` .
+            initial (scalar): Starting value for the sum. Default: ``None`` .
+
+        Returns:
+            Tensor. A tensor with the same shape as input, with the specified `axis` removed.
+            If the input tensor is a 0-d array, or if the `axis` is ``None`` , a scalar is returned.
+
+        Raises:
+            TypeError: If input is not array_like, or `axis` is not int, tuple of ints, list of ints or Tensor,
+                or `keepdims` is not integer, or `initial` is not scalar.
+            ValueError: If any `axis` is out of range or duplicate axes exist.
+
+        See also:
+            - :func:`mindspore.Tensor.cumsum`: Return the cumulative sum of the elements along a given `axis`.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> input_x = Tensor(np.array([-1, 0, 1]).astype(np.float32))
+            >>> print(input_x.sum())
+            0.0
+            >>> input_x = Tensor(np.arange(10).reshape(2, 5).astype(np.float32))
+            >>> print(input_x.sum(axis=1))
+            [10. 35.]
+        """
+        if initial is None:
+            res = tensor_operator_registry.get("sum")(self, axis, keepdims, dtype=dtype)
+        else:
+            res = tensor_operator_registry.get("sum")(self, axis, keepdims, dtype=dtype) + initial
+        if dtype is not None and (dtype == mstype.bool_):
+            res = res.astype(mstype.bool_)
+        return res
 
     def sum_to_size(self, *size):
         r"""
@@ -3174,51 +3697,18 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                 repeated_subs.append(tensor_operator_registry.get('repeat_elements')(sub, rep, axis))
         return tensor_operator_registry.get('concatenate')(repeated_subs, axis)
 
+    @repeat_interleave_mint
+    def repeat_interleave(self, repeats, dim=None):
+        """
+        For details, please refer to :func:`mindspore.ops.repeat_interleave`.
+        """
+        return tensor_operator_registry.get('repeat_interleave')(self, repeats, dim)
+
     def bernoulli(self, p=0.5, seed=None):
         r"""
         For details, please refer to :func:`mindspore.ops.bernoulli`.
         """
         return tensor_operator_registry.get('bernoulli')(self, p, seed)
-
-    def random_(self, from_=0, to=None, *, generator=None):
-        r"""
-        Fill the tensor with numbers sampled from a discrete uniform distribution over an
-        interval :math:`[from\_, to-1]`.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
-
-        Args:
-            from\_ (Union[number.Number, Tensor], optional): the lower bound of the generated random number.
-                It can be a scalar value or a tensor of any dimension with only a single element. Default: 0.
-            to (Union[number.Number, Tensor], optional): the upper bound of the generated random number.
-                By default it's the upper limit of the input data type.
-                It can be a scalar value or a tensor of any dimension with only a single element.
-                Default: ``None``.
-
-        Keyword Args:
-            generator (:class:`mindspore.Generator`, optional): a pseudorandom number generator.
-                Default: ``None``, uses the default pseudorandom number generator.
-
-        Returns:
-            The input tensor.
-
-        Raises:
-            TypeError: If `from_` or `to` is not integer.
-            RuntimeError: If `from_` >= `to`.
-
-        Supported Platforms:
-            ``Ascend``
-
-        Examples:
-            >>> from mindspore import Tensor
-            >>> a = Tensor([[2, 3, 4], [1, 2, 3]])
-            >>> from_ = 0
-            >>> to = 5
-            >>> print(a.random_(low, high).shape)
-            (2, 3)
-        """
-        return tensor_operator_registry.get('random_')(self, from_=from_, to=to, generator=generator)
 
     def random_categorical(self, num_sample, seed=0, dtype=mstype.int64):
         r"""
@@ -3228,12 +3718,24 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         validator.check_is_int(seed, 'seed')
         return tensor_operator_registry.get('random_categorical')(self, num_sample, seed, dtype)
 
+    def masked_select(self, mask):
+        """
+        For details, please refer to :func:`mindspore.ops.masked_select`.
+        """
+        return tensor_operator_registry.get('masked_select')(self, mask)
+
     def gather_elements(self, dim, index):
         """
         For details, please refer to :func:`mindspore.ops.gather_elements`.
         """
         validator.check_value_type('index', index, (Tensor, Tensor_,), 'Tensor.gather_elements')
         return tensor_operator_registry.get('gather_elements')(self, dim, index)
+
+    def nonzero(self, as_tuple=False):
+        """
+        For details, please refer to :func:`mindspore.ops.nonzero`.
+        """
+        return tensor_operator_registry.get('nonzero')(self, as_tuple)
 
     def svd(self, full_matrices=False, compute_uv=True):
         """
@@ -3430,6 +3932,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get("xdivy")(self, y)
 
+    @split_mint
+    def split(self, split_size_or_sections, axis=0):
+        """
+        For details, please refer to :func:`mindspore.ops.split`.
+        """
+        return tensor_operator_registry.get('split')(self, split_size_or_sections, axis)
+
     def tensor_split(self, indices_or_sections, axis=0):
         """
         For details, please refer to :func:`mindspore.ops.tensor_split`.
@@ -3470,11 +3979,29 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get("eigvals")()(self)
 
+    def erf(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.erf`.
+        """
+        return tensor_operator_registry.get("erf")(self)
+
     def erfc(self):
         r"""
         For details, please refer to :func:`mindspore.ops.erfc`.
         """
         return tensor_operator_registry.get("erfc")(self)
+
+    def tile(self, reps):
+        r"""
+        For details, please refer to :func:`mindspore.ops.tile`.
+        """
+        return tensor_operator_registry.get('tile')(self, reps)
+
+    def topk(self, k, dim=None, largest=True, sorted=True):
+        r"""
+        For details, please refer to :func:`mindspore.ops.topk`.
+        """
+        return tensor_operator_registry.get("topk")(self, k, dim, largest, sorted)
 
     def top_k(self, k, sorted=True):
         r"""
@@ -3483,6 +4010,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         validator.check_is_int(k, 'k')
         validator.check_bool(sorted, 'sorted')
         return tensor_operator_registry.get("top_k")(self, k, sorted)
+
+    def sigmoid(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.sigmoid`.
+        """
+        return tensor_operator_registry.get("sigmoid")(self)
 
     def median(self, axis=-1, keepdims=False):
         r"""
@@ -3533,6 +4066,35 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('bmm')(self, mat2)
 
+    def to(self, dtype):
+        r"""
+        Performs tensor dtype conversion.
+
+        Args:
+            dtype (Number): The valid data type of the output tensor. Only constant value is allowed.
+
+        Returns:
+            Tensor, converted to the specified `dtype`.
+
+        Raises:
+            TypeError: If `dtype` is not a Number.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> input_np = np.random.randn(2, 3, 4, 5).astype(np.float32)
+            >>> input_x = Tensor(input_np)
+            >>> dtype = mindspore.int32
+            >>> output = input_x.to(dtype)
+            >>> print(output.dtype)
+            Int32
+        """
+        return tensor_operator_registry.get('to')(self, dtype)
+
     def type(self, dtype=None):
         r"""
         Change the dtype of the Tensor to the `dtype` . Return the type if `dtype` is ``None`` .
@@ -3561,30 +4123,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             return str(self.dtype)
         return self.astype(dtype)
 
-    def type_as(self, other):
-        r"""
-        Change the dtype of the Tensor to the dtype of `other`.
-
-        Args:
-            other (Tensor): The return tensor has the same dtype as `other`.
-
-        Returns:
-            Tensor, has the same dtype as `other`.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> import mindspore
-            >>> from mindspore import Tensor
-            >>> x = Tensor([[1, 2], [3, 4]], dtype=mindspore.float32)
-            >>> y = Tensor([[1, 2], [3, 4]], dtype=mindspore.int32)
-            >>> x = x.type_as(y)
-            >>> print(x.dtype)
-            Int32
-        """
-        return self.astype(other.dtype)
-
     def bool(self):
         r"""
         Converts input tensor dtype to `bool`.
@@ -3605,7 +4143,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> print(output.dtype)
             Bool
         """
-        return self.to(mstype.bool_)
+        return tensor_operator_registry.get('bool')(self, mstype.bool_)
 
     def float(self):
         r"""
@@ -3626,49 +4164,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> print(output.dtype)
             Float32
         """
-        return self.to(mstype.float32)
-
-    def bfloat16(self):
-        r"""
-        Converts input tensor dtype to `bfloat16`.
-
-        Returns:
-            Tensor, converted to the `bfloat16` dtype.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> import numpy as np
-            >>> import mindspore
-            >>> from mindspore import Tensor
-            >>> input_x = Tensor(np.ones([2,2]), mindspore.int32)
-            >>> output = input_x.bfloat16()
-            >>> print(output.dtype)
-            BFloat16
-        """
-        return self.to(mstype.bfloat16)
-
-    def double(self):
-        r"""
-        Converts input tensor dtype to `float64`.
-
-        Returns:
-            Tensor, converted to the `float64` dtype.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> import numpy as np
-            >>> import mindspore
-            >>> from mindspore import Tensor
-            >>> input_x = Tensor(np.ones([2,2]), mindspore.int32)
-            >>> output = input_x.double()
-            >>> print(output.dtype)
-            Float64
-        """
-        return self.to(mstype.float64)
+        return tensor_operator_registry.get('float')(self, mstype.float32)
 
     def half(self):
         r"""
@@ -3689,7 +4185,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> print(output.dtype)
             Float16
         """
-        return self.to(mstype.float16)
+        return tensor_operator_registry.get('half')(self, mstype.float16)
 
     def int(self):
         r"""
@@ -3710,7 +4206,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> print(output.dtype)
             Int32
         """
-        return self.to(mstype.int32)
+        return tensor_operator_registry.get('int')(self, mstype.int32)
 
     def byte(self):
         r"""
@@ -3731,7 +4227,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> print(output.dtype)
             uint8
         """
-        return self.to(mstype.uint8)
+        return tensor_operator_registry.get('byte')(self, mstype.uint8)
 
     def long(self):
         r"""
@@ -3752,7 +4248,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> print(output.dtype)
             Int64
         """
-        return self.to(mstype.int64)
+        return tensor_operator_registry.get('long')(self, mstype.int64)
 
     def short(self):
         r"""
@@ -3774,7 +4270,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> output
             Tensor(shape=[5], dtype=Int16, value= [1, 2, 3, 4, 5])
         """
-        return self.to(mstype.int16)
+        return tensor_operator_registry.get('cast')(self, mstype.int16)
 
     def cholesky(self, upper=False):
         r"""
@@ -3821,14 +4317,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('erfinv')(self)
 
-    def erfinv_(self):
+    def less_equal(self, other):
         r"""
-        In-place version of erfinv(), for details, please refer to :func:`mindspore.ops.erfinv`.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
+        For details, please refer to :func:`mindspore.ops.less_equal`.
         """
-        return tensor_operator_registry.get('erfinv_')(self)
+        return tensor_operator_registry.get('less_equal')(self, other)
 
     def lcm(self, other):
         r"""
@@ -3878,6 +4371,24 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('multiply')(self, value)
 
+    def div(self, value, *, rounding_mode=None):
+        r"""
+        For details, please refer to :func:`mindspore.ops.div`.
+        """
+        return tensor_operator_registry.get('div')(self, value, rounding_mode=rounding_mode)
+
+    def divide(self, value, *, rounding_mode=None):
+        r"""
+        Alias for :func:`mindspore.Tensor.div`.
+        """
+        return tensor_operator_registry.get('div')(self, value, rounding_mode=rounding_mode)
+
+    def eq(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.eq`.
+        """
+        return tensor_operator_registry.get('equal')(self, other)
+
     def equal(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.equal`.
@@ -3898,6 +4409,18 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         source = tensor_operator_registry.get('__mul__')(source, alpha)
         return tensor_operator_registry.get('index_add')(self, indices=index, y=source, axis=dim)
 
+    def greater(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.greater`.
+        """
+        return tensor_operator_registry.get('greater')(self, other)
+
+    def greater_equal(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.greater_equal`.
+        """
+        return tensor_operator_registry.get('greater_equal')(self, other)
+
     def igamma(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.igamma`.
@@ -3910,11 +4433,18 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('igammac')(self, other)
 
+    def isinf(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.isinf`.
+        """
+        return tensor_operator_registry.get('isinf')(self)
+
+    @isnan_mint
     def isnan(self):
         r"""
-        For details, please refer to :func:`mindspore.ops.ne`.
+        For details, please refer to :func:`mindspore.ops.isnan`.
         """
-        return self.ne(self)
+        return tensor_operator_registry.get('isnan')(self)
 
     def flip(self, dims):
         """
@@ -3963,6 +4493,42 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return self.dtype in mstype.signed_type
 
+    def le(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.le`.
+        """
+        return tensor_operator_registry.get('le')(self, other)
+
+    def less(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.less`.
+        """
+        return tensor_operator_registry.get('less')(self, other)
+
+    def lt(self, other):
+        """
+        Alias for :func:`mindspore.Tensor.less`.
+        """
+        return self.less(other)
+
+    def logical_and(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.logical_and`.
+        """
+        return tensor_operator_registry.get('logical_and')(self, other)
+
+    def logical_not(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.logical_not`.
+        """
+        return tensor_operator_registry.get('logical_not')(self)
+
+    def logical_or(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.logical_or`.
+        """
+        return tensor_operator_registry.get('logical_or')(self, other)
+
     def logical_xor(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.logical_xor`.
@@ -3980,15 +4546,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         r"""
         Accessing this property is equivalent to Calling self.adjoint().
         For details, please refer to :func:`mindspore.ops.adjoint`.
-
-        Examples:
-            >>> from mindspore import Tensor
-            >>> import numpy as np
-            >>> x = Tensor(np.array([[0. + 0.j, 1. + 1.j], [2. + 2.j, 3. + 3.j]]))
-            >>> output = x.mH
-            >>> print(output)
-            [[0.-0.j 2.-2.j]
-             [1.-1.j 3.-3.j]]
         """
         return self.adjoint()
 
@@ -3998,14 +4555,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Returns the Tensor that exchanges the last two dimensions.
         Accessing the attribute, x.mT, is equal to calling the method, x.swapaxes(-2, -1).
         For details, please refer to :func:`mindspore.Tensor.swapaxes`.
-
-        Examples:
-            >>> from mindspore import Tensor
-            >>> import numpy as np
-            >>> x = Tensor(np.ones((2, 3, 4)))
-            >>> output = x.mT
-            >>> print(output.shape)
-            (2, 4, 3)
         """
         return self.swapaxes(-2, -1)
 
@@ -4014,6 +4563,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.mvlgamma`.
         """
         return tensor_operator_registry.get('mvlgamma')(self, p)
+
+    def matmul(self, tensor2):
+        r"""
+        For details, please refer to :func:`mindspore.ops.matmul`.
+        """
+        return tensor_operator_registry.get('matmul')(self, tensor2)
 
     def inner(self, other):
         r"""
@@ -4037,11 +4592,86 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('matrix_power')(self, n)
 
+    def maximum(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.maximum`.
+        """
+        return tensor_operator_registry.get('maximum')(self, other)
+
+    def mm(self, mat2):
+        r"""
+        For details, please refer to :func:`mindspore.ops.mm`.
+        """
+        return tensor_operator_registry.get('mm')(self, mat2)
+
     def msort(self):
         r"""
         For details, please refer to :func:`mindspore.ops.msort`.
         """
         return tensor_operator_registry.get('msort')(self)
+
+    def mul(self, value):
+        r"""
+        For details, please refer to :func:`mindspore.ops.mul`.
+        """
+        return tensor_operator_registry.get('mul')(self, value)
+
+    def nan_to_num(self, nan=None, posinf=None, neginf=None):
+        """
+        For details, please refer to :func:`mindspore.ops.nan_to_num`.
+        """
+        return tensor_operator_registry.get('nan_to_num')(self, nan, posinf, neginf)
+
+    def neg(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.neg`.
+        """
+        return tensor_operator_registry.get('neg')(self)
+
+    def ne(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.ne`.
+        """
+        return tensor_operator_registry.get('ne')(self, other)
+
+    def not_equal(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.not_equal`.
+        """
+        return tensor_operator_registry.get('not_equal')(self, other)
+
+    def new_zeros(self, size, dtype=None):
+        r"""
+        Return a tensor of `size` filled with zeros.
+
+        .. warning::
+            For argument `size`, Tensor type input will be deprecated in the future version.
+
+        Args:
+            size (Union[int, tuple, list, Tensor]): An int, list or tuple of integers defining the output shape.
+            dtype (mindspore.dtype, optional): The desired dtype of the output tensor. If None, the returned tensor has
+                thesame dtype as `self`. Default: ``None``.
+
+        Returns:
+            Tensor, the shape and dtype is defined above and filled with zeros.
+
+        Raises:
+            TypeError: If `size` is neither an int nor an tuple/list/Tensor of int.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([1, 2, 3]), mindspore.float32)
+            >>> output = x.new_zeros((2, 2))
+            >>> print(output)
+            [[0. 0.]
+             [0. 0.]]
+        """
+        return tensor_operator_registry.get('zeros')(size, dtype)
 
     def zero_(self):
         r"""
@@ -4068,48 +4698,38 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('zero_')(self)
 
-    def new_empty(self, size, *, dtype=None, device=None):
+    def new_ones(self, size, dtype=None):
         r"""
-        Returns an uninitialized Tensor of `size`. Its dtype is specified by `dtype` and its
-        device is specified by `device`.
+        Return a tensor of `size` filled with ones.
 
         .. warning::
-            This is an experimental API that is subject to change or deletion.
+            For argument `size`, Tensor type input will be deprecated in the future version.
 
         Args:
-            size (Union[tuple[int], list[int], int]): The specified shape of output tensor. Only positive integer or
-                tuple or list containing positive integers are allowed.
-
-        Keyword Args:
-            dtype (:class:`mindspore.dtype`, optional): The specified dtype of the output tensor. If `dtype = None`,
-                the tensor will have the same dtype as `self`. Default ``None``.
-            device (string, optional): The specified device of the output tensor. Support ``CPU`` and ``Ascend``. If
-                `device = None`, the tensor will have the same device as `self` and if the device of `self` is not
-                defined, `mindspore.context.device_target` will be used. Default ``None``.
+            size (Union[int, tuple, list, Tensor]): An int, list or tuple of integers defining the output shape.
+            dtype (mindspore.dtype, optional): The desired dtype of the output tensor. If None, the returned
+                tensor has the same dtype as `self`. Default: ``None``.
 
         Returns:
-            Tensor, the shape, dtype and device is defined above but with uninitialized data (May be a random value).
+            Tensor, the shape and dtype is defined above and filled with ones.
 
         Raises:
-            TypeError: If `size` is neither an int nor a tuple or list of int.
+            TypeError: If `size` is neither an int nor an tuple/list/Tensor of int.
 
         Supported Platforms:
-            ``Ascend``
+            ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
+            >>> import numpy as np
             >>> import mindspore
             >>> from mindspore import Tensor
-            >>> x = Tensor([[1, 2, 3], [4, 5, 6]])
-            >>> output1 = x.new_empty((2, 3))
-            >>> print(output1)
-            [[0 0 0]
-             [0 0 0]]
-            >>> output2 = x.new_empty((2, 3), dtype=mindspore.float64)
-            >>> print(output2)
-            [[0. 0. 0.]
-             [0. 0. 0.]]
+            >>> x = Tensor(np.array([1, 2, 3]), mindspore.float32)
+            >>> output = x.new_ones((2, 2))
+            >>> print(output)
+            [[1. 1.]
+             [1. 1.]]
         """
-        return tensor_operator_registry.get('new_empty')(self, size, dtype, device)
+        return tensor_operator_registry.get('ones')(size, dtype)
 
     def sign(self):
         r"""
@@ -4129,6 +4749,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('sgn')(self)
 
+    def sin(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.sin`.
+        """
+        return tensor_operator_registry.get('sin')(self)
+
     def sinc(self):
         r"""
         For details, please refer to :func:`mindspore.ops.sinc`.
@@ -4140,6 +4766,30 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.sinh`.
         """
         return tensor_operator_registry.get('sinh')(self)
+
+    def sort(self, axis=-1, descending=False):
+        r"""
+        For details, please refer to :func:`mindspore.ops.sort`.
+        """
+        return tensor_operator_registry.get('sort')(self, axis=axis, descending=descending)
+
+    def argsort(self, axis=-1, descending=False):
+        """
+        For details, please refer to :func:`mindspore.ops.argsort`.
+        """
+        return tensor_operator_registry.get('argsort')(self, axis, descending)
+
+    def trunc(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.trunc`.
+        """
+        return tensor_operator_registry.get('trunc')(self)
+
+    def where(self, condition, y):
+        r"""
+        For details, please refer to :func:`mindspore.ops.where`.
+        """
+        return tensor_operator_registry.get('where')(condition, self, y)
 
     def imag(self):
         r"""
@@ -4286,60 +4936,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         _index_put = tensor_operator_registry.get('index_put')(0 if accumulate is False else 1)
         return _index_put(self, values, indices)
 
-    def index_put_(self, indices, values, accumulate=False):
-        r"""
-        Returns a Tensor. According to the index number of `indices` ,
-        replace the value corresponding to the "self Tensor" with the value in `values`.
-
-        Args:
-            indices (tuple[Tensor], list[Tensor]): the indices of type is bool, uint8, int32 or int64,
-                used to index into the "self Tensor". The rank of tensors in indices should be 1-D,
-                size of indices should <=  the rank of "self Tensor" and the tensors in indices should be broadcastable.
-                When tensor type is bool and uint8, the shape will be the match as the input dimension in turn.
-                For example, the first tensor of `indices` is a bool, shape (1, 2),
-                `input` shape (1, 2, 3), and then (1, 2) matches the shape of `input` (1, 2) at index 0, 1.
-            values (Tensor): 1-D Tensor of the same type as "self Tensor". If size == 1, it will be broadcastable.
-            accumulate (bool, optional): If `accumulate` is True, the elements in values are added to "self Tensor",
-                else the elements in `values` replace the corresponding element in the "self Tensor".
-                Default: ``False``.
-
-        Returns:
-            Tensor, with the same type and shape as the "self Tensor".
-
-        Raises:
-            TypeError: If the dtype of the "self Tensor" is not equal to the dtype of `values`.
-            TypeError: If the dtype of `indices` is not tuple[Tensor], list[Tensor].
-            TypeError: If the dtype of tensors in `indices` are not bool, uint8, int32 or int64.
-            TypeError: If the dtypes of tensors in `indices` are inconsistent.
-            TypeError: If the dtype of `accumulate` is not bool.
-            ValueError: If rank(`values`) is not 1-D.
-            ValueError: If size(`values`) is not 1 or max size of the tensors in `indices` when
-                rank("self Tensor") == size(`indices`).
-            ValueError: If size(`values`) is not 1 or "self Tensor".shape[-1] when
-                rank("self Tensor") > size(`indices`).
-            ValueError: If the rank of tensors in `indices` is not 1-D.
-            ValueError: If the tensors in `indices` is not be broadcastable.
-            ValueError: If size(`indices`) > rank("self Tensor").
-
-        Supported Platforms:
-            ``Ascend`` ``CPU``
-
-        Examples:
-            >>> import numpy as np
-            >>> import mindspore
-            >>> from mindspore import Tensor
-            >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6]]).astype(np.int32))
-            >>> values = Tensor(np.array([3]).astype(np.int32))
-            >>> indices = [Tensor(np.array([0, 1, 1]).astype(np.int32)), Tensor(np.array([1, 2, 1]).astype(np.int32))]
-            >>> accumulate = True
-            >>> output = x.index_put_(indices, values, accumulate)
-            >>> print(output)
-            [[1 5 3]
-             [4 8 9]]
-        """
-        index_put_ = tensor_operator_registry.get('index_put_')
-        return index_put_(self, indices, values, accumulate)
-
     def move_to(self, to, blocking=True):
         r"""
         Copy Tensor to target device synchronously or asynchronously, default synchronously. only support PyNative mode.
@@ -4373,7 +4969,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         mode = context.get_context("mode")
         if mode != context.PYNATIVE_MODE:
             raise ValueError(f"The method of 'move_to' only supported in pynative mode, but got: {mode}.")
-        return Tensor_.move_to(self, to, blocking)
+        return Tensor(Tensor_.move_to(self, to, blocking), device="CPU" if to == "CPU" else None)
 
     def _offload(self):
         r"""
@@ -4390,45 +4986,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return Tensor_._offload(self)
 
-    def normal_(self, mean=0, std=1, *, generator=None):
-        r"""
-        Update the `self` tensor in place by generating random numbers sampled from the normal
-        distribution which constructed by the parameters `mean` and `std`.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
-
-        Args:
-            mean (number, optional): the mean of normal distribution. With float data type.
-                Default: ``0``.
-            std (number, optional): the std of normal distribution. With float data type.
-                Default: ``1``.
-
-        Keyword Args:
-            generator (:class:`mindspore.Generator`, optional): a pseudorandom number generator.
-                Default: ``None``, uses the default pseudorandom number generator.
-
-        Returns:
-            A tensor that is filled with random numbers that follow a normal distribution and
-            that has the same type and shape as the `self` tensor.
-
-        Raises:
-            TypeError: If the dtype of `mean` or `std` is not one of: bool, int, float, complex.
-
-        Supported Platforms:
-            ``Ascend``
-
-        Examples:
-            >>> import mindspore
-            >>> import numpy as np
-            >>> x = mindspore.Tensor(np.array([[1, 2], [3, 4]]), dtype=mindspore.float32)
-            >>> output = x.normal_()
-            >>> print(output)
-            [[0.2788825 1.3305743]
-             [1.244194 1.16303174]]
-        """
-        return tensor_operator_registry.get('normal_')(self, mean=mean, std=std, generator=generator)
-
 
 def _vm_compare(*args):
     """Implement `vm_compare` for tensor."""
@@ -4439,16 +4996,12 @@ def _vm_compare(*args):
     if obj_str == "shape":
         fn = getattr(args[0].asnumpy(), obj_str)
         return fn
-    if obj_str == "_tensor_setitem" or obj_str == "_tensor_setitem_origin":
-        fn = getattr(args[0].asnumpy(), "__setitem__")
+    if obj_str == "__setitem__":
+        fn = getattr(args[0].asnumpy(), obj_str)
         index = args[1].asnumpy() if isinstance(args[1], Tensor) else args[1]
         value = args[2].asnumpy() if isinstance(args[2], Tensor) else args[2]
         fn(index, value)
         return args[0]
-    if obj_str == "_tensor_getitem" or obj_str == "_tensor_getitem_origin":
-        fn = getattr(args[0].asnumpy(), "__getitem__")
-        index = args[1].asnumpy() if isinstance(args[1], Tensor) else args[1]
-        return Tensor(np.array(fn(index)))
     if len(args) == 2:
         fn = getattr(args[0].asnumpy(), obj_str)
         return Tensor(fn())
