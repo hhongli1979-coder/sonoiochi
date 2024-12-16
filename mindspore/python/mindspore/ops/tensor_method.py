@@ -245,7 +245,7 @@ from mindspore.ops.auto_generate import square
 # 101 squeeze
 
 # 102 std
-
+from mindspore.ops.function.math_func import std_ext as std
 # 103 sub
 from mindspore.ops.auto_generate import sub, sub_ext
 # 104 sum
@@ -957,6 +957,17 @@ def tensor_square(input):
 # 101 squeeze
 
 # 102 std
+def tensor_std(input, dim=None, *, correction=1, keepdim=False):
+    return std(input, dim, correction=correction, keepdim=keepdim)
+
+
+def deprecated_tensor_std(self, axis=None, ddof=0, keepdims=False):
+    """
+    For details, please refer to :func:`mindspore.ops.std`.
+    """
+    x_var = self.var(axis, ddof, keepdims)
+    return F.tensor_pow(x_var, 0.5)
+
 
 # 103 sub
 def tensor_sub_ext(input, other, *, alpha=1):
