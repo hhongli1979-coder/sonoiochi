@@ -398,6 +398,12 @@ from mindspore.ops.auto_generate import sinh
 from mindspore.ops.function.math_func import addcdiv
 from mindspore.ops.auto_generate import addcdiv_ext_op
 
+# 202 multiply
+from mindspore.ops.function.math_func import mul_ext
+
+# 203 dist
+from mindspore.ops.function.math_func import dist_ext
+
 # 204 erfc
 from mindspore.ops.auto_generate import erfc
 
@@ -1449,6 +1455,15 @@ def deprecated_tensor_addcdiv(input, tensor1, tensor2, value=1):
 
 def tensor_addcdiv_ext(input, tensor1, tensor2, *, value=1):
     return addcdiv_ext_op(input, tensor1, tensor2, value=value)
+
+# 202 multiply
+def tensor_multiply(input, value):
+    return mul_ext(input, value)
+
+# 203 dist
+def tensor_dist(input, other, p=2):
+    return dist_ext(input, other, p)
+
 
 # 501
 def tensor_addbmm(input, batch1, batch2, *, beta=1, alpha=1):
