@@ -52,6 +52,6 @@ EvalFunctionPtr GetEvalFuncPtr(const py::object &key) {
     MS_LOG(EXCEPTION) << "Get eval func need key is str.";
   }
   auto func_name = py::cast<std::string>(key);
-  return pynative::EvalFunctionFactory::GetEvalFunction(func_name);
+  return common::EvalFunctionFactory::GetEvalFunction(func_name);
 }
 }  // namespace mindspore::pyfunc
