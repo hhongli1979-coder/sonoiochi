@@ -442,7 +442,7 @@ void GeDeviceResManager::CreateSessionAndGraphRunner() {
       options["ge.exec.formatMode"] = "1";
     }
 
-    SetPassthroughGeOptions(false, &options);
+    SetPassthroughGeOptions("session", &options);
 
     sess = transform::NewSession(options);
     transform::SetGeSession(sess);
