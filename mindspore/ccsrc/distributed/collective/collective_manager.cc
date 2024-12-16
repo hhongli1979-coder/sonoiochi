@@ -524,8 +524,9 @@ bool CollectiveManager::Finalize() {
 
   MS_LOG(INFO) << "Begin finalize collective manager.";
 
-  // Timeout limit 30 seconds to wait to finish finalizing device communication group.
-  const int64_t kTimeToWait = 30;
+  // Timeout limit 60 seconds to wait to finish finalizing device communication group.
+  std::string env_time = common::GetEnv("FINIALIZE_TIME");
+  const int64_t kTimeToWait = std::stoi(env_time);
   // Finalize collective manager in thread with timeout limit.
   bool ret = ExecuteFuncInThread(finalize_comm_lib_func, kTimeToWait, "finalize_comm_lib_func",
                                  "to destroy communication groups and finalize communication lib");
