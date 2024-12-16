@@ -197,6 +197,7 @@ constexpr auto kXdivyOpName = "Xdivy";
 constexpr auto kEpsOpName = "Eps";
 constexpr auto kMatmulReduceScatterOpName = "MatmulReduceScatter";
 constexpr auto kAllGatherMatmulOpName = "AllGatherMatmul";
+constexpr auto kAllGatherMatmulReduceScatterOpName = "AllGatherMatmulReduceScatter";
 constexpr auto kQuantBatchMatmulAllReduceOpName = "QuantBatchMatmulAllReduce";
 constexpr auto kAlltoAllAllGatherBatchMatMulOpName = "AlltoAllAllGatherBatchMatMul";
 constexpr auto kBatchMatMulReduceScatterAlltoAllOpName = "BatchMatMulReduceScatterAlltoAll";

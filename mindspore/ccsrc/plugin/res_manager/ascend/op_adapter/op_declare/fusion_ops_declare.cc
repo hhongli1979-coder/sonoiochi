@@ -194,6 +194,24 @@ ATTR_MAP(AllGatherMatmul) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(AllGatherMatmul) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(gather_out)}};
 REG_ADPT_DESC(AllGatherMatmul, kNameAllGatherMatmul, ADPT_DESC(AllGatherMatmul))
 
+// const std::vector<std::string> AllGatherMatmulReduceScatterReduceOp = {"sum"};
+// INPUT_MAP(AllGatherMatmulReduceScatter) = {{mindspore::ops::kAllGatherMatmulReduceScatterInputInputIndex + 1, INPUT_DESC(x1)},
+//                                   {mindspore::ops::kAllGatherMatmulReduceScatterInputX2Index + 1, INPUT_DESC(x2)},
+//                                   {mindspore::ops::kAllGatherMatmulReduceScatterInputBiasIndex + 1, INPUT_DESC(bias)}};
+// INPUT_ATTR_MAP(AllGatherMatmulReduceScatter) = {
+//   {mindspore::ops::kAllGatherMatmulReduceScatterInputReduceOpIndex + 1,
+//    ATTR_DESC(reduce_op, AnyTraits<GEEnumToStr>(), AllGatherMatmulReduceScatterReduceOp)},
+//   {mindspore::ops::kAllGatherMatmulReduceScatterInputCommTurnIndex + 1, ATTR_DESC(comm_turn, AnyTraits<int64_t>())},
+//   {mindspore::ops::kAllGatherMatmulReduceScatterInputTransInputIndex + 1, ATTR_DESC(is_trans_a, AnyTraits<bool>())},
+//   {mindspore::ops::kAllGatherMatmulReduceScatterInputTransX2Index + 1, ATTR_DESC(is_trans_b, AnyTraits<bool>())},
+//   {mindspore::ops::kAllGatherMatmulReduceScatterInputAgDimIndex + 1, ATTR_DESC(ag_dim, AnyTraits<int64_t>())},
+//   {mindspore::ops::kAllGatherMatmulReduceScatterInputRsDimIndex + 1, ATTR_DESC(rd_dim, AnyTraits<int64_t>())},
+//   {mindspore::ops::kAllGatherMatmulReduceScatterInputInnerDimIsAgIndex + 1, ATTR_DESC(inner_dim_is_ag, AnyTraits<bool>())}
+//   };
+// ATTR_MAP(AllGatherMatmulReduceScatter) = EMPTY_ATTR_MAP;
+// OUTPUT_MAP(AllGatherMatmulReduceScatter) = {{0, OUTPUT_DESC(y)}};
+// REG_ADPT_DESC(AllGatherMatmulReduceScatter, kNameAllGatherMatmulReduceScatter, ADPT_DESC(AllGatherMatmulReduceScatter))
+
 // GroupedMatmul
 DYN_INPUT_MAP(GroupedMatmul) = {{1, DYN_INPUT_DESC(x)},
                                 {2, DYN_INPUT_DESC(weight)},

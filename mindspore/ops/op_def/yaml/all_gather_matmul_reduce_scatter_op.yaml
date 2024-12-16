@@ -1,0 +1,14 @@
+all_gather_matmul_reduce_scatter:
+  args:
+    input:
+      dtype: tensor
+    x2:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
+  dispatch:
+    enable: False
+    Ascend: AllGatherMatmulReduceScatterAscend
+  function:
+    disable: True
