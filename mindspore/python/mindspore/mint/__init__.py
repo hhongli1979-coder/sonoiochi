@@ -92,7 +92,8 @@ from mindspore.ops.functional import log
 # 20
 
 # 21
-from mindspore.ops.function.math_func import mul_ext as mul
+# from mindspore.ops.function.math_func import mul_ext as mul
+from mindspore.ops.functional_overload import mul
 # 22
 from mindspore.ops.functional import cumprod
 # 23
@@ -156,7 +157,7 @@ from mindspore.ops.functional import tile
 # 52
 from mindspore.ops.function.math_func import addcdiv_ext as addcdiv
 # 53
-
+from mindspore.ops.function.math_func import dist_ext as dist
 # 54
 from mindspore.ops.function.random_func import normal_ext as normal
 # 55
@@ -250,7 +251,7 @@ from mindspore.ops.function.math_func import diff_ext as diff
 
 # 99
 
-# 100
+# 100 multiply
 
 # 101
 
@@ -2150,6 +2151,13 @@ def cdist(x1, x2, p=2.0, compute_mode='use_mm_for_euclid_dist_if_necessary'):
     return cdist_(x1, x2, p)
 
 
+def multiply(input, other):
+    """
+    Alias for :func:`mindspore.mint.mul`.
+    """
+    return mul(input, other)
+
+
 __all__ = [
     'conv2d',
     'full',
@@ -2285,7 +2293,7 @@ __all__ = [
     # 52
     'addcdiv',
     # 53
-
+    'dist',
     # 54
     'normal',
     # 55
@@ -2383,7 +2391,7 @@ __all__ = [
     # 99
 
     # 100
-
+    'multiply',
     # 101
 
     # 102
