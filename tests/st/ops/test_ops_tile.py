@@ -23,9 +23,12 @@ from mindspore import Tensor, ops
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.st.utils import test_utils
 from tests.st.ops.ops_binary_cases import ops_binary_cases, OpsBinaryCase
+from tests.device_utils import set_device
 from tests.mark_utils import arg_mark
 
-ms.context.set_context(ascend_config={"precision_mode": "force_fp32"})
+
+set_device()
+ms.device_context.ascend.op_precision.precision_mode("force_fp32")
 
 
 def tile_func(x, multiplies):
