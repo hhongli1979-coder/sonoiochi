@@ -276,7 +276,7 @@ void TopCellInfo::CheckBpropCutNode(const PrimitivePtr &op_prim) {
   if (op_prim == nullptr || has_bprop_cut_op_) {
     return;
   }
-  if (op_prim->name() == kHookBackwardName || op_prim->name() == kCellBackwardHookName) {
+  if (op_prim->name() == kHookBackwardName || op_prim->name() == ops::kNameCellBackwardHook) {
     has_bprop_cut_op_ = true;
   }
 }

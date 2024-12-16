@@ -42,6 +42,7 @@ from mindspore.common._register_for_adapter import ms_adapter_registry
 from mindspore import ops
 from ..auto_generate import TensorCopySlices, SiLU, Cummin, TopKRouter, ExtractImagePatches, DecoderKVCache, \
     PromptKVCache, ApplyCamePart1, ApplyCamePart2, ApplyCamePart3, ApplyCamePart4
+from ..auto_generate import CellBackwardHook as CellBackwardHookOp
 
 # Bit operation
 bit_and = bit_and()
@@ -1565,8 +1566,9 @@ class CellBackwardHook(PrimitiveWithInfer):
         self.cell_id = cell_id
         self.cell = cell
         self.hook_dict = weakref.ref(hook_dict)
-        self.add_prim_attr("cell_id", cell_id)
         self.grad_output = None
+        self.hook_op = CellBackwardHookOp()
+        self.hook_op.add_prim_attr("cell_id", cell_id)
 
     def __call__(self, *args):
         # If args is empty, just return.
@@ -1585,9 +1587,7 @@ class CellBackwardHook(PrimitiveWithInfer):
         if not tensors:
             return args[0] if len(args) == 1 else args
 
-        new_tensors = _run_op(self, self.name, tensors)
-        if not isinstance(new_tensors, tuple):
-            new_tensors = (new_tensors,)
+        new_tensors = self.hook_op(tensors)
 
         # Replace the original Tensor arguments with the processed ones
         arg_list = list(args)
@@ -1642,7 +1642,7 @@ class CellBackwardHook(PrimitiveWithInfer):
             self.grad_output = None
             return backward_hook_grad_input
 
-        self.set_hook_fn(hook_backward_grad, HookType.BackwardHook)
+        self.hook_op.set_hook_fn(hook_backward_grad, HookType.BackwardHook)
 
     def register_backward_pre_hook(self):
         """
@@ -1675,7 +1675,7 @@ class CellBackwardHook(PrimitiveWithInfer):
                     backward_pre_hook_grad = res
             return backward_pre_hook_grad
 
-        self.set_hook_fn(hook_backward_pre_grad, HookType.BackwardPreHook)
+        self.hook_op.set_hook_fn(hook_backward_pre_grad, HookType.BackwardPreHook)
 
 
 class Format(PrimitiveWithInfer):
