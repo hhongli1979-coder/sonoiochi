@@ -7,6 +7,8 @@
       "docker",
       "docs",
       "scripts",
+      "mindspore/lite/examples",
+      "mindspore/lite/python/api",
       "README.md",
       "Readme.md",
       "readme.md",
@@ -16,22 +18,30 @@
       "release.md",
       "PULL_REQUEST_TEMPLATE.md",
       "CONTRIBUTING.md",
+      "mindspore/ccsrc/plugin/device/ascend/OWNERS",
+      "mindspore/ccsrc/backend/common/OWNERS",
       "LICENSE",
       "NOTICE",
       "SECURITY.md",
       "Third_Party_Open_Source_Software",
-      ".gitattributes"
+      ".gitattributes",
+      ".gitignore"
     ],
     "ENVIRONMENT": "BASE"
   },
   "Compile_CPU_Win": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
+      "cmake/package.cmake",
+      "cmake/package_mac.cmake",
+      "cmake/package_win.cmake",
+      "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/backend/common/expander/fallback",
       "mindspore/ccsrc/backend/common/graph_kernel",
       "mindspore/ccsrc/backend/common/mem_reuse",
@@ -71,6 +81,7 @@
       "mindspore/ccsrc/plugin/device/cpu/hal/hardware",
       "mindspore/ccsrc/plugin/device/cpu/hal/profiler",
       "mindspore/ccsrc/plugin/device/cpu/optimizer",
+      "mindspore/ccsrc/plugin/device/cpu/device_context_conf",
       "mindspore/ccsrc/ps",
       "mindspore/ccsrc/pybind_api",
       "mindspore/ccsrc/runtime/collective",
@@ -80,6 +91,7 @@
       "mindspore/ccsrc/runtime/hardware",
       "mindspore/ccsrc/runtime/pipeline",
       "mindspore/ccsrc/runtime/pynative",
+      "mindspore/ccsrc/runtime/runtime_conf",
       "mindspore/ccsrc/transform/express_ir",
       "mindspore/ccsrc/utils",
       "mindspore/core/include",
@@ -92,6 +104,7 @@
       "mindspore/core/ops",
       "mindspore/core/symbolic_shape",
       "mindspore/core/utils",
+      "mindspore/ops/api_def",
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ops/kernel/common/pyboost",
@@ -109,10 +122,12 @@
   },
   "Compile_Lite_Windows_AVX": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -143,6 +158,7 @@
       "mindspore/lite/tools/optimizer/fusion",
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -153,12 +169,17 @@
   },
   "Compile_CPU_X86_MacOS": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
+      "cmake/package.cmake",
+      "cmake/package_mac.cmake",
+      "cmake/package_win.cmake",
+      "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/backend/common/expander/fallback",
       "mindspore/ccsrc/backend/common/graph_kernel",
       "mindspore/ccsrc/backend/common/mem_reuse",
@@ -198,6 +219,7 @@
       "mindspore/ccsrc/plugin/device/cpu/hal/hardware",
       "mindspore/ccsrc/plugin/device/cpu/hal/profiler",
       "mindspore/ccsrc/plugin/device/cpu/optimizer",
+      "mindspore/ccsrc/plugin/device/cpu/device_context_conf",
       "mindspore/ccsrc/ps",
       "mindspore/ccsrc/pybind_api",
       "mindspore/ccsrc/runtime/collective",
@@ -207,6 +229,7 @@
       "mindspore/ccsrc/runtime/hardware",
       "mindspore/ccsrc/runtime/pipeline",
       "mindspore/ccsrc/runtime/pynative",
+      "mindspore/ccsrc/runtime/runtime_conf",
       "mindspore/ccsrc/transform/express_ir",
       "mindspore/ccsrc/utils",
       "mindspore/core/include",
@@ -219,6 +242,7 @@
       "mindspore/core/ops",
       "mindspore/core/symbolic_shape",
       "mindspore/core/utils",
+      "mindspore/ops/api_def",
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ops/kernel/common/pyboost",
@@ -232,12 +256,17 @@
   },
   "Compile_Ascend_ARM_CentOS": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "setup.py",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
+      "cmake/package.cmake",
+      "cmake/package_mac.cmake",
+      "cmake/package_win.cmake",
+      "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/backend/common/expander/fallback",
       "mindspore/ccsrc/backend/common/graph_kernel",
       "mindspore/ccsrc/backend/common/mem_reuse",
@@ -273,6 +302,8 @@
       "mindspore/ccsrc/pipeline/jit/ps",
       "mindspore/ccsrc/pipeline/llm_boost",
       "mindspore/ccsrc/pipeline/pynative",
+      "mindspore/ccsrc/plugin/device/ascend/CMakeLists.txt",
+      "mindspore/ccsrc/plugin/device/ascend/device_context_conf",
       "mindspore/ccsrc/plugin/device/ascend/hal/common",
       "mindspore/ccsrc/plugin/device/ascend/hal/device",
       "mindspore/ccsrc/plugin/device/ascend/hal/hardware",
@@ -294,6 +325,7 @@
       "mindspore/ccsrc/plugin/device/cpu/hal/hardware",
       "mindspore/ccsrc/plugin/device/cpu/hal/profiler",
       "mindspore/ccsrc/plugin/device/cpu/optimizer",
+      "mindspore/ccsrc/plugin/device/cpu/device_context_conf",
       "mindspore/ccsrc/ps",
       "mindspore/ccsrc/pybind_api",
       "mindspore/ccsrc/runtime/collective",
@@ -303,6 +335,7 @@
       "mindspore/ccsrc/runtime/hardware",
       "mindspore/ccsrc/runtime/pipeline",
       "mindspore/ccsrc/runtime/pynative",
+      "mindspore/ccsrc/runtime/runtime_conf",
       "mindspore/ccsrc/transform/acl_ir",
       "mindspore/ccsrc/transform/express_ir",
       "mindspore/ccsrc/transform/graph_ir",
@@ -319,6 +352,7 @@
       "mindspore/core/symbolic_shape",
       "mindspore/core/utils",
       "mindspore/lite/tools/kernel_builder/ascend/tbe_and_aicpu/op_proto",
+      "mindspore/ops/api_def",
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ops/kernel/ascend/aicpu/aicpu_ops/cpu_kernel/ms_kernel",
@@ -343,12 +377,17 @@
   },
   "Compile_GPU_X86_CentOS_Cuda11.6": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "setup.py",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
+      "cmake/package.cmake",
+      "cmake/package_mac.cmake",
+      "cmake/package_win.cmake",
+      "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/backend/common/expander/fallback",
       "mindspore/ccsrc/backend/common/graph_kernel",
       "mindspore/ccsrc/backend/common/mem_reuse",
@@ -388,10 +427,13 @@
       "mindspore/ccsrc/plugin/device/cpu/hal/hardware",
       "mindspore/ccsrc/plugin/device/cpu/hal/profiler",
       "mindspore/ccsrc/plugin/device/cpu/optimizer",
+      "mindspore/ccsrc/plugin/device/cpu/device_context_conf",
       "mindspore/ccsrc/plugin/device/gpu/hal/device",
       "mindspore/ccsrc/plugin/device/gpu/hal/hardware",
       "mindspore/ccsrc/plugin/device/gpu/hal/profiler",
       "mindspore/ccsrc/plugin/device/gpu/optimizer",
+      "mindspore/ccsrc/plugin/device/gpu/CMakeLists.txt",
+      "mindspore/ccsrc/plugin/device/gpu/device_context_conf",
       "mindspore/ccsrc/ps",
       "mindspore/ccsrc/pybind_api",
       "mindspore/ccsrc/runtime/collective",
@@ -401,6 +443,7 @@
       "mindspore/ccsrc/runtime/hardware",
       "mindspore/ccsrc/runtime/pipeline",
       "mindspore/ccsrc/runtime/pynative",
+      "mindspore/ccsrc/runtime/runtime_conf",
       "mindspore/ccsrc/transform/express_ir",
       "mindspore/ccsrc/utils",
       "mindspore/core/include",
@@ -413,6 +456,7 @@
       "mindspore/core/ops",
       "mindspore/core/symbolic_shape",
       "mindspore/core/utils",
+      "mindspore/ops/api_def",
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ops/kernel/common/pyboost",
@@ -431,12 +475,17 @@
   },
   "Compile_GPU_X86_CentOS_Cuda10": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "setup.py",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
+      "cmake/package.cmake",
+      "cmake/package_mac.cmake",
+      "cmake/package_win.cmake",
+      "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/backend/common/expander/fallback",
       "mindspore/ccsrc/backend/common/graph_kernel",
       "mindspore/ccsrc/backend/common/mem_reuse",
@@ -476,6 +525,7 @@
       "mindspore/ccsrc/plugin/device/cpu/hal/hardware",
       "mindspore/ccsrc/plugin/device/cpu/hal/profiler",
       "mindspore/ccsrc/plugin/device/cpu/optimizer",
+      "mindspore/ccsrc/plugin/device/cpu/device_context_conf",
       "mindspore/ccsrc/plugin/device/gpu/hal/device",
       "mindspore/ccsrc/plugin/device/gpu/hal/hardware",
       "mindspore/ccsrc/plugin/device/gpu/hal/profiler",
@@ -489,6 +539,7 @@
       "mindspore/ccsrc/runtime/hardware",
       "mindspore/ccsrc/runtime/pipeline",
       "mindspore/ccsrc/runtime/pynative",
+      "mindspore/ccsrc/runtime/runtime_conf",
       "mindspore/ccsrc/transform/express_ir",
       "mindspore/ccsrc/utils",
       "mindspore/core/include",
@@ -501,6 +552,7 @@
       "mindspore/core/ops",
       "mindspore/core/symbolic_shape",
       "mindspore/core/utils",
+      "mindspore/ops/api_def",
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ops/kernel/common/pyboost",
@@ -515,12 +567,17 @@
   },
   "Compile_CPU_X86_CentOS": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "setup.py",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
+      "cmake/package.cmake",
+      "cmake/package_mac.cmake",
+      "cmake/package_win.cmake",
+      "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/backend/common/expander/fallback",
       "mindspore/ccsrc/backend/common/graph_kernel",
       "mindspore/ccsrc/backend/common/mem_reuse",
@@ -560,6 +617,7 @@
       "mindspore/ccsrc/plugin/device/cpu/hal/hardware",
       "mindspore/ccsrc/plugin/device/cpu/hal/profiler",
       "mindspore/ccsrc/plugin/device/cpu/optimizer",
+      "mindspore/ccsrc/plugin/device/cpu/device_context_conf",
       "mindspore/ccsrc/ps",
       "mindspore/ccsrc/pybind_api",
       "mindspore/ccsrc/runtime/collective",
@@ -569,6 +627,7 @@
       "mindspore/ccsrc/runtime/hardware",
       "mindspore/ccsrc/runtime/pipeline",
       "mindspore/ccsrc/runtime/pynative",
+      "mindspore/ccsrc/runtime/runtime_conf",
       "mindspore/ccsrc/transform/express_ir",
       "mindspore/ccsrc/utils",
       "mindspore/core/include",
@@ -581,6 +640,7 @@
       "mindspore/core/ops",
       "mindspore/core/symbolic_shape",
       "mindspore/core/utils",
+      "mindspore/ops/api_def",
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ops/kernel/common/pyboost",
@@ -600,9 +660,10 @@
   },
   "Compile_UT": {
     "DIR_ARRAY": [
+      ".gitignore",
+      ".gitattributes",
       "cmake",
       "setup.py",
-      ".gitattributes",
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
@@ -651,6 +712,7 @@
       "mindspore/ccsrc/plugin/device/cpu/hal/hardware",
       "mindspore/ccsrc/plugin/device/cpu/hal/profiler",
       "mindspore/ccsrc/plugin/device/cpu/optimizer",
+      "mindspore/ccsrc/plugin/device/cpu/device_context_conf",
       "mindspore/ccsrc/ps",
       "mindspore/ccsrc/pybind_api",
       "mindspore/ccsrc/runtime/collective",
@@ -660,6 +722,7 @@
       "mindspore/ccsrc/runtime/hardware",
       "mindspore/ccsrc/runtime/pipeline",
       "mindspore/ccsrc/runtime/pynative",
+      "mindspore/ccsrc/runtime/runtime_conf",
       "mindspore/ccsrc/transform/express_ir",
       "mindspore/ccsrc/transform/symbol",
       "mindspore/ccsrc/utils",
@@ -673,6 +736,7 @@
       "mindspore/core/ops",
       "mindspore/core/symbolic_shape",
       "mindspore/core/utils",
+      "mindspore/ops/api_def",
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ops/kernel/common/pyboost",
@@ -705,10 +769,12 @@
   },
   "Compile_Lite_X86_CLOUD_FUSION_TRITON": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/graph_kernel",
       "mindspore/ccsrc/backend/common/mem_reuse",
@@ -734,10 +800,12 @@
       "mindspore/ccsrc/plugin/device/cpu/hal/device",
       "mindspore/ccsrc/plugin/device/cpu/hal/hardware",
       "mindspore/ccsrc/plugin/device/gpu/hal/device/distribution",
+      "mindspore/ccsrc/plugin/device/cpu/device_context_conf",
       "mindspore/ccsrc/ps",
       "mindspore/ccsrc/runtime/device",
       "mindspore/ccsrc/runtime/hardware",
       "mindspore/ccsrc/runtime/pynative",
+      "mindspore/ccsrc/runtime/runtime_conf",
       "mindspore/ccsrc/transform/express_ir",
       "mindspore/ccsrc/transform/graph_ir",
       "mindspore/ccsrc/transform/symbol",
@@ -770,6 +838,7 @@
       "mindspore/lite/tools/optimizer/fusion",
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/kernel/gpu/cuda_impl/cuda_ops",
       "mindspore/ops/op_def",
@@ -777,7 +846,6 @@
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_MINDIR",
-      "Smoke_Lite_X86_Server_Inference_X86_Cloud_Gpu",
       "Smoke_Lite_import_ms_and_mslite",
       "Smoke_Lite_X86_Cloud_Onnx",
       "Smoke_Lite_X86_Cloud_TF",
@@ -787,10 +855,12 @@
   },
   "Compile_Lite_ARM64_CLOUD_FUSION_TRITON": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/graph_kernel",
       "mindspore/ccsrc/backend/common/mem_reuse",
@@ -815,6 +885,7 @@
       "mindspore/ccsrc/runtime/device",
       "mindspore/ccsrc/runtime/hardware",
       "mindspore/ccsrc/runtime/pynative",
+      "mindspore/ccsrc/runtime/runtime_conf",
       "mindspore/ccsrc/transform/express_ir",
       "mindspore/ccsrc/transform/graph_ir",
       "mindspore/ccsrc/transform/symbol",
@@ -848,6 +919,7 @@
       "mindspore/lite/tools/optimizer/fusion",
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/op_def",
       "mindspore/python"
@@ -864,10 +936,12 @@
   },
   "Compile_Lite_Java": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "mindspore/core/include",
       "mindspore/core/mindrt/src",
       "mindspore/core/utils",
@@ -875,6 +949,7 @@
       "mindspore/lite/tools/benchmark",
       "mindspore/lite/tools/common",
       "mindspore/lite/tools/converter",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl"
     ],
     "LLT": [
@@ -891,10 +966,12 @@
   },
   "Compile_Lite_ARM64": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
       "mindspore/ccsrc/minddata/dataset/core",
@@ -909,6 +986,7 @@
       "mindspore/lite/tools/benchmark",
       "mindspore/lite/tools/common",
       "mindspore/lite/tools/converter",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl"
     ],
     "LLT": [
@@ -928,10 +1006,12 @@
   },
   "Compile_Lite_ARM64_SD3403": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "mindspore/core/include",
       "mindspore/core/mindrt/src",
       "mindspore/core/utils",
@@ -943,6 +1023,7 @@
       "mindspore/lite/tools/benchmark",
       "mindspore/lite/tools/common",
       "mindspore/lite/tools/converter/quantizer",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl"
     ],
     "LLT": [
@@ -952,10 +1033,12 @@
   },
   "Compile_Lite_ARM64_CROP": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
       "mindspore/ccsrc/minddata/dataset/core",
@@ -972,6 +1055,7 @@
       "mindspore/lite/tools/converter/micro/coder/wrapper/fp32",
       "mindspore/lite/tools/converter/micro/coder/wrapper/int8",
       "mindspore/lite/tools/converter/micro/coder/wrapper/thread",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl"
     ],
     "LLT": [
@@ -981,10 +1065,12 @@
   },
   "Compile_Lite_ARM64_Linux": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -1021,6 +1107,7 @@
       "mindspore/lite/tools/optimizer/fusion",
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -1031,10 +1118,12 @@
   },
   "Compile_Lite_X86": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -1074,6 +1163,7 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -1110,10 +1200,12 @@
   },
   "Compile_Lite_X86_SSE": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
       "mindspore/ccsrc/minddata/dataset/core",
@@ -1130,6 +1222,7 @@
       "mindspore/lite/tools/converter",
       "mindspore/lite/tools/cropper",
       "mindspore/lite/tools/schema_gen",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl"
     ],
     "LLT": [
@@ -1147,10 +1240,12 @@
   },
   "Compile_Lite_X86_AVX": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "include/api",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -1191,6 +1286,7 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -1214,10 +1310,12 @@
   },
   "Compile_Lite_X86_AVX512": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
       "mindspore/ccsrc/minddata/dataset/core",
@@ -1234,6 +1332,7 @@
       "mindspore/lite/tools/converter",
       "mindspore/lite/tools/cropper",
       "mindspore/lite/tools/schema_gen",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl"
     ],
     "LLT": [
@@ -1247,10 +1346,12 @@
   },
   "Compile_Lite_X86_ASAN": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -1290,6 +1391,7 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -1300,10 +1402,12 @@
   },
   "Compile_Lite_X86_SD3403": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -1343,6 +1447,7 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -1353,10 +1458,12 @@
   },
   "Compile_Lite_X86_KERNEL_EXECUTOR": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -1396,6 +1503,7 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -1403,10 +1511,12 @@
   },
   "Compile_Lite_ARM32_3516D": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "mindspore/core/include",
       "mindspore/core/mindrt/src/thread",
       "mindspore/core/utils",
@@ -1421,6 +1531,7 @@
       "mindspore/lite/tools/converter/micro/coder/wrapper/thread",
       "mindspore/lite/tools/converter/micro/providers/nnie",
       "mindspore/lite/tools/converter/quantizer",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl"
     ],
     "LLT": [
@@ -1430,10 +1541,12 @@
   },
   "Compile_Lite_X86_3516D": {
     "DIR_ARRAY": [
+      ".gitignore",
       ".gitattributes",
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      "mindspore/lite/cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
@@ -1473,6 +1586,7 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
+      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],

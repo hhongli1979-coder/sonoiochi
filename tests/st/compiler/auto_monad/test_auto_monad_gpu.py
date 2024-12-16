@@ -14,7 +14,6 @@
 # ==============================================================================
 import os
 import re
-import pytest
 import numpy as np
 import mindspore as ms
 import mindspore.ops.operations as P
@@ -204,7 +203,8 @@ def test_updatestate_between_assigns():
             self.para2 = value2
             return self.para2
 
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    context.set_context(mode=context.GRAPH_MODE)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
     input_x = Tensor(10, dtype=ms.int32)
     input_y = Tensor(30, dtype=ms.int32)
     expect = Tensor(30, dtype=ms.int32)
@@ -237,7 +237,8 @@ def test_updatestate_between_maketuple_assign():
             self.para3 = value3
             return self.para3
 
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    context.set_context(mode=context.GRAPH_MODE)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
     input_x = Tensor(10, dtype=ms.int32)
     input_y = Tensor(30, dtype=ms.int32)
     input_z = Tensor(50, dtype=ms.int32)
@@ -271,7 +272,8 @@ def test_updatestate_between_assign_maketuple():
             (self.para2, self.para3) = (value2, value3)
             return self.para3
 
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    context.set_context(mode=context.GRAPH_MODE)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
     input_x = Tensor(10, dtype=ms.int32)
     input_y = Tensor(30, dtype=ms.int32)
     input_z = Tensor(50, dtype=ms.int32)

@@ -43,9 +43,10 @@ def set_test_context(dir_name):
     config = {"enable_allreduce_slice_to_reducescatter": True,}
     with open("./parallel_speed_up_test.json", "w") as file:
         json.dump(config, file, indent=4, separators=(',', ': '))
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=True,
-                        save_graphs_path=dir_name,
+    context.set_context(mode=context.GRAPH_MODE,
                         ascend_config={"parallel_speed_up_json_path": "./parallel_speed_up_test.json"})
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(dir_name)
 
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel",
                                       device_num=128,
@@ -60,7 +61,7 @@ def compile_add_check_output(dir_name, net, x):
     compile_net(net, x)
     check_output(dir_name)
 
-    context.set_context(save_graphs=False)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
     config = {"enable_allreduce_slice_to_reducescatter": False,}
     with open("./parallel_speed_up_test.json", "w") as file:
         json.dump(config, file, indent=4, separators=(',', ': '))

@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
+#include "plugin/device/ascend/device_context_conf/op_tuning_conf.h"
 #include "plugin/device/ascend/hal/device/ascend_two_pointer_mem_adapter.h"
 #include "plugin/device/ascend/hal/device/ascend_dynamic_mem_adapter.h"
 #include "plugin/device/ascend/hal/device/ascend_gmem_adapter.h"
@@ -22,6 +23,7 @@
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 #include "utils/ms_utils.h"
+#include "runtime/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace device {
@@ -39,9 +41,9 @@ AscendMemAdapterPtr AscendMemAdapter::instance_ = nullptr;
 
 AscendMemAdapterPtr AscendMemAdapter::GetInstance() {
   if (instance_ == nullptr) {
-    auto context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context);
-    if (IsDisableGeKernel() || common::IsNeedProfileMemory() || context->EnableAoeOnline()) {
+    auto op_tuning_conf = OpTuningConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(op_tuning_conf);
+    if (IsDisableGeKernel() || common::IsNeedProfileMemory() || op_tuning_conf->EnableAoeOnline()) {
       // disable ge kernel or dry run.
       instance_ = std::make_shared<AscendTwoPointerMemAdapter>();
     } else {
@@ -63,7 +65,7 @@ size_t AscendMemAdapter::GetDeviceMemSizeFromContext() const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   size_t size_from_context;
-  auto max_device_memory = context->get_param<float>(MS_CTX_MAX_DEVICE_MEMORY);
+  auto max_device_memory = runtime::RuntimeConf::GetInstance()->mem_max_size();
   float total_device_memory = 32.0f;
   if (context->ascend_soc_version() == kAscendVersion910b || context->ascend_soc_version() == kAscendVersion910_93) {
     total_device_memory = 64.0f;

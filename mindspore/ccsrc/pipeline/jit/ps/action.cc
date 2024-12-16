@@ -76,6 +76,7 @@
 #include "include/backend/distributed/ps/ps_context.h"
 #include "include/backend/distributed/ps/util.h"
 #endif
+#include "include/backend/distributed/collective/collective_manager.h"
 #include "common/debug/profiler/profiling_framework_data.h"
 #include "include/common/profiler.h"
 
@@ -244,7 +245,7 @@ void TaskEmitActionForMindRT(const ResourcePtr &resource) {
 
 void ExecuteActionForMindRT(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
-  const auto actor_info = resource->GetResult(kOutput).cast<compile::ActorInfo>();
+  auto actor_info = resource->GetResult(kOutput).cast<compile::ActorInfo>();
   // Get the mindRT backend.
   auto bc_ptr = resource->GetBackend();
   auto mindrt_bc_ptr = (std::dynamic_pointer_cast<compile::MindRTBackend>(bc_ptr)).get();
@@ -264,6 +265,17 @@ void ExecuteActionForMindRT(const ResourcePtr &resource) {
       }
     });
   resource->SetResult(kOutput, run);
+  if (MsContext::GetInstance()->backend_policy() == "ge") {
+    compile::VmEvalFuncPtr ckpt_run =
+      std::make_shared<compile::VmEvalFunc>([mindrt_bc_ptr, actor_info](const VectorRef &args) -> BaseRef {
+        MS_LOG(DEBUG) << "Execute args size " << args.size();
+        auto ckpt_actor_info = "save." + actor_info;
+        VectorRef outputs;
+        mindrt_bc_ptr->RunGraph(ckpt_actor_info, args, &outputs);
+        return VectorRef();
+      });
+    resource->SetResult(kCkptOutput, ckpt_run);
+  }
 }
 
 FuncGraphPtr ConstructGraphForEval(const ValuePtr &func, const abstract::AbstractBasePtrList &args_abs) {
@@ -353,8 +365,11 @@ abstract::AnalysisResult AbstractAnalyze(const abstract::AnalysisEnginePtr &engi
 abstract::AnalysisResult AbstractAnalyze(const ValuePtr &func, const abstract::AbstractBasePtrList &args_abs,
                                          bool clear) {
   auto infer_graph = func->isa<FuncGraph>() ? func->cast<FuncGraphPtr>() : ConstructGraphForEval(func, args_abs);
-  auto manager = Manage(infer_graph, true);
+//  auto manager = Manage(infer_graph, true);
+  auto manager = parse::Parser::GetTopFuncGraph()->manager();
+  manager->AddFuncGraph(infer_graph);
   auto engine = std::make_shared<abstract::AnalysisEngine>(abstract::GetPrimEvaluatorConstructors(), manager);
+  engine->set_check_side_effect(true);
   return AbstractAnalyze(engine, infer_graph, args_abs, false, clear);
 }
 
@@ -392,7 +407,7 @@ void SetMindIRLoadFlag(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(manager);
   FuncGraphPtr loaded_graph = nullptr;
   size_t loaded_graph_num = 0;
-  const auto all_graphs = manager->func_graphs();
+  const auto &all_graphs = manager->func_graphs();
   for (auto &graph : all_graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     if (graph->has_attr("is_load")) {
@@ -1404,6 +1419,10 @@ bool EliminateSpecialOpNode(const ResourcePtr &resource) {
   return EliminateSpecialOpOptPass(resource);
 }
 
+bool WaitDistCommInitDone(const ResourcePtr &resource) {
+  return distributed::collective::CollectiveManager::instance()->WaitAllCommInitDone();
+}
+
 bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
   for (const auto &node : all_nodes) {
     if (node == nullptr || !node->isa<CNode>()) {
@@ -1668,8 +1687,8 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr, s
   if (common::AnfAlgo::IsDynamicGraph(func_graph) && (context_ptr->backend_policy() != "ge")) {
     if (kbk_reason != nullptr) {
       *kbk_reason =
-        "Run graph mode with kernel by kernel because graph exist dynamic shape. Call "
-        "'set_context(save_graphs=True)' to check graph irs.";
+        "Run graph mode with kernel by kernel because graph exist dynamic shape. set env variable "
+        "'MS_DEV_SAVE_GRAPHS=2' to check graph irs.";
       MS_LOG(INFO) << *kbk_reason;
     }
     set_ctx(false, false, false);
@@ -2070,6 +2089,10 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
   (void)actions.emplace_back(std::make_pair(kInline, OptInlineAction));
 
   (void)actions.emplace_back(std::make_pair("parallel-infer-symbol", AutoParallelSymbolWithReNormalizeAction));
+
+  // Wait for each device communicator to be initialized.
+  (void)actions.emplace_back(std::make_pair(kWaitDistCommInitDone, WaitDistCommInitDone));
+
   // Do prepositive auto parallel.
   (void)actions.emplace_back(std::make_pair(kPreAutoParallel, AutoParallelAction));
   // insert virtual dataset
@@ -2124,13 +2147,6 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
     }
     if (IsNpuAsdEnable()) {
       (void)actions.emplace_back(std::make_pair(kSilentCheckV2, SilentCheckAction));
-    }
-    if (ps::PSContext::instance()->is_worker()) {
-      if (distributed::cluster::ClusterContext::instance()->initialized()) {
-        MS_LOG(INFO) << "This worker is initialized. No need to add worker action.";
-      } else {
-        std::string server_mode = ps::PSContext::instance()->server_mode();
-      }
     }
 #endif
 

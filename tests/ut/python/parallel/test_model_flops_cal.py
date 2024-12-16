@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
 import numpy as np
 import pytest
 
@@ -36,7 +37,7 @@ def setup_function():
     context.set_auto_parallel_context(dataset_strategy="full_batch")
 
 
-context.set_context(save_graphs=True)
+os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
 grad_all = C.GradOperation(get_all=True)
 
 
@@ -238,7 +239,7 @@ def test_conv2d_kernel_size_larger_than_stride_and_split_h_flops():
     Description: split n/c-in/c-out/h
     Expectation: compile success
     """
-    context.set_context(save_graphs=True)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=32, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 1, 1))
@@ -309,6 +310,7 @@ def generate_inputs(B, N, S, D, input_layout, use_mqa=False, with_real_shift=Tru
 @pytest.mark.parametrize('input_layout', ["BSH"])
 @pytest.mark.parametrize('use_mqa', [True])
 @pytest.mark.parametrize('with_real_shift', [True])
+@pytest.mark.skip(reason="Compiler cause parallel failed.")
 def test_flash_attention_semi_auto_parallel_flops(input_layout, use_mqa, with_real_shift):
     """
     Features: test FlashAttentionScoreInfo

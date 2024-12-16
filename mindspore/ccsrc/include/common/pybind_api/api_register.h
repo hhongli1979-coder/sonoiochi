@@ -37,6 +37,7 @@ void RegFunctional(const py::module *m);
 void RegSignatureEnumRW(const py::module *m);
 void RegValues(const py::module *m);
 void RegMsContext(const py::module *m);
+void RegDeviceManagerConf(const py::module *m);
 void RegSecurity(py::module *m);
 void RegForkUtils(py::module *m);
 void RegRandomSeededGenerator(py::module *m);
@@ -56,6 +57,11 @@ void RegUtils(py::module *m);
 namespace initializer {
 void RegRandomNormal(py::module *m);
 }
+
+namespace runtime {
+BACKEND_EXPORT void RegRuntimeConf(py::module *m);
+BACKEND_EXPORT void RegRuntimeExecutor(py::module *m);
+}  // namespace runtime
 
 namespace pynative {
 void RegPyNativeExecutor(const py::module *m);

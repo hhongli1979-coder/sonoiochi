@@ -137,6 +137,18 @@ FuncGraphPtr GetCloneBpropGraph(const MetaFuncGraphPtr &meta_func_graph, const F
 }
 }  // namespace
 
+AbstractBasePtr ConvertTensorToRef(const AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractRefTensor>()) {
+    return abs;
+  }
+  auto tensor_abs = dyn_cast<abstract::AbstractTensor>(abs);
+  MS_EXCEPTION_IF_NULL(tensor_abs);
+  std::stringstream ss;
+  ss << tensor_abs.get();
+  return std::make_shared<abstract::AbstractRefTensor>(tensor_abs, std::make_shared<RefKey>(ss.str()));
+}
+
 bool ContainsAbstractAny(const AbstractBasePtrList &args_abs_list) {
   return std::any_of(args_abs_list.cbegin(), args_abs_list.cend(), [](const AbstractBasePtr &item) {
     MS_EXCEPTION_IF_NULL(item);

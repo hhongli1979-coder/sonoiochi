@@ -16,7 +16,6 @@ import os
 import subprocess
 import shutil
 import numpy as np
-import pytest
 
 import mindspore as ms
 from mindspore import context, Tensor, Parameter, Symbol
@@ -110,7 +109,8 @@ def test_dynamic_shape_merge_allgather():
     context.set_auto_parallel_context(dataset_strategy=((1, 8, 1), (1, 8, 1)))
     net = DynamicMulNet(strategy1, strategy2, strategy3, strategy4)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    context.set_context(save_graphs=True, save_graphs_path="./dynamic_shape_merge_allgather")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./dynamic_shape_merge_allgather")
     if os.path.exists("./dynamic_shape_merge_allgather/rank_0"):
         shutil.rmtree("./dynamic_shape_merge_allgather/rank_0")
 

@@ -167,6 +167,7 @@ void RegModule(py::module *m) {
   RegValues(m);
   mindspore::initializer::RegRandomNormal(m);
   RegMsContext(m);
+  RegDeviceManagerConf(m);
   RegSecurity(m);
   RegForkUtils(m);
   RegNumpyTypes(m);
@@ -181,6 +182,8 @@ void RegModule(py::module *m) {
   mindspore::hal::RegCommHandle(m);
   mindspore::hal::RegMemory(m);
   mindspore::hal::RegUtils(m);
+  mindspore::runtime::RegRuntimeConf(m);
+  mindspore::runtime::RegRuntimeExecutor(m);
   mindspore::pynative::RegPyNativeExecutor(m);
   mindspore::pynative::RegisterPyBoostFunction(m);
   mindspore::pynative::RegisterFunctional(m);
@@ -630,7 +633,8 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)py::class_<CollectiveManager, std::shared_ptr<CollectiveManager>>(m, "CollectiveManager")
     .def_static("get_instance", &CollectiveManager::instance, "Get collective manager instance.")
     .def("initialized", &CollectiveManager::initialized, "Returns whether distributed module is initialized.")
-    .def("create_group", &CollectiveManager::CreateCommunicationGroup, "Create collective group.")
+    .def("create_group", &CollectiveManager::CreateCommunicationGroup, "Create collective group.",
+         pybind11::arg("group_name"), pybind11::arg("rank_list"), pybind11::arg("async") = false)
     .def("destroy_group", &CollectiveManager::DestroyCommunicationGroup, "Destroy collective group.")
     .def("get_local_rank_id", &CollectiveManager::GetLocalRankId, "Get the node rank id.")
     .def("get_local_group_size", &CollectiveManager::GetLocalGroupSize, "Get the node rank id.")
