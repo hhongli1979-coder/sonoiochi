@@ -22,7 +22,7 @@ build_mindspore()
     echo "start build mindspore project."
     mkdir -pv "${BUILD_PATH}/mindspore"
     cd "${BUILD_PATH}/mindspore"
-    CMAKE_ARGS="-DDEBUG_MODE=$DEBUG_MODE -DBUILD_PATH=$BUILD_PATH"
+    CMAKE_ARGS="-DDEBUG_MODE=$DEBUG_MODE"
     if [[ "X$ENABLE_COVERAGE" = "Xon" ]]; then
       CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_COVERAGE=ON"
     fi
@@ -117,11 +117,12 @@ build_mindspore()
     fi
     echo "${CMAKE_ARGS}"
     if [[ "X$INC_BUILD" = "Xoff" ]]; then
-      cmake ${CMAKE_ARGS} ${BASEPATH}
+    #   cmake ${CMAKE_ARGS} ${BASEPATH}
+        cmake -S ${BASEPATH} -B ${BUILD_PATH}/mindspore ${CMAKE_ARGS} -D CMAKE_C_COMPILER_LAUNCHER=ccache -D CMAKE_CXX_COMPILER_LAUNCHER=ccache
     fi
     if [[ -n "$VERBOSE" ]]; then
       CMAKE_VERBOSE="--verbose"
     fi
-    cmake --build . --target package ${CMAKE_VERBOSE} -j$THREAD_NUM
+    cmake --build . --target package ${CMAKE_VERBOSE} -j200
     echo "success building mindspore project!"
 }
