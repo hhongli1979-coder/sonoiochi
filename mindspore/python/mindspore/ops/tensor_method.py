@@ -374,6 +374,12 @@ from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
 from mindspore.ops.function.array_func import new_zeros
 
+# 501
+from mindspore.ops.auto_generate import addbmm_op
+from mindspore.ops.function.math_func import addbmm
+# 502
+from mindspore.ops.auto_generate import addmm_op
+from mindspore.ops.function.math_func import addmm
 # 880
 from mindspore.ops.auto_generate import lerp, lerp_scalar
 
@@ -1235,6 +1241,30 @@ def tensor_isneginf(input):
 # 161
 
 # 162
+# 501
+def tensor_addbmm(input, batch1, batch2, *, beta=1, alpha=1):
+    return addbmm_op(input, batch1, batch2, beta=beta, alpha=alpha)
+
+
+def deprecated_tensor_addbmm(input, batch1, batch2, *, beta=1, alpha=1):
+    r"""
+    For details, please refer to :func:`mindspore.ops.addbmm`.
+    """
+    return addbmm(input, batch1, batch2, beta=beta, alpha=alpha)
+
+
+# 502
+def tensor_addmm(input, mat1, mat2, *, beta=1, alpha=1):
+    return addmm_op(input, mat1, mat2, beta=beta, alpha=alpha)
+
+
+def deprecated_tensor_addmm(input, mat1, mat2, *, beta=1, alpha=1):
+    r"""
+    For details, please refer to :func:`mindspore.ops.addmm`.
+    """
+    return addmm(input, mat1, mat2, beta=beta, alpha=alpha)
+
+
 def tensor_clone(input):
     return clone(input)
 

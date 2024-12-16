@@ -1345,18 +1345,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('div')(self, value, rounding_mode=None)
 
-    def addbmm(self, batch1, batch2, *, beta=1, alpha=1):
-        r"""
-        For details, please refer to :func:`mindspore.ops.addbmm`.
-        """
-        return tensor_operator_registry.get('addbmm')(self, batch1, batch2, beta=beta, alpha=alpha)
-
-    def addmm(self, mat1, mat2, *, beta=1, alpha=1):
-        r"""
-        For details, please refer to :func:`mindspore.ops.addmm`.
-        """
-        return tensor_operator_registry.get('addmm')(self, mat1, mat2, beta=beta, alpha=alpha)
-
     def addmm_(self, mat1, mat2, *, beta=1, alpha=1):
         r"""
         For details, please refer to :func:`mindspore.ops.addmm`.

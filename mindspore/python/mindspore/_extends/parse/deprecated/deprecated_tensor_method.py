@@ -344,4 +344,8 @@ deprecated_tensor_method_map = {
 
     # 162
 
+    # 501
+    "addbmm": "deprecated_tensor_addbmm",
+    # 502
+    "addmm": "deprecated_tensor_addmm",
 }
