@@ -276,6 +276,8 @@ void GeDeviceContext::Initialize() {
 }
 
 void GeDeviceContext::Destroy() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
   auto op_tuning_conf = OpTuningConf::GetInstance();
   MS_EXCEPTION_IF_NULL(op_tuning_conf);
   if (op_tuning_conf->EnableAoeOnline()) {
@@ -323,7 +325,7 @@ void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
     }
   }
   // should be called after ge initialize.
-  SetAclOpDebugOption(inst_context);
+  SetAclOpDebugOption();
 
   GeDeviceResManager::CreateSessionAndGraphRunner();
   auto graph_runner = transform::GetGraphRunner();

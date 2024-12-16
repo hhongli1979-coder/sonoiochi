@@ -190,6 +190,7 @@ void RegModule(py::module *m) {
   mindspore::hal::RegMemory(m);
   mindspore::hal::RegUtils(m);
   mindspore::runtime::RegRuntimeConf(m);
+  mindspore::runtime::RegRuntimeExecutor(m);
   mindspore::pynative::RegPyNativeExecutor(m);
   mindspore::pynative::RegisterPyBoostFunction(m);
   mindspore::pynative::RegisterCustomizeFunction(m);
@@ -292,7 +293,9 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("get_optimize_config", &GraphExecutorPy::GetOptimizeConfig, "Get the optimize config.")
     .def("set_config_passes", &GraphExecutorPy::SetConfigPasses, py::arg("passes") = py::list(),
          "Set the optimizer passes.")
-    .def("get_running_passes", &GraphExecutorPy::GetRunningPasses, "Get the running passes.");
+    .def("get_running_passes", &GraphExecutorPy::GetRunningPasses, "Get the running passes.")
+    .def("set_max_call_depth", &GraphExecutorPy::set_max_call_depth, py::arg("max_call_depth") = py::int_(1000),
+         "Get the running passes.");
 
   (void)m.def("reset_op_id", &mindspore::pipeline::ResetOpId, "Reset Operator Id");
   (void)m.def("reset_op_id_with_offset", &mindspore::pipeline::ResetOpIdWithOffset, "Reset Operator Id With Offset");

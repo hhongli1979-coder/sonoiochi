@@ -50,6 +50,7 @@ CollectiveManager::CollectiveManager()
       global_rank_id_(0),
       local_rank_id_(0),
       global_rank_size_(1),
+      local_rank_size_(1),
       global_group_ranks_({}),
       device_lib_supported_(true),
       need_host_collective_(false) {}
@@ -369,11 +370,15 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
 
   // Step 3: Generate device information of the root node.
   CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
+  if (group_name.compare(0, 4, "mccl") == 0 &&
+      MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    group = host_comm_lib_instance_->GetGroup(group_name);
+  }
   MS_EXCEPTION_IF_NULL(group);
   std::string rank_table_file_path = common::GetEnv("RANK_TABLE_FILE");
   bool ret = false;
   void *root_info;
-  if (rank_table_file_path.empty()) {
+  if (rank_table_file_path.empty() || cluster::ClusterContext::instance()->enable_cross_cluster()) {
     size_t root_info_size = 0;
     PROF_START(GenerateRootInfo);
     root_info = group->GenerateRootInfo(&root_info_size);
@@ -539,6 +544,8 @@ uint32_t CollectiveManager::global_rank_size() const { return global_rank_size_;
 
 uint32_t CollectiveManager::local_rank_id() const { return local_rank_id_; }
 
+uint32_t CollectiveManager::local_rank_size() const { return local_rank_size_; }
+
 bool CollectiveManager::InitHostCommlib() {
   device::DeviceContextKey host_key = {"CPU", 0};
   host_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
@@ -600,6 +607,10 @@ bool CollectiveManager::InitDeviceCommLib() {
   MS_LOG(INFO) << "Start initializing communication library on device side...";
   RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_, device_id),
                            "Failed to initialize communication library on device side.");
+  if (cluster::ClusterContext::instance()->enable_cross_cluster()) {
+    MS_LOG(WARNING) << "Set helper for CCOOL collective communication.";
+    device_comm_lib_instance_->SetHelperCommLib(host_comm_lib_instance_);
+  }
   MS_LOG(INFO) << "Communication library on device side is successfully initialized.";
   return true;
 }
@@ -645,6 +656,7 @@ bool CollectiveManager::AssignLocalRank() {
                            "GetLocalGroupRankAndSize for world group failed.");
   host_comm_lib_instance_->SetLocalGroupRank(host_comm_lib_instance_->global_group_name(), local_rank_id_);
   host_comm_lib_instance_->SetLocalGroupSize(host_comm_lib_instance_->global_group_name(), local_group_size);
+  local_rank_size_ = local_group_size;
 
   MS_LOG(INFO) << "The local rank id assigned for this process is " << local_rank_id_;
   MS_LOG(INFO) << "The env 'DEVICE_ID' assigned for this process is: " << common::GetEnv("DEVICE_ID");

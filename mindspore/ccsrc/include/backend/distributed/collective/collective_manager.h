@@ -91,6 +91,7 @@ class BACKEND_EXPORT CollectiveManager {
   uint32_t global_rank_id() const;
   uint32_t local_rank_id() const;
   uint32_t global_rank_size() const;
+  uint32_t local_rank_size() const;
 
   bool need_init() const { return need_init_.load(); }
 
@@ -102,6 +103,8 @@ class BACKEND_EXPORT CollectiveManager {
   // Return collective manager is initialized.
   bool initialized() const { return inited_.load(); }
   std::unordered_map<std::string, std::vector<uint32_t>> get_group_map() { return group_map_; }
+
+  CollectiveCommunicationLib *device_comm_lib() { return device_comm_lib_instance_; }
 
   // Initialize and finalize Dummy communication lib.
   bool InitializeDummyCommLib();
@@ -170,6 +173,9 @@ class BACKEND_EXPORT CollectiveManager {
 
   // The global rank size. Normally this is equal to `total process number`.
   uint32_t global_rank_size_;
+
+  // The num of processes on this local node.
+  uint32_t local_rank_size_;
 
   // Global group ranks.
   std::vector<uint32_t> global_group_ranks_;
