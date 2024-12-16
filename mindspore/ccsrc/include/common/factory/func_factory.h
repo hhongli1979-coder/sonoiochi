@@ -47,7 +47,7 @@ class COMMON_EXPORT EvalFunctionFactory {
 };
 
 #define REGISTER_EVAL_FUNCTION(name, func) \
-  static mindspore::comomn::EvalFunctionFactory::RegisterHelper g_register_##func(#name, func);
+  static mindspore::common::EvalFunctionFactory::RegisterHelper g_register_##func(#name, func);
 
 }  // namespace mindspore::common
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_OP_FUNCTION_FUNC_FACTORY_H
