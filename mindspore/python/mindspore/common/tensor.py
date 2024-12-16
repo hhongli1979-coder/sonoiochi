@@ -1540,12 +1540,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('floor_divide')(self, other)
 
-    def lerp(self, end, weight):
-        """
-        For details, please refer to :func:`mindspore.ops.lerp`.
-        """
-        return tensor_operator_registry.get('lerp')(self, end, weight)
-
     # pylint: disable=redefined-builtin
     def norm(self, ord=None, dim=None, keepdim=False, *, dtype=None):
         """
@@ -3041,12 +3035,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             return x.sum(tuple(axes), keepdims=True)
         return x
 
-    def nansum(self, axis=None, keepdims=False, dtype=None):
-        """
-        For details, please refer to :func:`mindspore.ops.nansum`.
-        """
-        return tensor_operator_registry.get('nansum')(self, axis=axis, keepdims=keepdims, dtype=dtype)
-
     def nanmean(self, axis=None, keepdims=False, *, dtype=None):
         r"""
         For details, please refer to :func:`mindspore.ops.nanmean`.
@@ -3488,30 +3476,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         if dtype is None:
             return str(self.dtype)
         return self.astype(dtype)
-
-    def type_as(self, other):
-        r"""
-        Change the dtype of the Tensor to the dtype of `other`.
-
-        Args:
-            other (Tensor): The return tensor has the same dtype as `other`.
-
-        Returns:
-            Tensor, has the same dtype as `other`.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> import mindspore
-            >>> from mindspore import Tensor
-            >>> x = Tensor([[1, 2], [3, 4]], dtype=mindspore.float32)
-            >>> y = Tensor([[1, 2], [3, 4]], dtype=mindspore.int32)
-            >>> x = x.type_as(y)
-            >>> print(x.dtype)
-            Int32
-        """
-        return self.astype(other.dtype)
 
     def bool(self):
         r"""
