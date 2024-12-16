@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import os
+
 import numpy as np
 
 import mindspore.common.dtype as mstype
@@ -20,6 +22,7 @@ from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 import mindspore.communication.management as D
 from mindspore import context, Tensor
+from mindspore.parallel.shard import Layout
 
 grad = C.GradOperation(get_all=True)
 
@@ -57,6 +60,31 @@ class MatmulReduceScatterNet(nn.Cell):
         self.dense1.matmul.shard(((dp, mp), (1, mp)), out_strategy=((dp * mp, 1),))
         self.dense1.bias_add.shard(((dp * mp, 1), (1,)))
         self.gelu2.shard(((dp, mp),))
+
+    def construct(self, x):
+        out = self.gelu1(x)
+        out = self.dense1(out)
+        out = self.gelu2(out)
+        return out
+
+class AllGatherMatmulReduceScatterNet(nn.Cell):
+    def __init__(self, seq_len, hidden_size, dp, mp):
+        super(AllGatherMatmulReduceScatterNet, self).__init__()
+        self.dense1 = nn.Dense(in_channels=hidden_size,
+                               out_channels=hidden_size,
+                               weight_init="ones").to_float(mstype.float16)
+        self.dense1.matmul.add_prim_attr("enable_nd_tp", True)
+        self.gelu1 = P.Gelu()
+        self.gelu2 = P.Gelu()
+
+        if mp < 2:
+            raise ValueError("mp must be not less than 2")
+        layout = Layout((dp, 1, 2, int(mp/2)), ("dp", "mp_z", "mp_x", "mp_y"))
+        self.gelu1.shard(((layout(("dp", "mp_z", "mp_y"), "mp_x"),)))
+        self.dense1.matmul.shard((layout(("dp", "mp_z", "mp_y"), "mp_x"), layout("mp_y", ("mp_x", "mp_z"))))
+        self.dense1.bias_add.shard((layout(("dp", "mp_z", "mp_x"), "mp_y"), layout("mp_y",)))
+        self.gelu2.shard(((layout(("dp", "mp_z", "mp_x"), "mp_y"),)))
+
 
     def construct(self, x):
         out = self.gelu1(x)
@@ -106,6 +134,30 @@ def test_matmul_reduce_scatter_forward():
     expect_out = net(x).asnumpy()
 
     mte_net = MatmulReduceScatterNet(seq_len, hidden_size, dp, mp)
+    mte_out = mte_net(x).asnumpy()
+
+    assert np.allclose(expect_out, mte_out, 1e-2, 1e-2)
+
+def test_all_gather_matmul_reduce_scatter_forward():
+    '''
+    Feature: MTE fusion.
+    Description: Test matmul-reduce_scatter fusion in forward.
+    Expectation: Run success
+    '''
+    os.environ['MS_ENABLE_LCCL'] = 'on'
+    context.set_context(compute_communicate_fusion_level=1)
+    context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
+    context.set_context(jit_config={"jit_level": "O1"})
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", dataset_strategy="full_batch")
+    D.init()
+    seq_len, hidden_size = 4096, 12288
+    dp, mp = 1, 4
+    x = Tensor(np.random.uniform(-3, 3, [seq_len, hidden_size]), dtype=mstype.float16)
+
+    net = AllGatherMatmulReduceScatterNet(seq_len, hidden_size, dp, mp)
+    expect_out = net(x).asnumpy()
+
+    mte_net = AllGatherMatmulReduceScatterNet(seq_len, hidden_size, dp, mp)
     mte_out = mte_net(x).asnumpy()
 
     assert np.allclose(expect_out, mte_out, 1e-2, 1e-2)

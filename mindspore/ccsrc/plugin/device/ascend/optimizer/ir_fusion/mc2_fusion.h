@@ -24,6 +24,7 @@
 
 namespace mindspore {
 namespace opt {
+using RankList = std::vector<uint32_t>;
 class MC2FusionBase : public PatternProcessPass {
  public:
   explicit MC2FusionBase(const std::string &name = "", bool multigraph = true) : PatternProcessPass(name, multigraph) {}
@@ -36,6 +37,19 @@ class MC2FusionBase : public PatternProcessPass {
   virtual const VectorRef DefineFusionPattern() const = 0;
   virtual CNodePtr CreateFusionCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                      const EquivPtr &equiv) const = 0;
+};
+
+class AllGatherMatmulReduceScatterFusion : public MC2FusionBase {
+ public:
+  explicit AllGatherMatmulReduceScatterFusion(const std::string &name = "allgather_matmul_reduce_scatter_fusion",
+                                              bool multigraph = true)
+      : MC2FusionBase(name, multigraph) {}
+  ~AllGatherMatmulReduceScatterFusion() override = default;
+
+ private:
+  const VectorRef DefineFusionPattern() const override;
+  CNodePtr CreateFusionCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                             const EquivPtr &equiv) const override;
 };
 
 class MatmulReduceScatterFusion : public MC2FusionBase {

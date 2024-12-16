@@ -91,6 +91,12 @@ int LowlatencyCollectiveCommLib::MatmulReduceScatter(const LcocPtr &lcoc_ptr, co
   return lcoc_ptr->MatmulReduceScatter(input_pkg, output_pkg, workspace, stream);
 }
 
+int LowlatencyCollectiveCommLib::AllGatherMatmulReduceScatter(const LcocPtr &lcoc_ptr, const CoCInputPkg &input_pkg,
+                                                     const CoCOutputPkg &output_pkg, void *workspace,
+                                                     const aclrtStream stream) {
+  return lcoc_ptr->AllGatherMatmulReduceScatter(input_pkg, output_pkg, workspace, stream);
+}
+
 LcclPtr LowlatencyCollectiveCommLib::LcclCommunicator(const std::string &group_name) {
   CHECK_RET((groups_.count(group_name) != 0), true, "The LCCL group " + group_name + " does not existed.");
   auto group = std::dynamic_pointer_cast<LowlatencyCommunicationGroup>(groups_[group_name]);
@@ -103,7 +109,7 @@ LcocPtr LowlatencyCollectiveCommLib::CreateLcocForOp(const std::string &group_na
   auto group = std::dynamic_pointer_cast<LowlatencyCommunicationGroup>(groups_[group_name]);
   CHECK_IF_NULL(group);
 
-  LcalCommPtr lcal_comm = group->lcal_comm();
+  LcalCommClassPtr lcal_comm = group->lcal_comm();
   CHECK_IF_NULL(lcal_comm);
   LcocPtr lcoc_ptr = std::make_shared<Lcoc>(*(lcal_comm.get()));
   return lcoc_ptr;
@@ -160,6 +166,11 @@ int MatmulAllReduce(const LcocPtr &lcoc_ptr, const CoCInputPkg &input_pkg, const
 int AllGatherMatmul(const LcocPtr &lcoc_ptr, const CoCInputPkg &input_pkg, const CoCOutputPkg &output_pkg,
                     void *workspace, const aclrtStream stream) {
   return LowlatencyCollectiveCommLib::GetInstance().AllGatherMatmul(lcoc_ptr, input_pkg, output_pkg, workspace, stream);
+}
+
+int AllGatherMatmulReduceScatter(const LcocPtr &lcoc_ptr, const CoCInputPkg &input_pkg, const CoCOutputPkg &output_pkg,
+                    void *workspace, const aclrtStream stream) {
+  return LowlatencyCollectiveCommLib::GetInstance().AllGatherMatmulReduceScatter(lcoc_ptr, input_pkg, output_pkg, workspace, stream);
 }
 
 int MatmulReduceScatter(const LcocPtr &lcoc_ptr, const CoCInputPkg &input_pkg, const CoCOutputPkg &output_pkg,
