@@ -63,6 +63,7 @@
 #include "utils/singleton.h"
 #include "mindspore/ops/infer/ops_func_impl/all_gather_matmul.h"
 #include "mindspore/ops/infer/ops_func_impl/matmul_reduce_scatter.h"
+#include "mindspore/ops/infer/ops_func_impl/all_gather_matmul_reduce_scatter.h"
 
 namespace mindspore::backend::ge_backend {
 using ::ge::Operator;
@@ -4261,6 +4262,7 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
       {prim::kPrimUniformReal->name(), &DfGraphConvertor::ConvertUniformReal},
       {prim::kPrimMatmulReduceScatter->name(), &DfGraphConvertor::ConvertHcclNode},
       {prim::kPrimAllGatherMatmul->name(), &DfGraphConvertor::ConvertHcclNode},
+      {prim::kPrimAllGatherMatmulReduceScatter->name(), &DfGraphConvertor::ConvertHcclNode},
       {prim::kPrimUpdateState->name(), &DfGraphConvertor::ConvertUpdateState},
     };
 
