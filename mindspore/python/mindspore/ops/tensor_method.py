@@ -374,7 +374,7 @@ from mindspore.ops.auto_generate import isneginf_ext
 from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
 from mindspore.ops.function.array_func import new_zeros
-from mindspore.ops.auto_generate import addcdiv, addcdiv_ext
+from mindspore.ops.auto_generate import addcdiv_op, addcdiv_ext_op
 
 ########################################functions########################################
 
@@ -1095,6 +1095,6 @@ def tensor_new_zeros(input, size, dtype=None):
 
 def tensor_addcdiv(input, tensor1, tensor2, value):
     if not isinstance(value, Tensor):
-        return addcdiv(input, tensor1, tensor2, value=value)
+        return addcdiv_op(input, tensor1, tensor2, value=value)
     else:
-        return addcdiv_ext(input, tensor1, tensor2, value=value)
+        return addcdiv_ext_op(input, tensor1, tensor2, value=value)
