@@ -407,6 +407,10 @@ from mindspore.ops.function.math_func import addbmm
 # 502
 from mindspore.ops.auto_generate import addmm_op
 from mindspore.ops.function.math_func import addmm
+
+# 547 isposinf
+from mindspore.ops.auto_generate import isposinf_ext
+
 # 880
 from mindspore.ops.auto_generate import lerp, lerp_scalar
 
@@ -1392,6 +1396,10 @@ def tensor_log10(input):
 # 501
 def tensor_addbmm(input, batch1, batch2, *, beta=1, alpha=1):
     return addbmm_op(input, batch1, batch2, beta=beta, alpha=alpha)
+
+# 547
+def tensor_isposinf(input):
+    return isposinf_ext(input)
 
 
 def deprecated_tensor_addbmm(input, batch1, batch2, *, beta=1, alpha=1):
