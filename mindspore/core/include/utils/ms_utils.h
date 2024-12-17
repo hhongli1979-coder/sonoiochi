@@ -94,6 +94,9 @@ const char kAclnnViewOp[] = "MS_DEV_VIEW_OP";
 const char kRuntimeCache[] = "backend_compile_cache";
 const char kRuntimeCopyAsync[] = "copy_async";
 const char kRuntimeClusterThreadNum[] = "cluster_thread_num";
+const char kRuntimeDisableInputOptimize[] = "disable_input_optimize";
+const char kRuntimeThreadLoadCache[] = "multi_thread_load_cache";
+const char kRuntimeAsyncInitComm[] = "async_init_comm";
 // Runtime debug config.
 const char kRuntimeSynchronize[] = "synchronize";
 const char kRuntimeMemoryTrack[] = "memory_track";
@@ -102,6 +105,7 @@ const char kRuntimeCompileStat[] = "compile_statistics";
 const char kRuntimePerformanceStat[] = "performance_statistics";
 const char kRuntimePerformanceStatTopNum[] = "performance_statistics_top_num";
 const char kRuntimeAclnnCacheQueueLength[] = "aclnn_cache_queue_length";
+const char kRuntimePreBuildCommKernel[] = "pre_build_comm_kernel";
 const char kSingleQuote = '\'';
 const char kDoubleQuote = '"';
 const char kSemicolon = ';';

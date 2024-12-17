@@ -28,6 +28,7 @@ from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _r
     _extend, _dict_setitem, _dict_clear, _haskey, _update, _fromkeys
 from mindspore.ops.operations._sequence_ops import TensorToTuple
 from mindspore.ops.auto_generate import trace_v2_op, inplace_addmm_op, inplace_index_put_op, inplace_normal_op
+from mindspore.ops.auto_generate import inplace_copy_op
 from mindspore.ops.auto_generate import inplace_scatter_add as inplace_scatter_add_
 
 from ... import _checkparam as validator
@@ -105,6 +106,12 @@ def hypermap_dynamic_list(func, *inputs):
         i = i + 1
     return ret
 
+def index_add_(x, dim, index, source, *, alpha=1):
+    """
+    Accumulate the elements of `alpha` times `source` into the `self` by adding to the indices
+    in the order given in `index`.
+    """
+    return F.auto_generate.index_add_(x, dim, index, source, alpha)
 
 def mean(x, axis=None, keep_dims=False):
     """
@@ -1105,6 +1112,13 @@ def copy(x):
     return x
 
 
+def copy_(self, src, non_blocking=False):
+    """
+    Copies the elements from src into self tensor and returns self.
+    """
+    return inplace_copy_op(self, src)
+
+
 def max(input, axis=None, keepdims=False, *, initial=None,  # pylint: disable=redefined-builtin
         where=True, return_indices=False):  # pylint: disable=redefined-outer-name
     """
@@ -1932,6 +1946,13 @@ def clamp(x, min=None, max=None):
     Clamps all elements in `x` into the range `[min, max]`.
     """
     return F.clamp(x, min, max)
+
+
+def clamp_(x, min=None, max=None):
+    """
+    Clamps all elements in `x` into the range `[min, max]`.
+    """
+    return F.clamp_(x, min, max)
 
 
 def clip(x, min=None, max=None):
@@ -2776,9 +2797,9 @@ def enumerate_(x, start=0):
     return ret
 
 
-def expand_tensor_as(x, y):
+def expand_tensor_as(input, x):
     """Expand tensor"""
-    return F.broadcast_to(x, shape_(y))
+    return F.broadcast_to(input, shape_(x))
 
 
 def broadcast_to(x, shape):
@@ -2818,8 +2839,8 @@ def col2im(*inputs):
 
 def narrow(input, axis, start, length):
     """
-    Returns a narrowed tensor from input tensor.
-    The dimension axis is input from start to start + length.
+    Obtains a tensor of a specified length at a
+    specified start position along a specified axis.
     """
     return F.narrow(input, axis, start, length)
 

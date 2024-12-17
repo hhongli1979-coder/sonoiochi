@@ -33,6 +33,8 @@ mindspore.Tensor
 
     mindspore.Tensor.__abs__
     mindspore.Tensor.__add__
+    mindspore.Tensor.__isub__
+    mindspore.Tensor.__sub__
     mindspore.Tensor.abs
     mindspore.Tensor.absolute
     mindspore.Tensor.acos
@@ -349,6 +351,7 @@ mindspore.Tensor
     mindspore.Tensor.unbind
     mindspore.Tensor.unfold
     mindspore.Tensor.uniform
+    mindspore.Tensor.unique
     mindspore.Tensor.unique_consecutive
     mindspore.Tensor.unique_with_pad
     mindspore.Tensor.unsorted_segment_max

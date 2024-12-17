@@ -58,6 +58,7 @@
 #include "utils/phase.h"
 #include "pipeline/jit/ps/base.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "runtime/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace runtime {
@@ -152,7 +153,7 @@ bool IsSwitchInlineNopNode(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
+  if (runtime::RuntimeConf::GetInstance()->mem_optimize_level() != kOptimizeO0) {
     return std::find_if(cnode->inputs().begin(), cnode->inputs().end(), [](const auto &input) {
              return common::AnfAlgo::CheckPrimitiveType(input, prim::kPrimConditionGather) ||
                     common::AnfAlgo::CheckPrimitiveType(common::AnfAlgo::VisitKernelWithReturnType(input, 0).first,
@@ -718,6 +719,7 @@ GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
     kernel_executor->AddMindIRPass(kernel_graph);
   }
   kernel_graph->SetInputNodes();
+  kernel_graph->SetExecOrderByDefault();
   auto context_ptr = MsContext::GetInstance();
   session_->SetInputNodeUsage(kernel_graph, manager);
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -843,6 +845,7 @@ KernelGraphPtr GraphCompiler::ConstructKernelGraphForGraphRunMode(const FuncGrap
     kernel_executor->AddMindIRPass(root_graph);
   }
 
+  root_graph->SetExecOrderByDefault();
   // todo: waiting for GraphExecutor
   MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
   if (MsContext::GetInstance()->backend_policy() == "ge") {
@@ -1034,6 +1037,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     // 'KernelMod' is real executive object of kernel.
     start_time = profiler::GetClockSyscnt();
     PROF_START(CreateKernel);
+    graph->SetExecOrderByDefault();
     device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
     PROF_END(CreateKernel);
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, start_time,

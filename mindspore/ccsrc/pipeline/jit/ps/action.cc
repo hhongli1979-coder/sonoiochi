@@ -53,7 +53,7 @@
 #include "pipeline/jit/ps/resource.h"
 #include "pipeline/jit/ps/remove_value_node_dup.h"
 #include "pipeline/jit/ps/event_message_print.h"
-#include "pipeline/jit/ps/silent_check_v2.h"
+#include "pipeline/jit/ps/silent_check.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/ad/grad.h"
@@ -93,8 +93,9 @@ bool ExistControlFlow(const FuncGraphPtr &func_graph) {
 
 bool EnableGradForScalar(const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
-  return MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && abs->BuildType() != nullptr &&
-         abs->BuildType()->isa<Number>();
+  return (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) ||
+          common::GetCompileConfig("GRAD_FOR_SCALAR") == "1") &&
+         abs->BuildType() != nullptr && abs->BuildType()->isa<Number>();
 }
 
 bool EnableSequenceBroaden(const abstract::AbstractBasePtr &abs) {
@@ -341,7 +342,7 @@ void SetMindIRLoadFlag(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(manager);
   FuncGraphPtr loaded_graph = nullptr;
   size_t loaded_graph_num = 0;
-  auto all_graphs = manager->func_graphs();
+  const auto &all_graphs = manager->func_graphs();
   for (auto &graph : all_graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     if (graph->has_attr("is_load")) {
@@ -1567,8 +1568,8 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr, s
   if (common::AnfAlgo::IsDynamicGraph(func_graph) && (context_ptr->backend_policy() != "ge")) {
     if (kbk_reason != nullptr) {
       *kbk_reason =
-        "Run graph mode with kernel by kernel because graph exist dynamic shape. Call "
-        "'set_context(save_graphs=True)' to check graph irs.";
+        "Run graph mode with kernel by kernel because graph exist dynamic shape. set env variable "
+        "'MS_DEV_SAVE_GRAPHS=2' to check graph irs.";
       MS_LOG(INFO) << *kbk_reason;
     }
     set_ctx(false, false, false);
@@ -1969,6 +1970,7 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
   (void)actions.emplace_back(std::make_pair(kInline, OptInlineAction));
 
   (void)actions.emplace_back(std::make_pair("parallel-infer-symbol", AutoParallelSymbolWithReNormalizeAction));
+
   // Do prepositive auto parallel.
   (void)actions.emplace_back(std::make_pair(kPreAutoParallel, AutoParallelAction));
   // insert virtual dataset
@@ -2024,14 +2026,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
     auto checker = silentcheck::SilentCheckerBase::GetInstance();
     if (checker != nullptr && checker->IsNpuAsdEnable() &&
         MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
-      (void)actions.emplace_back(std::make_pair(kSilentCheckV2, SilentCheckAction));
-    }
-    if (ps::PSContext::instance()->is_worker()) {
-      if (distributed::cluster::ClusterContext::instance()->initialized()) {
-        MS_LOG(INFO) << "This worker is initialized. No need to add worker action.";
-      } else {
-        std::string server_mode = ps::PSContext::instance()->server_mode();
-      }
+      (void)actions.emplace_back(std::make_pair(kSilentCheck, SilentCheckAction));
     }
 #endif
 
@@ -2043,7 +2038,8 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
     actions = EraseParseActions(actions);
   }
 
-  auto is_precompile_only = MsContext::GetInstance()->get_param<bool>(MS_CTX_PRECOMPILE_ONLY);
+  auto is_precompile_only = MsContext::GetInstance()->get_param<bool>(MS_CTX_PRECOMPILE_ONLY) ||
+                            common::GetEnv("MS_DEV_PRECOMPILE_ONLY") == "1";
   if (is_precompile_only) {
     MS_LOG(INFO) << "PrecompileOnly, stop run graph";
     return actions;

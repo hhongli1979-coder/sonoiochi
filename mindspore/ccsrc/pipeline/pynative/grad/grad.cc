@@ -305,28 +305,10 @@ std::string GetWeightsObjIdsByWeights(const py::object &weights) {
   return weights_obj_id;
 }
 
-class BpropCallback final : public expander::bprop::PynativeCallback {
- public:
-  explicit BpropCallback(const OpGradInfoPtr &op_grad_info_ptr) : op_grad_info(op_grad_info_ptr) {}
-  const std::string &opname() const override { return op_grad_info->op_prim->name(); }
-  ValuePtr *GetInput(size_t index) const override { return &op_grad_info->input_value.at(index); }
-  ValuePtrList *GetInputs() const override { return &op_grad_info->input_value; }
-  ValuePtr *GetOutput() const override { return &op_grad_info->out_value; }
-  bool IsConstantInput(size_t index) const override {
-    return PyNativeAlgo::Common::IsConstant(op_grad_info->input_value_grad_type[index]);
-  }
-  void FreeDeviceAddress(ValuePtr *value) const override {
-    *value = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(*value);
-  }
-
- private:
-  const OpGradInfoPtr &op_grad_info;
-};
-
 GradParamPtr CreateOpGradParam(const OpGradInfoPtr &grad_info, const TopCellInfoPtr &top_cell) {
   auto grad_param = std::make_shared<GradParam>(grad_info, top_cell->use_dynamic_shape_process());
   if (!top_cell->is_high_order_top_cell()) {
-    BpropExpander::FreeUselessValues(BpropCallback(grad_info));
+    BpropExpander::FreeUselessValues(BpropCallback(grad_info->op_prim, &grad_info->input_value, &grad_info->out_value));
   }
   return grad_param;
 }
@@ -578,7 +560,7 @@ void GradExecutor::HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_
   if (IsCreateIrGrad()) {
     top_cell_->set_is_ir_grad(true);
   }
-  // High-order must use ir grad
+  // High-order must use ir grad.
   if (top_cell_->is_ir_grad() || top_cell_->is_high_order_top_cell()) {
     top_cell_->set_auto_grad_cell_ptr(
       std::make_shared<autograd::IrGrad>(input_param_values, abs_list, op_num_in_bprop_graph_ * kContainerRatio,
@@ -621,10 +603,7 @@ void GradExecutor::InitResourceAndDfBuilder(const InputArgsInfoPtr &input_args_i
   MS_LOG(DEBUG) << "InitResourceAndDfBuilder";
   MS_EXCEPTION_IF_NULL(input_args_info);
   forward()->WaitForwardTask();
-  // We need wait construct bprop task of outer top cell finish if the main thread runs quickly when it executes
-  // gradnet and clear bprop_queue queue, bprop task of outer top cell may not finish; it will cause not found cnode
-  // error.
-  WaitBpropTask();
+  // Because bprop task will not clear now, just not wait bprop task.
   if (input_args_info->is_grad_topest_cell) {
     MS_LOG(DEBUG) << "Make new topest graph";
     ResetMetaGradInfoForNewTopCell(input_args_info);
@@ -1172,7 +1151,7 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
     MS_LOG(DEBUG) << "No need compile graph, graph is ir_grad " << top_cell_->is_ir_grad();
     // If no need compile, we can clear construct bprop queue.
     (void)need_gc_top_cell_list_.emplace_back(top_cell_);
-    ClearBpropTask();
+    WaitBpropTask();
     top_cell_->ClearMetaGradInfo();
     // If top cell is pipeline top cell, finded_top_cell_ will be itself;
     // Otherwise, it ir top cell in already_run_top_cell_;
@@ -1722,20 +1701,19 @@ void GradExecutor::MakeNestedCnode(bool has_custom_bprop, const std::vector<Valu
 
   // Get input values
   PyNativeAlgo::Common::SetGraphInputAndWeightsInfo(op_run_info, first_grad_fg);
-  auto grad_fg = first_grad_fg;
-  if (has_call_graph) {
-    auto r = std::make_shared<pipeline::Resource>();
-    jit()->set_eliminate_forward(false);
-    (void)first_grad_fg->transforms().erase(kGrad);
-    auto opt = opt::Optimizer::MakeEmptyOptimizer(r);
-    opt->set_is_first_order_j(false);
-    grad_fg = ad::Grad(first_grad_fg, opt);
-    jit()->set_eliminate_forward(true);
-  }
+  (void)first_grad_fg->transforms().erase(kGrad);
   op_run_info->op_grad_info->out_value = out_value;
   op_run_info->op_grad_info->out_abs = first_grad_fg->output()->abstract();
+  jit()->set_eliminate_forward(false);
+  auto resource = std::make_shared<pipeline::Resource>();
+  auto opt = opt::Optimizer::MakeEmptyOptimizer(resource);
+  opt->set_is_first_order_j(false);
+  auto grad_graph = ad::Grad(first_grad_fg, opt);
+  jit()->set_eliminate_forward(true && common::GetCompileConfig("PYNATIVE_JIT_GRAD_MODE") == "1");
+  MS_EXCEPTION_IF_NULL(grad_graph);
+  MS_LOG(INFO) << "Finish using adgrad generate second order graph of graph: " << first_grad_fg->ToString();
   auto grad_param = std::make_shared<GradParam>(op_run_info->op_grad_info, use_dynamic_shape_process);
-  grad_param->fg = grad_fg;
+  grad_param->fg = grad_graph;
   grad_param->source_fg = first_grad_fg;
   grad_param->is_control_flow = has_call_graph;
   // If fun grad and ir grad use the same ad grad graph(hit cache), dout will occur wrong by different type(tuple or
@@ -2281,7 +2259,7 @@ void GradExecutor::RecordCustomBprop(const autograd::CustomContext &context) con
 
 void GradExecutor::RecordForwardGraphForInput(const ValuePtr &value, const string &input_id,
                                               const abstract::AbstractBasePtr &param_abs) {
-  save_graphs_ = MsContext::GetInstance()->get_param<int>(MS_CTX_SAVE_GRAPHS_FLAG);
+  save_graphs_ = MsContext::GetInstance()->CanDump(kIntroductory);
   if (save_graphs_ || top_cell_->is_bprop_need_get_forward_graph()) {
     auto new_param = curr_g()->add_parameter();
     new_param->set_abstract(param_abs);

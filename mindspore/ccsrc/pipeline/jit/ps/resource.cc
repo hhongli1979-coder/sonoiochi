@@ -245,6 +245,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"index_select", std::string("index_select")},                      // index_select()
        {"repeat_interleave", std::string("repeat_interleave")},            // repeat_interleave()
        {"copy", std::string("copy")},                                      // copy()
+       {"copy_", std::string("copy_")},                                    // copy_()
        {"copysign", std::string("copysign")},                              // copysign()
        {"inplace_update", std::string("inplace_update")},                  // P.InplaceUpdateV2
        {"lerp", std::string("lerp")},                                      // lerp()
@@ -292,6 +293,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"uniform", std::string("uniform")},                                // P.UniformExt()
        {"ptp", std::string("ptp")},                                        // P.reduce_max() - P.reduce_min()
        {"clamp", std::string("clamp")},                                    // clamp()
+       {"clamp_", std::string("clamp_")},                                  // clamp_()
        {"clip", std::string("clamp")},                                     // clamp()
        {"__bool__", std::string("tensor_bool")},                           // C.tensor_bool
        {"argmax", std::string("argmax")},                                  // P.Argmax()
@@ -510,6 +512,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"orgqr", std::string("orgqr")},                                    // orgqr()
        {"outer", std::string("outer")},                                    // outer()
        {"softmax", std::string("softmax")},                                // softmax()
+       {"index_add_", std::string("index_add_")},                          // index_add_()
      }},
     {kObjectTypeRowTensorType,
      {

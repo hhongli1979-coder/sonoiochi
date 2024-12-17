@@ -40,7 +40,7 @@ deprecated_tensor_method_map = {
     # 11 argmin
     "argmin": "deprecated_tensor_argmin",
     # 12 argsort
-
+    "argsort": "deprecated_tensor_argsort",
     # 13 atan2
     "atan2": "tensor_atan2",
     # 14 bfloat16
@@ -74,7 +74,7 @@ deprecated_tensor_method_map = {
     # 28 divide
 
     # 29 eq
-
+    "eq": "deprecated_tensor_eq",
     # 30 erf
 
     # 31 exp
@@ -82,7 +82,7 @@ deprecated_tensor_method_map = {
     # 32 expand
 
     # 33 expand_as
-
+    "expand_as": "deprecated_tensor_expand_as",
     # 34 flatten
     "flatten": "deprecated_tensor_flatten",
     # 35 flip
@@ -112,7 +112,7 @@ deprecated_tensor_method_map = {
     # 47 is_contiguous
 
     # 48 isclose
-
+    "isclose": "deprecated_tensor_isclose",
     # 49 isfinite
 
     # 50 isnan
@@ -128,7 +128,7 @@ deprecated_tensor_method_map = {
     # 55 log
 
     # 56 log2
-
+    "log2": "tensor_log2",
     # 57 logical_and
     "logical_and": "tensor_logical_and",
     # 58 logical_not
@@ -161,7 +161,7 @@ deprecated_tensor_method_map = {
     # 71 nan_to_num
 
     # 72 narrow
-
+    "narrow": "deprecated_tensor_narrow",
     # 73 ne
 
     # 74 neg
@@ -177,7 +177,7 @@ deprecated_tensor_method_map = {
     # 79 numpy
 
     # 80 outer
-
+    "outer": "deprecated_tensor_outer",
     # 81 permute
 
     # 82 pow
@@ -200,6 +200,7 @@ deprecated_tensor_method_map = {
     # 90 rsqrt
 
     # 91 scatter
+    "scatter": "deprecated_tensor_scatter",
 
     # 92 scatter_add
     "scatter_add": "deprecated_tensor_scatter_add",
@@ -230,7 +231,7 @@ deprecated_tensor_method_map = {
     # 105 swapaxes
 
     # 106 t
-
+    "t": "deprecated_tensor_t",
     # 107 tanh
 
     # 108 tile
@@ -254,7 +255,7 @@ deprecated_tensor_method_map = {
     # 117 unfold
 
     # 118 unique
-
+    "unique": "deprecated_tensor_unique",
     # 119 unsqeeze
 
     # 120 view
@@ -284,7 +285,7 @@ deprecated_tensor_method_map = {
     # 132 absolute
 
     # 133 bincount
-
+    "bincount": "tensor_bincount",
     # 134 diff
 
     # 135 double
@@ -292,7 +293,7 @@ deprecated_tensor_method_map = {
     # 136 lcm
 
     # 137 mm
-
+    "mm": "deprecated_tensor_mm",
     # 138 ravel
 
     # 139 nelement
@@ -302,7 +303,7 @@ deprecated_tensor_method_map = {
     # 141 indices
 
     # 142 view_as
-
+    "view_as": "deprecated_tensor_view_as",
     # 143 values
 
     # 144 index_copy
@@ -322,9 +323,18 @@ deprecated_tensor_method_map = {
     # 151
 
     # 152
-
-    # 153
-
+    # 153 acos, arccos; acosh, arccosh, asin, arcsin; asinh, arcsinh; atan, arctan; dot
+    "acos": "deprecated_tensor_acos",
+    "arccos": "deprecated_tensor_arccos",
+    "acosh": "deprecated_tensor_acosh",
+    "arccosh": "deprecated_tensor_arccosh",
+    "asin": "deprecated_tensor_asin",
+    "arcsin": "deprecated_tensor_arcsin",
+    "asinh": "deprecated_tensor_asinh",
+    "arcsinh": "deprecated_tensor_arcsinh",
+    "atan": "deprecated_tensor_atan",
+    "arctan": "deprecated_tensor_arctan",
+    "dot": "deprecated_tensor_dot",
     # 154
 
     # 155
