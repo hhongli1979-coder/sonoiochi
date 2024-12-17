@@ -34,6 +34,10 @@
 using ProcessCache = mindspore::transform::ProcessCache;
 using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, ProcessCache, size_t>;
 
+namespace mindspore {
+extern void print_op_info(const std::string &op_type, const std::string &file, const int line);
+}
+
 #define DISPATCH_LAUNCH_KERNEL(device_context, aclnn_name, ws_ptr, ws_size, executor, stream, release_func,  \
                                update_func)                                                                  \
   runtime::OpExecutor::DispatchLaunchTask(                                                                   \
@@ -134,6 +138,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
     static size_t capacity_{1024};                                                                                \
     static std::string capaticy_from_user = common::GetCacheCapaticy();                                           \
     static bool not_set_capaticy = true;                                                                          \
+    print_op_info(aclnn_name, __FILE__, __LINE__);                                                                \
     if (!capaticy_from_user.empty() && not_set_capaticy) {                                                        \
       capacity_ = std::stoull(capaticy_from_user);                                                                \
       not_set_capaticy = false;                                                                                   \

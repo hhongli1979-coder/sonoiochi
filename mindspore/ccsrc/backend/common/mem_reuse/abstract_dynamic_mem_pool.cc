@@ -980,6 +980,11 @@ const std::pair<size_t, size_t> AbstractDynamicMemPool::FreeIdleMemsByEagerFree(
   return {total_eager_free_size, total_real_free_size};
 }
 
+bool AbstractDynamicMemPool::IsAddrInside(const void *device_addr, size_t size) {
+  return std::any_of(stream_id_allocators_.begin(), stream_id_allocators_.end(),
+                     [&](const auto &iter) { return iter.second->IsAddrInside(device_addr, size); });
+}
+
 // The statistics information.
 size_t AbstractDynamicMemPool::TotalMemStatistics() const { return mem_stat_.alloc_size_; }
 

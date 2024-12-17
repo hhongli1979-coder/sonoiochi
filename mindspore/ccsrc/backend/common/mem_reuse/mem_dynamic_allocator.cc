@@ -437,6 +437,10 @@ MemoryTimeEventPtr DynamicMemPoolBestFit::GenFreeMemoryTimeEvent(const void *add
   return time_event;
 }
 
+bool DynamicMemPoolBestFit::IsAddrInside(const void *device_addr, size_t size) {
+  return common_mem_->IsAddrInside(device_addr, size) || persistent_mem_->IsAddrInside(device_addr, size);
+}
+
 void *DynamicMemPoolBestFit::GetMinUsingMemoryAddr() const {
   if (mem_bufs_.empty()) {
     return nullptr;

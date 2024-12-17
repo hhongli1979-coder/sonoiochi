@@ -194,6 +194,8 @@ class BACKEND_EXPORT DeviceResManager {
   virtual void FreeMemory(DeviceAddress *const &address) const;
   virtual size_t GetMaxUsedMemorySize() const { return 0; }
 
+  virtual bool IsAddrInside(const void *device_addr, size_t size) { MS_LOG(EXCEPTION) << "Unimplemented interface."; }
+
   // Relevant function to manage memory statistics
   virtual size_t GetTotalMemStatistics() const { return 0; }
   virtual size_t GetTotalUsedMemStatistics() const { return 0; }

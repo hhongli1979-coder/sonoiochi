@@ -22,6 +22,8 @@ from mindspore.ops.operations.manually_defined._inner import TensorReport
 from mindspore import ops, context
 from mindspore.common.parameter import Parameter
 import mindspore.common.dtype as mstype
+from mindio_ttp import framework_ttp
+from mindspore.common.api import _pynative_executor
 
 class OptTFTWrapper(Optimizer):
     r"""
@@ -71,7 +73,7 @@ class OptTFTWrapper(Optimizer):
             raise ValueError("MindIO TFT regitster need custom switch on[MS_ENABLE_TFT='{TTP:1,UCE:1}']!")
         mode = context.get_context("mode")
         device_target = context.get_context("device_target")
-        if device_target != "Ascend" or mode != context.GRAPH_MODE:
+        if device_target != "Ascend":
             raise ValueError("MindIO adataper only support on Ascend device with GRAPH Mode!")
         self.opt = opt
         self.report = TensorReport()
@@ -114,11 +116,44 @@ class OptTFTWrapper(Optimizer):
         self.global_step_increase_tensor = opt.global_step_increase_tensor
         self.param_length = opt.param_length
         self.enable_tuple_broaden = opt.enable_tuple_broaden
+        self.barrier = ops.Barrier()
+        self.py_exec = _pynative_executor
+        self.construct = self.constructx if context.get_context("mode") == context.GRAPH_MODE else self.construct3
 
-    def construct(self, gradients):
+    def constructx(self, gradients):
         tft_g_one_flag = self.depend(self.tft_g_one_flag, gradients)
         self.tft_g_one_flag = self.allreduce_sum(tft_g_one_flag)
 
         grads = self.depend(gradients, self.report("tft_report", self.tft_g_one_flag))
         opt_ret = self.opt(grads)
         return opt_ret
+
+    # graph mode
+    def construct1(self, gradients):
+        g_one = self.depend(self.g_one, gradients)
+        if self.use_allreduce is True:
+            g_one_res = self.allreduce_sum(g_one)
+        else:
+            g_one_res = g_one
+        grads = self.depend(gradients, self.report("tft_report", g_one_res))
+        return self.opt(grads)
+
+    # pynative mode
+    def construct2(self, gradients):
+        g_one = self.depend(self.g_one, gradients)
+        g_one_res = self.allreduce_sum(g_one)
+        print("###### before tft start updating", g_one_res.asnumpy(), flush=True)
+        framework_ttp.tft_start_updating_os(-1)
+        print("###### after* tft start updating", flush=True)
+        return self.opt(gradients)
+
+    # pynative mode
+    def construct3(self, gradients):
+        self.barrier()
+        self.py_exec.sync()
+        print("###### before tft start updating", flush=True)
+        framework_ttp.tft_start_updating_os(-1)
+        print("###### after* tft start updating", flush=True)
+        t = self.opt(gradients)
+        print("###### after* optimizer @@@@@@@@", flush=True)
+        return t

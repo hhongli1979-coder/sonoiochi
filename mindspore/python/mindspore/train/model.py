@@ -52,7 +52,7 @@ from mindspore.boost import AutoBoost
 from mindspore.context import ParallelMode
 from mindspore.parallel._recovery_context import _set_recovery_context, _get_recovery_context
 from mindspore.train.dataset_helper import DatasetHelper, connect_network_with_dataset
-from mindspore.common.api import _pynative_executor, ARG_SPECIFIED, TOTAL_ARG_LEN
+from mindspore.common.api import _pynative_executor, ARG_SPECIFIED, TOTAL_ARG_LEN, ms_memory_recycle
 from mindspore.dataset.core.config import get_debug_mode
 from mindspore.dataset.engine.datasets import _set_training_dataset, _reset_training_dataset
 from mindspore.train import amp
@@ -141,29 +141,34 @@ def _handle_tft(func):
                 try:
                     return func(self, *args, **kwargs)
                 except RuntimeError as e:
-                    logger.info("uce wrapper caught RuntimeError")
+                    logger.warning("uce wrapper caught RuntimeError")
                     if not uce_env:
-                        logger.info("uce wrapper caught RuntimeError uce not enable")
+                        logger.warning("uce wrapper caught RuntimeError uce not enable")
                         tft.tft_report_error(tft.ReportState.RS_UNKNOWN.value)
                         raise e
                     e_str = str(e)
-                    logger.info("uce wrapper caught RuntimeError e_str:{}".format(e_str))
+                    logger.warning("uce wrapper caught RuntimeError e_str:{}".format(e_str))
                     if "UCEError" in e_str:
-                        logger.info("uce wrapper report UCEError")
+                        if context.get_context("mode") == context.PYNATIVE_MODE:
+                            _pynative_executor.clear_res()
+                        logger.warning("uce wrapper report UCEError")
                         tft.tft_report_error(tft.ReportState.RS_UCE.value)
                     elif "ForceStopError" in e_str:
-                        logger.info("uce wrapper caught RuntimeError ForceStopError")
+                        if context.get_context("mode") == context.PYNATIVE_MODE:
+                            _pynative_executor.clear_res()
+                            ms_memory_recycle() # FIXME(fanrui) very important
+                        logger.warning("uce wrapper caught RuntimeError ForceStopError")
                         force_stop_err = tft.ReportState.RS_NORMAL.value
                         tft.tft_report_error(force_stop_err)
                     else:
-                        logger.info("uce wrapper caught RuntimeError rankid: {} OTHER ERROR")
+                        logger.warning("uce wrapper caught RuntimeError rankid: {} OTHER ERROR")
                         tft.tft_report_error(tft.ReportState.RS_UNKNOWN.value)
                         raise e
                     ret = tft.tft_wait_next_action()
                     if ret == tft.Action.EXIT.value:
                         raise e
                     repair_step = tft.tft_get_repair_step()
-                    logger.info("uce wrapper caught repair finish REPAIR STEP: {} batch_num: \
+                    logger.warning("uce wrapper caught repair finish REPAIR STEP: {} batch_num: \
 {}".format(repair_step, self.batch_num))
                     initial_epoch = int(repair_step/self.batch_num)
                     initial_step = repair_step % self.batch_num
@@ -187,11 +192,11 @@ def _handle_tft(func):
 
                     kwargs["initial_step"] = cb_initial_step
 
-                    logger.info("uce wrapper repair complete  \
+                    logger.warning("uce wrapper repair complete  \
 initial_epoch: {}, cb_initial_step: {} ".format(initial_epoch, cb_initial_step))
                     continue
                 except BaseException as e:
-                    logger.info("uce wrapper caught BaseException error")
+                    logger.warning("uce wrapper caught BaseException error")
                     tft.tft_report_error(tft.ReportState.RS_UNKNOWN.value)
                     raise e
         else:
@@ -208,9 +213,6 @@ def _check_tft():
         ascend_target = MSContext.get_instance().get_ascend_soc_version()
         if ascend_target == 'ascend910':
             raise ValueError("TFT is not supported when using ascend910")
-        ms_mode = context.get_context("mode")
-        if ms_mode != mindspore.GRAPH_MODE:
-            raise ValueError("TFT is only supported in GRAPH_MODE")
         jit_level = context.get_context("jit_level")
         if jit_level == "O2" and "UCE:1" in tft_env:
             raise ValueError("TFT is not supported when using jit_level == O2")

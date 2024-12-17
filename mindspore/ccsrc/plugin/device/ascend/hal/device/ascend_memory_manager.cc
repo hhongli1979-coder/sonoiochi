@@ -55,6 +55,10 @@ void AscendMemoryManager::FreeMemFromMemPool(void *device_ptr) {
 
 size_t AscendMemoryManager::GetMaxUsedMemorySize() const { return AscendMemoryPool::GetInstance().GetMaxUsedMemSize(); }
 
+bool AscendMemoryManager::IsAddrInside(const void *device_addr, size_t size) {
+  return AscendMemoryPool::GetInstance().IsAddrInside(device_addr, size);
+}
+
 // Relevant function to manage memory statistics
 size_t AscendMemoryManager::GetTotalMemStatistics() const {
   return AscendMemoryPool::GetInstance().TotalMemStatistics();

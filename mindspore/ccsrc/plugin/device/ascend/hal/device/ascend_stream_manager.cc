@@ -273,7 +273,7 @@ bool AscendStreamMng::SyncStream(aclrtStream stream) const {
   try {
     RET = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream, -1);
     if (RET != ACL_ERROR_NONE && RET != ACL_ERROR_RT_AICORE_OVER_FLOW) {  // o for switch stream
-      MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error.";
+      MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error with code " << RET << ".";
       return false;
     }
   } catch (const std::exception &e) {

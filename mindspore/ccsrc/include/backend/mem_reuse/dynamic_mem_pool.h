@@ -245,6 +245,8 @@ class BACKEND_EXPORT DynamicMemPool {
   virtual bool IsEnableTimeEvent() { return false; }
 
   virtual void SetEnableTimeEvent(bool enable_time_event) {}
+
+  virtual bool IsAddrInside(const void *device_addr, size_t size) { return false; }
 };
 
 // Recording information for debugging the memory allocator.

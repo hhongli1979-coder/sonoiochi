@@ -133,8 +133,8 @@ struct MemBufComparator {
 
 struct MemBlock {
   explicit MemBlock(size_t size, void *addr, uint32_t stream_id) : size_(size), addr_(addr), stream_id_(stream_id) {
-    min_addr_ = nullptr;
-    max_addr_ = nullptr;
+    min_addr_ = addr;
+    max_addr_ = addr;
   }
 
   MemBlock() = delete;
@@ -158,6 +158,12 @@ struct MemBlock {
       return 0;
     }
     return static_cast<uint8_t *>(max_addr_) - static_cast<uint8_t *>(min_addr_);
+  }
+
+  inline bool IsAddrInside(const void *addr, size_t size) const {
+    void *normal_addr = const_cast<void *>(addr);
+    return reinterpret_cast<size_t>(normal_addr) >= reinterpret_cast<size_t>(min_addr_) &&
+           (reinterpret_cast<size_t>(normal_addr) + size) <= reinterpret_cast<size_t>(max_addr_);
   }
 
   std::string ToJson() {
@@ -276,6 +282,11 @@ class MemBufAllocator {
   bool Free(MemBuf *mem_buf, MemBufStatus target_status = MemBufStatus::kMemBufIdle);
   MemBuf *MallocExpandBlock(size_t size);
   const std::pair<size_t, size_t> FreeIdleMemsByEagerFree();
+
+  bool IsAddrInside(const void *addr, size_t size) {
+    return std::any_of(mem_blocks_.begin(), mem_blocks_.end(),
+                       [&](const MemBlock *mem_block) { return mem_block->IsAddrInside(addr, size); });
+  }
 
   std::string DumpStateInfo() const;
   std::string DumpDebugInfo() const;
@@ -409,6 +420,8 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
   }
 
   const std::pair<size_t, size_t> FreeIdleMemsByEagerFree() override;
+
+  bool IsAddrInside(const void *device_addr, size_t size) override;
 
   MemStat &mem_stat() { return mem_stat_; }
 

@@ -645,6 +645,11 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
     TrackerACLMemory(inputs, outputs);
     if (no_simu && !device_context->GetKernelExecutor(false)->LaunchKernel(node, inputs, workspaces, outputs,
                                                                            kernel_mod, stream)) {
+      if (UCEException::GetInstance().get_uce_flag()) {
+        MS_LOG(EXCEPTION) << "UCEError occurs when execute.";
+      } else if (UCEException::GetInstance().get_force_stop_flag()) {
+        MS_LOG(EXCEPTION) << "ForceStopError occurs when execute.";
+      }
       MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << node->fullname_with_scope();
     }
     runtime::DeviceAddressUtils::ProcessCrossStreamAddress(op_run_info->base_op_run_info.op_name, device_context,
@@ -941,6 +946,11 @@ void DynamicOpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_ru
     if (no_simu &&
         !device_context->GetKernelExecutor(true)->LaunchKernel(kernel, input_kernel_tensors, workspace_kernel_tensors,
                                                                output_kernel_tensors, kernel_mod, stream)) {
+      if (UCEException::GetInstance().get_uce_flag()) {
+        MS_LOG(EXCEPTION) << "UCEError occurs when execute.";
+      } else if (UCEException::GetInstance().get_force_stop_flag()) {
+        MS_LOG(EXCEPTION) << "ForceStopError occurs when execute.";
+      }
       MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << kernel->fullname_with_scope();
     }
 

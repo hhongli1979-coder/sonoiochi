@@ -317,7 +317,7 @@ class ForwardValueAndGrad(Cell):
             grads = self.grad(self.network)(*grad_inputs)
         return loss, grads
 
-
+import numpy as np
 class TrainOneStepCell(Cell):
     r"""
     Network training package class.
@@ -393,8 +393,8 @@ class TrainOneStepCell(Cell):
             self.sense_flag = False
             self.sens = 1.0
         self.return_grad = return_grad
-        if return_grad:
-            self.weights_name = [i.name for i in self.optimizer.parameters]
+        # if return_grad:
+        self.weights_name = [i.name for i in self.optimizer.parameters]
         self.reducer_flag = False
         self.grad_reducer = nn.Identity()
         self.parallel_mode = _get_parallel_mode()
@@ -426,6 +426,7 @@ class TrainOneStepCell(Cell):
         if not self.sense_flag:
             return self._no_sens_impl(*inputs)
         loss = self.network(*inputs)
+        print(f'loss: shape {loss.asnumpy().shape} l2norm {np.linalg.norm(loss.asnumpy())}')
         sens = F.fill(loss.dtype, loss.shape, self.sens)
         grads = self.grad(self.network, self.weights)(*inputs, sens)
         grads = self.grad_reducer(grads)
@@ -437,6 +438,8 @@ class TrainOneStepCell(Cell):
             for index, value in enumerate(grads):
                 grad_with_param_name[self.weights_name[index]] = value
             return loss, grad_with_param_name
+        for index, value in enumerate(grads):
+            print(f'grad: {self.weights_name[index]} shape {value.asnumpy().shape} l2norm {np.linalg.norm(value.asnumpy())}')
         return loss
 
     def _no_sens_impl(self, *inputs):

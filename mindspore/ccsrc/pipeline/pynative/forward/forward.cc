@@ -15,6 +15,7 @@
  */
 
 #include "pipeline/pynative/forward/forward.h"
+#include <exception>
 #include <set>
 #include <algorithm>
 #include <unordered_set>
@@ -22,6 +23,7 @@
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "pipeline/pynative/pynative_execute.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/amp/amp.h"
@@ -871,7 +873,16 @@ void ForwardExecutor::Sync() {
   ExecuteLazyTask();
 
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kSyncStream);
-  device::DeviceContextManager::GetInstance().SyncAllStreams();
+  try {
+    device::DeviceContextManager::GetInstance().SyncAllStreams();
+  } catch (const std::exception &ex) {
+    std::string error_msg(ex.what());
+    if (error_msg.find("UCEError") || error_msg.find("ForceStopError")) {
+      // TODO(fanrui): analyze and clean other necessary state of pynative_executor
+      PyNativeExecutor::GetInstance()->ClearRes();
+    }
+    MS_LOG(EXCEPTION) << "SyncAllStreams failed: exception: " << error_msg;
+  }
 }
 
 ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info,

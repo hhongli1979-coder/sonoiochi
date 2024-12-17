@@ -105,7 +105,7 @@ or repair_info["repair_type"] == cb_ctx.tft.RepairType.RT_UCE_LOWLEVEL.value):
         cb_params = args
         src_rank = repair_info["src"][0]
         dst_rank = repair_info["dst"][0]
-        send_recv(cb_params.network.trainable_params(), src_rank, dst_rank)
+        send_recv(cb_params.train_network.trainable_params(), src_rank, dst_rank)
     logger.info("Finish _tft_repair_callback")
 
 
@@ -115,7 +115,8 @@ def _tft_clean_callback(is_uce_error, args, ctx):
     ret = 0
     if is_uce_error:
         _get_uce_mem_info(ctx.device_id)
-        err_strategy = _get_uce_process_strategy()
+        cb_params = args
+        err_strategy = _get_uce_process_strategy(cb_params.train_network.trainable_params())
         logger.info("_tft_clean_callback err_strategy: {}".format(err_strategy))
         if err_strategy == "RS_UCE_HIGHLEVEL":
             ret = 0
@@ -255,8 +256,8 @@ class TFTRegister(Callback):
             raise ValueError("MindIO TFT regitster need custom switch on[MS_ENABLE_TFT='{TTP:1,UCE:1}']!")
         mode = context.get_context("mode")
         device_target = context.get_context("device_target")
-        if device_target != "Ascend" or mode != context.GRAPH_MODE:
-            raise ValueError("MindIO adataper only support on Ascend device with GRAPH Mode!")
+        if device_target != "Ascend":
+            raise ValueError("MindIO adataper only support on Ascend device!")
 
         # let it raise errors if not install mindio_tft package
         from mindio_ttp import framework_ttp as tft
