@@ -102,7 +102,7 @@ bool CheckSequenceToMemory(const py::sequence &obj) {
     return CheckSequenceElementSame<py::float_>(obj);
   } else if (py::isinstance<tensor::Tensor>(first_obj)) {
     return CheckSequenceElementSame<tensor::Tensor>(obj);
-  } else if (py::isinstance<tensor::TensorPython>(first_obj)) {
+  } else if (tensor::IsPyObjectTensorPy(first_obj)) {
     return CheckSequenceElementSame<tensor::TensorPython>(obj);
   }
   return false;
