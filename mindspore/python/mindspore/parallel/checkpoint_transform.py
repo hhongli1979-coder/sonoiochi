@@ -668,7 +668,7 @@ def set_op_strategy_config(mode="SAVE", path=""):
           and then load strategy to perform distributed training.
 
     Args:
-        mode (str): The parameter for choosing save or load .json file.
+        mode (str): The parameter for choosing save or load .json file. Default value: ``"SAVE"`` .
         path (str): Path to save or load parallel strategy json, must be an absolute path.
 
     Raises:
