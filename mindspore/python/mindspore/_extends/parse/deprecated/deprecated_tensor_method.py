@@ -347,7 +347,8 @@ deprecated_tensor_method_map = {
 
     # 159
 
-    # 160
+    # 160 frac
+    "frac": "tensor_frac",
 
     # 161
 

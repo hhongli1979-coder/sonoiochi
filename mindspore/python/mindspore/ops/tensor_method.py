@@ -364,7 +364,8 @@ from mindspore.ops.auto_generate import isneginf_ext
 
 # 159
 
-# 160
+# 160 frac
+from mindspore.ops.function.math_func import frac
 
 # 161
 
@@ -1294,7 +1295,9 @@ def tensor_isneginf(input):
 
 # 159
 
-# 160
+# 160 frac
+def tensor_frac(input):
+    return frac(input)
 
 # 161
 
