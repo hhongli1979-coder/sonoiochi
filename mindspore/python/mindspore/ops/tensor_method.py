@@ -271,7 +271,7 @@ from mindspore.ops.function.array_func import tril
 # 114 type
 
 # 115 type_as
-
+from mindspore.ops.auto_generate import type_as_op
 # 116 unbind
 
 # 117 unfold
@@ -374,6 +374,12 @@ from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
 from mindspore.ops.function.array_func import new_zeros
 
+# 880
+from mindspore.ops.auto_generate import lerp, lerp_scalar
+
+# 931
+from mindspore.ops.function.math_func import nansum
+from mindspore.ops.auto_generate import nansum_op
 
 ########################################functions########################################
 unique_dim_ = UniqueDim()
@@ -1037,7 +1043,12 @@ def tensor_trunc(input):
 # 114 type
 
 # 115 type_as
+def deprecated_tensor_type_as(input, other):
+    return input.astype(other.dtype)
 
+
+def tensor_type_as(input, other):
+    return type_as_op(input, other)
 # 116 unbind
 
 # 117 unfold
@@ -1298,3 +1309,21 @@ def tensor_new_ones(input, size, dtype=None):
 
 def tensor_new_zeros(input, size, dtype=None):
     return new_zeros(input, size, dtype=dtype)
+
+
+# 880
+def tensor_lerp(input, end, weight):
+    return lerp(input, end, weight)
+
+
+def tensor_lerp_scalar(input, end, weight):
+    return lerp_scalar(input, end, weight)
+
+
+# 931
+def deprecated_tensor_nansum(input, axis=(), keepdims=False, *, dtype=None):
+    return nansum(input, axis, keepdims, dtype=dtype)
+
+
+def tensor_nansum(input, dim=None, keepdim=False, *, dtype=None):
+    return nansum_op(input, dim, keepdim, dtype=dtype)
