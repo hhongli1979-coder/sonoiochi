@@ -10,8 +10,6 @@ take:
       dtype: tensor
   class:
     name: Take
-  function:
-    disable: True
   dispatch:
     enable: True
     Ascend: TakeAscend
