@@ -46,6 +46,7 @@
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 #include "transform/symbol/acl_compiler_symbol.h"
+//#include "utils/profile.h"
 
 namespace mindspore {
 namespace device {
@@ -213,6 +214,8 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
 }
 
 void GeDeviceContext::Initialize() {
+//  double t1 = GetTime();
+//  MS_LOG(WARNING) << "****GeDeviceContext::Initialize() start*****";
   GilReleaseWithCheck gil_release;
   std::lock_guard<std::mutex> lock(init_mutex_);
   if (initialized_) {
@@ -247,9 +250,9 @@ void GeDeviceContext::Initialize() {
 
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
-  if (!UseSimulationApi()) {
-    InitGe(ms_context);
-  }
+//  if (!UseSimulationApi()) {
+//    InitGe(ms_context);
+//  }
 
   // should be called after ge initialize.
   SetAclOpDebugOption();
@@ -273,6 +276,8 @@ void GeDeviceContext::Initialize() {
   }
   initialized_ = true;
   MS_LOG(INFO) << "End initializing device context.";
+//  double t2 = GetTime();
+//  MS_LOG(WARNING) << "****GeDeviceContext::Initialize() total time: t2-t1: "<< t2-t1 ;
 }
 
 void GeDeviceContext::Destroy() {
