@@ -37,9 +37,12 @@ TensorStorageInfoPtrList SelectExtStridesCalc(const OldTensorInfoPtr old_tensor_
   auto dim = DynamicDimWrap(ori_dim, dim_size);
   auto dim_value = old_shape[dim];
 
-  MS_CHECK_VALUE(ori_index >= -dim_value && ori_index < dim_value,
-                 "For Primitive [SelectExt] start exceed range. start: " + std::to_string(ori_index) +
-                   ", start should be in [" + std::to_string(-dim_value) + ", " + std::to_string(dim_value) + ").");
+  if (ori_index < -dim_value || ori_index >= dim_value) {
+    MS_EXCEPTION(IndexError) << "For Primitive [SelectExt] start exceed range. start: " + std::to_string(ori_index) +
+                                ", start should be in [" + std::to_string(-dim_value) + ", " +
+                                std::to_string(dim_value) + ").";
+  }
+
   auto index = ori_index < 0 ? ori_index + dim_value : ori_index;
 
   auto new_shape = old_shape;
