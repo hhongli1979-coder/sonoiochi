@@ -21,6 +21,7 @@ import os
 import time
 from collections import OrderedDict
 import numpy
+from joblib.externals.cloudpickle import instance
 
 from mindspore._checkparam import args_type_check, check_hook_fn
 from mindspore.common._auto_dynamic import is_auto_dynamic, convert_inputs_to_dynamic
@@ -494,8 +495,8 @@ class Cell(Cell_):
             output = self._shard_fn(*inputs, **kwargs)
         elif _pynative_executor.requires_grad():
             if self._backward_hook:
-                output = self._backward_hook_construct(*inputs, **kwargs)
-            elif self._recompute_cell is not None:
+                inputs = self._cell_backward_hook(inputs)
+            if self._recompute_cell is not None:
                 output = self._recompute_cell(*inputs, **kwargs)
             elif self.has_bprop:
                 output = self._call_custom_bprop(*inputs, **kwargs)
@@ -507,9 +508,20 @@ class Cell(Cell_):
         if self._forward_hook:
             output = self._run_forward_hook(inputs, output)
 
-        if self._backward_pre_hook:
-            output = self._run_backward_pre_hook(output)
+        is_tuple = True
+        if not isinstance(output, tuple):
+            output = (output,)
+            is_tuple = False
 
+        if _pynative_executor.requires_grad():
+            if self._backward_hook:
+                output = self._cell_backward_hook(output)
+
+            if self._backward_pre_hook:
+                output = self._cell_backward_pre_hook(output)
+
+        if not is_tuple:
+            return output[0]
         return output
 
     def _check_construct_args(self, *args):
@@ -2324,32 +2336,6 @@ class Cell(Cell_):
             self._cell_backward_pre_hook.register_backward_pre_hook()
         return handle
 
-    def _run_backward_pre_hook(self, outputs):
-        """
-        Running backward pre hook function registered on Cell object.
-
-        Args:
-            outputs: The output objects of cell object.
-
-        Returns:
-            - **outputs** - New backward gradient or None.
-
-        Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-        """
-        if isinstance(outputs, tuple):
-            ret = self._cell_backward_pre_hook(*outputs)
-        else:
-            ret = self._cell_backward_pre_hook(outputs)
-        if isinstance(outputs, tuple):
-            if not isinstance(ret, tuple):
-                ret = (ret,)
-            if len(ret) != len(outputs):
-                raise TypeError(
-                    "The backward pre hook return value size is {} not equal to output size {}".format(
-                        len(ret), len(outputs)))
-        return ret
-
     def register_backward_hook(self, hook_fn):
         """
         Register the backward hook function.
@@ -2419,53 +2405,6 @@ class Cell(Cell_):
                                                               self, self._backward_hook)
             self._cell_backward_hook.register_backward_hook()
         return handle
-
-    def _backward_hook_construct(self, *inputs, **kwargs):
-        """
-        Backward hook construct method to replace original construct method.
-
-        Args:
-            inputs: The input objects of Cell object.
-            kwargs (dict): Dictionary of variable keyword parameters.
-
-        Returns:
-            - **outputs** - The output objects of Cell object.
-
-        Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-        """
-        # cell_backward_hook has CellBackwardHook op, so keep input args as they are.
-        outputs = self._cell_backward_hook(*inputs)
-        # If the inputs have more than two args, the outputs will also have more than two args and will be wrapped into
-        # a tuple, so need to do unwrapping. If inputs is empty, we also need to unwrap it.
-        # Because when output of runop method is one, it will not wrap a tuple, we need not unwrap it.
-        is_need_unwrap = False
-        if isinstance(outputs, tuple) and len(inputs) != 1:
-            is_need_unwrap = True
-
-        if self._recompute_cell is not None:
-            if is_need_unwrap:
-                outputs = self._recompute_cell(*outputs, **kwargs)
-            else:
-                outputs = self._recompute_cell(outputs, **kwargs)
-        elif self.has_bprop:
-            if is_need_unwrap:
-                outputs = self._call_custom_bprop(*outputs, **kwargs)
-            else:
-                outputs = self._call_custom_bprop(outputs, **kwargs)
-        else:
-            if is_need_unwrap:
-                outputs = self.construct(*outputs, **kwargs)
-            else:
-                outputs = self.construct(outputs, **kwargs)
-        if isinstance(outputs, tuple):
-            new_outputs = self._cell_backward_hook(*outputs)
-        else:
-            new_outputs = self._cell_backward_hook(outputs)
-        # if outputs is (X,) and new_outpus is X
-        if isinstance(outputs, tuple) and not isinstance(new_outputs, tuple):
-            new_outputs = (new_outputs,)
-        return new_outputs
 
     def set_param_ps(self, recurse=True, init_in_server=False):
         """
