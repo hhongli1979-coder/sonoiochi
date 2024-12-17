@@ -1053,10 +1053,16 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
         auto graph_id = graph_compiler_->CompileWholeGraphForGraphRunMode(func_graph, device_context);
         graph_id_to_device_context_[graph_id] = device_context;
       } else {
+        if (run_mode == device::RunMode::kGraphMode || run_mode == device::RunMode::kHybridMode) {
+          MS_LOG(EXCEPTION) << "Jit level O2 is not supported in sub graph sink.";
+        }
         BuildSymbolEngine(func_graph, run_mode);
         CompileSubGraph(func_graph, sub_graph_run_mode);
       }
     } else {
+      if (run_mode == device::RunMode::kGraphMode || run_mode == device::RunMode::kHybridMode) {
+        MS_LOG(EXCEPTION) << "Jit level O2 is not supported in sub graph sink.";
+      }
       if (NeedCheckMultiTarget(func_graph, ms_execution_mode_)) {
         ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
       }
