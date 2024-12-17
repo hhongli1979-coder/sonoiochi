@@ -20,6 +20,7 @@
 #include <sstream>
 #include <map>
 #include <set>
+#include <dlfcn.h>
 #include "include/transform/graph_ir/types.h"
 #include "include/transform/graph_ir/utils.h"
 #include "include/common/utils/utils.h"
@@ -574,6 +575,16 @@ bool GeDeviceContext::FinalizeGe(const std::shared_ptr<MsContext> &inst_context)
   return true;
 }
 
+int32_t DumpDataCallBack_FromAcv(const DumpChunk *dump_chunk, int32_t size)
+{
+  MS_LOG(WARNING) << "call DumpDataCallBack_FromAcv";
+}
+
+int32_t DumpDataCallBack_FromSo(const DumpChunk *dump_chunk, int32_t size)
+{
+  MS_LOG(WARNING) << "call DumpDataCallBack_FromSo";
+}
+
 void GeDeviceContext::InitDump() const {
   auto &dump_parser = DumpJsonParser::GetInstance();
   dump_parser.Parse();
@@ -585,7 +596,33 @@ void GeDeviceContext::InitDump() const {
       MS_LOG(INFO) << "DumpDataCallback already registered, no need to register again.";
       return;
     }
-    (void)acldumpRegCallback(mindspore::ascend::DumpDataCallBack, 0);
+
+    std::string mode = common::GetEnv("TEST_DUMP_CALLBACK");
+    void* handle = dlopen("libascend_dump.so", RTLD_LAZY);
+    using AclDumpCallbackFuncType = int32_t (*)(const DumpChunk*, int32_t);
+    using AcldumpRegCallbackFuncType = aclError (*)(AclDumpCallbackFuncType, int32_t);
+    AcldumpRegCallbackFuncType f = nullptr;
+    if (handle != nullptr) {
+      f = dlsym(handle, "acldumpRegCallback");
+    }
+
+    if (f == nullptr) {
+      MS_LOG(EXCEPTION) << "cannot find acldumpRegCallback";
+    }
+
+
+    MS_LOG(WARNING) << "TEST_DUMP_CALLBACK  " << mode;
+    if (mode == "0") {
+      (void)acldumpRegCallback(DumpDataCallBack_FromAcv, 0);
+    } else if (mode == "1") {
+      (void)f(DumpDataCallBack_FromSo, 0);
+    } else if (mode == "2") {
+      (void)acldumpRegCallback(DumpDataCallBack_FromAcv, 0);
+      (void)f(DumpDataCallBack_FromSo, 0);
+    } else {
+      (void)acldumpRegCallback(mindspore::ascend::DumpDataCallBack, 0);
+    }
+
     dump_parser.SetCallbackRegistered();
   }
 }
