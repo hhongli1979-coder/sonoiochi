@@ -49,13 +49,13 @@ class NetOuter(nn.Cell):
 def test_ge_graph_mode_with_jit_level_o2():
     """
     Feature: GE with backend option.
-    Description: Graph Mode backend="ge" with GE.
+    Description: Graph Mode backend="GE" with GE.
     Expectation: Run ok.
     """
     context.set_context(device_target="Ascend", mode=context.GRAPH_MODE)
     inputs = Tensor(np.ones((3, 3), np.float32))
     net = NetOuter()
-    net.set_jit_config(JitConfig(backend="ge"))
+    net.set_jit_config(JitConfig(backend="GE"))
     output_o2 = net(inputs, inputs)
     expected = np.array([[5, 5, 5], [5, 5, 5], [5, 5, 5]], np.float32)
     np.allclose(output_o2.asnumpy(), expected, 1e-05, 1e-05)

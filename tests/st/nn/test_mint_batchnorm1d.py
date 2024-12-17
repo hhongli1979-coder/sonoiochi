@@ -75,8 +75,8 @@ def test_batchnorm1d(mode):
         output = (jit(forward_batch_norm_1d_net, jit_level="O0"))(x, num_features)
         out_grad = (jit(grad_batch_norm_1d_net, jit_level="O0"))(x, num_features)
     else:
-        output = (jit(forward_batch_norm_1d_net, backend="ge"))(x, num_features)
-        out_grad = (jit(grad_batch_norm_1d_net, backend="ge"))(x, num_features)
+        output = (jit(forward_batch_norm_1d_net, backend="GE"))(x, num_features)
+        out_grad = (jit(grad_batch_norm_1d_net, backend="GE"))(x, num_features)
 
     assert np.allclose(expect_output_shape, output.shape)
     np.testing.assert_allclose(

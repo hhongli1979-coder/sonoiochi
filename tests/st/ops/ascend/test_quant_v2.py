@@ -71,7 +71,7 @@ def test_quant_static_shape(mode, rounding, support_type):
         ms_out = (jit(quant_forward_func, jit_level="O0")) \
             (x, scale, offset, False, rounding, mstype.int8)
     else:
-        ms_out = (jit(quant_forward_func, backend="ge")) \
+        ms_out = (jit(quant_forward_func, backend="GE")) \
             (x, scale, offset, False, rounding, mstype.int8)
 
     if support_type == mstype.bfloat16:

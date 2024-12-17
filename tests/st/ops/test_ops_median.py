@@ -77,8 +77,8 @@ def test_median_dim_normal(mode):
             y = (jit(median_forward_func, jit_level="O0"))(input_tensor, axis, keepdim)
             grad = (jit(median_backward_func, jit_level="O0"))(input_tensor, axis, keepdim)
         else:
-            y = (jit(median_forward_func, backend="ge"))(input_tensor, axis, keepdim)
-            grad = (jit(median_backward_func, backend="ge"))(input_tensor, axis, keepdim)
+            y = (jit(median_forward_func, backend="GE"))(input_tensor, axis, keepdim)
+            grad = (jit(median_backward_func, backend="GE"))(input_tensor, axis, keepdim)
         if isinstance(y, tuple):
             np.testing.assert_allclose(y[0].asnumpy(), expect_y, rtol=1e-5)
             np.testing.assert_allclose(y[1].asnumpy(), expect_indices, rtol=1e-5)

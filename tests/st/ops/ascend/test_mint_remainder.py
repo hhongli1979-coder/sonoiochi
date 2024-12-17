@@ -30,7 +30,7 @@ def build_context_func(fn, mode):
     if mode == 'KBK':
         return jit(fn, jit_level="O0")
     # Graph Mode with GE
-    return jit(fn, backend="ge")
+    return jit(fn, backend="GE")
 
 
 def remainder_forward(x, y):

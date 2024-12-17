@@ -268,7 +268,7 @@ def test_tanh_grad_forward_static_shape(mode):
         output = (jit(tanh_grad_forward_func, jit_level="O0"))(y_tensor, dy_tensor)
     else:
         context.set_context(mode=ms.GRAPH_MODE)
-        output = (jit(tanh_grad_forward_func, backend="ge"))(y_tensor, dy_tensor)
+        output = (jit(tanh_grad_forward_func, backend="GE"))(y_tensor, dy_tensor)
 
     expect = generate_expect_forward_output(y_np, dy_np, np.float32)
     assert np.allclose(output.asnumpy(), expect, rtol=1e-4, atol=1e-4)
@@ -295,7 +295,7 @@ def test_tanh_grad_backward_static_shape(mode):
         output = (jit(tanh_grad_backward_func, jit_level="O0"))(y_tensor, dy_tensor)
     else:
         context.set_context(mode=ms.GRAPH_MODE)
-        output = (jit(tanh_grad_backward_func, backend="ge"))(y_tensor, dy_tensor)
+        output = (jit(tanh_grad_backward_func, backend="GE"))(y_tensor, dy_tensor)
 
     expect = generate_expect_backward_output(y_np, dy_np, np.float32)
     assert np.allclose(output[0].asnumpy(), expect[0], rtol=1e-4, atol=1e-4)

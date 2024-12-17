@@ -68,7 +68,7 @@ def run_with_mode(fn):
 
         del kwargs['mode']
         if mode == "graph":
-            return (jit(fn, backend="ge"))(*args, **kwargs)
+            return (jit(fn, backend="GE"))(*args, **kwargs)
         if mode == "kbk":
             return (jit(fn, jit_level="O0"))(*args, **kwargs)
         return fn(*args, **kwargs)

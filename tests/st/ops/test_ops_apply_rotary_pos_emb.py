@@ -76,7 +76,7 @@ def test_apply_rotary_pos_emb_case0(mode):
             (query, key, cos, sin, batch_valid_length, cos_format=1)
     else:
         context.set_context(mode=ms.GRAPH_MODE)
-        query_ms, key_ms = (jit(apply_rotary_pos_emb_, backend="ge"))\
+        query_ms, key_ms = (jit(apply_rotary_pos_emb_, backend="GE"))\
             (query, key, cos, sin, batch_valid_length, cos_format=1)
 
     np.testing.assert_allclose(query_ms.asnumpy(), query_exec, rtol=1e-3)
