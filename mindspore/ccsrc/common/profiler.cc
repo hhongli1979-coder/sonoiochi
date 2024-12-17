@@ -71,14 +71,21 @@ uint64_t GetClockTimeNs() {
 }  // namespace
 
 ProfilerRecorder::ProfilerRecorder(ProfilerModule module, ProfilerEvent event, const std::string &op_name,
-                                   bool is_inner_event, bool need_py_stack, uint64_t flow_id) {
+                                   bool is_inner_event, bool need_py_stack, uint64_t flow_id, bool get_cpu) {
   auto &profiler = ProfilerAnalyzer::GetInstance();
   if (!profiler.profiler_enable()) {
     return;
   }
 
-  data_ = std::make_unique<Data>(module, event, op_name, profiler.GetBriefName(op_name), std::string(),
-                                 profiler.GetTimeStamp(), flow_id, is_inner_event);
+  if (get_cpu) {
+    int cpu = sched_getcpu();
+    static const std::string kCpu = "cpu";
+    data_ = std::make_unique<Data>(module, event, kCpu + std::to_string(cpu) + op_name, profiler.GetBriefName(op_name), std::string(),
+                                   profiler.GetTimeStamp(), flow_id, is_inner_event);
+  } else {
+    data_ = std::make_unique<Data>(module, event, op_name, profiler.GetBriefName(op_name), std::string(),
+                                   profiler.GetTimeStamp(), flow_id, is_inner_event);
+  }
 }
 
 ProfilerRecorder::~ProfilerRecorder() {
