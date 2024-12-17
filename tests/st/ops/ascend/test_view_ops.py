@@ -185,7 +185,7 @@ def test_graph_view_to_aclop():
     """
     Feature: Runtime view graph mode.
     Description: view input from pyantive.
-    Expectation: the output is same as pynative
+    Expectation: the output is same as pynative.
     """
     context.set_context(mode=context.PYNATIVE_MODE)
     x = ms.Tensor(np.random.randn(2, 3, 4, 5, 6).astype(np.float32))
