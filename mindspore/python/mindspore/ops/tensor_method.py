@@ -1392,7 +1392,6 @@ def tensor_hardshrink(input, lambd=0.5):
 def tensor_log1p(input):
     return log1p(input)
 
-
 # 1028
 def tensor_var(input, dim=None, *, correction=1, keepdim=False):
     return var_ext(input, dim, correction=correction, keepdim=keepdim)
@@ -1426,3 +1425,6 @@ def deprecated_tensor_var(input, axis=None, ddof=0, keepdims=False):
         for ax in axis:
             nums *= input.shape[ax]
     return _tensor_div(x_sum, nums - ddof)
+
+def tensor_masked_scatter(x, mask, updates):
+    return masked_scatter(x, mask, updates)
