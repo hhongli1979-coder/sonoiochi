@@ -96,6 +96,12 @@ class DvmSupportChecker {
       return node_output_type == kNumberTypeFloat16 || node_output_type == kNumberTypeFloat32;
     };
     auto collective_comm_op_check = [](const AnfNodePtr &node) {
+      auto cb = Callback::Instance();
+      auto node_input_type = cb->GetInputType(node, 0);
+      // only support fp16 and fp32 at present
+      if (node_input_type != kNumberTypeFloat16 && node_input_type != kNumberTypeFloat32) {
+        return false;
+      }
       const std::string &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
       auto comm_info = GraphKernelCommInfoManager::Instance().GetCommInfo(device_target);
       if (comm_info == nullptr) {
