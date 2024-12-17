@@ -1419,7 +1419,7 @@ AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrL
           MS_LOG(DEBUG) << "View prim infer.";
           return UpdateViewOpsAbstract(res, args);
         } else {
-          prim_func_->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue("False"));
+          prim_func_->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(false));
         }
       }
       return inplace_prim() ? AddRefKeyForArgs(res, args, rw_write_indexes, inplace_indexes) : res;
@@ -1439,7 +1439,7 @@ AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrL
           MS_LOG(DEBUG) << "View prim infer.";
           return UpdateViewOpsAbstract(res, args);
         } else {
-          prim_func_->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue("False"));
+          prim_func_->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(false));
         }
       }
       return inplace_prim() ? AddRefKeyForArgs(res, args, rw_write_indexes, inplace_indexes) : res;
