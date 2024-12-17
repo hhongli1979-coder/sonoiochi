@@ -1,0 +1,7 @@
+isposinf:
+  op_yaml: isposinf_op.yaml
+  py_method: tensor_isposinf # callback to python function "def tensor_isposinf"
+  Ascend: pyboost
+  CPU: pyboost
+  GPU: pyboost
+  interface: tensor

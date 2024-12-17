@@ -410,6 +410,9 @@ from mindspore.ops.function.math_func import frac_ext as frac
 # 538
 from mindspore.ops.function.math_func import histc_ext as histc
 
+# 547
+from mindspore.ops.auto_generate import isposinf_ext as isposinf
+
 # 552
 from mindspore.ops.auto_generate import log10_ext as log10
 
@@ -2374,6 +2377,9 @@ __all__ = [
 
     # 538
     'histc',
+
+    # 547
+    'isposinf'
 
     # 552
     'log10',
