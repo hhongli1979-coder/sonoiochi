@@ -1,0 +1,7 @@
+contiguous:
+  op_yaml: contiguous_op.yaml
+  py_method: tensor_contiguous
+  Ascend: pyboost
+  CPU: pyboost
+  GPU: pyboost
+  interface: tensor

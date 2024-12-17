@@ -373,7 +373,7 @@ from mindspore.ops.auto_generate import isneginf_ext
 from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
 from mindspore.ops.function.array_func import new_zeros
-
+from mindspore.ops.auto_generate import contiguous
 
 ########################################functions########################################
 unique_dim_ = UniqueDim()
@@ -1124,6 +1124,7 @@ def deprecated_tensor_where(input, condition, y):
 def tensor_bincount(input, weights=None, minlength=0):
     return bincount(input, weights, minlength)
 
+
 # 134 diff
 
 # 135 double
@@ -1298,3 +1299,7 @@ def tensor_new_ones(input, size, dtype=None):
 
 def tensor_new_zeros(input, size, dtype=None):
     return new_zeros(input, size, dtype=dtype)
+
+
+def tensor_contiguous():
+    return contiguous()
