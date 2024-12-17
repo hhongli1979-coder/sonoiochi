@@ -20,7 +20,9 @@
       "NOTICE",
       "SECURITY.md",
       "Third_Party_Open_Source_Software",
-      ".gitattributes"
+      ".gitattributes",
+      ".gitignore",
+      "requirements.txt"
     ],
     "ENVIRONMENT": "BASE"
   },
@@ -30,6 +32,7 @@
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      ".gitmodules",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -144,7 +147,8 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/ops/kernel/cpu/nnacl",
-      "mindspore/ops/op_def"
+      "mindspore/ops/op_def",
+      ".gitmodules"
     ],
     "LLT": [
       "Smoke_Lite_Windows_AVX"
@@ -157,6 +161,7 @@
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
+      ".gitmodules",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -238,6 +243,7 @@
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "setup.py",
+      ".gitmodules",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -349,6 +355,7 @@
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "setup.py",
+      ".gitmodules",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -437,6 +444,7 @@
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "setup.py",
+      ".gitmodules",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -521,6 +529,7 @@
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "setup.py",
+      ".gitmodules",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -609,6 +618,7 @@
       ".gitattributes",
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
+      ".gitmodules",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/expander/fallback",
       "mindspore/ccsrc/backend/common/graph_kernel",
@@ -776,6 +786,7 @@
       "mindspore/lite/tools/optimizer/fusion",
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
+      ".gitmodules",
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/kernel/gpu/cuda_impl/cuda_ops",
       "mindspore/ops/op_def",
@@ -856,6 +867,7 @@
       "mindspore/lite/tools/optimizer/fusion",
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
+      ".gitmodules",
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/op_def",
       "mindspore/python"
@@ -880,6 +892,7 @@
       "mindspore/core/mindrt/src",
       "mindspore/core/utils",
       "mindspore/lite/src",
+      ".gitmodules",
       "mindspore/lite/tools/benchmark",
       "mindspore/lite/tools/common",
       "mindspore/lite/tools/converter",
@@ -914,6 +927,7 @@
       "mindspore/core/utils",
       "mindspore/lite/src",
       "mindspore/lite/test",
+      ".gitmodules",
       "mindspore/lite/tools/benchmark",
       "mindspore/lite/tools/common",
       "mindspore/lite/tools/converter",
@@ -948,6 +962,7 @@
       "mindspore/lite/providers/dpico/manager",
       "mindspore/lite/providers/dpico/src",
       "mindspore/lite/src",
+      ".gitmodules",
       "mindspore/lite/tools/benchmark",
       "mindspore/lite/tools/common",
       "mindspore/lite/tools/converter/quantizer",
@@ -975,6 +990,7 @@
       "mindspore/core/utils",
       "mindspore/lite/src",
       "mindspore/lite/tools/benchmark",
+      ".gitmodules",
       "mindspore/lite/tools/common",
       "mindspore/lite/tools/converter/micro/coder/wrapper/base",
       "mindspore/lite/tools/converter/micro/coder/wrapper/fp32",
@@ -1029,6 +1045,7 @@
       "mindspore/lite/tools/optimizer/fusion",
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
+      ".gitmodules",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -1082,6 +1099,7 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
+      ".gitmodules",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -1138,7 +1156,8 @@
       "mindspore/lite/tools/converter",
       "mindspore/lite/tools/cropper",
       "mindspore/lite/tools/schema_gen",
-      "mindspore/ops/kernel/cpu/nnacl"
+      "mindspore/ops/kernel/cpu/nnacl",
+      ".gitmodules"
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_Onnx",
@@ -1199,6 +1218,7 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
+      ".gitmodules",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -1239,6 +1259,7 @@
       "mindspore/lite/test",
       "mindspore/lite/tools/benchmark",
       "mindspore/lite/tools/common",
+      ".gitmodules",
       "mindspore/lite/tools/converter",
       "mindspore/lite/tools/cropper",
       "mindspore/lite/tools/schema_gen",
@@ -1298,6 +1319,7 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
+      ".gitmodules",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -1350,6 +1372,7 @@
       "mindspore/lite/tools/optimizer/fusion",
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
+      ".gitmodules",
       "mindspore/lite/tools/schema_gen",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
@@ -1404,6 +1427,7 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
+      ".gitmodules",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -1429,7 +1453,8 @@
       "mindspore/lite/tools/converter/micro/coder/wrapper/thread",
       "mindspore/lite/tools/converter/micro/providers/nnie",
       "mindspore/lite/tools/converter/quantizer",
-      "mindspore/ops/kernel/cpu/nnacl"
+      "mindspore/ops/kernel/cpu/nnacl",
+      ".gitmodules"
     ],
     "LLT": [
       "Smoke_Lite_ARM32_3516D"
@@ -1482,7 +1507,8 @@
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
       "mindspore/ops/kernel/cpu/nnacl",
-      "mindspore/ops/op_def"
+      "mindspore/ops/op_def",
+      ".gitmodules"
     ],
     "LLT": [
       "Smoke_Lite_ARM32_3516D"
