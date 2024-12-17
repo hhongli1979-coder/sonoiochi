@@ -38,6 +38,15 @@
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #endif
 
+#include <chrono>
+#include <iostream>
+
+long long GetCurrentMillis() {
+  auto now = std::chrono::steady_clock::now();
+  auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch());
+  return duration.count();
+}
+
 namespace mindspore {
 namespace runtime {
 using distributed::recovery::RecoveryContext;
@@ -48,6 +57,23 @@ constexpr size_t kMapTensorKeyIndex = 0;
 constexpr size_t kMapTensorValueIndex = 1;
 constexpr size_t kMapTensorStatusIndex = 2;
 constexpr size_t kPinMemThreshold = 1024 << 10;
+
+int hzk_level = 0;
+inline void hzk_timer(const std::string& timer_name, bool is_start) {
+  if (is_start == true) hzk_level += 1;
+
+  std::string temp = "-";
+  std::string indent;
+  for (int i = 0; i < hzk_level; ++i) {
+      indent += temp;
+  }
+
+  std::string start_or_end = is_start ? "^" : "V";
+
+  MS_LOG(WARNING) << "@@@|" << indent << "|" << start_or_end << "|" << timer_name << "|" << GetCurrentMillis();
+
+  if (is_start == false) hzk_level -= 1;
+}
 
 bool IsEmptySequenceTensor(const TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
@@ -140,7 +166,12 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
   auto mem_type = node->isa<ValueNode>() ? device::tracker::MemType::kConstantValue : device::tracker::MemType::kWeight;
   if (need_alloc_memory) {
     UpdateTracker("SyncTensorData", node, graph_str, mem_type, device_tensor);
-    if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex)) {
+
+    hzk_timer("AllocateMemory", true);
+    auto ret_alloc = device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex);
+    hzk_timer("AllocateMemory", false);
+
+    if (!ret_alloc) {
       SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, *context, *device_context, node->fullname_with_scope(),
                                                   device_tensor->GetSize());
     }
@@ -189,11 +220,19 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
     if (node->isa<ValueNode>()) {
       host_shape = real_host_tensor->shape();
     }
+
+    hzk_timer("SyncHostToDevice", true);
+    auto ret_sync = device_tensor->SyncHostToDevice(host_shape, host_tensor_size, host_tensor_type,
+                                                real_host_tensor->device_info().host_format_,
+                                                real_host_tensor->data_ptr());
+    hzk_timer("SyncHostToDevice_param", true);
+    MS_LOG(WARNING) << "@@@|" << "@@@|" << "host_tensor_size=" << host_tensor_size;
+    hzk_timer("SyncHostToDevice_param", false);
+    hzk_timer("SyncHostToDevice", false);
+
     if (taken_over_by_swap_manager) {
       SetStorageInfo(real_host_tensor, device_tensor, device_context, node);
-    } else if (!device_tensor->SyncHostToDevice(host_shape, host_tensor_size, host_tensor_type,
-                                                real_host_tensor->device_info().host_format_,
-                                                real_host_tensor->data_ptr())) {
+    } else if (!ret_sync) {
       std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope() +
                                ", host tensor size: " + std::to_string(host_tensor_size) +
                                ", host tensor type: " + std::to_string(static_cast<int>(host_tensor_type)) +
@@ -351,6 +390,8 @@ mindspore::HashSet<const tensor::Tensor *> DataPrepareActor::tensors_need_reprep
 std::atomic<size_t> DataPrepareActor::execution_count_ = 0;
 
 void DataPrepareActor::Init() {
+  hzk_timer("Init", true);
+
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
   strategy_ = graph_compiler_info_->strategy_;
   if (graph_compiler_info_->graphs_.size() != graph_compiler_info_->device_contexts_.size()) {
@@ -364,6 +405,8 @@ void DataPrepareActor::Init() {
       break;
     }
   }
+
+  hzk_timer("Init", false);
 }
 
 void DataPrepareActor::UpdateDynamicShapeAndSize(const AnfNodePtr &input_node, const TensorPtr &input_tensor) const {
@@ -482,15 +525,21 @@ void DataPrepareActor::SetInitTensorsIfNeeded(const std::vector<std::vector<Tens
 
 void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &input_tensors, const VectorRef &args,
                                    OpContext<DeviceTensor> *const context, GraphExecutionStrategy real_strategy) {
+  hzk_timer("PrepareData", true);
+
+
   MS_EXCEPTION_IF_NULL(context);
   uint64_t start_time = 0;
   PROFILER_START(start_time);
 
 #if defined(__linux__) && defined(WITH_BACKEND)
+  hzk_timer("UpdateRpcActorStatus", true);
   // Update rpc actors' status.
   RpcActorStatusUpdater::GetInstance().UpdateRpcActorStatus(graph_compiler_info_->name_);
+  hzk_timer("UpdateRpcActorStatus", false);
 #endif
 
+  hzk_timer("PreprocessBeforePrepareData", true);
   try {
     // Preprocess before prepare data for data prepare actor.
     PreprocessBeforePrepareData();
@@ -499,7 +548,9 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
     std::string error_info = e.what();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
   }
+  hzk_timer("PreprocessBeforePrepareData", false);
 
+  hzk_timer("SyncTensorTrunk", true);
   MS_LOG(DEBUG) << "Data prepare actor(" << GetAID().Name() << ") prepares data.";
   real_strategy_ = real_strategy;
   // Convert actor running data from input tensors.
@@ -507,13 +558,21 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
     SyncTensorTrunk(input_tensors);
     SetInitTensorsIfNeeded(input_tensors);
   }
+  hzk_timer("SyncTensorTrunk", false);
+
   try {
+    hzk_timer("PrepareDataForDeviceTensorStore", true);
     bool not_empty_input = !input_tensors.empty() || !args.empty();
     if (first_step_ || UCEException::GetInstance().get_uce_flag() || (enable_prepare_case() && not_empty_input)) {
       PrepareDataForDeviceTensorStore(input_tensors, args, context);
     }
+    hzk_timer("PrepareDataForDeviceTensorStore", false);
+
+    hzk_timer("PrepareDataForHostTensorQueue", true);
     PrepareDataForHostTensorQueue(input_tensors, args, context);
     tensors_need_reprepare_.clear();
+    hzk_timer("PrepareDataForHostTensorQueue", false);
+
   } catch (const std::exception &e) {
     std::string error_info = e.what();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
@@ -523,11 +582,14 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
   if (IsRunningFailed(context)) {
     return;
   }
+
+  hzk_timer("UpdateDeviceAddressByRefInputNode", true);
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
   if (!address_modified_input_nodes_.empty()) {
     UpdateDeviceAddressByRefInputNode(graph_compiler_info_->graphs_, address_modified_input_nodes_);
     address_modified_input_nodes_.clear();
   }
+  hzk_timer("UpdateDeviceAddressByRefInputNode", false);
 
   // Debug actor is blocked, must wait debug actor callback message to process continue.
   if (debug_aid_ != nullptr && strategy_ == GraphExecutionStrategy::kPipeline) {
@@ -540,10 +602,16 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
     return;
   }
 
+  hzk_timer("PROFILER_END", true);
   PROFILER_END(start_time, runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch, GetAID().Name(),
                false);
+  hzk_timer("PROFILER_END", false);
 
+  hzk_timer("PostRun", true);
   PostRun(context);
+  hzk_timer("PostRun", false);
+
+  hzk_timer("PrepareData", false);
 }
 
 void DataPrepareActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
@@ -652,11 +720,15 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
   const auto &parser = graph_compiler_info_->control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
+
+  hzk_timer("PrepareGraph", true);
   for (size_t i = 0; i < graph_compiler_info_->graphs_.size(); ++i) {
     const auto &graph = graph_compiler_info_->graphs_[i];
     const auto &device_context = graph_compiler_info_->device_contexts_[i];
     // alloc graph fixed memory
     device_context->GetKernelExecutor(false)->AllocGraphFixedMemory();
+
+    hzk_timer("PrepareDataForValueNode", true);
     MS_EXCEPTION_IF_NULL(graph);
     MS_LOG(DEBUG) << "prepare data for graph:" << graph->ToString();
     // Prepare the data of device tensor store(value nodes of graph).
@@ -682,12 +754,14 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
         }
       }
     }
+    hzk_timer("PrepareDataForValueNode", false);
 
     // Uce error restart do not need to prepare weights.
     if (UCEException::GetInstance().get_uce_flag()) {
       continue;
     }
 
+    hzk_timer("PrepareDataForWeightNode_for", true);
     // Prepare the data of device tensor store(weights of graph).
     const auto &input_nodes = graph->input_nodes();
     for (size_t j = 0; j < input_nodes.size(); ++j) {
@@ -703,10 +777,14 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
       if (IsPersistentDeviceTensor(input_node) && parser->IsRootGraphPersistentDeviceTensor(front_node)) {
         std::vector<TensorPtr> graph_tensors = input_tensors.empty() ? std::vector<TensorPtr>() : input_tensors[i];
         TensorPtr input_tensor = FetchInputTensor(graph_tensors, j, args, {front_node, 0});
+        hzk_timer("PrepareDataForWeightNode", true);
         PrepareDataForWeightNode(input_node, front_node, input_tensor, real_device_context, context);
+        hzk_timer("PrepareDataForWeightNode", false);
       }
     }
+    hzk_timer("PrepareDataForWeightNode_for", false);
   }
+  hzk_timer("PrepareGraph", false);
 
   if (UCEException::GetInstance().get_uce_flag()) {
     MS_LOG(INFO) << "Clear UCE state.";
@@ -718,8 +796,10 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
     RecoveryContext::GetInstance()->set_need_sync_weight_to_device(false);
   }
 
+  hzk_timer("PrepareDeviceTensorStoreForControlNode", true);
   std::vector<TensorPtr> control_input = input_tensors.empty() ? std::vector<TensorPtr>() : input_tensors.back();
   PrepareDeviceTensorStoreForControlNode(parser, control_input, args, context);
+  hzk_timer("PrepareDeviceTensorStoreForControlNode", false);
 }
 
 void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vector<TensorPtr>> &input_tensors,
@@ -737,6 +817,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
     return;
   }
 
+  hzk_timer("fill_graph", true);
   // Fill host tensors.
   std::vector<TensorPtr> host_tensors;
   host_tensors.resize(host_data_source_actor_->data_nodes().size());
@@ -777,10 +858,15 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
       UpdateDeviceAddressForDataNode(input_node, input_tensor);
     }
   }
+  hzk_timer("fill_graph", false);
 
+  hzk_timer("PrepareHostTensorQueueForControlNode", true);
   PrepareHostTensorQueueForControlNode(input_tensors.back(), &host_tensors, context);
+  hzk_timer("PrepareHostTensorQueueForControlNode", false);
 
+  hzk_timer("host_tensor_queue_", true);
   host_tensor_queue_->Push(host_tensors);
+  hzk_timer("host_tensor_queue_", false);
 }
 
 void DataPrepareActor::RecordGraphInputs(const std::vector<TensorPtr> &host_tensors,
@@ -1167,7 +1253,13 @@ void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_nod
   MS_EXCEPTION_IF_NULL(backend_node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(context);
+
+
+  hzk_timer("CopyDataFromDeviceTensorStore_fetch", true);
   const auto &device_tensors = DeviceTensorStore::GetInstance().Fetch(front_node.get());
+  hzk_timer("CopyDataFromDeviceTensorStore_fetch", false);
+
+  hzk_timer("CopyDataFromDeviceTensorStore_for", true);
   for (auto &another_device_tensor : device_tensors) {
     if (another_device_tensor == host_tensor_address) {
       continue;
@@ -1215,6 +1307,7 @@ void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_nod
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
     }
   }
+  hzk_timer("CopyDataFromDeviceTensorStore_for", false);
 }
 
 // Prepare the device data for persistent device tensor of weight node from host tensor.
@@ -1226,6 +1319,8 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   MS_EXCEPTION_IF_NULL(context);
+
+  hzk_timer("PrepareDataForWeightNode_param_node", true);
   auto param_node = backend_node->cast<ParameterPtr>();
   if (param_node != nullptr) {
     auto param_info = param_node->param_info();
@@ -1240,10 +1335,16 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
     MS_LOG(WARNING) << "Host tensor is empty for node:" << backend_node->DebugString();
     return;
   }
+  hzk_timer("PrepareDataForWeightNode_param_node", false);
 
+  hzk_timer("PrepareDataForWeightNode_tensor", true);
   auto device_tensor = AnfAlgo::GetMutableOutputAddr(backend_node, 0, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
   auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
+
+  MS_LOG(WARNING) << "###|name=" << backend_node->DebugString()
+                  << "|addr=" << host_tensor_address;
+
   // Use the device address of host tensor to set device tensor.
   bool is_need_sync = IsNeedSync(tensor, &is_sub_data_);
   if (host_tensor_address != device_tensor) {
@@ -1301,21 +1402,30 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
       }
     }
   }
+  hzk_timer("PrepareDataForWeightNode_tensor", false);
+
+  hzk_timer("PrepareDataForWeightNode_insert", true);
   // Maybe the same host_tensor_address corresponds to the different front_node in shared weight scene,
   // so need update the device tensor store always.
   MS_EXCEPTION_IF_NULL(host_tensor_address);
   host_tensor_address->SetNodeIndex(backend_node, 0);
   DeviceTensorStore::GetInstance().Insert(front_node.get(), host_tensor_address);
+  hzk_timer("PrepareDataForWeightNode_insert", false);
 
+  hzk_timer("PrepareDataForWeightNode_nullptr", true);
   // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
   if (is_need_sync || (!host_tensor_address->IsPtrValid())) {
     MS_LOG(INFO) << "Prepare device data for weight node:" << backend_node->DebugString()
                  << ", device type:" << host_tensor_address->GetDeviceType();
     SyncTensorData(tensor, host_tensor_address, backend_node, device_context, context, real_strategy_);
   }
+  hzk_timer("PrepareDataForWeightNode_nullptr", false);
 
+
+  hzk_timer("PrepareDataForWeightNode_copy", true);
   // Allocate another device memory and copy data from host tensor to another device(if exist).
   CopyDataFromDeviceTensorStore(front_node, backend_node, host_tensor_address, device_context, context);
+  hzk_timer("PrepareDataForWeightNode_copy", false);
 }
 
 void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeParserPtr &control_node_parser,
