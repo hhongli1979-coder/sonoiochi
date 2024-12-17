@@ -415,6 +415,8 @@ from mindspore.ops.auto_generate import lerp, lerp_scalar
 from mindspore.ops.function.math_func import var_ext
 
 
+from mindspore.ops.auto_generate import contiguous
+
 ########################################functions########################################
 unique_dim_ = UniqueDim()
 unique2_ = Unique2()
@@ -1050,8 +1052,10 @@ def deprecated_tensor_sum(input, axis=None, dtype=None, keepdims=False, initial=
 def tensor_t(input):
     return t(input)
 
+
 def deprecated_tensor_t(input):
     return t(input)
+
 
 # 107 tanh
 def tensor_tanh(input):
@@ -1099,6 +1103,8 @@ def deprecated_tensor_type_as(input, other):
 
 def tensor_type_as(input, other):
     return type_as_op(input, other)
+
+
 # 116 unbind
 def deprecated_tensor_unbind(input, dim=0):
     r"""
@@ -1205,6 +1211,7 @@ def tensor_inplace_masked_fill_tensor_empty(input, masked, value):
 def tensor_bincount(input, weights=None, minlength=0):
     return bincount(input, weights, minlength)
 
+
 # 134 diff
 
 # 135 double
@@ -1252,6 +1259,7 @@ def tensor_gcd(input, other):
 # 147 isinf
 def tensor_isinf():
     return isinf()
+
 
 # 148 not_equal
 def tensor_not_equal(input, other):
@@ -1526,3 +1534,6 @@ def tensor_subtract(input, other, *, alpha=1):
 
 def tensor_true_divide(input, other):
     return div(input, other)
+
+def tensor_contiguous():
+    return contiguous()
