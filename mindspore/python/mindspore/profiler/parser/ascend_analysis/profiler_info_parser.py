@@ -15,6 +15,7 @@
 """Profiler host information parser"""
 import os
 import json
+import shutil
 from decimal import Decimal
 from subprocess import CalledProcessError, TimeoutExpired
 from subprocess import Popen, PIPE
@@ -66,7 +67,11 @@ class ProfilerInfoParser:
             msprof_path = os.path.realpath(outs.strip())
             sup_path = msprof_path.split('tools')[0]
             script_path = os.path.join(sup_path, 'tools/profiler/profiler_tool/analysis/interface/get_msprof_info.py')
-            py_cmd = ['python', script_path, '-dir', os.path.join(cls._source_prof_path, 'host')]
+
+            if shutil.which('python3') is None:
+                raise RuntimeError("Can not find python3 on system, please check the environment.")
+
+            py_cmd = ['python3', script_path, '-dir', os.path.join(cls._source_prof_path, 'host')]
             outs, _ = cls.__run_cmd(py_cmd)
             if not outs:
                 raise RuntimeError("Failed to get msprof information!")

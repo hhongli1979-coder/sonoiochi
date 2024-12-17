@@ -150,7 +150,11 @@ class AscendMsprofExporter:
                 return False
             logger.info("get_msprof_info.py path is : %s", script_path)
             host_dir = os.path.join(self.prof_root_dir, 'host')
-            cmd = ['python', script_path, '-dir', host_dir]
+
+            if shutil.which('python3') is None:
+                raise RuntimeError("Can not find python3 on system, please check the environment.")
+
+            cmd = ['python3', script_path, '-dir', host_dir]
             outs, _ = AscendMsprofExporter.run_cmd(cmd)
             if not outs:
                 logger.warning('Check the drvVersion can`t find the result, use single-export mode instead.')
@@ -198,7 +202,11 @@ class AscendMsprofExporter:
         script_path = AscendMsprofExporter.get_msprof_py_script_path()
         if not script_path:
             raise FileNotFoundError("Can not find msprof.py path, please check the cann environment.")
-        export_cmd = ['python', script_path]
+
+        if shutil.which('python3') is None:
+            raise RuntimeError("Can not find python3 on system, please check the environment.")
+
+        export_cmd = ['python3', script_path]
         iter_param = []
         if isinstance(model_id, int) and model_id >= 0:
             iter_param.extend(["--model-id", str(model_id)])
