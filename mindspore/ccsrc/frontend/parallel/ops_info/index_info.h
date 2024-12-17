@@ -47,7 +47,8 @@ class IndexInfo : public OperatorInfo {
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
   Status InferBias();
-  Status InferGroup();
+  RankList GetAllReduceRankList();
+  std::string InferGroup();
   Status IndexShapeCheck();
   Status InferAsLossDivisor();
   Group group_;
@@ -63,6 +64,7 @@ class IndexInfo : public OperatorInfo {
   std::vector<int64_t> bias_;
   std::vector<int64_t> rank_detail_;
   int64_t shard_input_data_height_;
+  int64_t shard_input_data_weight_;
   Shape origin_dev_matrix_shape_;
 };
 }  // namespace parallel
