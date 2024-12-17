@@ -24,7 +24,7 @@ from mindspore.parallel._ps_context import _need_reset_device_target_for_ps
 __all__ = ['set_device', 'set_deterministic']
 
 @args_type_check(device_target=str, device_id=int)
-def set_device(device_target, device_id=0):
+def set_device(device_target, device_id=None):
     """
     Set device target and device id for running environment.
 

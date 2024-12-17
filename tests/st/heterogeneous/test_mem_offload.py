@@ -21,6 +21,7 @@ import numpy as np
 
 import mindspore.context as context
 import mindspore.nn as nn
+import mindspore.runtime as rt
 from mindspore import Tensor
 from mindspore.nn import TrainOneStepCell, WithLossCell
 from mindspore.nn.optim import Momentum
@@ -28,8 +29,8 @@ from mindspore.ops import operations as P
 from tests.st.networks.models.resnetv1_5 import resnet50
 from tests.mark_utils import arg_mark
 
-context.set_context(mode=context.GRAPH_MODE, memory_optimize_level='O0')
-
+context.set_context(mode=context.GRAPH_MODE)
+rt.set_memory(optimize_level="O0")
 
 class LeNet(nn.Cell):
     def __init__(self):
@@ -72,7 +73,7 @@ def test_resnet():
     '''
     context.set_context(jit_level='O0')
     context.set_context(memory_offload='ON')
-    context.set_context(max_device_memory='0.2GB')
+    rt.set_memory(init_size="0.2GB")
     num_classes = 10
     epoch = 8
     batch_size = 1
@@ -105,7 +106,7 @@ def test_lenet():
     '''
     context.set_context(jit_level='O0')
     context.set_context(memory_offload='ON')
-    context.set_context(max_device_memory='0.1GB')
+    rt.set_memory(init_size="0.1GB")
     data = Tensor(np.ones([32, 1, 32, 32]).astype(np.float32) * 0.01)
     label = Tensor(np.ones([32]).astype(np.int32))
     net = LeNet()
@@ -131,7 +132,7 @@ def test_lenet_manual_offload():
     '''
     context.set_context(jit_level='O0')
     context.set_context(memory_offload='ON')
-    context.set_context(max_device_memory='0.1GB')
+    rt.set_memory(init_size="0.1GB")
     data = Tensor(np.ones([32, 1, 32, 32]).astype(np.float32) * 0.01)
     label = Tensor(np.ones([32]).astype(np.int32))
     net = LeNet()
@@ -164,7 +165,7 @@ def test_1024_batch_size_resnet():
     if not os.path.isdir(default_offload_path):
         os.mkdir(default_offload_path)
     context.set_context(memory_offload='ON')
-    context.set_context(max_device_memory='30GB')
+    rt.set_memory(init_size="30GB")
     net = resnet50(batch_size, num_classes)
     lr = 0.1
     momentum = 0.9

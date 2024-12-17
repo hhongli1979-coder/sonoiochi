@@ -27,6 +27,7 @@ import mindspore.dataset as ds
 import mindspore.dataset.vision as vision
 from mindspore.dataset.transforms import transforms
 from mindspore.dataset.vision import Inter
+import mindspore.runtime as rt
 from tests.mark_utils import arg_mark
 
 # pylint: disable=W0212
@@ -52,6 +53,8 @@ def test_map_with_pyfunc_with_multi_op_process_mode():
     data2 = ds.ImageFolderDataset(dataset_dir=data_dir, shuffle=False)
 
     def pyfunc2(img_bytes):
+        rt.set_memory(init_size="2GB")
+
         length = len(img_bytes)
         print("image len: {}".format(length), flush=True)
 

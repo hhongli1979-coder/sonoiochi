@@ -20,6 +20,7 @@ import numpy as np
 import pytest
 import mindspore as ms
 from mindspore import Tensor, ops
+from mindspore.device_context.cpu.op_tuning import threads_num
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.st.utils import test_utils
 from tests.st.ops.ops_binary_cases import ops_binary_cases, OpsBinaryCase

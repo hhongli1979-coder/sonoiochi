@@ -25,8 +25,7 @@ from mindspore import Parameter
 from mindspore.common.initializer import initializer
 from tests.mark_utils import arg_mark
 
-context.set_context(mode=context.GRAPH_MODE,
-                    memory_optimize_level='O0')
+context.set_context(mode=context.GRAPH_MODE)
 
 
 class TestNet(nn.Cell):
@@ -64,7 +63,7 @@ def test_param_offload():
     ms.set_seed(1)
     context.set_context(jit_level='O0')
     context.set_context(memory_offload='ON')
-    context.set_context(max_device_memory='8GB')
+    ms.runtime.set_memory(init_size='8GB')
 
     epoch = 8
     batch_size = 32
