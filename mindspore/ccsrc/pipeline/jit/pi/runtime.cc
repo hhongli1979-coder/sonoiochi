@@ -59,6 +59,7 @@ void AddGuardForParam(const PyFrameWrapper &f, OptGuardPtr guard, bool detach);
 void AddGuardForGlobals(const PyFrameWrapper &f, OptGuardPtr guard, bool detach);
 static void AddGradFlagForParam(const OptGuardPtr &guard, bool detach);
 static void CollectTraceBack(JitCompileResults *c, PyCodeObject *code, bool is_graph_mode);
+static void OptimizeGuard(JitCompileResults *c);
 
 class ByteCodeRunStatistic {
  public:
@@ -548,6 +549,10 @@ static void CollectTraceBack(JitCompileResults *c, PyCodeObject *code, bool is_g
   c->tbs()->PushTbs({name, changed_name, code_size, is_graph_mode});
 }
 
+static void OptimizeGuard(JitCompileResults *c) {
+  c->code()->GetGuard()->Optimize(*(c->conf()), {});
+}
+
 std::string GetFuncGraphPhase(const PyFrameWrapper &frame, const OptCodePtr &oc) {
   PyCodeObject *co = frame.GetCode().ptr();
   const char *co_name = frame.GetCode().Name();
@@ -736,15 +741,16 @@ static void GraphCompile(JitCompileResults *jcr, const PyFrameWrapper &frame) {
   AddGuardForGlobals(frame, jcr->code()->GetGuard(), jcr->conf()->GetBoolConfig(GraphJitConfig::kGuardDetachObject));
 
   bool enable_dynamicshape = jcr->conf()->GetBoolConfig(GraphJitConfig::kEnableDynamicShape);
+  bool enable_dynamicvalue = jcr->conf()->GetBoolConfig(GraphJitConfig::kEnableDynamicValue);
   OptStrategy::MakeGCStrategy(jcr->codehub(), jcr->conf()->getIntConfig(GraphJitConfig::kLimitGraphSize),
                               jcr->conf()->getIntConfig(GraphJitConfig::kLimitGraphCount), enable_dynamicshape,
-                              jcr->code());
+                              enable_dynamicvalue, jcr->code());
   py::object func_handler = frame.GetFunction();
   PyFunctionObject *func = reinterpret_cast<PyFunctionObject *>(func_handler.ptr());
 
   std::vector<PyObject *> backup;
-  if (enable_dynamicshape) {
-    backup = jcr->code()->GetGuard()->ApplyDynamicShape(frame.frame());
+  if (enable_dynamicshape || enable_dynamicvalue) {
+    backup = jcr->code()->GetGuard()->ApplyDynamic(frame.frame());
     PyFrame_FastToLocals(frame.frame());
   }
 
@@ -753,7 +759,7 @@ static void GraphCompile(JitCompileResults *jcr, const PyFrameWrapper &frame) {
   std::string phase = CallGraphCompiler(jcr, func, frame);
   runEnvironment.resumePreviousRunEnv();
 
-  if (enable_dynamicshape) {
+  if (enable_dynamicshape || enable_dynamicvalue) {
     jcr->code()->GetGuard()->RevertDynamicShape(frame.frame(), backup);
     PyFrame_FastToLocals(frame.frame());
   }
@@ -812,20 +818,21 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     c->set_stat(JitCompileResults::GRAPH_BUILDING);
     auto aobject_resource = AObject::MakeResource();
     bool enable_dynamicshape = c->conf()->GetBoolConfig(GraphJitConfig::kEnableDynamicShape);
+    bool enable_dynamicvalue = c->conf()->GetBoolConfig(GraphJitConfig::kEnableDynamicValue);
     std::vector<PyObject *> backup;
     if (c->conf()->GetBoolConfig(GraphJitConfig::kTraceFlag)) {
       GuardForFrame(frame, c->code(), *c->conf());
       OptStrategy::MakeGCStrategy(c->codehub(), c->conf()->getIntConfig(GraphJitConfig::kLimitGraphSize),
                                   c->conf()->getIntConfig(GraphJitConfig::kLimitGraphCount), enable_dynamicshape,
-                                  c->code());
-      if (enable_dynamicshape) {
-        backup = c->code()->GetGuard()->ApplyDynamicShape(frame.frame());
+                                  enable_dynamicvalue, c->code());
+      if (enable_dynamicshape || enable_dynamicvalue) {
+        backup = c->code()->GetGuard()->ApplyDynamic(frame.frame());
         PyFrame_FastToLocals(frame.frame());
       }
     }
     GraphCapture(c);
     if (c->conf()->GetBoolConfig(GraphJitConfig::kTraceFlag)) {
-      if (enable_dynamicshape) {
+      if (enable_dynamicshape || enable_dynamicvalue) {
         c->code()->GetGuard()->RevertDynamicShape(frame.frame(), backup);
         PyFrame_FastToLocals(frame.frame());
       }
@@ -843,13 +850,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     GraphCompile(c, frame);
   }
 
-  if (c->conf()->getIntConfig(GraphJitConfig::kGuardRelaxCount) > 0) {
-    auto guard = c->code()->GetGuard()->Optimize();
-    if (guard != nullptr) {
-      c->code()->SetGuard(guard);
-    }
-  }
-  c->code()->GetGuard()->FilterConstItem();
+  OptimizeGuard(c);
 
   CollectTraceBack(c, c->code()->GetPythonCode(), c->code()->GetNativeFunc() != nullptr);
 

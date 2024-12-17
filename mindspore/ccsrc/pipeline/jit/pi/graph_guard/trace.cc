@@ -196,7 +196,7 @@ void Trace::Replace(std::shared_ptr<Trace> dst, std::shared_ptr<Trace> src) {
 }
 
 bool Trace::operator==(const Trace &trace) {
-  if (curType_ == trace.curType_ && obj_ == trace.obj_) {
+  if (curType_ == trace.curType_) {
     return true;
   } else {
     return false;

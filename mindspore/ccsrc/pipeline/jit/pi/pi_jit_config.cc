@@ -70,6 +70,8 @@ static const std::unordered_map<std::string, bool (GraphJitConfig::*)(PyObject *
   {"LOG_PERF", &GraphJitConfig::SetBool<GraphJitConfig::kLogPerf>},
   {"LOG_GUARD_PERF", &GraphJitConfig::SetBool<GraphJitConfig::kLogGuardPerf>},
   {"enable_dynamic_shape", &GraphJitConfig::SetBool<GraphJitConfig::kEnableDynamicShape>},
+  {"enable_dynamic_value", &GraphJitConfig::SetBool<GraphJitConfig::kEnableDynamicValue>},
+  {"enable_guard_async_large_value", &GraphJitConfig::SetBool<GraphJitConfig::kEnableGuardAsyncLargeValue>},
   {"test_graph_ir", &GraphJitConfig::SetBool<GraphJitConfig::kTestGraphIR>},
   {"kFeatureBreakAtInlinedFunction", &GraphJitConfig::SetBool<GraphJitConfig::kFeatureBreakAtInlinedFunction>},
   {"kEnableEliminateUnusedOperation", &GraphJitConfig::SetBool<GraphJitConfig::kEnableEliminateUnusedOperation>},
@@ -128,7 +130,9 @@ GraphJitConfig::GraphJitConfig() : int_conf{0}, bool_conf{false} {
   bool_conf[kTestGraphIR - kBoolConf] = false;
   bool_conf[kEnableGeneratorExpressionToTuple - kBoolConf] = true;
   bool_conf[kEnableDynamicShape - kBoolConf] = false;
+  bool_conf[kEnableDynamicValue - kBoolConf] = false;
   bool_conf[kEnableMsApiInfer - kBoolConf] = false;
+  bool_conf[kEnableGuardAsyncLargeValue - kBoolConf] = false;
 
   /*'EnableOptimizeForAttrItem' options must be ensure that multiple calls of the
    *__getattr__, __getitem__ function of the user-defined object do not affect the correctness.

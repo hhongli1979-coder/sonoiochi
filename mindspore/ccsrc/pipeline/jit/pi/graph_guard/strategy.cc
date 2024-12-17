@@ -31,6 +31,11 @@
 namespace mindspore {
 namespace pijit {
 
+static constexpr int64_t kDynamicShapeLimitCount = 3;
+static constexpr int64_t kMaxCalcCache = 1;
+static constexpr int64_t kCompareDim = std::numeric_limits<int64_t>::max();
+static constexpr int64_t kConstLimitCount = 3;
+
 OptStrategy::ExecKind OptStrategy::MakeExecStrategyByPerf(OptPerfPtr graph_perf, OptPerfPtr pynative_perf, int count,
                                                           double adj_coef) {
   PerfStatisticsPtr graph_stat = graph_perf->GetStatistics();
@@ -85,10 +90,41 @@ void ShrinkCodeSet(OptCodeSet *set, OptCodePtr target) {
   set->insert(set->end(), match.begin(), match.end());
 }
 
-static constexpr int64_t kDynamicShapeLimitCount = 3;
+void MatchCodeSet(OptCodeHubPtr hub, OptCodePtr target) {
+  std::vector<OptCodeSet> vec = hub->GetAllOptTarget();
+  for (auto set : vec) {
+    auto it = std::find(set.begin(), set.end(), target);
+    if (it == set.end()) {
+      continue;
+    }
+    if (set.size() < kConstLimitCount) {
+      break;
+    }
+    set.erase(it);
+    OptCodeSet match;
+    OptCodeSet mismatch;
+    auto guard_target = target->GetGuard();
+    for (size_t i = set.size(); i != 0;) {
+      i--;
+      auto item = set[i];
+      auto guard_item = item->GetGuard();
+      if (guard_target->MatchValue(guard_item)) {
+        match.insert(match.begin(), item);
+      } else {
+        mismatch.insert(mismatch.begin(), item);
+      }
+    }
+    for (auto item : match) {
+      hub->DelOptTarget(item);
+    }
+  }
+}
 
 void OptStrategy::MakeGCStrategy(OptCodeHubPtr hub, int limit_size, int limit_count, bool enable_dynamicshape,
-                                 OptCodePtr except) {
+                                 bool enable_dynamicvalue, OptCodePtr except) {
+  if (enable_dynamicvalue) {
+    MatchCodeSet(hub, except);
+  }
   if (limit_size <= 0 && limit_count <= 0) {
     if (!enable_dynamicshape) {
       return;
@@ -145,21 +181,19 @@ void OptStrategy::MakeGCStrategy(OptCodeHubPtr hub, int limit_size, int limit_co
   }
 }
 
-constexpr int64_t kMaxCalcDim = 1;
-constexpr int64_t kCompareDim = std::numeric_limits<int64_t>::max();
-
-static OptStrategy::CalcKind TensorComputable(PyObject *obj, ssize_t max_dim) {
+static OptStrategy::CalcKind TensorComputable(PyObject *obj, ssize_t max_cache) {
   if (py::isinstance<mindspore::tensor::Tensor>(obj) || py::isinstance<mindspore::tensor::MetaTensor>(obj)) {
     auto tensor_ptr = py::cast<mindspore::tensor::MetaTensorPtr>(obj);
     auto shape = tensor_ptr->shape();
-    if (!std::any_of(shape.begin(), shape.end(), [max_dim](const int64_t dim) { return dim > max_dim; })) {
+    auto sz = std::accumulate(shape.begin(), shape.end(), 1, [](int64_t x, int64_t y) { return x * y; });
+    if (sz < max_cache) {
       return OptStrategy::CalcKind::kCalcValue;
     }
   }
   return OptStrategy::CalcKind::kCalcShape;
 }
 
-static OptStrategy::CalcKind StubTensorComputable(PyObject *obj, ssize_t max_dim) {
+static OptStrategy::CalcKind StubTensorComputable(PyObject *obj, ssize_t max_cache) {
   auto stub = PyObject_GetAttrString(obj, "stub");
   if (stub != nullptr && stub != Py_None) {
     auto pyObj = py::cast<py::object>(stub);
@@ -168,8 +202,9 @@ static OptStrategy::CalcKind StubTensorComputable(PyObject *obj, ssize_t max_dim
     auto shape = base->BuildShape()->cast<abstract::ShapePtr>();
     Py_DECREF(stub);
     if (shape && !shape->IsDynamic()) {
-      if (!std::any_of(shape->shape().begin(), shape->shape().end(),
-                       [max_dim](const int64_t dim) { return dim > max_dim; })) {
+      auto sz =
+        std::accumulate(shape->shape().begin(), shape->shape().end(), 1, [](int64_t x, int64_t y) { return x * y; });
+      if (sz < max_cache) {
         return OptStrategy::CalcKind::kCalcValue;
       }
     } else {
@@ -181,14 +216,15 @@ static OptStrategy::CalcKind StubTensorComputable(PyObject *obj, ssize_t max_dim
     Py_DECREF(obj);
     auto tensor_ptr = pyObj.cast<mindspore::tensor::TensorPtr>();
     auto shape = tensor_ptr->shape();
-    if (!std::any_of(shape.begin(), shape.end(), [max_dim](const int64_t dim) { return dim > max_dim; })) {
+    auto sz = std::accumulate(shape.begin(), shape.end(), 1, [](int64_t x, int64_t y) { return x * y; });
+    if (sz < max_cache) {
       return OptStrategy::CalcKind::kCalcValue;
     }
   }
   return OptStrategy::CalcKind::kCalcShape;
 }
 
-static OptStrategy::CalcKind ObjectComputable(PyObject *obj, ssize_t max_dim = kMaxCalcDim) {
+static OptStrategy::CalcKind ObjectComputable(PyObject *obj, ssize_t max_cache = kMaxCalcCache) {
   static const std::vector<bool (*)(PyObject *)> computable = {
     [](PyObject *op) { return op == Py_None || op == Py_True || op == Py_False || op == Py_Ellipsis; },
     CheckScalar,
@@ -201,9 +237,9 @@ static OptStrategy::CalcKind ObjectComputable(PyObject *obj, ssize_t max_dim = k
   } else if (std::any_of(computable.begin(), computable.end(), [&obj](auto check) { return check(obj); })) {
     return OptStrategy::CalcKind::kCalcValue;
   } else if (IsTensorPyObject(obj)) {
-    return TensorComputable(obj, max_dim);
+    return TensorComputable(obj, max_cache);
   } else if (IsStubTensor(py::cast<py::object>(obj))) {
-    return StubTensorComputable(obj, max_dim);
+    return StubTensorComputable(obj, max_cache);
   } else {
     return OptStrategy::CalcKind::kCalcUnsupported;
   }
@@ -297,7 +333,8 @@ OptStrategy::CalcKind OptStrategy::MakeCalcStrategyByInputs(int bytecode, int op
 }
 
 OptStrategy::CalcKind OptStrategy::MakeCalcStrategyByShape(const ShapeVector &shape) {
-  if (!std::any_of(shape.begin(), shape.end(), [](const int64_t dim) { return dim > kMaxCalcDim; })) {
+  auto sz = std::accumulate(shape.begin(), shape.end(), 1, [](int64_t x, int64_t y) { return x * y; });
+  if (sz < kMaxCalcCache) {
     return CalcKind::kCalcValue;
   } else {
     return CalcKind::kCalcShape;

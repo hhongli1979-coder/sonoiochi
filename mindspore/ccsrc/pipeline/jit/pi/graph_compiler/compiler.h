@@ -25,6 +25,7 @@
 #include "pipeline/jit/pi/runtime.h"
 #include "utils/convert_utils_base.h"
 #include "pipeline/jit/pi/python_adapter/pydef.h"
+#include "pipeline/jit/pi/graph_guard/guard.h"
 
 namespace mindspore {
 namespace pijit {
@@ -53,6 +54,7 @@ class MindCompiler {
  private:
   MindCompiler() = default;
 };
+
 }  // namespace pijit
 }  // namespace mindspore
 

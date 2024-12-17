@@ -25,6 +25,7 @@
 #include "pipeline/jit/pi/graph_guard/guard.h"
 #include "pipeline/jit/pi/graph_guard/infer.h"
 #include "pipeline/jit/pi/python_adapter/pydef.h"
+#include "pipeline/jit/pi/pi_jit_config.h"
 
 namespace mindspore {
 namespace pijit {
@@ -129,9 +130,17 @@ typedef enum _ItemType {
 class ItemData {
  public:
   ItemData(ItemType itemType, bool needSpecialize, int recurseDepth)
-      : tp_(itemType), specialized_(needSpecialize), recurseDepth_(recurseDepth), info_(nullptr) {}
+      : tp_(itemType), specialized_(needSpecialize), recurseDepth_(recurseDepth), mutated_(false), info_(nullptr) {}
 
   virtual ~ItemData() = default;
+
+  virtual bool Specialized() { return specialized_; }
+
+  virtual bool Mutated() {
+    bool ret = mutated_;
+    mutated_ = false;
+    return ret;
+  }
 
   virtual bool operator==(const ItemData &obj) const { return obj.tp_ == tp_; }
 
@@ -164,11 +173,27 @@ class ItemData {
 
   virtual bool MatchDynamicShape(std::shared_ptr<ItemData> other) { return false; }
 
+  virtual bool MatchDynamicValue(std::shared_ptr<ItemData> other) {
+    if (other->GetItemType() != tp_) {
+      return false;
+    }
+    if (!specialized_ || !other->specialized_) {
+      return *this == *other;
+    }
+    if (!(*this == *other)) {
+      Mutate();
+      specialized_ = false;
+    }
+    return true;
+  }
+
  protected:
   virtual void SubInfo(InfoPack *info) {}
+  virtual void Mutate() { mutated_ = true; }
   ItemType tp_;
   bool specialized_;
   int recurseDepth_;
+  bool mutated_;
   InfoPackPtr info_;
 };
 using ItemDataPtr = std::shared_ptr<ItemData>;
@@ -337,6 +362,39 @@ class ListData : public ItemData {
     return ret + DESC_END;
   }
 
+  bool MatchDynamicValue(std::shared_ptr<ItemData> other) override {
+    auto type = other->GetItemType();
+    if (type != ItemType::PyList && type != ItemType::PyTuple && type != ItemType::PySet &&
+        type != ItemType::PyFrozenSet) {
+      return false;
+    }
+    auto list = static_cast<const ListData *>(other.get());
+    if (!inOrder_) {
+      std::vector<ItemDataPtr> listCpy = list->listVar_;
+      for (size_t i = 0, j; i < listVar_.size(); ++i) {
+        size_t lenList = listCpy.size();
+        for (j = 0; j < lenList; ++j) {
+          if (listCpy[j]->MatchDynamicValue(listVar_[i])) {
+            listCpy.erase(listCpy.begin() + j);
+            break;
+          }
+        }
+        if (j == lenList) {
+          return false;
+        }
+      }
+    } else {
+      for (size_t i = 0; i < listVar_.size(); ++i) {
+        if (!(list->listVar_[i])->MatchDynamicValue(listVar_[i])) {
+          return false;
+        }
+      }
+    }
+    Mutate();
+    specialized_ = false;
+    return true;
+  }
+
  protected:
   void SubInfo(InfoPack *info) override {
     (*info) << uint8_t(tp_);
@@ -379,7 +437,7 @@ class ListData : public ItemData {
         if (recurseDepth > 0 || needSpecialize) {
           listVar_.push_back(CreateItem(item, needSpecialize, recurseDepth));
         } else {
-          listVar_.push_back(CreateItem(reinterpret_cast<PyObject *>(Py_TYPE(item)), false, false));
+          listVar_.push_back(CreateItem(item, false, recurseDepth));
         }
       }
     }
@@ -392,7 +450,7 @@ class ListData : public ItemData {
         if (recurseDepth > 0 || needSpecialize) {
           listVar_.push_back(CreateItem(item, needSpecialize, recurseDepth));
         } else {
-          listVar_.push_back(CreateItem(reinterpret_cast<PyObject *>(Py_TYPE(item)), false, false));
+          listVar_.push_back(CreateItem(item, false, recurseDepth));
         }
       }
     }
@@ -406,7 +464,7 @@ class ListData : public ItemData {
       if (recurseDepth > 0 || needSpecialize) {
         listVar_.push_back(CreateItem(item, needSpecialize, recurseDepth));
       } else {
-        listVar_.push_back(CreateItem(reinterpret_cast<PyObject *>(Py_TYPE(item)), false, false));
+        listVar_.push_back(CreateItem(item, false, recurseDepth));
       }
     }
     inOrder_ = false;
@@ -420,7 +478,7 @@ class ListData : public ItemData {
       if (recurseDepth > 0 || needSpecialize) {
         listVar_.push_back(CreateItem(item, needSpecialize, recurseDepth));
       } else {
-        listVar_.push_back(CreateItem(reinterpret_cast<PyObject *>(Py_TYPE(item)), false, false));
+        listVar_.push_back(CreateItem(item, false, recurseDepth));
       }
     }
     inOrder_ = false;
@@ -1074,6 +1132,26 @@ class MetaTensorData : public ItemData {
     return true;
   }
 
+  bool MatchDynamicValue(std::shared_ptr<ItemData> other) override {
+    auto type = other->GetItemType();
+    if (type != ItemType::Tensor && type != ItemType::MetaTensor) {
+      return false;
+    }
+    auto o = static_cast<MetaTensorData *>(other.get());
+    if (shape_.size() != o->shape_.size()) {
+      shape_ = {kDynamicDim};
+    } else {
+      for (size_t idx = 0; idx < shape_.size(); ++idx) {
+        if (shape_[idx] != kDynamicShape && shape_[idx] != o->shape_[idx]) {
+          shape_[idx] = kDynamicShape;
+        }
+      }
+    }
+    Mutate();
+    specialized_ = false;
+    return true;
+  }
+
  protected:
   MetaTensorData(bool needSpecialize, int recurseDepth)
       : ItemData(ItemType::MetaTensor, needSpecialize, recurseDepth) {}
@@ -1145,8 +1223,12 @@ class TensorData : public MetaTensorData {
     PyObject *stubattr = GetAttrStubStr();
     PyObject *stub = PyObject_HasAttr(obj, stubattr) ? PyObject_GetAttr(obj, stubattr) : nullptr;
     if (stub != nullptr) {
-      if (stub != Py_None) {
-        specialized_ = false;
+      if (stub != Py_None && specialized_) {
+        if (!kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kEnableGuardAsyncLargeValue)) {
+          specialized_ = false;
+        } else {
+          MS_LOG(WARNING) << "It takes more time to guard value for StubTensor and will cause performance issue!";
+        }
       }
       if (specialized_) {
         auto pyObj = python_adapter::CallPyObjMethod(py::cast<py::object>(obj), kPyMethodStubSync);
@@ -1170,7 +1252,11 @@ class TensorData : public MetaTensorData {
     }
     if (tensor_ptr != nullptr) {
       if (OptStrategy::MakeCalcStrategyByShape(tensor_ptr->shape()) != OptStrategy::CalcKind::kCalcValue) {
-        specialized_ = false;
+        if (!kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kEnableGuardAsyncLargeValue)) {
+          specialized_ = false;
+        } else {
+          MS_LOG(WARNING) << "It takes more time to guard large value for Tensor and will cause performance issue!";
+        }
       }
       StoreTensor(tensor_ptr);
     } else {
@@ -1199,13 +1285,13 @@ class TensorData : public MetaTensorData {
     }
     bool ret = MetaTensorData::operator==(obj);
     const TensorData &other = static_cast<const TensorData &>(obj);
-    if (is_stubtensor_ || other.is_stubtensor_) {
+    if (is_stubtensor_ || other.is_stubtensor_ || !specialized_ || !other.specialized_) {
       return ret;
     }
     ret = ret && other.init_flag_ == init_flag_ && other.is_forward_output_ == is_forward_output_ &&
-          other.graph_output_ == graph_output_ && other.specialized_ == specialized_ && IsBaseShapePtr(other) &&
-          IsCastDtype(other) && other.compression_type_ == compression_type_ &&
-          other.quant_params_.size() == quant_params_.size() && other.tensor_name_.compare(tensor_name_) == 0;
+          other.graph_output_ == graph_output_ && IsBaseShapePtr(other) && IsCastDtype(other) &&
+          other.compression_type_ == compression_type_ && other.quant_params_.size() == quant_params_.size() &&
+          other.tensor_name_.compare(tensor_name_) == 0;
     if (!ret) {
       return ret;
     }
@@ -1293,6 +1379,9 @@ class TensorData : public MetaTensorData {
     (*info) << uint64_t(quant_params_.size());
     for (auto qp : quant_params_) {
       (*info) << qp;
+    }
+    if (specialized_) {
+      (*info) << (uint64_t)data_len_ << reinterpret_cast<void *>(data_ptr_.get());
     }
   }
 
@@ -1737,10 +1826,10 @@ template <typename T>
 ItemDataPtr CreateMutablePyData(PyObject *obj, bool need_specialize, int recurse_depth) {
   return std::make_shared<T>(obj, false, recurse_depth);
 }
-static bool CheckMetaTensorObject(PyObject *obj) {
-  return py::isinstance<mindspore::tensor::MetaTensor>(obj) || IsStubTensor(py::cast<py::object>(obj));
+static bool CheckMetaTensorObject(PyObject *obj) { return py::isinstance<mindspore::tensor::MetaTensor>(obj); }
+static bool CheckTensorObject(PyObject *obj) {
+  return py::isinstance<mindspore::tensor::Tensor>(obj) || IsStubTensor(py::cast<py::object>(obj));
 }
-static bool CheckTensorObject(PyObject *obj) { return py::isinstance<mindspore::tensor::Tensor>(obj); }
 static bool CheckDictKeyValueItemObject(PyObject *obj) {
   return !!PyDict_Check(obj) || !!PyDictKeys_Check(obj) || !!PyDictValues_Check(obj) || !!PyDictItems_Check(obj);
 }
@@ -1766,8 +1855,8 @@ static const std::vector<std::pair<CheckPyObjectFunc, CreatePyObjectFunc>> kFunc
   {[](PyObject *obj) -> bool { return py::isinstance<mindspore::tensor::MapTensor>(obj); },
    CreatePyData<MapTensorData>},
   {[](PyObject *obj) -> bool { return py::isinstance<mindspore::ParamInfo>(obj); }, CreatePyData<ParamInfoData>},
-  {[](PyObject *obj) -> bool { return CheckMetaTensorObject(obj); }, CreatePyData<MetaTensorData>},
   {[](PyObject *obj) -> bool { return CheckTensorObject(obj); }, CreatePyData<TensorData>},
+  {[](PyObject *obj) -> bool { return CheckMetaTensorObject(obj); }, CreatePyData<MetaTensorData>},
   {[](PyObject *obj) -> bool { return py::isinstance<mindspore::tensor::TensorData>(obj); },
    CreatePyData<TensorDataData>},
   {[](PyObject *obj) -> bool { return py::isinstance<mindspore::PrimitivePyAdapter>(obj); },
@@ -1934,7 +2023,7 @@ class EqGuard : public GuardItem {
   bool operator==(const GuardItem &obj) const override {
     if (GuardItem::operator==(obj)) {
       auto other = static_cast<const EqGuard &>(obj);
-      return specialized_ == other.specialized_ && recurse_ == other.recurse_ && *dp_ == *(other.dp_);
+      return *dp_ == *(other.dp_);
     }
     return false;
   }
@@ -1950,18 +2039,50 @@ class EqGuard : public GuardItem {
     }
   }
 
-  PyObject *ApplyDynamicShape(PyObject *obj) override {
-    auto type = dp_->GetItemType();
-    if (type != ItemType::MetaTensor && type != ItemType::Tensor) {
-      return nullptr;
-    }
-    auto item = (MetaTensorData &)(*dp_);
-    if (item.IsDynamicShape()) {
-      return py::cast(item.MakeTensor()).inc_ref().ptr();
+  bool MatchDynamicValue(std::shared_ptr<GuardItem> other) override {
+    if (other->GetType() != GIType::GTEqual || !(*var_ == *(other->GetTrace())) ||
+        !dp_->MatchDynamicValue((static_cast<EqGuard *>(other.get()))->dp_)) {
+      return false;
     } else {
-      return nullptr;
+      return true;
     }
   }
+
+  PyObject *ApplyDynamic(PyObject *obj) override {
+    auto type = dp_->GetItemType();
+    switch (type) {
+      case ItemType::MetaTensor:
+      case ItemType::Tensor: {
+        auto item = (MetaTensorData &)(*dp_);
+        if (item.IsDynamicShape() || !item.Specialized()) {
+          return py::cast(item.MakeTensor()).inc_ref().ptr();
+        } else {
+          return nullptr;
+        }
+      }
+      case ItemType::PyLong:
+      case ItemType::PyFloat:
+      case ItemType::PyBool:
+      case ItemType::PyBytes:
+      case ItemType::PyStr:
+      case ItemType::PyList:
+      case ItemType::PyTuple:
+      case ItemType::PySet:
+      case ItemType::PyFrozenSet:
+      case ItemType::PyDict:
+        if (!dp_->Specialized() && dp_->Mutated()) {
+          py::object mutable_func = Utils::GetModuleAttr("mindspore.common", "mutable", false, true);
+          auto ret = mutable_func(py::cast<py::object>(obj)).inc_ref().ptr();
+          return ret;
+        } else {
+          return nullptr;
+        }
+      default:
+        return nullptr;
+    }
+  }
+
+  virtual bool GuardValue() { return specialized_; }
 
  protected:
   ItemDataPtr dp_;
@@ -2132,6 +2253,8 @@ class IdGuard : public GuardItem {
     return false;
   }
 
+  virtual bool GuardValue() { return true; }
+
  protected:
   PyObject *refId_;
 };
@@ -2212,6 +2335,8 @@ class ReprGuard : public GuardItem {
     }
     return false;
   }
+
+  virtual bool GuardValue() { return true; }
 
  protected:
   virtual const InfoPack &Info() {

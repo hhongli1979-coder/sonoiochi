@@ -28,6 +28,7 @@
 #include "pipeline/jit/pi/graph_guard/trace.h"
 #include "pipeline/jit/pi/graph_guard/guard_utils.h"
 #include "pipeline/jit/pi/python_adapter/pydef.h"
+#include "pipeline/jit/pi/pi_jit_config.h"
 
 namespace mindspore {
 namespace pijit {
@@ -44,6 +45,7 @@ using GuardItemVector = std::vector<GuardItemPtr>;
 using GuardItemMap = std::map<size_t, GuardItemPtr>;
 using GuardTraceMap = std::map<size_t, GuardItemPtr>;
 using GuardCheckPoint = std::tuple<GuardItemVector, GuardItemMap, GuardTraceMap>;
+using GuardOptPasses = std::vector<std::function<GuardItemPtr(GuardItemPtr)>>;
 
 class OptGuard : public std::enable_shared_from_this<OptGuard> {
  public:
@@ -82,13 +84,13 @@ class OptGuard : public std::enable_shared_from_this<OptGuard> {
   virtual void Pop();
   virtual bool IsEmpty() { return guardList_.size() == 0; }
   virtual bool MatchShape(std::shared_ptr<OptGuard> other);
-  virtual std::vector<PyObject *> ApplyDynamicShape(EvalFrameObject *frame);
+  virtual bool MatchValue(std::shared_ptr<OptGuard> other);
+  virtual std::vector<PyObject *> ApplyDynamic(EvalFrameObject *frame);
   virtual void RevertDynamicShape(EvalFrameObject *frame, const std::vector<PyObject *> &backup);
 
   std::string ToString() const;
   virtual const InfoPack &Info();
-  virtual std::shared_ptr<OptGuard> Optimize();
-  virtual void FilterConstItem();
+  virtual void Optimize(const GraphJitConfig &conf, const GuardOptPasses &passes);
 
  protected:
   void UpdateGuardList(GuardItemPtr item);
