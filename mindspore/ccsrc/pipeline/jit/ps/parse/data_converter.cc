@@ -608,6 +608,10 @@ ValuePtr ConvertOtherObj(const py::object &obj, bool forbid_reuse = false) {
         return std::make_shared<InterpretedObject>(obj);
       }
     }
+    if (py::hasattr(obj, "trace_func")) {
+      auto trace_prim = prim::kPrimTraceGraph;
+      return trace_prim;
+    }
     MS_LOG(DEBUG) << "Convert the obj to func graph, type is " << obj_type;
     FuncGraphPtr func_graph = ConvertToFuncGraph(obj, {}, PYTHON_MOD_GET_PARSE_METHOD, forbid_reuse);
     if (func_graph == nullptr) {

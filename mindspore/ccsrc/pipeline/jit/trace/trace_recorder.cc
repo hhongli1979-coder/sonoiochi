@@ -31,6 +31,8 @@
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "pipeline/jit/ps/parse/resolve.h"
+#include "pipeline/jit/ps/static_analysis/prim.h"
+#include "frontend/operator/ops_front_infer_function.h"
 
 namespace py = pybind11;
 namespace mindspore {
@@ -43,6 +45,85 @@ abstract::AbstractBasePtr GetAbstract(const py::object &obj) {
   const auto &abs = abstract::ToAbstract(val, nullptr, nullptr);
   MS_EXCEPTION_IF_NULL(abs);
   return abs;
+}
+
+inline bool IsHasValue(const ValuePtr &value) { return (value != nullptr && !value->ContainsValueAny()); }
+
+AbstractBasePtr GetAbstractWithNode(const AnfNodePtr &node) {
+  const auto &abs = node->abstract();
+  if (abs == nullptr) {
+    MS_EXCEPTION_IF_CHECK_FAIL(node->isa<ValueNode>(), node->ToString() + " has no abstract");
+    auto node_abs = node->cast<ValueNodePtr>()->value()->ToAbstract();
+    node->set_abstract(node_abs);
+    return node_abs;
+  }
+  return abs;
+}
+
+void InferShapeAndValueFromPython(const PrimitivePtr &prim, const AbstractBasePtrList &abs_list,
+                                  const bool &need_infer_value, AbstractBasePtr *infer_res, ValuePtr *val) {
+  MS_EXCEPTION_IF_NULL(prim);
+  MS_EXCEPTION_IF_NULL(infer_res);
+  MS_EXCEPTION_IF_NULL(val);
+  py::gil_scoped_acquire acquire;
+  auto prim_py = prim->cast<PrimitivePyPtr>();
+  auto py_infer_args = PreparePyInputs(abs_list);
+  if ((*infer_res) == nullptr) {
+    auto py_infer_result = prim_py->RunInfer(py_infer_args);
+    (*infer_res) = abstract::PyInferRes2Abstract(prim_py, py_infer_result);
+  }
+  MS_EXCEPTION_IF_NULL((*infer_res));
+  if (need_infer_value && py::hasattr(prim_py->GetPyObj(), PY_PRIM_METHOD_INFER_VALUE)) {
+    py::tuple py_vals(py_infer_args.size());
+    for (size_t i = 0; i < py_infer_args.size(); ++i) {
+      py_vals[i] = py_infer_args[i][ATTR_VALUE];
+    }
+    py::object py_ret = prim_py->RunInferValue(py_vals);
+    if (!py::isinstance<py::none>(py_ret)) {
+      bool converted = parse::ConvertData(py_ret, val, false, (*infer_res)->BuildType());
+      if (!converted) {
+        MS_LOG(EXCEPTION) << "Convert data failed";
+      }
+    }
+  }
+}
+
+std::pair<AbstractBasePtr, ValuePtr> InferShapeAndValue(const PrimitivePtr &prim, const AbstractBasePtrList abs_list,
+                                                        const bool &need_infer_value) {
+  AbstractBasePtr infer_res = nullptr;
+  ValuePtr val = nullptr;
+  bool has_infer_value_impl = false;
+  if (need_infer_value) {
+    auto value_opt = InferValueByFuncImpl(prim, abs_list);
+    if (value_opt.has_value()) {
+      has_infer_value_impl = true;
+      val = value_opt.value();
+    } else {
+      auto found = abstract::GetFrontendPrimitiveInferImpl(prim);
+      if (found.has_value() && found->IsImplInferValue()) {
+        has_infer_value_impl = true;
+        val = found->InferValue(prim, abs_list);
+      }
+    }
+  }
+  if (!need_infer_value || !has_infer_value_impl) {
+    auto out_abs_opt = InferAbstractByFuncImpl(prim, abs_list);
+    if (out_abs_opt.has_value()) {
+      infer_res = out_abs_opt.value();
+      val = infer_res->GetValue();
+    } else {
+      auto found = abstract::GetFrontendPrimitiveInferImpl(prim);
+      if (found.has_value() && found->IsImplInferShapeAndType()) {
+        infer_res = found->InferShapeAndType(nullptr, prim, abs_list);
+        val = infer_res->BuildValue();
+      }
+    }
+  }
+  // Python InferShape and InferValue.
+  if ((infer_res == nullptr || need_infer_value) && !IsHasValue(val)) {
+    InferShapeAndValueFromPython(prim, abs_list, need_infer_value, &infer_res, &val);
+  }
+  return {infer_res, val};
 }
 
 std::string GetPyObjId(const py::object &obj) {
@@ -87,7 +168,14 @@ void SyncTensor(const py::object &obj) {
   }
 }
 
-DebugInfoPtr GenerateDebugInfos(const py::list &file_names, const py::list &linenos, const std::string &name = "") {
+AnfNodePtr GetTraceTensorNode(const py::object &obj) {
+  py::object node = py::getattr(obj, stub::PY_ATTR_STUB);
+  return node.cast<std::shared_ptr<TraceNode>>()->Get();
+}
+
+}  // namespace
+
+DebugInfoPtr GenerateDebugInfos(const py::list &file_names, const py::list &linenos, const std::string &name) {
   if (file_names.size() == 0 || linenos.size() == 0 || file_names.size() != linenos.size()) {
     MS_LOG(EXCEPTION) << "Wrong line info list size, " << file_names.size() << ", " << linenos.size();
   }
@@ -108,30 +196,40 @@ DebugInfoPtr GenerateDebugInfos(const py::list &file_names, const py::list &line
   }
   return debug_info;
 }
-}  // namespace
 
 void Capture(const py::args &args, py::object *res) {
-  if (!IsTracing()) {
+  if (!IsTracing() || IsNestedTrace()) {
     return;
   }
   *res = CaptureRun(py::args(py::tuple(args[1])), *res, args[0]);
 }
 
 void Capture(const py::list &args, py::object *res, std::string class_name) {
-  if (!IsTracing()) {
+  if (!IsTracing() || IsNestedTrace()) {
     return;
   }
   const py::object &prim_py = python_adapter::CallPyFn("mindspore.ops", class_name);
   *res = CaptureRun(py::args(py::tuple(args)), *res, prim_py);
 }
 
+py::object Capture(const PrimitivePtr &prim, const py::list &args) {
+  // Capture node from nested trace func.
+  const py::object &prim_py = python_adapter::CallPyFn("mindspore.ops", prim->name());
+  py::tuple output = python_adapter::CallPyFn("mindspore.common.jit_trace", "_get_caller_lines");
+  py::list file_names = output[0];
+  py::list linenos = output[1];
+  return TraceRecorder::GetInstance()->NewCNodeWithInfer(prim_py, file_names, linenos, py::args(py::tuple(args)));
+}
+
 py::object CaptureRun(const py::args &args, const py::object &res, const py::object &prim_py) {
+  // Capture node from trace func.
   auto jit_context = python_adapter::CallPyFn("mindspore.common.jit_context", "jit_context");
   std::string method = "run_op";
   return jit_context.attr(method.c_str())(prim_py, res, *args);
 }
 
 bool IsTracing() { return trace::TraceRecorder::GetInstance()->BuildingTraceGraph(); }
+bool IsNestedTrace() { return trace::TraceRecorder::GetInstance()->BuildingNestedTraceGraph(); }
 
 void TraceRecorder::Clear() {
   // Clear the AnfNode in python object.
@@ -140,6 +238,17 @@ void TraceRecorder::Clear() {
   side_effect_nodes_.clear();
   args_ = py::tuple();
   phase_.clear();
+  nested_ = false;
+}
+
+FuncGraphPtr TraceRecorder::InitTopGraph(const DebugInfoPtr &debug_info) {
+  if (!graph_stack_.empty()) {
+    MS_LOG(EXCEPTION) << "A trace graph is already created, Please check if there are nested trace functions";
+  }
+  auto fg_debug_info = std::make_shared<GraphDebugInfo>(MakeTraceInfo<TraceOpt>(debug_info));
+  const auto new_graph = std::make_shared<FuncGraph>(std::move(fg_debug_info));
+  graph_stack_.push(new_graph);
+  return new_graph;
 }
 
 void TraceRecorder::BeginGraph(const py::object &func_name, const py::object &phase, const py::list &file_names,
@@ -151,9 +260,7 @@ void TraceRecorder::BeginGraph(const py::object &func_name, const py::object &ph
   std::replace(function_name.begin(), function_name.end(), '.', '_');
   function_name += "__trace_";
   const auto debug_info = GenerateDebugInfos(file_names, linenos, function_name);
-  auto fg_debug_info = std::make_shared<GraphDebugInfo>(MakeTraceInfo<TraceOpt>(debug_info));
-  const auto new_graph = std::make_shared<FuncGraph>(std::move(fg_debug_info));
-  graph_stack_.push(new_graph);
+  const auto new_graph = InitTopGraph(debug_info);
   MS_LOG(DEBUG) << "Start build graph, " << new_graph << "/" << new_graph->ToString() << ", arg size: " << args.size()
                 << ", args: " << py::str(py::cast<py::object>(args)) << ", phase_: " << phase_;
   for (size_t i = 0; i < args.size(); ++i) {
@@ -355,9 +462,11 @@ void TraceRecorder::NewNode(const py::object &prim_obj, const py::object &prim_r
   SetNode(prim_res, cnode, debug_info);
 }
 
-AnfNodePtr TraceRecorder::GetNode(const py::object &obj, const DebugInfoPtr &debug_info, bool set_abstract) {
+AnfNodePtr TraceRecorder::GetSingleNode(const py::object &obj, const DebugInfoPtr &debug_info, bool set_abstract) {
   if (py::isinstance<tensor::MetaTensor>(obj)) {
     return GetTensorNode(obj, debug_info, set_abstract);
+  } else if (IsTraceTensor(obj)) {
+    return GetTraceTensorNode(obj);
   } else if (py::isinstance<py::bool_>(obj)) {
     MS_LOG(DEBUG) << "Constant bool: " << py::str(obj);
     const auto &value_node = NewValueNode(py::cast<bool>(obj));
@@ -413,16 +522,22 @@ AnfNodePtr TraceRecorder::GetNode(const py::object &obj, const DebugInfoPtr &deb
       type_node->set_abstract(GetAbstract(obj));
     }
     return type_node;
-  } else if (py::isinstance<py::tuple>(obj)) {
+  }
+  Clear();
+  MS_LOG(INTERNAL_EXCEPTION) << "Not support [" << py::str(obj.get_type()) << "] " << py::str(obj)
+                             << ", line: " << trace::GetDebugInfoStr(debug_info, "", kSourceLineTipDiscard);
+}
+
+AnfNodePtr TraceRecorder::GetNode(const py::object &obj, const DebugInfoPtr &debug_info, bool set_abstract) {
+  if (py::isinstance<py::tuple>(obj)) {
     const py::tuple &tuple_obj = py::cast<py::tuple>(obj);
     return GetTupleNode(tuple_obj, debug_info, set_abstract);
   } else if (py::isinstance<py::list>(obj)) {
     const py::list &list_obj = py::cast<py::list>(obj);
     return GetListNode(list_obj, debug_info, set_abstract);
+  } else {
+    return GetSingleNode(obj, debug_info, set_abstract);
   }
-  Clear();
-  MS_LOG(INTERNAL_EXCEPTION) << "Not support [" << py::str(obj.get_type()) << "] " << py::str(obj)
-                             << ", line: " << trace::GetDebugInfoStr(debug_info, "", kSourceLineTipDiscard);
 }
 
 AnfNodePtr TraceRecorder::GetTensorNode(const py::object &tensor_obj, const DebugInfoPtr &debug_info,
@@ -504,6 +619,8 @@ void TraceRecorder::SetNode(const py::object &obj, const AnfNodePtr &node, const
     if (set_abstract) {
       node->set_abstract(GetAbstract(obj));
     }
+    return;
+  } else if (IsTraceTensor(obj)) {
     return;
   } else if (py::isinstance<py::bool_>(obj)) {
     MS_LOG(DEBUG) << "Constant bool: " << py::str(obj);
@@ -623,7 +740,142 @@ void TraceRecorder::SyncTensorNode(const py::object &old_tensor_obj, const py::o
                 << ", node: " << node->DebugString();
 }
 
+py::object TraceRecorder::NewCNodeWithInfer(const py::object &prim, const py::list &file_names, const py::list &linenos,
+                                            const py::args &inputs) {
+  MS_EXCEPTION_IF_NULL(graph_stack_.top());
+  const auto debug_info = GenerateDebugInfos(file_names, linenos);
+  PrimitivePtr new_prim = nullptr;
+  auto prim_py = std::make_shared<PrimitivePy>(prim);
+  if (mindspore::ops::IsPrimitiveFunction(prim_py->name())) {
+    // If it is a PrimFunc, there is no need to generate PrimitivePy to avoid performing atts conversion to inputs.
+    new_prim = std::make_shared<Primitive>(*prim_py);
+  } else {
+    new_prim = prim_py;
+  }
+  AnfNodePtrList cnode_inputs;
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    AnfNodePtr node;
+    auto input_obj = inputs[i];
+    bool is_parameter = py::hasattr(input_obj, "__parameter__") && py::isinstance<tensor::MetaTensor>(input_obj);
+    // When the input of a cnode is a weight, add it to the top graph.
+    if (is_parameter) {
+      node = ConvertParameterObj(input_obj);
+    } else {
+      node = GetNode(inputs[i], debug_info);
+      MS_EXCEPTION_IF_NULL(node);
+    }
+    (void)cnode_inputs.emplace_back(node);
+  }
+  auto cnode = GenerateCNodeWithInfer(new_prim, cnode_inputs);
+  if (cnode->debug_info() != nullptr) {
+    cnode->debug_info()->set_trace_info(MakeTraceInfo<TraceOpt>(debug_info));
+  }
+  auto res = ConvertCNodeToPython(cnode);
+  res = python_adapter::CallPyFn("mindspore.common.jit_trace", "_convert_tensor", res);
+  if (GetPrimEffectInfo(prim_py).HasEffect()) {
+    side_effect_nodes_.add(cnode);
+    return res;
+  }
+  SetNode(res, cnode, debug_info);
+  return res;
+}
+
+AnfNodePtr TraceRecorder::CNodeInfer(const CNodePtr &cnode) {
+  // Infer cnode by abstract of inputs.
+  auto prim = GetCNodePrimitive(cnode);
+  auto cnode_inputs = cnode->inputs();
+  AbstractBasePtrList abs_list(cnode_inputs.size() - 1);
+  bool need_infer_value = true;
+  for (size_t i = 1; i < cnode_inputs.size(); ++i) {
+    auto node = cnode_inputs[i];
+    if (node->isa<CNode>() && node->abstract() == nullptr) {
+      node = CNodeInfer(node->cast<CNodePtr>());
+      if (node->isa<ValueNode>()) {
+        cnode->set_input(i, node);
+      }
+    }
+    abs_list[i - 1] = GetAbstractWithNode(node);
+    auto value = abs_list[i - 1]->BuildValue();
+    need_infer_value &= IsHasValue(value);
+  }
+  auto [infer_res, val] = InferShapeAndValue(prim, abs_list, need_infer_value);
+  if (IsHasValue(val)) {
+    graph_stack_.top()->DropNode(cnode);
+    auto node = NewValueNode(val);
+    node->set_abstract(val->ToAbstract());
+    return node;
+  }
+  cnode->set_abstract(infer_res);
+  return cnode;
+}
+
+AnfNodePtr TraceRecorder::GenerateCNodeWithInfer(const PrimitivePtr &prim, const AnfNodePtrList &cnode_inputs) {
+  AbstractBasePtrList abs_list;
+  {
+    py::gil_scoped_release release;
+    (void)std::transform(cnode_inputs.cbegin(), cnode_inputs.cend(), std::back_inserter(abs_list), GetAbstractWithNode);
+  }
+  auto node = mindspore::prim::GenerateCNode(graph_stack_.top(), prim->name(), prim, abs_list, cnode_inputs);
+  {
+    py::gil_scoped_release release;
+    auto cnode = node->cast<CNodePtr>();
+    node = CNodeInfer(cnode);
+  }
+  return node;
+}
+
+py::object TraceRecorder::ConvertAbstractToPyObj(const AbstractBasePtr &abs, const AnfNodePtr &param) {
+  auto val = abs->BuildValue();
+  bool has_value = val != nullptr && !val->ContainsValueAny();
+  if (abs->isa<abstract::AbstractSequence>()) {
+    param->set_abstract(abs);
+    auto abs_seq = abs->cast<abstract::AbstractSequencePtr>()->elements();
+    py::tuple tuple_node(abs_seq.size());
+    for (size_t i = 0; i < abs_seq.size(); ++i) {
+      auto element = param->func_graph()->NewCNodeInOrder(
+        {NewValueNode(prim::kPrimTupleGetItem), param, NewValueNode(SizeToLong(i))});
+      tuple_node[i] = ConvertAbstractToPyObj(abs_seq[i], element);
+    }
+    return tuple_node;
+  } else if (abs->isa<abstract::AbstractTensor>() || !has_value) {
+    if (!abs->isa<abstract::AbstractTensor>()) {
+      MS_LOG(WARNING) << "Input should be Tensor, but get " << abs->ToString() << ".";
+    }
+    param->set_abstract(abs);
+    auto ret = std::make_shared<TraceNode>(param);
+    return py::cast(ret);
+  } else {
+    param->set_abstract(abs);
+    return ValueToPyData(val);
+  }
+}
+
+py::object TraceRecorder::ConvertCNodeToPython(const AnfNodePtr &node) {
+  auto type = node->abstract()->BuildType();
+  if (type->isa<Tuple>()) {
+    size_t len = type->cast<TuplePtr>()->size();
+    py::tuple tuple_node(len);
+    for (size_t i = 0; i < len; ++i) {
+      auto cnode = GenerateCNodeWithInfer(prim::kPrimTupleGetItem, {node, NewValueNode(SizeToLong(i))});
+      tuple_node[i] = ConvertCNodeToPython(cnode);
+    }
+    return tuple_node;
+  } else if (type->isa<TensorType>()) {
+    auto ret = std::make_shared<TraceNode>(node);
+    return py::cast(ret);
+  } else {
+    auto val = node->abstract()->BuildValue();
+    MS_EXCEPTION_IF_NULL(val);
+    return ValueToPyData(val);
+  }
+}
+
 void RegTraceRecorderPy(const py::module *m) {
+  (void)py::class_<TraceNode, std::shared_ptr<TraceNode>>(*m, "TraceNode")
+    .def("get_shape", &TraceNode::GetShape, "get shape")
+    .def("get_dtype", &TraceNode::GetDtype, "get dtype")
+    .def("get_value", &TraceNode::GetValue, "get value");
+
   (void)py::class_<TraceRecorder, std::shared_ptr<TraceRecorder>>(*m, "TraceRecorder")
     .def_static("get_instance", &TraceRecorder::GetInstance, "Get trace manager instance.")
     .def("begin_graph", &TraceRecorder::BeginGraph, "Start a new graph.")
@@ -631,7 +883,9 @@ void RegTraceRecorderPy(const py::module *m) {
     .def("run_graph", &TraceRecorder::RunGraph, "Run the built graph.")
     .def("new_node", &TraceRecorder::NewNode, "Append a new CNode into current graph.")
     .def("sync_tensor_node", &TraceRecorder::SyncTensorNode, "Sync node from a tensor to another.")
-    .def("new_fg_node", &TraceRecorder::NewFuncGraphNode, "Append a new CNode of func graph into current graph.");
+    .def("new_fg_node", &TraceRecorder::NewFuncGraphNode, "Append a new CNode of func graph into current graph.")
+    .def("new_cnode_with_infer", &TraceRecorder::NewCNodeWithInfer, "Append and infer a new CNode into current graph.")
+    .def("is_nested_trace", &TraceRecorder::NestedFlagForPy, "Check if a nested trace graph is building.");
 }
 }  // namespace trace
 }  // namespace mindspore
