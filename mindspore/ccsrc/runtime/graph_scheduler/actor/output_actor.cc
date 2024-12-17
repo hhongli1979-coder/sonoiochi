@@ -475,8 +475,13 @@ void OutputActor::UpdateOutputDeviceAddress() {
     if (swap_manager != nullptr) {
       swap_manager->AddSwappableTensor(tensor_device_address);
     }
-    // If the output node whose output address ptr can't be changed, then alloc the new device memory and copy the data:
-    if (IsOutputAddressPersisted(device_tensor, output_nodes_[i])) {
+    // The second branch: If the output node whose output address ptr can't be changed, then alloc the new device memory
+    // and copy the data:
+    if (output_node->isa<Parameter>() && device_tensor->from_mem_pool()) {
+      auto output_device_addr = AnfAlgo::GetMutableOutputAddr(output_nodes_[i].first, output_nodes_[i].second, false);
+      MS_EXCEPTION_IF_NULL(output_device_addr);
+      tensor->set_device_address(output_device_addr);
+    } else if (IsOutputAddressPersisted(device_tensor, output_nodes_[i])) {
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kOther);
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), device::tracker::MemType::kOther,
                                                      tensor_device_address->GetSize(), tensor_device_address.get());
