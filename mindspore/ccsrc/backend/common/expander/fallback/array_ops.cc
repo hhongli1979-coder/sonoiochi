@@ -23,12 +23,12 @@
 namespace mindspore {
 namespace expander {
 REG_FALLBACK_BUILDER("OneHotExt").SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex0);
   auto depth = ib->GetInput(kIndex1);
   auto on_value = ib->GetInput(kIndex2);
   auto off_value = ib->GetInput(kIndex3);
   auto axis = ib->Value<int64_t>(-1);
-  auto out = ib->Emit("OneHot", {x, depth, on_value, off_value, axis});
+  auto out = ib->Emit("OneHot", {y, depth, on_value, off_value, axis});
   return {out};
 });
 
