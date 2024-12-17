@@ -80,8 +80,8 @@ ProfilerRecorder::ProfilerRecorder(ProfilerModule module, ProfilerEvent event, c
   if (get_cpu) {
     int cpu = sched_getcpu();
     static const std::string kCpu = "cpu";
-    data_ = std::make_unique<Data>(module, event, kCpu + std::to_string(cpu) + op_name, profiler.GetBriefName(op_name), std::string(),
-                                   profiler.GetTimeStamp(), flow_id, is_inner_event);
+    data_ = std::make_unique<Data>(module, event, op_name, kCpu + std::to_string(cpu) + profiler.GetBriefName(op_name),
+                                   std::string(), profiler.GetTimeStamp(), flow_id, is_inner_event);
   } else {
     data_ = std::make_unique<Data>(module, event, op_name, profiler.GetBriefName(op_name), std::string(),
                                    profiler.GetTimeStamp(), flow_id, is_inner_event);
