@@ -74,8 +74,8 @@ def test_ops_select_ext(mode):
             out_grad = (jit(select_ext_backward_func, jit_level="O0"))(ms.Tensor(x), dim, index)
         else:
             ms.context.set_context(mode=ms.GRAPH_MODE)
-            output = (jit(select_ext_forward_func, backend="ge"))(ms.Tensor(x), dim, index)
-            out_grad = (jit(select_ext_backward_func, backend="ge"))(ms.Tensor(x), dim, index)
+            output = (jit(select_ext_forward_func, backend="GE"))(ms.Tensor(x), dim, index)
+            out_grad = (jit(select_ext_backward_func, backend="GE"))(ms.Tensor(x), dim, index)
         expect = expect_list[i]
         expect_grad = expect_grad_list[i]
         np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)

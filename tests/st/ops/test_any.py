@@ -135,7 +135,7 @@ def test_any_forward_static_shape(mode):
     elif mode == 'KBK':
         output = (jit(any_forward_func, jit_level="O0"))(ms.Tensor(x))
     else:
-        output = (jit(any_forward_func, backend="ge"))(ms.Tensor(x))
+        output = (jit(any_forward_func, backend="GE"))(ms.Tensor(x))
 
     expect = generate_expect_forward_output(x)
     assert np.allclose(output.asnumpy(), expect, rtol=1e-4)

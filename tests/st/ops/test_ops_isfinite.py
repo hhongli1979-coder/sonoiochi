@@ -69,8 +69,8 @@ def test_isfinite_normal(mode):
         output = (jit(isfinite_forward_func, jit_level="O0"))(ms.Tensor(x))
         output1 = (jit(isfinite_backward_func, jit_level="O0"))(ms.Tensor(x1))
     else:
-        output = (jit(isfinite_forward_func, backend="ge"))(ms.Tensor(x))
-        output1 = (jit(isfinite_backward_func, backend="ge"))(ms.Tensor(x1))
+        output = (jit(isfinite_forward_func, backend="GE"))(ms.Tensor(x))
+        output1 = (jit(isfinite_backward_func, backend="GE"))(ms.Tensor(x1))
 
     expect = generate_expect_forward_output(x)
     assert np.allclose(output.asnumpy(), expect, rtol=1e-4)

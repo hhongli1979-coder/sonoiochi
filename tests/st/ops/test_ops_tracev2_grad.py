@@ -80,7 +80,7 @@ def test_tracev2_grad_like_forward(mode):
         grads = (jit(tracev2_grad_forward_func, jit_level="O0"))(
             ms.Tensor(Dout), ms.Tensor(A.shape))
     else:
-        grads = (jit(tracev2_grad_forward_func, backend="ge"))(
+        grads = (jit(tracev2_grad_forward_func, backend="GE"))(
             ms.Tensor(Dout), ms.Tensor(A.shape))
     for i in range(2):
         np.testing.assert_allclose(

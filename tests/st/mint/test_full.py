@@ -74,7 +74,7 @@ def test_full_forward_backward(mode):
     elif mode == 'KBK':
         y = (jit(full_forward_func, jit_level="O0"))(size, value, dtype)
     else:
-        y = (jit(full_forward_func, backend="ge"))(size, value, dtype)
+        y = (jit(full_forward_func, backend="GE"))(size, value, dtype)
     np.testing.assert_allclose(y.asnumpy(), expect_y, rtol=1e-5)
 
     value = Tensor(6)
@@ -88,8 +88,8 @@ def test_full_forward_backward(mode):
         y = (jit(full_forward_func, jit_level="O0"))(size, value, dtype)
         value_grad = (jit(full_backward_func, jit_level="O0"))(size, value, dtype)
     else:
-        y = (jit(full_forward_func, backend="ge"))(size, value, dtype)
-        value_grad = (jit(full_backward_func, backend="ge"))(size, value, dtype)
+        y = (jit(full_forward_func, backend="GE"))(size, value, dtype)
+        value_grad = (jit(full_backward_func, backend="GE"))(size, value, dtype)
     np.testing.assert_allclose(y.asnumpy(), expect_y, rtol=1e-5)
     np.testing.assert_allclose(value_grad.asnumpy(), expect_value_grad, rtol=1e-5)
     assert value_grad.shape == ()
