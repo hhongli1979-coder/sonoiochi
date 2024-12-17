@@ -66,6 +66,7 @@ class GraphJitConfig {
     kTraceFlag,
     kSkipException,
     kPIJitContextMode,
+    kReCaptureLoopBody,
     /* ------------------------------ */
     kIntConf,
     kMaxInlineDepth,
