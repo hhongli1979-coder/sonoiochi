@@ -43,6 +43,7 @@ inline bool NeedAutoGrad() {
 ${do_grad_op}
 
 void OpsAutoGradImplRegister() {
+  MS_LOG(DEBUG) << "Register!!!";
   ${auto_grad_reg}
 }
 }  // namespace mindspore::pynative
