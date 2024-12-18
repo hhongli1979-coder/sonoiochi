@@ -15,13 +15,16 @@
 
 import numpy as np
 import pytest
-from tests.st.utils import test_utils
 
 from mindspore import ops
 import mindspore as ms
+from tests.device_utils import set_device
 from tests.mark_utils import arg_mark
+from tests.st.utils import test_utils
 
-ms.context.set_context(ascend_config={"precision_mode": "force_fp32"})
+
+set_device()
+ms.device_context.ascend.op_precision.precision_mode("force_fp32")
 
 @test_utils.run_with_cell
 def reduce_min_forward_func(x):

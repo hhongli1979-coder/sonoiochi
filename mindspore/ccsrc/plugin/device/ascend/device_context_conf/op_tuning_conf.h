@@ -34,7 +34,7 @@ class OpTuningConf {
   static std::shared_ptr<OpTuningConf> GetInstance();
   void set_jit_compile(const std::string &value) { jit_compile_ = value; }
   void set_aoe_tune_mode(const std::string &tune_mode) { aoe_tune_mode_ = tune_mode; }
-  void set_aoe_job_type(const std::string &aoe_config) { aoe_job_type_ = aoe_config; }
+  void set_aoe_job_type(const std::string &aoe_config);
   std::string jit_compile() const;
   std::string aoe_job_type() const;
   bool EnableAoeOnline() const;
@@ -48,7 +48,8 @@ class OpTuningConf {
   static std::shared_ptr<OpTuningConf> inst_context_;
   std::string jit_compile_{""};
   std::string aoe_tune_mode_{""};
-  std::string aoe_job_type_{""};
+  std::string aoe_job_type_{"2"};
+  bool is_aoe_job_type_configured_{false};
 };
 
 void RegOpTuningConf(py::module *m);

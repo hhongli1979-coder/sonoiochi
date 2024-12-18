@@ -44,6 +44,11 @@ std::string OpTuningConf::jit_compile() const {
   return jit_compile;
 }
 
+void OpTuningConf::set_aoe_job_type(const std::string &aoe_config) {
+  is_aoe_job_type_configured_ = true;
+  aoe_job_type_ = aoe_config;
+}
+
 std::string OpTuningConf::aoe_tune_mode() const {
   if (!aoe_tune_mode_.empty()) {
     return aoe_tune_mode_;
@@ -55,7 +60,7 @@ std::string OpTuningConf::aoe_tune_mode() const {
 }
 
 std::string OpTuningConf::aoe_job_type() const {
-  if (!aoe_job_type_.empty()) {
+  if (is_aoe_job_type_configured_) {
     return aoe_job_type_;
   }
   auto ms_context = MsContext::GetInstance();
