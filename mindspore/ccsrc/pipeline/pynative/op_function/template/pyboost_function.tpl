@@ -65,7 +65,7 @@ py::object ME_EXPORT ${func_name}(const py::args &args) {
   }
   const auto &prim = PyNativeAlgo::PyBoost::ConvertPrimitive(args[0]);
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
-                                     prim->name(), false, true);
+                                     prim->name(), false, true, UINT64_MAX, true);
   return ${func_name}_Base(prim, args[1]);
 }
 
@@ -76,7 +76,7 @@ class ME_EXPORT ${class_name}PrimAdapter: public PrimitiveFunctionAdapter {
    std::string name() override { return "${class_name}"; }
    py::object Call(const py::list &args) {
      runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
-                                        "${class_name}", false, true);
+                                        "${class_name}", false, true, UINT64_MAX, true);
      return ${func_name}_Base(prim::kPrim${class_name}, args);
    }
 };

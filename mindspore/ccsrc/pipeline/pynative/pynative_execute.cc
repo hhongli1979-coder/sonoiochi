@@ -226,7 +226,9 @@ void PyNativeExecutor::Init() {
   if (!deivce_id_str.empty()) {
     auto device_id = std::stoi(deivce_id_str);
     MS_LOG(WARNING) << "Try bind python to device id " << device_id;
-    set_thread_affinity(device_id * 24);
+    auto offset_str = common::GetEnv("PYTHON_STAGE_OFFSET");
+    auto offset = offset_str.empty() ? 0 : std::stoi(offset_str);
+    set_thread_affinity(device_id * 24 + offset);
   }
 
   MS_LOG(DEBUG) << "Init PyNativeExecutor";
