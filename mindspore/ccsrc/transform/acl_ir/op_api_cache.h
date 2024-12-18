@@ -136,7 +136,6 @@ inline void RefreshAddr(const std::pair<mindspore::kernel::KernelTensor *, bool>
   RefreshAddr(tensor_and_trans.first);
 }
 
-void RefreshAddr(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
 void RefreshAddr(device::DeviceAddress *device_address);
 
 inline void RefreshAddr(const std::vector<mindspore::kernel::KernelTensor *> &tensor_list) {
