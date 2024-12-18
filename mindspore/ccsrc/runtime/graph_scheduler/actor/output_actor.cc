@@ -433,6 +433,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   // Set tensor base shape for restoring the tuple output when output node is dynamic sequence.
   if (common::AnfAlgo::IsDynamicSequence(output_node)) {
     tensor->set_base_shape(output_kernel_tensor->GetShape());
+    MS_LOG(INFO) << "test";
   }
 
   if (output_position >= device_contexts_.size()) {
