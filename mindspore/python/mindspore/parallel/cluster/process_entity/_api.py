@@ -19,6 +19,7 @@ import sys
 import signal
 import subprocess
 import socket
+import json
 import mindspore.log as logger
 from ._utils import _generate_cmd_args_list, _generate_cmd_args_list_with_core, _generate_url,\
                     _is_local_ip, _convert_addr_to_ip, _send_scale_num, _get_local_ip
@@ -187,6 +188,10 @@ class _ProcessManager:
         self.is_scale = False
         self.scheduler_url = _generate_url(self.master_addr, self.master_port)
 
+        self.current_ip = _get_local_ip(self.master_addr)
+
+        self.rank_map = {}
+
         # Create log directory and set the permission if not exists.
         if self.log_dir and not os.path.exists(self.log_dir):
             permissions = os.R_OK | os.W_OK | os.X_OK
@@ -203,9 +208,14 @@ class _ProcessManager:
 
         """
         os.environ["RANK_SIZE"] = str(self.exported_rank_size)
+        env_rank_table = os.getenv("RANK_TABLE_FILE")
         if self.rank_table_file != "":
             os.environ["RANK_TABLE_FILE"] = self.rank_table_file
-            logger.warning(f"msrun launching distributed job with user configured rank table file path:"
+        elif env_rank_table != "":
+            self.rank_table_file = env_rank_table
+        if self.rank_table_file != "":
+            self.rank_map = self._parse_rank_table_file()
+            logger.warning(f"msrun launching distributed job with user configured rank table file path: "
                            f"{self.rank_table_file}")
         if self.is_scale:
             response_message = _send_scale_num(self.scheduler_url, self.scale_num)
@@ -253,7 +263,10 @@ class _ProcessManager:
 
         for i in range(self.local_worker_num):
             os.environ["DEVICE_ID"] = str(i)
-            node_id, log_name = self._get_node_id_and_log_path(i)
+            if self.rank_map:
+                node_id, log_name = self._assign_rank_id_by_rank_table(i, node_id)
+            else:
+                node_id, log_name = self._get_node_id_and_log_path(i)
             if node_id is None:
                 logger.warning(f"Rank ids will be assigned automatically, "
                                "please use 'grep -rn 'rank id:' command to check each worker log's rank id.")
@@ -266,6 +279,8 @@ class _ProcessManager:
             if self.is_simulation and (self.sim_rank_id != -1):
                 # Reset RANK_ID env to sim_rank_id if sim_rank_id is set.
                 os.environ["RANK_ID"] = str(self.sim_rank_id)
+                formatted_log_name = self._format_worker_log_name()
+                log_name = os.path.join(self.log_dir, formatted_log_name + "_" + str(self.sim_rank_id) + ".log")
                 logger.warning(f"In dryrun case, RANK_ID is assigned to {self.sim_rank_id}.")
 
             cpu_num = subprocess.getoutput("cat /proc/cpuinfo|grep processor|wc -l")
@@ -365,7 +380,7 @@ class _ProcessManager:
         """
         Generate node id and log path for corresponding process.
         """
-        formatted_log_name = self.format_worker_log_name()
+        formatted_log_name = self._format_worker_log_name()
         if self.local_worker_num > self.worker_num:
             raise ValueError(f"Total worker number is {self.worker_num}, "
                              f"but got exceeded local worker number: {self.local_worker_num}.")
@@ -405,14 +420,73 @@ class _ProcessManager:
         os.system(f"grep -rn -E 'ERROR|CRITICAL|Traceback|Error' -C 5 {self.log_dir}")
 
 
-    def format_worker_log_name(self):
+    def _format_worker_log_name(self):
         """
         Format worker log files' name.
         """
         if not self.worker_log_name:
             formatted_worker_log_name = "worker"
         else:
-            current_ip = _get_local_ip(self.master_addr)
-            formatted_worker_log_name = re.sub(r'\{ip\}', current_ip, self.worker_log_name)
+            formatted_worker_log_name = re.sub(r'\{ip\}', self.current_ip, self.worker_log_name)
             formatted_worker_log_name = re.sub(r'\{hostname\}', socket.gethostname(), formatted_worker_log_name)
         return formatted_worker_log_name
+
+
+    def _parse_rank_table_file(self):
+        """
+        Parses the ranktable file and returns a dict containing the rearranged device id to rank id if ranktable meets
+        the rearranging criteria, otherwise it returns a empty dictionary.
+        """
+        logger.info(f"Start parsing rank table file, json file path: {self.rank_table_file}")
+
+        if not os.path.realpath(self.rank_table_file):
+            logger.warning("Failed to get real path. Won't reassign rank id based on rank table file.")
+            return {}
+
+        try:
+            with open(self.rank_table_file, 'r') as json_file:
+                rank_table_file_data = json.load(json_file)
+
+            rank_map = {}
+            for server_list in rank_table_file_data["server_list"]:
+                if "pod_ip" not in server_list:
+                    logger.warning("Cannot find key 'pod_ip' in 'server_list' from rank table file. "
+                                   "Won't reassign rank id based on rank table file.")
+                    return {}
+
+                pod_ip = server_list["pod_ip"]
+                for device_idx in range(len(server_list["device"])):
+                    rank_id = server_list["device"][device_idx]["rank_id"]
+                    if pod_ip not in rank_map:
+                        rank_map[pod_ip] = {}
+                    rank_map[pod_ip][device_idx] = rank_id
+
+        except IOError:
+            logger.warning("Failed to open rank table file. Won't reassign rank id based on rank table file. "
+                           "This may be because the path of rank table file is incorrect or the access of "
+                           "json file is not permitted.")
+            return {}
+        except json.decoder.JSONDecodeError as e:
+            logger.warning("Rank table file is incorrect. Won't reassign rank id based on rank table file. "
+                           f"Json error: {e}")
+            return {}
+
+        if self.current_ip not in rank_map:
+            logger.warning("Current node's HOST_IP cannot be found in rank table file. Won't reassign rank "
+                           "id based on rank table file.")
+            return {}
+        if self.local_worker_num != len(rank_map[self.current_ip]):
+            logger.warning(f"Current node's total number of devices [{rank_map[self.current_ip]}] in rank table "
+                           "file is not equal to local_worker_num asssigned. Won't reassign rank id based on rank "
+                           "table file.")
+            return {}
+        return rank_map
+
+
+    def _assign_rank_id_by_rank_table(self, device_id, node_id):
+        rank_id = self.rank_map[self.current_ip][device_id]
+        formatted_log_name = self._format_worker_log_name()
+        log_name = os.path.join(self.log_dir, formatted_log_name + "_" + str(rank_id) + ".log")
+        logger.warning(f"Assign rank id from rank table file, node id: {node_id}, device id: {device_id}, "
+                       f"rank id: {rank_id}.")
+        return rank_id, log_name

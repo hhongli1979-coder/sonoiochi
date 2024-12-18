@@ -207,7 +207,6 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
   const auto &host_name = registration.host_name();
   const auto &host_ip = registration.host_ip();
   const auto &role = registration.role();
-  const auto &device_id = registration.device_id();
   std::unique_lock<std::shared_mutex> lock(nodes_mutex_);
   if (nodes_.find(node_id) == nodes_.end()) {
     uint32_t rank_id;
@@ -235,7 +234,6 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
     node_info->host_ip = host_ip;
     node_info->role = role;
     node_info->rank_id = rank_id;
-    node_info->device_id = device_id;
     node_info->state = NodeState::kRegistered;
     (void)time(&(node_info->last_update));
     nodes_[node_id] = node_info;
@@ -252,8 +250,7 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
     auto message = CreateMessage(meta_server_addr_.GetUrl(), MessageName::kSuccess, content);
     MS_EXCEPTION_IF_NULL(message);
     MS_LOG(WARNING) << "The new node: " << node_id << "(role: " << role << ")"
-                    << ", rank id: " << rank_id << ", device id: " << node_info->device_id
-                    << ", hostname: " << node_info->host_name << ", ip: " << host_ip
+                    << ", rank id: " << rank_id << ", hostname: " << node_info->host_name << ", ip: " << host_ip
                     << " is registered successfully. Currently registered node number: " << nodes_size
                     << ", expected node number: " << total_node_num_;
     return message.release();
@@ -530,12 +527,7 @@ void MetaServerNode::UpdateTopoState() {
 
 bool MetaServerNode::TransitionToInitialized() {
   if (nodes_.size() == total_node_num_) {
-    // If env RANK_TABLE_FILE is set, reassign rank ids based on provided rank table file. Any irregular behavior of the
-    // rank table file will make rank ids not be reassigned.
-    if (!ReassignNodeRankFromRanktablefile()) {
-      // After all nodes are successfully registered, reassign rank ids so they could be continuous.
-      ReassignNodeRank();
-    }
+    ReassignNodeRank();
 
     // Persist the cluster metadata into storage through configuration.
     if (recovery::IsEnableRecovery() && configuration_ != nullptr && configuration_->Empty()) {
@@ -588,7 +580,6 @@ bool MetaServerNode::Recovery() {
       node_info->host_name = iter.value().at(kHostName);
       node_info->role = iter.value().at(kRole);
       node_info->rank_id = iter.value().at(kRankId);
-      node_info->device_id = iter.value().at(kDeviceId);
       node_info->state = NodeState::kRegistered;
       nodes_[node_id] = node_info;
     }

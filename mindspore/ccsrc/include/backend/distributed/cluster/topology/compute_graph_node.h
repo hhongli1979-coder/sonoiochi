@@ -36,17 +36,7 @@ namespace topology {
 class BACKEND_EXPORT ComputeGraphNode : public NodeBase {
  public:
   ComputeGraphNode(const std::string &node_id, const std::string &role)
-      : NodeBase(node_id, role), client_ip_(""), authenticated_(false), enable_hb_(false) {
-    device_id_ = UINT32_MAX;
-    std::string env_device_id = common::GetEnv("DEVICE_ID");
-    if (!env_device_id.empty()) {
-      if (!common::IsStrNumeric(env_device_id) || std::stoull(env_device_id) > std::numeric_limits<uint32_t>::max()) {
-        MS_LOG(WARNING) << "Env 'Device_id' is not set due to invalid input value.";
-      } else {
-        device_id_ = static_cast<uint32_t>(std::stoul(env_device_id));
-      }
-    }
-  }
+      : NodeBase(node_id, role), client_ip_(""), authenticated_(false), enable_hb_(false) {}
   ~ComputeGraphNode() override;
 
   bool Initialize() override;
@@ -126,9 +116,6 @@ class BACKEND_EXPORT ComputeGraphNode : public NodeBase {
 
   // Indicate whether the heartbeat thread is running.
   std::atomic<bool> enable_hb_;
-
-  // The device id of a single process.
-  uint32_t device_id_;
 
   std::shared_ptr<std::function<void(void)>> abnormal_callback_;
 
