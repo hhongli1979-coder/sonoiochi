@@ -220,20 +220,6 @@ void RegModuleHelper(py::module *m) {
   static std::once_flag onlyCalledOnce;
   std::call_once(onlyCalledOnce, RegModule, m);
 }
-
-void set_thread_affinity(unsigned int cpu_id) {
-  cpu_set_t cpuset;
-  CPU_ZERO(&cpuset);
-  CPU_SET(cpu_id, &cpuset);
-
-  auto this_thread = pthread_self();
-
-  int rc = pthread_setaffinity_np(this_thread, sizeof(cpu_set_t), &cpuset);
-  if (rc != 0) {
-    MS_LOG(EXCEPTION) << "Error calling pthread_setaffinity_np: " << rc;
-  }
-}
-
 }  // namespace mindspore
 
 // Interface with python
@@ -612,12 +598,6 @@ PYBIND11_MODULE(_c_expression, m) {
 
   (void)py::module::import("atexit").attr("register")(py::cpp_function{[&]() -> void {
     MS_LOG(INFO) << "Start register...";
-    auto deivce_id_str = mindspore::common::GetEnv("REAL_DEVICE_ID");
-    if (!deivce_id_str.empty()) {
-      auto device_id = std::stoi(deivce_id_str);
-      MS_LOG(WARNING) << "Try bind python to device id " << device_id;
-      mindspore::set_thread_affinity(device_id);
-    }
 
     mindspore::MsContext::GetInstance()->RegisterCheckEnv(nullptr);
     mindspore::MsContext::GetInstance()->RegisterSetEnv(nullptr);

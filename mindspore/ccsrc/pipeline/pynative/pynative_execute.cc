@@ -85,6 +85,19 @@ void SetCallbackForInputTensor(const std::vector<ValuePtr> &input_values) {
     }
   }
 }
+
+void set_thread_affinity(unsigned int cpu_id) {
+  cpu_set_t cpuset;
+  CPU_ZERO(&cpuset);
+  CPU_SET(cpu_id, &cpuset);
+
+  auto this_thread = pthread_self();
+
+  int rc = pthread_setaffinity_np(this_thread, sizeof(cpu_set_t), &cpuset);
+  if (rc != 0) {
+    MS_LOG(EXCEPTION) << "Error calling pthread_setaffinity_np: " << rc;
+  }
+}
 }  // namespace
 
 void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info) const {
@@ -209,6 +222,13 @@ void PyNativeExecutor::ClearRes() const {
 }
 
 void PyNativeExecutor::Init() {
+  auto deivce_id_str = mindspore::common::GetEnv("REAL_DEVICE_ID");
+  if (!deivce_id_str.empty()) {
+    auto device_id = std::stoi(deivce_id_str);
+    MS_LOG(WARNING) << "Try bind python to device id " << device_id;
+    set_thread_affinity(device_id * 24);
+  }
+
   MS_LOG(DEBUG) << "Init PyNativeExecutor";
   forward_executor_ = std::make_shared<ForwardExecutor>();
   forward_executor_->Init();
