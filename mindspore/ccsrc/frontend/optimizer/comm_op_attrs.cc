@@ -22,7 +22,7 @@
 #include <utility>
 #include <set>
 #include "frontend/optimizer/anal_comm_op_info.h"
-//#include "frontend/optimizer/anal_ranktable_info.h"
+#include "frontend/optimizer/anal_ranktable_info.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
 #include "include/common/utils/anfalgo.h"
@@ -69,22 +69,24 @@ void CommOpAttrs(const FuncGraphPtr &graph) {
     GenerateAllRankAbstractCommGrp();
   }
   
-  // std::unordered_map<std::string, std::vector<std::int16_t>> pod_rankList_map;
-  // if (!AnalyzeRankTableForReassign(pod_rankList_map)) {
-  //   MS_LOG(ERROR) << "analyze rankTable error.";
-  //   return;
-  // } else {
-  //   for (auto &super_pod : pod_rankList_map) {
-  //     std::string super_pod_id = super_pod.first;
-  //     std::vector<std::int16_t> rank_list = super_pod.second;
-  //     std::cout << "super pod id: " << super_pod_id << "rank id: ";
-  //     for (std::int16_t i = 0; i < rank_list.size(); i++) {
-  //       std::cout << rank_list[i];
-  //     }
-  //     std::cout << std::endl; 
-  //   }
-  //   // reassign_comm_group
-  // }
+  TopoInfo pod_rankList_map;
+  MS_LOG(INFO) << "start anaalyze rank table.";
+  if (!AnalyzeRankTableForReassign(pod_rankList_map)) {
+    MS_LOG(ERROR) << "analyze rankTable error.";
+    return;
+  } else {
+    // debug code
+    for (auto &super_pod : pod_rankList_map) {
+      std::string super_pod_id = super_pod.first;
+      RankList rank_list = super_pod.second;
+      std::cout << "super pod id: " << super_pod_id << "rank id: ";
+      for (unsigned int i = 0; i < rank_list.size(); i++) {
+        std::cout << rank_list[i] << " ";
+      }
+      std::cout << std::endl; 
+    }
+    ReassignRankTable(pod_rankList_map);
+  }
 }
 }  // namespace opt
 }  // namespace mindspore
