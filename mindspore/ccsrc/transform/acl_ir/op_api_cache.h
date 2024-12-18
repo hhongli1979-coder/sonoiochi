@@ -84,6 +84,8 @@ BACKEND_EXPORT void GatherInfo(const std::pair<mindspore::kernel::KernelTensor *
 BACKEND_EXPORT void GatherInfo(const std::vector<mindspore::kernel::KernelTensor *> &);
 BACKEND_EXPORT void GatherInfo(const device::DeviceAddressPtr &);
 BACKEND_EXPORT void GatherInfo(device::DeviceAddress *);
+BACKEND_EXPORT void GatherInfo(const device::DeviceAddressPtr &);
+BACKEND_EXPORT void GatherInfo(device::DeviceAddress *);
 
 BACKEND_EXPORT void GatherInfo(const device::DeviceAddressPtr &);
 BACKEND_EXPORT void GatherInfo(const mindspore::tensor::BaseTensorPtr &);

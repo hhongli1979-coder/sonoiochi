@@ -76,7 +76,7 @@ def test_910B_Ascend_fold():
     """
     os.environ["MS_ASCEND_CHECK_OVERFLOW_MODE"] = "SATURATION_MODE"
     # aclnnGather doesn't support non-contiguous input.
-    os.environ["MS_DEV_VIEW_OP"] = "none"
+    os.environ['MS_DEV_RUNTIME_CONF'] = "view:false"
     context.set_context(mode=context.GRAPH_MODE,
                         device_target="Ascend")
     rt.set_memory(optimize_level="O1")
@@ -86,7 +86,7 @@ def test_910B_Ascend_fold():
     confidence, time_list = fold_infer(mixed_precision, crop_size)
     compile_time, exectue_time = time_list
     compile_time = compile_time - exectue_time
-    os.environ.pop("MS_DEV_VIEW_OP")
+    os.environ.pop('MS_DEV_RUNTIME_CONF')
     os.environ.pop("MS_ASCEND_CHECK_OVERFLOW_MODE")
     assert confidence > 0.9
     assert compile_time < 500
