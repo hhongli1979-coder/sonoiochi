@@ -37,7 +37,7 @@ class AcmePagedAttention : public AcmeKernelMod {
                                const acme::OutputsImmutableInfoList &outputs,
                                const std::vector<KernelTensor *> &ms_inputs,
                                const std::vector<KernelTensor *> &ms_outputs) override;
-  bool IsParamChanged() override;
+  bool IsParamChanged(const std::vector<KernelTensor *> &inputs) override;
   void *GetParam() override { return &param_; }
   uint64_t GenerateTilingKey(const std::vector<KernelTensor *> &inputs) override;
 

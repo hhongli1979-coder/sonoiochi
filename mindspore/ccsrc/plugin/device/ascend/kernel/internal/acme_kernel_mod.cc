@@ -283,7 +283,7 @@ int AcmeKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::
     acme_outputs_shape_[i] = std::move(shape);
   }
 
-  if (IsParamChanged()) {
+  if (IsParamChanged(inputs)) {
     CreateOpParam(inputs, outputs);
     auto param = GetParam();
     MS_EXCEPTION_IF_NULL(param);

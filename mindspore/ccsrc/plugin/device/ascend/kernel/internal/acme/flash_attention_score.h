@@ -31,14 +31,20 @@ class AcmeFlashAttentionScore : public AcmeKernelMod {
   ~AcmeFlashAttentionScore() = default;
 
  protected:
+  bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
+  void CreateOpParam(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
   acme::AcmeOpPtr CreateKernel(const acme::InputsImmutableInfoList &inputs,
                                const acme::OutputsImmutableInfoList &outputs,
                                const std::vector<KernelTensor *> &ms_inputs,
                                const std::vector<KernelTensor *> &ms_outputs) override;
   bool IsNeedRecreate(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
+  bool IsParamChanged(const std::vector<KernelTensor *> &inputs) override;
+  void *GetParam() override { return &param_; }
+  uint64_t GenerateTilingKey(const std::vector<KernelTensor *> &inputs) override;
 
  private:
   acme::FlashAttentionScoreParam param_;
+  bool init_{false};
 };
 }  // namespace kernel
 }  // namespace mindspore
