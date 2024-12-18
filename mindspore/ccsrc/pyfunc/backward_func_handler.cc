@@ -46,7 +46,7 @@ ValuePtrList DoCallBackwardFunc(const std::string &prim_name, const ValuePtrList
 }  // namespace
 std::vector<py::object> CallBackwardFunc(const py::object &prim_name, const py::list &inputs, const py::object &out,
                                          const py::object &dout, std::vector<size_t> &gradient_indexes) {
-  if (py::isinstance<py::str>(prim_name)) {
+  if (!py::isinstance<py::str>(prim_name)) {
     MS_LOG(EXCEPTION) << "Prim name should be string.";
   }
   auto prim_str = py::cast<std::string>(prim_name);
