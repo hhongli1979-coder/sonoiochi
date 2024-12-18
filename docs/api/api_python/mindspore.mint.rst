@@ -501,7 +501,7 @@ mindspore.mint.nn.functional
     mindspore.mint.nn.functional.softshrink
     mindspore.mint.nn.functional.tanh
 
-归一化函数啊
+归一化函数
 ^^^^^^^^^^^^^^^^^^^
 
 .. mscnplatwarnautosummary::
@@ -578,7 +578,7 @@ mindspore.mint.optim
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.mint.nn.functional.Adam
+    mindspore.mint.optim.Adam
     mindspore.mint.optim.AdamW
 
 mindspore.mint.linalg
