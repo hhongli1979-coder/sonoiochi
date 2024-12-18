@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -407,6 +407,12 @@ AnfNodePtr GetVmapRule(const PrimitivePtr &prim, const pipeline::ResourceBasePtr
     auto vmap_rule_flag = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_PROPAGATE);
     if (vmap_rule_flag) {
       vmap_rule_fg->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
+    }
+    auto op_def = mindspore::ops::GetOpDef(prim->name());
+    auto graph_view_prim = op_def != nullptr ? op_def->is_graph_view_ : false;
+    if (graph_view_prim) {
+      // Add Umonad arg for graph.
+      vmap_rule_fg->add_parameter();
     }
     pipeline::ResourceBasePtr res = (resource != nullptr) ? resource : std::make_shared<pipeline::Resource>();
     (void)parse::ResolveFuncGraph(vmap_rule_fg, res);
