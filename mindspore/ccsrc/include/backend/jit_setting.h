@@ -35,7 +35,7 @@ struct BACKEND_EXPORT JitSetting {
 
   // jit level, O0/O1
   std::string jit_level = "";
-  // backend, default/ge, may not be set when using graphpipeline
+  // backend, ms_backend/GE, may not be set when using graphpipeline
   std::string backend = "";
   // Whether to disable the automatic format transform function from NCHW to NHWC
   bool disable_format_transform = false;

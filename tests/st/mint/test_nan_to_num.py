@@ -80,8 +80,8 @@ def test_nan_to_num_std(mode):
         output = (jit(nan_to_num_forward_func, jit_level="O0"))(ms.Tensor(x), nan_num, inf_num, neg_inf_num)
         output_grad = (jit(nan_to_num_backward_func, jit_level="O0"))(ms.Tensor(x), nan_num, inf_num, neg_inf_num)
     else:
-        output = (jit(nan_to_num_forward_func, backend="ge"))(ms.Tensor(x), nan_num, inf_num, neg_inf_num)
-        output_grad = (jit(nan_to_num_backward_func, backend="ge"))(ms.Tensor(x), nan_num, inf_num, neg_inf_num)
+        output = (jit(nan_to_num_forward_func, backend="GE"))(ms.Tensor(x), nan_num, inf_num, neg_inf_num)
+        output_grad = (jit(nan_to_num_backward_func, backend="GE"))(ms.Tensor(x), nan_num, inf_num, neg_inf_num)
     np.allclose(output.asnumpy(), expect, rtol=1e-5, equal_nan=True)
     np.allclose(output_grad.asnumpy(), expect_grad, rtol=1e-5, equal_nan=True)
 

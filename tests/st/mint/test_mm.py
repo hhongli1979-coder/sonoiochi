@@ -61,8 +61,8 @@ def test_ops(mode, dtype):
         res = (jit(mm_forward_func, jit_level="O0"))(ms.Tensor(input_x), ms.Tensor(mat2))
         res_grad = (jit(mm_backward_func, jit_level="O0"))(ms.Tensor(input_x), ms.Tensor(mat2))
     else:
-        res = (jit(mm_forward_func, backend="ge"))(ms.Tensor(input_x), ms.Tensor(mat2))
-        res_grad = (jit(mm_backward_func, backend="ge"))(ms.Tensor(input_x), ms.Tensor(mat2))
+        res = (jit(mm_forward_func, backend="GE"))(ms.Tensor(input_x), ms.Tensor(mat2))
+        res_grad = (jit(mm_backward_func, backend="GE"))(ms.Tensor(input_x), ms.Tensor(mat2))
     np.testing.assert_allclose(res.asnumpy(), expect_forward, rtol=1e-5)
     np.testing.assert_allclose(res_grad.asnumpy(), expect_grad.asnumpy(), rtol=1e-5)
 

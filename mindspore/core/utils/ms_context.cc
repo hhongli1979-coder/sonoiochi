@@ -44,8 +44,8 @@ constexpr auto kAttrJitLevel = "jit_level";
 constexpr auto kAttrJitLevelO0 = "O0";
 constexpr auto kAttrJitLevelO1 = "O1";
 constexpr auto kAttrJitLevelO2 = "O2";
-constexpr auto kAttrBackendDefault = "default";
-constexpr auto kAttrBackendGE = "ge";
+constexpr auto kAttrBackendMSBackend = "ms_backend";
+constexpr auto kAttrBackendGE = "GE";
 }  // namespace
 std::atomic<bool> thread_1_must_end(false);
 
@@ -547,7 +547,7 @@ std::string MsContext::GetBackend() const {
 
   if (backend.empty()) {
     auto jit_level = GetJitLevel();
-    backend = jit_level == kAttrJitLevelO2 ? kAttrBackendGE : kAttrBackendDefault;
+    backend = jit_level == kAttrJitLevelO2 ? kAttrBackendGE : kAttrBackendMSBackend;
   }
 
   return backend;
@@ -567,7 +567,7 @@ bool MsContext::IsKByKExecutorMode() {
   }
 
   const auto &jit_config = PhaseManager::GetInstance().jit_config();
-  if (jit_config.find("backend") != jit_config.end() && jit_config.at("backend") == "ge") {
+  if (jit_config.find("backend") != jit_config.end() && jit_config.at("backend") == kAttrBackendGE) {
     MS_LOG(INFO) << "Enable graph_sink executor for ge backend.";
     return false;
   }

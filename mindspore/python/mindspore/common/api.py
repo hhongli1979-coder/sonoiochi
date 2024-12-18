@@ -866,10 +866,10 @@ def _check_option_device(option, device):
 def _check_option_backend(option, backend):
     """Check jit options wiwh backend"""
     option_backend_cfgs = {
-        'disable_format_transform': ['default'],
-        'exec_order': ['default'],
-        'ge_options': ['ge'],
-        'infer_boost': ['default'],
+        'disable_format_transform': ['ms_backend'],
+        'exec_order': ['ms_backend'],
+        'ge_options': ['GE'],
+        'infer_boost': ['ms_backend'],
     }
     if option in option_backend_cfgs and backend not in option_backend_cfgs[option]:
         logger.warning(f"For 'jit(options)', the option '{option}' is only support backend in "
@@ -1003,11 +1003,11 @@ def jit(
             not supported), then it will raise an exception. This currently only applies when capture_mode is ast.
             Default: False.
         backend (str, optional): The compilation backend to be used. If this parameter is not set, the framework will
-            use ``ge`` backend for Atlas training series products and ``default`` backend for others including Atlas A2
-            training series products by default
+            use ``GE`` backend for Atlas training series products and ``ms_backend`` backend for others including Atlas
+            A2 training series products by default.
 
-            - `default`: Adopt KernelByKernel execution mode.
-            - `ge`: Adopt Sink execution mode. The whole model will be sinked to device to execute, only applicable to
+            - `ms_backend`: Adopt KernelByKernel execution mode.
+            - `GE`: Adopt Sink execution mode. The whole model will be sinked to device to execute, only applicable to
               the top cell of model. And only can be used in Ascend platform.
 
         **options (dict): A dictionary of options to pass to the compilation backend.
@@ -1017,13 +1017,13 @@ def jit(
             +---------------------------+---------------------------+-------------------------+
             |  Option Parameters        | Hardware Platform Support |  Backend Support        |
             +===========================+===========================+=========================+
-            | disable_format_transform  |  GPU                      |  default                |
+            | disable_format_transform  |  GPU                      |  ms_backend             |
             +---------------------------+---------------------------+-------------------------+
-            | exec_order                |  Ascend                   |  default                |
+            | exec_order                |  Ascend                   |  ms_backend             |
             +---------------------------+---------------------------+-------------------------+
-            | ge_options                |  Ascend                   |  ge                     |
+            | ge_options                |  Ascend                   |  GE                     |
             +---------------------------+---------------------------+-------------------------+
-            | infer_boost               |  Ascend                   |  default                |
+            | infer_boost               |  Ascend                   |  ms_backend             |
             +---------------------------+---------------------------+-------------------------+
 
             - disable_format_transform (bool): Whether to disable the automatic format transform function from NCHW to
@@ -1099,7 +1099,7 @@ def jit(
     jit_level = Validator.check_string(jit_level, ["O0", "O1"], "jit_level", "jit")
     fullgraph = Validator.check_bool(fullgraph, "fullgraph", "jit")
     if backend != "":
-        backend = Validator.check_string(backend, ["default", "ge"], "backend", "jit")
+        backend = Validator.check_string(backend, ["ms_backend", "GE"], "backend", "jit")
     jit_syntax_level = "LAX" if fullgraph is False else "STRICT"
     hash_obj = _get_hash_obj(options)
     _check_options(options, backend)
