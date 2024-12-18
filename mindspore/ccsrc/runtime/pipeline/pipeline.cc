@@ -38,23 +38,43 @@ uint32_t CalBindId(uint32_t cpu_offset) {
 }
 
 uint32_t GetFrontendStageBindId() {
-  return CalBindId(1);
+  auto offset = common::GetEnv("FRONTEND_STAGE_OFFSET");
+  if (offset.empty()) {
+    return 1;
+  }
+  return CalBindId(std::stoi(offset));
 }
 
 uint32_t GetBpropStageBindId() {
-  return CalBindId(2);
+  auto offset = common::GetEnv("BPROP_STAGE_OFFSET");
+  if (offset.empty()) {
+    return 2;
+  }
+  return CalBindId(std::stoi(offset));
 }
 
 uint32_t GetBackendStageBindId() {
-  return CalBindId(3);
+  auto offset = common::GetEnv("BACKEND_STAGE_OFFSET");
+  if (offset.empty()) {
+    return 3;
+  }
+  return CalBindId(std::stoi(offset));
 }
 
 uint32_t GetLauncStageBindId() {
-  return CalBindId(4);
+  auto offset = common::GetEnv("LAUNCH_STAGE_OFFSET");
+  if (offset.empty()) {
+    return 4;
+  }
+  return CalBindId(std::stoi(offset));
 }
 
 uint32_t GetStressDetectBindId() {
-  return CalBindId(5);
+  auto offset = common::GetEnv("LAUNCH_STAGE_OFFSET");
+  if (offset.empty()) {
+    return 5;
+  }
+  return CalBindId(std::stoi(offset));
 }
 }
 Pipeline &Pipeline::Get() {
