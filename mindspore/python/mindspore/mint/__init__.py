@@ -100,7 +100,7 @@ from mindspore.ops.auto_generate import exp2
 # 24
 
 # 25
-from mindspore.ops.functional import greater, gt
+from mindspore.ops.functional_overload import greater, gt
 # 26
 from mindspore.ops.functional import eq
 # 27
@@ -114,7 +114,7 @@ from mindspore.ops.functional import searchsorted
 # 31
 
 # 32
-
+from mindspore.ops.auto_generate.gen_ops_prim import greater_scalar_op
 # 33
 
 # 34
@@ -2011,6 +2011,10 @@ def cdist(x1, x2, p=2.0, compute_mode='use_mm_for_euclid_dist_if_necessary'):
           [1.4142137 1.4142137]]]
     """
     return cdist_(x1, x2, p)
+
+
+def greater_scalar(input, other):
+    return greater_scalar_op(input, other)
 
 
 __all__ = [

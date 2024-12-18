@@ -1,0 +1,5 @@
+greater:
+  description: |
+    greater(input, other) -> Tensor
+    
+    Alias for :func:`mindspore.mint.gt`.
