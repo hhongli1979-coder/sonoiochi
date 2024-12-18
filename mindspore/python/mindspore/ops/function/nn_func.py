@@ -7202,13 +7202,13 @@ def conv3d_ext(input, weight, bias=None, stride=1, padding=0, dilation=1, groups
         ``Ascend``
     """
 
-    if isinstance(stride, int):
-        stride = triple(stride)
-    if isinstance(dilation, int):
-        dilation = triple(dilation)
-    if isinstance(padding, int):
-        padding = triple(padding)
-    if isinstance(padding, (tuple, list)):
+    # if isinstance(stride, int):
+    #     stride = triple(stride)
+    # if isinstance(dilation, int):
+    #     dilation = triple(dilation)
+    # if isinstance(padding, int):
+    #     padding = triple(padding)
+    if isinstance(padding, (tuple, list, int)):
         return conv3d_ext_op(input, weight, bias, stride, padding, dilation, groups)
     if isinstance(padding, str):
         return conv3d_padding_op(input, weight, bias, stride, padding, dilation, groups)

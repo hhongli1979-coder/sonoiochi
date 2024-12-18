@@ -360,6 +360,8 @@ from mindspore.ops.auto_generate import isneginf_ext
 # 156
 
 # 157
+from mindspore._checkparam import triple
+from mindspore.ops.auto_generate.gen_ops_prim import conv3d_ext_op, conv3d_padding_op
 
 # 158
 
@@ -1066,6 +1068,12 @@ def tensor_isneginf(input):
     return isneginf_ext(input)
 
 # 155
+def tensor_conv3d_int(input, weight, bias=None, stride=1, padding=0, dilation=1, groups=1):
+    return conv3d_ext_op(input, weight, bias, stride, padding, dilation, groups)
+
+
+def tensor_conv3d_str(input, weight, bias=None, stride=1, padding='same', dilation=1, groups=1):
+    return conv3d_padding_op(input, weight, bias, stride, padding, dilation, groups)
 
 # 156
 
