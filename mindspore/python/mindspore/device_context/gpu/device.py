@@ -14,8 +14,12 @@
 # ============================================================================
 
 """Device context GPU interfaces"""
-from mindspore._c_expression import MSContext, DeviceContextManager
 from mindspore import log as logger
+from mindspore._c_expression import MSContext
+try:
+    from mindspore._c_expression import gpu_get_device_count
+except ImportError:
+    pass
 
 def device_count():
     """
@@ -31,8 +35,7 @@ def device_count():
     if not MSContext.get_instance().is_pkg_support_device("GPU") or not is_available():
         raise RuntimeError(f"Device_target GPU not exist.")
 
-    device_context = DeviceContextManager.get_instance().get_device_context("GPU")
-    return device_context.GetDeviceCount()
+    return gpu_get_device_count()
 
 def is_available():
     """
