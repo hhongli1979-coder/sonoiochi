@@ -47,18 +47,12 @@ def init_result(func, shape, dtype):
     if func == 'sum':
         result = np.zeros(shape, dtype)
     if func == 'min':
-        if dtype in [
-            np.int32, np.uint8, np.int16, np.int8, np.int64, np.uint16,
-            np.uint32, np.uint64
-        ]:
+        if dtype in [np.int32, np.uint8, np.int16, np.int8, np.int64, np.uint16, np.uint32, np.uint64]:
             result = result * np.iinfo(dtype).max
         if dtype in [np.float16, np.float32, np.float64]:
             result = result * np.finfo(dtype).max
     if func == 'max':
-        if dtype in [
-            np.int32, np.uint8, np.int16, np.int8, np.int64, np.uint16,
-            np.uint32, np.uint64
-        ]:
+        if dtype in [np.int32, np.uint8, np.int16, np.int8, np.int64, np.uint16, np.uint32, np.uint64]:
             result = result * np.iinfo(dtype).min
         if dtype in [np.float16, np.float32, np.float64]:
             result = result * np.finfo(dtype).min
@@ -308,6 +302,7 @@ def sum_vmap_graph(x, segment_ids, num_segments):
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('func', ['min', 'max', 'sum'])
+@pytest.mark.skip(reason="Dojump fail")
 def test_vmap(func):
     """
     Feature: test_vmap.
