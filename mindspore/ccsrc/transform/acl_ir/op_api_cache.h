@@ -134,6 +134,8 @@ inline void RefreshAddr(const std::pair<mindspore::kernel::KernelTensor *, bool>
   RefreshAddr(tensor_and_trans.first);
 }
 
+void RefreshAddr(device::DeviceAddress *device_address);
+
 inline void RefreshAddr(const std::vector<mindspore::kernel::KernelTensor *> &tensor_list) {
   for (auto tensor : tensor_list) {
     RefreshAddr(tensor);
@@ -227,12 +229,7 @@ bool HitCacheSingle(const char *aclnn_api, aclOpExecutor **executor, uint64_t *w
 BACKEND_EXPORT void GatherHash(mindspore::kernel::KernelTensor *);
 BACKEND_EXPORT void GatherHash(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
 BACKEND_EXPORT void GatherHash(const std::vector<mindspore::kernel::KernelTensor *> &);
-<<<<<<< HEAD
-=======
-BACKEND_EXPORT void GatherHash(const device::DeviceAddressPtr &);
 BACKEND_EXPORT void GatherHash(device::DeviceAddress *);
->>>>>>> d95293ef385...  view runtime edit
-
 BACKEND_EXPORT void GatherHash(const device::DeviceAddressPtr &);
 BACKEND_EXPORT void GatherHash(const mindspore::tensor::BaseTensorPtr &);
 BACKEND_EXPORT void GatherHash(const std::optional<tensor::BaseTensorPtr> &);
