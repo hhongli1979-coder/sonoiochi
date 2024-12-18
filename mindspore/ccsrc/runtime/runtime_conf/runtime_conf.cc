@@ -42,6 +42,5 @@ std::shared_ptr<RuntimeConf> RuntimeConf::GetInstance() {
   MS_EXCEPTION_IF_NULL(inst_context_);
   return inst_context_;
 }
-
 }  // namespace runtime
 }  // namespace mindspore
