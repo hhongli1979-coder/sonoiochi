@@ -427,7 +427,7 @@ install(
 install(
         FILES
         ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/include/pyfunc/pyboost_func_handler.h
-        ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/include/pyfunc/brop_irbuilder_handler.h
+        ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/include/pyfunc/backward_func_handler.h
         DESTINATION ${INSTALL_BASE_DIR}/include/pyfunc
         COMPONENT mindspore
 )
