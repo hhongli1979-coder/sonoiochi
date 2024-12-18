@@ -17,7 +17,6 @@ import os
 import numpy as np
 import time
 import mindspore.context as context
-import mindspore.runtime as rt
 from mindspore import Tensor, nn, load_checkpoint, set_recursion_limit
 from tests.st.mindscience.mindsponge.mindsponge.cell.amp import amp_convert
 from tests.st.mindscience.mindsponge.mindsponge.common.config_load import load_config
@@ -75,15 +74,18 @@ def test_910B_Ascend_fold():
     Expectation: success
     """
     os.environ["MS_ASCEND_CHECK_OVERFLOW_MODE"] = "SATURATION_MODE"
+    # aclnnGather doesn't support non-contiguous input.
+    os.environ['MS_DEV_RUNTIME_CONF'] = "view:false"
     context.set_context(mode=context.GRAPH_MODE,
-                        device_target="Ascend")
-    rt.set_memory(optimize_level="O1")
+                        device_target="Ascend",
+                        memory_optimize_level="O1")
     set_recursion_limit(6000)
     mixed_precision = 1
     crop_size = 512
     confidence, time_list = fold_infer(mixed_precision, crop_size)
     compile_time, exectue_time = time_list
     compile_time = compile_time - exectue_time
+    os.environ.pop('MS_DEV_RUNTIME_CONF')
     os.environ.pop("MS_ASCEND_CHECK_OVERFLOW_MODE")
     assert confidence > 0.9
     assert compile_time < 500
@@ -97,8 +99,8 @@ def test_910A_Ascend_fold():
     Expectation: success
     """
     context.set_context(mode=context.GRAPH_MODE,
-                        device_target="Ascend")
-    rt.set_memory(optimize_level="O1")
+                        device_target="Ascend",
+                        memory_optimize_level="O1")
     set_recursion_limit(6000)
     context.set_context(jit_level="O2")
     mixed_precision = 1
