@@ -19,6 +19,10 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <utility>
+#include <set>
+#include "frontend/optimizer/anal_comm_op_info.h"
+#include "frontend/optimizer/anal_ranktable_info.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
 #include "include/common/utils/anfalgo.h"
@@ -50,11 +54,38 @@ void CommOpAttrs(const FuncGraphPtr &graph) {
     if (comm_prim->HasAttr(parallel::GROUP)) {
       group_name = GetValue<std::string>(comm_prim->GetAttr(parallel::GROUP));
     }
-    std::vector<unsigned int> rank_list = {};
+    std::vector<uint16_t> rank_list = {};
     auto long_rank_list = parallel::g_device_manager->FindRankListByHashName(group_name);
     (void)std::transform(long_rank_list.begin(), long_rank_list.end(), std::back_inserter(rank_list),
                          [](int64_t d) -> unsigned int { return IntToUint(LongToInt(d)); });
-    (void)comm_prim->AddAttr(kAttrGroupRankIds, MakeValue<std::vector<unsigned int>>(rank_list));
+    (void)comm_prim->AddAttr(kAttrGroupRankIds, MakeValue<std::vector<uint16_t>>(rank_list));
+
+    bool is_opt_ranktbl = (common::GetEnv("ENABLE_OPT_RANKTABLE") == "1");
+    if (is_opt_ranktbl == false) {
+      return;
+    }
+    ExtractCommGrpInfo(rank_list, node);
+    ClassifyCommGrpInfo();
+    GenerateAllRankAbstractCommGrp();
+  }
+  
+  TopoInfo pod_rankList_map;
+  MS_LOG(INFO) << "start anaalyze rank table.";
+  if (!AnalyzeRankTableForReassign(pod_rankList_map)) {
+    MS_LOG(ERROR) << "analyze rankTable error.";
+    return;
+  } else {
+    // debug code
+    for (auto &super_pod : pod_rankList_map) {
+      std::string super_pod_id = super_pod.first;
+      RankList rank_list = super_pod.second;
+      std::cout << "super pod id: " << super_pod_id << "rank id: ";
+      for (unsigned int i = 0; i < rank_list.size(); i++) {
+        std::cout << rank_list[i] << " ";
+      }
+      std::cout << std::endl; 
+    }
+    ReassignRankTable(pod_rankList_map);
   }
 }
 }  // namespace opt

@@ -24,6 +24,7 @@
 #include <string>
 #include <algorithm>
 #include <functional>
+#include <iostream>
 
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -1175,7 +1176,13 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
     auto profile_context = MsProfile::GetProfile()->Step(pass.first);
     auto pass_func = [&pass, &resource, &counter]() {
       MS_LOG(INFO) << "Pass " << pass.first << " start ...";
+      std::cout << "Pass " << pass.first << " start ..." << std::endl;
+      MSLogTime msTime;
+      msTime.Start();
       auto result = pass.second(resource);
+      msTime.End();
+      uint64_t time = msTime.GetRunTimeUS();
+      std::cout << "name:" << pass.first << " use time" << time << std::endl;
       if (!result) {
         MS_LOG(INTERNAL_EXCEPTION) << "Pass running to end, failed in pass:" << pass.first;
       }
@@ -1230,6 +1237,12 @@ bool VmOptimizeAction(const ResourcePtr &resource) {
   bool ret;
   auto custom_passes = opt::PassConfigure::Instance().GetPasses();
   if (custom_passes.empty()) {
+    if ((common::GetEnv("ENABLE_OPT_RANKTABLE") == "1") == true) {
+      MS_LOG(INFO) << "Execute kVmOptRanktablePasses in optimize ranktable scenario.";
+      std::cout << "Execute kVmOptRanktablePasses in optimize ranktable scenario." << std::endl; // debug code
+      OptimizeAction(resource, kVmOptRanktablePasses);
+      MS_LOG(EXCEPTION) << "kVmOptRanktablePasses have executed.";
+    }
     ret = OptimizeAction(resource, kVmPasses);
   } else {
     MS_LOG(INFO) << "Use custom passes, size: " << custom_passes.size();
@@ -1996,7 +2009,10 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
   std::vector<ActionItem> actions;
   // If enable compilation cache and the cache is read successfully, only do the backend actions.
   const std::string &phase = PhaseManager::GetInstance().phase();
-  if (IsPhaseLoadFromMindIR(phase)) {
+  bool is_opt_ranktbl = (common::GetEnv("ENABLE_OPT_RANKTABLE") == "1");
+  if (is_opt_ranktbl) {
+    (void)actions.emplace_back(std::make_pair(kOptimize, VmOptimizeAction));
+  } else if (IsPhaseLoadFromMindIR(phase)) {
     actions = MindIRPipeline();
   } else if (!resource->EnableCompileCache() || resource->func_graph() == nullptr) {
     actions = CommonPipeline(trace_flag);
