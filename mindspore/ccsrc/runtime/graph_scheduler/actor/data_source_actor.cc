@@ -274,6 +274,10 @@ void HostQueueDataSourceActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const
 }
 
 void HostQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
+  // if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
+  //   MS_LOG(INFO) << "Enable parallel dispatch kernel for cur actor set, need not free output memory.";
+  //   return;
+  // }
   if (device_contexts_.empty()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Empty device contexts in device data source actor.");
   }
