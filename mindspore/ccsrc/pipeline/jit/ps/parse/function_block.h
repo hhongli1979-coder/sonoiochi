@@ -25,6 +25,7 @@
 #include <memory>
 #include <utility>
 #include <tuple>
+#include <map>
 
 #include "utils/hash_map.h"
 #include "ir/meta_func_graph.h"
