@@ -20,12 +20,12 @@
 #include <memory>
 #include <string>
 #include "plugin/device/gpu/hal/device/cuda_driver.h"
-#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
+#include "include/backend/mem_reuse/abstract_dynamic_mem_pool.h"
 
 namespace mindspore {
 namespace device {
 namespace gpu {
-class GPUMemoryAllocator : public DynamicMemPoolBestFit {
+class GPUMemoryAllocator : public AbstractEnhancedDynamicMemPool {
  public:
   ~GPUMemoryAllocator() override = default;
   bool Init();

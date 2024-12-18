@@ -45,13 +45,15 @@ bool GPUMemoryAllocator::Init() {
                       << total_size << ", current free memory size " << free_size << ", set max available memory size "
                       << available_device_memory_ << ".";
   }
-  // In gpu mode, recommend 1/16 reserved for other cuda functions
-  if (available_device_memory_ > total_size) {
-    size_t recommend_mem_size_for_others = FloatToSize(total_size * kReservedMemoryRatio);
-    SetMemPoolBlockSize(std::min(available_device_memory_, total_size - recommend_mem_size_for_others));
-  } else {
-    SetMemPoolBlockSize(std::min(available_device_memory_, total_size));
+  if (free_size < available_device_memory_) {
+    MS_LOG(WARNING) << "GPU device free memory size : " << free_size
+                    << " is less than mem max size : " << available_device_memory_ << ", OOM may occurs.";
   }
+  float init_size_config = runtime::RuntimeConf::GetInstance()->mem_init_size();
+  size_t init_size = FloatToSize(init_size_config * kGBToByte);
+  float increase_size_config = runtime::RuntimeConf::GetInstance()->mem_block_increase_size();
+  size_t increase_size = FloatToSize(increase_size_config * kGBToByte);
+  Initialize(init_size, increase_size, available_device_memory_);
   return true;
 }
 

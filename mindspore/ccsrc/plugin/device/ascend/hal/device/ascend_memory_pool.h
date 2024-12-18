@@ -33,6 +33,7 @@
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
+#include "runtime/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace device {
@@ -48,12 +49,17 @@ class BACKEND_EXPORT DefaultAscendMemoryPool : public AbstractAscendMemoryPoolSu
 
   std::string GetMemoryPoolType() const override { return "DefaultAscendMemoryPool"; }
 
-  void SetMemPoolBlockSize(size_t available_device_mem_size) override {
-    return AbstractAscendMemoryPoolSupport::SetMemPoolBlockSize(available_device_mem_size);
-  }
-
   size_t CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool need_recycle = false) override {
-    return AbstractAscendMemoryPoolSupport::CalMemBlockAllocSize(size, from_persistent_mem, need_recycle);
+    if (IsNeedProfilieMemoryLog()) {
+      auto unit_size = MemAllocUnitSize(from_persistent_mem);
+      // Calculate alloc size.
+      size_t alloc_size = unit_size;
+      if (size > unit_size) {
+        alloc_size = ((size + unit_size - 1) / unit_size) * unit_size;
+      }
+      return alloc_size;
+    }
+    return AbstractEnhancedDynamicMemPool::CalMemBlockAllocSize(size, from_persistent_mem, need_recycle);
   }
 
   const bool IsEnableEagerFree() const override { return AbstractAscendMemoryPoolSupport::IsEnableEagerFree(); }
@@ -295,6 +301,13 @@ class BACKEND_EXPORT AscendMemoryPool {
         if (UseEnhancedMemoryPool()) {
           instance_ = enhanced_instance_;
         }
+        float init_size = runtime::RuntimeConf::GetInstance()->mem_init_size();
+        size_t init_size_byte = FloatToSize(init_size * kGBToByte);
+        float increase_size = runtime::RuntimeConf::GetInstance()->mem_block_increase_size();
+        size_t increase_size_byte = FloatToSize(increase_size * kGBToByte);
+        float max_size = runtime::RuntimeConf::GetInstance()->mem_max_size();
+        size_t max_size_byte = FloatToSize(max_size * kGBToByte);
+        instance_->Initialize(init_size_byte, increase_size_byte, max_size_byte);
       }
       pool_ = instance_;
     });
