@@ -1490,7 +1490,7 @@ void PyBoost::DataSyncForGraph(const kernel::pyboost::OpPtr &op, ValuePtrList &&
         if (device_address == nullptr) {
           continue;
         }
-        runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
+        runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor.get());
       }
     }
   }
