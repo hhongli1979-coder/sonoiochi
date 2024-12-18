@@ -593,6 +593,8 @@ void OutputActor::UpdateOutputDeviceAddress() {
   if (!flatten_stub_nodes_.empty()) {
     flatten_stub_nodes_.clear();
   }
+
+  ResetPipelineAndTraceMemoryStatus();
 }
 }  // namespace runtime
 }  // namespace mindspore
