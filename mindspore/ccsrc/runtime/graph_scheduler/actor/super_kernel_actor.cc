@@ -28,6 +28,9 @@
 #include "utils/log_adapter.h"
 #include "op_def/framework_ops.h"
 
+// TODO total_enable batch launch (zong kai guan)
+// TODO enable batch launch (for this actor set)
+// TODO enable batch launch for the step(for this actor set for this step)
 namespace mindspore {
 namespace runtime {
 namespace {
@@ -188,6 +191,8 @@ void SuperKernelActor::CorrectRefCountByCondition(size_t index, DeviceTensor *de
   // There is no memory free action for use trace memory step, need to free input device address of the kernel graph
   // after launch all kernels.
   if (ActorDispatcher::enable_use_trace_memory()) {
+    // if ((device_tensor->original_ref_count() != SIZE_MAX || device_tensor->dynamic_ref_count() != INT32_MAX) && not
+    // enable batch launch) { // TODO
     if (device_tensor->original_ref_count() != SIZE_MAX || device_tensor->dynamic_ref_count() != INT32_MAX) {
       (void)(*memory_free_list).emplace_back(device_tensor);
     }
@@ -349,6 +354,11 @@ void SuperKernelActor::CorrectRefCount(size_t input_index, DeviceTensor *device_
 void SuperKernelActor::UpdateMemoryTraceMangerStatus(OpContext<DeviceTensor> *const context) {
   MemoryTraceManager::GetInstance().PickMemoryTrackInfoForGraph(graph_->graph_id());
   if (!ActorDispatcher::enable_static_shape()) {
+    // if (enable batch launch) {  // TODO
+    //   FreeTraceMemoryForAllGraph();
+    //   FreeAllOutputKernels();
+    //   FreeGraphInputs();
+    // }
     ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kMemoryAlloc, GetAID().Name());
 
     const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>> &all_kernel_block_info =
@@ -389,8 +399,11 @@ void SuperKernelActor::UpdateMemoryTraceMangerStatus(OpContext<DeviceTensor> *co
     static const size_t memory_block_size = 3000;
     MemoryTraceManager::GetInstance().ReserveKernelMemoryBlocks(memory_block_size, device_contexts_[0]);
   } else {
+    // TODO
+    // if (not enabel batch launch the step) {
     // Not first step for dynamic shape, use record trace memory.
     AllocateTraceMemory(context);
+    // }
   }
 }
 
@@ -712,6 +725,15 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
   if ((somas_info_ != nullptr) && (somas_info_->whole_block_size_ != 0)) {
     MemoryManagerActor::GetInstance()->AllocateSomasMemory(somas_info_, device_contexts_[0], context, GetAID());
   }
+
+  // if (total enable batch launch) {  // TODO , move to prepare actor?
+  // 把各个图的未释放的内存收集起来，以图名为key，图切换（和上次
+  // 图不同或者和单例里保存的pick的图名不同）或者转静态失败统一清理 下同。
+  //   FreeTraceMemoryForAllGraph();
+  //   FreeAllOutputKernels();
+  //   FreeGraphInputs();
+  // }
+
   if (enable_trace_memory_ && graph_->is_dynamic_shape() && (graph_phase_.find("increment") != std::string::npos)) {
     MS_LOG(DEBUG) << "Enable trace memory for increment inference graph: " << graph_->graph_id()
                   << ", phase: " << graph_phase_;
@@ -723,10 +745,17 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
     }
   }
 
+  // TODO
+  // if (enable_batch_launch the step) {
+  // 1. xia fa batch ,async
+  // 2. xiaofei yige batch
+  // 3. xiafa zhiyilai suanzi
+  // } else {
   // 3. Launch all kernels by execution order in kernel graph.
   if (!LaunchAllKernels(context)) {
     MS_INTERNAL_EXCEPTION(RuntimeError) << "Launch kernels by execution order failed for graph: " << graph_->ToString();
   }
+  // }
 
   if (((somas_info_ != nullptr) && (somas_info_->whole_block_size_ != 0)) ||
       ActorDispatcher::enable_trace_dynamic_memory() || ActorDispatcher::enable_use_trace_memory()) {
@@ -743,10 +772,13 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
     ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kMemoryFree, GetAID().Name());
     MemoryTraceManager::GetInstance().MergeBlocks();
   }
+
+  // if (not enable batch launch for this step) // TODO
   if (ActorDispatcher::enable_use_trace_memory()) {
     // Free block memory for use trace memory (run by static shape) step.
     FreeTraceMemory();
   }
+  // }
 
   // Free input data for use trace memory (run by static shape) step.
   PostRun(context);
@@ -1122,6 +1154,7 @@ void SuperKernelActor::BuildKernelActors() {
     const auto &output_actor = iter->second;
     MS_EXCEPTION_IF_NULL(output_actor);
     output_actor->is_output_kernel_ = true;
+    // TODO : collect output kernel tensors.
     SchedulerHelper::AddSomasInfoForGraphOutput(output_actor, output_index, graph_->graph_id());
   }
 

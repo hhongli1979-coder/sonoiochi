@@ -544,6 +544,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
       swap_manager->AddSwappableTensor(tensor_device_address);
     }
     // If the output node whose output address ptr can't be changed, then alloc the new device memory and copy the data:
+    // if (IsOutputAddressPersisted(device_tensor, output_nodes_[i]) || enable_batch_launch) { // TODO
     if (IsOutputAddressPersisted(device_tensor, output_nodes_[i])) {
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kOther);
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), device::tracker::MemType::kOther,
