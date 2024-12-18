@@ -55,6 +55,7 @@ from mindspore.common._register_for_adapter import ms_adapter_registry
 from mindspore.common.auto_dynamic_shape import get_auto_dynamic_shape_args, update_auto_dynamic_shape_phase, \
     get_auto_dynamic_shape_args_with_check_input_signature, update_auto_dynamic_shape_phase_with_check_input_signature
 from mindspore.common._pijit_context import PIJitCaptureContext
+from mindspore.common.jit_context import jit_context
 from mindspore.common.parameter import Parameter
 from mindspore.common.jit_trace import _jit_trace
 
@@ -594,6 +595,10 @@ class _JitExecutor:
 
         new_inputs = self._generate_run_args(args_list, kwargs)
         output = self._graph_executor(tuple(new_inputs), phase)
+        if jit_context():
+            if is_stub_tensor(output):
+                output = output.stub_sync()
+            return jit_context().run_graph(phase, output, *tuple(new_inputs))
         if context.get_context("mode") == context.PYNATIVE_MODE:
             output = _pynative_executor.grad_jit(output, *new_inputs)
 
