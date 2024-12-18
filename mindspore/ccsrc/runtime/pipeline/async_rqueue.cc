@@ -47,6 +47,27 @@ void AsyncRQueue::SetThreadName() const {
 #endif
 }
 
+void set_thread_affinity(unsigned int cpu_id) {
+  cpu_set_t cpuset;
+  CPU_ZERO(&cpuset);
+  CPU_SET(cpu_id, &cpuset);
+
+  auto this_thread = pthread_self();
+
+  int rc = pthread_setaffinity_np(this_thread, sizeof(cpu_set_t), &cpuset);
+  if (rc != 0) {
+    MS_LOG(EXCEPTION) << "Error calling pthread_setaffinity_np: " << rc;
+  }
+}
+
+void AsyncRQueue::SetAffinity() const {
+  if (common::GetEnv("REAL_DEVICE_ID").empty()) {
+    return;
+  }
+  set_thread_affinity(bind_id_);
+  MS_LOG(WARNING) << "Bind thread " << name_ << " to cpu " << bind_id_;
+}
+
 void AsyncRQueue::WorkerLoop() {
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
   // cppcheck-suppress unreadVariable
@@ -59,6 +80,7 @@ void AsyncRQueue::WorkerLoop() {
 
   // Thread init.
   SetThreadName();
+  SetAffinity();
   runtime::ProfilerAnalyzer::GetInstance().SetThreadIdToName(std::this_thread::get_id(), name_);
   {
     // cppcheck-suppress unreadVariable

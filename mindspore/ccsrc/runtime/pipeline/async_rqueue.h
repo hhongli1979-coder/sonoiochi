@@ -49,8 +49,8 @@ enum kThreadWaitLevel : int {
 // Create a new thread to execute the tasks in the queue sequentially.
 class BACKEND_EXPORT AsyncRQueue {
  public:
-  explicit AsyncRQueue(std::string name, kThreadWaitLevel wait_level)
-      : name_(std::move(name)), wait_level_(wait_level) {}
+  explicit AsyncRQueue(std::string name, kThreadWaitLevel wait_level, uint32_t bind_id)
+      : name_(std::move(name)), wait_level_(wait_level), bind_id_(bind_id) {}
   virtual ~AsyncRQueue();
 
   // Add task to the end of the queue.
@@ -84,10 +84,12 @@ class BACKEND_EXPORT AsyncRQueue {
  protected:
   void WorkerLoop();
   void SetThreadName() const;
+  void SetAffinity() const;
 
   std::unique_ptr<std::thread> worker_{nullptr};
   std::string name_;
   kThreadWaitLevel wait_level_;
+  uint32_t bind_id_;
   inline static std::unordered_map<std::thread::id, kThreadWaitLevel> thread_id_to_wait_level_;
   inline static std::mutex level_mutex_;
 

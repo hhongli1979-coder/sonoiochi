@@ -21,17 +21,73 @@
 
 namespace mindspore {
 namespace runtime {
+namespace {
+uint32_t GetDeviceId() {
+  auto deivce_id_str = mindspore::common::GetEnv("REAL_DEVICE_ID");
+  if (deivce_id_str.empty()) {
+    return MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  } else {
+    return std::stoi(deivce_id_str);
+  }
+}
+
+uint32_t CalBindId(uint32_t cpu_offset) {
+  auto device_id = GetDeviceId();
+  constexpr uint32_t kCpuNumPerNuma = 24;
+  return device_id * kCpuNumPerNuma + cpu_offset;
+}
+
+uint32_t GetFrontendStageBindId() {
+  auto offset = common::GetEnv("FRONTEND_STAGE_OFFSET");
+  if (offset.empty()) {
+    return 1;
+  }
+  return CalBindId(std::stoi(offset));
+}
+
+uint32_t GetBpropStageBindId() {
+  auto offset = common::GetEnv("BPROP_STAGE_OFFSET");
+  if (offset.empty()) {
+    return 2;
+  }
+  return CalBindId(std::stoi(offset));
+}
+
+uint32_t GetBackendStageBindId() {
+  auto offset = common::GetEnv("BACKEND_STAGE_OFFSET");
+  if (offset.empty()) {
+    return 3;
+  }
+  return CalBindId(std::stoi(offset));
+}
+
+uint32_t GetLauncStageBindId() {
+  auto offset = common::GetEnv("LAUNCH_STAGE_OFFSET");
+  if (offset.empty()) {
+    return 4;
+  }
+  return CalBindId(std::stoi(offset));
+}
+
+uint32_t GetStressDetectBindId() {
+  auto offset = common::GetEnv("LAUNCH_STAGE_OFFSET");
+  if (offset.empty()) {
+    return 5;
+  }
+  return CalBindId(std::stoi(offset));
+}
+}
 Pipeline &Pipeline::Get() {
   static Pipeline instance;
   return instance;
 }
 
 Pipeline::Pipeline()
-    : frontend_stage_(std::make_unique<AsyncRQueue>("frontend_queue", runtime::kThreadWaitLevel::kLevelFrontend)),
-      bprop_stage_(std::make_unique<AsyncRQueue>("bprop_queue", kThreadWaitLevel::kLevelGrad)),
-      backend_stage_(std::make_unique<AsyncRQueue>("backend_queue", kThreadWaitLevel::kLevelBackend)),
-      launch_stage_(std::make_unique<AsyncRQueue>("launch_queue", kThreadWaitLevel::kLevelDevice)),
-      stress_detect_(std::make_unique<AsyncRQueue>("stress_detect_queue", kThreadWaitLevel::kLevelStressDetect)) {}
+    : frontend_stage_(std::make_unique<AsyncRQueue>("frontend_queue", runtime::kThreadWaitLevel::kLevelFrontend, GetFrontendStageBindId())),
+      bprop_stage_(std::make_unique<AsyncRQueue>("bprop_queue", kThreadWaitLevel::kLevelGrad, GetBpropStageBindId())),
+      backend_stage_(std::make_unique<AsyncRQueue>("backend_queue", kThreadWaitLevel::kLevelBackend, GetBackendStageBindId())),
+      launch_stage_(std::make_unique<AsyncRQueue>("launch_queue", kThreadWaitLevel::kLevelDevice, GetLauncStageBindId())),
+      stress_detect_(std::make_unique<AsyncRQueue>("stress_detect_queue", kThreadWaitLevel::kLevelStressDetect, GetStressDetectBindId())) {}
 
 void Pipeline::WaitAll() {
   GilReleaseWithCheck gil_release;

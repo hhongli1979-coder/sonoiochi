@@ -264,7 +264,7 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
 class COMMON_EXPORT ProfilerRecorder {
  public:
   ProfilerRecorder(ProfilerModule module, ProfilerEvent event, const std::string &op_name, bool is_inner_event = false,
-                   bool need_py_stack = false, uint64_t flow_id = UINT64_MAX);
+                   bool need_py_stack = false, uint64_t flow_id = UINT64_MAX, bool get_cpu=false);
   ~ProfilerRecorder();
 
   struct Data {

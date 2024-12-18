@@ -598,6 +598,7 @@ PYBIND11_MODULE(_c_expression, m) {
 
   (void)py::module::import("atexit").attr("register")(py::cpp_function{[&]() -> void {
     MS_LOG(INFO) << "Start register...";
+
     mindspore::MsContext::GetInstance()->RegisterCheckEnv(nullptr);
     mindspore::MsContext::GetInstance()->RegisterSetEnv(nullptr);
     MS_LOG(INFO) << "Start mindspore.profiler...";

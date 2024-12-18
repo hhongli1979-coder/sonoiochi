@@ -252,8 +252,14 @@ class _ProcessManager:
                            "You can access 'RANK_ID' environment variable after calling "
                            "'mindspore.communication.init()'")
 
+        if "ASCEND_RT_VISIBLE_DEVICES" in os.environ:
+            visible_devices = os.environ["ASCEND_RT_VISIBLE_DEVICES"]
+            visible_devices_list = [int(item) for item in visible_devices.split(',')]
+        else:
+            visible_devices_list = [0,1,2,3,4,5,6,7]
         for i in range(self.local_worker_num):
             os.environ["DEVICE_ID"] = str(i)
+            os.environ["REAL_DEVICE_ID"] = visible_devices_list[i]
             node_id, log_name = self._get_node_id_and_log_path(i)
             if node_id is None:
                 logger.warning(f"Rank ids will be assigned automatically, "
