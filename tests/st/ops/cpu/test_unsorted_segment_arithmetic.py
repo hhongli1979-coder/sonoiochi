@@ -123,7 +123,7 @@ def test_unsorted_segment_min_dynamic_shape():
           essential_mark='essential')
 def test_unsorted_segment_prod_dynamic_shape():
     """
-    Feature: test UnsortedSegmentProd op in cpu.
+    Feature: test UnsortedSegmentProd op in cpu test.
     Description: test the ops in dynamic shape.
     Expectation: expect correct shape result.
     """
