@@ -465,7 +465,7 @@ void SchedulerHelper::AddResultParameter(AbstractActor *const from_actor, Output
   auto device_tensor =
     graph_parameter_store->Fetch(outer_idx, kernel_with_index.second, device_context->GetDeviceType());
   MS_EXCEPTION_IF_NULL(device_tensor);
-  graph_parameter_store->IncreaseUserCnt(outer_idx, kernel_with_index.second, device_context->GetDeviceType());
+  graph_parameter_store->SetUserCnt(outer_idx, kernel_with_index.second, SIZE_MAX, device_context->GetDeviceType());
   device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
   // The device tensor of graph out need be taken over by host tensor, so set the max reference count.
   UpdateRefCount(device_tensor, true);
