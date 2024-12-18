@@ -14,13 +14,17 @@
  * limitations under the License.
  */
 
-#include "mindspore/ccsrc/include/pyfunc/brop_irbuilder_handler.h"
+#ifndef MINDSPORE_CCSRC_INCLUDE_BACKWARD_FUNC_HANDLER_H_
+#define MINDSPORE_CCSRC_INCLUDE_BACKWARD_FUNC_HANDLER_H_
 
-#include "frontend/expander/bprop/bprop_irbuilder.h"
-
+#include <string>
+#include <vector>
+#include "api/visible.h"
+#include "pybind11/pybind11.h"
+namespace py = pybind11;
 namespace mindspore::pyfunc {
-const mindspore::expander::bprop::BpropHandle *GetBuilder(const std::string &name) {
-  return expander::bprop::BpropIRBuilderFactory::Instance().GetBuilder(name);
-}
-
+MS_API std::vector<py::object> CallBackwardFunc(const py::object &prim_name, const py::list &inputs,
+                                                const py::object &out, const py::object &dout,
+                                                std::vector<size_t> &gradient_indexes);
 }  // namespace mindspore::pyfunc
+#endif  // MINDSPORE_CCSRC_INCLUDE_BACKWARD_FUNC_HANDLER_H_

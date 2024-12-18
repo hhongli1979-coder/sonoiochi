@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_INCLUDE_MINDTORCH_FETCH_PYBOOST_FUNC_HANDLER_H_
-#define MINDSPORE_CCSRC_INCLUDE_MINDTORCH_FETCH_PYBOOST_FUNC_HANDLER_H_
+#ifndef MINDSPORE_CCSRC_INCLUDE_PYFUNC_PYBOOST_FUNC_HANDLER_H_
+#define MINDSPORE_CCSRC_INCLUDE_PYFUNC_PYBOOST_FUNC_HANDLER_H_
 
 #include "api/visible.h"
 #include "pybind11/pybind11.h"
@@ -27,4 +27,4 @@ namespace mindspore::pyfunc {
 MS_API py::object CallEvalFunc(const py::object &key, const py::list &args);
 MS_API EvalFunctionPtr GetEvalFuncPtr(const py::object &key);
 }  // namespace mindspore::pyfunc
-#endif  // MINDSPORE_CCSRC_INCLUDE_MINDTORCH_FETCH_PYBOOST_FUNC_HANDLER_H_
+#endif  // MINDSPORE_CCSRC_INCLUDE_PYFUNC_PYBOOST_FUNC_HANDLER_H_
