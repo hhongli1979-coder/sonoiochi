@@ -19,6 +19,7 @@ import sys
 import signal
 import subprocess
 import socket
+import time
 import mindspore.log as logger
 from ._utils import _generate_cmd_args_list, _generate_cmd_args_list_with_core, _generate_url,\
                     _is_local_ip, _convert_addr_to_ip, _send_scale_num, _get_local_ip
@@ -198,6 +199,23 @@ class _ProcessManager:
             finally:
                 os.umask(origin_mask)
 
+        self.proc_rank_map = {}
+        self.enable_recovery = args.enable_recovery
+        self.enable_mindx = False
+        if self.enable_recovery:
+            os.environ["MS_ENABLE_RECOVERY"] = str(2)
+            try:
+                import threading
+                from mindx_elastic.ms_mgr import MSRunPlugin
+                self.msmgr = MSRunPlugin()
+                self.msmgr.register_callbacks("KILL_WORKER", self.kill_workers)
+                self.msmgr.register_callbacks("START_ALL_WORKER", self.start_all_workers)
+                self.msmgr.register_callbacks("MONITOR", self.monitor_rank_status)
+                self.enable_mindx = True
+            except:
+                logger.warning(f"mindx is not installed, using original mindspore recovery strategy.")
+
+
     def run(self):
         """
         Runs the process manager.
@@ -218,11 +236,13 @@ class _ProcessManager:
         else:
             if self.is_master and not self.is_simulation:
                 self.start_scheduler()
-        self.start_workers()
-
-        if self.join:
-            logger.warning("Distributed job is spawned. Waiting all processes to exit...")
-            self.join_processes()
+        if self.enable_mindx:
+            self.msmgr.start()
+        else:
+            self.start_workers()
+            if self.join:
+                logger.warning("Distributed job is spawned. Waiting all processes to exit...")
+                self.join_processes()
 
     def start_scheduler(self):
         """
@@ -283,6 +303,7 @@ class _ProcessManager:
             process, tail_process = cgn.run()
             self.cgn_processes.append(process)
             self.tail_cgn_processes.append(tail_process)
+            self.proc_rank_map[i] = process
 
 
     def join_processes(self):
@@ -338,6 +359,23 @@ class _ProcessManager:
             raise RuntimeError("Distributed job exited with exception. Please check logs in "
                                f"directory: {self.log_dir}.")
 
+    def test(self):
+        for p in self.cgn_processes:
+            logger.warning(f"+++=== has_exception cgn_processes:{p.pid}")
+        logger.warning(f"+++=== after has_exception cgn_processes: {len(self.cgn_processes)}")
+        logger.warning(f"msn_process: {self.msn_process.pid}")
+        logger.warning("Start to sleep 30 s")
+        time.sleep(30)
+        logger.warning("End to sleep 30 s")
+        logger.warning(f"Start to start_all_workers")
+        self.start_all_workers()
+        logger.warning(f"End to start_all_workers")
+        logger.warning(f"msn_process: {self.msn_process.pid}")
+        for p in self.cgn_processes:
+            logger.warning(f"+++=== restarted cgn_processes:{p.pid}")
+        logger.warning(f"+++=== after restarted cgn_processes: {len(self.cgn_processes)}")
+        return False
+
     def stop_processes(self):
         """
         Stops all running processes.
@@ -360,6 +398,113 @@ class _ProcessManager:
         if self.is_master:
             self.start_scheduler()
         self.start_workers()
+    
+    def kill_all_workers(self):
+        """
+        Kill all running worker processes.
+
+        Args:
+            NA.
+        """
+        for p in self.cgn_processes:
+            if p.poll() is None:
+                p.kill()
+        self.cgn_processes.clear()
+
+        for p in self.tail_cgn_processes:
+            if p.poll() is None:
+                p.kill()
+        self.tail_cgn_processes.clear()
+
+    def kill_single_worker(self, pid):
+        """
+        Kill one worker process with specified pid.
+
+        Args:
+            pid: Worker process' pid.
+        """
+        kill_status = False
+        for i in range(len(self.cgn_processes)):
+            p = self.cgn_processes[i]
+            if p.pid == pid and p.poll() is None:
+                p.kill()
+                del self.cgn_processes[i]
+                tail_p = self.tail_cgn_processes[i]
+                if tail_p.poll() is None:
+                    tail_p.kill()
+                del self.tail_cgn_processes[i]
+                kill_status = True
+                break
+        if not kill_status:
+            logger.warning(f"There's no active worker with pid: {pid}")
+
+    def kill_workers(self, pids):
+        """
+        Kill worker process according to pids. Worker process with pid within pids list will be killed.
+        
+        Args:
+            pids(list): a list of worker process pid. When local_ranks pids -1, kill all worker process.
+        """
+        if -1 in pids:
+            self.kill_all_workers()
+        else:
+            for pid in pids:
+                self.kill_single_worker(pid)
+        return 0
+
+    def monitor_rank_status(self, local_ranks):
+        """
+        Monitor the status of workers whose rank is within local_ranks list.
+        
+        Args:
+            local_ranks(list): a list of local worker ranks. When local_ranks contains -1,
+                monitor all workers' status.
+        """
+        rank_status = {}
+        if -1 in local_ranks:
+            local_ranks = list(range(self.local_worker_num))
+        for i in local_ranks:
+            single_status = self.monitor_single_rank(i)
+            if single_status:
+                rank_status[i] = single_status
+        return rank_status
+
+    def monitor_single_rank(self, rank_id):
+        """
+        Monitor the status of a single worker with rank_id
+        
+        Args:
+            rank_id: worker process's local rank, which is also device_id.
+        """
+        if rank_id >= 0 and rank_id < self.local_worker_num:
+            global_rank_id = rank_id
+            if self.node_rank >= 0:
+                global_rank_id = self.node_rank * self.local_worker_num + index
+            try:
+                p = self.proc_rank_map[rank_id]
+                return {"pid":p.pid, "status":p.poll(), "global_rank":global_rank_id}
+            except KeyError:
+                logger.info(f"Process rank {rank_id} has not been initalized.")
+                return {"pid":None, "status":200, "global_rank":global_rank_id}
+        else:
+            logger.warning(f"Invalid rank id!")
+        return {}
+
+    def start_all_workers(self):
+        """
+        Start all worker processes after killing all workers.
+        
+        Args:
+            NA.
+        """
+        if self.cgn_processes:
+            self.kill_all_workers()
+        self.start_workers()
+        worker_status = self.monitor_rank_status([-1])
+        for i in range(self.local_worker_num):
+            if worker_status[i]["status"] != None:
+                return 1
+        return 0
 
     def _get_node_id_and_log_path(self, index):
         """

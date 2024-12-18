@@ -72,7 +72,7 @@ bool MetaServerNode::Initialize() {
   RETURN_IF_FALSE_WITH_LOG(InitTCPServer(), "Failed to create the TCP server.");
 
   // The meta server node is restarted and the metadata of cluster needs to be recovered.
-  if (recovery::IsEnableRecovery()) {
+  if (recovery::IsEnableGpuRecovery()) {
     RETURN_IF_FALSE_WITH_LOG(Recovery(), "Failed to recover from configuration.");
   }
 
@@ -254,6 +254,11 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
                     << ", hostname: " << node_info->host_name << ", ip: " << host_ip
                     << " is registered successfully. Currently registered node number: " << nodes_size
                     << ", expected node number: " << total_node_num_;
+    MS_LOG(WARNING) << "+++============================ start metadata_ first register ==============================";
+    for (auto &metadata : metadata_) {
+      MS_LOG(WARNING) << "+++=== metadata key: " << metadata.first << ", value: " << metadata.second;
+    }
+    MS_LOG(WARNING) << "+++============================ start metadata_ first register  ==============================";
     return message.release();
   } else {
     if (!recovery::IsEnableRecovery()) {
@@ -280,6 +285,13 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
     MS_LOG(WARNING) << "The node: " << node_id << " have been recovered. IP address: " << host_ip
                     << ", rank id: " << node_info->rank_id;
     (void)metadata_.insert(std::make_pair(node_info->role + node_info->node_id, std::to_string(node_info->rank_id)));
+    MS_LOG(WARNING) << "+++============================ start metadata_ recovery ==============================";
+    MS_LOG(WARNING) << "+++=== insert metadata: "
+                    << std::make_pair(node_info->role + node_info->node_id, std::to_string(node_info->rank_id));
+    for (auto &metadata : metadata_) {
+      MS_LOG(WARNING) << "+++=== metadata key: " << metadata.first << ", value: " << metadata.second;
+    }
+    MS_LOG(WARNING) << "+++============================ end metadata_ recovery ================================";
 
     RegistrationRespMessage reg_resp_msg;
     reg_resp_msg.set_success(true);
@@ -536,7 +548,7 @@ bool MetaServerNode::TransitionToInitialized() {
     }
 
     // Persist the cluster metadata into storage through configuration.
-    if (recovery::IsEnableRecovery() && configuration_ != nullptr && configuration_->Empty()) {
+    if (recovery::IsEnableGpuRecovery() && configuration_ != nullptr && configuration_->Empty()) {
       if (!Persist()) {
         MS_LOG(EXCEPTION) << "Failed to persist the metadata of the cluster.";
       }
