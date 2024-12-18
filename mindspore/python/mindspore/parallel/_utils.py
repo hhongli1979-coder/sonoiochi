@@ -23,9 +23,10 @@ from mindspore._c_expression import reset_op_id, reset_op_id_with_offset
 from mindspore.common.tensor import Tensor
 from mindspore.common.dtype import dtype_to_nptype
 from mindspore.common import dtype as mstype
-from mindspore.communication.management import get_group_size, get_rank
+from mindspore.communication.management import get_group_size, get_rank, GlobalComm
 from mindspore.communication._comm_helper import _is_initialized
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
+from mindspore.parallel._enum import SearchMode, DataStrategy
 from mindspore.common.seed import get_seed
 from mindspore._c_expression import GraphExecutor_
 from mindspore.parallel._tensor import _load_tensor_by_layout, _load_tensor_shape_by_layout
@@ -38,10 +39,22 @@ def _get_parallel_mode():
     return auto_parallel_context().get_parallel_mode()
 
 
-def _is_sharding_propagation():
-    """Is sharding propagation."""
-    return (auto_parallel_context().get_strategy_search_mode() == "sharding_propagation") or (
-        auto_parallel_context().get_sharding_propagation())
+def _is_sharding_propagation(net=None):
+    """
+    Determine if sharding propagation is enabled.
+
+    Args:
+        net (object, optional): The network object. If it is None or not an instance of AutoParallel,
+                            the function will retrieve the pipeline stages from the auto-parallel context.
+
+    Returns:
+        bool: True if sharding propagation is enabled, False otherwise.
+    """
+    if net is None or net.__class__.__name__!="AutoParallel":
+        return (auto_parallel_context().get_strategy_search_mode() == SearchMode.SHARDING_PROPAGATION) or (
+            auto_parallel_context().get_sharding_propagation())
+    else:
+        return net.search_mode == SearchMode.SHARDING_PROPAGATION
 
 
 def _is_in_auto_parallel_mode():
@@ -72,14 +85,49 @@ def _is_pynative_parallel():
         context.ParallelMode.SEMI_AUTO_PARALLEL, context.ParallelMode.AUTO_PARALLEL)
 
 
-def _get_full_batch():
-    """Get whether to use full_batch."""
-    return auto_parallel_context().get_full_batch()
+def _get_full_batch(net=None):
+    """
+    Determine whether to use full batch mode.
 
+    The 'dataset_strategy="data_parallel"' is equivalent to 'full_batch=False',
+    and 'dataset_strategy="full_batch"' is equivalent to 'full_batch=True'.
 
-def _get_pipeline_stages():
-    """Get pipeline stages"""
-    return auto_parallel_context().get_pipeline_stages()
+    Args:
+        net (object, optional): The network object. If it is None or not an instance of AutoParallel,
+                            the function will retrieve the pipeline stages from the auto-parallel context.
+
+    Returns:
+        bool: True if full batch mode is to be used, False otherwise.
+    """
+    if net is None or net.__class__.__name__!="AutoParallel":
+        return auto_parallel_context().get_full_batch()
+    else:
+        data_stragety = net.data_strategy
+        if isinstance(data_stragety, str):
+            if data_stragety == DataStrategy.FULL_BATCH:
+                return True
+        return False
+
+def _get_pipeline_stages(net=None):
+    """
+    Obtain the pipeline stages from a specified auto-parallel network or the current context.
+
+    This function fetches the pipeline stages either from the provided network object,
+    if it is an instance of AutoParallel, or from the auto-parallel context if the
+    network is None or not an instance of AutoParallel.
+
+    Args:
+    net (object, optional): The network object. If it is None or not an instance of AutoParallel,
+                            the function will retrieve the pipeline stages from the auto-parallel context.
+
+    Returns:
+    int: The pipeline stages.
+
+    """
+    if net is None or net.__class__.__name__!="AutoParallel":
+        return auto_parallel_context().get_pipeline_stages()
+    else:
+        return net.pipeline_stages
 
 
 def _check_full_batch():
@@ -316,19 +364,28 @@ def _get_gradients_mean():
 
 
 def _get_device_num():
-    """Get the device num."""
-    parallel_mode = auto_parallel_context().get_parallel_mode()
-    if parallel_mode == "stand_alone":
-        device_num = 1
-        return device_num
+    """
+    Determine the number of devices in the cluster.
 
-    if auto_parallel_context().get_device_num_is_set() is False:
-        device_num = get_group_size()
-    else:
-        device_num = auto_parallel_context().get_device_num()
+    This function checks whether the global communication has been initialized
+    and whether the device number has been explicitly set in the auto-parallel
+    context. If the global communication is not initialized, it defaults to 1.
+    If the device number is not set in the context, it retrieves the group size.
+    Otherwise, it fetches the device number from the auto-parallel context.
+
+    Returns:
+    int: The number of devices available for computation in the cluster.
+    """
+    device_num = 1
+    if GlobalComm.INITED:
+        if auto_parallel_context().get_device_num_is_set():
+            device_num = auto_parallel_context().get_device_num()
+        else:
+            device_num = get_group_size()
     return device_num
 
 
+    
 def _get_stage_device_num():
     """Get the device number of each pipeline stage"""
     return _get_device_num() // _get_pipeline_stages()
@@ -365,9 +422,12 @@ def _get_enable_parallel_optimizer():
     return auto_parallel_context().get_enable_parallel_optimizer()
 
 
-def _get_grad_accumulation_shard():
+def _get_grad_accumulation_shard(net=None):
     """Get if using parallel shard."""
-    return auto_parallel_context().get_grad_accumulation_shard()
+    if net is None or net.__class__.__name__!="AutoParallel":
+        return auto_parallel_context().get_grad_accumulation_shard()
+    else:
+        return net.gradient_accumulation_shard
 
 
 def _device_number_check(parallel_mode, device_number):
@@ -474,10 +534,11 @@ def _infer_rank_list(train_map, predict_map=None):
     infer checkpoint slices to be loaded.
     map value format: [dev_mat, tensor_map, param_split_shape, field_size, opt_shard_stride, opt_shard_size]
     """
+    pipeline_stages = _get_pipeline_stages()
     ret = {}
     global_rank = _get_global_rank()
-    if _get_pipeline_stages() > 1:
-        local_rank = int(global_rank % (_get_device_num() / _get_pipeline_stages()))
+    if pipeline_stages > 1:
+        local_rank = int(global_rank % (_get_device_num() / pipeline_stages))
     else:
         local_rank = global_rank
     for param_name in train_map:
