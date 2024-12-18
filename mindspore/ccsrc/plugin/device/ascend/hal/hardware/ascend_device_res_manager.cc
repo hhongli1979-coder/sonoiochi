@@ -752,6 +752,25 @@ DeviceEventPtr AscendDeviceResManager::CreateEventWithFlag(bool enable_timing, b
   return event;
 }
 
+DeviceEventPtr AscendDeviceResManager::CreateEvent(bool enable_timing, bool blocking) {
+  if (!enable_timing && !blocking) {
+    MS_LOG(WARNING) << "Bad parameters, enable_timing is false and blocking is false.";
+    blocking = true;
+  }
+  uint32_t flag = 0;
+  if (enable_timing) {
+    flag |= ACL_EVENT_TIME_LINE;
+  }
+  if (blocking) {
+    flag |= ACL_EVENT_SYNC;
+  }
+  auto event = std::make_shared<AscendTimeEvent>(flag);
+  MS_EXCEPTION_IF_NULL(event);
+  std::lock_guard<std::mutex> lock(device_events_mutex_);
+  device_events_.push_back(event);
+  return event;
+}
+
 void AscendDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor,
                                     const std::string &to, bool blocking, bool *return_self) {
   device::MoveTo(src_tensor, dst_tensor, to, blocking, return_self);

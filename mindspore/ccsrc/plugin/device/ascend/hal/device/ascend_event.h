@@ -55,6 +55,7 @@ class AscendEvent : public DeviceEvent {
 class AscendTimeEvent : public AscendEvent {
  public:
   AscendTimeEvent();
+  explicit AscendTimeEvent(uint32_t flag);
   ~AscendTimeEvent() override = default;
 };
 }  // namespace mindspore::device::ascend

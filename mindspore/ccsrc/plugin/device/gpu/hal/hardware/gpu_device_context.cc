@@ -1170,6 +1170,11 @@ DeviceEventPtr GPUDeviceResManager::CreateEventWithFlag(bool enable_timing, bool
   return event;
 }
 
+// Create device event for api.
+DeviceEventPtr GPUDeviceResManager::CreateEvent(bool enable_timing, bool blocking) {
+  return CreateEventWithFlag(enable_timing, blocking);
+}
+
 bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_type,
                                           const device::DeviceAddressPtrList &input_addr_list,
                                           const device::DeviceAddressPtrList &output_addr_list,
