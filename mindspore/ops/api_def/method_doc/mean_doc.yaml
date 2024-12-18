@@ -10,7 +10,7 @@ mean:
         The `axis` with tensor type is only used for compatibility with older versions and is not recommended.
     
     Args:
-        axis (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce. Default: ``None`` ,
+        axis (Union[int, tuple(int), list(int)], optional): The dimensions to reduce. Default: ``None`` ,
             reduce all dimensions. Only constant value is allowed. Assume the rank of `self` is r,
             and the value range is [-r,r).
         keep_dims (bool, optional): If ``True`` , keep these reduced dimensions and the length is 1.
@@ -28,11 +28,9 @@ mean:
           the shape of output is :math:`(x_0, x_2, ..., x_R)`.
         - If `axis` is tuple(int), set as (1, 2), and `keep_dims` is ``False`` ,
           the shape of output is :math:`(x_0, x_3, ..., x_R)`.
-        - If `axis` is 1-D Tensor, set as [1, 2], and `keep_dims` is ``False`` ,
-          the shape of output is :math:`(x_0, x_3, ..., x_R)`.
     
     Raises:
-        TypeError: If `axis` is not one of the following: int, tuple, list or Tensor.
+        TypeError: If `axis` is not one of the following: int, tuple or list.
         TypeError: If `keep_dims` is not a bool.
         ValueError: If `axis` is out of range.
     
