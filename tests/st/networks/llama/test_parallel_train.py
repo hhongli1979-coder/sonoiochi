@@ -18,6 +18,7 @@ How to run this:
 pytest tests/st/test_model/test_llama_model/test_parallel_train.py
 """
 import os
+
 from multiprocessing.pool import Pool
 
 from tests.mark_utils import arg_mark
