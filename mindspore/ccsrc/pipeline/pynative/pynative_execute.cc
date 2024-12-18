@@ -223,10 +223,12 @@ void PyNativeExecutor::ClearRes() const {
 
 void PyNativeExecutor::Init() {
   auto deivce_id_str = mindspore::common::GetEnv("REAL_DEVICE_ID");
-  if (!deivce_id_str.empty()) {
+  auto offset_str = common::GetEnv("PYTHON_STAGE_OFFSET");
+  if (!deivce_id_str.empty() && !offset_str.empty()) {
     auto device_id = std::stoi(deivce_id_str);
     MS_LOG(WARNING) << "Try bind python to device id " << device_id;
-    set_thread_affinity(device_id * 24);
+    auto offset = offset_str.empty() ? 0 : std::stoi(offset_str);
+    set_thread_affinity(device_id * 24 + offset);
   }
 
   MS_LOG(DEBUG) << "Init PyNativeExecutor";
