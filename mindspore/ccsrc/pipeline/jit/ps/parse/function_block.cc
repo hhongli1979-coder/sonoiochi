@@ -108,7 +108,7 @@ void ReplaceNode(const FuncGraphPtr &func_graph, const AnfNodePtr &hidden_node, 
 }
 }  // namespace
 
-void FuncBlock::ReplaceNodeWithItsHook() {
+void FunctionBlock::ReplaceNodeWithItsHook() {
   for (const auto &assigned_hook : assigned_hook_) {
     const auto &[name, node2hook] = assigned_hook;
     MS_LOG(DEBUG) << "Add hook for variable: " << name << ".";
