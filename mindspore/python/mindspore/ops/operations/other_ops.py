@@ -24,6 +24,7 @@ from mindspore.ops.operations._pyfunc_registry import add_pyfunc
 from mindspore._c_expression import typing
 from mindspore.ops._primitive_cache import _get_cache_prim
 from ..auto_generate import Assign, Identity
+from ..auto_generate import stop_gradient
 
 
 class Load(PrimitiveWithCheck):
@@ -582,6 +583,11 @@ class StopGradient(Primitive):
     @prim_attr_register
     def __init__(self):
         pass
+
+    def __call__(self, args):
+        if not isinstance(args, tuple):
+            return stop_gradient((args,))[0]
+        return stop_gradient(args)
 
 
 stop_gradient_ = StopGradient()
