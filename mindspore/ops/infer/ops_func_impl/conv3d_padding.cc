@@ -26,9 +26,11 @@ namespace {
 int64_t GetOutputHWPadding(const ShapeVector &input_shape, const ShapeVector &weight_shape, size_t shape_pos, size_t i,
                            const ArrayValue<int64_t> &stride, const mindspore::PadMode &padding_enum,
                            const ArrayValue<int64_t> &dilation) {
+  auto i_stride = i % stride.size();
+  auto i_dilation = i % dilation.size();
   if (input_shape[shape_pos] == abstract::Shape::kShapeDimAny ||
-      weight_shape[shape_pos] == abstract::Shape::kShapeDimAny || dilation.IsValueUnknown(i) ||
-      stride.IsValueUnknown(i)) {
+      weight_shape[shape_pos] == abstract::Shape::kShapeDimAny || dilation.IsValueUnknown(i_dilation) ||
+      stride.IsValueUnknown(i_stride)) {
     return abstract::Shape::kShapeDimAny;
   }
   if (padding_enum == PadMode::SAME) {
@@ -38,7 +40,7 @@ int64_t GetOutputHWPadding(const ShapeVector &input_shape, const ShapeVector &we
   }
   int64_t feature_len = SizeToLong(input_shape.size()) - 2;
   std::vector<int64_t> padding(feature_len, 0);
-  return (input_shape[shape_pos] + 2 * padding[i] - dilation[i] * (weight_shape[shape_pos] - 1) - 1) / stride[i] + 1;
+  return (input_shape[shape_pos] + 2 * padding[i] - dilation[i_dilation] * (weight_shape[shape_pos] - 1) - 1) / stride[i_stride] + 1;
 }
 
 inline void IndicesCheckPositiveVectorPadding(const string &arg_name, const ArrayValue<int64_t> &array,
