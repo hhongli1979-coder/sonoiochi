@@ -1,0 +1,6 @@
+stop_gradient:
+  op_yaml: stop_gradient_op.yaml
+  py_method: tensor_stop_gradient
+  Ascend: pyboost
+  CPU: pyboost
+  GPU: pyboost
