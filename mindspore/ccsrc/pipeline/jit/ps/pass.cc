@@ -1361,6 +1361,13 @@ REGISTER_PASS_FUNC_IMPL(MicroInterLeavedOrderControlPass)
 REGISTER_PASS_FUNC_IMPL(CommOpAddAttrs)
 REGISTER_PASS_FUNC_IMPL(AddCommOpReusePass)
 
+std::vector<PassItem> kVmOptRanktablePasses = {
+  {"py_interpret_to_execute", PyInterpretToExecutePass},
+  {"rewriter_before_opt_a", RewriterBeforeOptAPass},
+  {"opt_a", OptPassAGroup},
+  {"comm_op_add_attrs", CommOpAddAttrs}
+};
+
 std::vector<PassItem> kVmPasses = {
   {"py_interpret_to_execute", PyInterpretToExecutePass},
   {"rewriter_before_opt_a", RewriterBeforeOptAPass},
