@@ -136,7 +136,7 @@ class EventConstant:
     CUSTOM_INFO = "custom_info"
     TOP_SCOPE_NAMES = ('Default', 'Gradients', 'recompute_Default')
     KERNEL_LAUNCH_KEYWORDS = ("KernelLaunch", "LaunchTask")
-    MSTX_KEYWORD = "mstx"
+    MSTX_KEYWORD = "Mstx"
 
     FLOW_OP = "flow"
     INVALID_FLOW_ID = 18446744073709551615
