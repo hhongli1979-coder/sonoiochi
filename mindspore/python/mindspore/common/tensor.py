@@ -1845,6 +1845,42 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('squeeze')(self, axis)
 
+    def put_(self, index, source, accumulate=False):
+        """
+        Copies the elements from source into the positions specified by index.
+        index and source need to have the same number of elements, but not necessarily the same shape.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        Args:
+            index (LongTensor): he indices into self.
+            source (Tensor):  the tensor containing values to copy from.
+            accumulate (bool, optional): whether to accumulate into self, default: ``False``.
+
+        Returns:
+            Tensor, with the same dtype and shape as the `input`.
+
+        Raises:
+            TypeError: If dtype of `index` is not long type.
+            TypeError: If `input` and `source` have different dtypes.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor
+            >>> src = Tensor([[4, 3, 5],[6, 7, 8]], ms.float32)
+            >>> index = Tensor([1, 3], ms.int64)
+            >>> source = Tensor([9, 10], ms.float32)
+            >>> src.put_(index, source)
+            >>> print(src)
+            [[4. 9. 5.]
+             [10. 7. 8.]]
+        """
+        return tensor_operator_registry.get('put_')(self, index, source, accumulate)
+
     def slogdet(self):
         """
         For details, please refer to :func:`mindspore.ops.slogdet`.
@@ -2623,73 +2659,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             3.0
         """
         return tensor_operator_registry.get('tracev2')(self, offset, axis1, axis2, dtype)
-
-    def take(self, indices, axis=None, mode='clip'):
-        """
-        Takes elements from a tensor along an axis.
-
-        Args:
-            indices (Tensor): The indices with shape :math:`(Nj...)` of the values to extract.
-            axis (int, optional): The axis over which to select values. By default,
-                the flattened input tensor is used. Default: ``None`` .
-            mode (str, optional): Support ``'raise'``, ``'wrap'``, ``'clip'``.
-
-                - ``raise``: Raises an error;
-
-                - ``wrap``: Wraps around;
-
-                - ``clip``: Clips to the range. ``'clip'`` mode means that all indices that are
-                  too large are replaced by the index that addresses the last element
-                  along that axis. Note that this disables indexing with negative numbers.
-
-                Default: ``'clip'`` .
-
-        Returns:
-            Tensor, the indexed result.
-
-        Raises:
-            ValueError: If `axis` is out of range, or `mode` has values other than ('raise', 'wrap', 'clip')
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> import numpy as np
-            >>> from mindspore import Tensor
-            >>> a = Tensor(np.array([4, 3, 5, 7, 6, 8]))
-            >>> indices = Tensor(np.array([0, 1, 4]))
-            >>> output = a.take(indices)
-            >>> print(output)
-            [4 3 6]
-        """
-        if mode not in ('raise', 'wrap', 'clip'):
-            raise ValueError(f"For 'Tensor.take', the argument 'mode' should be one of in ['raise', 'wrap', 'clip'],"
-                             f" but got {mode}.")
-        if axis is None:
-            a = self.ravel()
-            axis = 0
-        else:
-            a = self
-        ndim = a.ndim
-        validator.check_axis_in_range(axis, ndim)
-        axis = axis + ndim if axis < 0 else axis
-
-        shape_a = a.shape
-        shape_indices = indices.shape
-        size_indices = indices.size
-        indices = tensor_operator_registry.get('check_indices')(shape_a[axis], indices, mode)
-
-        # reshapes indices to shape (Ni..., Nj..., Nk)
-        shape_ni = shape_a[:axis]
-        shape_nk = shape_a[axis + 1:]
-        shape_out = shape_ni + shape_indices + shape_nk
-        shape_indices = tuple(size_indices if i == axis else 1 for i in range(ndim))
-        indices = indices.reshape(shape_indices)
-        shape_indices = shape_ni + (indices.size,) + shape_nk
-        indices = tensor_operator_registry.get('broadcast_to')(indices, shape_indices)
-
-        res = tensor_operator_registry.get('gather_d')(a, axis, indices)
-        return res.reshape(shape_out)
 
     def choose(self, choices, mode='clip'):
         """

@@ -375,6 +375,12 @@ from mindspore.ops.function.math_func import frac
 from mindspore.ops.auto_generate.gen_ops_prim import bitwise_not_op
 
 # 162
+# 521
+from mindspore.ops.auto_generate.gen_ops_prim import bitwise_not_op
+
+# 732
+from mindspore.ops.function.array_func import take
+from mindspore.common._register_for_tensor import tensor_operator_registry
 
 from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
@@ -1392,6 +1398,53 @@ def deprecated_tensor_addmm(input, mat1, mat2, *, beta=1, alpha=1):
     For details, please refer to :func:`mindspore.ops.addmm`.
     """
     return addmm(input, mat1, mat2, beta=beta, alpha=alpha)
+
+
+# 521
+def tensor_bitwise_not(input):
+    return bitwise_not_op(input)
+
+
+# 732
+def tensor_take(input, index):
+    """
+    For details, please refer to :func:`mindspore.mint.take`.
+    """
+    return take(input, index)
+
+
+def deprecated_tensor_take(self, indices, axis=None, mode='clip'):
+    """
+    Takes elements from a tensor along an axis.
+    """
+    if mode not in ('raise', 'wrap', 'clip'):
+        raise ValueError(f"For 'Tensor.take', the argument 'mode' should be one of in ['raise', 'wrap', 'clip'],"
+                         f" but got {mode}.")
+    if axis is None:
+        a = self.ravel()
+        axis = 0
+    else:
+        a = self
+    ndim = a.ndim
+    validator.check_axis_in_range(axis, ndim)
+    axis = axis + ndim if axis < 0 else axis
+
+    shape_a = a.shape
+    shape_indices = indices.shape
+    size_indices = indices.size
+    indices = tensor_operator_registry.get('check_indices')(shape_a[axis], indices, mode)
+
+    # reshapes indices to shape (Ni..., Nj..., Nk)
+    shape_ni = shape_a[:axis]
+    shape_nk = shape_a[axis + 1:]
+    shape_out = shape_ni + shape_indices + shape_nk
+    shape_indices = tuple(size_indices if i == axis else 1 for i in range(ndim))
+    indices = indices.reshape(shape_indices)
+    shape_indices = shape_ni + (indices.size,) + shape_nk
+    indices = tensor_operator_registry.get('broadcast_to')(indices, shape_indices)
+
+    res = tensor_operator_registry.get('gather_d')(a, axis, indices)
+    return res.reshape(shape_out)
 
 
 def tensor_clone(input):
