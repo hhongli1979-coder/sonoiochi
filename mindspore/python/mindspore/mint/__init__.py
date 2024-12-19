@@ -35,6 +35,7 @@ from mindspore.ops.function.array_func import chunk_ext as chunk
 from mindspore.ops.function.array_func import empty
 from mindspore.ops.function.array_func import empty_like
 from mindspore.ops.function.math_func import isclose
+from mindspore.ops.functional_overload import vdot
 from mindspore.ops.auto_generate import abs
 from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import full_like_ext as full_like
@@ -2607,6 +2608,9 @@ __all__ = [
 
     # 1023
     'unbind',
+
+    # 1029
+    'vdot',
 
     # 1100
     'diff',

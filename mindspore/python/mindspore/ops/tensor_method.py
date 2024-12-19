@@ -1567,6 +1567,11 @@ def tensor_var(input, dim=None, *, correction=1, keepdim=False):
     return var_ext(input, dim, correction=correction, keepdim=keepdim)
 
 
+# 1029
+def tensor_vdot(input, other):
+    raise NotImplementedError("vdot only support Ascend")
+
+
 def deprecated_tensor_var(input, axis=None, ddof=0, keepdims=False):
     r"""
     For details, please refer to :func:`mindspore.ops.var`.
