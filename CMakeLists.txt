@@ -1,3 +1,6 @@
+# random comment for testing purpose
+# A second new testing line 
+# Deleted last testing line
 cmake_minimum_required(VERSION 3.14.0)
 project(MindSpore)
 
