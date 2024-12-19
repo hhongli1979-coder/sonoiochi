@@ -13,13 +13,13 @@
 # limitations under the License.
 # ============================================================================
 """Test the overload functional method"""
-from tests.mark_utils import arg_mark
-import mindspore as ms
-import mindspore.nn as nn
 import numpy as np
 import pytest
-
+import mindspore as ms
+import mindspore.nn as nn
 from mindspore.common import dtype as mstype
+
+from tests.mark_utils import arg_mark
 
 
 class Net(nn.Cell):
