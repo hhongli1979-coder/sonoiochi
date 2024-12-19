@@ -736,7 +736,7 @@ def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b():
     check_graph(graph_path, validate_name, attrs_check_pairs)
 
     # dp、mp Gather 切分
-    gather_strategy_check_pairs = {"PrimFunc_Gather": {"CNode_2700": "((4, 1), (2, 1))"}}
+    gather_strategy_check_pairs = {"PrimFunc_Gather": {"%0, %5": "((4, 1), (2, 1))"}}
     check_node_strategy(graph_path, validate_name, gather_strategy_check_pairs)
     # 梯度累加，检查 virtualassignadd 数量
     parm_virtualassignadd_check_pairs = {'VirtualAssignAdd': '74'}
