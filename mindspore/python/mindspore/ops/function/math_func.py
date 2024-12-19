@@ -373,11 +373,11 @@ def addcdiv_ext(input, tensor1, tensor2, *, value=1):
     Examples:
         >>> import mindspore
         >>> import numpy as np
-        >>> from mindspore import Tensor, mint
+        >>> from mindspore import Tensor, ops
         >>> input_data = Tensor(np.array([1, 1, 1, 1]), mindspore.float32)
         >>> x1 = Tensor(np.array([1, 2, 3, 4]), mindspore.float32)
         >>> x2 = Tensor(np.array([4, 3, 2, 1]), mindspore.float32)
-        >>> y = mint.addcdiv(input_data, x1, x2, value=1)
+        >>> y = ops.addcdiv_ext(input_data, x1, x2, value=1)
         >>> print(y)
         [1.25      1.6666667 2.5       5.       ]
     """
