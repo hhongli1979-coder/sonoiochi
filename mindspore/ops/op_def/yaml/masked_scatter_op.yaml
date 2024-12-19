@@ -1,0 +1,15 @@
+#operator masked_scatter
+masked_scatter:
+    args:
+        x:
+            dtype: tensor
+        mask:
+            dtype: tensor
+        updates:
+            dtype: tensor
+    returns:
+        y:
+            dtype: tensor
+    dispatch:
+        enable: True
+        Ascend: MaskedScatterAscend
