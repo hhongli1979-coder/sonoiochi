@@ -19,9 +19,16 @@ Primitive operator classes and operator functional.
 A collection of operators to build neural networks or to compute functions.
 """
 
-from . import (arg_dtype_cast, arg_handler)
+from mindspore.ops_generate import (arg_dtype_cast, arg_handler)
+from mindspore.ops_generate import utils
 
-from .arg_dtype_cast import *
-from .arg_handler import *
+from mindspore.ops_generate.arg_dtype_cast import *
+from mindspore.ops_generate.arg_handler import *
+
+
+from mindspore.ops_generate.utils.gen_utils import safe_load_yaml
 
 __all__ = []
+__all__.extend(utils.__all__)
+__all__.extend(arg_dtype_cast.__all__)
+__all__.extend(arg_handler.__all__)
