@@ -2379,7 +2379,7 @@ __all__ = [
     'histc',
 
     # 547
-    'isposinf'
+    'isposinf',
 
     # 552
     'log10',
