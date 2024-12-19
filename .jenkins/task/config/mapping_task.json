@@ -20,7 +20,9 @@
       "NOTICE",
       "SECURITY.md",
       "Third_Party_Open_Source_Software",
-      ".gitattributes"
+      ".gitattributes",
+      "setup.py",
+      "requirements.txt"
     ],
     "ENVIRONMENT": "BASE"
   },
