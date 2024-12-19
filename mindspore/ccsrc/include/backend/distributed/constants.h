@@ -142,6 +142,9 @@ constexpr uint32_t kMaxRetryPortNum = 10;
 // The remote function id which will be increased progressively.
 inline uint32_t kRemoteFuncId = 0;
 
+// Default hccl buffer size is 200MB.
+constexpr uint32_t kDefaultHCCLBuffSize = 200;
+
 // Rank list vector, could be [m, n] or [m, m+1, ..., m+n].
 using RankList = std::vector<uint32_t>;
 
