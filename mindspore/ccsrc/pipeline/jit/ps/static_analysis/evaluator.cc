@@ -135,6 +135,21 @@ FuncGraphPtr GetCloneBpropGraph(const MetaFuncGraphPtr &meta_func_graph, const F
     BasicClone(generated_func_graph, false, std::make_shared<UpdateInfo>(scope, bound_cnode->debug_info()));
   return cloned_func_graph;
 }
+
+AbstractBasePtr ConvertTensorToRef(const AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractRefTensor>()) {
+    return abs;
+  }
+  auto tensor_abs = dyn_cast<abstract::AbstractTensor>(abs);
+  if (tensor_abs == nullptr) {
+    // If the rw_write param is None.
+    return abs;
+  }
+  std::stringstream ss;
+  ss << tensor_abs.get();
+  return std::make_shared<abstract::AbstractRefTensor>(tensor_abs, std::make_shared<RefKey>(ss.str()));
+}
 }  // namespace
 
 bool ContainsAbstractAny(const AbstractBasePtrList &args_abs_list) {
@@ -159,16 +174,7 @@ AbstractBasePtrList EvaluateArguments(const ConfigPtrList &args_conf_list) {
     auto result = config->ObtainEvalResult();
     MS_EXCEPTION_IF_NULL(result);
     const auto &abs = result->abstract();
-    // Check if there's an inplace abstract and use it.
-    AbstractBasePtr real_abs;
-    MS_EXCEPTION_IF_NULL(abs);
-    if (abs->inplace_abstract() == nullptr) {
-      real_abs = abs;
-    } else {
-      real_abs = abs->inplace_abstract();
-      MS_LOG(INFO) << "Use inplace abstract, " << abs->ToString() << " -> " << real_abs->ToString();
-    }
-    (void)args_abs_list.emplace_back(real_abs);
+    (void)args_abs_list.emplace_back(abs);
   }
   return args_abs_list;
 }
@@ -684,6 +690,99 @@ EvalResultPtr Evaluator::EvalUndeterminedArgs(const AbstractBasePtrList &args_ab
   return nullptr;
 }
 
+AbstractBasePtr TrivialPrimEvaluator::AddRefKeyForArgs(const AbstractBasePtr &output_abs,
+                                                       const AbstractBasePtrList &input_args) {
+  const auto &rw_write_indexes = rw_write_input_indexes();
+  const auto &inplace_indexes = inplace_input_indexes();
+  // Convert input tensor to ref if this tensor is rw_write.
+  for (const auto &index : rw_write_indexes) {
+    if (!input_args[index]->isa<AbstractRefTensor>()) {
+      auto ref_tensor = ConvertTensorToRef(input_args[index]);
+      input_args[index]->set_inplace_abstract(ref_tensor);
+    }
+  }
+  if (inplace_indexes.size() == 0 || output_abs == nullptr) {
+    return output_abs;
+  }
+  // If output is a tensor.
+  if (output_abs->isa<AbstractTensor>()) {
+    auto inplace_index = inplace_indexes[0];
+    if (inplace_index != -1) {
+      auto ref_input_arg = input_args[inplace_index];
+      return ref_input_arg->isa<AbstractRefTensor>() ? ref_input_arg : ref_input_arg->inplace_abstract();
+    }
+    return output_abs;
+  }
+  // If output is a tuple or a list of tensors.
+  AbstractBasePtrList output_list;
+  if (output_abs->isa<AbstractSequence>()) {
+    // Get outputs after infer.
+    const auto &output_args = output_abs->cast<AbstractSequencePtr>()->elements();
+    if (inplace_indexes.size() > output_args.size()) {
+      MS_LOG(EXCEPTION) << "The number of outputs must be greater than the inplace_indexes."
+                        << " But got the number of outputs: " << output_args.size() << ". the number of inplace_indexes"
+                        << inplace_indexes.size();
+    }
+    for (size_t i = 0; i < inplace_indexes.size(); ++i) {
+      auto inplace_index = inplace_indexes[i];
+      if (inplace_index != -1) {
+        auto ref_input_arg = input_args[inplace_index];
+        auto output_elem = ref_input_arg->isa<AbstractRefTensor>() ? ref_input_arg : ref_input_arg->inplace_abstract();
+        (void)output_list.emplace_back(output_elem);
+      } else {
+        (void)output_list.emplace_back(output_args[i]);
+      }
+    }
+    std::copy(output_args.begin() + inplace_indexes.size(), output_args.end(), std::back_inserter(output_list));
+    if (output_abs->isa<AbstractTuple>()) {
+      return std::make_shared<abstract::AbstractTuple>(output_list);
+    }
+    return std::make_shared<abstract::AbstractList>(output_list);
+  }
+  return output_abs;
+}
+
+AbstractBasePtr TrivialPrimEvaluator::UpdateViewOpsAbstract(const AbstractBasePtr &output_abs,
+                                                            const AbstractBasePtrList &input_args) {
+  MS_EXCEPTION_IF_NULL(output_abs);
+  if (!output_abs->isa<abstract::AbstractTensor>() && !output_abs->isa<abstract::AbstractTuple>()) {
+    MS_LOG(EXCEPTION) << "The abstract of view operation is exception:" << output_abs->ToString();
+  }
+
+  // Update the abstract of first input of view operation.
+  auto first_input_arg = dyn_cast<abstract::AbstractTensor>(input_args[0]);
+  auto new_input_arg = ConvertTensorToRef(first_input_arg);
+  input_args[0]->set_inplace_abstract(new_input_arg);
+
+  // Update the abstract of view operation.
+  AbstractBasePtr new_res = output_abs;
+  if (output_abs->isa<abstract::AbstractTensor>()) {
+    // The output of the view operator shares the same address with the first input of the operator.
+    new_res = ConvertTensorToRef(output_abs);
+  } else {
+    // Update the elements of output.
+    AbstractBasePtrList output_list;
+    const auto &res_args = output_abs->cast<abstract::AbstractTuplePtr>()->elements();
+    for (size_t i = 0; i < res_args.size(); ++i) {
+      auto ele = res_args[i];
+      MS_EXCEPTION_IF_NULL(ele);
+      if (ele->isa<abstract::AbstractRefTensor>()) {
+        (void)output_list.emplace_back(ele);
+        continue;
+      }
+      if (!ele->isa<abstract::AbstractTensor>()) {
+        MS_LOG(EXCEPTION) << "The abstract of view operation is exception:" << output_abs->ToString();
+      }
+      auto ele_abs = dyn_cast<abstract::AbstractTensor>(ele);
+      auto new_ele_abs = ConvertTensorToRef(ele_abs);
+      (void)output_list.emplace_back(new_ele_abs);
+    }
+    new_res = std::make_shared<abstract::AbstractTuple>(output_list);
+  }
+  MS_LOG(DEBUG) << "The new abstract of view operation is:" << new_res->ToString();
+  return new_res;
+}
+
 EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                         const AnfNodeConfigPtr &out_conf) {
   AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
@@ -719,7 +818,13 @@ EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
       std::rethrow_exception(std::current_exception());
     }
   }
-  return res;
+  if (graph_view_prim()) {
+    MS_LOG(DEBUG) << "View prim infer.";
+    auto real_res_abs = UpdateViewOpsAbstract(res->abstract(), args_abs_list);
+    return std::make_shared<EvalResult>(real_res_abs, std::make_shared<AttrValueMap>());
+  }
+  auto real_res_abs = inplace_prim() ? AddRefKeyForArgs(res->abstract(), args_abs_list) : res->abstract();
+  return std::make_shared<EvalResult>(real_res_abs, std::make_shared<AttrValueMap>());
 }
 
 EvalResultPtr TransitionPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,

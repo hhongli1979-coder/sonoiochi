@@ -110,6 +110,13 @@ class TrivialPrimEvaluator : public PrimEvaluator {
  protected:
   virtual bool inplace_prim() const = 0;
   PrimitiveEvalCachePtr eval_cache_;
+  virtual bool graph_view_prim() const { return false; }
+  virtual std::vector<size_t> rw_write_input_indexes() const { return {}; }
+  virtual std::vector<int64_t> inplace_input_indexes() const { return {}; }
+
+ private:
+  AbstractBasePtr AddRefKeyForArgs(const AbstractBasePtr &output_abs, const AbstractBasePtrList &input_args);
+  AbstractBasePtr UpdateViewOpsAbstract(const AbstractBasePtr &output_abs, const AbstractBasePtrList &input_args);
 };
 
 class TransitionPrimEvaluator : public PrimEvaluator {
