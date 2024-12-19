@@ -24,4 +24,6 @@ from . import (arg_dtype_cast, arg_handler)
 from .arg_dtype_cast import *
 from .arg_handler import *
 
+from .utils.gen_utils import safe_load_yaml
+
 __all__ = []
