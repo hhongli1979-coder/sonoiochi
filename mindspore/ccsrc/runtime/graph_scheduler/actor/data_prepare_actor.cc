@@ -1311,7 +1311,10 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
       auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
       MS_EXCEPTION_IF_NULL(graph_parameter_store);
       auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(front_parameter.get());
-      (void)FetchParameter(std::make_pair(control_node_parameters[i], outer_idx), context, nullptr, GetAID());
+      const auto &node_with_index_with_context =
+        control_node_parser->FetchBackendParameterWithContextByFrontParameter(control_node_parameters[i]);
+      const auto &device_context = node_with_index_with_context.second;
+      (void)FetchParameter(std::make_pair(control_node_parameters[i], outer_idx), context, device_context, GetAID());
       continue;
     }
 
