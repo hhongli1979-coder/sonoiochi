@@ -221,14 +221,17 @@ def mutable(input_data, dynamic_len=False):
         logger.info("For 'mutable', the Tensor in 'input_data' must not be constant. \
                      We will add set_const_arg=False statement automatically.")
         ret.set_const_arg(False)
+        _check_elements_set.clear()
+        return ret
     elif isinstance(input_data, Tensor_):
         ret = Tensor(input_data, internal=True)
         logger.info("For 'mutable', the Tensor_ in 'input_data' must not be constant. \
                      We will add set_const_arg=False statement automatically.")
         ret.set_const_arg(False)
+        _check_elements_set.clear()
+        return ret
 
     setattr(ret, "__ms_mutable__", True)
     setattr(ret, "__ms_dynamic_len__", dynamic_len)
-    setattr(ret, "__ms_origin_object__", input_data)
     _check_elements_set.clear()
     return ret

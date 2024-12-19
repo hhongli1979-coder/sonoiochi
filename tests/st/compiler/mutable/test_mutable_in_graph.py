@@ -597,8 +597,6 @@ def test_grad_const_tensor_arg_to_mutable():
     m_x = mutable(x)
     output = grad_net(m_x)
     assert np.allclose(output.asnumpy(), expect_output)
-    assert m_x.__ms_origin_object__ is not None
-    assert id(m_x.__ms_origin_object__) == id(x)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -851,8 +849,6 @@ def test_grad_const_tuple_or_list_tensor_arg_to_mutable():
     output = grad_net(m_x)
     assert isinstance(output, tuple)
     assert compare(output, expect)
-    assert m_x.__ms_origin_object__ is not None
-    assert id(m_x.__ms_origin_object__) == id(x)
 
     x = [Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32),
          Tensor([[0.01, 0.3, 1.1], [0.1, 0.2, 1.3], [2.1, 1.2, 3.3]], dtype=mstype.float32)]
@@ -865,8 +861,6 @@ def test_grad_const_tuple_or_list_tensor_arg_to_mutable():
     output = grad_net(m_x)
     assert isinstance(output, list)
     assert compare(output, expect)
-    assert m_x.__ms_origin_object__ is not None
-    assert id(m_x.__ms_origin_object__) == id(x)
 
 
 @arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level0', card_mark='onecard',
@@ -998,8 +992,6 @@ def test_grad_const_dict_tensor_arg_to_mutable():
     assert len(output.keys()) == 2
     assert compare(output['a'], expect[0])
     assert compare(output['b'], expect[1])
-    assert m_x.__ms_origin_object__ is not None
-    assert id(m_x.__ms_origin_object__) == id(x)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -1136,8 +1128,6 @@ def test_grad_const_dict_and_tuple_tensor_arg_to_mutable():
     output = grad_net(m_x)
     assert isinstance(output, tuple)
     assert compare(output, expect)
-    assert m_x.__ms_origin_object__ is not None
-    assert id(m_x.__ms_origin_object__) == id(x)
     os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
@@ -1336,8 +1326,6 @@ def test_grad_const_tuple_or_list_any_arg_to_mutable():
     output = grad_net(m_x)
     assert isinstance(output, tuple)
     assert seq_compare(output, expect)
-    assert m_x.__ms_origin_object__ is not None
-    assert id(m_x.__ms_origin_object__) == id(x)
 
     x = [Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32),
          1.3,
@@ -1352,8 +1340,6 @@ def test_grad_const_tuple_or_list_any_arg_to_mutable():
     output = grad_net(m_x)
     assert isinstance(output, list)
     assert seq_compare(output, expect)
-    assert m_x.__ms_origin_object__ is not None
-    assert id(m_x.__ms_origin_object__) == id(x)
 
 
 @arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
@@ -1486,8 +1472,6 @@ def test_grad_const_dict_any_arg_to_mutable():
     output = grad_net(m_x)
     assert isinstance(output, tuple)
     assert seq_compare(output, expect)
-    assert m_x.__ms_origin_object__ is not None
-    assert id(m_x.__ms_origin_object__) == id(x)
     os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
@@ -1623,8 +1607,6 @@ def test_grad_const_dict_any_arg_to_mutable_with_fallback():
     output = grad_net(m_x)
     assert isinstance(output, dict)
     assert dict_compare(output, expect)
-    assert m_x.__ms_origin_object__ is not None
-    assert id(m_x.__ms_origin_object__) == id(x)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
