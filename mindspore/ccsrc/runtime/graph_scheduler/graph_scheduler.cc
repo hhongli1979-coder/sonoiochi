@@ -532,6 +532,24 @@ void RemoveNodeAddr(const GraphCompilerInfo &graph_compiler_info) {
     }
   }
 }
+
+void CacheGraphOutputNodeToParameterStore(AbstractActor *output_actor, const AnfNodePtr &node,
+                                          const KernelWithIndex &node_with_index, const KernelGraphPtr &graph) {
+  auto data_prepare_actor_name = ParameterStore::GetInstance().GetChosenGraphName() + kDataPrepareActorNameSuffix;
+  output_actor = FetchActor(data_prepare_actor_name);
+  KernelWithIndex front_node_with_idx{nullptr, 0};
+  if (IsInternalParameter(node, graph)) {
+    front_node_with_idx = graph->GetFrontNodeByInternalParameter(node);
+  } else {
+    front_node_with_idx = graph->GetElementInTupleBackendFrontIndexMap(node);
+    if (front_node_with_idx.first == nullptr) {
+      front_node_with_idx = {AnfAlgo::FetchFrontNodeByBackendNode(node, *graph), 0};
+    }
+  }
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  MS_EXCEPTION_IF_NULL(graph_parameter_store);
+  (void)graph_parameter_store->CorrectFrontNodeMap(node_with_index, front_node_with_idx);
+}
 }  // namespace
 
 GraphScheduler &GraphScheduler::GetInstance() noexcept {
@@ -1418,8 +1436,7 @@ void GraphScheduler::CacheGraphOutputToActor(const GraphCompilerInfo &graph_comp
       auto kernel_type = FetchKernelTransformType(output_kernel, graph, graph_compiler_info.origin_parameters_order_);
       auto output_actor = FetchActor(kernel_type, graph_compiler_info.name_, output_kernel, graph);
       if (kernel_type == KernelTransformType::kGraphParameterStore) {
-        auto data_prepare_actor_name = ParameterStore::GetInstance().GetChosenGraphName() + kDataPrepareActorNameSuffix;
-        output_actor = FetchActor(data_prepare_actor_name);
+        CacheGraphOutputNodeToParameterStore(output_actor, output_with_index.first, origin_output_with_index, graph);
       }
       // Internal parameter need update the output actor and output kernel through the front node of last graph.
       if (kernel_type == KernelTransformType::kInternalParameter) {
