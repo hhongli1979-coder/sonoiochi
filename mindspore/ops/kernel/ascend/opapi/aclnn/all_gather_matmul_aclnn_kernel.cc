@@ -30,8 +30,11 @@ void AllGatherMatmulAscend::InitializeInputs(const std::vector<KernelTensor *> &
   trans_x2_ = inputs[mindspore::ops::kAllGatherMatmulInputTransX2Index]->GetValueWithCheck<bool>();
   input_ = std::pair<KernelTensor *, bool>(inputs[mindspore::ops::kAllGatherMatmulInputInputIndex], trans_input_);
   x2_ = std::pair<KernelTensor *, bool>(inputs[mindspore::ops::kAllGatherMatmulInputX2Index], trans_x2_);
+  MS_LOG(ERROR) << "AllGatherMatmulAscend::InitializeInputs 1111";
   group_ = inputs[mindspore::ops::kAllGatherMatmulInputGroupIndex]->GetValueWithCheck<std::string>();
+  MS_LOG(ERROR) << "AllGatherMatmulAscend::InitializeInputs 2222 " << group_;
   hccl_inner_comm_name_ = mindspore::transform::OpApiUtil::GetCommName(group_);
+  MS_LOG(ERROR) << "AllGatherMatmulAscend::InitializeInputs 3333 " << hccl_inner_comm_name_;
   gather_index_ = inputs[mindspore::ops::kAllGatherMatmulInputGatherIndexIndex]->GetValueWithCheck<int64_t>();
   comm_turn_ = inputs[mindspore::ops::kAllGatherMatmulInputCommTurnIndex]->GetValueWithCheck<int64_t>();
 }
@@ -52,9 +55,11 @@ bool AllGatherMatmulAscend::Launch(const std::vector<KernelTensor *> &inputs,
   // The following two lines are nessisary; deleting them will cause an error: "Sync default stream failed."
   input_.first = inputs[mindspore::ops::kAllGatherMatmulInputInputIndex];
   x2_.first = inputs[mindspore::ops::kAllGatherMatmulInputX2Index];
+  MS_LOG(ERROR) << "AllGatherMatmulAscend::Launch 1111";
   RunOp(stream_ptr, workspace, input_, x2_, nullptr, hccl_inner_comm_name_, gather_index_, comm_turn_, stream_mode_,
         outputs[mindspore::ops::kAllGatherMatmulOutputYIndex],
         outputs[mindspore::ops::kAllGatherMatmulOutputGatherOutIndex]);
+  MS_LOG(ERROR) << "AllGatherMatmulAscend::Launch 2222";
   return true;
 }
 
