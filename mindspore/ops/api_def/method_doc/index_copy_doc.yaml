@@ -9,14 +9,14 @@ index_copy:
     .. warning::
         This is an experimental API and may be modified or removed in the future.
         
-    .. note::
+    Note:
         If index contains duplicate entries, multiple elements from tensor will be copied to the same index of self.
         The result is nondeterministic since it depends on which copy occurs last.
     
     Args:
         dim (int): The dimension to be indexed.
         index (Tensor): A 1-D Tensor with the indices.
-        source (Tensor) - The Tensor containing the replacement values.
+        source (Tensor): The Tensor containing the replacement values.
 
     Returns:
         Tensor, has the same dtype as input Tensor.
