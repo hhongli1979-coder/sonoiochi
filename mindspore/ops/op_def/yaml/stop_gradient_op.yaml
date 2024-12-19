@@ -1,0 +1,13 @@
+#operator stop_gradient
+stop_gradient:
+  args:
+    input:
+      dtype: tuple[tensor]
+  returns:
+    output:
+      dtype: tuple[tensor]
+  dispatch:
+    enable: True
+    Ascend: StopGradientAscend
+    GPU: StopGradientGPU
+    CPU: StopGradientCPU
