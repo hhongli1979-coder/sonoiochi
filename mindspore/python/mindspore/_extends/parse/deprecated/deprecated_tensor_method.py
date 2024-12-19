@@ -341,9 +341,11 @@ deprecated_tensor_method_map = {
 
     # 156
 
-    # 157
+    # 157 amax
+    "amax": "deprecated_tensor_amax",
 
-    # 158
+    # 158 amin
+    "amin": "deprecated_tensor_amin",
 
     # 159 histc
     "histc": "tensor_histc",

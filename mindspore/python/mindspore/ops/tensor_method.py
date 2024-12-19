@@ -358,9 +358,11 @@ from mindspore.ops.auto_generate import isneginf_ext
 
 # 156
 
-# 157
+# 157 amax
+from mindspore.ops.function.math_func import amax, amax_ext
 
-# 158
+# 158 amin
+from mindspore.ops.function.math_func import amin, amin_ext
 
 # 159 histc
 from mindspore.ops.function.math_func import histc
@@ -1315,9 +1317,23 @@ def tensor_isneginf(input):
 
 # 156
 
-# 157
+# 157 amax
+def tensor_amax(input, dim=(), keepdim=False):
+    return amax_ext(input, dim, keepdim)
 
-# 158
+
+def deprecated_tensor_amax(input, axis=None, keepdims=False, *, initial=None, where=None):
+    return amax(input, axis, keepdims, initial, where)
+
+
+# 158 amin
+def tensor_amin(input, dim=(), keepdim=False):
+    return amin_ext(input, dim, keepdim)
+
+
+def deprecated_tensor_amin(input, axis=None, keepdims=False, *, initial=None, where=None):
+    return amin(input, axis, keepdims, initial, where)
+
 
 # 159 histc
 def tensor_histc(input, bins=100, min=0, max=0):
