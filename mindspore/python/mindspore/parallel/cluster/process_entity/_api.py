@@ -259,7 +259,11 @@ class _ProcessManager:
             visible_devices_list = [0,1,2,3,4,5,6,7]
         for i in range(self.local_worker_num):
             os.environ["DEVICE_ID"] = str(i)
-            os.environ["REAL_DEVICE_ID"] = visible_devices_list[i]
+            os.environ["REAL_DEVICE_ID"] = str(visible_devices_list[i])
+            os.environ["FRONTEND_STAGE_OFFSET"] = str(0)
+            os.environ["BACKEND_STAGE_OFFSET"] = str(6)
+            os.environ["LAUNCH_STAGE_OFFSET"] = str(12)
+            os.environ["BACKEND_STAGE_OFFSET"] = str(18)
             node_id, log_name = self._get_node_id_and_log_path(i)
             if node_id is None:
                 logger.warning(f"Rank ids will be assigned automatically, "
@@ -278,8 +282,8 @@ class _ProcessManager:
             if not cpu_num.isdigit():
                 raise RuntimeError("Fail to get cpu number from /proc/cpuinfo.")
             if self.bind_core:
-                avg = int(cpu_num) // self.local_worker_num
-                cpu_start = avg * i
+                avg = 24
+                cpu_start = avg * visible_devices_list[i]
                 cpu_end = cpu_start + avg - 1
                 cmd = _generate_cmd_args_list_with_core(self.cmd, self.cmd_args, cpu_start, cpu_end)
             else:
