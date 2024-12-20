@@ -3,15 +3,15 @@ mindspore.load_distributed_checkpoint
 
 .. py:function:: mindspore.load_distributed_checkpoint(network, checkpoint_filenames=None, predict_strategy=None, train_strategy_filename=None, strict_load=False, dec_key=None, dec_mode='AES-GCM', format='ckpt', unified_safetensors_dir=None, dst_safetensors_dir=None, rank_id=None, output_format='safetensors', name_map=None, max_process_num=64, return_param_dict=False)
 
-    给分布式预测加载checkpoint文件到网络。用于分布式推理。关于分布式推理的细节，请参考： `分布式模型加载 <https://www.mindspore.cn/docs/zh-CN/master/model_train/parallel/model_loading.html>`_ 。
+    给分布式网络加载 `ckpt `格式或者 `safetensors` 格式的权重文件，用于推理，续训或者微调等场景，加载 `safetensors` 格式文件时，也可以用于离线权重分布式策略转换。请参考： `分布式模型加载 <https://www.mindspore.cn/docs/zh-CN/master/model_train/parallel/model_loading.html>`_ 。
 
     .. note::
         只有 `format` 设置为 `safetensors` 并且 `network` 为 `None` 时，output_format才会生效。
 
     参数：
-        - **network** (Cell) - 分布式预测网络，format为 `safetensors` 时，network入参可以不传递或传递为None，此时接口执行保存模式。
+        - **network** (Cell) - 分布式网络，format为 `safetensors` 时，network入参可以不传递或传递为None，此时接口执行保存模式。
         - **checkpoint_filenames** (list[str]) - checkpoint文件的名称，按rank id顺序排列。默认值： ``None`` 。
-        - **predict_strategy** (Union[dict, str]) - 预测时参数的切分策略或者策略文件。默认值： ``None`` 。
+        - **predict_strategy** (Union[dict, str]) - 推理时参数的切分策略或者策略文件。默认值： ``None`` 。
         - **train_strategy_filename** (str) - 训练策略proto文件名。默认值： ``None`` 。
         - **strict_load** (bool) - 表示是否严格加载参数到网络。如果值为 ``False`` ，则当checkpoint文件中参数名称的后缀与网络中的参数相同时，加载参数到网络。当类型不一致时，对相同类型的参数进行类型转换，如从float32到float16。默认值： ``False`` 。
         - **dec_key** (Union[None, bytes]) - 用于解密的字节类型key。如果value为 ``None`` ，则不需要解密。默认值： ``None`` 。

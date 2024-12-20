@@ -2987,13 +2987,13 @@ def load_distributed_checkpoint(network, checkpoint_filenames=None, predict_stra
                                 output_format='safetensors', name_map=None, max_process_num=64,
                                 return_param_dict=False):
     """
-    Load checkpoint into net for distributed predication. Used in the case of distributed inference.
+    Load checkpoint into net for distributed net. Used in the case of distributed inference.
 
     Note:
         `output_format` will only take effect when `format` is set to `safetensors` and `network` is set to `None`.
 
     Args:
-        network (Cell): Network for distributed predication, When the format is `safetensors`, the network parameter
+        network (Cell):  Distributed Network, When the format is `safetensors`, the network parameter
                         can be left blank or passed as None, and the interface will execute save mode.
         checkpoint_filenames (list[str]): The name of Checkpoint files in order of rank id. Default: ``None`` .
         predict_strategy (Union[dict, str]): Strategy of predication process. It means that using one device to predict
