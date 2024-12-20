@@ -85,7 +85,6 @@ from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_
 from mindspore.common.generator import Generator
 from ..ops.operations._opaque_predicate_registry import add_opaque_predicate, clean_funcs
 
-
 tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
                      "Int32": mstype.int32, "UInt32": mstype.uint32, "Int64": mstype.int64, "UInt64": mstype.uint64,
                      "Float16": mstype.float16, "Float32": mstype.float32, "Float64": mstype.float64,
@@ -126,11 +125,13 @@ def init_ckpt_file_system(fs: FileSystem):
 # Initialize checkpoint file system
 init_ckpt_file_system(_ckpt_fs)
 
+
 def _wait_async_process_save_ckpt():
     """Waiting for asynchronous saving process of ckpt to complete"""
     for process in active_children():
         if process.name == "asyn_save_ckpt":
             process.join()
+
 
 def _wait_async_thread_save_ckpt():
     """Waiting for asynchronous saving thread of ckpt to complete"""
@@ -139,13 +140,16 @@ def _wait_async_thread_save_ckpt():
         if thread.getName() == "asyn_save_ckpt":
             thread.join()
 
+
 def _async_save_close():
     """Waiting for asynchronous saving of ckpt to complete"""
     _wait_async_process_save_ckpt()
     _wait_async_thread_save_ckpt()
 
+
 # Registering atexit handles asynchronous save
 atexit.register(_async_save_close)
+
 
 def _get_cur_rank_dp(parameter_layout_dict):
     """ Get dp and tp from layout dict. """
@@ -1293,10 +1297,15 @@ def _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter
             cost_time = sf_load_time_end - sf_load_time_start
             vlog_print("1", "ME", __file__, sys._getframe().f_lineno, f"Load safetensors cost time:{cost_time}.")
             if crc_check:
-                crc_num = int(f.metadata()["crc_num"])
-                if cal_crc_num != crc_num:
-                    raise ValueError("For 'load_checkpoint', the crc check has failed. "
-                                     "Please check whether the ckpt file is damaged.")
+                if f.metadata() is None or f.metadata().get("crc_num") is None:
+                    logger.warning(
+                        "For 'load_checkpoint', the safetensors file do not contain the crc code, "
+                        "please check the file.")
+                else:
+                    crc_num = int(f.metadata()["crc_num"])
+                    if cal_crc_num != crc_num:
+                        raise ValueError("For 'load_checkpoint', the crc check has failed. "
+                                         "Please check whether the ckpt file is damaged.")
         return
     checkpoint_list = _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode, crc_check)
     try:
@@ -3131,25 +3140,26 @@ def load_distributed_checkpoint(network, checkpoint_filenames=None, predict_stra
             except RuntimeError:
                 rank_id = 0
                 logger.warning(f"Get rank failed, default loading weight for rank 0.")
-            _load_parallel_checkpoint(
-                (unified_safetensors_dir, predict_strategy, network, None, rank_id, output_format, name_map))
+            param_dict = _load_parallel_checkpoint(
+                (unified_safetensors_dir, predict_strategy, network, None, rank_id, output_format, name_map,
+                 return_param_dict))
+            return param_dict
+        if dst_safetensors_dir is None:
+            raise ValueError(f"For 'load_distributed_checkpoint', 'dst_safetensors_dir' can not be None "
+                             f"when network is None.")
+        if rank_id is not None:
+            _load_parallel_checkpoint((unified_safetensors_dir, predict_strategy, network, dst_safetensors_dir,
+                                       rank_id, output_format, name_map, return_param_dict))
         else:
-            if dst_safetensors_dir is None:
-                raise ValueError(f"For 'load_distributed_checkpoint', 'dst_safetensors_dir' can not be None "
-                                 f"when network is None.")
-            if rank_id is not None:
-                _load_parallel_checkpoint((unified_safetensors_dir, predict_strategy, network, dst_safetensors_dir,
-                                           rank_id, output_format, name_map, return_param_dict))
-            else:
-                dst_strategy_dict = _build_searched_strategy(predict_strategy)
-                dst_stage_device_num = _get_device_num_from_strategy(dst_strategy_dict)
-                dst_stage_num = _extract_pipeline_stage_num(dst_strategy_dict)
-                dst_device_num = dst_stage_device_num * dst_stage_num
-                tasks = _gather_tasks_load_dis(unified_safetensors_dir, predict_strategy, network, dst_safetensors_dir,
-                                               dst_device_num, output_format, name_map, return_param_dict)
-                with Pool(processes=max_process_num) as pool:
-                    list(pool.imap(_load_parallel_checkpoint, tasks))
-        return
+            dst_strategy_dict = _build_searched_strategy(predict_strategy)
+            dst_stage_device_num = _get_device_num_from_strategy(dst_strategy_dict)
+            dst_stage_num = _extract_pipeline_stage_num(dst_strategy_dict)
+            dst_device_num = dst_stage_device_num * dst_stage_num
+            tasks = _gather_tasks_load_dis(unified_safetensors_dir, predict_strategy, network, dst_safetensors_dir,
+                                           dst_device_num, output_format, name_map, return_param_dict)
+            with Pool(processes=max_process_num) as pool:
+                list(pool.imap(_load_parallel_checkpoint, tasks))
+        return True
 
     network = Validator.check_isinstance("network", network, nn.Cell)
     _check_checkpoint_file(checkpoint_filenames)
@@ -3268,6 +3278,7 @@ def load_distributed_checkpoint(network, checkpoint_filenames=None, predict_stra
                        .format(param_not_in_ckpt))
 
     load_param_into_net(network, param_dict, strict_load=strict_load)
+    return True
 
 
 def async_ckpt_thread_status():
