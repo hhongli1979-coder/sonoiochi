@@ -335,7 +335,8 @@ deprecated_tensor_method_map = {
 
     # 158
 
-    # 159
+    # 159 aminmax
+    "aminmax": "deprecated_tensor_aminmax",
 
     # 160
 
