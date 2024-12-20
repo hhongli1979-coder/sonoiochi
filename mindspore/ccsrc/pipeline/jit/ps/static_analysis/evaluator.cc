@@ -655,6 +655,11 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
       // Update inputs abstract, if matched in cache.
       SynchronizeSuccessiveInputs(old_arg, new_arg);
     }
+    for (size_t i = 0; i < args_abs_list.size(); ++i) {
+      if (iter->first[i] != nullptr && iter->first[i]->inplace_abstract() != nullptr && args_abs_list[i] != nullptr) {
+        args_abs_list[i]->set_inplace_abstract(iter->first[i]->inplace_abstract());
+      }
+    }
   }
   return eval_result;
 }
