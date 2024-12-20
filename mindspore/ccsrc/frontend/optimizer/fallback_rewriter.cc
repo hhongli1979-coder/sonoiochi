@@ -84,7 +84,7 @@ static const PrimitiveSet sequence_getitem_prim_set{prim::kPrimListGetItem, prim
                                                     prim::kPrimDictGetItem};
 
 namespace {
-static constexpr size_t kMaxSeqRecursiveDepth = 6;
+static constexpr size_t kMaxSeqRecursiveDepth = 20;
 void CheckInputsSize(const CNodePtr &cnode, size_t expect_size) {
   if (cnode->size() != expect_size) {
     std::string op_name = GetCNodeFuncName(cnode);
