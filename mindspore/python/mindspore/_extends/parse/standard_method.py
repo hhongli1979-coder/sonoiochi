@@ -2603,6 +2603,14 @@ def ms_max(*data):
         x = data[0]
         return ms_max_one_element(x)
     elif len_data >= 2:
+        if len(data) == 2 and isinstance(data[0], (int, float)) and isinstance(data[0], (int, float)) \
+                and not (F.isconstant(data[0]) and F.isconstant(data[1])):
+            a, b = data[0], data[1]
+            if isinstance(a, int) and isinstance(b, float):
+                a = float(a)
+            elif isinstance(a, float) and isinstance(b, int):
+                b = float(b)
+            return a if a > b else b
         tensor_num = get_tensor_num(data)
         # All inputs is Tensor
         if F.isconstant(tensor_num) and F.isconstant(len_data) and tensor_num == len_data:
