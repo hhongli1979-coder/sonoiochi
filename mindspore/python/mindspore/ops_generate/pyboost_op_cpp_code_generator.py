@@ -165,6 +165,18 @@ class PyboostOpCppGenerator:
         self.device = device
 
     def generate_customize_op_cpp_code(self, op_protos, merge_op_header, merge_op_function):
+        """
+        Generate C++ code for PyBoost operations using the provided operation prototypes.
+
+        This method processes a list of operation prototypes, generates customized function call
+        implementations, and updates the merged headers and functions for the specified device.
+
+        Args:
+            op_protos (list): A list of operation prototypes to process. Each prototype contains
+                              metadata about the operation, including dispatch settings and arguments.
+            merge_op_header (list): A list to store the generated C++ header code for operations.
+            merge_op_function (list): A list to store the generated C++ source code for operations.
+        """
         for op_proto in op_protos:
             if op_proto.op_dispatch is None:
                 continue
@@ -193,11 +205,11 @@ class PyboostOpCppGenerator:
             cpp_func_return = _generate_cpp_func_return(op_proto)
             merge_op_header.append(self.PYBOOST_SINGLE_OP_HEADER_TEMPLATE.replace(operator_name=operator_name,
                                                                                   customize_include=customize_include))
-            merge_op_function.append(self.PYBOOST_SINGLE_OP_SOURCE_TEMPLATE.replace(op_name=op_name_str,
-                                                                                    call_args_with_type=call_args_with_type,
-                                                                                    return_type=cpp_func_return,
-                                                                                    call_impl=call_impl,
-                                                                                    register_custom_kernel=register_custom))
+            merge_op_function.append(
+                self.PYBOOST_SINGLE_OP_SOURCE_TEMPLATE.replace(op_name=op_name_str,
+                                                               call_args_with_type=call_args_with_type,
+                                                               return_type=cpp_func_return, call_impl=call_impl,
+                                                               register_custom_kernel=register_custom))
 
     def _get_register_custom_kernel(self, op_proto: OpProto):
         """
@@ -262,6 +274,19 @@ class PyboostViewOpCppGenerator:
         self.device = device
 
     def generate_view_op_cpp_code(self, op_protos, merge_op_header, merge_op_function):
+        """
+        Generate C++ code for view operations in PyBoost.
+
+        This method processes a list of operation prototypes (`op_protos`) and generates C++ code
+        for view operations where `op_view` is set to `True` and the dispatch setting for the target
+        device is `'default'`.
+
+        Args:
+            op_protos (list): A list of operation prototypes to process. Each prototype includes
+                              metadata such as dispatch settings, arguments, and view-specific attributes.
+            merge_op_header (list): A list to store the generated C++ header code for view operations.
+            merge_op_function (list): A list to store the generated C++ source code for view operations.
+        """
         for op_proto in op_protos:
             if op_proto.op_dispatch is None:
                 continue
@@ -285,11 +310,12 @@ class PyboostViewOpCppGenerator:
             merge_op_header.append(self.PYBOOST_SINGLE_OP_HEADER_TEMPLATE.replace(operator_name=op_proto.op_name,
                                                                                   customize_include=customize_include))
 
-            merge_op_function.append(self.PYBOOST_SINGLE_OP_SOURCE_TEMPLATE.replace(op_name=op_proto.op_class.name,
-                                                                                    call_args_with_type=call_args_with_type,
-                                                                                    return_type=cpp_func_return,
-                                                                                    call_impl=call_impl,
-                                                                                    register_custom_kernel=""))
+            merge_op_function.append(
+                self.PYBOOST_SINGLE_OP_SOURCE_TEMPLATE.replace(op_name=op_proto.op_class.name,
+                                                               call_args_with_type=call_args_with_type,
+                                                               return_type=cpp_func_return,
+                                                               call_impl=call_impl,
+                                                               register_custom_kernel=""))
 
 
 class AclnnOpCppCodeGenerator:
@@ -340,6 +366,20 @@ class AclnnOpCppCodeGenerator:
         self.device = device
 
     def generate_aclnn_op_cpp_code(self, op_protos, merge_op_header, merge_op_function):
+        """
+        Generate C++ code for ACLNN operations in PyBoost.
+
+        This method processes a list of operation prototypes (`op_protos`) and generates C++ code
+        for aclnn operations. The method filters the operation
+        prototypes based on their dispatch and view settings, and then uses templates and metadata
+        to generate the necessary implementation and header files.
+
+        Args:
+            op_protos (list): A list of operation prototypes. Each prototype includes metadata
+                              such as operation name, dispatch settings, view attributes, and arguments.
+            merge_op_header (list): A list to store the generated C++ header code for ACLNN operations.
+            merge_op_function (list): A list to store the generated C++ source code for ACLNN operations.
+        """
         for op_proto in op_protos:
             if op_proto.op_dispatch is None:
                 continue
@@ -398,11 +438,12 @@ class AclnnOpCppCodeGenerator:
             merge_op_header.append(self.PYBOOST_SINGLE_OP_HEADER_TEMPLATE.replace(operator_name=op_proto.op_name,
                                                                                   customize_include=''))
 
-            merge_op_function.append(self.PYBOOST_SINGLE_OP_SOURCE_TEMPLATE.replace(op_name=op_proto.op_class.name,
-                                                                                    call_args_with_type=call_args_with_type,
-                                                                                    return_type=cpp_func_return,
-                                                                                    call_impl=call_impl,
-                                                                                    register_custom_kernel=''))
+            merge_op_function.append(
+                self.PYBOOST_SINGLE_OP_SOURCE_TEMPLATE.replace(op_name=op_proto.op_class.name,
+                                                               call_args_with_type=call_args_with_type,
+                                                               return_type=cpp_func_return,
+                                                               call_impl=call_impl,
+                                                               register_custom_kernel=''))
 
     def _generate_tensor_cpu_cast_input_code(self, op_parser: OpTemplateParser):
         """
@@ -522,6 +563,23 @@ class PyboostOpFunctionGenerator(BaseGenerator):
         self.gpu_gen_path = f"{K.MS_OPS_KERNEL_PATH}/gpu/pyboost/auto_generate/"
 
     def generate(self, work_path, op_protos):
+        """
+        Generate and save C++ source code for PyBoost operations across different devices.
+
+        This method generates C++ source files for operations (`op_protos`) tailored to Ascend, CPU,
+        and GPU devices. It combines headers and function implementations for each device, and then
+        saves the final source files to the appropriate paths.
+
+        Args:
+            op_protos (list): A list of operation prototypes containing metadata such as
+                              operation name, dispatch settings, arguments, and view attributes.
+            work_path (str): The base working directory where the generated files will be saved.
+
+        Generated Files:
+            - Ascend: `pyboost_ascend_functions.cc`
+            - CPU: `pyboost_cpu_functions.cc`
+            - GPU: `pyboost_gpu_functions.cc`
+        """
         ascend_merge_op_header = []
         ascend_merge_op_function = []
         self.ascend_op_cpp_generator.generate_customize_op_cpp_code(op_protos, ascend_merge_op_header,
