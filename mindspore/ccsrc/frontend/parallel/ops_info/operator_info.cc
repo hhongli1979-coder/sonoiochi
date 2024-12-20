@@ -2288,18 +2288,16 @@ Status GenerateStrategiesWithBroadcast(int64_t stage_id, const Shapes &inputs_sh
   return SUCCESS;
 }
 
-Status OperatorInfo::SetCostUnderStrategyBase(const StrategyPtr &strategy) {
-  StrategyPtr out_strategy = out_strategy_;
-  if (InitForCostModel(strategy, out_strategy) == FAILED) {
-    MS_LOG(DEBUG) << name_ << ": Initialization under the strategy failed.";
-    return FAILED;
+CostPtr OperatorInfo::ComputeCost(const StrategyPtr &strategy) {
+  if (strategy == nullptr) {
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << "ComputeCost failed: strategy is null.";
   }
   int64_t stage_id = strategy->GetInputStage();
   double computation_cost =
     operator_cost()->GetForwardComputationCost(inputs_tensor_info_, outputs_tensor_info_, stage_id);
   double communication_cost = operator_cost()->GetCommCost(inputs_tensor_info_, outputs_tensor_info_, stage_id);
   const auto gamma = CostModelContext::GetInstance()->costmodel_gamma();
-  std::shared_ptr<Cost> result = std::make_shared<Cost>(computation_cost, communication_cost);
+  CostPtr result = std::make_shared<Cost>(computation_cost, communication_cost);
   result->communication_without_parameter_ =
     operator_cost()->GetForwardCommCost(inputs_tensor_info_, outputs_tensor_info_, stage_id);
   result->communication_with_partial_para_ =
@@ -2310,7 +2308,33 @@ Status OperatorInfo::SetCostUnderStrategyBase(const StrategyPtr &strategy) {
   // refine communication cost calculation for practice
   RefineForPracticalCost(result, false);
   result->communication_forward_ = result->communication_without_parameter_;
+  return result;
+}
 
+Status OperatorInfo::SetCostUnderStrategyBase(const StrategyPtr &strategy) {
+  StrategyPtr out_strategy = out_strategy_;
+  if (InitForCostModel(strategy, out_strategy) == FAILED) {
+    MS_LOG(DEBUG) << name_ << ": Initialization under the strategy failed.";
+    return FAILED;
+  }
+
+  CostPtr result = ComputeCost(strategy);
+  std::shared_ptr<StrategyWithCost> swc =
+    std::make_shared<StrategyWithCost>(strategy, inputs_tensor_info_, outputs_tensor_info_);
+  swc->cost_list.push_back(result);
+  (void)strategy_cost_.emplace_back(swc);
+
+  return SUCCESS;
+}
+
+Status OperatorInfo::SetCostUnderLayout(const std::vector<std::shared_ptr<TensorLayout>> &in_tensor_layouts,
+                                        const std::vector<std::shared_ptr<TensorLayout>> &out_tensor_layouts,
+                                        const StrategyPtr &strategy) {
+  if (InitWithTensorLayout(in_tensor_layouts, out_tensor_layouts) == FAILED) {
+    MS_LOG(DEBUG) << name_ << ": Initialization under the layout failed.";
+    return FAILED;
+  }
+  CostPtr result = ComputeCost(strategy);
   std::shared_ptr<StrategyWithCost> swc =
     std::make_shared<StrategyWithCost>(strategy, inputs_tensor_info_, outputs_tensor_info_);
   swc->cost_list.push_back(result);

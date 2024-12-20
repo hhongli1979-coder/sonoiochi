@@ -96,7 +96,8 @@ void Edge::InitIdentityEdgeCost(bool *has_available_cost) {
       // for identity_info ops, no need to compare device_matrix
       if ((target_output_lyt == target_input_lyt) || (target_output_lyt.IsSameWithoutSplit(target_input_lyt) &&
                                                       edge_name().find(IDENTITY_INFO) != std::string::npos)) {
-        CostPtrKey ck = {target_output_str, target_input_str};
+        CostPtrKey ck = std::make_pair(std::make_pair(target_output_str, target_output_lyt),
+                                       std::make_pair(target_input_str, target_input_lyt));
         CostPtr cost = std::make_shared<Cost>(0.0, 0.0);
         MS_EXCEPTION_IF_NULL(cost);
         cost->communication_without_parameter_ = 0.0;
@@ -131,7 +132,8 @@ void Edge::InitNotIdentityEdgeCost(bool *has_available_cost) {
       // refine communication cost calculation for practice
       RefineForPracticalCost(cost, true);
       cost->communication_forward_ = cost->communication_redis_forward_;
-      CostPtrKey ck = {target_output_str, target_input_str};
+      CostPtrKey ck = std::make_pair(std::make_pair(target_output_str, target_output_lyt),
+                                     std::make_pair(target_input_str, target_input_lyt));
       CostPtrList cl;
       cl.push_back(cost);
       (void)cost_map_.emplace(std::make_pair(ck, cl));
@@ -187,13 +189,32 @@ Status Edge::GetRedistributionCost(const TensorLayout &prev_op_output_layout, co
   return Status::SUCCESS;
 }
 
-CostPtrList Edge::GetCostList(StrategyPtr output_str, StrategyPtr input_str) {
-  CostPtrKey ck = {output_str, input_str};
+CostPtrList Edge::GetCostList(const StrategyPtr &output_str, const StrategyPtr &input_str) {
   CostPtrList result;
-  if (cost_map_.find(ck) != cost_map_.end()) {
-    return cost_map_.at(ck);
+  for (const auto &key_value : cost_map_) {
+    const StrategyPtr &candidate_output_stra = key_value.first.first.first;
+    const StrategyPtr &candidate_input_stra = key_value.first.second.first;
+    const CostPtrList &candidate_cost = key_value.second;
+    if (candidate_output_stra->IsEqual(output_str) && candidate_input_stra->IsEqual(input_str)) {
+      return candidate_cost;
+    }
   }
   return result;
+}
+
+CostPtr Edge::GetCostByStrategyPair(const StrategyPtr &output_str, const StrategyPtr &input_str) {
+  auto cost_vec = GetCostList(output_str, input_str);
+  if (cost_vec.empty()) {
+    MS_LOG(EXCEPTION) << "output_str: " << output_str->ToString() << ", "
+                      << "input_str: " << input_str->ToString() << ". "
+                      << "No available cost under current strategy pair of the edge: " << edge_name_;
+  }
+  if (cost_vec.size() > 1) {
+    MS_LOG(INFO) << "output_str: " << output_str->ToString() << ", "
+                 << "input_str: " << input_str->ToString() << ". "
+                 << "Multiple costs available under the stratey pair of the edge: " << edge_name_;
+  }
+  return cost_vec[0];
 }
 
 CostPtrList Edge::CreateEdgeEliminationCostList(const StrategyPtr &output_st_ptr, const std::vector<EdgePtr> &edges,
@@ -243,10 +264,13 @@ void Edge::EdgeEliminationSetNewCost(OperatorInfoPtr, const std::vector<EdgePtr>
   bool valid = false;
   for (const auto &output_pair : pre_op_output_) {
     StrategyPtr output_st_ptr = output_pair.first;
+    TensorLayout output_st_lyt = output_pair.second;
     for (const auto &input_pair : next_op_input_) {
       StrategyPtr input_st_ptr = input_pair.first;
+      TensorLayout input_st_lyt = input_pair.second;
       CostPtrList clist = CreateEdgeEliminationCostList(output_st_ptr, edges, input_st_ptr);
-      CostPtrKey key = {output_st_ptr, input_st_ptr};
+      CostPtrKey key =
+        std::make_pair(std::make_pair(output_st_ptr, output_st_lyt), std::make_pair(input_st_ptr, input_st_lyt));
       cost_map_[key] = clist;
       if ((!valid) && (!clist.empty())) {
         valid = true;
@@ -315,11 +339,13 @@ void Edge::OpEliminationSetNewCost(const EdgePtr &e1, const OperatorInfoPtr &op,
   bool valid = false;
   for (const auto &output_pair : pre_op_output_) {
     StrategyPtr output_st_ptr = output_pair.first;
+    TensorLayout output_layout = output_pair.second;
     for (const auto &input_pair : next_op_input_) {
       StrategyPtr input_st_ptr = input_pair.first;
-
+      TensorLayout input_layout = input_pair.second;
       CostPtrList clist = CreateOpEliminationCostList(e1, output_st_ptr, op, e2, input_st_ptr);
-      CostPtrKey key = {output_st_ptr, input_st_ptr};
+      CostPtrKey key =
+        std::make_pair(std::make_pair(output_st_ptr, output_layout), std::make_pair(input_st_ptr, input_layout));
       cost_map_[key] = clist;
       if ((!valid) && (!clist.empty())) {
         valid = true;
@@ -365,24 +391,6 @@ Status Edge::CalculateMemoryCostForInference() {
   return SUCCESS;
 }
 
-CostPtr Edge::GetCostByStrategyPair(const CostPtrKey &stra_pair) {
-  if (cost_map_.find(stra_pair) == cost_map_.end()) {
-    return nullptr;
-  }
-  auto cost_vec = cost_map_[stra_pair];
-  if (cost_vec.empty()) {
-    MS_LOG(EXCEPTION) << "stra_pair.first: " << stra_pair.first->ToString() << ", "
-                      << "stra_pair.second: " << stra_pair.second->ToString() << ". "
-                      << "No available cost under current strategy pair of the edge: " << edge_name_;
-  }
-  if (cost_vec.size() > 1) {
-    MS_LOG(INFO) << "stra_pair.first: " << stra_pair.first->ToString() << ", "
-                 << "stra_pair.second: " << stra_pair.second->ToString() << ". "
-                 << "Multiple costs available under the stratey pair of the edge: " << edge_name_;
-  }
-  return cost_vec[0];
-}
-
 StrategyPtr Edge::GetNextOpStrategyByOutStrategy(const StrategyPtr &out_strategy) {
   std::vector<std::shared_ptr<StrategyWithCost>> strategy_cost = next_op_->GetStrategyCost();
   if (strategy_cost.empty()) {
@@ -401,105 +409,101 @@ StrategyPtr Edge::GetNextOpStrategyByOutStrategy(const StrategyPtr &out_strategy
   return strategy_cost[0]->strategy_ptr;
 }
 
-StrategyPtr Edge::GetNextOpStrategyByPrevOpStrategyWithMiniComm(const StrategyPtr &prev_op_stra) {
-  std::vector<std::pair<StrategyPtr, double>> next_op_stras;
-  // First, try to find the strategy with zero communication cost.
-  for (const auto &key_value : cost_map_) {
-    const auto &candidate_prev_op_stra = key_value.first.first;
-    if (prev_op_stra->IsEqual(candidate_prev_op_stra) && (key_value.second[0]->communication_cost_ < EPS)) {
-      (void)next_op_stras.emplace_back(key_value.first.second, key_value.second[0]->computation_cost_);
+struct CompareStraCostPair {
+ public:
+  CompareStraCostPair() {}
+  CompareStraCostPair(OperatorInfoPtr operator_info) : operator_info_(operator_info) {}
+
+  bool operator()(const std::pair<StraLayoutPair, double> &a, const std::pair<StraLayoutPair, double> &b) const {
+    if (!common::IsDoubleEqual(a.second, b.second)) {
+      return a.second < b.second;
     }
-  }
-  if (next_op_stras.empty()) {
-    // Second, if there is not strategy with zero communication cost, find the one with minimum communication cost.
-    std::vector<std::pair<StrategyPtr, double>> next_stras;
-    for (auto &key_value : cost_map_) {
-      const auto &candidate_prev_op_stra = key_value.first.first;
-      if (prev_op_stra->IsEqual(candidate_prev_op_stra)) {
-        (void)next_stras.emplace_back(key_value.first.second, key_value.second[0]->communication_cost_);
+    if (operator_info_ != nullptr) {
+      auto stra_cost_a = operator_info_->GetCostByStrategyPtr(a.first.first)[0]->communication_without_parameter_;
+      auto stra_cost_b = operator_info_->GetCostByStrategyPtr(b.first.first)[0]->communication_without_parameter_;
+      if (!common::IsDoubleEqual(stra_cost_a, stra_cost_b)) {
+        return stra_cost_a < stra_cost_b;
       }
     }
-    if (next_stras.empty()) {
+    return a.first.first->Compare(b.first.first);
+  }
+
+ private:
+  OperatorInfoPtr operator_info_;
+};
+
+StraLayoutPair Edge::GetNextOpStrategyByPrevOpStrategyWithMiniComm(const StrategyPtr &prev_op_stra) {
+  std::vector<std::pair<StraLayoutPair, double>> next_op_layouts;
+  std::vector<std::pair<StraLayoutPair, double>> next_op_layouts_with_zero_comm;
+  // const auto &prev_op_stra = prev_op_->selected_strategy();
+  // First, try to find the strategy with zero communication cost.
+  for (const auto &key_value : cost_map_) {
+    const StrategyPtr &candidate_prev_op_stra = key_value.first.first.first;
+    const CostPtr &candidate_cost = key_value.second[0];
+    if (prev_op_stra->IsEqual(candidate_prev_op_stra)) {
+      (void)next_op_layouts.emplace_back(key_value.first.second, candidate_cost->communication_cost_);
+      if (candidate_cost->communication_cost_ < EPS) {
+        (void)next_op_layouts_with_zero_comm.emplace_back(key_value.first.second, candidate_cost->computation_cost_);
+      }
+    } else {
+      MS_LOG(ERROR) << "Should be equal!";
+    }
+  }
+  if (next_op_layouts_with_zero_comm.empty()) {
+    // Second, if there is not strategy with zero communication cost, find the one with minimum communication cost.
+
+    if (next_op_layouts.empty()) {
       MS_LOG(ERROR) << "There are no available strategy for zero communication cost for edge: " << edge_name_;
-      return nullptr;
+      return {nullptr, TensorLayout()};
     }
     MS_LOG(WARNING) << "Inconsistency occurred at edge: " << edge_name();
-    auto min_stra =
-      std::min_element(next_stras.begin(), next_stras.end(),
-                       [this](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-                         return !IsDoubleEqual(a.second, b.second) ? a.second < b.second : a.first->Compare(b.first);
-                       });
+    auto min_stra = std::min_element(next_op_layouts.begin(), next_op_layouts.end(), CompareStraCostPair());
     return min_stra->first;
   }
-  if (next_op_stras.size() > 1) {
+  if (next_op_layouts_with_zero_comm.size() > 1) {
     MS_LOG(INFO) << "There are multiple strategies for edge: " << edge_name_
                  << " with zero communication cost, choose the one with minimum computation costs.";
   }
   auto next_op = next_op_;
-  auto min_next_op_stra = std::min_element(
-    next_op_stras.begin(), next_op_stras.end(),
-    [this, &next_op](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-      if (!IsDoubleEqual(a.second, b.second)) {
-        return a.second < b.second;
-      }
-      auto cost_a = next_op->GetCostByStrategyPtr(a.first)[0]->communication_without_parameter_;
-      auto cost_b = next_op->GetCostByStrategyPtr(b.first)[0]->communication_without_parameter_;
-      if (!IsDoubleEqual(cost_a, cost_b)) {
-        return cost_a < cost_b;
-      }
-      return a.first->Compare(b.first);
-    });
+  auto min_next_op_stra = std::min_element(next_op_layouts_with_zero_comm.begin(), next_op_layouts_with_zero_comm.end(),
+                                           CompareStraCostPair(next_op));
   return min_next_op_stra->first;
 }
 
-StrategyPtr Edge::GetPrevOpStrategyByNextOpStrategyWithMiniComm(const StrategyPtr &next_op_stra) {
-  std::vector<std::pair<StrategyPtr, double>> prev_op_stras;
+StraLayoutPair Edge::GetPrevOpStrategyByNextOpStrategyWithMiniComm(const StrategyPtr &next_op_stra) {
+  std::vector<std::pair<StraLayoutPair, double>> prev_op_layouts;
+  std::vector<std::pair<StraLayoutPair, double>> prev_op_layouts_with_zero_comm;
+  // const auto &next_op_stra = next_op_->selected_strategy();
   // First, try to find the strategy with zero communication cost.
   for (const auto &key_value : cost_map_) {
-    const auto &candidate_next_op_stra = key_value.first.second;
-    if (next_op_stra->IsEqual(candidate_next_op_stra) && (key_value.second[0]->communication_cost_ < EPS)) {
-      (void)prev_op_stras.emplace_back(key_value.first.first, key_value.second[0]->computation_cost_);
+    const auto &candidate_next_op_layout = key_value.first.second.first;
+    const auto &candidate_cost = key_value.second[0];
+    if (next_op_stra->IsEqual(candidate_next_op_layout)) {
+      (void)prev_op_layouts.emplace_back(key_value.first.first, candidate_cost->communication_cost_);
+      if (candidate_cost->communication_cost_ < EPS) {
+        (void)prev_op_layouts_with_zero_comm.emplace_back(key_value.first.first, candidate_cost->computation_cost_);
+      }
+    } else {
+      MS_LOG(ERROR) << "Should be equal!";
     }
   }
-  if (prev_op_stras.empty()) {
+  if (prev_op_layouts_with_zero_comm.empty()) {
     // Second, if there is no strategy with zero communication cost, find the one with minimum communication cost.
-    std::vector<std::pair<StrategyPtr, double>> prev_stras;
-    for (auto &key_value : cost_map_) {
-      const auto &candidate_next_op_stra = key_value.first.second;
-      if (next_op_stra->IsEqual(candidate_next_op_stra)) {
-        (void)prev_stras.emplace_back(key_value.first.first, key_value.second[0]->communication_cost_);
-      }
-    }
-    if (prev_stras.empty()) {
+    if (prev_op_layouts.empty()) {
       MS_LOG(ERROR) << "There are no available strategy for zero communication cost for edge: " << edge_name_;
-      return nullptr;
+      return {nullptr, TensorLayout()};
     }
     MS_LOG(WARNING) << "Inconsistency occurred at edge: " << edge_name();
-    auto min_prev_stra =
-      std::min_element(prev_stras.begin(), prev_stras.end(),
-                       [this](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-                         return !IsDoubleEqual(a.second, b.second) ? a.second < b.second : a.first->Compare(b.first);
-                       });
+    auto min_prev_stra = std::min_element(prev_op_layouts.begin(), prev_op_layouts.end(), CompareStraCostPair());
     return min_prev_stra->first;
   }
-  if (prev_op_stras.size() > 1) {
+  if (prev_op_layouts_with_zero_comm.size() > 1) {
     MS_LOG(INFO) << "There are multiple strategies for edge: " << edge_name_
                  << " with zero communication costs, choose the one with minimum computation costs.";
   }
   auto prev_op = prev_op_;
-  auto min_prev_op_stra = std::min_element(
-    prev_op_stras.begin(), prev_op_stras.end(),
-    [this, &prev_op](const std::pair<StrategyPtr, double> &a, const std::pair<StrategyPtr, double> &b) {
-      if (!IsDoubleEqual(a.second, b.second)) {
-        return a.second < b.second;
-      }
-      auto cost_a = prev_op->GetCostByStrategyPtr(a.first)[0]->communication_without_parameter_;
-      auto cost_b = prev_op->GetCostByStrategyPtr(b.first)[0]->communication_without_parameter_;
-      if (!IsDoubleEqual(cost_a, cost_b)) {
-        return cost_a < cost_b;
-      }
-      return a.first->Compare(b.first);
-    });
+  auto min_prev_op_stra = std::min_element(prev_op_layouts_with_zero_comm.begin(), prev_op_layouts_with_zero_comm.end(),
+                                           CompareStraCostPair(prev_op));
   return min_prev_op_stra->first;
 }
 
@@ -590,7 +594,7 @@ bool Edge::CheckStrategyConsistency(StrategyPtr prev_stra, StrategyPtr next_stra
   if (next_stra == nullptr) {
     MS_LOG(EXCEPTION) << next_op_->name() << "'s selected strategy is null!";
   }
-  auto cost = GetCostByStrategyPair({prev_stra, next_stra});
+  auto cost = GetCostByStrategyPair(prev_stra, next_stra);
   if (cost == nullptr || cost->communication_cost_ > 0.0) {
     MS_LOG(INFO) << "The edge " << edge_name_ << "'s strategy: prev_stra is " << prev_stra->ToString()
                  << ", next_stra is " << next_stra->ToString();
@@ -624,8 +628,8 @@ void Edge::SetCostMapAndInputOutput(const std::map<CostPtrKey, CostPtrList> &cos
 
   for (const auto &key_value : cost_map_) {
     auto &key_pair = key_value.first;
-    (void)pre_op_output_.emplace_back(std::make_pair(key_pair.first, TensorLayout()));
-    (void)next_op_input_.emplace_back(std::make_pair(key_pair.second, TensorLayout()));
+    (void)pre_op_output_.emplace_back(std::make_pair(key_pair.first.first, TensorLayout()));
+    (void)next_op_input_.emplace_back(std::make_pair(key_pair.second.first, TensorLayout()));
   }
 }
 

@@ -330,6 +330,10 @@ class OperatorInfo {
   // This is a common method for setting operator cost for a given strategy, in which the validity of this strategy
   // is checked
   Status SetCostUnderStrategyBase(const StrategyPtr &strategy);
+  Status SetCostUnderLayout(const std::vector<std::shared_ptr<TensorLayout>> &in_tensor_layouts,
+                            const std::vector<std::shared_ptr<TensorLayout>> &out_tensor_layouts,
+                            const StrategyPtr &strategy);
+                            
   CostPtrList GetCostByStrategyPtr(const StrategyPtr &strategy);
   std::vector<std::shared_ptr<StrategyWithCost>> GetStrategyCost() { return strategy_cost_; }
   void SetStrategyCost(const std::vector<std::shared_ptr<StrategyWithCost>> &stra_cost);
@@ -550,6 +554,7 @@ class OperatorInfo {
   bool IsDynamicShape();
   bool IsDynamicRank();
   bool IsSelfDefineShard();
+  CostPtr ComputeCost(const StrategyPtr &strategy);
 
   // Calculate the number of repeated calculations for the output by the number of devices and the output tensor map.
   // The tensor map of Outputs[0] is used by default. If there are multiple outputs, need to identify which output
