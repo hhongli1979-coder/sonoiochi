@@ -135,7 +135,7 @@ deprecated_tensor_method_map = {
 
     # 59 logical_or
     "logical_or": "tensor_logical_or",
-
+    "logical_xor": "deprecated_logical_xor",
     # 60 long
 
     # 61 lt
@@ -341,6 +341,10 @@ deprecated_tensor_method_map = {
     # 160
 
     # 161
+    "bitwise_or": "deprecated_bitwise_or",
+    "bitwise_and": "deprecated_bitwise_and",
+    "bitwise_xor": "deprecated_bitwise_xor",
+    "baddbmm": "deprecated_baddbmm",
 
     # 162
 
