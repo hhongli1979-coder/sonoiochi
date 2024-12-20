@@ -15,7 +15,7 @@
 import pytest
 import numpy as np
 from mindspore import context, Tensor
-from mindspore.ops import max as max_
+from mindspore.mint import max as max_
 
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.st.ops.test_ops_min_dim import (

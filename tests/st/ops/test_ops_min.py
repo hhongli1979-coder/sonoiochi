@@ -15,7 +15,7 @@
 import pytest
 import numpy as np
 from mindspore import Tensor, context, ParameterTuple
-from mindspore.ops.function.array_func import min_ext as min_
+from mindspore.mint import min as min_
 from mindspore.ops.composite import GradOperation
 from mindspore import ops, nn
 from mindspore.common import dtype as mstype

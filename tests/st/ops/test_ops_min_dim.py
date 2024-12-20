@@ -15,7 +15,7 @@
 import pytest
 import numpy as np
 from mindspore import Tensor, context
-from mindspore.mint import min_
+from mindspore.mint import min as min_
 import mindspore.common.dtype as mstype
 import mindspore as ms
 
