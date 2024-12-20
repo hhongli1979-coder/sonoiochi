@@ -38,7 +38,7 @@ from mindspore.ops.auto_generate import Cummin, BatchMatMul, BernoulliExt, lin_s
 from mindspore.ops import auto_generate
 from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations.math_ops import LuUnpack
-from mindspore.ops.auto_generate.pyboost_inner_prim import roll_impl, cross_impl
+from mindspore.ops.auto_generate.pyboost_inner_prim import roll_impl, cross_impl, concat_impl
 from mindspore.ops.auto_generate.pyboost_inner_prim import reduce_max_impl, reduce_min_impl
 from mindspore.ops.operations.math_ops import Ormqr
 from mindspore.ops.operations.math_ops import DivMod
@@ -6970,19 +6970,14 @@ def vstack(inputs):
         if not isinstance(tensor, Tensor):
             msg = f"For 'vstack', Tensor is required, but got {type(tensor)}"
             raise TypeError(msg)
-        if tensor.ndim <= 1:
-            shape = shape_(tensor)
-            if isinstance(shape, int):
-                shape = (shape,)
-            ndim_diff = 2 - len(shape)
-            if ndim_diff > 0:
-                shape = [1] * ndim_diff + [i for i in shape]
-            tensor = reshape_(tensor, tuple(shape))
+        if tensor.ndim == 0:
+            tensor = reshape_(tensor, (1, 1))
+        elif tensor.dim == 1:
+            tensor = expand_dims_(tensor, 0)
         trans_tup += (tensor,)
     if not trans_tup:
         raise ValueError("For 'vstack', need at least one tensor to concatenate.")
-    out = _get_cache_prim(P.Concat)(0)(trans_tup)
-    return out
+    return concat_impl(trans_tup, 0)
 
 
 def row_stack(tensors):
