@@ -359,6 +359,15 @@ std::pair<AbstractBasePtr, bool> FuncGraphBuilder::EvalValue(const ValuePtr &val
         return std::make_pair(eval_res->abstract(), IsSideEffectPrimitive(prim));
       }
     } else if (value->ToAbstract()->isa<abstract::AbstractFunction>()) {
+//      if (value->isa<FuncGraph>()) {
+//        auto fg = value->cast<FuncGraphPtr>();
+//        FuncGraphManagerPtr manager = parse::Parser::GetTopFuncGraph()->manager();
+//        MS_EXCEPTION_IF_NULL(manager);
+//        manager->AddFuncGraph(fg);
+//        // If fg is not added to the manager, the AbstractAnalyze() will create a temporary manager to do infer for fg.
+//        // When the temporary manager is destructed, it will clear the *order list* of the CNodes in fg, ultimately
+//        // causing the `auto_monad` pass to fail to add monad nodes.
+//      }
       auto analyze_res = pipeline::AbstractAnalyze(value, inputs_abs_list);
       if (analyze_res.eval_result != nullptr) {
         return std::make_pair(analyze_res.eval_result->abstract(), analyze_res.eval_result->has_side_effect_node());
