@@ -24,6 +24,7 @@ Tensor
     :template: classtemplate.rst
 
     mindspore.mint.arange
+    mindspore.mint.clone
     mindspore.mint.eye
     mindspore.mint.full
     mindspore.mint.linspace
@@ -112,6 +113,7 @@ Tensor
     mindspore.mint.exp2
     mindspore.mint.expm1
     mindspore.mint.fix
+    mindspore.mint.float_power
     mindspore.mint.floor
     mindspore.mint.log
     mindspore.mint.log1p
