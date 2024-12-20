@@ -81,6 +81,7 @@ Tensor
 
     mindspore.mint.abs
     mindspore.mint.add
+    mindspore.mint.addcdiv
     mindspore.mint.acos
     mindspore.mint.acosh
     mindspore.mint.arccos
