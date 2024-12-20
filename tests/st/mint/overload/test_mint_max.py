@@ -74,13 +74,6 @@ def test_max_dim(mode):
 
     x_np = np.array([[1., 25., 5., 7.], [7., 11., 6., 21.]]).astype(np.float32)
     x = Tensor(x_np, ms.float32)
-    if mode == 0 and ms.get_context('device_target') != 'Ascend':
-        with pytest.raises(RuntimeError) as error_info:
-            net(x, dim=-1, keepdim=True)
-            _pynative_executor.sync()
-        assert "Unsupported op [MaxDim] on " in str(error_info.value)
-        return
-
     output = net(x, dim=-1, keepdim=True)
     expect_output0 = np.array([[25.], [21.]], dtype=np.float32)
     expect_output1 = np.array([[1], [3]], dtype=np.float32)

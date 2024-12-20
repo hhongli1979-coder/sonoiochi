@@ -9,8 +9,8 @@ max:
   - op_yaml: max_dim_op.yaml
     py_method: tensor_maxdim
     Ascend: pyboost
-    CPU: py_method
-    GPU: py_method
+    CPU: pyboost
+    GPU: pyboost
     interface: tensor, function
 
   - op_yaml: deprecated/max_method.yaml

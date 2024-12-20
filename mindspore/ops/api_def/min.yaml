@@ -9,8 +9,8 @@ min:
   - op_yaml: min_dim_op.yaml
     py_method: tensor_mindim
     Ascend: pyboost
-    CPU: py_method
-    GPU: py_method
+    CPU: pyboost
+    GPU: pyboost
     interface: tensor, function
 
   - op_yaml: deprecated/min_method.yaml
