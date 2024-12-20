@@ -103,7 +103,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/st"
+      "tests/st",
+      "tests/mark_utils.py"
     ],
     "LLT": [
       "Smoke_CPU_Win_Level0"
@@ -147,16 +148,8 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/ops/kernel/cpu/nnacl",
-<<<<<<< HEAD
-      "mindspore/ops/op_def"
-=======
-      ".gitmodules",
-      "mindspore/ops/api_def",
       "mindspore/ops/op_def",
-      "mindspore/ops/CMakeLists.txt",
-      "mindspore/ops/cmake/ops_host.cmake",
-      ".gitignore"
->>>>>>> 9a8cb386c59... Add Parallel STs
+      ".gitmodules"
     ],
     "LLT": [
       "Smoke_Lite_Windows_AVX"
@@ -169,11 +162,7 @@
       "cmake",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
-<<<<<<< HEAD
-=======
-      "mindspore/core/mindrt/CMakeLists.txt",
       ".gitmodules",
->>>>>>> 9a8cb386c59... Add Parallel STs
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -243,7 +232,8 @@
       "mindspore/ops/op_def",
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
-      "mindspore/python"
+      "mindspore/python",
+      "tests/mark_utils.py"
     ],
     "ENVIRONMENT": "MACOS"
   },
@@ -255,11 +245,7 @@
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "setup.py",
-<<<<<<< HEAD
-=======
-      "mindspore/core/mindrt/CMakeLists.txt",
       ".gitmodules",
->>>>>>> 9a8cb386c59... Add Parallel STs
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -357,7 +343,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/st"
+      "tests/st",
+      "tests/mark_utils.py"
     ],
     "LLT": [
       "Smoke_Ascend",
@@ -371,11 +358,7 @@
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "setup.py",
-<<<<<<< HEAD
-=======
-      "mindspore/core/mindrt/CMakeLists.txt",
       ".gitmodules",
->>>>>>> 9a8cb386c59... Add Parallel STs
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -451,7 +434,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/st"
+      "tests/st",
+      "tests/mark_utils.py"
     ],
     "LLT": [
       "Smoke_GPU"
@@ -464,12 +448,7 @@
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "setup.py",
-<<<<<<< HEAD
-=======
-      "mindspore/core/mindrt/CMakeLists.txt",
-      "third_party",
       ".gitmodules",
->>>>>>> 9a8cb386c59... Add Parallel STs
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -544,7 +523,8 @@
       "mindspore/ops/op_def",
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
-      "mindspore/python"
+      "mindspore/python",
+      "tests/mark_utils.py"
     ],
     "ENVIRONMENT": "LINUX"
   },
@@ -554,11 +534,7 @@
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       "setup.py",
-<<<<<<< HEAD
-=======
-      "mindspore/core/mindrt/CMakeLists.txt",
       ".gitmodules",
->>>>>>> 9a8cb386c59... Add Parallel STs
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -629,7 +605,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/st"
+      "tests/st",
+      "tests/mark_utils.py"
     ],
     "LLT": [
       "Smoke_CPU_CentOS_Level0",
@@ -647,12 +624,7 @@
       ".gitattributes",
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
-<<<<<<< HEAD
-=======
-      "mindspore/ccsrc/availability",
-      "mindspore/core/mindrt/CMakeLists.txt",
       ".gitmodules",
->>>>>>> 9a8cb386c59... Add Parallel STs
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/expander/fallback",
       "mindspore/ccsrc/backend/common/graph_kernel",
@@ -820,14 +792,7 @@
       "mindspore/lite/tools/optimizer/fusion",
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
-<<<<<<< HEAD
-=======
       ".gitmodules",
-      "mindspore/ops/api_def",
-      "mindspore/ops/cmake/ops_host.cmake",
-      "mindspore/ops/CMakeLists.txt",
-      "mindspore/ops/kernel/CMakeLists.txt",
->>>>>>> 9a8cb386c59... Add Parallel STs
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/kernel/gpu/cuda_impl/cuda_ops",
       "mindspore/ops/op_def",
@@ -908,14 +873,7 @@
       "mindspore/lite/tools/optimizer/fusion",
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
-<<<<<<< HEAD
-=======
-      "mindspore/ops/api_def",
       ".gitmodules",
-      "mindspore/ops/cmake/ops_host.cmake",
-      "mindspore/ops/CMakeLists.txt",
-      "mindspore/ops/kernel/CMakeLists.txt",
->>>>>>> 9a8cb386c59... Add Parallel STs
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/op_def",
       "mindspore/python"
@@ -1093,11 +1051,7 @@
       "mindspore/lite/tools/optimizer/fusion",
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
-<<<<<<< HEAD
-=======
       ".gitmodules",
-      "mindspore/ops/api_def",
->>>>>>> 9a8cb386c59... Add Parallel STs
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -1151,11 +1105,7 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
-<<<<<<< HEAD
-=======
       ".gitmodules",
-      "mindspore/ops/api_def",
->>>>>>> 9a8cb386c59... Add Parallel STs
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -1212,14 +1162,8 @@
       "mindspore/lite/tools/converter",
       "mindspore/lite/tools/cropper",
       "mindspore/lite/tools/schema_gen",
-<<<<<<< HEAD
-      "mindspore/ops/kernel/cpu/nnacl"
-=======
-      ".gitmodules",
-      "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      ".gitignore"
->>>>>>> 9a8cb386c59... Add Parallel STs
+      ".gitmodules"
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_Onnx",
@@ -1280,12 +1224,7 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
-<<<<<<< HEAD
-=======
-      "mindspore/ops/api_def",
       ".gitmodules",
-      "mindspore/ops/CMakeLists.txt",
->>>>>>> 9a8cb386c59... Add Parallel STs
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -1386,11 +1325,7 @@
       "mindspore/lite/tools/optimizer/graph",
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
-<<<<<<< HEAD
-=======
       ".gitmodules",
-      "mindspore/ops/api_def",
->>>>>>> 9a8cb386c59... Add Parallel STs
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def"
     ],
@@ -1524,14 +1459,8 @@
       "mindspore/lite/tools/converter/micro/coder/wrapper/thread",
       "mindspore/lite/tools/converter/micro/providers/nnie",
       "mindspore/lite/tools/converter/quantizer",
-<<<<<<< HEAD
-      "mindspore/ops/kernel/cpu/nnacl"
-=======
-      "mindspore/ops/api_def",
-      ".gitmodules",
       "mindspore/ops/kernel/cpu/nnacl",
-      ".gitignore"
->>>>>>> 9a8cb386c59... Add Parallel STs
+      ".gitmodules"
     ],
     "LLT": [
       "Smoke_Lite_ARM32_3516D"
@@ -1584,13 +1513,8 @@
       "mindspore/lite/tools/optimizer/parallel",
       "mindspore/lite/tools/schema_gen",
       "mindspore/ops/kernel/cpu/nnacl",
-<<<<<<< HEAD
-      "mindspore/ops/op_def"
-=======
-      ".gitmodules",
       "mindspore/ops/op_def",
-      ".gitignore"
->>>>>>> 9a8cb386c59... Add Parallel STs
+      ".gitmodules"
     ],
     "LLT": [
       "Smoke_Lite_ARM32_3516D"
