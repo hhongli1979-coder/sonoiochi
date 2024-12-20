@@ -1245,17 +1245,17 @@ def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=Non
     return (tuple(result), handle)
 
 
-def _get_all_to_all_single_numel_list(tensor, output_shape, output_split_sizes, input_split_sizes, group):
+def _get_all_to_all_single_numel_list(tensor_shape, output_shape, output_split_sizes, input_split_sizes, group):
     """get numel list for all_to_all_single."""
     global _GROPU_SIZE_CACHE
     if _is_split_sizes_empty(input_split_sizes):
         if group not in _GROPU_SIZE_CACHE:
             _GROPU_SIZE_CACHE[group] = get_group_size(group)
         _world_size = _GROPU_SIZE_CACHE[group]
-        if tensor.shape[0] % _world_size != 0:
+        if tensor_shape[0] % _world_size != 0:
             raise ValueError("input shape at dim 0 must be divided by world_size, "
-                             f"but got {tensor.shape[0]} and {_world_size}.")
-        _split_size = tensor.shape[0] // _world_size
+                             f"but got {tensor_shape[0]} and {_world_size}.")
+        _split_size = tensor_shape[0] // _world_size
         input_split_sizes = (_split_size,) * _world_size
     if _is_split_sizes_empty(output_split_sizes):
         if group not in _GROPU_SIZE_CACHE:
@@ -1272,7 +1272,7 @@ def _get_all_to_all_single_numel_list(tensor, output_shape, output_split_sizes, 
         _split_size = shape_dim_0 // _world_size
         output_split_sizes = (_split_size,) * _world_size
 
-    send_size_without_first_dim = _get_size(tensor.shape[1:])
+    send_size_without_first_dim = _get_size(tensor_shape[1:])
     send_numel_list = [size * send_size_without_first_dim for size in input_split_sizes]
 
     recv_size_without_first_dim = None
@@ -1285,6 +1285,9 @@ def _get_all_to_all_single_numel_list(tensor, output_shape, output_split_sizes, 
         recv_size_without_first_dim = _get_size(recv_shape_without_first_dim)
     recv_numel_list = [size * recv_size_without_first_dim for size in output_split_sizes]
     return send_numel_list, recv_numel_list, recv_shape_without_first_dim
+
+
+_ALL_TO_ALL_CACHE = {}
 
 
 def all_to_all_single_with_output_shape(output_shape, tensor, output_split_sizes=None,
@@ -1358,16 +1361,24 @@ def all_to_all_single_with_output_shape(output_shape, tensor, output_split_sizes
 
     """
 
-    _check_all_tensors([tensor])
-    _check_all_tensors_or_tuple([output_shape])
+    # _check_all_tensors([tensor])
+    # _check_all_tensors_or_tuple([output_shape])
     if group is None:
         group = GlobalComm.WORLD_COMM_GROUP
 
     split_sizes_empty = _is_split_sizes_empty(output_split_sizes) and _is_split_sizes_empty(input_split_sizes)
+    global _ALL_TO_ALL_CACHE
+    tensor_shape = output_shape
+    if (tensor_shape, output_shape, output_split_sizes, input_split_sizes, group) not in _ALL_TO_ALL_CACHE:
+        _ALL_TO_ALL_CACHE[(tensor_shape, output_shape, output_split_sizes, input_split_sizes, group)] =\
+            _get_all_to_all_single_numel_list(tensor_shape, output_shape, output_split_sizes, input_split_sizes, group)
+
     send_numel_list, recv_numel_list, recv_shape_without_first_dim = \
-        _get_all_to_all_single_numel_list(tensor, output_shape, output_split_sizes, input_split_sizes, group)
-    tensor = _contiguous(tensor)
+        _ALL_TO_ALL_CACHE[(tensor_shape, output_shape, output_split_sizes, input_split_sizes, group)]
+
     _input = tensor.reshape(-1)
+    _input = _contiguous(_input)
+
     group = GlobalComm.WORLD_COMM_GROUP if group is None else _get_group(group)
     global _GROPU_SIZE_CACHE
     if group not in _GROPU_SIZE_CACHE:
