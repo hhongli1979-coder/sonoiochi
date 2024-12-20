@@ -38,6 +38,7 @@ using mindspore::profiler::ProfilerManager;
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/device/device_address_utils.h"
 #include "pipeline/pynative/grad/grad_utils.h"
+#include "kernel/functions/auto_grad_reg.h"
 
 namespace mindspore {
 namespace pynative {
@@ -804,7 +805,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
     MS_LOG(DEBUG) << "RunOpInVM end";
     return result_v;
   }
-
+  py::gil_scoped_acquire gil_acquire;
   MS_EXCEPTION_IF_NULL(op_run_info->op_grad_info->op_prim);
   py::list vm_op_inputs = py::list(op_run_info->input_size);
   for (size_t i = 0; i < op_run_info->input_size; ++i) {
