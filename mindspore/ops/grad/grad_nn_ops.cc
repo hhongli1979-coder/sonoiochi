@@ -3426,14 +3426,11 @@ REG_BPROP_BUILDER("CTCLossV2").SetBody(BODYFUNC(ib) {
   auto targets = ib->GetInput(kIndex1);
   auto input_lengths = ib->GetInput(kIndex2);
   auto target_lengths = ib->GetInput(kIndex3);
-  auto out = ib->GetInput(kIndex4);
-  auto dout = ib->GetInput(kIndex5);
-  auto grad = ib->Emit("CTCLossV2Grad",
-                       {ib->TupleGetItem(dout, 0), log_probs, targets, input_lengths, target_lengths,
-                        ib->TupleGetItem(out, 0), ib->TupleGetItem(out, 1)},
-                       {{"blank", ib->GetAttr("blank")},
-                        {"reduction", ib->GetAttr("reduction")},
-                        {"zero_infinity", ib->GetAttr("zero_infinity")}});
+  auto out = ib->GetInput(kIndex7);
+  auto dout = ib->GetInput(kIndex8);
+  auto grad = ib->Emit("CTCLossV2Grad", {ib->TupleGetItem(dout, 0), log_probs, targets, input_lengths, target_lengths,
+                                         ib->TupleGetItem(out, 0), ib->TupleGetItem(out, 1), ib->GetInput(kIndex4),
+                                         ib->GetInput(kIndex5), ib->GetInput(kIndex6)});
   return {grad, ib->OutZeros(targets), ib->OutZeros(input_lengths), ib->OutZeros(target_lengths)};
 });
 
