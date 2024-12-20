@@ -31,10 +31,13 @@ py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list 
           // Do mixed precision and implicit cast
           static const std::vector<std::vector<size_t>> same_type_table{${same_type}};
           auto [${cast_args}] = PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<${type_num}>(op_run_info, same_type_table, ${call_args});
+          // Convert optional value
+          ${optional_to_value}
+          // Inplace op may clone input to Do grad before call forward function.
+          ${clone_func}
 
           // Run op
           (void)op->Call(${cast_args});
-          ${optional_to_value}
 
           // Data sync in mix mode(Graph and PyNative)
           PyNativeAlgo::PyBoost::DataSyncForGraph(op, {${grad_args}});
