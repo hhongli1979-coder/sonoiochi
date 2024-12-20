@@ -1,0 +1,7 @@
+logaddexp2:
+  op_yaml: logaddexp2_op.yaml
+  py_method: tensor_logaddexp2
+  Ascend: pyboost
+  CPU: pyboost
+  GPU: pyboost
+  interface: tensor
