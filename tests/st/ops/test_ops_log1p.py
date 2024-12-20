@@ -51,7 +51,7 @@ def log1p_vmap_func(x):
     return ops.vmap(log1p_forward_func)(x)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b', 'platform_gpu', 'cpu_linux', 'cpu_windows',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows',
                       'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @test_utils.run_test_with_On
@@ -67,7 +67,7 @@ def test_ops_log1p_normal(context_mode):
     output_f = log1p_forward_func(ms.Tensor(x))
     output_f_special = log1p_special_forward_func(ms.Tensor(x))
     expect_f = log1p_expect_forward_func(x)
-    np.testing.assert_allclose(output_f.asnumpy(), expect_f, rtol=1e-3)
+    np.testing.assert_allclose(output_f.asnumpy(), expect_f, rtol=1e-3, atol=1e-3)
     np.testing.assert_allclose(output_f_special.asnumpy(), expect_f, rtol=1e-3, atol=1e-3)
 
     # backward

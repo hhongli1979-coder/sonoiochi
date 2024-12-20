@@ -49,6 +49,7 @@ ORIGIN_METHOD(HcclBroadcast, HcclResult, void *, uint64_t, HcclDataType, uint32_
 ORIGIN_METHOD(HcclAllReduce, HcclResult, void *, void *, uint64_t, HcclDataType, HcclReduceOp, HcclComm, aclrtStream);
 ORIGIN_METHOD(HcclReduce, HcclResult, void *, void *, uint64_t, HcclDataType, HcclReduceOp, uint32_t, HcclComm,
               aclrtStream);
+ORIGIN_METHOD(HcclScatter, HcclResult, void *, void *, uint64_t, HcclDataType, uint32_t, HcclComm, aclrtStream);
 ORIGIN_METHOD(HcclReduceScatter, HcclResult, void *, void *, uint64_t, HcclDataType, HcclReduceOp, HcclComm,
               aclrtStream);
 ORIGIN_METHOD(HcclAllGather, HcclResult, void *, void *, uint64_t, HcclDataType, HcclComm, aclrtStream);
@@ -71,6 +72,7 @@ ORIGIN_METHOD(HcclCreateSubCommConfig, HcclResult, HcclComm *, uint32_t, uint32_
 ORIGIN_METHOD(HcclCommDestroy, HcclResult, HcclComm);
 ORIGIN_METHOD(HcclGetRankId, HcclResult, void *, uint32_t *);
 ORIGIN_METHOD(HcclGetRankSize, HcclResult, void *, uint32_t *);
+ORIGIN_METHOD(HcclGetCommName, HcclResult, HcclComm, char *)
 ORIGIN_METHOD(HcomGetLocalRankId, HcclResult, const char *, uint32_t *);
 ORIGIN_METHOD(HcomGetLocalRankSize, HcclResult, const char *, uint32_t *);
 ORIGIN_METHOD(HcomGetWorldRankFromGroupRank, HcclResult, const char *, uint32_t, uint32_t *);

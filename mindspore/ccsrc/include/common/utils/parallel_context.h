@@ -55,6 +55,7 @@ constexpr char kKeepInputUnchanged[] = "keep_input_unchanged";
 
 constexpr char kPipeline1F1B[] = "1f1b";
 constexpr char kPipelineGpipe[] = "gpipe";
+constexpr char kPipelineSeqpipe[] = "seqpipe";
 
 constexpr char kFusionAuto[] = "auto";
 constexpr char kFusionSize[] = "size";
@@ -75,6 +76,7 @@ class COMMON_EXPORT ParallelContext {
 
   std::unordered_set<AnfNodePtr> get_redundancy_node() const { return redundancy_node_; }
 
+  void set_dynamic_shape_parallel_flag(bool flag) { dynamic_shape_parallel_flag_is_set_ = flag; }
   void set_gradients_mean(bool gradients_mean);
   bool gradients_mean() const { return gradients_mean_; }
 

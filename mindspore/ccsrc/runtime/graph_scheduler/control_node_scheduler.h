@@ -42,6 +42,9 @@ class ControlNodeScheduler {
   // Link control actors.
   void Link(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info) const;
 
+  void BuildGraphParameterStoreForControlNode(const GraphCompilerInfo &graph_compiler_info,
+                                              const AID &memory_manager_aid) const;
+
   void BuildDataSourceActorForControlNode(const GraphCompilerInfo &graph_compiler_info,
                                           const HostTensorQueuePtr &host_queue,
                                           const HostQueueDSActorPtr &host_queue_ds_actor, const AID &memory_manager_aid,
@@ -50,6 +53,10 @@ class ControlNodeScheduler {
   // The control flow actor will generate some data in the loop body execution, so need clear on the end of execution.
   void ClearActorData(const ControlActorSet *control_actor_set) const;
   void Optimize(const ActorSetPtr &actor_set, const GraphCompilerInfo &graph_compiler_info) const;
+  void DumpFormatControlActorSet(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info,
+                                 const std::map<KernelWithIndex, std::pair<AbstractActor *, KernelWithIndex>,
+                                                session::KernelWithIndexCmp> &graph_output_to_actor,
+                                 std::ofstream &ofs);
 
  private:
   // Interface to create control actors.
@@ -92,7 +99,8 @@ class ControlNodeScheduler {
                                   const ControlNodeParserPtr &parser) const;
   void LinkDataArrowByKernelGraphInSinkMode(const KernelGraphPtr &graph, ControlActor *const from_actor,
                                             const ControlNodeParserPtr &parser) const;
-  void LinkArrowForRootGraphEntranceActor(const GraphCompilerInfo &graph_compiler_info) const;
+  void LinkArrowForRootGraphEntranceActor(const ActorSet *actor_set,
+                                          const GraphCompilerInfo &graph_compiler_info) const;
   void LinkControlArrowForLoopCountActor(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info) const;
   void LinkDataArrowForOutputActor(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info) const;
   void LinkControlArrowForKernelActor(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info) const;
@@ -117,7 +125,14 @@ class ControlNodeScheduler {
 
   bool CheckIsValidArgIndex(size_t index, const EntranceActorPtr &entrance_actor, const ControlActor *gather_actor,
                             const FuncGraphPtr &func_graph, const CNodePtr &partial_cnode, size_t *to_index) const;
-
+  std::vector<std::string> GetInputAids(AbstractActor *const actor, const ControlNodeParserPtr &parser,
+                                        const std::unordered_map<std::string, std::string> &exit_to_gather,
+                                        const FuncGraphPtr &func_graph);
+  void DumpControlActorInfo(const ExitActorPtr &exit_actor, const ControlNodeParserPtr &parser,
+                            const std::unordered_map<std::string, std::string> &exit_to_gather,
+                            const std::map<KernelWithIndex, std::pair<AbstractActor *, KernelWithIndex>,
+                                           session::KernelWithIndexCmp> &graph_output_to_actor,
+                            std::ofstream &ofs);
   // The id of memory manager actor.
   AID memory_manager_aid_;
 };

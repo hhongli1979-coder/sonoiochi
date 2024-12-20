@@ -24,12 +24,15 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
-#include "include/common/utils/utils.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/backend/optimizer/optimizer.h"
 
 namespace mindspore {
 namespace opt {
+std::vector<std::string> AddCastRmsNormCastFusion::MustExistPrimitiveName() const {
+  std::vector<std::string> ret{prim::kPrimRmsNorm->name(), prim::kPrimCast->name(), prim::kPrimAdd->name()};
+  return ret;
+}
+
 const BaseRef AddCastRmsNormCastFusion::DefinePattern() const {
   VarPtr index0 = std::make_shared<CondVar>(IsConstant);
   VarPtr x0 = std::make_shared<Var>();

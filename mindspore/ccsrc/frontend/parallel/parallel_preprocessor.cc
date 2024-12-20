@@ -70,6 +70,7 @@
 #include "utils/symbolic.h"
 #include "mindspore/ops/infer/ops_func_impl/flash_attention_score.h"
 #include "frontend/parallel/step_parallel_utils.h"
+#include "mindspore/ccsrc/frontend/parallel/ops_info/operator_info.h"
 
 namespace mindspore {
 namespace parallel {
@@ -156,6 +157,7 @@ static void MicroBatchPreProcess(const FuncGraphPtr &root, const FuncGraphManage
   if (pipeline_stages > 1) {
     HandleMicroBatch(all_nodes, manager);
     ParameterStartNode(all_nodes, manager);
+    BroadCastSeqChunk(root);
     LastStageEndNode(all_nodes, manager, root);
     return;
   }
@@ -798,6 +800,12 @@ static std::pair<AnfNodePtr, int64_t> FindParallelCareNode(const AnfNodePtr &nod
     if (node_prim_name == UPDATESTATE && node_pair.second > 0) {
       continue;
     }
+    // Generator is in PARALLEL_BLACK_LIST_, return to skip find the posterior node
+    if (node_prim_name == GENERATOR) {
+      MS_LOG(DEBUG) << "FindParallelCareNode meets Generator, parameter may be 'seed' or 'offset', CNode info: "
+                    << cnode->DebugString();
+      return std::make_pair(nullptr, 0);
+    }
     if (IsParallelCareNode(cnode) && cnode->has_user_data<OperatorInfo>()) {
       return node_pair;
     }
@@ -1226,7 +1234,7 @@ void ParallelPreprocessor::MarkAndModifyGraph() {
   // mark the forward cnodes, parallel only care these nodes
   MarkForwardCNode(root);
   UpdateMicroBatchInterleavedStatus(all_nodes);
-  if (processor_context_->load_strategy || processor_context_->parallel_mode != kAutoParallel) {
+  if (processor_context_->parallel_mode != kAutoParallel) {
     TOTAL_OPS = 0;
     ExceptionIfHasCommunicationOp(all_nodes);
 
@@ -1241,15 +1249,33 @@ void ParallelPreprocessor::MarkAndModifyGraph() {
 }
 
 void ParallelPreprocessor::SetOperatorInfo() {
-  auto &all_nodes = processor_context_->all_nodes;
-  StrategyLoader::LoadStrategyFromFile(all_nodes);
-  if (!processor_context_->load_strategy &&
-      (processor_context_->parallel_mode != kAutoParallel || CheckShardingPropagation())) {
+  if (processor_context_->parallel_mode != kAutoParallel || CheckShardingPropagation()) {
     // semi: extract shape and strategy, set operator_info
     // auto: create opInfo for step parallel generated op and reset cnode for existing ones
+    auto &all_nodes = processor_context_->all_nodes;
     ExtractInformation(all_nodes);
+
+    // print dump IR parallel detail
+    char *env_var = std::getenv("MS_DEV_DUMP_IR_PARALLEL_DETAIL");
+    if (env_var != nullptr && *env_var == '1') {
+      for (const auto node : all_nodes) {
+        if (node->has_user_data<OperatorInfo>()) {
+          auto operator_info = node->user_data<OperatorInfo>();
+
+          TensorMaps inputs_tensor_map = operator_info->inputs_tensor_map();
+          TensorMaps outputs_tensor_map = operator_info->outputs_tensor_map();
+          Shape device_matrix = operator_info->dev_matrix_shape();
+
+          auto prim = GetCNodePrimitive(node);
+          MS_EXCEPTION_IF_NULL(prim);
+
+          prim->set_attr(INPUTS_TENSOR_MAP, MakeValue(inputs_tensor_map));
+          prim->set_attr(OUTPUTS_TENSOR_MAP, MakeValue(outputs_tensor_map));
+          prim->set_attr(DEVICE_MATRIX, MakeValue(device_matrix));
+        }
+      }
+    }
   }
-  StrategyLoader::SaveStrategyToFile(all_nodes);
 }
 
 void ParallelPreprocessor::Process() {

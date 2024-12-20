@@ -66,6 +66,9 @@ option(MSLITE_ENABLE_COVERAGE "enable code coverage" off)
 # third-party dependency source
 option(MSLITE_ENABLE_GITEE_MIRROR "enable download third_party from gitee mirror" off)
 
+# compile
+option(MSLITE_ENABLE_W_NO_ERROR "enable W_NO_ERROR" off)
+
 # === part 2. device-only options ===
 
 # backends
@@ -255,6 +258,9 @@ endif()
 if(DEFINED ENV{MSLITE_TARGET_SITEAI})
     set(MSLITE_TARGET_SITEAI $ENV{MSLITE_TARGET_SITEAI})
 endif()
+if(DEFINED ENV{MSLITE_ENABLE_W_NO_ERROR})
+    set(MSLITE_ENABLE_W_NO_ERROR $ENV{MSLITE_ENABLE_W_NO_ERROR})
+endif()
 
 if(MSLITE_TARGET_SITEAI)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/providers/siteai)
@@ -263,7 +269,7 @@ else()
 endif()
 
 if(DEFINED ENV{MSLITE_ENABLE_MODEL_ENCRYPTION})
-    if((${CMAKE_SYSTEM_NAME} MATCHES "Linux" AND PLATFORM_X86_64) OR (
+    if((${CMAKE_SYSTEM_NAME} MATCHES "Linux") OR (
         (PLATFORM_ARM64 OR PLATFORM_ARM32) AND (ANDROID_NDK_TOOLCHAIN_INCLUDED OR TARGET_AOS_ARM)))
         set(MSLITE_ENABLE_MODEL_ENCRYPTION $ENV{MSLITE_ENABLE_MODEL_ENCRYPTION})
     elseif(MSLITE_ENABLE_ACL)
@@ -484,7 +490,7 @@ if(MSLITE_ENABLE_TRAIN AND NOT MSLITE_ENABLE_WEIGHT_DECODE)
             "MSLITE_ENABLE_TRAIN must also be configured as off")
 endif()
 
-if(MSLITE_ENABLE_CONTROLFLOW AND NOT MSLITE_ENABLE_MINDRT)
+if(NOT MSLITE_TARGET_SITEAI AND MSLITE_ENABLE_CONTROLFLOW AND NOT MSLITE_ENABLE_MINDRT)
     message(FATAL_ERROR "If MSLITE_ENABLE_MINDRT use if configured as off, "
             "MSLITE_ENABLE_CONTROLFLOW must also be configured as off")
 endif()
@@ -565,6 +571,11 @@ if(TARGET_AOS_ARM)
     endif()
 endif()
 
+if(MSLITE_ENABLE_W_NO_ERROR)
+    set(CMAKE_C_FLAGS  "${CMAKE_C_FLAGS} -Wno-error")
+    set(CMAKE_CXX_FLAGS  "${CMAKE_CXX_FLAGS} -Wno-error")
+endif()
+
 message(STATUS "************MindSpore Lite Build Option:************")
 message(STATUS "\tMSLITE_GPU_BACKEND                         = \t${MSLITE_GPU_BACKEND}")
 message(STATUS "\tMSLITE_REGISTRY_DEVICE                     = \t${MSLITE_REGISTRY_DEVICE}")
@@ -613,16 +624,31 @@ message(STATUS "\tMSLITE_EXPORT_COMPUTE_IR                   = \t${MSLITE_EXPORT
 message(STATUS "\tMSLITE_ENABLE_PACKAGE_WHEEL                = \t${MSLITE_ENABLE_PACKAGE_WHEEL}")
 message(STATUS "\tMSLITE_ENABLE_OPENCV                       = \t${MSLITE_ENABLE_OPENCV}")
 message(STATUS "\tMSLITE_TARGET_SITEAI                       = \t${MSLITE_TARGET_SITEAI}")
+message(STATUS "\tMSLITE_ENABLE_W_NO_ERROR                   = \t${MSLITE_ENABLE_W_NO_ERROR}")
 
-if((MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_TESTCASES) AND (
-        NOT MSLITE_ENABLE_MINDRT
-        OR NOT MSLITE_ENABLE_STRING_KERNEL
-        OR NOT MSLITE_ENABLE_CONTROLFLOW
-        OR NOT MSLITE_ENABLE_WEIGHT_DECODE
-        OR NOT MSLITE_ENABLE_CUSTOM_KERNEL))
-    message(FATAL_ERROR "If one of 'MSLITE_ENABLE_MINDRT MSLITE_ENABLE_STRING_KERNEL "
-            "MSLITE_ENABLE_CONTROLFLOW MSLITE_ENABLE_WEIGHT_DECODE MSLITE_ENABLE_CUSTOM_KERNEL'"
-            "is configured as off, MSLITE_ENABLE_CONVERTER and MSLITE_ENABLE_TESTCASES must also be configured as off")
+if(NOT MSLITE_TARGET_SITEAI)
+    if((MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_TESTCASES) AND (
+            NOT MSLITE_ENABLE_MINDRT
+            OR NOT MSLITE_ENABLE_STRING_KERNEL
+            OR NOT MSLITE_ENABLE_CONTROLFLOW
+            OR NOT MSLITE_ENABLE_WEIGHT_DECODE
+            OR NOT MSLITE_ENABLE_CUSTOM_KERNEL))
+        message(FATAL_ERROR "If one of 'MSLITE_ENABLE_MINDRT MSLITE_ENABLE_STRING_KERNEL "
+                "MSLITE_ENABLE_CONTROLFLOW MSLITE_ENABLE_WEIGHT_DECODE MSLITE_ENABLE_CUSTOM_KERNEL'"
+                "is configured as off, MSLITE_ENABLE_CONVERTER and MSLITE_ENABLE_TESTCASES must also be configured as
+                off")
+    endif()
+else()
+    if((MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_TESTCASES) AND (
+            NOT MSLITE_ENABLE_STRING_KERNEL
+            OR NOT MSLITE_ENABLE_CONTROLFLOW
+            OR NOT MSLITE_ENABLE_WEIGHT_DECODE
+            OR NOT MSLITE_ENABLE_CUSTOM_KERNEL))
+        message(FATAL_ERROR "If one of 'MSLITE_ENABLE_STRING_KERNEL "
+                "MSLITE_ENABLE_CONTROLFLOW MSLITE_ENABLE_WEIGHT_DECODE MSLITE_ENABLE_CUSTOM_KERNEL'"
+                "is configured as off, MSLITE_ENABLE_CONVERTER and MSLITE_ENABLE_TESTCASES must also be configured as
+                off")
+    endif()
 endif()
 
 if(((MSLITE_GPU_BACKEND STREQUAL tensorrt) OR MSLITE_ENABLE_NPU OR MSLITE_ENABLE_COREML OR MSLITE_ENABLE_NNAPI) AND (
@@ -756,7 +782,6 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/)
 include_directories(${TOP_DIR}/third_party)
 include_directories(${CMAKE_BINARY_DIR})
 include_directories(${CCSRC_DIR}/minddata/dataset)
-
 include(${TOP_DIR}/cmake/utils.cmake)
 include(${TOP_DIR}/cmake/dependency_utils.cmake)
 include(${TOP_DIR}/cmake/dependency_securec.cmake)
@@ -940,7 +965,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         set(MSLITE_DEPS_PYBIND11 on)
     endif()
     if(SUPPORT_TENSORRT)
-        set(MSLITE_DEPS_FAST_TRANSFORMERS on)
         if(MSLITE_ENABLE_GRAPH_KERNEL)
             set(MSLITE_DEPS_AKG_TENSORRT on)
         endif()

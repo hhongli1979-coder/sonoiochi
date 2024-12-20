@@ -36,12 +36,27 @@ class AcmePagedAttention : public AcmeKernelMod {
                                const acme::OutputsImmutableInfoList &outputs,
                                const std::vector<KernelTensor *> &ms_inputs,
                                const std::vector<KernelTensor *> &ms_outputs) override;
-  bool IsNeedRecreate(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
+  bool UpdateParam(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
   uint64_t GenerateTilingKey(const std::vector<KernelTensor *> &inputs) override;
 
  private:
-  std::vector<int32_t> q_seq_len_;
-  std::vector<int32_t> kv_seq_len_;
+  inline void CheckLookahead() {
+    param_.mask_type = acme::PagedAttentionParam::MaskType::kMaskTypeNone;
+    auto enable_lookahead =
+      std::any_of(param_.q_seq_len.begin(), param_.q_seq_len.end(), [](int32_t seq_len) { return seq_len > 1; });
+
+    if (enable_lookahead) {
+      if (has_attn_mask_) {
+        param_.mask_type = acme::PagedAttentionParam::MaskType::kMaskTypeLookAhead;
+      }
+    } else {
+      param_.q_seq_len.clear();
+    }
+  }
+
+  acme::PagedAttentionParam param_;
+  bool created_flag_{false};
+  bool has_attn_mask_{false};
 };
 }  // namespace kernel
 }  // namespace mindspore

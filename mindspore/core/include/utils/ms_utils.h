@@ -83,6 +83,7 @@ const char kRuntimeSwitchInline[] = "switch_inline";
 const char kRuntimeControlFlowOptimize[] = "control_flow_optimize";
 const char kRuntimeMultiStream[] = "multi_stream";
 const char kRuntimePipeline[] = "pipeline";
+const char kRuntimeGraphPipeline[] = "graph_pipeline";
 const char kRuntimeKbkSubGraphMode[] = "kbk_sub_graph_mode";
 const char kRuntimeView[] = "view";
 const char kRuntimeInsertTensorMove[] = "insert_tensormove";
@@ -91,6 +92,11 @@ const char kRuntimeParalletAssignAddOpt[] = "parallel_assignadd_opt";
 const char kRuntimeGeKernel[] = "ge_kernel";
 const char kAclnnViewOp[] = "MS_DEV_VIEW_OP";
 const char kRuntimeCache[] = "backend_compile_cache";
+const char kRuntimeCopyAsync[] = "copy_async";
+const char kRuntimeClusterThreadNum[] = "cluster_thread_num";
+const char kRuntimeThreadLoadCache[] = "multi_thread_load_cache";
+const char kRuntimeAsyncInitComm[] = "async_init_comm";
+const char kRuntimeInputOptimize[] = "input_optimize";
 // Runtime debug config.
 const char kRuntimeSynchronize[] = "synchronize";
 const char kRuntimeMemoryTrack[] = "memory_track";
@@ -98,6 +104,8 @@ const char kRuntimeMemoryStat[] = "memory_statistics";
 const char kRuntimeCompileStat[] = "compile_statistics";
 const char kRuntimePerformanceStat[] = "performance_statistics";
 const char kRuntimePerformanceStatTopNum[] = "performance_statistics_top_num";
+const char kRuntimeAclnnCacheQueueLength[] = "aclnn_cache_queue_length";
+const char kRuntimePreBuildCommKernel[] = "pre_build_comm_kernel";
 const char kSingleQuote = '\'';
 const char kDoubleQuote = '"';
 const char kSemicolon = ';';
@@ -108,10 +116,12 @@ MS_CORE_API void ResetConfig(const std::string &config);
 MS_CORE_API std::string GetConfigValue(const std::string &config, const std::string &config_key);
 MS_CORE_API bool IsEnableRuntimeConfig(const std::string &runtime_config);
 MS_CORE_API bool IsDisableRuntimeConfig(const std::string &runtime_config);
+MS_CORE_API std::string GetRuntimeConfigValue(const std::string &runtime_config);
 MS_CORE_API std::string GetAllocConfigValue(const std::string &alloc_config);
 MS_CORE_API bool IsEnableAllocConfig(const std::string &alloc_config);
 MS_CORE_API bool IsDisableAllocConfig(const std::string &alloc_config);
 MS_CORE_API bool IsEnableAclnnViewOp(const std::string &op);
+MS_CORE_API std::string GetCacheCapaticy();
 
 static inline std::string GetEnv(const std::string &envvar, const std::string &default_value = "") {
   const char *value = std::getenv(envvar.c_str());
@@ -238,12 +248,22 @@ inline bool IsNeedMemoryStatistic() {
   return !need_statistic.empty() && need_statistic != "0";
 }
 
-inline bool IsNeedProfileMemory() {
-  static const char kLaunchSkippedEnv[] = "MS_KERNEL_LAUNCH_SKIP";
-  static const char kSimulationLevel[] = "MS_SIMULATION_LEVEL";
-  static const auto launch_skipped = GetEnv(kLaunchSkippedEnv);
+inline bool SimulateCompile() {
+  static const auto kSimulationLevel = "MS_SIMULATION_LEVEL";
+  static const auto kSimulationLevelCompileGraph = "0";
+  static const auto kSimulationLevelCompileKernel = "1";
+  static const auto kSimulationLevelCompileWithDeivce = "2";
   static const auto simulation_level = common::GetEnv(kSimulationLevel);
-  static const bool skip_launch = (launch_skipped == "all" || launch_skipped == "ALL" || !simulation_level.empty());
+  static const auto simu_compile =
+    (simulation_level == kSimulationLevelCompileGraph || simulation_level == kSimulationLevelCompileKernel ||
+     simulation_level == kSimulationLevelCompileWithDeivce);
+  return simu_compile;
+}
+
+inline bool IsDryRun() {
+  static const char kLaunchSkippedEnv[] = "MS_KERNEL_LAUNCH_SKIP";
+  static const auto launch_skipped = GetEnv(kLaunchSkippedEnv);
+  static const bool skip_launch = (launch_skipped == "all" || launch_skipped == "ALL" || SimulateCompile());
   return skip_launch;
 }
 }  // namespace common

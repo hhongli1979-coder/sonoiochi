@@ -25,7 +25,6 @@
 #include <vector>
 #include "include/common/expander/core/infer.h"
 #include "include/common/expander/core/node.h"
-#include "include/common/utils/utils.h"
 #include "ir/func_graph.h"
 #include "ir/functor.h"
 #include "mindspore/ops/op_def/array_op_name.h"
@@ -270,8 +269,7 @@ class COMMON_EXPORT Emitter {
 
   NodePtr Zeros(const NodePtr &x) {
     auto x_shape = x->shape();
-    if (!x_shape.empty() && !IsDynamicRank(x_shape)) {
-      // There are currently some problems under 0d that need to be fixed later.
+    if (!IsDynamicRank(x_shape)) {
       return Emit("Zeros", {Shape(x), Value<int64_t>(x->dtype()->type_id())});
     }
     return ZerosLike(x);

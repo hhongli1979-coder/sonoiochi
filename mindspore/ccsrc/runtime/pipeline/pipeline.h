@@ -38,6 +38,10 @@ class BACKEND_EXPORT Pipeline {
   // No need to wait bprop queue finish.
   void WaitForward();
 
+  void WaitFrontend();
+
+  void WaitBpropStage();
+
   void ChildAfterFork();
 
  private:

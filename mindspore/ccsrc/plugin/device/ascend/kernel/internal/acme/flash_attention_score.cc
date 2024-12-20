@@ -18,11 +18,43 @@
 
 #include <memory>
 #include "kernel/kernel.h"
-#include "plugin/device/ascend/kernel/internal/acme/acme_helper.h"
+#include "utils/llm_manager.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 
 namespace mindspore {
 namespace kernel {
+bool AcmeFlashAttentionScore::Init(const std::vector<KernelTensor *> &inputs,
+                                   const std::vector<KernelTensor *> &outputs) {
+  auto &llm_manager = LLMManager::GetInstance();
+  llm_manager.add_force_resize_kernel(kernel_name_);
+  MS_LOG(INFO) << "Force op '" << kernel_name_ << "' to be resized to update op param 'seq_len'";
+  return AcmeKernelMod::Init(inputs, outputs);
+}
+
+bool AcmeFlashAttentionScore::UpdateSeqLen(const std::vector<KernelTensor *> &inputs) {
+  bool kv_need_recreate = false;
+  if (inputs[kIndex9]->type_id() == kObjectTypeTuple) {
+    kv_need_recreate = ConvertSeqLenToVectorAndCheckUpadate(inputs[kIndex9], &param_.kv_seq_len);
+  } else {
+    kv_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "batch_valid_length", &param_.kv_seq_len);
+  }
+
+  bool q_need_recreate = kv_need_recreate;
+  if (inputs[kIndex8]->type_id() == kObjectTypeTuple) {
+    q_need_recreate = ConvertSeqLenToVectorAndCheckUpadate(inputs[kIndex8], &param_.q_seq_len);
+  } else {
+    auto &llm_manager = LLMManager::GetInstance();
+    auto seq_length_tensor = llm_manager.get_graph_input("q_seq_lens");
+    if (seq_length_tensor != nullptr && seq_length_tensor->size() != 0) {
+      q_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "q_seq_lens", &param_.q_seq_len);
+    } else {
+      param_.q_seq_len = param_.kv_seq_len;
+    }
+  }
+
+  return q_need_recreate || kv_need_recreate;
+}
+
 acme::AcmeOpPtr AcmeFlashAttentionScore::CreateKernel(const acme::InputsImmutableInfoList &inputs_ii,
                                                       const acme::OutputsImmutableInfoList &outputs_ii,
                                                       const std::vector<KernelTensor *> &ms_inputs,
@@ -31,26 +63,45 @@ acme::AcmeOpPtr AcmeFlashAttentionScore::CreateKernel(const acme::InputsImmutabl
     MS_LOG(EXCEPTION) << "For op " << kernel_name_ << ", inputs number should be larger than " << kIndex17
                       << ", but got " << ms_inputs.size();
   }
-  acme::FlashAttentionScoreParam param;
-  param.mask_dtype = TransAcmeDataType(ms_inputs[kIndex6]->dtype_id());
-  param.mask_dims = ms_inputs[kIndex6]->GetShapeVector();
-  param.q_seq_len = ConvertActualSeqLengthsToVector(ms_inputs[kIndex8]);
-  param.kv_seq_len = ConvertActualSeqLengthsToVector(ms_inputs[kIndex9]);
-  param.head_num = static_cast<int32_t>(ms_inputs[kIndex10]->GetValueWithCheck<int64_t>());
-  param.tor = ms_inputs[kIndex12]->GetValueWithCheck<float>();
-  param.pre_tokens = static_cast<int32_t>(ms_inputs[kIndex13]->GetValueWithCheck<int64_t>());
-  param.next_tokens = static_cast<int32_t>(ms_inputs[kIndex14]->GetValueWithCheck<int64_t>());
-  param.inner_precise = static_cast<int32_t>(ms_inputs[kIndex15]->GetValueWithCheck<int64_t>());
-  param.input_layout = static_cast<int32_t>(ms_inputs[kIndex16]->GetValueWithCheck<int64_t>());
-  param.sparse_mode = static_cast<int32_t>(ms_inputs[kIndex17]->GetValueWithCheck<int64_t>());
+  param_.mask_dtype = TransAcmeDataType(ms_inputs[kIndex6]->dtype_id());
+  param_.mask_dims = ms_inputs[kIndex6]->GetShapeVector();
+  param_.head_num = static_cast<int32_t>(ms_inputs[kIndex10]->GetValueWithCheck<int64_t>());
+  param_.tor = ms_inputs[kIndex12]->GetValueWithCheck<float>();
+  param_.pre_tokens = static_cast<int32_t>(ms_inputs[kIndex13]->GetValueWithCheck<int64_t>());
+  param_.next_tokens = static_cast<int32_t>(ms_inputs[kIndex14]->GetValueWithCheck<int64_t>());
+  param_.inner_precise = static_cast<int32_t>(ms_inputs[kIndex15]->GetValueWithCheck<int64_t>());
+  param_.input_layout = static_cast<int32_t>(ms_inputs[kIndex16]->GetValueWithCheck<int64_t>());
+  param_.sparse_mode = static_cast<int32_t>(ms_inputs[kIndex17]->GetValueWithCheck<int64_t>());
 
-  return acme::CreateFlashAttentionScoreOp(inputs_ii, outputs_ii, param, acme::kAcmeFlashAttentionScoreOpName);
+  (void)UpdateSeqLen(ms_inputs);
+
+  created_flag_ = true;
+  return acme::CreateFlashAttentionScoreOp(inputs_ii, outputs_ii, param_, acme::kAcmeFlashAttentionScoreOpName);
 }
 
-bool AcmeFlashAttentionScore::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
-                                             const std::vector<KernelTensor *> &outputs) {
-  // (todo) if q_seq_len_ or kv_seq_len_ changed , need to recreate
+bool AcmeFlashAttentionScore::UpdateParam(const std::vector<KernelTensor *> &inputs,
+                                          const std::vector<KernelTensor *> &outputs) {
+  if (created_flag_) {
+    // the q_seq_len and batch_valid_length are inited in CreateKernel, so there is no need to load them again
+    created_flag_ = false;
+    return true;
+  }
+
+  if (UpdateSeqLen(inputs)) {
+    auto ret = acme_op_->UpdateParam(&param_);
+    if (ret != acme::kAcmeOk) {
+      MS_LOG(ERROR) << "AcmeFlashAttentionScore UpdateParam failed, kernel_name: " << kernel_name_;
+      return false;
+    }
+    return true;
+  }
+
   return true;
+}
+
+uint64_t AcmeFlashAttentionScore::GenerateTilingKey(const std::vector<KernelTensor *> &inputs) {
+  // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
+  return AcmeTilingCache::GenerateKey(kernel_name_, inputs, param_.q_seq_len, param_.kv_seq_len);
 }
 
 MS_ACME_KERNEL_FACTORY_REG(FlashAttentionScore, acme::kAcmeFlashAttentionScoreOpName, AcmeFlashAttentionScore);

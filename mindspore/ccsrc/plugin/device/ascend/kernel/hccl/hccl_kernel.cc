@@ -137,7 +137,7 @@ bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vect
   std::set<std::string> reduce_op_names = {kAllReduceOpName, kReduceScatterOpName, kReduceOpName,
                                            kMatMulAllReduceOpName};
   if (reduce_op_names.count(kernel_name_) != 0) {
-    if (!HcomUtil::GetHcomOperationType(primitive_, &op_type_)) {
+    if (!HcomUtil::GetHcomOperationType(primitive_, &op_type_, &collective_reduce_type_)) {
       MS_LOG(ERROR) << "GetHcomOperationType fail!";
       return false;
     }
@@ -153,7 +153,7 @@ bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vect
     return false;
   }
 
-  if (common::GetEnv(kSimulationLevel).empty() && !common::IsNeedProfileMemory()) {
+  if (common::GetEnv(kSimulationLevel).empty() && !common::IsDryRun()) {
 #ifdef ENABLE_INTERNAL_KERNELS
     std::unordered_set<std::string> lccl_enabled_groups =
       MultiAscendCollectiveCommLib::GetInstance().GetLcclEnabledGroups();

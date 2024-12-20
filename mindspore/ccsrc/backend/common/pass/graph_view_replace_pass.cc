@@ -28,7 +28,6 @@
 #include "mindspore/ops/op_def/array_op_name.h"
 #include "mindspore/ops/op_def/math_op_name.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/backend/optimizer/helper.h"
 #include "mindspore/core/include/utils/ms_utils.h"
 
 namespace mindspore {
@@ -73,7 +72,7 @@ bool IsOutSuit(const AnfNodePtr &node, const mindspore::FuncGraphManagerPtr &man
     }
     // Out is not aclnn kernel: OPAPI_KERNEL
     auto out_name = AnfUtils::GetCNodeName(out);
-    if (out_name != kMatMulOpName) {
+    if (out_name != kMatMulOpName && out_name != "GroupedMatmul") {
       return false;
     }
   }

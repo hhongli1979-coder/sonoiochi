@@ -31,9 +31,11 @@ from mindspore.ops.primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim
     _run_op, _check_contains_variable
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore._c_expression import typing, HookType
+from mindspore._c_expression import pyboost_generator
 from mindspore import _checkparam as validator
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
+from mindspore.common._stub_tensor import _convert_stub
 from mindspore.communication.management import GlobalComm, get_rank, _get_group, get_group_size
 from mindspore.common.api import _pynative_executor
 from mindspore.common._register_for_adapter import ms_adapter_registry
@@ -79,7 +81,7 @@ class Generator(Primitive):
     def __call__(self, cmd, inputs):
         if cmd == 0:  # step cmd
             return inputs[0], inputs[1]
-        return super().__call__(cmd, inputs)
+        return _convert_stub(pyboost_generator(self, [cmd, inputs]))
 
 
 class Quant(PrimitiveWithInfer):
@@ -1570,7 +1572,29 @@ class CellBackwardHook(PrimitiveWithInfer):
         # If args is empty, just return.
         if not args:
             return args
-        return _run_op(self, self.name, args)
+
+        # Collect the indices and values of arguments that are instances of Tensor
+        tensors_idx = []
+        tensors = []
+        for i, arg in enumerate(args):
+            if isinstance(arg, Tensor):
+                tensors_idx.append(i)
+                tensors.append(arg)
+
+        # If there are no Tensor arguments, return the single argument or the original tuple
+        if not tensors:
+            return args[0] if len(args) == 1 else args
+
+        new_tensors = _run_op(self, self.name, tensors)
+        if not isinstance(new_tensors, tuple):
+            new_tensors = (new_tensors,)
+
+        # Replace the original Tensor arguments with the processed ones
+        arg_list = list(args)
+        for idx, val in zip(tensors_idx, new_tensors):
+            arg_list[idx] = val
+
+        return arg_list[0] if len(arg_list) == 1 else tuple(arg_list)
 
     def infer_shape(self, *inputs_shape):
         if len(inputs_shape) == 1:

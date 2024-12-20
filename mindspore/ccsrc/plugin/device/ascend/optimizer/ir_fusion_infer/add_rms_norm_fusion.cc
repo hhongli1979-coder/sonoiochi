@@ -24,12 +24,14 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
-#include "include/common/utils/utils.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/backend/optimizer/optimizer.h"
 
 namespace mindspore {
 namespace opt {
+std::vector<std::string> AddRmsNormFusion::MustExistPrimitiveName() const {
+  std::vector<std::string> ret{prim::kPrimRmsNorm->name(), prim::kPrimAdd->name()};
+  return ret;
+}
 
 const BaseRef AddRmsNormFusion::DefinePattern() const {
   VectorRef add_rms_norm = VectorRef({prim::kPrimRmsNorm, VectorRef({prim::kPrimAdd, x1_, x2_}), gamma_, eps_});

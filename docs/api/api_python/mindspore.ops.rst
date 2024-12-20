@@ -51,6 +51,8 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.max_unpool1d
     mindspore.ops.max_unpool2d
     mindspore.ops.max_unpool3d
+    mindspore.ops.incre_flash_attention
+    mindspore.ops.prompt_flash_attention
     mindspore.ops.rms_norm
     mindspore.ops.unfold
 
@@ -800,3 +802,17 @@ CSR函数
     mindspore.ops.csr_square
     mindspore.ops.csr_tan
     mindspore.ops.csr_tanh
+
+MC2 函数
+----------------
+
+.. warning::
+    这些是实验性API，后续可能修改或删除。
+
+.. mscnplatwarnautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.all_gather_matmul
+    mindspore.ops.matmul_reduce_scatter

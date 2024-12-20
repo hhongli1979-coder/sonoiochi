@@ -40,6 +40,11 @@
     :toctree: Tensor
     :nosignatures:
 
+    mindspore.Tensor.__abs__
+    mindspore.Tensor.__add__
+    mindspore.Tensor.__eq__
+    mindspore.Tensor.__isub__
+    mindspore.Tensor.__sub__
     mindspore.Tensor.abs
     mindspore.Tensor.absolute
     mindspore.Tensor.acos
@@ -155,6 +160,7 @@
     mindspore.Tensor.gather
     mindspore.Tensor.gather_elements
     mindspore.Tensor.gather_nd
+    mindspore.Tensor.gcd
     mindspore.Tensor.ge
     mindspore.Tensor.geqrf
     mindspore.Tensor.ger
@@ -263,6 +269,7 @@
     mindspore.Tensor.numpy
     mindspore.Tensor.nonzero
     mindspore.Tensor.norm
+    mindspore.Tensor.normal_
     mindspore.Tensor.not_equal
     mindspore.Tensor.outer
     mindspore.Tensor.orgqr
@@ -273,6 +280,7 @@
     mindspore.Tensor.prod
     mindspore.Tensor.ptp
     mindspore.Tensor.rad2deg
+    mindspore.Tensor.random_
     mindspore.Tensor.random_categorical
     mindspore.Tensor.ravel
     mindspore.Tensor.real
@@ -354,6 +362,7 @@
     mindspore.Tensor.unbind
     mindspore.Tensor.unfold
     mindspore.Tensor.uniform
+    mindspore.Tensor.unique
     mindspore.Tensor.unique_consecutive
     mindspore.Tensor.unique_with_pad
     mindspore.Tensor.unsorted_segment_max

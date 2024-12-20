@@ -21,7 +21,6 @@
 #include <vector>
 #include <unordered_map>
 
-#include "plugin/device/ascend/kernel/internal/internal_kernel_mod.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
@@ -35,32 +34,42 @@
 #include "op_def/nn_op_name.h"
 #include "acl/acl_base.h"
 #include "transform/acl_ir/acl_helper.h"
+#include "utils/phase.h"
+#include "utils/ms_context.h"
 
 namespace mindspore::kernel {
 namespace {
 static const char k310PKey[] = "Ascend310P";
+constexpr auto kPhaseNameDecode = "decode";
+constexpr auto kPhaseNameIncrement = "increment";
+constexpr auto kQuantLinearSparseName = "QuantLinearSparse";
+constexpr auto kQuantBatchMatmulName = "QuantBatchMatmul";
+constexpr auto CONST_2 = 2;
+constexpr auto Align16 = 16;
+constexpr auto kQuantLinearSparseBiasIdx = 5;  // primitive input weight deq_scale compress_idx bias
+constexpr auto kMatMulWeightIdx = 2;           // primitive input weight ...
 
 // unordered_map value vector<vector<size_t>> mean:
 // the first vector is input_idx, the second is output_idx
-static const std::unordered_map<std::string, std::vector<std::vector<size_t> > > kNzFormatOpsList = {
-  {kMatMulOpName, {{0, 1}, {0}}},
-  {"QuantLinearSparse", {{0}, {0}}},
-  {"QuantBatchMatmul", {{0, 1}, {0}}},
-  {kPagedAttentionOpName, {{0, 1, 2, 7}, {0}}},
-  {kFlashAttentionScoreOpName, {{0, 1, 2, 6}, {3}}},
-  {kReshapeAndCacheOpName, {{2, 3}, {}}}};
+static const std::unordered_map<std::string, std::vector<std::vector<std::vector<size_t>>>> kNzFormatOpsList = {
+  {kMatMulOpName, {{{0, 1}, {}} /* prefill(default) */, {{1}, {}} /* decode */}},
+  {kQuantLinearSparseName, {{{0}, {}} /* prefill(default) */, {{}, {}} /* decode */}},
+  {kQuantBatchMatmulName, {{{0, 1}, {}} /* prefill(default) */, {{1}, {}} /* decode */}},
+  {kPagedAttentionOpName, {{{0, 1, 2, 7}, {0}} /* prefill(default) */, {{0, 1, 2, 7}, {0}} /* decode */}},
+  {kFlashAttentionScoreOpName, {{{0, 1, 2, 6}, {3}} /* prefill(default) */, {{0, 1, 2, 6}, {3}} /* decode */}},
+  {kReshapeAndCacheOpName, {{{2, 3}, {}} /* prefill(default) */, {{2, 3}, {}} /* decode */}}};
 
 // unordered_map mean:
 // key is input_idx, value is special_format value
 // ATTENTION_INPUT_QKV: ms_nd_shape{b, s, h} need convert to {b * s, h}, then transform nz format
 // ATTENTION_INPUT_MASK: ms_nd_shape{b, 1, s, s} need convert to {b, 1, s, s}, then transform nz format
-static const std::unordered_map<std::string, std::unordered_map<size_t, int64_t> > kSpecialNzFormatOpsList = {
-  {kPagedAttentionOpName, {{0, internal::TransDataParam::ATTENTION_INPUT_QKV}}},
+static const std::unordered_map<std::string, std::unordered_map<size_t, int64_t>> kSpecialNzFormatOpsList = {
+  {kPagedAttentionOpName, {{0, acme::TransDataParam::ATTENTION_INPUT_QKV}}},
   {kFlashAttentionScoreOpName,
-   {{0, internal::TransDataParam::ATTENTION_INPUT_QKV},
-    {1, internal::TransDataParam::ATTENTION_INPUT_QKV},
-    {2, internal::TransDataParam::ATTENTION_INPUT_QKV},
-    {6, internal::TransDataParam::ATTENTION_INPUT_MASK}}}};
+   {{0, acme::TransDataParam::ATTENTION_INPUT_QKV},
+    {1, acme::TransDataParam::ATTENTION_INPUT_QKV},
+    {2, acme::TransDataParam::ATTENTION_INPUT_QKV},
+    {6, acme::TransDataParam::ATTENTION_INPUT_MASK}}}};
 
 bool IsAscend310PSoc() {
   const char *soc_name_c = aclrtGetSocName();
@@ -77,7 +86,7 @@ bool IsAscend310PSoc() {
 int64_t GetSpecialFormat(const AnfNodePtr &cur_node, const AnfNodePtr &input_node, const size_t input_idx) {
   MS_EXCEPTION_IF_NULL(cur_node);
   MS_EXCEPTION_IF_NULL(input_node);
-  int64_t special_format_input = internal::TransDataParam::NORMAL;
+  int64_t special_format_input = acme::TransDataParam::NORMAL;
 
   // cur cnode has special format input
   auto special_format_iter = kSpecialNzFormatOpsList.find(AnfUtils::GetCNodeName(cur_node));
@@ -86,13 +95,13 @@ int64_t GetSpecialFormat(const AnfNodePtr &cur_node, const AnfNodePtr &input_nod
     if (iter != special_format_iter->second.end()) {
       special_format_input = iter->second;
     } else {
-      special_format_input = internal::TransDataParam::NORMAL;
+      special_format_input = acme::TransDataParam::NORMAL;
     }
   } else if (input_node->isa<CNode>()) {
     // input cnode has special format output: pa & fa output format is nz
     auto special_iter = kSpecialNzFormatOpsList.find(AnfUtils::GetCNodeName(input_node));
     if (special_iter != kSpecialNzFormatOpsList.end()) {
-      special_format_input = internal::TransDataParam::ATTENTION_INPUT_QKV;
+      special_format_input = acme::TransDataParam::ATTENTION_INPUT_QKV;
     }
   }
   return special_format_input;
@@ -161,9 +170,6 @@ KernelModPtr InternalKernelPlugin::BuildKernel(const AnfNodePtr &anf_node) {
   if (Factory<AcmeKernelMod>::Instance().IsRegistered(opname)) {
     MS_LOG(INFO) << "Supported by AcmeKernel: " << opname;
     kernel_ptr = std::static_pointer_cast<KernelMod>(Factory<AcmeKernelMod>::Instance().Create(opname));
-  } else {
-    MS_LOG(INFO) << "Supported by InternalKernel [" << opname << "]";
-    kernel_ptr = std::static_pointer_cast<KernelMod>(Factory<InternalKernelMod>::Instance().Create(opname));
   }
 
   if (kernel_ptr == nullptr) {
@@ -204,22 +210,38 @@ bool InternalKernelPlugin::IsRegisteredKernel(const AnfNodePtr &anf_node) {
     return acme::IsAcmeKernelDtypesSupported(acme_op_name, acme_in_dtypes, acme_out_dtypes);
   }
 
-  if (Factory<InternalKernelMod>::Instance().IsRegistered(opname)) {
-    if (opname == kReshapeOpName) {
+  return false;
+}
+
+bool CheckMatMulWeightIsUnAlign(const AnfNodePtr &node) {
+  const auto op_name = AnfUtils::GetCNodeName(node);
+  if (op_name == kMatMulOpName || op_name == kQuantLinearSparseName || op_name == kQuantBatchMatmulName) {
+    auto cnode = node->cast<CNodePtr>();
+    auto &inputs = cnode->inputs();
+    // In QuantLinearSparse op, Shape of Weight is compressed, check unalign by bias.
+    auto idx = (op_name == kQuantLinearSparseName) ? kQuantLinearSparseBiasIdx : kMatMulWeightIdx;
+    auto base_shape_ptr = inputs[idx]->Shape();  // check weight
+    MS_EXCEPTION_IF_NULL(base_shape_ptr);
+    auto shape_ptr = base_shape_ptr->cast<abstract::ShapePtr>();
+    MS_EXCEPTION_IF_NULL(shape_ptr);
+    auto data_shape = shape_ptr->shape();
+    MS_LOG(INFO) << "data_shape = " << data_shape;
+    auto len = data_shape.size();
+    if ((len >= 1 && data_shape[len - 1] % Align16 != 0) ||
+        (len >= CONST_2 && data_shape[len - CONST_2] % Align16 != 0)) {
       return true;
     }
-    internal::DtypesParamPtr check_param = std::make_shared<internal::DtypesParam>();
-    check_param->op_id_ = InternalKernelUtils::ToInternalOpId(opname);
-    if (check_param->op_id_ == -1) {
-      MS_LOG(INFO) << "internal can't find Kernel[" << opname << "]";
-      return false;
-    }
-
-    check_param->in_dtypes_ = InternalKernelModInOutMap::GetInstance()->MapInternelInputDtypes(opname, ms_in_dtypes);
-    check_param->out_dtypes_ = InternalKernelModInOutMap::GetInstance()->MapInternelOutputDtypes(opname, ms_out_dtypes);
-    return internal::IsInternalKernelDtypesSupported(check_param);
   }
   return false;
+}
+
+bool IsDecodePhase(const std::string &phase) {
+  return phase.rfind(kPhaseNameDecode) != std::string::npos || phase.rfind(kPhaseNameIncrement) != std::string::npos;
+}
+
+bool CheckOpSupprtNzFormatOnly(const bool &enable_acme_op, const std::string &op_name) {
+  return !enable_acme_op &&
+         (op_name == kMatMulOpName || op_name == kQuantLinearSparseName || op_name == kQuantBatchMatmulName);
 }
 
 void InternalKernelPlugin::GetValidKernelBuildInfoWithInternalFormat(const AnfNodePtr &node,
@@ -235,11 +257,24 @@ void InternalKernelPlugin::GetValidKernelBuildInfoWithInternalFormat(const AnfNo
   }
 
   size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+  auto phase = PhaseManager::GetInstance().phase();
+  auto phase_idx = static_cast<size_t>(IsDecodePhase(phase));
+  auto op_name = AnfUtils::GetCNodeName(node);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto enable_op_list = ms_context->ms_internal_enable_custom_kernel_list();
+  auto enable_op = (std::find(enable_op_list.begin(), enable_op_list.end(), op_name) != enable_op_list.end());
+  auto support_nz_format_only = CheckOpSupprtNzFormatOnly(enable_op, op_name);
 
-  auto format_idx_iter = kNzFormatOpsList.find(AnfUtils::GetCNodeName(node));
+  auto format_idx_iter = kNzFormatOpsList.find(op_name);
   if (format_idx_iter != kNzFormatOpsList.end()) {
-    auto input_nz_format_idx = format_idx_iter->second[0];
-    auto output_nz_format_idx = format_idx_iter->second[1];
+    auto input_nz_format_idx = format_idx_iter->second[phase_idx][0];
+    auto output_nz_format_idx = format_idx_iter->second[phase_idx][1];
+    if (CheckMatMulWeightIsUnAlign(node) || support_nz_format_only) {
+      input_nz_format_idx.push_back(0);
+      output_nz_format_idx.push_back(0);
+    }
+
     for (const auto &input_idx : input_nz_format_idx) {
       input_formats->at(input_idx) = kOpFormat_FRAC_NZ;
     }
@@ -278,7 +313,7 @@ void InternalKernelPlugin::GetValidKernelBuildInfoWithInternalFormat(const AnfNo
   if (!special_inputs.empty()) {
     common::AnfAlgo::SetNodeAttr(kAttrAclSpecialInputFormat, MakeValue(special_inputs), node);
     if (std::any_of(special_format_inputs.begin(), special_format_inputs.end(),
-                    [](const int64_t format_type) { return format_type != internal::TransDataParam::NORMAL; })) {
+                    [](const int64_t format_type) { return format_type != acme::TransDataParam::NORMAL; })) {
       common::AnfAlgo::SetNodeAttr(kAttrInternalSepcialFormat, MakeValue(special_format_inputs), node);
     }
   }

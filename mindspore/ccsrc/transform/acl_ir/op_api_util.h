@@ -19,8 +19,6 @@
 
 #include <vector>
 #include <string>
-#include "utils/ms_context.h"
-#include "ir/anf.h"
 #include "acl/acl_base.h"
 #include "acl/acl_rt.h"
 #include "hccl/hccl.h"
@@ -45,6 +43,8 @@ class OpApiUtil {
                                       std::vector<std::string> *output_formats,
                                       std::vector<std::string> *input_reshape_types,
                                       std::vector<std::string> *output_reshape_types, const KernelType &kernel_type);
+
+  static std::string GetCommName(const std::string &group);
 };
 
 class AclUtil {

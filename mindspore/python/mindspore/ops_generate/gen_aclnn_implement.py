@@ -117,7 +117,7 @@ def generate(kernelmod_name, class_name, op_proto, h_and_cc, need_update_shape):
 def gen_aclnn_kernel(op_proto: OpProto, need_update_shape=False, auto=False):
     """gen_aclnn_kernel function"""
     op_name = op_proto.op_name
-    skip_aclnn_list = {"expand_dims", "squeeze", "split"}
+    skip_aclnn_list = {"slice", "expand_dims", "squeeze", "split", "generator"}
     if op_name in skip_aclnn_list:
         logging.warning("Operator {%s} has no aclnn interface, no aclnn kernel will be generated.", op_name)
         return
@@ -182,6 +182,7 @@ def check_op_registed(op_name, manual=False):
     '''if op already registered return true'''
     class_name = ''.join(word.capitalize() for word in op_name.split('_'))
     return (class_name in manual_registed_ops) if manual else (class_name in registed_ops)
+
 
 def generate_aclnn_reg_code(yaml_data):
     """generate aclnn register code"""

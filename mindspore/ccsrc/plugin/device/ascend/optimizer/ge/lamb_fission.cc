@@ -19,7 +19,6 @@
 #include <vector>
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/backend/optimizer/optimizer.h"
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/ops/op_def/array_op_name.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -236,6 +235,11 @@ AnfNodePtr CreateLambApplyWeightAssignNode(const FuncGraphPtr &graph, const AnfN
   return CreateNodeBase(graph, new_node_inputs, param);
 }
 }  // namespace
+
+std::vector<std::string> LambFissionGe::MustExistPrimitiveName() const {
+  std::vector<std::string> ret{prim::kPrimLamb->name()};
+  return ret;
+}
 
 const BaseRef LambFissionGe::DefinePattern() const {
   VarPtr Xs = std::make_shared<SeqVar>();

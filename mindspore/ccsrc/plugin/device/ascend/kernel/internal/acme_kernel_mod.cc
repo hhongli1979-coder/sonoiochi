@@ -84,6 +84,9 @@ bool AcmeKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::v
 
 bool AcmeKernelMod::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &outputs) {
+  if (acme_op_ == nullptr) {
+    return true;
+  }
   transform::g_hash_offset = 0;
   for (auto idx : recreate_cared_indices_) {
     auto input = inputs[idx];
@@ -185,7 +188,7 @@ void AcmeKernelMod::GetOrGenerateTiling(const std::vector<KernelTensor *> &input
     workspace_size_list_ = acme_op_->GetWorkspaceSize();
     tiling_info->host_run_info_->SetWorkSpaceSize(workspace_size_list_);
     auto tiling_info_ptr = std::make_shared<TilingCacheItem>(tiling_info, host_addr, tiling_size);
-    if (TilingMemMgr::GetInstance().pool_device_.IsOutOfPoolMem(device_addr)) {
+    if (TilingMemMgr::GetInstance().pool_device_.IsOneOffMem(device_addr)) {
       // tiling mem pool is full, comb out some items which are not recently used with high probability
       auto erased_items = AcmeTilingCache::GetInstance().CombOutSuspectedUselessItems();
       if (!erased_items.empty()) {
@@ -210,7 +213,7 @@ void AcmeKernelMod::GetOrGenerateTiling(const std::vector<KernelTensor *> &input
 
 void AcmeKernelMod::GetAcmeKernel(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &outputs) {
-  if (acme_op_ == nullptr || IsNeedRecreate(inputs, outputs)) {
+  if (IsNeedRecreate(inputs, outputs)) {
     acme::InputsImmutableInfoList inputs_ii;
     acme::OutputsImmutableInfoList outputs_ii;
     for (size_t i = 0; i < acme_to_ms_input_indices_mapper_.size(); i++) {
@@ -278,6 +281,11 @@ int AcmeKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::
       shape = {};
     }
     acme_outputs_shape_[i] = std::move(shape);
+  }
+
+  if (!UpdateParam(inputs, outputs)) {
+    MS_LOG(ERROR) << "UpdateParam failed, kernel_name: " << kernel_name_;
+    return KRET_RESIZE_FAILED;
   }
 
   auto acme_ret = acme_op_->UpdateShape(acme_inputs_shape_, acme_outputs_shape_);

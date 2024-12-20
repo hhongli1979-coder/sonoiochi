@@ -23,6 +23,7 @@
 #include "plugin/device/ascend/hal/device/ascend_gmem_adapter.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace device {
@@ -185,9 +186,11 @@ void AscendStreamMng::CreateStreamWithFlags(size_t *stream_id, uint32_t flags, i
 
 aclrtEvent AscendStreamMng::ApplyRtEvent() {
   aclrtEvent rt_event = nullptr;
-  auto ret = CALL_ASCEND_API(aclrtCreateEvent, &rt_event);
+  // Use ex api of event, so that no limits on event total size.
+  uint32_t flag = ACL_EVENT_SYNC;
+  auto ret = CALL_ASCEND_API(aclrtCreateEventExWithFlag, &rt_event, flag);
   if (ret != ACL_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "aclrtCreateEvent failed, ret:" << ret;
+    MS_LOG(EXCEPTION) << "aclrtCreateEventExWithFlag failed, ret : " << ret << ".";
   }
   (void)events_.emplace_back(rt_event);
   return rt_event;
@@ -269,6 +272,7 @@ bool AscendStreamMng::SyncStream(aclrtStream stream) const {
   MS_LOG(DEBUG) << "Sync stream: " << stream;
   auto RET = ACL_ERROR_NONE;
   try {
+    GilReleaseWithCheck gil_release;
     RET = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream, -1);
     if (RET != ACL_ERROR_NONE && RET != ACL_ERROR_RT_AICORE_OVER_FLOW) {  // o for switch stream
       MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error.";

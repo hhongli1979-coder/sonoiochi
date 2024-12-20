@@ -22,13 +22,16 @@
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
-#include "include/common/utils/utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/backend/optimizer/optimizer.h"
 
 namespace mindspore {
 namespace opt {
+std::vector<std::string> RmsNormQuantFusion::MustExistPrimitiveName() const {
+  std::vector<std::string> ret{prim::kPrimRmsNorm->name(), prim::kPrimQuantV2->name()};
+  return ret;
+}
+
 const BaseRef RmsNormQuantFusion::DefinePattern() const {
   VarPtr index0 = std::make_shared<CondVar>(IsConstant);
   VectorRef rms_norm = VectorRef({prim::kPrimRmsNorm, x1_, gamma_, eps_});

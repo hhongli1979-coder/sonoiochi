@@ -85,6 +85,64 @@ bool IsOnlyDependShape(const CNodePtr &kernel, size_t input_index) {
   }
   return false;
 }
+
+void SetParamFirstUsedKernelActors(size_t graph_input_index, size_t actor_input_index, KernelActorPtr *kernel_actor,
+                                   std::vector<std::pair<KernelActorPtr, size_t>> *param_first_used_kernel_actors) {
+  if (!EnableInputOptimize()) {
+    return;
+  }
+
+  if (graph_input_index >= (*param_first_used_kernel_actors).size()) {
+    MS_LOG(EXCEPTION) << "Index " << graph_input_index << " is out of range size "
+                      << (*param_first_used_kernel_actors).size();
+  }
+  if ((*param_first_used_kernel_actors)[graph_input_index].first == nullptr) {
+    (*param_first_used_kernel_actors)[graph_input_index].first = *kernel_actor;
+    (*param_first_used_kernel_actors)[graph_input_index].second = actor_input_index;
+  }
+}
+
+void ParamFirstUsedKernelActorsToMap(
+  const std::vector<std::pair<KernelActorPtr, size_t>> &param_first_used_kernel_actors,
+  mindspore::HashMap<KernelActorPtr, std::vector<std::pair<size_t, size_t>>> *kernel_actor_to_graph_parameters_map) {
+  if (!EnableInputOptimize()) {
+    return;
+  }
+  for (size_t i = 0; i < param_first_used_kernel_actors.size(); ++i) {
+    auto &kernel_actor = param_first_used_kernel_actors[i].first;
+    auto actor_input_idx = param_first_used_kernel_actors[i].second;
+    if (kernel_actor == nullptr) {
+      continue;
+    }
+    const auto &iter = (*kernel_actor_to_graph_parameters_map).find(kernel_actor);
+    if (iter == (*kernel_actor_to_graph_parameters_map).end()) {
+      (*kernel_actor_to_graph_parameters_map)[kernel_actor].emplace_back(actor_input_idx, i);
+    } else {
+      auto &param_map_list = iter->second;
+      param_map_list.push_back({actor_input_idx, i});
+    }
+  }
+}
+
+void RecordInputParamsWithoutUser(const KernelGraphPtr &graph,
+                                  const HashMap<size_t, ParameterInfo> &parameter_indexs_map,
+                                  const std::vector<size_t> &input_params_use_cnt,
+                                  std::set<std::pair<size_t, ParameterInfo>> *input_params_no_user) {
+  if (!EnableInputOptimize()) {
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(input_params_no_user);
+  const auto &input_nodes = graph->input_nodes();
+  size_t input_num = input_nodes.size();
+  for (size_t i = 0; i < input_num; ++i) {
+    if (input_params_use_cnt.at(i) == 0) {
+      const auto &parameter_index_iter = parameter_indexs_map.find(i);
+      if (parameter_index_iter != parameter_indexs_map.end()) {
+        input_params_no_user->emplace(i, parameter_index_iter->second);
+      }
+    }
+  }
+}
 }  // namespace
 void SuperKernelActor::Init() {
   MS_EXCEPTION_IF_NULL(graph_);
@@ -141,7 +199,7 @@ void SuperKernelActor::Init() {
         MS_LOG(INFO) << "Output node:" << output_node->DebugString() << " has a default ptr, maybe a mem leak.";
         device_address->set_ptr(nullptr);
       }
-      if (common::IsNeedProfileMemory()) {
+      if (common::IsDryRun()) {
         device_address_to_node_[device_address.get()] = {device_address->GetSize(), output_node->fullname_with_scope()};
       }
       memory_alloc_list_.emplace_back(device_address.get());
@@ -183,6 +241,19 @@ size_t SuperKernelActor::FetchInputNodePosition(const AnfNodePtr &intput_node) {
   return iter - input_nodes.begin();
 }
 
+void SuperKernelActor::CorrectRefCountByCondition(size_t index, DeviceTensor *device_tensor,
+                                                  std::vector<DeviceTensor *> *memory_free_list) {
+  // There is no memory free action for use trace memory step, need to free input device address of the kernel graph
+  // after launch all kernels.
+  if (ActorDispatcher::enable_use_trace_memory()) {
+    if (device_tensor->original_ref_count() != SIZE_MAX || device_tensor->dynamic_ref_count() != INT32_MAX) {
+      (void)(*memory_free_list).emplace_back(device_tensor);
+    }
+  } else {
+    CorrectRefCount(index, device_tensor);
+  }
+}
+
 void SuperKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const context) {
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name());
   MS_EXCEPTION_IF_NULL(context);
@@ -205,7 +276,7 @@ void SuperKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const con
       }
       input_device_tensors_[index] = input_data->data_;
 
-      if (common::IsNeedProfileMemory()) {
+      if (IsNeedProfilieMemoryLog()) {
         auto output_address = reinterpret_cast<std::uintptr_t>(input_device_tensors_[index]);
         MS_LOG(WARNING) << "Need Profile Memory, Memory use, actor name: " << GetAID().Name()
                         << ", kernel graph: " << graph_->ToString() << ", device address class ptr: " << output_address
@@ -220,16 +291,7 @@ void SuperKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const con
         continue;
       }
 
-      // There is no memory free action for use trace memory step, need to free input device address of the kernel graph
-      // after launch all kernels.
-      if (ActorDispatcher::enable_use_trace_memory()) {
-        if (input_data->data_->original_ref_count() != SIZE_MAX ||
-            input_data->data_->dynamic_ref_count() != INT32_MAX) {
-          (void)memory_free_list.emplace_back(input_data->data_);
-        }
-      } else {
-        CorrectRefCount(index, input_data->data_);
-      }
+      CorrectRefCountByCondition(index, input_data->data_, &memory_free_list);
     }
     memory_free_lists_.push(memory_free_list);
   }
@@ -259,7 +321,7 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
   }
   MS_LOG(INFO) << "Super kernel actor(" << GetAID().Name()
                << ") launches graph: " << std::to_string(graph_->graph_id());
-  if (common::IsNeedProfileMemory()) {
+  if (IsNeedProfilieMemoryLog()) {
     MS_LOG(WARNING) << "Need Profile Memory, launch actor name: " << GetAID().Name()
                     << ", kernel graph: " << graph_->ToString();
   }
@@ -270,7 +332,7 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
   FetchInputDeviceTensor(context);
   if (!already_fetch_persistent_device_tensor_) {
     FetchPersistentDeviceTensor();
-    already_fetch_persistent_device_tensor_ = IsTwoPhaseInfer();
+    already_fetch_persistent_device_tensor_ = is_infer_phase_;
   }
 
   TrackInputMemory();
@@ -281,7 +343,7 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
       if (device_tensor->IsNotNeedAlloc()) {
         continue;
       }
-      if (common::IsNeedProfileMemory()) {
+      if (IsNeedProfilieMemoryLog()) {
         auto &info = device_address_to_node_[device_tensor];
         auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor);
         MS_LOG(WARNING) << "Need Profile Memory, Memory need allocated, actor name: " << GetAID().Name()
@@ -295,7 +357,7 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
   } else {
     OnMemoryAllocFinish(context);
   }
-  if (common::IsNeedProfileMemory()) {
+  if (IsNeedProfilieMemoryLog()) {
     MS_LOG(WARNING) << "Need Profile Memory, end launch, actor name: " << GetAID().Name()
                     << ", kernel graph: " << graph_->ToString();
   }
@@ -465,9 +527,10 @@ bool SuperKernelActor::CopyHeterogeneousOutput(OpContext<DeviceTensor> *const co
   for (const auto &output_index_to_copy_address : kernel_actor->copy_output_device_tensors_) {
     const auto &output_index = output_index_to_copy_address.first;
     const auto &dest_device_address = output_index_to_copy_address.second.first.get();
-    const auto &dest_device_context = output_index_to_copy_address.second.second;
+    const auto &dest_device_context = output_index_to_copy_address.second.second.first;
     const auto &src_device_address = kernel_actor->output_device_tensors_.at(output_index);
     const auto &src_device_context = kernel_actor->device_contexts_[0];
+    const auto &ref_output_device_address = output_index_to_copy_address.second.second.second;
 
     if (kernel_actor->is_dynamic_shape_) {
       // For dynamic shape case.
@@ -482,9 +545,12 @@ bool SuperKernelActor::CopyHeterogeneousOutput(OpContext<DeviceTensor> *const co
 
     // Allocate memory.
     if (dest_device_address->kernel_tensor()->device_ptr() != nullptr) {
-      MS_LOG_WITH_NODE(EXCEPTION, kernel_actor->kernel_)
-        << "Memory leak detected in copy output device address for kernel: "
-        << kernel_actor->kernel_->fullname_with_scope();
+      if (ref_output_device_address.empty()) {
+        MS_LOG_WITH_NODE(EXCEPTION, kernel_actor->kernel_)
+          << "Memory leak detected in copy output device address for kernel: "
+          << kernel_actor->kernel_->fullname_with_scope();
+      }
+      dest_device_context->device_res_manager_->FreeMemory(dest_device_address);
     }
     std::vector<DeviceTensor *> mem_alloc_list = {dest_device_address};
     MemoryManagerActor::GetInstance()->AllocateMemory(&mem_alloc_list, dest_device_context, context,
@@ -501,7 +567,29 @@ bool SuperKernelActor::CopyHeterogeneousOutput(OpContext<DeviceTensor> *const co
                     << ", src device address: " << src_device_address;
       return false;
     }
-
+    if (!ref_output_device_address.empty()) {
+      MS_LOG(DEBUG) << "Add device tensor copy store for device address:" << src_device_address
+                    << " type:" << src_device_address->GetDeviceType() << " and " << dest_device_address
+                    << " type:" << dest_device_address->GetDeviceType() << " for actor:" << GetAID();
+      DeviceTensorCopyStore::GetInstance().Insert(src_device_address, dest_device_address);
+      for (const auto &ref_device_address : ref_output_device_address) {
+        MS_EXCEPTION_IF_NULL(ref_device_address);
+        if (ref_device_address->GetDeviceType() != dest_device_address->GetDeviceType()) {
+          MS_LOG_WITH_NODE(EXCEPTION, kernel_actor->kernel_)
+            << "Invalid ref device address:" << ref_device_address << " type:" << ref_device_address->GetDeviceType()
+            << " src device address:" << dest_device_address << " type:" << dest_device_address->GetDeviceType()
+            << " for actor:" << GetAID();
+        }
+        MS_LOG(DEBUG) << "Add device tensor copy store for device address:" << ref_device_address
+                      << " type:" << ref_device_address->GetDeviceType() << " and " << dest_device_address
+                      << " type:" << dest_device_address->GetDeviceType() << " for actor:" << GetAID();
+        DeviceTensorCopyStore::GetInstance().Insert(ref_device_address, dest_device_address);
+        ref_device_address->set_ptr(dest_device_address->GetMutablePtr());
+        MS_LOG(DEBUG) << "Set ptr:" << dest_device_address->GetMutablePtr()
+                      << " from device address:" << dest_device_address << " to:" << ref_device_address
+                      << " for actor:" << GetAID();
+      }
+    }
     // Update ref count.
     MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(src_device_address, src_device_context, GetAID().Name());
     MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(dest_device_address, dest_device_context, GetAID().Name());
@@ -527,6 +615,63 @@ void SuperKernelActor::UpdateOutputAddress(
   }
 }
 
+void SuperKernelActor::FetchParameterInput(const KernelActorPtr &kernel_actor, OpContext<DeviceTensor> *const context) {
+  if (!enable_input_optimize_) {
+    return;
+  }
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
+    auto device_tensor =
+      FetchParameter(parameter_index.second, context, kernel_actor->device_contexts()[0], kernel_actor->GetAID());
+    MS_LOG(DEBUG) << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
+                  << ", device tensor: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
+                  << ", ref cnt: " << device_tensor->ref_count();
+    // Device tensor in parameter store only keep one in each device, so the ref relation got lost
+    // in multi heters with ref scenario.
+    if (kernel_actor->modifiable_ref_input_indexes_.count(parameter_index.first) > 0) {
+      auto outer_idx = parameter_index.second.second;
+      auto inner_idx = parameter_index.second.first.second;
+      graph_parameter_store->RefreshRefDeviceTensor(
+        {{outer_idx, inner_idx}, kernel_actor->device_contexts()[0]->GetDeviceType()});
+    }
+    kernel_actor->SetInputDeviceTensor(device_tensor, parameter_index.first);
+  }
+
+  const auto &iter = kernel_actor_to_graph_parameters_map_.find(kernel_actor);
+  if (iter != kernel_actor_to_graph_parameters_map_.end()) {
+    for (const auto &input_pair : iter->second) {
+      auto actor_input_idx = input_pair.first;
+      auto graph_input_idx = input_pair.second;
+      CorrectRefCountByCondition(graph_input_idx, kernel_actor->input_device_tensors_[actor_input_idx],
+                                 &memory_free_lists_.back());
+      MS_LOG(DEBUG) << "Correct ref count for actor" << kernel_actor->GetAID().Name()
+                    << ", actor input: " << actor_input_idx << ", graph input: " << graph_input_idx
+                    << ", device tensor: " << kernel_actor->input_device_tensors_[actor_input_idx]
+                    << ", ptr: " << kernel_actor->input_device_tensors_[actor_input_idx]->GetPtr()
+                    << ", ref cnt: " << kernel_actor->input_device_tensors_[actor_input_idx]->ref_count();
+    }
+  }
+
+  for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
+    kernel_actor->memory_free_list_[parameter_index.first] = kernel_actor->input_device_tensors_[parameter_index.first];
+    kernel_actor->CopyInputDeviceTensor(kernel_actor->input_device_tensors_[parameter_index.first],
+                                        parameter_index.first, context);
+  }
+}
+
+void SuperKernelActor::FreeInputParamWithoutUser(OpContext<DeviceTensor> *const context) {
+  if (enable_input_optimize_) {
+    for (const auto &iter : input_params_no_user_) {
+      auto device_tensor = FetchParameter(iter.second, context, device_contexts_[0], GetAID());
+      MS_EXCEPTION_IF_NULL(device_tensor);
+      if (device_tensor->original_ref_count() != SIZE_MAX) {
+        // No user for this input in graph.
+        MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor, device_contexts_[0], GetAID().Name());
+      }
+    }
+  }
+}
+
 bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) {
   size_t kernel_num = kernel_actors_.size();
   for (size_t i = 0; i < kernel_num; i++) {
@@ -540,6 +685,9 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
                                                      kernel->fullname_with_scope(), kernel->func_graph()->ToString());
     }
     // 1. Prepare input data for kernel
+    // 1.1. Prepare parameter input.
+    FetchParameterInput(kernel_actor, context);
+    // 1.2. Prepare received input from other actors.
     const auto &iter = kernel_input_to_graph_input_indices_.find(kernel.get());
     if (iter != kernel_input_to_graph_input_indices_.end()) {
       std::vector<std::pair<size_t, size_t>> &input_to_graph_input_indices = iter->second;
@@ -549,6 +697,7 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
         kernel_actor->CopyInputDeviceTensor(input_device_tensors_[item.second], item.first, context);
       }
     }
+    // 1.3. Prepare const value.
     if (!kernel_actor->device_tensor_store_keys_.empty()) {
       // Collect the inputs from device tensor store.
       kernel_actor->FetchInputByTensorStore(&kernel_actor->input_device_tensors_, &kernel_actor->input_kernel_tensors_,
@@ -644,16 +793,15 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
 
   // 1. Fetch input data for this kernel graph and correct current ref count for input device address.
   FetchInputDeviceTensor(context);
+  FreeInputParamWithoutUser(context);
 
   // 2. Allocate somas memory for graph
   if ((somas_info_ != nullptr) && (somas_info_->whole_block_size_ != 0)) {
     MemoryManagerActor::GetInstance()->AllocateSomasMemory(somas_info_, device_contexts_[0], context, GetAID());
   }
-  const auto &phase = PhaseManager::GetInstance().phase();
-  bool is_increment_graph = (phase.find("increment") != std::string::npos);
-  if (enable_trace_memory_ && graph_->is_dynamic_shape() && is_increment_graph) {
+  if (enable_trace_memory_ && graph_->is_dynamic_shape() && (graph_phase_.find("increment") != std::string::npos)) {
     MS_LOG(DEBUG) << "Enable trace memory for increment inference graph: " << graph_->graph_id()
-                  << ", phase: " << phase;
+                  << ", phase: " << graph_phase_;
     UpdateMemoryTraceMangerStatus(context);
     if (IsRunningFailed(context)) {
       // Maybe allocate memory failed, early stop to run graph.
@@ -728,8 +876,8 @@ void SuperKernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const contex
   }
 
   try {
-    const std::vector<tensor::Tensor> inputs;
-    std::vector<tensor::Tensor> outputs;
+    const std::vector<tensor::TensorPtr> inputs;
+    std::vector<tensor::TensorPtr> outputs;
     const std::map<string, string> compile_options;
     if (device_contexts_.empty() || device_contexts_[0] == nullptr) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context),
@@ -743,7 +891,7 @@ void SuperKernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const contex
         std::string error_info = "Launch graph failed, graph id: " + std::to_string(graph_->graph_id());
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
       }
-    } else if (common::IsNeedProfileMemory()) {
+    } else if (IsNeedProfilieMemoryLog()) {
       auto memory_size = device_contexts_[0]->graph_executor_->GetGraphFeatureMemory(graph_);
       MS_LOG(WARNING) << "Need Profile Memory, graph: " << graph_->ToString() << ", feature memory: " << memory_size;
       MS_LOG(WARNING) << "Need Profile Memory, max used static memory: "
@@ -933,7 +1081,7 @@ void SuperKernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context)
                                                   "Invalid device context for super kernel actor:" + GetAID().Name());
   }
   if (memory_free_lists_.size() > 0 && memory_free_lists_.back().size() > 0) {
-    if (common::IsNeedProfileMemory()) {
+    if (IsNeedProfilieMemoryLog()) {
       for (auto data : memory_free_lists_.back()) {
         auto output_address = reinterpret_cast<std::uintptr_t>(data);
         MS_LOG(WARNING) << "Need Profile Memory, Memory need Decrease DynamicRefCount, actor name: " << GetAID().Name()
@@ -1079,6 +1227,8 @@ void SuperKernelActor::LinkKernelActors() {
   const auto &input_nodes = graph_->input_nodes();
   size_t input_num = input_nodes.size();
   param_node_to_input_idx_.reserve(input_num);
+  // Record the parameter first used actor and actor input idx.
+  std::vector<std::pair<KernelActorPtr, size_t>> param_first_used_kernel_actors(input_num, {nullptr, 0});
   for (size_t i = 0; i < input_num; i++) {
     param_node_to_input_idx_[input_nodes[i].get()] = i;
   }
@@ -1092,6 +1242,12 @@ void SuperKernelActor::LinkKernelActors() {
                 [&device_tensor_store_keys_map](const std::pair<size_t, AnfNodePtr> &item) {
                   device_tensor_store_keys_map.emplace(item.first, item.second);
                 });
+
+  HashMap<size_t, ParameterInfo> parameter_indexs_map;
+  parameter_indexs_map.reserve(parameter_indexs_.size());
+  for (const auto &iter : parameter_indexs_) {
+    parameter_indexs_map.emplace(iter.first, iter.second);
+  }
 
   // 2. Record output node -> output index, use to quickly find all output indices of the same output node.
   // Maybe there is same node in all output of graph.
@@ -1122,7 +1278,8 @@ void SuperKernelActor::LinkKernelActors() {
 
   // 4. Calculate original ref count of CNode and Parameter, prepare input and
   // heterogeneous output device address of all kernels.
-  AnalyseNodesDependence(device_tensor_store_keys_map, output_node_to_actor_output_index);
+  AnalyseNodesDependence(device_tensor_store_keys_map, parameter_indexs_map, output_node_to_actor_output_index,
+                         &param_first_used_kernel_actors);
 
   if (IS_OUTPUT_ON(MsLogLevel::kDebug)) {
     for (size_t i = 0; i < input_num; i++) {
@@ -1135,7 +1292,9 @@ void SuperKernelActor::LinkKernelActors() {
 
 void SuperKernelActor::AnalyseNodesDependence(
   const HashMap<size_t, AnfNodePtr> &device_tensor_store_keys_map,
-  const HashMap<AnfNodePtr, std::vector<size_t>> &output_node_to_actor_output_index) {
+  const HashMap<size_t, ParameterInfo> &parameter_indexs_map,
+  const HashMap<AnfNodePtr, std::vector<size_t>> &output_node_to_actor_output_index,
+  std::vector<std::pair<KernelActorPtr, size_t>> *param_first_used_kernel_actors) {
   const auto &execution_order = graph_->execution_order();
   size_t kernel_num = execution_order.size();
   for (size_t i = 0; i < kernel_num; i++) {
@@ -1183,8 +1342,25 @@ void SuperKernelActor::AnalyseNodesDependence(
           auto &kernel_actor = kernel_actors_[i];
           MS_EXCEPTION_IF_NULL(kernel_actor);
           (void)kernel_actor->device_tensor_store_keys_.emplace_back(j, device_tensor_store_key_iter->second);
+        }
+
+        const auto &parameter_index_iter = parameter_indexs_map.find(input_node_idx);
+        if (parameter_index_iter != parameter_indexs_map.end()) {
+          auto &kernel_actor = kernel_actors_[i];
+          MS_EXCEPTION_IF_NULL(kernel_actor);
+          (void)kernel_actor->parameter_indexs_.emplace_back(j, parameter_index_iter->second);
+          SetParamFirstUsedKernelActors(input_node_idx, j, &kernel_actors_[i], param_first_used_kernel_actors);
+        }
+
+        if (enable_input_optimize_) {
+          if (device_tensor_store_key_iter == device_tensor_store_keys_map.end() &&
+              parameter_index_iter == parameter_indexs_map.end()) {
+            kernel_input_to_graph_input_indices_[kernel.get()].emplace_back(j, input_node_idx);
+          }
         } else {
-          kernel_input_to_graph_input_indices_[kernel.get()].emplace_back(j, input_node_idx);
+          if (device_tensor_store_key_iter == device_tensor_store_keys_map.end()) {
+            kernel_input_to_graph_input_indices_[kernel.get()].emplace_back(j, input_node_idx);
+          }
         }
 
         auto output_idx_iter = output_node_to_actor_output_index.find(input_node_with_idx.first);
@@ -1194,6 +1370,8 @@ void SuperKernelActor::AnalyseNodesDependence(
       }
     }
   }
+  ParamFirstUsedKernelActorsToMap(*param_first_used_kernel_actors, &kernel_actor_to_graph_parameters_map_);
+  RecordInputParamsWithoutUser(graph_, parameter_indexs_map, input_params_use_cnt_, &input_params_no_user_);
 }
 
 void SuperKernelActor::LinkKernelActor(const CNodePtr &kernel, size_t input_index, const AnfNodePtr &input_kernel,
@@ -1235,6 +1413,8 @@ void SuperKernelActor::LinkKernelActorByDeviceType(const CNodePtr &kernel, size_
 
   bool need_not_copy_output_device_addr = (device_context->GetDeviceType() == input_device_context->GetDeviceType()) ||
                                           SchedulerHelper::IsIgnoredInputAddress(kernel_actor, input_index);
+  MS_LOG(DEBUG) << "Kernel:" << kernel->fullname_with_scope() << " input kernel:" << input_kernel->fullname_with_scope()
+                << " need copy:" << need_not_copy_output_device_addr << " for actor:" << GetAID();
   if (need_not_copy_output_device_addr) {
     UpdateRefCount(input_device_tensor.get(), false);
     kernel_actor->SetInputDeviceTensor(input_device_tensor.get(), input_index);
@@ -1253,8 +1433,9 @@ void SuperKernelActor::LinkKernelActorByDeviceType(const CNodePtr &kernel, size_
     input_copy_kernel_tensor->set_device_ptr(nullptr);
 
     auto input_copy_device_address = device_context->device_res_manager_->CreateDeviceAddress(input_copy_kernel_tensor);
-    auto ret_pair =
-      copy_output_device_tensors.emplace(output_index, std::make_pair(input_copy_device_address, device_context));
+    auto ret_pair = copy_output_device_tensors.emplace(
+      output_index,
+      std::make_pair(input_copy_device_address, std::make_pair(device_context, std::vector<DeviceTensor *>())));
     if (ret_pair.second) {
       iter = ret_pair.first;
     } else {
@@ -1266,6 +1447,26 @@ void SuperKernelActor::LinkKernelActorByDeviceType(const CNodePtr &kernel, size_
   const auto &input_copy_device_address = iter->second.first;
   MS_EXCEPTION_IF_NULL(input_copy_device_address);
   UpdateRefCount(input_copy_device_address.get(), false);
+  if (kernel_actor->modifiable_ref_input_indexes_.count(input_index) > 0) {
+    MS_LOG(DEBUG) << "Add device tensor copy store for device address:" << input_copy_device_address
+                  << " type:" << input_copy_device_address->GetDeviceType() << " and " << input_device_tensor
+                  << " type:" << input_device_tensor->GetDeviceType() << " for copy actor:" << GetAID();
+    DeviceTensorCopyStore::GetInstance().Insert(input_copy_device_address.get(), input_device_tensor.get());
+    if (kernel_actor->kernel_info_ != nullptr) {
+      const auto &ref_map = kernel_actor->kernel_info_->out_in_ref_map();
+      auto index_iter =
+        std::find_if(ref_map.begin(), ref_map.end(),
+                     [input_index](const std::pair<size_t, size_t> &pair) { return pair.second == input_index; });
+      if (index_iter != ref_map.end() && kernel_actor->output_device_tensors_.size() > index_iter->first &&
+          kernel_actor->output_device_tensors_[index_iter->first] != nullptr) {
+        UpdateRefCount(input_copy_device_address.get(), true);
+        iter->second.second.second.emplace_back(kernel_actor->output_device_tensors_[index_iter->first]);
+        MS_LOG(DEBUG) << "Add dst device address:" << kernel_actor->output_device_tensors_[index_iter->first]
+                      << " for input copy device address:" << input_copy_device_address
+                      << " for actor:" << kernel_actor->GetAID();
+      }
+    }
+  }
   kernel_actor->SetInputDeviceTensor(input_copy_device_address.get(), input_index);
   kernel_actor->memory_free_list_[input_index] = input_copy_device_address.get();
 }

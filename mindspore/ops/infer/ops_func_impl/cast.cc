@@ -21,7 +21,7 @@
 #include "mindspore/ops/op_def/op_name.h"
 #include "utils/check_convert_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "ops_utils/op_constants.h"
 
 namespace mindspore {
 namespace ops {
@@ -43,7 +43,13 @@ TypePtr CastFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector
   } else {
     auto dst_type = primitive->GetAttr(kDstType);
     MS_EXCEPTION_IF_NULL(dst_type);
-    return dst_type->cast<TypePtr>();
+    auto input_scalar = dst_type->cast<Int64ImmPtr>();
+    if (input_scalar == 0) {
+      return dst_type->cast<TypePtr>();
+    }
+    MS_EXCEPTION_IF_NULL(input_scalar);
+    auto type = TypeIdToType(static_cast<TypeId>(input_scalar->value()));
+    return std::make_shared<TensorType>(type);
   }
 }
 TypePtrList CastFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {

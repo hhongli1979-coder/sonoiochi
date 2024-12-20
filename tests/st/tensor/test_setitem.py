@@ -81,8 +81,9 @@ def do_copy(x):
     return copy.deepcopy(x)
 
 def tensor_setitem_func(x):
-    y0, y1, y2, y3, y4, y5, y6, y7, y8, y9 = do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), \
-                                             do_copy(x), do_copy(x), do_copy(x), do_copy(x)
+    y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12, y13, y14 = \
+        do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), \
+        do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x)
     y0[0] = -1
     y1[0:2] = -1
     y2[True] = -1
@@ -93,7 +94,12 @@ def tensor_setitem_func(x):
     y7[0:2, None, ...] = -1
     y8[[0, 1]] = -1
     y9[[0, 1]] = -1.0
-    return y0, y1, y2, y3, y4, y5, y6, y7, y8, y9
+    y10[np.array(0)] = -1
+    y11[np.array(True)] = -1
+    y12[np.array(False)] = -1
+    y13[np.array(0), np.array(1)] = -1
+    y14[np.array([0, 1])] = -1
+    return y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12, y13, y14
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -649,7 +655,7 @@ def test_setitem_refactor_grad1(mode):
     """
     ms.set_context(mode=mode)
 
-    k = 2
+    k = 31
     for i in range(k):
         x_np = np.arange(2 * 3 * 4).reshape((2, 3, 4)).astype(np.float32)
 
@@ -1065,3 +1071,36 @@ def test_setitem_refactor_exception(mode):
     with pytest.raises(ValueError) as exc:
         ms_x[0:3:-1] = -1
     assert "slice step must be positive" in str(exc.value)
+
+    with pytest.raises(TypeError) as exc:
+        ms_x[0] = (1, 2, 3)
+    assert "Can't assign a <class 'tuple'> to a Float32" in str(exc.value)
+
+    with pytest.raises(TypeError) as exc:
+        ms_x[0] = [1, 2, 3]
+    assert "Can't assign a <class 'list'> to a Float32" in str(exc.value)
+
+    ms_x = Tensor(0)
+    with pytest.raises(TypeError) as exc:
+        ms_x[0] = -1
+    assert "Invalid index of a 0-dim tensor." in str(exc.value)
+
+    with pytest.raises(TypeError) as exc:
+        ms_x[0:1] = -1
+    assert "Invalid index of a 0-dim tensor." in str(exc.value)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE,])
+def test_setitem_graph_mode(mode):
+    """
+    Feature: tensor setitem
+    Description: Verify the result of tensor setitem in graph mode
+    Expectation: success
+    """
+    ms.set_context(mode=mode)
+    np_x = np.arange(2 * 3).reshape((2, 3)).astype(np.float32)
+    ms_x = Tensor(np_x)
+    ms_x[0] = -1
+    np_expect = np.array([[-1, -1, -1], [3, 4, 5]]).astype(np.float32)
+    assert np.allclose(np_expect, ms_x.asnumpy()), f"np_expect:{np_expect}, ms_x:{ms_x}"

@@ -21,7 +21,9 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/comm_utils.h"
 #include "runtime/pipeline/pipeline.h"
+#include "runtime/runtime_conf/runtime_conf.h"
 #include "utils/ms_utils.h"
+#include "availability/silent_check/silent_check.h"
 
 namespace mindspore {
 namespace kernel {
@@ -37,28 +39,41 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorP
 
   const auto &group_str = GetValue<std::string>(group);
   const auto &hccl_comm = device::ascend::AscendCollectiveCommLib::GetInstance().GetHcomByGroup(group_str);
+  auto checker = silentcheck::SilentCheckerBase::GetInstance();
+  if (checker != nullptr) {
+    MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Run device task " << op_name << " with group " << group_str;
+    checker->DoSilentCheck(op_name, group_str, input_tensor);
+  }
 
   auto comm_handle = op->comm_handle();
   auto device_context = op->device_context();
-  static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) ||
-                     MsContext::GetInstance()->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON";
+  static auto sync = runtime::RuntimeConf::GetInstance()->launch_blocking();
 
   // Need to bind context if the comm_op is the first op launched in this thread.
   device_context->device_res_manager_->BindDeviceToCurrentThread(false);
 
   size_t comm_stream_id;
   auto value = common::GetConfigValue(common::kRuntimeConf, common::kRuntimeMultiStream);
-  if (value == "group" || value.empty()) {
-    comm_stream_id = device_context->device_res_manager_->GetCommunicationStreamIDByGroup(group_str);
-  } else {
+  if (common::IsEnableRuntimeConfig(common::kRuntimeMultiStream)) {
+    // multi_stream:true, all communication op use the same communication stream
     comm_stream_id = device_context->device_res_manager_->GetCommunicationStreamID();
+  } else if (common::IsDisableRuntimeConfig(common::kRuntimeMultiStream)) {
+    // multi_stream:false, all communication op use the same op stream
+    comm_stream_id = op->stream_id();
+  } else {
+    // Default scene, multi_stream:group, all communication op use the communication stream by group
+    comm_stream_id = device_context->device_res_manager_->GetCommunicationStreamIDByGroup(group_str);
   }
 
   [device_context, op_stream_id = op->stream_id(), comm_handle, hccl_comm, comm_stream_id, op_name, launch_func]() {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeLaunchTask,
                                        op_name, false);
 
+    device::tracker::CALL_MEMORY_TRACKER(UpdateTask, "PyNative",
+                                         {{device::tracker::kStreamId, std::to_string(comm_stream_id)}});
+    device::tracker::CALL_MEMORY_TRACKER(CacheLastTask);
     CommUtils::GetInstance().SyncOpStream(device_context, op_stream_id, comm_stream_id);
+    device::tracker::CALL_MEMORY_TRACKER(EmptyCache);
     auto comm_stream_ptr = device::ascend::AscendStreamMng::GetInstance().GetStream(comm_stream_id);
 
     if (launch_func) {

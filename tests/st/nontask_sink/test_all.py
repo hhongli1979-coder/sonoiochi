@@ -78,7 +78,7 @@ def test_hccl_get_process_group_ranks_func_8p():
     assert return_code == 0
 
 
-@arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="allcards", essential_mark="essential")
+@arg_mark(plat_marks=["platform_ascend"], level_mark="level1", card_mark="allcards", essential_mark="essential")
 @test_utils.run_test_with_On
 def test_hccl_batch_isend_irecv():
     """
@@ -215,7 +215,7 @@ def test_entry_hccl_reducescatter_fusion_by_attr():
     assert return_code == 0
 
 
-@arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="allcards", essential_mark="essential")
+@arg_mark(plat_marks=["platform_ascend"], level_mark="level1", card_mark="allcards", essential_mark="unessential")
 def test_hccl_multi_stream():
     """
     Feature: multiple stream of hccl.

@@ -209,6 +209,8 @@ class Profiler:
         output_path (str, optional): Output data path. Default: ``"./data"`` .
         profiler_level (ProfilerLevel, optional): (Ascend only) The level of profiling. Default: ``None``.
 
+            - None: Does not use ProfilerLevel to control the level of profiling data collection, used for
+              compatibility with older versions, it is recommended to configure ProfilerLevel as needed.
             - ProfilerLevel.Level0: Leanest level of profiling data collection, collects information about the elapsed
               time of the computational operators on the NPU and communication large operator information.
             - ProfilerLevel.Level1: Collect more CANN layer AscendCL data and AICore performance metrics and
@@ -1056,7 +1058,8 @@ class Profiler:
             "op_time": self.ENABLE_STATUS if self._op_time else self.DISABLE_STATUS,
             "profile_framework": self._profile_framework,
             "profiler_level": self.profiler_level.value if self.profiler_level else self.DISABLE_STATUS,
-            "with_stack": "on" if self._with_stack else "off"
+            "with_stack": "on" if self._with_stack else "off",
+            "framework_path": self._output_path,
         }
         ProfilerInfo.set_profiling_options(profiling_options)
         return profiling_options
@@ -1376,10 +1379,6 @@ class Profiler:
         source_timeline_path = os.path.join(self._output_path, f"ascend_timeline_display_{dev_id}.json")
         target_timeline_path = os.path.join(ascend_profiler_output_path, f"trace_view.json")
         PathManager.copy_file(source_timeline_path, target_timeline_path)
-
-        src_op_mem_file = os.path.join(self._output_path, f"operator_memory_{dev_id}.csv")
-        dst_op_mem_file = os.path.join(ascend_profiler_output_path, f"operator_memory.csv")
-        PathManager.copy_file(src_op_mem_file, dst_op_mem_file)
 
         ms_output_path = os.path.realpath(
             os.path.join(source_path, os.path.pardir, 'mindstudio_profiler_output'))

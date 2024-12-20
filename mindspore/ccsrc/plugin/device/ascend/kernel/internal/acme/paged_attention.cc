@@ -39,44 +39,46 @@ acme::AcmeOpPtr AcmePagedAttention::CreateKernel(const acme::InputsImmutableInfo
     MS_LOG(EXCEPTION) << "For op " << kernel_name_ << ", inputs number should be larger than " << last_input_index
                       << ", but got " << ms_inputs.size();
   }
-  acme::PagedAttentionParam param;
-  param.head_num = static_cast<int32_t>(ms_inputs[kIndex9]->GetValueWithCheck<int64_t>());
-  param.tor = ms_inputs[kIndex10]->GetValueWithCheck<float>();
-  param.kv_head_num = static_cast<int32_t>(ms_inputs[kIndex11]->GetValueWithCheck<int64_t>());
-  param.kv_cache_quant_mode = ms_inputs[last_input_index]->GetValueWithCheck<int64_t>();
+  param_.head_num = static_cast<int32_t>(ms_inputs[kIndex9]->GetValueWithCheck<int64_t>());
+  param_.tor = ms_inputs[kIndex10]->GetValueWithCheck<float>();
+  param_.kv_head_num = static_cast<int32_t>(ms_inputs[kIndex11]->GetValueWithCheck<int64_t>());
+  param_.kv_cache_quant_mode = ms_inputs[last_input_index]->GetValueWithCheck<int64_t>();
+  has_attn_mask_ = (!(ms_inputs[kIndex7]->GetType()->isa<TypeNone>()));
 
-  param.mask_type = acme::PagedAttentionParam::MaskType::kMaskTypeNone;
+  (void)GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "q_seq_lens", &param_.q_seq_len);
+  (void)GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "batch_valid_length", &param_.kv_seq_len);
 
-  GetSeqLenFromGraphInputOrEnv(kernel_name_, "batch_valid_length", "MS_INTERNAL_KV_SEQ_LEN", &kv_seq_len_);
-  for (const auto &item : kv_seq_len_) {
-    (void)param.kv_seq_len.emplace_back(item);
-  }
-
-  GetSeqLenFromGraphInputOrEnv(kernel_name_, "q_seq_lens", "MS_INTERNAL_Q_SEQ_LEN", &q_seq_len_);
-  bool enable_lookahead =
-    std::any_of(q_seq_len_.begin(), q_seq_len_.end(), [](int32_t seq_len) { return seq_len > 1; });
-  bool has_attn_mask = (!(ms_inputs[kIndex7]->GetType()->isa<TypeNone>()));
-
-  if (enable_lookahead) {
-    for (const auto &item : q_seq_len_) {
-      (void)param.q_seq_len.emplace_back(item);
-    }
-    if (has_attn_mask) {
-      param.mask_type = acme::PagedAttentionParam::MaskType::kMaskTypeLookAhead;
-    }
-  }
-  return acme::CreatePagedAttentionOp(inputs_ii, outputs_ii, param, acme::kAcmePagedAttentionOpName);
+  CheckLookahead();
+  created_flag_ = true;
+  return acme::CreatePagedAttentionOp(inputs_ii, outputs_ii, param_, acme::kAcmePagedAttentionOpName);
 }
 
-bool AcmePagedAttention::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
-                                        const std::vector<KernelTensor *> &outputs) {
-  // (todo) if q_seq_len_ or kv_seq_len_ changed , need to recreate
+bool AcmePagedAttention::UpdateParam(const std::vector<KernelTensor *> &inputs,
+                                     const std::vector<KernelTensor *> &outputs) {
+  if (created_flag_) {
+    // the q_seq_len and batch_valid_length are inited in CreateKernel, so there is no need to load them again
+    created_flag_ = false;
+    return true;
+  }
+
+  bool q_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "q_seq_lens", &param_.q_seq_len);
+  bool kv_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "batch_valid_length", &param_.kv_seq_len);
+  if (q_need_recreate || kv_need_recreate) {
+    CheckLookahead();
+    auto ret = acme_op_->UpdateParam(&param_);
+    if (ret != acme::kAcmeOk) {
+      MS_LOG(ERROR) << "AcmePagedAttention UpdateParam failed, kernel_name: " << kernel_name_;
+      return false;
+    }
+    return true;
+  }
+
   return true;
 }
 
 uint64_t AcmePagedAttention::GenerateTilingKey(const std::vector<KernelTensor *> &inputs) {
   // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
-  return AcmeTilingCache::GenerateKey(kernel_name_, inputs, q_seq_len_, kv_seq_len_);
+  return AcmeTilingCache::GenerateKey(kernel_name_, inputs, param_.q_seq_len, param_.kv_seq_len);
 }
 
 MS_ACME_KERNEL_FACTORY_REG(PagedAttention, acme::kAcmePagedAttentionOpName, AcmePagedAttention);

@@ -29,7 +29,7 @@ class Net_index3(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -57,7 +57,7 @@ class Net_index2_slice(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -86,7 +86,12 @@ def tensor_getitem_func(x):
     y5 = x[...]
     y6 = x[0:2, None, ...]
     y7 = x[[0, 1]]
-    return y0, y1, y2, y3, y4, y5, y6, y7
+    y8 = x[np.array(0)]
+    y9 = x[np.array(True)]
+    y10 = x[np.array(False)]
+    y11 = x[np.array(0), np.array(1)]
+    y12 = x[np.array([0, 1])]
+    return y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -146,6 +151,8 @@ def test_getitem_refactor(mode):
     ms_y = ms_x[0, [0, 1], [0, 1]]
     assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
     ms_y = ms_x[Tensor(0), Tensor([0, 1]), Tensor([0, 1])]
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+    ms_y = ms_x[Tensor(0), [0, Tensor(1)], [Tensor(0), Tensor(1)]]
     assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
 
     np_y = np.array([[0, 4], [13, 17]])
@@ -681,3 +688,16 @@ def test_getitem_refactor_exception(mode):
     with pytest.raises(ValueError) as exc:
         _ = ms_x[0:3:-1]
     assert "slice step must be positive" in str(exc.value)
+
+    ms_x = Tensor(0)
+    with pytest.raises(TypeError) as exc:
+        _ = ms_x[0]
+    assert "Invalid index of a 0-dim tensor." in str(exc.value)
+
+    with pytest.raises(TypeError) as exc:
+        _ = ms_x[0:1]
+    assert "Invalid index of a 0-dim tensor." in str(exc.value)
+
+    with pytest.raises(TypeError) as exc:
+        _ = sum(ms_x)
+    assert "Invalid index of a 0-dim tensor." in str(exc.value)

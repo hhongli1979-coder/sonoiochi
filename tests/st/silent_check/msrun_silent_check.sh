@@ -26,7 +26,7 @@ export ASCEND_GLOBAL_LOG_LEVEL=1
 export ASCEND_GLOBAL_EVENT_ENABLE=0
 
 export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3
-export MS_DEV_DUMP_IR_PASSES="silent_check_v2,graph_build"
+export MS_DEV_DUMP_IR_PASSES="silent_check,graph_build"
 
 export HCCL_EXEC_TIMEOUT=8
 
@@ -36,4 +36,4 @@ rm -rf ${LOG_PATH}
 rm -rf ms_graphs
 rm -rf worker_*.log
 
-msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 --master_port=10969 --join=True python "$@"
+msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 --join=True "$@"

@@ -4,4 +4,6 @@ reshape:
   Ascend: pyboost
   CPU: pyboost
   GPU: pyboost
-  interface: method
+  interface: tensor
+  varargs: shape
+  # Tensor.reshape(*shape)

@@ -27,6 +27,7 @@
 #include "async/async.h"
 #include "utils/log_adapter.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
@@ -144,7 +145,7 @@ void KernelActor::InitMultiStreamInfo() {
                            std::string::npos != kernel_->fullname_with_scope().find("MatmulReduceScatter-") ||
                            std::string::npos != kernel_->fullname_with_scope().find("AllGatherMatmul-") ||
                            std::string::npos != kernel_->fullname_with_scope().find("MatMulAllReduce-");
-  is_mc2_kernel_ = (common::GetConfigValue(common::kRuntimeConf, common::kRuntimeMultiStream) != "group") &&
+  is_mc2_kernel_ = (common::IsEnableRuntimeConfig(common::kRuntimeMultiStream)) &&
                    !common::IsDisableRuntimeConfig(kRuntimeMc2Event) && match_mc2_pattern;
   // shape depend need kernel is cnode.
   InitShapeDependInfo();
@@ -175,6 +176,13 @@ void KernelActor::InitIsMonadInput() {
 
 void KernelActor::InitInputInfo() {
   for (size_t i = 0; i < real_input_num_; ++i) {
+    if (is_monad_input_[i]) {
+      auto build_info = kernel_info_->GetMutableSelectKernelBuildInfo();
+      MS_EXCEPTION_IF_NULL(build_info);
+      (void)real_input_data_infos_.emplace_back(std::make_shared<InputDataInfo>(
+        build_info->GetInputFormat(i), ShapeVector{}, 0, build_info->GetInputDeviceType(i)));
+      continue;
+    }
     const auto &input_device_tensor = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel_, i, false);
     MS_EXCEPTION_IF_NULL(input_device_tensor);
     (void)real_input_data_infos_.emplace_back(
@@ -481,11 +489,7 @@ void KernelActor::SetSomasMemory(OpContext<DeviceTensor> *const context) const {
       }
       MS_LOG(DEBUG) << "Set ptr:" << device_ptr << " to device address:" << output_device_tensors_[i]
                     << " in actor:" << GetAID();
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(),
-                                                     device::tracker::MemType::kInSideSomas,
-                                                     output_device_tensors_[i]->GetSize(), output_device_tensors_[i]);
       output_device_tensors_[i]->set_ptr(device_ptr);
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, output_device_tensors_[i], device_ptr);
     }
   }
 
@@ -496,11 +500,7 @@ void KernelActor::SetSomasMemory(OpContext<DeviceTensor> *const context) const {
       auto device_ptr = GetSomasDevicePtr(somas_workspace[i].first);
       // In this scenario, the Init function can ensure that the pointer of the relevant operation is not nullptr.
       // In order to perform performance, the pointer validity is not checked here.
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-        AddMemInfo, GetAID().Name(), device::tracker::MemType::kInSideSomas, workspace_device_tensors_[i]->GetSize(),
-        workspace_device_tensors_[i]);
       workspace_device_tensors_[i]->set_ptr(device_ptr);
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, workspace_device_tensors_[i], device_ptr);
     }
   }
 }
@@ -656,6 +656,39 @@ void KernelActor::SetMemInfoForRdr() {
   }
 }
 
+void KernelActor::UpdateDeviceTensorCopyStore(DeviceTensor *const new_device_tensor,
+                                              DeviceTensor *const input_device_tensor, size_t input_index) {
+  UpdateRefCount(new_device_tensor, true);
+  MS_LOG(DEBUG) << "Add device tensor copy store for device address:" << new_device_tensor
+                << " type:" << new_device_tensor->GetDeviceType() << " and " << input_device_tensor
+                << " type:" << input_device_tensor->GetDeviceType() << " for copy actor:" << GetAID();
+  DeviceTensorCopyStore::GetInstance().Insert(new_device_tensor, input_device_tensor);
+  if (kernel_info_ == nullptr) {
+    return;
+  }
+  for (const auto &pair : kernel_info_->out_in_ref_map()) {
+    if (pair.second != input_index || pair.first >= output_device_tensors_.size() ||
+        output_device_tensors_[pair.first] == nullptr) {
+      continue;
+    }
+    MS_LOG(DEBUG) << "Add device tensor copy store for device address:" << output_device_tensors_[input_index]
+                  << " type:" << output_device_tensors_[input_index]->GetDeviceType() << " and " << new_device_tensor
+                  << " type:" << new_device_tensor->GetDeviceType() << " for copy actor:" << GetAID();
+    DeviceTensorCopyStore::GetInstance().Insert(output_device_tensors_[input_index], new_device_tensor);
+    MS_LOG(DEBUG) << "Add device tensor copy store for device address:" << new_device_tensor
+                  << " type:" << new_device_tensor->GetDeviceType() << " and "
+                  << AnfAlgo::GetPrevNodeMutableOutputAddr(kernel_, input_index)
+                  << " type:" << AnfAlgo::GetPrevNodeMutableOutputAddr(kernel_, input_index)->GetDeviceType()
+                  << " for copy actor:" << GetAID();
+    DeviceTensorCopyStore::GetInstance().Insert(AnfAlgo::GetPrevNodeMutableOutputAddr(kernel_, input_index).get(),
+                                                new_device_tensor);
+    MS_LOG(DEBUG) << "Set ptr:" << new_device_tensor->GetPtr() << " from device tensor:" << new_device_tensor
+                  << " to device tensor:" << output_device_tensors_[input_index] << " for ref pair (" << pair.first
+                  << ", " << pair.second << ") for actor:" << GetAID();
+    output_device_tensors_[input_index]->set_ptr(new_device_tensor->GetMutablePtr());
+  }
+}
+
 void KernelActor::CopyInputDeviceTensor(DeviceTensor *device_tensor, size_t input_index,
                                         OpContext<DeviceTensor> *const context) {
   // The ignored input address that is not used in the kernel launch and no need copy.
@@ -742,17 +775,15 @@ void KernelActor::CopyInputDeviceTensor(DeviceTensor *device_tensor, size_t inpu
   }
 
   MS_LOG(INFO) << GetAID().Name() << " the input position:" << input_index
-               << " copy from device address:" << device_tensor << " ptr:" << device_tensor->GetPtr()
-               << ", type:" << device_tensor->GetDeviceType() << ", format:" << device_tensor->format()
-               << " to device address:" << new_device_tensor.get() << " ptr:" << new_device_tensor->GetPtr()
-               << ", type:" << new_device_tensor->GetDeviceType() << ", format:" << new_device_tensor->format();
+               << " copy from device address:" << device_tensor << " " << device_tensor->PrintInfo()
+               << " to device address:" << new_device_tensor << " " << new_device_tensor->PrintInfo();
   // Copy from the real parameter to formal parameter and insert the device tensor copy store.
   if (!Copy(new_device_tensor.get(), device_tensor)) {
     std::string error_info = "Copy device tensor failed: " + GetAID().Name();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
   }
   if (modifiable_ref_input_indexes_.count(input_index) > 0) {
-    DeviceTensorCopyStore::GetInstance().Insert(new_device_tensor.get(), device_tensor);
+    UpdateDeviceTensorCopyStore(new_device_tensor.get(), device_tensor, input_index);
   }
 }
 
@@ -783,6 +814,12 @@ void KernelActor::UpdateInputDeviceTensor(const OpData<DeviceTensor> *input_data
 }
 
 void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const context) {
+  // Collect the inputs from graph root parameter.
+  if (enable_input_optimize_) {
+    FetchParameterByTensorStore(&input_device_tensors_, &input_kernel_tensors_, &input_kernel_tensors_for_infer_,
+                                &memory_free_list_, context);
+  }
+
   // Collect the inputs from input data.
   const auto &data_iter = input_op_datas_.find(context->sequential_num_);
   if (data_iter != input_op_datas_.end()) {
@@ -1026,7 +1063,8 @@ void KernelActor::ResizeKernelMod() {
   }
 }
 namespace {
-void TrackInputMemory(const std::vector<DeviceTensor *> &input_device_tensors, const std::string &actor_name,
+void TrackInputMemory(const std::vector<DeviceTensor *> &input_device_tensors,
+                      const std::vector<DeviceTensor *> &output_device_tensors, const std::string &actor_name,
                       const std::vector<bool> &depend_shape_input_list) {
   for (size_t i = 0, end = input_device_tensors.size(); i < end; i++) {
     // Skip shape depend inputs.
@@ -1037,7 +1075,18 @@ void TrackInputMemory(const std::vector<DeviceTensor *> &input_device_tensors, c
     if (device_addr == nullptr || !device_addr->IsPtrValid()) {
       continue;
     }
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(UseMemBlock, actor_name, device_addr->GetPtr());
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsInput, actor_name, device_addr->device_name(),
+                                                   device_addr->GetPtr(), device_addr->type_id(),
+                                                   device_addr->GetShapeVector(), device_addr->GetTensorStorageInfo());
+  }
+  for (size_t i = 0, end = output_device_tensors.size(); i < end; i++) {
+    auto device_addr = output_device_tensors[i];
+    if (device_addr == nullptr || !device_addr->IsPtrValid()) {
+      continue;
+    }
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, actor_name, device_addr->device_name(),
+                                                   device_addr->GetPtr(), device_addr->type_id(),
+                                                   device_addr->GetShapeVector(), device_addr->GetTensorStorageInfo());
   }
 }
 }  // namespace
@@ -1062,8 +1111,14 @@ bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context) 
 
 bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_skip_launch) {
   if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
-    TrackInputMemory(input_device_tensors_, GetAID().Name(), depend_shape_input_list_);
+    TrackInputMemory(input_device_tensors_, output_device_tensors_, GetAID().Name(), depend_shape_input_list_);
   }
+
+  if (EnableExecuteOrderDump()) {
+    auto &execute_order_tracker = ExecuteOrderTracker::GetInstance();
+    execute_order_tracker.ProcessNode(kernel_);
+  }
+
   if (is_skip_launch) {
     return true;
   }
@@ -1163,7 +1218,12 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
   }
 
   std::vector<KernelTensor *> cross_stream_kernel_tensors;
+  size_t index = 0;
   for (const auto &input_kernel_tensor : input_kernel_tensors_) {
+    if (is_monad_input_[index++]) {
+      continue;
+    }
+    MS_EXCEPTION_IF_NULL(input_kernel_tensor);
     if (input_kernel_tensor->stream_id() == stream_id) {
       continue;
     }
@@ -1289,17 +1349,36 @@ void KernelActor::RefreshDeviceTensorCopyStore(OpContext<DeviceTensor> *const co
     auto &input_device_tensor = input_device_tensors_[ref_input_index];
     MS_EXCEPTION_IF_NULL(input_device_tensor);
     auto need_refreshed_device_tensors = DeviceTensorCopyStore::GetInstance().Fetch(input_device_tensor);
+    MS_LOG(DEBUG) << "Fetch input copy device tensor:" << input_device_tensor << " for actor:" << GetAID();
     for (auto &new_device_tensor : need_refreshed_device_tensors) {
       MS_EXCEPTION_IF_NULL(new_device_tensor);
       MS_LOG(INFO) << GetAID().Name() << " the input position:" << ref_input_index
-                   << " refresh from device address:" << input_device_tensor
-                   << ", type:" << input_device_tensor->GetDeviceType() << ", format:" << input_device_tensor->format()
-                   << " to device address:" << new_device_tensor << ", type:" << new_device_tensor->GetDeviceType()
-                   << ", format:" << new_device_tensor->format();
+                   << " refresh from device address:" << input_device_tensor->PrintInfo()
+                   << " to device address:" << new_device_tensor->PrintInfo();
+
+      if (new_device_tensor->GetPtr() == nullptr || new_device_tensor->GetPtr() == input_device_tensor->GetPtr()) {
+        continue;
+      }
+
       if (!Copy(new_device_tensor, input_device_tensor)) {
         std::string error_info = "Copy input device tensor failed: " + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
       }
+    }
+  }
+
+  for (const auto &output_index : modifiable_ref_output_indexes_) {
+    auto iter = kernel_info_->out_in_ref_map().find(output_index);
+    if (iter != kernel_info_->out_in_ref_map().end() && iter->second < input_device_tensors_.size() &&
+        output_index < output_device_tensors_.size() &&
+        !DeviceTensorCopyStore::GetInstance().Fetch(input_device_tensors_[iter->second]).empty()) {
+      MS_LOG(DEBUG) << "Add device tensor copy store for device address:" << input_device_tensors_[iter->second]
+                    << " type:" << input_device_tensors_[iter->second]->GetDeviceType() << " and "
+                    << output_device_tensors_[output_index]
+                    << " type:" << output_device_tensors_[output_index]->GetDeviceType()
+                    << " for copy actor:" << GetAID();
+      DeviceTensorCopyStore::GetInstance().Insert(input_device_tensors_[iter->second],
+                                                  output_device_tensors_[output_index]);
     }
   }
 
@@ -1310,13 +1389,19 @@ void KernelActor::RefreshDeviceTensorCopyStore(OpContext<DeviceTensor> *const co
     auto &output_device_tensor = output_device_tensors_[ref_output_index];
     MS_EXCEPTION_IF_NULL(output_device_tensor);
     auto need_refreshed_device_tensors = DeviceTensorCopyStore::GetInstance().Fetch(output_device_tensor);
+    MS_LOG(DEBUG) << "Fetch output copy device tensor:" << output_device_tensor << " for actor:" << GetAID();
     for (auto &new_device_tensor : need_refreshed_device_tensors) {
       MS_EXCEPTION_IF_NULL(new_device_tensor);
       MS_LOG(INFO) << GetAID().Name() << " the output position:" << ref_output_index
                    << " refresh from device address:" << output_device_tensor
-                   << ", type:" << output_device_tensor->GetDeviceType()
+                   << " ptr:" << output_device_tensor->GetPtr() << ", type:" << output_device_tensor->GetDeviceType()
                    << ", format:" << output_device_tensor->format() << " to device address:" << new_device_tensor
-                   << ", type:" << new_device_tensor->GetDeviceType() << ", format:" << new_device_tensor->format();
+                   << " ptr:" << new_device_tensor->GetPtr() << ", type:" << new_device_tensor->GetDeviceType()
+                   << ", format:" << new_device_tensor->format();
+      if (new_device_tensor->GetPtr() == nullptr || new_device_tensor->GetPtr() == output_device_tensor->GetPtr()) {
+        continue;
+      }
+
       if (!Copy(new_device_tensor, output_device_tensor)) {
         std::string error_info = "Copy output device tensor failed: " + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);

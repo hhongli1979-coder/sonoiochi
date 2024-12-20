@@ -22,6 +22,7 @@ that can be used to call the Pyboost primitive implementations.
 """
 
 import os
+
 import template
 from template import Template
 import gen_constants as K
@@ -30,6 +31,7 @@ import op_api_proto
 from gen_utils import save_file
 from base_generator import BaseGenerator
 from op_proto import OpProto
+from op_template_parser import OpTemplateParser
 
 
 class TensorFuncRegCppGenerator(BaseGenerator):
@@ -42,14 +44,16 @@ class TensorFuncRegCppGenerator(BaseGenerator):
 
     def __init__(self):
         self.TENSOR_FUNC_CC_REG = template.TENSOR_FUNC_CC_REG
-        self.TENSOR_FUNC_HEADER_REG = template.TENSOR_FUNC_HEADER_REG
-        self.TENSOR_FUNC_HEADER_BODY = template.TENSOR_FUNC_HEADER_BODY
         self.TENSOR_FUNC_CALL_BODY = template.TENSOR_FUNC_CALL_BODY
         self.TENSOR_FUNC_OVERLOAD_CALL_BODY = template.TENSOR_FUNC_OVERLOAD_CALL_BODY
+        self.TENSOR_FUNC_HEADER = template.TENSOR_FUNC_HEADER
+        self.TENSOR_FUNC_SOURCE = template.TENSOR_FUNC_SOURCE
+        self.TENSOR_FUNC_UTILS = template.TENSOR_FUNC_UTILS
         self.TENSOR_FUNC_UT_BODY = template.TENSOR_FUNC_UT_BODY
         self.TENSOR_FUNC_UT_OVERLOAD_BODY = template.TENSOR_FUNC_UT_OVERLOAD_BODY
+        self.TENSOR_CPP_METHOD = template.TENSOR_CPP_METHOD
 
-        self.func_def_reg = Template("tensor_class->def(\"${func_name}\", TensorMethod${class_name});\n")
+        self.func_def_reg = Template("tensor_class->def(\"${func_name}\", TensorMethod${cpp_func_name});\n")
         self.single_case_template = Template(
             'case ${case_id}:\n'
             '  ${device_dispatcher}\n'
@@ -74,7 +78,8 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         self.pyboost_return_template = Template(
             '${arg_handler_processor}\n'
             'MS_LOG(INFO) << "Call Tensor${class_name}";\n'
-            'return ToPython(Tensor${class_name}Register::GetOp()(arg_list));\n'
+            'return ToPython(TensorPyboostMethodRegister::'
+            'GetOp(tensor::TensorPyboostMethod::k${class_name}Reg)(arg_list));\n'
         )
         self.callback_python_template = Template(
             'MS_LOG(INFO) << "Callback python method: ${py_method}";\n'
@@ -88,143 +93,124 @@ class TensorFuncRegCppGenerator(BaseGenerator):
             'res = fn(self, *py_args, **py_kwargs);\n'
             'break;\n'
         )
-        self.arg_handler_prt_template = Template(
-            "arg_list[${idx}] = "
-            "(*pynative::${func_str}(\"${func_name}\", \"${op_arg_name}\", arg_list[${idx}]))->value();\n"
+        self.header_func_header_template = Template(
+            "py::object TensorMethod${cpp_func_name}"
+            "(const py::object &self, const py::args &py_args, const py::kwargs &py_kwargs);\n"
         )
-        self.arg_handler_template = Template(
-            "arg_list[${idx}] = "
-            "pynative::${func_str}(\"${func_name}\", \"${op_arg_name}\", arg_list[${idx}]);\n"
-        )
-        self.arg_handler_optional_template = Template(
-            'if (!py::isinstance<py::none>(arg_list[${idx}])) {\n'
-            '  ${arg_handler_str}\n'
-            '}\n'
-        )
-        self.header_func_def_template = Template(
-            'py::object TensorMethod${class_name}(const py::object &self, '
-            'const py::args &py_args, '
-            'const py::kwargs &py_kwargs);'
-        )
-        # The format of arg_handler_map is {arg_handler_name : list of supported types}.
-        # The first one of type list is the target dtype. Types corresponds to type_str_map.
-        self.arg_handler_map = {"to_2d_paddings": "int|tuple[int]|list[int]",
-                                "dtype_to_type_id": "type",
-                                "to_kernel_size": "int|tuple[int]|list[int]",
-                                "to_strides": "int|tuple[int]|list[int]",
-                                "str_to_enum": "str",
-                                "to_pair": "int|tuple[int]|list[int]|float",
-                                "to_dilations": "tuple[int]|list[int]|int",
-                                "to_output_padding": "int|tuple[int]|list[int]",
-                                "to_rates": "int|tuple[int]|list[int]"}
-        self.input_args_name = {"input", "x", "input_x"}
 
-    def generate(self, work_path, func_protos_data, alias_func_mapping):
+    def generate(self, work_path, op_protos, func_protos_data, alias_func_mapping):
         """
         Generates C++ header and source files for tensor function registrations.
 
         Args:
             work_path (str): The directory where the generated files will be saved.
+            op_protos (list): A list of tensor op prototypes.
             func_protos_data (dict): Dictionary mapping function names to lists of TensorFuncProto objects.
             alias_func_mapping (dict): A dictionary mapping function name to its alias function names.
         """
-        func_header_body_list, func_header_def_list = [], []
-        func_call_body_list, func_def_body_list = [], []
 
-        single_op_func_data, overload_op_func_data = op_api_proto.categorize_func_data(func_protos_data)
+        all_op_func_data, single_op_func_data, overload_op_func_data = op_api_proto.categorize_func_data(
+            func_protos_data)
 
-        def process_func_data_wrapper(processor, func_data, alias_mapping):
-            """
-            A wrapper func to process func_data and alias_func_mapping.
-            """
-            header_body, header_def, call_body, def_body = processor(func_data, alias_mapping)
-            func_header_body_list.extend(header_body)
-            func_header_def_list.extend(header_def)
-            func_call_body_list.extend(call_body)
-            func_def_body_list.extend(def_body)
+        tensor_method_list = self._get_op_enum_name_list(op_protos)
+        self._create_single_op_source_files(work_path, single_op_func_data)
+        self._create_overload_op_source_files(work_path, overload_op_func_data)
 
-        process_func_data_wrapper(self._get_single_op_str, single_op_func_data, alias_func_mapping)
-        process_func_data_wrapper(self._get_overload_op_str, overload_op_func_data, alias_func_mapping)
+        func_def_body_list, tensor_cpp_methods_list, tensor_api_declaration_list = self._get_sorted_func_def_body(
+            all_op_func_data, alias_func_mapping)
+        tensor_func_header = self.TENSOR_FUNC_HEADER.replace(tensor_api_declaration_list=tensor_api_declaration_list)
+        save_file(os.path.join(work_path, K.TENSOR_FUNC_PATH), f"tensor_api.h",
+                  tensor_func_header)
+        self._generate_func_name_for_stub_tensor(work_path, tensor_cpp_methods_list)
+        func_cc_reg = self.TENSOR_FUNC_CC_REG.replace(func_def_body=func_def_body_list)
+        tensor_methods = self.TENSOR_FUNC_UTILS.replace(tensor_methods=tensor_method_list)
 
-        func_cc_reg = self.TENSOR_FUNC_CC_REG.replace(func_call_body=func_call_body_list,
-                                                      func_def_body=func_def_body_list)
-        func_header_reg = self.TENSOR_FUNC_HEADER_REG.replace(func_header_body=func_header_body_list,
-                                                              func_def_list=func_header_def_list)
-
-        save_file(os.path.join(work_path, K.TENSOR_FUNC_REGISTER_PATH), "tensor_func_reg.h", func_header_reg)
+        save_file(os.path.join(work_path, K.TENSOR_FUNC_REGISTER_PATH), "tensor_func_utils.h", tensor_methods)
         save_file(os.path.join(work_path, K.TENSOR_FUNC_REGISTER_PATH), "tensor_func_reg.cc", func_cc_reg)
 
-
-
-    def _get_single_op_str(self, single_op_func_data, alias_func_mapping):
+    def _get_op_enum_name_list(self, op_protos):
         """
-        Generates C++ strings for single operation function registrations.
+        Extracts operation class names and returns them as a formatted list.
 
         Args:
-            single_op_func_data (dict): Dictionary of tensor function prototypes with only one definition.
-            alias_func_mapping (dict): Dictionary mapping alias names to func names.
+            op_protos (list): A list of operation prototype objects, where each object has an `op_class`
+                              with a `name` attribute.
 
         Returns:
-            tuple: Updated str list for generating C++ header and source files.
-        """
-        func_header_body_list = self._get_single_func_header_body_list(single_op_func_data)
-        func_header_def_list = self._get_single_func_header_def_list(single_op_func_data)
-        func_call_body_list = self._get_single_func_call_body_list(single_op_func_data)
-        func_def_body_list = self._get_single_func_def_body_list(single_op_func_data, alias_func_mapping)
+            str: A list of formatted strings, where each string is of the form 'k<name>,\n', where <name>
+                  is the class name from the `op_class` attribute.
 
-        return func_header_body_list, func_header_def_list, func_call_body_list, func_def_body_list
-
-    def _get_overload_op_str(self, overload_op_func_data, alias_func_mapping):
         """
-        Generates C++ strings for overloaded operation function registrations.
+        tensor_method_list = ""
+        for op_proto in op_protos:
+            if op_proto.op_dispatch is None or not op_proto.op_dispatch.enable:
+                continue
+            class_name = op_proto.op_class.name
+            tensor_method_list += f"k{class_name}Reg,\n"
+        return tensor_method_list
+
+    def _generate_func_name_for_stub_tensor(self, work_path, tensor_cpp_methods_list):
+        """
+        Generates a Python file containing tensor C++ function methods list and saves it to the specified path.
+
+        This function takes a list of C++ tensor methods, formats them into a Python script as a string,
+        and writes this script to a file named `_tensor_cpp_method.py` under the provided working path.
 
         Args:
-            overload_op_func_data (dict): Dictionary of tensor function prototypes with overloaded definitions.
-            alias_func_mapping (dict): Dictionary mapping alias names to func names.
-
-        Returns:
-            tuple: Updated str list for generating C++ header and source files.
+            work_path (str): The base directory where the generated file will be saved.
+            tensor_cpp_methods_list (list): A list of tensor C++ method definitions to be included in the Python file.
         """
-        func_header_body_list = self._get_overload_func_header_body_list(overload_op_func_data)
-        func_header_def_list = self._get_overload_func_header_def_list(overload_op_func_data)
-        func_call_body_list = self._get_overload_func_call_body_list(overload_op_func_data)
-        func_def_body_list = self._get_overload_func_def_body_list(overload_op_func_data, alias_func_mapping)
+        tensor_cpp_methods_str = self.TENSOR_CPP_METHOD.replace(
+            tensor_cpp_methods_list_str=str(tensor_cpp_methods_list))
+        save_file(os.path.join(work_path, K.ADD_TENSOR_DOCS_PY_PATH), "_tensor_cpp_method.py", tensor_cpp_methods_str)
 
-        return func_header_body_list, func_header_def_list, func_call_body_list, func_def_body_list
-
-    def _get_single_func_header_body_list(self, single_op_func_data):
+    def _get_sorted_func_def_body(self, all_op_func_data, alias_func_mapping):
         """
-        Generates the list of header body strings for single operation functions.
+        Generate sorted function definitions and headers for operations.
+
+        This function processes a dictionary of operation function data and an alias mapping,
+        producing two lists: one containing function definition bodies and another containing
+        function header definitions.
 
         Args:
-            single_op_func_data (dict): Dictionary of tensor function prototypes with only one definition.
+            all_op_func_data (dict): A dictionary where keys are function API names (str), and
+                values are lists of function prototypes.
+            alias_func_mapping (dict): A mapping of function names to a list of their alias names.
 
         Returns:
-            list: Updated str list for generating C++ header body files.
+            tuple: A tuple containing two lists:
+                - func_def_body_list (list of str): A list of formatted function definition strings.
+                - tensor_cpp_methods_list (list of str): A list of formatted function header strings.
         """
-        func_header_body_list = []
-        for _, func_proto in single_op_func_data.items():
-            class_name = func_proto.op_proto.op_class.name
-            func_header_body_list.append(self.TENSOR_FUNC_HEADER_BODY.replace(class_name=class_name))
-        return func_header_body_list
+        func_def_body_list = []
+        tensor_cpp_methods_list = []
+        tensor_api_declaration_list = ""
+        for func_api_name, func_protos in all_op_func_data.items():
+            cpp_func_name = pyboost_utils.format_func_api_name(func_api_name)
+            if len(func_protos) == 1:
+                func_proto = func_protos[0]
+                func_name = func_proto.func_name
+                func_def_body_list.append(self.func_def_reg.replace(func_name=func_name, cpp_func_name=cpp_func_name))
+                tensor_cpp_methods_list.append(func_name)
+                tensor_api_declaration_list += self.header_func_header_template.replace(cpp_func_name=cpp_func_name)
+                if func_name in alias_func_mapping:
+                    for alias_func_name in alias_func_mapping[func_name]:
+                        func_def_body_list.append(
+                            self.func_def_reg.replace(func_name=alias_func_name, cpp_func_name=cpp_func_name))
+                        tensor_cpp_methods_list.append(alias_func_name)
+            elif len(func_protos) > 1:
+                func_def_body_list.append(
+                    self.func_def_reg.replace(func_name=func_api_name, cpp_func_name=cpp_func_name))
+                tensor_cpp_methods_list.append(func_api_name)
+                tensor_api_declaration_list += self.header_func_header_template.replace(cpp_func_name=cpp_func_name)
+                if func_api_name in alias_func_mapping:
+                    for alias_func_name in alias_func_mapping[func_api_name]:
+                        func_def_body_list.append(self.func_def_reg.replace(func_name=alias_func_name,
+                                                                            cpp_func_name=cpp_func_name))
+                        tensor_cpp_methods_list.append(alias_func_name)
+        return func_def_body_list, tensor_cpp_methods_list, tensor_api_declaration_list
 
-    def _get_single_func_header_def_list(self, single_op_func_data):
-        """
-        Generates the list of header definition strings for single operation functions.
-
-        Args:
-            single_op_func_data (dict): Dictionary of tensor function prototypes with only one definition.
-
-        Returns:
-            list: Updated str list for generating C++ header definition files.
-        """
-        func_header_def_list = []
-        for _, func_proto in single_op_func_data.items():
-            class_name = func_proto.op_proto.op_class.name
-            func_header_def_list.append(self.header_func_def_template.replace(class_name=class_name))
-        return func_header_def_list
-
-    def _get_single_func_call_body_list(self, single_op_func_data):
+    def _create_single_op_source_files(self, work_path, single_op_func_data):
         """
         Generates the list of call body strings for single operation functions.
 
@@ -234,83 +220,30 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         Returns:
             list: Updated str list for generating C++ function call bodies.
         """
-        func_call_body_list = []
-        for _, func_proto in single_op_func_data.items():
+        for func_api_name, func_proto in single_op_func_data.items():
             func_name = func_proto.func_name
-            class_name = func_proto.op_proto.op_class.name
+            cpp_func_name = pyboost_utils.format_func_api_name(func_api_name)
             device_dispatcher_str = self._get_device_dispatchers_str(func_proto)
-            signature_str = self._generate_single_signature_str(func_proto.op_proto)
+            signature_str = self._generate_single_signature_str(
+                func_proto.op_proto, func_proto.kw_only_args, func_proto.varargs
+            )
             op_args = func_proto.op_proto.op_args
             max_size = len(op_args)
-            self_index = [i for i in range(len(op_args)) if op_args[i].arg_name in self.input_args_name]
-            if len(self_index) != 1:
-                raise ValueError(
-                    f'There must be only one field named \'input\'. But got {len(self_index)} in {func_name}')
+            self_index = self._get_input_tensor_index(func_proto)
             ut_body = self.TENSOR_FUNC_UT_BODY.replace(py_method=func_proto.py_method)
-            func_call_body_list.append(self.TENSOR_FUNC_CALL_BODY.replace(
-                class_name=class_name,
-                func_name=func_name,
-                device_dispatcher=device_dispatcher_str,
-                signatures=signature_str,
-                max_args=max_size,
-                self_index=self_index,
-                ut_body=ut_body))
-        return func_call_body_list
+            tensor_func_single_call_body = self.TENSOR_FUNC_CALL_BODY.replace(cpp_func_name=cpp_func_name,
+                                                                              func_name=func_name,
+                                                                              device_dispatcher=device_dispatcher_str,
+                                                                              signatures=signature_str,
+                                                                              max_args=max_size,
+                                                                              self_index=self_index,
+                                                                              ut_body=ut_body)
+            tensor_func_source = self.TENSOR_FUNC_SOURCE.replace(tenosr_func_call_body=tensor_func_single_call_body,
+                                                                 func_name=func_name)
+            save_file(os.path.join(work_path, K.TENSOR_FUNC_PATH), f"tensor_{func_name}.cc",
+                      tensor_func_source)
 
-    def _get_single_func_def_body_list(self, single_op_func_data, alias_func_mapping):
-        """
-        Generates the list of definition body strings for single operation functions.
-
-        Args:
-            single_op_func_data (dict): Dictionary of tensor function prototypes with only one definition.
-            alias_func_mapping (dict): Dictionary mapping alias names to func names.
-
-        Returns:
-            list: Updated str list for generating C++ function definition bodies.
-        """
-        func_def_body_list = []
-        for func_name, func_proto in single_op_func_data.items():
-            func_name = func_proto.func_name
-            class_name = func_proto.op_proto.op_class.name
-            func_def_body_list.append(self.func_def_reg.replace(func_name=func_name, class_name=class_name))
-            if func_name in alias_func_mapping:
-                for alias_func_name in alias_func_mapping[func_name]:
-                    func_def_body_list.append(
-                        self.func_def_reg.replace(func_name=alias_func_name, class_name=class_name))
-        return func_def_body_list
-
-    def _get_overload_func_header_body_list(self, overload_op_func_data):
-        """
-        Generates the list of header body strings for overloaded operation functions.
-
-        Args:
-            overload_op_func_data (dict): Dictionary of tensor function prototypes with overloaded definitions.
-
-        Returns:
-            list: Updated str list for generating C++ header body files.
-        """
-        func_header_body_list = []
-        for _, func_protos in overload_op_func_data.items():
-            func_header_body_list.append(self._get_overload_tensor_func_header_body_str(func_protos))
-        return func_header_body_list
-
-    def _get_overload_func_header_def_list(self, overload_op_func_data):
-        """
-        Generates the list of header definition strings for overloaded operation functions.
-
-        Args:
-            overload_op_func_data (dict): Dictionary of tensor function prototypes with overloaded definitions.
-
-        Returns:
-            list: Updated str list for generating C++ header definition files.
-        """
-        func_header_def_list = []
-        for func_api_name, _ in overload_op_func_data.items():
-            formatted_class_name = pyboost_utils.format_func_api_name(func_api_name)
-            func_header_def_list.append(self.header_func_def_template.replace(class_name=formatted_class_name))
-        return func_header_def_list
-
-    def _get_overload_func_call_body_list(self, overload_op_func_data):
+    def _create_overload_op_source_files(self, work_path, overload_op_func_data):
         """
         Generates the list of call body strings for overloaded operation functions.
 
@@ -320,50 +253,12 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         Returns:
             list: Updated str list for generating C++ function call bodies.
         """
-        func_call_body_list = []
         for func_api_name, func_protos in overload_op_func_data.items():
-            func_call_body_list.append(self._get_overload_func_call_str(func_api_name, func_protos))
-        return func_call_body_list
-
-    def _get_overload_func_def_body_list(self, overload_op_func_data, alias_func_mapping):
-        """
-        Generates the list of definition body strings for overloaded operation functions.
-
-        Args:
-            overload_op_func_data (dict): Dictionary of tensor function prototypes with overloaded definitions.
-            alias_func_mapping (dict): Dictionary mapping alias names to func names.
-
-        Returns:
-            list: Updated str list for generating C++ function definition bodies.
-        """
-        func_def_body_list = []
-        for func_api_name, _ in overload_op_func_data.items():
-            formatted_class_name = pyboost_utils.format_func_api_name(func_api_name)
-            func_def_body_list.append(
-                self.func_def_reg.replace(func_name=func_api_name, class_name=formatted_class_name))
-            if func_api_name in alias_func_mapping:
-                for alias_func_name in alias_func_mapping[func_api_name]:
-                    func_def_body_list.append(self.func_def_reg.replace(func_name=alias_func_name,
-                                                                        class_name=formatted_class_name))
-        return func_def_body_list
-
-    def _get_overload_tensor_func_header_body_str(self, func_protos):
-        """
-        Generates C++ header body string for overloaded tensor functions.
-
-        Args:
-            func_protos (list): List of TensorFuncProto objects representing the function prototypes.
-
-        Returns:
-            str: Generated header body string for the overloaded functions.
-        """
-        overload_tensor_func_header_body_str = ''
-        for tensor_proto in func_protos:
-            if 'deprecated' in tensor_proto.op_proto.op_name:
-                continue
-            overload_tensor_func_header_body_str += self.TENSOR_FUNC_HEADER_BODY.replace(
-                class_name=tensor_proto.op_proto.op_class.name)
-        return overload_tensor_func_header_body_str
+            tensor_func_overload_call_body = self._get_overload_func_call_str(func_api_name, func_protos)
+            tensor_func_source = self.TENSOR_FUNC_SOURCE.replace(tenosr_func_call_body=tensor_func_overload_call_body,
+                                                                 func_name=func_api_name)
+            save_file(os.path.join(work_path, K.TENSOR_FUNC_PATH), f"tensor_{func_api_name}.cc",
+                      tensor_func_source)
 
     def _get_overload_func_call_str(self, func_api_name, func_protos):
         """
@@ -387,12 +282,9 @@ class TensorFuncRegCppGenerator(BaseGenerator):
             op_proto = tensor_proto.op_proto
             op_args = op_proto.op_args
             max_size = max(len(op_args), max_size)
-            self_index = [i for i in range(len(op_args)) if op_args[i].arg_name in self.input_args_name]
-            if len(self_index) != 1:
-                raise ValueError(
-                    f'There must be only one field named \'input\'. But got {len(self_index)} in {func_api_name}')
-        formatted_class_name = pyboost_utils.format_func_api_name(func_api_name)
-        overload_func_call_str = self.TENSOR_FUNC_OVERLOAD_CALL_BODY.replace(class_name=formatted_class_name,
+            self_index = self._get_input_tensor_index(tensor_proto)
+        cpp_func_name = pyboost_utils.format_func_api_name(func_api_name)
+        overload_func_call_str = self.TENSOR_FUNC_OVERLOAD_CALL_BODY.replace(cpp_func_name=cpp_func_name,
                                                                              func_name=func_api_name,
                                                                              signatures=signatures_str,
                                                                              dispatch_cases=dispatch_cases,
@@ -418,48 +310,33 @@ class TensorFuncRegCppGenerator(BaseGenerator):
             if not first_sig:
                 sig_str += ',\n'
             first_sig = False
-            sig_str += self._generate_single_signature_str(op_proto)
+            sig_str += self._generate_single_signature_str(op_proto, tensor_proto.kw_only_args, tensor_proto.varargs)
         return sig_str
 
-    def _generate_single_signature_str(self, op_proto: OpProto) -> str:
+    def _generate_single_signature_str(self, op_proto: OpProto, kw_only_args, varargs) -> str:
+        op_parser = OpTemplateParser(op_proto)
+        return op_parser.generate_signature_str(kw_only_args, varargs, is_tensor_api=True)
+
+    def _get_input_tensor_index(self, func_proto):
         """
-        Generates a single function signature string for the given operation prototype.
+        Get index of input.
 
         Args:
-            op_proto (OpProto): Operation prototype to generate the signature for.
+            func_proto (TensorFuncProto): Function prototype to generate dispatch strings for.
 
         Returns:
-            str: Generated function signature string.
+            int: Index of input.
         """
-        args_str = f'"{op_proto.op_class.name}('
-        first_arg = True
-        for _, arg in enumerate(op_proto.op_args):
-            if arg.arg_name in self.input_args_name:
-                continue
-            single_arg = ''
-            if not first_arg:
-                single_arg = ', '
-            first_arg = False
-            arg_handler = arg.arg_handler
-            if arg_handler != '':
-                if arg_handler in self.arg_handler_map:
-                    arg_dtype = self.arg_handler_map[arg_handler]
-                else:
-                    raise ValueError("Generate failed. Check if {} is registered in TensorFuncRegCppGenerator."
-                                     .format(arg_handler))
-            else:
-                arg_dtype = arg.arg_dtype
-                for cast_type in arg.type_cast:
-                    arg_dtype += '|'
-                    arg_dtype += cast_type
-            arg_name = arg.arg_name
-            single_arg += f"{arg_dtype} {arg_name}"
-            if arg.as_init_arg:
-                arg_default = str(arg.default)
-                single_arg += '='
-                single_arg += arg_default
-            args_str += single_arg
-        return args_str + ')"'
+        op_name = func_proto.op_proto.op_class.name
+        op_args = func_proto.op_proto.op_args
+        if op_name in K.INPUT_NAME_MAP:
+            self_index = [i for i in range(len(op_args)) if op_args[i].arg_name == K.INPUT_NAME_MAP[op_name]]
+        else:
+            self_index = [i for i in range(len(op_args)) if op_args[i].arg_name in K.INPUT_ARGS_NAME]
+        if len(self_index) != 1:
+            raise ValueError(
+                f'There must be only one field named \'input\'. But got {len(self_index)} in {op_name}')
+        return self_index
 
     def _get_dispatch_cases(self, func_protos):
         """
@@ -530,7 +407,7 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         """
         func_proto_device = getattr(func_proto, device)
         if func_proto_device == 'pyboost':
-            arg_handler_processor_str = self._get_arg_handler_processor(func_proto)
+            arg_handler_processor_str = self._get_arg_handler_processor(func_proto.func_name, func_proto.op_proto)
             return self.pyboost_return_template.replace(arg_handler_processor=arg_handler_processor_str,
                                                         class_name=func_proto.op_proto.op_class.name)
 
@@ -539,39 +416,6 @@ class TensorFuncRegCppGenerator(BaseGenerator):
 
         raise TypeError("Only support pyboost or python_method.")
 
-    def _get_arg_handler_processor(self, func_proto):
-        """
-        Generates argument handler processing code for the given function prototype.
-
-        Args:
-            func_proto (TensorFuncProto): Function prototype to generate argument processing for.
-
-        Returns:
-            str: Generated argument handler processing code.
-        """
-        arg_handler_processor = []
-        op_proto = func_proto.op_proto
-        op_args = op_proto.op_args
-        for idx, op_arg in enumerate(op_args):
-            arg_handler = op_arg.arg_handler
-            func_str = ''.join(word.capitalize() for word in arg_handler.split('_'))
-            if arg_handler:
-                func_name = func_proto.func_name
-                op_arg_name = op_arg.arg_name
-                if func_str in ("StrToEnum", "DtypeToTypeId"):
-                    arg_handler_str = self.arg_handler_prt_template.replace(func_str=func_str,
-                                                                            func_name=func_name,
-                                                                            op_arg_name=op_arg_name,
-                                                                            idx=idx)
-                else:
-                    arg_handler_str = self.arg_handler_template.replace(func_str=func_str,
-                                                                        func_name=func_name,
-                                                                        op_arg_name=op_arg_name,
-                                                                        idx=idx)
-
-                if op_arg.default == "None":
-                    arg_handler_str = self.arg_handler_optional_template.replace(idx=idx,
-                                                                                 arg_handler_str=arg_handler_str)
-                arg_handler_processor.append(arg_handler_str)
-
-        return arg_handler_processor
+    def _get_arg_handler_processor(self, func_name, op_proto):
+        op_parser = OpTemplateParser(op_proto)
+        return op_parser.get_arg_handler_processor(func_name, op_proto, is_tensor_api=True)

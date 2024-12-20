@@ -23,6 +23,7 @@
 #include "utils/anf_utils.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/convert_utils.h"
+#include "runtime/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace runtime {
@@ -183,12 +184,29 @@ bool SchedulerHelper::HasMonadControl(const AnfNodePtr &input_node, const Kernel
   return false;
 }
 
-void SchedulerHelper::AddDeviceTensorStore(const AnfNode *anf_node, const DeviceTensorPtr &device_tensor) {
+void SchedulerHelper::AddDeviceTensorStore(const AnfNodePtr &anf_node, const DeviceTensorPtr &device_tensor) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(device_tensor);
-  MS_LOG(DEBUG) << "Add device tensor store:" << device_tensor << " for node:" << anf_node->DebugString()
-                << " node addr:" << anf_node << " device type:" << device_tensor->GetDeviceType();
-  DeviceTensorStore::GetInstance().Insert(const_cast<AnfNode *>(anf_node), device_tensor);
+  // Intercept, parameter-weight is not placed into device tensor store
+  if (EnableInputOptimize()) {
+    // std::shared_ptr<AnfNode> &cur_ptr(anf_node);
+    auto real_node = common::AnfAlgo::FetchRealNodeSkipMonadControl({anf_node, 0}).first;
+    MS_EXCEPTION_IF_NULL(real_node);
+    if (real_node->isa<Parameter>() && common::AnfAlgo::IsParameterWeight(real_node->cast<ParameterPtr>())) {
+      auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+      MS_EXCEPTION_IF_NULL(graph_parameter_store);
+      auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(anf_node.get());
+      graph_parameter_store->Push(outer_idx, 0, device_tensor, device_tensor->GetDeviceType(), SIZE_MAX);
+      MS_LOG(DEBUG) << "Add graph parameter store:" << device_tensor << " for node:" << anf_node.get()->DebugString()
+                    << " node addr:" << anf_node.get() << " device type:" << device_tensor->GetDeviceType()
+                    << ", outer idx:" << outer_idx;
+      device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
+      return;
+    }
+  }
+  MS_LOG(DEBUG) << "Add device tensor store:" << device_tensor << " for node:" << anf_node.get()->DebugString()
+                << " node addr:" << anf_node.get() << " device type:" << device_tensor->GetDeviceType();
+  DeviceTensorStore::GetInstance().Insert(const_cast<AnfNode *>(anf_node.get()), device_tensor);
   device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
   UpdateRefCount(device_tensor.get(), true);
 }
@@ -428,6 +446,45 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
   }
 }
 
+void SchedulerHelper::AddResultParameter(AbstractActor *const from_actor, OutputActor *const to_actor,
+                                         const KernelWithIndex &kernel_with_index, DeviceContext *device_context,
+                                         size_t output_position) {
+  if (!EnableInputOptimize()) {
+    return;
+  }
+
+  auto from_kernel = kernel_with_index.first;
+  MS_EXCEPTION_IF_NULL(from_kernel);
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  MS_EXCEPTION_IF_NULL(graph_parameter_store);
+  auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(from_kernel.get());
+  ParameterInfo parameter_info{kernel_with_index, outer_idx};
+  to_actor->InsertParameterIndexs(output_position, parameter_info);
+  graph_parameter_store->SetUserCnt(outer_idx, kernel_with_index.second, SIZE_MAX, device_context->GetDeviceType());
+
+  auto device_tensor =
+    graph_parameter_store->Fetch(outer_idx, kernel_with_index.second, device_context->GetDeviceType());
+  if (device_tensor != nullptr) {
+    device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
+    // The device tensor of graph out need be taken over by host tensor, so set the max reference count.
+    UpdateRefCount(device_tensor, true);
+    MS_LOG(DEBUG) << "Add result arrow from actor:" << (from_actor != nullptr ? from_actor->GetAID().Name() : "null")
+                  << " to actor:" << to_actor->GetAID() << " from kernel"
+                  << (from_kernel == nullptr ? "null" : from_kernel->DebugString())
+                  << " device address:" << device_tensor
+                  << " original ref count:" << device_tensor->original_ref_count()
+                  << " ref count:" << device_tensor->ref_count()
+                  << " dynamic ref count:" << device_tensor->dynamic_ref_count();
+  }
+
+  // Set the device contexts of to_actor.
+  if (output_position >= to_actor->device_contexts_.size()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The output position is out of range.";
+  }
+  to_actor->device_contexts_[output_position] = device_context;
+}
+
 void SchedulerHelper::AddResultArrow(AbstractActor *const from_actor, OutputActor *const to_actor,
                                      const AnfNodePtr &from_kernel, size_t from_output_index, size_t output_position) {
   MS_EXCEPTION_IF_NULL(to_actor);
@@ -520,7 +577,7 @@ void SchedulerHelper::AddPartialArrow(ControlActor *const from_actor, ControlAct
   auto op_arrow = std::make_shared<DataArrow>(from_index, to_actor->GetAID(), to_index);
   (void)from_actor->output_partial_arrows_.emplace_back(op_arrow);
   to_actor->input_partials_num_++;
-  (void)to_actor->input_partial_arrow_aids_.emplace_back(from_actor->GetAID());
+  (void)to_actor->input_partial_arrow_aids_.emplace_back(from_actor->GetAID(), op_arrow.get());
 }
 
 void SchedulerHelper::AddBranchIDArrow(ControlActor *const from_actor, ControlActor *const to_actor) {
@@ -568,7 +625,7 @@ void SchedulerHelper::AddPartialArrowForExitActor(ExitActor *const exit_actor, C
                 << " to actor:" << to_actor->GetAID() << " to index:" << to_index;
   auto partial_arrow = std::make_shared<DataArrow>(from_index, to_actor->GetAID(), to_index);
   (void)exit_actor->output_branch_partial_arrows_[branch_id].emplace_back(partial_arrow);
-  (void)to_actor->input_partial_arrow_aids_.emplace_back(exit_actor->GetAID());
+  (void)to_actor->input_partial_arrow_aids_.emplace_back(exit_actor->GetAID(), partial_arrow.get());
 }
 
 void SchedulerHelper::AddControlArrowForExitActor(ExitActor *from_actor, AbstractActor *to_actor, int branch_id) {
@@ -591,21 +648,6 @@ void SchedulerHelper::AddFormalParameterDeviceTensor(ControlActor *const from_ac
     return;
   }
 
-  // Collect backend parameters with dynamic shapes.
-  auto base_shape = input_node->Shape();
-  if (input_node->isa<Parameter>() && base_shape != nullptr &&
-      ((base_shape->isa<abstract::Shape>() && base_shape->IsDynamic()) ||
-       base_shape->isa<abstract::DynamicSequenceShape>())) {
-    if (from_index >= from_actor->backend_parameters_.size()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid from index:" << from_index
-                                 << " for actor:" << from_actor->GetAID()
-                                 << " vector size:" << from_actor->backend_parameters_.size();
-    }
-    MS_LOG(INFO) << "Add dynamic shape backend parameter:" << input_node->DebugString() << " index:" << from_index
-                 << " for actor:" << from_actor->GetAID();
-    (void)from_actor->backend_parameters_[from_index].emplace_back(input_node);
-  }
-
   if (!common::AnfAlgo::HasAbstractRef(input_node)) {
     return;
   }
@@ -614,6 +656,8 @@ void SchedulerHelper::AddFormalParameterDeviceTensor(ControlActor *const from_ac
   MS_EXCEPTION_IF_NULL(device_tensor);
   (void)from_actor->ref_formal_parameter_device_tensors_[from_index].insert(device_tensor);
   if (graph->IsRefOutputMapValue({input_node, 0})) {
+    MS_LOG(DEBUG) << "Add device address:" << device_tensor << " from index:" << from_index
+                  << " parameter:" << input_node->DebugString() << " for actor:" << from_actor->GetAID();
     (void)from_actor->ref_node_formal_parameter_device_tensors_[from_index].insert(device_tensor);
   }
 
@@ -855,7 +899,7 @@ void SchedulerHelper::AddMemorySign(AbstractActor *const from_actor, AbstractAct
   MS_EXCEPTION_IF_NULL(to_actor);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO0) {
+  if (runtime::RuntimeConf::GetInstance()->mem_optimize_level() == kOptimizeO0) {
     return;
   }
 
@@ -995,7 +1039,7 @@ void SchedulerHelper::AddSomasInfoForGraphOutput(AbstractActor *const output_act
                                                  size_t graph_id) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO0) {
+  if (runtime::RuntimeConf::GetInstance()->mem_optimize_level() == kOptimizeO0) {
     return;
   }
   if ((output_actor == nullptr) || (output_actor->type() != KernelTransformType::kKernelActor &&
@@ -1098,7 +1142,6 @@ void CheckControlActorValid(const ActorSet *actor_set) {
       auto &device_tensors = ref_node_formal_parameter_device_tensor.second;
       for (auto iter = device_tensors.begin(); iter != device_tensors.end(); ++iter) {
         if (((*device_tensors.begin())->format() != (*iter)->format()) ||
-            ((*device_tensors.begin())->GetDeviceType() != (*iter)->GetDeviceType()) ||
             ((*device_tensors.begin())->type_id() != (*iter)->type_id())) {
           MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#" << control_actor->GetAID().Name()
                                      << " does not support the ref node formal parameters with different format.";
@@ -1163,8 +1206,8 @@ void SchedulerHelper::CheckActorValid(const ActorSet *actor_set) {
       MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#" << actor->GetAID().Name() << " has no user.";
     }
     if ((actor->type_ != KernelTransformType::kDataPrepareActor) &&
-        (actor->type_ != KernelTransformType::kCustomActor) && (actor->input_datas_num_ == 0) &&
-        (actor->input_controls_num_ == 0)) {
+        (actor->type_ != KernelTransformType::kCustomActor) &&
+        (actor->input_datas_num_ == 0 && actor->parameter_indexs_.size() == 0) && (actor->input_controls_num_ == 0)) {
       MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#" << actor->GetAID().Name() << " has no source.";
     }
 
@@ -1184,10 +1227,12 @@ void SchedulerHelper::CheckActorValid(const ActorSet *actor_set) {
       }
       auto input_data_num = actor->input_datas_num_;
       auto device_tensor_store_num = actor->device_tensor_store_keys_.size();
-      if (input_data_num + device_tensor_store_num != expect_input_num) {
+      auto parameter_index_num = actor->parameter_indexs_.size();
+      if (input_data_num + device_tensor_store_num + parameter_index_num != expect_input_num) {
         MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The input building of " << actor->GetAID().Name()
                                    << " is wrong, input data num: " << input_data_num
                                    << ", device tensor store num: " << device_tensor_store_num
+                                   << ", parameter index num: " << parameter_index_num
                                    << ", total input num: " << expect_input_num;
       }
     }
@@ -1196,11 +1241,14 @@ void SchedulerHelper::CheckActorValid(const ActorSet *actor_set) {
   // Check the output actor.
   auto output_actor = actor_set->output_actor_;
   MS_EXCEPTION_IF_NULL(output_actor);
-  if (output_actor->input_datas_num_ + output_actor->device_tensor_store_keys_.size() != output_actor->outputs_num()) {
+  if (output_actor->input_datas_num_ + output_actor->device_tensor_store_keys_.size() +
+        output_actor->parameter_indexs_.size() !=
+      output_actor->outputs_num()) {
     MS_LOG(INTERNAL_EXCEPTION)
       << "#dmsg#Runtime error info:#dmsg#The outputs num of output actor is wrong, the total outputs num: "
       << output_actor->outputs_num() << ", the input data arrows num: " << output_actor->input_datas_num_
-      << ", the device tensor store num: " << output_actor->device_tensor_store_keys_.size();
+      << ", the device tensor store num: " << output_actor->device_tensor_store_keys_.size()
+      << ", parameter indexes size: " << output_actor->parameter_indexs_.size();
   }
 
   CheckControlActorValid(actor_set);

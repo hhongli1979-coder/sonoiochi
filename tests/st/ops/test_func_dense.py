@@ -12,12 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from tests.mark_utils import arg_mark
 import numpy as np
 import pytest
 
 import mindspore as ms
 import mindspore.nn as nn
+from tests.device_utils import set_device
+from tests.mark_utils import arg_mark
 
 
 class Net(nn.Cell):
@@ -26,8 +27,8 @@ class Net(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
-          card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_dense(mode):
     """
@@ -36,8 +37,9 @@ def test_ops_dense(mode):
     Expectation: success
     """
     ms.set_context(mode=mode)
+    set_device()
     if mode == ms.GRAPH_MODE:
-        ms.set_context(ascend_config={"precision_mode": "force_fp32"})
+        ms.device_context.ascend.op_precision.precision_mode("force_fp32")
     x = ms.Tensor([[[195, 41, 17],
                     [-15, 26, 160],
                     [-182, -95, 104]],

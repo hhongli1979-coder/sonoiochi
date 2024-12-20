@@ -51,6 +51,8 @@ Neural Network
     mindspore.ops.max_unpool1d
     mindspore.ops.max_unpool2d
     mindspore.ops.max_unpool3d
+    mindspore.ops.incre_flash_attention
+    mindspore.ops.prompt_flash_attention
     mindspore.ops.rms_norm
     mindspore.ops.unfold
 
@@ -800,3 +802,17 @@ CSR Functions
     mindspore.ops.csr_square
     mindspore.ops.csr_tan
     mindspore.ops.csr_tanh
+
+MC2 Functions
+-------------
+
+.. warning::
+    These are experimental APIs that are subject to change or deletion.
+
+.. msplatwarnautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.all_gather_matmul
+    mindspore.ops.matmul_reduce_scatter

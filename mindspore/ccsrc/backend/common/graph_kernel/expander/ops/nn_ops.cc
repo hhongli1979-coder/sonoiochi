@@ -73,11 +73,16 @@ REG_EXPANDER_FUNC("AdamApplyOneWithDecayAssign").SetBody(BODYFUNC(ib) {
 
 REG_EXPANDER_FUNC("Sigmoid").SetBody(BODYFUNC(ib) {
   const auto &input_x = ib->input(kIndex0);
-  auto const_one = ib->Tensor(1.0, input_x->GetDtype());
-  auto neg_x = ib->Neg(input_x);
+  auto need_cast = input_x->GetDtype()->type_id() != kNumberTypeFloat32;
+  auto cast_x = need_cast ? ib->Cast(input_x, kFloat32) : input_x;
+  auto const_one = ib->Tensor(1.0, kFloat32);
+  auto neg_x = ib->Neg(cast_x);
   auto exp_neg_x = ib->Exp(neg_x);
   auto add_exp = ib->Add(exp_neg_x, const_one);
   auto result = ib->Div(const_one, add_exp);
+  if (need_cast && !ib->is_int_or_bool(input_x)) {
+    result = ib->Cast(result, input_x->GetDtype());
+  }
   return {result};
 });
 
@@ -422,9 +427,12 @@ REG_EXPANDER_FUNC("BinaryCrossEntropy").SetBody(BODYFUNC(ib) {
   }
   auto mode = ib->input(kIndex3);
   auto log1 = ib->Log(logits);
-  auto mul1 = ib->Mul(labels, log1);
+  auto threshold = ib->Tensor(-100, logits->GetDtype());
+  auto max1 = ib->Maximum(log1, threshold);
+  auto mul1 = ib->Mul(labels, max1);
   auto log2 = ib->Log(ib->Add(ib->Neg(logits), 1));
-  auto mul2 = ib->Mul(ib->Add(ib->Neg(labels), 1), log2);
+  auto max2 = ib->Maximum(log2, threshold);
+  auto mul2 = ib->Mul(ib->Add(ib->Neg(labels), 1), max2);
   auto ln = ib->Mul(ib->Neg(ib->Add(mul1, mul2)), weight);
   auto mode_num = GetValue<int64_t>(mode->GetValue());
   if (mode_num == 2) {

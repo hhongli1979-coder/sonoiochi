@@ -20,7 +20,7 @@
 #include "ops_utils/op_utils.h"
 #include "utils/log_adapter.h"
 #include "abstract/abstract_value.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+
 #include "utils/check_convert_utils.h"
 #include "op_def/op_enum.h"
 
@@ -35,6 +35,17 @@ class MeshgridFrontendFuncImpl : public OpFrontendFuncImpl {
     auto input_type = input_abs->GetType();
     auto tuple_type = input_type->cast<TuplePtr>();
     auto elements = tuple_type->elements();
+    (void)CheckAndConvertUtils::CheckInteger("number of input tensors", SizeToLong(elements.size()), kGreaterThan, 1,
+                                             primitive->name());
+
+    for (size_t i = 0; i < elements.size() - 1; ++i) {
+      auto type_ptr_x = elements[i]->cast<TensorTypePtr>();
+      MS_EXCEPTION_IF_NULL(type_ptr_x);
+      auto type_ptr_y = elements[i + 1]->cast<TensorTypePtr>();
+      MS_EXCEPTION_IF_NULL(type_ptr_y);
+      MS_CHECK_VALUE(type_ptr_x->element()->type_id() == type_ptr_y->element()->type_id(),
+                     "For Primitive [Meshgrid], all tensors should have the same type.");
+    }
     auto first_element = elements[kIndex0]->cast<TensorTypePtr>();
     auto element_type = first_element->element();
     AbstractBasePtrList output_list{};
