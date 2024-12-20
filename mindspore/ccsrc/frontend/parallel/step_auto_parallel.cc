@@ -332,20 +332,19 @@ void SetLayoutToOperater(const OperatorInfoPtr &operator_info, const mindspore::
     MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure:operator " << operator_info->name()
                                        << " extract configured layout failed";
   }
+  CheckStrategyUsedDevices(operator_info);
+  operator_info->set_config_by_layout(true);
+
   Strategies in_strategy;
   (void)std::transform(in_tensor_layouts.begin(), in_tensor_layouts.end(), std::back_inserter(in_strategy),
                        [](const auto &layout) { return layout->get_in_layout_strategy(); });
   MS_LOG(INFO) << "Converted strategies from in_tensor_layouts: " << in_strategy;
   StrategyPtr in_strategy_ptr = NewStrategy(0, in_strategy);
-  operator_info->set_strategy(in_strategy_ptr);
+
   // Set cost for this configured strategy
-  if (operator_info->SetCostUnderStrategy(in_strategy_ptr) != SUCCESS) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure: operator " << operator_info->name()
-                                       << " SetCostUnderStrategy failed";
+  if (operator_info->SetCostUnderLayout(in_tensor_layouts, out_tensor_layouts, in_strategy_ptr) != SUCCESS) {
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure: operator " << operator_info->name() << " SetCostUnderLayout failed";
   }
-  CheckStrategyUsedDevices(operator_info);
-  operator_info->set_config_by_layout(true);
-  (void)configured_stra_ops_.emplace(operator_info, in_strategy_ptr);
   if (OutLayoutFound(attrs)) {
     Strategies out_strategy;
     (void)std::transform(out_tensor_layouts.begin(), out_tensor_layouts.end(), std::back_inserter(out_strategy),
@@ -354,10 +353,10 @@ void SetLayoutToOperater(const OperatorInfoPtr &operator_info, const mindspore::
     StrategyPtr out_strategy_ptr = NewStrategy(0, out_strategy);
     operator_info->set_out_strategy(out_strategy_ptr);
   }
+  (void)configured_stra_ops_.emplace(operator_info, in_strategy_ptr);
 }
 
-void SetOutStrategyToOperator(const OperatorInfoPtr &operator_info, const PrimitivePtr &prim,
-                              mindspore::HashMap<std::string, ValuePtr> attrs) {
+void SetOutStrategyToOperator(const OperatorInfoPtr &operator_info, mindspore::HashMap<std::string, ValuePtr> attrs) {
   // In this case, when attrs has out_strategy, the out_strategy will be set to operator
   StrategyPtr strategyPtr;
   if (!OutStrategyFound(attrs)) {
@@ -492,7 +491,7 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
     }
     // If the user input strategy (tuple-like), set the strategy to the operator_info.
     if (OutStrategyFound(attrs)) {
-      SetOutStrategyToOperator(operator_info, prim, attrs);
+      SetOutStrategyToOperator(operator_info, attrs);
     }
     if ((StrategyFound(attrs) && prim->name() != CAST) || load_strategy_from_ckpt) {
       SetStrategyToOperator(operator_info, prim, attrs, is_last_nodes, stra_map, strategy_key_name);
@@ -785,7 +784,7 @@ void PreProcessPreCastForSP(const OperatorInfoPtr &prev_op_info, const OperatorI
     if (edge_ptr->InitEdgeCost() != SUCCESS) {
       MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Edge cost initialization failed";
     }
-    const auto cast_stra = edge_ptr->GetPrevOpStrategyByNextOpStrategyWithMiniComm(next_op_stra);
+    const auto cast_stra = std::get<0>(edge_ptr->GetPrevOpStrategyByNextOpStrategyWithMiniComm(next_op_stra));
     if (cast_stra == nullptr) {
       MS_LOG_WITH_NODE(EXCEPTION, cnode) << "No available strategy for: " << prev_op_info->name();
     }
@@ -1227,8 +1226,14 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
   //      components in the costgraph, and the DP algorithm runs on each of them.
   //
   // OUTPUT: the determined strategy for each operator.
-
+  MSLogTime msTime;
+  uint64_t time;
+  msTime.Start();
   InitCostGraph();
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now ParallelStrategySearch::InitCostGraph end, used time: " << time << " us";
+  msTime.Start();
   bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
                 (ParallelContext::GetInstance()->sharding_propagation());
   // Step 1
@@ -1247,15 +1252,31 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
       MS_LOG(EXCEPTION) << "Constructing nodes for cost graph failed.";
     }
   }
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now ParallelStrategySearch::ConstructCostGraphNodesByUniqueIdTC end, used time: " << time << " us";
+  msTime.Start();
   // Step 1.1
   ReshapeCostCompute(all_nodes);
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now ParallelStrategySearch::ReshapeCostCompute end, used time: " << time << " us";
+  msTime.Start();
   // Step 2
   ConstructCostGraphEdges(all_nodes);
   MS_LOG(INFO) << "Constructing edges for cost graph succeeded. There are " << entire_costgraph->GetOperators().size()
                << " operators, and " << entire_costgraph->GetNumEdges() << " edges.";
 
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now ParallelStrategySearch::ConstructCostGraphEdges end, used time: " << time << " us";
+  msTime.Start();
   // Step 3: Augment the costgraph.
   AugmentCostGraph(all_nodes);
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now ParallelStrategySearch::AugmentCostGraph end, used time: " << time << " us";
+  msTime.Start();
   auto num_ops = entire_costgraph->GetOperators().size();
   SetOpsNumToExecutor(num_ops);
   auto num_edges = entire_costgraph->GetNumEdges();
@@ -1267,6 +1288,11 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
     MS_LOG(EXCEPTION) << "Calculating memory cost failed.";
   }
 
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now ParallelStrategySearch::CalculateMemoryCost end, used time: " << time << " us";
+  msTime.Start();
+
   // Step 4: run the strategy searching algorithm
   if (use_sp) {
     entire_costgraph->StrategyPropagate(configured_stra_ops_);
@@ -1275,12 +1301,20 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
     return FAILED;
   }
   MS_LOG(INFO) << "Searching strategy succeeded.";
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now ParallelStrategySearch::StrategyPropagate end, used time: " << time << " us";
+  msTime.Start();
 
   if (entire_costgraph->InitSelectedStrategy() == SUCCESS) {
     MS_LOG(INFO) << "Init selected strategy succeeded.";
   } else {
     MS_LOG(EXCEPTION) << "Init selected strategy failed.";
   }
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now ParallelStrategySearch::InitSelectedStrategy end, used time: " << time << " us";
+  msTime.Start();
 
   for (auto &op : entire_costgraph->GetOperators()) {
     // print the selected strategy
@@ -1292,19 +1326,27 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
     for (const auto cnode : op->cnodes()) {
       cnode->AddAttr(OP_INFO_CREATED, MakeValue(true));
     }
-    // Clear strategy if set strategy using layout
-    if (op->is_config_by_layout()) {
-      op->clear_strategy();
-      op->clear_out_strategy();
-    }
+    // // Clear strategy if set strategy using layout
+    // if (op->is_config_by_layout()) {
+    //   op->clear_strategy();
+    //   op->clear_out_strategy();
+    // }
   }
+
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now ParallelStrategySearch::selected_strategy end, used time: " << time << " us";
+  msTime.Start();
+
   // Remove some operatorInfo from the CNODEs
   (void)IgnoreOperatorsInCostGraph();
 
   ops_in_a_loop_.clear();
   configured_stra_ops_.clear();
   ignore_candidate_.clear();
-
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now ParallelStrategySearch::IgnoreOperatorsInCostGraph end, used time: " << time << " us";
   return SUCCESS;
 }
 
