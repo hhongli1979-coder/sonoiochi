@@ -98,6 +98,8 @@ def test_910A_Ascend_fold():
     Description: test train and eval
     Expectation: success
     """
+    # aclnnGather doesn't support non-contiguous input.
+    os.environ['MS_DEV_RUNTIME_CONF'] = "view:false"
     context.set_context(mode=context.GRAPH_MODE,
                         device_target="Ascend",
                         memory_optimize_level="O1")
@@ -108,6 +110,7 @@ def test_910A_Ascend_fold():
     confidence, time_list = fold_infer(mixed_precision, crop_size, True)
     compile_time, exectue_time = time_list
     compile_time = compile_time - exectue_time
+    os.environ.pop('MS_DEV_RUNTIME_CONF')
     assert confidence > 0.9
     assert compile_time < 500
     assert exectue_time < 100
