@@ -1,0 +1,16 @@
+#operator baddbmm
+baddbmm:
+  args:
+    input:
+      dtype: tensor
+    batch1:
+      dtype: tensor
+    batch2:
+      dtype: tensor
+    beta:
+      dtype: number
+    alpha:
+      dtype: number
+  returns:
+    output:
+      dtype: tensor

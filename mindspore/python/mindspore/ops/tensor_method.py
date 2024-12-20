@@ -370,7 +370,10 @@ from mindspore.ops.function.array_func import aminmax
 
 # 160
 
-# 161
+# 161 bitwise_not
+from mindspore.ops.auto_generate.gen_ops_prim import bitwise_not_op
+from mindspore.ops.function.math_func import bitwise_or, bitwise_and, bitwise_xor
+from mindspore.ops.auto_generate import logical_xor_op
 
 # 162
 
@@ -1108,7 +1111,24 @@ def deprecated_tensor_aminmax(input, *, axis=0, keepdims=False):
 
 # 160
 
-# 161
+# 161 bitwise_not baddbmm bitwise_or bitwise_and bitwise_xor logical_xor
+def deprecated_baddbmm(input, batch1, batch2, *, beta=1, alpha=1):
+    return F.baddbmm(input, batch1, batch2, beta=beta, alpha=alpha)
+
+def tensor_bitwise_not(input):
+    return bitwise_not_op(input)
+
+def deprecated_bitwise_or(input, other):
+    return bitwise_or(input, other)
+
+def deprecated_bitwise_and(input, other):
+    return bitwise_and(input, other)
+
+def deprecated_bitwise_xor(input, other):
+    return bitwise_xor(input, other)
+
+def tensor_logical_xor(input, other):
+    return logical_xor_op(input, other)
 
 # 162
 
