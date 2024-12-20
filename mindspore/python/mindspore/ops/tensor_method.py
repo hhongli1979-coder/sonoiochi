@@ -377,6 +377,9 @@ from mindspore.ops.function.array_func import aminmax
 # 521
 from mindspore.ops.auto_generate.gen_ops_prim import bitwise_not_op
 
+# 547 isposinf
+from mindspore.ops.auto_generate import isposinf_ext
+
 # 732
 from mindspore.ops.function.array_func import take
 from mindspore.common._register_for_tensor import tensor_operator_registry
@@ -1112,6 +1115,10 @@ def deprecated_tensor_aminmax(input, *, axis=0, keepdims=False):
 # 521
 def tensor_bitwise_not(input):
     return bitwise_not_op(input)
+
+# 547
+def tensor_isposinf(input):
+    return isposinf_ext(input)
 
 # 732
 def tensor_take(input, index):

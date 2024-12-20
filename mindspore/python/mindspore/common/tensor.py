@@ -1729,12 +1729,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('isclose')(self, x2, rtol, atol, equal_nan)
 
-    def isposinf(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.isposinf`.
-        """
-        return tensor_operator_registry.get('isposinf')(self)
-
     def isreal(self):
         r"""
         For details, please refer to :func:`mindspore.ops.isreal`.
