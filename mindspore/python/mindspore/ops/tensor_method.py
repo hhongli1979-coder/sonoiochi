@@ -1680,6 +1680,13 @@ def deprecated_tensor_index_add(input, indices, y, axis, use_lock=True, check_in
     return F.index_add(input, indices, y, axis, use_lock, check_index_bound)
 
 
+def tensor_diag(input, diagonal=0):
+    return F.diag(input)
+
+
+def deprecated_tensor_diag(input):
+    return F.diag(input)
+
 # 1028
 def tensor_var(input, dim=None, *, correction=1, keepdim=False):
     return var_ext(input, dim, correction=correction, keepdim=keepdim)
