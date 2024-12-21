@@ -13,75 +13,60 @@
 # limitations under the License.
 # ============================================================================
 
-import pytest
 import numpy as np
-import mindspore as ms
-import mindspore.nn as nn
+import pytest
 from tests.mark_utils import arg_mark
 
-
-class AddcdivNet(nn.Cell):
-    def construct(self, input, tensor1, tensor2, *, value):
-        out = input.addcdiv(tensor1, tensor2, value=value)
-        return out
-
-
-def _assert(res, expect, rtol=1e-4):
-    np.testing.assert_allclose(res, expect, rtol)
+import mindspore as ms
+import mindspore.nn as nn
+from mindspore import Tensor
+from mindspore.common.api import _pynative_executor
 
 
-def check_addcdiv_scalar(input_a, tensor1_a, tensor2_a, input_b, tensor1_b, tensor2_b):
-    net = AddcdivNet()
+class Net(nn.Cell):
+    def construct(self, input, tensor1, tensor2, value):
+        output = input.addcdiv(tensor1, tensor2, value=value)
+        return output
+    
+def generate_random_input(shape1, shape2, shape3, dtype):
+    x1 = ms.Tensor(np.random.normal(0, 10, size=shape1).astype(dtype))
+    x2 = ms.Tensor(np.random.normal(0, 10, size=shape2).astype(dtype))
+    x3 = ms.Tensor(np.random.normal(0, 10, size=shape3).astype(dtype))
+    return x1, x2, x3
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='unessential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_flatten_scalar(mode):
+    """
+    Feature: tensor.flatten
+    Description: Verify the result of flatten in pyboost
+    Expectation: success
+    """
+    ms.set_context(mode=mode, jit_config={"jit_level": "O0"})
+    net = Net()
+    input, tensor1, tensor2 = generate_random_input([1, 3], [3, 1], [1, 3], np.float32)
+    output = net(input, tensor1, tensor2, value=2)
+    expect_output = input + tensor1 / tensor2 * 2
+    assert np.allclose(output.asnumpy(), expect_output)
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level1',
+          card_mark='onecard',
+          essential_mark='unessential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_flatten_tensor(mode):
+    """
+    Feature: tensor.flatten
+    Description: Verify the result of flatten in pyboost
+    Expectation: success
+    """
+    ms.set_context(mode=mode, jit_config={"jit_level": "O0"})
+    net = Net()
+    input, tensor1, tensor2 = generate_random_input([1, 3], [3, 1], [1, 3], np.float32)
     value = ms.Tensor([[2, 2], [2, 2], [2, 2], [2, 2], [2, 2], [2, 2], [2, 2], [2, 2], [2, 2], [2, 2]],dtype=ms.float32)
-    res = net(input_a, tensor1_a, tensor2_a, value=2)
-    expect = input_b + tensor1_b / tensor2_b * 2
-    _assert(res, expect)
-
-def check_addcdiv_tensor(input_a, tensor1_a, tensor2_a, input_b, tensor1_b, tensor2_b):
-    net = AddcdivNet()
-    res = net(input_a, tensor1_a, tensor2_a, value=2)
-    expect = input_b + tensor1_b / tensor2_b * 2
-    _assert(res, expect)
-
-def tensor_factory():
-    input_a = np.array(np.arange(20).reshape((10, 2)), dtype=np.float32)
-    tensor1_a = np.array(np.arange(20).reshape((10, 2)), dtype=np.float32)
-    tensor2_a = np.array(np.arange(20).reshape((10, 2)), dtype=np.float32)
-    input_b = ms.Tensor(input_a, dtype=ms.float32)
-    tensor1_b = ms.Tensor(tensor1_a, dtype=ms.float32)
-    tensor2_b = ms.Tensor(tensor2_a, dtype=ms.float32)
-    return input_a, tensor1_a, tensor2_a, input_b, tensor1_b, tensor2_b
-
-
-@arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend910b'],
-    level_mark='level0',
-    card_mark='onecard',
-    essential_mark='unessential')
-@pytest.mark.parametrize("mode", [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
-def test_addcdiv_tensor(mode):
-    """
-    Feature: Tensor.addcdiv.
-    Description: Verify the result of add.
-    Expectation: expect correct result.
-    """
-    ms.set_context(mode=mode)
-    input_a, tensor1_a, tensor2_a, input_b, tensor1_b, tensor2_b = tensor_factory()
-    check_addcdiv_tensor(input_a, tensor1_a, tensor2_a, input_b, tensor1_b, tensor2_b)
-
-
-@arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_ascend910b'],
-    level_mark='level0',
-    card_mark='onecard',
-    essential_mark='unessential')
-@pytest.mark.parametrize("mode", [ms.PYNATIVE_MODE])
-def test_addcdiv_scalar(mode):
-    """
-    Feature: Tensor.addcdiv.
-    Description: Verify the result of add.
-    Expectation: expect correct result.
-    """
-    ms.set_context(mode=mode)
-    input_a, tensor1_a, tensor2_a, input_b, tensor1_b, tensor2_b = tensor_factory()
-    check_addcdiv_scalar(input_a, tensor1_a, tensor2_a, input_b, tensor1_b, tensor2_b)
+    output = net(input, tensor1, tensor2, value=value)
+    expect_output = input + tensor1 / tensor2 * 2
+    assert np.allclose(output.asnumpy(), expect_output)

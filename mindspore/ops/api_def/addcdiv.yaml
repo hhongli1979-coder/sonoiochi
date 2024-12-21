@@ -1,14 +1,14 @@
 addcdiv:
   - op_yaml: addcdiv_ext_op.yaml
-    py_method: tensor_addcdiv
-    CPU: pyboost
-    GPU: pyboost
+    py_method: tensor_addcdiv_ext
     Ascend: pyboost
+    CPU: py_method
+    GPU: py_method
     interface: tensor
 
-  - op_yaml: addcdiv_op.yaml
-    py_method: tensor_addcdiv
-    CPU: pyboost
-    GPU: pyboost
-    Ascend: pyboost
+  - op_yaml: deprecated/addcdiv_method.yaml
+    py_method: deprecated_tensor_addcdiv
+    Ascend: py_method
+    CPU: py_method
+    GPU: py_method
     interface: tensor
