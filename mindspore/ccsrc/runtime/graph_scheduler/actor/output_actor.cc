@@ -545,7 +545,8 @@ void OutputActor::UpdateOutputDeviceAddress() {
     }
     // If the output node whose output address ptr can't be changed, then alloc the new device memory and copy the data:
     // if (IsOutputAddressPersisted(device_tensor, output_nodes_[i]) || enable_batch_launch) { // TODO
-    if (IsOutputAddressPersisted(device_tensor, output_nodes_[i])) {
+    if (IsOutputAddressPersisted(device_tensor, output_nodes_[i]) ||
+        ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kOther);
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), device::tracker::MemType::kOther,
                                                      tensor_device_address->GetSize(), tensor_device_address.get());
@@ -591,6 +592,8 @@ void OutputActor::UpdateOutputDeviceAddress() {
   if (!flatten_stub_nodes_.empty()) {
     flatten_stub_nodes_.clear();
   }
+
+  ResetPipelineAndTraceMemoryStatus();
 }
 }  // namespace runtime
 }  // namespace mindspore

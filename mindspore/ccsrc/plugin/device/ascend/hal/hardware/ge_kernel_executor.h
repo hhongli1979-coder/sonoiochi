@@ -95,7 +95,7 @@ class GeKernelExecutor : public KernelExecutor {
                       const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) const;
   // launch
   bool MemoryCopyAsync(const CNodePtr &node, const vector<KernelTensor *> &inputs,
-                       const vector<KernelTensor *> &outputs) const;
+                       const vector<KernelTensor *> &outputs, void *stream) const;
   bool PySyncRuning(void *stream) const;
   void DoAsyncCkpt(const CNodePtr &kernel) const;
 

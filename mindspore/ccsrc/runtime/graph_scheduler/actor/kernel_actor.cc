@@ -100,6 +100,10 @@ void KernelActor::Init() {
   InitOutputInfo();
   InitWorkspaceInfo();
 
+  if (kernel_info_->stream_id() != 0 && output_kernel_tensors_[0]->stream_id() != 0) {
+    MS_LOG(EXCEPTION) << "lzylog not support comunication multi stream in inference.";
+  }
+
   // Init the output data.
   InitOutputData();
   if (output_data_.size() != output_data_arrows_.size()) {
@@ -916,10 +920,10 @@ void KernelActor::ExecuteResizeKernelModTask(OpContext<DeviceTensor> *const cont
 }
 
 void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context) {
-  if (IsRunningFailed(context)) {
-    MS_LOG(DEBUG) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
-    return;
-  }
+  // if (IsRunningFailed(context)) {
+  //   MS_LOG(DEBUG) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
+  //   return;
+  // }
   // 1. Allocate memory.
   if (!ActorDispatcher::enable_use_trace_memory()) {
     if (!memory_alloc_list_.empty()) {
@@ -931,10 +935,10 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
                                                       GetAID());
   }
 
-  if (IsRunningFailed(context)) {
-    MS_LOG(DEBUG) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
-    return;
-  }
+  // if (IsRunningFailed(context)) {
+  //   MS_LOG(DEBUG) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
+  //   return;
+  // }
   // For performance, Only kernel need user data (such as PyExecute op) need call 'PreLaunchKernel', the
   // 'PreLaunchKernel' will be removed in the future.
   if (ActorDispatcher::has_kernel_need_user_data()) {
@@ -1139,7 +1143,7 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
     auto ret = LaunchKernelWithDebug(context);
     return ret;
   }
-
+  MS_LOG(EXCEPTION) << "lzylog not call";
   auto multi_stream_controller = device::MultiStreamController::GetInstance();
   bool ret = false;
   if (!ActorDispatcher::enable_async_launch_kernel()) {

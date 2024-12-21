@@ -31,7 +31,7 @@ AscendEvent::AscendEvent() {
 }
 
 AscendEvent::AscendEvent(uint32_t flag) {
-  auto ret = CALL_ASCEND_API(aclrtCreateEventExWithFlag, &event_, flag);
+  auto ret = CALL_ASCEND_API(aclrtCreateEventWithFlag, &event_, flag);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "aclrtCreateEventExWithFlag failed, ret:" << ret;
     event_ = nullptr;
@@ -88,19 +88,19 @@ void AscendEvent::RecordEvent(uint32_t stream_id) {
 void AscendEvent::WaitEvent() {
   MS_EXCEPTION_IF_NULL(event_);
   MS_EXCEPTION_IF_NULL(wait_stream_);
-  auto ret = CALL_ASCEND_API(aclrtStreamWaitEvent, wait_stream_, event_);
+  // auto ret = CALL_ASCEND_API(aclrtStreamWaitEvent, wait_stream_, event_);
+  // if (ret != ACL_ERROR_NONE) {
+  //   MS_LOG(EXCEPTION) << "aclrtStreamWaitEvent failed, ret:" << ret;
+  // }
+  // if (!has_flag_) {
+  // The event created by aclrtCreateEventExWithFlag is not support to call
+  // aclrtResetEvent/aclrtQueryEvent/aclrtQueryEventWaitStatus.
+  MS_LOG(DEBUG) << "Reset Event";
+  auto ret = CALL_ASCEND_API(aclrtResetEvent, event_, wait_stream_);
   if (ret != ACL_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "aclrtStreamWaitEvent failed, ret:" << ret;
+    MS_LOG(EXCEPTION) << "aclrtResetEvent failed, ret:" << ret;
   }
-  if (!has_flag_) {
-    // The event created by aclrtCreateEventExWithFlag is not support to call
-    // aclrtResetEvent/aclrtQueryEvent/aclrtQueryEventWaitStatus.
-    MS_LOG(DEBUG) << "Reset Event";
-    ret = CALL_ASCEND_API(aclrtResetEvent, event_, wait_stream_);
-    if (ret != ACL_ERROR_NONE) {
-      MS_LOG(EXCEPTION) << "aclrtResetEvent failed, ret:" << ret;
-    }
-  }
+  // }
   need_wait_ = false;
 }
 
