@@ -1175,7 +1175,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> print(z.is_contiguous())
             True
         """
-        if self.is_contiguous():
+        if not self._need_contiguous():
             return self
         return tensor_operator_registry.get('contiguous')(self)
 

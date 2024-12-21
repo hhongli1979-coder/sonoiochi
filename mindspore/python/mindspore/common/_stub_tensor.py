@@ -158,6 +158,11 @@ class StubTensor:
         if self.stub:
             return self.stub.get_value().storage_offset()
         return self.tensor.storage_offset()
+    
+    def _need_contiguous(self):
+        if self.stub:
+            return self.stub.get_value()._need_contiguous()
+        return self.tensor._need_contiguous()
 
     asnumpy = _stub_method(Tensor.asnumpy)
     is_persistent_data = _stub_method(Tensor.is_persistent_data)
@@ -165,8 +170,6 @@ class StubTensor:
     slice_num_of_persistent_data = _stub_method(Tensor.slice_num_of_persistent_data)
     slice_shape_of_persistent_data = _stub_method(Tensor.slice_shape_of_persistent_data)
     flush_from_cache = _stub_method(Tensor.flush_from_cache)
-    #contiguous = _stub_method(Tensor.contiguous)
-    #is_contiguous = _stub_method(Tensor.is_contiguous)
     register_hook = _stub_method(Tensor.register_hook)
 
     def stub_sync(self):
@@ -191,7 +194,7 @@ class StubTensor:
         self.stub = None
         self.tensor = Tensor(value, internal=True)
 
-no_stub_sync_cpp_api = ["set_cast_dtype", "storage_offset", "is_contiguous"]
+no_stub_sync_cpp_api = ["set_cast_dtype", "storage_offset", "is_contiguous", "_need_contiguous"]
 
 def _init_stub_tensor_api():
     """adapt to python tensor and cpp tensor api"""
