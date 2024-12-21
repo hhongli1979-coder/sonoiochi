@@ -21,7 +21,7 @@
 #include <unordered_map>
 #include <algorithm>
 
-#include "pybind_api/ir/tensor_py.h"
+#include "include/common/utils/tensor_py.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/jit/ps/pipeline.h"

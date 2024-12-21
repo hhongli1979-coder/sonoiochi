@@ -34,7 +34,7 @@
 #include "mindspore/ops/op_def/math_ops.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "pipeline/jit/pi/utils/opcode_declare.h"
-#include "pybind_api/ir/tensor_py.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace pijit {

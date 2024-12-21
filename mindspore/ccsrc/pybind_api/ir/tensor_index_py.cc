@@ -393,7 +393,7 @@ TensorIndex TensorIndex::SliceToArray(const TensorPyPtr &index, const ShapeVecto
                                       int64_t fancy_position) {
   ShapeVector shape = ComputeSliceShape(slice_shape, broadcast_shape.size(), slice_cnt, fancy_position);
 
-  py::object array = index->SyncAsNumpy();
+  py::object array = TensorPythonImpl::SyncAsNumpy(index);
   array = TensorIndex::np_module_.attr("ndarray").attr("astype")(array, TensorIndex::np_module_.attr("int32"));
   array = TensorIndex::np_module_.attr("reshape")(array, py::cast(shape));
   array = BroadCastTo(final_shape, array);
@@ -406,7 +406,7 @@ py::object TensorIndex::BroadCastTo(const ShapeVector &broadcast_shape, const py
 
 TensorIndex TensorIndex::BroadCastTensor(const ShapeVector &broadcast_shape, const ShapeVector &final_shape,
                                          const ShapeVector &new_shape, const TensorPyPtr &item) {
-  py::array py_item = item->SyncAsNumpy();
+  py::array py_item = TensorPythonImpl::SyncAsNumpy(item);
   py_item = TensorIndex::np_module_.attr("ndarray").attr("astype")(py_item, TensorIndex::np_module_.attr("int32"));
   py_item = BroadCastTo(broadcast_shape, py_item);
   return TensorIndex(BroadCastTo(final_shape, TensorIndex::np_module_.attr("reshape")(py_item, py::cast(new_shape))));
@@ -468,7 +468,7 @@ static bool CheckLargeTensor(const ShapeVector &data_shape) {
 py::tuple TensorIndex::GenerateNonZeroIndex(const ShapeVector &data_shape, const TensorPyPtr &tensor_index,
                                             bool check_align) {
   if (!check_align) {
-    py::array index_array = tensor_index->SyncAsNumpy();
+    py::array index_array = TensorPythonImpl::SyncAsNumpy(tensor_index);
     return TensorIndex::np_module_.attr("nonzero")(index_array);
   }
   const int64_t data_dim = SizeToLong(data_shape.size());
@@ -483,7 +483,7 @@ py::tuple TensorIndex::GenerateNonZeroIndex(const ShapeVector &data_shape, const
                                << "does not match the shape of the indexed data " << data_shape << " at dim index" << i;
     }
   }
-  py::array index_array = tensor_index->SyncAsNumpy();
+  py::array index_array = TensorPythonImpl::SyncAsNumpy(tensor_index);
   return TensorIndex::np_module_.attr("nonzero")(index_array);
 }
 
@@ -835,10 +835,11 @@ py::object TensorIndex::GenerateIndicesFromTupleOfTensor(const ShapeVector &data
   }
 
   std::vector<py::array> broadcast_tensors;
-  (void)std::transform(
-    tuple_index.begin(), tuple_index.end(), std::back_inserter(broadcast_tensors), [&broadcast_shape](auto &index) {
-      return TensorIndex::np_module_.attr("broadcast_to")(CastToInt(index.tensor()->SyncAsNumpy()), broadcast_shape);
-    });
+  (void)std::transform(tuple_index.begin(), tuple_index.end(), std::back_inserter(broadcast_tensors),
+                       [&broadcast_shape](auto &index) {
+                         return TensorIndex::np_module_.attr("broadcast_to")(
+                           CastToInt(TensorPythonImpl::SyncAsNumpy(index.tensor())), broadcast_shape);
+                       });
   py::array output_index = TensorIndex::np_module_.attr("stack")(py::cast(broadcast_tensors), -1);
   auto tensor = TensorPy::MakeTensor(TensorIndex::np_module_.attr("array")(output_index));
   return py::cast(std::make_shared<TensorPython>(tensor));
@@ -885,7 +886,7 @@ TensorIndex TensorIndex::FormatIndex(const TensorIndex &idx, const ShapeVector &
       *need_format = true;
       return idx;
     }
-    py::array new_idx = tensor_idx->SyncAsNumpy();
+    py::array new_idx = TensorPythonImpl::SyncAsNumpy(tensor_idx);
     if (tensor_idx->DataDim() == 0) {
       auto new_int_idx = new_idx.cast<int64_t>();
       new_int_idx = new_int_idx < 0 ? new_int_idx + dims_size : new_int_idx;
@@ -1400,7 +1401,7 @@ py::array TensorIndex::SetItemByTensorByBool(const ShapeVector &data_shape, cons
                                              std::vector<py::object> *value_transfer_args,
                                              ValueTransferType *tensor_update_type) {
   ShapeVector index_shape = GeneratePaddingShape(index->GetShape(), data_dims);
-  py::array np_index = index->SyncAsNumpy();
+  py::array np_index = TensorPythonImpl::SyncAsNumpy(index);
   py::array output_np_index = TensorIndex::np_module_.attr("broadcast_to")(
     TensorIndex::np_module_.attr("reshape")(np_index, VectorToPyTuple(index_shape)), VectorToPyTuple(data_shape));
   value_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kCast));
@@ -1474,7 +1475,7 @@ py::object TensorIndex::GetItemByList(const ShapeVector &data_shape, const Tenso
     // optimize performance when all elements in list are int
     if (all_int && !int_index_list_.empty()) {
       TensorPtr tensor = TensorPy::MakeTensor(int_index_list_);
-      TensorPythonPtr tensorpy = std::make_shared<TensorPython>(tensor);
+      TensorPyPtr tensorpy = std::make_shared<TensorPython>(tensor);
       return py::make_tuple(tensorpy, py::make_tuple(static_cast<int>(ValueTransferType::kGather)),
                             py::make_tuple(py::none()));
     }
@@ -2066,7 +2067,7 @@ py::object TensorIndex::SetItemByTensor(const ShapeVector &data_shape, bool is_p
       }
     } else {
       ShapeVector index_shape = index->GetShape();
-      np_index = index->SyncAsNumpy();
+      np_index = TensorPythonImpl::SyncAsNumpy(index);
       if (index_shape.empty()) {
         np_index = TensorIndex::np_module_.attr("expand_dims")(np_index, -1);
         (void)index_shape.emplace_back(1);
@@ -2108,7 +2109,7 @@ py::object TensorIndex::SetItemByTensor(const ShapeVector &data_shape, bool is_p
     (void)value_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kHandleSequenceValue));
     (void)value_transfer_args.emplace_back(py::make_tuple(py::int_(set_item_by_one_tensor), index));
     if (CheckTypeIsInstance<TypeId>(index->GetDataType(), kIntTypes)) {
-      np_index = index->SyncAsNumpy();
+      np_index = TensorPythonImpl::SyncAsNumpy(index);
       np_index = CastToInt(TensorIndex::np_module_.attr("expand_dims")(np_index, -1));
       tensor_update_type = ValueTransferType::kTensorScatterUpdate;
     } else if (index->GetDataType() == kNumberTypeBool) {

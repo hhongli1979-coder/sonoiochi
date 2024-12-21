@@ -18,7 +18,7 @@
 #include <algorithm>
 #include "pipeline/pynative/pynative_utils.h"
 #include "runtime/runtime_conf/runtime_conf.h"
-#include "pybind_api/ir/tensor_py.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace pynative {
