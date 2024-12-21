@@ -22,7 +22,7 @@
 #include "pipeline/pynative/op_function/converter.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "ir/tensor.h"
-#include "pybind_api/ir/tensor_py.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace pynative {

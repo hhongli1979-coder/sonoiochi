@@ -32,7 +32,7 @@
 #include "pipeline/pynative/pynative_execute.h"
 #include "include/common/profiler.h"
 #include "mindspore/ops/op_def/other_op_name.h"
-#include "pybind_api/ir/tensor_py.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace {

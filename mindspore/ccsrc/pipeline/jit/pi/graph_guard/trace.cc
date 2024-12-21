@@ -35,7 +35,7 @@
 #include "pipeline/jit/pi/external.h"
 #include "pipeline/jit/pi/utils/opcode_declare.h"
 #include "pipeline/jit/pi/python_adapter/pydef.h"
-#include "pybind_api/ir/tensor_py.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace pijit {
