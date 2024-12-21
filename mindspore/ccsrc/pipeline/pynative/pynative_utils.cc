@@ -44,7 +44,7 @@
 #include "include/common/pynative/abstract_converter.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "pipeline/pynative/grad/grad_utils.h"
-#include "pybind_api/ir/tensor_py.h"
+#include "include/common/utils/tensor_py.h"
 #include "kernel/functions/auto_grad_guard.h"
 
 namespace mindspore {

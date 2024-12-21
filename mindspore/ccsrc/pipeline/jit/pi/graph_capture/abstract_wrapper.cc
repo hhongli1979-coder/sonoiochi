@@ -25,7 +25,7 @@
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/jit/pi/pi_jit_config.h"
 #include "pipeline/jit/pi/external.h"
-#include "pybind_api/ir/tensor_py.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 constexpr auto kAdapterFlag = "adapter_flag";

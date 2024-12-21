@@ -122,7 +122,7 @@
 #include "pybind_api/ir/py_execute_py.h"   // Only include one-time in the whole project.
 #include "pybind_api/ir/tensor_func_reg.h"
 #include "include/common/utils/compile_cache_context.h"
-#include "pybind_api/ir/tensor_py.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition

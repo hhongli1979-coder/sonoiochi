@@ -25,7 +25,7 @@
 #include "pipeline/jit/pi/graph_guard/guard.h"
 #include "pipeline/jit/pi/graph_guard/infer.h"
 #include "pipeline/jit/pi/python_adapter/pydef.h"
-#include "pybind_api/ir/tensor_py.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace pijit {
@@ -1040,7 +1040,7 @@ class MetaTensorData : public ItemData {
     return false;
   }
 
-  mindspore::tensor::TensorPythonPtr MakeTensor() {
+  mindspore::tensor::TensorPyPtr MakeTensor() {
     return std::make_shared<mindspore::tensor::TensorPython>(data_type_->type_id(), shape_);
   }
 
@@ -1139,7 +1139,7 @@ class TensorData : public MetaTensorData {
     StoreTensor(tensor_ptr);
   }
 
-  TensorData(mindspore::tensor::TensorPythonPtr tensorpy, bool needSpecialize, int recurseDepth)
+  TensorData(mindspore::tensor::TensorPyPtr tensorpy, bool needSpecialize, int recurseDepth)
       : MetaTensorData(needSpecialize, recurseDepth) {
     tp_ = ItemType::Tensor;
     tensor::TensorPtr tensor = tensorpy->GetTensor();

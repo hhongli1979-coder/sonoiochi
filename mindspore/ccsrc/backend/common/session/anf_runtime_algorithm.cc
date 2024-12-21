@@ -50,7 +50,7 @@
 #include "pybind_api/ir/base_ref_py.h"
 #include "include/common/utils/stub_tensor.h"
 #endif
-#include "pybind_api/ir/tensor_py.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore::session {
 using abstract::AbstractTensor;
