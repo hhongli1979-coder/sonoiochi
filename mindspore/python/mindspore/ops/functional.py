@@ -20,8 +20,8 @@ from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.ops import _constants
 from mindspore.ops.function import *
 from mindspore.ops.function.array_func import chunk_ext, zero_
-from mindspore.ops.function.math_func import all, argmax_ext, float_power_ext
-from mindspore.ops.function.random_func import random_, uniform_ext, normal_
+from mindspore.ops.function.math_func import all, argmax_ext, float_power_ext, erfinv_
+from mindspore.ops.function.random_func import random_, uniform_ext, uniform_, normal_
 from mindspore.ops import operations as P
 from mindspore.ops.operations import array_ops
 from mindspore.ops.operations._sequence_ops import TensorToTuple
@@ -117,6 +117,7 @@ switch_layer = Primitive('switch_layer')
 reduced_shape = Primitive("reduced_shape")
 # shape_mul:input must be shape multiply elements in tuple(shape)
 shape_mul = _sequence_ops.shape_mul()
+put_ = auto_generate.put_
 
 setattr(tensor_operator_registry, 'tuple_to_tensor',
         _sequence_ops.TupleToTensor)
@@ -283,6 +284,7 @@ setattr(tensor_operator_registry, 'bmm', bmm)
 setattr(tensor_operator_registry, 'conj', conj)
 setattr(tensor_operator_registry, 'cross', cross)
 setattr(tensor_operator_registry, 'erfinv', erfinv)
+setattr(tensor_operator_registry, 'erfinv_', erfinv_)
 setattr(tensor_operator_registry, 'less_equal', less_equal)
 setattr(tensor_operator_registry, 'lcm', lcm)
 setattr(tensor_operator_registry, 'ldexp', ldexp)
@@ -304,6 +306,7 @@ setattr(tensor_operator_registry, 'ormqr', ormqr)
 setattr(tensor_operator_registry, 'masked_scatter', array_ops.MaskedScatter)
 setattr(tensor_operator_registry, 'index_put', array_ops.IndexPut)
 setattr(tensor_operator_registry, 'index_put_', auto_generate.index_put_)
+setattr(tensor_operator_registry, 'put_', put_)
 setattr(tensor_operator_registry, 'quantile', quantile)
 setattr(tensor_operator_registry, 'nanquantile', nanquantile)
 setattr(tensor_operator_registry, 'orgqr', orgqr)
@@ -337,6 +340,7 @@ setattr(tensor_operator_registry, 'reducesum', P.ReduceSum)
 setattr(tensor_operator_registry, 'tensor_slice', tensor_slice)
 setattr(tensor_operator_registry, 'select', select)
 setattr(tensor_operator_registry, 'uniform', uniform_ext)
+setattr(tensor_operator_registry, 'uniform_', uniform_)
 setattr(tensor_operator_registry, 'gather', gather)
 setattr(tensor_operator_registry, 'gather_d', gather_d)
 setattr(tensor_operator_registry, 'gather_elements', gather_elements)
@@ -388,6 +392,7 @@ setattr(tensor_operator_registry, 'tensor_scatter_min', tensor_scatter_min)
 setattr(tensor_operator_registry, 'tensor_scatter_max', tensor_scatter_max)
 setattr(tensor_operator_registry, 'tensor_scatter_sub', tensor_scatter_sub)
 setattr(tensor_operator_registry, 'tensor_scatter_add', tensor_scatter_add)
+setattr(tensor_operator_registry, 'inplace_scatter_add', auto_generate.inplace_scatter_add)
 setattr(tensor_operator_registry, 'slice_scatter', slice_scatter)
 setattr(tensor_operator_registry, 'select_scatter', select_scatter)
 setattr(tensor_operator_registry, 'bernoulli', bernoulli)
@@ -459,6 +464,10 @@ setattr(tensor_operator_registry, 'add_', auto_generate.inplace_add_ext)
 setattr(tensor_operator_registry, 'adds_', auto_generate.inplace_adds_ext)
 setattr(tensor_operator_registry, 'sub_tensor_', auto_generate.sub_tensor_)
 setattr(tensor_operator_registry, 'sub_scalar_', auto_generate.sub_scalar_)
+setattr(tensor_operator_registry, 'div_tensor_', auto_generate.div_tensor_)
+setattr(tensor_operator_registry, 'div_scalar_', auto_generate.div_scalar_)
+setattr(tensor_operator_registry, 'divmod_tensor_', auto_generate.divmod_tensor_)
+setattr(tensor_operator_registry, 'divmod_scalar_', auto_generate.divmod_scalar_)
 setattr(tensor_operator_registry, 'copysign', copysign)
 setattr(tensor_operator_registry, 'roll', Roll)
 setattr(tensor_operator_registry, 'rot90', rot90)

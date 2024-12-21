@@ -26,7 +26,8 @@ from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
     _extend, _dict_setitem, _dict_clear, _haskey, _update, _fromkeys
 from mindspore.ops.operations._sequence_ops import TensorToTuple
-from mindspore.ops.auto_generate import trace_v2_op, inplace_addmm_op
+from mindspore.ops.auto_generate import trace_v2_op, inplace_addmm_op, inplace_index_put_op
+from mindspore.ops.auto_generate import inplace_scatter_add as inplace_scatter_add_
 
 from ... import _checkparam as validator
 from ..._checkparam import check_is_number, check_reshape_shp, check_axis_in_range, \
@@ -1217,6 +1218,13 @@ def pow(x, y):  # pylint: disable=redefined-builtin
     Calculate the power of Tensor.
     """
     return F.pow(x, y)
+
+
+def put_(x, index, source, accumulate=False):  # pylint: disable=redefined-builtin
+    """
+    Copies the elements from source into the positions specified by index.
+    """
+    return F.put_(x, index, source, accumulate)
 
 
 def log(x):
@@ -3011,6 +3019,13 @@ def tensor_scatter_add(x, indices, updates):
     return F.tensor_scatter_add(x, indices, updates)
 
 
+def inplace_scatter_add(input, dim, index, src):
+    """
+    Add all elements in `src` to the index specified by `index` to `self` along dimension specified by `dim`.
+    """
+    return inplace_scatter_add_(input, dim, index, src)
+
+
 def tensor_scatter_sub(x, indices, updates):
     """
     Creates a new tensor by subtracting the values from the positions in `x` indicated by
@@ -4426,6 +4441,16 @@ def index_put(input, indices, values, accumulate=False):
     check_bool_type(accumulate, 'accumulate', 'Tensor.index_put')
     _index_put = array_ops.IndexPut(0 if accumulate is False else 1)
     return _index_put(input, values, indices)
+
+
+def index_put_(input, indices, values, accumulate=False):
+    r"""
+    For details, please refer to :func:`mindspore.Tensor.index_put_`.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+    """
+    return inplace_index_put_op(input, indices, values, accumulate)
 
 
 def aminmax(input, *, axis=0, keepdims=False):

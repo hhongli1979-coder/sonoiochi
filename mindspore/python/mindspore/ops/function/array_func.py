@@ -36,7 +36,7 @@ from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, F
     Unique2, SortExt, NonZero, NonZeroExt, Scatter, ScatterValue, NewOnes, NewZeros
 from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor, Meshgrid
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleaveInt, RepeatInterleaveTensor
-from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostSearchSortedPrim, meshgrid_impl, \
+from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostSearchSortedPrim, meshgrid_impl, concat_impl, \
     unique_consecutive_impl
 from mindspore.ops.operations.array_ops import (
     MatrixDiagV3,
@@ -67,8 +67,8 @@ from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked
     broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, view_as, type_as, inplace_fill_tensor, \
     inplace_fill_scalar, expand_as, unstack_ext_op, full_like_op, \
     index_fill_scalar, index_fill_tensor, masked_fill_scalar_, masked_fill_tensor_
-from mindspore.ops.auto_generate import tensor_scatter_elements as tensor_scatter_elements_ext
-from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op
+from mindspore.ops.auto_generate import take, tensor_scatter_elements as tensor_scatter_elements_ext
+from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op, aminmax_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim, tril_ext_impl
 from mindspore._c_expression import pyboost_empty
@@ -3783,7 +3783,7 @@ def scatter_add_ext(input, dim, index, src):
 
     Args:
         input (Tensor): The target tensor. The rank must be at least 1.
-        dim (int): Which dim to scatter. Accepted range is [-r, r) where r = rank(`input`). Default: ``0``.
+        dim (int): Which dim to scatter. Accepted range is [-r, r) where r = rank(`input`).
         index (Tensor): The index of `input` to do scatter operation whose data type must be mindspore.int32 or
             mindspore.int64. Same rank as `input`. Except for the dimension specified by `dim`,
             the size of each dimension of `index` must be less than or equal to the size of
@@ -3796,10 +3796,10 @@ def scatter_add_ext(input, dim, index, src):
 
     Raises:
         TypeError: If `index` is neither int32 nor int64.
-        ValueError: If anyone of the rank among `input`, `index` and `src` less than 1.
+        ValueError: If anyone of the rank among `input`, `index` and `src` is less than 1.
         ValueError: If the rank of `input`, `index` and `src` is not the same.
-        ValueError: If, outside dimension `dim`, the size of any dimension of `index` is greater than the size of
-            the corresponding dimension of `input` .
+        ValueError: The size of any dimension of `index` except the dimension specified by `dim` is
+            greater than the size of the corresponding dimension of `input`.
         ValueError: If the size of any dimension of `src` is less than that of `index`.
 
     Supported Platforms:
@@ -6120,6 +6120,56 @@ def aminmax(input, *, axis=0, keepdims=False):
     return output0, output1
 
 
+def aminmax_ext(input, *, dim=None, keepdim=False):
+    """
+    It returns the minimum and maximum value along the given axis of input tensor.
+
+    Args:
+        input (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
+          :math:`(x_1, x_2, ..., x_N)` .
+
+    Keyword Args:
+        dim (int, optional): The dimension to reduce. The value range of `dim` is [-rank, rank),
+            where "rank" is the dimension of `input`. If `dim` is None, computes the minimum and maximum value
+            along the entire input tensor. Default: ``None`` .
+        keepdim (bool, optional): Whether to maintain dimension. When set to True, the output will keep the same
+            dimension as the input, or the dimension specified by `dim` is reduced. Default: ``False`` .
+
+    Returns:
+        tuple (Tensor), containing the minimum value and maximum value of the input tensor.
+
+        - If `keepdim` is True, the shape of output tensors is
+          :math:`(x_1, x_2, ..., x_{dim-1}, 1, x_{dim+1}, ..., x_N)`.
+        - If `keepdim` is False, the shape of output tensors is
+          :math:`(x_1, x_2, ..., x_{dim-1}, x_{dim+1}, ..., x_N)`.
+
+    Raises:
+        TypeError: If `keepdim` is not a bool.
+        TypeError: If `dim` is not an int and not None.
+        ValueError: If `dim` is not in range [-rank, rank).
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, mint
+        >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
+        >>> output0, output1 = mint.aminmax(x)
+        >>> print(output0, output1)
+        0.0 0.7
+        >>> output2, output3 = mint.aminmax(x, dim=-1, keepdim=True)
+        >>> print(output2, output3)
+        [0.] [0.7]
+        >>> x = Tensor(np.array([[0.0, 0.4, 0.6, 0.7, 0.1], [0.78, 0.97, 0.5, 0.82, 0.99]]), mindspore.float32)
+        >>> output4, output5 = mint.aminmax(x, dim=None, keepdim=True)
+        >>> print(output4, output5)
+        [[0.]] [[0.99]]
+    """
+    return aminmax_op(input, dim, keepdim)
+
+
 def narrow(input, axis, start, length):
     """
     Returns a narrowed tensor from input tensor, and
@@ -6804,6 +6854,10 @@ def hstack(tensors):
     This is equivalent to concatenation along the second axis, except for 1-D tensors
     where it concatenates along the first axis.
 
+    .. note::
+        Dynamic rank input of 8-D tensors with type float64 is not supported in `graph mode (mode=mindspore.GRAPH_MODE)
+        <https://www.mindspore.cn/docs/en/master/model_train/program_form/static_graph.html>`_.
+
     Args:
         tensors (Union[tuple[Tensor], list[Tensor]]): A sequence of tensors. The
             tensors must have the same shape along all but the second axis, except
@@ -6843,11 +6897,8 @@ def hstack(tensors):
     if not tuple_of_tensor:
         raise ValueError(
             "For hstack, the input must have at least 1 tensor, but got 0.")
-    if tuple_of_tensor[0].ndim <= 1:
-        _concat = _get_cache_prim(P.Concat)(0)
-        return _concat(tuple_of_tensor)
-    _concat = _get_cache_prim(P.Concat)(1)
-    return _concat(tuple_of_tensor)
+    axis = 0 if tuple_of_tensor[0].ndim == 1 else 1
+    return concat_impl(tuple_of_tensor, axis)
 
 
 @constexpr
@@ -7530,6 +7581,7 @@ def from_numpy(array):
     """
     return Tensor.from_numpy(array)
 
+
 __all__ = [
     'unique',
     'unique_with_pad',
@@ -7540,6 +7592,7 @@ __all__ = [
     'fill',
     'fills',
     'tile',
+    'take',
     'size',
     'ger',
     'ones',
@@ -7665,6 +7718,7 @@ __all__ = [
     'movedim',
     'moveaxis',
     'aminmax',
+    'aminmax_ext',
     'sort',
     'top_k',
     'deepcopy',

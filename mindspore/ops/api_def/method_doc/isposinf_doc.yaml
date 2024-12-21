@@ -1,0 +1,24 @@
+isposinf:
+  description: |
+    isposinf() -> Tensor
+
+    Determines which elements are inf for each position.
+
+    .. warning::
+        - This is an experimental API that is subject to change.
+        - This API can be used only on the Atlas A2 training series.
+
+    Returns:
+        Tensor with the same shape as the `self`, where elements are `True` if the corresponding element in the `self` is positive infinity, and `False` otherwise.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore import Tensor
+        >>> from mindspore import dtype as mstype
+        >>> x = Tensor([[float("inf"), -float("inf")], [1, float("inf")]], mstype.float32)
+        >>> output = x.isposinf()
+        >>> print(output)
+        [[ True False]
+         [False  True]]

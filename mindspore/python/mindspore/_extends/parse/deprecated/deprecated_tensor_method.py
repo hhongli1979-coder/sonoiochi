@@ -28,7 +28,7 @@ deprecated_tensor_method_map = {
     # 5 add
     "add": "deprecated_tensor_add",
     # 6 all
-
+    "all": "tensor_all",
     # 7 allclose
 
     # 8 any
@@ -335,7 +335,8 @@ deprecated_tensor_method_map = {
 
     # 158
 
-    # 159
+    # 159 aminmax
+    "aminmax": "deprecated_tensor_aminmax",
 
     # 160
 
@@ -344,4 +345,6 @@ deprecated_tensor_method_map = {
     # 162
 
     "addcdiv": "deprecated_tensor_addcdiv"
+    # 732
+    "take": "deprecated_tensor_take",
 }

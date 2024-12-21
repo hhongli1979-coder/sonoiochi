@@ -22,6 +22,9 @@ from mindspore.ops.composite.multitype_ops._compile_utils import sequence_to_ten
 from mindspore.ops.auto_generate.gen_ops_prim import (
     inplace_scatter_src_op, inplace_scatter_src_reduce_op, inplace_scatter_value_op, inplace_scatter_value_reduce_op
 )
+from mindspore.ops.auto_generate.gen_ops_prim import (
+    floor_div_op, floor_div_scalar_op
+)
 # 1 common import
 
 # 2 common import
@@ -29,7 +32,7 @@ from mindspore import Tensor
 # 3 common import
 from mindspore.common import dtype as mstype
 # 4 common import
-
+from mindspore.common import COOTensor
 # 5 common import
 
 # 6 common import
@@ -76,7 +79,7 @@ from mindspore.ops.function.math_func import atan2
 # 19 ceil
 from mindspore.ops.function.math_func import ceil
 # 20 chunk
-from mindspore.ops.function.array_func import chunk, chunk_ext
+from mindspore.ops.function.array_func import chunk
 # 21 clamp
 from mindspore.ops.auto_generate import clamp_tensor, clamp_scalar
 # 22 clip
@@ -87,7 +90,6 @@ from mindspore.ops.function.math_func import cos
 
 # 25 cumsum
 from mindspore.ops.function.math_func import cumsum
-from mindspore.ops.auto_generate import cumsum_ext
 # 26 dim
 
 # 27 div
@@ -106,7 +108,6 @@ from mindspore.ops.auto_generate import exp
 
 # 34 flatten
 from mindspore.ops.function.array_func import flatten
-from mindspore.ops.auto_generate import flatten_ext
 
 # 35 flip
 
@@ -333,6 +334,7 @@ from mindspore.ops.function.array_func import where as where_func
 # 143 values
 
 # 144 index_copy
+from mindspore.ops.auto_generate import index_copy
 
 # 145 element_size
 
@@ -363,13 +365,24 @@ from mindspore.ops.auto_generate import isneginf_ext
 
 # 158
 
-# 159
+# 159 aminmax
+from mindspore.ops.function.array_func import aminmax
 
 # 160
 
 # 161
 
 # 162
+
+# 521
+from mindspore.ops.auto_generate.gen_ops_prim import bitwise_not_op
+
+# 547 isposinf
+from mindspore.ops.auto_generate import isposinf_ext
+
+# 732
+from mindspore.ops.function.array_func import take
+from mindspore.common._register_for_tensor import tensor_operator_registry
 
 from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
@@ -392,14 +405,18 @@ def tensor_masked_fill(input_x, mask, value):
 # 3 abs
 def tensor_abs(input):
     return abs(input)
+
+
 # 4 __abs__
 
 # 5 add
-def tensor_add_ext(input, other, alpha=1):
-    return add_ext(input, other, alpha)
+def tensor_add_ext(input, other, *, alpha=1):
+    return add_ext(input, other, alpha=alpha)
 
 
 def deprecated_tensor_add(input, other):
+    if isinstance(other, COOTensor):
+        return other + input
     if isinstance(other, (tuple, list)):
         other = sequence_to_tensor(other, F.dtype(input))
     return add(input, other)
@@ -408,6 +425,10 @@ def deprecated_tensor_add(input, other):
 # 6 all
 def tensor_all(x, axis=None, keep_dims=False):
     return all(x, axis, keep_dims)
+
+
+def deprecated_tensor_all(x, dim=None, keepdim=False):
+    return all(x, dim, keepdim)
 
 
 # 7 allclose
@@ -469,8 +490,8 @@ def deprecated_tensor_chunk(input, chunks, axis=0):
     return chunk(input, chunks, axis)
 
 
-def tensor_chunk_ext(input, chunks, dim=0):
-    return chunk_ext(input, chunks, dim)
+def tensor_chunk(input, chunks, dim=0):
+    return chunk(input, chunks, dim)
 
 
 # 21 clamp
@@ -509,8 +530,8 @@ def deprecated_tensor_cumsum(x, axis=None, dtype=None):
     return cumsum(x, axis)
 
 
-def tensor_cumsum_ext(input, dim, dtype=None):
-    return cumsum_ext(input, dim, dtype)
+def tensor_cumsum(input, dim, *, dtype=None):
+    return deprecated_tensor_cumsum(input, dim, dtype)
 
 
 # 26 dim
@@ -546,8 +567,8 @@ def deprecated_tensor_flatten(input, order='C', *, start_dim=0, end_dim=-1):
     return flatten(input, order, start_dim=start_dim, end_dim=end_dim)
 
 
-def tensor_flatten_ext(input, start_dim=0, end_dim=-1):
-    return flatten_ext(input, start_dim, end_dim)
+def tensor_flatten(input, start_dim=0, end_dim=-1):
+    return flatten(input, start_dim=start_dim, end_dim=end_dim)
 
 
 # 35 flip
@@ -889,6 +910,8 @@ def tensor_square(input):
 
 # 103 sub
 def deprecated_tensor_sub(input, y):
+    if isinstance(y, COOTensor):
+        return F.tensor_scatter_sub(input, y.indices, y.values)
     if isinstance(input, (tuple, list)):
         input = sequence_to_tensor(input, F.dtype(y))
     if isinstance(y, (tuple, list)):
@@ -1016,6 +1039,8 @@ def deprecated_tensor_where(input, condition, y):
 # 143 values
 
 # 144 index_copy
+def tensor_index_copy(input, dim, index, source):
+    return index_copy(input, dim, index, source)
 
 # 145 element_size
 
@@ -1075,12 +1100,68 @@ def tensor_isneginf(input):
 # 158
 
 # 159
+def tensor_aminmax(input, *, dim=None, keepdim=False):
+    return aminmax(input, axis=dim, keepdims=keepdim)
+
+
+def deprecated_tensor_aminmax(input, *, axis=0, keepdims=False):
+    return aminmax(input, axis=axis, keepdims=keepdims)
 
 # 160
 
 # 161
 
 # 162
+
+# 521
+def tensor_bitwise_not(input):
+    return bitwise_not_op(input)
+
+# 547
+def tensor_isposinf(input):
+    return isposinf_ext(input)
+
+# 732
+def tensor_take(input, index):
+    """
+    For details, please refer to :func:`mindspore.mint.take`.
+    """
+    return take(input, index)
+
+
+def deprecated_tensor_take(self, indices, axis=None, mode='clip'):
+    """
+    Takes elements from a tensor along an axis.
+    """
+    if mode not in ('raise', 'wrap', 'clip'):
+        raise ValueError(f"For 'Tensor.take', the argument 'mode' should be one of in ['raise', 'wrap', 'clip'],"
+                         f" but got {mode}.")
+    if axis is None:
+        a = self.ravel()
+        axis = 0
+    else:
+        a = self
+    ndim = a.ndim
+    validator.check_axis_in_range(axis, ndim)
+    axis = axis + ndim if axis < 0 else axis
+
+    shape_a = a.shape
+    shape_indices = indices.shape
+    size_indices = indices.size
+    indices = tensor_operator_registry.get('check_indices')(shape_a[axis], indices, mode)
+
+    # reshapes indices to shape (Ni..., Nj..., Nk)
+    shape_ni = shape_a[:axis]
+    shape_nk = shape_a[axis + 1:]
+    shape_out = shape_ni + shape_indices + shape_nk
+    shape_indices = tuple(size_indices if i == axis else 1 for i in range(ndim))
+    indices = indices.reshape(shape_indices)
+    shape_indices = shape_ni + (indices.size,) + shape_nk
+    indices = tensor_operator_registry.get('broadcast_to')(indices, shape_indices)
+
+    res = tensor_operator_registry.get('gather_d')(a, axis, indices)
+    return res.reshape(shape_out)
+
 
 def tensor_clone(input):
     return clone(input)
@@ -1098,3 +1179,8 @@ def deprecated_tensor_addcdiv(input, tensor1, tensor2, value=1):
 
 def tensor_addcdiv_ext(input, tensor1, tensor2, *,value=1):
     return addcdiv_ext(input, tensor1, tensor2, value=value)
+def tensor_floor_div(input, other):
+    return floor_div_op(input, other)
+
+def tensor_floor_div_scalar(input, other):
+    return floor_div_scalar_op(input, other)

@@ -229,8 +229,10 @@
   },
   "Compile_Ascend_ARM_CentOS": {
     "DIR_ARRAY": [
+      "graphengine",
       ".gitignore",
       ".gitattributes",
+      "cmake/package.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -341,6 +343,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "cmake/package.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -428,6 +431,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "cmake/package.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -510,6 +514,7 @@
     "DIR_ARRAY": [
       ".gitignore",
       ".gitattributes",
+      "cmake/package.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -584,8 +589,7 @@
       ".gitignore"
     ],
     "LLT": [
-      "Smoke_CPU_CentOS_Level0_Group1",
-      "Smoke_CPU_CentOS_Level0_Group2",
+      "Smoke_CPU_CentOS_Level0",
       "Smoke_CPU_CentOS_Level1",
       "Smoke_Lite_import_ms_and_mslite"
     ],
@@ -593,8 +597,10 @@
   },
   "Compile_UT": {
     "DIR_ARRAY": [
+      "graphengine",
       ".gitignore",
       ".gitattributes",
+      "cmake/package.cmake",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/expander/fallback",
       "mindspore/ccsrc/backend/common/graph_kernel",
@@ -696,6 +702,7 @@
   },
   "Compile_Lite_X86_CLOUD_FUSION_TRITON": {
     "DIR_ARRAY": [
+      "graphengine",
       ".gitignore",
       ".gitattributes",
       "mindspore/ccsrc/include",
@@ -776,6 +783,7 @@
   },
   "Compile_Lite_ARM64_CLOUD_FUSION_TRITON": {
     "DIR_ARRAY": [
+      "graphengine",
       ".gitignore",
       ".gitattributes",
       "mindspore/ccsrc/include",

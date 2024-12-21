@@ -16,6 +16,7 @@
 import os
 import re
 import sys
+import signal
 import subprocess
 import socket
 import mindspore.log as logger
@@ -97,7 +98,8 @@ class _ComputeGraphNode(_Node):
                            "local_worker_num. So worker logs will not be output to console. Reset "
                            "'--tail_worker_log', if you want to output worker logs to console.")
         with open(self.output_file, "w") as file_handle:
-            worker_process = subprocess.Popen(self.args_list, stdout=file_handle, stderr=subprocess.STDOUT)
+            worker_process = subprocess.Popen(self.args_list, preexec_fn=os.setsid, stdout=file_handle,
+                                              stderr=subprocess.STDOUT)
             if self.join and (self.tail_worker_log == "-1" or str(self.node_id) in self.tail_worker_log):
                 tail_worker_process = self.output_to_console()
             return worker_process, tail_worker_process
@@ -155,12 +157,19 @@ class _ProcessManager:
             os.environ["MS_SIMULATION_LEVEL"] = str(self.sim_level)
         elif os.getenv("MS_SIMULATION_LEVEL"):
             self.is_simulation = True
+            self.sim_rank_id = int(os.getenv("RANK_ID", "-1"))
             if os.getenv("RANK_SIZE"):
                 self.exported_rank_size = os.getenv("RANK_SIZE")
         # If sim_rank_id is set, single worker can be started.
-        if self.is_simulation and self.sim_rank_id:
+        if self.is_simulation and (self.sim_rank_id != -1):
+            logger.info(f"Simulation rank id is set to {self.sim_rank_id}, will dryrun a single process.")
             self.worker_num = 1
             self.local_worker_num = 1
+        if self.is_simulation and self.worker_num > 128:
+            self.worker_num = 1
+            self.local_worker_num = 1
+            logger.warning(f"In dryrun case, worker num is set to larger than 128. "
+                           "To avoid a system clash, worker num is set to 1.")
 
         self.cmd = args.task_script
         self.cmd_args = args.task_script_args
@@ -234,9 +243,6 @@ class _ProcessManager:
                            "You can access 'RANK_ID' environment variable after calling "
                            "'mindspore.communication.init()'")
 
-        if self.is_simulation and self.sim_rank_id and self.worker_num != 1:
-            raise ValueError(f"Simulation rank_id is set, worker_num must be 1, but got {self.worker_num}.")
-
         for i in range(self.local_worker_num):
             os.environ["DEVICE_ID"] = str(i)
             node_id, log_name = self._get_node_id_and_log_path(i)
@@ -249,7 +255,7 @@ class _ProcessManager:
                 os.environ["RANK_ID"] = str(node_id)
                 logger.warning(f"Start worker process with rank id:{node_id}, log file:{log_name}. "
                                "Environment variable [RANK_ID] is exported.")
-            if self.is_simulation and self.sim_rank_id:
+            if self.is_simulation and (self.sim_rank_id != -1):
                 # Reset RANK_ID env to sim_rank_id if sim_rank_id is set.
                 os.environ["RANK_ID"] = str(self.sim_rank_id)
 
@@ -296,7 +302,7 @@ class _ProcessManager:
                 logger.warning("There's worker exits with exception, kill all other workers.")
                 for p in self.cgn_processes:
                     if p.poll() is None:
-                        p.kill()
+                        os.killpg(os.getpgid(p.pid), signal.SIGKILL)
                 for p_tail in self.tail_cgn_processes:
                     if p_tail is not None:
                         logger.debug("There's worker exits with exception, kill tail process:{p_tail.pid}.")

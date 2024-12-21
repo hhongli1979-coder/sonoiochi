@@ -16,7 +16,6 @@
 from __future__ import absolute_import
 import mindspore.ops as ops
 from mindspore.ops.primitive import constexpr
-from mindspore.common._register_for_tensor import tensor_operator_registry_for_mint
 from mindspore.common.tensor import Tensor
 from mindspore.ops.function.array_func import gather_ext as gather, max_ext as max, min_ext as min
 from mindspore.ops.function.nn_func import conv2d_ext as conv2d
@@ -251,7 +250,7 @@ from mindspore.ops.function.math_func import diff_ext as diff
 # 99
 
 # 100
-
+from mindspore.ops.auto_generate import index_copy
 # 101
 
 # 102
@@ -384,14 +383,37 @@ from mindspore.ops.auto_generate import mm_ext as mm
 # 382
 from mindspore.ops.function.math_func import dstack
 
+# 501
+from mindspore.ops.function.math_func import addbmm_ext as addbmm
+
+# 502
+from mindspore.ops.function.math_func import addmm_ext as addmm
+
 # 505
 from mindspore.ops.function.math_func import addmv_ext as addmv
+
+# 510
+from mindspore.ops.function.math_func import amax_ext as amax
+
+# 511
+from mindspore.ops.function.math_func import amin_ext as amin
+# 512
+from mindspore.ops.function.array_func import aminmax_ext as aminmax
+
+# 521
+from mindspore.mint.functional_overload import bitwise_not
+
+# 526
+from mindspore.ops.auto_generate import dot
 
 # 533
 from mindspore.ops.function.math_func import frac_ext as frac
 
 # 538
 from mindspore.ops.function.math_func import histc_ext as histc
+
+# 547
+from mindspore.ops.auto_generate import isposinf_ext as isposinf
 
 # 552
 from mindspore.ops.auto_generate import log10_ext as log10
@@ -404,6 +426,9 @@ from mindspore.ops.auto_generate import logsumexp_ext as logsumexp
 
 # 582
 from mindspore.ops.function.math_func import std_mean_ext as std_mean
+
+# 584
+from mindspore.ops.function.array_func import take
 
 # 588
 from mindspore.ops.function.math_func import var_mean_ext as var_mean
@@ -425,6 +450,12 @@ from mindspore.ops.function.math_func import float_power_ext as float_power
 
 # 708
 from mindspore.ops.function.math_func import std_ext as std
+
+# 739
+from mindspore.ops.function.array_func import hstack
+
+# 826
+from mindspore.mint.functional_overload import floor_divide
 
 # 887
 from mindspore.ops.auto_generate import log2_ext as log2
@@ -1064,7 +1095,7 @@ def _einsum_multiplication(sum_dims, l_tensor, r_tensor):
             ronly_size *= r_shape[i]
 
     # Compute the einsum bmm operators pipeline.
-    # The whole operators pipline is transpose(in) -> reshape(in) -> bmm(in) -> reshape(out) -> transpose(out).
+    # The whole operators pipeline is transpose(in) -> reshape(in) -> bmm(in) -> reshape(out) -> transpose(out).
     l_reshape_shape = (batch_size, lonly_size, sum_size)
     r_reshape_shape = (batch_size, sum_size, ronly_size)
 
@@ -2180,7 +2211,7 @@ __all__ = [
     # 99
 
     # 100
-
+    'index_copy',
     # 101
 
     # 102
@@ -2319,17 +2350,40 @@ __all__ = [
     # 406
     'allclose',
 
+    # 501
+    'addbmm',
+
+    # 502
+    'addmm',
+
     # 505
     'addmv',
 
+    # 510
+    'amax',
+
+    # 511
+    'amin',
+
+    # 512
+    'aminmax',
     # 520
     'bincount',
+
+    # 521
+    'bitwise_not',
+
+    # 526
+    'dot',
 
     # 533
     'frac',
 
     # 538
     'histc',
+
+    # 547
+    'isposinf',
 
     # 552
     'log10',
@@ -2342,6 +2396,9 @@ __all__ = [
 
     # 582
     'std_mean',
+
+    # 584
+    'take',
 
     # 588
     'var_mean',
@@ -2367,6 +2424,12 @@ __all__ = [
     # 708
     'std',
 
+    # 739
+    'hstack',
+
+    # 826
+    'floor_divide',
+
     # 887
     'log2',
 
@@ -2382,29 +2445,6 @@ __all__ = [
     # 1100
     'diff',
 ]
-
-setattr(tensor_operator_registry_for_mint, 'add', add)
-setattr(tensor_operator_registry_for_mint, 'all', all)
-setattr(tensor_operator_registry_for_mint, 'any', any)
-setattr(tensor_operator_registry_for_mint, 'log', log)
-setattr(tensor_operator_registry_for_mint, 'ceil', ceil)
-setattr(tensor_operator_registry_for_mint, 'clamp', clamp)
-setattr(tensor_operator_registry_for_mint, 'cos', cos)
-setattr(tensor_operator_registry_for_mint, 'flatten', flatten)
-setattr(tensor_operator_registry_for_mint, 'item', item)
-setattr(tensor_operator_registry_for_mint, 'max', max)
-setattr(tensor_operator_registry_for_mint, 'mean', mean)
-setattr(tensor_operator_registry_for_mint, 'min', min)
-setattr(tensor_operator_registry_for_mint,
-        'repeat_interleave', repeat_interleave)
-setattr(tensor_operator_registry_for_mint, 'ne', ne)
-setattr(tensor_operator_registry_for_mint, 'round', round)
-setattr(tensor_operator_registry_for_mint, 'sin', sin)
-setattr(tensor_operator_registry_for_mint, 'split', split)
-setattr(tensor_operator_registry_for_mint, 'sqrt', sqrt)
-setattr(tensor_operator_registry_for_mint, 'square', square)
-setattr(tensor_operator_registry_for_mint, 'sub', sub)
-setattr(tensor_operator_registry_for_mint, 'sum', sum)
 
 __all__.extend(functional.__all__)
 __all__.extend(nn.__all__)
