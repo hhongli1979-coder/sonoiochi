@@ -344,6 +344,7 @@ deprecated_tensor_method_map = {
 
     # 162
 
+    "addcdiv": "deprecated_tensor_addcdiv"
     # 732
     "take": "deprecated_tensor_take",
 }

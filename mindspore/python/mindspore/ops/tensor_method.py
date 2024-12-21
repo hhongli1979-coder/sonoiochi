@@ -387,7 +387,8 @@ from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
 from mindspore.ops.function.array_func import new_zeros
-
+from mindspore.ops.function.math_func import addcdiv
+from mindspore.ops.auto_generate import addcdiv_ext
 ########################################functions########################################
 
 
@@ -1173,6 +1174,11 @@ def tensor_new_ones(input, size, dtype=None):
 def tensor_new_zeros(input, size, dtype=None):
     return new_zeros(input, size, dtype=dtype)
 
+def deprecated_tensor_addcdiv(input, tensor1, tensor2, value=1):
+    return addcdiv(input, tensor1, tensor2, value=value)
+
+def tensor_addcdiv_ext(input, tensor1, tensor2, *,value=1):
+    return addcdiv_ext(input, tensor1, tensor2, value=value)
 def tensor_floor_div(input, other):
     return floor_div_op(input, other)
 
