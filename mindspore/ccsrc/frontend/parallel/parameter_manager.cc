@@ -52,7 +52,7 @@
 #include "frontend/parallel/parallel_node_check.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "mindspore/ops/op_def/nn_ops.h"
-#include "pybind_api/ir/tensor_py.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace parallel {

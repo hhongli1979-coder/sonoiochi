@@ -20,7 +20,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/device_address.h"
 #include "include/common/utils/convert_utils_py.h"
-#include "pybind_api/ir/tensor_py.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace pipeline {

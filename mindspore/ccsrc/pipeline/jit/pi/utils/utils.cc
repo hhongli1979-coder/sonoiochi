@@ -24,7 +24,7 @@
 #include "pipeline/jit/pi/utils/opcode_util.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "pipeline/jit/pi/utils/opcode_declare.h"
-#include "pybind_api/ir/tensor_py.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace pijit {

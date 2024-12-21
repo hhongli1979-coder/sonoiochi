@@ -18,7 +18,7 @@
 #include "ir/func_graph.h"
 
 #include "include/common/pybind_api/api_register.h"
-#include "pybind_api/ir/tensor_py.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 py::dict UpdateFuncGraphHyperParams(const FuncGraphPtr &func_graph, const py::dict &params_init) {
