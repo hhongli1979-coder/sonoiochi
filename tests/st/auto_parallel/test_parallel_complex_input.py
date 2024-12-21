@@ -36,6 +36,7 @@ def test_graph_mode_parallel_complex_input():
     os.system("netstat -tunlp > netstat.txt")
 
     os.system("rm -rf ~/ascend")
+    os.system(f"/usr/local/Ascend/driver/tools/msnpureport -f")
     ret = os.system("mpirun -n 8 "
                     "--allow-run-as-root "
                     "--output-filename log_output "
@@ -44,8 +45,12 @@ def test_graph_mode_parallel_complex_input():
         import datetime
         t = datetime.datetime.now()
         f = t.strftime('%m%d%H%M%S')
+        os.system(f"/usr/local/Ascend/driver/tools/msnpureport -f")
         os.system(f"mkdir ~/parallel_complex_input_{f}")
+        os.system(f"cp -rf ./202*-* ~/parallel_complex_input_{f}")
+        os.system(f"cp -rf ~/ascend/atrace ~/parallel_complex_input_{f}")
         os.system(f"cp -rf log_output ~/parallel_complex_input_{f}")
         os.system(f"cp -rf ~/ascend/log ~/parallel_complex_input_{f}")
         os.system(f"cp -rf netstat.txt ~/parallel_complex_input_{f}")
+
     assert ret == 0
