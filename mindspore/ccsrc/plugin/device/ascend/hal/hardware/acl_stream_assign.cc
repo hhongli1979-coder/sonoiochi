@@ -532,7 +532,7 @@ void AclStreamAssign::GenEventsForParallelOp(const NotNull<KernelGraphPtr> &kern
     if (process_stream_id == kDefaultStreamIndex) {
       continue;
     }
-    MS_LOG(DEBUG) << "Start GenEvents For ParallelOp " << process_kernel->fullname_with_scope();
+    MS_LOG(ERROR) << "Start GenEvents For ParallelOp " << process_kernel->fullname_with_scope();
     auto process_iter = kernel_io_exec_info_map.find(process_kernel);
     if (process_iter == kernel_io_exec_info_map.end()) {
       MS_LOG(INFO) << "Can't get node io execution info for  " << process_kernel->fullname_with_scope();

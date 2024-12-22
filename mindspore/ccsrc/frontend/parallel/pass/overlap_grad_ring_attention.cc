@@ -1093,6 +1093,7 @@ bool OverlapGradRingAttentionCP(
   int64_t pos;
   int64_t recv_rank_id;
   int64_t send_rank_id;
+  MS_LOG(ERROR) << "OverlapGradRingAttentionCP in.";
   GetCommInfo(&send_rank_id, &recv_rank_id, &operator_info, &pos);
   PrepareFAGradInput(graph, grad_fa_map, attention_out_map, softmax_max_map, softmax_sum_map, dout_map, pos,
                      input_layout);
@@ -1131,7 +1132,9 @@ bool OverlapGradRingAttentionCP(
       pre_recv_kv_dkv_node = dkv_recv_node;
       pre_send_kv_dkv_node = dkv_send_node;
     }
+    MS_LOG(ERROR) << "OverlapGradRingAttentionCP in step:." << step;
   }
+  MS_LOG(ERROR) << "OverlapGradRingAttentionCP out.";
   return true;
 }
 
