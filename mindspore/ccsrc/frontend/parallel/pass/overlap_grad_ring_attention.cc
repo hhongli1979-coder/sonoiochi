@@ -194,10 +194,15 @@ void FindTargetNode(std::vector<AnfNodePtr> *origin_nodes_topological, std::map<
                     std::map<std::string, AnfNodePtr> *grad_recv_map, std::map<std::string, AnfNodePtr> *grad_send_map,
                     std::map<std::string, AnfNodePtr> *kv_recv_map, CNodePtr *loss_node,
                     std::map<int64_t, AnfNodePtr> *attention_out_map, std::map<int64_t, AnfNodePtr> *softmax_max_map,
-                    std::map<int64_t, AnfNodePtr> *softmax_sum_map, std::map<int64_t, AnfNodePtr> *dout_map) {
+                    std::map<int64_t, AnfNodePtr> *softmax_sum_map, std::map<int64_t, AnfNodePtr> *dout_map,
+                    std::map<int64_t, AnfNodePtr> *recompute_id_node_map) {
   auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
   for (auto &anf_node : *origin_nodes_topological) {
     CNodePtr node = anf_node->cast<CNodePtr>();
+    if (node != nullptr && node->HasAttr("duplicated") && node->HasAttr("recompute_id")) {
+      auto recompute_id = GetValue<int64_t>(node->GetAttr("recompute_id"));
+      (*recompute_id_node_map).insert({recompute_id, node});
+    }
     if (node != nullptr && node->HasPrimalAttr(FLASH_LOSS_NODE) && pipeline_stages <= 1) {
       (*loss_node) = node;
     }
@@ -792,7 +797,9 @@ void PrepareFAGradInput(const FuncGraphPtr &graph,
                         const std::map<int64_t, AnfNodePtr> &attention_out_map,
                         const std::map<int64_t, AnfNodePtr> &softmax_max_map,
                         const std::map<int64_t, AnfNodePtr> &softmax_sum_map,
-                        const std::map<int64_t, AnfNodePtr> &dout_map, int64_t rank, int64_t input_layout) {
+                        const std::map<int64_t, AnfNodePtr> &dout_map,
+                        const std::map<int64_t, AnfNodePtr> &recompute_id_node_map,
+                        int64_t rank, int64_t input_layout) {
   auto manager = graph->manager();
   AnfNodePtr cur_attn_out;
   AnfNodePtr cur_dout;
@@ -815,10 +822,22 @@ void PrepareFAGradInput(const FuncGraphPtr &graph,
     auto full_dout_node = GetInputNodeWithFilter(dout_node, filter_func);
     auto softmax_max_node = softmax_max_map.find(first_number)->second;
     MS_EXCEPTION_IF_NULL(softmax_max_node);
+    if (softmax_max_node->cast<CNodePtr>()->HasAttr("recompute_id")) {
+      auto recompute_id = GetValue<int64_t>(softmax_max_node->cast<CNodePtr>()->GetAttr("recompute_id"));
+      softmax_max_node = recompute_id_node_map.find(recompute_id)->second;
+    }
     auto softmax_sum_node = softmax_sum_map.find(first_number)->second;
     MS_EXCEPTION_IF_NULL(softmax_sum_node);
+    if (softmax_sum_node->cast<CNodePtr>()->HasAttr("recompute_id")) {
+      auto recompute_id = GetValue<int64_t>(softmax_sum_node->cast<CNodePtr>()->GetAttr("recompute_id"));
+      softmax_sum_node = recompute_id_node_map.find(recompute_id)->second;
+    }
     auto attention_out_node = attention_out_map.find(first_number)->second;
     MS_EXCEPTION_IF_NULL(attention_out_node);
+    if (attention_out_node->cast<CNodePtr>()->HasAttr("recompute_id")) {
+      auto recompute_id = GetValue<int64_t>(attention_out_node->cast<CNodePtr>()->GetAttr("recompute_id"));
+      attention_out_node = recompute_id_node_map.find(recompute_id)->second;
+    }
 
     auto grad_fa_node = it->second->cast<CNodePtr>();
     auto sp_num = GetValue<int64_t>(grad_fa_node->GetPrimalAttr("sp_num"));
@@ -909,6 +928,7 @@ void AdjustCommDepForCPGrad(const FuncGraphPtr &graph, const CNodePtr &pre_recv_
 
 void CreateCommForFirstStep(const FuncGraphPtr &graph, const std::map<std::string, AnfNodePtr> &fa_map,
                             const std::map<std::string, AnfNodePtr> &kv_recv_map, const string &fa_index,
+                            const std::map<int64_t, AnfNodePtr> &recompute_id_node_map,
                             CNodePtr *grad_fa_node, CNodePtr *kv_send_node, CNodePtr *kv_recv_node) {
   auto manager = graph->manager();
   auto first_fwd_fa = fa_map.begin()->second->cast<CNodePtr>();
@@ -929,6 +949,10 @@ void CreateCommForFirstStep(const FuncGraphPtr &graph, const std::map<std::strin
   auto first_str = GetFirstStr(fa_index, sp_num - 1);  // last send/recv node in fwd graph
   auto kv_concat = kv_recv_map.at(first_str);
   MS_EXCEPTION_IF_NULL(kv_concat);
+  if (kv_concat->cast<CNodePtr>()->HasAttr("recompute_id")) {
+    auto recompute_id = GetValue<int64_t>(kv_concat->cast<CNodePtr>()->GetAttr("recompute_id"));
+    kv_concat = recompute_id_node_map.find(recompute_id)->second;
+  }
   AnfNodePtr recv_kv;
   auto fwd_graph = kv_concat->func_graph();
   auto bck_graph = (*grad_fa_node)->func_graph();
@@ -1085,7 +1109,8 @@ bool OverlapGradRingAttentionCP(
   const std::map<std::string, AnfNodePtr> &fa_map, const std::map<std::string, AnfNodePtr> &grad_send_map,
   const std::map<std::string, AnfNodePtr> &grad_recv_map, const std::map<std::string, AnfNodePtr> &kv_recv_map,
   const std::map<int64_t, AnfNodePtr> &attention_out_map, const std::map<int64_t, AnfNodePtr> &softmax_max_map,
-  const std::map<int64_t, AnfNodePtr> &softmax_sum_map, const std::map<int64_t, AnfNodePtr> &dout_map) {
+  const std::map<int64_t, AnfNodePtr> &softmax_sum_map, const std::map<int64_t, AnfNodePtr> &dout_map,
+  const std::map<int64_t, AnfNodePtr> &recompute_id_node_map) {
   auto first_fwd_fa = fa_map.begin()->second->cast<CNodePtr>();
   auto operator_info = first_fwd_fa->user_data<parallel::OperatorInfo>();
   auto fa_info = std::dynamic_pointer_cast<FlashAttentionScoreInfo>(operator_info);
@@ -1094,7 +1119,7 @@ bool OverlapGradRingAttentionCP(
   int64_t recv_rank_id;
   int64_t send_rank_id;
   GetCommInfo(&send_rank_id, &recv_rank_id, &operator_info, &pos);
-  PrepareFAGradInput(graph, grad_fa_map, attention_out_map, softmax_max_map, softmax_sum_map, dout_map, pos,
+  PrepareFAGradInput(graph, grad_fa_map, attention_out_map, softmax_max_map, softmax_sum_map, dout_map, recompute_id_node_map, pos,
                      input_layout);
 
   int64_t step = 0;
@@ -1122,7 +1147,7 @@ bool OverlapGradRingAttentionCP(
       pre_fa_grad = grad_fa_map.at(new_str)->cast<CNodePtr>();
     }
     if (step == 0) {
-      CreateCommForFirstStep(graph, fa_map, kv_recv_map, it->first, &grad_fa_node, &kv_send_node, &kv_recv_node);
+      CreateCommForFirstStep(graph, fa_map, kv_recv_map, it->first, recompute_id_node_map, &grad_fa_node, &kv_send_node, &kv_recv_node);
       pre_recv_kv_dkv_node = kv_send_node;
       pre_send_kv_dkv_node = kv_recv_node;
     } else {
@@ -1141,12 +1166,13 @@ bool StaticOverlapGradRingAttention(const FuncGraphPtr &graph) {
   std::map<std::string, AnfNodePtr, FaGradCompareMethod> grad_fa_map;
   std::map<int64_t, AnfNodePtr> attention_out_map, softmax_max_map, softmax_sum_map, dout_map;
   std::map<std::string, AnfNodePtr> kv_recv_map;
+  std::map<int64_t, AnfNodePtr> recompute_id_node_map;
   auto ret = graph->get_return();
   auto origin_nodes_topological = DeepScopedGraphSearch(ret);
   CNodePtr loss_node;
 
   FindTargetNode(&origin_nodes_topological, &fa_map, &grad_fa_map, &grad_recv_map, &grad_send_map, &kv_recv_map,
-                 &loss_node, &attention_out_map, &softmax_max_map, &softmax_sum_map, &dout_map);
+                 &loss_node, &attention_out_map, &softmax_max_map, &softmax_sum_map, &dout_map, &recompute_id_node_map);
   if (grad_fa_map.empty() || fa_map.empty() || grad_fa_map.size() != fa_map.size() || grad_recv_map.empty() ||
       grad_send_map.empty()) {
     return false;
@@ -1154,7 +1180,7 @@ bool StaticOverlapGradRingAttention(const FuncGraphPtr &graph) {
 
   if (IsRingAttentionCP(fa_map.begin()->second)) {
     return OverlapGradRingAttentionCP(graph, grad_fa_map, fa_map, grad_send_map, grad_recv_map, kv_recv_map,
-                                      attention_out_map, softmax_max_map, softmax_sum_map, dout_map);
+                                      attention_out_map, softmax_max_map, softmax_sum_map, dout_map, recompute_id_node_map);
   }
 
   auto operator_info = GetAttentionInfo(fa_map);
