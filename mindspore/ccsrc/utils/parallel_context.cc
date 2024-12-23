@@ -344,7 +344,7 @@ void ParallelContext::set_dump_local_norm(const bool dump_ln) { dump_local_norm_
 
 void ParallelContext::CallSetFunction(const std::string &api_name, const ValuePtr &input) {
   static const std::unordered_map<std::string, std::function<void(const ValuePtr &)>> api_map = {
-    {"_pipeline_stage", [this](const ValuePtr &v){
+    {"_pipeline_stages", [this](const ValuePtr &v){
       auto value = GetValue<int64_t>(v);
       this->set_pipeline_stage_split_num(value);
     }},

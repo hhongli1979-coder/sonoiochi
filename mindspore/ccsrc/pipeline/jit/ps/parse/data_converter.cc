@@ -517,7 +517,7 @@ void ParseAutoParallelInfo(const py::object &obj) {
   }
   auto parallel_context = parallel::ParallelContext::GetInstance();
   const std::vector<std::string> api_func_names =
-    {"_pipeline_stage", "_enable_parallel_optimizer", "_dataset_strategy", "_parallel_mode", "_device_num", "_global_rank"};
+    {"_pipeline_stages", "_enable_parallel_optimizer", "_dataset_strategy", "_parallel_mode", "_device_num", "_global_rank"};
   for (const auto &func_name : api_func_names) {
     auto func_obj = py::getattr(obj, func_name.c_str());
     if (py::isinstance<py::none>(func_obj)) {
