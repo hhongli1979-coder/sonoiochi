@@ -544,11 +544,11 @@ def _get_parameter_ids(args, kwargs):
     parameter_ids = ""
     for arg in args:
         if isinstance(arg, Parameter):
-            parameter_ids += str(id(arg))
+            parameter_ids += str(id(arg)) + str(id(arg.value()))
     for _, value in kwargs.items():
         # The type of key is usually String type.
         if isinstance(value, Parameter):
-            parameter_ids += str(id(value))
+            parameter_ids += str(id(value)) + str(id(value.value()))
     return parameter_ids
 
 def _get_tensor_hook_key(tensor):
