@@ -16,7 +16,7 @@
 from __future__ import absolute_import
 
 from mindspore.common.tensor import Tensor
-from mindspore._c_expression import Tensor as Tensor_
+from mindspore._c_expression import TensorPython as Tensor_
 from mindspore import log as logger
 
 _check_elements_set = set()

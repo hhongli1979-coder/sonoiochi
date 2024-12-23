@@ -19,8 +19,7 @@
 namespace mindspore {
 namespace tensor {
 
-void RegTensorFunc(py::class_<Tensor, BaseTensor, std::shared_ptr<Tensor>> *tensor_class) {
-    tensor_class->def("nonzero", TensorMethodNonZero);
+void RegTensorFunc(py::class_<TensorPython, std::shared_ptr<TensorPython>> *tensor_class) {
     ${func_def_body}
 }
 }  // namespace tensor
