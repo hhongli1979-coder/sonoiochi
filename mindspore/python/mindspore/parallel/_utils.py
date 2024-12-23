@@ -364,24 +364,16 @@ def _get_gradients_mean():
 
 
 def _get_device_num():
-    """
-    Determine the number of devices in the cluster.
+    """Get the device num."""
+    parallel_mode = auto_parallel_context().get_parallel_mode()
+    if parallel_mode == "stand_alone":
+        device_num = 1
+        return device_num
 
-    This function checks whether the global communication has been initialized
-    and whether the device number has been explicitly set in the auto-parallel
-    context. If the global communication is not initialized, it defaults to 1.
-    If the device number is not set in the context, it retrieves the group size.
-    Otherwise, it fetches the device number from the auto-parallel context.
-
-    Returns:
-    int: The number of devices available for computation in the cluster.
-    """
-    device_num = 1
-    if GlobalComm.INITED:
-        if auto_parallel_context().get_device_num_is_set():
-            device_num = auto_parallel_context().get_device_num()
-        else:
-            device_num = get_group_size()
+    if auto_parallel_context().get_device_num_is_set() is False:
+        device_num = get_group_size()
+    else:
+        device_num = auto_parallel_context().get_device_num()
     return device_num
 
 
