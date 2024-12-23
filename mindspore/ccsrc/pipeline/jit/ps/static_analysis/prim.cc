@@ -1681,7 +1681,7 @@ void CheckObjAttrValid(const TypePtr &data_type, const std::string &item_name, c
   py::module mod2 = python_adapter::GetPyModule(parse::PYTHON_MOD_MODULE);
   auto is_jit_forbidden_method =
     python_adapter::CallPyModFn(mod2, parse::PYTHON_MOD_IS_INVALID_METHOD, obj_define, data_type_str, item_name);
-  if (py::cast<bool>(is_jit_forbidden_method) || data_args->isa<AbstractRefTensor>()) {
+  if (py::cast<bool>(is_jit_forbidden_method)) {
     MS_LOG(EXCEPTION) << "Failed to compile in GRAPH_MODE because the '" << data_type_str << "' object's method '"
                       << item_name << "' is not supported in 'construct' or function with @jit decorator. "
                       << "Try to use the '" << data_type_str << "." << item_name << "' externally "
