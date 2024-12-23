@@ -1335,8 +1335,8 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
 
 namespace {
 void SetHookForArgAbstract(const py::object &arg, abstract::AbstractBasePtr abs) {
-  if (py::isinstance<Tensor>(arg)) {
-    auto tensor = arg.cast<std::shared_ptr<Tensor>>();
+  if (IsPyObjectTensor(arg)) {
+    auto tensor = ConvertPyObject2Tensor(arg);
     if (tensor->has_user_data("backward_hook") && !abs->has_user_data("backward_hook")) {
       MS_LOG(DEBUG) << "set hooks for arg: " << py::str(arg) << ", abs(" << abs.get() << "): " << abs << ".";
       auto hook_map = tensor->user_data<std::map<uint64_t, py::function>>("backward_hook");
@@ -2023,9 +2023,9 @@ void GraphExecutorPy::ConvertObjectToTensors(const std::shared_ptr<compile::Mind
       // convert int64_t to tensor with shape([1])
       tensor = std::make_shared<Tensor>(kNumberTypeInt32, std::vector<int64_t>({1}));
       *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
-    } else if (py::isinstance<Tensor>(item.second.attr("data"))) {
+    } else if (IsPyObjectTensor(item.second.attr("data"))) {
       // cast tensor
-      tensor = py::cast<std::shared_ptr<Tensor>>(item.second.attr("data"));
+      tensor = ConvertPyObject2Tensor(item.second.attr("data"));
     } else if (IsStubTensor(item.second.attr("data"))) {
       // cast stub_tensor
       tensor = ConvertStubTensor(item.second.attr("data"));

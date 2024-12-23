@@ -108,6 +108,7 @@ class COMMON_EXPORT TensorPython {
   static bool IsFlattened(const TensorPyPtrList &tensorpys);
   static TensorPyPtrList GetFlattenedTensors(const TensorPyPtrList &tensorpys);
   static size_t GetFusionSize(const TensorPyPtrList &flatTensorpys);
+  bool HasAutoGrad() const;
 
  private:
   TensorPtr tensorData{nullptr};
