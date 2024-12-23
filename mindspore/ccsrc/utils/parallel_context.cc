@@ -346,32 +346,32 @@ void ParallelContext::CallSetFunction(const std::string &api_name, const ValuePt
   static const std::unordered_map<std::string, std::function<void(const ValuePtr &)>> api_map = {
     {"_pipeline_stages", [this](const ValuePtr &v){
       auto value = GetValue<int64_t>(v);
-      MS_LOG(DEBUG) << "pipeline_stages" << value << ".";
+      MS_LOG(DEBUG) << "pipeline_stages:" << value << ".";
       this->set_pipeline_stage_split_num(value);
     }},
     {"_enable_parallel_optimizer", [this](const ValuePtr &v){
       auto value = GetValue<bool>(v);
-      MS_LOG(DEBUG) << "enable_parallel_optimizer" << value << ".";
+      MS_LOG(DEBUG) << "enable_parallel_optimizer:" << value << ".";
       this->set_enable_parallel_optimizer(value);
     }},
     {"_dataset_strategy", [this](const ValuePtr &v){
       auto value = GetValue<std::vector<std::vector<int64_t>>>(v);
-      MS_LOG(DEBUG) << "dataset_strategy" << value << ".";
+      MS_LOG(DEBUG) << "dataset_strategy:" << value << ".";
       this->set_dataset_strategy(value);
     }},
     {"_parallel_mode", [this](const ValuePtr &v){
       auto value = GetValue<std::string>(v);
-      MS_LOG(DEBUG) << "parallel_mode" << value << ".";
+      MS_LOG(DEBUG) << "parallel_mode:" << value << ".";
       this->set_parallel_mode(value);
     }},
     {"_device_num", [this](const ValuePtr &v){
       auto value = GetValue<std::int64_t>(v);
-      MS_LOG(DEBUG) << "device_num" << value << ".";
+      MS_LOG(DEBUG) << "device_num:" << value << ".";
       this->set_device_num(value);
     }},
     {"_global_rank", [this](const ValuePtr &v){
       auto value = GetValue<std::int64_t>(v);
-      MS_LOG(DEBUG) << "global_rank" << value << ".";
+      MS_LOG(DEBUG) << "global_rank:" << value << ".";
       this->set_global_rank(value);
     }} 
   };
