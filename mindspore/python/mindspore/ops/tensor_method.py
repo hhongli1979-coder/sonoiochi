@@ -374,6 +374,10 @@ from mindspore.ops.function.array_func import aminmax
 
 # 162
 
+# 186
+from mindspore.ops.function.math_func import addcdiv
+from mindspore.ops.auto_generate import addcdiv_ext_op
+
 # 521
 from mindspore.ops.auto_generate.gen_ops_prim import bitwise_not_op
 
@@ -1111,6 +1115,13 @@ def deprecated_tensor_aminmax(input, *, axis=0, keepdims=False):
 # 161
 
 # 162
+
+# 186
+def deprecated_tensor_addcdiv(input, tensor1, tensor2, value=1):
+    return addcdiv(input, tensor1, tensor2, value=value)
+
+def tensor_addcdiv_ext(input, tensor1, tensor2, *, value=1):
+    return addcdiv_ext_op(input, tensor1, tensor2, value=value)
 
 # 521
 def tensor_bitwise_not(input):
