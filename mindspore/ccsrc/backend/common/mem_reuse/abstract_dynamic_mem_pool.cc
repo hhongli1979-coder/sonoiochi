@@ -842,6 +842,7 @@ size_t AbstractDynamicMemPool::CalMemBlockAllocSize(size_t size, bool from_persi
 void AbstractDynamicMemPool::DefragMemory() {
   MS_LOG(DEBUG) << "Try to defrag memory.";
   LockGuard lock(lock_);
+  DumpDynamicMemPoolDebugInfo();
   if (!enable_vmm_) {
     MS_LOG(DEBUG) << "Skip defrag memory since vmm is not enabled.";
     return;

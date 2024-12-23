@@ -195,6 +195,11 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
   if (enable_trace_mem) {
     MS_LOG(INFO) << "Total physical memory handle size : " << physical_handle_size_ << ".";
   }
+
+  if (last_physical_handle_size_ < physical_handle_size_.load()) {
+    MS_LOG(ERROR) << "Total physical memory handle size : " << physical_handle_size_.load() << ".";
+    last_physical_handle_size_ = physical_handle_size_.load();
+  }
   return size;
 }
 

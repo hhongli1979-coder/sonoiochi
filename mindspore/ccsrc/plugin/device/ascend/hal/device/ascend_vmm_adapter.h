@@ -116,6 +116,7 @@ class AscendVmmAdapter {
   DeviceMemPtr FindVmmSegment(const DeviceMemPtr addr);
   size_t GetHandleSize(size_t input_size);
   std::atomic<size_t> physical_handle_size_{0};
+  std::atomic<size_t> last_physical_handle_size_{0};
   std::map<DeviceMemPtr, aclrtDrvMemHandle> vmm_map_;
   std::vector<DeviceMemPtr> all_reserve_mems_;
   std::set<aclrtDrvMemHandle> cached_handle_sets_;
