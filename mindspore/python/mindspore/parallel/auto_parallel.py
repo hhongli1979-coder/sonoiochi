@@ -1,3 +1,4 @@
+from mindspore import jit
 from mindspore.nn.cell import Cell
 
 class AutoParallel(Cell):
