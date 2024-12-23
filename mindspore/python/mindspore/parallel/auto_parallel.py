@@ -5,9 +5,12 @@ class AutoParallel(Cell):
         super(AutoParallel,self).__init__()
         self.network = network
         self.search_mode = search_mode
+        self.pipeline_stages = 1 
         self._device_num = 1
         self._global_rank = 0
         self._parallel_mode = "semi_auto_parallel"
+        self.dataset_strategy = None  
+        self._enable_parallel_optimizer = False 
 
 
     @property
