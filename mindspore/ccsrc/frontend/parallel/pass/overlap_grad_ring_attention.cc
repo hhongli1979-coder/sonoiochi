@@ -935,6 +935,7 @@ void AdjustCommDepForCPGrad(const FuncGraphPtr &graph, const CNodePtr &pre_recv_
 void CreateCommForFirstStep(const FuncGraphPtr &graph, const std::map<std::string, AnfNodePtr> &fa_map,
                             const std::map<std::string, AnfNodePtr> &kv_recv_map, const string &fa_index,
                             CNodePtr *grad_fa_node, CNodePtr *kv_send_node, CNodePtr *kv_recv_node) {
+                              
   auto manager = graph->manager();
   auto first_fwd_fa = fa_map.begin()->second->cast<CNodePtr>();
   auto operator_info = first_fwd_fa->user_data<parallel::OperatorInfo>();
