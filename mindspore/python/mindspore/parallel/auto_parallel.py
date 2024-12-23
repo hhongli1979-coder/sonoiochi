@@ -4,9 +4,32 @@ class AutoParallel(Cell):
     def __init__(self, network, search_mode="sharding_propagation"):
         super(AutoParallel,self).__init__()
         self.network = network
-        self._parallel_mode = "semi_auto_parallel"
         self.search_mode = search_mode
+        self._device_num = 1
+        self._global_rank = 0
+        self._parallel_mode = "semi_auto_parallel"
+
 
     @property
     def parallel_mode(self):
         return self._parallel_mode
+    
+    @parallel_mode.setter
+    def parallel_mode(self, value):
+        self._parallel_mode = value
+    
+    @property
+    def device_num(self):
+        return self._device_num
+    
+    @device_num.setter
+    def device_num(self, value):
+        self._device_num = value
+    
+    @property
+    def global_rank(self):
+        return self._global_rank
+    
+    @global_rank.setter
+    def global_rank(self, value):
+        self._global_rank = value
