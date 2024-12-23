@@ -1188,6 +1188,53 @@ REG_BPROP_BUILDER("Dense").FreeUselessValues_IO({i2}, {}).SetBody(BODYFUNC(ib) {
   return {dx, dw, db};
 });
 
+REG_BPROP_BUILDER("InplaceSiLU").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->SiLUGrad(dout, x);
+  return {dx};
+});
+
+REG_BPROP_BUILDER("SiLU").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->SiLUGrad(dout, x);
+  return {dx};
+});
+
+REG_BPROP_BUILDER("SiLUGrad").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto grad = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto sig = ib->Sigmoid(y);
+  auto mul0 = ib->Mul(grad, y);
+  auto sig_grad1 = ib->SigmoidGrad(sig, dout);
+  NodePtr dy;
+  if (y->need_compute_grad_out()) {
+    auto mul1 = ib->Mul(grad, sig_grad1);
+    auto mul2 = ib->Mul(mul0, dout);
+    auto mul3 = ib->Mul(ib->Tensor(2, ib->GetDtype(sig)), sig);
+    auto sub1 = ib->Sub(ib->Tensor(1, ib->GetDtype(mul3)), mul3);
+    auto mul4 = ib->Mul(mul2, sub1);
+    auto mul5 = ib->Mul(grad, dout);
+    auto add1 = ib->Add(mul4, mul5);
+    auto sig_grad2 = ib->SigmoidGrad(sig, add1);
+    dy = ib->Add(mul1, sig_grad2);
+  } else {
+    dy = ib->OutZeros(y);
+  }
+
+  NodePtr dgrad;
+  if (grad->need_compute_grad_out()) {
+    auto mul6 = ib->Mul(sig, dout);
+    auto mul7 = ib->Mul(y, sig_grad1);
+    dgrad = ib->Add(mul6, mul7);
+  } else {
+    dgrad = ib->OutZeros(grad);
+  }
+  return {dgrad, dy};
+});
+
 REG_BPROP_BUILDER("ReLU").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
