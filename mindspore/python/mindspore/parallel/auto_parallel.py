@@ -36,3 +36,7 @@ class AutoParallel(Cell):
     @global_rank.setter
     def global_rank(self, value):
         self._global_rank = value
+
+    @jit()
+    def construct(self, inputs):
+        return self.network(*inputs)
