@@ -42,6 +42,7 @@ from mindspore.common._register_for_adapter import ms_adapter_registry
 from mindspore import ops
 from ..auto_generate import TensorCopySlices, SiLU, Cummin, TopKRouter, ExtractImagePatches, DecoderKVCache, \
     PromptKVCache, ApplyCamePart1, ApplyCamePart2, ApplyCamePart3, ApplyCamePart4
+from ..auto_generate import CellBackwardHook as CellBackwardHookOp
 
 # Bit operation
 bit_and = bit_and()
@@ -1508,7 +1509,7 @@ class PartitionedCall(PrimitiveWithInfer):
         return NotImplementedError
 
 
-class CellBackwardHook(PrimitiveWithInfer):
+class CellBackwardHook:
     r"""
     This operator is used to hook input gradient and output gradient of Cell object.
 
@@ -1561,18 +1562,14 @@ class CellBackwardHook(PrimitiveWithInfer):
 
     def __init__(self, cell_id="", cell=None, hook_dict=None):
         """Initialize CellBackwardHook"""
-        super(CellBackwardHook, self).__init__(self.__class__.__name__)
         self.cell_id = cell_id
         self.cell = cell
         self.hook_dict = weakref.ref(hook_dict)
-        self.add_prim_attr("cell_id", cell_id)
         self.grad_output = None
+        self.hook_op = CellBackwardHookOp()
+        self.hook_op.add_prim_attr("cell_id", cell_id)
 
-    def __call__(self, *args):
-        # If args is empty, just return.
-        if not args:
-            return args
-
+    def __call__(self, args):
         # Collect the indices and values of arguments that are instances of Tensor
         tensors_idx = []
         tensors = []
@@ -1581,30 +1578,23 @@ class CellBackwardHook(PrimitiveWithInfer):
                 tensors_idx.append(i)
                 tensors.append(arg)
 
-        # If there are no Tensor arguments, return the single argument or the original tuple
+        # If there are no Tensor arguments, return the args
         if not tensors:
-            return args[0] if len(args) == 1 else args
+            return args
 
-        new_tensors = _run_op(self, self.name, tensors)
-        if not isinstance(new_tensors, tuple):
-            new_tensors = (new_tensors,)
+        new_tensors = self.hook_op(tensors)
 
         # Replace the original Tensor arguments with the processed ones
         arg_list = list(args)
         for idx, val in zip(tensors_idx, new_tensors):
             arg_list[idx] = val
 
-        return arg_list[0] if len(arg_list) == 1 else tuple(arg_list)
+        if type(args) is tuple:
+            output = tuple(arg_list)
+        else:
+            output = type(args)(*arg_list)
 
-    def infer_shape(self, *inputs_shape):
-        if len(inputs_shape) == 1:
-            return inputs_shape[0]
-        return inputs_shape
-
-    def infer_dtype(self, *inputs_type):
-        if len(inputs_type) == 1:
-            return inputs_type[0]
-        return inputs_type
+        return output
 
     def register_backward_hook(self):
         """
@@ -1642,7 +1632,7 @@ class CellBackwardHook(PrimitiveWithInfer):
             self.grad_output = None
             return backward_hook_grad_input
 
-        self.set_hook_fn(hook_backward_grad, HookType.BackwardHook)
+        self.hook_op.set_hook_fn(hook_backward_grad, HookType.BackwardHook)
 
     def register_backward_pre_hook(self):
         """
@@ -1675,7 +1665,7 @@ class CellBackwardHook(PrimitiveWithInfer):
                     backward_pre_hook_grad = res
             return backward_pre_hook_grad
 
-        self.set_hook_fn(hook_backward_pre_grad, HookType.BackwardPreHook)
+        self.hook_op.set_hook_fn(hook_backward_pre_grad, HookType.BackwardPreHook)
 
 
 class Format(PrimitiveWithInfer):
