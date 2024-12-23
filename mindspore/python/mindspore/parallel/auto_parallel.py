@@ -1,15 +1,15 @@
-from mindspore import jit
+from mindspore import jit, Tensor
 from mindspore.nn.cell import Cell
 
 class AutoParallel(Cell):
     def __init__(self, network, search_mode="sharding_propagation"):
         super(AutoParallel,self).__init__()
         self.network = network
-        self.search_mode = search_mode
+        self._search_mode = search_mode
         self._pipeline_stages = 1 
         self._device_num = 1
         self._global_rank = 0
-        self._parallel_mode = "semi_auto_parallel"
+        self._parallel_mode = "auto_parallel"
         self._dataset_strategy = None  
         self._enable_parallel_optimizer = False 
 
@@ -37,7 +37,12 @@ class AutoParallel(Cell):
     @global_rank.setter
     def global_rank(self, value):
         self._global_rank = value
-
+    
     @jit()
     def construct(self, inputs):
-        return self.network(*inputs)
+        if isinstance(inputs, Tensor):
+            return self.network(inputs)
+        elif isinstance(inputs, (list, tuple)):
+            return self.network(*inputs)
+        else:
+            raise ValueError(f"The type of inputs must be either Tuple[Tensor]/List[Tensor] or Tensor, but got {type(inputs)}.")
