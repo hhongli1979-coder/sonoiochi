@@ -33,6 +33,8 @@ class OPS_API DynamicBroadcastGradientArgs : public BaseOperator {
 
 OPS_API ShapeArray BroadcastGradientArgsInferValue(const ShapeVector &x_shape, const ShapeVector &y_shape,
                                                    size_t ignore_offset = 0UL);
+OPS_API ShapeArray BatchBroadcastGradientArgsInferValue(const ShapeVector &x_shape, const ShapeVector &y_shape,
+                                                        size_t ignore_offset = 0UL);
 }  // namespace ops
 }  // namespace mindspore
 
