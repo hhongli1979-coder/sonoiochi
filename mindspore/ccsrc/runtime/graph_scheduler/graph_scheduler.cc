@@ -322,11 +322,6 @@ bool CheckInputOptimizeCondition(const GraphCompilerInfo &graph_compiler_info) {
     return false;
   }
 
-  const auto &parser = graph_compiler_info.control_node_parser_;
-  if (parser != nullptr && (parser->IsInited())) {
-    return false;
-  }
-
   for (const auto &graph : graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     // Do not support any type currently.
