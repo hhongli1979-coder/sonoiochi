@@ -22,9 +22,11 @@ from mindspore.train.callback._callback import Callback
 from mindspore import context
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
+from mindspore.ops import functional as F
 from mindspore.communication import get_rank, get_group_size
 from mindspore import log as logger
 from mindspore.train.serialization import _get_cur_rank_dp
+from mindspore.train.callback import ModelCheckpoint
 from mindspore._c_expression import _repair_device, _stop_device, _tft_sem_post
 from mindspore._c_expression import clean_tdt_channel
 from mindspore._c_expression import send_recv
@@ -39,6 +41,26 @@ def _get_ckpt_dir(step, ckpt_save_path, is_tmp_file):
     tmp = "_tmp" if is_tmp_file else ""
     mid_dir = f"tft_saved_checkpoints-step_{str(step)}{tmp}"
     return os.path.join(ckpt_save_path, mid_dir)
+
+def _save_ckpt_using_cb(ckpt_cb: ModelCheckpoint, cb_params, cb_ctx, append_dict, cur_rank):
+    # used for rename
+    cb_ctx.ckpt_save_path = ckpt_cb._directory
+    # reset to make sure save our step number
+    ckpt_cb._append_epoch_num = 0
+    ckpt_cb._append_step_num = 0
+    ckpt_cb._append_dict["__exception_save__"] = True
+    ckpt_cb._append_dict["global_step"] = append_dict["global_step"]
+    ckpt_cb._append_dict["batch_num"] = append_dict["batch_num"]
+    ckpt_cb._append_dict["cur_rank"] = append_dict["cur_rank"]
+    ckpt_cb._append_dict["epoch_num"] = append_dict["epoch_num"]
+    ckpt_cb._append_dict["step_num"] = append_dict["step_num"]
+    cur_ckpt_dir = _get_ckpt_dir(append_dict["step_num"], ckpt_cb._directory, True) + "/rank_" + str(cur_rank)
+    os.makedirs(cur_ckpt_dir, exist_ok=True)
+    ckpt_cb._directory = cur_ckpt_dir
+    # _save_ckpt function reset append_dict using following parameters, so we reset it to current value
+    cb_params.cur_epoch_num = append_dict["epoch_num"]
+    cb_params.cur_step_num = append_dict["step_num"]
+    ckpt_cb._save_ckpt(cb_params, True)
 
 def _save_checkpoint_on_failure(step, save_info, args, cb_ctx):
     """ Callback used for TFT save ckpt function when errors occur."""
@@ -68,12 +90,20 @@ def _save_checkpoint_on_failure(step, save_info, args, cb_ctx):
     if isinstance(outputs, (tuple, list)) and len(outputs) >= 3:
         append_dict["loss_scale"] = outputs[2]
 
-    ckpt_file = f"ttp_rank_{str(cur_rank)}-{str(cur_epoch_num)}_{str(step_num_in_epoch)}.ckpt"
-    cur_ckpt_dir = _get_ckpt_dir(step, ckpt_save_path, True) + "/rank_" + str(cur_rank)
-    os.makedirs(cur_ckpt_dir, exist_ok=True)
-    cur_file = os.path.join(cur_ckpt_dir, ckpt_file)
-    save_checkpoint(cb_params.train_network, cur_file,
-                    integrated_save=False, append_dict=append_dict)
+    ckpt_cb = None
+    for cb in cb_params.list_callback:
+        if isinstance(cb, ModelCheckpoint):
+            ckpt_cb = cb
+            break
+    if ckpt_cb is not None:
+        _save_ckpt_using_cb(ckpt_cb, cb_params, cb_ctx, append_dict, cur_rank)
+    else:
+        ckpt_file = f"ttp_rank_{str(cur_rank)}-{str(cur_epoch_num)}_{str(step_num_in_epoch)}.ckpt"
+        cur_ckpt_dir = _get_ckpt_dir(step, ckpt_save_path, True) + "/rank_" + str(cur_rank)
+        os.makedirs(cur_ckpt_dir, exist_ok=True)
+        cur_file = os.path.join(cur_ckpt_dir, ckpt_file)
+        save_checkpoint(cb_params.train_network, cur_file,
+                        integrated_save=False, append_dict=append_dict)
     logger.info("Finish _save_checkpoint_on_failure function")
 
 def _rename_save_result(step, cb_ctx):
@@ -105,7 +135,7 @@ or repair_info["repair_type"] == cb_ctx.tft.RepairType.RT_UCE_LOWLEVEL.value):
         cb_params = args
         src_rank = repair_info["src"][0]
         dst_rank = repair_info["dst"][0]
-        send_recv(cb_params.network.trainable_params(), src_rank, dst_rank)
+        send_recv(cb_params.train_network.trainable_params(), src_rank, dst_rank)
     logger.info("Finish _tft_repair_callback")
 
 
@@ -248,7 +278,7 @@ class TFTRegister(Callback):
         >>> model.train(1, dataset, callbacks=[tft_cb, loss_cb])
     """
 
-    def __init__(self, ctrl_rank_id, ctrl_ip, ctrl_port, ckpt_save_path):
+    def __init__(self, ctrl_rank_id, ctrl_ip, ctrl_port, ckpt_save_path=None):
         super(TFTRegister, self).__init__()
 
         tft_env = os.getenv("MS_ENABLE_TFT", "")
@@ -270,6 +300,7 @@ class TFTRegister(Callback):
         self._controller_rank_id = ctrl_rank_id
         self._controller_port = ctrl_port
         self.cb_params = None
+        self.accu_grad_name = "accu_grad"
         self.device_id = context.get_context("device_id")
         self._init_tft()
         self.ckpt_save_path = ckpt_save_path
@@ -285,6 +316,14 @@ class TFTRegister(Callback):
                 self.s1.synchronize()
                 return int(tft_g_one_flag) == 1
         return False
+
+    def _reset_acc_grads(self):
+        for key, param in self.cb_params.train_network.parameters_and_names():
+            if self.accu_grad_name in key:
+                accu_grad = param
+                grad_val = F.cast(F.equal(accu_grad, accu_grad), F.dtype(accu_grad))
+                zeros = F.mul(grad_val, 0)
+                F.assign(accu_grad, zeros)
 
     def _set_tft_optimizer_replica(self, run_context):
         """ set Mindio TFT optimizer replica info, used internal. """
@@ -350,13 +389,18 @@ class TFTRegister(Callback):
             self._set_tft_optimizer_replica(run_context)
         cb_params = run_context.original_args()
         logger.info("START Set optimizer finish step status to TFT. step: {}".format(cb_params.cur_step_num))
-        self.tft.tft_end_updating_os(cb_params.cur_step_num)
         if cb_params.optimizer is not None:
             self.global_step = int(cb_params.optimizer.global_step.data)
             self.assign(cb_params.optimizer.tft_g_one_flag, self.g_one)
+            flag = int(cb_params.optimizer.tft_g_one_flag)
         else:
             self.global_step = int(cb_params.network.optimizer.global_step.data)
             self.assign(cb_params.network.optimizer.tft_g_one_flag, self.g_one)
+            flag = int(cb_params.network.optimizer.tft_g_one_flag)
+        # Used to make sure that optimizer has been executed. eg. When float overflow check is False,
+        # there is no optimizer has been executed.
+        if flag > 1:
+            self.tft.tft_end_updating_os(cb_params.cur_step_num)
         logger.info("END Set optimizer finish step status to TFT.")
 
 
