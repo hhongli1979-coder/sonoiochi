@@ -233,7 +233,7 @@
       "cmake/external_libs/ffmpeg.cmake",
       "third_party/patch/ffmpeg",
       "cmake/package.cmake",
-      "mindspore/ccsrc",
+      "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
