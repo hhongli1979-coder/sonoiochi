@@ -205,6 +205,19 @@ bool InternalKernelPlugin::IsRegisteredKernel(const AnfNodePtr &anf_node) {
   GetMsTypesList(cnode, &ms_in_dtypes, &ms_out_dtypes);
   if (Factory<InternalKernelMod>::Instance().IsRegistered(opname)) {
     auto internal_op_name = TransInternalOpName(opname);
+    if (opname == "GroupedMatmul") {
+      // current internal GroupedMatmul only suppport specific type
+      auto &inputs = cnode->inputs();
+      auto split_item_node = inputs[kIndex8]->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(split_item_node);
+      auto group_type_node = inputs[kIndex9]->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(group_type_node);
+      int split_item = GetValue<int>(split_item_node->value());
+      int group_type = GetValue<int>(group_type_node->value());
+      if (!(split_item == 3 && group_type == 0)) {
+        return false;
+      }
+    }
     auto internal_in_dtypes = InternalKernelModInOutMap::GetInstance()->MapInternalInputDtypes(opname, ms_in_dtypes);
     auto internal_out_dtypes = InternalKernelModInOutMap::GetInstance()->MapInternalOutputDtypes(opname, ms_out_dtypes);
     return internal::IsInternalKernelDtypesSupported(internal_op_name, internal_in_dtypes, internal_out_dtypes);
