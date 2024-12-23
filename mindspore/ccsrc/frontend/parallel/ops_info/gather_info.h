@@ -361,28 +361,27 @@ class GatherInfo : public OperatorInfo {
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
   Status GetAttrs() override;
+  Status GetManualSplitAttr();
   virtual void DealWithBatchDimsMirrorOp() noexcept;
   virtual void GetBatchDims() noexcept;
   virtual GatherUtilPtr MakeManualUtil();
   int64_t axis_ = 0;
-
- private:
   int64_t batch_dims_ = 0;
-  Status GetManualSplitAttr();
-  Status GetManualSplitWithoutOffsetAttr();
-  Status ComputeReplaceOp();
-  bool ShardBatchAndAxis(const Shape &param_strategy, const Shape &indices_strategy) const;
-  bool ShardBatchAxisAndSp(const Shape &param_strategy, const Shape &indices_strategy) const;
-
   std::string target_ = DEVICE;
-  int64_t bias_ = 0;
   std::string replace_op_name_ = GATHERV2;
-  bool manual_split_ = false;
   bool dynamic_shape_indices_ = false;
   std::vector<int64_t> param_split_shapes_;  // manual split
   std::vector<int64_t> index_offsets_;       // manual split
   GatherMode gather_mode_ = INVALID;
   GatherUtilPtr gather_util_;
+
+ private:
+  Status GetManualSplitWithoutOffsetAttr();
+  Status ComputeReplaceOp();
+  bool ShardBatchAndAxis(const Shape &param_strategy, const Shape &indices_strategy) const;
+  bool ShardBatchAxisAndSp(const Shape &param_strategy, const Shape &indices_strategy) const;
+  int64_t bias_ = 0;
+  bool manual_split_ = false;
 };
 
 class IndexSelectInfo final : public GatherInfo {
