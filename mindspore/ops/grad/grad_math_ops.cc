@@ -2746,6 +2746,22 @@ REG_BPROP_BUILDER("Norm").SetBody(BODYFUNC(ib) {
   return {grad_input, ib->OutZeros(p), ib->OutZeros(dim), ib->OutZeros(keepdim), ib->OutZeros(dtype)};
 });
 
+REG_BPROP_BUILDER("LinalgVectorNorm").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto input_shape = ib->GetShape(input);
+  auto ord = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto keepdim = ib->GetInput(kIndex3);
+  auto dtype = ib->GetInput(kIndex4);
+  auto out = ib->GetInput(kIndex5);
+  auto dout = ib->GetInput(kIndex6);
+  if (ord->BuildValue()->ContainsValueAny()) {
+    MS_EXCEPTION(ValueError) << "For gradient of `LinalgVectorNorm`, `ord` must be constant!";
+  }
+  auto grad_input = VectorNormGrad(ib, input, ord, dim, keepdim, out, dout);
+  return {grad_input, ib->OutZeros(ord), ib->OutZeros(dim), ib->OutZeros(keepdim), ib->OutZeros(dtype)};
+});
+
 REG_BPROP_BUILDER("LpNormV2").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto input_shape = ib->GetShape(input);

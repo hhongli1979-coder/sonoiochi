@@ -43,7 +43,7 @@ from mindspore.ops.operations.math_ops import Ormqr
 from mindspore.ops.operations.math_ops import DivMod
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3, Transpose
 from mindspore.ops.auto_generate import (minimum, maximum, mul, muls, sin, sinc, sinh, cummax, real, conj, add, sub, cos,
-                                         cosh, nan_to_num, norm_op, lp_norm_v2_op,
+                                         cosh, nan_to_num, norm_op, lp_norm_v2_op, linalg_vector_norm_op,
                                          matrix_exp, sqrt, rsqrt, square, trace, nextafter, abs, acos, acosh, angle,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
@@ -7620,7 +7620,7 @@ def norm_ext(input, p='fro', dim=None, keepdim=False, *, dtype=None):
 
     if isinstance(p, (int, float)):
         if float(p) in [0.0, 1.0, 2.0, 3.0]:
-            return norm_op(input, p, dim, keepdim, dtype)
+            return linalg_vector_norm_op(input, p, dim, keepdim, dtype)
         if input.dtype in [mstype.bfloat16, mstype.float16, mstype.float32]:
             return lp_norm_v2_op(input, p, dim, keepdim, 0.0)
         dtype = input.dtype
@@ -7631,7 +7631,7 @@ def norm_ext(input, p='fro', dim=None, keepdim=False, *, dtype=None):
         if isinstance(dim, (list, tuple)) and len(dim) > 2:
             raise ValueError(f"For `norm_ext`, the size of `dim` cannot be greater than 2 "
                              f"when the mode of norm is `fro`.")
-        return norm_op(input, 2.0, dim, keepdim, dtype)
+        return linalg_vector_norm_op(input, 2.0, dim, keepdim, dtype)
     raise ValueError(f"For `norm_ext`, the value of `p` cannot be `{p}` currently.")
 
 def vector_norm(x, ord=2, axis=None, keepdims=False, *, dtype=None):
