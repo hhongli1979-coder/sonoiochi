@@ -88,7 +88,10 @@ std::vector<std::vector<std::vector<BorderPair>>> SeqpipeScheduler::BorderMap(co
 }
 
 std::vector<Triplet> SeqpipeScheduler::ExecuteOrder() {
-  int64_t bias = chunk_num_ == 1 ? 1 : 2;
+  enable_less_mem_vpp_ = common::GetEnv("ENABLE_LESS_MEM_VPP") == "1";
+  if (chunk_num_ > 1 && !enable_less_mem_vpp_) {
+    bias_ = 2;
+  }
   size_t cycle_size = LongToSize(micro_size_ / stage_num_);
   if (micro_size_ < stage_num_) {
     cycle_list_.push_back(LongToSize(micro_size_));
@@ -118,11 +121,13 @@ std::vector<Triplet> SeqpipeScheduler::ExecuteOrder() {
   }
 
   int64_t cycle_list0 = micro_size_ < stage_num_ ? stage_num_ : SizeToLong(cycle_list_[0]);
-  warm_up_size_ = LongToSize((stage_num_ - 1 - stage_) * bias + (chunk_num_ - 1) * cycle_list0 * seq_chunk_size_ +
+
+  warm_up_size_ = LongToSize((stage_num_ - 1 - stage_) * bias_ + (chunk_num_ - 1) * cycle_list0 * seq_chunk_size_ +
                              seq_chunk_size_ - 1);
   if (warm_up_size_ > fp_block_size_) {
     warm_up_size_ = fp_block_size_;
   }
+  MS_LOG(ERROR) << "======warm_up_size_:" << warm_up_size_;
   std::vector<Triplet> excute_order;
   std::queue<size_t> micro_queue;
   std::unordered_map<size_t, std::stack<size_t>> chunk_stack;
@@ -139,7 +144,7 @@ std::vector<Triplet> SeqpipeScheduler::ExecuteOrder() {
       chunk_stack[micro].push(chunk);
       seq_chunk_stack[micro].push(seq_chunk);
       excute_order.push_back({seq_chunk, micro, chunk, false});
-      MS_LOG(INFO) << "seq_chunk:" << seq_chunk << ", micro:" << micro << ", chunk:" << chunk << ", is fp";
+      MS_LOG(ERROR) << "seq_chunk:" << seq_chunk << ", micro:" << micro << ", chunk:" << chunk << ", is fp";
     }
     if (index >= warm_up_size_ && !micro_queue.empty()) {
       size_t b_micro = micro_queue.front();
@@ -149,7 +154,7 @@ std::vector<Triplet> SeqpipeScheduler::ExecuteOrder() {
       size_t b_seq_chunk = seq_chunk_stack[b_micro].top();
       seq_chunk_stack[b_micro].pop();
       excute_order.push_back({b_seq_chunk, b_micro, b_chunk, true});
-      MS_LOG(INFO) << "seq_chunk:" << b_seq_chunk << ", micro:" << b_micro << ", chunk:" << b_chunk << ", is bp";
+      MS_LOG(ERROR) << "seq_chunk:" << b_seq_chunk << ", micro:" << b_micro << ", chunk:" << b_chunk << ", is bp";
     }
   }
   while (!micro_queue.empty()) {
@@ -160,7 +165,7 @@ std::vector<Triplet> SeqpipeScheduler::ExecuteOrder() {
     size_t b_seq_chunk = seq_chunk_stack[b_micro].top();
     seq_chunk_stack[b_micro].pop();
     excute_order.push_back({b_seq_chunk, b_micro, b_chunk, true});
-    MS_LOG(INFO) << "seq_chunk:" << b_seq_chunk << ", micro:" << b_micro << ", chunk:" << b_chunk << ", is bp";
+    MS_LOG(ERROR) << "seq_chunk:" << b_seq_chunk << ", micro:" << b_micro << ", chunk:" << b_chunk << ", is bp";
   }
   return excute_order;
 }
@@ -286,9 +291,36 @@ int64_t SeqpipeScheduler::CurrentChunkSize(size_t recv_node_index) {
   return current_chunk_size;
 }
 
+void SeqpipeScheduler::ComputeLastStagePrefetchInfo() {
+  size_t warm_up_size_stage0 = LongToSize(stage_ * bias_ + warm_up_size_);
+  size_t bp_delta = 1;
+  if (stage_ == stage_num_ - 1 && (fp_block_size_ < LongToSize(stage_num_) + warm_up_size_ || enable_less_mem_vpp_)) {
+    size_t fp_1f1b_size = fp_block_size_ - warm_up_size_;
+    warm_up_size_stage0 -= (LongToSize(stage_num_) - fp_1f1b_size);
+    bp_delta = 0;
+  }
+  // stage0 first bp send position is warm_up_size_stage0 + 1.
+  // Thus, the last stage doing bp receive position should match the stage0 send position.
+  if (chunk_num_ > 1 && stage_ == stage_num_ - 1) {
+    last_stage_pre_fetched_bp_index_ =
+      GetOrderIndex(LongToSize(seq_chunk_size_ - 1), 0, LongToSize(chunk_num_ - INT64_TWO), true, "bp");
+    auto pre_recv_index = enable_less_mem_vpp_ ? warm_up_size_stage0 + 2 : warm_up_size_stage0 + 1;
+    auto pre_recv = execute_order_[pre_recv_index];
+    last_stage_pre_fetch_bp_index_ =
+      GetOrderIndex(pre_recv.seq_chunk, pre_recv.micro, pre_recv.chunk, true, "bp") + bp_delta;
+    auto pre_recv_bp = bp_execute_order_[last_stage_pre_fetch_bp_index_];
+    last_stage_pre_fetch_index_ = GetOrderIndex(pre_recv_bp.seq_chunk, pre_recv_bp.micro, pre_recv_bp.chunk, true);
+  }
+  MS_LOG(ERROR) << "pre_fetch_idx:" << last_stage_pre_fetch_index_
+               << ", pre_fetch_bp_idx:" << last_stage_pre_fetch_bp_index_ << ", pre_fetched_bp_idx"
+               << last_stage_pre_fetched_bp_index_;
+}
+
 BorderPair SeqpipeScheduler::GetBorderNodeRecv(size_t index) {
   size_t recv_node_index = index;
-  if (chunk_num_ > 1 && index >= LongToSize(warm_up_size_ + 1) && index + 1 < LongToSize(calm_down_index_)) {
+  MS_LOG(ERROR) << "recv_node_index in 1f1b:" << recv_node_index << ", index:" << index;
+  if (chunk_num_ > 1 && index >= LongToSize(warm_up_size_ + 1) && index + 1 < LongToSize(calm_down_index_)
+      && !enable_less_mem_vpp_) {
     recv_node_index = index + 1;
     MS_LOG(INFO) << "recv_node_index in 1f1b:" << recv_node_index << ", index:" << index;
   }
@@ -306,7 +338,7 @@ BorderPair SeqpipeScheduler::GetBorderNodeRecv(size_t index) {
       recv_node_index =
         GetOrderIndex(fp_execute_order_[prefetched_fp_index].seq_chunk, fp_execute_order_[prefetched_fp_index].micro,
                       fp_execute_order_[prefetched_fp_index].chunk, false);
-      MS_LOG(INFO) << "recv_node_index:" << recv_node_index << ", prefetched_fp_index:" << prefetched_fp_index;
+      MS_LOG(ERROR) << "recv_node_index:" << recv_node_index << ", prefetched_fp_index:" << prefetched_fp_index;
     }
   }
   if (chunk_num_ > 1 && stage_ == stage_num_ - 1 && recv_node_index >= last_stage_pre_fetch_index_ &&
@@ -319,7 +351,7 @@ BorderPair SeqpipeScheduler::GetBorderNodeRecv(size_t index) {
       recv_node_index =
         GetOrderIndex(bp_execute_order_[prefetched_bp_index].seq_chunk, bp_execute_order_[prefetched_bp_index].micro,
                       bp_execute_order_[prefetched_bp_index].chunk, true);
-      MS_LOG(INFO) << "recv_node_index:" << recv_node_index << ", prefetched_bp_index:" << prefetched_bp_index;
+      MS_LOG(ERROR) << "recv_node_index:" << recv_node_index << ", prefetched_bp_index:" << prefetched_bp_index;
     }
   }
   if (recv_node_index >= execute_order_.size() || std::find(advanced_recv_indexs_.begin(), advanced_recv_indexs_.end(),
@@ -352,29 +384,7 @@ BorderPair SeqpipeScheduler::GetBorderNode(const std::string &border_type, size_
 void SeqpipeScheduler::Reorder() {
   ExtractDataStruct();
   ControlCleanAssigns();
-  int64_t bias = chunk_num_ == 1 ? 1 : 2;
-  size_t warm_up_size_stage0 = LongToSize(stage_ * bias + warm_up_size_);
-  size_t bp_delta = 1;
-  if (stage_ == stage_num_ - 1 && fp_block_size_ < LongToSize(stage_num_) + warm_up_size_) {
-    size_t fp_1f1b_size = fp_block_size_ - warm_up_size_;
-    warm_up_size_stage0 -= (LongToSize(stage_num_) - fp_1f1b_size);
-    bp_delta = 0;
-  }
-  // stage0 first bp send position is warm_up_size_stage0 + 1.
-  // Thus, the last stage doing bp receive position should match the stage0 send position.
-  if (chunk_num_ > 1 && stage_ == stage_num_ - 1) {
-    last_stage_pre_fetched_bp_index_ =
-      GetOrderIndex(LongToSize(seq_chunk_size_ - 1), 0, LongToSize(chunk_num_ - INT64_TWO), true, "bp");
-    auto pre_recv = execute_order_[warm_up_size_stage0 + 1];
-    last_stage_pre_fetch_bp_index_ =
-      GetOrderIndex(pre_recv.seq_chunk, pre_recv.micro, pre_recv.chunk, true, "bp") + bp_delta;
-    auto pre_recv_bp = bp_execute_order_[last_stage_pre_fetch_bp_index_];
-    last_stage_pre_fetch_index_ = GetOrderIndex(pre_recv_bp.seq_chunk, pre_recv_bp.micro, pre_recv_bp.chunk, true);
-  }
-  MS_LOG(INFO) << "pre_fetch_idx:" << last_stage_pre_fetch_index_
-               << ", pre_fetch_bp_idx:" << last_stage_pre_fetch_bp_index_ << ", pre_fetched_bp_idx"
-               << last_stage_pre_fetched_bp_index_;
-
+  ComputeLastStagePrefetchInfo();
   for (size_t index = 0; index < execute_order_.size() - 1; ++index) {
     auto prior_cell = GetBorderNode(kCell, index);
     auto post_recv = GetBorderNode(kReceive, index + 1);
@@ -385,7 +395,7 @@ void SeqpipeScheduler::Reorder() {
     }
     // send to recv or recv to send
     auto send = GetBorderNode(kSend, index);
-    bool special_control = index <= calm_down_index_ - 1 && index == warm_up_size_ + 1;
+    bool special_control = index <= calm_down_index_ - 1 && index == warm_up_size_ + 1 && !enable_less_mem_vpp_;
     if (special_control) {
       auto idx_node = execute_order_[index];
       auto origin_recv = execute_order_[index].is_bp
