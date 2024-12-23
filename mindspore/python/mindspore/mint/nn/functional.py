@@ -113,7 +113,7 @@ from mindspore.ops.functional import group_norm
 # 43
 
 # 44
-
+from mindspore.ops.auto_generate import soft_margin_loss
 # 45
 
 # 46
@@ -983,7 +983,7 @@ __all__ = [
     # 43
 
     # 44
-
+    'soft_margin_loss',
     # 45
 
     # 46
