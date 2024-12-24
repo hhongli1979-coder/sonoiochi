@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <iostream>
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/lowlatency_communication_group.h"
 
 namespace mindspore {
@@ -42,6 +43,8 @@ bool LowlatencyCommunicationGroup::Initialize(void *root_info) {
   }
 
   uint32_t device_id = std::stoi(std::getenv("DEVICE_ID"));
+  // MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id;
+  std::cout << "LowlatencyCommunicationGroup::Initialize, aclrtSetDevice " << "device_id is " << device_id << std::endl;
   auto ret = aclrtSetDevice(device_id);
   if (ret != ACL_RT_SUCCESS) {
     return false;

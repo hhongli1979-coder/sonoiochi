@@ -655,6 +655,7 @@ void AscendKernelRuntime::SetRtDevice(uint32_t device_id) {
     MS_EXCEPTION(DeviceProcessError) << "Call rtGetDeviceCount failed, ret[" << static_cast<int>(ret) << "].";
   }
 
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id;
   ret = CALL_ASCEND_API(aclrtSetDevice, UintToInt(device_id));
   if (ret != ACL_ERROR_NONE) {
     MS_EXCEPTION(DeviceProcessError) << "Call aclrtSetDevice failed, ret[" << static_cast<int>(ret)
@@ -721,6 +722,7 @@ bool AscendKernelRuntime::ResetDevice(uint32_t device_id) {
   communication_stream_ = nullptr;
 
   if (initialized_device_set_.find(device_id) != initialized_device_set_.end()) {
+    MS_LOG(ERROR) << "aclrtResetDevice " << "device_id is " << device_id;
     auto ret = CALL_ASCEND_API(aclrtResetDevice, UintToInt(device_id));
     if (ret != ACL_ERROR_NONE) {
       MS_EXCEPTION(DeviceProcessError) << "Call aclrtResetDevice, ret[" << ret << "]";

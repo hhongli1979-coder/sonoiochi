@@ -66,6 +66,7 @@ void AscendDmaHandle::InitRuntimeInstance() {
 void AscendDmaHandle::InitDmaMem() {
 #if defined(RT_MEMORY_P2PDMA)
   uint16_t app_module_id = static_cast<uint16_t>(APP);
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id_;
   auto ret = CALL_ASCEND_API(aclrtSetDevice, device_id_);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "aclrtSetDevice failed:" << ret;

@@ -348,6 +348,7 @@ AscendGraphImpl::MsEnvGuard::MsEnvGuard(uint32_t device_id) : device_id_(device_
       }
     }
   } else {
+    MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id_;
     auto ret = CALL_ASCEND_API(aclrtSetDevice, static_cast<int32_t>(device_id_));
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Device " << device_id_ << " call aclrtSetDevice failed, ret[" << static_cast<int>(ret)
@@ -382,6 +383,7 @@ AscendGraphImpl::MsEnvGuard::~MsEnvGuard() {
         return;
       }
     } else {
+      MS_LOG(ERROR) << "aclrtResetDevice " << "device_id is " << device_id_;
       auto ret = CALL_ASCEND_API(aclrtResetDevice, static_cast<int32_t>(device_id_));
       if (ret != ACL_ERROR_NONE) {
         MS_LOG(ERROR) << "Device " << device_id_ << " call aclrtResetDevice failed, ret[" << static_cast<int>(ret)
