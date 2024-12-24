@@ -285,7 +285,10 @@ class ProfilerInfo:
             raise RuntimeError("cpu_info[0] must be a dictionary")
 
         try:
-            freq = float(cpu_info.get("Frequency", self._freq))
+            freq_str = cpu_info.get("Frequency")
+            if not freq_str:
+                return
+            freq = float(freq_str)
         except ValueError as e:
             raise ValueError(
                 "Convert frequency to float failed, please check msprof information"
