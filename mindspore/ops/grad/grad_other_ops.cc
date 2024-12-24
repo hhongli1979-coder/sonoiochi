@@ -124,9 +124,10 @@ REG_BPROP_BUILDER("InplaceSubExt").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUN
     }
   }
 
-  std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, dx, dy);
-  ret.emplace_back(ib->OutZeros(alpha));
-  return ret;
+  if (ib->GetDtypeId(y) >= kNumberTypeInt && ib->GetDtypeId(y) <= kNumberTypeUInt64)
+    return {dx, ib->OutZeros(y), ib->OutZeros(alpha)};
+  std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, nullptr, dy);
+  return {dx, ret[1], ib->OutZeros(alpha)};
 });
 
 REG_BPROP_BUILDER("InplaceSubScalar").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
@@ -136,14 +137,10 @@ REG_BPROP_BUILDER("InplaceSubScalar").SetUnusedInputs({i0, i1, i3}).SetBody(BODY
   auto dout = ib->GetInput(kIndex4);
   NodePtr dx = nullptr;
   NodePtr dy = nullptr;
-
   if (x->need_compute_grad_out()) {
     dx = dout;
   }
-
-  std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, dx, dy);
-  ret.emplace_back(ib->OutZeros(alpha));
-  return ret;
+  return {dx, ib->OutZeros(y), ib->OutZeros(alpha)};
 });
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop

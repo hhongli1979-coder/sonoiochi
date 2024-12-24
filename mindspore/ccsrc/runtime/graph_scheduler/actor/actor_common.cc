@@ -939,6 +939,10 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
     MS_EXCEPTION_IF_NULL(device_tensor);
     UpdateDynamicShapeAndSize(tensor, device_tensor);
     graph_parameter_store->ResetAddrRefCount(outer_index, inner_index, device_tensor->GetDeviceType());
+    if (device_tensor->GetSize() == 0) {
+      MS_LOG(INFO) << "Empty input do not sync";
+      continue;
+    }
 
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device_tensor->device_name(), device_tensor->device_id()});

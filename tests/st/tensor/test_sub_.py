@@ -15,14 +15,18 @@
 # pylint: disable=unused-variable
 import numpy as np
 import mindspore as ms
+from mindspore import mutable
+from mindspore import dtype as mstype
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.mark_utils import arg_mark
 from tests.st.pynative.utils import GradOfAllInputs
+import pytest
 
 class Net(ms.nn.Cell):
     def construct(self, x, y, alpha=1):
         z = x + 0
-        return z.sub_(y, alpha=alpha)
+        out = z.sub_(y, alpha=alpha)
+        return out
 
 
 def generate_random_input(shape, dtype):
@@ -34,56 +38,62 @@ def inplace_sub_forward_func(x, y, alpha=1):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-def test_inplace_sub_std():
+@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_inplace_sub_std(mode):
     """
     Feature: standard forward, backward features.
     Description: test function sub_.
     Expectation: expect correct result.
     """
-    x = generate_random_input((2, 3, 4), np.float32)
-    y = generate_random_input((2, 3, 4), np.float32)
-    z = generate_random_input((2, 3, 1), np.float32)  # broadcast
+    ms.set_context(mode=mode, jit_config={"jit_level": "O0"}) #kbk
+    x = generate_random_input((2,), np.float32)
+    y = generate_random_input((1,), np.float32)
+    z = generate_random_input((1,), np.float32)  # broadcast
 
-    alpha = 1.5
+    alpha = -2
 
     expect_y = x - y * alpha
     expect_z = x - z * alpha
 
-    ms.context.set_context(mode=ms.PYNATIVE_MODE)
     output_y = inplace_sub_forward_func(ms.Tensor(x), ms.Tensor(y), alpha)
     output_z = inplace_sub_forward_func(ms.Tensor(x), ms.Tensor(z), alpha)
 
-    np.allclose(output_y.asnumpy(), expect_y, rtol=1e-5, equal_nan=True)
-    np.allclose(output_z.asnumpy(), expect_z, rtol=1e-5, equal_nan=True)
+    assert np.allclose(output_y.asnumpy(), expect_y, rtol=1e-5, equal_nan=True)
+    assert np.allclose(output_z.asnumpy(), expect_z, rtol=1e-5, equal_nan=True)
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-def test_sub__dynamic_shape():
+def test_inplace_sub_dynamic_shape():
     """
     Feature: dynamic shape forward, backward features.
     Description: test sub_ forward with dynamic shape.
     Expectation: expect correct result.
     """
+    tensor_x = ms.Tensor(shape=(None), dtype=mstype.float32)
+    tensor_y = ms.Tensor(shape=(None), dtype=mstype.float32)
+    alpha = 1.5
+    alpha = mutable(alpha)
+    test_cell = Net()
+    test_cell.set_inputs(tensor_x, tensor_y, alpha)
     tensor_x1 = ms.Tensor(generate_random_input((2, 3), np.float32))
     tensor_y1 = ms.Tensor(generate_random_input((2, 3), np.float32))
     tensor_x2 = ms.Tensor(generate_random_input((3, 4, 5), np.float32))
     tensor_y2 = ms.Tensor(generate_random_input((1, 1, 5), np.float32))  # broadcast
-    alpha1 = 1.5
-    alpha2 = 2.5
+    alpha1 = mutable(-1.5)
+    alpha2 = mutable(2.1)
 
-    # TEST_OP(inplace_sub_forward_func, [[tensor_x1, tensor_y1, alpha1], [tensor_x2, tensor_y2, alpha2]],
-    #         'inplace_sub_ext', disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'], disable_grad=True)
-    TEST_OP(inplace_sub_forward_func, [[tensor_x1, tensor_y1, alpha1], [tensor_x2, tensor_y2, alpha2]],
-            'inplace_sub_ext', disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'])
-
+    TEST_OP(test_cell, [[tensor_x1, tensor_y1, alpha1], [tensor_x2, tensor_y2, alpha2]],
+            'inplace_sub_ext', disable_mode=['GRAPH_MODE'], inplace_update=True)
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-def test_sub__bfloat16():
+@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_inplace_sub_bfloat16(mode):
     """
     Feature: test sub_ functional API.
     Description: testcase for sub_ functional API.
     Expectation: the result match with expected result.
     """
+    ms.set_context(mode=mode, jit_config={"jit_level": "O0"}) #kbk
     x = generate_random_input((3, 4, 2), np.float32)
     y = generate_random_input((3, 4, 1), np.float32)
 
@@ -96,12 +106,14 @@ def test_sub__bfloat16():
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-def test_sub__bool():
+@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_inplace_sub_bool(mode):
     """
     Feature: test sub_ functional API.
     Description: testcase for sub_ functional API.
     Expectation: the result match with expected result.
     """
+    ms.set_context(mode=mode, jit_config={"jit_level": "O0"}) #kbk
     x = generate_random_input((3, 4, 2), np.bool_)
     y = generate_random_input((3, 4, 1), np.bool_)
     alpha = 1
@@ -119,22 +131,22 @@ def generate_expect_backward_output(x, y, alpha):
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
           level_mark='level0', card_mark='onecard', essential_mark='essential')
-# @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_inplace_sub_backward():
+@pytest.mark.parametrize("mode", [ms.GRAPH_MODE])
+def test_inplace_sub_backward(mode):
     """
     Feature: mint
     Description: Verify the result of sub_
     Expectation: success
     """
+    ms.set_context(save_graphs=True, save_graphs_path="./model-tensor.ms")
+    ms.set_context(mode=mode, jit_config={"jit_level": "O0"}) #kbk
     test_shape = (1, 2)
     x = ms.Tensor(generate_random_input(test_shape, np.float32))
     y = ms.Tensor(generate_random_input(test_shape, np.float32))
     alpha = -2
     expect_x_grad, expect_y_grad = generate_expect_backward_output(x, y, alpha)
 
-    ms.set_context(mode=ms.PYNATIVE_MODE)
     test_cell = Net()
-    test_cell.set_inputs()
     grad_func = GradOfAllInputs(test_cell, sens_param=False)
     output_x_grad, output_other_grad = grad_func(x, y, alpha)
 
@@ -143,23 +155,21 @@ def test_inplace_sub_backward():
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
           level_mark='level0', card_mark='onecard', essential_mark='essential')
-# @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_inplace_sub_backward_other_scalar():
+@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_inplace_sub_backward_other_scalar(mode):
     """
     Feature: mint
     Description: Verify the result of sub_
     Expectation: success
     """
+    ms.set_context(mode=mode, jit_config={"jit_level": "O0"}) #kbk
     test_shape = (1, 2)
     x = ms.Tensor(generate_random_input(test_shape, np.float32))
     y = 3
     alpha = -2
     expect_x_grad, expect_y_grad = generate_expect_backward_output(x, y, alpha)
 
-    ms.set_context(mode=ms.PYNATIVE_MODE)
     test_cell = Net()
-    test_cell.set_inputs()
     grad_func = GradOfAllInputs(test_cell, sens_param=False)
-    output_x_grad = grad_func(x, y, alpha)[0]
-
-    np.testing.assert_allclose(output_x_grad.asnumpy(), expect_x_grad.asnumpy(), rtol=1e-5)
+    output_grad = grad_func(x, y, alpha)
+    np.testing.assert_allclose(output_grad[0].asnumpy(), expect_x_grad.asnumpy(), rtol=1e-5)
