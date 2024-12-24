@@ -75,7 +75,14 @@ void GeDeviceResManager::Destroy() {
   initialized_ = false;
 }
 
+uint64_t GetTick() {
+  auto ts = std::chrono::system_clock::now();
+  int64_t system_t = std::chrono::duration_cast<std::chrono::nanoseconds>(ts.time_since_epoch()).count();
+  return static_cast<uint64_t>(system_t);
+}
+
 bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
+  auto start = GetTick();
   MS_EXCEPTION_IF_NULL(address);
 
   if (IsEnableRefMode() && (address->GetDeviceType() != DeviceType::kAscend)) {
@@ -109,6 +116,8 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t 
   if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
   }
+  auto cost = GetTick() - start;
+  MS_LOG(INFO) << "malloc cost : " << cost << " ns.";
   return true;
 }
 

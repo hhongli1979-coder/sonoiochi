@@ -392,6 +392,12 @@ void AbstractDynamicMemPool::ReleaseDeviceRes() {
   mem_stat_.Reset();
 }
 
+uint64_t GetTimeNs() {
+  auto ts = std::chrono::system_clock::now();
+  int64_t system_t = std::chrono::duration_cast<std::chrono::nanoseconds>(ts.time_since_epoch()).count();
+  return static_cast<uint64_t>(system_t);
+}
+// #define TEST_PERF
 // Allocation follow steps below:
 //  1 align size
 //  2 find from current allocator, if failed transfer to 3
@@ -399,6 +405,9 @@ void AbstractDynamicMemPool::ReleaseDeviceRes() {
 //  4 do eager free and find from current allocator again, if failed transfer to 5
 //  5 expand block
 DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persistent_mem, bool, uint32_t stream_id) {
+#ifdef TEST_PERF
+  auto start = GetTimeNs();
+#endif
   size_t align_size = AlignMemorySize(size);
   LockGuard lock(lock_);
   auto &&mem_buf_allocator = AllocMemBuf(align_size, from_persistent_mem, stream_id);
@@ -409,6 +418,10 @@ DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
   }
 
   (void)addr_mem_buf_allocators_.emplace(mem_buf_allocator.first->addr_, mem_buf_allocator);
+#ifdef TEST_PERF
+  auto cost = GetTimeNs() - start;
+  MS_LOG(INFO) << "malloc memory cost : " << cost << " ns.";
+#endif
   return mem_buf_allocator.first->addr_;
 }
 
@@ -524,8 +537,15 @@ std::vector<DeviceMemPtr> AbstractDynamicMemPool::AllocContinuousTensorMem(const
 
 // The main program entry of memory free.
 void AbstractDynamicMemPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
+#ifdef TEST_PERF
+  auto start = GetTimeNs();
+#endif
   LockGuard lock(lock_);
   (void)DoFreeTensorMem(device_addr);
+#ifdef TEST_PERF
+  auto cost = GetTimeNs() - start;
+  MS_LOG(INFO) << "free cost : " << cost << " ns.";
+#endif
 }
 
 // The main program entry of memory free.
