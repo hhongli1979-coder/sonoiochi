@@ -214,7 +214,7 @@ AnfNodePtr GroupedMatmulOpPass::ConvertMakeTupleInputToPlantInputs(const FuncGra
         MS_LOG(EXCEPTION) << "The [" << i << "] in op [" << cnode_name << "] is out of op_def args range";
       }
       // When input[i] is None and input[i] type in op_yaml is dynamic type, do replace
-      if (common::AnfAlgo::IsNoneInput(cnode_ptr, i) && InputArgTypeIsDynamicType(input_args[i].arg_dtype_)) {
+      if (common::AnfAlgo::IsNoneInputWithoutNop(cnode_ptr, i) && InputArgTypeIsDynamicType(input_args[i].arg_dtype_)) {
         UseEmptyNodeReplaceNone(graph, cnode_name, i, &dyn_input_sizes, &plant_inputs);
       } else {
         dyn_input_sizes.push_back(-1);

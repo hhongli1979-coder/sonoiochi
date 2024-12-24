@@ -82,81 +82,81 @@ std::vector<PrimitivePtr> GraphKernelClusterLite::GetClusterableOpList() {
                               flags.enable_cluster_ops, flags.disable_cluster_ops);
 }
 
-bool CanCluster(const CNodePtr &cnode, const std::string &node_name) {
-  constexpr int64_t byte_align = 32;
-  auto cb = Callback::Instance();
-  MS_EXCEPTION_IF_NULL(cb);
-  static const std::string target = cb->GetTargetFromContext(true);
-  if (target.find("Ascend910B") == std::string::npos) {
-    return true;
-  }
-  auto type_id = cb->GetOutputInferType(cnode, 0);
-  if (type_id != kNumberTypeFloat16 && type_id != kNumberTypeFloat32) {
-    return false;
-  }
-  if (node_name == "Mul" || node_name == "Add") {
-    for (size_t i = 0; i < cnode->size() - 1; i++) {
-      auto shape = cb->GetInputShape(cnode, i);
-      auto shape_size = shape.size();
-      if (!shape.empty() && shape[shape_size - 1] > byte_align && shape[shape_size - 1] % byte_align != 0) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
+// bool CanCluster(const CNodePtr &cnode, const std::string &node_name) {
+//   constexpr int64_t byte_align = 32;
+//   auto cb = Callback::Instance();
+//   MS_EXCEPTION_IF_NULL(cb);
+//   static const std::string target = cb->GetTargetFromContext(true);
+//   if (target.find("Ascend910B") == std::string::npos) {
+//     return true;
+//   }
+//   auto type_id = cb->GetOutputInferType(cnode, 0);
+//   if (type_id != kNumberTypeFloat16 && type_id != kNumberTypeFloat32) {
+//     return false;
+//   }
+//   if (node_name == "Mul" || node_name == "Add") {
+//     for (size_t i = 0; i < cnode->size() - 1; i++) {
+//       auto shape = cb->GetInputShape(cnode, i);
+//       auto shape_size = shape.size();
+//       if (!shape.empty() && shape[shape_size - 1] > byte_align && shape[shape_size - 1] % byte_align != 0) {
+//         return false;
+//       }
+//     }
+//   }
+//   return true;
+// }
 
-bool GraphKernelClusterLite::IsClusterableOp(const AnfNodePtr &node) {
-  if (GkUtils::UseAkgCceLib(node)) {
-    // do not cluster any other node into akg cce lib subgraph.
-    return false;
-  }
-  if (AnfUtils::IsGraphKernel(node)) {
-    return true;
-  }
-  if (GkUtils::IsKeepBasicNode(node)) {
-    return false;
-  }
-  if (!GraphKernelFlags::GetInstance().enable_dynamic_shape_fusion) {
-    if (common::AnfAlgo::IsDynamicShape(node)) {
-      return false;
-    }
-  }
-  bool node_in_oplist = std::any_of(op_list_.begin(), op_list_.end(),
-                                    [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
-  if (!node_in_oplist) {
-    return false;
-  }
-  if (!ValueDependOpUtils::IsConstInput(node)) {
-    return false;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  if (cnode == nullptr) {
-    return false;
-  }
-  auto cb = Callback::Instance();
-  MS_EXCEPTION_IF_NULL(cb);
-  if (device_ == "Ascend") {
-    auto type_id = cb->GetOutputInferType(node, 0);
-    if (type_id == kNumberTypeInt64) {
-      return false;
-    }
-    auto node_name = AnfUtils::GetCNodeName(node);
-    if (node_name.find("MatMul") != std::string::npos && type_id != kNumberTypeFloat16 &&
-        type_id != kNumberTypeFloat32) {
-      return false;
-    }
-    if (CanCluster(cnode, node_name) == false) {
-      return false;
-    }
-  }
-  // check if the node has dynamic shape
-  for (size_t i = 0; i < cnode->size() - 1; i++) {
-    if (!cnode->input(i + 1)->isa<Parameter>() && !cnode->input(i + 1)->isa<ValueNode>() &&
-        cb->GetInputShape(cnode, i).size() == 0) {
-      return false;
-    }
-  }
-  return true;
-}
+// bool GraphKernelClusterLite::IsClusterableOp(const AnfNodePtr &node) {
+//   if (GkUtils::UseAkgCceLib(node)) {
+//     // do not cluster any other node into akg cce lib subgraph.
+//     return false;
+//   }
+//   if (AnfUtils::IsGraphKernel(node)) {
+//     return true;
+//   }
+//   if (GkUtils::IsKeepBasicNode(node)) {
+//     return false;
+//   }
+//   if (!GraphKernelFlags::GetInstance().enable_dynamic_shape_fusion) {
+//     if (common::AnfAlgo::IsDynamicShape(node)) {
+//       return false;
+//     }
+//   }
+//   bool node_in_oplist = std::any_of(op_list_.begin(), op_list_.end(),
+//                                     [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
+//   if (!node_in_oplist) {
+//     return false;
+//   }
+//   if (!ValueDependOpUtils::IsConstInput(node)) {
+//     return false;
+//   }
+//   auto cnode = node->cast<CNodePtr>();
+//   if (cnode == nullptr) {
+//     return false;
+//   }
+//   auto cb = Callback::Instance();
+//   MS_EXCEPTION_IF_NULL(cb);
+//   if (device_ == "Ascend") {
+//     auto type_id = cb->GetOutputInferType(node, 0);
+//     if (type_id == kNumberTypeInt64) {
+//       return false;
+//     }
+//     auto node_name = AnfUtils::GetCNodeName(node);
+//     if (node_name.find("MatMul") != std::string::npos && type_id != kNumberTypeFloat16 &&
+//         type_id != kNumberTypeFloat32) {
+//       return false;
+//     }
+//     if (CanCluster(cnode, node_name) == false) {
+//       return false;
+//     }
+//   }
+//   // check if the node has dynamic shape
+//   for (size_t i = 0; i < cnode->size() - 1; i++) {
+//     if (!cnode->input(i + 1)->isa<Parameter>() && !cnode->input(i + 1)->isa<ValueNode>() &&
+//         cb->GetInputShape(cnode, i).size() == 0) {
+//       return false;
+//     }
+//   }
+//   return true;
+// }
 }  // namespace mindspore::graphkernel

@@ -361,6 +361,12 @@ if(MSLITE_ENABLE_FP16)
         )
 endif()
 
+# cmake_policy(SET CMP0079 NEW)
+
+# target_link_libraries(mindspore_core PUBLIC
+#     ccsrc_src_mid
+#     )
+
 target_link_libraries(mindspore_converter
         ccsrc_src_mid
         converter_src_mid
@@ -390,9 +396,6 @@ target_link_libraries(mindspore_converter
         coder_mid
         mindir_serializer_mid
         )
-if(PYTHON_VERSION MATCHES "3.11")
-  target_link_libraries(mindspore_converter ${PYTHON_LIBRARIES})
-endif()
 
 if(NOT MSLITE_SIMPLEST_CLOUD_INFERENCE)
     target_link_libraries(mindspore_converter decomposer_mid)

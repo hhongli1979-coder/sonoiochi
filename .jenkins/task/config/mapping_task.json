@@ -1189,6 +1189,7 @@
       "mindspore/core/mindrt/CMakeLists.txt",
       "mindspore/lite/CMakeLists.txt",
       "mindspore/ccsrc/include",
+      "mindspore/lite/cmake",
       "mindspore/ccsrc/backend/common/optimizer",
       "mindspore/ccsrc/backend/operator",
       "mindspore/ccsrc/common/debug",
