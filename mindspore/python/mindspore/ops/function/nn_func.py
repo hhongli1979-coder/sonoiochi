@@ -2740,7 +2740,7 @@ def interpolate_ext(input,
     +---------------+-----------+---------------+--------------+----------------+
     | bilinear      | 4         | √             | ×            | Ascend         |
     +---------------+-----------+---------------+--------------+----------------+
-    | bicubic       | 4         | √             | ×            | Ascend         |
+    | bicubic       | 4         | √             | √            | Ascend         |
     +---------------+-----------+---------------+--------------+----------------+
     | trilinear     | 5         | √             | √            | Ascend         |
     +---------------+-----------+---------------+--------------+----------------+
@@ -2867,10 +2867,10 @@ def interpolate_ext(input,
         scale_factor = None
 
     # scale_factor
-    if mode in ("bilinear", "bicubic", "nearest-exact"):
+    if mode in ("bilinear",):
         if scale_factor is not None:
             raise ValueError("scale_factor option can only be set with the "
-                             "interpolating modes: nearest | linear | area | trilinear"
+                             "interpolating modes: nearest | linear | area | trilinear | bicubic"
                              )
 
     return resize_funcs.get(mode)(input, size, align_corners, scale_factor)

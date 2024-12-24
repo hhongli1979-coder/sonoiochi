@@ -55,7 +55,6 @@ tensor::BaseTensorPtr UpsampleBicubic2DGradAscendCustomize(const std::shared_ptr
   if (output_size.has_value()) {
     output_size_vector = ConvertValueTupleToVector<int64_t>(output_size.value());
   } else if (scale_factors.has_value()) {
-    MS_EXCEPTION(RuntimeError) << "For UpsampleBicubic2DGrad, scale_factors is not supported now.";
     scales = ConvertValueTupleToVector<pyfloat>(scale_factors.value());
     for (size_t i = 0; i < scales.size(); ++i) {
       output_size_vector.push_back(static_cast<int64_t>(input_size_vector[i + kDim2]) * scales[i]);
