@@ -573,6 +573,7 @@ bool GEBackend::DebugOnStepBegin(const KernelGraphPtr &func_graph) {
       return ACLDump(device_id, func_graph);
     }
   }
+
   return false;
 }
 
