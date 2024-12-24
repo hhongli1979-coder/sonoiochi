@@ -55,6 +55,16 @@ PARAMETER_NAME_PREFIX_MAX_LEN = 1024
 # Global variable for parameter unique key.
 _GLOBAL_PARAMETER_KEY = -1
 
+# Global variable to mark the hook of parameter is updated
+_parameter_hook_updated = True
+def set_parameter_hook_updated(value):
+    global _parameter_hook_updated
+    _parameter_hook_updated = value
+
+def parameter_hook_updated():
+    global _parameter_hook_updated
+    return _parameter_hook_updated
+
 
 def _is_in_auto_parallel_mode():
     """Get parallel mode."""
@@ -456,10 +466,12 @@ class Parameter(Tensor_):
 
     @property
     def param_info(self):
+        Tensor_.wait_pipeline(self)
         return self._param_info
 
     @param_info.setter
     def param_info(self, param_info_):
+        Tensor_.wait_pipeline(self)
         param_info_.obj = self
         self._param_info = param_info_
         Tensor_.param_info.fset(self, param_info_)
@@ -994,6 +1006,17 @@ class Parameter(Tensor_):
         obj.sliced = set_sliced
         _offload_if_config(obj)
         return obj
+
+    def register_hook(self, hook_fn):
+        """
+        For details, please refer to :func: `mindspore.Tensor.register_hook`.
+        """
+        handle = Tensor.register_hook(self, hook_fn)
+        set_parameter_hook_updated(True)
+        return handle
+
+    def _remove_hook(self):
+        set_parameter_hook_updated(True)
 
 
 class ParameterTuple(tuple):

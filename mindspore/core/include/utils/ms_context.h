@@ -27,6 +27,7 @@
 #include <optional>
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 enum MsBackendPolicy {
@@ -92,7 +93,6 @@ enum MsCtxParam : unsigned {
   // parameter of type bool
   MS_CTX_TYPE_BOOL_BEGIN,
   MS_CTX_CHECK_BPROP_FLAG = MS_CTX_TYPE_BOOL_BEGIN,
-  MS_CTX_ENABLE_DUMP,
   MS_CTX_ENABLE_DYNAMIC_MEM_POOL,
   MS_CTX_ENABLE_GPU_SUMMARY,
   MS_CTX_ENABLE_GRAPH_KERNEL,
@@ -136,6 +136,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_FLASH_ATTENTION_LOAD_BALANCE,
   MS_CTX_ENABLE_ALLREDUCE_SLICE_TO_REDUCESCATTER,
   MS_CTX_ENABLE_INTERLEAVE_SPLIT_CONCAT_BRANCH,
+  MS_CTX_ENABLE_INTERLEAVE_PARALLEL_BRANCH,
   MS_CTX_ENABLE_FUSED_CAST_ADD_OPT,
   MS_CTX_NEED_CKPT,
   MS_CTX_ENABLE_OFFLOADING_PACKED_EXPERTS,
@@ -179,7 +180,6 @@ enum MsCtxParam : unsigned {
   MS_CTX_GRAPH_MEMORY_MAX_SIZE,
   MS_CTX_PRINT_FILE_PATH,
   MS_CTX_PROFILING_OPTIONS,
-  MS_CTX_SAVE_DUMP_PATH,
   MS_CTX_SAVE_GRAPHS_PATH,
   MS_CTX_COMPILE_CACHE_PATH,
   MS_CTX_VARIABLE_MEMORY_MAX_SIZE,
@@ -403,6 +403,11 @@ inline const int &MsContext::get_param<int>(MsCtxParam param) const {
 template <>
 inline const uint32_t &MsContext::get_param<uint32_t>(MsCtxParam param) const {
   MarkReadStatus(param);
+  // The configuration of api interface takes priority effect.
+  if (param == MS_CTX_DEVICE_ID && DeviceManagerConf::GetInstance()->IsDeviceEnable()) {
+    return DeviceManagerConf::GetInstance()->device_id();
+  }
+
   return uint32_params_[param - MS_CTX_TYPE_UINT32_BEGIN];
 }
 
@@ -415,6 +420,14 @@ inline const float &MsContext::get_param<float>(MsCtxParam param) const {
 template <>
 inline const std::string &MsContext::get_param<std::string>(MsCtxParam param) const {
   MarkReadStatus(param);
+  // The configuration of api interface takes priority effect.
+  if (param == MS_CTX_DEVICE_TARGET && DeviceManagerConf::GetInstance()->IsDeviceEnable()) {
+    return DeviceManagerConf::GetInstance()->device_target();
+  }
+  if (param == MS_CTX_DETERMINISTIC && DeviceManagerConf::GetInstance()->IsDeterministicConfigured()) {
+    return DeviceManagerConf::GetInstance()->deterministic();
+  }
+
   return string_params_[param - MS_CTX_TYPE_STRING_BEGIN];
 }
 

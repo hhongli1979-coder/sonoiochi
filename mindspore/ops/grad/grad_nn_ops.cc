@@ -294,6 +294,32 @@ NodePtrList FastGeLUBpropExpander(BpropBuilder *ib) {
   return {dx};
 }
 
+NodePtr MeanExtGrad(BpropBuilder *ib, const NodePtr &input, const NodePtr &out, const NodePtr &dout) {
+  auto input_dtype_id = ib->GetDtypeId(input);
+  if (input_dtype_id == kNumberTypeComplex64 || input_dtype_id == kNumberTypeComplex128) {
+    MS_EXCEPTION(TypeError) << "For 'MeanExt', gradient not support for complex type currently.";
+  }
+
+  auto grad = SumGrad(ib, input, ib->Value<std::vector<int64_t>>({-1, -2, -3}), dout, true);
+  grad = ib->Cast(grad, ib->GetDtype(input));
+
+  NodePtr div_shape_node;
+  if (IsDynamic(ib->GetShape(input)) || IsDynamic(ib->GetShape(out))) {
+    auto shape_out_sz = ib->DynSize(out, kFloat32);
+    auto div_shape = ib->DynSize(input, kFloat32) / shape_out_sz;
+    div_shape_node = ib->Cast(div_shape, ib->GetDtype(grad));
+  } else {
+    auto shape_out_sz = ib->GetSize(out);
+    if (shape_out_sz == 0) {
+      MS_EXCEPTION(ValueError) << "For 'MeanExt', out shape size can not be 0";
+    }
+    auto div_shape = ib->GetSize(input) / shape_out_sz;
+    div_shape_node = ib->Tensor(div_shape, ib->GetDtype(grad));
+  }
+  auto dx = ib->Div(grad, div_shape_node);
+  return dx;
+}
+
 DAttr Conv2DAttrs(BpropBuilder *ib) {
   DAttr attrs{{"pad_mode", ib->GetAttr("pad_mode")},
               {"pad", ib->GetAttr("pad")},
@@ -541,6 +567,206 @@ REG_BPROP_BUILDER("ConvTranspose2D").SetUnusedInputs({i8}).SetBody(BODYFUNC(ib) 
           ib->OutZeros(dilation)};
 });
 
+REG_BPROP_BUILDER("Conv2DExt").SetUnusedInputs({i7}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto w = ib->GetInput(kIndex1);
+  auto bias = ib->GetInput(kIndex2);
+  auto stride_value = ib->GetInput(kIndex3);
+  auto pad_value = ib->GetInput(kIndex4);
+  auto dilation_value = ib->GetInput(kIndex5);
+  auto group_value = ib->GetInput(kIndex6);
+  auto dout = ib->GetInput(kIndex8);
+
+  auto bias_type = bias->abstract()->BuildType();
+  bool bias_mask = bias_type->isa<TypeNone>() ? false : bias->need_compute_grad_out();
+  std::vector<int64_t> output_mask_vec = {x->need_compute_grad_out(), w->need_compute_grad_out(), bias_mask};
+  auto output_mask = ib->EmitValue(MakeValue(output_mask_vec));
+  auto transposed_value = ib->EmitValue(MakeValue<bool>(false));
+  std::vector<int64_t> output_padding_vec = {0, 0};
+  auto output_padding_value = ib->EmitValue(MakeValue(output_padding_vec));
+
+  auto x_rank = ib->GetRank(x);
+  auto w_rank = ib->GetRank(w);
+  auto batchfy = (x_rank == w_rank);
+  if (!batchfy) {
+    x = ib->ExpandDims(x, 0);
+    dout = ib->ExpandDims(dout, 0);
+  }
+
+  auto conv2d_grad_out = ib->ConvolutionGrad(dout, x, w, bias, stride_value, pad_value, dilation_value,
+                                             transposed_value, output_padding_value, group_value, output_mask);
+  auto dx = ib->TupleGetItem(conv2d_grad_out, kIndex0);
+  if (!batchfy) {
+    dx = ib->Squeeze(dx, MakeValue(ShapeVector{0}));
+  }
+  auto dw = ib->TupleGetItem(conv2d_grad_out, kIndex1);
+  auto dbias = ib->TupleGetItem(conv2d_grad_out, kIndex2);
+  return {dx,
+          dw,
+          dbias,
+          ib->OutZeros(stride_value),
+          ib->OutZeros(pad_value),
+          ib->OutZeros(dilation_value),
+          ib->OutZeros(group_value)};
+});
+
+DEF_PURE_SHAPE_CALC(g_conv2d_padding_shapecalc)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto input_sizes = inputs.at(kIndex0);
+    auto weight_sizes = inputs.at(kIndex1);
+    auto stride_values = inputs.at(kIndex2);
+    auto dilation_values = inputs.at(kIndex3);
+    auto batchfy = (input_sizes.size() == weight_sizes.size());
+    auto batchfy_value = 1;
+    if (!batchfy) {
+      input_sizes.insert(input_sizes.begin(), 1);
+      batchfy_value = 0;
+    }
+    auto dim = input_sizes.size() - 2;
+
+    std::vector<int64_t> padding_l;
+    std::vector<int64_t> padding_r;
+    auto symmetric_padding_true = 1;
+    auto symmetric_padding_false = 0;
+    auto symmetric_padding = symmetric_padding_true;
+
+    for (size_t i = 0; i < dim; ++i) {
+      auto stride = stride_values.size() == 1 ? stride_values[0] : stride_values[i];
+      auto dilation = dilation_values.size() == 1 ? dilation_values[0] : dilation_values[i];
+      auto inputSize = input_sizes[i + 2];
+      auto kernelSize = weight_sizes[i + 2];
+      auto total_padding = dilation * (kernelSize - 1);
+      if (stride > 2 && (total_padding % 2 == 1)) {
+        auto wiggle_room = inputSize % stride - 1;
+        if (wiggle_room > 0) {
+          --total_padding;
+        }
+      }
+      auto left = total_padding / 2;
+      auto right = total_padding - left;
+
+      padding_l.push_back(left);
+      padding_r.push_back(right);
+      if (left != right) {
+        symmetric_padding = symmetric_padding_false;
+      }
+    }
+
+    if (symmetric_padding) {
+      std::vector<int64_t> pad_nd_temp(2 * dim, 0);
+      return {{symmetric_padding}, pad_nd_temp, padding_l, pad_nd_temp, {batchfy_value}};
+    } else {
+      std::vector<int64_t> pad_nd(2 * dim, 0);
+      std::vector<int64_t> padding_neg_pad(2 * dim, 0);
+      for (size_t i = 0; i < dim; ++i) {
+        auto delta_pad = padding_r[i] - padding_l[i];
+        auto pad_idx = 2 * (dim - 1 - i);  // F.pad goes from last dim to first
+        if (delta_pad > 0) {
+          pad_nd[pad_idx + 1] = delta_pad;
+          padding_neg_pad[pad_idx + 1] = -delta_pad;
+        } else {
+          pad_nd[pad_idx] = delta_pad;
+          padding_l[i] = padding_r[i];
+          padding_neg_pad[pad_idx] = -delta_pad;
+        }
+      }
+      return {{symmetric_padding}, pad_nd, padding_l, padding_neg_pad, {batchfy_value}};
+    }
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
+    return {1, 4, 2, 4, 1};
+  });
+
+REG_BPROP_BUILDER("Conv2DPadding").SetUnusedInputs({i7}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto w = ib->GetInput(kIndex1);
+  auto bias = ib->GetInput(kIndex2);
+  auto stride_value = ib->GetInput(kIndex3);
+  auto pad_value = ib->GetInput(kIndex4);
+  auto dilation_value = ib->GetInput(kIndex5);
+  auto transposed_value = ib->Value<bool>(false);
+  std::vector<int64_t> output_padding = {0, 0};
+  auto output_padding_value = ib->EmitValue(MakeValue(output_padding));
+  auto group_value = ib->GetInput(kIndex6);
+  auto dout = ib->GetInput(kIndex8);
+
+  auto bias_type = bias->abstract()->BuildType();
+  bool bias_mask = bias_type->isa<TypeNone>() ? false : bias->need_compute_grad_out();
+  std::vector<int64_t> output_mask_vec = {x->need_compute_grad_out(), w->need_compute_grad_out(), bias_mask};
+  auto output_mask = ib->EmitValue(MakeValue(output_mask_vec));
+  auto pad_values = pad_value->BuildValue();
+  auto pad_int_value = GetValue<int64_t>(pad_values);
+
+  NodePtr conv2d_grad_out;
+  NodePtr dx;
+  NodePtrList ret_shape = ib->ShapeCalc(g_conv2d_padding_shapecalc, {x, w, stride_value, dilation_value}, {2, 3});
+  const auto &batchfy = ret_shape[kIndex4];
+  auto batchfy_conditional = ib->Equal(ib->TupleGetItem(batchfy, 0), ib->Value<int64_t>(1));
+
+  auto conv_out_batchfy = ib->Conditional(
+    batchfy_conditional,
+    [&](Emitter *e) -> NodePtrList {
+      return {x, dout};
+    },
+    [&](Emitter *e) -> NodePtrList {
+      return {e->ExpandDims(x, 0), e->ExpandDims(dout, 0)};
+    });
+
+  auto batchfy_x = ib->TupleGetItem(conv_out_batchfy, 0);
+  auto batchfy_dout = ib->TupleGetItem(conv_out_batchfy, 1);
+  if (pad_int_value == PadMode::SAME) {
+    const auto &symmetric_padding = ret_shape[kIndex0];
+    const auto &pad_nd = ret_shape[kIndex1];
+    const auto &padding_l = ret_shape[kIndex2];
+    const auto &padding_neg_pad = ret_shape[kIndex3];
+
+    // get conv2d_grad_out
+    auto conv2d_grad_out_true = [&](Emitter *e) -> NodePtrList {
+      return {e->ConvolutionGrad(batchfy_dout, batchfy_x, w, bias, stride_value, padding_l, dilation_value,
+                                 transposed_value, output_padding_value, group_value, output_mask)};
+    };
+    auto conv2d_grad_out_false = [&](Emitter *e) -> NodePtrList {
+      auto zero = e->EmitValue(MakeValue<int64_t>(0));
+      auto x_new = e->Emit("ConstantPadND", {batchfy_x, pad_nd, zero});
+      return {e->ConvolutionGrad(batchfy_dout, x_new, w, bias, stride_value, padding_l, dilation_value,
+                                 transposed_value, output_padding_value, group_value, output_mask)};
+    };
+    auto symmetric_padding_conditional = ib->Equal(ib->TupleGetItem(symmetric_padding, 0), ib->Value<int64_t>(1));
+    conv2d_grad_out = ib->Conditional(symmetric_padding_conditional, conv2d_grad_out_true, conv2d_grad_out_false);
+
+    // get dx
+    auto dx_true = [&](Emitter *e) -> NodePtrList { return {e->TupleGetItem(conv2d_grad_out, 0)}; };
+
+    auto dx_false = [&](Emitter *e) -> NodePtrList {
+      auto zero = e->EmitValue(MakeValue<int64_t>(0));
+      return {e->ConstantPadND(e->TupleGetItem(conv2d_grad_out, 0), padding_neg_pad, zero)};
+    };
+    dx = ib->Conditional(symmetric_padding_conditional, dx_true, dx_false);
+  } else if (pad_int_value == PadMode::VALID) {
+    std::vector<int64_t> pad_vector = {0, 0};
+    conv2d_grad_out =
+      ib->ConvolutionGrad(batchfy_dout, batchfy_x, w, bias, stride_value, ib->EmitValue(MakeValue(pad_vector)),
+                          dilation_value, transposed_value, output_padding_value, group_value, output_mask);
+    dx = ib->TupleGetItem(conv2d_grad_out, 0);
+  } else {
+    MS_LOG(EXCEPTION) << "For Conv2d, input padding string must be one of {'same', 'valid'}";
+  }
+
+  auto batchfy_true = [&](Emitter *e) -> NodePtrList { return {dx}; };
+  auto batchfy_false = [&](Emitter *e) -> NodePtrList { return {e->Squeeze(dx, MakeValue(ShapeVector{0}))}; };
+  auto squeeze_dx = ib->Conditional(batchfy_conditional, batchfy_true, batchfy_false);
+
+  auto dw = ib->TupleGetItem(conv2d_grad_out, 1);
+  auto dbias = ib->TupleGetItem(conv2d_grad_out, 2);
+  return {squeeze_dx,
+          dw,
+          dbias,
+          ib->OutZeros(pad_value),
+          ib->OutZeros(stride_value),
+          ib->OutZeros(dilation_value),
+          ib->OutZeros(group_value)};
+});
+
 REG_BPROP_BUILDER("Convolution").SetUnusedInputs({i9}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
@@ -735,7 +961,6 @@ REG_BPROP_BUILDER("ConvolutionStr").SetUnusedInputs({i9}).SetBody(BODYFUNC(ib) {
       return {e->ConstantPadND(e->TupleGetItem(conv2d_grad_out, 0), padding_neg_pad, zero)};
     };
     dx = ib->Conditional(symmetric_padding_conditional, dx_true, dx_false);
-
   } else if (pad_int_value == PadMode::VALID) {
     pad_vector = {0, 0};
     conv2d_grad_out =
@@ -875,7 +1100,6 @@ REG_BPROP_BUILDER("Conv3DPadding").SetUnusedInputs({i7}).SetBody(BODYFUNC(ib) {
     const auto &padding_neg_pad = ret_shape[kIndex3];
 
     auto zero = ib->EmitValue(MakeValue<int64_t>(0));
-    auto x_new = ib->Emit("ConstantPadND", {b_x, pad_nd, zero});
 
     // // get conv_grad_out
     auto conv2d_grad_out_true = [&](Emitter *e) -> NodePtrList {
@@ -1503,11 +1727,12 @@ REG_BPROP_BUILDER("MirrorPad").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   return {dx, ib->OutZeros(paddings)};
 });
 
-REG_BPROP_BUILDER("GLU").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto dout = ib->GetInput(kIndex2);
-  auto dx = ib->Emit("GluGrad", {dout, x}, {{"axis", ib->GetAttr("axis")}});
-  return {dx};
+REG_BPROP_BUILDER("GLU").FreeUselessValues_O({}).SetBody(BODYFUNC(ib) {
+  const auto x = ib->GetInput(kIndex0);
+  const auto axis = ib->GetInput(kIndex1);
+  const auto dout = ib->GetInput(kIndex3);
+  const auto dx = ib->Emit("GluGrad", {dout, x, axis});
+  return {dx, ib->OutZeros(axis)};
 });
 
 REG_BPROP_BUILDER("MaxPoolWithArgmaxV2").FreeUselessValues_O({i0}).SetBody(BODYFUNC(ib) {
@@ -2486,6 +2711,22 @@ REG_BPROP_BUILDER("Tanh").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+REG_BPROP_BUILDER("InplaceTanh").FreeUselessValues_I({}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto x_dtype_id = ib->GetDtypeId(x);
+  NodePtr dx;
+  if (x_dtype_id == kNumberTypeComplex64 || x_dtype_id == kNumberTypeComplex128) {
+    dout = ib->Conj(dout);
+    dx = ib->TanhGrad(out, dout);
+    dx = ib->Conj(dx);
+  } else {
+    dx = ib->TanhGrad(out, dout);
+  }
+  return {dx};
+});
+
 REG_BPROP_BUILDER("TanhGrad").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto y = ib->GetInput(kIndex0);
   auto grad = ib->GetInput(kIndex1);
@@ -3233,6 +3474,27 @@ REG_BPROP_BUILDER("AdaptiveAvgPool3D").SetUnusedInputs({i0, i1}).SetBody(BODYFUN
   return {dx};
 });
 
+REG_BPROP_BUILDER("AdaptiveAvgPool3DExt").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto output_size = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex3);
+  auto dim1d = 1;
+  auto out_shape = out->shape();
+
+  if (IsDynamic(out_shape)) {
+    return {ib->Emit("AdaptiveAvgPool3DGradExt", {dout, x}), ib->OutZeros(output_size)};
+  } else {
+    ShapeVector out_shape_last_3d(out_shape.begin() + out_shape.size() - 3, out_shape.end());
+    if (out_shape_last_3d[kIndex0] == dim1d && out_shape_last_3d[kIndex1] == dim1d &&
+        out_shape_last_3d[kIndex2] == dim1d) {
+      return {MeanExtGrad(ib, x, out, dout), ib->OutZeros(output_size)};
+    } else {
+      return {ib->Emit("AdaptiveAvgPool3DGradExt", {dout, x}), ib->OutZeros(output_size)};
+    }
+  }
+});
+
 REG_BPROP_BUILDER("AdaptiveAvgPool2D").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto shape = ib->Shape(x, true);
@@ -3645,6 +3907,25 @@ REG_BPROP_BUILDER("RmsNorm").FreeUselessValues_IO({i2}, {i0}).SetBody((BODYFUNC(
   return {dx, dgamma, ib->OutZeros(eps)};
 }));
 
+REG_BPROP_BUILDER("AddRmsNorm").FreeUselessValues_IO({i0, i1, i3}, {i0}).SetBody((BODYFUNC(ib) {
+  auto x1 = ib->GetInput(kIndex0);
+  auto x2 = ib->GetInput(kIndex1);
+  auto gamma = ib->GetInput(kIndex2);
+  auto eps = ib->GetInput(kIndex3);
+  auto out = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex5);
+  auto rstd = ib->TupleGetItem(out, kIndex1);
+  auto x_sum = ib->TupleGetItem(out, kIndex2);
+  auto dy = ib->TupleGetItem(dout, kIndex0);
+
+  auto grad = ib->RmsNormGrad(dy, x_sum, rstd, gamma);
+  auto dx1 = x1->need_compute_grad_out() ? ib->TupleGetItem(grad, kIndex0) : ib->OutZeros(x1);
+  auto dx2 = x2->need_compute_grad_out() ? ib->TupleGetItem(grad, kIndex0) : ib->OutZeros(x2);
+  auto dgamma_raw = ib->TupleGetItem(grad, kIndex1);
+  auto dgamma = gamma->need_compute_grad_out() ? ib->Cast(dgamma_raw, ib->GetDtype(gamma)) : ib->OutZeros(gamma);
+  return {dx1, dx2, dgamma, ib->OutZeros(eps)};
+}));
+
 REG_BPROP_BUILDER("AvgPool2D").FreeUselessValues_O({}).SetBody((BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto kernel_size = ib->GetInput(kIndex1);
@@ -3686,6 +3967,56 @@ REG_BPROP_BUILDER("AvgPool2DGrad").FreeUselessValues_O({}).SetBody((BODYFUNC(ib)
           ib->OutZeros(ceil_mode),
           ib->OutZeros(count_include_pad),
           ib->OutZeros(divisor_override)};
+}));
+
+DEF_PURE_SHAPE_CALC(g_avg_pool1d_squeeze)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto x_shape = inputs.at(0);
+    ShapeVector squeeze_shape = x_shape;
+    MS_EXCEPTION_IF_CHECK_FAIL(squeeze_shape.size() > 2, "shape size should be greater than 2.");
+    squeeze_shape.erase(squeeze_shape.end() - 2);
+    return {squeeze_shape};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
+    auto x = inputs.at(0);
+    if (!unknown_inputs.empty() || IsDynamicRank(x)) {
+      return {-1};
+    }
+    auto size = SizeToLong(x.size());
+    return {size - 1};
+  });
+
+REG_BPROP_BUILDER("AvgPool1D").SetBody((BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto kernel_size = ib->GetInput(kIndex1);
+  auto stride_opt = ib->GetInput(kIndex2);
+  auto stride = ib->GetDtype(stride_opt)->isa<TypeNone>() ? kernel_size : stride_opt;
+  auto padding = ib->GetInput(kIndex3);
+  auto ceil_mode = ib->GetInput(kIndex4);
+  auto count_include_pad = ib->GetInput(kIndex5);
+  auto divisor_override = ib->EmitValue(kNone);
+
+  auto expanded_kernel_size =
+    ib->MakeTuple(std::vector<NodePtr>{ib->Value<int64_t>(1), ib->TupleGetItem(kernel_size, 0)});
+  auto expanded_stride = ib->MakeTuple(std::vector<NodePtr>{ib->Value<int64_t>(1), ib->TupleGetItem(stride, 0)});
+  auto expanded_padding = ib->MakeTuple(std::vector<NodePtr>{ib->Value<int64_t>(0), ib->TupleGetItem(padding, 0)});
+
+  auto dout = ib->GetInput(kIndex7);
+  auto dout_expand_dim = ib->ExpandDims(dout, -2);
+  auto x_expand_dim = ib->ExpandDims(input, -2);
+
+  auto dx = ib->AvgPool2DGrad(dout_expand_dim, x_expand_dim, expanded_kernel_size, expanded_stride, expanded_padding,
+                              ceil_mode, count_include_pad, divisor_override);
+
+  auto res_shape = ib->ShapeCalc(g_avg_pool1d_squeeze, {dx});
+  auto dx_squeeze = ib->Reshape(dx, res_shape[0]);
+
+  return {dx_squeeze,
+          ib->OutZeros(kernel_size),
+          ib->OutZeros(stride),
+          ib->OutZeros(padding),
+          ib->OutZeros(ceil_mode),
+          ib->OutZeros(count_include_pad)};
 }));
 
 REG_BPROP_BUILDER("EmbeddingTableFindAndInit").FreeUselessValues_IO({i3}, {}).SetBody((BODYFUNC(ib) {

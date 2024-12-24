@@ -15,11 +15,11 @@
 
 import numpy as np
 import pytest
-from tests.st.utils import test_utils
 
 from mindspore import ops
 import mindspore as ms
 from tests.mark_utils import arg_mark
+from tests.st.utils import test_utils
 
 ms.context.set_context(ascend_config={"precision_mode": "force_fp32"})
 

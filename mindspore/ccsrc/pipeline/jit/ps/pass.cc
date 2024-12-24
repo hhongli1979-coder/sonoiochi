@@ -75,11 +75,13 @@
 #include "frontend/parallel/pass/overlap_grad_ring_attention.h"
 #include "frontend/parallel/pass/overlap_grad_flash_sp.h"
 #include "frontend/parallel/pass/interleave_split_concat_branches.h"
+#include "frontend/parallel/pass/interleave_parallel_branches.h"
 #include "frontend/parallel/pass/begin_end_overlap_inline.h"
 #include "frontend/parallel/pass/split_matmul_comm_elementwise_fp.h"
 #include "frontend/parallel/pass/split_layernorm_comm_fp.h"
 #include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
 #include "frontend/parallel/pass/overlap_grad_comm.h"
+#include "frontend/parallel/pass/overlap_param_gather.h"
 #include "frontend/optimizer/recompute.h"
 #include "frontend/optimizer/irpass/recompute.h"
 #include "frontend/optimizer/slice_activation_in_recompute.h"
@@ -557,6 +559,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
      {"receive_attached", opt::OptPassConfig(parallel::IsolatedNodeAttach)},
      {"after_resolve", after_resolve_pass},
      {"a_after_grad", a_after_grad},
+     {"special_op_eliminate", opt::OptPassConfig({irpass.special_op_eliminate_})},
      {"renormalize", opt::OptPassConfig::Renormalize()},
      {"add_forward_monad_depend", opt::OptPassConfig(opt::irpass::AddForwardMonadDepend)},
      {"auto_monad_grad", opt::OptPassConfig(ReAutoMonadWrapper)},
@@ -870,9 +873,21 @@ bool InterleaveSplitConcatBranches(const ResourcePtr &resource) {
   return true;
 }
 
+bool InterleaveParallelBranches(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::InterleaveParallelBranches(resource->func_graph());
+  return true;
+}
+
 bool OptimizeParallelAllGatherCommPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::OptimizeParallelAllGatherComm(resource->func_graph());
+  return true;
+}
+
+bool OptimizeParamGatherPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::OverlapParamGather(resource->func_graph());
   return true;
 }
 
@@ -1365,6 +1380,7 @@ std::vector<PassItem> kVmPasses = {
   {"order_py_execute_after_rewriter", OrderPyExecuteAfterRewriterPass},
   {"opt_b", OptPassBGroup},
   {"optimize_parallel_all_gather_comm", OptimizeParallelAllGatherCommPass},
+  {"overlap_param_gather", OptimizeParamGatherPass},
   {"cconv", CconvPass},
   {"loop_unroll", LoopUnrollPass},
   {"opt_after_cconv", OptPassAfterCconvGroup},
@@ -1390,6 +1406,7 @@ std::vector<PassItem> kVmPasses = {
   {"comm_op_add_attrs", CommOpAddAttrs},
   {"add_comm_op_reuse_tag", AddCommOpReusePass},
   {"interleave_split_concat_branches", InterleaveSplitConcatBranches},
+  {"interleave_parallel_branches", InterleaveParallelBranches},
   {"overlap_opt_shard_in_pipeline", OverlapOptShardInPipelinePass},
   {"overlap_opt_shard_grad_in_pipeline", OverlapOptShardGradInPipelinePass},
   {"control_data_broadcast_order", ControlDataBroadcastOrderPass},
@@ -1401,7 +1418,6 @@ std::vector<PassItem> kVmPasses = {
   {"overlap_grad_ring_attention", OverlapGradRingAttentionPass},
   {"overlap_grad_flash_sp", OverlapGradFlashSP},
   {"begin_end_overlap_inline", BeginEndOverlapInlinePass},
-  {"overlap_grad_comm", OverlapGradCommPass},
   {"split_matmul_comm_elemetwise", SplitMatmulCommElementwiseOpFpPass},
   {"split_layernorm_comm", SplitLayerNormCommFpPass},
   // The pass cache hccl group, so the hccl group should be created before the pass
