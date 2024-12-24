@@ -23,15 +23,28 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/layer_norm_grad_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void LayerNormGradExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
-                                     const BaseTensorPtr &x_tensor, const ValueTuplePtr &normalized_shape,
-                                     const BaseTensorPtr &mean_tensor, const BaseTensorPtr &variance_tensor,
-                                     const BaseTensorPtr &gamma_tensor, const BaseTensorPtr &beta_tensor,
-                                     const ValueTuplePtr &output_mask);
+class LayerNormGradExtAscend : public pyboost::LayerNormGradExt {
+ public:
+  LayerNormGradExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : LayerNormGradExt(std::move(primitive), device_context) {}
+  ~LayerNormGradExtAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &dy_tensor, const mindspore::tensor::BaseTensorPtr &x_tensor,
+    const mindspore::ValueTuplePtr &normalized_shape, const mindspore::tensor::BaseTensorPtr &mean_tensor,
+    const mindspore::tensor::BaseTensorPtr &variance_tensor, const mindspore::tensor::BaseTensorPtr &gamma_tensor,
+    const mindspore::tensor::BaseTensorPtr &beta_tensor, const mindspore::ValueTuplePtr &output_mask) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor, const BaseTensorPtr &x_tensor,
+                 const ValueTuplePtr &normalized_shape, const BaseTensorPtr &mean_tensor,
+                 const BaseTensorPtr &variance_tensor, const BaseTensorPtr &gamma_tensor,
+                 const BaseTensorPtr &beta_tensor, const ValueTuplePtr &output_mask);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -24,13 +24,24 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/inner_comm_irecv.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void InnerCommIrecvAscendCustomize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &tag, const Int64ImmPtr &src,
-                                   const ValueTuplePtr &shape, const StringImmPtr &group,
-                                   const std::optional<Int64ImmPtr> &dtype);
+class InnerCommIrecvAscend : public pyboost::InnerCommIrecv {
+ public:
+  InnerCommIrecvAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InnerCommIrecv(std::move(primitive), device_context) {}
+  ~InnerCommIrecvAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::Int64ImmPtr &tag, const mindspore::Int64ImmPtr &src,
+                                        const mindspore::ValueTuplePtr &shape, const mindspore::StringImmPtr &group,
+                                        const mindspore::Int64ImmPtr &dtype) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &tag, const Int64ImmPtr &src,
+                 const ValueTuplePtr &shape, const StringImmPtr &group, const std::optional<Int64ImmPtr> &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

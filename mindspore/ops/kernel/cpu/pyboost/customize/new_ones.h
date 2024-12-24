@@ -22,12 +22,24 @@
 #include "ir/scalar.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/new_ones.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void NewOnesCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                         const ValueTuplePtr &size, const std::optional<Int64ImmPtr> &dtype);
+class NewOnesCPU : public pyboost::NewOnes {
+ public:
+  NewOnesCPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : NewOnes(std::move(primitive), device_context) {}
+  ~NewOnesCPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::ValueTuplePtr &size,
+                                        const std::optional<mindspore::Int64ImmPtr> &dtype) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const ValueTuplePtr &size,
+                 const std::optional<Int64ImmPtr> &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

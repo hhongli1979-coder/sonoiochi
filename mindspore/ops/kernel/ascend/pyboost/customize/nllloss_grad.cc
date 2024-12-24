@@ -23,16 +23,25 @@
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "mindapi/base/types.h"
 #include "transform/acl_ir/acl_helper.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr NLLLossGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                 const BaseTensorPtr &logits_tensor,
-                                                 const BaseTensorPtr &loss_grad_tensor,
-                                                 const BaseTensorPtr &labels_tensor, const BaseTensorPtr &weight_tensor,
-                                                 const BaseTensorPtr &total_weight_tensor, const Int64ImmPtr &reduction,
-                                                 const Int64ImmPtr &ignore_index) {
+mindspore::tensor::BaseTensorPtr NLLLossGradAscend::Call(const mindspore::tensor::BaseTensorPtr &logits_tensor, const mindspore::tensor::BaseTensorPtr &loss_grad_tensor, const mindspore::tensor::BaseTensorPtr &labels_tensor, const mindspore::tensor::BaseTensorPtr &weight_tensor, const mindspore::tensor::BaseTensorPtr &total_weight_tensor, const mindspore::Int64ImmPtr &reduction, const mindspore::Int64ImmPtr &ignore_index) {
+    ProfileTrackerTask();
+  
+    NLLLossGradAscend::Customize(get_op(), logits_tensor, loss_grad_tensor, labels_tensor, weight_tensor, total_weight_tensor, reduction, ignore_index);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(logits_tensor, loss_grad_tensor, labels_tensor, weight_tensor, total_weight_tensor, reduction, ignore_index);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, NLLLossGrad);
+tensor::BaseTensorPtr NLLLossGradAscend::Customize(
+  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor, const BaseTensorPtr &loss_grad_tensor,
+  const BaseTensorPtr &labels_tensor, const BaseTensorPtr &weight_tensor, const BaseTensorPtr &total_weight_tensor,
+  const Int64ImmPtr &reduction, const Int64ImmPtr &ignore_index) {
   MS_LOG(DEBUG) << "NLLLossGrad call start";
   OpRunner::InferOpOutput(op, logits_tensor, loss_grad_tensor, labels_tensor, weight_tensor, total_weight_tensor,
                           reduction, ignore_index);

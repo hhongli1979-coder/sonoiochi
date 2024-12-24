@@ -23,13 +23,26 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/nansum.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr NanSumAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                            const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keep_dim,
-                                            const std::optional<Int64ImmPtr> &dtype);
+class NanSumAscend : public pyboost::NanSum {
+ public:
+  NanSumAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : NanSum(std::move(primitive), device_context) {}
+  ~NanSumAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const std::optional<mindspore::ValueTuplePtr> &dim,
+                                        const mindspore::BoolImmPtr &keepdim,
+                                        const std::optional<mindspore::Int64ImmPtr> &dtype) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keep_dim,
+                                  const std::optional<Int64ImmPtr> &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

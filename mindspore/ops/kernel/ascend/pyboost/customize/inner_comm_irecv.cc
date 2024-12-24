@@ -23,13 +23,26 @@
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "kernel/ascend/pyboost/customize/comm_common.h"
 #include "include/backend/distributed/collective/collective_manager.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void InnerCommIrecvAscendCustomize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &tag, const Int64ImmPtr &src,
-                                   const ValueTuplePtr &shape, const StringImmPtr &group,
-                                   const std::optional<Int64ImmPtr> &dtype) {
+mindspore::tensor::BaseTensorPtr InnerCommIrecvAscend::Call(const mindspore::Int64ImmPtr &tag, const mindspore::Int64ImmPtr &src, const mindspore::ValueTuplePtr &shape, const mindspore::StringImmPtr &group, const mindspore::Int64ImmPtr &dtype) {
+    ProfileTrackerTask();
+  
+    InnerCommIrecvAscend::Customize(get_op(), tag, src, shape, group, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(tag, src, shape, group, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InnerCommIrecv);
+void InnerCommIrecvAscend::Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &tag,
+                                     const Int64ImmPtr &src, const ValueTuplePtr &shape, const StringImmPtr &group,
+                                     const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, tag, src, shape, group, dtype);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), kDefaultStreamIndex, op->outputs());
 

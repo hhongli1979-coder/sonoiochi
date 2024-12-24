@@ -21,13 +21,25 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/gather_d_grad_v2.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr GatherDGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x,
-                                                 const Int64ImmPtr &dim, const BaseTensorPtr &index,
-                                                 const BaseTensorPtr &d_out);
+class GatherDGradV2Ascend : public pyboost::GatherDGradV2 {
+ public:
+  GatherDGradV2Ascend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : GatherDGradV2(std::move(primitive), device_context) {}
+  ~GatherDGradV2Ascend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &x_tensor,
+                                        const mindspore::Int64ImmPtr &dim,
+                                        const mindspore::tensor::BaseTensorPtr &index_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &dout_tensor) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x, const Int64ImmPtr &dim,
+                                  const BaseTensorPtr &index, const BaseTensorPtr &d_out);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

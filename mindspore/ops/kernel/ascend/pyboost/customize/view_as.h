@@ -23,12 +23,23 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/view_as.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void ViewAsAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                           const BaseTensorPtr &other_tensor);
+class ViewAsAscend : public pyboost::ViewAs {
+ public:
+  ViewAsAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : ViewAs(std::move(primitive), device_context) {}
+  ~ViewAsAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &other_tensor) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                 const BaseTensorPtr &other_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

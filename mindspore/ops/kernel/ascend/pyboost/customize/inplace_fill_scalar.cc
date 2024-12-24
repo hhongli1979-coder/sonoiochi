@@ -22,12 +22,23 @@
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceFillScalarAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                                       const ScalarPtr &value) {
+mindspore::tensor::BaseTensorPtr InplaceFillScalarAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ScalarPtr &value) {
+    ProfileTrackerTask();
+    ThrowExpectionWhenInternalOverlap(input_tensor);
+    InplaceFillScalarAscend::Customize(get_op(), input_tensor, value);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, value);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InplaceFillScalar);
+tensor::BaseTensorPtr InplaceFillScalarAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                         const BaseTensorPtr &input, const ScalarPtr &value) {
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input);
   op->set_outputs({input});
   // Async

@@ -22,13 +22,24 @@
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/dropout_gen_mask_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr DropoutGenMaskExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &shape,
-                                                       const FP32ImmPtr &p, const Int64ImmPtr &seed,
-                                                       const Int64ImmPtr &offset, const Int64ImmPtr &dtype);
+class DropoutGenMaskExtAscend : public pyboost::DropoutGenMaskExt {
+ public:
+  DropoutGenMaskExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : DropoutGenMaskExt(std::move(primitive), device_context) {}
+  ~DropoutGenMaskExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::ValueTuplePtr &shape, const mindspore::FP32ImmPtr &p,
+                                        const mindspore::Int64ImmPtr &seed, const mindspore::Int64ImmPtr &offset,
+                                        const mindspore::Int64ImmPtr &dtype) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &shape, const FP32ImmPtr &p,
+                                  const Int64ImmPtr &seed, const Int64ImmPtr &offset, const Int64ImmPtr &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

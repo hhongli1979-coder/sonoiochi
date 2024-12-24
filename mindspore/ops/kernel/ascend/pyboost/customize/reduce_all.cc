@@ -19,10 +19,21 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr ReduceAllAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::ValueTuplePtr> &axis, const mindspore::BoolImmPtr &keep_dims) {
+    ProfileTrackerTask();
+  
+    ReduceAllAscend::Customize(get_op(), input_tensor, axis, keep_dims);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, axis, keep_dims);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, ReduceAll);
 namespace {
 
 tensor::BaseTensorPtr ReduceAllAscendCall(const std::shared_ptr<OpRunner> &op,
@@ -36,8 +47,9 @@ tensor::BaseTensorPtr ReduceAllAscendCall(const std::shared_ptr<OpRunner> &op,
 }
 }  // namespace
 
-tensor::BaseTensorPtr ReduceAllAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                               const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims) {
+tensor::BaseTensorPtr ReduceAllAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                                 const std::optional<ValueTuplePtr> &axis,
+                                                 const BoolImmPtr &keep_dims) {
   OpRunner::InferOpOutput(op, input_tensor, axis, keep_dims);
 
   std::vector<int64_t> axis_vector{};

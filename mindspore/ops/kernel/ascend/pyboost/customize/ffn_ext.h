@@ -23,19 +23,44 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/ffn_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr FFNExtAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const BaseTensorPtr &weight1_tensor,
-  const BaseTensorPtr &weight2_tensor, const std::optional<ValueTuplePtr> &expertTokens,
-  const std::optional<BaseTensorPtr> &bias1_tensor, const std::optional<BaseTensorPtr> &bias2_tensor,
-  const std::optional<BaseTensorPtr> &scale_tensor, const std::optional<BaseTensorPtr> &offset_tensor,
-  const std::optional<BaseTensorPtr> &deqScale1_tensor, const std::optional<BaseTensorPtr> &deqScale2_tensor,
-  const std::optional<BaseTensorPtr> &antiquant_scale1, const std::optional<BaseTensorPtr> &antiquant_scale2,
-  const std::optional<BaseTensorPtr> &antiquant_offset1, const std::optional<BaseTensorPtr> &antiquant_offset2,
-  const Int64ImmPtr &activation, const Int64ImmPtr &inner_precise);
+class FFNExtAscend : public pyboost::FFNExt {
+ public:
+  FFNExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : FFNExt(std::move(primitive), device_context) {}
+  ~FFNExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &x_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &weight1_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &weight2_tensor,
+                                        const std::optional<mindspore::ValueTuplePtr> &expertTokens,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &bias1_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &bias2_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &scale_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &offset_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &deqScale1_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &deqScale2_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &antiquant_scale1_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &antiquant_scale2_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &antiquant_offset1_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &antiquant_offset2_tensor,
+                                        const mindspore::Int64ImmPtr &activation,
+                                        const mindspore::Int64ImmPtr &inner_precise) override;
+
+  tensor::BaseTensorPtr Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const BaseTensorPtr &weight1_tensor,
+    const BaseTensorPtr &weight2_tensor, const std::optional<ValueTuplePtr> &expertTokens,
+    const std::optional<BaseTensorPtr> &bias1_tensor, const std::optional<BaseTensorPtr> &bias2_tensor,
+    const std::optional<BaseTensorPtr> &scale_tensor, const std::optional<BaseTensorPtr> &offset_tensor,
+    const std::optional<BaseTensorPtr> &deqScale1_tensor, const std::optional<BaseTensorPtr> &deqScale2_tensor,
+    const std::optional<BaseTensorPtr> &antiquant_scale1, const std::optional<BaseTensorPtr> &antiquant_scale2,
+    const std::optional<BaseTensorPtr> &antiquant_offset1, const std::optional<BaseTensorPtr> &antiquant_offset2,
+    const Int64ImmPtr &activation, const Int64ImmPtr &inner_precise);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

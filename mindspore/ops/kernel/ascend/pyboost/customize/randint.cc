@@ -23,10 +23,20 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr RandIntAscendCustomize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr low,
-                                             const Int64ImmPtr high, const ValueTuplePtr &shape,
-                                             const BaseTensorPtr &seed, const BaseTensorPtr &offset,
-                                             const std::optional<Int64ImmPtr> &dtype) {
+mindspore::tensor::BaseTensorPtr RandIntAscend::Call(const mindspore::Int64ImmPtr &low, const mindspore::Int64ImmPtr &high, const mindspore::ValueTuplePtr &shape, const mindspore::tensor::BaseTensorPtr &seed_tensor, const mindspore::tensor::BaseTensorPtr &offset_tensor, const std::optional<mindspore::Int64ImmPtr> &dtype) {
+    ProfileTrackerTask();
+  
+    RandIntAscend::Customize(get_op(), low, high, shape, seed_tensor, offset_tensor, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(low, high, shape, seed_tensor, offset_tensor, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, RandInt);
+tensor::BaseTensorPtr RandIntAscend::Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr low,
+                                               const Int64ImmPtr high, const ValueTuplePtr &shape,
+                                               const BaseTensorPtr &seed, const BaseTensorPtr &offset,
+                                               const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, low, high, shape, seed, offset, dtype);
   auto [seed_imm, offset_imm] = UpdateGeneratorState(seed, offset);
   auto low_imm = GetValueWithCheck<int64_t>(low);

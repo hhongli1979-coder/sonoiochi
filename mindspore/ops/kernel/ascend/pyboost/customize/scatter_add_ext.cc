@@ -26,9 +26,20 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ScatterAddExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                   const BaseTensorPtr &input_tensor, const Int64ImmPtr &dim,
-                                                   const BaseTensorPtr &index_tensor, const BaseTensorPtr &src_tensor) {
+mindspore::tensor::BaseTensorPtr ScatterAddExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &dim, const mindspore::tensor::BaseTensorPtr &index_tensor, const mindspore::tensor::BaseTensorPtr &src_tensor) {
+    ProfileTrackerTask();
+  
+    ScatterAddExtAscend::Customize(get_op(), input_tensor, dim, index_tensor, src_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, dim, index_tensor, src_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, ScatterAddExt);
+tensor::BaseTensorPtr ScatterAddExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                     const BaseTensorPtr &input_tensor, const Int64ImmPtr &dim,
+                                                     const BaseTensorPtr &index_tensor,
+                                                     const BaseTensorPtr &src_tensor) {
   OpRunner::InferOpOutput(op, input_tensor, dim, index_tensor, src_tensor);
   const auto dim_imm = GetValue<int64_t>(dim);
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, index_tensor, src_tensor);

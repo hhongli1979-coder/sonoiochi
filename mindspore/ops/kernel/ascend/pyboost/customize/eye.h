@@ -23,12 +23,22 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/eye.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr EyeAscendCustomize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &n,
-                                         const Int64ImmPtr &m, const Int64ImmPtr &dtype);
+class EyeAscend : public pyboost::Eye {
+ public:
+  EyeAscend(PrimitivePtr primitive, const DeviceContext *device_context) : Eye(std::move(primitive), device_context) {}
+  ~EyeAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::Int64ImmPtr &n, const mindspore::Int64ImmPtr &m,
+                                        const mindspore::Int64ImmPtr &dtype) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &n, const Int64ImmPtr &m,
+                                  const Int64ImmPtr &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

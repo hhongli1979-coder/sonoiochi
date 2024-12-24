@@ -20,12 +20,23 @@
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr EyeAscendCustomize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &n,
-                                         const Int64ImmPtr &m, const Int64ImmPtr &dtype) {
+mindspore::tensor::BaseTensorPtr EyeAscend::Call(const mindspore::Int64ImmPtr &n, const mindspore::Int64ImmPtr &m, const mindspore::Int64ImmPtr &dtype) {
+    ProfileTrackerTask();
+  
+    EyeAscend::Customize(get_op(), n, m, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(n, m, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Eye);
+tensor::BaseTensorPtr EyeAscend::Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &n,
+                                           const Int64ImmPtr &m, const Int64ImmPtr &dtype) {
   OpRunner::InferOpOutput(op, n, m, dtype);
 
   auto n_imm = GetValue<int64_t>(n);

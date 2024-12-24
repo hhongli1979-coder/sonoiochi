@@ -22,12 +22,23 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/inplace_divs.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceDivsAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                 const ScalarPtr &other);
+class InplaceDivsAscend : public pyboost::InplaceDivs {
+ public:
+  InplaceDivsAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InplaceDivs(std::move(primitive), device_context) {}
+  ~InplaceDivsAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::ScalarPtr &other) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const ScalarPtr &other);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

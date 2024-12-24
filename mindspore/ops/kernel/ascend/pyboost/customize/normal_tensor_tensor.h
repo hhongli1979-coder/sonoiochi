@@ -22,14 +22,26 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/normal_tensor_tensor.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr NormalTensorTensorAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                        const BaseTensorPtr &mean_tensor,
-                                                        const BaseTensorPtr &std_tensor, const BaseTensorPtr &seed,
-                                                        const BaseTensorPtr &offset);
+class NormalTensorTensorAscend : public pyboost::NormalTensorTensor {
+ public:
+  NormalTensorTensorAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : NormalTensorTensor(std::move(primitive), device_context) {}
+  ~NormalTensorTensorAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &mean_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &std_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &seed_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &offset_tensor) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &mean_tensor,
+                                  const BaseTensorPtr &std_tensor, const BaseTensorPtr &seed,
+                                  const BaseTensorPtr &offset);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

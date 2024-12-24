@@ -19,10 +19,21 @@
 #include "mindapi/base/types.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr UpsampleNearest3DAscend::Call(const mindspore::tensor::BaseTensorPtr &x_tensor, const std::optional<mindspore::ValueTuplePtr> &output_size, const std::optional<mindspore::ValueTuplePtr> &scales) {
+    ProfileTrackerTask();
+  
+    UpsampleNearest3DAscend::Customize(get_op(), x_tensor, output_size, scales);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x_tensor, output_size, scales);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, UpsampleNearest3D);
 namespace {
 constexpr pyfloat DEFAULT_SCALE_VALUE = 0.;
 tensor::BaseTensorPtr UpsampleNearest3DAscendCall(const std::shared_ptr<OpRunner> &op,
@@ -42,11 +53,11 @@ tensor::BaseTensorPtr UpsampleNearest3DAscendCall(const std::shared_ptr<OpRunner
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleNearest3DAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                       const BaseTensorPtr &input_tensor,
-                                                       const std::optional<ValueTuplePtr> &output_size,
-                                                       const std::optional<ValueTuplePtr> &scale_factors) {
-  MS_LOG(INFO) << "UpsampleNearest3DAscendCustomize start";
+tensor::BaseTensorPtr UpsampleNearest3DAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                         const BaseTensorPtr &input_tensor,
+                                                         const std::optional<ValueTuplePtr> &output_size,
+                                                         const std::optional<ValueTuplePtr> &scale_factors) {
+  MS_LOG(INFO) << "UpsampleNearest3DAscend::Customize start";
 
   OpRunner::InferOpOutput(op, input_tensor, output_size, scale_factors);
 

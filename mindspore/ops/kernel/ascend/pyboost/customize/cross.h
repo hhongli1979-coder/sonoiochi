@@ -21,11 +21,23 @@
 #include "ir/tensor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/cross.h"
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr CrossAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                           const BaseTensorPtr &other_tensor, const Int64ImmPtr &dim);
+class CrossAscend : public pyboost::Cross {
+ public:
+  CrossAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Cross(std::move(primitive), device_context) {}
+  ~CrossAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &other_tensor,
+                                        const mindspore::Int64ImmPtr &dim) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &other_tensor, const Int64ImmPtr &dim);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

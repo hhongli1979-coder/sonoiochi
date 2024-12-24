@@ -23,10 +23,20 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceClampScalarAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                        const BaseTensorPtr &input_tensor,
-                                                        const std::optional<ScalarPtr> &min,
-                                                        const std::optional<ScalarPtr> &max) {
+mindspore::tensor::BaseTensorPtr InplaceClampScalarAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::ScalarPtr> &min, const std::optional<mindspore::ScalarPtr> &max) {
+    ProfileTrackerTask();
+    ThrowExpectionWhenInternalOverlap(input_tensor);
+    InplaceClampScalarAscend::Customize(get_op(), input_tensor, min, max);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, min, max);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InplaceClampScalar);
+tensor::BaseTensorPtr InplaceClampScalarAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                          const BaseTensorPtr &input_tensor,
+                                                          const std::optional<ScalarPtr> &min,
+                                                          const std::optional<ScalarPtr> &max) {
   MS_LOG(DEBUG) << "Call aclnnClamp start";
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
 

@@ -22,13 +22,24 @@
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/arange.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ArangeAscendCustomize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &start,
-                                            const ScalarPtr &end, const ScalarPtr &step,
-                                            const std::optional<Int64ImmPtr> &dtype);
+class ArangeAscend : public pyboost::Arange {
+ public:
+  ArangeAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Arange(std::move(primitive), device_context) {}
+  ~ArangeAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::ScalarPtr &start, const mindspore::ScalarPtr &end,
+                                        const mindspore::ScalarPtr &step,
+                                        const std::optional<mindspore::Int64ImmPtr> &dtype) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &start, const ScalarPtr &end,
+                                  const ScalarPtr &step, const std::optional<Int64ImmPtr> &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -22,13 +22,24 @@
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/log_softmax_grad.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr LogSoftmaxGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                    const BaseTensorPtr &logits_tensor,
-                                                    const BaseTensorPtr &grad_tensor, const Int64ImmPtr &axis);
+class LogSoftmaxGradAscend : public pyboost::LogSoftmaxGrad {
+ public:
+  LogSoftmaxGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : LogSoftmaxGrad(std::move(primitive), device_context) {}
+  ~LogSoftmaxGradAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &logits_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &grad_tensor,
+                                        const mindspore::Int64ImmPtr &axis) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor,
+                                  const BaseTensorPtr &grad_tensor, const Int64ImmPtr &axis);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -22,13 +22,26 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/uniform_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr UniformExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor_tensor,
-                                                const ScalarPtr &a, const ScalarPtr &b, const BaseTensorPtr &seed,
-                                                const BaseTensorPtr &offset);
+class UniformExtAscend : public pyboost::UniformExt {
+ public:
+  UniformExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : UniformExt(std::move(primitive), device_context) {}
+  ~UniformExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &tensor_tensor,
+                                        const mindspore::ScalarPtr &a, const mindspore::ScalarPtr &b,
+                                        const mindspore::tensor::BaseTensorPtr &seed_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &offset_tensor) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor_tensor,
+                                  const ScalarPtr &a, const ScalarPtr &b, const BaseTensorPtr &seed,
+                                  const BaseTensorPtr &offset);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

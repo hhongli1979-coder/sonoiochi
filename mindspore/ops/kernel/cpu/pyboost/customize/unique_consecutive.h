@@ -24,15 +24,25 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/unique_consecutive.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> UniqueConsecutiveCPUCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BoolImmPtr &return_inverse,
-  const BoolImmPtr &return_counts, const std::optional<Int64ImmPtr> &dim);
+class UniqueConsecutiveCPU : public pyboost::UniqueConsecutive {
+ public:
+  UniqueConsecutiveCPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : UniqueConsecutive(std::move(primitive), device_context) {}
+  ~UniqueConsecutiveCPU() = default;
 
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::BoolImmPtr &return_idx,
+    const mindspore::BoolImmPtr &return_counts, const std::optional<mindspore::Int64ImmPtr> &axis) override;
+
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> UniqueConsecutiveCPU::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BoolImmPtr &return_inverse,
+    const BoolImmPtr &return_counts, const std::optional<Int64ImmPtr> &dim);
+};
 }  // namespace pyboost
 }  // namespace kernel
-}  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_OPS_KERNEL_CPU_PYBOOST_CUSTOMIZE_UNIQUE_CONSECUTIVE_H_

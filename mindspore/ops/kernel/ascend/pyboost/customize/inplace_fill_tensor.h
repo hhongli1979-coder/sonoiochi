@@ -23,12 +23,23 @@
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "kernel/common/pyboost/auto_generate/inplace_fill_tensor.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceFillTensorAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                                       const BaseTensorPtr &value);
+class InplaceFillTensorAscend : public pyboost::InplaceFillTensor {
+ public:
+  InplaceFillTensorAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InplaceFillTensor(std::move(primitive), device_context) {}
+  ~InplaceFillTensorAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &value_tensor) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                  const BaseTensorPtr &value);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

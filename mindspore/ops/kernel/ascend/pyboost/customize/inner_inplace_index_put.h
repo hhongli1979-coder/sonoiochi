@@ -23,15 +23,26 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/inner_inplace_index_put.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InnerInplaceIndexPutAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                          const BaseTensorPtr &input_tensor,
-                                                          const ValueTuplePtr &indices_tensor_list,
-                                                          const BaseTensorPtr &values_tensor,
-                                                          const BoolImmPtr &accumulate);
+class InnerInplaceIndexPutAscend : public pyboost::InnerInplaceIndexPut {
+ public:
+  InnerInplaceIndexPutAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InnerInplaceIndexPut(std::move(primitive), device_context) {}
+  ~InnerInplaceIndexPutAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::ValueTuplePtr &indices_tensor_list,
+                                        const mindspore::tensor::BaseTensorPtr &values_tensor,
+                                        const mindspore::BoolImmPtr &accumulate) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const ValueTuplePtr &indices_tensor_list, const BaseTensorPtr &values_tensor,
+                                  const BoolImmPtr &accumulate);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

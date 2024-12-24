@@ -22,14 +22,24 @@
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/log_softmax_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr LogSoftmaxExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                   const BaseTensorPtr &input_tensor,
-                                                   const std::optional<Int64ImmPtr> &dim,
-                                                   const std::optional<Int64ImmPtr> &dtype);
+class LogSoftmaxExtAscend : public pyboost::LogSoftmaxExt {
+ public:
+  LogSoftmaxExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : LogSoftmaxExt(std::move(primitive), device_context) {}
+  ~LogSoftmaxExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const std::optional<mindspore::Int64ImmPtr> &dim,
+                                        const std::optional<mindspore::Int64ImmPtr> &dtype) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<Int64ImmPtr> &dim, const std::optional<Int64ImmPtr> &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

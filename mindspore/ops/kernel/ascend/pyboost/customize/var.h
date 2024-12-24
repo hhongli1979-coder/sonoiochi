@@ -23,13 +23,25 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/var.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr VarAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                         const std::optional<ValueTuplePtr> &dim, const Int64ImmPtr &correction,
-                                         const BoolImmPtr &keepdim);
+class VarAscend : public pyboost::Var {
+ public:
+  VarAscend(PrimitivePtr primitive, const DeviceContext *device_context) : Var(std::move(primitive), device_context) {}
+  ~VarAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const std::optional<mindspore::ValueTuplePtr> &dim,
+                                        const mindspore::Int64ImmPtr &correction,
+                                        const mindspore::BoolImmPtr &keepdim) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<ValueTuplePtr> &dim, const Int64ImmPtr &correction,
+                                  const BoolImmPtr &keepdim);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -19,10 +19,21 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/device/device_address_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr NanToNumAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::FP32ImmPtr> &nan, const std::optional<mindspore::FP32ImmPtr> &posinf, const std::optional<mindspore::FP32ImmPtr> &neginf) {
+    ProfileTrackerTask();
+  
+    NanToNumAscend::Customize(get_op(), input_tensor, nan, posinf, neginf);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, nan, posinf, neginf);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, NanToNum);
 std::tuple<float, float> GetInfValues(TypeId input_type, const std::optional<FP32ImmPtr> &posinf,
                                       const std::optional<FP32ImmPtr> &neginf, bool posinf_has_value,
                                       bool neginf_has_value) {
@@ -60,10 +71,10 @@ std::tuple<float, float> GetInfValues(TypeId input_type, const std::optional<FP3
   }
   return std::make_tuple(new_posinf, new_neginf);
 }
-tensor::BaseTensorPtr NanToNumAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                              const std::optional<FP32ImmPtr> &nan,
-                                              const std::optional<FP32ImmPtr> &posinf,
-                                              const std::optional<FP32ImmPtr> &neginf) {
+tensor::BaseTensorPtr NanToNumAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                                const std::optional<FP32ImmPtr> &nan,
+                                                const std::optional<FP32ImmPtr> &posinf,
+                                                const std::optional<FP32ImmPtr> &neginf) {
   const float DEFAULT_NAN = 0.0;
 
   auto new_nan = nan.has_value() ? nan.value()->value() : DEFAULT_NAN;

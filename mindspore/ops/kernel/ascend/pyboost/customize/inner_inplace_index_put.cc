@@ -21,15 +21,26 @@
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/device/device_address_utils.h"
 #include "kernel/common/pyboost/op_register.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InnerInplaceIndexPutAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                          const BaseTensorPtr &input_tensor,
-                                                          const ValueTuplePtr &indices_tensor_list,
-                                                          const BaseTensorPtr &values_tensor,
-                                                          const BoolImmPtr &accumulate) {
+mindspore::tensor::BaseTensorPtr InnerInplaceIndexPutAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &indices_tensor_list, const mindspore::tensor::BaseTensorPtr &values_tensor, const mindspore::BoolImmPtr &accumulate) {
+    ProfileTrackerTask();
+    ThrowExpectionWhenInternalOverlap(input_tensor);
+    InnerInplaceIndexPutAscend::Customize(get_op(), input_tensor, indices_tensor_list, values_tensor, accumulate);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, indices_tensor_list, values_tensor, accumulate);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InnerInplaceIndexPut);
+tensor::BaseTensorPtr InnerInplaceIndexPutAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                            const BaseTensorPtr &input_tensor,
+                                                            const ValueTuplePtr &indices_tensor_list,
+                                                            const BaseTensorPtr &values_tensor,
+                                                            const BoolImmPtr &accumulate) {
   // Inplace op does not require infer, but for check broadcasts of indexes, inputs and value.
   OpRunner::InferOpOutput(op, input_tensor, indices_tensor_list, values_tensor, accumulate);
   op->set_outputs({input_tensor});

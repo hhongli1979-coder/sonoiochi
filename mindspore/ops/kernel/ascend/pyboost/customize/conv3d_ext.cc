@@ -22,10 +22,21 @@
 #include "kernel/common/pyboost/auto_generate/reshape.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr Conv3DExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &weight_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::ValueTuplePtr &stride, const mindspore::ValueTuplePtr &padding, const mindspore::ValueTuplePtr &dilation, const mindspore::Int64ImmPtr &groups) {
+    ProfileTrackerTask();
+  
+    Conv3DExtAscend::Customize(get_op(), input_tensor, weight_tensor, bias_tensor, stride, padding, dilation, groups);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, weight_tensor, bias_tensor, stride, padding, dilation, groups);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Conv3DExt);
 namespace {
 bool ConvNDBatchify(const ShapeVector &input_shape, const int64_t num_spatial_dims, const std::string &func_name) {
   const auto dim_count_no_batch = num_spatial_dims + 1;
@@ -40,11 +51,11 @@ bool ConvNDBatchify(const ShapeVector &input_shape, const int64_t num_spatial_di
 }
 }  // namespace
 
-tensor::BaseTensorPtr Conv3DExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                               const BaseTensorPtr &weight_tensor,
-                                               const std::optional<BaseTensorPtr> &bias_tensor,
-                                               const ValueTuplePtr &stride, const ValueTuplePtr &pad,
-                                               const ValueTuplePtr &dilation, const Int64ImmPtr &group) {
+tensor::BaseTensorPtr Conv3DExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                                 const BaseTensorPtr &weight_tensor,
+                                                 const std::optional<BaseTensorPtr> &bias_tensor,
+                                                 const ValueTuplePtr &stride, const ValueTuplePtr &pad,
+                                                 const ValueTuplePtr &dilation, const Int64ImmPtr &group) {
   OpRunner::InferOpOutput(op, input_tensor, weight_tensor, bias_tensor, stride, pad, dilation, group);
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, weight_tensor, bias_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());

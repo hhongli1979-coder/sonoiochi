@@ -21,16 +21,29 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/matmul_allreduce_add_rmsnorm.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void MatmulAllReduceAddRmsNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
-                                              const BaseTensorPtr &x2_tensor, const BaseTensorPtr &bias_tensor,
-                                              const BaseTensorPtr &residual_tensor, const BaseTensorPtr &gamma_tensor,
-                                              const FP32ImmPtr &epsilon, const StringImmPtr &group,
-                                              const Int64ImmPtr &reduction, const Int64ImmPtr &comm_turn,
-                                              const Int64ImmPtr &stream_mode);
+class MatmulAllReduceAddRmsNormAscend : public pyboost::MatmulAllReduceAddRmsNorm {
+ public:
+  MatmulAllReduceAddRmsNormAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : MatmulAllReduceAddRmsNorm(std::move(primitive), device_context) {}
+  ~MatmulAllReduceAddRmsNormAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &x1_tensor, const mindspore::tensor::BaseTensorPtr &x2_tensor,
+    const mindspore::tensor::BaseTensorPtr &bias_tensor, const mindspore::tensor::BaseTensorPtr &residual_tensor,
+    const mindspore::tensor::BaseTensorPtr &gamma_tensor, const mindspore::FP32ImmPtr &epsilon,
+    const mindspore::StringImmPtr &group, const mindspore::Int64ImmPtr &reduce_op,
+    const mindspore::Int64ImmPtr &comm_turn, const mindspore::Int64ImmPtr &stream_mode) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor, const BaseTensorPtr &x2_tensor,
+                 const BaseTensorPtr &bias_tensor, const BaseTensorPtr &residual_tensor,
+                 const BaseTensorPtr &gamma_tensor, const FP32ImmPtr &epsilon, const StringImmPtr &group,
+                 const Int64ImmPtr &reduction, const Int64ImmPtr &comm_turn, const Int64ImmPtr &stream_mode);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

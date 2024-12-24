@@ -24,13 +24,24 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/inner_comm_reduce_scatter.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void InnerCommReduceScatterAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                           const Int64ImmPtr &rank_size, const StringImmPtr &op_type,
-                                           const StringImmPtr &group);
+class InnerCommReduceScatterAscend : public pyboost::InnerCommReduceScatter {
+ public:
+  InnerCommReduceScatterAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InnerCommReduceScatter(std::move(primitive), device_context) {}
+  ~InnerCommReduceScatterAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::Int64ImmPtr &rank_size, const mindspore::StringImmPtr &op_type,
+                                        const mindspore::StringImmPtr &group) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size,
+                 const StringImmPtr &op_type, const StringImmPtr &group);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -19,10 +19,21 @@
 #include "mindapi/base/types.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr UpsampleBicubic2DGradAscend::Call(const mindspore::tensor::BaseTensorPtr &dy_tensor, const mindspore::ValueTuplePtr &input_size, const std::optional<mindspore::ValueTuplePtr> &output_size, const std::optional<mindspore::ValueTuplePtr> &scales, const mindspore::BoolImmPtr &align_corners) {
+    ProfileTrackerTask();
+  
+    UpsampleBicubic2DGradAscend::Customize(get_op(), dy_tensor, input_size, output_size, scales, align_corners);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(dy_tensor, input_size, output_size, scales, align_corners);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, UpsampleBicubic2DGrad);
 namespace {
 constexpr pyfloat DEFAULT_SCALE_VALUE = -1.;
 tensor::BaseTensorPtr UpsampleBicubic2DGradAscendCall(
@@ -39,13 +50,13 @@ tensor::BaseTensorPtr UpsampleBicubic2DGradAscendCall(
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleBicubic2DGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                           const BaseTensorPtr &gradout_tensor,
-                                                           const ValueTuplePtr &input_size,
-                                                           const std::optional<ValueTuplePtr> &output_size,
-                                                           const std::optional<ValueTuplePtr> &scale_factors,
-                                                           const BoolImmPtr &align_corners) {
-  MS_LOG(DEBUG) << "UpsampleBicubic2DGradAscendCustomize start";
+tensor::BaseTensorPtr UpsampleBicubic2DGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                             const BaseTensorPtr &gradout_tensor,
+                                                             const ValueTuplePtr &input_size,
+                                                             const std::optional<ValueTuplePtr> &output_size,
+                                                             const std::optional<ValueTuplePtr> &scale_factors,
+                                                             const BoolImmPtr &align_corners) {
+  MS_LOG(DEBUG) << "UpsampleBicubic2DGradAscend::Customize start";
   OpRunner::InferOpOutput(op, gradout_tensor, input_size, output_size, scale_factors, align_corners);
 
   auto input_size_vector = ConvertValueTupleToVector<int64_t>(input_size);

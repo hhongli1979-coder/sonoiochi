@@ -22,14 +22,26 @@
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/inplace_index_put.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceIndexPutAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                     const BaseTensorPtr &input_tensor,
-                                                     const ValueTuplePtr &indices_tensor_list,
-                                                     const BaseTensorPtr &values_tensor, const BoolImmPtr &accumulate);
+class InplaceIndexPutAscend : public pyboost::InplaceIndexPut {
+ public:
+  InplaceIndexPutAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InplaceIndexPut(std::move(primitive), device_context) {}
+  ~InplaceIndexPutAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::ValueTuplePtr &indices_tensor_list,
+                                        const mindspore::tensor::BaseTensorPtr &values_tensor,
+                                        const mindspore::BoolImmPtr &accumulate) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const ValueTuplePtr &indices_tensor_list, const BaseTensorPtr &values_tensor,
+                                  const BoolImmPtr &accumulate);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

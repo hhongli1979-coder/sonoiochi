@@ -23,15 +23,26 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/upsample_nearest1d_grad.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr UpsampleNearest1DGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                           const BaseTensorPtr &gradout_tensor,
-                                                           const ValueTuplePtr &input_size,
-                                                           const std::optional<ValueTuplePtr> &output_size,
-                                                           const std::optional<ValueTuplePtr> &scale_factors);
+class UpsampleNearest1DGradAscend : public pyboost::UpsampleNearest1DGrad {
+ public:
+  UpsampleNearest1DGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : UpsampleNearest1DGrad(std::move(primitive), device_context) {}
+  ~UpsampleNearest1DGradAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &dy_tensor,
+                                        const mindspore::ValueTuplePtr &input_size,
+                                        const std::optional<mindspore::ValueTuplePtr> &output_size,
+                                        const std::optional<mindspore::ValueTuplePtr> &scales) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &gradout_tensor,
+                                  const ValueTuplePtr &input_size, const std::optional<ValueTuplePtr> &output_size,
+                                  const std::optional<ValueTuplePtr> &scale_factors);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -21,10 +21,21 @@
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr WeightQuantBatchMatmulAscend::Call(const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::tensor::BaseTensorPtr &weight_tensor, const mindspore::tensor::BaseTensorPtr &antiquant_scale_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &antiquant_offset_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &quant_scale_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &quant_offset_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::BoolImmPtr &transpose_x, const mindspore::BoolImmPtr &transpose_weight, const mindspore::Int64ImmPtr &antiquant_group_size) {
+    ProfileTrackerTask();
+  
+    WeightQuantBatchMatmulV2Ascend::Customize(get_op(), x_tensor, weight_tensor, antiquant_scale_tensor, antiquant_offset_tensor, quant_scale_tensor, quant_offset_tensor, bias_tensor, transpose_x, transpose_weight, antiquant_group_size);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x_tensor, weight_tensor, antiquant_scale_tensor, antiquant_offset_tensor, quant_scale_tensor, quant_offset_tensor, bias_tensor, transpose_x, transpose_weight, antiquant_group_size);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, WeightQuantBatchMatmul);
 namespace {
 void WeightQuantBatchMatmulV2AscendCall(const std::shared_ptr<OpRunner> &op,
                                         const device::DeviceContext *device_context, const BaseTensorPtr &x_tensor,
@@ -57,7 +68,7 @@ ValueTuplePtr GetTransposePerm(const BaseTensorPtr &weight_tensor) {
   return std::make_shared<ValueTuple>(perm);
 }
 }  // namespace
-tensor::BaseTensorPtr WeightQuantBatchMatmulV2AscendCustomize(
+tensor::BaseTensorPtr WeightQuantBatchMatmulV2Ascend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const BaseTensorPtr &weight_tensor,
   const BaseTensorPtr &antiquant_scale_tensor, const std::optional<BaseTensorPtr> &antiquant_offset_tensor,
   const std::optional<BaseTensorPtr> &quant_scale_tensor, const std::optional<BaseTensorPtr> &quant_offset_tensor,

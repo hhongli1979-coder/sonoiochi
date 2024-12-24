@@ -24,14 +24,27 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/searchsorted.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SearchSortedAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                  const BaseTensorPtr &sorted_sequence, const BaseTensorPtr &values,
-                                                  const std::optional<BaseTensorPtr> &sorter, const Int64ImmPtr &dtype,
-                                                  const BoolImmPtr &right);
+class SearchSortedAscend : public pyboost::SearchSorted {
+ public:
+  SearchSortedAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : SearchSorted(std::move(primitive), device_context) {}
+  ~SearchSortedAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &sorted_sequence_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &values_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &sorter_tensor,
+                                        const mindspore::Int64ImmPtr &dtype,
+                                        const mindspore::BoolImmPtr &right) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &sorted_sequence,
+                                  const BaseTensorPtr &values, const std::optional<BaseTensorPtr> &sorter,
+                                  const Int64ImmPtr &dtype, const BoolImmPtr &right);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

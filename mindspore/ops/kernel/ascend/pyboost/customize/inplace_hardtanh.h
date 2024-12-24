@@ -22,13 +22,24 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/inplace_hardtanh.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceHardtanhAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                     const BaseTensorPtr &input_tensor, const ScalarPtr &min_val,
-                                                     const ScalarPtr &max_val);
+class InplaceHardtanhAscend : public pyboost::InplaceHardtanh {
+ public:
+  InplaceHardtanhAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InplaceHardtanh(std::move(primitive), device_context) {}
+  ~InplaceHardtanhAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::ScalarPtr &min_val,
+                                        const mindspore::ScalarPtr &max_val) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const ScalarPtr &min_val, const ScalarPtr &max_val);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

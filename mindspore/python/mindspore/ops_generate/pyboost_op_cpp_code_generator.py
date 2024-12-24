@@ -88,10 +88,12 @@ class PyboostOpHeaderGenerator(BaseGenerator):
         template_dict = {"ascend": template.PYBOOST_ASCEND_OP_HEADER_TEMPLATE,
                          "gpu": template.PYBOOST_GPU_OP_HEADER_TEMPLATE,
                          "cpu": template.PYBOOST_CPU_OP_HEADER_TEMPLATE}
+        self.device = device
         if device not in template_dict:
             raise ValueError(f"Device must be ascend, gpu, or cpu, {device} is not supported")
         self.PYBOOST_OP_HEADER_TEMPLATE = template_dict[device]
         self.code_generate_path = f"{K.MS_OPS_KERNEL_PATH}/{device}/pyboost/auto_generate/"
+        self.code_generate_customize_path = f"{K.MS_OPS_KERNEL_PATH}/{device}/pyboost/customize/"
 
     def generate(self, work_path, op_protos):
         """
@@ -107,6 +109,8 @@ class PyboostOpHeaderGenerator(BaseGenerator):
         for op_proto in op_protos:
             if op_proto.op_dispatch is None:
                 continue
+            elif getattr(op_proto.op_dispatch, self.device) != 'default':
+                continue
             op_parser = OpTemplateParser(op_proto)
             op_name_str = op_proto.op_class.name
             call_args_with_type = op_parser.parse_call_args_with_types()
@@ -119,8 +123,7 @@ class PyboostOpHeaderGenerator(BaseGenerator):
                                                                      return_type=cpp_func_return)
 
             save_path = os.path.join(work_path, self.code_generate_path)
-            file_name = f"{op_proto.op_name}.h"
-            save_file(save_path, file_name, pyboost_op_str)
+            save_file(save_path, f"{op_proto.op_name}.h", pyboost_op_str)
 
 
 class PyboostOpCppGenerator(BaseGenerator):

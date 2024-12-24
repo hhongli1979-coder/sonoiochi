@@ -19,11 +19,22 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/device/device_address_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> AdamWAscendCustomize(
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> AdamWAscend::Call(const mindspore::tensor::BaseTensorPtr &var_tensor, const mindspore::tensor::BaseTensorPtr &m_tensor, const mindspore::tensor::BaseTensorPtr &v_tensor, const mindspore::tensor::BaseTensorPtr &max_v_tensor, const mindspore::tensor::BaseTensorPtr &gradient_tensor, const mindspore::tensor::BaseTensorPtr &step_tensor, const mindspore::FP32ImmPtr &lr, const mindspore::FP32ImmPtr &beta1, const mindspore::FP32ImmPtr &beta2, const mindspore::FP32ImmPtr &decay, const mindspore::FP32ImmPtr &eps, const mindspore::BoolImmPtr &amsgrad, const mindspore::BoolImmPtr &maximize) {
+    ProfileTrackerTask();
+  
+    AdamWAscend::Customize(get_op(), var_tensor, m_tensor, v_tensor, max_v_tensor, gradient_tensor, step_tensor, lr, beta1, beta2, decay, eps, amsgrad, maximize);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(var_tensor, m_tensor, v_tensor, max_v_tensor, gradient_tensor, step_tensor, lr, beta1, beta2, decay, eps, amsgrad, maximize);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2]);
+}
+MS_REG_PYBOOST_OP(Ascend, AdamW);
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> AdamWAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &var, const BaseTensorPtr &m, const BaseTensorPtr &v,
   const BaseTensorPtr &max_v, const BaseTensorPtr &grad, const BaseTensorPtr &step, const FP32ImmPtr &lr,
   const FP32ImmPtr &beta1, const FP32ImmPtr &beta2, const FP32ImmPtr &decay, const FP32ImmPtr &epsilon,

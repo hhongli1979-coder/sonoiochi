@@ -24,12 +24,24 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/dist_comm_reduce.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommReduceAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                   const StringImmPtr &op_type, const Int64ImmPtr &dst, const StringImmPtr &group);
+class DistCommReduceAscend : public pyboost::DistCommReduce {
+ public:
+  DistCommReduceAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : DistCommReduce(std::move(primitive), device_context) {}
+  ~DistCommReduceAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::StringImmPtr &op_type, const mindspore::Int64ImmPtr &dst,
+                                        const mindspore::StringImmPtr &group) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const StringImmPtr &op_type,
+                 const Int64ImmPtr &dst, const StringImmPtr &group);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

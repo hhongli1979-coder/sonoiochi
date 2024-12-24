@@ -19,14 +19,25 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/device/device_address_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr LogSoftmaxGradAscend::Call(const mindspore::tensor::BaseTensorPtr &logits_tensor, const mindspore::tensor::BaseTensorPtr &grad_tensor, const mindspore::Int64ImmPtr &axis) {
+    ProfileTrackerTask();
+  
+    LogSoftmaxGradAscend::Customize(get_op(), logits_tensor, grad_tensor, axis);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(logits_tensor, grad_tensor, axis);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, LogSoftmaxGrad);
 
-tensor::BaseTensorPtr LogSoftmaxGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                    const BaseTensorPtr &logits_tensor,
-                                                    const BaseTensorPtr &grad_tensor, const Int64ImmPtr &axis) {
+tensor::BaseTensorPtr LogSoftmaxGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                      const BaseTensorPtr &logits_tensor,
+                                                      const BaseTensorPtr &grad_tensor, const Int64ImmPtr &axis) {
   MS_LOG(DEBUG) << op->primitive()->name() << " call start";
   OpRunner::InferOpOutput(op, logits_tensor, grad_tensor, axis);
   auto axis_imm = GetValue<int64_t>(axis);

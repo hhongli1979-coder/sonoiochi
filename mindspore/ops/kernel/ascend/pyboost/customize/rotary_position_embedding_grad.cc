@@ -21,14 +21,25 @@
 #include "op_def/auto_generate/gen_ops_primitive.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void RotaryPositionEmbeddingGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
-                                                const BaseTensorPtr &cos_tensor, const BaseTensorPtr &sin_tensor,
-                                                const std::optional<BaseTensorPtr> &dx_tensor,
-                                                const Int64ImmPtr &mode) {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> RotaryPositionEmbeddingGradAscend::Call(const mindspore::tensor::BaseTensorPtr &dy_tensor, const mindspore::tensor::BaseTensorPtr &cos_tensor, const mindspore::tensor::BaseTensorPtr &sin_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &dx_tensor, const mindspore::Int64ImmPtr &mode) {
+    ProfileTrackerTask();
+  
+    RotaryPositionEmbeddingGradAscend::Customize(get_op(), dy_tensor, cos_tensor, sin_tensor, dx_tensor, mode);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(dy_tensor, cos_tensor, sin_tensor, dx_tensor, mode);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2]);
+}
+MS_REG_PYBOOST_OP(Ascend, RotaryPositionEmbeddingGrad);
+void RotaryPositionEmbeddingGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
+                                                  const BaseTensorPtr &cos_tensor, const BaseTensorPtr &sin_tensor,
+                                                  const std::optional<BaseTensorPtr> &dx_tensor,
+                                                  const Int64ImmPtr &mode) {
   OpRunner::InferOpOutput(op, dy_tensor, cos_tensor, sin_tensor, dx_tensor, mode);
   // ValueTuple to std::vector
 

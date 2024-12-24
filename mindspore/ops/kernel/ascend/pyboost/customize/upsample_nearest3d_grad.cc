@@ -18,10 +18,21 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr UpsampleNearest3DGradAscend::Call(const mindspore::tensor::BaseTensorPtr &dy_tensor, const mindspore::ValueTuplePtr &input_size, const std::optional<mindspore::ValueTuplePtr> &output_size, const std::optional<mindspore::ValueTuplePtr> &scales) {
+    ProfileTrackerTask();
+  
+    UpsampleNearest3DGradAscend::Customize(get_op(), dy_tensor, input_size, output_size, scales);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(dy_tensor, input_size, output_size, scales);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, UpsampleNearest3DGrad);
 namespace {
 constexpr pyfloat DEFAULT_SCALE_VALUE = 0.;
 tensor::BaseTensorPtr UpsampleNearest3DGradAscendCall(
@@ -38,12 +49,12 @@ tensor::BaseTensorPtr UpsampleNearest3DGradAscendCall(
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleNearest3DGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                           const BaseTensorPtr &gradout_tensor,
-                                                           const ValueTuplePtr &input_size,
-                                                           const std::optional<ValueTuplePtr> &output_size,
-                                                           const std::optional<ValueTuplePtr> &scale_factors) {
-  MS_LOG(DEBUG) << "UpsampleNearest3DGradAscendCustomize start";
+tensor::BaseTensorPtr UpsampleNearest3DGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                             const BaseTensorPtr &gradout_tensor,
+                                                             const ValueTuplePtr &input_size,
+                                                             const std::optional<ValueTuplePtr> &output_size,
+                                                             const std::optional<ValueTuplePtr> &scale_factors) {
+  MS_LOG(DEBUG) << "UpsampleNearest3DGradAscend::Customize start";
   OpRunner::InferOpOutput(op, gradout_tensor, input_size, output_size, scale_factors);
 
   auto input_size_vector = ConvertValueTupleToVector<int64_t>(input_size);

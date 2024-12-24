@@ -23,17 +23,34 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/quant_batch_matmul.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr QuantMatmulV4AscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
-                                                   const BaseTensorPtr &x2_tensor, const BaseTensorPtr &scale_tensor,
-                                                   const std::optional<BaseTensorPtr> &offset_tensor,
-                                                   const std::optional<BaseTensorPtr> &bias_tensor,
-                                                   const std::optional<BaseTensorPtr> &pertokenScaleOptional_tensor,
-                                                   const BoolImmPtr &transpose_x1, const BoolImmPtr &transpose_x2,
-                                                   const Int64ImmPtr &dtype);
+class QuantBatchMatmulAscend : public pyboost::QuantBatchMatmul {
+ public:
+  QuantBatchMatmulAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : QuantBatchMatmul(std::move(primitive), device_context) {}
+  ~QuantBatchMatmulAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(
+    const mindspore::tensor::BaseTensorPtr &x1_tensor, const mindspore::tensor::BaseTensorPtr &x2_tensor,
+    const mindspore::tensor::BaseTensorPtr &scale_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &offset_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &pertokenScaleOptional_tensor,
+    const mindspore::BoolImmPtr &transpose_x1, const mindspore::BoolImmPtr &transpose_x2,
+    const mindspore::Int64ImmPtr &dtype) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
+                                  const BaseTensorPtr &x2_tensor, const BaseTensorPtr &scale_tensor,
+                                  const std::optional<BaseTensorPtr> &offset_tensor,
+                                  const std::optional<BaseTensorPtr> &bias_tensor,
+                                  const std::optional<BaseTensorPtr> &pertokenScaleOptional_tensor,
+                                  const BoolImmPtr &transpose_x1, const BoolImmPtr &transpose_x2,
+                                  const Int64ImmPtr &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

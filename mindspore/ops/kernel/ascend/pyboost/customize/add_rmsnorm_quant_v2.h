@@ -22,14 +22,26 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/add_rmsnorm_quant_v2.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void AddRmsNormQuantAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
-                                    const BaseTensorPtr &x2_tensor, const BaseTensorPtr &gamma_tensor,
-                                    const BaseTensorPtr &scale_tensor, const BaseTensorPtr &offset_tensor,
-                                    const FP32ImmPtr &epsilon);
+class AddRmsNormQuantV2Ascend : public pyboost::AddRmsNormQuantV2 {
+ public:
+  AddRmsNormQuantV2Ascend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : AddRmsNormQuantV2(std::move(primitive), device_context) {}
+  ~AddRmsNormQuantV2Ascend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &x1_tensor, const mindspore::tensor::BaseTensorPtr &x2_tensor,
+    const mindspore::tensor::BaseTensorPtr &gamma_tensor, const mindspore::tensor::BaseTensorPtr &scale_tensor,
+    const mindspore::tensor::BaseTensorPtr &offset_tensor, const mindspore::FP32ImmPtr &epsilon) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor, const BaseTensorPtr &x2_tensor,
+                 const BaseTensorPtr &gamma_tensor, const BaseTensorPtr &scale_tensor,
+                 const BaseTensorPtr &offset_tensor, const FP32ImmPtr &epsilon);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

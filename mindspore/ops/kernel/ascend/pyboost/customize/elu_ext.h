@@ -23,12 +23,23 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/elu_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr EluExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                            const ScalarPtr &alpha);
+class EluExtAscend : public pyboost::EluExt {
+ public:
+  EluExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : EluExt(std::move(primitive), device_context) {}
+  ~EluExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::FP32ImmPtr &alpha) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                  const ScalarPtr &alpha);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

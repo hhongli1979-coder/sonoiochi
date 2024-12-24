@@ -22,13 +22,26 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/batch_mat_mul.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BatchMatMulAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                 const BaseTensorPtr &mat2_tensor, const BoolImmPtr &transpose_a,
-                                                 const BoolImmPtr &transpose_b);
+class BatchMatMulAscend : public pyboost::BatchMatMul {
+ public:
+  BatchMatMulAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : BatchMatMul(std::move(primitive), device_context) {}
+  ~BatchMatMulAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &x_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &y_tensor,
+                                        const mindspore::BoolImmPtr &transpose_a,
+                                        const mindspore::BoolImmPtr &transpose_b) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &mat2_tensor, const BoolImmPtr &transpose_a,
+                                  const BoolImmPtr &transpose_b);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

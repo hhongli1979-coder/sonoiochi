@@ -20,15 +20,24 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "mindapi/base/types.h"
 #include "transform/graph_ir/op_adapter_base.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceScatterSrcReduceAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                             const BaseTensorPtr &input_tensor, const Int64ImmPtr &dim,
-                                                             const BaseTensorPtr &index_tensor,
-                                                             const BaseTensorPtr &src_tensor,
-                                                             const Int64ImmPtr &reduce) {
+mindspore::tensor::BaseTensorPtr InplaceScatterSrcReduceAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &dim, const mindspore::tensor::BaseTensorPtr &index_tensor, const mindspore::tensor::BaseTensorPtr &src_tensor, const mindspore::Int64ImmPtr &reduce) {
+    ProfileTrackerTask();
+    ThrowExpectionWhenInternalOverlap(input_tensor);
+    InplaceScatterSrcReduceAscend::Customize(get_op(), input_tensor, dim, index_tensor, src_tensor, reduce);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, dim, index_tensor, src_tensor, reduce);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InplaceScatterSrcReduce);
+tensor::BaseTensorPtr InplaceScatterSrcReduceAscend::Customize(
+  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const Int64ImmPtr &dim,
+  const BaseTensorPtr &index_tensor, const BaseTensorPtr &src_tensor, const Int64ImmPtr &reduce) {
   MS_LOG(DEBUG) << "Call InplaceScatterSrcReduce start";
   // No need to call infer
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, index_tensor, src_tensor);

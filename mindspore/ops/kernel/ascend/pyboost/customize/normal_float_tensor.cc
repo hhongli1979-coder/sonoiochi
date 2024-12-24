@@ -20,13 +20,24 @@
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr NormalFloatTensorAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                       const FP32ImmPtr &mean_float, const BaseTensorPtr &std_tensor,
-                                                       const BaseTensorPtr &seed, const BaseTensorPtr &offset) {
+mindspore::tensor::BaseTensorPtr NormalFloatTensorAscend::Call(const mindspore::FP32ImmPtr &mean, const mindspore::tensor::BaseTensorPtr &std_tensor, const mindspore::tensor::BaseTensorPtr &seed_tensor, const mindspore::tensor::BaseTensorPtr &offset_tensor) {
+    ProfileTrackerTask();
+  
+    NormalFloatTensorAscend::Customize(get_op(), mean, std_tensor, seed_tensor, offset_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(mean, std_tensor, seed_tensor, offset_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, NormalFloatTensor);
+tensor::BaseTensorPtr NormalFloatTensorAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                         const FP32ImmPtr &mean_float, const BaseTensorPtr &std_tensor,
+                                                         const BaseTensorPtr &seed, const BaseTensorPtr &offset) {
   MS_LOG(DEBUG) << "NormalFloatTensor call start";
   OpRunner::InferOpOutput(op, mean_float, std_tensor, seed, offset);
   // ValueTuple to std::vector

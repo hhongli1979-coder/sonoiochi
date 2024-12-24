@@ -23,19 +23,36 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/grouped_matmul.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void GroupedMatmulAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
-                                  const ValueTuplePtr &weight_tensor_list,
-                                  const std::optional<ValueTuplePtr> &bias_tensor_list,
-                                  const std::optional<ValueTuplePtr> &scale_tensor_list,
-                                  const std::optional<ValueTuplePtr> &offset_tensor_list,
-                                  const std::optional<ValueTuplePtr> &antiquant_scale_tensor_list,
-                                  const std::optional<ValueTuplePtr> &antiquant_offset_tensor_list,
-                                  const std::optional<BaseTensorPtr> &group_list, const Int64ImmPtr &split_item,
-                                  const Int64ImmPtr &group_type);
+class GroupedMatmulAscend : public pyboost::GroupedMatmul {
+ public:
+  GroupedMatmulAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : GroupedMatmul(std::move(primitive), device_context) {}
+  ~GroupedMatmulAscend() = default;
+
+  std::vector<mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::ValueTuplePtr &x_tensor_list, const mindspore::ValueTuplePtr &weight_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &bias_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &scale_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &offset_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &antiquant_scale_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &antiquant_offset_tensor_list,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &group_list_tensor, const mindspore::Int64ImmPtr &split_item,
+    const mindspore::Int64ImmPtr &group_type) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
+                 const ValueTuplePtr &weight_tensor_list, const std::optional<ValueTuplePtr> &bias_tensor_list,
+                 const std::optional<ValueTuplePtr> &scale_tensor_list,
+                 const std::optional<ValueTuplePtr> &offset_tensor_list,
+                 const std::optional<ValueTuplePtr> &antiquant_scale_tensor_list,
+                 const std::optional<ValueTuplePtr> &antiquant_offset_tensor_list,
+                 const std::optional<BaseTensorPtr> &group_list, const Int64ImmPtr &split_item,
+                 const Int64ImmPtr &group_type);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

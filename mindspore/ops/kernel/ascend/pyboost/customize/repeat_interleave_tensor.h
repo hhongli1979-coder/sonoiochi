@@ -23,15 +23,26 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/repeat_interleave_tensor.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr RepeatInterleaveTensorAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                            const BaseTensorPtr &input_tensor,
-                                                            const BaseTensorPtr &repeats,
-                                                            const std::optional<Int64ImmPtr> &dim,
-                                                            const std::optional<Int64ImmPtr> &output_size);
+class RepeatInterleaveTensorAscend : public pyboost::RepeatInterleaveTensor {
+ public:
+  RepeatInterleaveTensorAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : RepeatInterleaveTensor(std::move(primitive), device_context) {}
+  ~RepeatInterleaveTensorAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &repeats_tensor,
+                                        const std::optional<mindspore::Int64ImmPtr> &dim,
+                                        const std::optional<mindspore::Int64ImmPtr> &output_size) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &repeats, const std::optional<Int64ImmPtr> &dim,
+                                  const std::optional<Int64ImmPtr> &output_size);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

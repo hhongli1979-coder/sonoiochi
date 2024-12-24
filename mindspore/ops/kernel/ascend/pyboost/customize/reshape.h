@@ -23,12 +23,23 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/reshape.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ReshapeAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                             const ValueTuplePtr &shape);
+class ReshapeAscend : public pyboost::Reshape {
+ public:
+  ReshapeAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Reshape(std::move(primitive), device_context) {}
+  ~ReshapeAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::ValueTuplePtr &shape) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const ValueTuplePtr &shape);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

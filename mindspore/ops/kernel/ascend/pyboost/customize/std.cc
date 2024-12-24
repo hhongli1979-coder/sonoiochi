@@ -18,13 +18,24 @@
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr StdAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                         const std::optional<ValueTuplePtr> &dim, const Int64ImmPtr &correction,
-                                         const BoolImmPtr &keepdim) {
+mindspore::tensor::BaseTensorPtr StdAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::ValueTuplePtr> &dim, const mindspore::Int64ImmPtr &correction, const mindspore::BoolImmPtr &keepdim) {
+    ProfileTrackerTask();
+  
+    StdAscend::Customize(get_op(), input_tensor, dim, correction, keepdim);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, dim, correction, keepdim);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Std);
+tensor::BaseTensorPtr StdAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                           const std::optional<ValueTuplePtr> &dim, const Int64ImmPtr &correction,
+                                           const BoolImmPtr &keepdim) {
   OpRunner::InferOpOutput(op, input_tensor, dim, correction, keepdim);
 
   std::vector<int64_t> dim_vector = ConvertValueTupleToVector<int64_t>(dim);

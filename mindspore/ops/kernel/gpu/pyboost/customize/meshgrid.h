@@ -27,8 +27,19 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::vector<tensor::BaseTensorPtr> MeshgridGPUCustomize(const std::shared_ptr<OpRunner> &op,
-                                                        const ValueTuplePtr &tensors_list, const Int64ImmPtr &indexing);
+class MeshgridGPU : public pyboost::Meshgrid {
+ public:
+  MeshgridGPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Meshgrid(std::move(primitive), device_context) {}
+  ~MeshgridGPU() = default;
+
+  std::vector<mindspore::tensor::BaseTensorPtr> Call(const mindspore::ValueTuplePtr &inputs_tensor_list,
+                                                     const mindspore::Int64ImmPtr &indexing) override;
+
+  std::vector<tensor::BaseTensorPtr> MeshgridGPU::Customize(const std::shared_ptr<OpRunner> &op,
+                                                            const ValueTuplePtr &tensors_list,
+                                                            const Int64ImmPtr &indexing);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -17,13 +17,24 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> CumminExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                                                  const BaseTensorPtr &input_tensor,
-                                                                                  const Int64ImmPtr &dim) {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> CumminExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &dim) {
+    ProfileTrackerTask();
+  
+    CumminExtAscend::Customize(get_op(), input_tensor, dim);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, dim);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1]));
+    return std::make_tuple(outputs_[0],outputs_[1]);
+}
+MS_REG_PYBOOST_OP(Ascend, CumminExt);
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> CumminExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                                                    const BaseTensorPtr &input_tensor,
+                                                                                    const Int64ImmPtr &dim) {
   MS_LOG(DEBUG) << op->primitive()->name() << " call start";
   OpRunner::InferOpOutput(op, input_tensor, dim);
   const auto &shape = input_tensor->shape();

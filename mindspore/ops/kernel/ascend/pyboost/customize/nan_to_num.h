@@ -22,14 +22,26 @@
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/nan_to_num.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr NanToNumAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                              const std::optional<FP32ImmPtr> &nan,
-                                              const std::optional<FP32ImmPtr> &posinf,
-                                              const std::optional<FP32ImmPtr> &neginf);
+class NanToNumAscend : public pyboost::NanToNum {
+ public:
+  NanToNumAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : NanToNum(std::move(primitive), device_context) {}
+  ~NanToNumAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const std::optional<mindspore::FP32ImmPtr> &nan,
+                                        const std::optional<mindspore::FP32ImmPtr> &posinf,
+                                        const std::optional<mindspore::FP32ImmPtr> &neginf) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<FP32ImmPtr> &nan, const std::optional<FP32ImmPtr> &posinf,
+                                  const std::optional<FP32ImmPtr> &neginf);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

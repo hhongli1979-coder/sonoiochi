@@ -23,16 +23,30 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/max_unpool2d_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MaxUnpool2DExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                    const BaseTensorPtr &input_tensor, const BaseTensorPtr &indices,
-                                                    const std::optional<ValueTuplePtr> &kernel_size,
-                                                    const std::optional<ValueTuplePtr> &stride,
-                                                    const std::optional<ValueTuplePtr> &padding,
-                                                    const std::optional<ValueTuplePtr> &ouput_size);
+class MaxUnpool2DExtAscend : public pyboost::MaxUnpool2DExt {
+ public:
+  MaxUnpool2DExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : MaxUnpool2DExt(std::move(primitive), device_context) {}
+  ~MaxUnpool2DExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &indices_tensor,
+                                        const mindspore::ValueTuplePtr &kernel_size,
+                                        const std::optional<mindspore::ValueTuplePtr> &stride,
+                                        const mindspore::ValueTuplePtr &padding,
+                                        const std::optional<mindspore::ValueTuplePtr> &output_size) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &indices, const std::optional<ValueTuplePtr> &kernel_size,
+                                  const std::optional<ValueTuplePtr> &stride,
+                                  const std::optional<ValueTuplePtr> &padding,
+                                  const std::optional<ValueTuplePtr> &ouput_size);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

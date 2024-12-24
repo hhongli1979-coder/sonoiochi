@@ -24,13 +24,24 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/cummax.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> CumMaxAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                                               const BaseTensorPtr &input_tensor,
-                                                                               const Int64ImmPtr &axis);
+class CummaxAscend : public pyboost::Cummax {
+ public:
+  CummaxAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Cummax(std::move(primitive), device_context) {}
+  ~CummaxAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &axis) override;
+
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> CumMaxAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                                                   const BaseTensorPtr &input_tensor,
+                                                                                   const Int64ImmPtr &axis);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

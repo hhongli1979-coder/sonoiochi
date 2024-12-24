@@ -23,13 +23,26 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/layer_norm_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void LayerNormExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                              const ValueTuplePtr &normalized_shape, const std::optional<BaseTensorPtr> &weight_tensor,
-                              const std::optional<BaseTensorPtr> &bias_opt_tensor, const FP32ImmPtr &eps);
+class LayerNormExtCPU : public pyboost::LayerNormExt {
+ public:
+  LayerNormExtCPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : LayerNormExt(std::move(primitive), device_context) {}
+  ~LayerNormExtCPU() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &normalized_shape,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &weight_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::FP32ImmPtr &eps) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                 const ValueTuplePtr &normalized_shape, const std::optional<BaseTensorPtr> &weight_tensor,
+                 const std::optional<BaseTensorPtr> &bias_opt_tensor, const FP32ImmPtr &eps);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

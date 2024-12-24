@@ -22,13 +22,23 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/bmm_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BatchMatMulExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                    const BaseTensorPtr &input_tensor,
-                                                    const BaseTensorPtr &mat2_tensor);
+class BatchMatMulExtAscend : public pyboost::BatchMatMulExt {
+ public:
+  BatchMatMulExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : BatchMatMulExt(std::move(primitive), device_context) {}
+  ~BatchMatMulExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &mat2_tensor) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &mat2_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

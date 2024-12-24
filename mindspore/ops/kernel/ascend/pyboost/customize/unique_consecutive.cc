@@ -21,11 +21,22 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/pipeline/pipeline.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> UniqueConsecutiveAscendCustomize(
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> UniqueConsecutiveAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::BoolImmPtr &return_idx, const mindspore::BoolImmPtr &return_counts, const std::optional<mindspore::Int64ImmPtr> &axis) {
+    ProfileTrackerTask();
+  
+    UniqueConsecutiveAscend::Customize(get_op(), input_tensor, return_idx, return_counts, axis);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, return_idx, return_counts, axis);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2]);
+}
+MS_REG_PYBOOST_OP(Ascend, UniqueConsecutive);
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> UniqueConsecutiveAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BoolImmPtr &return_inverse,
   const BoolImmPtr &return_counts, const std::optional<Int64ImmPtr> &dim) {
   MS_LOG(DEBUG) << "Run device task unique_consecutive start";

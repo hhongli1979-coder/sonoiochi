@@ -23,11 +23,20 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/min.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void MinCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor);
+class MinCPU : public pyboost::Min {
+ public:
+  MinCPU(PrimitivePtr primitive, const DeviceContext *device_context) : Min(std::move(primitive), device_context) {}
+  ~MinCPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

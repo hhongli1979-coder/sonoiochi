@@ -19,10 +19,21 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/device/device_address_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr LogSoftmaxExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::Int64ImmPtr> &dim, const std::optional<mindspore::Int64ImmPtr> &dtype) {
+    ProfileTrackerTask();
+  
+    LogSoftmaxExtAscend::Customize(get_op(), input_tensor, dim, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, dim, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, LogSoftmaxExt);
 namespace {
 int64_t GetDimValue(const BaseTensorPtr &input_tensor) {
   const auto &shape = input_tensor->shape();
@@ -37,10 +48,10 @@ int64_t GetDimValue(const BaseTensorPtr &input_tensor) {
 }
 }  // namespace
 
-tensor::BaseTensorPtr LogSoftmaxExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                   const BaseTensorPtr &input_tensor,
-                                                   const std::optional<Int64ImmPtr> &dim,
-                                                   const std::optional<Int64ImmPtr> &dtype) {
+tensor::BaseTensorPtr LogSoftmaxExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                     const BaseTensorPtr &input_tensor,
+                                                     const std::optional<Int64ImmPtr> &dim,
+                                                     const std::optional<Int64ImmPtr> &dtype) {
   MS_LOG(DEBUG) << op->primitive()->name() << " call start";
   OpRunner::InferOpOutput(op, input_tensor, dim, dtype);
 

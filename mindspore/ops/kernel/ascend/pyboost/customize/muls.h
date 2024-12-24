@@ -22,12 +22,23 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/muls.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MulsAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                          const ScalarPtr &other_scalar);
+class MulsAscend : public pyboost::Muls {
+ public:
+  MulsAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Muls(std::move(primitive), device_context) {}
+  ~MulsAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::ScalarPtr &other) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const ScalarPtr &other_scalar);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

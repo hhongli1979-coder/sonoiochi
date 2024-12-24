@@ -21,10 +21,21 @@
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr MatMulAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &mat2_tensor, const mindspore::BoolImmPtr &transpose_a, const mindspore::BoolImmPtr &transpose_b) {
+    ProfileTrackerTask();
+  
+    MatMulAscend::Customize(get_op(), input_tensor, mat2_tensor, transpose_a, transpose_b);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, mat2_tensor, transpose_a, transpose_b);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, MatMul);
 namespace {
 ValueTuplePtr GetTransposePerm(const BaseTensorPtr &weight_tensor) {
   const auto &shape = weight_tensor->shape();
@@ -43,9 +54,9 @@ ValueTuplePtr GetTransposePerm(const BaseTensorPtr &weight_tensor) {
   return std::make_shared<ValueTuple>(perm);
 }
 }  // namespace
-tensor::BaseTensorPtr MatMulAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                            const BaseTensorPtr &mat2_tensor, const BoolImmPtr &transpose_a,
-                                            const BoolImmPtr &transpose_b) {
+tensor::BaseTensorPtr MatMulAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                              const BaseTensorPtr &mat2_tensor, const BoolImmPtr &transpose_a,
+                                              const BoolImmPtr &transpose_b) {
   OpRunner::InferOpOutput(op, input_tensor, mat2_tensor, transpose_a, transpose_b);
   auto transpose_a_imm = GetValue<bool>(transpose_a);
   auto transpose_b_imm = GetValue<bool>(transpose_b);

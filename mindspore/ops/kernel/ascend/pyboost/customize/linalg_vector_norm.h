@@ -23,13 +23,27 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/linalg_vector_norm.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void LinalgVectorNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                                     const FP32ImmPtr &ord, const std::optional<ValueTuplePtr> &dim,
-                                     const BoolImmPtr &keepdim, const std::optional<Int64ImmPtr> &dtype);
+class LinalgVectorNormAscend : public pyboost::LinalgVectorNorm {
+ public:
+  LinalgVectorNormAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : LinalgVectorNorm(std::move(primitive), device_context) {}
+  ~LinalgVectorNormAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &x_tensor,
+                                        const mindspore::FP32ImmPtr &ord,
+                                        const std::optional<mindspore::ValueTuplePtr> &dim,
+                                        const mindspore::BoolImmPtr &keepdim,
+                                        const std::optional<mindspore::Int64ImmPtr> &dtype) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const FP32ImmPtr &ord,
+                 const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim,
+                 const std::optional<Int64ImmPtr> &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

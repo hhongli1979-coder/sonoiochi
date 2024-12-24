@@ -19,10 +19,21 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr MaskedFillAscend::Call(const mindspore::tensor::BaseTensorPtr &input_x_tensor, const mindspore::tensor::BaseTensorPtr &mask_tensor, const mindspore::tensor::BaseTensorPtr &value_tensor) {
+    ProfileTrackerTask();
+  
+    MaskedFillAscend::Customize(get_op(), input_x_tensor, mask_tensor, value_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_x_tensor, mask_tensor, value_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, MaskedFill);
 namespace {
 
 tensor::BaseTensorPtr MaskedFillAscendCall(const std::shared_ptr<OpRunner> &op,
@@ -35,8 +46,9 @@ tensor::BaseTensorPtr MaskedFillAscendCall(const std::shared_ptr<OpRunner> &op,
 }
 }  // namespace
 
-tensor::BaseTensorPtr MaskedFillAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                const BaseTensorPtr &mask_tensor, const BaseTensorPtr &value_tensor) {
+tensor::BaseTensorPtr MaskedFillAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                  const BaseTensorPtr &input_tensor, const BaseTensorPtr &mask_tensor,
+                                                  const BaseTensorPtr &value_tensor) {
   OpRunner::InferOpOutput(op, input_tensor, mask_tensor, value_tensor);
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, mask_tensor, value_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());

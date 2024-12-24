@@ -22,12 +22,24 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/argmax_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ArgMaxAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor,
-                                            const std::optional<Int64ImmPtr> &dim, const BoolImmPtr &keepdim);
+class ArgMaxExtAscend : public pyboost::ArgMaxExt {
+ public:
+  ArgMaxExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : ArgMaxExt(std::move(primitive), device_context) {}
+  ~ArgMaxExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const std::optional<mindspore::Int64ImmPtr> &dim,
+                                        const mindspore::BoolImmPtr &keepdim) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor,
+                                  const std::optional<Int64ImmPtr> &dim, const BoolImmPtr &keepdim);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

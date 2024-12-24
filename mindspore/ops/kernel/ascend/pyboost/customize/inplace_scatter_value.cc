@@ -23,9 +23,19 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceScatterValueAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                         const BaseTensorPtr &input_tensor, const Int64ImmPtr &dim,
-                                                         const BaseTensorPtr &index_tensor, const ScalarPtr &value) {
+mindspore::tensor::BaseTensorPtr InplaceScatterValueAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &dim, const mindspore::tensor::BaseTensorPtr &index_tensor, const mindspore::ScalarPtr &value) {
+    ProfileTrackerTask();
+    ThrowExpectionWhenInternalOverlap(input_tensor);
+    InplaceScatterValueAscend::Customize(get_op(), input_tensor, dim, index_tensor, value);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, dim, index_tensor, value);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InplaceScatterValue);
+tensor::BaseTensorPtr InplaceScatterValueAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                           const BaseTensorPtr &input_tensor, const Int64ImmPtr &dim,
+                                                           const BaseTensorPtr &index_tensor, const ScalarPtr &value) {
   MS_LOG(DEBUG) << "Call InplaceScatterValue start";
   // No need to call infer
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, index_tensor);

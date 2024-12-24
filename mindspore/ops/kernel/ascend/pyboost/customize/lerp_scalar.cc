@@ -20,12 +20,24 @@
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr LerpScalarAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                const BaseTensorPtr &end_tensor, const ScalarPtr &weight) {
+mindspore::tensor::BaseTensorPtr LerpScalarAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &end_tensor, const mindspore::FP32ImmPtr &weight) {
+    ProfileTrackerTask();
+  
+    LerpScalarAscend::Customize(get_op(), input_tensor, end_tensor, weight);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, end_tensor, weight);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, LerpScalar);
+tensor::BaseTensorPtr LerpScalarAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                  const BaseTensorPtr &input_tensor, const BaseTensorPtr &end_tensor,
+                                                  const ScalarPtr &weight) {
   OpRunner::InferOpOutput(op, input_tensor, end_tensor, weight);
   // No need to convert input
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, end_tensor);

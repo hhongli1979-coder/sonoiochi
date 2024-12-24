@@ -23,10 +23,21 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/pipeline/pipeline.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr BincountExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &weights_tensor, const mindspore::Int64ImmPtr &minlength) {
+    ProfileTrackerTask();
+  
+    BincountExtAscend::Customize(get_op(), input_tensor, weights_tensor, minlength);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, weights_tensor, minlength);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, BincountExt);
 namespace {
 int64_t ConvertTensorToInt64(const BaseTensorPtr &tensor) {
   if (tensor == nullptr) {
@@ -51,9 +62,10 @@ int64_t ConvertTensorToInt64(const BaseTensorPtr &tensor) {
 }
 }  // namespace
 
-tensor::BaseTensorPtr BincountExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                 const std::optional<BaseTensorPtr> &weight_tensor,
-                                                 const Int64ImmPtr &min_length) {
+tensor::BaseTensorPtr BincountExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                   const BaseTensorPtr &input_tensor,
+                                                   const std::optional<BaseTensorPtr> &weight_tensor,
+                                                   const Int64ImmPtr &min_length) {
   auto output_shape = GetValue<int64_t>(min_length);
 
   // Check if null tensor

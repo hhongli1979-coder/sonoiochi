@@ -16,11 +16,23 @@
 
 #include "kernel/cpu/pyboost/customize/pow_tensor_scalar.h"
 #include "kernel/cpu/pyboost/auto_generate/pow.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/cpu/pyboost/pyboost_cpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void PowTensorScalarCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+mindspore::tensor::BaseTensorPtr PowTensorScalarCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ScalarPtr &exponent) {
+    ProfileTrackerTask();
+    PowTensorScalarCPU::Customize(get_op(), input_tensor, exponent);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, exponent);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, PowTensorScalar);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(PowTensorScalar);
+void PowTensorScalarCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                  const ScalarPtr &exponent) {
   MS_LOG(DEBUG) << "PowTensorScalar Call start";
   OpRunner::InferOpOutput(op, input_tensor, exponent);

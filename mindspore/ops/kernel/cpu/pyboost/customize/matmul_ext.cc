@@ -27,10 +27,22 @@
 #include "kernel/cpu/pyboost/auto_generate/broadcast_to.h"
 #include "kernel/cpu/pyboost/auto_generate/contiguous.h"
 #include "infer/ops_func_impl/matmul_ext.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/cpu/pyboost/pyboost_cpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr MatMulExtCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &other_tensor) {
+    ProfileTrackerTask();
+    MatMulExtCPU::Customize(get_op(), input_tensor, other_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, other_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, MatMulExt);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(MatMulExt);
 namespace {
 size_t Rank(const BaseTensorPtr &x) { return x->shape_c().size(); }
 
@@ -64,7 +76,7 @@ ValueTuplePtr ReduceTo3D(const ShapeVector &shape) {
 }
 
 }  // namespace
-void MatMulExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void MatMulExtCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                            const BaseTensorPtr &mat2_tensor) {
   MS_LOG(DEBUG) << "Call start";
   OpRunner::InferOpOutput(op, input_tensor, mat2_tensor);

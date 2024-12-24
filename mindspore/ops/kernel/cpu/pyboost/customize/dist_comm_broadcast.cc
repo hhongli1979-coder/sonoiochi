@@ -21,6 +21,8 @@
 #include "kernel/common/pyboost/customize/op_common.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "plugin/device/cpu/hal/hardware/ms_collective_comm_lib.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/cpu/pyboost/pyboost_cpu_custom_kernel_register.h"
 #endif
 
 namespace mindspore {
@@ -31,7 +33,17 @@ using device::cpu::kMCCLGlobalGroupName;
 using device::cpu::MsCollectiveCommLib;
 #endif
 namespace pyboost {
-void DistCommBroadcastCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor,
+mindspore::tensor::BaseTensorPtr DistCommBroadcastCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &src, const mindspore::StringImmPtr &group) {
+    ProfileTrackerTask();
+    DistCommBroadcastCPU::Customize(get_op(), input_tensor, src, group);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, src, group);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, DistCommBroadcast);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(DistCommBroadcast);
+void DistCommBroadcastCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor,
                                    const Int64ImmPtr &src, const StringImmPtr &group) {
 #if defined(__linux__) && defined(WITH_BACKEND)
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, tensor);

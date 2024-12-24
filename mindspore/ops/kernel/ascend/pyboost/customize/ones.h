@@ -23,12 +23,23 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/ones.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr OnesAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &size,
-                                          const std::optional<Int64ImmPtr> &dtype);
+class OnesAscend : public pyboost::Ones {
+ public:
+  OnesAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Ones(std::move(primitive), device_context) {}
+  ~OnesAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::ValueTuplePtr &shape,
+                                        const std::optional<mindspore::Int64ImmPtr> &dtype) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &size,
+                                  const std::optional<Int64ImmPtr> &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -20,12 +20,23 @@
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr EluGradExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
-                                                const BaseTensorPtr &x_tensor, const ScalarPtr &alpha) {
+mindspore::tensor::BaseTensorPtr EluGradExtAscend::Call(const mindspore::tensor::BaseTensorPtr &dout_tensor, const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::FP32ImmPtr &alpha) {
+    ProfileTrackerTask();
+  
+    EluGradExtAscend::Customize(get_op(), dout_tensor, x_tensor, alpha);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(dout_tensor, x_tensor, alpha);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, EluGradExt);
+tensor::BaseTensorPtr EluGradExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
+                                                  const BaseTensorPtr &x_tensor, const ScalarPtr &alpha) {
   OpRunner::InferOpOutput(op, dy_tensor, x_tensor, alpha);
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), dy_tensor, x_tensor);

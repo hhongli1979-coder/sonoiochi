@@ -24,12 +24,21 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
 #include "kernel/ascend/opapi/aclnn_kernel_utils.h"
+#include "kernel/common/pyboost/auto_generate/custom_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr CustomExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                               const ValueTuplePtr &tensors_tensor_list);
+class CustomExtAscend : public pyboost::CustomExt {
+ public:
+  CustomExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : CustomExt(std::move(primitive), device_context) {}
+  ~CustomExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::ValueTuplePtr &tensors_tensor_list) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &tensors_tensor_list);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

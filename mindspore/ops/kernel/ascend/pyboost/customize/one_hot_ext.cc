@@ -21,13 +21,25 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "kernel/common/pyboost/auto_generate/max.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr OneHotExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor_tensor,
-                                               const Int64ImmPtr &num_classes, const BaseTensorPtr &on_value,
-                                               const BaseTensorPtr &off_value, const Int64ImmPtr &axis) {
+mindspore::tensor::BaseTensorPtr OneHotExtAscend::Call(const mindspore::tensor::BaseTensorPtr &tensor_tensor, const mindspore::Int64ImmPtr &num_classes, const mindspore::tensor::BaseTensorPtr &on_value_tensor, const mindspore::tensor::BaseTensorPtr &off_value_tensor, const mindspore::Int64ImmPtr &axis) {
+    ProfileTrackerTask();
+  
+    OneHotExtAscend::Customize(get_op(), tensor_tensor, num_classes, on_value_tensor, off_value_tensor, axis);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(tensor_tensor, num_classes, on_value_tensor, off_value_tensor, axis);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, OneHotExt);
+tensor::BaseTensorPtr OneHotExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                 const BaseTensorPtr &tensor_tensor, const Int64ImmPtr &num_classes,
+                                                 const BaseTensorPtr &on_value, const BaseTensorPtr &off_value,
+                                                 const Int64ImmPtr &axis) {
   static const int64_t MIN_DEPTH = 1;
   static const int64_t AUTO_DEPTH = -1;
 

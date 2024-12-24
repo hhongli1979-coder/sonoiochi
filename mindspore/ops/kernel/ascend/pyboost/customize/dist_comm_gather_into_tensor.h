@@ -24,14 +24,27 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/dist_comm_gather_into_tensor.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommGatherIntoTensorAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
-                                             const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size,
-                                             const Int64ImmPtr &dst, const Int64ImmPtr &rank_id,
-                                             const StringImmPtr &group);
+class DistCommGatherIntoTensorAscend : public pyboost::DistCommGatherIntoTensor {
+ public:
+  DistCommGatherIntoTensorAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : DistCommGatherIntoTensor(std::move(primitive), device_context) {}
+  ~DistCommGatherIntoTensorAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &other_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::Int64ImmPtr &rank_size, const mindspore::Int64ImmPtr &dst,
+                                        const mindspore::Int64ImmPtr &rank_id,
+                                        const mindspore::StringImmPtr &group) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
+                 const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size, const Int64ImmPtr &dst,
+                 const Int64ImmPtr &rank_id, const StringImmPtr &group);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

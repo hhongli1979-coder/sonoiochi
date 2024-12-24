@@ -22,13 +22,24 @@
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/lin_space_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr LinSpaceExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &start,
-                                                 const ScalarPtr &end, const Int64ImmPtr &steps,
-                                                 const std::optional<Int64ImmPtr> &dtype);
+class LinSpaceExtAscend : public pyboost::LinSpaceExt {
+ public:
+  LinSpaceExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : LinSpaceExt(std::move(primitive), device_context) {}
+  ~LinSpaceExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::ScalarPtr &start, const mindspore::ScalarPtr &end,
+                                        const mindspore::Int64ImmPtr &steps,
+                                        const std::optional<mindspore::Int64ImmPtr> &dtype) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &start, const ScalarPtr &end,
+                                  const Int64ImmPtr &steps, const std::optional<Int64ImmPtr> &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

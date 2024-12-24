@@ -23,15 +23,26 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/upsample_trilinear3d.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr UpsampleTrilinear3DAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                         const BaseTensorPtr &input_tensor,
-                                                         const std::optional<ValueTuplePtr> &output_size,
-                                                         const std::optional<ValueTuplePtr> &scale_factors,
-                                                         const BoolImmPtr &align_corners);
+class UpsampleTrilinear3DAscend : public pyboost::UpsampleTrilinear3D {
+ public:
+  UpsampleTrilinear3DAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : UpsampleTrilinear3D(std::move(primitive), device_context) {}
+  ~UpsampleTrilinear3DAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &x_tensor,
+                                        const std::optional<mindspore::ValueTuplePtr> &output_size,
+                                        const std::optional<mindspore::ValueTuplePtr> &scales,
+                                        const mindspore::BoolImmPtr &align_corners) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<ValueTuplePtr> &output_size,
+                                  const std::optional<ValueTuplePtr> &scale_factors, const BoolImmPtr &align_corners);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

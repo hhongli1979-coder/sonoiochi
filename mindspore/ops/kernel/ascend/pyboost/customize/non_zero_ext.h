@@ -23,12 +23,22 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/non_zero_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::vector<tensor::BaseTensorPtr> NonZeroExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                             const BaseTensorPtr &input_tensor);
+class NonZeroExtAscend : public pyboost::NonZeroExt {
+ public:
+  NonZeroExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : NonZeroExt(std::move(primitive), device_context) {}
+  ~NonZeroExtAscend() = default;
+
+  std::vector<mindspore::tensor::BaseTensorPtr> Call(const mindspore::tensor::BaseTensorPtr &input_tensor) override;
+
+  std::vector<tensor::BaseTensorPtr> NonZeroExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                                 const BaseTensorPtr &input_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

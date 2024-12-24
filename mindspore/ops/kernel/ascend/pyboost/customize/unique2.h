@@ -23,13 +23,25 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/unique2.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> Unique2AscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BoolImmPtr &sorted,
-  const BoolImmPtr &return_inverse, const BoolImmPtr &return_counts);
+class Unique2Ascend : public pyboost::Unique2 {
+ public:
+  Unique2Ascend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Unique2(std::move(primitive), device_context) {}
+  ~Unique2Ascend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::BoolImmPtr &sorted,
+    const mindspore::BoolImmPtr &return_inverse, const mindspore::BoolImmPtr &return_counts) override;
+
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> Unique2Ascend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BoolImmPtr &sorted,
+    const BoolImmPtr &return_inverse, const BoolImmPtr &return_counts);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

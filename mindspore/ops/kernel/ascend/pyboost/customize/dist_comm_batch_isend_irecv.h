@@ -24,13 +24,24 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/dist_comm_batch_isend_irecv.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommBatchIsendIrecvAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &input_tensor,
-                                            const StringImmPtr &group, const ValueTuplePtr &op_types,
-                                            const ValueTuplePtr &remotes_ranks);
+class DistCommBatchIsendIrecvAscend : public pyboost::DistCommBatchIsendIrecv {
+ public:
+  DistCommBatchIsendIrecvAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : DistCommBatchIsendIrecv(std::move(primitive), device_context) {}
+  ~DistCommBatchIsendIrecvAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::ValueTuplePtr &input_tensor_list,
+                                        const mindspore::StringImmPtr &group, const mindspore::ValueTuplePtr &op_types,
+                                        const mindspore::ValueTuplePtr &remotes_ranks) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &input_tensor, const StringImmPtr &group,
+                 const ValueTuplePtr &op_types, const ValueTuplePtr &remotes_ranks);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

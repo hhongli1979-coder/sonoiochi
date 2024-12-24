@@ -23,14 +23,26 @@
 #include "mindapi/base/types.h"
 #include "kernel/common/pyboost/auto_generate/broadcast_to.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MSELossGradExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                    const BaseTensorPtr &grad_output_tensor,
-                                                    const BaseTensorPtr &input_tensor,
-                                                    const BaseTensorPtr &target_tensor, const Int64ImmPtr &reduction) {
+mindspore::tensor::BaseTensorPtr MSELossGradExtAscend::Call(const mindspore::tensor::BaseTensorPtr &dout_tensor, const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::tensor::BaseTensorPtr &target_tensor, const mindspore::Int64ImmPtr &reduction) {
+    ProfileTrackerTask();
+  
+    MSELossGradExtAscend::Customize(get_op(), dout_tensor, x_tensor, target_tensor, reduction);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(dout_tensor, x_tensor, target_tensor, reduction);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, MSELossGradExt);
+tensor::BaseTensorPtr MSELossGradExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                      const BaseTensorPtr &grad_output_tensor,
+                                                      const BaseTensorPtr &input_tensor,
+                                                      const BaseTensorPtr &target_tensor,
+                                                      const Int64ImmPtr &reduction) {
   MS_LOG(DEBUG) << "MSELossGradExt call start";
   OpRunner::InferOpOutput(op, grad_output_tensor, input_tensor, target_tensor, reduction);
 

@@ -24,11 +24,21 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/dist_comm_barrier.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommBarrierAscendCustomize(const std::shared_ptr<OpRunner> &op, const StringImmPtr &group);
+class DistCommBarrierAscend : public pyboost::DistCommBarrier {
+ public:
+  DistCommBarrierAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : DistCommBarrier(std::move(primitive), device_context) {}
+  ~DistCommBarrierAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::StringImmPtr &group) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const StringImmPtr &group);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -23,15 +23,29 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/conv3d_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr Conv3DExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                               const BaseTensorPtr &weight_tensor,
-                                               const std::optional<BaseTensorPtr> &bias_tensor,
-                                               const ValueTuplePtr &stride, const ValueTuplePtr &pad,
-                                               const ValueTuplePtr &dilation, const Int64ImmPtr &group);
+class Conv3DExtAscend : public pyboost::Conv3DExt {
+ public:
+  Conv3DExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Conv3DExt(std::move(primitive), device_context) {}
+  ~Conv3DExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &weight_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor,
+                                        const mindspore::ValueTuplePtr &stride, const mindspore::ValueTuplePtr &padding,
+                                        const mindspore::ValueTuplePtr &dilation,
+                                        const mindspore::Int64ImmPtr &groups) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor,
+                                  const ValueTuplePtr &stride, const ValueTuplePtr &pad, const ValueTuplePtr &dilation,
+                                  const Int64ImmPtr &group);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

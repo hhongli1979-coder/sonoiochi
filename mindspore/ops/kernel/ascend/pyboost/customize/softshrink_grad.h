@@ -22,13 +22,24 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/softshrink_grad.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SoftShrinkGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                    const BaseTensorPtr &input_grad_tensor,
-                                                    const BaseTensorPtr &input_x_tensor, const ScalarPtr &lambd);
+class SoftShrinkGradAscend : public pyboost::SoftShrinkGrad {
+ public:
+  SoftShrinkGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : SoftShrinkGrad(std::move(primitive), device_context) {}
+  ~SoftShrinkGradAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_grad_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &input_x_tensor,
+                                        const mindspore::FP32ImmPtr &lambd) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_grad_tensor,
+                                  const BaseTensorPtr &input_x_tensor, const ScalarPtr &lambd);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

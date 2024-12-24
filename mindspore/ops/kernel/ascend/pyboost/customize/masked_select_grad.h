@@ -22,14 +22,24 @@
 #include "ir/tensor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/masked_select_grad.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MaskedSelectGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                      const BaseTensorPtr &input_tensor,
-                                                      const BaseTensorPtr &mask_tensor,
-                                                      const BaseTensorPtr &grad_tensor);
+class MaskedSelectGradAscend : public pyboost::MaskedSelectGrad {
+ public:
+  MaskedSelectGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : MaskedSelectGrad(std::move(primitive), device_context) {}
+  ~MaskedSelectGradAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &mask_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &grad_tensor) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &mask_tensor, const BaseTensorPtr &grad_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

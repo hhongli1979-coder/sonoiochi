@@ -23,15 +23,29 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/group_norm_grad.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void GroupNormGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
-                                  const BaseTensorPtr &input_tensor, const BaseTensorPtr &mean_tensor,
-                                  const BaseTensorPtr &rstd_tensor, const BaseTensorPtr &weight_opt_tensor,
-                                  const Int64ImmPtr &num_groups, const BoolImmPtr &dx_is_require,
-                                  const BoolImmPtr &dgamma_is_require, const BoolImmPtr &dbeta_is_require);
+class GroupNormGradAscend : public pyboost::GroupNormGrad {
+ public:
+  GroupNormGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : GroupNormGrad(std::move(primitive), device_context) {}
+  ~GroupNormGradAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &dy_tensor, const mindspore::tensor::BaseTensorPtr &x_tensor,
+    const mindspore::tensor::BaseTensorPtr &mean_tensor, const mindspore::tensor::BaseTensorPtr &rstd_tensor,
+    const mindspore::tensor::BaseTensorPtr &gamma_opt_tensor, const mindspore::Int64ImmPtr &num_groups,
+    const mindspore::BoolImmPtr &dx_is_require, const mindspore::BoolImmPtr &dgamma_is_require,
+    const mindspore::BoolImmPtr &dbeta_is_require) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
+                 const BaseTensorPtr &input_tensor, const BaseTensorPtr &mean_tensor, const BaseTensorPtr &rstd_tensor,
+                 const BaseTensorPtr &weight_opt_tensor, const Int64ImmPtr &num_groups, const BoolImmPtr &dx_is_require,
+                 const BoolImmPtr &dgamma_is_require, const BoolImmPtr &dbeta_is_require);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

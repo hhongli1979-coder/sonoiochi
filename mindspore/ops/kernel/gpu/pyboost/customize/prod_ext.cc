@@ -20,10 +20,25 @@
 #include "runtime/runtime_conf/runtime_conf.h"
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
+#include "kernel/gpu/pyboost/pyboost_gpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr ProdExtGPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::Int64ImmPtr> &dim, const mindspore::BoolImmPtr &keepdim, const std::optional<mindspore::Int64ImmPtr> &dtype) {
+    ProfileTrackerTask();
+    ProdExtGPU::Customize(get_op(), input_tensor, dim, keepdim, dtype);
+    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+    if (sync && !device_context_->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name();
+    }
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, dim, keepdim, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(GPU, ProdExt);
+MS_REG_PYBOOST_GPU_CUSTOM_KERNEL(ProdExt);
 namespace {
 void ProdExtGPUCall(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const ValuePtr &axis,
                     const BoolImmPtr &keep_dims) {
@@ -57,9 +72,9 @@ void ProdExtGPUCall(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &in
 }
 }  // namespace
 
-void ProdExtGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                         const std::optional<Int64ImmPtr> &axis, const BoolImmPtr &keep_dims,
-                         const std::optional<Int64ImmPtr> &dtype) {
+void ProdExtGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                           const std::optional<Int64ImmPtr> &axis, const BoolImmPtr &keep_dims,
+                           const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, input_tensor, axis, keep_dims, dtype);
 
   ValuePtr act_axis;

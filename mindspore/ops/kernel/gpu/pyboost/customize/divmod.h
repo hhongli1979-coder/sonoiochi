@@ -27,9 +27,19 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr DivModGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                                         const BaseTensorPtr &y_tensor,
-                                         const std::optional<Int64ImmPtr> &rounding_mode);
+class DivModGPU : public pyboost::DivMod {
+ public:
+  DivModGPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : DivMod(std::move(primitive), device_context) {}
+  ~DivModGPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &other_tensor,
+                                        const std::optional<mindspore::Int64ImmPtr> &rounding_mode) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+                                  const BaseTensorPtr &y_tensor, const std::optional<Int64ImmPtr> &rounding_mode);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

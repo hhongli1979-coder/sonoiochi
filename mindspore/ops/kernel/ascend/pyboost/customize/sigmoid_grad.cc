@@ -19,10 +19,21 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/device/device_address_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr SigmoidGradAscend::Call(const mindspore::tensor::BaseTensorPtr &y_tensor, const mindspore::tensor::BaseTensorPtr &dy_tensor) {
+    ProfileTrackerTask();
+  
+    SigmoidGradAscend::Customize(get_op(), y_tensor, dy_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(y_tensor, dy_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, SigmoidGrad);
 namespace {
 void SigmoidGradAscendCall(const std::shared_ptr<OpRunner> &op, const device::DeviceContext *device_context,
                            const BaseTensorPtr &dy_tensor, const BaseTensorPtr &y_tensor,
@@ -31,8 +42,8 @@ void SigmoidGradAscendCall(const std::shared_ptr<OpRunner> &op, const device::De
 }
 }  // namespace
 
-tensor::BaseTensorPtr SigmoidGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &y_tensor,
-                                                 const BaseTensorPtr &dy_tensor) {
+tensor::BaseTensorPtr SigmoidGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &y_tensor,
+                                                   const BaseTensorPtr &dy_tensor) {
   OpRunner::InferOpOutput(op, dy_tensor, y_tensor);
   // Create device address for input/output tensors
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), dy_tensor, y_tensor);

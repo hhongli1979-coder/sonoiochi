@@ -20,10 +20,22 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/common/pyboost/op_runner.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/cpu/pyboost/pyboost_cpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr RoundCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &decimals) {
+    ProfileTrackerTask();
+    RoundCPU::Customize(get_op(), input_tensor, decimals);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, decimals);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, Round);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(Round);
 namespace {
 void RoundCPUCall(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const ValuePtr &decimals,
                   const std::vector<AbstractBasePtr> &input_abs) {
@@ -49,7 +61,7 @@ void RoundCPUCall(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &inpu
 }
 }  // namespace
 
-void RoundCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const Int64ImmPtr &decimals) {
+void RoundCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const Int64ImmPtr &decimals) {
   OpRunner::InferOpOutput(op, input, decimals);
 
   BaseTensorPtr act_tensor = input;

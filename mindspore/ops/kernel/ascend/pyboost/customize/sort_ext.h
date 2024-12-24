@@ -25,15 +25,27 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/sort_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> SortExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                                                const BaseTensorPtr &input_tensor,
-                                                                                const Int64ImmPtr &dim,
-                                                                                const BoolImmPtr &descending,
-                                                                                const BoolImmPtr &stable);
+class SortExtAscend : public pyboost::SortExt {
+ public:
+  SortExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : SortExt(std::move(primitive), device_context) {}
+  ~SortExtAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &dim,
+    const mindspore::BoolImmPtr &descending, const mindspore::BoolImmPtr &stable) override;
+
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> SortExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                                                    const BaseTensorPtr &input_tensor,
+                                                                                    const Int64ImmPtr &dim,
+                                                                                    const BoolImmPtr &descending,
+                                                                                    const BoolImmPtr &stable);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

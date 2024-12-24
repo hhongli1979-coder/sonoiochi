@@ -23,12 +23,24 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/reduce_all.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ReduceAllAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                               const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims);
+class ReduceAllAscend : public pyboost::ReduceAll {
+ public:
+  ReduceAllAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : ReduceAll(std::move(primitive), device_context) {}
+  ~ReduceAllAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const std::optional<mindspore::ValueTuplePtr> &axis,
+                                        const mindspore::BoolImmPtr &keep_dims) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

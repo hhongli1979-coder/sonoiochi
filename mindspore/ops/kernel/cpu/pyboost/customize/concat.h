@@ -20,11 +20,22 @@
 #include <memory>
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/concat.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void ConcatCpuCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &tensors, const Int64ImmPtr &axis);
+class ConcatCPU : public pyboost::Concat {
+ public:
+  ConcatCPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Concat(std::move(primitive), device_context) {}
+  ~ConcatCPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::ValueTuplePtr &tensors_tensor_list,
+                                        const mindspore::Int64ImmPtr &axis) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &tensors, const Int64ImmPtr &axis);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

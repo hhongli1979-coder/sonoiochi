@@ -22,13 +22,24 @@
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/bernoulli_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BernoulliExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                  const BaseTensorPtr &input_tensor, const BaseTensorPtr &seed,
-                                                  const BaseTensorPtr &offset);
+class BernoulliExtAscend : public pyboost::BernoulliExt {
+ public:
+  BernoulliExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : BernoulliExt(std::move(primitive), device_context) {}
+  ~BernoulliExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &seed_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &offset_tensor) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &seed, const BaseTensorPtr &offset);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

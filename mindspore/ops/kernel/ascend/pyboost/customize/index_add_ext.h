@@ -22,13 +22,26 @@
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/index_add_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr IndexAddExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                 const BaseTensorPtr &index_tensor, const BaseTensorPtr &source_tensor,
-                                                 const Int64ImmPtr &axis, const ScalarPtr &alpha);
+class IndexAddExtAscend : public pyboost::IndexAddExt {
+ public:
+  IndexAddExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : IndexAddExt(std::move(primitive), device_context) {}
+  ~IndexAddExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &index_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &source_tensor,
+                                        const mindspore::Int64ImmPtr &axis, const mindspore::ScalarPtr &alpha) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &index_tensor, const BaseTensorPtr &source_tensor,
+                                  const Int64ImmPtr &axis, const ScalarPtr &alpha);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -23,12 +23,23 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/softmax.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SoftmaxAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor,
-                                             const ValueTuplePtr &axis);
+class SoftmaxAscend : public pyboost::Softmax {
+ public:
+  SoftmaxAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Softmax(std::move(primitive), device_context) {}
+  ~SoftmaxAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::ValueTuplePtr &axis) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor,
+                                  const ValueTuplePtr &axis);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

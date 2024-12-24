@@ -21,14 +21,26 @@
 #include "kernel/common/pyboost/auto_generate/inplace_scatter_src.h"
 #include "ir/tensor.h"
 #include "ir/scalar.h"
+#include "kernel/common/pyboost/auto_generate/inplace_scatter_src.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceScatterSrcAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                       const BaseTensorPtr &input_tensor, const Int64ImmPtr &dim,
-                                                       const BaseTensorPtr &index_tensor,
-                                                       const BaseTensorPtr &src_tensor);
+class InplaceScatterSrcAscend : public pyboost::InplaceScatterSrc {
+ public:
+  InplaceScatterSrcAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InplaceScatterSrc(std::move(primitive), device_context) {}
+  ~InplaceScatterSrcAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::Int64ImmPtr &dim,
+                                        const mindspore::tensor::BaseTensorPtr &index_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &src_tensor) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const Int64ImmPtr &dim, const BaseTensorPtr &index_tensor,
+                                  const BaseTensorPtr &src_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

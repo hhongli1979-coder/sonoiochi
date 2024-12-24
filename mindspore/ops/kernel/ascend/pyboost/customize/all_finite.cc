@@ -20,14 +20,15 @@
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/device/device_address_utils.h"
 #include "acl/acl_rt.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore::kernel::pyboost {
 namespace {
 constexpr size_t kAlignSize = 512;
 }
 
-tensor::BaseTensorPtr AllFiniteAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                               const ValueTuplePtr &tensors_tensor_list) {
+tensor::BaseTensorPtr AllFiniteAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                 const ValueTuplePtr &tensors_tensor_list) {
   MS_EXCEPTION_IF_NULL(op);
   MS_EXCEPTION_IF_NULL(tensors_tensor_list);
   MS_LOG(DEBUG) << "Start AllFinite ascend customize";

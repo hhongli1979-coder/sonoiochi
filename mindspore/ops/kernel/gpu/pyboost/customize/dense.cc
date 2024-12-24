@@ -20,10 +20,27 @@
 #include "kernel/gpu/pyboost/auto_generate/contiguous.h"
 #include "kernel/gpu/pyboost/auto_generate/matmul_ext.h"
 #include "kernel/gpu/pyboost/auto_generate/add.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "plugin/device/gpu/hal/device/gpu_device_manager.h"
+#include "kernel/gpu/pyboost/pyboost_gpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr DenseGPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &weight_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor) {
+    ProfileTrackerTask();
+    DenseGPU::Customize(get_op(), input_tensor, weight_tensor, bias_tensor);
+    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+    if (sync && !device_context_->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name();
+    }
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, weight_tensor, bias_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(GPU, Dense);
+MS_REG_PYBOOST_GPU_CUSTOM_KERNEL(Dense);
 namespace {
 ValueTuplePtr GetTransposePerm(const BaseTensorPtr &weight_tensor) {
   const auto &shape = weight_tensor->shape();
@@ -43,8 +60,8 @@ ValueTuplePtr GetTransposePerm(const BaseTensorPtr &weight_tensor) {
 }
 }  // namespace
 
-void DenseGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                       const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor) {
+void DenseGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                         const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor) {
   MS_LOG(DEBUG) << "Dense Launch start";
   OpRunner::InferOpOutput(op, input_tensor, weight_tensor, bias_tensor);
   auto device_context = op->device_context();

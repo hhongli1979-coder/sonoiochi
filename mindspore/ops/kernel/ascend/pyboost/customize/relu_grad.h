@@ -23,12 +23,23 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/relu_grad.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ReluGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &y_tensor,
-                                              const BaseTensorPtr &dy_tensor);
+class ReluGradAscend : public pyboost::ReluGrad {
+ public:
+  ReluGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : ReluGrad(std::move(primitive), device_context) {}
+  ~ReluGradAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &y_backprop_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &x_tensor) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &y_tensor,
+                                  const BaseTensorPtr &dy_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

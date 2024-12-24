@@ -17,12 +17,29 @@
 #include "kernel/gpu/pyboost/customize/inner_comm_all_gather.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/common/pyboost/customize/op_common.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "plugin/device/gpu/hal/device/gpu_device_manager.h"
+#include "kernel/gpu/pyboost/pyboost_gpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void InnerCommAllGatherGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                    const Int64ImmPtr &rank_size, const StringImmPtr &group) {
+mindspore::tensor::BaseTensorPtr InnerCommAllGatherGPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &rank_size, const mindspore::StringImmPtr &group) {
+    ProfileTrackerTask();
+    InnerCommAllGatherGPU::Customize(get_op(), input_tensor, rank_size, group);
+    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+    if (sync && !device_context_->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name();
+    }
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, rank_size, group);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(GPU, InnerCommAllGather);
+MS_REG_PYBOOST_GPU_CUSTOM_KERNEL(InnerCommAllGather);
+void InnerCommAllGatherGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                      const Int64ImmPtr &rank_size, const StringImmPtr &group) {
   CommonCommFunc(op, input_tensor, nullptr, nullptr);
 }
 }  // namespace pyboost

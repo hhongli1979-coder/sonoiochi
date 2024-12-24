@@ -20,12 +20,24 @@
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr FillScalarAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &size,
-                                                const ScalarPtr &fill_value, const std::optional<Int64ImmPtr> &dtype) {
+mindspore::tensor::BaseTensorPtr FillScalarAscend::Call(const mindspore::ValueTuplePtr &size, const mindspore::ScalarPtr &fill_value, const std::optional<mindspore::Int64ImmPtr> &dtype) {
+    ProfileTrackerTask();
+  
+    FillScalarAscend::Customize(get_op(), size, fill_value, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(size, fill_value, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, FillScalar);
+tensor::BaseTensorPtr FillScalarAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &size,
+                                                  const ScalarPtr &fill_value,
+                                                  const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, size, fill_value, dtype);
   // No need to convert input
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());

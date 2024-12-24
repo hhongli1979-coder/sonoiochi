@@ -24,13 +24,26 @@
 #include "kernel/ascend/pyboost/customize/comm_common.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommScatterAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
-                                    const ValueTuplePtr &scatter_list, const Int64ImmPtr &rank_size,
-                                    const Int64ImmPtr &src, const Int64ImmPtr &rank_id, const StringImmPtr &group) {
+mindspore::tensor::BaseTensorPtr DistCommScatterAscend::Call(const mindspore::tensor::BaseTensorPtr &other_tensor, const mindspore::ValueTuplePtr &scatter_list_tensor_list, const mindspore::Int64ImmPtr &rank_size, const mindspore::Int64ImmPtr &src, const mindspore::Int64ImmPtr &rank_id, const mindspore::StringImmPtr &group) {
+    ProfileTrackerTask();
+  
+    DistCommScatterAscend::Customize(get_op(), other_tensor, scatter_list_tensor_list, rank_size, src, rank_id, group);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(other_tensor, scatter_list_tensor_list, rank_size, src, rank_id, group);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, DistCommScatter);
+void DistCommScatterAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
+                                      const ValueTuplePtr &scatter_list, const Int64ImmPtr &rank_size,
+                                      const Int64ImmPtr &src, const Int64ImmPtr &rank_id, const StringImmPtr &group) {
   OpRunner::InferOpOutput(op, other_tensor, scatter_list, rank_size, src, rank_id, group);
   op->set_outputs({other_tensor});
 

@@ -22,12 +22,24 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/lerp_scalar.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr LerpScalarAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                const BaseTensorPtr &end_tensor, const ScalarPtr &weight);
+class LerpScalarAscend : public pyboost::LerpScalar {
+ public:
+  LerpScalarAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : LerpScalar(std::move(primitive), device_context) {}
+  ~LerpScalarAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &end_tensor,
+                                        const mindspore::FP32ImmPtr &weight) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &end_tensor, const ScalarPtr &weight);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

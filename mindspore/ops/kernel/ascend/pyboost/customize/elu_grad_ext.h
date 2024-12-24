@@ -23,12 +23,24 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/elu_grad_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr EluGradExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
-                                                const BaseTensorPtr &x_tensor, const ScalarPtr &alpha);
+class EluGradExtAscend : public pyboost::EluGradExt {
+ public:
+  EluGradExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : EluGradExt(std::move(primitive), device_context) {}
+  ~EluGradExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &dout_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &x_tensor,
+                                        const mindspore::FP32ImmPtr &alpha) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
+                                  const BaseTensorPtr &x_tensor, const ScalarPtr &alpha);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

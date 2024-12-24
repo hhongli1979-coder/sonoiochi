@@ -22,21 +22,49 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/incre_flash_attention.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr IncreFlashAttentionAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &query_tensor, const ValueTuplePtr &key_tensor_list,
-  const ValueTuplePtr &value_tensor_list, const std::optional<BaseTensorPtr> &attn_mask_tensor,
-  const std::optional<BaseTensorPtr> &actual_seq_lengths_tensor, const std::optional<BaseTensorPtr> &pse_shift_tensor,
-  const std::optional<BaseTensorPtr> &dequant_scale1_tensor, const std::optional<BaseTensorPtr> &quant_scale1_tensor,
-  const std::optional<BaseTensorPtr> &dequant_scale2_tensor, const std::optional<BaseTensorPtr> &quant_scale2_tensor,
-  const std::optional<BaseTensorPtr> &quant_offset2_tensor, const std::optional<BaseTensorPtr> &antiquant_scale_tensor,
-  const std::optional<BaseTensorPtr> &antiquant_offset_tensor, const std::optional<BaseTensorPtr> &block_table_tensor,
-  const std::optional<BaseTensorPtr> &kv_padding_size_tensor, const Int64ImmPtr &num_heads,
-  const Int64ImmPtr &input_layout, const FP32ImmPtr &scale_value, const Int64ImmPtr &num_key_value_heads,
-  const Int64ImmPtr &block_size, const Int64ImmPtr &inner_precise);
+class IncreFlashAttentionAscend : public pyboost::IncreFlashAttention {
+ public:
+  IncreFlashAttentionAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : IncreFlashAttention(std::move(primitive), device_context) {}
+  ~IncreFlashAttentionAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(
+    const mindspore::tensor::BaseTensorPtr &query_tensor, const mindspore::ValueTuplePtr &key_tensor_list,
+    const mindspore::ValueTuplePtr &value_tensor_list,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &attn_mask_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &actual_seq_lengths_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &pse_shift_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &dequant_scale1_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &quant_scale1_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &dequant_scale2_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &quant_scale2_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &quant_offset2_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &antiquant_scale_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &antiquant_offset_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &block_table_tensor,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &kv_padding_size_tensor,
+    const mindspore::Int64ImmPtr &num_heads, const mindspore::Int64ImmPtr &input_layout,
+    const mindspore::FP32ImmPtr &scale_value, const mindspore::Int64ImmPtr &num_key_value_heads,
+    const mindspore::Int64ImmPtr &block_size, const mindspore::Int64ImmPtr &inner_precise) override;
+
+  tensor::BaseTensorPtr Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &query_tensor, const ValueTuplePtr &key_tensor_list,
+    const ValueTuplePtr &value_tensor_list, const std::optional<BaseTensorPtr> &attn_mask_tensor,
+    const std::optional<BaseTensorPtr> &actual_seq_lengths_tensor, const std::optional<BaseTensorPtr> &pse_shift_tensor,
+    const std::optional<BaseTensorPtr> &dequant_scale1_tensor, const std::optional<BaseTensorPtr> &quant_scale1_tensor,
+    const std::optional<BaseTensorPtr> &dequant_scale2_tensor, const std::optional<BaseTensorPtr> &quant_scale2_tensor,
+    const std::optional<BaseTensorPtr> &quant_offset2_tensor,
+    const std::optional<BaseTensorPtr> &antiquant_scale_tensor,
+    const std::optional<BaseTensorPtr> &antiquant_offset_tensor, const std::optional<BaseTensorPtr> &block_table_tensor,
+    const std::optional<BaseTensorPtr> &kv_padding_size_tensor, const Int64ImmPtr &num_heads,
+    const Int64ImmPtr &input_layout, const FP32ImmPtr &scale_value, const Int64ImmPtr &num_key_value_heads,
+    const Int64ImmPtr &block_size, const Int64ImmPtr &inner_precise);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

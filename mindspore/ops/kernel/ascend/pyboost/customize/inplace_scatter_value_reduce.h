@@ -21,15 +21,27 @@
 #include "kernel/common/pyboost/auto_generate/inplace_scatter_value_reduce.h"
 #include "ir/tensor.h"
 #include "ir/scalar.h"
+#include "kernel/common/pyboost/auto_generate/inplace_scatter_value_reduce.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceScatterValueReduceAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                               const BaseTensorPtr &input_tensor,
-                                                               const Int64ImmPtr &dim,
-                                                               const BaseTensorPtr &index_tensor,
-                                                               const ScalarPtr &value, const Int64ImmPtr &reduce);
+class InplaceScatterValueReduceAscend : public pyboost::InplaceScatterValueReduce {
+ public:
+  InplaceScatterValueReduceAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InplaceScatterValueReduce(std::move(primitive), device_context) {}
+  ~InplaceScatterValueReduceAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::Int64ImmPtr &dim,
+                                        const mindspore::tensor::BaseTensorPtr &index_tensor,
+                                        const mindspore::ScalarPtr &value,
+                                        const mindspore::Int64ImmPtr &reduce) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const Int64ImmPtr &dim, const BaseTensorPtr &index_tensor, const ScalarPtr &value,
+                                  const Int64ImmPtr &reduce);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

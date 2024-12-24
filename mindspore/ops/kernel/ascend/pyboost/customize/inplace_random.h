@@ -22,14 +22,27 @@
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/inplace_random.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceRandomAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                   const BaseTensorPtr &tensor_tensor, const Int64ImmPtr from,
-                                                   const std::optional<Int64ImmPtr> &to, const BaseTensorPtr &seed,
-                                                   const BaseTensorPtr &offset);
+class InplaceRandomAscend : public pyboost::InplaceRandom {
+ public:
+  InplaceRandomAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InplaceRandom(std::move(primitive), device_context) {}
+  ~InplaceRandomAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::Int64ImmPtr &from_,
+                                        const std::optional<mindspore::Int64ImmPtr> &to,
+                                        const mindspore::tensor::BaseTensorPtr &seed_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &offset_tensor) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &tensor_tensor,
+                                  const Int64ImmPtr from, const std::optional<Int64ImmPtr> &to,
+                                  const BaseTensorPtr &seed, const BaseTensorPtr &offset);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

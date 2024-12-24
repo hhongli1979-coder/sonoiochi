@@ -22,13 +22,26 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/addmm.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr AddmmAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                           const BaseTensorPtr &mat1_tensor, const BaseTensorPtr &mat2_tensor,
-                                           const ScalarPtr &beta, const ScalarPtr &alpha);
+class AddmmAscend : public pyboost::Addmm {
+ public:
+  AddmmAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Addmm(std::move(primitive), device_context) {}
+  ~AddmmAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &mat1_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &mat2_tensor,
+                                        const mindspore::ScalarPtr &beta, const mindspore::ScalarPtr &alpha) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &mat1_tensor, const BaseTensorPtr &mat2_tensor,
+                                  const ScalarPtr &beta, const ScalarPtr &alpha);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -24,13 +24,25 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/argmax_with_value.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> ArgMaxWithValueAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const Int64ImmPtr &axis,
-  const BoolImmPtr &keep_dims);
+class ArgMaxWithValueAscend : public pyboost::ArgMaxWithValue {
+ public:
+  ArgMaxWithValueAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : ArgMaxWithValue(std::move(primitive), device_context) {}
+  ~ArgMaxWithValueAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &axis,
+    const mindspore::BoolImmPtr &keep_dims) override;
+
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> ArgMaxWithValueAscend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const Int64ImmPtr &axis,
+    const BoolImmPtr &keep_dims);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

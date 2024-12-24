@@ -16,12 +16,29 @@
 
 #include "kernel/gpu/pyboost/customize/copy.h"
 #include "kernel/common/pyboost/customize/op_common.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "plugin/device/gpu/hal/device/gpu_device_manager.h"
+#include "kernel/gpu/pyboost/pyboost_gpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr CopyGPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor) {
+    ProfileTrackerTask();
+    CopyGPU::Customize(get_op(), input_tensor);
+    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+    if (sync && !device_context_->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name();
+    }
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(GPU, Copy);
+MS_REG_PYBOOST_GPU_CUSTOM_KERNEL(Copy);
 
-tensor::BaseTensorPtr CopyGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
+tensor::BaseTensorPtr CopyGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "Call start";
   return CopyCustomizeCall(op, input_tensor);
 }

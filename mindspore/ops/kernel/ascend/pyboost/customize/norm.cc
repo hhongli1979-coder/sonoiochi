@@ -20,13 +20,24 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void NormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor, const FP32ImmPtr &p,
-                         const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim,
-                         const std::optional<Int64ImmPtr> &dtype) {
+mindspore::tensor::BaseTensorPtr NormAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::FP32ImmPtr &p, const std::optional<mindspore::ValueTuplePtr> &dim, const mindspore::BoolImmPtr &keepdim, const std::optional<mindspore::Int64ImmPtr> &dtype) {
+    ProfileTrackerTask();
+  
+    NormAscend::Customize(get_op(), input_tensor, p, dim, keepdim, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, p, dim, keepdim, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Norm);
+void NormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor,
+                           const FP32ImmPtr &p, const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim,
+                           const std::optional<Int64ImmPtr> &dtype) {
   MS_LOG(DEBUG) << "Call Norm start";
   // Convert ValuePtr to c++ scalar
   OpRunner::InferOpOutput(op, input_x_tensor, p, dim, keepdim, dtype);

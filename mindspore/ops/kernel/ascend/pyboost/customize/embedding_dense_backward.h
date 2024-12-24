@@ -21,13 +21,27 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/embedding_dense_backward.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr EmbeddingDenseBackwardAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &grad_tensor, const BaseTensorPtr &indices_tensor,
-  const Int64ImmPtr &num_weights, const std::optional<Int64ImmPtr> &padding_idx, const BoolImmPtr &scale_grad_by_freq);
+class EmbeddingDenseBackwardAscend : public pyboost::EmbeddingDenseBackward {
+ public:
+  EmbeddingDenseBackwardAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : EmbeddingDenseBackward(std::move(primitive), device_context) {}
+  ~EmbeddingDenseBackwardAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &grad_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &indices_tensor,
+                                        const mindspore::Int64ImmPtr &num_weights,
+                                        const std::optional<mindspore::Int64ImmPtr> &padding_idx,
+                                        const mindspore::BoolImmPtr &scale_grad_by_freq) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &grad_tensor,
+                                  const BaseTensorPtr &indices_tensor, const Int64ImmPtr &num_weights,
+                                  const std::optional<Int64ImmPtr> &padding_idx, const BoolImmPtr &scale_grad_by_freq);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

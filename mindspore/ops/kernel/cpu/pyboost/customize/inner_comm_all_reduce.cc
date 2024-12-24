@@ -17,11 +17,23 @@
 #include <memory>
 #include <utility>
 #include "kernel/common/pyboost/customize/op_common.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/cpu/pyboost/pyboost_cpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InnerCommAllReduceCPUCustomize(const std::shared_ptr<OpRunner> &op,
+mindspore::tensor::BaseTensorPtr InnerCommAllReduceCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::StringImmPtr &op_type, const mindspore::StringImmPtr &group) {
+    ProfileTrackerTask();
+    InnerCommAllReduceCPU::Customize(get_op(), input_tensor, op_type, group);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, op_type, group);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, InnerCommAllReduce);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(InnerCommAllReduce);
+tensor::BaseTensorPtr InnerCommAllReduceCPU::Customize(const std::shared_ptr<OpRunner> &op,
                                                      const BaseTensorPtr &input_tensor, const StringImmPtr &op_type,
                                                      const StringImmPtr &group) {
   CommonCommFunc(op, input_tensor, nullptr, nullptr);

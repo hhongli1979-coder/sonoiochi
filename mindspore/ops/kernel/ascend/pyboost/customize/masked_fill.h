@@ -23,12 +23,24 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/masked_fill.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MaskedFillAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                const BaseTensorPtr &mask_tensor, const BaseTensorPtr &value_tensor);
+class MaskedFillAscend : public pyboost::MaskedFill {
+ public:
+  MaskedFillAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : MaskedFill(std::move(primitive), device_context) {}
+  ~MaskedFillAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_x_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &mask_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &value_tensor) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &mask_tensor, const BaseTensorPtr &value_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

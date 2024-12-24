@@ -22,13 +22,24 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/hshrink_grad.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr HShrinkGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                 const BaseTensorPtr &gradients_tensor,
-                                                 const BaseTensorPtr &features_tensor, const ScalarPtr &lambd);
+class HShrinkGradAscend : public pyboost::HShrinkGrad {
+ public:
+  HShrinkGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : HShrinkGrad(std::move(primitive), device_context) {}
+  ~HShrinkGradAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &gradients_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &features_tensor,
+                                        const mindspore::FP32ImmPtr &lambd) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &gradients_tensor,
+                                  const BaseTensorPtr &features_tensor, const ScalarPtr &lambd);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

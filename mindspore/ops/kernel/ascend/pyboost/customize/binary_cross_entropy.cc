@@ -22,15 +22,26 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "mindapi/base/types.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BinaryCrossEntropyAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                        const BaseTensorPtr &input_tensor,
-                                                        const BaseTensorPtr &target_tensor,
-                                                        const std::optional<BaseTensorPtr> &weight_tensor,
-                                                        const Int64ImmPtr &reduction) {
+mindspore::tensor::BaseTensorPtr BinaryCrossEntropyAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &target_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &weight_tensor, const mindspore::Int64ImmPtr &reduction) {
+    ProfileTrackerTask();
+  
+    BinaryCrossEntropyAscend::Customize(get_op(), input_tensor, target_tensor, weight_tensor, reduction);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, target_tensor, weight_tensor, reduction);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, BinaryCrossEntropy);
+tensor::BaseTensorPtr BinaryCrossEntropyAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                          const BaseTensorPtr &input_tensor,
+                                                          const BaseTensorPtr &target_tensor,
+                                                          const std::optional<BaseTensorPtr> &weight_tensor,
+                                                          const Int64ImmPtr &reduction) {
   MS_LOG(DEBUG) << "BinaryCrossEntropy call start";
   OpRunner::InferOpOutput(op, input_tensor, target_tensor, weight_tensor, reduction);
 

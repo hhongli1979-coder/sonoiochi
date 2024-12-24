@@ -22,12 +22,21 @@
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/all_finite.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr AllFiniteAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                               const ValueTuplePtr &tensors_tensor_list);
+class AllFiniteAscend : public pyboost::AllFinite {
+ public:
+  AllFiniteAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : AllFinite(std::move(primitive), device_context) {}
+  ~AllFiniteAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::ValueTuplePtr &tensors_tensor_list) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &tensors_tensor_list);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

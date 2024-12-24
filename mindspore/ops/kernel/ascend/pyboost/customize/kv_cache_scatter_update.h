@@ -22,15 +22,27 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/kv_cache_scatter_update.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr KVCacheScatterUpdateAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                          const BaseTensorPtr &var_tensor,
-                                                          const BaseTensorPtr &indices_tensor,
-                                                          const BaseTensorPtr &updates_tensor, const Int64ImmPtr &axis,
-                                                          const Int64ImmPtr &reduce);
+class KVCacheScatterUpdateAscend : public pyboost::KVCacheScatterUpdate {
+ public:
+  KVCacheScatterUpdateAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : KVCacheScatterUpdate(std::move(primitive), device_context) {}
+  ~KVCacheScatterUpdateAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &var_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &indices_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &updates_tensor,
+                                        const mindspore::Int64ImmPtr &axis,
+                                        const mindspore::Int64ImmPtr &reduce) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &var_tensor,
+                                  const BaseTensorPtr &indices_tensor, const BaseTensorPtr &updates_tensor,
+                                  const Int64ImmPtr &axis, const Int64ImmPtr &reduce);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

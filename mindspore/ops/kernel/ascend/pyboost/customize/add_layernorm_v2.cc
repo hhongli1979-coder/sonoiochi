@@ -19,14 +19,25 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void AddLayerNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
-                                 const BaseTensorPtr &x2_tensor, const BaseTensorPtr &gamma_tensor,
-                                 const BaseTensorPtr &beta_tensor, const FP32ImmPtr &epsilon,
-                                 const BoolImmPtr &additional_out) {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> AddLayerNormV2Ascend::Call(const mindspore::tensor::BaseTensorPtr &x1_tensor, const mindspore::tensor::BaseTensorPtr &x2_tensor, const mindspore::tensor::BaseTensorPtr &gamma_tensor, const mindspore::tensor::BaseTensorPtr &beta_tensor, const mindspore::FP32ImmPtr &epsilon, const mindspore::BoolImmPtr &additionalOut) {
+    ProfileTrackerTask();
+  
+    AddLayerNormAscend::Customize(get_op(), x1_tensor, x2_tensor, gamma_tensor, beta_tensor, epsilon, additionalOut);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x1_tensor, x2_tensor, gamma_tensor, beta_tensor, epsilon, additionalOut);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2],outputs_[3]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2],outputs_[3]);
+}
+MS_REG_PYBOOST_OP(Ascend, AddLayerNormV2);
+void AddLayerNormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x1_tensor,
+                                   const BaseTensorPtr &x2_tensor, const BaseTensorPtr &gamma_tensor,
+                                   const BaseTensorPtr &beta_tensor, const FP32ImmPtr &epsilon,
+                                   const BoolImmPtr &additional_out) {
   MS_LOG(DEBUG) << "Call start";
   OpRunner::InferOpOutput(op, x1_tensor, x2_tensor, gamma_tensor, beta_tensor, epsilon, additional_out);
   // Convert ValuePtr to c++ scalar

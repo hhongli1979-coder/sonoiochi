@@ -23,14 +23,26 @@
 #include "mindapi/base/types.h"
 #include "kernel/common/pyboost/auto_generate/broadcast_to.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 // namespace
 
 namespace pyboost {
-tensor::BaseTensorPtr MSELossExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                const BaseTensorPtr &target_tensor, const Int64ImmPtr &reduction) {
+mindspore::tensor::BaseTensorPtr MSELossExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &target_tensor, const mindspore::Int64ImmPtr &reduction) {
+    ProfileTrackerTask();
+  
+    MSELossExtAscend::Customize(get_op(), input_tensor, target_tensor, reduction);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, target_tensor, reduction);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, MSELossExt);
+tensor::BaseTensorPtr MSELossExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                  const BaseTensorPtr &input_tensor, const BaseTensorPtr &target_tensor,
+                                                  const Int64ImmPtr &reduction) {
   MS_LOG(DEBUG) << "MSELossExt call start";
   OpRunner::InferOpOutput(op, input_tensor, target_tensor, reduction);
 

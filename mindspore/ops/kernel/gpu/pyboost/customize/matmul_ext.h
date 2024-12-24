@@ -27,7 +27,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void MatMulExtGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const BaseTensorPtr &other);
+class MatMulExtGPU : public pyboost::MatMulExt {
+ public:
+  MatMulExtGPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : MatMulExt(std::move(primitive), device_context) {}
+  ~MatMulExtGPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &other_tensor) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const BaseTensorPtr &other);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

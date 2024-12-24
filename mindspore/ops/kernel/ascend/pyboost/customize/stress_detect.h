@@ -46,7 +46,8 @@ class StressDetectTask : public runtime::AsyncTask {
   std::promise<int> p_;
 };
 int StressDetectKernel(const device::DeviceContext *device_context);
-}  // namespace pyboost
+};  // namespace pyboost
 }  // namespace kernel
+}  // namespace mindspore
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_STRESS_DETECT_H_

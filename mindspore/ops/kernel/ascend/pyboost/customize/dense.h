@@ -23,12 +23,24 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/dense.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                          const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor);
+class DenseAscend : public pyboost::Dense {
+ public:
+  DenseAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : Dense(std::move(primitive), device_context) {}
+  ~DenseAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &weight_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                 const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

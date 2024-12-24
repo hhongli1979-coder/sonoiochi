@@ -23,14 +23,25 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SearchSortedAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                  const BaseTensorPtr &sorted_sequence, const BaseTensorPtr &values,
-                                                  const std::optional<BaseTensorPtr> &sorter, const Int64ImmPtr &dtype,
-                                                  const BoolImmPtr &right) {
+mindspore::tensor::BaseTensorPtr SearchSortedAscend::Call(const mindspore::tensor::BaseTensorPtr &sorted_sequence_tensor, const mindspore::tensor::BaseTensorPtr &values_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &sorter_tensor, const mindspore::Int64ImmPtr &dtype, const mindspore::BoolImmPtr &right) {
+    ProfileTrackerTask();
+  
+    SearchSortedAscend::Customize(get_op(), sorted_sequence_tensor, values_tensor, sorter_tensor, dtype, right);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(sorted_sequence_tensor, values_tensor, sorter_tensor, dtype, right);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, SearchSorted);
+tensor::BaseTensorPtr SearchSortedAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                    const BaseTensorPtr &sorted_sequence, const BaseTensorPtr &values,
+                                                    const std::optional<BaseTensorPtr> &sorter,
+                                                    const Int64ImmPtr &dtype, const BoolImmPtr &right) {
   OpRunner::InferOpOutput(op, sorted_sequence, values, sorter, dtype, right);
   // Convert ValuePtr to c++ scalar
   auto in_dtype = GetValue<int64_t>(dtype);

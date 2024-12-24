@@ -121,7 +121,7 @@ def call_pyboost_native_grad_functions_generator(work_path, op_protos):
 def call_pyboost_op_cpp_code_generator(work_path, op_protos):
     call_PyboostCommonOpCppCodeGenerator(work_path, op_protos)
     call_PyboostOpHeaderGenerator(work_path, op_protos)
-    call_PyboostOpCppGenerator(work_path, op_protos)
+    # call_PyboostOpCppGenerator(work_path, op_protos)
     call_PyboostViewOpCppGenerator(work_path, op_protos)
     call_AclnnOpCppCodeGenerator(work_path, op_protos)
     delete_residual_files(work_path, op_protos)

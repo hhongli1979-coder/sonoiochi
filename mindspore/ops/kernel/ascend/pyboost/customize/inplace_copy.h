@@ -22,13 +22,23 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/inplace_copy.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceCopyAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                 const BaseTensorPtr &variable_tensor,
-                                                 const BaseTensorPtr &value_tensor);
+class InplaceCopyAscend : public pyboost::InplaceCopy {
+ public:
+  InplaceCopyAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InplaceCopy(std::move(primitive), device_context) {}
+  ~InplaceCopyAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &variable_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &value_tensor) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &variable_tensor,
+                                  const BaseTensorPtr &value_tensor);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

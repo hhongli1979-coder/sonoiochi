@@ -22,14 +22,29 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/binary_cross_entropy_with_logits_backward.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BinaryCrossEntropyWithLogitsBackwardAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &grad_output_tensor, const BaseTensorPtr &input_tensor,
-  const BaseTensorPtr &target_tensor, const std::optional<BaseTensorPtr> &weight_tensor,
-  const std::optional<BaseTensorPtr> &posWeight_tensor, const Int64ImmPtr &reduction);
+class BinaryCrossEntropyWithLogitsBackwardAscend : public pyboost::BinaryCrossEntropyWithLogitsBackward {
+ public:
+  BinaryCrossEntropyWithLogitsBackwardAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : BinaryCrossEntropyWithLogitsBackward(std::move(primitive), device_context) {}
+  ~BinaryCrossEntropyWithLogitsBackwardAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &grad_output_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &target_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &weight_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &posWeight_tensor,
+                                        const mindspore::Int64ImmPtr &reduction) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &grad_output_tensor,
+                                  const BaseTensorPtr &input_tensor, const BaseTensorPtr &target_tensor,
+                                  const std::optional<BaseTensorPtr> &weight_tensor,
+                                  const std::optional<BaseTensorPtr> &posWeight_tensor, const Int64ImmPtr &reduction);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

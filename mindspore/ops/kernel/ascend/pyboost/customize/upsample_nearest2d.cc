@@ -19,10 +19,21 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "utils/log_adapter.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr UpsampleNearest2DAscend::Call(const mindspore::tensor::BaseTensorPtr &x_tensor, const std::optional<mindspore::ValueTuplePtr> &output_size, const std::optional<mindspore::ValueTuplePtr> &scales) {
+    ProfileTrackerTask();
+  
+    UpsampleNearest2DAscend::Customize(get_op(), x_tensor, output_size, scales);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x_tensor, output_size, scales);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, UpsampleNearest2D);
 namespace {
 tensor::BaseTensorPtr UpsampleNearest2dAscendCall(const std::shared_ptr<OpRunner> &op,
                                                   const device::DeviceContext *device_context,
@@ -35,10 +46,10 @@ tensor::BaseTensorPtr UpsampleNearest2dAscendCall(const std::shared_ptr<OpRunner
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleNearest2DAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                       const BaseTensorPtr &input_tensor,
-                                                       const std::optional<ValueTuplePtr> &output_size,
-                                                       const std::optional<ValueTuplePtr> &scale_factors) {
+tensor::BaseTensorPtr UpsampleNearest2DAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                         const BaseTensorPtr &input_tensor,
+                                                         const std::optional<ValueTuplePtr> &output_size,
+                                                         const std::optional<ValueTuplePtr> &scale_factors) {
   auto input_dtype_id = input_tensor->data_type();
   if (input_dtype_id == TypeId::kNumberTypeFloat64 || input_dtype_id == TypeId::kNumberTypeDouble) {
     MS_EXCEPTION(ValueError) << "For " << op->primitive()->name()

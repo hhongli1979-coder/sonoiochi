@@ -16,12 +16,29 @@
 
 #include "kernel/gpu/pyboost/customize/new_zeros.h"
 #include "kernel/gpu/pyboost/auto_generate/zeros.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "plugin/device/gpu/hal/device/gpu_device_manager.h"
+#include "kernel/gpu/pyboost/pyboost_gpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void NewZerosGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                          const ValueTuplePtr &size, const std::optional<Int64ImmPtr> &dtype) {
+mindspore::tensor::BaseTensorPtr NewZerosGPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &size, const std::optional<mindspore::Int64ImmPtr> &dtype) {
+    ProfileTrackerTask();
+    NewZerosGPU::Customize(get_op(), input_tensor, size, dtype);
+    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+    if (sync && !device_context_->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name();
+    }
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, size, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(GPU, NewZeros);
+MS_REG_PYBOOST_GPU_CUSTOM_KERNEL(NewZeros);
+void NewZerosGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                            const ValueTuplePtr &size, const std::optional<Int64ImmPtr> &dtype) {
   MS_LOG(DEBUG) << "NewZeros Call start";
 
   auto device_context = op->device_context();

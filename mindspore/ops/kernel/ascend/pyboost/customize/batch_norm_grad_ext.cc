@@ -21,17 +21,29 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void BatchNormGradExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
-                                     const BaseTensorPtr &input_tensor, const BaseTensorPtr &weight_tensor,
-                                     const std::optional<BaseTensorPtr> &running_mean_tensor,
-                                     const std::optional<BaseTensorPtr> &runnning_var_tensor,
-                                     const std::optional<BaseTensorPtr> &saved_mean_tensor,
-                                     const std::optional<BaseTensorPtr> &saved_rstd_tensor, const BoolImmPtr &training,
-                                     const FP32ImmPtr &eps, const ValueTuplePtr &output_mask) {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> BatchNormGradExtAscend::Call(const mindspore::tensor::BaseTensorPtr &dout_tensor, const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &weight_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &running_mean_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &running_var_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &saved_mean_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &saved_rstd_tensor, const mindspore::BoolImmPtr &training, const mindspore::FP32ImmPtr &eps, const mindspore::ValueTuplePtr &output_mask) {
+    ProfileTrackerTask();
+  
+    BatchNormGradExtAscend::Customize(get_op(), dout_tensor, input_tensor, weight_tensor, running_mean_tensor, running_var_tensor, saved_mean_tensor, saved_rstd_tensor, training, eps, output_mask);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(dout_tensor, input_tensor, weight_tensor, running_mean_tensor, running_var_tensor, saved_mean_tensor, saved_rstd_tensor, training, eps, output_mask);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2]);
+}
+MS_REG_PYBOOST_OP(Ascend, BatchNormGradExt);
+void BatchNormGradExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
+                                       const BaseTensorPtr &input_tensor, const BaseTensorPtr &weight_tensor,
+                                       const std::optional<BaseTensorPtr> &running_mean_tensor,
+                                       const std::optional<BaseTensorPtr> &runnning_var_tensor,
+                                       const std::optional<BaseTensorPtr> &saved_mean_tensor,
+                                       const std::optional<BaseTensorPtr> &saved_rstd_tensor,
+                                       const BoolImmPtr &training, const FP32ImmPtr &eps,
+                                       const ValueTuplePtr &output_mask) {
   MS_LOG(DEBUG) << "Call aclnnBatchNormBackward start";
   // Convert ValuePtr to c++ scalar
   OpRunner::InferOpOutput(op, dout_tensor, input_tensor, weight_tensor, running_mean_tensor, runnning_var_tensor,

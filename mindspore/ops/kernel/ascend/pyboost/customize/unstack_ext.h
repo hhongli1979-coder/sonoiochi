@@ -24,12 +24,24 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
 #include "kernel/common/pyboost/auto_generate/unstack_ext.h"
+#include "kernel/common/pyboost/auto_generate/unstack_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::vector<tensor::BaseTensorPtr> UnstackExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                             const BaseTensorPtr &x_tensor, const Int64ImmPtr &axis);
+class UnstackExtAscend : public pyboost::UnstackExt {
+ public:
+  UnstackExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : UnstackExt(std::move(primitive), device_context) {}
+  ~UnstackExtAscend() = default;
+
+  std::vector<mindspore::tensor::BaseTensorPtr> Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                                     const mindspore::Int64ImmPtr &dim) override;
+
+  std::vector<tensor::BaseTensorPtr> UnstackExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                                 const BaseTensorPtr &x_tensor,
+                                                                 const Int64ImmPtr &axis);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

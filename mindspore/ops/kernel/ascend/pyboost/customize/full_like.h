@@ -23,12 +23,24 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/full_like.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr FullLikeAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                              const ScalarPtr &fill_value, const std::optional<Int64ImmPtr> &dtype);
+class FullLikeAscend : public pyboost::FullLike {
+ public:
+  FullLikeAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : FullLike(std::move(primitive), device_context) {}
+  ~FullLikeAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::ScalarPtr &fill_value,
+                                        const std::optional<mindspore::Int64ImmPtr> &dtype) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+                                  const ScalarPtr &fill_value, const std::optional<Int64ImmPtr> &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

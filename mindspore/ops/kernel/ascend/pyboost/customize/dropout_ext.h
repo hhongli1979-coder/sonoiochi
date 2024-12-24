@@ -22,13 +22,25 @@
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/dropout_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr DropoutExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                                const FP32ImmPtr &p, const BaseTensorPtr &seed,
-                                                const BaseTensorPtr &offset);
+class DropoutExtAscend : public pyboost::DropoutExt {
+ public:
+  DropoutExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : DropoutExt(std::move(primitive), device_context) {}
+  ~DropoutExtAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::FP32ImmPtr &p,
+    const mindspore::tensor::BaseTensorPtr &seed_tensor,
+    const mindspore::tensor::BaseTensorPtr &offset_tensor) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const FP32ImmPtr &p,
+                                  const BaseTensorPtr &seed, const BaseTensorPtr &offset);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

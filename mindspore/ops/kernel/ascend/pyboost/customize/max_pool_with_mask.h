@@ -23,15 +23,28 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/max_pool_with_mask.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MaxPoolWithMaskAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                                                     const ValueTuplePtr &kernel_size,
-                                                     const std::optional<ValueTuplePtr> &strides,
-                                                     const ValueTuplePtr &pads, const ValueTuplePtr &dilation,
-                                                     const BoolImmPtr &ceil_mode, const Int64ImmPtr &argmax_type);
+class MaxPoolWithMaskAscend : public pyboost::MaxPoolWithMask {
+ public:
+  MaxPoolWithMaskAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : MaxPoolWithMask(std::move(primitive), device_context) {}
+  ~MaxPoolWithMaskAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::ValueTuplePtr &kernel_size,
+    const std::optional<mindspore::ValueTuplePtr> &strides, const mindspore::ValueTuplePtr &pads,
+    const mindspore::ValueTuplePtr &dilation, const mindspore::BoolImmPtr &ceil_mode,
+    const mindspore::Int64ImmPtr &argmax_type) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+                                  const ValueTuplePtr &kernel_size, const std::optional<ValueTuplePtr> &strides,
+                                  const ValueTuplePtr &pads, const ValueTuplePtr &dilation, const BoolImmPtr &ceil_mode,
+                                  const Int64ImmPtr &argmax_type);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

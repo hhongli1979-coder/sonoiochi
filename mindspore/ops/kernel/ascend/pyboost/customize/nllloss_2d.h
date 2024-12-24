@@ -23,13 +23,26 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/nllloss_2d.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> NLLLoss2dAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor, const BaseTensorPtr &label_tensor,
-  const BaseTensorPtr &weight_tensor, const Int64ImmPtr &reduction, const Int64ImmPtr &ignore_index);
+class NLLLoss2dAscend : public pyboost::NLLLoss2d {
+ public:
+  NLLLoss2dAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : NLLLoss2d(std::move(primitive), device_context) {}
+  ~NLLLoss2dAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &target_tensor,
+    const mindspore::tensor::BaseTensorPtr &weight_tensor, const mindspore::Int64ImmPtr &reduction,
+    const mindspore::Int64ImmPtr &ignore_index) override;
+
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> NLLLoss2dAscend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor, const BaseTensorPtr &label_tensor,
+    const BaseTensorPtr &weight_tensor, const Int64ImmPtr &reduction, const Int64ImmPtr &ignore_index);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

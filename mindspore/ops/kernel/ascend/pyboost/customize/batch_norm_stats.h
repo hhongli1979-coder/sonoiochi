@@ -23,12 +23,23 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/batch_norm_stats.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> BatchNormStatsAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const FP32ImmPtr &eps);
+class BatchNormStatsAscend : public pyboost::BatchNormStats {
+ public:
+  BatchNormStatsAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : BatchNormStats(std::move(primitive), device_context) {}
+  ~BatchNormStatsAscend() = default;
+
+  std::tuple<mindspore::tensor::BaseTensorPtr, mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::FP32ImmPtr &eps) override;
+
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> BatchNormStatsAscend::Customize(
+    const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const FP32ImmPtr &eps);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

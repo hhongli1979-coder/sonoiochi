@@ -23,13 +23,26 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/prod_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void ProdExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                         const std::optional<Int64ImmPtr> &axis, const BoolImmPtr &keep_dims,
-                         const std::optional<Int64ImmPtr> &dtype);
+class ProdExtCPU : public pyboost::ProdExt {
+ public:
+  ProdExtCPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : ProdExt(std::move(primitive), device_context) {}
+  ~ProdExtCPU() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const std::optional<mindspore::Int64ImmPtr> &dim,
+                                        const mindspore::BoolImmPtr &keepdim,
+                                        const std::optional<mindspore::Int64ImmPtr> &dtype) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+                 const std::optional<Int64ImmPtr> &axis, const BoolImmPtr &keep_dims,
+                 const std::optional<Int64ImmPtr> &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

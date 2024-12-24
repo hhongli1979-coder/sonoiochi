@@ -27,15 +27,31 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void GroupedMatmulGPUCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
-                               const ValueTuplePtr &weight_tensor_list,
-                               const std::optional<ValueTuplePtr> &bias_tensor_list,
-                               const std::optional<ValueTuplePtr> &scale_tensor_list,
-                               const std::optional<ValueTuplePtr> &offset_tensor_list,
-                               const std::optional<ValueTuplePtr> &antiquant_scale_tensor_list,
-                               const std::optional<ValueTuplePtr> &antiquant_offset_tensor_list,
-                               const std::optional<BaseTensorPtr> &group_list, const Int64ImmPtr &split_item,
-                               const Int64ImmPtr &group_type);
+class GroupedMatmulGPU : public pyboost::GroupedMatmul {
+ public:
+  GroupedMatmulGPU(PrimitivePtr primitive, const DeviceContext *device_context)
+      : GroupedMatmul(std::move(primitive), device_context) {}
+  ~GroupedMatmulGPU() = default;
+
+  std::vector<mindspore::tensor::BaseTensorPtr> Call(
+    const mindspore::ValueTuplePtr &x_tensor_list, const mindspore::ValueTuplePtr &weight_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &bias_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &scale_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &offset_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &antiquant_scale_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &antiquant_offset_tensor_list,
+    const std::optional<mindspore::tensor::BaseTensorPtr> &group_list_tensor, const mindspore::Int64ImmPtr &split_item,
+    const mindspore::Int64ImmPtr &group_type) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
+                 const ValueTuplePtr &weight_tensor_list, const std::optional<ValueTuplePtr> &bias_tensor_list,
+                 const std::optional<ValueTuplePtr> &scale_tensor_list,
+                 const std::optional<ValueTuplePtr> &offset_tensor_list,
+                 const std::optional<ValueTuplePtr> &antiquant_scale_tensor_list,
+                 const std::optional<ValueTuplePtr> &antiquant_offset_tensor_list,
+                 const std::optional<BaseTensorPtr> &group_list, const Int64ImmPtr &split_item,
+                 const Int64ImmPtr &group_type);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

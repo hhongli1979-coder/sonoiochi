@@ -22,13 +22,24 @@
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel_mod.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SoftShrinkGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                    const BaseTensorPtr &input_grad_tensor,
-                                                    const BaseTensorPtr &input_x_tensor, const ScalarPtr &lambd) {
+mindspore::tensor::BaseTensorPtr SoftShrinkGradAscend::Call(const mindspore::tensor::BaseTensorPtr &input_grad_tensor, const mindspore::tensor::BaseTensorPtr &input_x_tensor, const mindspore::FP32ImmPtr &lambd) {
+    ProfileTrackerTask();
+  
+    SoftShrinkGradAscend::Customize(get_op(), input_grad_tensor, input_x_tensor, lambd);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_grad_tensor, input_x_tensor, lambd);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, SoftShrinkGrad);
+tensor::BaseTensorPtr SoftShrinkGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                      const BaseTensorPtr &input_grad_tensor,
+                                                      const BaseTensorPtr &input_x_tensor, const ScalarPtr &lambd) {
   MS_LOG(DEBUG) << "SoftShrinkGrad Ascend start";
   OpRunner::InferOpOutput(op, input_grad_tensor, input_x_tensor, lambd);
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_grad_tensor, input_x_tensor);

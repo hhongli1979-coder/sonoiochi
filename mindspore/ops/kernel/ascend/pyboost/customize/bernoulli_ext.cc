@@ -23,9 +23,19 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BernoulliExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                  const BaseTensorPtr &input_tensor, const BaseTensorPtr &seed,
-                                                  const BaseTensorPtr &offset) {
+mindspore::tensor::BaseTensorPtr BernoulliExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &seed_tensor, const mindspore::tensor::BaseTensorPtr &offset_tensor) {
+    ProfileTrackerTask();
+  
+    BernoulliExtAscend::Customize(get_op(), input_tensor, seed_tensor, offset_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, seed_tensor, offset_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, BernoulliExt);
+tensor::BaseTensorPtr BernoulliExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                    const BaseTensorPtr &input_tensor, const BaseTensorPtr &seed,
+                                                    const BaseTensorPtr &offset) {
   OpRunner::InferOpOutput(op, input_tensor, seed, offset);
 
   auto [seed_imm, offset_imm] = UpdateGeneratorState(seed, offset);

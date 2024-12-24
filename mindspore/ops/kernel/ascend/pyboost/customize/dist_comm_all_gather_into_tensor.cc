@@ -22,13 +22,26 @@
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "kernel/ascend/pyboost/customize/comm_common.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommAllGatherIntoTensorAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
-                                                const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size,
-                                                const StringImmPtr &group) {
+mindspore::tensor::BaseTensorPtr DistCommAllGatherIntoTensorAscend::Call(const mindspore::tensor::BaseTensorPtr &other_tensor, const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &rank_size, const mindspore::StringImmPtr &group) {
+    ProfileTrackerTask();
+  
+    DistCommAllGatherIntoTensorAscend::Customize(get_op(), other_tensor, input_tensor, rank_size, group);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(other_tensor, input_tensor, rank_size, group);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, DistCommAllGatherIntoTensor);
+void DistCommAllGatherIntoTensorAscend::Customize(const std::shared_ptr<OpRunner> &op,
+                                                  const BaseTensorPtr &other_tensor, const BaseTensorPtr &input_tensor,
+                                                  const Int64ImmPtr &rank_size, const StringImmPtr &group) {
   OpRunner::InferOpOutput(op, other_tensor, input_tensor, rank_size, group);
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, other_tensor, input_tensor);

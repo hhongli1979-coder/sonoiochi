@@ -19,13 +19,30 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "kernel/common/pyboost/customize/op_common.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "plugin/device/gpu/hal/device/gpu_device_manager.h"
+#include "kernel/gpu/pyboost/pyboost_gpu_custom_kernel_register.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ClampScalarGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                                              const std::optional<ScalarPtr> &min,
-                                              const std::optional<ScalarPtr> &max) {
+mindspore::tensor::BaseTensorPtr ClampScalarGPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::ScalarPtr> &min, const std::optional<mindspore::ScalarPtr> &max) {
+    ProfileTrackerTask();
+    ClampScalarGPU::Customize(get_op(), input_tensor, min, max);
+    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+    if (sync && !device_context_->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name();
+    }
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, min, max);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(GPU, ClampScalar);
+MS_REG_PYBOOST_GPU_CUSTOM_KERNEL(ClampScalar);
+tensor::BaseTensorPtr ClampScalarGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+                                                const std::optional<ScalarPtr> &min,
+                                                const std::optional<ScalarPtr> &max) {
   return ClampScalarCustomizeCall(op, x_tensor, min, max, "GPU");
 }
 }  // namespace pyboost

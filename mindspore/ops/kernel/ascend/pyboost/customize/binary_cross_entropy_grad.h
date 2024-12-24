@@ -22,16 +22,27 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/binary_cross_entropy_grad.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BinaryCrossEntropyGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                            const BaseTensorPtr &input_tensor,
-                                                            const BaseTensorPtr &target_tensor,
-                                                            const BaseTensorPtr &grad_output_tensor,
-                                                            const std::optional<BaseTensorPtr> &weight_tensor,
-                                                            const Int64ImmPtr &reduction);
+class BinaryCrossEntropyGradAscend : public pyboost::BinaryCrossEntropyGrad {
+ public:
+  BinaryCrossEntropyGradAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : BinaryCrossEntropyGrad(std::move(primitive), device_context) {}
+  ~BinaryCrossEntropyGradAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &target_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &grad_output_tensor,
+                                        const std::optional<mindspore::tensor::BaseTensorPtr> &weight_tensor,
+                                        const mindspore::Int64ImmPtr &reduction) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const BaseTensorPtr &target_tensor, const BaseTensorPtr &grad_output_tensor,
+                                  const std::optional<BaseTensorPtr> &weight_tensor, const Int64ImmPtr &reduction);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

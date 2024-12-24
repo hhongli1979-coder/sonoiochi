@@ -22,13 +22,26 @@
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/mean_ext.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MeanExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                             const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims,
-                                             const std::optional<Int64ImmPtr> &dtype);
+class MeanExtAscend : public pyboost::MeanExt {
+ public:
+  MeanExtAscend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : MeanExt(std::move(primitive), device_context) {}
+  ~MeanExtAscend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                        const std::optional<mindspore::ValueTuplePtr> &dim,
+                                        const mindspore::BoolImmPtr &keepdim,
+                                        const std::optional<mindspore::Int64ImmPtr> &dtype) override;
+
+  tensor::BaseTensorPtr Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                  const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims,
+                                  const std::optional<Int64ImmPtr> &dtype);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

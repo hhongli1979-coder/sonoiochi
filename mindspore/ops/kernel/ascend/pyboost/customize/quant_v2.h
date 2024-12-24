@@ -23,13 +23,28 @@
 #include "ir/value.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/auto_generate/quant_v2.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void QuantV2AscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
-                            const BaseTensorPtr &scale_tensor, const BaseTensorPtr &offset_tensor,
-                            const BoolImmPtr &sqrt_mode, const Int64ImmPtr &rounding_mode, const Int64ImmPtr &dst_type);
+class QuantV2Ascend : public pyboost::QuantV2 {
+ public:
+  QuantV2Ascend(PrimitivePtr primitive, const DeviceContext *device_context)
+      : QuantV2(std::move(primitive), device_context) {}
+  ~QuantV2Ascend() = default;
+
+  mindspore::tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &x_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &scale_tensor,
+                                        const mindspore::tensor::BaseTensorPtr &offset_tensor,
+                                        const mindspore::BoolImmPtr &sqrt_mode,
+                                        const mindspore::Int64ImmPtr &rounding_mode,
+                                        const mindspore::Int64ImmPtr &dst_type) override;
+
+  void Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const BaseTensorPtr &scale_tensor,
+                 const BaseTensorPtr &offset_tensor, const BoolImmPtr &sqrt_mode, const Int64ImmPtr &rounding_mode,
+                 const Int64ImmPtr &dst_type);
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -23,10 +23,11 @@
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/pynative/op_executor.h"
 #include "utils/log_adapter.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore::kernel::pyboost {
-void TileAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor,
-                         const ValueTuplePtr &dims) {
+void TileAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor,
+                           const ValueTuplePtr &dims) {
   MS_EXCEPTION_IF_NULL(op);
   OpRunner::InferOpOutput(op, input_x_tensor, dims);
   std::vector<int64_t> multiples_vector = ConvertValueTupleToVector<int64_t>(dims);
