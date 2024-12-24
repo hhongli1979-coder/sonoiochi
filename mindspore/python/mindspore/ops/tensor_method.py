@@ -1529,3 +1529,6 @@ def tensor_subtract(input, other, *, alpha=1):
 
 def tensor_true_divide(input, other):
     return div(input, other)
+
+def tensor_masked_scatter(x, mask, updates):
+    return masked_scatter(x, mask, updates)
