@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/t_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/t_ext.h"
 #include <memory>
 #include <vector>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -27,7 +27,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
+mindspore::tensor::BaseTensorPtr TExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, TExt);
+
+void TExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "TExt Launch start";
   OpRunner::InferOpOutput(op, input_tensor);
   auto device_context = op->device_context();

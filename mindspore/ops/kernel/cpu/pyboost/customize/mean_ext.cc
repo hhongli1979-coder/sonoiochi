@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/mean_ext.h"
+#include "kernel/cpu/pyboost/auto_generate/mean_ext.h"
 #include "kernel/cpu/pyboost/auto_generate/cast.h"
 #include "kernel/cpu/pyboost/auto_generate/mean_ext.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -24,6 +24,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr MeanExtCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::ValueTuplePtr> &dim, const mindspore::BoolImmPtr &keepdim, const std::optional<mindspore::Int64ImmPtr> &dtype) {
+    ProfileTrackerTask();
+    Customize(get_op(), input_tensor, dim, keepdim, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, dim, keepdim, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, MeanExt);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(MeanExt);
+
 namespace {
 void MeanExtCPUCall(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const ValuePtr &axis,
                     const BoolImmPtr &keep_dims, const std::vector<AbstractBasePtr> &input_abs) {
@@ -52,7 +63,7 @@ void MeanExtCPUCall(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &in
 }
 }  // namespace
 
-void MeanExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void MeanExtCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                          const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims,
                          const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, input_tensor, axis, keep_dims, dtype);

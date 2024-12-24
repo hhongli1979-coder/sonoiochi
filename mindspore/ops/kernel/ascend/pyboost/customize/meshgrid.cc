@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/meshgrid.h"
+#include "kernel/ascend/pyboost/auto_generate/meshgrid.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -27,7 +27,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::vector<tensor::BaseTensorPtr> MeshgridAscendCustomize(const std::shared_ptr<OpRunner> &op,
+std::vector<mindspore::tensor::BaseTensorPtr> MeshgridAscend::Call(const mindspore::ValueTuplePtr &inputs_tensor_list, const mindspore::Int64ImmPtr &indexing) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), inputs_tensor_list, indexing);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(inputs_tensor_list, indexing);
+    ProfileTrackerOutput(outputs_);
+    return outputs_;
+}
+MS_REG_PYBOOST_OP(Ascend, Meshgrid);
+
+std::vector<tensor::BaseTensorPtr> MeshgridAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                            const ValueTuplePtr &tensors_list,
                                                            const Int64ImmPtr &indexing) {
   MS_LOG(DEBUG) << "Meshgrid call start";

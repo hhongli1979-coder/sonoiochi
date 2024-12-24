@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/relu_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/relu_grad.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr ReluGradAscend::Call(const mindspore::tensor::BaseTensorPtr &y_backprop_tensor, const mindspore::tensor::BaseTensorPtr &x_tensor) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), y_backprop_tensor, x_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(y_backprop_tensor, x_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, ReluGrad);
+
 namespace {
 void ReluGradAscendCall(const std::shared_ptr<OpRunner> &op, const device::DeviceContext *device_context,
                         const BaseTensorPtr &dy_tensor, const BaseTensorPtr &y_tensor, const ScalarPtr &threshold,
@@ -31,7 +42,7 @@ void ReluGradAscendCall(const std::shared_ptr<OpRunner> &op, const device::Devic
 }
 }  // namespace
 
-tensor::BaseTensorPtr ReluGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
+tensor::BaseTensorPtr ReluGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
                                               const BaseTensorPtr &y_tensor) {
   OpRunner::InferOpOutput(op, dy_tensor, y_tensor);
   // Create device address for input/output tensors

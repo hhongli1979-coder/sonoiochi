@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/stress_detect.h"
+#include "kernel/ascend/pyboost/auto_generate/stress_detect.h"
 #include <string>
 #include <thread>
 #include <future>

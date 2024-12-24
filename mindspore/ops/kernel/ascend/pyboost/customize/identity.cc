@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/identity.h"
+#include "kernel/ascend/pyboost/auto_generate/identity.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -27,6 +27,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr IdentityAscend::Call(const mindspore::tensor::BaseTensorPtr &input_x_tensor) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_x_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_x_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Identity);
+
 void FillHostInfoForAclOp(const tensor::BaseTensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   auto address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
@@ -142,7 +153,7 @@ void IdentityCustomizeCall(const std::shared_ptr<OpRunner> &op, const BaseTensor
   }));
 }
 
-tensor::BaseTensorPtr IdentityAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor) {
+tensor::BaseTensorPtr IdentityAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor) {
   OpRunner::InferOpOutput(op, x_tensor);
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());

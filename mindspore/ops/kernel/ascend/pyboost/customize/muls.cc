@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/muls.h"
+#include "kernel/ascend/pyboost/auto_generate/muls.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MulsAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+mindspore::tensor::BaseTensorPtr MulsAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ScalarPtr &other) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, other);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, other);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Muls);
+
+tensor::BaseTensorPtr MulsAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                           const ScalarPtr &other_scalar) {
   MS_EXCEPTION_IF_NULL(input_tensor);
   MS_EXCEPTION_IF_NULL(other_scalar);

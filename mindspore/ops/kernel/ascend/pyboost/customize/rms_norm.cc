@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/rms_norm.h"
+#include "kernel/ascend/pyboost/auto_generate/rms_norm.h"
 #include "op_def/auto_generate/gen_ops_primitive.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,7 +23,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> RmsNormAscendCustomize(const std::shared_ptr<OpRunner> &op,
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> RmsNormAscend::Call(const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::tensor::BaseTensorPtr &gamma_tensor, const mindspore::FP32ImmPtr &epsilon) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), x_tensor, gamma_tensor, epsilon);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x_tensor, gamma_tensor, epsilon);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1]));
+    return std::make_tuple(outputs_[0],outputs_[1]);
+}
+MS_REG_PYBOOST_OP(Ascend, RmsNorm);
+
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> RmsNormAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                                                 const BaseTensorPtr &x_tensor,
                                                                                 const BaseTensorPtr &gamma_tensor,
                                                                                 const FP32ImmPtr &epsilon) {

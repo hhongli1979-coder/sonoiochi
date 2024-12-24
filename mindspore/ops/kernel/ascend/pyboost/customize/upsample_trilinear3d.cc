@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/upsample_trilinear3d.h"
+#include "kernel/ascend/pyboost/auto_generate/upsample_trilinear3d.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "mindapi/base/types.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr UpsampleTrilinear3DAscend::Call(const mindspore::tensor::BaseTensorPtr &x_tensor, const std::optional<mindspore::ValueTuplePtr> &output_size, const std::optional<mindspore::ValueTuplePtr> &scales, const mindspore::BoolImmPtr &align_corners) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), x_tensor, output_size, scales, align_corners);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x_tensor, output_size, scales, align_corners);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, UpsampleTrilinear3D);
+
 namespace {
 constexpr pyfloat DEFAULT_SCALE_VALUE = 0.;
 tensor::BaseTensorPtr UpsampleTrilinear3DAscendCall(const std::shared_ptr<OpRunner> &op,
@@ -42,12 +53,12 @@ tensor::BaseTensorPtr UpsampleTrilinear3DAscendCall(const std::shared_ptr<OpRunn
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleTrilinear3DAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr UpsampleTrilinear3DAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                          const BaseTensorPtr &input_tensor,
                                                          const std::optional<ValueTuplePtr> &output_size,
                                                          const std::optional<ValueTuplePtr> &scale_factors,
                                                          const BoolImmPtr &align_corners) {
-  MS_LOG(INFO) << "UpsampleTrilinear3DAscendCustomize start";
+  MS_LOG(INFO) << "UpsampleTrilinear3DAscend::Customize start";
 
   OpRunner::InferOpOutput(op, input_tensor, output_size, scale_factors, align_corners);
 
@@ -79,7 +90,7 @@ tensor::BaseTensorPtr UpsampleTrilinear3DAscendCustomize(const std::shared_ptr<O
                                     outputs);
     }));
 
-  MS_LOG(INFO) << "UpsampleTrilinear3DAscendCustomize end";
+  MS_LOG(INFO) << "UpsampleTrilinear3DAscend::Customize end";
 
   return op->output(0);
 }

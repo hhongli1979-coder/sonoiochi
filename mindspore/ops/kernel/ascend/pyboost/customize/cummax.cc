@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "kernel/ascend/pyboost/customize/cummax.h"
+#include "kernel/ascend/pyboost/auto_generate/cummax.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -21,7 +21,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> CumMaxAscendCustomize(const std::shared_ptr<OpRunner> &op,
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> CummaxAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &axis) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, axis);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, axis);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1]));
+    return std::make_tuple(outputs_[0],outputs_[1]);
+}
+MS_REG_PYBOOST_OP(Ascend, Cummax);
+
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> CumMaxAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                                                const BaseTensorPtr &input_tensor,
                                                                                const Int64ImmPtr &axis) {
   MS_LOG(DEBUG) << op->primitive()->name() << " call start";

@@ -14,20 +14,31 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/dist_comm_all_to_all_v.h"
+#include "kernel/ascend/pyboost/auto_generate/dist_comm_all_to_all_v.h"
 
 #include <memory>
 #include <string>
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#include "kernel/ascend/pyboost/customize/comm_common.h"
+#include "kernel/ascend/pyboost/auto_generate/comm_common.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr DistCommAllToAllVAscend::Call(const mindspore::ValueTuplePtr &other_tensor_list, const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::StringImmPtr &group, const mindspore::ValueTuplePtr &send_numel_list, const mindspore::ValueTuplePtr &recv_numel_list, const mindspore::Int64ImmPtr &rank_size) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), other_tensor_list, input_tensor, group, send_numel_list, recv_numel_list, rank_size);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(other_tensor_list, input_tensor, group, send_numel_list, recv_numel_list, rank_size);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, DistCommAllToAllV);
+
 namespace {
 
 void GetAllToAllVParam(const ValueTuplePtr &send_numel_list, const ValueTuplePtr &recv_numel_list,
@@ -89,7 +100,7 @@ std::function<void(const HcclComm &, void *)> CallAllToAllVList(const std::share
 
 }  // namespace
 
-void DistCommAllToAllVAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &outputs,
+void DistCommAllToAllVAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &outputs,
                                       const BaseTensorPtr &input_tensor, const StringImmPtr &group,
                                       const ValueTuplePtr &send_numel_list, const ValueTuplePtr &recv_numel_list,
                                       const Int64ImmPtr &rank_size) {

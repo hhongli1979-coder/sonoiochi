@@ -14,13 +14,24 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/new_ones.h"
+#include "kernel/cpu/pyboost/auto_generate/new_ones.h"
 #include "kernel/cpu/pyboost/auto_generate/ones.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void NewOnesCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+mindspore::tensor::BaseTensorPtr NewOnesCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &size, const std::optional<mindspore::Int64ImmPtr> &dtype) {
+    ProfileTrackerTask();
+    Customize(get_op(), input_tensor, size, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, size, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, NewOnes);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(NewOnes);
+
+void NewOnesCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                          const ValueTuplePtr &size, const std::optional<Int64ImmPtr> &dtype) {
   MS_LOG(DEBUG) << "NewOnes Call start";
 

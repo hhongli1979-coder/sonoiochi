@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inplace_relu.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_relu.h"
 
 #include <memory>
 
@@ -26,7 +26,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceReLUAscendCustomize(const std::shared_ptr<OpRunner> &op,
+mindspore::tensor::BaseTensorPtr InplaceReLUAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor) {
+    ProfileTrackerTask();
+    ThrowExpectionWhenInternalOverlap(input_tensor);
+    Customize(get_op(), input_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InplaceReLU);
+
+tensor::BaseTensorPtr InplaceReLUAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                  const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "Call InplaceRelu start";
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);

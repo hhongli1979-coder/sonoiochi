@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/grid_sampler_3d_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/grid_sampler_3d_grad.h"
 #include <tuple>
 #include <string>
 #include <memory>
@@ -28,7 +28,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> GridSampler3DGradAscendCustomize(
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> GridSampler3DGradAscend::Call(const mindspore::tensor::BaseTensorPtr &grad_tensor, const mindspore::tensor::BaseTensorPtr &input_x_tensor, const mindspore::tensor::BaseTensorPtr &grid_tensor, const mindspore::Int64ImmPtr &interpolation_mode, const mindspore::Int64ImmPtr &padding_mode, const mindspore::BoolImmPtr &align_corners, const mindspore::ValueTuplePtr &output_mask) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), grad_tensor, input_x_tensor, grid_tensor, interpolation_mode, padding_mode, align_corners, output_mask);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(grad_tensor, input_x_tensor, grid_tensor, interpolation_mode, padding_mode, align_corners, output_mask);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1]));
+    return std::make_tuple(outputs_[0],outputs_[1]);
+}
+MS_REG_PYBOOST_OP(Ascend, GridSampler3DGrad);
+
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> GridSampler3DGradAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &grad_tensor, const BaseTensorPtr &input_x_tensor,
   const BaseTensorPtr &grid_tensor, const Int64ImmPtr &interpolation_mode, const Int64ImmPtr &padding_mode,
   const BoolImmPtr &align_corners, const ValueTuplePtr &output_mask) {

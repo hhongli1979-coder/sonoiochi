@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/normal_float_tensor.h"
+#include "kernel/ascend/pyboost/auto_generate/normal_float_tensor.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr NormalFloatTensorAscendCustomize(const std::shared_ptr<OpRunner> &op,
+mindspore::tensor::BaseTensorPtr NormalFloatTensorAscend::Call(const mindspore::FP32ImmPtr &mean, const mindspore::tensor::BaseTensorPtr &std_tensor, const mindspore::tensor::BaseTensorPtr &seed_tensor, const mindspore::tensor::BaseTensorPtr &offset_tensor) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), mean, std_tensor, seed_tensor, offset_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(mean, std_tensor, seed_tensor, offset_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, NormalFloatTensor);
+
+tensor::BaseTensorPtr NormalFloatTensorAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                        const FP32ImmPtr &mean_float, const BaseTensorPtr &std_tensor,
                                                        const BaseTensorPtr &seed, const BaseTensorPtr &offset) {
   MS_LOG(DEBUG) << "NormalFloatTensor call start";

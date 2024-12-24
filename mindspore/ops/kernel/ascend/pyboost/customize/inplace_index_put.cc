@@ -15,7 +15,7 @@
  */
 
 #include <functional>
-#include "kernel/ascend/pyboost/customize/inplace_index_put.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_index_put.h"
 #include "kernel/ascend/pyboost/auto_generate/inner_inplace_index_put.h"
 #include "kernel/ascend/pyboost/auto_generate/inner_non_zero.h"
 #include "kernel/ascend/pyboost/auto_generate/select_ext.h"
@@ -28,6 +28,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr InplaceIndexPutAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &indices_tensor_list, const mindspore::tensor::BaseTensorPtr &values_tensor, const mindspore::BoolImmPtr &accumulate) {
+    ProfileTrackerTask();
+    ThrowExpectionWhenInternalOverlap(input_tensor);
+    Customize(get_op(), input_tensor, indices_tensor_list, values_tensor, accumulate);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, indices_tensor_list, values_tensor, accumulate);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InplaceIndexPut);
+
 namespace {
 std::vector<BaseTensorPtr> GetNewTensor(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                         const std::vector<BaseTensorPtr> &tensors) {
@@ -90,7 +101,7 @@ std::vector<BaseTensorPtr> GetNewTensor(const std::shared_ptr<OpRunner> &op, con
 }
 }  // namespace
 
-tensor::BaseTensorPtr InplaceIndexPutAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr InplaceIndexPutAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                      const BaseTensorPtr &input_tensor,
                                                      const ValueTuplePtr &indices_tensor_list,
                                                      const BaseTensorPtr &values_tensor, const BoolImmPtr &accumulate) {

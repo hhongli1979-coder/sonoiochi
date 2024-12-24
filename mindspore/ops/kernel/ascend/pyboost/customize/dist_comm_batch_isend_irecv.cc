@@ -14,19 +14,30 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/dist_comm_batch_isend_irecv.h"
+#include "kernel/ascend/pyboost/auto_generate/dist_comm_batch_isend_irecv.h"
 
 #include <memory>
 #include <string>
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#include "kernel/ascend/pyboost/customize/comm_common.h"
+#include "kernel/ascend/pyboost/auto_generate/comm_common.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommBatchIsendIrecvAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &input_tensor,
+mindspore::tensor::BaseTensorPtr DistCommBatchIsendIrecvAscend::Call(const mindspore::ValueTuplePtr &input_tensor_list, const mindspore::StringImmPtr &group, const mindspore::ValueTuplePtr &op_types, const mindspore::ValueTuplePtr &remotes_ranks) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor_list, group, op_types, remotes_ranks);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor_list, group, op_types, remotes_ranks);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, DistCommBatchIsendIrecv);
+
+void DistCommBatchIsendIrecvAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &input_tensor,
                                             const StringImmPtr &group, const ValueTuplePtr &op_types,
                                             const ValueTuplePtr &remotes_ranks) {
   const auto &op_types_list = ConvertValueTupleToVector<int64_t>(op_types);

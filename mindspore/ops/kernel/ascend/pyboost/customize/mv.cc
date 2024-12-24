@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/mv.h"
+#include "kernel/ascend/pyboost/auto_generate/mv.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/ascend/pyboost/auto_generate/transpose.h"
@@ -25,7 +25,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MvAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+mindspore::tensor::BaseTensorPtr MvAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &vec_tensor) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, vec_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, vec_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Mv);
+
+tensor::BaseTensorPtr MvAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                         const BaseTensorPtr &vec_tensor) {
   OpRunner::InferOpOutput(op, input_tensor, vec_tensor);
 

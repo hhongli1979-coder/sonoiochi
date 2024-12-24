@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/bernoulli_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/bernoulli_ext.h"
 #include "op_def/auto_generate/gen_ops_primitive.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,7 +23,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BernoulliExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+mindspore::tensor::BaseTensorPtr BernoulliExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &seed_tensor, const mindspore::tensor::BaseTensorPtr &offset_tensor) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, seed_tensor, offset_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, seed_tensor, offset_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, BernoulliExt);
+
+tensor::BaseTensorPtr BernoulliExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                   const BaseTensorPtr &input_tensor, const BaseTensorPtr &seed,
                                                   const BaseTensorPtr &offset) {
   OpRunner::InferOpOutput(op, input_tensor, seed, offset);

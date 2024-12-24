@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/prompt_flash_attention.h"
+#include "kernel/ascend/pyboost/auto_generate/prompt_flash_attention.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -25,6 +25,17 @@ namespace mindspore {
 using mindspore::transform::FASInputLayoutMode;
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr PromptFlashAttentionAscend::Call(const mindspore::tensor::BaseTensorPtr &query_tensor, const mindspore::tensor::BaseTensorPtr &key_tensor, const mindspore::tensor::BaseTensorPtr &value_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &attn_mask_tensor, const std::optional<mindspore::ValueTuplePtr> &actual_seq_lengths, const std::optional<mindspore::ValueTuplePtr> &actual_seq_lengths_kv, const std::optional<mindspore::tensor::BaseTensorPtr> &pse_shift_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &deq_scale1_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &quant_scale1_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &deq_scale2_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &quant_scale2_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &quant_offset2_tensor, const mindspore::Int64ImmPtr &num_heads, const mindspore::FP32ImmPtr &scale_value, const mindspore::Int64ImmPtr &pre_tokens, const mindspore::Int64ImmPtr &next_tokens, const mindspore::Int64ImmPtr &input_layout, const mindspore::Int64ImmPtr &num_key_value_heads, const mindspore::Int64ImmPtr &sparse_mode, const mindspore::Int64ImmPtr &inner_precise) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), query_tensor, key_tensor, value_tensor, attn_mask_tensor, actual_seq_lengths, actual_seq_lengths_kv, pse_shift_tensor, deq_scale1_tensor, quant_scale1_tensor, deq_scale2_tensor, quant_scale2_tensor, quant_offset2_tensor, num_heads, scale_value, pre_tokens, next_tokens, input_layout, num_key_value_heads, sparse_mode, inner_precise);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(query_tensor, key_tensor, value_tensor, attn_mask_tensor, actual_seq_lengths, actual_seq_lengths_kv, pse_shift_tensor, deq_scale1_tensor, quant_scale1_tensor, deq_scale2_tensor, quant_scale2_tensor, quant_offset2_tensor, num_heads, scale_value, pre_tokens, next_tokens, input_layout, num_key_value_heads, sparse_mode, inner_precise);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, PromptFlashAttention);
+
 namespace {
 
 void PromptFlashAttentionAscendCall(
@@ -62,7 +73,7 @@ void PromptFlashAttentionAscendCall(
 }
 }  // namespace
 
-tensor::BaseTensorPtr PromptFlashAttentionAscendCustomize(
+tensor::BaseTensorPtr PromptFlashAttentionAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &query, const BaseTensorPtr &key, const BaseTensorPtr &value,
   const std::optional<BaseTensorPtr> &atten_mask, const std::optional<ValueTuplePtr> &actual_seq_qlen,
   const std::optional<ValueTuplePtr> &actual_seq_qlen_kv, const std::optional<BaseTensorPtr> &pse_shift,

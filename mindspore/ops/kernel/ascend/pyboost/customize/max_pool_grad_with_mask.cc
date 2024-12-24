@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/max_pool_grad_with_mask.h"
+#include "kernel/ascend/pyboost/auto_generate/max_pool_grad_with_mask.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr MaxPoolGradWithMaskAscend::Call(const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::tensor::BaseTensorPtr &grad_tensor, const mindspore::tensor::BaseTensorPtr &mask_tensor, const mindspore::ValueTuplePtr &kernel_size, const std::optional<mindspore::ValueTuplePtr> &strides, const mindspore::ValueTuplePtr &pads, const mindspore::ValueTuplePtr &dilation, const mindspore::BoolImmPtr &ceil_mode, const mindspore::Int64ImmPtr &argmax_type) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), x_tensor, grad_tensor, mask_tensor, kernel_size, strides, pads, dilation, ceil_mode, argmax_type);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x_tensor, grad_tensor, mask_tensor, kernel_size, strides, pads, dilation, ceil_mode, argmax_type);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, MaxPoolGradWithMask);
+
 namespace {
 void MaxPoolGradWithMaskAscendCall(const std::shared_ptr<OpRunner> &op, const device::DeviceContext *device_context,
                                    const BaseTensorPtr &x_tensor, const BaseTensorPtr &grad, const BaseTensorPtr mask,
@@ -42,7 +53,7 @@ void MaxPoolGradWithMaskAscendCall(const std::shared_ptr<OpRunner> &op, const de
 }
 }  // namespace
 
-tensor::BaseTensorPtr MaxPoolGradWithMaskAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr MaxPoolGradWithMaskAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                          const BaseTensorPtr &x_tensor, const BaseTensorPtr &grad,
                                                          const BaseTensorPtr mask, const ValueTuplePtr &kernel_size,
                                                          const std::optional<ValueTuplePtr> &strides,

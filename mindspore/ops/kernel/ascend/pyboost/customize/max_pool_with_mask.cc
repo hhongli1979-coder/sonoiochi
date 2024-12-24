@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/max_pool_with_mask.h"
+#include "kernel/ascend/pyboost/auto_generate/max_pool_with_mask.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> MaxPoolWithMaskAscend::Call(const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::ValueTuplePtr &kernel_size, const std::optional<mindspore::ValueTuplePtr> &strides, const mindspore::ValueTuplePtr &pads, const mindspore::ValueTuplePtr &dilation, const mindspore::BoolImmPtr &ceil_mode, const mindspore::Int64ImmPtr &argmax_type) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), x_tensor, kernel_size, strides, pads, dilation, ceil_mode, argmax_type);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x_tensor, kernel_size, strides, pads, dilation, ceil_mode, argmax_type);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1]));
+    return std::make_tuple(outputs_[0],outputs_[1]);
+}
+MS_REG_PYBOOST_OP(Ascend, MaxPoolWithMask);
+
 namespace {
 void MaxPoolWithMaskAscendCall(const std::shared_ptr<OpRunner> &op, const device::DeviceContext *device_context,
                                const BaseTensorPtr &x_tensor, const ValueTuplePtr &kernel_size,
@@ -42,7 +53,7 @@ void MaxPoolWithMaskAscendCall(const std::shared_ptr<OpRunner> &op, const device
 }
 }  // namespace
 
-tensor::BaseTensorPtr MaxPoolWithMaskAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+tensor::BaseTensorPtr MaxPoolWithMaskAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                                                      const ValueTuplePtr &kernel_size,
                                                      const std::optional<ValueTuplePtr> &strides,
                                                      const ValueTuplePtr &pads, const ValueTuplePtr &dilation,

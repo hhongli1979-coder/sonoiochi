@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/avg_pool2d.h"
+#include "kernel/ascend/pyboost/auto_generate/avg_pool2d.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "mindapi/base/types.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr AvgPool2DAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &kernel_size, const mindspore::ValueTuplePtr &stride, const mindspore::ValueTuplePtr &padding, const mindspore::BoolImmPtr &ceil_mode, const mindspore::BoolImmPtr &count_include_pad, const std::optional<mindspore::Int64ImmPtr> &divisor_override) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, AvgPool2D);
+
 namespace {
 tensor::BaseTensorPtr AvgPool2DAscendCall(const std::shared_ptr<OpRunner> &op,
                                           const device::DeviceContext *device_context, const BaseTensorPtr &input,
@@ -39,12 +50,12 @@ tensor::BaseTensorPtr AvgPool2DAscendCall(const std::shared_ptr<OpRunner> &op,
 }
 }  // namespace
 
-tensor::BaseTensorPtr AvgPool2DAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+tensor::BaseTensorPtr AvgPool2DAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
                                                const ValueTuplePtr &kernel_size, const ValueTuplePtr &stride,
                                                const ValueTuplePtr &padding, const BoolImmPtr &ceil_mode,
                                                const BoolImmPtr &count_include_pad,
                                                const std::optional<Int64ImmPtr> &divisor_override) {
-  MS_LOG(INFO) << "AvgPool2DAscendCustomize start";
+  MS_LOG(INFO) << "AvgPool2DAscend::Customize start";
   OpRunner::InferOpOutput(op, input, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override);
 
   auto kernel_size_val = ConvertValueTupleToVector<int64_t>(kernel_size);
@@ -72,7 +83,7 @@ tensor::BaseTensorPtr AvgPool2DAscendCustomize(const std::shared_ptr<OpRunner> &
                           count_include_pad_val, divisor_override_val, outputs);
     }));
 
-  MS_LOG(INFO) << "AvgPool2DAscendCustomize end";
+  MS_LOG(INFO) << "AvgPool2DAscend::Customize end";
 
   return op->output(0);
 }

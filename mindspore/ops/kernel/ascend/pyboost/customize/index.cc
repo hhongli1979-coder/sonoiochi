@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/index.h"
+#include "kernel/ascend/pyboost/auto_generate/index.h"
 #include "kernel/ascend/pyboost/auto_generate/inner_non_zero.h"
 #include "kernel/ascend/pyboost/auto_generate/select_ext.h"
 #include "kernel/ascend/pyboost/auto_generate/inner_index.h"
@@ -27,6 +27,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr IndexAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &indices_tensor_list) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, indices_tensor_list);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, indices_tensor_list);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Index);
+
 namespace {
 std::vector<BaseTensorPtr> GetNewTensor(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                         const std::vector<BaseTensorPtr> &tensors) {
@@ -87,7 +98,7 @@ std::vector<BaseTensorPtr> GetNewTensor(const std::shared_ptr<OpRunner> &op, con
 }
 }  // namespace
 
-tensor::BaseTensorPtr IndexAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+tensor::BaseTensorPtr IndexAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                            const ValueTuplePtr &indices_tensor_list) {
   MS_LOG(DEBUG) << "Index Ascend start";
   std::vector<BaseTensorPtr> indices_tensor_vector = ConvertValueTupleToVector<BaseTensorPtr>(indices_tensor_list);

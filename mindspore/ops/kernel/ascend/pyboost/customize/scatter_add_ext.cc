@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/scatter_add_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/scatter_add_ext.h"
 #include "op_def/auto_generate/gen_ops_primitive.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -26,7 +26,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ScatterAddExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+mindspore::tensor::BaseTensorPtr ScatterAddExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &dim, const mindspore::tensor::BaseTensorPtr &index_tensor, const mindspore::tensor::BaseTensorPtr &src_tensor) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, dim, index_tensor, src_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, dim, index_tensor, src_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, ScatterAddExt);
+
+tensor::BaseTensorPtr ScatterAddExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                    const BaseTensorPtr &input_tensor, const Int64ImmPtr &dim,
                                                    const BaseTensorPtr &index_tensor, const BaseTensorPtr &src_tensor) {
   OpRunner::InferOpOutput(op, input_tensor, dim, index_tensor, src_tensor);

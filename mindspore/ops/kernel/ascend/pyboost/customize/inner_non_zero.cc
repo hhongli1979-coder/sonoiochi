@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inner_non_zero.h"
+#include "kernel/ascend/pyboost/auto_generate/inner_non_zero.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -27,7 +27,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InnerNonZeroAscendCustomize(const std::shared_ptr<OpRunner> &op,
+mindspore::tensor::BaseTensorPtr InnerNonZeroAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InnerNonZero);
+
+tensor::BaseTensorPtr InnerNonZeroAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                   const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "InnerNonZero Ascend start";
   OpRunner::InferOpOutput(op, input_tensor);

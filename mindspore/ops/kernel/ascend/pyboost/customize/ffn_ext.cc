@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/ffn_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/ffn_ext.h"
 #include <string>
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -26,7 +26,18 @@ namespace mindspore {
 using mindspore::transform::FFNActivationMode;
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr FFNExtAscendCustomize(
+mindspore::tensor::BaseTensorPtr FFNExtAscend::Call(const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::tensor::BaseTensorPtr &weight1_tensor, const mindspore::tensor::BaseTensorPtr &weight2_tensor, const std::optional<mindspore::ValueTuplePtr> &expertTokens, const std::optional<mindspore::tensor::BaseTensorPtr> &bias1_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &bias2_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &scale_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &offset_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &deqScale1_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &deqScale2_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &antiquant_scale1_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &antiquant_scale2_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &antiquant_offset1_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &antiquant_offset2_tensor, const mindspore::Int64ImmPtr &activation, const mindspore::Int64ImmPtr &inner_precise) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), x_tensor, weight1_tensor, weight2_tensor, expertTokens, bias1_tensor, bias2_tensor, scale_tensor, offset_tensor, deqScale1_tensor, deqScale2_tensor, antiquant_scale1_tensor, antiquant_scale2_tensor, antiquant_offset1_tensor, antiquant_offset2_tensor, activation, inner_precise);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x_tensor, weight1_tensor, weight2_tensor, expertTokens, bias1_tensor, bias2_tensor, scale_tensor, offset_tensor, deqScale1_tensor, deqScale2_tensor, antiquant_scale1_tensor, antiquant_scale2_tensor, antiquant_offset1_tensor, antiquant_offset2_tensor, activation, inner_precise);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, FFNExt);
+
+tensor::BaseTensorPtr FFNExtAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const BaseTensorPtr &weight1_tensor,
   const BaseTensorPtr &weight2_tensor, const std::optional<ValueTuplePtr> &expertTokens,
   const std::optional<BaseTensorPtr> &bias1_tensor, const std::optional<BaseTensorPtr> &bias2_tensor,

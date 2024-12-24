@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/divmod.h"
+#include "kernel/ascend/pyboost/auto_generate/divmod.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr DivModAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+mindspore::tensor::BaseTensorPtr DivModAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &other_tensor, const std::optional<mindspore::Int64ImmPtr> &rounding_mode) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, other_tensor, rounding_mode);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, other_tensor, rounding_mode);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, DivMod);
+
+tensor::BaseTensorPtr DivModAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                                             const BaseTensorPtr &y_tensor,
                                             const std::optional<Int64ImmPtr> &rounding_mode) {
   OpRunner::InferOpOutput(op, x_tensor, y_tensor, rounding_mode);

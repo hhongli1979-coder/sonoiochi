@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/randint_like.h"
+#include "kernel/ascend/pyboost/auto_generate/randint_like.h"
 #include "op_def/auto_generate/gen_ops_primitive.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,7 +23,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr RandIntLikeAscendCustomize(const std::shared_ptr<OpRunner> &op,
+mindspore::tensor::BaseTensorPtr RandIntLikeAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &low, const mindspore::Int64ImmPtr &high, const mindspore::tensor::BaseTensorPtr &seed_tensor, const mindspore::tensor::BaseTensorPtr &offset_tensor, const std::optional<mindspore::Int64ImmPtr> &dtype) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, low, high, seed_tensor, offset_tensor, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, low, high, seed_tensor, offset_tensor, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, RandIntLike);
+
+tensor::BaseTensorPtr RandIntLikeAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                  const BaseTensorPtr &tensor_tensor, const Int64ImmPtr low,
                                                  const Int64ImmPtr high, const BaseTensorPtr &seed,
                                                  const BaseTensorPtr &offset, const std::optional<Int64ImmPtr> &dtype) {

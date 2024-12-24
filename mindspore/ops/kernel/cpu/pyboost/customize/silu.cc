@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/silu.h"
+#include "kernel/cpu/pyboost/auto_generate/silu.h"
 #include "kernel/cpu/cpu_kernel.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/cpu/pyboost/auto_generate/sigmoid.h"
@@ -24,6 +24,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr SiLUCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor) {
+    ProfileTrackerTask();
+    Customize(get_op(), input_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, SiLU);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(SiLU);
+
 namespace {
 OpPtr SiLUCPUCall(const device::DeviceContext *device_context, const BaseTensorPtr &x_tensor) {
   MS_LOG(DEBUG) << "Call start";
@@ -36,7 +47,7 @@ OpPtr SiLUCPUCall(const device::DeviceContext *device_context, const BaseTensorP
 }
 }  // namespace
 
-void SiLUCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor) {
+void SiLUCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor) {
   auto device_context = op->device_context();
   const auto &output = SiLUCPUCall(device_context, x_tensor);
   op->set_outputs(output->outputs());

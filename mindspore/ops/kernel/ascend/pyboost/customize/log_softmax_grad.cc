@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/log_softmax_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/log_softmax_grad.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,8 +23,19 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr LogSoftmaxGradAscend::Call(const mindspore::tensor::BaseTensorPtr &logits_tensor, const mindspore::tensor::BaseTensorPtr &grad_tensor, const mindspore::Int64ImmPtr &axis) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), logits_tensor, grad_tensor, axis);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(logits_tensor, grad_tensor, axis);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, LogSoftmaxGrad);
 
-tensor::BaseTensorPtr LogSoftmaxGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
+
+tensor::BaseTensorPtr LogSoftmaxGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                     const BaseTensorPtr &logits_tensor,
                                                     const BaseTensorPtr &grad_tensor, const Int64ImmPtr &axis) {
   MS_LOG(DEBUG) << op->primitive()->name() << " call start";

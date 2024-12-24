@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/log_softmax_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/log_softmax_ext.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr LogSoftmaxExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::Int64ImmPtr> &dim, const std::optional<mindspore::Int64ImmPtr> &dtype) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, dim, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, dim, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, LogSoftmaxExt);
+
 namespace {
 int64_t GetDimValue(const BaseTensorPtr &input_tensor) {
   const auto &shape = input_tensor->shape();
@@ -37,7 +48,7 @@ int64_t GetDimValue(const BaseTensorPtr &input_tensor) {
 }
 }  // namespace
 
-tensor::BaseTensorPtr LogSoftmaxExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr LogSoftmaxExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                    const BaseTensorPtr &input_tensor,
                                                    const std::optional<Int64ImmPtr> &dim,
                                                    const std::optional<Int64ImmPtr> &dtype) {

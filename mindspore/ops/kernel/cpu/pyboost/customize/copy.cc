@@ -14,14 +14,25 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/copy.h"
+#include "kernel/cpu/pyboost/auto_generate/copy.h"
 #include "kernel/common/pyboost/customize/op_common.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr CopyCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor) {
+    ProfileTrackerTask();
+    Customize(get_op(), input_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, Copy);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(Copy);
 
-tensor::BaseTensorPtr CopyCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
+
+tensor::BaseTensorPtr CopyCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "Call start";
   return CopyCustomizeCall(op, input_tensor);
 }

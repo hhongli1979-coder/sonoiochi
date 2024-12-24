@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inplace_random.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_random.h"
 
 #include <limits>
 
@@ -27,6 +27,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr InplaceRandomAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &from_, const std::optional<mindspore::Int64ImmPtr> &to, const mindspore::tensor::BaseTensorPtr &seed_tensor, const mindspore::tensor::BaseTensorPtr &offset_tensor) {
+    ProfileTrackerTask();
+    ThrowExpectionWhenInternalOverlap(input_tensor);
+    Customize(get_op(), input_tensor, from_, to, seed_tensor, offset_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, from_, to, seed_tensor, offset_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InplaceRandom);
+
 namespace {
 template <typename T>
 void GetTypeLimit(int64_t *limit) {
@@ -39,7 +50,7 @@ void GetTypeLimit(int64_t *limit) {
 }
 }  // namespace
 
-tensor::BaseTensorPtr InplaceRandomAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr InplaceRandomAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                    const BaseTensorPtr &tensor_tensor, const Int64ImmPtr from,
                                                    const std::optional<Int64ImmPtr> &to, const BaseTensorPtr &seed,
                                                    const BaseTensorPtr &offset) {

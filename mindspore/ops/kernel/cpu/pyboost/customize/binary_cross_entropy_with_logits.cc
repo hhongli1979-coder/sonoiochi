@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/binary_cross_entropy_with_logits.h"
+#include "kernel/cpu/pyboost/auto_generate/binary_cross_entropy_with_logits.h"
 #include "kernel/cpu/pyboost/auto_generate/cast.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/common/pyboost/op_runner.h"
@@ -23,7 +23,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void BinaryCrossEntropyWithLogitsCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+mindspore::tensor::BaseTensorPtr BCEWithLogitsLossCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &target_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &weight_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &posWeight_tensor, const mindspore::Int64ImmPtr &reduction) {
+    ProfileTrackerTask();
+    Customize(get_op(), input_tensor, target_tensor, weight_tensor, posWeight_tensor, reduction);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, target_tensor, weight_tensor, posWeight_tensor, reduction);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, BCEWithLogitsLoss);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(BCEWithLogitsLoss);
+
+void BinaryCrossEntropyWithLogitsCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                               const BaseTensorPtr &target_tensor,
                                               const std::optional<BaseTensorPtr> &weight_tensor,
                                               const std::optional<BaseTensorPtr> &posWeight_tensor,

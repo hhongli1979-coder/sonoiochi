@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/arange.h"
+#include "kernel/ascend/pyboost/auto_generate/arange.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,7 +23,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ArangeAscendCustomize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &start,
+mindspore::tensor::BaseTensorPtr ArangeAscend::Call(const mindspore::ScalarPtr &start, const mindspore::ScalarPtr &end, const mindspore::ScalarPtr &step, const std::optional<mindspore::Int64ImmPtr> &dtype) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), start, end, step, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(start, end, step, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Arange);
+
+tensor::BaseTensorPtr ArangeAscend::Customize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &start,
                                             const ScalarPtr &end, const ScalarPtr &step,
                                             const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, start, end, step, dtype);

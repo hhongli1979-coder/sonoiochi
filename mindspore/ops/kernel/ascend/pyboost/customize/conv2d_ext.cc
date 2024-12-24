@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/conv2d_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/conv2d_ext.h"
 #include <memory>
 #include <algorithm>
 #include <string>
@@ -27,6 +27,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr Conv2DExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &weight_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::ValueTuplePtr &stride, const mindspore::ValueTuplePtr &padding, const mindspore::ValueTuplePtr &dilation, const mindspore::Int64ImmPtr &groups) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, weight_tensor, bias_tensor, stride, padding, dilation, groups);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, weight_tensor, bias_tensor, stride, padding, dilation, groups);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Conv2DExt);
+
 namespace {
 bool Conv2DBatchify(const ShapeVector &input_shape, const int64_t num_spatial_dims, const std::string &func_name) {
   const auto dim_count_no_batch = num_spatial_dims + 1;
@@ -41,7 +52,7 @@ bool Conv2DBatchify(const ShapeVector &input_shape, const int64_t num_spatial_di
 }
 }  // namespace
 
-tensor::BaseTensorPtr Conv2DExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+tensor::BaseTensorPtr Conv2DExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                                const BaseTensorPtr &weight_tensor,
                                                const std::optional<BaseTensorPtr> &bias_tensor,
                                                const ValueTuplePtr &stride, const ValueTuplePtr &pad,

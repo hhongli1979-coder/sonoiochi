@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/randn.h"
+#include "kernel/ascend/pyboost/auto_generate/randn.h"
 #include "op_def/auto_generate/gen_ops_primitive.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,7 +23,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr RandnAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &shape,
+mindspore::tensor::BaseTensorPtr RandnAscend::Call(const mindspore::ValueTuplePtr &shape, const mindspore::tensor::BaseTensorPtr &seed_tensor, const mindspore::tensor::BaseTensorPtr &offset_tensor, const std::optional<mindspore::Int64ImmPtr> &dtype) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), shape, seed_tensor, offset_tensor, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(shape, seed_tensor, offset_tensor, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Randn);
+
+tensor::BaseTensorPtr RandnAscend::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &shape,
                                            const BaseTensorPtr &seed, const BaseTensorPtr &offset,
                                            const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, shape, seed, offset, dtype);

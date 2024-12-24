@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/adaptive_avg_pool3d_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/adaptive_avg_pool3d_ext.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -25,12 +25,23 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr AdaptiveAvgPool3DExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &output_size) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, output_size);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, output_size);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, AdaptiveAvgPool3DExt);
+
 namespace {
 constexpr int kShapeDim1d = 1;
 constexpr int kShapeDim3d = 3;
 constexpr int kShapeDimNone = -1;
 }  // namespace
-tensor::BaseTensorPtr AdaptiveAvgPool3DExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr AdaptiveAvgPool3DExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                           const BaseTensorPtr &input_tensor,
                                                           const ValueTuplePtr &output_size) {
   OpRunner::InferOpOutput(op, input_tensor, output_size);

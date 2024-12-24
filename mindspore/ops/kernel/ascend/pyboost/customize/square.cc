@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/square.h"
+#include "kernel/ascend/pyboost/auto_generate/square.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,6 +24,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr SquareAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Square);
+
 namespace {
 void SquareAscendCall(const std::shared_ptr<OpRunner> &op, const device::DeviceContext *device_context,
                       const tensor::BaseTensorPtr &input_tensor, const std::vector<tensor::BaseTensorPtr> &outputs) {
@@ -33,7 +44,7 @@ void SquareAscendCall(const std::shared_ptr<OpRunner> &op, const device::DeviceC
 }
 }  // namespace
 
-tensor::BaseTensorPtr SquareAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor) {
+tensor::BaseTensorPtr SquareAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor) {
   OpRunner::InferOpOutput(op, x_tensor);
   // No need to convert input
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor);

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inplace_uniform.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_uniform.h"
 #include <memory>
 #include <string>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -25,6 +25,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr InplaceUniformAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ScalarPtr &from_, const mindspore::ScalarPtr &to, const mindspore::tensor::BaseTensorPtr &seed_tensor, const mindspore::tensor::BaseTensorPtr &offset_tensor) {
+    ProfileTrackerTask();
+    ThrowExpectionWhenInternalOverlap(input_tensor);
+    Customize(get_op(), input_tensor, from_, to, seed_tensor, offset_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, from_, to, seed_tensor, offset_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InplaceUniform);
+
 namespace {
 double GetScalarValue(const std::shared_ptr<Scalar> &scalar, const string &scalar_name) {
   if (scalar->isa<BoolImm>()) {
@@ -44,7 +55,7 @@ double GetScalarValue(const std::shared_ptr<Scalar> &scalar, const string &scala
 }
 }  // namespace
 
-tensor::BaseTensorPtr InplaceUniformAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr InplaceUniformAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                     const BaseTensorPtr &input_tensor, const ScalarPtr &from,
                                                     const ScalarPtr &to, const BaseTensorPtr &seed,
                                                     const BaseTensorPtr &offset) {

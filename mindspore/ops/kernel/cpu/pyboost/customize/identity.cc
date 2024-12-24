@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/identity.h"
+#include "kernel/cpu/pyboost/auto_generate/identity.h"
 #include <memory>
 #include <utility>
 #include "mindspore/ops/kernel/common/pyboost/customize/identity.h"
@@ -22,7 +22,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr IdentityCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor) {
+mindspore::tensor::BaseTensorPtr IdentityCPU::Call(const mindspore::tensor::BaseTensorPtr &input_x_tensor) {
+    ProfileTrackerTask();
+    Customize(get_op(), input_x_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_x_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, Identity);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(Identity);
+
+tensor::BaseTensorPtr IdentityCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor) {
   MS_LOG(DEBUG) << "Identity call start";
   IdentityCustomize(op, x_tensor);
   MS_LOG(DEBUG) << "Identity call end";

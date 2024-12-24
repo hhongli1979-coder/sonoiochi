@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/dist_comm_scatter.h"
+#include "kernel/cpu/pyboost/auto_generate/dist_comm_scatter.h"
 #include <memory>
 #include <utility>
 #include <string>
@@ -31,7 +31,18 @@ using device::cpu::kMCCLGlobalGroupName;
 using device::cpu::MsCollectiveCommLib;
 #endif
 namespace pyboost {
-void DistCommScatterCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
+mindspore::tensor::BaseTensorPtr DistCommScatterCPU::Call(const mindspore::tensor::BaseTensorPtr &other_tensor, const mindspore::ValueTuplePtr &scatter_list_tensor_list, const mindspore::Int64ImmPtr &rank_size, const mindspore::Int64ImmPtr &src, const mindspore::Int64ImmPtr &rank_id, const mindspore::StringImmPtr &group) {
+    ProfileTrackerTask();
+    Customize(get_op(), other_tensor, scatter_list_tensor_list, rank_size, src, rank_id, group);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(other_tensor, scatter_list_tensor_list, rank_size, src, rank_id, group);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, DistCommScatter);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(DistCommScatter);
+
+void DistCommScatterCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
                                  const ValueTuplePtr &scatter_list, const Int64ImmPtr &rank_size,
                                  const Int64ImmPtr &src, const Int64ImmPtr &rank_id, const StringImmPtr &group) {
 #if defined(__linux__) && defined(WITH_BACKEND)

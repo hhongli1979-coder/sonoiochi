@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "kernel/cpu/pyboost/customize/divmod.h"
+#include "kernel/cpu/pyboost/auto_generate/divmod.h"
 #include <memory>
 #include <utility>
 #include "mindspore/ops/kernel/common/pyboost/customize/divmod.h"
@@ -21,7 +21,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr DivModCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
+mindspore::tensor::BaseTensorPtr DivModCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &other_tensor, const std::optional<mindspore::Int64ImmPtr> &rounding_mode) {
+    ProfileTrackerTask();
+    Customize(get_op(), input_tensor, other_tensor, rounding_mode);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, other_tensor, rounding_mode);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, DivMod);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(DivMod);
+
+tensor::BaseTensorPtr DivModCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor,
                                          const BaseTensorPtr &y_tensor,
                                          const std::optional<Int64ImmPtr> &rounding_mode) {
   DivModCustomize(op, x_tensor, y_tensor, rounding_mode);

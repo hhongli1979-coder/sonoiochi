@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/layer_norm_grad_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/layer_norm_grad_ext.h"
 #include <algorithm>
 #include <memory>
 #include <functional>
@@ -25,7 +25,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void LayerNormGradExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> LayerNormGradExtAscend::Call(const mindspore::tensor::BaseTensorPtr &dy_tensor, const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::ValueTuplePtr &normalized_shape, const mindspore::tensor::BaseTensorPtr &mean_tensor, const mindspore::tensor::BaseTensorPtr &variance_tensor, const mindspore::tensor::BaseTensorPtr &gamma_tensor, const mindspore::tensor::BaseTensorPtr &beta_tensor, const mindspore::ValueTuplePtr &output_mask) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), dy_tensor, x_tensor, normalized_shape, mean_tensor, variance_tensor, gamma_tensor, beta_tensor, output_mask);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(dy_tensor, x_tensor, normalized_shape, mean_tensor, variance_tensor, gamma_tensor, beta_tensor, output_mask);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2]);
+}
+MS_REG_PYBOOST_OP(Ascend, LayerNormGradExt);
+
+void LayerNormGradExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dy_tensor,
                                      const BaseTensorPtr &x_tensor, const ValueTuplePtr &normalized_shape,
                                      const BaseTensorPtr &mean_tensor, const BaseTensorPtr &variance_tensor,
                                      const BaseTensorPtr &gamma_tensor, const BaseTensorPtr &beta_tensor,

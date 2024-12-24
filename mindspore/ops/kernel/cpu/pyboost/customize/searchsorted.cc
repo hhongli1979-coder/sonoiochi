@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/searchsorted.h"
+#include "kernel/cpu/pyboost/auto_generate/searchsorted.h"
 #include <memory>
 #include <utility>
 #include "mindspore/ops/kernel/common/pyboost/customize/searchsorted.h"
@@ -22,7 +22,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SearchSortedCPUCustomize(const std::shared_ptr<OpRunner> &op,
+mindspore::tensor::BaseTensorPtr SearchSortedCPU::Call(const mindspore::tensor::BaseTensorPtr &sorted_sequence_tensor, const mindspore::tensor::BaseTensorPtr &values_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &sorter_tensor, const mindspore::Int64ImmPtr &dtype, const mindspore::BoolImmPtr &right) {
+    ProfileTrackerTask();
+    Customize(get_op(), sorted_sequence_tensor, values_tensor, sorter_tensor, dtype, right);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(sorted_sequence_tensor, values_tensor, sorter_tensor, dtype, right);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, SearchSorted);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(SearchSorted);
+
+tensor::BaseTensorPtr SearchSortedCPU::Customize(const std::shared_ptr<OpRunner> &op,
                                                const BaseTensorPtr &sorted_sequence, const BaseTensorPtr &values,
                                                const std::optional<BaseTensorPtr> &sorter, const Int64ImmPtr &dtype,
                                                const BoolImmPtr &right) {

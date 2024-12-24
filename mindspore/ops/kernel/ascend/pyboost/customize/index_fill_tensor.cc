@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/index_fill_tensor.h"
+#include "kernel/ascend/pyboost/auto_generate/index_fill_tensor.h"
 #include <memory>
 #include <string>
 
@@ -26,8 +26,19 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr IndexFillTensorAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &dim, const mindspore::tensor::BaseTensorPtr &index_tensor, const mindspore::tensor::BaseTensorPtr &value_tensor) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, dim, index_tensor, value_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, dim, index_tensor, value_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, IndexFillTensor);
 
-tensor::BaseTensorPtr IndexFillTensorAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
+
+tensor::BaseTensorPtr IndexFillTensorAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
                                                      const Int64ImmPtr &dim, const BaseTensorPtr &index,
                                                      const BaseTensorPtr &value) {
   OpRunner::InferOpOutput(op, input, dim, index, value);

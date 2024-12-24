@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/embedding_dense_backward.h"
+#include "kernel/ascend/pyboost/auto_generate/embedding_dense_backward.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr EmbeddingDenseBackwardAscendCustomize(
+mindspore::tensor::BaseTensorPtr EmbeddingDenseBackwardAscend::Call(const mindspore::tensor::BaseTensorPtr &grad_tensor, const mindspore::tensor::BaseTensorPtr &indices_tensor, const mindspore::Int64ImmPtr &num_weights, const std::optional<mindspore::Int64ImmPtr> &padding_idx, const mindspore::BoolImmPtr &scale_grad_by_freq) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), grad_tensor, indices_tensor, num_weights, padding_idx, scale_grad_by_freq);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(grad_tensor, indices_tensor, num_weights, padding_idx, scale_grad_by_freq);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, EmbeddingDenseBackward);
+
+tensor::BaseTensorPtr EmbeddingDenseBackwardAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &grad_tensor, const BaseTensorPtr &indices_tensor,
   const Int64ImmPtr &num_weights, const std::optional<Int64ImmPtr> &padding_idx, const BoolImmPtr &scale_grad_by_freq) {
   MS_EXCEPTION_IF_NULL(op);

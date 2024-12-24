@@ -14,19 +14,30 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/dist_comm_isend.h"
+#include "kernel/ascend/pyboost/auto_generate/dist_comm_isend.h"
 
 #include <memory>
 #include <string>
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#include "kernel/ascend/pyboost/customize/comm_common.h"
+#include "kernel/ascend/pyboost/auto_generate/comm_common.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommIsendAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+mindspore::tensor::BaseTensorPtr DistCommIsendAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &dst, const mindspore::StringImmPtr &group, const mindspore::Int64ImmPtr &tag) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, dst, group, tag);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, dst, group, tag);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, DistCommIsend);
+
+void DistCommIsendAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                   const Int64ImmPtr &dst, const StringImmPtr &group, const Int64ImmPtr &tag) {
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, input_tensor);
 

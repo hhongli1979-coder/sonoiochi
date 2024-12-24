@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/gpu/pyboost/customize/masked_select.h"
+#include "kernel/gpu/pyboost/auto_generate/masked_select.h"
 #include "ir/scalar.h"
 #include "mindspore/ccsrc/plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -27,7 +27,22 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MaskedSelectGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+mindspore::tensor::BaseTensorPtr MaskedSelectGPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &mask_tensor) {
+    ProfileTrackerTask();
+    Customize(get_op(), input_tensor, mask_tensor);
+    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+    if (sync && !device_context_->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name();
+    }
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, mask_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(GPU, MaskedSelect);
+MS_REG_PYBOOST_GPU_CUSTOM_KERNEL(MaskedSelect);
+
+tensor::BaseTensorPtr MaskedSelectGPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                                const BaseTensorPtr &mask_tensor) {
   MS_LOG(DEBUG) << "MaskedSelect GPU start";
   MS_EXCEPTION_IF_NULL(op);

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/unique_consecutive.h"
+#include "kernel/cpu/pyboost/auto_generate/unique_consecutive.h"
 
 #include "ir/scalar.h"
 #include "kernel/cpu/cpu_kernel.h"
@@ -29,7 +29,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> UniqueConsecutiveCPUCustomize(
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> UniqueConsecutiveCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::BoolImmPtr &return_idx, const mindspore::BoolImmPtr &return_counts, const std::optional<mindspore::Int64ImmPtr> &axis) {
+    ProfileTrackerTask();
+    Customize(get_op(), input_tensor, return_idx, return_counts, axis);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, return_idx, return_counts, axis);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2]);
+}
+MS_REG_PYBOOST_OP(CPU, UniqueConsecutive);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(UniqueConsecutive);
+
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> UniqueConsecutiveCPU::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BoolImmPtr &return_inverse,
   const BoolImmPtr &return_counts, const std::optional<Int64ImmPtr> &dim) {
   MS_LOG(WARNING) << "Run device task unique_consecutive start";

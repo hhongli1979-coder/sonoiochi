@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/dist_comm_all_gather.h"
+#include "kernel/cpu/pyboost/auto_generate/dist_comm_all_gather.h"
 #include <memory>
 #include <utility>
 #include <string>
@@ -34,7 +34,18 @@ using device::cpu::kMCCLGlobalGroupName;
 using device::cpu::MsCollectiveCommLib;
 #endif
 namespace pyboost {
-void DistCommAllGatherCPUCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &gather_list,
+mindspore::tensor::BaseTensorPtr DistCommAllGatherCPU::Call(const mindspore::ValueTuplePtr &tensor_list_tensor_list, const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &rank_size, const mindspore::StringImmPtr &group) {
+    ProfileTrackerTask();
+    Customize(get_op(), tensor_list_tensor_list, input_tensor, rank_size, group);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(tensor_list_tensor_list, input_tensor, rank_size, group);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, DistCommAllGather);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(DistCommAllGather);
+
+void DistCommAllGatherCPU::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &gather_list,
                                    const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size,
                                    const StringImmPtr &group) {
 #if defined(__linux__) && defined(WITH_BACKEND)

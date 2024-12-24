@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/custom_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/custom_ext.h"
 #include <string>
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -24,6 +24,17 @@
 #include "mindspore/ops/kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
 
 namespace mindspore::kernel::pyboost {
+mindspore::tensor::BaseTensorPtr CustomExtAscend::Call(const mindspore::ValueTuplePtr &tensors_tensor_list) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), tensors_tensor_list);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(tensors_tensor_list);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, CustomExt);
+
 namespace {
 
 void LaunchCustomAclnn(const std::string &aclnn_name, const std::shared_ptr<OpRunner> &op,
@@ -55,7 +66,7 @@ void LaunchCustomAclnn(const std::string &aclnn_name, const std::shared_ptr<OpRu
 }
 }  // namespace
 
-tensor::BaseTensorPtr CustomExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr CustomExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                const ValueTuplePtr &tensors_tensor_list) {
   MS_EXCEPTION_IF_NULL(op);
   MS_EXCEPTION_IF_NULL(tensors_tensor_list);

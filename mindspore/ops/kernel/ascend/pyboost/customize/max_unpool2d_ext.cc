@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/max_unpool2d_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/max_unpool2d_ext.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -25,8 +25,19 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr MaxUnpool2DExtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &indices_tensor, const mindspore::ValueTuplePtr &kernel_size, const std::optional<mindspore::ValueTuplePtr> &stride, const mindspore::ValueTuplePtr &padding, const std::optional<mindspore::ValueTuplePtr> &output_size) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, indices_tensor, kernel_size, stride, padding, output_size);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, indices_tensor, kernel_size, stride, padding, output_size);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, MaxUnpool2DExt);
 
-tensor::BaseTensorPtr MaxUnpool2DExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+
+tensor::BaseTensorPtr MaxUnpool2DExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                     const BaseTensorPtr &input_tensor, const BaseTensorPtr &indices,
                                                     const std::optional<ValueTuplePtr> &kernel_size,
                                                     const std::optional<ValueTuplePtr> &stride,

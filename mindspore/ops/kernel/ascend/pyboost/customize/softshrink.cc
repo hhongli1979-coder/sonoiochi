@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/softshrink.h"
+#include "kernel/ascend/pyboost/auto_generate/softshrink.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -26,7 +26,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SoftShrinkAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+mindspore::tensor::BaseTensorPtr SoftShrinkAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::FP32ImmPtr &lambd) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, lambd);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, lambd);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, SoftShrink);
+
+tensor::BaseTensorPtr SoftShrinkAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                                 const ScalarPtr &lambd) {
   MS_LOG(DEBUG) << "Softshrink Ascend start";
   OpRunner::InferOpOutput(op, input_tensor, lambd);

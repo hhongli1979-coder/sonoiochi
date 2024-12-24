@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/tile.h"
+#include "kernel/ascend/pyboost/auto_generate/tile.h"
 
 #include <memory>
 #include <vector>
@@ -25,7 +25,18 @@
 #include "utils/log_adapter.h"
 
 namespace mindspore::kernel::pyboost {
-void TileAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor,
+mindspore::tensor::BaseTensorPtr TileAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &dims) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, dims);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, dims);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Tile);
+
+void TileAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_x_tensor,
                          const ValueTuplePtr &dims) {
   MS_EXCEPTION_IF_NULL(op);
   OpRunner::InferOpOutput(op, input_x_tensor, dims);

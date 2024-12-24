@@ -14,7 +14,7 @@
  * limitations under the License.plugin/device/cpu/hal/device
  */
 
-#include "kernel/gpu/pyboost/customize/grouped_matmul.h"
+#include "kernel/gpu/pyboost/auto_generate/grouped_matmul.h"
 #include <memory>
 #include <functional>
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -23,7 +23,22 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void GroupedMatmulGPUCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
+std::vector<mindspore::tensor::BaseTensorPtr> GroupedMatmulGPU::Call(const mindspore::ValueTuplePtr &x_tensor_list, const mindspore::ValueTuplePtr &weight_tensor_list, const std::optional<mindspore::ValueTuplePtr> &bias_tensor_list, const std::optional<mindspore::ValueTuplePtr> &scale_tensor_list, const std::optional<mindspore::ValueTuplePtr> &offset_tensor_list, const std::optional<mindspore::ValueTuplePtr> &antiquant_scale_tensor_list, const std::optional<mindspore::ValueTuplePtr> &antiquant_offset_tensor_list, const std::optional<mindspore::tensor::BaseTensorPtr> &group_list_tensor, const mindspore::Int64ImmPtr &split_item, const mindspore::Int64ImmPtr &group_type) {
+    ProfileTrackerTask();
+    Customize(get_op(), x_tensor_list, weight_tensor_list, bias_tensor_list, scale_tensor_list, offset_tensor_list, antiquant_scale_tensor_list, antiquant_offset_tensor_list, group_list_tensor, split_item, group_type);
+    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+    if (sync && !device_context_->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name();
+    }
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x_tensor_list, weight_tensor_list, bias_tensor_list, scale_tensor_list, offset_tensor_list, antiquant_scale_tensor_list, antiquant_offset_tensor_list, group_list_tensor, split_item, group_type);
+    ProfileTrackerOutput(outputs_);
+    return outputs_;
+}
+MS_REG_PYBOOST_OP(GPU, GroupedMatmul);
+MS_REG_PYBOOST_GPU_CUSTOM_KERNEL(GroupedMatmul);
+
+void GroupedMatmulGPU::Customize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &x_tensor_list,
                                const ValueTuplePtr &weight_tensor_list,
                                const std::optional<ValueTuplePtr> &bias_tensor_list,
                                const std::optional<ValueTuplePtr> &scale_tensor_list,

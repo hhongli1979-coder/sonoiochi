@@ -14,14 +14,25 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/contiguous.h"
+#include "kernel/cpu/pyboost/auto_generate/contiguous.h"
 #include "kernel/common/pyboost/customize/op_common.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr ContiguousCPU::Call(const mindspore::tensor::BaseTensorPtr &input_tensor) {
+    ProfileTrackerTask();
+    Customize(get_op(), input_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, Contiguous);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(Contiguous);
 
-tensor::BaseTensorPtr ContiguousCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
+
+tensor::BaseTensorPtr ContiguousCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "Call start";
   auto output_tensor = ContiguousTensorOpProcess(op, input_tensor);
   if (output_tensor != nullptr) {

@@ -14,19 +14,30 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/dist_comm_barrier.h"
+#include "kernel/ascend/pyboost/auto_generate/dist_comm_barrier.h"
 
 #include <memory>
 #include <string>
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#include "kernel/ascend/pyboost/customize/comm_common.h"
+#include "kernel/ascend/pyboost/auto_generate/comm_common.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommBarrierAscendCustomize(const std::shared_ptr<OpRunner> &op, const StringImmPtr &group) {
+mindspore::tensor::BaseTensorPtr DistCommBarrierAscend::Call(const mindspore::StringImmPtr &group) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), group);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(group);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, DistCommBarrier);
+
+void DistCommBarrierAscend::Customize(const std::shared_ptr<OpRunner> &op, const StringImmPtr &group) {
   auto op_type_enum = HCCL_REDUCE_SUM;
   BaseTensorPtr input_tensor = std::make_shared<tensor::Tensor>(0.0);
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, input_tensor);

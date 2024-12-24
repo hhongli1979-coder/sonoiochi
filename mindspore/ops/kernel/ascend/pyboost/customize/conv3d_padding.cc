@@ -16,7 +16,7 @@
 
 #include <memory>
 #include <algorithm>
-#include "kernel/ascend/pyboost/customize/conv3d_padding.h"
+#include "kernel/ascend/pyboost/auto_generate/conv3d_padding.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/auto_generate/convolution_str.h"
 #include "kernel/common/pyboost/auto_generate/reshape.h"
@@ -26,6 +26,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr Conv3DPaddingAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &weight_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::ValueTuplePtr &stride, const mindspore::Int64ImmPtr &padding, const mindspore::ValueTuplePtr &dilation, const mindspore::Int64ImmPtr &groups) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, weight_tensor, bias_tensor, stride, padding, dilation, groups);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, weight_tensor, bias_tensor, stride, padding, dilation, groups);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Conv3DPadding);
+
 namespace {
 bool ConvNDBatchify(const ShapeVector &input_shape, const int64_t num_spatial_dims, const std::string &func_name) {
   const auto dim_count_no_batch = num_spatial_dims + 1;
@@ -40,7 +51,7 @@ bool ConvNDBatchify(const ShapeVector &input_shape, const int64_t num_spatial_di
 }
 }  // namespace
 
-tensor::BaseTensorPtr Conv3DPaddingAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr Conv3DPaddingAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                    const BaseTensorPtr &input_tensor,
                                                    const BaseTensorPtr &weight_tensor,
                                                    const std::optional<BaseTensorPtr> &bias_tensor,

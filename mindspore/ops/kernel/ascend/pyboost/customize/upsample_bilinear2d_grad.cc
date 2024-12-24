@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/upsample_bilinear2d_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/upsample_bilinear2d_grad.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "mindapi/base/types.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr UpsampleBilinear2DGradAscend::Call(const mindspore::tensor::BaseTensorPtr &dy_tensor, const mindspore::ValueTuplePtr &input_size, const std::optional<mindspore::ValueTuplePtr> &output_size, const std::optional<mindspore::ValueTuplePtr> &scales, const mindspore::BoolImmPtr &align_corners) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), dy_tensor, input_size, output_size, scales, align_corners);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(dy_tensor, input_size, output_size, scales, align_corners);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, UpsampleBilinear2DGrad);
+
 namespace {
 constexpr pyfloat DEFAULT_SCALE_VALUE = 0.;
 tensor::BaseTensorPtr UpsampleBilinear2DGradAscendCall(
@@ -39,13 +50,13 @@ tensor::BaseTensorPtr UpsampleBilinear2DGradAscendCall(
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleBilinear2DGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr UpsampleBilinear2DGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                             const BaseTensorPtr &gradout_tensor,
                                                             const ValueTuplePtr &input_size,
                                                             const std::optional<ValueTuplePtr> &output_size,
                                                             const std::optional<ValueTuplePtr> &scale_factors,
                                                             const BoolImmPtr &align_corners) {
-  MS_LOG(DEBUG) << "UpsampleBilinear2DGradAscendCustomize start";
+  MS_LOG(DEBUG) << "UpsampleBilinear2DGradAscend::Customize start";
   OpRunner::InferOpOutput(op, gradout_tensor, input_size, output_size, scale_factors, align_corners);
 
   auto input_size_vector = ConvertValueTupleToVector<int64_t>(input_size);

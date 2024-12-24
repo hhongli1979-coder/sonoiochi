@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/batch_norm_gather_stats_with_counts.h"
+#include "kernel/ascend/pyboost/auto_generate/batch_norm_gather_stats_with_counts.h"
 #include <memory>
 #include <tuple>
 #include <string>
@@ -26,7 +26,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> BatchNormGatherStatsWithCountsAscendCustomize(
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> BatchNormGatherStatsWithCountsAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &mean_tensor, const mindspore::tensor::BaseTensorPtr &invstd_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &running_mean_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &running_var_tensor, const mindspore::FP32ImmPtr &momentum, const mindspore::FP32ImmPtr &eps, const std::optional<mindspore::tensor::BaseTensorPtr> &counts_tensor) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, mean_tensor, invstd_tensor, running_mean_tensor, running_var_tensor, momentum, eps, counts_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, mean_tensor, invstd_tensor, running_mean_tensor, running_var_tensor, momentum, eps, counts_tensor);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1]));
+    return std::make_tuple(outputs_[0],outputs_[1]);
+}
+MS_REG_PYBOOST_OP(Ascend, BatchNormGatherStatsWithCounts);
+
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> BatchNormGatherStatsWithCountsAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BaseTensorPtr &mean_tensor,
   const BaseTensorPtr &invstd_tensor, const std::optional<BaseTensorPtr> &running_mean_tensor,
   const std::optional<BaseTensorPtr> &running_var_tensor, const FP32ImmPtr &momentum, const FP32ImmPtr &eps,

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/pyboost/customize/silu_grad.h"
+#include "kernel/cpu/pyboost/auto_generate/silu_grad.h"
 #include "kernel/cpu/cpu_kernel.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/cpu/pyboost/auto_generate/sigmoid.h"
@@ -26,6 +26,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr SiLUGradCPU::Call(const mindspore::tensor::BaseTensorPtr &dout_tensor, const mindspore::tensor::BaseTensorPtr &x_tensor) {
+    ProfileTrackerTask();
+    Customize(get_op(), dout_tensor, x_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(dout_tensor, x_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(CPU, SiLUGrad);
+MS_REG_PYBOOST_CPU_CUSTOM_KERNEL(SiLUGrad);
+
 namespace {
 OpPtr SiLUGradCPUCall(const device::DeviceContext *device_context, const BaseTensorPtr &dout_tensor,
                       const BaseTensorPtr &x_tensor) {
@@ -48,7 +59,7 @@ OpPtr SiLUGradCPUCall(const device::DeviceContext *device_context, const BaseTen
 }
 }  // namespace
 
-void SiLUGradCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
+void SiLUGradCPU::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &dout_tensor,
                           const BaseTensorPtr &x_tensor) {
   auto device_context = op->device_context();
   const auto &output = SiLUGradCPUCall(device_context, dout_tensor, x_tensor);

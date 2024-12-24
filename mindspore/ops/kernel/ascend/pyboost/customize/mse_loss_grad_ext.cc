@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/mse_loss_grad_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/mse_loss_grad_ext.h"
 #include <memory>
 #include <unordered_map>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -27,7 +27,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MSELossGradExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+mindspore::tensor::BaseTensorPtr MSELossGradExtAscend::Call(const mindspore::tensor::BaseTensorPtr &dout_tensor, const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::tensor::BaseTensorPtr &target_tensor, const mindspore::Int64ImmPtr &reduction) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), dout_tensor, x_tensor, target_tensor, reduction);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(dout_tensor, x_tensor, target_tensor, reduction);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, MSELossGradExt);
+
+tensor::BaseTensorPtr MSELossGradExtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                     const BaseTensorPtr &grad_output_tensor,
                                                     const BaseTensorPtr &input_tensor,
                                                     const BaseTensorPtr &target_tensor, const Int64ImmPtr &reduction) {

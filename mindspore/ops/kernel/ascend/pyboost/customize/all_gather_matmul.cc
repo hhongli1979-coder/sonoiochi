@@ -16,7 +16,7 @@
 
 #include <memory>
 #include <string>
-#include "kernel/ascend/pyboost/customize/all_gather_matmul.h"
+#include "kernel/ascend/pyboost/auto_generate/all_gather_matmul.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -27,6 +27,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> AllGatherMatmulAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &x2_tensor, const mindspore::StringImmPtr &group, const mindspore::Int64ImmPtr &world_size, const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::Int64ImmPtr &gather_index, const mindspore::BoolImmPtr &gather_output, const mindspore::Int64ImmPtr &comm_turn, const mindspore::BoolImmPtr &trans_input, const mindspore::BoolImmPtr &trans_x2) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, x2_tensor, group, world_size, bias_tensor, gather_index, gather_output, comm_turn, trans_input, trans_x2);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, x2_tensor, group, world_size, bias_tensor, gather_index, gather_output, comm_turn, trans_input, trans_x2);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1]));
+    return std::make_tuple(outputs_[0],outputs_[1]);
+}
+MS_REG_PYBOOST_OP(Ascend, AllGatherMatmul);
+
 namespace {
 ValueTuplePtr GetTransposePerm(const BaseTensorPtr &tensor) {
   std::vector<ValuePtr> perm(tensor->shape().size());
@@ -36,7 +47,7 @@ ValueTuplePtr GetTransposePerm(const BaseTensorPtr &tensor) {
 }
 }  // namespace
 
-std::vector<tensor::BaseTensorPtr> AllGatherMatmulAscendCustomize(
+std::vector<tensor::BaseTensorPtr> AllGatherMatmulAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input, const BaseTensorPtr &x2, const StringImmPtr &group,
   const Int64ImmPtr &world_size, const std::optional<BaseTensorPtr> &bias, const Int64ImmPtr &gather_index,
   const BoolImmPtr &gather_output, const Int64ImmPtr &comm_turn, const BoolImmPtr &trans_input,

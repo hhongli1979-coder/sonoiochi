@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/addbmm.h"
+#include "kernel/ascend/pyboost/auto_generate/addbmm.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/ascend/pyboost/auto_generate/transpose.h"
@@ -25,7 +25,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr AddbmmAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+mindspore::tensor::BaseTensorPtr AddbmmAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::tensor::BaseTensorPtr &batch1_tensor, const mindspore::tensor::BaseTensorPtr &batch2_tensor, const mindspore::ScalarPtr &beta, const mindspore::ScalarPtr &alpha) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, batch1_tensor, batch2_tensor, beta, alpha);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, batch1_tensor, batch2_tensor, beta, alpha);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Addbmm);
+
+tensor::BaseTensorPtr AddbmmAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                             const BaseTensorPtr &batch1_tensor, const BaseTensorPtr &batch2_tensor,
                                             const ScalarPtr &beta, const ScalarPtr &alpha) {
   OpRunner::InferOpOutput(op, input_tensor, batch1_tensor, batch2_tensor, beta, alpha);

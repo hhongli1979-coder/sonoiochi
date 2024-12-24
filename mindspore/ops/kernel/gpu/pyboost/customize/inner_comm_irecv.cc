@@ -14,14 +14,29 @@
  * limitations under the License.
  */
 
-#include "kernel/gpu/pyboost/customize/inner_comm_irecv.h"
+#include "kernel/gpu/pyboost/auto_generate/inner_comm_irecv.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/common/pyboost/customize/op_common.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void InnerCommIrecvGPUCustomize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &tag, const Int64ImmPtr &src,
+mindspore::tensor::BaseTensorPtr InnerCommIrecvGPU::Call(const mindspore::Int64ImmPtr &tag, const mindspore::Int64ImmPtr &src, const mindspore::ValueTuplePtr &shape, const mindspore::StringImmPtr &group, const mindspore::Int64ImmPtr &dtype) {
+    ProfileTrackerTask();
+    Customize(get_op(), tag, src, shape, group, dtype);
+    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+    if (sync && !device_context_->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name();
+    }
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(tag, src, shape, group, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(GPU, InnerCommIrecv);
+MS_REG_PYBOOST_GPU_CUSTOM_KERNEL(InnerCommIrecv);
+
+void InnerCommIrecvGPU::Customize(const std::shared_ptr<OpRunner> &op, const Int64ImmPtr &tag, const Int64ImmPtr &src,
                                 const ValueTuplePtr &shape, const StringImmPtr &group, const Int64ImmPtr &dtype) {
   // Create Fake tensor for irecv
   auto shape_vector = ConvertValueTupleToVector<int64_t>(shape);

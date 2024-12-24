@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/lin_space_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/lin_space_ext.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -23,7 +23,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr LinSpaceExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &start,
+mindspore::tensor::BaseTensorPtr LinSpaceExtAscend::Call(const mindspore::ScalarPtr &start, const mindspore::ScalarPtr &end, const mindspore::Int64ImmPtr &steps, const std::optional<mindspore::Int64ImmPtr> &dtype) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), start, end, steps, dtype);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(start, end, steps, dtype);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, LinSpaceExt);
+
+tensor::BaseTensorPtr LinSpaceExtAscend::Customize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &start,
                                                  const ScalarPtr &end, const Int64ImmPtr &steps,
                                                  const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, start, end, steps, dtype);

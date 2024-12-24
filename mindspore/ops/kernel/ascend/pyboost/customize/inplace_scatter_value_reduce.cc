@@ -15,7 +15,7 @@
  */
 
 #include <memory>
-#include "kernel/ascend/pyboost/customize/inplace_scatter_value_reduce.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_scatter_value_reduce.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -25,7 +25,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceScatterValueReduceAscendCustomize(const std::shared_ptr<OpRunner> &op,
+mindspore::tensor::BaseTensorPtr InplaceScatterValueReduceAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &dim, const mindspore::tensor::BaseTensorPtr &index_tensor, const mindspore::ScalarPtr &value, const mindspore::Int64ImmPtr &reduce) {
+    ProfileTrackerTask();
+    ThrowExpectionWhenInternalOverlap(input_tensor);
+    Customize(get_op(), input_tensor, dim, index_tensor, value, reduce);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, dim, index_tensor, value, reduce);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InplaceScatterValueReduce);
+
+tensor::BaseTensorPtr InplaceScatterValueReduceAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                                const BaseTensorPtr &input_tensor,
                                                                const Int64ImmPtr &dim,
                                                                const BaseTensorPtr &index_tensor,

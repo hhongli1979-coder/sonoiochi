@@ -14,20 +14,31 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inner_comm_all_reduce.h"
+#include "kernel/ascend/pyboost/auto_generate/inner_comm_all_reduce.h"
 
 #include <memory>
 #include <string>
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#include "kernel/ascend/pyboost/customize/comm_common.h"
+#include "kernel/ascend/pyboost/auto_generate/comm_common.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void InnerCommAllReduceAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+mindspore::tensor::BaseTensorPtr InnerCommAllReduceAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::StringImmPtr &op_type, const mindspore::StringImmPtr &group) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, op_type, group);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, op_type, group);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, InnerCommAllReduce);
+
+void InnerCommAllReduceAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                        const StringImmPtr &op_type, const StringImmPtr &group) {
   OpRunner::InferOpOutput(op, input_tensor, op_type, group);
 

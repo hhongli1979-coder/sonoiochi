@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/gather_d_grad_v2.h"
+#include "kernel/ascend/pyboost/auto_generate/gather_d_grad_v2.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,7 +24,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr GatherDGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x,
+mindspore::tensor::BaseTensorPtr GatherDGradV2Ascend::Call(const mindspore::tensor::BaseTensorPtr &x_tensor, const mindspore::Int64ImmPtr &dim, const mindspore::tensor::BaseTensorPtr &index_tensor, const mindspore::tensor::BaseTensorPtr &dout_tensor) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), x_tensor, dim, index_tensor, dout_tensor);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x_tensor, dim, index_tensor, dout_tensor);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, GatherDGradV2);
+
+tensor::BaseTensorPtr GatherDGradAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x,
                                                  const Int64ImmPtr &dim, const BaseTensorPtr &index,
                                                  const BaseTensorPtr &d_out) {
   MS_EXCEPTION_IF_NULL(dim);

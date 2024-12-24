@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/group_norm.h"
+#include "kernel/ascend/pyboost/auto_generate/group_norm.h"
 #include <memory>
 #include <functional>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -25,10 +25,21 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> GroupNormAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::Int64ImmPtr &num_groups, const std::optional<mindspore::tensor::BaseTensorPtr> &weight_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const mindspore::FP32ImmPtr &eps) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, num_groups, weight_tensor, bias_tensor, eps);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, num_groups, weight_tensor, bias_tensor, eps);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2]);
+}
+MS_REG_PYBOOST_OP(Ascend, GroupNorm);
+
 namespace {
 constexpr size_t kNumberTwo = 2;
 }  // namespace
-void GroupNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+void GroupNormAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                               const Int64ImmPtr &num_groups, const std::optional<BaseTensorPtr> &gamma_opt_tensor,
                               const std::optional<BaseTensorPtr> &beta_opt_tensor, const FP32ImmPtr &eps) {
   MS_LOG(DEBUG) << "Call start";

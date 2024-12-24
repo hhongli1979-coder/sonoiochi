@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/smooth_l1_loss_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/smooth_l1_loss_grad.h"
 #include <memory>
 #include <unordered_map>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -27,7 +27,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr SmoothL1LossGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
+mindspore::tensor::BaseTensorPtr SmoothL1LossGradAscend::Call(const mindspore::tensor::BaseTensorPtr &prediction_tensor, const mindspore::tensor::BaseTensorPtr &target_tensor, const mindspore::tensor::BaseTensorPtr &dout_tensor, const mindspore::FP32ImmPtr &beta, const mindspore::Int64ImmPtr &reduction) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), prediction_tensor, target_tensor, dout_tensor, beta, reduction);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(prediction_tensor, target_tensor, dout_tensor, beta, reduction);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, SmoothL1LossGrad);
+
+tensor::BaseTensorPtr SmoothL1LossGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                       const BaseTensorPtr &prediction_tensor,
                                                       const BaseTensorPtr &target_tensor,
                                                       const BaseTensorPtr &dout_tensor, const FP32ImmPtr &beta,

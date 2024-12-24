@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/unique2.h"
+#include "kernel/ascend/pyboost/auto_generate/unique2.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -25,7 +25,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> Unique2AscendCustomize(
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> Unique2Ascend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::BoolImmPtr &sorted, const mindspore::BoolImmPtr &return_inverse, const mindspore::BoolImmPtr &return_counts) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, sorted, return_inverse, return_counts);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, sorted, return_inverse, return_counts);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1],outputs_[2]));
+    return std::make_tuple(outputs_[0],outputs_[1],outputs_[2]);
+}
+MS_REG_PYBOOST_OP(Ascend, Unique2);
+
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> Unique2Ascend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const BoolImmPtr &sorted,
   const BoolImmPtr &return_inverse, const BoolImmPtr &return_counts) {
   MS_LOG(DEBUG) << "Run device task unique2 start";

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/upsample_linear1d.h"
+#include "kernel/ascend/pyboost/auto_generate/upsample_linear1d.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "mindapi/base/types.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr UpsampleLinear1DAscend::Call(const mindspore::tensor::BaseTensorPtr &x_tensor, const std::optional<mindspore::ValueTuplePtr> &output_size, const std::optional<mindspore::ValueTuplePtr> &scales, const mindspore::BoolImmPtr &align_corners) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), x_tensor, output_size, scales, align_corners);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(x_tensor, output_size, scales, align_corners);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, UpsampleLinear1D);
+
 namespace {
 const double UpsampleLinear1dEps = 1e-7;
 const pyfloat DEFAULT_SCALE_VALUE = -1;
@@ -46,12 +57,12 @@ tensor::BaseTensorPtr UpsampleLinear1DAscendCall(const std::shared_ptr<OpRunner>
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleLinear1DAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr UpsampleLinear1DAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                       const BaseTensorPtr &input_tensor,
                                                       const std::optional<ValueTuplePtr> &output_size,
                                                       const std::optional<ValueTuplePtr> &scale_factors,
                                                       const BoolImmPtr &align_corners) {
-  MS_LOG(INFO) << "UpsampleLinear1DAscendCustomize start";
+  MS_LOG(INFO) << "UpsampleLinear1DAscend::Customize start";
 
   OpRunner::InferOpOutput(op, input_tensor, output_size, scale_factors, align_corners);
 
@@ -86,7 +97,7 @@ tensor::BaseTensorPtr UpsampleLinear1DAscendCustomize(const std::shared_ptr<OpRu
                                  outputs);
     }));
 
-  MS_LOG(INFO) << "UpsampleLinear1DAscendCustomize end";
+  MS_LOG(INFO) << "UpsampleLinear1DAscend::Customize end";
 
   return op->output(0);
 }

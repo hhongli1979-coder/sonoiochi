@@ -88,6 +88,9 @@ class PyboostOpHeaderGenerator(BaseGenerator):
         template_dict = {"ascend": template.PYBOOST_ASCEND_OP_HEADER_TEMPLATE,
                          "gpu": template.PYBOOST_GPU_OP_HEADER_TEMPLATE,
                          "cpu": template.PYBOOST_CPU_OP_HEADER_TEMPLATE}
+        self.customize_template = template.Template(
+            '${return_type} Customize(const std::shared_ptr<OpRunner> &op, ${call_args_with_type});')
+        self.device = device
         if device not in template_dict:
             raise ValueError(f"Device must be ascend, gpu, or cpu, {device} is not supported")
         self.PYBOOST_OP_HEADER_TEMPLATE = template_dict[device]
@@ -111,12 +114,16 @@ class PyboostOpHeaderGenerator(BaseGenerator):
             op_name_str = op_proto.op_class.name
             call_args_with_type = op_parser.parse_call_args_with_types()
             cpp_func_return = _generate_cpp_func_return(op_proto)
-
+            customize_str = ""
+            if getattr(op_proto.op_dispatch, self.device) != 'default':
+                customize_str = self.customize_template.replace(return_type=cpp_func_return,
+                                                                call_args_with_type=call_args_with_type)
             pyboost_op_str = self.PYBOOST_OP_HEADER_TEMPLATE.replace(op_name=op_name_str,
                                                                      op_name_upper=op_name_str.upper(),
                                                                      operator_name=op_proto.op_name,
                                                                      call_args_with_type=call_args_with_type,
-                                                                     return_type=cpp_func_return)
+                                                                     return_type=cpp_func_return,
+                                                                     customize_func=customize_str)
 
             save_path = os.path.join(work_path, self.code_generate_path)
             file_name = f"{op_proto.op_name}.h"
@@ -190,7 +197,7 @@ class PyboostOpCppGenerator(BaseGenerator):
             call_impl = self.PYBOOST_CUSTOMIZE_CALL_TEMPLATE.replace(
                 call_args=call_args,
                 return_values=call_func_outputs,
-                customize_func=getattr(op_proto.op_dispatch, self.device) + "Customize",
+                customize_func="Customize",
                 check_expression=check_inplace_func,
             )
             customize_include = \

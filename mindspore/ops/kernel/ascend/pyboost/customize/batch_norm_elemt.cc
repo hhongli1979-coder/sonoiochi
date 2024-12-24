@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/batch_norm_elemt.h"
+#include "kernel/ascend/pyboost/auto_generate/batch_norm_elemt.h"
 #include <string>
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -25,7 +25,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BatchNormElemtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+mindspore::tensor::BaseTensorPtr BatchNormElemtAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &weight_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &bias_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &mean_tensor, const std::optional<mindspore::tensor::BaseTensorPtr> &invstd_tensor, const mindspore::FP32ImmPtr &eps) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, weight_tensor, bias_tensor, mean_tensor, invstd_tensor, eps);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, weight_tensor, bias_tensor, mean_tensor, invstd_tensor, eps);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, BatchNormElemt);
+
+tensor::BaseTensorPtr BatchNormElemtAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                     const BaseTensorPtr &input_tensor,
                                                     const std::optional<BaseTensorPtr> &weight_tensor,
                                                     const std::optional<BaseTensorPtr> &bias_tensor,

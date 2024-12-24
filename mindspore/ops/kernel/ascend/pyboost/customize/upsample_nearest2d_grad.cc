@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/upsample_nearest2d_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/upsample_nearest2d_grad.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "mindapi/base/types.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -23,6 +23,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr UpsampleNearest2DGradAscend::Call(const mindspore::tensor::BaseTensorPtr &dy_tensor, const mindspore::ValueTuplePtr &input_size, const std::optional<mindspore::ValueTuplePtr> &output_size, const std::optional<mindspore::ValueTuplePtr> &scales) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), dy_tensor, input_size, output_size, scales);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(dy_tensor, input_size, output_size, scales);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, UpsampleNearest2DGrad);
+
 namespace {
 constexpr pyfloat DEFAULT_SCALE_VALUE = 0.;
 tensor::BaseTensorPtr UpsampleNearest2DGradAscendCall(
@@ -39,12 +50,12 @@ tensor::BaseTensorPtr UpsampleNearest2DGradAscendCall(
 }
 }  // namespace
 
-tensor::BaseTensorPtr UpsampleNearest2DGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
+tensor::BaseTensorPtr UpsampleNearest2DGradAscend::Customize(const std::shared_ptr<OpRunner> &op,
                                                            const BaseTensorPtr &gradout_tensor,
                                                            const ValueTuplePtr &input_size,
                                                            const std::optional<ValueTuplePtr> &output_size,
                                                            const std::optional<ValueTuplePtr> &scale_factors) {
-  MS_LOG(DEBUG) << "UpsampleNearest2DGradAscendCustomize start";
+  MS_LOG(DEBUG) << "UpsampleNearest2DGradAscend::Customize start";
   OpRunner::InferOpOutput(op, gradout_tensor, input_size, output_size, scale_factors);
 
   auto input_size_vector = ConvertValueTupleToVector<int64_t>(input_size);

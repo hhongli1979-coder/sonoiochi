@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/softmax.h"
+#include "kernel/ascend/pyboost/auto_generate/softmax.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,6 +24,17 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+mindspore::tensor::BaseTensorPtr SoftmaxAscend::Call(const mindspore::tensor::BaseTensorPtr &input_tensor, const mindspore::ValueTuplePtr &axis) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), input_tensor, axis);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(input_tensor, axis);
+    ProfileTrackerOutput(outputs_[0]);
+    return outputs_[0];
+}
+MS_REG_PYBOOST_OP(Ascend, Softmax);
+
 namespace {
 void SoftmaxAscendCall(const std::shared_ptr<OpRunner> &op, const device::DeviceContext *device_context,
                        const tensor::BaseTensorPtr &logits_tensor, const int64_t dim,
@@ -34,7 +45,7 @@ void SoftmaxAscendCall(const std::shared_ptr<OpRunner> &op, const device::Device
 }
 }  // namespace
 
-tensor::BaseTensorPtr SoftmaxAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor,
+tensor::BaseTensorPtr SoftmaxAscend::Customize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor,
                                              const ValueTuplePtr &axis) {
   OpRunner::InferOpOutput(op, logits_tensor, axis);
   // ValueTuple to std::vector

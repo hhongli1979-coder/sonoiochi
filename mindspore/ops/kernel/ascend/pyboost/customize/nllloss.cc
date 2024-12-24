@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/nllloss.h"
+#include "kernel/ascend/pyboost/auto_generate/nllloss.h"
 #include <memory>
 #include <unordered_map>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -27,7 +27,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> NLLLossAscendCustomize(
+std::tuple<mindspore::tensor::BaseTensorPtr,mindspore::tensor::BaseTensorPtr> NLLLossAscend::Call(const mindspore::tensor::BaseTensorPtr &logits_tensor, const mindspore::tensor::BaseTensorPtr &labels_tensor, const mindspore::tensor::BaseTensorPtr &weight_tensor, const mindspore::Int64ImmPtr &reduction, const mindspore::Int64ImmPtr &ignore_index) {
+    ProfileTrackerTask();
+  
+    Customize(get_op(), logits_tensor, labels_tensor, weight_tensor, reduction, ignore_index);
+    get_op()->CreateOutputSimpleInfoForView();
+    ProfileTrackerInput(logits_tensor, labels_tensor, weight_tensor, reduction, ignore_index);
+    ProfileTrackerOutput(std::make_tuple(outputs_[0],outputs_[1]));
+    return std::make_tuple(outputs_[0],outputs_[1]);
+}
+MS_REG_PYBOOST_OP(Ascend, NLLLoss);
+
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> NLLLossAscend::Customize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor, const BaseTensorPtr &label_tensor,
   const BaseTensorPtr &weight_tensor, const Int64ImmPtr &reduction, const Int64ImmPtr &ignore_index) {
   MS_LOG(DEBUG) << "NLLLoss call start";
