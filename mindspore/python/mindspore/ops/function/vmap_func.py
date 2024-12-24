@@ -96,7 +96,6 @@ def vmap(fn, in_axes=0, out_axes=0):
         [[-2  1  4]
          [ 8  9 10]]
     """
-    os.environ['MS_DEV_ENABLE_VIEW_OP'] = '0'
     return vmap_instance(fn, in_axes, out_axes)
 
 
