@@ -244,6 +244,16 @@ bool CheckOpSupprtNzFormatOnly(const bool &enable_internal_op, const std::string
          (op_name == kMatMulOpName || op_name == kQuantLinearSparseName || op_name == kQuantBatchMatmulName);
 }
 
+void UpdateNzFormats(const AnfNodePtr &node, bool support_nz_format_only, std::vector<size_t> *input_nz_format_idx,
+                     std::vector<size_t> *output_nz_format_idx) {
+  if (CheckMatMulWeightIsUnAlign(node) || support_nz_format_only) {
+    output_nz_format_idx->push_back(0);
+  }
+  if (support_nz_format_only) {
+    input_nz_format_idx->push_back(0);
+  }
+}
+
 void InternalKernelPlugin::GetValidKernelBuildInfoWithInternalFormat(const AnfNodePtr &node,
                                                                      std::vector<std::string> *input_formats,
                                                                      std::vector<std::string> *output_formats) {
@@ -270,10 +280,7 @@ void InternalKernelPlugin::GetValidKernelBuildInfoWithInternalFormat(const AnfNo
   if (format_idx_iter != kNzFormatOpsList.end()) {
     auto input_nz_format_idx = format_idx_iter->second[phase_idx][0];
     auto output_nz_format_idx = format_idx_iter->second[phase_idx][1];
-    if (CheckMatMulWeightIsUnAlign(node) || support_nz_format_only) {
-      input_nz_format_idx.push_back(0);
-      output_nz_format_idx.push_back(0);
-    }
+    UpdateNzFormats(node, support_nz_format_only, &input_nz_format_idx, &output_nz_format_idx);
 
     for (const auto &input_idx : input_nz_format_idx) {
       input_formats->at(input_idx) = kOpFormat_FRAC_NZ;
