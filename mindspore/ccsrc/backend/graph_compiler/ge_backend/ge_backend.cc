@@ -230,6 +230,10 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
         // for weight value update in python
         SetTensorUpdateCallback(flatten_tensors[j]);
 
+        if (weights_need_reprepare_.find(flatten_tensors[j].get()) == weights_need_reprepare_.end()) {
+          return;
+        }
+
         device_tensor->set_is_ptr_persisted(true);
         if (host_tensor_address == device_tensor) {
           continue;
