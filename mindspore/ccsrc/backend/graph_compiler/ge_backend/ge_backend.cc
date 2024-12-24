@@ -230,6 +230,10 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
         // for weight value update in python
         SetTensorUpdateCallback(flatten_tensors[j]);
 
+        if (weights_need_reprepare_.find(flatten_tensors[j].get()) == weights_need_reprepare_.end()) {
+          return;
+        }
+
         device_tensor->set_is_ptr_persisted(true);
         if (host_tensor_address == device_tensor) {
           continue;
@@ -520,7 +524,10 @@ void GEBackend::RunGraph(const std::string &graph_info, const device::DeviceCont
       MS_LOG(EXCEPTION) << "Launch graph failed, graph id: " + std::to_string(func_graph->graph_id());
     }
   }
-  device_context->device_res_manager_->SyncAllStreams();
+  auto ret = device_context->device_res_manager_->SyncAllStreams();
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Sync Stream failed";
+  }
 
   // output ->VectorRef *outputs
   ConstructOutputs(func_graph, outputs, device_context);
