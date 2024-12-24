@@ -424,3 +424,13 @@ def test_parallel_optimizer_mix_precision(param_init_dtype, compute_dtype):
     train_network.set_train()
     _cell_graph_executor.compile(train_network, inputs, label, phase="train")
     context.reset_auto_parallel_context()
+
+
+def test_device_num():
+    context.set_context(mode=context.GRAPH_MODE)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, enable_parallel_optimizer=True)
+    net = Net()
+    optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
+    print(optimizer.dev_num)
+    assert (optimizer.dev_num == 8)
+
