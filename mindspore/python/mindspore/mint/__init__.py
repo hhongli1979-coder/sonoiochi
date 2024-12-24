@@ -250,7 +250,7 @@ from mindspore.ops.function.math_func import diff_ext as diff
 # 99
 
 # 100
-
+from mindspore.ops.auto_generate import index_copy
 # 101
 
 # 102
@@ -442,6 +442,12 @@ from mindspore.ops.function.math_func import float_power_ext as float_power
 
 # 708
 from mindspore.ops.function.math_func import std_ext as std
+
+# 739
+from mindspore.ops.function.array_func import hstack
+
+# 826
+from mindspore.mint.functional_overload import floor_divide
 
 # 887
 from mindspore.ops.auto_generate import log2_ext as log2
@@ -2360,7 +2366,7 @@ __all__ = [
     # 99
 
     # 100
-
+    'index_copy',
     # 101
 
     # 102
@@ -2564,6 +2570,12 @@ __all__ = [
 
     # 708
     'std',
+
+    # 739
+    'hstack',
+
+    # 826
+    'floor_divide',
 
     # 887
     'log2',

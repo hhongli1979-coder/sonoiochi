@@ -34,7 +34,7 @@ from mindspore.mint.nn.layer.basic import Dropout2d
 from mindspore.mint.nn.layer.pooling import AdaptiveAvgPool1d
 from mindspore.mint.nn.layer.pooling import AdaptiveAvgPool2d
 from mindspore.mint.nn.layer.pooling import AdaptiveAvgPool3d
-
+from mindspore.mint.nn.layer.pooling import AdaptiveMaxPool1d
 
 __all__ = [
     'GroupNorm',
@@ -48,5 +48,6 @@ __all__ = [
     'AdaptiveAvgPool1d',
     'AdaptiveAvgPool2d',
     'AdaptiveAvgPool3d',
+    'AdaptiveMaxPool1d',
     'SyncBatchNorm',
 ]
