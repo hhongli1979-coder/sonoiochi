@@ -227,6 +227,7 @@ class Optimizer(Cell):
         self.is_group_lr = False
         self.is_group_params_ordered = False
         self.use_parallel = False
+        self.dev_num = 1
         learning_rate = self._preprocess_single_lr(learning_rate)
         if isinstance(parameters[0], dict):
             self.is_group = True
