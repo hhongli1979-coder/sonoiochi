@@ -55,6 +55,9 @@ from tests.st.mint import (
     test_nan_to_num,
     test_nn_linear,
 )
+from tests.st.tensor import (
+    test_ravel,
+)
 
 ops_group_cases_registry_level0 = [
     # '''
@@ -161,6 +164,7 @@ ops_group_cases_registry_level1 = [
     [test_func_conv2d.test_conv2d_with_bf16, ("ascend910b",), 4, None],
     [test_func_conv2d.test_conv2d_backward, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_func_conv2d.test_conv2d_vmap, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
+    [test_ravel.test_tensor_ravel, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
 ]
 
 
