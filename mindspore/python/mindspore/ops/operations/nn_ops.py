@@ -41,8 +41,8 @@ from ..auto_generate import (CeLU, Flatten, LogSoftmax, LogSoftmaxExt, GLU, ReLU
                              FlashAttentionScore, PromptFlashAttention, Embedding, UpsampleNearest1D, UpsampleNearest2D,
                              UpsampleNearest3D, UpsampleTrilinear3D,
                              UpsampleBilinear2D, UpsampleLinear1D,
-                             BinaryCrossEntropy, BCEWithLogitsLoss, SoftShrink,
-                             SmoothL1Loss)
+                             BinaryCrossEntropy, BCEWithLogitsLoss, SoftShrink, AdaptiveMaxPool2D,
+                             SmoothL1Loss, CTCLossV2, CTCLossV2Grad)
 from .manually_defined import BatchNorm
 
 
@@ -6959,146 +6959,6 @@ class SparseApplyAdadelta(Primitive):
         validator.check_value_type("epsilon", epsilon, [float], self.name)
         validator.check_number("epsilon", epsilon, 0.0, validator.GE, self.name)
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
-
-
-class CTCLossV2(Primitive):
-    """
-    Calculates the CTC (Connectionist Temporal Classification) loss and the gradient.
-
-    The CTC algorithm is proposed in `Connectionist Temporal Classification: Labeling Unsegmented Sequence Data with
-    Recurrent Neural Networks <http://www.cs.toronto.edu/~graves/icml_2006.pdf>`_.
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
-    Args:
-        blank (int, optional): The blank label. Default: ``0`` .
-        reduction (str, optional): Apply specific reduction method to the output. Currently only support ``'none'``.
-            Default: ``'none'`` .
-
-        zero_infinity (bool, optional): If loss is infinite, this parameter determines whether to set that loss
-            and its correlated gradient to zero. Default: ``False`` .
-
-    Inputs:
-        - **log_probs** (Tensor) - A tensor of shape :math:`(T, N, C)`, where :math:`T` is input length, :math:`N` is
-          batch size and :math:`C` is number of classes (including blank). Supported dtypes: float32, float64.
-        - **targets** (Tensor) - A tensor of shape :math:`(N, S)`, where :math:`S` is max target length,
-          means the target sequences. Supported dtypes: int32, int64.
-        - **input_lengths** (Union(Tuple, Tensor)) - A tuple or Tensor of shape :math:`(N)`.
-          It means the lengths of the input. Supported dtypes: int32, int64.
-        - **target_lengths** (Union(Tuple, Tensor)) - A tuple or Tensor of shape :math:`(N)`.
-          It means the lengths of the target. Supported dtypes: int32, int64.
-
-    Outputs:
-        - **neg_log_likelihood** (Tensor) - A loss value which is differentiable with respect to each input node.
-        - **log_alpha** (Tensor) - The probability of possible trace of input to target.
-
-    Raises:
-        TypeError: If `zero_infinity` is not a bool.
-        TypeError: If `reduction` is not string.
-        TypeError: If the dtype of `log_probs` is not float or double.
-        TypeError: If the dtype of `targets`, `input_lengths` or `target_lengths` is not int32 or int64.
-        ValueError: If the rank of `log_probs` is not 3.
-        ValueError: If the rank of `targets` is not 2.
-        ValueError: If the shape of `input_lengths` does not match batch_size :math:`N`.
-        ValueError: If the shape of `target_lengths` does not match batch_size :math:`N`.
-        TypeError: If the types of `targets`, `input_lengths` or `target_lengths` are different.
-        ValueError: If the value of `blank` is not in range [0, C).
-        RuntimeError: If any value of `input_lengths` is larger than (num_labels|C).
-        RuntimeError: If any `target_lengths[i]` is not in range [0, `input_length[i]`].
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> from mindspore import dtype as mstype
-        >>> log_probs = Tensor(np.array([[[0.3, 0.6, 0.6]],
-        ...                              [[0.9, 0.4, 0.2]]]).astype(np.float32))
-        >>> targets = Tensor(np.array([[0, 1]]), mstype.int32)
-        >>> input_lengths = Tensor(np.array([2]), mstype.int32)
-        >>> target_lengths = Tensor(np.array([1]), mstype.int32)
-        >>> CTCLossV2 = ops.CTCLossV2(blank=0, reduction='none', zero_infinity=False)
-        >>> neg_log_hood, log_alpha = CTCLossV2(
-        ...     log_probs, targets, input_lengths, target_lengths)
-        >>> print(neg_log_hood)
-        [-2.2986124]
-        >>> print(log_alpha)
-        [[[0.3       0.3            -inf      -inf      -inf]
-          [1.2       1.8931472 1.2            -inf      -inf]]]
-    """
-
-    @prim_attr_register
-    def __init__(self, blank=0, reduction="none", zero_infinity=False):
-        """Initialize CTCLossV2"""
-        self.init_prim_io_names(inputs=["log_probs", "targets", "input_lengths", "target_lengths"],
-                                outputs=["neg_log_likelihood", "log_alpha"])
-        validator.check_value_type("blank", blank, [int], self.name)
-        self.add_prim_attr("blank", blank)
-        validator.check_value_type("reduction", reduction, [str], self.name)
-        self.reduction = reduction.lower()
-        validator.check_string(self.reduction, ['none'], 'reduction', self.name)
-        self.add_prim_attr("reduction", self.reduction)
-        validator.check_value_type("zero_infinity", zero_infinity, [bool], self.name)
-        self.add_prim_attr("zero_infinity", zero_infinity)
-
-
-class CTCLossV2Grad(Primitive):
-    """
-    Calculates the gradient of CTC (Connectionist Temporal Classification) loss.
-
-    The CTC algorithm is proposed in `Connectionist Temporal Classification: Labeling Unsegmented Sequence Data with
-    Recurrent Neural Networks <http://www.cs.toronto.edu/~graves/icml_2006.pdf>`_.
-
-    Args:
-        blank (int): The blank label. Default: ``0`` .
-        reduction (string): Apply specific reduction method to the output. Currently only support 'none'.
-            Default: ``"none"`` .
-        zero_infinity (bool): Whether to set infinite loss and correlation gradient to zero. Default: ``False`` .
-
-    Inputs:
-        - **grad_out** (Tensor) - Gradient renewal codfficient, A tensor for shape (N), where N is batch size.
-        - **log_probs** (Tensor) - A tensor of shape (T, N, C), where T is input length, N is batch size and C is number
-          of classes (including blank).
-        - **targets** (Tensor) - A tensor of shape (N, S), where S is max target length, means the target sequences.
-        - **input_lengths** (Union(tuple, Tensor)) - A tuple or Tensor of shape(N). It means the lengths of the input.
-        - **target_lengths** (Union(tuple, Tensor)) - A tuple or Tensor of shape(N). It means the lengths of the target.
-        - **log_alpha** (Tensor) - The probability of possible trace of input to target.
-        - **neg_log_likelihood** (Tensor) - A loss value which is differentiable with respect to each input node.
-
-    Outputs:
-        - **grad** (Tensor) - The grad of Connectionist Temporal Classification Loss.
-
-    Raises:
-        TypeError: If `zero_infinity` is not a bool, reduction is not string.
-        TypeError: If the dtype of `log_probs` or `grad_out` is not float or double.
-        TypeError: If the dtype of `targets`, `input_lengths` or `target_lengths` is not int32 or int64.
-        RuntimeError: If the rank of `log_probs` is not 3.
-        RuntimeError: If the rank of `targets` is not 2.
-        RuntimeError: If the shape of `input_lengths` does not match {batch_size|N}.
-        RuntimeError: If the shape of `target_lengths` does not match {batch_size|N}.
-        RuntimeError: If the types of `targets`, `input_lengths`, `grad_out` or `target_lengths` are different.
-        RuntimeError: If the value of `blank` is not in range [0, num_labels|C).
-        RuntimeError: If any value of `input_lengths` is larger than (num_labels|C).
-        RuntimeError: If any target_lengths[i] is not in range [0, input_length[i]].
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-    """
-
-    @prim_attr_register
-    def __init__(self, blank, reduction="none", zero_infinity=False):
-        """Initialize CTCLossV2Grad"""
-        self.init_prim_io_names(inputs=["grad_out", "log_probs", "targets", "input_lengths", "target_lengths",
-                                        "neg_log_likelihood", "log_alpha"],
-                                outputs=["grad"])
-        validator.check_value_type("blank", blank, [int], self.name)
-        self.add_prim_attr("blank", blank)
-        validator.check_value_type("reduction", reduction, [str], self.name)
-        self.add_prim_attr("reduction", reduction)
-        validator.check_value_type("zero_infinity", zero_infinity, [bool], self.name)
-        self.add_prim_attr("zero_infinity", zero_infinity)
 
 
 class Conv3DTranspose(Primitive):
