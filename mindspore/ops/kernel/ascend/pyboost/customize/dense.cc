@@ -143,7 +143,7 @@ void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorP
     MS_LOG(DEBUG) << "Dense Launch end";
     return;
   }
-}  // namespace pyboost
+}
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

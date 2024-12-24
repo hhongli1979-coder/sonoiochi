@@ -8,6 +8,9 @@ add_subdirectory(ascendc)
 
 # PyBoost & Aclnn
 file(GLOB_RECURSE PYBOOST_SCRS pyboost/*.cc)
+file(GLOB_RECURSE EXCLUDED_ASCEND_CUSTOMIZE pyboost/customize/*.cc)
+list(REMOVE_ITEM PYBOOST_SCRS ${EXCLUDED_ASCEND_CUSTOMIZE})
+list(APPEND PYBOOST_SCRS pyboost/customize/pyboost_ascend_customize_functions.cc)
 file(GLOB_RECURSE OPAPI_SCRS opapi/*.cc)
 file(GLOB_RECURSE AVAIL_SCRS availability/*.cc)
 set(ASCEND_KERNEL_SRC ${PYBOOST_SCRS} ${OPAPI_SCRS} ${AVAIL_SCRS})

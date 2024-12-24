@@ -208,6 +208,9 @@ PYBOOST_BASE_OP_DEFINE_TEMPLATE = Template.load_from_file(
 PYBOOST_OP_REGISTER_TEMPLATE = Template.load_from_file(
     os.path.join(WORK_PATH, f'./{K.MS_COMMON_PYBOOST_KERNEL_PATH}/template/pyboost_op_register.tpl'))
 
+PYBOOST_CUSTOMIZE_FUNCTIONS_TEMPLATE = Template.load_from_file(
+    os.path.join(WORK_PATH, f'./{K.MS_OPS_KERNEL_PATH}/ascend/pyboost/template/pyboost_customize_functions.tpl'))
+
 # Ascend op generate
 PYBOOST_ASCEND_OP_HEADER_TEMPLATE = Template.load_from_file(
     os.path.join(WORK_PATH,

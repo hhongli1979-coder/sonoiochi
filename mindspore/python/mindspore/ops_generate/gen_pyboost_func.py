@@ -31,6 +31,7 @@ from pyboost_op_cpp_code_generator import (
     PyboostOpHeaderGenerator,
     delete_residual_files,
     PyboostOpRegisterCppCodeGenerator,
+    PyboostCustomizeCppMergeCodeGenerator,
 )
 from pyboost_overload_functions_cpp_generator import PyboostOverloadFunctionsGenerator
 from auto_grad_impl_cc_generator import AutoGradImplGenerator
@@ -123,6 +124,7 @@ def call_pyboost_op_cpp_code_generator(work_path, op_protos):
     call_PyboostOpHeaderGenerator(work_path, op_protos)
     call_merge_pyboost_op_cpp_code_generator(work_path, op_protos)
     call_PyboostOpRegisterCppCodeGenerator(work_path, op_protos)
+    call_merge_pyboost_customize_cc_generator(work_path)
 
 
 def call_merge_pyboost_op_cpp_code_generator(work_path, op_protos):
@@ -149,3 +151,7 @@ def call_PyboostOpHeaderGenerator(work_path, op_protos):
 def call_PyboostOpRegisterCppCodeGenerator(work_path, op_protos):
     op_register_cpp_generator = PyboostOpRegisterCppCodeGenerator()
     op_register_cpp_generator.generate(work_path, op_protos)
+
+def call_merge_pyboost_customize_cc_generator(work_path):
+    generator = PyboostCustomizeCppMergeCodeGenerator()
+    generator.generate(work_path)

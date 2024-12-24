@@ -766,3 +766,88 @@ class PyboostOpRegisterCppCodeGenerator:
         save_path = os.path.join(work_path, f"{K.MS_COMMON_PYBOOST_KERNEL_PATH}/auto_generate/")
         file_name = "op_register.cc"
         save_file(save_path, file_name, op_register_file_str)
+
+
+class PyboostCustomizeCppMergeCodeGenerator:
+    """
+    This class merges custom C++ code from different devices (Ascend) and generates the final merged files.
+    """
+
+    def __init__(self):
+        """
+        Initializes the generator by setting the required template and paths to the customization directories.
+        """
+        self.pyboost_customize_functions_template = template.PYBOOST_CUSTOMIZE_FUNCTIONS_TEMPLATE
+        self.ascend_customize_path = f"{K.MS_OPS_KERNEL_PATH}/ascend/pyboost/customize/"
+
+    def generate(self, work_path):
+        """
+        Collects all .cc files in the specified work_path for ascend, extracts code blocks and #include statements,
+        and generates the final merged files for each device.
+
+        Args:
+            work_path (str): The working directory where the merged files will be saved.
+        """
+        save_path = os.path.join(work_path, self.ascend_customize_path)
+        ascend_cc_file_list = self._get_cc_files_from_dir(save_path)
+        merge_op_header = set()
+        merge_op_function = list()
+        for cc_file in ascend_cc_file_list:
+            pyboost_inner_code, include_code_list = self._get_code_from_file(cc_file)
+            merge_op_header.update(include_code_list)
+            merge_op_function.append(pyboost_inner_code)
+        pyboost_customize_functions_str = self.pyboost_customize_functions_template.replace(
+            merge_op_header=list(merge_op_header),merge_op_function=merge_op_function)
+
+        file_name = f"pyboost_ascend_customize_functions.cc"
+        save_file(save_path, file_name, pyboost_customize_functions_str)
+
+    def _get_cc_files_from_dir(self, directory):
+        """
+        Retrieves all .cc files (excluding those that start with 'pyboost_') from the specified directory and its
+        subdirectories.
+
+        Args:
+            directory (str): The directory to search for .cc files.
+
+        Returns:
+            list[str]: A list of file paths for all matching .cc files.
+        """
+        cc_file_list = []
+        for root, dirs, files in os.walk(directory):
+            for file in files:
+                if file.endswith(".cc") and not file.startswith("pyboost_"):
+                    cc_file_list.append(os.path.join(root, file))
+        return cc_file_list
+
+
+    def _get_code_from_file(self, file_path):
+        """
+        Extracts custom code within the 'pyboost' namespace and collects #include statements from the given .cc file.
+
+        Args:
+            file_path (str): The path to the .cc file.
+
+        Returns:
+            tuple[str, list[str]]:
+                - pyboost_inner_code: The code snippet within the 'namespace pyboost { ... }' block.
+                - include_code_list: A list of #include statements found in the file.
+        """
+        pyboost_inner_code = ""
+        include_code_list = []
+        print(file_path)
+        with open(file_path, 'r', encoding='utf-8') as file:
+            code_start_line = "namespace pyboost {"
+            code_end_line = "}  // namespace pyboost"
+            is_code = False
+            for line in file:
+                if line.strip() == code_end_line:
+                    is_code = False
+                    pyboost_inner_code += template.NEW_LINE
+                elif is_code:
+                    pyboost_inner_code += line
+                elif line.startswith("#include"):
+                    include_code_list.append(line)
+                elif line.strip() == code_start_line:
+                    is_code = True
+        return pyboost_inner_code, include_code_list
