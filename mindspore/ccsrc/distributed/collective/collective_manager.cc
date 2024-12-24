@@ -660,7 +660,7 @@ bool CollectiveManager::AssignLocalRank() {
   common::SetEnv("RANK_SIZE", std::to_string(global_rank_size_).c_str());
   // When starting with msrun and adding argument '--rank_table_file', device_id of ms_context will be set from env
   // "DEVICE_ID"; here env "DEVICE_ID" is not equal to "local_rank_id_".
-  if (!common::GetEnv("RANK_TABLE_FILE").empty()) {
+  if (!common::GetEnv("RANK_TABLE_FILE").empty() || !common::GetEnv("DEVICE_ID").empty()) {
     if (common::GetEnv("DEVICE_ID").empty() || !common::IsStrNumeric(common::GetEnv("DEVICE_ID"))) {
       MS_LOG(EXCEPTION)
         << "Launching distributed job using dynamic cluster or OpenMPI, but the deive id is not imported when set env "

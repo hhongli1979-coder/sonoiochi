@@ -213,7 +213,7 @@ AscendTdtQueue::AscendTdtQueue(const std::string &channel_name) : DataQueue(chan
   // get device id
   MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
   device_id_ = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id_;
   aclError ret = CALL_ASCEND_API(aclrtSetDevice, device_id_);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Acl open device " << device_id_ << " failed.";
@@ -282,6 +282,7 @@ AscendTdtQueue::~AscendTdtQueue() {
   if (DataQueueMgr::GetInstance().IsCreated(channel_name_)) {
     DataQueueMgr::GetInstance().Free(channel_name_);
   }
+  MS_LOG(ERROR) << "aclrtResetDevice " << "device_id is " << device_id_;
   aclError rt_ret = CALL_ASCEND_API(aclrtResetDevice, device_id_);
   if (rt_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Reset device " << device_id_ << " failed.";

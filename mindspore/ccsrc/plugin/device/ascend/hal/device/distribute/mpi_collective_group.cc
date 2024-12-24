@@ -121,6 +121,7 @@ bool MPICollective::CreateCommGroup(const std::string &name, const std::vector<u
   if (group_comm_.count(name) != 0) {
     return true;
   }
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << local_rank_id_;
   CHECK_RET(CALL_ASCEND_API(aclrtSetDevice, local_rank_id_), ACL_ERROR_NONE, "Call aclrtSetDevice error.");
   HcclRootInfo rootInfo;
   if (static_cast<unsigned int>(rank_id_) == ranks[0]) {

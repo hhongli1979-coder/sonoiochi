@@ -42,6 +42,7 @@ bool LowlatencyCommunicationGroup::Initialize(void *root_info) {
   }
 
   uint32_t device_id = std::stoi(std::getenv("DEVICE_ID"));
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id;
   auto ret = aclrtSetDevice(device_id);
   if (ret != ACL_RT_SUCCESS) {
     return false;

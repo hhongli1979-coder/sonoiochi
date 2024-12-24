@@ -464,6 +464,7 @@ bool GeDeviceResManager::BindDeviceToCurrentThread(bool force_bind) const {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id;
     auto ret = CALL_ASCEND_API(aclrtSetDevice, static_cast<int32_t>(device_id));
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Device " << device_id << " call aclrtSetDevice failed, ret:" << static_cast<int>(ret);

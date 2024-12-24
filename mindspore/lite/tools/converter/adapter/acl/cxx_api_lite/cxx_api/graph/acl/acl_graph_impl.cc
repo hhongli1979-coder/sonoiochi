@@ -109,6 +109,7 @@ Status AclGraphImpl::InitEnv() {
     return kMCDeviceError;
   }
 
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id_;
   aclError ret = CALL_ASCEND_API(aclrtSetDevice, device_id_);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Device " << device_id_ << " call aclrtSetDevice failed, ret[" << static_cast<int>(ret) << "]";
@@ -163,6 +164,7 @@ Status AclGraphImpl::FinalizeEnv() {
   }
   MS_LOG(INFO) << "End to destroy context";
 
+  MS_LOG(ERROR) << "aclrtResetDevice " << "device_id is " << device_id_;
   rt_ret = CALL_ASCEND_API(aclrtResetDevice, device_id_);
   if (rt_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Reset device " << device_id_ << " failed";

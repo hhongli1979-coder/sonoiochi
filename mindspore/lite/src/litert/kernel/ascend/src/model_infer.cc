@@ -53,6 +53,7 @@ STATUS ModelInfer::Init() {
     return lite::RET_ERROR;
   }
   device_id_ = options_.device_id;
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id_;
   aclError ret = CALL_ASCEND_API(aclrtSetDevice, device_id_);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Acl open device " << device_id_ << " failed, ret " << ret;
@@ -109,6 +110,7 @@ STATUS ModelInfer::Finalize() {
   }
   MS_LOG(INFO) << "End to destroy context.";
 
+  MS_LOG(ERROR) << "aclrtResetDevice " << "device_id is " << options_.device_id;
   rt_ret = CALL_ASCEND_API(aclrtResetDevice, options_.device_id);
   if (rt_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Reset device " << options_.device_id << " failed, ret " << rt_ret;

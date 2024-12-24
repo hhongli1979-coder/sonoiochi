@@ -53,6 +53,7 @@ bool AscendCommunicationGroup::Initialize(void *root_info) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id;
   (void)CALL_ASCEND_API(aclrtSetDevice, device_id);
   uint32_t group_rank;
   auto group_size = size_;
@@ -80,6 +81,7 @@ bool AscendCommunicationGroup::Initialize(void *root_info) {
     return false;
   }
   initialized_ = true;
+  MS_LOG(ERROR) << "aclrtResetDevice " << "device_id is " << device_id;
   (void)CALL_ASCEND_API(aclrtResetDevice, device_id);
   return true;
 }
@@ -99,8 +101,10 @@ bool AscendCommunicationGroup::Finalize() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id;
   (void)CALL_ASCEND_API(aclrtSetDevice, device_id);
   (void)HcclCommDestroy(comm_);
+  MS_LOG(ERROR) << "aclrtResetDevice " << "device_id is " << device_id;
   (void)CALL_ASCEND_API(aclrtResetDevice, device_id);
   initialized_ = false;
   comm_ = nullptr;

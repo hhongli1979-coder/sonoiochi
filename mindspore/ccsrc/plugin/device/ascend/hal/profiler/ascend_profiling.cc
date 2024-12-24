@@ -99,6 +99,7 @@ void AscendProfiler::InitAscendProfilerConfig(const std::string &profiling_path,
 }
 
 void AscendProfiler::InitAclConfig() {
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << config_.deviceId;
   aclError ret = CALL_ASCEND_API(aclrtSetDevice, static_cast<int32_t>(config_.deviceId));
   if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Device " << config_.deviceId
