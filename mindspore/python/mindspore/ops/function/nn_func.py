@@ -55,7 +55,7 @@ from mindspore.ops.auto_generate import (reflection_pad_1d_op, reflection_pad_2d
                                          upsample_trilinear3d_impl, fill_scalar_op, floor_op, nllloss_2d_op,
                                          masked_fill_op, masked_select, ones, flatten_ext, conv_transpose2d)
 from mindspore.ops.auto_generate.gen_ops_prim import embedding_op, MaxPoolWithIndices, \
-    PromptFlashAttention, MaxPoolWithMask
+    PromptFlashAttention, MaxPoolWithMask, CTCLossExt
 from mindspore.ops.auto_generate.gen_ops_prim import conv3d_ext_op, conv3d_padding_op, conv2d_ext_op, conv2d_padding_op
 from mindspore.common.generator import default_generator
 from mindspore.ops.auto_generate import hardshrink, hardsigmoid, hardswish
@@ -5436,8 +5436,87 @@ def ctc_loss(log_probs, targets, input_lengths, target_lengths, blank=0, reducti
         loss = loss / target_length_t
         loss = loss.mean()
         loss = loss.astype(input_type)
-    return (loss, log_alpha)
+    return loss
 
+def ctc_loss_ext(log_probs, targets, input_lengths, target_lengths, blank=0, reduction="none", zero_infinity=False):
+    """
+    Calculates the CTC (Connectionist Temporal Classification) loss and the gradient.
+
+    The CTC algorithm is proposed in `Connectionist Temporal Classification: Labeling Unsegmented Sequence Data with
+    Recurrent Neural Networks <http://www.cs.toronto.edu/~graves/icml_2006.pdf>`_.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        blank (int, optional): The blank label. Default: ``0`` .
+        reduction (str, optional): Apply specific reduction method to the output. Currently only support ``'none'``.
+            Default: ``'none'`` .
+
+        zero_infinity (bool, optional): If loss is infinite, this parameter determines whether to set that loss
+            and its correlated gradient to zero. Default: ``False`` .
+
+    Inputs:
+        - **log_probs** (Tensor) - A tensor of shape :math:`(T, N, C)`, where :math:`T` is input length, :math:`N` is
+          batch size and :math:`C` is number of classes (including blank). Supported dtypes: float32, float64.
+        - **targets** (Tensor) - A tensor of shape :math:`(N, S)`, where :math:`S` is max target length,
+          means the target sequences. Supported dtypes: int32, int64.
+        - **input_lengths** (Union(Tuple, Tensor)) - A tuple or Tensor of shape :math:`(N)`.
+          It means the lengths of the input. Supported dtypes: int32, int64.
+        - **target_lengths** (Union(Tuple, Tensor)) - A tuple or Tensor of shape :math:`(N)`.
+          It means the lengths of the target. Supported dtypes: int32, int64.
+
+    Outputs:
+        - **neg_log_likelihood** (Tensor) - A loss value which is differentiable with respect to each input node.
+        - **log_alpha** (Tensor) - The probability of possible trace of input to target.
+
+    Raises:
+        TypeError: If `zero_infinity` is not a bool.
+        TypeError: If `reduction` is not string.
+        TypeError: If the dtype of `log_probs` is not float or double.
+        TypeError: If the dtype of `targets`, `input_lengths` or `target_lengths` is not int32 or int64.
+        ValueError: If the rank of `log_probs` is not 3.
+        ValueError: If the rank of `targets` is not 2.
+        ValueError: If the shape of `input_lengths` does not match batch_size :math:`N`.
+        ValueError: If the shape of `target_lengths` does not match batch_size :math:`N`.
+        TypeError: If the types of `targets`, `input_lengths` or `target_lengths` are different.
+        ValueError: If the value of `blank` is not in range [0, C).
+        RuntimeError: If any value of `input_lengths` is larger than (num_labels|C).
+        RuntimeError: If any `target_lengths[i]` is not in range [0, `input_length[i]`].
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> from mindspore import dtype as mstype
+        >>> log_probs = Tensor(np.array([[[0.3, 0.6, 0.6]],
+        ...                              [[0.9, 0.4, 0.2]]]).astype(np.float32))
+        >>> targets = Tensor(np.array([[0, 1]]), mstype.int32)
+        >>> input_lengths = Tensor(np.array([2]), mstype.int32)
+        >>> target_lengths = Tensor(np.array([1]), mstype.int32)
+        >>> loss, log_alpha = ops.ctc_loss_ext(log_probs, targets, input_lengths,
+        ...                                target_lengths, 0, 'none', True)
+        >>> print(loss)
+        -2.2986124
+        >>> print(log_alpha)
+        [[[0.3       0.3            -inf      -inf      -inf]
+          [1.2       1.8931472 1.2            -inf      -inf]]]
+    """
+
+    ctc_loss_v2_op_net = CTCLossExt(blank=blank, reduction="none", zero_infinity=zero_infinity)
+    loss, log_alpha = ctc_loss_v2_op_net(log_probs, targets, input_lengths, target_lengths)
+    if reduction == 'sum':
+        loss = loss.sum()
+    if reduction == 'mean':
+        input_type = loss.dtype
+        target_length_t = target_lengths.clip(1., None)
+        loss = loss.astype("float32")
+        loss = loss / target_length_t
+        loss = loss.mean()
+        loss = loss.astype(input_type)
+    return (loss, log_alpha)
 
 def gaussian_nll_loss(x, target, var, full=False, eps=1e-6, reduction='mean'):
     r"""
@@ -9223,6 +9302,7 @@ __all__ = [
     'leaky_relu',
     'nll_loss',
     'ctc_loss',
+    'ctc_loss_ext',
     'ctc_greedy_decoder',
     'dropout',
     'conv3d_transpose',

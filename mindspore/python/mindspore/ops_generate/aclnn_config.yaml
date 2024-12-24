@@ -263,7 +263,7 @@ AdamW: 'aclnnApplyAdamWV2'
 # 85
 
 # 86
-
+CTCLossExt: 'aclnnCtcLossV2'
 # 87
 
 # 88
