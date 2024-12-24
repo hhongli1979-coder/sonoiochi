@@ -41,8 +41,8 @@ from ..auto_generate import (CeLU, Flatten, LogSoftmax, LogSoftmaxExt, GLU, ReLU
                              FlashAttentionScore, PromptFlashAttention, Embedding, UpsampleNearest1D, UpsampleNearest2D,
                              UpsampleNearest3D, UpsampleTrilinear3D,
                              UpsampleBilinear2D, UpsampleLinear1D,
-                             BinaryCrossEntropy, BCEWithLogitsLoss, SoftShrink,
-                             SmoothL1Loss)
+                             BinaryCrossEntropy, BCEWithLogitsLoss, SoftShrink, AdaptiveMaxPool2D,
+                             SmoothL1Loss, CTCLossExt, CTCLossGradExt)
 from .manually_defined import BatchNorm
 
 
@@ -6960,7 +6960,6 @@ class SparseApplyAdadelta(Primitive):
         validator.check_number("epsilon", epsilon, 0.0, validator.GE, self.name)
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
 
-
 class CTCLossV2(Primitive):
     """
     Calculates the CTC (Connectionist Temporal Classification) loss and the gradient.
@@ -7099,7 +7098,6 @@ class CTCLossV2Grad(Primitive):
         self.add_prim_attr("reduction", reduction)
         validator.check_value_type("zero_infinity", zero_infinity, [bool], self.name)
         self.add_prim_attr("zero_infinity", zero_infinity)
-
 
 class Conv3DTranspose(Primitive):
     r"""
