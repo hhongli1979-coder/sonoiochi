@@ -14,6 +14,9 @@
 # ============================================================================
 """Tensor method for overload."""
 
+import numbers
+import mindspore.ops as ops
+
 from mindspore import _checkparam as validator
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
@@ -21,9 +24,14 @@ from mindspore.ops.composite.multitype_ops import _compile_utils as utils
 from mindspore.ops.composite.multitype_ops._compile_utils import (
     sequence_to_tensor, _tensor_sub, _tensor_pow, _tensor_div
 )
+from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.ops.auto_generate.gen_ops_prim import (
     inplace_scatter_src_op, inplace_scatter_src_reduce_op, inplace_scatter_value_op, inplace_scatter_value_reduce_op
 )
+from mindspore.ops.operations.array_ops import (
+    ArgMaxWithValue, ArgMinWithValue
+)
+
 # 1 common import
 
 # 2 common import
@@ -171,7 +179,6 @@ from mindspore.ops.auto_generate import masked_fill
 from mindspore.ops.auto_generate import matmul_ext
 # 65 max
 from mindspore.ops.auto_generate import max_
-from mindspore.ops.function.array_func import max as max_func
 # 66 maximum
 
 # 67 mean
@@ -179,7 +186,7 @@ from mindspore.ops.auto_generate import mean_ext
 from mindspore.ops.function.math_func import mean
 # 68 min
 from mindspore.ops.auto_generate import min_
-from mindspore.ops.function.array_func import min as min_func
+from mindspore.ops.function.array_func import _init_and_select_elem
 # 69 minimum
 
 # 70 mul
@@ -777,7 +784,21 @@ def deprecated_tensor_max(input, axis=None, keepdims=False, *, initial=None, whe
         maximum = F.maximum
         return utils.reduce_(input, reduce_max(keepdims), cmp_fn=maximum, axis=axis, keepdims=keepdims,
                              initial=initial, where=where)
-    values, indices = max_func(input, axis, keepdims, initial=initial, where=where)
+
+    if not input.shape:
+        return (input, Tensor(0, dtype=mstype.int64))
+    if axis is None:
+        if not return_indices:
+            return max_(input)
+        return (max_(input), Tensor(0, dtype=mstype.int64))
+    if initial is not None and not isinstance(initial, numbers.Number):
+        raise TypeError(
+            f"For 'max', 'initial' must be a scalar, but got {type(initial)}")
+    if axis is not None and not isinstance(axis, int):
+        raise TypeError(f"For 'max', 'axis' must be int, but got {type(axis)}")
+    input = _init_and_select_elem(input, initial, where, ops.maximum)
+    argmax_with_value_op = _get_cache_prim(ArgMaxWithValue)(axis, keepdims)
+    indices, values = argmax_with_value_op(input)
     if not return_indices:
         return values
     return values, indices
@@ -817,7 +838,21 @@ def deprecated_tensor_min(input, axis=None, keepdims=False, *, initial=None, whe
         minimum = F.minimum
         return utils.reduce_(input, reduce_min(keepdims), cmp_fn=minimum, axis=axis, keepdims=keepdims,
                              initial=initial, where=where)
-    values, indices = min_func(input, axis, keepdims, initial=initial, where=where)
+
+    if not input.shape:
+        return (input, Tensor(0, dtype=mstype.int64))
+    if axis is None:
+        if not return_indices:
+            return min_(input)
+        return (min_(input), Tensor(0, dtype=mstype.int64))
+    if initial is not None and not isinstance(initial, numbers.Number):
+        raise TypeError(
+            f"For 'min', 'initial' must be a scalar, but got {type(initial)}")
+    if axis is not None and not isinstance(axis, int):
+        raise TypeError(f"For 'min', 'axis' must be int, but got {type(axis)}")
+    input = _init_and_select_elem(input, initial, where, ops.minimum)
+    argmin_with_value_op = _get_cache_prim(ArgMinWithValue)(axis, keepdims)
+    indices, values = argmin_with_value_op(input)
     if not return_indices:
         return values
     return values, indices

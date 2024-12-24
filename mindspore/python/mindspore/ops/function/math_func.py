@@ -8154,11 +8154,11 @@ def norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
             if ord == 1:
                 if col_axis > row_axis:
                     col_axis -= 1
-                ret = ops.max(A.abs().sum(row_axis), axis=col_axis)[0]
+                ret = ops.max(A.abs().sum(row_axis), dim=col_axis)[0]
             elif ord == -1:
                 if col_axis > row_axis:
                     col_axis -= 1
-                ret = ops.min(A.abs().sum(row_axis), axis=col_axis)[0]
+                ret = ops.min(A.abs().sum(row_axis), dim=col_axis)[0]
             elif ord == 2:
                 ret = _multi_svd_norm(A, row_axis, col_axis, 'amax')
             elif ord == -2:
@@ -8180,9 +8180,9 @@ def norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
             return ops.sum(ops.abs(A).pow(ord), dim=dim, keepdim=keepdim).pow(1.0 / ord)
     if len(dim) == 1:
         if ord == float('inf'):
-            return ops.max(ops.abs(A), axis=dim[0], keepdims=keepdim)[0]
+            return ops.max(ops.abs(A), dim=dim[0], keepdim=keepdim)[0]
         if ord == -float('inf'):
-            return ops.min(ops.abs(A), axis=dim[0], keepdims=keepdim)[0]
+            return ops.min(ops.abs(A), dim=dim[0], keepdim=keepdim)[0]
         if ord == 0:
             # Zero norm
             return (A != 0).astype(A.dtype).sum(axis=dim, keepdims=keepdim)
@@ -8212,11 +8212,11 @@ def norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
         if ord == float('inf'):
             if row_axis > col_axis:
                 row_axis -= 1
-            ret = ops.max(ops.reduce_sum(abs(A), col_axis), axis=row_axis)[0]
+            ret = ops.max(ops.reduce_sum(abs(A), col_axis), dim=row_axis)[0]
         elif ord == -float('inf'):
             if row_axis > col_axis:
                 row_axis -= 1
-            ret = ops.min(ops.reduce_sum(abs(A), col_axis), axis=row_axis)[0]
+            ret = ops.min(ops.reduce_sum(abs(A), col_axis), dim=row_axis)[0]
         elif ord == 'fro':
             ret = ops.sqrt(ops.reduce_sum(_complex_square(A), dim))
         elif ord == 'nuc':
@@ -8264,12 +8264,12 @@ def _check_vector_norm_ord(ord):
 def _compute_vector_norm_inf(x, dim, keepdims, norm_func):
     """compute vector norm of `x` when ord is ``inf`` or ``-inf`` """
     if len(dim) == 1:
-        ret_norm = norm_func(ops.abs(x), axis=dim[0], keepdims=keepdims)[0]
+        ret_norm = norm_func(ops.abs(x), dim=dim[0], keepdim=keepdims)[0]
     else:
         start_dim = min(dim)
         end_dim = max(dim)
         flatten_x = ops.flatten(x, start_dim=start_dim, end_dim=end_dim)
-        ret_norm = norm_func(ops.abs(flatten_x), axis=start_dim, keepdims=False)[0]
+        ret_norm = norm_func(ops.abs(flatten_x), dim=start_dim, keepdim=False)[0]
         if keepdims is True:
             ret_shape = list(x.shape)
             for i in dim:
@@ -8825,19 +8825,19 @@ def matrix_norm(A, ord='fro', axis=(-2, -1), keepdims=False, *, dtype=None):
     if ord == float('inf'):
         if row_axis > col_axis:
             row_axis -= 1
-        ret = ops.max(ops.reduce_sum(abs(A), col_axis), axis=row_axis)[0]
+        ret = ops.max(ops.reduce_sum(abs(A), col_axis), dim=row_axis)[0]
     if ord == float('-inf'):
         if row_axis > col_axis:
             row_axis -= 1
-        ret = ops.min(ops.reduce_sum(abs(A), col_axis), axis=row_axis)[0]
+        ret = ops.min(ops.reduce_sum(abs(A), col_axis), dim=row_axis)[0]
     if ord == 1:
         if col_axis > row_axis:
             col_axis -= 1
-        ret = ops.max(A.abs().sum(row_axis), axis=col_axis)[0]
+        ret = ops.max(A.abs().sum(row_axis), dim=col_axis)[0]
     if ord == -1:
         if col_axis > row_axis:
             col_axis -= 1
-        ret = ops.min(A.abs().sum(row_axis), axis=col_axis)[0]
+        ret = ops.min(A.abs().sum(row_axis), dim=col_axis)[0]
     if ord == 2:
         ret = _multi_svd_norm(A, row_axis, col_axis, 'amax')
     if ord == -2:
