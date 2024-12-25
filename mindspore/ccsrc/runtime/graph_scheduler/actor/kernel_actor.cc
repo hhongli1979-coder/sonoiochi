@@ -1096,8 +1096,22 @@ void KernelActor::DispatchDebugActor(OpContext<DeviceTensor> *const context) {
 
 bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context) {
   MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
+  for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
+    if (input_device_tensors_[i] != nullptr) {
+      MS_LOG(WARNING) << "Actor:" << GetAID() << " input " << i
+                      << " device address:" << input_device_tensors_[i]->PrintInfo()
+                      << " value:" << AnfAlgo::GetValueByDeviceAddress(input_device_tensors_[i], 100);
+    }
+  }
   auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
     kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
+  for (size_t i = 0; i < output_device_tensors_.size(); ++i) {
+    if (output_device_tensors_[i] != nullptr) {
+      MS_LOG(WARNING) << "Actor:" << GetAID() << " output " << i
+                      << " device address:" << output_device_tensors_[i]->PrintInfo()
+                      << " value:" << AnfAlgo::GetValueByDeviceAddress(output_device_tensors_[i], 100);
+    }
+  }
   MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
 
   DispatchDebugActor(context);
