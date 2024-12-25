@@ -19,6 +19,8 @@ nansum:
             dtype: tensor
     class:
         name: NanSum
+    function:
+        disable: True
     dispatch:
         enable: True
         Ascend: NanSumAscend
