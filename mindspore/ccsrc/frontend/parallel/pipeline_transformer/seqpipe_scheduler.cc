@@ -87,8 +87,7 @@ std::vector<std::vector<std::vector<BorderPair>>> SeqpipeScheduler::BorderMap(co
   return sorted_borders;
 }
 
-std::vector<Triplet> SeqpipeScheduler::ExecuteOrder() {
-  int64_t bias = chunk_num_ == 1 ? 1 : 2;
+void SeqpipeScheduler::ComputeCycleList() {
   size_t cycle_size = LongToSize(micro_size_ / stage_num_);
   if (micro_size_ < stage_num_) {
     cycle_list_.push_back(LongToSize(micro_size_));
@@ -102,27 +101,33 @@ std::vector<Triplet> SeqpipeScheduler::ExecuteOrder() {
     cycle_list_[idx % cycle_size] += 1;
     idx++;
   }
-  std::vector<size_t> micro_index_list;
-  std::vector<size_t> chunk_index_list;
-  size_t updated_micro_num = 0;
-  for (size_t cycle_len : cycle_list_) {
-    for (size_t chunk_id = 0; chunk_id < LongToSize(chunk_num_); ++chunk_id) {
-      for (size_t micro_id = 0; micro_id < cycle_len; ++micro_id) {
-        for (size_t seq_id = 0; seq_id < LongToSize(seq_chunk_size_); ++seq_id) {
-          micro_index_list.push_back(micro_id + updated_micro_num);
-          chunk_index_list.push_back(chunk_id);
-        }
-      }
-    }
-    updated_micro_num += cycle_len;
-  }
+}
 
-  int64_t cycle_list0 = micro_size_ < stage_num_ ? stage_num_ : SizeToLong(cycle_list_[0]);
-  warm_up_size_ = LongToSize((stage_num_ - 1 - stage_) * bias + (chunk_num_ - 1) * cycle_list0 * seq_chunk_size_ +
-                             seq_chunk_size_ - 1);
-  if (warm_up_size_ > fp_block_size_) {
-    warm_up_size_ = fp_block_size_;
+void SeqvppScheduler::ComputeCycleList() {
+  if (chunk_num_ <= 1) {
+    MS_LOG(EXCEPTION) << "For seq vpp scheduler, vpp should large than 1.";
   }
+  if (stage_num_ < seq_chunk_size_) {
+    MS_LOG(EXCEPTION) << "For seq vpp scheduler, pp should large than seq_chunk_size.";
+  }
+  size_t cycle_value = LongToSize(stage_num_ / seq_chunk_size_);
+  size_t cycle_size = LongToSize(micro_size_ / cycle_value);
+  if (LongToSize(micro_size_) < cycle_size) {
+    MS_LOG(EXCEPTION) << "For seq vpp scheduler, micro_num * seq_chunk_size should large than pp.";
+  }
+  cycle_list_.resize(cycle_size, cycle_value);
+
+  size_t cycled_index = cycle_size * cycle_value;
+  size_t idx = 0;
+  while (cycled_index + idx < LongToSize(micro_size_)) {
+    cycle_list_[idx % cycle_size] += 1;
+    idx++;
+  }
+}
+
+std::vector<Triplet> SeqpipeScheduler::MakeExecuteOrder(const std::vector<size_t> &micro_index_list,
+                                                        const std::vector<size_t> &chunk_index_list,
+                                                        size_t warm_up_size) {
   std::vector<Triplet> excute_order;
   std::queue<size_t> micro_queue;
   std::unordered_map<size_t, std::stack<size_t>> chunk_stack;
@@ -141,7 +146,7 @@ std::vector<Triplet> SeqpipeScheduler::ExecuteOrder() {
       excute_order.push_back({seq_chunk, micro, chunk, false});
       MS_LOG(INFO) << "seq_chunk:" << seq_chunk << ", micro:" << micro << ", chunk:" << chunk << ", is fp";
     }
-    if (index >= warm_up_size_ && !micro_queue.empty()) {
+    if (index >= warm_up_size && !micro_queue.empty()) {
       size_t b_micro = micro_queue.front();
       micro_queue.pop();
       size_t b_chunk = chunk_stack[b_micro].top();
@@ -163,6 +168,28 @@ std::vector<Triplet> SeqpipeScheduler::ExecuteOrder() {
     MS_LOG(INFO) << "seq_chunk:" << b_seq_chunk << ", micro:" << b_micro << ", chunk:" << b_chunk << ", is bp";
   }
   return excute_order;
+}
+
+std::vector<Triplet> SeqpipeScheduler::ExecuteOrder(size_t warm_up_size) {
+  std::vector<size_t> micro_index_list;
+  std::vector<size_t> chunk_index_list;
+  size_t updated_micro_num = 0;
+  for (size_t cycle_len : cycle_list_) {
+    for (size_t chunk_id = 0; chunk_id < LongToSize(chunk_num_); ++chunk_id) {
+      for (size_t micro_id = 0; micro_id < cycle_len; ++micro_id) {
+        for (size_t seq_id = 0; seq_id < LongToSize(seq_chunk_size_); ++seq_id) {
+          micro_index_list.push_back(micro_id + updated_micro_num);
+          chunk_index_list.push_back(chunk_id);
+        }
+      }
+    }
+    updated_micro_num += cycle_len;
+  }
+
+  if (warm_up_size > fp_block_size_) {
+    warm_up_size = fp_block_size_;
+  }
+  return MakeExecuteOrder(micro_index_list, chunk_index_list, warm_up_size);
 }
 
 std::vector<Triplet> SeqpipeScheduler::FpBpExecuteOrder(bool is_bp) {
@@ -222,6 +249,10 @@ void SeqpipeScheduler::SpecialControl(const std::pair<BorderStruct, BorderStruct
   }
 }
 
+void SeqpipeScheduler::ComputeBias() { bias_ = chunk_num_ == 1 ? 1 : 2; }
+
+void SeqsmartvppScheduler::ComputeBias() { bias_ = 1; }
+
 void SeqpipeScheduler::ExtractDataStruct() {
   seq_chunk_size_ = int64_t(fwd_cell_.size() / micro_size_ / chunk_num_);
   fp_block_size_ = fwd_cell_.size();
@@ -231,7 +262,12 @@ void SeqpipeScheduler::ExtractDataStruct() {
   sorted_bwd_begin_ = BorderMap(bwd_begin_);
   sorted_bwd_end_ = BorderMap(bwd_end_);
   sorted_bwd_cell_ = BorderMap(bwd_cell_);
-  execute_order_ = ExecuteOrder();
+  ComputeCycleList();
+  ComputeBias();
+  int64_t cycle_list0 = SizeToLong(cycle_list_[0]);
+  warm_up_size_ = LongToSize((stage_num_ - 1 - stage_) * bias_ + (chunk_num_ - 1) * cycle_list0 * seq_chunk_size_ +
+                             seq_chunk_size_ - 1);
+  execute_order_ = ExecuteOrder(warm_up_size_);
   fp_execute_order_ = FpBpExecuteOrder(false);
   bp_execute_order_ = FpBpExecuteOrder(true);
   calm_down_index_ = 2 * fp_block_size_ - warm_up_size_;
@@ -318,6 +354,129 @@ BorderPair SeqpipeScheduler::GetBorderNodeRecv(size_t index) {
       MS_LOG(INFO) << "recv_node_index:" << recv_node_index << ", prefetched_bp_index:" << prefetched_bp_index;
     }
   }
+
+  return BorderRecv(index, recv_node_index);
+}
+
+BorderPair SeqvppScheduler::GetBorderNodeRecv(size_t index) {
+  size_t recv_node_index = index;
+  if (index >= LongToSize(warm_up_size_ + 1) && index + 1 < LongToSize(calm_down_index_)) {
+    recv_node_index = index + 1;
+    MS_LOG(INFO) << "recv_node_index in 1f1b:" << recv_node_index << ", index:" << index;
+  }
+
+  if (stage_ == 0 && index >= LongToSize(stage_num_) && !execute_order_[index - 1].is_bp) {
+    size_t pre_fp_index = GetOrderIndex(execute_order_[index - 1].seq_chunk, execute_order_[index - 1].micro,
+                                        execute_order_[index - 1].chunk, false, "fp");
+    size_t last_stage_send_node_index = pre_fp_index - LongToSize(stage_num_ - 1);
+    if (pre_fp_index + 1 >= LongToSize(stage_num_) && !fp_execute_order_[last_stage_send_node_index].is_bp &&
+        fp_execute_order_[last_stage_send_node_index].chunk + 1 < LongToSize(chunk_num_)) {
+      recv_node_index = GetOrderIndex(fp_execute_order_[last_stage_send_node_index].seq_chunk,
+                                      fp_execute_order_[last_stage_send_node_index].micro,
+                                      fp_execute_order_[last_stage_send_node_index].chunk + 1, false);
+      MS_LOG(INFO) << "recv_node_index:" << recv_node_index
+                   << ", last_stage_send_node_index:" << last_stage_send_node_index << ", index is:" << index;
+    }
+  }
+
+  if (stage_ == stage_num_ - 1 && execute_order_[index - 1].is_bp) {
+    size_t pre_bp_index = GetOrderIndex(execute_order_[index - 1].seq_chunk, execute_order_[index - 1].micro,
+                                        execute_order_[index - 1].chunk, true, "bp");
+    size_t first_stage_send_node_index = pre_bp_index - LongToSize(stage_num_ - 1);
+    if (pre_bp_index + 1 >= LongToSize(stage_num_) && bp_execute_order_[first_stage_send_node_index].is_bp &&
+        bp_execute_order_[first_stage_send_node_index].chunk > 0) {
+      recv_node_index = GetOrderIndex(bp_execute_order_[first_stage_send_node_index].seq_chunk,
+                                      bp_execute_order_[first_stage_send_node_index].micro,
+                                      bp_execute_order_[first_stage_send_node_index].chunk - 1, true);
+      MS_LOG(INFO) << "recv_node_index:" << recv_node_index
+                   << ", first_stage_send_node_index:" << first_stage_send_node_index << ", index is:" << index;
+    }
+  }
+
+  return BorderRecv(index, recv_node_index);
+}
+
+void SeqsmartvppScheduler::ControlSpecialPreRecv(size_t index) {
+  size_t last_stage_warm_up_size = warm_up_size_ + 1 - LongToSize(stage_num_);
+  size_t border_fp_index = GetOrderIndex(execute_order_[index + 1].seq_chunk, execute_order_[index + 1].micro,
+                                         execute_order_[index + 1].chunk, false, "fp");
+  size_t border_last_stage_send_node_index = border_fp_index - LongToSize(stage_num_ / INT64_TWO);
+  auto prior_call = sorted_fwd_cell_[execute_order_[index - 1].chunk][execute_order_[index - 1].micro]
+                                    [execute_order_[index - 1].seq_chunk];
+  auto next_recv =
+    sorted_bwd_begin_[execute_order_[index].chunk][execute_order_[index].micro][execute_order_[index].seq_chunk];
+  for (size_t sp_idx = last_stage_warm_up_size; sp_idx < border_last_stage_send_node_index; ++sp_idx) {
+    if (fp_execute_order_[sp_idx].chunk + 1 < LongToSize(chunk_num_)) {
+      size_t sp_recv_node_index = GetOrderIndex(fp_execute_order_[sp_idx].seq_chunk, fp_execute_order_[sp_idx].micro,
+                                                fp_execute_order_[sp_idx].chunk + 1, false);
+      MS_LOG(INFO) << "sp_recv_node_index:" << sp_recv_node_index << ", sp_idx:" << sp_idx << ", index is:" << index;
+      advanced_recv_indexs_.push_back(sp_recv_node_index);
+
+      // prior call to recv && recv to next recv
+      auto sp_pre_recv =
+        sorted_fwd_begin_[execute_order_[sp_recv_node_index].chunk][execute_order_[sp_recv_node_index].micro]
+                         [execute_order_[sp_recv_node_index].seq_chunk];
+      if (IsPrimitiveCNode(sp_pre_recv.first.border, prim::kPrimReceive)) {
+        ControlOrder(prior_call.second, sp_pre_recv.first, "sp_call_pre_recv");
+        ControlOrder(sp_pre_recv.second, next_recv.first, "sp_pre_recv_recv");
+      }
+      if (!special_recv_indexs_.empty()) {
+        auto pre_sp_pre_recv = sorted_fwd_cell_[execute_order_[special_recv_indexs_.back()].chunk]
+                                               [execute_order_[special_recv_indexs_.back()].micro]
+                                               [execute_order_[special_recv_indexs_.back()].seq_chunk];
+        ControlOrder(pre_sp_pre_recv.second, sp_pre_recv.first, "sp_pre_recv_recv");
+      }
+      special_recv_indexs_.push_back(sp_recv_node_index);
+    }
+  }
+}
+
+BorderPair SeqsmartvppScheduler::GetBorderNodeRecv(size_t index) {
+  size_t recv_node_index = index;
+  if (stage_ == 0 && index == warm_up_size_ + 1) {
+    ControlSpecialPreRecv(index);
+  }
+  size_t warm_up_size_stage0 = LongToSize(stage_ * bias_ + warm_up_size_);
+  size_t calm_down_index_stage0 = kSizeTwo * fp_block_size_ - warm_up_size_stage0;
+  bool is_in_full_1f1b_range = index >= warm_up_size_stage0 + 1 && index + 1 < calm_down_index_stage0;
+  if (stage_ == 0 && index >= LongToSize(stage_num_) && !execute_order_[index].is_bp) {
+    size_t fp_index = GetOrderIndex(execute_order_[index].seq_chunk, execute_order_[index].micro,
+                                    execute_order_[index].chunk, false, "fp");
+    size_t last_stage_send_node_index =
+      is_in_full_1f1b_range ? fp_index - LongToSize(stage_num_ / INT64_TWO) : fp_index - LongToSize(stage_num_);
+    MS_LOG(INFO) << "last_stage_send_node_index:" << last_stage_send_node_index << ", index:" << index;
+    if (fp_index >= LongToSize(stage_num_) &&
+        fp_execute_order_[last_stage_send_node_index].chunk + 1 < LongToSize(chunk_num_)) {
+      recv_node_index = GetOrderIndex(fp_execute_order_[last_stage_send_node_index].seq_chunk,
+                                      fp_execute_order_[last_stage_send_node_index].micro,
+                                      fp_execute_order_[last_stage_send_node_index].chunk + 1, false);
+      MS_LOG(INFO) << "recv_node_index:" << recv_node_index
+                   << ", last_stage_send_node_index:" << last_stage_send_node_index << ", index is:" << index;
+    }
+  }
+
+  if (stage_ == stage_num_ - 1 && execute_order_[index].is_bp) {
+    size_t bp_index = GetOrderIndex(execute_order_[index].seq_chunk, execute_order_[index].micro,
+                                    execute_order_[index].chunk, true, "bp");
+
+    size_t first_stage_send_node_index =
+      is_in_full_1f1b_range ? bp_index - LongToSize(stage_num_ / INT64_TWO) : bp_index - LongToSize(stage_num_);
+    MS_LOG(INFO) << "first_stage_send_node_index:" << first_stage_send_node_index << ", index:" << index;
+    // Assure the first_stage_send_node_index is correct.
+    if ((is_in_full_1f1b_range || index + 1 >= calm_down_index_stage0 + stage_num_) &&
+        bp_index >= LongToSize(stage_num_ / INT64_TWO) && bp_execute_order_[first_stage_send_node_index].chunk > 0) {
+      recv_node_index = GetOrderIndex(bp_execute_order_[first_stage_send_node_index].seq_chunk,
+                                      bp_execute_order_[first_stage_send_node_index].micro,
+                                      bp_execute_order_[first_stage_send_node_index].chunk - 1, true);
+      MS_LOG(INFO) << "recv_node_index:" << recv_node_index
+                   << ", first_stage_send_node_index:" << first_stage_send_node_index << ", index is:" << index;
+    }
+  }
+
+  return BorderRecv(index, recv_node_index);
+}
+
+BorderPair SeqpipeScheduler::BorderRecv(size_t index, size_t recv_node_index) {
   if (recv_node_index >= execute_order_.size() || std::find(advanced_recv_indexs_.begin(), advanced_recv_indexs_.end(),
                                                             recv_node_index) != advanced_recv_indexs_.end()) {
     return BorderPair({Border({nullptr, 0, 0, 0}), Border({nullptr, 0, 0, 0})});
@@ -345,11 +504,8 @@ BorderPair SeqpipeScheduler::GetBorderNode(const std::string &border_type, size_
   return cell_node;
 }
 
-void SeqpipeScheduler::Reorder() {
-  ExtractDataStruct();
-  ControlCleanAssigns();
-  int64_t bias = chunk_num_ == 1 ? 1 : 2;
-  size_t warm_up_size_stage0 = LongToSize(stage_ * bias + warm_up_size_);
+void SeqpipeScheduler::ComputePrefetchInfo() {
+  size_t warm_up_size_stage0 = LongToSize(stage_ * bias_ + warm_up_size_);
   size_t bp_delta = 1;
   if (stage_ == stage_num_ - 1 && fp_block_size_ < LongToSize(stage_num_) + warm_up_size_) {
     size_t fp_1f1b_size = fp_block_size_ - warm_up_size_;
@@ -370,6 +526,38 @@ void SeqpipeScheduler::Reorder() {
   MS_LOG(INFO) << "pre_fetch_idx:" << last_stage_pre_fetch_index_
                << ", pre_fetch_bp_idx:" << last_stage_pre_fetch_bp_index_ << ", pre_fetched_bp_idx"
                << last_stage_pre_fetched_bp_index_;
+}
+
+void SeqpipeScheduler::ControlSendRecvOrder(const BorderPair &send, const BorderPair &post_recv, size_t index) {
+  bool special_control = index <= calm_down_index_ - 1 && index == warm_up_size_ + 1;
+  if (special_control) {
+    auto idx_node = execute_order_[index];
+    auto origin_recv = execute_order_[index].is_bp
+                         ? sorted_bwd_begin_[idx_node.chunk][idx_node.micro][idx_node.seq_chunk]
+                         : sorted_fwd_begin_[idx_node.chunk][idx_node.micro][idx_node.seq_chunk];
+    SpecialControl(origin_recv, send, post_recv, GetBorderNode(kCell, index - 1));
+  }
+  if (!special_control && IsPrimitiveCNode(post_recv.first.border, prim::kPrimReceive) &&
+      IsPrimitiveCNode(send.second.border, prim::kPrimSend)) {
+    if (warm_up_size_ == fp_block_size_ && index == warm_up_size_ - 1) {
+      ControlOrder(send.second, post_recv.first, "small_micro");
+    } else {
+      SendRecvControl(send, post_recv);
+    }
+  }
+}
+
+void SeqsmartvppScheduler::ControlSendRecvOrder(const BorderPair &send, const BorderPair &post_recv, size_t index) {
+  if (IsPrimitiveCNode(post_recv.first.border, prim::kPrimReceive) &&
+      IsPrimitiveCNode(send.second.border, prim::kPrimSend)) {
+    SendRecvControl(send, post_recv);
+  }
+}
+
+void SeqpipeScheduler::Reorder() {
+  ExtractDataStruct();
+  ControlCleanAssigns();
+  ComputePrefetchInfo();
 
   for (size_t index = 0; index < execute_order_.size() - 1; ++index) {
     auto prior_cell = GetBorderNode(kCell, index);
@@ -381,22 +569,7 @@ void SeqpipeScheduler::Reorder() {
     }
     // send to recv or recv to send
     auto send = GetBorderNode(kSend, index);
-    bool special_control = index <= calm_down_index_ - 1 && index == warm_up_size_ + 1;
-    if (special_control) {
-      auto idx_node = execute_order_[index];
-      auto origin_recv = execute_order_[index].is_bp
-                           ? sorted_bwd_begin_[idx_node.chunk][idx_node.micro][idx_node.seq_chunk]
-                           : sorted_fwd_begin_[idx_node.chunk][idx_node.micro][idx_node.seq_chunk];
-      SpecialControl(origin_recv, send, post_recv, GetBorderNode(kCell, index - 1));
-    }
-    if (!special_control && IsPrimitiveCNode(post_recv.first.border, prim::kPrimReceive) &&
-        IsPrimitiveCNode(send.second.border, prim::kPrimSend)) {
-      if (warm_up_size_ == fp_block_size_ && index == warm_up_size_ - 1) {
-        ControlOrder(send.second, post_recv.first, "small_micro");
-      } else {
-        SendRecvControl(send, post_recv);
-      }
-    }
+    ControlSendRecvOrder(send, post_recv, index);
     if (IsPrimitiveCNode(send.second.border, prim::kPrimSend)) {
       ControlOrder(send.second, next_cell.first, "send_call");
     }
@@ -598,5 +771,16 @@ SchedulerRegisterAction PipelineSchedulerSeqpipe(parallel::kPipelineSeqpipe, [](
                                                                                 int64_t stage_num) {
   return std::make_shared<parallel::SeqpipeScheduler>(manager, root, stage, stage_num);
 });
+SchedulerRegisterAction PipelineSchedulerSeqvpp(parallel::kPipelineSeqvpp, [](const FuncGraphManagerPtr &manager,
+                                                                              const FuncGraphPtr &root, int64_t stage,
+                                                                              int64_t stage_num) {
+  return std::make_shared<parallel::SeqvppScheduler>(manager, root, stage, stage_num);
+});
+SchedulerRegisterAction PipelineSchedulerSeqsmartvpp(parallel::kPipelineSeqsmartvpp,
+                                                     [](const FuncGraphManagerPtr &manager, const FuncGraphPtr &root,
+                                                        int64_t stage, int64_t stage_num) {
+                                                       return std::make_shared<parallel::SeqsmartvppScheduler>(
+                                                         manager, root, stage, stage_num);
+                                                     });
 }  // namespace parallel
 }  // namespace mindspore
