@@ -7,8 +7,6 @@ logical_and:
         y:
             dtype: tensor
             type_cast: bool
-    args_signature:
-        dtype_group: (x, y)
     returns:
         output:
             dtype: tensor
