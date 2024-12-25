@@ -24,7 +24,7 @@ using mindspore::transform::MoveToMode;
 namespace kernel {
 namespace pyboost {
 tensor::BaseTensorPtr MoveToAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                            const Int64ImmPtr &to) {
+                                            const StringImmPtr &to) {
   OpRunner::InferOpOutput(op, input_tensor, to);
 
   auto stream_id = op->stream_id();
