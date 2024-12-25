@@ -94,7 +94,14 @@ TypePtr LayerNormExtFuncImpl::InferType(const PrimitivePtr &primitive,
 
   auto input_type = input_args[kInputIndex0]->GetType();
   std::vector<TypePtr> types_list;
-  types_list = {input_type, kFloat32, kFloat32};
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  if (is_ascend) {
+    types_list = {input_type, input_type, input_type};
+  } else {
+    types_list = {input_type, kFloat32, kFloat32};
+  }
   return std::make_shared<Tuple>(types_list);
 }
 
