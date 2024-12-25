@@ -175,7 +175,7 @@ from mindspore.ops.functional import embedding
 # 74
 
 # 75
-
+from mindspore.ops.function.nn_func import adaptive_max_pool2d
 # 76
 
 # 77
@@ -1150,6 +1150,9 @@ __all__ = [
     # 256
     'threshold',
     'threshold_',
+
+    # 288
+    'adaptive_max_pool2d',
 
     # 312
     'normalize',
