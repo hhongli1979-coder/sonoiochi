@@ -52,7 +52,7 @@ class MS_CORE_API DeviceManagerConf {
  private:
   static std::shared_ptr<DeviceManagerConf> instance_;
 
-  std::string device_target_{""};
+  std::string device_target_{"CPU"};
   uint32_t device_id_{0};
   bool default_device_id_{false};
 
