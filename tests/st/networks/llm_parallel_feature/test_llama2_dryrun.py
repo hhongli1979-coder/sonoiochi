@@ -94,6 +94,7 @@ def test_llama2_dp4mp4pp1op_recompute():
         check_log(log_path, check_pair)
         check_peak_memory(log_path, "3900")
         check_compile_time(log_path, 15)
+    os.environ['MS_DEV_JIT_ENABLE_VIEW_OP'] = "0"
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
@@ -482,6 +483,7 @@ def test_llama2_cell_dp2mp1pp2cp4_fgi_grad_accu_select_recompute():
                 parm_recompute_graph_check_pairs)
     check_peak_memory(real_log_path[0], '8200')
     check_peak_memory(real_log_path[1], '9800')
+    os.environ['MS_DEV_JIT_ENABLE_VIEW_OP'] = "0"
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
@@ -849,6 +851,7 @@ def test_llama2_dp4mp4pp1op_recompute_2():
         check_log(log_path, check_pair)
     check_peak_memory(log_path, "4100")
     check_compile_time(log_path, 15)
+    os.environ['MS_DEV_JIT_ENABLE_VIEW_OP'] = "0"
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
