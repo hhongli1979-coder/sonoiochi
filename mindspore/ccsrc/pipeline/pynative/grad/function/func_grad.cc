@@ -688,6 +688,7 @@ bool FuncGrad::KPynativeOp(const GradParamPtr &grad_param) {
   (void)variable_set_.insert(variable);
   if (is_custom_prim) {
     SetVariableCustom(flatten_inputs, flatten_outputs, variable);
+    // UpdateCreationType(flatten_outputs);
     return true;
   }
   // Custom hook no need build check func
