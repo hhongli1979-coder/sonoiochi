@@ -3702,6 +3702,19 @@ REG_BPROP_BUILDER("CTCLossV2").SetBody(BODYFUNC(ib) {
   return {grad, ib->OutZeros(targets), ib->OutZeros(input_lengths), ib->OutZeros(target_lengths)};
 });
 
+REG_BPROP_BUILDER("CTCLossExt").SetBody(BODYFUNC(ib) {
+  auto log_probs = ib->GetInput(kIndex0);
+  auto targets = ib->GetInput(kIndex1);
+  auto input_lengths = ib->GetInput(kIndex2);
+  auto target_lengths = ib->GetInput(kIndex3);
+  auto out = ib->GetInput(kIndex7);
+  auto dout = ib->GetInput(kIndex8);
+  auto grad = ib->Emit("CTCLossGradExt", {ib->TupleGetItem(dout, 0), log_probs, targets, input_lengths, target_lengths,
+                                         ib->TupleGetItem(out, 0), ib->TupleGetItem(out, 1), ib->GetInput(kIndex4),
+                                         ib->GetInput(kIndex5), ib->GetInput(kIndex6)});
+  return {grad, ib->OutZeros(targets), ib->OutZeros(input_lengths), ib->OutZeros(target_lengths)};
+});
+
 REG_BPROP_BUILDER("InstanceNormV2").FreeUselessValues_IO({i2}, {i0}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto gamma = ib->GetInput(kIndex1);
