@@ -133,13 +133,6 @@ static bool EnableShareCell() {
     MS_LOG(EXCEPTION) << "The cell reuse cannot be used with communication reuse,"
                          " please unset environment variable 'MS_COMM_COMPILER_OPT'";
   }
-  MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
-  bool grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
-  if (grad_accumulation_shard && cell_reuse) {
-    MS_LOG(EXCEPTION)
-      << "The cell reuse cannot be used with sharding accumulate grad parameter with optimizer parallel,"
-         " please set_auto_parallel_context(parallel_optimizer_config={'gradient_accumulation_shard':False})";
-  }
   return cell_reuse;
 }
 
@@ -446,6 +439,9 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
     }
   }
   args1 = MakeValue(param_ptr->user_data<TensorLayout>()->opt_shard_group());
+  if (ParallelContext::GetInstance()->zero3()) {
+    args1 = MakeValue("");
+  }
   args2 = MakeValue(LongToSize(param_ptr->param_info()->comm_fusion()) + LongToSize(step) * PIPELINE_FUSTION_OFFSET);
   OperatorAttrs attrs = {};
   auto py_instance = CreateOpInstance(attrs, VIRTUAL_ASSIGN_ADD, VIRTUAL_ASSIGN_ADD);
@@ -454,6 +450,7 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
   auto new_prim = GetValueNode<PrimitivePtr>(value_node);
   MS_EXCEPTION_IF_NULL(new_prim);
   auto attrs_prim = new_prim->attrs();
+
   attrs_prim[GROUP] = args1;
   attrs_prim[kAttrFusion] = args2;
   if (cnode->HasPrimalAttr(PIPELINE_PARAM)) {
@@ -629,9 +626,12 @@ void AddVirtualAssignAdd(const FuncGraphPtr &root) {
       if (IsPrimitiveCNode(temp_node.first, prim::kPrimCast)) {
         temp_node = *node_users_map[temp_node.first].begin();
       }
+      bool insert_before_ag_in_zero3 =
+        ParallelContext::GetInstance()->zero3() && IsPrimitiveCNode(temp_node.first, prim::kPrimMicroStepAllGather);
       if (!IsSomePrimitiveList(
             temp_node.first->cast<CNodePtr>(),
-            {prim::kPrimMirrorMicroStep->name(), prim::kPrimMicroStepAllGather->name(), prim::kPrimLoad->name()})) {
+            {prim::kPrimMirrorMicroStep->name(), prim::kPrimMicroStepAllGather->name(), prim::kPrimLoad->name()}) ||
+          insert_before_ag_in_zero3) {
         InsertVirtualAssignAdd(temp_node, root->manager(), accu_parameter, node_users_map);
         continue;
       }
