@@ -38,6 +38,7 @@
 #include "frontend/parallel/strategy.h"
 #include "include/common/visible.h"
 #include "include/fork_utils.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 // namespace to support pipeline structures definition
@@ -109,7 +110,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   py::dict GetParams(const std::string &phase);
   py::bytes GetRandomStatus(const std::string &phase) const;
   void UpdataParamNodeDefaultInput(const std::string &phase,
-                                   const std::unordered_map<std::string, tensor::TensorPtr> &params_value);
+                                   const std::unordered_map<std::string, tensor::TensorPyPtr> &params_value);
   void PyExePath(const py::object &py_exe_path) const;
   void KernelBuildServerDir(const py::object &kernel_build_server_dir) const;
   py::dict GetParameterLayout(const std::string &phase);
@@ -247,8 +248,8 @@ bool PyIsCipherFile(const std::string &file_path);
 void FinalizeCluster();
 FuncGraphPtr DynamicObfuscateMindIR(const std::string &file_name, float obf_ratio, int branch_control_input,
                                     char *dec_key, const size_t key_len, const std::string &dec_mode);
-void SwapCache(const tensor::TensorPtr &host, const tensor::TensorPtr &device, const tensor::TensorPtr &block_mapping,
-               const bool &type);
+void SwapCache(const tensor::TensorPyPtr &host, const tensor::TensorPyPtr &device,
+               const tensor::TensorPyPtr &block_mapping, const bool &type);
 bool IsPhaseExport(const std::string &phase);
 py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBasePtr &abs);
 }  // namespace pipeline
