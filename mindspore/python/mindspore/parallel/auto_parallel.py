@@ -17,6 +17,7 @@ class AutoParallel(Cell):
         self._save_strategy_file_path = ""  # strategy_ckpt_config
         self._only_trainable_params = True  # strategy_ckpt_config
  
+        self._dataset_strategy = None
         self._dataset_strategy_config = None  # dataset_strategy
  
         self._enable_parallel_optimizer = False  # parallel_optimizer_config
@@ -42,9 +43,6 @@ class AutoParallel(Cell):
  
         self._memory_offload_config = dict()  # context.set_offload_context
         self._transformer_opt_config = ""  # ascend_config
-
-
-
 
 
     @property

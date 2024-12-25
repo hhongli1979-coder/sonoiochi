@@ -34,9 +34,13 @@ from mindspore.parallel._tensor import _load_tensor_by_layout, _load_tensor_shap
 SUPPORTED_TUPLE_IN_TUPLE_STRATEGY = ["GroupedMatmul", "FusedInferAttentionScore", "Custom", "Index"]
 
 
-def _get_parallel_mode():
+def _get_parallel_mode(network=None):
     """Get parallel mode."""
-    return auto_parallel_context().get_parallel_mode()
+    if network is None or network.__class__.__name__!="AutoParallel":  
+        return auto_parallel_context().get_parallel_mode()
+    else:
+        return network.parallel_mode
+
 
 
 def _is_sharding_propagation(net=None):
@@ -399,6 +403,13 @@ def _get_global_rank():
             global_rank = get_rank()
     return global_rank
 
+def _get_data_strategy(net=None):
+    """Get the data strategy."""
+    if net is None or net.__class__.__name__!="AutoParallel":
+        return net.dataset_strategy_config
+    else:
+        return auto_parallel_context().get_dataset_strategy()
+
 def _get_parameter_broadcast():
     """Get the parameter broadcast."""
     parallel_mode = auto_parallel_context().get_parallel_mode()
@@ -521,6 +532,8 @@ def _remove_repeated_slices(tensor_layout):
             dev_mat[-1 - dim] = 1
     new_tensor_layout[0] = dev_mat
     return new_tensor_layout
+
+
 
 
 def _infer_rank_list(train_map, predict_map=None):
