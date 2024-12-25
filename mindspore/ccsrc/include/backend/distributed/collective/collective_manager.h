@@ -65,6 +65,9 @@ class BACKEND_EXPORT CollectiveManager {
   // Destroy the communication group.
   bool DestroyCommunicationGroup(const std::string &group_name);
 
+  // Destroy device communication group for resume training.
+  bool DestroyDeviceSideCommunicationGroup(const std::string &group_name);
+
   // Get the rank id of this process in the specified group.
   uint32_t GetRankId(const std::string &group_name);
 

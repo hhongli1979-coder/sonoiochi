@@ -1219,6 +1219,10 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   uint64_t start_time = 0;
   PROFILER_START(start_time);
   DoAsyncCkpt(kernel);
+  auto kernel_type = AnfAlgo::GetKernelType(kernel);
+  if (kernel_type == KernelType::HCCL_KERNEL) {
+    kernel_mod->LoadHcclLibrary();
+  }
   if (nop_op_to_memcpy_.find(kernel) != nop_op_to_memcpy_.end()) {
     if (!MemoryCopyAsync(kernel, inputs, outputs)) {
       MS_LOG(ERROR) << "Memory copy failed for kernel " << kernel->fullname_with_scope();
@@ -1240,7 +1244,11 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
           UCEException::GetInstance().set_force_stop_flag(true);
         }
         if (!UCEException::GetInstance().get_has_throw_error()) {
-          res_manager_->ResetStreamAndCtx();
+          auto arf_env = common::GetEnv("MS_ENABLE_TFT");
+          constexpr std::string_view arf = "ARF:1";
+          if (!(arf_env.find(arf) != std::string::npos)) {
+            res_manager_->ResetStreamAndCtx();
+          }
         }
       }
       return false;
@@ -1249,6 +1257,14 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   // for PyNative and KBK Sync Run mode
   auto ret = PySyncRuning(stream);
   if (!ret) {
+    MS_LOG(WARNING) << "uce flag: " << UCEException::GetInstance().get_uce_flag()
+                    << ", force stop flag: " << UCEException::GetInstance().get_force_stop_flag();
+    // NOTE: pynative_synchronize=True will come to here
+    if (UCEException::GetInstance().get_uce_flag()) {
+      MS_LOG_WITH_NODE(EXCEPTION, kernel) << "UCEError occurs when execute.";
+    } else if (UCEException::GetInstance().get_force_stop_flag()) {
+      MS_LOG_WITH_NODE(EXCEPTION, kernel) << "ForceStopError occurs when execute.";
+    }
     MS_LOG_WITH_NODE(EXCEPTION, kernel) << "Sync run failed, detail: " << CALL_ASCEND_API(aclGetRecentErrMsg)
                                         << trace::DumpSourceLines(kernel);
   }
@@ -1282,7 +1298,11 @@ bool GeKernelExecutor::LaunchCallback(CallbackFunc callback_func, size_t stream_
       callback_func();
       return true;
     }
-    res_manager_->ResetStreamAndCtx();
+    auto arf_env = common::GetEnv("MS_ENABLE_TFT");
+    constexpr std::string_view arf = "ARF:1";
+    if (!(arf_env.find(arf) != std::string::npos)) {
+      res_manager_->ResetStreamAndCtx();
+    }
     return false;
   }
   return true;
