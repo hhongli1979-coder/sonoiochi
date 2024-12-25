@@ -1097,6 +1097,8 @@ std::string PyParser::GetIdByPyObj(const py::object &obj) {
 }
 
 std::pair<std::vector<std::string>, std::vector<ValuePtr>> PyParser::GetArgsIdAndValue(const py::args &args) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
+                                     "GetArgsIdAndValue", false, true);
   size_t arg_size = args.size();
   std::vector<std::string> input_arg_id_vec;
   std::vector<ValuePtr> input_arg_value_vec;

@@ -267,6 +267,8 @@ void SetSensValue(const prim::GradOperationPtr &grad, const InputArgsInfoPtr &in
 }
 
 std::string GetWeightsObjIdsByWeights(const py::object &weights) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
+                                     "GetWeightsObjIdsByWeights", false, true);
   auto is_require_grad = [](const ValuePtr &value) {
     MS_EXCEPTION_IF_NULL(value);
     if (!value->isa<tensor::BaseTensor>()) {
@@ -352,6 +354,8 @@ KernelGraphPtr CloneKernelGraph(const FuncGraphPtr &func_graph) {
 }
 
 std::string GetInputArgsId(const py::args &args) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
+                                     "GetInputArgsId", false, true);
   std::string input_args_id;
   for (size_t i = 0; i < args.size(); ++i) {
     input_args_id += PyNativeAlgo::PyParser::GetIdByPyObj(args[i]) + "_";
@@ -1549,7 +1553,6 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
   // Include grad operation
   grad_operation_ = std::to_string(grad->get_all_) + std::to_string(grad->get_by_list_) +
                     std::to_string(grad->sens_param_) + grad_position_str + weights_obj_id;
-
   auto input_args_id = GetInputArgsId(args);
   // Under the condition that the stack is empty (forward process completed or no forward process),
   // check whether need to run forward process
@@ -1627,7 +1630,7 @@ py::object GradExecutor::RunGradFunc(const autograd::GradAttr &grad_attr,
   if (top_cell_ != nullptr) {
     top_cell_->ResumeMetaGradInfo();
   }
-  return BaseRefToPyData(grads);
+  return PyNativeAlgo::AutoGradUtil::WrapGrads(grads);
 }
 
 py::object GradExecutor::RunGradGraph() {

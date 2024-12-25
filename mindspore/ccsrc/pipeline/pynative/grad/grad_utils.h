@@ -105,6 +105,7 @@ struct AutoGradUtil {
   static void CacheOutputAbstract(const ValuePtr &v, const abstract::AbstractBasePtr &abs);
   static void CheckAndCloneInplaceInput(const kernel::pyboost::OpPtr &inplace_op, const PrimitivePtr &prim,
                                         const std::string &device_target, ValuePtrList &&inputs);
+  static py::object WrapGrads(const ValuePtr &val);
 };
 };  // namespace PyNativeAlgo
 }  // namespace pynative
