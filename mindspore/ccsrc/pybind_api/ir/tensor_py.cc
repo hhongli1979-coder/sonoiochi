@@ -17,9 +17,9 @@
 #include "pybind_api/ir/tensor_py.h"
 
 #include <utility>
-#include <complex>
 #include <algorithm>
 #include <map>
+#include <complex>
 
 #include "include/common/pybind_api/api_register.h"
 #include "abstract/abstract_value.h"
@@ -32,8 +32,8 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pipeline/pipeline.h"
 #include "include/backend/mbuf_device_address.h"
-#include "pybind_api/ir/tensor_register/tensor_func_reg.h"
 #include "utils/ordered_set.h"
+#include "pybind_api/ir/tensor_register/tensor_func_reg.h"
 
 namespace mindspore {
 namespace pynative::autograd {
@@ -873,7 +873,7 @@ TensorPtr TensorPythonImpl::InitTensor(const py::dict &input) {
       }
     } else if (py::isinstance<py::float_>(inputObj) || py::isinstance<py::int_>(inputObj) ||
                py::isinstance<py::list>(inputObj) || py::isinstance<py::tuple>(inputObj) ||
-               PyComplex_CheckExact(inputObj.ptr())) {
+               PyComplex_CheckExact(inputObj.ptr()) || py::isinstance<py::bytes>(inputObj)) {
       output = TensorPy::MakeTensor(py::array(inputObj), dtype);
     } else if (py::isinstance<py::array>(inputObj)) {
       output = TensorPy::MakeTensor(inputObj, dtype);
@@ -974,16 +974,6 @@ py::object TensorPythonImpl::Item(const TensorPyPtr &tensorpy) {
   return TensorPy::Item(*tensor);
 }
 
-py::object TensorPythonImpl::ItemWithIndex(const TensorPyPtr &tensorpy, const int index) {
-  auto tensor = tensorpy->GetTensor().get();
-  return TensorPy::ItemWithIndex(*tensor, index);
-}
-
-py::object TensorPythonImpl::ItemWithTupleIndex(const TensorPyPtr &tensorpy, const py::tuple &index) {
-  auto tensor = tensorpy->GetTensor().get();
-  return TensorPy::ItemWithTupleIndex(*tensor, index);
-}
-
 uint64_t TensorPythonImpl::RegisterTensorBackwardHook(const TensorPyPtr &tensorpy, const py::function &hook) {
   auto tensor = tensorpy->GetTensor().get();
   return pynative::autograd::RegisterHook::RegisterTensorBackwardHook(*tensor, hook);
@@ -1002,6 +992,16 @@ py::object TensorPythonImpl::GetPythonTensor() {
     tensorModule = PyImport_ImportModule("mindspore.common.tensor");
   }
   return py::reinterpret_borrow<py::object>(tensorModule);
+}
+
+py::list TensorPythonImpl::GetHooks(const TensorPyPtr &tensorpy) {
+  auto tensor = tensorpy->GetTensor().get();
+  return pynative::autograd::RegisterHook::GetHooks(*tensor);
+}
+
+uintptr_t TensorPythonImpl::DataPtr(const TensorPyPtr &tensorpy) {
+  auto tensor = tensorpy->GetTensor().get();
+  return TensorPy::DataPtr(*tensor);
 }
 
 void RegTensorPyProperty(py::class_<TensorPython, std::shared_ptr<TensorPython>> *tensorClass) {
@@ -1085,9 +1085,10 @@ void RegTensorPyFunction(py::class_<TensorPython, std::shared_ptr<TensorPython>>
       param["input_data"] = t[0].cast<py::array>();
       return TensorPythonImpl::InitTensorPy(param);
     }));
-  tensorClass->def("item", TensorPythonImpl::Item, "get scalar from tensor, index is None");
-  tensorClass->def("item", TensorPythonImpl::ItemWithIndex, "get scalar from tensor, dtype of index is int");
-  tensorClass->def("item", TensorPythonImpl::ItemWithTupleIndex, "get scalar from tensor, dtype of index is tuple");
+  tensorClass->def("_item", TensorPythonImpl::Item, "get scalar from tensor, index is None");
+  tensorClass->def("_has_auto_grad", &TensorPython::HasAutoGrad);
+  tensorClass->def("hooks", TensorPythonImpl::GetHooks);
+  tensorClass->def("_data_ptr", TensorPythonImpl::DataPtr);
 }
 
 void RegTensorPy(const py::module *m) {

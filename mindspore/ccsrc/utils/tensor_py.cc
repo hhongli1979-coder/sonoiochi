@@ -314,6 +314,8 @@ bool TensorPython::IsMSParameterOutput() const { return msParameterOutput; }
 
 void TensorPython::SetMSParameterOutput(bool flag) { msParameterOutput = flag; }
 
+bool TensorPython::HasAutoGrad() const { return GetTensor()->HasAutoGrad(); }
+
 bool IsPyObjectTensorPy(const py::handle &obj) { return py::isinstance<TensorPython>(obj); }
 
 const TensorPyPtr ConvertPyObject2TensorPy(const py::handle &obj) { return obj.cast<TensorPyPtr>(); }
