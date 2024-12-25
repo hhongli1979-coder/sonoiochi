@@ -964,7 +964,7 @@ class UpsamplingNearest2d(Cell):
         ValueError: If any value of `size` is negative or zero when `size` is not ``None``.
         ValueError: If any value of `scale_factor` is negative or zero when `scale_factor` is not ``None``.
         ValueError: If shape of `input` is not 4D.
-        ValueError: If both `scale_factor` and `size` are specified or neither `scale_factor` nor `size` are specified.
+        ValueError: If both `scale_factor` and `size` are specified or neither `scale_factor` nor `size` is specified.
         ValueError: If size of `scale_factor` is not equal to 2 when `scale_factor` is specified.
         ValueError: If size of `size` is not equal to 2 when `size` is specified.
 
@@ -1032,9 +1032,9 @@ class UpsamplingBilinear2d(Cell):
         ValueError: If any value of `size` is negative or zero when `size` is not ``None``.
         ValueError: If any value of `scale_factor` is negative or zero when `size` is not ``None``.
         ValueError: If shape of `input` is not 4D.
-        ValueError: If none of `size` and `size` is specified or both specified.
-        ValueError: If size of `size` is not equal 2 when `size` is specified.
-        ValueError: If size of `scale_factor` is not equal 2 when `scale_factor` is specified.
+        ValueError: If both `scale_factor` and `size` are specified or neither `scale_factor` nor `size` is specified.
+        ValueError: If size of `size` is not equal to 2 when `size` is specified.
+        ValueError: If size of `scale_factor` is not equal to 2 when `scale_factor` is specified.
 
     Supported Platforms:
         ``Ascend``
