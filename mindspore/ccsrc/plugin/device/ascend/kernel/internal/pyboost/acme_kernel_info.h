@@ -22,12 +22,12 @@
 
 #include "kernel/kernel.h"
 #include "ir/value.h"
-#include "acme/include/acme.h"
-//#include "acme/tiling_mem_mgr.h"
+#include "include/internal.h"
+#include "plugin/device/ascend/kernel/internal/tiling_mem_mgr.h"
 #include "include/common/factory/ms_factory.h"
 
-#include "plugin/device/ascend/kernel/internal/acme/acme_tiling_cache.h"
-#include "plugin/device/ascend/kernel/internal/acme/acme_spinlock.h"
+#include "plugin/device/ascend/kernel/internal/internal_tiling_cache.h"
+#include "plugin/device/ascend/kernel/internal/internal_spinlock.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "plugin/device/ascend/kernel/internal/pyboost/acme_pyboost_utils.h"
 #include "include/backend/debug/profiler/profiling.h"
@@ -50,39 +50,57 @@ class AcmeKernelInfo {
                                          const std::vector<BaseTensorPtr> &outputs);
 
   void Launch(const std::shared_ptr<pyboost::OpRunner> &op, const std::vector<BaseTensorPtr> &inputs,
-              const TilingCacheItemPtr tilingptr);
+              const internal::InternalOpPtr &acme_op, const TilingCacheItemPtr &tilingptr);
 
   void CallAcmeOp(const std::shared_ptr<pyboost::OpRunner> &op, const std::vector<BaseTensorPtr> &inputs, uint64_t key);
 
   virtual void Call(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList input_values) = 0;
 
+  static void UpdateAddr(std::vector<internal::RawDeviceAddr> &addrlist, const std::vector<BaseTensorPtr> &tensorlist) {
+    addrlist.resize(tensorlist.size());
+    for (size_t i = 0; i < tensorlist.size(); i++) {
+      addrlist[i] = tensorlist[i]->device_address()->GetMutablePtr();
+    }
+  }
+
+  static void MallocWorkspace(const device::DeviceContext *device_context, size_t stream_id,
+                              const internal::InternalOpPtr &acme_op, internal::WsAddrList &acme_wss_addr) {
+    auto workspace_size_list = acme_op->GetWorkspaceSize();
+    acme_wss_addr.resize(workspace_size_list.size());
+    for (size_t i = 0; i < workspace_size_list.size(); i++) {
+      auto ptr = device_context->device_res_manager_->AllocateMemory(workspace_size_list[i], stream_id);
+      if (ptr == nullptr) {
+        MS_LOG(EXCEPTION) << "Alloc failed, size:" << workspace_size_list[i] << ", stream_id:" << stream_id;
+      }
+      acme_wss_addr[i] = ptr;
+    }
+  }
+
+  static void FreeWorkspace(const device::DeviceContext *device_context, internal::WsAddrList &acme_wss_addr) {
+    for (size_t i = 0; i < acme_wss_addr.size(); i++) {
+      device_context->device_res_manager_->FreeMemory(acme_wss_addr[i]);
+      acme_wss_addr[i] = nullptr;
+    }
+  }
+
  protected:
-  virtual acme::AcmeOpPtr CreateKernel(const acme::InputsImmutableInfoList &inputs,
-                                       const acme::OutputsImmutableInfoList &outputs) {
+  virtual internal::InternalOpPtr CreateKernel(const internal::InputsImmutableInfoList &inputs,
+                                               const internal::OutputsImmutableInfoList &outputs) {
     return nullptr;
   }
 
   std::string kernel_name_;
-  acme::AcmeOpPtr acme_op_{nullptr};
-  inline static std::unordered_map<uint64_t, acme::AcmeOpPtr> hash_map_;
+  internal::InternalOpPtr acme_op_{nullptr};
+  inline static std::unordered_map<uint64_t, internal::InternalOpPtr> hash_map_;
   // resize by create
-  acme::ShapeInfoList acme_inputs_shape_;
-  acme::ShapeInfoList acme_outputs_shape_;
-
-  acme::InputsAddrList acme_inputs_addr_;
-  acme::OutputsAddrList acme_outputs_addr_;
-  acme::WsAddrList acme_wss_addr_;
-  std::vector<size_t> workspace_size_list_;
+  internal::ShapeInfoList acme_inputs_shape_;
+  internal::ShapeInfoList acme_outputs_shape_;
 
  private:
-  void UpdateArgImmutableInfo(acme::ArgImmutableInfo *arginfo, const BaseTensorPtr &tensor);
-  void UpdateArgImmutableInfo(std::vector<acme::ArgImmutableInfo> &arginfos,
+  void UpdateArgImmutableInfo(internal::ArgImmutableInfo *arginfo, const BaseTensorPtr &tensor);
+  void UpdateArgImmutableInfo(std::vector<internal::ArgImmutableInfo> &arginfos,
                               const std::vector<BaseTensorPtr> &tensorlist);
-  void TransAcmeShapes(acme::ShapeInfoList &shapelist, const std::vector<BaseTensorPtr> &tensorlist);
-  void UpdateAddr(std::vector<acme::RawDeviceAddr> &addrlist,
-                  const std::vector<BaseTensorPtr> &tensorlist);
-  void MallocWorkspace(const device::DeviceContext *device_context, size_t stream_id);
-  void FreeWorkspace(const device::DeviceContext *device_context);
+  void TransAcmeShapes(internal::ShapeInfoList &shapelist, const std::vector<BaseTensorPtr> &tensorlist);
   SimpleSpinLock lock_;
 };
 

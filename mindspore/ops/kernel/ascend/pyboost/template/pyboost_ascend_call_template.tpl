@@ -1,8 +1,6 @@
 MS_LOG(DEBUG) << op_name() << " call start";
 InferOutput(${call_args});
-// ValueTuple to std::vector
 ${value_tuple_convert}
-// Convert ValuePtr to c++ scalar
 ${const_number_convert}
 
 auto op = get_op();
@@ -10,6 +8,9 @@ ${create_input_address}
 ${inplace_process}
 
 PyBoostUtils::PrepareOpOutputs(device_context_, op->stream_id(), outputs_);
+
+${acme_call}
+
 ProfileTrackerTask();
 
 // Async

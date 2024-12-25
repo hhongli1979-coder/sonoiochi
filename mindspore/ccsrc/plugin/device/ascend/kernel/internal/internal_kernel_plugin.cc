@@ -26,8 +26,6 @@
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_mod.h"
 #include "plugin/device/ascend/kernel/internal/internal_helper.h"
-#include "plugin/device/ascend/kernel/internal/acme_kernel_mod.h"
-#include "plugin/device/ascend/kernel/internal/acme/acme_helper.h"
 #include "plugin/device/ascend/kernel/internal/pyboost/acme_kernel_info.h"
 #include "plugin/device/ascend/kernel/internal/pyboost/acme_pyboost_utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -334,13 +332,14 @@ void InternalKernelPlugin::AcmeKernelCall(const std::shared_ptr<pyboost::OpRunne
   std::shared_ptr<AcmeKernelInfo> kernel_info = nullptr;
   const std::string kernelname = op->primitive()->name();
   if (Factory<AcmeKernelInfo>::Instance().IsRegistered(kernelname)) {
-    MS_LOG(INFO) << "Supported by Acme Op: " << kernelname;
-    kernel_info = std::static_pointer_cast<AcmeKernelInfo>(Factory<AcmeKernelInfo>::Instance().Create(kernelname));
+      MS_LOG(INFO) << "Supported by Acme Op: " << kernelname;
+      kernel_info = std::static_pointer_cast<AcmeKernelInfo>(Factory<AcmeKernelInfo>::Instance().Create(kernelname));
   }
   if (kernel_info == nullptr) {
     MS_LOG(WARNING) << "Acme can't find op[" << kernelname << "]";
     return;
   }
+
   kernel_info->Call(op, input_values);
 }
 
