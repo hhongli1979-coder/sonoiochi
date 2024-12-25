@@ -43,7 +43,7 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
     if (mindspore::UCEException::GetInstance().enable_uce()) {
       if (ret != ACL_ERROR_NONE && aclrt_get_last_error != nullptr) {
         auto error_code = aclrt_get_last_error(thread_level);
-        MS_LOG(INFO) << "Call ascend api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line
+        MS_LOG(DEBUG) << "Call ascend api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line
                      << " failed, error code [" << error_code << "].";
         if (error_code == ACL_ERROR_RT_DEVICE_MEM_ERROR &&
             !mindspore::UCEException::GetInstance().get_has_throw_error()) {
@@ -76,7 +76,7 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
     if (mindspore::UCEException::GetInstance().enable_uce()) {
       if (ret != ACL_ERROR_NONE && aclrt_get_last_error != nullptr) {
         auto error_code = aclrt_get_last_error(thread_level);
-        MS_LOG(INFO) << "Call ascend api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line
+        MS_LOG(DEBUG) << "Call ascend api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line
                      << " failed, error code [" << error_code << "].";
         if (error_code == ACL_ERROR_RT_DEVICE_MEM_ERROR &&
             !mindspore::UCEException::GetInstance().get_has_throw_error()) {

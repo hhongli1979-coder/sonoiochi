@@ -1153,6 +1153,12 @@ void GraphExecutorPy::ParallelPostProcess(const std::string &phase, bool use_com
 // Clean all resource not used in the future and cache generated during compiling.
 void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   MS_LOG(INFO) << "Clean compile resource start";
+  if (UCEException::GetInstance().enable_uce()) {
+    if (UCEException::GetInstance().get_force_stop_flag()) {
+      MS_LOG(INFO) << "Uce error:force stop no need clean compile cache";
+      return;
+    }
+  }
   parallel::ParallelContext::GetInstance()->set_dynamic_shape_parallel_flag(false);
   ProcessStatus::GetInstance().RecordStart(kPipelineClean);
   uint64_t start_time = profiler::GetClockSyscnt();
@@ -1946,7 +1952,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   const auto &output_abs = output->abstract();
   MS_EXCEPTION_IF_NULL(output_abs);
   BaseRef value = (*run)(execute_info->arg_list);
-  bool need_recovery = distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
+  bool need_recovery = distributed::recovery::RecoveryContext::GetInstance()->enable_gpu_recovery() &&
                        distributed::recovery::RecoveryContext::GetInstance()->need_reset();
   if (need_recovery) {
     // In recovery scenario, the output value could be empty, do not transform return data.
