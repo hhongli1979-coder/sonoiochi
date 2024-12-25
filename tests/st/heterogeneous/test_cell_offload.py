@@ -12,7 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import os
+
 import numpy as np
+from distributed.comm.utils import offload
 from mindspore.nn import Cell
 from mindspore.common import Tensor, Parameter
 import mindspore.ops.operations as P
@@ -71,63 +74,97 @@ class Block(Cell):
         transpose4 = self.transpose4(batch_matmul2, (0, 2, 1, 3))
         return transpose4
 
-def test_offload_cell_offload():
-    """
-    Feature: offload with lazy inline.
-    Description: Each cell is set offload by the cell offload api.
-    Expectation: Run successfully and the memory usage is reduced.
-    """
 
-    class Net(Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-            self.block = Block()
-            self.block.offload()
+class OuterBlock(Cell):
+    @lazy_inline
+    def __init__(self):
+        super(OuterBlock, self).__init__()
+        self.block = Block()
 
-        def construct(self, x):
-            out = x
-            out = self.block(out)
-            return out
+    def construct(self, x):
+        return self.block(x)
 
+
+class Net(Cell):
+    def __init__(self):
+        super(Net, self).__init__()
+        self.block = Block()
+
+    def construct(self, x):
+        out = self.block(x)
+        return out
+
+class Offload_Net(Cell):
+    def __init__(self):
+        super(Offload_Net, self).__init__()
+        self.block = Block()
+        self.block.offload()
+
+    def construct(self, x):
+        out = self.block(x)
+        return out
+
+class Nets(Cell):
+    def __init__(self):
+        super(Net, self).__init__()
+        self.blocks = nn.CellList()
+        for _ in range(3):
+            b = OuterBlock()
+            self.blocks.append(b)
+
+    def construct(self, x):
+        out = x
+        for i in range(3):
+            out = self.blocks[i](out)
+        return out
+
+class Offload_Nets(Cell):
+    def __init__(self):
+        super(Offload_Nets, self).__init__()
+        self.blocks = nn.CellList()
+        for _ in range(3):
+            b = OuterBlock()
+            b.offload()
+            self.blocks.append(b)
+
+    def construct(self, x):
+        out = x
+        for i in range(3):
+            out = self.blocks[i](out)
+        return out
+
+
+def run_offload_cell_offload(net):
     x = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
-    net = Net()
+    grad_net = Grad(net)
     forward_output = net(x)
-    grad_net = Grad(net)
     backward_output = grad_net(x)
+    return forward_output, backward_output
 
 
-def test_offload_cells_offload():
+def test_cell_offload():
     """
     Feature: offload with lazy inline.
     Description: Each cell is set offload by the cell offload api.
     Expectation: Run successfully and the memory usage is reduced.
     """
-
-    class OuterBlock(Cell):
-        @lazy_inline
-        def __init__(self):
-            super(OuterBlock, self).__init__()
-            self.block = Block()
-
-        def construct(self, x):
-            return self.block(x)
-
-    class Net(Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-            self.blocks = nn.CellList()
-            for _ in range(3):
-                b = OuterBlock()
-                b.offload()
-                self.blocks.append(b)
-
-        def construct(self, x):
-            out = x
-            for i in range(3):
-                out = self.blocks[i](out)
-            return out
-
-    x = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
     net = Net()
-    grad_net = Grad(net)
-    grad_net(x)
+    offload_net = Offload_Net()
+    forward_output, backward_output = run_offload_cell_offload(net)
+    offload_forward_output, offload_backward_output = run_offload_cell_offload(offload_net)
+    assert np.all(forward_output.asnumpy() == offload_forward_output.asnumpy())
+    assert np.all(backward_output.asnumpy() == offload_backward_output.asnumpy())
+
+
+def test_cells_offload():
+    """
+    Feature: offload with lazy inline.
+    Description: Each cells is set offload by the cell offload api.
+    Expectation: Run successfully and the memory usage is reduced.
+    """
+    net = Nets()
+    offload_net = Offload_Nets()
+    forward_output, backward_output = run_offload_cell_offload(net)
+    offload_forward_output, offload_backward_output = run_offload_cell_offload(offload_net)
+    assert np.all(forward_output.asnumpy() == offload_forward_output.asnumpy())
+    assert np.all(backward_output.asnumpy() == offload_backward_output.asnumpy())

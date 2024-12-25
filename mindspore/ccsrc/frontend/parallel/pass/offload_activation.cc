@@ -178,54 +178,58 @@ void OffloadActivationOptimizer::AddDependForMoveOut(const FuncGraphPtr &fw_grap
 
 void OffloadActivationOptimizer::InsertMoveToForOffloadActivation(const OffloadInfoPtr& offload_info) {
   MS_EXCEPTION_IF_NULL(offload_info);
-  const auto &cache_move_to = move_to_node_cache_[offload_info->fw_node_][offload_info->bw_graph_];
-  if (cache_move_to != nullptr) {
-    manager_->SetEdge(offload_info->bw_node_, offload_info->bw_input_idx_, cache_move_to);
-    MS_LOG(DEBUG) << "Use MoveTo(In) cache for " << offload_info->bw_node_->DebugString() << ":"
-                  << offload_info->bw_input_idx_;
-  }
+
   const bool is_tuple_get_item = IsPrimitiveCNode(offload_info->bw_node_, prim::kPrimTupleGetItem);
   if (is_tuple_get_item) {
     const auto get_item_idx = common::AnfAlgo::GetTupleGetItemOutIndex(offload_info->bw_node_);
     const std::vector<AnfNodePtr> get_item_inputs = {NewValueNode(prim::kPrimTupleGetItem), offload_info->fw_node_,
                                                      NewValueNode(SizeToLong(get_item_idx))};
-    offload_info->fw_node_ = offload_info->fw_graph_->NewCNode(get_item_inputs);
+    auto get_item_node = offload_info->fw_graph_->NewCNode(get_item_inputs);
+    get_item_node->set_scope(offload_info->fw_node_->scope());
+    get_item_node->set_abstract(offload_info->bw_node_->abstract());
+    offload_info->fw_node_ = get_item_node;
     MS_LOG(DEBUG) << "Backward node is TupleGetItem, move it to forward graph.";
   }
-  // CreateMoveTo CPU in forward graph.
-  const auto &to_cpu_value = MakeValue(kToCpu);
-  auto to_cpu_value_node = std::make_shared<ValueNode>(to_cpu_value);
-  const std::vector<AnfNodePtr> move_out_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimMoveTo->name())),
-                                                   offload_info->fw_node_, to_cpu_value_node};
-  auto move_out_node = offload_info->fw_graph_->NewCNode(move_out_inputs);
-  MS_EXCEPTION_IF_NULL(move_out_node);
-  move_out_node->set_scope(offload_info->fw_node_->scope());
-  move_out_node->set_abstract(offload_info->fw_node_->abstract());
-  AddDependForMoveOut(offload_info->fw_graph_, offload_info->fw_node_, move_out_node);
 
-  // Create MoveTo NPU in backward graph.
-  const auto &to_npu_value = MakeValue(kToNpu);
-  auto to_npu_value_node = std::make_shared<ValueNode>(to_npu_value);
-  const auto move_out_primitive = std::make_shared<Primitive>(prim::kPrimMoveTo->name());
-  // Add backward_prefetch attr for MoveTo(In) node.
-  move_out_primitive->AddAttr(kAttrBackwardPrefetch, MakeValue(offload_info->bw_prefetch_));
-  const std::vector<AnfNodePtr> move_in_inputs = {NewValueNode(move_out_primitive),
-                                                  move_out_node, to_npu_value_node};
-  auto move_in_node = offload_info->bw_graph_->NewCNode(move_in_inputs);
-  MS_EXCEPTION_IF_NULL(move_in_node);
-  move_in_node->set_scope(offload_info->bw_node_->scope());
-  move_in_node->set_abstract(offload_info->fw_node_->abstract());
+  auto move_in_node = move_to_node_cache_[offload_info->fw_node_][offload_info->bw_graph_];
+  if (move_in_node == nullptr) {
+    // CreateMoveTo CPU in forward graph.
+    const auto &to_cpu_value = MakeValue(kToCpu);
+    auto to_cpu_value_node = NewValueNode(to_cpu_value);
+    to_cpu_value_node->set_abstract(to_cpu_value->ToAbstract());
+    const std::vector<AnfNodePtr> move_out_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimMoveTo->name())),
+                                                     offload_info->fw_node_, to_cpu_value_node};
+    auto move_out_node = offload_info->fw_graph_->NewCNode(move_out_inputs);
+    MS_EXCEPTION_IF_NULL(move_out_node);
+    move_out_node->set_scope(offload_info->fw_node_->scope());
+    move_out_node->set_abstract(offload_info->fw_node_->abstract());
+    AddDependForMoveOut(offload_info->fw_graph_, offload_info->fw_node_, move_out_node);
+
+    // Create MoveTo NPU in backward graph.
+    const auto &to_npu_value = MakeValue(kToNpu);
+    auto to_npu_value_node = std::make_shared<ValueNode>(to_npu_value);
+    to_npu_value_node->set_abstract(to_npu_value->ToAbstract());
+    const auto move_out_primitive = std::make_shared<Primitive>(prim::kPrimMoveTo->name());
+    // Add backward_prefetch attr for MoveTo(In) node.
+    move_out_primitive->AddAttr(kAttrBackwardPrefetch, MakeValue(offload_info->bw_prefetch_));
+    const std::vector<AnfNodePtr> move_in_inputs = {NewValueNode(move_out_primitive),
+                                                    move_out_node, to_npu_value_node};
+    move_in_node = offload_info->bw_graph_->NewCNode(move_in_inputs);
+    MS_EXCEPTION_IF_NULL(move_in_node);
+    move_in_node->set_scope(offload_info->bw_node_->scope());
+    move_in_node->set_abstract(offload_info->fw_node_->abstract());
+    MS_LOG(DEBUG) << "Offload forward output " << offload_info->fw_node_->DebugString() << " with "
+                  << move_out_node->DebugString() << " and copy it back with " << move_in_node->DebugString()
+                  << " for " << offload_info->bw_node_->DebugString() << ":" << offload_info->bw_input_idx_;
+  }
 
   // Set MoveTo(Npu) as the input of backward node.
   if (is_tuple_get_item) {
     manager_->Replace(offload_info->bw_node_, move_in_node);
   } else {
     manager_->SetEdge(offload_info->bw_node_, offload_info->bw_input_idx_, move_in_node);
+    move_to_node_cache_[offload_info->fw_node_][offload_info->bw_graph_] = move_in_node;
   }
-  move_to_node_cache_[offload_info->fw_node_][offload_info->bw_graph_] = move_in_node;
-  MS_LOG(DEBUG) << "Offload forward output " << offload_info->fw_node_->DebugString() << " with "
-                << move_out_node->DebugString() << " and copy it back with " << move_in_node->DebugString()
-                << " for " << offload_info->bw_node_->DebugString() << ":" << offload_info->bw_input_idx_;
 }
 
 bool OffloadActivationOptimizer::Optimize(const FuncGraphPtr &func_graph) {
