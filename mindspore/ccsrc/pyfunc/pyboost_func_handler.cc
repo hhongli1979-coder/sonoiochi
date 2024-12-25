@@ -28,4 +28,9 @@ EvalFunctionPtr GetEvalFuncPtr(const py::object &key) {
   auto func_name = py::cast<std::string>(key);
   return common::EvalFunctionFactory::GetEvalFunction(func_name);
 }
+
+py::object CallEvalFunc(const py::object &key, const py::list &args) {
+  auto eval_fun = GetEvalFuncPtr(key);
+  return eval_fun(args);
+}
 }  // namespace mindspore::pyfunc
