@@ -76,6 +76,7 @@ def test_llama2_dp4mp4pp1op_recompute():
 
     output_file, file_path = prepare_testcase_env(case_name, llama2_config)
     sh_path = os.path.split(os.path.realpath(__file__))[0]
+    os.environ['MS_DEV_ENABLE_VIEW_OP'] = "1"
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 16 {rank_list} {file_path} {output_file} {case_name}")
     check_pair = {"Training Over": 1}
     real_graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)
@@ -453,6 +454,7 @@ def test_llama2_cell_dp2mp1pp2cp4_fgi_grad_accu_select_recompute():
                               parallel_speed_up_json={'matmul_grad_comm_overlap': 'true'})
     output_file, file_path = prepare_testcase_env(case_name, llama2_config)
     sh_path = os.path.split(os.path.realpath(__file__))[0]
+    os.environ['MS_DEV_ENABLE_VIEW_OP'] = "1"
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 16 {rank_list} {file_path} {output_file} {case_name} pp")
     check_pair = {"Training Over": 1}
     # 返回路径 list
@@ -807,6 +809,7 @@ def test_llama2_dp4mp4pp1op_recompute_2():
                               recompute=True)
     output_file, file_path = prepare_testcase_env(case_name, llama2_config)
     sh_path = os.path.split(os.path.realpath(__file__))[0]
+    os.environ['MS_DEV_ENABLE_VIEW_OP'] = "1"
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 16 {rank_list} {file_path} {output_file} {case_name}")
     real_graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)
     graph_path = real_graph_path[0]
