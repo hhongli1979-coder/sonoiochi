@@ -2,14 +2,32 @@
 
 script_path=$(realpath "$(dirname "${BASH_SOURCE[0]}")")
 ms_path=$(realpath "${script_path}/../../")
-echo "The ms project is located in: ${ms_path}"
+echo "The MS project is located in: ${ms_path}"
 ascendc_path=${ms_path}/mindspore/ops/kernel/ascend/ascendc
+ascendc_version=${ascendc_path}/custom_ascendc_910/version.info
+cann_version=${ASCEND_OPP_PATH}/version.info
+echo "Ascend C version path: ${ascendc_version}"
+echo "CANN version path: ${cann_version}"
+if [ -f ${ascendc_version} ] && [ -f ${cann_version} ]; then
+  first_line=$(head -n 1 ${ascendc_version})
+  ascendc_version_info=$(echo ${first_line} | awk -F'=' '{print $2}')
+  first_line=$(head -n 1 ${cann_version})
+  cann_version_info=$(echo ${first_line} | awk -F'=' '{print $2}')
+  echo "Current Ascend C version is ${ascendc_version_info}, the CANN version is ${cann_version_info}"
+  if [[ "$ascendc_version_info" == "${cann_version_info}" ]]; then
+    exit 0
+  fi
+fi
+
 op_host_ori_path=${ascendc_path}/op_host
 op_kernel_ori_path=${ascendc_path}/op_kernel
 custom_compiler_path=${ms_path}/mindspore/python/mindspore/custom_compiler
 echo "Custom compiler path: ${custom_compiler_path}"
-
 ws_path=${ms_path}/custom_workspace
+
+rm -rf ${ascendc_path}/custom_ascendc_*
+rm -rf ${ws_path}
+
 if [ ! -d "${ws_path}" ]; then
   mkdir -p "${ws_path}"
 fi
