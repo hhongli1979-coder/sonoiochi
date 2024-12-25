@@ -52,6 +52,14 @@ class AutoParallel(Cell):
     @parallel_mode.setter
     def parallel_mode(self, value):
         self._parallel_mode = value
+
+    @property
+    def search_mode(self):
+        return self._search_mode
+    
+    @search_mode.setter
+    def search_mode(self, value):
+        self._search_mode = value
     
     @property
     def device_num(self):

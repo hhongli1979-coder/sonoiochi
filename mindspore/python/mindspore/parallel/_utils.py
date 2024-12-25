@@ -55,14 +55,14 @@ def _is_sharding_propagation(net=None):
         bool: True if sharding propagation is enabled, False otherwise.
     """
     if net is None or net.__class__.__name__!="AutoParallel":
-        return (auto_parallel_context().get_strategy_search_mode() == SearchMode.SHARDING_PROPAGATION) or (
+        return (_get_search_mode(net) == SearchMode.SHARDING_PROPAGATION) or (
             auto_parallel_context().get_sharding_propagation())
     else:
         return net.search_mode == SearchMode.SHARDING_PROPAGATION
 
 
-def _is_in_auto_parallel_mode():
-    return _get_parallel_mode() in [ms.ParallelMode.SEMI_AUTO_PARALLEL, ms.ParallelMode.AUTO_PARALLEL]
+def _is_in_auto_parallel_mode(network = None):
+    return _get_parallel_mode(network) in [ms.ParallelMode.SEMI_AUTO_PARALLEL, ms.ParallelMode.AUTO_PARALLEL]
 
 
 def _is_parallel_mode():
@@ -75,12 +75,12 @@ def _is_parallel_mode():
     return False
 
 
-def _is_in_data_parallel_mode():
-    return _get_parallel_mode() == ms.ParallelMode.DATA_PARALLEL
+def _is_in_data_parallel_mode(network = None):
+    return _get_parallel_mode(network) == ms.ParallelMode.DATA_PARALLEL
 
 
-def _is_in_hybrid_parallel_mode():
-    return _get_parallel_mode() == ms.ParallelMode.HYBRID_PARALLEL
+def _is_in_hybrid_parallel_mode(network = None):
+    return _get_parallel_mode(network) == ms.ParallelMode.HYBRID_PARALLEL
 
 
 def _is_pynative_parallel():
@@ -406,9 +406,17 @@ def _get_global_rank():
 def _get_data_strategy(net=None):
     """Get the data strategy."""
     if net is None or net.__class__.__name__!="AutoParallel":
-        return net.dataset_strategy_config
+        return net.dataset_strategy
     else:
         return auto_parallel_context().get_dataset_strategy()
+
+def _get_search_mode(net=None):
+    """Get the search mode."""
+    if net is None or net.__class__.__name__!="AutoParallel":
+        return net.search_mode
+    else:
+        return auto_parallel_context().get_auto_parallel_search_mode()
+
 
 def _get_parameter_broadcast():
     """Get the parameter broadcast."""
