@@ -226,10 +226,10 @@ class TensorPythonImpl {
   static void SetUserData(const TensorPyPtr &tensorpy, const py::str &key, const py::object &value);
   static const py::object GetUserData(const TensorPyPtr &tensorpy, const py::str &key);
   static py::object Item(const TensorPyPtr &tensorpy);
-  static py::object ItemWithIndex(const TensorPyPtr &tensorpy, const int index);
-  static py::object ItemWithTupleIndex(const TensorPyPtr &tensorpy, const py::tuple &index);
   static uint64_t RegisterTensorBackwardHook(const TensorPyPtr &tensorpy, const py::function &hook);
   static void RemoveTensorBackwardHook(uint64_t handle_id);
+  static py::list GetHooks(const TensorPyPtr &tensorpy);
+  static uintptr_t DataPtr(const TensorPyPtr &tensorpy);
 
   static py::object GetPythonTensor();
 };
