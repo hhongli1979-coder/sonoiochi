@@ -367,6 +367,7 @@ Status Edge::CalculateMemoryCostForInference() {
 
 CostPtr Edge::GetCostByStrategyPair(const CostPtrKey &stra_pair) {
   if (cost_map_.find(stra_pair) == cost_map_.end()) {
+    MS_LOG(WARNING) << "Can't find strategycost.";
     return nullptr;
   }
   auto cost_vec = cost_map_[stra_pair];
