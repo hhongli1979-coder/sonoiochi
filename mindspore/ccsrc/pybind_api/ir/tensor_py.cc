@@ -792,6 +792,433 @@ static ShapeVector GetShapeFromTuple(const py::tuple &tuple) {
   }
   return shape;
 }
+
+// 前向声明
+extern PyTypeObject PyTensor_Type; // 前向声明
+
+// BaseTensor 类型定义
+extern PyTypeObject PyBaseTensor_Type;
+
+// Tensor 的 PyObject 包装器
+typedef struct {
+  PyObject_HEAD
+  std::shared_ptr tensor; // 使用智能指针
+} PyTensor;
+
+// 获取器
+static PyObject* PyTensor_get_init_flag(PyTensor* self, void*) {
+  return PyBool_FromLong(self->tensor->is_init() ? 1 : 0);
+}
+
+static PyObject* PyTensor_get_adapter_flag(PyTensor* self, void*) {
+  return PyBool_FromLong(self->tensor->is_adapter() ? 1 : 0);
+}
+
+static PyObject* PyTensor_get_dtype(PyTensor* self, void*) {
+  TypePtr type_ptr = self->tensor->Dtype();
+  // 获取类型的字符串表示
+  std::string dtype = type_ptr->ToString();
+  return PyUnicode_FromString(dtype.c_str());
+}
+
+static PyObject* PyTensor_get_shape(PyTensor* self, void*) {
+  py::tuple shape_tuple = TensorPy::GetPyTupleShape(self->tensor);
+  return shape_tuple.release().ptr(); // 将返回值转换为 PyObject
+}
+
+static PyObject* PyTensor_get_size(PyTensor* self, void*) {
+  size_t size = self->tensor->DataSize();
+  return PyLong_FromSize_t(size);
+}
+
+static PyObject* PyTensor_get_itemsize(PyTensor* self, void*) {
+  size_t itemsize = self->tensor->data().itemsize();
+  return PyLong_FromSize_t(itemsize);
+}
+
+static PyObject* PyTensor_get_nbytes(PyTensor* self, void*) {
+  size_t nbytes = self->tensor->data().nbytes(); // 调用 data().nbytes()
+  return PyLong_FromSize_t(nbytes);
+}
+
+static PyObject* PyTensor_get_strides(PyTensor* self, void*) {
+  auto py_strides = TensorPy::GetPyTupleStrides(*self->tensor); // 获取 strides
+  return py_strides.release().ptr(); // 释放给 Python
+}
+
+// 设置器
+static int PyTensor_set_init_flag(PyTensor* self, PyObject* value, void*) {
+  if (!PyBool_Check(value)) {
+    PyErr_SetString(PyExc_TypeError, "The init_flag property value must be a boolean.");
+    return -1;
+  }
+  self->tensor->set_init_flag(value == Py_True);
+  return 0;
+}
+
+static int PyTensor_set_adapter_flag(PyTensor* self, PyObject* value, void*) {
+  if (!PyBool_Check(value)) {
+    PyErr_SetString(PyExc_TypeError, "The adapter_flag property value must be a boolean.");
+    return -1;
+  }
+  self->tensor->set_adapter_flag(value == Py_True);
+  return 0;
+}
+
+static int PyTensor_set_shape(PyTensor* self, PyObject* value, void*) {
+  if (!PyTuple_Check(value)) {
+    PyErr_SetString(PyExc_TypeError, "The _shape property must be a tuple.");
+    return -1;
+  }
+
+  std::vector<int64_t> shape; // set_shape  需要用int64_t
+  Py_ssize_t size = PyTuple_Size(value);
+  for (Py_ssize_t i = 0; i < size; ++i) {
+      PyObject* item = PyTuple_GetItem(value, i);
+      if (!PyLong_Check(item)) {
+          PyErr_SetString(PyExc_TypeError, "All items in the _shape tuple must be integers.");
+          return -1;
+      }
+      shape.push_back(static_cast<int>(PyLong_AsLong(item)));
+  }
+
+  self->tensor->set_shape(shape);
+  return 0;
+}
+
+// 定义属性
+static PyGetSetDef PyTensor_getseters[] = {
+  {"init_flag", (getter)PyTensor_get_init_flag, (setter)PyTensor_set_init_flag, "Initialization flag", NULL},
+  {"adapter_flag", (getter)PyTensor_get_adapter_flag, (setter)PyTensor_set_adapter_flag, "Adapter flag", NULL},
+  {"_dtype", (getter)PyTensor_get_dtype, NULL, "Data type of the tensor", NULL},
+  {"_shape", (getter)PyTensor_get_shape, (setter)PyTensor_set_shape, "Shape of the tensor", NULL},
+  {"_size", (getter)PyTensor_get_size, nullptr, "Size of the tensor", nullptr},
+  {"_itemsize", (getter)PyTensor_get_itemsize, nullptr, "Length of one element in bytes", nullptr},
+  {"_nbytes", (getter)PyTensor_get_nbytes, nullptr, "Total number of bytes taken by the tensor", nullptr},
+  {"_strides", (getter)PyTensor_get_strides, nullptr, "Strides of the tensor", nullptr},
+  {NULL} // Sentinel
+};
+
+// BaseTensor 的新建方法
+static PyObject* BaseTensor_new(PyTypeObject* type, PyObject* args, PyObject* kwds) {
+  BaseTensor* self = (BaseTensor*)type->tp_alloc(type, 0);
+  return (PyObject*)self;
+}
+
+std::vector<int64_t> TensorGetShapeFromTuple(PyObject* shape_tuple) {
+  std::vector<int64_t> shape;
+  if (PyTuple_Check(shape_tuple)) {
+    Py_ssize_t size = PyTuple_Size(shape_tuple);
+    for (Py_ssize_t i = 0; i < size; ++i) {
+      PyObject* item = PyTuple_GetItem(shape_tuple, i);
+      shape.push_back(PyLong_AsLongLong(item)); // 转换为 int64_t
+    }
+  }
+  return shape;
+}
+
+// Python 方法：初始化
+static int PyTensor_initByTyoe(PyTensor* self, PyObject *input, TypePtr type_ptr) {
+  // 处理输入为 PyArray todo:numpy 不知道怎么处理
+  // if (PyArray_Check(input)) {
+  // self->tensor = TensorPy::MakeTensor(py::array(input), type_ptr);
+  // }
+  // 处理输入为 float
+  if (PyFloat_Check(input)) {
+    double value = PyFloat_AsDouble(input);
+    std::vector vec = { value }; // 将值放入向量中
+    self->tensor = TensorPy::MakeTensor(py::cast(vec), type_ptr);
+  }
+  // 处理输入为 int
+  else if (PyLong_Check(input)) {
+    long value = PyFloat_AsDouble(input);
+    std::vector vec = { value }; // 将值放入向量中
+    self->tensor = TensorPy::MakeTensor(py::cast(vec), type_ptr);
+  }
+  // 处理输入为 PyList
+  else if (PyList_Check(input)) {
+    // 获取长度
+    ssize_t length = PyTuple_Check(input) ? PyTuple_Size(input) : PyList_Size(input);
+    std::vector values(length); // 假设为浮点数
+
+    for (ssize_t i = 0; i < length; ++i) {
+        PyObject* item = PyTuple_Check(input) ? PyTuple_GetItem(input, i) : PyList_GetItem(input, i);
+        values[i] = PyFloat_AsDouble(item); // 转换为浮点数
+    }
+
+    // 创建 py::array
+    py::array input_array = py::array(values.size(), values.data());
+    self->tensor = TensorPy::MakeTensor(input_array, type_ptr);
+  }
+  // 处理输入为 PyTuple
+  else if (PyTuple_Check(input)) {
+    // 获取元组长度
+    ssize_t length = PyTuple_Size(input);
+    std::vector<float> values(length); // 假设是浮点数
+
+    for (ssize_t i = 0; i < length; ++i) {
+        PyObject* item = PyTuple_GetItem(input, i);
+        values[i] = PyFloat_AsDouble(item); // 转换为浮点数
+    }
+
+    // 创建 py::array
+    py::array input_array = py::array(values.size(), values.data());
+    self->tensor = TensorPy::MakeTensor(input_array, type_ptr);
+  }
+  else {
+      // 处理其他情况
+      PyErr_SetString(PyExc_TypeError, "Invalid input types.");
+      return -1;
+  }
+
+  return 0; // 初始化成功
+}
+
+static int PyTensor_init(PyTensor* self, PyObject* args, PyObject* kwargs) {
+  PyObject *input = NULL, *dtype = NULL, *shape = NULL;
+  TypePtr type_ptr;
+  TypeId data_type;
+
+  // 解析参数
+  static const char *kwlist[] = {"input", "dtype", "shape", NULL};
+  if (!PyArg_ParseTupleAndKeywords(args, kwargs, "|OOO", const_cast<char**>(kwlist), &input, &dtype, &shape)) {
+      return -1; // 解析失败
+  }
+  if (dtype) {
+      type_ptr = std::shared_ptr<mindspore::Type>(
+          reinterpret_cast<mindspore::Type*>(PyCapsule_GetPointer(dtype, "TypePtr"))
+      );
+  }
+  // 处理第一种情况：输入是 Tensor
+  if (PyObject_IsInstance(input, (PyObject*)&PyTensor_Type)) {
+      Tensor* tensor = reinterpret_cast<Tensor*>(input);
+      data_type = (dtype != Py_None) ? type_ptr->type_id() : kTypeUnknown;
+
+      if (data_type == kTypeUnknown || tensor->data_type() == data_type) {
+          self->tensor = std::make_shared<Tensor>(*tensor);
+      } else {
+          self->tensor = std::make_shared<Tensor>(*tensor, data_type);
+      }
+  }
+  // 处理第二种情况：输入是 BaseTensor
+  else if (PyObject_IsInstance(input, (PyObject*)&PyBaseTensor_Type)) {
+      BaseTensor* base_tensor = reinterpret_cast<BaseTensor*>(input);
+      self->tensor = std::shared_ptr<mindspore::tensor::Tensor>(new mindspore::tensor::Tensor(*base_tensor));
+
+      BaseTensor* tensor = (BaseTensor*)input;
+      data_type = (dtype != Py_None) ? type_ptr->type_id() : kTypeUnknown;
+
+      if (data_type == kTypeUnknown || tensor->data_type() == data_type) {
+          self->tensor = std::make_shared<Tensor>(*tensor);
+      } else {
+          self->tensor = std::make_shared<Tensor>(*tensor, data_type);
+      }        
+  }
+  // 处理第三种情况：输入是 TypePtr 和 shape 元组
+  else if (dtype && shape && PyTuple_Check(shape)) {
+      auto data_type = type_ptr ? type_ptr->type_id() : kNumberTypeFloat64;
+      // 将 PyObject* 转换为 py::tuple
+      py::tuple shape_tuple = py::cast<py::tuple>(shape);
+      self->tensor = std::make_shared<mindspore::tensor::Tensor>(data_type, GetShapeFromTuple(shape_tuple));
+  }
+  // 处理第四种情况：输入是 TypePtr 和 shape 列表
+  else if (dtype && shape && PyList_Check(shape)) {
+      auto data_type = type_ptr ? type_ptr->type_id() : kNumberTypeFloat64;
+      // 将 PyObject* 转换为 py::tuple
+      py::tuple shape_tuple = py::cast<py::tuple>(shape);        
+      self->tensor = std::make_shared<mindspore::tensor::Tensor>(data_type, GetShapeFromTuple(shape_tuple));
+  }
+  // 处理第五种情况：输入是 input 的不同类型
+  else if (input && dtype) {
+      return PyTensor_initByTyoe(self, input, type_ptr);
+  }    
+  else {
+      // 处理其他情况
+      PyErr_SetString(PyExc_TypeError, "Invalid input types.");
+      return -1;
+  }
+
+  return 0; // 初始化成功
+}
+
+// Python 方法：加法运算符
+static PyObject* TensorPy_add2(Tensor* self, PyObject* other) {
+  if (!PyObject_IsInstance(other, (PyObject*)&PyTensor_Type)) {
+    PyErr_SetString(PyExc_TypeError, "Operand must be an instance of TensorPy");
+    return nullptr;
+  }
+
+  printf("success in  TensorPy_add2 \n");
+  return nullptr;
+}
+
+// 释放内存
+static void TensorPy_dealloc(Tensor* self) {
+  Py_TYPE(self)->tp_free((PyObject*)self);
+}
+
+// 定义方法表
+static PyMethodDef TensorPy_methods2[] = {
+  {"add", (PyCFunction)TensorPy_add2, METH_O, "Add two TensorPy objects"},
+  {NULL} // Sentinel
+};
+
+// PyObject* NewTensorPythonObject(
+  // PyTypeObject* type,
+  // const TensorPtr &tensor) {
+  // Tensor* obj = (Tensor )type->tp_alloc(type, 0);
+  // return (PyObject)obj;
+// }
+
+PyObject* Tensor_pynew(
+  PyTypeObject* type,
+  PyObject* args,
+  PyObject* kwargs) {
+  // if (!PyTuple_Check(args)) {
+  // MS_LOG(ERROR) << "Not tuple";
+  // return nullptr;
+  // }
+
+  // PyObject *arg = PyTuple_GetItem(args, 0);
+
+  // std::vector input;
+  // if (!PyList_Check(arg)) {
+  // PyObject *repr = PyObject_Repr(arg);
+  // if (repr == nullptr) {
+  // PyErr_Print();
+  // return nullptr;
+  // }
+  // MS_LOG(ERROR) << "not list, got " << PyUnicode_AsUTF8(repr);
+  // return nullptr;
+  // }
+  // Py_ssize_t size = PyList_Size(arg);
+  // for (Py_ssize_t i = 0; i < size; ++i) {
+  // PyObject *item = PyList_GetItem(arg, i);
+  // if (item && PyLong_Check(item)) {
+  // long int value = PyLong_AsLong(item);
+  // if (value == -1 && PyErr_Occurred()) {
+  // PyErr_Print();
+  // } else {
+  // input.push_back(value);
+  // }
+  // } else {
+  // MS_LOG(ERROR) << "Not long!";
+  // return nullptr;
+  // }
+  // }
+
+  // auto t = std::make_shared(input);
+  // return NewTensorPythonObject(type, t);
+  Tensor* self = (Tensor*)BaseTensor_new(&PyBaseTensor_Type, args, kwargs);
+  return (PyObject*)self;
+}
+
+// 定义类型
+PyTypeObject PyTensor_Type = {
+  PyVarObject_HEAD_INIT(NULL, 0)
+  "Tensor", // tp_name
+  sizeof(Tensor), // tp_basicsize
+  0, // tp_itemsize
+  (destructor)TensorPy_dealloc, // tp_dealloc
+  0, // tp_print
+  0, // tp_getattr
+  0, // tp_setattr
+  0, // tp_reserved
+  0, // tp_repr
+  0, // tp_as_number
+  0, // tp_as_sequence
+  0, // tp_as_mapping
+  0, // tp_hash
+  0, // tp_call
+  0, // tp_str
+  0, // tp_getattro
+  0, // tp_setattro
+  0, // tp_as_buffer
+  Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE | Py_TPFLAGS_HEAPTYPE, // tp_flags
+  "TensorPy objects", // tp_doc
+  0, // tp_traverse
+  0, // tp_clear
+  0, // tp_richcompare
+  0, // tp_weaklistoffset
+  0, // tp_iter
+  0, // tp_iternext
+  TensorPy_methods2, // tp_methods
+  0, // tp_members
+  PyTensor_getseters, // tp_getset
+  &PyBaseTensor_Type, // tp_base
+  0, // tp_dict
+  0, // tp_descr_get
+  0, // tp_descr_set
+  0, // tp_dictoffset
+  (initproc)PyTensor_init, // tp_init
+  0, // tp_alloc
+  Tensor_pynew, // tp_new
+};
+
+// BaseTensor 类型初始化
+int BaseTensor_init(BaseTensor* self, PyObject* args, PyObject* kwds) {
+  // 初始化 BaseTensor 的成员
+  return 0;
+}
+
+// 定义 BaseTensor 类型
+PyTypeObject PyBaseTensor_Type = {
+  PyVarObject_HEAD_INIT(NULL, 0)
+  "BaseTensor", // tp_name
+  sizeof(BaseTensor), // tp_basicsize
+  0, // tp_itemsize
+  0, // tp_dealloc
+  0, // tp_print
+  0, // tp_getattr
+  0, // tp_setattr
+  0, // tp_reserved
+  0, // tp_repr
+  0, // tp_as_number
+  0, // tp_as_sequence
+  0, // tp_as_mapping
+  0, // tp_hash
+  0, // tp_call
+  0, // tp_str
+  0, // tp_getattro
+  0, // tp_setattro
+  0, // tp_as_buffer
+  Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE | Py_TPFLAGS_HEAPTYPE, // tp_flags
+  "BaseTensor objects", // tp_doc
+  0, // tp_traverse
+  0, // tp_clear
+  0, // tp_richcompare
+  0, // tp_weaklistoffset
+  0, // tp_iter
+  0, // tp_iternext
+  0, // tp_methods
+  0, // tp_members
+  0, // tp_getset
+  &PyType_Type, // tp_base
+  0, // tp_dict
+  0, // tp_descr_get
+  0, // tp_descr_set
+  0, // tp_dictoffset
+  (initproc)BaseTensor_init, // tp_init
+  0, // tp_alloc
+  BaseTensor_new, // tp_new
+};
+
+void RegTensor(py::module *m) {
+
+  printf("in 11\n");
+  if (PyType_Ready(&PyBaseTensor_Type) < 0 || PyType_Ready(&PyTensor_Type) < 0) {
+  MS_LOG(ERROR) << "TensorPy_Type ready < 0";
+  printf("in 22\n");
+  return;
+  }
+  printf("in 33\n");
+  //m->add_object("BaseTensor", reinterpret_cast<PyObject *>(&PyBaseTensor_Type));
+  printf("in 3344\n");
+  //m->add_object("Tensor", reinterpret_cast<PyObject *>(&PyTensor_Type));
+  printf("in 44\n");
+
+}
+
 void RegMetaTensor(const py::module *m) {
   // Define python MetaTensor class.
   (void)py::class_<MetaTensor, std::shared_ptr<MetaTensor>>(*m, "MetaTensor")
