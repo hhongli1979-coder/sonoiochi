@@ -1,4 +1,4 @@
-# Copyright 2022-2023 Huawei Technologies Co., Ltd
+# Copyright 2022-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -209,6 +209,31 @@ def get_transpose_vmap_rule(prim, axis_size):
         batch_perm = _get_transpose_batch_perm(dim, perm, x_rank)
         out = prim(x, batch_perm)
         return out, 0
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register("TransposeExt")
+def get_transpose_ext_vmap_rule(prim, axis_size):
+    """VmapRule for `TransposeExt` operation."""
+    if isinstance(prim, str):
+        prim = Primitive(prim)
+
+    def vmap_rule(x_bdim, dim1_bdim, dim2_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, dim1_bdim, dim2_bdim)
+        if is_all_none:
+            return result
+
+        x, dim = x_bdim
+        dim1, dim1_dim = dim1_bdim
+        dim2, dim2_dim = dim2_bdim
+        if dim1_dim is not None or dim2_dim is not None:
+            _raise_value_error("The source axis of dim1_dim and dim2_dim in `TransposeExt` must be None, "
+                               "but got {} and {}.".format(dim1_dim, dim2_dim))
+        batch_dim1 = dim1 if dim1 < dim else dim1 + 1
+        batch_dim2 = dim2 if dim2 < dim else dim2 + 1
+        out = prim(x, batch_dim1, batch_dim2)
+        return out, dim
 
     return vmap_rule
 
@@ -649,7 +674,7 @@ def get_scatter_op_vmap_rule(prim, axis_size):
     scatter_func = scatter_func_map.get(prim_name)(use_locking)
     concat = P.Concat(-1)
 
-    def vmap_rule(ref_bdim, indices_bdim, updates_bdim, u_monad):
+    def vmap_rule(ref_bdim, indices_bdim, updates_bdim):
         ref, ref_dim = ref_bdim
         indices, indices_dim = indices_bdim
         updates, updates_dim = updates_bdim
@@ -659,7 +684,7 @@ def get_scatter_op_vmap_rule(prim, axis_size):
                 _raise_value_error("The source axis of `ref` is None, but the source axis of "
                                    "`indices` or `updates` is not None. The execution order of "
                                    "operator `{}` cannot be guaranteed.".format(prim_name))
-            out = prim(ref, indices, updates, u_monad)
+            out = prim(ref, indices, updates)
         elif ref_dim == 0:
             indices = _bdim_at_front(indices, indices_dim, axis_size)
             updates = _bdim_at_front(updates, updates_dim, axis_size)
@@ -669,7 +694,7 @@ def get_scatter_op_vmap_rule(prim, axis_size):
             indices_shape = F.shape(indices)
             prefix = _get_prefix(indices_shape, axis_size, F.dtype(indices))
             indices = concat((prefix, indices))
-            out = scatter_func(ref, indices, updates, u_monad)
+            out = scatter_func(ref, indices, updates)
         else:
             _raise_value_error("The source axis of `ref` in `{}` must be 0 or None, "
                                "but got {}.".format(prim_name, ref_dim))

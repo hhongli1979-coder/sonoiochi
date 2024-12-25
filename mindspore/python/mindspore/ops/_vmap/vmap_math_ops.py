@@ -529,7 +529,7 @@ def get_index_add_vmap_rule(prim, axis_size):
             return axis
         return axis + 1
 
-    def vmap_rule(x_bdim, indices_bdim, y_bdim, u_monad):
+    def vmap_rule(x_bdim, indices_bdim, y_bdim):
         x, x_dim = x_bdim
         indices, indices_dim = indices_bdim
         y, y_dim = y_bdim
@@ -546,13 +546,13 @@ def get_index_add_vmap_rule(prim, axis_size):
         op = P.IndexAdd(new_axis)
 
         if x_dim == y_dim:
-            out = op(x, indices, y, u_monad)
+            out = op(x, indices, y)
             return out, x_dim
         if y_dim is None:
             y = _broadcast_by_axis(y, x_dim, axis_size)
         else:
             y = mnp.moveaxis(y, y_dim, x_dim)
-        out = op(x, indices, y, u_monad)
+        out = op(x, indices, y)
         return out, x_dim
 
     return vmap_rule

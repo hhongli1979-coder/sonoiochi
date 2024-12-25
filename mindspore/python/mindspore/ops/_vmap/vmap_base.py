@@ -315,7 +315,7 @@ def get_assign_vmap_rule(prim, axis_size):
     else:
         prim_name = prim.name
 
-    def vmap_rule(variable_bdim, value_bdim, u_monad):
+    def vmap_rule(variable_bdim, value_bdim):
         var, var_dim = variable_bdim
         val, val_dim = value_bdim
 
@@ -329,7 +329,7 @@ def get_assign_vmap_rule(prim, axis_size):
                 val = _broadcast_by_axis(val, var_dim, axis_size)
             else:
                 val = mnp.moveaxis(val, val_dim, var_dim)
-        out = prim(var, val, u_monad)
+        out = prim(var, val)
         return out, var_dim
 
     return vmap_rule
