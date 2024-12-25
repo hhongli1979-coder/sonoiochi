@@ -188,7 +188,6 @@ std::vector<TypeId> ConcatFuncImpl::InferType(const PrimitivePtr &primitive,
   }
   MS_CHECK_VALUE(element_types.size() > 0, CheckAndConvertUtils::FormatCheckIntegerMsg(
                                              "elements size", element_types.size(), kGreaterThan, 0, primitive));
-  (void)CheckAndConvertUtils::CheckTypeIdsSame("tensors", element_types, primitive->name());
   return {element_types[0]};
 }
 
