@@ -29,7 +29,7 @@ EvalFunctionPtr GetEvalFuncPtr(const py::object &key) {
   return common::EvalFunctionFactory::GetEvalFunction(func_name);
 }
 
-py::object CallEvalFuncPtr(const py::object &key, const py::list &args) {
+py::object CallEvalFunc(const py::object &key, const py::list &args) {
   auto eval_fun = GetEvalFuncPtr(key);
   return eval_fun(args);
 }
