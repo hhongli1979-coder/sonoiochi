@@ -208,6 +208,140 @@ void RegModuleHelper(py::module *m) {
   static std::once_flag onlyCalledOnce;
   std::call_once(onlyCalledOnce, RegModule, m);
 }
+
+void RegParallelContext(py::module *m) {
+  (void)py::class_<ParallelContext, std::shared_ptr<ParallelContext>>(*m, "AutoParallelContext")
+    .def_static("get_instance", &ParallelContext::GetInstance, "Get auto parallel context instance.")
+    .def("get_device_num", &ParallelContext::device_num, "Get device num.")
+    .def("set_hccl_test_avaible", &ParallelContext::set_hccl_test_available, "Set hccl test available.")
+    .def("set_device_num", &ParallelContext::set_device_num, "Set device num.")
+    .def("get_device_num_is_set", &ParallelContext::device_num_is_set, "Get device num is set.")
+    .def("set_fusion_threshold_mb", &ParallelContext::set_fusion_threshold_mb, "Set fusion threshold.")
+    .def("set_allgather_fusion_threshold_mb", &ParallelContext::set_allgather_fusion_threshold_mb,
+         "Set allgather fusion threshold.")
+    .def("set_reducescatter_fusion_threshold_mb", &ParallelContext::set_reducescatter_fusion_threshold_mb,
+         "Set reducescatter fusion threshold.")
+    .def("fusion_threshold_mb", &ParallelContext::fusion_threshold_mb, "Get allreduce fusion threshold.")
+    .def("allgather_fusion_threshold_mb", &ParallelContext::allgather_fusion_threshold_mb,
+         "Get allgather fusion threshold.")
+    .def("reducescatter_fusion_threshold_mb", &ParallelContext::reducescatter_fusion_threshold_mb,
+         "Get reduce_scatter fusion threshold.")
+    .def("set_fusion_mode", &ParallelContext::set_fusion_mode, "Get fusion mode.")
+    .def("get_fusion_mode", &ParallelContext::get_fusion_mode, "Get fusion mode.")
+    .def("get_global_rank", &ParallelContext::global_rank, "Get global rank.")
+    .def("set_global_rank", &ParallelContext::set_global_rank, "Set global rank.")
+    .def("get_grad_accumulation_shard", &ParallelContext::grad_accumulation_shard, "Get grad_accumulation_shard.")
+    .def("set_grad_accumulation_shard", &ParallelContext::set_grad_accumulation_shard, "Set grad_accumulation_shard.")
+    .def("get_parallel_optimizer_threshold", &ParallelContext::get_parallel_optimizer_threshold, "Get opt threshold.")
+    .def("set_parallel_optimizer_threshold", &ParallelContext::set_parallel_optimizer_threshold, "Set opt threshold.")
+    .def("get_global_rank_is_set", &ParallelContext::global_rank_is_set, "Get global rank is set.")
+    .def("get_gradients_mean", &ParallelContext::gradients_mean, "Get mirror mean.")
+    .def("set_gradients_mean", &ParallelContext::set_gradients_mean, "Set mirror mean.")
+    .def("get_gradient_fp32_sync", &ParallelContext::gradient_fp32_sync, "Get cast before mirror.")
+    .def("set_gradient_fp32_sync", &ParallelContext::set_gradient_fp32_sync, "Set cast before mirror.")
+    .def("get_loss_repeated_mean", &ParallelContext::loss_repeated_mean, "Get loss repeated mean.")
+    .def("set_loss_repeated_mean", &ParallelContext::set_loss_repeated_mean, "Set loss repeated mean.")
+    .def("get_parallel_mode", &ParallelContext::parallel_mode, "Get parallel mode.")
+    .def("set_parallel_mode", &ParallelContext::set_parallel_mode, "Set parallel mode.")
+    .def("get_grad_accumulation_step", &ParallelContext::grad_accumulation_step, "Get grad accumulation step.")
+    .def("set_grad_accumulation_step", &ParallelContext::set_grad_accumulation_step, "Set grad accumulation step.")
+    .def("get_strategy_search_mode", &ParallelContext::strategy_search_mode, "Get strategy search mode.")
+    .def("set_strategy_search_mode", &ParallelContext::set_strategy_search_mode, "Set strategy search mode.")
+    .def("set_all_reduce_fusion_split_indices", &ParallelContext::SetAllReduceFusionSplitIndices,
+         "Set all reduce fusion split indices.")
+    .def("get_all_reduce_fusion_split_indices", &ParallelContext::GetAllReduceFusionSplitIndices,
+         "Get all reduce fusion split indices.")
+    .def("set_all_reduce_fusion_split_sizes", &ParallelContext::SetAllReduceFusionSplitSizes,
+         "Set all reduce fusion split sizes.")
+    .def("get_all_reduce_fusion_split_sizes", &ParallelContext::GetAllReduceFusionSplitSizes,
+         "Get all reduce fusion split sizes.")
+    .def("set_enable_all_reduce_fusion", &ParallelContext::set_enable_all_reduce_fusion,
+         "Set enable/disable all reduce fusion.")
+    .def("get_enable_all_reduce_fusion", &ParallelContext::enable_all_reduce_fusion,
+         "Get enable/disable all reduce fusion.")
+    .def("set_enable_all_gather_fusion", &ParallelContext::set_enable_all_gather_fusion,
+         "Set enable/disable all gather fusion.")
+    .def("get_enable_all_gather_fusion", &ParallelContext::enable_all_gather_fusion,
+         "Get enable/disable all gather fusion.")
+    .def("set_enable_reduce_scatter_fusion", &ParallelContext::set_enable_reduce_scatter_fusion,
+         "Set enable/disable reduce scatter fusion.")
+    .def("get_enable_reduce_scatter_fusion", &ParallelContext::enable_reduce_scatter_fusion,
+         "Get enable/disable reduce scatter fusion.")
+    .def("get_parameter_broadcast", &ParallelContext::parameter_broadcast, "Get parameter broadcast.")
+    .def("get_parameter_broadcast_is_set", &ParallelContext::parameter_broadcast_is_set,
+         "Get parameter broadcast is set.")
+    .def("set_parameter_broadcast", &ParallelContext::set_parameter_broadcast, "Set parameter broadcast.")
+    .def("set_strategy_ckpt_load_file", &ParallelContext::set_strategy_ckpt_load_file,
+         "Set strategy checkpoint load file.")
+    .def("set_strategy_ckpt_save_file", &ParallelContext::set_strategy_ckpt_save_file,
+         "Set strategy checkpoint save file.")
+    .def("get_strategy_ckpt_load_file", &ParallelContext::strategy_ckpt_load_file, "Get strategy checkpoint load file.")
+    .def("get_strategy_ckpt_save_file", &ParallelContext::strategy_ckpt_save_file, "Get strategy checkpoint save file.")
+    .def("set_group_ckpt_save_file", &ParallelContext::set_group_ckpt_save_file, "Set group checkpoint save file.")
+    .def("set_pipeline_stage_split_num", &ParallelContext::set_pipeline_stage_split_num,
+         "Set pipeline stage split num.")
+    .def("get_pipeline_stage_split_num", &ParallelContext::pipeline_stage_split_num, "Get pipeline stage split num.")
+    .def("set_auto_pipeline", &ParallelContext::set_auto_pipeline, "Set the pipeline stage number to automatic.")
+    .def("get_auto_pipeline", &ParallelContext::auto_pipeline, "Get whether the pipeline stage number is automatic.")
+    .def("set_pipeline_result_broadcast", &ParallelContext::set_pipeline_result_broadcast,
+         "Set pipeline result broadcast")
+    .def("get_pipeline_result_broadcast", &ParallelContext::pipeline_result_broadcast, "Get pipeline result broadcast")
+    .def("set_pipeline_segment_split_num", &ParallelContext::set_pipeline_segment_split_num,
+         "Set pipeline segment split num.")
+    .def("get_pipeline_segment_split_num", &ParallelContext::pipeline_segment_split_num,
+         "Get pipeline segment split num.")
+    .def("set_dump_local_norm", &ParallelContext::set_dump_local_norm, "Set dump_local_norm.")
+    .def("get_dump_local_norm", &ParallelContext::dump_local_norm, "Get dump_local_norm.")
+    .def("set_dump_local_norm_path", &ParallelContext::set_dump_local_norm_path, "Set dump_local_norm_path.")
+    .def("get_dump_local_norm_path", &ParallelContext::dump_local_norm_path, "Get dump_local_norm_path.")
+    .def("set_dump_device_local_norm", &ParallelContext::set_dump_device_local_norm, "Set dump_device_local_norm.")
+    .def("get_dump_device_local_norm", &ParallelContext::dump_device_local_norm, "Get dump_device_local_norm.")
+    .def("set_pipeline_interleave", &ParallelContext::set_pipeline_interleave, "Set pipeline interleave.")
+    .def("get_pipeline_interleave", &ParallelContext::pipeline_interleave, "Get pipeline interleave.")
+    .def("set_pipeline_scheduler", &ParallelContext::set_pipeline_scheduler, "Set pipeline scheduler.")
+    .def("get_pipeline_scheduler", &ParallelContext::pipeline_scheduler, "Get pipeline scheduler.")
+    .def("set_full_batch", &ParallelContext::set_full_batch, "Set whether load full batch on each device.")
+    .def("get_full_batch", &ParallelContext::full_batch, "Get whether load full batch on each device.")
+    .def("get_full_batch_is_set", &ParallelContext::full_batch_is_set, "Get whether attr full_batch is set.")
+    .def("set_dataset_strategy", &ParallelContext::set_dataset_strategy, "Set dataset sharding strategy.")
+    .def("get_dataset_strategy", &ParallelContext::dataset_strategy, "Get dataset sharding strategy.")
+    .def("set_stra_file_only_trainable_params", &ParallelContext::set_stra_file_only_trainable_params,
+         "Set strategy ckpt only save trainable params.")
+    .def("get_stra_file_only_trainable_params", &ParallelContext::stra_file_only_trainable_params,
+         "Get strategy ckpt only save trainable params.")
+    .def("set_enable_parallel_optimizer", &ParallelContext::set_enable_parallel_optimizer,
+         "Set enable/disable parallel optimizer.")
+    .def("get_enable_parallel_optimizer", &ParallelContext::enable_parallel_optimizer,
+         "Get enable/disable parallel optimizer.")
+    .def("set_force_fp32_communication", &ParallelContext::set_force_fp32_communication,
+         "Set whether to force fp32 communication value.")
+    .def("get_force_fp32_communication", &ParallelContext::force_fp32_communication,
+         "Get the switch whether to force  fp32 communication value")
+    .def("get_enable_fold_pipeline", &ParallelContext::enable_fold_pipeline, "Get enable/disable fold pipeline.")
+    .def("set_communi_parallel_mode", &ParallelContext::set_communi_parallel_mode, "Set communication parallel mode.")
+    .def("get_communi_parallel_mode", &ParallelContext::communi_parallel_mode, "Get communication parallel mode.")
+    .def("set_optimizer_weight_shard_size", &ParallelContext::set_optimizer_weight_shard_size,
+         "Set opt shard group size when not fully use parallel optimizer.")
+    .def("get_optimizer_weight_shard_size", &ParallelContext::optimizer_weight_shard_size,
+         "Get opt shard group size when not fully use parallel optimizer.")
+    .def("set_optimizer_weight_shard_aggregated_save", &ParallelContext::set_optimizer_weight_shard_aggregated_save,
+         "Set whether to integrated save weight shard when enable parallel optimizer.")
+    .def("get_optimizer_weight_shard_aggregated_save", &ParallelContext::optimizer_weight_shard_aggregated_save,
+         "Get whether to integrated save weight shard when enable parallel optimizer.")
+    .def("set_enable_alltoall", &ParallelContext::set_enable_all2all, "Set the enabling AllToAll value.")
+    .def("get_enable_alltoall", &ParallelContext::enable_all2all, "Get the enabling AllToAll value.")
+    .def("set_sharding_propagation", &ParallelContext::set_sharding_propagation,
+         "Set sharding strategy propagation value.")
+    .def("get_sharding_propagation", &ParallelContext::sharding_propagation, "Get sharding strategy propagation value.")
+    .def("set_ops_strategy_json_config", &ParallelContext::set_ops_strategy_json_config,
+         "Set ops strategy save&load config.")
+    .def("reset", &ParallelContext::Reset, "Reset auto parallel context.");
+}
+
+void RegParallelContextHelper(py::module *m) {
+  static std::once_flag onlyCalledOnce;
+  std::call_once(onlyCalledOnce, RegParallelContext, m);
+}
 }  // namespace mindspore
 
 // Interface with python
@@ -325,130 +459,7 @@ PYBIND11_MODULE(_c_expression, m) {
     .def_static("get_instance", &TensorTransform::GetInstance, "Get tensor_transform instance.")
     .def("transform_tensor_sharding", &TensorTransform::TransformOperators, "Transform the tensor sharding.");
   MS_LOG(INFO) << "Start ParallelContext...";
-  (void)py::class_<ParallelContext, std::shared_ptr<ParallelContext>>(m, "AutoParallelContext")
-    .def_static("get_instance", &ParallelContext::GetInstance, "Get auto parallel context instance.")
-    .def("get_device_num", &ParallelContext::device_num, "Get device num.")
-    .def("set_hccl_test_avaible", &ParallelContext::set_hccl_test_available, "Set hccl test available.")
-    .def("set_device_num", &ParallelContext::set_device_num, "Set device num.")
-    .def("get_device_num_is_set", &ParallelContext::device_num_is_set, "Get device num is set.")
-    .def("set_fusion_threshold_mb", &ParallelContext::set_fusion_threshold_mb, "Set fusion threshold.")
-    .def("set_allgather_fusion_threshold_mb", &ParallelContext::set_allgather_fusion_threshold_mb,
-         "Set allgather fusion threshold.")
-    .def("set_reducescatter_fusion_threshold_mb", &ParallelContext::set_reducescatter_fusion_threshold_mb,
-         "Set reducescatter fusion threshold.")
-    .def("fusion_threshold_mb", &ParallelContext::fusion_threshold_mb, "Get allreduce fusion threshold.")
-    .def("allgather_fusion_threshold_mb", &ParallelContext::allgather_fusion_threshold_mb,
-         "Get allgather fusion threshold.")
-    .def("reducescatter_fusion_threshold_mb", &ParallelContext::reducescatter_fusion_threshold_mb,
-         "Get reduce_scatter fusion threshold.")
-    .def("set_fusion_mode", &ParallelContext::set_fusion_mode, "Get fusion mode.")
-    .def("get_fusion_mode", &ParallelContext::get_fusion_mode, "Get fusion mode.")
-    .def("get_global_rank", &ParallelContext::global_rank, "Get global rank.")
-    .def("set_global_rank", &ParallelContext::set_global_rank, "Set global rank.")
-    .def("get_grad_accumulation_shard", &ParallelContext::grad_accumulation_shard, "Get grad_accumulation_shard.")
-    .def("set_grad_accumulation_shard", &ParallelContext::set_grad_accumulation_shard, "Set grad_accumulation_shard.")
-    .def("get_parallel_optimizer_threshold", &ParallelContext::get_parallel_optimizer_threshold, "Get opt threshold.")
-    .def("set_parallel_optimizer_threshold", &ParallelContext::set_parallel_optimizer_threshold, "Set opt threshold.")
-    .def("get_global_rank_is_set", &ParallelContext::global_rank_is_set, "Get global rank is set.")
-    .def("get_gradients_mean", &ParallelContext::gradients_mean, "Get mirror mean.")
-    .def("set_gradients_mean", &ParallelContext::set_gradients_mean, "Set mirror mean.")
-    .def("get_gradient_fp32_sync", &ParallelContext::gradient_fp32_sync, "Get cast before mirror.")
-    .def("set_gradient_fp32_sync", &ParallelContext::set_gradient_fp32_sync, "Set cast before mirror.")
-    .def("get_loss_repeated_mean", &ParallelContext::loss_repeated_mean, "Get loss repeated mean.")
-    .def("set_loss_repeated_mean", &ParallelContext::set_loss_repeated_mean, "Set loss repeated mean.")
-    .def("get_parallel_mode", &ParallelContext::parallel_mode, "Get parallel mode.")
-    .def("set_parallel_mode", &ParallelContext::set_parallel_mode, "Set parallel mode.")
-    .def("get_grad_accumulation_step", &ParallelContext::grad_accumulation_step, "Get grad accumulation step.")
-    .def("set_grad_accumulation_step", &ParallelContext::set_grad_accumulation_step, "Set grad accumulation step.")
-    .def("get_strategy_search_mode", &ParallelContext::strategy_search_mode, "Get strategy search mode.")
-    .def("set_strategy_search_mode", &ParallelContext::set_strategy_search_mode, "Set strategy search mode.")
-    .def("set_all_reduce_fusion_split_indices", &ParallelContext::SetAllReduceFusionSplitIndices,
-         "Set all reduce fusion split indices.")
-    .def("get_all_reduce_fusion_split_indices", &ParallelContext::GetAllReduceFusionSplitIndices,
-         "Get all reduce fusion split indices.")
-    .def("set_all_reduce_fusion_split_sizes", &ParallelContext::SetAllReduceFusionSplitSizes,
-         "Set all reduce fusion split sizes.")
-    .def("get_all_reduce_fusion_split_sizes", &ParallelContext::GetAllReduceFusionSplitSizes,
-         "Get all reduce fusion split sizes.")
-    .def("set_enable_all_reduce_fusion", &ParallelContext::set_enable_all_reduce_fusion,
-         "Set enable/disable all reduce fusion.")
-    .def("get_enable_all_reduce_fusion", &ParallelContext::enable_all_reduce_fusion,
-         "Get enable/disable all reduce fusion.")
-    .def("set_enable_all_gather_fusion", &ParallelContext::set_enable_all_gather_fusion,
-         "Set enable/disable all gather fusion.")
-    .def("get_enable_all_gather_fusion", &ParallelContext::enable_all_gather_fusion,
-         "Get enable/disable all gather fusion.")
-    .def("set_enable_reduce_scatter_fusion", &ParallelContext::set_enable_reduce_scatter_fusion,
-         "Set enable/disable reduce scatter fusion.")
-    .def("get_enable_reduce_scatter_fusion", &ParallelContext::enable_reduce_scatter_fusion,
-         "Get enable/disable reduce scatter fusion.")
-    .def("get_parameter_broadcast", &ParallelContext::parameter_broadcast, "Get parameter broadcast.")
-    .def("get_parameter_broadcast_is_set", &ParallelContext::parameter_broadcast_is_set,
-         "Get parameter broadcast is set.")
-    .def("set_parameter_broadcast", &ParallelContext::set_parameter_broadcast, "Set parameter broadcast.")
-    .def("set_strategy_ckpt_load_file", &ParallelContext::set_strategy_ckpt_load_file,
-         "Set strategy checkpoint load file.")
-    .def("set_strategy_ckpt_save_file", &ParallelContext::set_strategy_ckpt_save_file,
-         "Set strategy checkpoint save file.")
-    .def("get_strategy_ckpt_load_file", &ParallelContext::strategy_ckpt_load_file, "Get strategy checkpoint load file.")
-    .def("get_strategy_ckpt_save_file", &ParallelContext::strategy_ckpt_save_file, "Get strategy checkpoint save file.")
-    .def("set_group_ckpt_save_file", &ParallelContext::set_group_ckpt_save_file, "Set group checkpoint save file.")
-    .def("set_pipeline_stage_split_num", &ParallelContext::set_pipeline_stage_split_num,
-         "Set pipeline stage split num.")
-    .def("get_pipeline_stage_split_num", &ParallelContext::pipeline_stage_split_num, "Get pipeline stage split num.")
-    .def("set_auto_pipeline", &ParallelContext::set_auto_pipeline, "Set the pipeline stage number to automatic.")
-    .def("get_auto_pipeline", &ParallelContext::auto_pipeline, "Get whether the pipeline stage number is automatic.")
-    .def("set_pipeline_result_broadcast", &ParallelContext::set_pipeline_result_broadcast,
-         "Set pipeline result broadcast")
-    .def("get_pipeline_result_broadcast", &ParallelContext::pipeline_result_broadcast, "Get pipeline result broadcast")
-    .def("set_pipeline_segment_split_num", &ParallelContext::set_pipeline_segment_split_num,
-         "Set pipeline segment split num.")
-    .def("get_pipeline_segment_split_num", &ParallelContext::pipeline_segment_split_num,
-         "Get pipeline segment split num.")
-    .def("set_dump_local_norm", &ParallelContext::set_dump_local_norm, "Set dump_local_norm.")
-    .def("get_dump_local_norm", &ParallelContext::dump_local_norm, "Get dump_local_norm.")
-    .def("set_dump_device_local_norm", &ParallelContext::set_dump_device_local_norm, "Set dump_device_local_norm.")
-    .def("get_dump_device_local_norm", &ParallelContext::dump_device_local_norm, "Get dump_device_local_norm.")
-    .def("set_pipeline_interleave", &ParallelContext::set_pipeline_interleave, "Set pipeline interleave.")
-    .def("get_pipeline_interleave", &ParallelContext::pipeline_interleave, "Get pipeline interleave.")
-    .def("set_pipeline_scheduler", &ParallelContext::set_pipeline_scheduler, "Set pipeline scheduler.")
-    .def("get_pipeline_scheduler", &ParallelContext::pipeline_scheduler, "Get pipeline scheduler.")
-    .def("set_full_batch", &ParallelContext::set_full_batch, "Set whether load full batch on each device.")
-    .def("get_full_batch", &ParallelContext::full_batch, "Get whether load full batch on each device.")
-    .def("get_full_batch_is_set", &ParallelContext::full_batch_is_set, "Get whether attr full_batch is set.")
-    .def("set_dataset_strategy", &ParallelContext::set_dataset_strategy, "Set dataset sharding strategy.")
-    .def("get_dataset_strategy", &ParallelContext::dataset_strategy, "Get dataset sharding strategy.")
-    .def("set_stra_file_only_trainable_params", &ParallelContext::set_stra_file_only_trainable_params,
-         "Set strategy ckpt only save trainable params.")
-    .def("get_stra_file_only_trainable_params", &ParallelContext::stra_file_only_trainable_params,
-         "Get strategy ckpt only save trainable params.")
-    .def("set_enable_parallel_optimizer", &ParallelContext::set_enable_parallel_optimizer,
-         "Set enable/disable parallel optimizer.")
-    .def("get_enable_parallel_optimizer", &ParallelContext::enable_parallel_optimizer,
-         "Get enable/disable parallel optimizer.")
-    .def("set_force_fp32_communication", &ParallelContext::set_force_fp32_communication,
-         "Set whether to force fp32 communication value.")
-    .def("get_force_fp32_communication", &ParallelContext::force_fp32_communication,
-         "Get the switch whether to force  fp32 communication value")
-    .def("get_enable_fold_pipeline", &ParallelContext::enable_fold_pipeline, "Get enable/disable fold pipeline.")
-    .def("set_communi_parallel_mode", &ParallelContext::set_communi_parallel_mode, "Set communication parallel mode.")
-    .def("get_communi_parallel_mode", &ParallelContext::communi_parallel_mode, "Get communication parallel mode.")
-    .def("set_optimizer_weight_shard_size", &ParallelContext::set_optimizer_weight_shard_size,
-         "Set opt shard group size when not fully use parallel optimizer.")
-    .def("get_optimizer_weight_shard_size", &ParallelContext::optimizer_weight_shard_size,
-         "Get opt shard group size when not fully use parallel optimizer.")
-    .def("set_optimizer_weight_shard_aggregated_save", &ParallelContext::set_optimizer_weight_shard_aggregated_save,
-         "Set whether to integrated save weight shard when enable parallel optimizer.")
-    .def("get_optimizer_weight_shard_aggregated_save", &ParallelContext::optimizer_weight_shard_aggregated_save,
-         "Get whether to integrated save weight shard when enable parallel optimizer.")
-    .def("set_enable_alltoall", &ParallelContext::set_enable_all2all, "Set the enabling AllToAll value.")
-    .def("get_enable_alltoall", &ParallelContext::enable_all2all, "Get the enabling AllToAll value.")
-    .def("set_sharding_propagation", &ParallelContext::set_sharding_propagation,
-         "Set sharding strategy propagation value.")
-    .def("get_sharding_propagation", &ParallelContext::sharding_propagation, "Get sharding strategy propagation value.")
-    .def("set_ops_strategy_json_config", &ParallelContext::set_ops_strategy_json_config,
-         "Set ops strategy save&load config.")
-    .def("reset", &ParallelContext::Reset, "Reset auto parallel context.");
+  mindspore::RegParallelContextHelper(&m);
   MS_LOG(INFO) << "Start CostModelContext...";
   (void)py::class_<CostModelContext, std::shared_ptr<CostModelContext>>(m, "CostModelContext")
     .def_static("get_instance", &CostModelContext::GetInstance, "Get cost_model context instance.")
