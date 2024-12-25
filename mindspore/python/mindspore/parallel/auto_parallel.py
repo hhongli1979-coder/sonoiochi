@@ -1,5 +1,6 @@
 from mindspore import jit, Tensor
 from mindspore.nn.cell import Cell
+from mindspore.parallel._utils import _get_global_rank, _get_device_num
 
 class AutoParallel(Cell):
     def __init__(self, network, search_mode="sharding_propagation"):
@@ -7,8 +8,8 @@ class AutoParallel(Cell):
         self.network = network
         self._search_mode = search_mode
         self._pipeline_stages = 1 
-        self._device_num = 1
-        self._global_rank = 0
+        self._device_num = _get_device_num()
+        self._global_rank = _get_global_rank()
         self._parallel_mode = "auto_parallel"
         self._dataset_strategy = None  
         self._enable_parallel_optimizer = False 
