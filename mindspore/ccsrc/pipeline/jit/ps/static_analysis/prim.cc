@@ -1062,6 +1062,11 @@ AbstractBasePtr MakePyInferRes2AbstractTensor(const py::object &shape_obj, const
 
   auto res_shape = std::make_shared<abstract::Shape>(res_vec);
   AbstractBasePtr tensor = MakeAbstractTensor(res_shape, res_dtype);
+
+  if (res_dtype->isa<RefType>()) {
+    return ConvertTensorToRef(tensor);
+  }
+
   return tensor;
 }
 
