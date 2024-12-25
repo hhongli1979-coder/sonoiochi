@@ -858,7 +858,17 @@ void ForwardExecutor::Sync() {
   ExecuteLazyTask();
 
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kSyncStream);
-  device::DeviceContextManager::GetInstance().SyncAllStreams();
+  try {
+    device::DeviceContextManager::GetInstance().SyncAllStreams();
+  } catch (const std::exception &ex) {
+    std::string error_msg(ex.what());
+    auto iter1 = error_msg.find("UCEError");
+    auto iter2 = error_msg.find("ForceStopError");
+    if ((iter1 != std::string::npos) || (iter2 != std::string::npos)) {
+      runtime::OpExecutor::GetInstance().Reset();
+    }
+    MS_LOG(EXCEPTION) << "SyncAllStreams failed: exception: " << error_msg;
+  }
 }
 
 ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info,
