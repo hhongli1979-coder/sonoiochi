@@ -101,7 +101,7 @@ required_package = [
     'pillow >= 6.2.0',
     'scipy >= 1.5.4',
     'packaging >= 20.0',
-    'psutil >= 5.6.1',
+    'psutil >= 5.7.0',
     'astunparse >= 1.6.3',
     'safetensors >= 0.4.0',
     'dill <0.3.9'
