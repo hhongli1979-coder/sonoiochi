@@ -1909,6 +1909,8 @@ class _CellGraphExecutor:
             replace = obj.init_parameters_data(auto_parallel_mode=auto_parallel_mode)
             self._update_param_node_default_input(phase, replace)
         elif 'skip_auto_parallel_compile' not in obj.get_flags().keys():
+            replace = obj.init_parameters_data(auto_parallel_mode=True)
+            self._update_param_node_default_input(phase, replace)
             obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(phase)
             obj.parallel_parameter_name_list = self._graph_executor.get_parallel_parameter_name_list(phase)
         if "export.air" in phase:

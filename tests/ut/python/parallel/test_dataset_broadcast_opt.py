@@ -18,7 +18,7 @@ from mindspore.ops import operations as P
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.train import Model
-from mindspore.nn.wrap.cell_wrapper import PipelineCell
+from mindspore.nn import PipelineCell
 import mindspore.common.lazy_inline as lazy_inline
 from .test_dynamic_data_sink import GeneratorFakeData
 import mindspore.dataset as ds

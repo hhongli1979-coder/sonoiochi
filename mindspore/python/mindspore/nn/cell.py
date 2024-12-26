@@ -1357,10 +1357,10 @@ class Cell(Cell_):
         """
         replace = dict()
 
-        def _updata(param):
+        def _updata(param, layout=None, set_sliced=None):
             if param in replace:
                 return replace.get(param)
-            new_p = param.init_data(None, set_sliced=param.sliced)
+            new_p = param.init_data(layout=layout, set_sliced=param.sliced)
             replace[param] = new_p
             return new_p
 
@@ -1372,8 +1372,11 @@ class Cell(Cell_):
                 if not auto_parallel_mode:
                     cell._params[param_name] = _updata(param)
                     continue
-                if param.name in self.parallel_parameter_name_list:
-                    cell._params[param_name] = _updata(param)
+                param_info = param.param_info
+                if param_info.parallel_need_init:
+                    layout = (param_info.device_matrix, param_info.tensor_map,
+                                param_info.slice_shape, None, None, param_info.opt_shard_group, None)
+                    cell._params[param_name] = _updata(param, layout=layout, set_sliced=True)
             cell_dict = cell.__dict__
             for key in cell_dict:
                 if isinstance(cell_dict[key], ParameterTuple):
@@ -1383,7 +1386,12 @@ class Cell(Cell_):
                         if not auto_parallel_mode:
                             new_param_tuple.append(_updata(param))
                             continue
-                        if param.name in self.parallel_parameter_name_list:
+                        param_info = param.param_info
+                        if param_info.parallel_need_init:
+                            layout = (param_info.device_matrix, param_info.tensor_map,
+                                      param_info.slice_shape, None, None, param_info.opt_shard_group, None)
+                            new_param_tuple.append(_updata(param, layout=layout, set_sliced=True))
+                        if param.name:
                             new_param_tuple.append(_updata(param))
                         else:
                             new_param_tuple.append(param)
