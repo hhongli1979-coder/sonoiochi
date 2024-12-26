@@ -30,6 +30,10 @@
 namespace mindspore {
 namespace ops {
 namespace conv_base {
+namespace {
+constexpr int kSize2 = 2;
+constexpr int kSize5 = 5;
+}  // namespace
 int64_t ConvBaseGetOutputSpatialDim(const ShapeVector &input_shape, const ShapeVector &weight_shape, size_t shape_pos,
                                     size_t i, const ArrayValue<int64_t> &stride, const ArrayValue<int64_t> &padding,
                                     const ArrayValue<int64_t> &dilation, bool transposed,
@@ -44,7 +48,7 @@ int64_t ConvBaseGetOutputSpatialDim(const ShapeVector &input_shape, const ShapeV
   }
 
   if (!transposed) {
-    return (input_shape[shape_pos] + 2 * padding[i_padding] - dilation[i_dilation] * (weight_shape[shape_pos] - 1) -
+    return (input_shape[shape_pos] + kSize2 * padding[i_padding] - dilation[i_dilation] * (weight_shape[shape_pos] - 1) -
             1) /
              stride[i_stride] +
            1;
@@ -54,7 +58,7 @@ int64_t ConvBaseGetOutputSpatialDim(const ShapeVector &input_shape, const ShapeV
     if (output_padding.IsValueUnknown(i_output_padding)) {
       return abstract::Shape::kShapeDimAny;
     }
-    return (input_shape[shape_pos] - 1) * stride[i_stride] - 2 * padding[i_padding] +
+    return (input_shape[shape_pos] - 1) * stride[i_stride] - kSize2 * padding[i_padding] +
            dilation[i_dilation] * (weight_shape[shape_pos] - 1) + output_padding[i_output_padding] + 1;
   }
 }
@@ -128,8 +132,8 @@ void ConvBaseFunImpl::FetchSpatialDim(const PrimitivePtr &primitive, const Infer
   }
 
   for (size_t i = 0; i < spatial_len; i++) {
-    (*nd_output_shape)[i + 2] = conv_base::ConvBaseGetOutputSpatialDim(
-      input_shape, weight_shape, i + 2, i, stride, padding, dilation, transposed, output_padding_opt);
+    (*nd_output_shape)[i + kSize2] = conv_base::ConvBaseGetOutputSpatialDim(
+      input_shape, weight_shape, i + kSize2, i, stride, padding, dilation, transposed, output_padding_opt);
   }
 }
 
@@ -167,11 +171,11 @@ ShapeVector ConvBaseFunImpl::FetchBatchDim(const PrimitivePtr &primitive, const 
 
   std::vector<int64_t> nd_output_shape;
   if (MS_LIKELY(!is_weight_dyn_rank)) {
-    conv_base::ConvBaseCheckRange("weight rank", SizeToLong(weight_shape.size()), 5, 3, "Convolution");
+    conv_base::ConvBaseCheckRange("weight rank", SizeToLong(weight_shape.size()), kSize5, 3, "Convolution");
     nd_output_shape.resize(weight_shape.size(), abstract::Shape::kShapeDimAny);
   }
   if (MS_LIKELY(!is_input_dyn_rank)) {
-    conv_base::ConvBaseCheckRange("input rank", SizeToLong(input_shape.size()), 5, 3, "Convolution");
+    conv_base::ConvBaseCheckRange("input rank", SizeToLong(input_shape.size()), kSize5, 3, "Convolution");
     if (nd_output_shape.empty()) {
       nd_output_shape.resize(input_shape.size(), abstract::Shape::kShapeDimAny);
     }

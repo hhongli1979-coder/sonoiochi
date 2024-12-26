@@ -25,6 +25,7 @@ namespace ops {
 namespace {
 constexpr size_t kConv3dInputArgsSize = 7;
 constexpr size_t kConv3dStridePaddingDilationLen = 3;
+constexpr int kSize2 = 2;
 
 int64_t GetOutputHWConv3d(const ShapeVector &input_shape, const ShapeVector &weight_shape, size_t shape_pos, size_t i,
                           const ArrayValue<int64_t> &stride, const ArrayValue<int64_t> &padding,
@@ -36,9 +37,9 @@ int64_t GetOutputHWConv3d(const ShapeVector &input_shape, const ShapeVector &wei
   }
 
   if (!transposed) {
-    return (input_shape[shape_pos] + 2 * padding[i] - dilation[i] * (weight_shape[shape_pos] - 1) - 1) / stride[i] + 1;
+    return (input_shape[shape_pos] + kSize2 * padding[i] - dilation[i] * (weight_shape[shape_pos] - 1) - 1) / stride[i] + 1;
   } else {
-    return (input_shape[shape_pos] - 1) * stride[i] - 2 * padding[i] + dilation[i] * (weight_shape[shape_pos] - 1) +
+    return (input_shape[shape_pos] - 1) * stride[i] - kSize2 * padding[i] + dilation[i] * (weight_shape[shape_pos] - 1) +
            output_padding[i] + 1;
   }
 }
@@ -157,11 +158,11 @@ ShapeArray Conv3DExtFuncImpl::ConvNdCommonInferShape(const PrimitivePtr &primiti
     (void)CheckAndConvertUtils::CheckInteger("in_channels/groups", in_channels / groups, kEqual, weight_shape[kIndex1]);
     int64_t input_rank = SizeToLong(input_shape.size());
     for (int64_t i = 2; i < input_rank; i++) {
-      input_shape_with_padding.push_back(input_shape[i] + 2 * padding[i - 2]);
+      input_shape_with_padding.push_back(input_shape[i] + kSize2 * padding[i - kSize2]);
       kernel_shape_with_dilation.push_back(dilation[i - 2] * (weight_shape[i] - 1) + 1);
       if (input_shape_with_padding.back() < kernel_shape_with_dilation.back()) {
         MS_EXCEPTION(ValueError) << "For [Conv3DExt], (Input_shape[i]{" << input_shape[i] << "} + 2 * padding[i-2]{"
-                                 << padding[i - 2] << "})can't be less then "
+                                 << padding[i - kSize2] << "})can't be less then "
                                  << "(delation[i-2]{" << dilation[i - 2] << "} * (weight_shape[i]{" << weight_shape[i]
                                  << "} - 1) + 1).";
       }
@@ -170,8 +171,8 @@ ShapeArray Conv3DExtFuncImpl::ConvNdCommonInferShape(const PrimitivePtr &primiti
 
   auto feature_len = SizeToLong(nd_output_shape.size()) - 2;
   for (int i = 0; i < feature_len; i++) {
-    nd_output_shape[i + 2] =
-      GetOutputHWConv3d(input_shape, weight_shape, i + 2, i, stride, padding, dilation, false, {0, 0, 0});
+    nd_output_shape[i + kSize2] =
+      GetOutputHWConv3d(input_shape, weight_shape, i + kSize2, i, stride, padding, dilation, false, {0, 0, 0});
   }
   return {nd_output_shape};
 }
