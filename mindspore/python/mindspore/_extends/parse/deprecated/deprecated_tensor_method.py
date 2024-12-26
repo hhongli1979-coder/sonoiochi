@@ -344,7 +344,8 @@ deprecated_tensor_method_map = {
 
     # 155
 
-    # 156
+    # 156 addcmul
++   "addcmul": "deprecated_tensor_addcmul",
 
     # 157
     "logaddexp": "deprecated_tensor_logaddexp",
