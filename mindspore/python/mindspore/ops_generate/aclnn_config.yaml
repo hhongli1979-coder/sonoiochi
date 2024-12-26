@@ -128,7 +128,8 @@ InnerInplaceIndexPut: 'aclnnIndexPutImpl'
 # 17
 
 # 18
-
+InplaceGreaterTensor: 'aclnnInplaceGtTensor'
+InplaceGreaterScalar: 'aclnnInplaceGtScalar'
 # 19
 
 # 20

@@ -1388,7 +1388,9 @@ def tensor_median(input):
 def tensor_median_dim(input, dim=-1, keepdim=False):
     return median(input, dim, keepdim)
 
-# 156
+# 156 greater_
+def tensor_inplace_greater(input, other):
+    raise ValueError("cpu/gpu is not supported.")
 
 # 157
 def deprecated_tensor_logaddexp(input, other):
