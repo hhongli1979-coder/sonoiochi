@@ -18,6 +18,7 @@ from __future__ import absolute_import
 import os
 import stat
 import time
+import sys
 
 import mindspore.context as context
 from mindspore import log as logger
@@ -37,11 +38,58 @@ from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
 from mindspore.common.generator import Generator
 from mindspore.common.api import _cell_graph_executor
+from mindspore.common.memory_snapshot import create_client, create_server
 from mindspore._c_expression import collect_host_info, get_clock_syscnt
 
 _cur_dir = os.getcwd()
 SAVE_DIR = _cur_dir
 _info_list = ["epoch_num", "step_num"]
+
+
+def _wait_memory_snapshot_save(memory_snapshot=False, socket_address=None):
+    """Waiting for saving of memory snapshot to complete."""
+    if memory_snapshot:
+        socket_client = create_client(socket_address)
+        socket_connect = socket_client.connect_to_server()
+        socket_client.send_data(socket_connect, b'wait_save')
+        socket_client.recv_data(socket_connect)
+        socket_client.close(socket_connect)
+
+
+def _close_save_server(memory_snapshot=False, socket_address=None):
+    """Close memory snapshot server."""
+    if memory_snapshot:
+        socket_client = create_client(socket_address)
+        socket_connect = socket_client.connect_to_server()
+        socket_client.send_data(socket_connect, b'train_end')
+        socket_client.close(socket_connect)
+
+def _create_memory_snapshot_server(memory_snapshot=False):
+    """Create memory snapshot server"""
+    socket_address = ""
+    if memory_snapshot:
+        directory = os.path.join(_cur_dir, "save_server")
+        if not os.path.exists(directory):
+            os.mkdir(directory)
+        try:
+            rank_id = get_rank()
+        except RuntimeError:
+            rank_id = 0
+            logger.info(f"For, 'ModelCheckpoint', get rank failed, maybe training on single device")
+        socket_name = "save_server_socket_" + str(rank_id)
+        socket_address = os.path.join(directory, socket_name)
+        if not os.path.exists(socket_address):
+            pid = os.fork()
+            if pid == 0:
+                create_server(rank_id, socket_address)
+                os.kill(os.getpid(), 9)
+            while True:
+                if os.path.exists(socket_address):
+                    break
+            logger.info(f"The memory snapshot server was successfully created")
+        else:
+            logger.warning(f"The memory snapshot server already exists")
+    return socket_address
 
 
 def _get_dp_tp_from_redundancy(redundancy_tuple):
@@ -106,10 +154,20 @@ def _chg_ckpt_file_name_if_same_exist(directory, prefix, exception=False):
     return prefix
 
 
+def _check_memory_snapshot(memory_snapshot):
+    if not isinstance(memory_snapshot, bool):
+        raise TypeError("For 'CheckpointConfig', the parameter 'memory_snapshot' must be bool, "
+                        "but got {}.".format(type(memory_snapshot)))
+    if memory_snapshot and (sys.version_info < (3, 8)):
+        raise RuntimeError("For 'CheckpointConfig', the parameter 'memory_snapshot' are supported only"
+                           "in Python version 3.8 and later.")
+    return memory_snapshot
+
+
 def _check_format_and_other_params(format, enc_key, enc_mode, crc_check=False, async_save=False, exception_save=False,
-                                   map_param_inc=False, global_step_num=None):
+                                   map_param_inc=False, memory_snapshot=False, global_step_num=None):
     param_not_default = (enc_key is not None or enc_mode != "AES-GCM" or crc_check or async_save
-                         or exception_save or map_param_inc or global_step_num is not None)
+                         or exception_save or map_param_inc or memory_snapshot or global_step_num is not None)
     if format == "safetensors" and param_not_default:
         raise ValueError("For 'save_checkpoint', when format is 'safetensors', other param must be default.")
 
@@ -158,6 +216,7 @@ class CheckpointConfig:
         remove_redundancy (bool): Whether to enable saving the checkpoint with redundancy removal.
             Redundancy removal refers to eliminating redundant data in data parallelism mode. Default: ``False`` , means
             redundant-free saving is not enabled.
+        memory_snapshot (bool): Whether to save checkpoint in memory cache. Default: ``False`` .
         format (str): Format of the output file, can be "ckpt" or "safetensors". Default: "ckpt".
         kwargs (dict): Configuration options dictionary.
 
@@ -212,6 +271,7 @@ class CheckpointConfig:
                  exception_save=False,
                  crc_check=False,
                  remove_redundancy=False,
+                 memory_snapshot=False,
                  format="ckpt",
                  **kwargs):
 
@@ -260,9 +320,10 @@ class CheckpointConfig:
         self._map_param_inc = kwargs.get('incremental', False)
         self.enable_redundance = kwargs.get('enable_redundance', False)
         self.remove_redundancy = Validator.check_isinstance('remove_redundancy', remove_redundancy, bool)
+        self._memory_snapshot = _check_memory_snapshot(memory_snapshot)
 
         _check_format_and_other_params(format, enc_key, enc_mode, crc_check, async_save, exception_save,
-                                       self._map_param_inc)
+                                       self._map_param_inc, memory_snapshot)
 
     @property
     def save_checkpoint_steps(self):
@@ -362,6 +423,16 @@ class CheckpointConfig:
             bool, whether to enable crc check.
         """
         return self._crc_check
+
+    @property
+    def memory_snapshot(self):
+        """
+        Get the value of the whether to enable memory snapshot.
+
+        Returns:
+            bool, whether to enable memory snapshot.
+        """
+        return self._memory_snapshot
 
     @property
     def format(self):
@@ -543,6 +614,7 @@ class ModelCheckpoint(Callback):
         self._map_param_inc = self._config.map_param_inc
         self._d2h_async = os.environ.get("MS_ENABLE_CKPT_D2H_ASYNC") == "1"
         self._run_mode = context.get_context("mode")
+        self._socket_address = _create_memory_snapshot_server(self._config.memory_snapshot)
 
     def step_end(self, run_context):
         """
@@ -614,6 +686,8 @@ class ModelCheckpoint(Callback):
 
         _wait_async_save_ckpt(self._config.async_save)
 
+        _close_save_server(self._config.memory_snapshot, self._socket_address)
+
         destroy_allgather_cell()
 
     def _check_save_ckpt(self, cb_params, force_to_save):
@@ -659,6 +733,7 @@ class ModelCheckpoint(Callback):
         if save_ckpt:
 
             _wait_async_save_ckpt(self._config.async_save)
+            _wait_memory_snapshot_save(self._config.memory_snapshot, self._socket_address)
 
             if self._prefix_func:
                 cur_ckpoint_file = self._prefix + f".{self._config.format}"
@@ -728,12 +803,14 @@ class ModelCheckpoint(Callback):
                         return save_param_names is not None and x in save_param_names
                 save_checkpoint(network, cur_file, False, self._config.async_save,
                                 self._append_dict, self._config.enc_key, self._config.enc_mode,
-                                crc_check=self._config.crc_check, format=self._config.format,
+                                crc_check=self._config.crc_check, memory_snapshot=self._config.memory_snapshot,
+                                socket_address=self._socket_address, format=self._config.format,
                                 incremental=self._map_param_inc, choice_func=choice_func)
             else:
                 save_checkpoint(network, cur_file, self._config.integrated_save, self._config.async_save,
                                 self._append_dict, self._config.enc_key, self._config.enc_mode,
-                                crc_check=self._config.crc_check, format=self._config.format,
+                                crc_check=self._config.crc_check, memory_snapshot=self._config.memory_snapshot,
+                                socket_address=self._socket_address, format=self._config.format,
                                 incremental=self._map_param_inc)
 
             self._latest_ckpt_file_name = cur_file
