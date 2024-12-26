@@ -109,7 +109,7 @@ def _tft_repair_callback(step, need_rebuild, error_ranks, repair_info, args, cb_
 
     if (repair_info["repair_type"] in (cb_ctx.tft.RepairType.RT_UCE_HIGHLEVEL.value,
                                        cb_ctx.tft.RepairType.RT_SEND.value,
-                                       cb_ctx.tft.RepairType.RT_REVC_REPAIR.value)):
+                                       cb_ctx.tft.RepairType.RT_RECV_REPAIR.value)):
         logger.warning("Enter _tft_repair_callback SEND_RECV repair type:{}, src_rank:{}, dst_rank: {}".format(
             repair_info["repair_type"], repair_info["src"], repair_info["dst"]))
         cb_params = args
