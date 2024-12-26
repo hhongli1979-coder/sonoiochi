@@ -177,6 +177,9 @@ std::set<std::string> GetAllRefKeys(const AnfNodePtrList &nodes) {
     if (ref_key == "") {
       MS_LOG(EXCEPTION) << "The AbstractRefTensor has no ref_key: " << abs->ToString();
     }
+    if (ref_key == kValueAny->ToString()) {
+      continue;
+    }
     MS_LOG(DEBUG) << "The ref_key is: " << ref_key;
     ref_keys.insert(ref_key);
   }

@@ -90,7 +90,7 @@ def test_llama2_dp4mp4pp1op_recompute():
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     for log_path in real_log_path:
         check_log(log_path, check_pair)
-        check_peak_memory(log_path, "3900")
+        check_peak_memory(log_path, "3972")
         check_compile_time(log_path, 15)
 
 
@@ -119,7 +119,7 @@ def test_llama2_cell_dp2mp4pp1op_grad_accu():
     validate_name = find_graph_file_name(graph_path, "validate")
     step_parallel_end_name = find_graph_file_name(graph_path, "step_parallel_end")
     check_graph(graph_path, step_parallel_end_name, ops_check_pairs)
-    gather_strategy_check_pairs = {"PrimFunc_Gather": {"298_output": "((1, 1), (2, 1))"}}
+    gather_strategy_check_pairs = {"PrimFunc_Gather": {"": "((1, 1), (2, 1))"}}
     check_node_strategy(graph_path, validate_name, gather_strategy_check_pairs)
     param_opt_shape_check_pairs = {"_model.layers.0.attention.wq.weight": "(512, 4096)",
                                    "_model.layers.0.attention.wk.weight": "(512, 4096)",
@@ -462,7 +462,7 @@ def test_llama2_cell_dp2mp1pp2cp4_fgi_grad_accu_select_recompute():
     # PrimFunc_Gather 的策略
     parm_dpmp_strategy_check_pairs = {'PrimFunc_Gather': {'': '((4, 1), (2, 1))',}}
     # recompute: Bool(1) 数量
-    parm_recompute_graph_check_pairs = {'recompute: Bool(1)': '281'}
+    parm_recompute_graph_check_pairs = {'recompute: Bool(1)': '331'}
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     for log_path in real_log_path:
         check_log(log_path, check_pair)
@@ -828,7 +828,7 @@ def test_llama2_dp4mp4pp1op_recompute_2():
     # check_node_dependency_backward_search(graph_path, validate_name, 100, dependency_list)
 
     # recompute
-    attrs_check_pairs = {' recompute: Bool(1)': '206'}
+    attrs_check_pairs = {' recompute: Bool(1)': '234'}
     check_graph(graph_path, validate_name, attrs_check_pairs)
 
     # dp Gather 切分

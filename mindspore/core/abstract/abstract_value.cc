@@ -2902,11 +2902,14 @@ std::string GetRefKeyFromAbstract(const AbstractBasePtr &abs) {
     return "";
   }
   MS_EXCEPTION_IF_NULL(abs_ref->ref_key_value());
-  auto ref_key = abs_ref->ref_key_value()->cast<StringImmPtr>();
-  if (ref_key == nullptr) {
-    return "";
+  if (abs_ref->ref_key_value()->isa<StringImm>()) {
+    auto ref_key = abs_ref->ref_key_value()->cast<StringImmPtr>();
+    return ref_key->value();
   }
-  return ref_key->value();
+  if (abs_ref->ref_key_value()->isa<ValueAny>()) {
+    return kValueAny->ToString();
+  }
+  return "";
 }
 }  // namespace abstract
 }  // namespace mindspore
