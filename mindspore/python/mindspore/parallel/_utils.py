@@ -418,10 +418,18 @@ def _get_search_mode(net=None):
         return auto_parallel_context().get_auto_parallel_search_mode()
 
 
-def _get_parameter_broadcast():
+def _get_parameter_broadcast(network = None):
     """Get the parameter broadcast."""
-    parallel_mode = auto_parallel_context().get_parallel_mode()
-    parameter_broadcast = auto_parallel_context().get_parameter_broadcast()
+    
+    parallel_mode = _get_parallel_mode(network)
+    # parameter_broadcast = auto_parallel_context().get_parameter_broadcast()
+    if network is None or network.__class__.__name__!="AutoParallel":  
+        parallel_mode = auto_parallel_context().get_parallel_mode()
+        parameter_broadcast = auto_parallel_context().get_parameter_broadcast()     
+    else:   
+        parallel_mode = _get_parallel_mode(network)
+        parameter_broadcast = network.parameter_broadcast
+
 
     if parallel_mode in ("data_parallel", "hybrid_parallel") and parameter_broadcast is False and get_seed() is None:
         logger.warning("You are suggested to use mindspore.context.set_auto_parallel_context(parameter_broadcast=True)"

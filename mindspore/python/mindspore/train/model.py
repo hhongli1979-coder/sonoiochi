@@ -442,9 +442,9 @@ class Model:
         self._boost_level = boost_level
         self._eval_network = eval_network
         self._process_amp_args(kwargs)
-        self._parallel_mode = _get_parallel_mode()
+        self._parallel_mode = _get_parallel_mode(network)
         self._device_number = _get_device_num()
-        self._parameter_broadcast = _get_parameter_broadcast()
+        self._parameter_broadcast = _get_parameter_broadcast(network)
         self._metrics = metrics
 
         self._check_amp_level_arg(optimizer, amp_level)
