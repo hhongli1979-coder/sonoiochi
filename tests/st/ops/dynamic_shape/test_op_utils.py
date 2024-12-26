@@ -160,7 +160,7 @@ def error_status_log():
     print("For more information, set dump_ir=True or debug_info=True to get ir graphs.")
 
 
-def debug_log_args(args, tag='', print_tensor=False):
+def debug_log_args(args, tag='', print_tensor=True):
     if isinstance(args, (list, tuple)):
         debug_log(f"{tag} is a {type(args)}")
         for i, item in enumerate(args):
@@ -190,6 +190,8 @@ def remove_scalar_grad(grad):
 
 def compare(expect, actual, grad, ignore_output_index):
     if not grad:
+        print("172================expect: \n", expect[0].asnumpy())
+        print("173================actual: \n", actual[0].asnumpy())
         compare_result(expect, actual, 'Forward', None, ignore_output_index)
     else:
         expect_forward = expect[0]
@@ -235,6 +237,8 @@ def compare_result(expect, actual, stage='', index=None, ignore_output_index=Non
             compare_result(exp, act, stage, i)
     else:
         if isinstance(expect, Tensor):
+            print("217================expect: \n", expect.asnumpy())
+            print("218================actual: \n", actual.asnumpy())
             result = np.allclose(expect.asnumpy(), actual.asnumpy(), rtol=1e-03, atol=1e-03, equal_nan=True)
             print_tensor = not result
             debug_log_args(expect, tag=f"compare_result Tensor expect", print_tensor=print_tensor)
@@ -358,7 +362,7 @@ def run_in_dynamic_env(prim, inputs, dump_ir, ir_path, dynamic_type, grad, inpla
     out_actual = None
     global JIT_CONFIG
     compile_inputs = convert_tensor_to_dynamic(inputs, dynamic_type)
-    debug_log_args(compile_inputs, tag=f"run_in_dynamic_env compile_inputs")
+    debug_log_args(compile_inputs, tag=f"run_in_dynamic_env compile_inputs", print_tensor=False)
     if dump_ir:
         context.set_context(save_graphs=IR_LEVEL, save_graphs_path=ir_path)
 
@@ -367,9 +371,10 @@ def run_in_dynamic_env(prim, inputs, dump_ir, ir_path, dynamic_type, grad, inpla
     if JIT_CONFIG:
         dynamic_net.set_jit_config(JIT_CONFIG)
     debug_log_args(inputs, tag=f"run_in_dynamic_env run_inputs")
+    print("353================input: \n", inputs[0])
     out_actual = dynamic_net(*clone_inputs(inputs, inplace_update))
     debug_log_args(out_actual, tag=f"run_in_dynamic_env out_actual")
-
+    print("356================out_actual: \n", out_actual[0])
     return out_actual
 
 
@@ -488,7 +493,7 @@ def run_with_dynamic_resize(prim, inputs_seq, mode_name, dump_ir, ir_path, expec
     run_inputs = replace_nontensor_with_help_tensor(inputs_seq[0])
     run_inputs = convert_sequence_of_tensor_to_mutable(run_inputs)
 
-    debug_log_args(compile_inputs, tag="run_with_dynamic_resize compile_inputs")
+    debug_log_args(compile_inputs, tag="run_with_dynamic_resize compile_inputs", print_tensor=False)
     debug_log_args(run_inputs, tag="run_with_dynamic_resize first run_inputs")
 
     dynamic_net = HelpNet(prim)
@@ -533,7 +538,8 @@ def run_and_compare(prim, inputs, mode_name, dump_ir, prefix_dir, post_str, tens
     print(f"Start testing with [{mode_name}] [{tensor_dynamic_type}] [{post_str}]...")
     out_actual = run_in_dynamic_env(
         prim, inputs, dump_ir, ir_path, tensor_dynamic_type, grad, inplace_update)
-
+    print("519================expect: \n", expect[0].asnumpy())
+    print("520================actual: \n", out_actual[0].asnumpy())
     compare(expect, out_actual, grad, ignore_output_index)
     print("End")
 
@@ -850,8 +856,10 @@ def TEST_OP(op, inputs_seq, yaml_name, *, disable_input_check=False, disable_yam
             static_net = create_net(op, grad, inplace_update)
             if JIT_CONFIG:
                 static_net.set_jit_config(JIT_CONFIG)
+            print("829================origin input: \n", inputs_seq[0][0].asnumpy())
             out_expect = static_net(
                 *clone_inputs(inputs_seq[0], inplace_update))
+            print("831================out_expect: \n", out_expect[0].asnumpy())
             debug_log_args(out_expect, tag="out_expect")
             print("End")
 
