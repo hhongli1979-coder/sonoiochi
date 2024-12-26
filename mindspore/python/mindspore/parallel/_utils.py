@@ -65,12 +65,12 @@ def _is_in_auto_parallel_mode(network = None):
     return _get_parallel_mode(network) in [ms.ParallelMode.SEMI_AUTO_PARALLEL, ms.ParallelMode.AUTO_PARALLEL]
 
 
-def _is_parallel_mode():
+def _is_parallel_mode(network=None):
     if not _is_initialized() or context.get_context('mode') == context.PYNATIVE_MODE:
         return False
     if os.getenv("RUN_MODE") != "predict":
         return False
-    if get_group_size() > 1 and _get_parallel_mode() == ms.ParallelMode.STAND_ALONE:
+    if get_group_size() > 1 and _get_parallel_mode(network) == ms.ParallelMode.STAND_ALONE:
         return True
     return False
 
@@ -428,7 +428,7 @@ def _get_parameter_broadcast(network = None):
     else:   
         parallel_mode = _get_parallel_mode(network)
         parameter_broadcast = network.parameter_broadcast
-        
+
     if parallel_mode in ("data_parallel", "hybrid_parallel") and parameter_broadcast is False and get_seed() is None:
         logger.warning("You are suggested to use mindspore.context.set_auto_parallel_context(parameter_broadcast=True)"
                        " or mindspore.common.set_seed() to share parameters among multi-devices.")
