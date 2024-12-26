@@ -31,6 +31,7 @@
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 #include "utils/temp_file_manager.h"
+#include "utils/profile.h"
 
 namespace mindspore {
 namespace tensor {
@@ -425,7 +426,15 @@ void BaseTensor::data_sync(bool need_wait) const {
 TypeId BaseTensor::set_data_type(TypeId data_type) {
   if (data_type != data_type_) {
     MS_EXCEPTION_IF_NULL(data_);
-    data_ = MakeTensorData(data_type, shape_, data_->data(), data_type_);
+    if (data_->data() == nullptr){
+      data_ = MakeTensorData(data_type, shape_);
+      MS_LOG(WARNING) << "Empty Tensor------";
+    } else {
+      t1 = GetTime();
+      data_ = MakeTensorData(data_type, shape_, data_->data(), data_type_);
+      t2 = GetTime();
+      MS_LOG(WARNING) << "spend time: " << t2 - t1;
+    }
     return MetaTensor::set_data_type(data_type);
   }
   return data_type;
