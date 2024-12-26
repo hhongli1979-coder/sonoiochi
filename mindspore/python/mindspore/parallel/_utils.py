@@ -25,7 +25,7 @@ from mindspore.common.dtype import dtype_to_nptype
 from mindspore.common import dtype as mstype
 from mindspore.communication.management import get_group_size, get_rank, GlobalComm
 from mindspore.communication._comm_helper import _is_initialized
-from mindspore.parallel._auto_parallel_context import auto_parallel_context
+from mindspore.parallel._auto_parallel_context import auto_parallel_context, _get_auto_parallel_context
 from mindspore.parallel._enum import SearchMode, DataStrategy
 from mindspore.common.seed import get_seed
 from mindspore._c_expression import GraphExecutor_
@@ -440,9 +440,13 @@ def _get_parameter_broadcast(network = None):
     return parameter_broadcast
 
 
-def _get_enable_parallel_optimizer():
+def _get_enable_parallel_optimizer(network=None):
     """Get if using parallel optimizer."""
-    return auto_parallel_context().get_enable_parallel_optimizer()
+    # return auto_parallel_context().get_enable_parallel_optimizer()
+    if network == None or network.__class__.__name__!="AutoParallel":
+        return auto_parallel_context().get_enable_parallel_optimizer()
+    else:
+        return network.enable_parallel_optimizer
 
 
 def _get_grad_accumulation_shard(net=None):
@@ -691,11 +695,11 @@ def _change_symbols_for_parallel(shapes, symbol_inputs=None):
     return _handle_symbol_inputs(symbol_inputs)
 
 
-def _grads_divided_by_device_num_if_recomputation(grads):
+def _grads_divided_by_device_num_if_recomputation(grads, network=None):
     """
     If in pynative parallel and full_batch is True, divide grads by device num to ensure that the gradients is correct.
     """
-    if not _is_pynative_parallel() or not _get_full_batch():
+    if not _is_pynative_parallel() or not _get_full_batch(network):
         return grads
 
     device_num = _get_device_num()
