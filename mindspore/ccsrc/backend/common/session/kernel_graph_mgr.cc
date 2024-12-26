@@ -2249,6 +2249,21 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
     new_cnode->set_scope(cnode->scope());
     new_cnode->set_attrs(cnode->attrs());
 
+    if (common::AnfAlgo::HasAbstractRef(new_cnode)) {
+      const auto &real_node_with_index = common::AnfAlgo::VisitKernelWithReturnType(new_cnode, 0, false);
+      if (real_node_with_index.first != nullptr && real_node_with_index.first != new_cnode &&
+          real_node_with_index.first->abstract() != nullptr &&
+          real_node_with_index.first->abstract()->isa<abstract::AbstractTensor>() &&
+          (!common::AnfAlgo::HasAbstractRef(real_node_with_index.first))) {
+        MS_LOG(INFO) << "Set ref to origin node:" << real_node_with_index.first->DebugString()
+                     << " by new cnode:" << new_cnode->fullname_with_scope();
+        auto ref_key = new_cnode->abstract()->cast<std::shared_ptr<abstract::AbstractRefTensor>>()->ref_key_value();
+        auto ref_abstract = std::make_shared<abstract::AbstractRefTensor>(
+          real_node_with_index.first->abstract()->cast<abstract::AbstractTensorPtr>(), ref_key);
+        real_node_with_index.first->set_abstract(ref_abstract);
+      }
+    }
+
     if (new_cnode->HasAttr(kAttrReplaceRealKernelInBackend)) {
       MS_LOG(DEBUG) << "Erase flag for node: " << new_cnode->DebugString();
       new_cnode->EraseAttr(kAttrReplaceRealKernelInBackend);
