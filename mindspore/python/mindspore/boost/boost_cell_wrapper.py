@@ -27,7 +27,7 @@ from mindspore.nn import SequentialCell
 from mindspore.common import Tensor
 from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.common.parameter import Parameter, ParameterTuple
-from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
+from mindspore.parallel.nn.parallel_grad_reducer import DistributedGradReducer
 from mindspore.ops.operations.math_ops import NPUGetFloatStatusV2, NPUClearFloatStatusV2
 from mindspore.ops import functional as F
 from mindspore.ops import composite as C

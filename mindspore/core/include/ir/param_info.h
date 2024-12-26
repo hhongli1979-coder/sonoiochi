@@ -124,6 +124,15 @@ class ParamInfo {
   const std::vector<int64_t> &device_matrix() const { return device_matrix_; }
   void set_device_matrix(const std::vector<int64_t> &device_matrix) { device_matrix_ = device_matrix; }
 
+  const std::vector<int64_t> &slice_shape() const { return slice_shape_; }
+  void set_slice_shape(const std::vector<int64_t> &slice_shape) { slice_shape_ = slice_shape; }
+
+  const std::string &opt_shard_group() const { return opt_shard_group_; }
+  void set_opt_shard_group(const std::string &opt_shard_group) { opt_shard_group_ = opt_shard_group; }
+
+  const bool &parallel_need_init() const { return parallel_need_init_; }
+  void set_parallel_need_init(const bool &need_init) { parallel_need_init_ = need_init; }
+
   const bool &interleaved_parallel() const { return interleaved_parallel_; }
   void set_interleaved_parallel(const bool &interleaved_parallel) { interleaved_parallel_ = interleaved_parallel; }
 
@@ -181,6 +190,10 @@ class ParamInfo {
   // Used to indicate parameter layout, only take effect in cell shard
   std::vector<std::string> alias_name_;
   std::vector<int64_t> tensor_map_;
+  std::vector<int64_t> slice_shape_;
+  std::string opt_shard_group_{""};
+  bool parallel_need_init_{false};
+
   std::vector<int64_t> device_matrix_;
   bool interleaved_parallel_{false};
 

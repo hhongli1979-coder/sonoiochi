@@ -140,14 +140,10 @@ def _slice_parameter(parameter, phase, layout):
                 parameter.init_mode.shape = new_tensor_shape
             parameter.sliced = True
     else:
-        graph_executor = GraphExecutor_.get_instance()
-        new_param = parameter.init_data(layout, set_sliced=True)
-        parameter = new_param
-        graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
         if layout is None:
             parameter.sliced = True
             return
-        if not parameter.sliced:
+        if (parameter.init_mode is None or not parameter.has_init) and not parameter.sliced:
             rank = get_rank()
             new_tensor = _load_tensor_by_layout(parameter, layout, rank)
             parameter.set_data(new_tensor, True)
