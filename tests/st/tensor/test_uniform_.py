@@ -21,8 +21,8 @@ def uniform__backward_func(input_x, from_, to, generator=None):
     return ops.grad(uniform__forward_func, (0))(input_x, from_, to, generator=generator)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', ['pynative'])
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_uniform__normal(mode):
     """
     Feature: uniform_ function.
@@ -55,8 +55,8 @@ def test_uniform__normal(mode):
     assert input_grad.asnumpy().dtype == np.float64
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', ['pynative'])
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_uniform__randomness(mode):
     """
     Feature: rand function.
