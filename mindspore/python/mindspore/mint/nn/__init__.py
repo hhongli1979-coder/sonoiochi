@@ -289,6 +289,8 @@ from mindspore.mint.nn.layer.pooling import AdaptiveAvgPool1d
 
 from mindspore.mint.nn.layer.pooling import AdaptiveAvgPool2d
 
+from mindspore.mint.nn.layer.pooling import AdaptiveMaxPool1d
+
 from mindspore.ops.function.nn_func import cross_entropy_ext as cross_entropy
 
 from mindspore.ops.function.nn_func import _nllloss_nd as nllloss
@@ -1272,7 +1274,7 @@ __all__ = [
     # 93
 
     # 94
-
+    'AdaptiveMaxPool1d',
     # 95
 
     # 96
