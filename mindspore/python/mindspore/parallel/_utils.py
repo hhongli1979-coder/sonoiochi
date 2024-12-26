@@ -420,7 +420,6 @@ def _get_search_mode(net=None):
 
 def _get_parameter_broadcast(network = None):
     """Get the parameter broadcast."""
-    
     parallel_mode = _get_parallel_mode(network)
     # parameter_broadcast = auto_parallel_context().get_parameter_broadcast()
     if network is None or network.__class__.__name__!="AutoParallel":  
@@ -429,8 +428,7 @@ def _get_parameter_broadcast(network = None):
     else:   
         parallel_mode = _get_parallel_mode(network)
         parameter_broadcast = network.parameter_broadcast
-
-
+        
     if parallel_mode in ("data_parallel", "hybrid_parallel") and parameter_broadcast is False and get_seed() is None:
         logger.warning("You are suggested to use mindspore.context.set_auto_parallel_context(parameter_broadcast=True)"
                        " or mindspore.common.set_seed() to share parameters among multi-devices.")

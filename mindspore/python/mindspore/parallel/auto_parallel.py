@@ -76,6 +76,10 @@ class AutoParallel(Cell):
     @global_rank.setter
     def global_rank(self, value):
         self._global_rank = value
+
+    @property
+    def parameter_broadcast(self):
+        return self._parameter_broadcast
     
     @jit()
     def construct(self, inputs):
