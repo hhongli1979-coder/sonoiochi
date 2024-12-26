@@ -342,4 +342,161 @@ void ParallelContext::set_sharding_propagation(const bool stra_pto) { sharding_p
 
 void ParallelContext::set_dump_local_norm(const bool dump_ln) { dump_local_norm_ = dump_ln; }
 
+
+void ParallelContext::CallSetFunction(const std::string &api_name, const ValuePtr &input) {
+  static const std::unordered_map<std::string, std::function<void(const ValuePtr &)>> api_map = {
+    {"_pipeline_stages", [this](const ValuePtr &v){
+      auto value = GetValue<int64_t>(v);
+      MS_LOG(DEBUG) << "pipeline_stages:" << value << ".";
+      this->set_pipeline_stage_split_num(value);
+    }},
+    {"_enable_parallel_optimizer", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      MS_LOG(DEBUG) << "enable_parallel_optimizer:" << value << ".";
+      this->set_enable_parallel_optimizer(value);
+    }},
+    {"_dataset_strategy", [this](const ValuePtr &v){
+      auto value = GetValue<std::vector<std::vector<int64_t>>>(v);
+      MS_LOG(DEBUG) << "dataset_strategy:" << value << ".";
+      this->set_dataset_strategy(value);
+    }},
+    {"_full_batch", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      this->set_full_batch(value);
+    }},
+    {"_gradients_mean", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      this->set_gradients_mean(value);
+    }},
+    {"_gradient_fp32_sync", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      this->set_gradient_fp32_sync(value);
+    }},
+    {"_loss_repeated_mean", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      this->set_loss_repeated_mean(value);
+    }},
+    {"_fusion_threshold_mb", [this](const ValuePtr &v){
+      auto value = GetValue<int64_t>(v);
+      this->set_fusion_threshold_mb(value);
+    }},
+    {"_allgather_fusion_threshold_mb", [this](const ValuePtr &v){
+      auto value = GetValue<int64_t>(v);
+      this->set_allgather_fusion_threshold_mb(value);
+    }},
+    {"_reducescatter_fusion_threshold_mb", [this](const ValuePtr &v){
+      auto value = GetValue<int64_t>(v);
+      this->set_reducescatter_fusion_threshold_mb(value);
+    }},
+    {"_fusion_mode", [this](const ValuePtr &v){
+      auto value = GetValue<std::string>(v);
+      this->set_fusion_mode(value);
+    }},
+    {"_pipeline_result_broadcast", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      this->set_pipeline_result_broadcast(value);
+    }},
+    {"_pipeline_interleave", [this](const ValuePtr &v){
+      auto value = GetValue<int64_t>(v);
+      this->set_pipeline_interleave(value);
+    }},
+    {"_pipeline_scheduler", [this](const ValuePtr &v){
+      auto value = GetValue<std::string>(v);
+      this->set_pipeline_scheduler(value);
+    }},
+    {"_grad_accumulation_step", [this](const ValuePtr &v){
+      auto value = GetValue<int64_t>(v);
+      this->set_grad_accumulation_step(value);
+    }},
+    {"_pipeline_result_broadcast", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      this->set_pipeline_result_broadcast(value);
+    }},
+    {"_strategy_search_mode", [this](const ValuePtr &v){
+      auto value = GetValue<std::string>(v);
+      this->set_strategy_search_mode(value);
+    }},
+    {"_parameter_broadcast", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      this->set_parameter_broadcast(value);
+    }},
+    {"_optimizer_weight_shard_size", [this](const ValuePtr &v){
+      auto value = GetValue<int64_t>(v);
+      this->set_optimizer_weight_shard_size(value);
+    }},
+    {"_optimizer_weight_shard_aggregated_save", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      this->set_optimizer_weight_shard_aggregated_save(value);
+    }},
+    {"_strategy_ckpt_load_file", [this](const ValuePtr &v){
+      auto value = GetValue<std::string>(v);
+      this->set_strategy_ckpt_load_file(value);
+    }},
+    {"_strategy_ckpt_save_file", [this](const ValuePtr &v){
+      auto value = GetValue<std::string>(v);
+      this->set_strategy_ckpt_save_file(value);
+    }},
+    {"_group_ckpt_save_file", [this](const ValuePtr &v){
+      auto value = GetValue<std::string>(v);
+      this->set_group_ckpt_save_file(value);
+    }},
+    {"_force_fp32_communication", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      this->set_force_fp32_communication(value);
+    }},
+    {"_grad_accumulation_shard", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      this->set_grad_accumulation_shard(value);
+    }},
+    {"_parallel_optimizer_threshold", [this](const ValuePtr &v){
+      auto value = GetValue<int64_t>(v);
+      this->set_parallel_optimizer_threshold(value);
+    }},
+    {"_communi_parallel_mode", [this](const ValuePtr &v){
+      auto value = GetValue<std::string>(v);
+      this->set_communi_parallel_mode(value);
+    }},
+    {"_enable_all2all", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      this->set_enable_all2all(value);
+    }},
+    {"_dataset_repeat_dim_right", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      this->set_dataset_repeat_dim_right(value);
+    }},
+    {"_sharding_propagation", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      this->set_sharding_propagation(value);
+    }},
+    {"_dump_local_norm", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      this->set_dump_local_norm(value);
+    }},
+    {"_stra_file_only_trainable_params", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      this->set_stra_file_only_trainable_params(value);
+    }},
+    {"_parallel_mode", [this](const ValuePtr &v){
+      auto value = GetValue<std::string>(v);
+      MS_LOG(DEBUG) << "parallel_mode:" << value << ".";
+      this->set_parallel_mode(value);
+    }},
+    {"_device_num", [this](const ValuePtr &v){
+      auto value = GetValue<std::int64_t>(v);
+      MS_LOG(DEBUG) << "device_num:" << value << ".";
+      this->set_device_num(value);
+    }},
+    {"_global_rank", [this](const ValuePtr &v){
+      auto value = GetValue<std::int64_t>(v);
+      MS_LOG(DEBUG) << "global_rank:" << value << ".";
+      this->set_global_rank(value);
+    }}
+  };
+
+  auto iter = api_map.find(api_name);
+  if (iter != api_map.end()) {
+    iter->second(input);
+  }
+}
+
 }  // namespace mindspore::parallel

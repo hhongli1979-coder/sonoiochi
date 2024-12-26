@@ -23,9 +23,10 @@ from mindspore._c_expression import reset_op_id, reset_op_id_with_offset
 from mindspore.common.tensor import Tensor
 from mindspore.common.dtype import dtype_to_nptype
 from mindspore.common import dtype as mstype
-from mindspore.communication.management import get_group_size, get_rank
+from mindspore.communication.management import get_group_size, get_rank, GlobalComm
 from mindspore.communication._comm_helper import _is_initialized
-from mindspore.parallel._auto_parallel_context import auto_parallel_context
+from mindspore.parallel._auto_parallel_context import auto_parallel_context, _get_auto_parallel_context
+from mindspore.parallel._enum import SearchMode, DataStrategy
 from mindspore.common.seed import get_seed
 from mindspore._c_expression import GraphExecutor_
 from mindspore.parallel._tensor import _load_tensor_by_layout, _load_tensor_shape_by_layout
@@ -33,53 +34,108 @@ from mindspore.parallel._tensor import _load_tensor_by_layout, _load_tensor_shap
 SUPPORTED_TUPLE_IN_TUPLE_STRATEGY = ["GroupedMatmul", "FusedInferAttentionScore", "Custom", "Index"]
 
 
-def _get_parallel_mode():
+def _get_parallel_mode(network=None):
     """Get parallel mode."""
-    return auto_parallel_context().get_parallel_mode()
+    if network is None or network.__class__.__name__!="AutoParallel":  
+        return auto_parallel_context().get_parallel_mode()
+    else:
+        return network.parallel_mode
+
+def _get_auto_parallel_mode(network=None, attr_key="parallel_mode"):
+    if network == None or network.__class__.__name__!="AutoParallel":
+        return _get_auto_parallel_context(attr_key)
+    else:
+        return network.parallel_mode
+
+def _is_sharding_propagation(net=None):
+    """
+    Determine if sharding propagation is enabled.
+
+    Args:
+        net (object, optional): The network object. If it is None or not an instance of AutoParallel,
+                            the function will retrieve the pipeline stages from the auto-parallel context.
+
+    Returns:
+        bool: True if sharding propagation is enabled, False otherwise.
+    """
+    if net is None or net.__class__.__name__!="AutoParallel":
+        return (_get_search_mode(net) == SearchMode.SHARDING_PROPAGATION) or (
+            auto_parallel_context().get_sharding_propagation())
+    else:
+        return net.search_mode == SearchMode.SHARDING_PROPAGATION
 
 
-def _is_sharding_propagation():
-    """Is sharding propagation."""
-    return (auto_parallel_context().get_strategy_search_mode() == "sharding_propagation") or (
-        auto_parallel_context().get_sharding_propagation())
+def _is_in_auto_parallel_mode(network = None):
+    return _get_parallel_mode(network) in [ms.ParallelMode.SEMI_AUTO_PARALLEL, ms.ParallelMode.AUTO_PARALLEL]
 
 
-def _is_in_auto_parallel_mode():
-    return _get_parallel_mode() in [ms.ParallelMode.SEMI_AUTO_PARALLEL, ms.ParallelMode.AUTO_PARALLEL]
-
-
-def _is_parallel_mode():
+def _is_parallel_mode(network=None):
     if not _is_initialized() or context.get_context('mode') == context.PYNATIVE_MODE:
         return False
     if os.getenv("RUN_MODE") != "predict":
         return False
-    if get_group_size() > 1 and _get_parallel_mode() == ms.ParallelMode.STAND_ALONE:
+    if get_group_size() > 1 and _get_parallel_mode(network) == ms.ParallelMode.STAND_ALONE:
         return True
     return False
 
 
-def _is_in_data_parallel_mode():
-    return _get_parallel_mode() == ms.ParallelMode.DATA_PARALLEL
+def _is_in_data_parallel_mode(network = None):
+    return _get_parallel_mode(network) == ms.ParallelMode.DATA_PARALLEL
 
 
-def _is_in_hybrid_parallel_mode():
-    return _get_parallel_mode() == ms.ParallelMode.HYBRID_PARALLEL
+def _is_in_hybrid_parallel_mode(network = None):
+    return _get_parallel_mode(network) == ms.ParallelMode.HYBRID_PARALLEL
 
 
-def _is_pynative_parallel():
-    parallel_mode = context.get_auto_parallel_context('parallel_mode')
+def _is_pynative_parallel(network=None, attr_key="parallel_mode"):
+    parallel_mode = _get_auto_parallel_mode(network, attr_key)
     return context.get_context('mode') == context.PYNATIVE_MODE and parallel_mode in (
         context.ParallelMode.SEMI_AUTO_PARALLEL, context.ParallelMode.AUTO_PARALLEL)
 
 
-def _get_full_batch():
-    """Get whether to use full_batch."""
-    return auto_parallel_context().get_full_batch()
+def _get_full_batch(net=None):
+    """
+    Determine whether to use full batch mode.
 
+    The 'dataset_strategy="data_parallel"' is equivalent to 'full_batch=False',
+    and 'dataset_strategy="full_batch"' is equivalent to 'full_batch=True'.
 
-def _get_pipeline_stages():
-    """Get pipeline stages"""
-    return auto_parallel_context().get_pipeline_stages()
+    Args:
+        net (object, optional): The network object. If it is None or not an instance of AutoParallel,
+                            the function will retrieve the pipeline stages from the auto-parallel context.
+
+    Returns:
+        bool: True if full batch mode is to be used, False otherwise.
+    """
+    if net is None or net.__class__.__name__!="AutoParallel":
+        return auto_parallel_context().get_full_batch()
+    else:
+        data_stragety = net.data_strategy
+        if isinstance(data_stragety, str):
+            if data_stragety == DataStrategy.FULL_BATCH:
+                return True
+        return False
+
+def _get_pipeline_stages(net=None):
+    """
+    Obtain the pipeline stages from a specified auto-parallel network or the current context.
+
+    This function fetches the pipeline stages either from the provided network object,
+    if it is an instance of AutoParallel, or from the auto-parallel context if the
+    network is None or not an instance of AutoParallel.
+
+    Args:
+    net (object, optional): The network object. If it is None or not an instance of AutoParallel,
+                            the function will retrieve the pipeline stages from the auto-parallel context.
+
+    Returns:
+    int: The pipeline stages.
+
+    """
+    if net is None or net.__class__.__name__!="AutoParallel":
+        return auto_parallel_context().get_pipeline_stages()
+    else:
+        return net.pipeline_stages
 
 
 def _check_full_batch():
@@ -316,19 +372,26 @@ def _get_gradients_mean():
 
 
 def _get_device_num():
-    """Get the device num."""
-    parallel_mode = auto_parallel_context().get_parallel_mode()
-    if parallel_mode == "stand_alone":
-        device_num = 1
-        return device_num
+    """
+    Determine the number of devices in the cluster.
 
-    if auto_parallel_context().get_device_num_is_set() is False:
-        device_num = get_group_size()
-    else:
-        device_num = auto_parallel_context().get_device_num()
+    This function checks whether the global communication has been initialized
+    and whether the device number has been explicitly set in the auto-parallel
+    context. If the global communication is not initialized, it defaults to 1.
+    If the device number is not set in the context, it retrieves the group size.
+    Otherwise, it fetches the device number from the auto-parallel context.
+
+    Returns:
+    int: The number of devices available for computation in the cluster.
+    """
+    device_num = 1
+    if GlobalComm.INITED:
+        if auto_parallel_context().get_device_num_is_set():
+            device_num = auto_parallel_context().get_device_num()
+        else:
+            device_num = get_group_size()
     return device_num
-
-
+    
 def _get_stage_device_num():
     """Get the device number of each pipeline stage"""
     return _get_device_num() // _get_pipeline_stages()
@@ -336,22 +399,39 @@ def _get_stage_device_num():
 
 def _get_global_rank():
     """Get the global rank."""
-    parallel_mode = auto_parallel_context().get_parallel_mode()
-    if parallel_mode == "stand_alone":
-        global_rank = 0
-        return global_rank
-
-    if auto_parallel_context().get_global_rank_is_set() is False:
-        global_rank = get_rank()
-    else:
-        global_rank = auto_parallel_context().get_global_rank()
+    global_rank = 0
+    if GlobalComm.INITED:
+        if auto_parallel_context().get_global_rank_is_set():
+            global_rank = auto_parallel_context().get_global_rank()
+        else:
+            global_rank = get_rank()
     return global_rank
 
+def _get_data_strategy(net=None):
+    """Get the data strategy."""
+    if net is None or net.__class__.__name__!="AutoParallel":
+        return net.dataset_strategy
+    else:
+        return auto_parallel_context().get_dataset_strategy()
 
-def _get_parameter_broadcast():
+def _get_search_mode(net=None):
+    """Get the search mode."""
+    if net is None or net.__class__.__name__!="AutoParallel":
+        return net.search_mode
+    else:
+        return auto_parallel_context().get_auto_parallel_search_mode()
+
+
+def _get_parameter_broadcast(network = None):
     """Get the parameter broadcast."""
-    parallel_mode = auto_parallel_context().get_parallel_mode()
-    parameter_broadcast = auto_parallel_context().get_parameter_broadcast()
+    parallel_mode = _get_parallel_mode(network)
+    # parameter_broadcast = auto_parallel_context().get_parameter_broadcast()
+    if network is None or network.__class__.__name__!="AutoParallel":  
+        parallel_mode = auto_parallel_context().get_parallel_mode()
+        parameter_broadcast = auto_parallel_context().get_parameter_broadcast()     
+    else:   
+        parallel_mode = _get_parallel_mode(network)
+        parameter_broadcast = network.parameter_broadcast
 
     if parallel_mode in ("data_parallel", "hybrid_parallel") and parameter_broadcast is False and get_seed() is None:
         logger.warning("You are suggested to use mindspore.context.set_auto_parallel_context(parameter_broadcast=True)"
@@ -360,14 +440,21 @@ def _get_parameter_broadcast():
     return parameter_broadcast
 
 
-def _get_enable_parallel_optimizer():
+def _get_enable_parallel_optimizer(network=None):
     """Get if using parallel optimizer."""
-    return auto_parallel_context().get_enable_parallel_optimizer()
+    # return auto_parallel_context().get_enable_parallel_optimizer()
+    if network == None or network.__class__.__name__!="AutoParallel":
+        return auto_parallel_context().get_enable_parallel_optimizer()
+    else:
+        return network.enable_parallel_optimizer
 
 
-def _get_grad_accumulation_shard():
+def _get_grad_accumulation_shard(net=None):
     """Get if using parallel shard."""
-    return auto_parallel_context().get_grad_accumulation_shard()
+    if net is None or net.__class__.__name__!="AutoParallel":
+        return auto_parallel_context().get_grad_accumulation_shard()
+    else:
+        return net.gradient_accumulation_shard
 
 
 def _device_number_check(parallel_mode, device_number):
@@ -469,15 +556,18 @@ def _remove_repeated_slices(tensor_layout):
     return new_tensor_layout
 
 
+
+
 def _infer_rank_list(train_map, predict_map=None):
     """
     infer checkpoint slices to be loaded.
     map value format: [dev_mat, tensor_map, param_split_shape, field_size, opt_shard_stride, opt_shard_size]
     """
+    pipeline_stages = _get_pipeline_stages()
     ret = {}
     global_rank = _get_global_rank()
-    if _get_pipeline_stages() > 1:
-        local_rank = int(global_rank % (_get_device_num() / _get_pipeline_stages()))
+    if pipeline_stages > 1:
+        local_rank = int(global_rank % (_get_device_num() / pipeline_stages))
     else:
         local_rank = global_rank
     for param_name in train_map:
@@ -605,11 +695,11 @@ def _change_symbols_for_parallel(shapes, symbol_inputs=None):
     return _handle_symbol_inputs(symbol_inputs)
 
 
-def _grads_divided_by_device_num_if_recomputation(grads):
+def _grads_divided_by_device_num_if_recomputation(grads, network=None):
     """
     If in pynative parallel and full_batch is True, divide grads by device num to ensure that the gradients is correct.
     """
-    if not _is_pynative_parallel() or not _get_full_batch():
+    if not _is_pynative_parallel() or not _get_full_batch(network):
         return grads
 
     device_num = _get_device_num()

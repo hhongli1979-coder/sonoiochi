@@ -397,11 +397,11 @@ class TrainOneStepCell(Cell):
             self.weights_name = [i.name for i in self.optimizer.parameters]
         self.reducer_flag = False
         self.grad_reducer = nn.Identity()
-        self.parallel_mode = _get_parallel_mode()
+        self.parallel_mode = _get_parallel_mode(network)
         self.reducer_flag = self.parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL) or \
-                            _is_pynative_parallel()
+                            _is_pynative_parallel(network)
         if self.reducer_flag:
-            self.mean = _get_gradients_mean()
+            self.mean = _get_gradients_mean(network)
             self.degree = _get_device_num()
             from mindspore.communication.management import GlobalComm
             group = GlobalComm.WORLD_COMM_GROUP
@@ -748,7 +748,7 @@ class _TrainGradAccuStepCell(TrainOneStepCell):
         super(_TrainGradAccuStepCell, self).__init__(network, optimizer, sens)
         self.accu_grads = self.weights.clone(prefix="accu_grads", init="zeros")
         self.hyper_map = ops.HyperMap()
-        self.opt_shard = _get_enable_parallel_optimizer()
+        self.opt_shard = _get_enable_parallel_optimizer(network)
         self._get_attr_from_cell(network)
         self.enable_tft = False
 

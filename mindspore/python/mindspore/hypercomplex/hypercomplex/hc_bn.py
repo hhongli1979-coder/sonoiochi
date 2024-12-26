@@ -161,8 +161,6 @@ class _BatchNorm(nn.Cell):
             initializer(moving_var_init, num_features), name="sigma2", requires_grad=False
         )
 
-        self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
-
         self._target = context.get_context("device_target")
         self.is_graph_mode = context.get_context("mode") == context.GRAPH_MODE
         self.momentum = 1.0 - momentum
