@@ -33,24 +33,30 @@ namespace mindspore {
 namespace parallel {
 bool DatasetReaderOptimizer::Init() {
   auto ms_context = MsContext::GetInstance();
+  MS_LOG(ERROR) << "===============aaa";
   if (ms_context == nullptr) {
     return false;
   }
   opt_level_ = ms_context->get_param<int>(MS_CTX_DATASET_BROADCAST_OPT_LEVEL);
+  MS_LOG(ERROR) << "===============aaa:" << opt_level_;
   auto jit_level = ms_context->get_param<std::string>(MS_CTX_JIT_LEVEL);
   if (jit_level != "O0" && jit_level != "O1") {
     MS_LOG(WARNING) << "Now, Dataset broadcast optimize pass only support O0 and O1 jit level.";
     return false;
   }
   if (ParallelInit() != SUCCESS) {
+    MS_LOG(ERROR) << "===============aaa";
     return false;
   }
   if (root_ == nullptr) {
+    MS_LOG(ERROR) << "===============aaa";
     return false;
   }
   auto all_nodes = TopoSort(root_->get_return(), SuccDeeperSimple);
   for (const auto &node : all_nodes) {
+    MS_LOG(ERROR) << "===============aaa";
     if (!IsPrimitiveCNode(node, prim::kPrimVirtualDataset)) {
+      MS_LOG(ERROR) << "===============aaa";
       continue;
     }
     virtual_dataset_ = node;
@@ -58,11 +64,13 @@ bool DatasetReaderOptimizer::Init() {
   }
   for (const auto &node : all_nodes) {
     if (!IsPrimitiveCNode(node, prim::kPrimGetNext)) {
+      MS_LOG(ERROR) << "===============aaa";
       continue;
     }
     get_next_ = node;
     break;
   }
+  MS_LOG(ERROR) << "===============aaa";
   return true;
 }
 
