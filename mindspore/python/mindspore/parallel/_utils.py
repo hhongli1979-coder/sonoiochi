@@ -41,7 +41,11 @@ def _get_parallel_mode(network=None):
     else:
         return network.parallel_mode
 
-
+def _get_auto_parallel_mode(network=None, attr_key="parallel_mode"):
+    if network == None or network.__class__.__name__!="AutoParallel":
+        return _get_auto_parallel_context(attr_key)
+    else:
+        return network.parallel_mode
 
 def _is_sharding_propagation(net=None):
     """
@@ -65,12 +69,12 @@ def _is_in_auto_parallel_mode(network = None):
     return _get_parallel_mode(network) in [ms.ParallelMode.SEMI_AUTO_PARALLEL, ms.ParallelMode.AUTO_PARALLEL]
 
 
-def _is_parallel_mode():
+def _is_parallel_mode(network=None):
     if not _is_initialized() or context.get_context('mode') == context.PYNATIVE_MODE:
         return False
     if os.getenv("RUN_MODE") != "predict":
         return False
-    if get_group_size() > 1 and _get_parallel_mode() == ms.ParallelMode.STAND_ALONE:
+    if get_group_size() > 1 and _get_parallel_mode(network) == ms.ParallelMode.STAND_ALONE:
         return True
     return False
 
@@ -83,8 +87,8 @@ def _is_in_hybrid_parallel_mode(network = None):
     return _get_parallel_mode(network) == ms.ParallelMode.HYBRID_PARALLEL
 
 
-def _is_pynative_parallel():
-    parallel_mode = context.get_auto_parallel_context('parallel_mode')
+def _is_pynative_parallel(network=None, attr_key="parallel_mode"):
+    parallel_mode = _get_auto_parallel_mode(network, attr_key)
     return context.get_context('mode') == context.PYNATIVE_MODE and parallel_mode in (
         context.ParallelMode.SEMI_AUTO_PARALLEL, context.ParallelMode.AUTO_PARALLEL)
 
@@ -428,7 +432,7 @@ def _get_parameter_broadcast(network = None):
     else:   
         parallel_mode = _get_parallel_mode(network)
         parameter_broadcast = network.parameter_broadcast
-        
+
     if parallel_mode in ("data_parallel", "hybrid_parallel") and parameter_broadcast is False and get_seed() is None:
         logger.warning("You are suggested to use mindspore.context.set_auto_parallel_context(parameter_broadcast=True)"
                        " or mindspore.common.set_seed() to share parameters among multi-devices.")
