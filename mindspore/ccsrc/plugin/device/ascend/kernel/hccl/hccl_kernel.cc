@@ -112,6 +112,8 @@ bool isSupportLccl(const std::string &group_name, const std::string &kernel_name
                                                  kAllGatherOpName,
                                                  kBarrierOpName,
                                                  kMatMulAllReduceOpName,
+                                                 kAllGatherMatmulOpName,
+                                                 kMatmulReduceScatterOpName,
                                                  kAllGatherMatMulReduceScatterOpName};
   if (enable_lccl && lccl_enabled_groups.find(group_name) != lccl_enabled_groups.end() &&
       support_lccl_op_names.find(kernel_name) != support_lccl_op_names.end()) {
