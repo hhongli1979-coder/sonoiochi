@@ -42,6 +42,7 @@ from mindspore.ops.auto_generate.pyboost_inner_prim import roll_impl, cross_impl
 from mindspore.ops.auto_generate.pyboost_inner_prim import reduce_max_impl, reduce_min_impl
 from mindspore.ops.operations.math_ops import Ormqr
 from mindspore.ops.operations.math_ops import DivMod
+from mindspore.ops.auto_generate import multi_scale_deformable_attn_op
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3, Transpose
 from mindspore.ops.auto_generate import (minimum, maximum, mul, muls, sin, sinc, sinh, cummax, real, conj, add, sub, cos,
                                          cosh, nan_to_num, norm_op, lp_norm_v2_op, linalg_vector_norm_op, std_op,
@@ -1707,57 +1708,6 @@ def xlogy(input, other):
         other = other.astype(mstype.float32)
     return xlogy_(input, other)
 
-
-def xlogy_ext(input, other):
-    r"""
-    Computes the first input multiplied by the logarithm of second input element-wise.
-    Returns zero when `input` is zero.
-
-    .. math::
-
-        out_i = input_{i}\log{other_{i}}
-
-    Inputs of `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
-    The inputs must be two tensors or one tensor and one scalar.
-    When the inputs are two tensors, the shapes of them could be broadcast.
-
-    Args:
-        input (Union[Tensor, numbers.Number, bool]): The first input is a numbers.Number or
-            a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
-        other (Union[Tensor, numbers.Number, bool]): The second input is a numbers.Number or
-            a bool or a tensor whose data type is number or bool when the first input is a tensor.
-            When the first input is Scalar, the second input must be a Tensor whose data type is number or bool.
-
-    Returns:
-        Tensor, the shape is the same as the one after broadcasting,
-        and the data type is the one with higher precision or higher digits among the two inputs.
-
-    Raises:
-        TypeError: If `input` and `other` is not a numbers.Number or a bool or a Tensor.
-        ValueError: If `input` could not be broadcast to a tensor with shape of `other`.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input = Tensor(np.array([-5, 0, 4]), mindspore.float32)
-        >>> other = Tensor(np.array([2, 2, 2]), mindspore.float32)
-        >>> output = ops.xlogy_ext(input, other)
-        >>> print(output)
-        [-3.465736   0.        2.7725887]
-    """
-    if isinstance(input, Tensor) and isinstance(other, Tensor):
-        return xlogy_op(input, other)
-    if isinstance(input, Tensor) and isinstance(other, (float, int, bool)):
-        return xlogy_scalar_other_op(input, other)
-    if isinstance(input, (float, int, bool)) and isinstance(other, Tensor):
-        return xlogy_scalar_self_op(input, other)
-    raise TypeError(f"For 'xlogy', at least one of input and other should be Tensor.")
 
 def arccosh(input):
     r"""
@@ -12998,6 +12948,64 @@ def isnan_ext(tensor):
     """
     return not_equal_op(tensor, tensor)
 
+def multi_scale_deformable_attn_function(value, shape, offset, locations, weight):
+    r"""
+    The multi-scale deformable attention mechanism fuses the feature maps of multiple perspectives.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    .. note::
+        Atlas training series products are not supported.
+
+    Args:
+        value (Tensor): Feature tensor, the data type supports float32 and float16.
+            The shape is :math:`(bs, num\_keys, num\_heads, embed\_dims)`. Among them, bs is the batch size,
+            num_keys is the size of the feature map, num_heads is the number of heads, embed_dims is the
+            dimension of the fearure map, where embed_dims needs to be a multiple of ``8``.
+        shape (Tensor): Shape of feature, the data type supports int32 and int64. The shape is :math:`(num\_levels, 2)`.
+            Among them, num_levels is the number of feature maps, and 2 represents H and W respectively.
+        offset (Tensor): Offset tensor, the data type supports int32 and int64. The shape is :math:`(num\_levels)`.
+        locations (Tensor): Location tensor, the data type supports float32 and float16.
+            The shape is :math:`(bs, num\_queries, num\_heads, num\_levels, num\_points, 2)`. Among them,
+            bs is the batch size, num_queries is the number of queries, num_heads is the number of heads,
+            num_levels is the number of feature maps, num_points is the number of sampling points,
+            and ``2`` represents x and y respectively.
+        weight (Tensor): Weight tensor, the data type supports float32 and float16. The shape is
+            :math:`(bs, num\_queries, num\_heads, num\_levels, num\_points)`. Among them, bs is the batch size,
+            num_queries is the number of queries, num_heads is the number of heads, num_levels is the number
+            of feature maps, num_points is the number of sampling points.
+
+    Returns:
+        Tensor, The fused feature tensor, the data type is float32 or float16.
+        The shape is :math:`(bs, num\_queries, num\_heads*embed\_dims)`.
+
+    Raises:
+        RuntimeError: If the data type of `value` is neither float32 nor float16.
+        RuntimeError: If the data type of `shape` is neither int32 nor int64.
+        RuntimeError: If the data type of `offset` is neither int32 nor int64.
+        RuntimeError: If the data type of `locations` is neither float32 nor float16.
+        RuntimeError: If the data type of `weight` is neither float32 nor float16.
+        RuntimeError: `embed_dims` is not the multiples of ``8``.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> value = Tensor(np.random.randn(2, 3, 4, 8), dtype=ms.float32)
+        >>> data = [[1, 2], [3, 4], [5, 6]]
+        >>> shape = ms.Tensor(data, dtype=ms.int32)
+        >>> data1 = [1, 2, 3]
+        >>> shape = ms.Tensor(data1, dtype=ms.int32)
+        >>> locations = ms.Tensor(np.random.randn(2, 3, 4, 3, 2, 2), dtype=ms.float32)
+        >>> weight = ms.Tensor(np.random.randn(2, 3, 4, 3, 2), dtype=ms.float32)
+        >>> out = ms.ops.multi_scale_deformable_attn_function(value, shape, offset, locations, weight)
+    """
+    return multi_scale_deformable_attn_op(value, shape, offset, locations, weight)
+
+
 def rotated_iou(boxes, query_boxes, trans=False, mode=0, is_cross=True, v_threshold=0.0, e_threshold=0.0):
     r"""
     Calculate the overlap area between rotated rectangles.
@@ -13401,5 +13409,6 @@ __all__ = [
     'dot',
     'batch_dot',
     'eps',
+    'multi_scale_deformable_attn_function',
 ]
 __all__.sort()

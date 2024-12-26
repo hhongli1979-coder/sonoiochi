@@ -31,7 +31,11 @@
 #include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore::ops {
+<<<<<<< HEAD
 static inline bool IsValidTraceExtType(TypeId t) {
+=======
+static inline bool IsValidTraceType(TypeId t) {
+>>>>>>> 21ee0c2609adb875d2b8e04f28aa18af44a410b7
   static const std::set<TypeId> valid_types = {kNumberTypeBool,     kNumberTypeInt8,      kNumberTypeInt16,
                                                kNumberTypeInt32,    kNumberTypeInt64,     kNumberTypeUInt8,
                                                kNumberTypeFloat16,  kNumberTypeFloat32,   kNumberTypeFloat64,
@@ -39,7 +43,11 @@ static inline bool IsValidTraceExtType(TypeId t) {
   return valid_types.find(t) != valid_types.end();
 }
 
+<<<<<<< HEAD
 static inline bool IsIntegralTraceExtType(TypeId t) {
+=======
+static inline bool IsIntegralTraceType(TypeId t) {
+>>>>>>> 21ee0c2609adb875d2b8e04f28aa18af44a410b7
   static const std::set<TypeId> integral_types = {kNumberTypeBool,   kNumberTypeInt8,   kNumberTypeInt16,
                                                   kNumberTypeInt32,  kNumberTypeInt64,  kNumberTypeUInt8,
                                                   kNumberTypeUInt16, kNumberTypeUInt32, kNumberTypeUInt64};
@@ -68,12 +76,20 @@ TypePtr TraceExtFuncImpl::InferType(const PrimitivePtr &primitive,
   auto element = input_type->cast<TensorTypePtr>()->element();
   MS_EXCEPTION_IF_NULL(element);
   auto input_type_id = element->type_id();
+<<<<<<< HEAD
   if (!IsValidTraceExtType(input_type_id)) {
+=======
+  if (!IsValidTraceType(input_type_id)) {
+>>>>>>> 21ee0c2609adb875d2b8e04f28aa18af44a410b7
     MS_EXCEPTION(TypeError) << "For Primitive[TraceExt], the type of the input must be [Bool , Uint8, Int8, Int16, "
                                "Int32, Int64, Float16, Float32, Float64, BFloat16, Complex64, Complex128], but got "
                             << input_type << "!";
   }
+<<<<<<< HEAD
   if (IsIntegralTraceExtType(input_type_id)) {
+=======
+  if (IsIntegralTraceType(input_type_id)) {
+>>>>>>> 21ee0c2609adb875d2b8e04f28aa18af44a410b7
     return std::make_shared<TensorType>(kInt64);
   }
   return input_type;
@@ -95,12 +111,20 @@ TypePtrList TraceExtFuncImpl::InferType(const PrimitivePtr &primitive, const Val
   MS_EXCEPTION_IF_NULL(input);
   const auto &input_type = input->Dtype();
   const auto &input_type_id = input->Dtype()->type_id();
+<<<<<<< HEAD
   if (!IsValidTraceExtType(input_type_id)) {
+=======
+  if (!IsValidTraceType(input_type_id)) {
+>>>>>>> 21ee0c2609adb875d2b8e04f28aa18af44a410b7
     MS_EXCEPTION(TypeError) << "For Primitive[TraceExt], the type of the input must be [Bool , Uint8, Int8, Int16, "
                                "Int32, Int64, Float16, Float32, Float64, BFloat16, Complex64, Complex128], but got "
                             << input_type << "!";
   }
+<<<<<<< HEAD
   if (IsIntegralTraceExtType(input_type_id)) {
+=======
+  if (IsIntegralTraceType(input_type_id)) {
+>>>>>>> 21ee0c2609adb875d2b8e04f28aa18af44a410b7
     return {kInt64};
   }
   return {input_type};
