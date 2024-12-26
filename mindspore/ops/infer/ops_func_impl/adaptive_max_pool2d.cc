@@ -20,7 +20,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-int64_t user_input_change_dim = -2;
+const int64_t kUserInputChangeDim = -2;
 int64_t GetDimOfOutputSizeDim(const InferInfoPtr &output_size, const int index) {
   auto &output_size_info_ptr = output_size;
   auto output_size_opt = output_size_info_ptr->GetArrayValue<int64_t>();
@@ -39,7 +39,7 @@ int64_t GetDimOfOutputSizeDim(const InferInfoPtr &output_size, const int index) 
   }
 
   if (val == -1) {
-    return user_input_change_dim;
+    return kUserInputChangeDim;
   }
   return val;
 }
@@ -71,10 +71,10 @@ ShapeArray AdaptiveMaxPool2DFuncImpl::InferShape(const PrimitivePtr &primitive,
     int64_t input_dim0 = GetDimOfInputDim(input_infos[kInputIndex0], kInputIndex0);
     int64_t input_dim1 = GetDimOfInputDim(input_infos[kInputIndex0], kInputIndex1);
     int64_t input_dim2 = GetDimOfInputDim(input_infos[kInputIndex0], kInputIndex2);
-    if (output_size_dim0 == user_input_change_dim) {
+    if (output_size_dim0 == kUserInputChangeDim) {
       output_size_dim0 = input_dim1;
     }
-    if (output_size_dim1 == user_input_change_dim) {
+    if (output_size_dim1 == kUserInputChangeDim) {
       output_size_dim1 = input_dim2;
     }
     ShapeVector shape1 = {input_dim0, output_size_dim0, output_size_dim1};
@@ -85,10 +85,10 @@ ShapeArray AdaptiveMaxPool2DFuncImpl::InferShape(const PrimitivePtr &primitive,
   int64_t input_dim1 = GetDimOfInputDim(input_infos[kInputIndex0], kInputIndex1);
   int64_t input_dim2 = GetDimOfInputDim(input_infos[kInputIndex0], kInputIndex2);
   int64_t input_dim3 = GetDimOfInputDim(input_infos[kInputIndex0], kInputIndex3);
-  if (output_size_dim0 == user_input_change_dim) {
+  if (output_size_dim0 == kUserInputChangeDim) {
     output_size_dim0 = input_dim2;
   }
-  if (output_size_dim1 == user_input_change_dim) {
+  if (output_size_dim1 == kUserInputChangeDim) {
     output_size_dim1 = input_dim3;
   }
   ShapeVector shape1 = {input_dim0, input_dim1, output_size_dim0, output_size_dim1};
