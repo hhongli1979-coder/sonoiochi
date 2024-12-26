@@ -607,6 +607,7 @@ constexpr char APPROXIMATEEQUAL[] = "ApproximateEqual";
 constexpr char MOD[] = "Mod";
 constexpr char BATCH_MATMUL[] = "BatchMatMul";
 constexpr char EXPAND_DIMS[] = "ExpandDims";
+constexpr char EMBEDDING[] = "Embedding";
 constexpr char SQUARE[] = "Square";
 constexpr char TOPK[] = "TopK";
 constexpr char IN_TOPK[] = "InTopK";
