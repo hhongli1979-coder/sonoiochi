@@ -34,7 +34,9 @@
 #include "include/common/utils/utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/primfunc_utils.h"
+#include "include/common/utils/parallel_context.h"
 #include "frontend/operator/composite/multitype_funcgraph.h"
+
 
 namespace mindspore {
 namespace parse {
@@ -501,12 +503,42 @@ ValuePtr ConvertSlice(const py::object &obj) {
   return std::make_shared<ValueSlice>(start, stop, step);
 }
 
+void ParseAutoParallelInfo(const py::object &obj) {
+  auto cell_class = py::getattr(obj, "__class__", py::none());
+  if (py::isinstance<py::none>(cell_class)) {
+    return;
+  }
+  auto cell_name = py::getattr(cell_class, "__name__", py::none());
+  if (py::isinstance<py::none>(cell_name)) {
+    return;
+  }
+  if (cell_name.cast<std::string>() != "AutoParallel") {
+    return;
+  }
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  const std::vector<std::string> api_func_names =
+    {"pipeline_stage_split_num", "enable_parallel_optimizer", "dataset_strategy", "_parallel_mode", "_device_num", "_global_rank"};
+  for (const auto &func_name : api_func_names) {
+    auto func_obj = py::getattr(obj, func_name.c_str());
+    if (py::isinstance<py::none>(func_obj)) {
+      continue;
+    }
+    ValuePtr func_input_v = nullptr;
+    auto con = ConvertData(func_obj, &func_input_v);
+    if (con) {
+      parallel_context->CallSetFunction(func_name, func_input_v);
+    }
+  }
+}
+
 ValuePtr ConvertCellObjToFuncGraph(const py::object &obj, const ValuePtrList &args_value_list) {
   FuncGraphPtr func_graph = ConvertToFuncGraph(obj, args_value_list);
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "Parse resolve function error.";
     return nullptr;
   }
+
+  ParseAutoParallelInfo(obj);
   // if the cell object has specified bprop, it has user-defined bprop function parse and record it
   if (py::hasattr(obj, CUSTOM_BPROP_NAME)) {
     bool enable_bprop_debug = py::cast<bool>(py::getattr(obj, "bprop_debug"));

@@ -247,6 +247,7 @@ def connect_network_with_dataset(network, dataset_helper):
     dataset_iter = dataset_helper.iter
     dataset = dataset_iter.dataset
     aux = _get_dataset_aux(dataset)
+    cluster_device_num = _get_device_num()
 
     if isinstance(dataset_iter, _DatasetIterNormal):
         raise RuntimeError(
@@ -277,7 +278,7 @@ def connect_network_with_dataset(network, dataset_helper):
         dataset_types, dataset_shapes = dataset_helper.get_data_info()
         # Need to do full_batch for shapes which also do in the _DatasetIterMSLoopSink
         if _need_to_full():
-            dataset_shapes = _to_full_shapes(dataset_shapes, _get_device_num() // _get_pipeline_stages())
+            dataset_shapes = _to_full_shapes(dataset_shapes, cluster_device_num // _get_pipeline_stages())
         dataset_types = [pytype_to_dtype(x) for x in dataset_types]
         if not is_dynamic:
             dataset_shapes = _auto_dynamic_shape.auto_dynamic_generate_compile_args(dataset_shapes, True)
@@ -289,7 +290,7 @@ def connect_network_with_dataset(network, dataset_helper):
                 network = aux.__network_manage__[key]
             else:
                 if _need_to_full():
-                    device_num = _get_device_num() // _get_pipeline_stages()
+                    device_num = cluster_device_num // _get_pipeline_stages()
                     dataset_shapes = _to_full_shapes(dataset_shapes, device_num)
 
                 network = _generate_dataset_sink_mode_net(

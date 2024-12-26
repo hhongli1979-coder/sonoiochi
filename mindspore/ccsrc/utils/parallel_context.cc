@@ -342,4 +342,38 @@ void ParallelContext::set_sharding_propagation(const bool stra_pto) { sharding_p
 
 void ParallelContext::set_dump_local_norm(const bool dump_ln) { dump_local_norm_ = dump_ln; }
 
+void ParallelContext::CallSetFunction(const std::string &api_name, const ValuePtr &input) {
+  static const std::unordered_map<std::string, std::function<void(const ValuePtr &)>> api_map = {
+    {"pipeline_stage_split_num", [this](const ValuePtr &v){
+      auto value = GetValue<int64_t>(v);
+      this->set_pipeline_stage_split_num(value);
+    }},
+    {"enable_parallel_optimizer", [this](const ValuePtr &v){
+      auto value = GetValue<bool>(v);
+      this->set_enable_parallel_optimizer(value);
+    }},
+    {"dataset_strategy", [this](const ValuePtr &v){
+      auto value = GetValue<std::vector<std::vector<int64_t>>>(v);
+      this->set_dataset_strategy(value);
+    }},
+    {"_parallel_mode", [this](const ValuePtr &v){
+      auto value = GetValue<std::string>(v);
+      this->set_parallel_mode(value);
+    }},
+    {"_device_num", [this](const ValuePtr &v){
+      auto value = GetValue<std::int64_t>(v);
+      this->set_device_num(value);
+    }},
+    {"_global_rank", [this](const ValuePtr &v){
+      auto value = GetValue<std::int64_t>(v);
+      this->set_global_rank(value);
+    }} 
+  };
+
+  auto iter = api_map.find(api_name);
+  if (iter != api_map.end()) {
+    iter->second(input);
+  }
+}
+
 }  // namespace mindspore::parallel
