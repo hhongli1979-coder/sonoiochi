@@ -23,9 +23,9 @@ from mindspore._c_expression import reset_op_id, reset_op_id_with_offset
 from mindspore.common.tensor import Tensor
 from mindspore.common.dtype import dtype_to_nptype
 from mindspore.common import dtype as mstype
-from mindspore.communication.management import get_group_size, get_rank
+from mindspore.communication.management import get_group_size, get_rank, GlobalComm
 from mindspore.communication._comm_helper import _is_initialized
-from mindspore.parallel._auto_parallel_context import auto_parallel_context
+from mindspore.parallel._auto_parallel_context import auto_parallel_context, _get_auto_parallel_context
 from mindspore.common.seed import get_seed
 from mindspore._c_expression import GraphExecutor_
 from mindspore.parallel._tensor import _load_tensor_by_layout, _load_tensor_shape_by_layout
@@ -33,10 +33,21 @@ from mindspore.parallel._tensor import _load_tensor_by_layout, _load_tensor_shap
 SUPPORTED_TUPLE_IN_TUPLE_STRATEGY = ["GroupedMatmul", "FusedInferAttentionScore", "Custom", "Index"]
 
 
-def _get_parallel_mode():
+def _get_parallel_mode(network=None):
     """Get parallel mode."""
-    return auto_parallel_context().get_parallel_mode()
-
+    # return auto_parallel_context().get_parallel_mode()
+    if network is None or network.__class__.__name__!="AutoParallel":  
+        return auto_parallel_context().get_parallel_mode()
+    else:
+        return network.parallel_mode
+    
+    
+def _get_auto_parallel_mode(network=None, attr_key="parallel_mode"):
+    if network == None or network.__class__.__name__!="AutoParallel":
+        return _get_auto_parallel_context(attr_key)
+    else:
+        return network.parallel_mode
+    
 
 def _is_sharding_propagation():
     """Is sharding propagation."""
@@ -44,37 +55,42 @@ def _is_sharding_propagation():
         auto_parallel_context().get_sharding_propagation())
 
 
-def _is_in_auto_parallel_mode():
-    return _get_parallel_mode() in [ms.ParallelMode.SEMI_AUTO_PARALLEL, ms.ParallelMode.AUTO_PARALLEL]
+def _is_in_auto_parallel_mode(network=None):
+    return _get_parallel_mode(network) in [ms.ParallelMode.SEMI_AUTO_PARALLEL, ms.ParallelMode.AUTO_PARALLEL]
 
 
-def _is_parallel_mode():
+def _is_parallel_mode(network=None):
     if not _is_initialized() or context.get_context('mode') == context.PYNATIVE_MODE:
         return False
     if os.getenv("RUN_MODE") != "predict":
         return False
-    if get_group_size() > 1 and _get_parallel_mode() == ms.ParallelMode.STAND_ALONE:
+    if get_group_size() > 1 and _get_parallel_mode(network) == ms.ParallelMode.STAND_ALONE:
         return True
     return False
 
 
-def _is_in_data_parallel_mode():
-    return _get_parallel_mode() == ms.ParallelMode.DATA_PARALLEL
+def _is_in_data_parallel_mode(network=None):
+    return _get_parallel_mode(network) == ms.ParallelMode.DATA_PARALLEL
 
 
-def _is_in_hybrid_parallel_mode():
-    return _get_parallel_mode() == ms.ParallelMode.HYBRID_PARALLEL
+def _is_in_hybrid_parallel_mode(network=None):
+    return _get_parallel_mode(network) == ms.ParallelMode.HYBRID_PARALLEL
 
 
-def _is_pynative_parallel():
-    parallel_mode = context.get_auto_parallel_context('parallel_mode')
+def _is_pynative_parallel(network=None, attr_key="parallel_mode"):
+    # parallel_mode = context.get_auto_parallel_context('parallel_mode')
+    parallel_mode = _get_auto_parallel_mode(network, attr_key)
     return context.get_context('mode') == context.PYNATIVE_MODE and parallel_mode in (
         context.ParallelMode.SEMI_AUTO_PARALLEL, context.ParallelMode.AUTO_PARALLEL)
 
 
-def _get_full_batch():
+def _get_full_batch(network=None):
     """Get whether to use full_batch."""
-    return auto_parallel_context().get_full_batch()
+    # return auto_parallel_context().get_full_batch()
+    if network == None or network.__class__.__name__!="AutoParallel":
+        return auto_parallel_context().get_full_batch()
+    else:
+        return network._full_batch
 
 
 def _get_pipeline_stages():
@@ -82,27 +98,27 @@ def _get_pipeline_stages():
     return auto_parallel_context().get_pipeline_stages()
 
 
-def _check_full_batch():
+def _check_full_batch(network=None):
     """
     full_batch could only be used under semi_auto_parallel or auto_parallel, check it.
 
     Raises:
         RuntimeError: Using full_batch under neither semi_auto_parallel nor auto_parallel.
     """
-    parallel_mode = _get_parallel_mode()
-    full_batch = _get_full_batch()
+    parallel_mode = _get_parallel_mode(network)
+    full_batch = _get_full_batch(network)
     if ((parallel_mode not in ("semi_auto_parallel", "auto_parallel")) and full_batch):
         raise RuntimeError("full_batch could only be used under semi_auto_parallel or auto_parallel.")
 
 
-def _need_to_full():
+def _need_to_full(network=None):
     """Check whether to convert input to full shape or tensor."""
-    if _get_parallel_mode() not in ("semi_auto_parallel", "auto_parallel"):
+    if _get_parallel_mode(network) not in ("semi_auto_parallel", "auto_parallel"):
         return False
     dataset_strategy = context.get_auto_parallel_context("dataset_strategy")
     if dataset_strategy and dataset_strategy not in ("data_parallel", "full_batch"):
         return True
-    return not _get_full_batch()
+    return not _get_full_batch(network)
 
 
 class ParallelParamInitProfCtx:
@@ -310,22 +326,31 @@ def _to_full_tensor(elem, global_device_num, global_rank, scaling_sens=None):
     return tuple(lst)
 
 
-def _get_gradients_mean():
+def _get_gradients_mean(network=None):
     """Get if using gradients_mean."""
-    return auto_parallel_context().get_gradients_mean()
-
-
-def _get_device_num():
-    """Get the device num."""
-    parallel_mode = auto_parallel_context().get_parallel_mode()
-    if parallel_mode == "stand_alone":
-        device_num = 1
-        return device_num
-
-    if auto_parallel_context().get_device_num_is_set() is False:
-        device_num = get_group_size()
+    # return auto_parallel_context().get_gradients_mean()
+    if network is None or network.__class__.__name__!="AutoParallel":
+        return auto_parallel_context().get_gradients_mean()
     else:
-        device_num = auto_parallel_context().get_device_num()
+        return network.gradients_mean
+
+
+def _get_device_num(network=None):
+    """Get the device num."""
+    # parallel_mode = auto_parallel_context().get_parallel_mode()
+    device_num = 1
+    # if parallel_mode == "stand_alone":
+    #     device_num = 1
+    #     return device_num
+
+    if GlobalComm.INITED:
+        if network is None or network.__class__.__name__!="AutoParallel":  
+            if auto_parallel_context().get_device_num_is_set():
+                device_num = auto_parallel_context().get_device_num()
+            else:
+                device_num = get_group_size() 
+        else:
+            device_num = network.device_num
     return device_num
 
 
@@ -334,25 +359,40 @@ def _get_stage_device_num():
     return _get_device_num() // _get_pipeline_stages()
 
 
-def _get_global_rank():
+def _get_global_rank(network=None):
     """Get the global rank."""
-    parallel_mode = auto_parallel_context().get_parallel_mode()
-    if parallel_mode == "stand_alone":
-        global_rank = 0
-        return global_rank
+    # parallel_mode = auto_parallel_context().get_parallel_mode()
+    # if parallel_mode == "stand_alone":
+    #     global_rank = 0
+    #     return global_rank
 
-    if auto_parallel_context().get_global_rank_is_set() is False:
-        global_rank = get_rank()
-    else:
-        global_rank = auto_parallel_context().get_global_rank()
+    # if auto_parallel_context().get_global_rank_is_set() is False:
+    #     global_rank = get_rank()
+    # else:
+    #     global_rank = auto_parallel_context().get_global_rank()
+    global_rank = 0
+    if GlobalComm.INITED:
+        if network is None or network.__class__.__name__!="AutoParallel":  
+            if auto_parallel_context().get_global_rank_is_set() is False:
+                global_rank = get_rank()
+            else:
+                global_rank = auto_parallel_context().get_global_rank()
+        else:
+            global_rank =  network.global_rank
     return global_rank
 
 
-def _get_parameter_broadcast():
+def _get_parameter_broadcast(network=None):
     """Get the parameter broadcast."""
-    parallel_mode = auto_parallel_context().get_parallel_mode()
-    parameter_broadcast = auto_parallel_context().get_parameter_broadcast()
-
+    # parallel_mode = auto_parallel_context().get_parallel_mode()
+    parallel_mode = _get_parallel_mode(network)
+    # parameter_broadcast = auto_parallel_context().get_parameter_broadcast()
+    if network is None or network.__class__.__name__!="AutoParallel":  
+        parallel_mode = auto_parallel_context().get_parallel_mode()
+        parameter_broadcast = auto_parallel_context().get_parameter_broadcast()     
+    else:   
+        parallel_mode = _get_parallel_mode(network)
+        parameter_broadcast = network.parameter_broadcast
     if parallel_mode in ("data_parallel", "hybrid_parallel") and parameter_broadcast is False and get_seed() is None:
         logger.warning("You are suggested to use mindspore.context.set_auto_parallel_context(parameter_broadcast=True)"
                        " or mindspore.common.set_seed() to share parameters among multi-devices.")
@@ -360,9 +400,13 @@ def _get_parameter_broadcast():
     return parameter_broadcast
 
 
-def _get_enable_parallel_optimizer():
+def _get_enable_parallel_optimizer(network=None):
     """Get if using parallel optimizer."""
-    return auto_parallel_context().get_enable_parallel_optimizer()
+    # return auto_parallel_context().get_enable_parallel_optimizer()
+    if network == None or network.__class__.__name__!="AutoParallel":
+        return auto_parallel_context().get_enable_parallel_optimizer()
+    else:
+        return network.enable_parallel_optimizer
 
 
 def _get_grad_accumulation_shard():
@@ -605,11 +649,11 @@ def _change_symbols_for_parallel(shapes, symbol_inputs=None):
     return _handle_symbol_inputs(symbol_inputs)
 
 
-def _grads_divided_by_device_num_if_recomputation(grads):
+def _grads_divided_by_device_num_if_recomputation(grads, network=None):
     """
     If in pynative parallel and full_batch is True, divide grads by device num to ensure that the gradients is correct.
     """
-    if not _is_pynative_parallel() or not _get_full_batch():
+    if not _is_pynative_parallel() or not _get_full_batch(network):
         return grads
 
     device_num = _get_device_num()
@@ -630,3 +674,6 @@ def _grads_divided_by_device_num_if_recomputation(grads):
         device_num_tensor = Tensor(device_num, grads.dtype)
         new_grads = grads / device_num_tensor
     return new_grads
+
+
+    
