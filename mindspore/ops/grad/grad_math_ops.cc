@@ -2595,7 +2595,7 @@ REG_BPROP_BUILDER("Erfinv").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
 });
 
 bool CloneInplaceInputFuncForInplaceErfinv(const PynativeCallback &cb) {
-  if (!cb.IsNotRequiresGrad(kIndex1)) {
+  if (!cb.IsNotRequiresGrad(kIndex0)) {
     return true;
   }
   return false;
