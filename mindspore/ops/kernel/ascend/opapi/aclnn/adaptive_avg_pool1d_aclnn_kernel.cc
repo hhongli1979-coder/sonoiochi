@@ -59,8 +59,7 @@ void SetTensorStorageInfo(T kernel_tensor, ShapeVector shape) {
 void AdaptivePool1DAscend::SetParaForPool2D(const std::vector<KernelTensor *> &inputs,
                                             const std::vector<KernelTensor *> &outputs) {
   auto in_shape = inputs[kIndex0]->GetShapeVector();
-  auto output_size_value_opt = inputs[kIndex1]->GetOptionalValueWithCheck<int64_t>();
-  auto output_size = output_size_value_opt.value();
+  auto output_size = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
   auto expand_shape = in_shape;
   expand_shape.insert(expand_shape.end() - 1, 1);
   input_kernel_tensor_ = inputs[kIndex0]->CloneKernelTensor();
@@ -73,7 +72,7 @@ void AdaptivePool1DAscend::SetParaForPool2D(const std::vector<KernelTensor *> &i
   for (auto &output : outputs) {
     SetTensorStorageInfo<KernelTensor *>(output, expand_out_shape);
   }
-  output_size_for_2d_ = {1, output_size};
+  output_size_for_2d_ = std::vector<int64_t>{1, output_size[0]};
 }
 
 void AdaptivePool1DAscend::RestoreOutputShape(const std::vector<KernelTensor *> &outputs) {
