@@ -1462,6 +1462,8 @@ class MS_CORE_API AbstractRefTensor final : public AbstractTensor {
   /// \return A pointer to the cloned abstract.
   AbstractBasePtr CloneAsTensor() const;
 
+  std::size_t hash() const override;
+
   std::string ToString() const override;
 
   /// \brief Get the abstract tensor, which is referenced.
