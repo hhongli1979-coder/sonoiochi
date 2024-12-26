@@ -27,9 +27,9 @@ import stat
 import atexit
 import threading
 from threading import Thread, RLock
-from multiprocessing import Pool, active_children
+from multiprocessing import active_children
 import multiprocessing as mp
-from collections import defaultdict, OrderedDict
+from collections import OrderedDict
 from io import BytesIO
 
 import math
@@ -66,7 +66,7 @@ from mindspore.communication.management import get_rank, get_group_size
 from mindspore.experimental import MapParameter
 from mindspore.ops import Cast
 from mindspore.parallel._cell_wrapper import get_allgather_cell, _single_parameter_broadcast
-from mindspore.parallel._tensor import _load_tensor, _get_tensor_strategy, _get_tensor_slice_index
+from mindspore.parallel._tensor import _get_tensor_strategy, _get_tensor_slice_index
 from mindspore.parallel._tensor import _reshape_param_data, _reshape_param_data_with_weight
 from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices, _is_in_auto_parallel_mode, _get_device_num
 from mindspore.parallel._auto_parallel_context import _get_auto_parallel_context
@@ -75,8 +75,6 @@ from mindspore.parallel._parallel_serialization import _convert_to_list, _conver
 from mindspore.parallel._ps_context import _set_checkpoint_load_status, _store_warm_up_ptr_by_tensor, \
     _store_warm_up_ptr_by_tensor_list, _cache_enable
 from mindspore.parallel.checkpoint_transform import sync_pipeline_shared_parameters
-from mindspore.parallel.transform_safetensors import _load_parallel_checkpoint, _get_device_num_from_strategy, \
-    _extract_pipeline_stage_num
 from mindspore.train._utils import read_proto, get_parameter_redundancy, _progress_bar, _load_and_transform
 from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, \
     split_mindir, split_dynamic_mindir
@@ -2583,6 +2581,7 @@ def parse_print(print_file_name):
     return tensor_list
 
 
+<<<<<<< HEAD
 def _merge_param_with_strategy(sliced_data, parameter_name, strategy, is_even):
     """
     Merge data slices to one tensor with whole data when strategy is not None.
@@ -3142,6 +3141,8 @@ def load_distributed_checkpoint(network, checkpoint_filenames=None, predict_stra
     return True
 
 
+=======
+>>>>>>> 776ac23a7a6 (move_parallel_func)
 def async_ckpt_thread_status():
     """
     Get the status of asynchronous save checkpoint thread.
@@ -3164,69 +3165,6 @@ def async_ckpt_thread_status():
                    "and will be removed in a future version.")
     thr_list = threading.enumerate()
     return True in [ele.getName() == "asyn_save_ckpt" for ele in thr_list]
-
-
-def _check_predict_strategy(predict_strategy):
-    """Check predict strategy."""
-
-    def _check_int_list(arg):
-        if not isinstance(arg, list):
-            return False
-        for item in arg:
-            if not isinstance(item, int):
-                return False
-        return True
-
-    if predict_strategy is None:
-        return
-
-    flag = True
-    predict_strategy = Validator.check_isinstance("predict_strategy", predict_strategy, dict)
-    for key in predict_strategy.keys():
-        if not isinstance(key, str) or not isinstance(predict_strategy[key], (list, tuple)) \
-                or len(predict_strategy[key]) < 4:
-            flag = False
-        dev_matrix, tensor_map, param_split_shape, field_size = predict_strategy[key][:4]
-        if not _check_int_list(dev_matrix) or not _check_int_list(tensor_map) or \
-                not (_check_int_list(param_split_shape) or not param_split_shape) or \
-                not (isinstance(field_size, int) and field_size == 0):
-            flag = False
-
-    if not flag:
-        raise ValueError(f"For 'load_distributed_checkpoint', the argument 'predict_strategy' is dict, "
-                         f"the key of it must be string, and the value of it must be list or tuple that "
-                         f"the first four elements must be dev_matrix (list[int]), tensor_map (list[int]), "
-                         f"param_split_shape (list[int]) and field_size (int, which value is 0)."
-                         f"Please check whether 'predict_strategy' is correct.")
-
-
-def _check_checkpoint_file(checkpoint_filenames):
-    """Check checkpoint file name."""
-    for index, filename in enumerate(checkpoint_filenames):
-        if not isinstance(filename, str) or not os.path.exists(filename) \
-                or filename[-5:] != ".ckpt" or os.path.getsize(filename) == 0:
-            raise ValueError(f"For 'load_distributed_checkpoint', please check 'checkpoint_filenames', and "
-                             f"make sure the {filename} at index {index} is a valid checkpoint file, it must "
-                             f"be a string ending with '.ckpt', and the checkpoint file it represents must "
-                             f"be exist and not empty.")
-
-
-def _merge_and_split(sliced_params, train_strategy, predict_strategy):
-    """Merge sliced parameter and split it according to the predict strategy."""
-    merged_param = merge_sliced_parameter(sliced_params, train_strategy)
-    if predict_strategy is None:
-        return merged_param
-    param_name = merged_param.name
-    tensor_layout = predict_strategy[param_name]
-    rank = get_rank()
-    split_tensor = _load_tensor(merged_param.data, tensor_layout[0], tensor_layout[1], rank_id=rank)
-    requires_grad = merged_param.requires_grad
-    layerwise_parallel = merged_param.layerwise_parallel
-    if merged_param.data.dtype == mstype.bfloat16:
-        split_param = Parameter(Tensor(split_tensor, mstype.bfloat16), param_name, requires_grad, layerwise_parallel)
-    else:
-        split_param = Parameter(split_tensor, param_name, requires_grad, layerwise_parallel)
-    return split_param
 
 
 def _calculation_net_size(net):
