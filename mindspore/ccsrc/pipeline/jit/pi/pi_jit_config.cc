@@ -75,6 +75,8 @@ static const std::unordered_map<std::string, bool (GraphJitConfig::*)(PyObject *
   {"kEnableEliminateUnusedOperation", &GraphJitConfig::SetBool<GraphJitConfig::kEnableEliminateUnusedOperation>},
   {"kEnableGeneratorExpressionToTuple", &GraphJitConfig::SetBool<GraphJitConfig::kEnableGeneratorExpressionToTuple>},
   {"pijit_context_mode", &GraphJitConfig::SetBool<GraphJitConfig::kPIJitContextMode>},
+  {"expand_graph_input", &GraphJitConfig::SetBool<GraphJitConfig::kExpandGraphInput>},
+  {"expand_graph_output", &GraphJitConfig::SetBool<GraphJitConfig::kExpandGraphOutput>},
   // kEnableOptimizeForAttrItem
   {"MAX_INLINE_DEPTH", &GraphJitConfig::SetInt<GraphJitConfig::kMaxInlineDepth>},
   {"MAX_TRACE_DEPTH", &GraphJitConfig::SetInt<GraphJitConfig::kMaxTraceDepth>},
@@ -91,6 +93,7 @@ static const std::unordered_map<std::string, bool (GraphJitConfig::*)(PyObject *
   {"allowed_inline_modules", &GraphJitConfig::AddAllowedInlineModules},
   {"pijit_forbidden", &GraphJitConfig::AddJitForbidden},
   {"pijit_constexpr", &GraphJitConfig::AddJitConstexpr},
+  {"pijit_attr_as_input", &GraphJitConfig::AddAttributeAsParameter},
   {"relax_guard_func", &GraphJitConfig::AddJitRelaxGuard},
   {"jit_level", &GraphJitConfig::AddJitLevel},
 };
@@ -128,6 +131,8 @@ GraphJitConfig::GraphJitConfig() : int_conf{0}, bool_conf{false} {
   bool_conf[kEnableGeneratorExpressionToTuple - kBoolConf] = true;
   bool_conf[kEnableDynamicShape - kBoolConf] = false;
   bool_conf[kEnableMsApiInfer - kBoolConf] = false;
+  bool_conf[kExpandGraphInput - kBoolConf] = true;
+  bool_conf[kExpandGraphOutput - kBoolConf] = true;
 
   /*'EnableOptimizeForAttrItem' options must be ensure that multiple calls of the
    *__getattr__, __getitem__ function of the user-defined object do not affect the correctness.
@@ -197,6 +202,34 @@ static bool AddToFuncMap(PyObject *list, const std::string &map_name, const std:
 
 bool GraphJitConfig::AddJitForbidden(PyObject *list) {
   return AddToFuncMap(list, kFuncMapName, "FUNC_KEY_PIJIT_FORBIDDEN");
+}
+
+bool GraphJitConfig::AddAttributeAsParameter(PyObject *list) {
+  py::object l = py::reinterpret_borrow<py::object>(list);
+  for (const auto &i : py::iter(l)) {
+    const char *name = nullptr;
+    if (PyUnicode_Check(i.ptr())) {
+      name = PyUnicode_AsUTF8(i.ptr());
+    } else if (PyModule_Check(i.ptr())) {
+      name = PyModule_GetName(i.ptr());
+    } else {
+      continue;
+    }
+    if (name == nullptr) {
+      PyErr_Clear();
+      continue;
+    }
+    AddAttributeAsParameter(name);
+  }
+  return true;
+}
+
+void GraphJitConfig::AddAttributeAsParameter(const std::string &attr_name) {
+  CaptureContext::GetInstance()->AddAttributeAsParameter(attr_name);
+}
+
+const std::set<std::string> &GraphJitConfig::attr_as_param_list() const {
+  return CaptureContext::GetInstance()->param_attr_names();
 }
 
 bool GraphJitConfig::AddJitLevel(PyObject *str) {
