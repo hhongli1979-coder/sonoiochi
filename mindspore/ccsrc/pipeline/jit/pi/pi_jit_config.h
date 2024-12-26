@@ -68,6 +68,7 @@ class GraphJitConfig {
     kPIJitContextMode,
     kExpandGraphInput,
     kExpandGraphOutput,
+    kReCaptureLoopBody,
     /* ------------------------------ */
     kIntConf,
     kMaxInlineDepth,
