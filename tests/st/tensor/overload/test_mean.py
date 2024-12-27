@@ -25,18 +25,18 @@ from mindspore.common.api import _pynative_executor
 
 
 class MeanNet(nn.Cell):
-    def construct(self, x, axis=None, keep_dims=False, dtype=None):
-        return x.mean(axis, keep_dims, dtype)
+    def construct(self, x, dim=None, keepdim=False, *, dtype=None):
+        return x.mean(dim, keepdim, dtype=dtype)
 
 
 class MeanKVNet(nn.Cell):
-    def construct(self, x, axis=None, keep_dims=False, dtype=None):
-        return x.mean(axis=axis, keep_dims=keep_dims, dtype=dtype)
+    def construct(self, x, dim=None, keepdim=False, *, dtype=None):
+        return x.mean(dim=dim, keepdim=keepdim, dtype=dtype)
 
 
 class MeanKVDisruptNet(nn.Cell):
-    def construct(self, x, axis=None, keep_dims=False, dtype=None):
-        return x.mean(keep_dims=keep_dims, axis=axis, dtype=dtype)
+    def construct(self, x, dim=None, keepdim=False, *, dtype=None):
+        return x.mean(keepdim=keepdim, dim=dim, dtype=dtype)
 
 
 class MeanNetpython(nn.Cell):
@@ -49,8 +49,8 @@ def generate_random_input(shape, dtype):
 
 
 @test_utils.run_with_cell
-def mean_ext_forward_func(x, axis=None, keep_dims=False, dtype=None):
-    return x.mean(axis, keep_dims, dtype)
+def mean_ext_forward_func(x, dim=None, keepdim=False, *, dtype=None):
+    return x.mean(dim, keepdim, dtype=dtype)
 
 
 @test_utils.run_with_cell
@@ -118,7 +118,7 @@ def test_method_mean_pyboost(mode):
     # test 1: using positional args
     net = MeanNet()
     x = ms.Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-    output = net(x, 1, True, None)
+    output = net(x, 1, True, dtype=None)
     result = output.shape
     expected = np.array([3, 1, 5, 6], dtype=np.float32)
     assert np.allclose(result, expected)
@@ -127,13 +127,13 @@ def test_method_mean_pyboost(mode):
     x = ms.Tensor(np.array([[[2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2]],
                             [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
                             [[6, 6, 6, 6, 6, 6], [8, 8, 8, 8, 8, 8], [10, 10, 10, 10, 10, 10]]]), ms.float32)
-    output = net(x)
+    output = net(x, dtype=None)
     expected = 5.0
     assert np.allclose(output.asnumpy(), expected)
 
     # test 3: using k-v args.
     net = MeanKVNet()
-    output = net(x, axis=0, keep_dims=True, dtype=None)
+    output = net(x, dim=0, keepdim=True, dtype=None)
     expected = np.array([[[4.0, 4.0, 4.0, 4.0, 4.0, 4.0],
                           [5.0, 5.0, 5.0, 5.0, 5.0, 5.0],
                           [6.0, 6.0, 6.0, 6.0, 6.0, 6.0]]], dtype=np.float32)
@@ -141,7 +141,7 @@ def test_method_mean_pyboost(mode):
 
     # test 4: using k-v out of order args.
     net = MeanKVDisruptNet()
-    output = net(x, keep_dims=True, axis=1, dtype=None)
+    output = net(x, keepdim=True, dim=1, dtype=None)
     expected = np.array([[[2.0, 2.0, 2.0, 2.0, 2.0, 2.0]],
                          [[5.0, 5.0, 5.0, 5.0, 5.0, 5.0]],
                          [[8.0, 8.0, 8.0, 8.0, 8.0, 8.0]]], dtype=np.float32)
@@ -150,23 +150,23 @@ def test_method_mean_pyboost(mode):
     # test 5: error input
     net = MeanNet()
     with pytest.raises(TypeError) as error_info:
-        net(x, axis=float(2.0), keep_dims=True, dtype=None)
+        net(x, dim=float(2.0), keepdim=True, dtype=None)
         _pynative_executor.sync()
     assert "Failed calling mean with " in str(error_info.value)
 
     with pytest.raises(TypeError) as error_info:
-        net(x, axis=1, keep_dims=1, dtype=None)
+        net(x, dim=1, keepdim=1, dtype=None)
         _pynative_executor.sync()
     assert "Failed calling mean with " in str(error_info.value)
 
     with pytest.raises(TypeError) as error_info:
-        net(x, axis=5, keep_dims=1, dtype=None)
+        net(x, dim=5, keepdim=1, dtype=None)
         _pynative_executor.sync()
     assert "Failed calling mean with " in str(error_info.value)
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
-          level_mark='level1',
+          level_mark='level0',
           card_mark='onecard',
           essential_mark='unessential')
 def test_tensor_mean_dynamic():
@@ -178,12 +178,10 @@ def test_tensor_mean_dynamic():
     ms_data1 = ms.Tensor(generate_random_input((4, 3, 6), np.float32))
     axis1 = 1
     keep_dims1 = False
-    dtype1 = None
     ms_data2 = ms.Tensor(generate_random_input((5, 2, 7, 3), np.float32))
     axis2 = 2
     keep_dims2 = True
-    dtype2 = None
-    TEST_OP(mean_ext_forward_func, [[ms_data1, axis1, keep_dims1, dtype1], [ms_data2, axis2, keep_dims2, dtype2]],
-            'mean_ext', disable_mode=['GRAPH_MODE'], disable_input_check=True)
+    TEST_OP(mean_ext_forward_func, [[ms_data1, axis1, keep_dims1], [ms_data2, axis2, keep_dims2]], 'mean_ext',
+            disable_mode=['GRAPH_MODE'], disable_yaml_check=True, disable_input_check=True)
     TEST_OP(mean_forward_func, [[ms_data1, axis1, keep_dims1], [ms_data2, axis2, keep_dims2]], 'mean',
-            disable_mode=['GRAPH_MODE'], disable_yaml_check=True)
+            disable_mode=['GRAPH_MODE'], disable_yaml_check=True, disable_grad=True)

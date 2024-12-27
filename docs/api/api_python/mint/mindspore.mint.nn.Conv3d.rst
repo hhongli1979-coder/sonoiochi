@@ -23,7 +23,7 @@ mindspore.mint.nn.Conv3d
 
     - :math:`k` 对应输入通道数，其范围为 :math:`[0, C_{in}-1]`，其中 :math:`C_{in}` 为输入通道数，该值也等于卷积核的通道数。
 
-    因此，上面的公式中， :math:`{bias}(C_{\text{out}_j})` 为第 :math:`j` 个输出通道的偏置， :math:`{weight}(C_{\text{out}_j}, k)` 表示第 :math:`j` 个
+    因此，上面的公式中， :math:`{bias}(C_{\text{out}_j})` 为第 :math:`j` 个输出通道的偏置， :math:`{weight}(C_{\text{out}_j}, k)` 表示第 :math:`j` 个\
     卷积核在第 :math:`k` 个输入通道的卷积核切片， :math:`{X}(N_i, k)` 为特征图第 :math:`i` 个batch第 :math:`k` 个输入通道的切片。
 
     卷积核shape为 :math:`(\text{kernel_size[0]}, \text{kernel_size[1]}, \text{kernel_size[2]})` ，其中 :math:`\text{kernel_size[0]}` 、
@@ -32,6 +32,8 @@ mindspore.mint.nn.Conv3d
     其中 `group` 是分组卷积时在通道上分割输入 `x` 的组数。
 
     想更深入了解卷积层，请参考论文 `Gradient Based Learning Applied to Document Recognition <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_ 。
+
+    参数的约束细节，请参考 :func:`mindspore.mint.nn.functional.conv3d` 。
 
     .. warning::
         这是一个实验性API，后续可能修改或删除。
@@ -47,7 +49,7 @@ mindspore.mint.nn.Conv3d
             如果设置了此模式，则 `padding` 必须为0。
           - ``"valid"``：输入没有填充，输出返回最大可能的高度和宽度。无法完成整个步幅的额外像素将被丢弃。如果设置了此模式，则 `padding` 必须为0。
 
-        - **padding_mode** (Union[int, tuple[int]]，可选) - 使用填充值0指定填充模式。它可以设置为： ``"zeros"`` 、 ``"reflect"`` 、 ``"circular"`` 或 ``"replicate"`` 。默认值： ``"zeros"`` 。
+        - **padding_mode** (str，可选) - 使用填充值0指定填充模式。它可以设置为： ``"zeros"`` 、 ``"reflect"`` 、 ``"circular"`` 或 ``"replicate"`` 。默认值： ``"zeros"`` 。
         - **dilation** (Union[int, tuple[int]]，可选) - 控制内核点之间的空间。默认值： ``1`` 。
         - **groups** (int，可选) - 拆分过滤成组， `in_channel` 和 `out_channels` 必须能被 `groups` 整除。如果组等于 `in_channels` 和 `out_channels` 。默认值： `1` 。
         - **bias** (bool，可选) - Conv3d层是否具有偏置参数。默认值： `True` 。

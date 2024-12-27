@@ -16,6 +16,8 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_IR_FUSION_ADD_RMSNORM_FUSION_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_IR_FUSION_ADD_RMSNORM_FUSION_H_
 
+#include <vector>
+#include <string>
 #include <memory>
 #include "include/backend/optimizer/optimizer.h"
 
@@ -34,6 +36,8 @@ class AddRmsNormFusion : public PatternProcessPass {
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 
  private:
+  std::vector<std::string> MustExistPrimitiveName() const override;
+
   VarPtr x1_;
   VarPtr x2_;
   VarPtr gamma_;

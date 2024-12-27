@@ -292,8 +292,8 @@ class FuncBuilder : public BpropBuilder {
   NodePtr SoftplusGradExt(const NodePtr &dout, const NodePtr &x, const NodePtr &beta,
                           const NodePtr &threshold) override;
   NodePtr SortExt(const NodePtr &input, const NodePtr &dim, const NodePtr &descending, const NodePtr &stable) override;
-  NodePtr SplitTensor(const NodePtr &input_x, const NodePtr &split_int, const NodePtr &axis) override;
-  NodePtr SplitWithSize(const NodePtr &input_x, const NodePtr &split_sections, const NodePtr &axis) override;
+  NodePtr SplitTensor(const NodePtr &input, const NodePtr &split_size, const NodePtr &dim) override;
+  NodePtr SplitWithSize(const NodePtr &input, const NodePtr &split_size, const NodePtr &dim) override;
   NodePtr Sqrt(const NodePtr &x) override;
   NodePtr Square(const NodePtr &input) override;
   NodePtr StackExt(const NodePtr &tensors, const NodePtr &dim) override;
@@ -363,8 +363,8 @@ class FuncBuilder : public BpropBuilder {
   NodePtr Conditional(const NodePtr &cond, const BlockFunc &true_case, const BlockFunc &false_case) override;
   NodePtr ScalarEq(const NodePtr &lhs, const NodePtr &rhs, const TypePtr &dst_type) override;
   NodePtr OutZeros(const NodePtr &node) override;
-  ValuePtr Ones(const ValuePtr &value);
-  ValuePtr Zeros(const ValuePtr &value);
+  ValuePtr Ones(const tensor::BaseTensorPtr &tensor);
+  ValuePtr Zeros(const tensor::BaseTensorPtr &tensor);
   ValuePtr Add(const ValuePtr &input, const ValuePtr &other);
   void SetInputs(std::string instance_name, const std::vector<NodePtr> *inputs,
                  mindspore::HashMap<std::string, ValuePtr> *attrs_ptr);

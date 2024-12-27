@@ -649,6 +649,9 @@ class SmoothL1Loss(LossBase):
           often leads to faster convergence but it is less
           robust to outliers, and the loss function has better robustness.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         beta (number, optional): The loss function calculates the threshold of the transformation
             between L1Loss and L2Loss. Default: ``1.0`` .
@@ -669,9 +672,9 @@ class SmoothL1Loss(LossBase):
           - CPU/GPU: float16, float32, float64.
         - **labels** (Tensor) - Ground truth data.
 
-          - Ascend: has the same shape as the `logits`,
+          - CPU/Ascend: has the same shape as the `logits`,
             `logits` and `labels` comply with the implicit type conversion rules to make the data types consistent.
-          - CPU/GPU: has the same shape and dtype as the `logits`.
+          - GPU: has the same shape and dtype as the `logits`.
     Outputs:
         Tensor, if `reduction` is ``'none'``, then output is a tensor with the same shape as `logits`.
         Otherwise the shape of output tensor is :math:`()`.

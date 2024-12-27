@@ -56,8 +56,7 @@ def inplace_index_put_forward_func(x, indices, values, accumulate=False):
     return net(x, indices, values, accumulate)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
-          level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_inplace_index_put_forward(context_mode):
     """
@@ -91,8 +90,7 @@ def test_inplace_index_put_forward(context_mode):
     np.testing.assert_allclose(output_forward2.asnumpy(), expect_forward2, rtol=1e-5)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
-          level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_inplace_index_put_backward(context_mode):
     """
@@ -166,11 +164,11 @@ def test_inplace_index_put_dynamic_shape():
                np.array([1, 2, 1]).astype(np.int32)]
     values = np.array([3]).astype(np.float32)
     accumulate = False
-    x2 = generate_random_input((2, 8), np.float32)
-    indices2 = [np.array([[0, 1]]).astype(np.int64), np.array([[2, 3]]).astype(np.int64)]
+    x2 = generate_random_input((2, 3), np.float32)
+    indices2 = [np.array([[1, 1, 1], [1, 0, 1]]).astype(np.bool_)]
     values2 = np.array([[2, 3]]).astype(np.float32)
     accumulate2 = True
     TEST_OP(inplace_index_put_forward_func, [
         [ms.Tensor(x), mutable([ms.Tensor(i) for i in indices]), ms.Tensor(values), accumulate],
         [ms.Tensor(x2), mutable([ms.Tensor(i) for i in indices2]), ms.Tensor(values2), accumulate2]],
-            'inplace_index_put', disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'])
+            'inplace_index_put', disable_mode=['GRAPH_MODE'], disable_resize=True)

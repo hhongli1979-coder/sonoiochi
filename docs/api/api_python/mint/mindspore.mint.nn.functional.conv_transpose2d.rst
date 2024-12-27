@@ -1,15 +1,16 @@
 mindspore.mint.nn.functional.conv_transpose2d
 =============================================
 
-.. py:class:: mindspore.mint.nn.functional.conv_transpose2d(input, weight, bias=None, stride=1, padding=0, output_padding=0, groups=1, dilation=1)
+.. py:function:: mindspore.mint.nn.functional.conv_transpose2d(input, weight, bias=None, stride=1, padding=0, output_padding=0, groups=1, dilation=1)
 
     将2D转置卷积运算应用于由多个输入平面组成的输入图像，有时也称为反卷积（尽管它不是实际的反卷积）。
 
-    更多参考详见 :func:`mindspore.mint.nn.ConvTranspose2d`。
+    更多参考详见 :class:`mindspore.mint.nn.ConvTranspose2d`。
 
     .. warning::
         - 这是一个实验性API，后续可能修改或删除。
         - 在输入非连续场景下， `output_padding` 必须小于 `stride` 。
+        - 在Atlas训练系列产品上，float32类型输入时，仅支持 `groups` 为1。
 
     参数：
         - **input** (Tensor) - 输入Tensor，shape为 :math:`(minibatch, in\_channels, iH, iW)` 或 :math:`(in\_channels, iH, iW)` 。
@@ -17,7 +18,7 @@ mindspore.mint.nn.functional.conv_transpose2d
         - **bias** (Tensor, 可选) - 偏置，shape为 :math:`(out\_channels)` 。默认值： ``None`` 。
         - **stride** (Union[int, tuple(int), list[int]], 可选) - 卷积的步长。可以为1个整数或1个元组 :math:`(sH, sW)` 。默认值： ``1`` 。
         - **padding** (Union[int, tuple(int), list[int]], 可选) - :math:`dilation * (kernel\_size - 1) - padding` 零填充将添加到输入中每个维度的两侧。可以为1个整数或1个元组 :math:`(padH, padW)` 。默认值： ``0`` 。
-        - **output_padding** (Union[int, tuple(int), list[int]], 可选) - 在输出形状中每个维度的一侧增加额外的尺寸。可以为1个整数或1个元组 :math:`(out\_padH, out\_padW)` 。默认值： ``0`` 。
+        - **output_padding** (Union[int, tuple(int), list[int]], 可选) - 在输出形状中每个维度的一侧增加额外的尺寸。可以为1个整数或1个元组 :math:`(out\_padH, out\_padW)` 。 `output_padding` 的值必须小于 `stride` 或 `dilation` 。默认值： ``0`` 。
         - **groups** (int, 可选) - 将输入分成 `groups` 组。:math:`in\_channels` 应能被 `groups` 整除。默认值： ``1`` 。
         - **dilation** (Union[int, tuple(int), list[int]], 可选) - 内核元素之间的间距。可以为1个整数或1个元组 :math:`(dH, dW)` 。默认值： ``1`` 。
 

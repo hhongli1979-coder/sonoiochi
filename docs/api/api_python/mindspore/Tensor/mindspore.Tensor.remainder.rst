@@ -7,12 +7,13 @@ mindspore.Tensor.remainder
 
     支持广播和隐式数据类型提升。
 
-    .. math::
-        remainder(input, other) = input - input.div(other, rounding\_mode="floor") * other
+    .. code:: python
+
+        remainder(input, other) == input - input.div(other, rounding_mode="floor") * other
 
     .. note::
         输入不支持复数类型。至少一个输入为tensor，且不能都为布尔型tensor。
-        除数`self`为数据类型为 `number <https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.dtype.html#mindspore.dtype>`_ 或 `bool_ <https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.dtype.html#mindspore.dtype>`_ 的Tensor。
+        除数 `self` 为数据类型为 `number <https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.dtype.html#mindspore.dtype>`_ 或 `bool_ <https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.dtype.html#mindspore.dtype>`_ 的Tensor。
 
     参数：
         - **other** (Union[Tensor, numbers.Number, bool]) - 被除数为数值型、bool或数据类型为数值型或bool的Tensor。当除数是Tensor时，则被除数是数值型、bool或数据类型为数值型或bool的Tensor。
@@ -31,8 +32,9 @@ mindspore.Tensor.remainder
 
     `self` 和 `divisor` 的输入遵守隐式类型转换规则，以使数据类型一致。输入必须是两个Tensor或者一个Tensor和一个Scalar。当输入是两个Tensor时，两个dtype都不能是bool类型，shape可以广播。当输入是Tensor和Scalar时，这个Scalar只能是常数。
 
-    .. math::
-        remainder(input, other) = input - input.div(other, rounding\_mode="floor") * other
+    .. code:: python
+
+        remainder(input, other) == input - input.div(other, rounding_mode="floor") * other
 
     .. warning::
         - 当输入元素超过2048时，可能会有精度问题。
@@ -40,7 +42,7 @@ mindspore.Tensor.remainder
         - 如果shape表示为(D1,D2…Dn)，那么D1 \ * D2……\ * DN <= 1000000，n <= 8。
 
     .. note::
-        第一个输入`self`为dtype是Number的Tensor。
+        第一个输入 `self` 为dtype是Number的Tensor。
 
     参数：
         - **divisor** (Union[Tensor, numbers.Number, bool]) - 当第一个输入是一个Tensor时，第二个输入可以是Number、bool或者dtype是Number的Tensor。

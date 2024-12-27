@@ -17,7 +17,7 @@ from __future__ import absolute_import
 
 import math
 
-from mindspore.ops.auto_generate.gen_ops_prim import Convolution, ConvolutionStr, conv3d_ext_op, conv3d_padding_op
+from mindspore.ops.auto_generate.gen_ops_prim import conv2d_ext_op, conv2d_padding_op, conv3d_ext_op, conv3d_padding_op
 from mindspore.ops.function.nn_func import pad_ext, conv_transpose2d
 from mindspore.ops.function.array_func import rank
 import mindspore.common.dtype as mstype
@@ -53,36 +53,36 @@ class _Conv(Cell):
         super(_Conv, self).__init__()
         if groups <= 0:
             raise ValueError('groups must be a positive integer.')
-        if in_channels % groups != 0:
+        self.in_channels = in_channels
+        if self.in_channels % groups != 0:
             raise ValueError('in_channels must be divisible by groups.')
-        if out_channels % groups != 0:
+        self.out_channels = out_channels
+        if self.out_channels % groups != 0:
             raise ValueError('out_channels must be divisible by groups.')
         valid_padding_strings = {'same', 'valid'}
-        if isinstance(padding, str):
-            if padding not in valid_padding_strings:
+        self.padding = padding
+        self.stride = stride
+        if isinstance(self.padding, str):
+            if self.padding not in valid_padding_strings:
                 raise ValueError(f"The value of 'padding' must be one of '{valid_padding_strings}', "
-                                 f"but got {padding}.")
-            if padding == 'same' and any(s != 1 for s in stride):
+                                 f"but got {self.padding}.")
+            if self.padding == 'same' and any(s != 1 for s in self.stride):
                 raise ValueError("padding='same' is not supported for strided convolutions")
 
         valid_padding_modes = {'zeros', 'reflect', 'replicate', 'circular'}
         if padding_mode not in valid_padding_modes:
             raise ValueError(f"The value of 'padding_mode' must be one of '{valid_padding_modes}', "
                              f"but got {padding_mode}.")
-        self.in_channels = in_channels
-        self.out_channels = out_channels
-        self.kernel_size = kernel_size
-        self.stride = stride
-        self.padding = padding
-        self.dilation = dilation
         self.transposed = transposed
-        self.output_padding = output_padding
         self.groups = Validator.check_positive_int(groups)
+        self.output_padding = output_padding
         self.padding_mode = padding_mode
+        self.kernel_size = kernel_size
         for kernel_size_elem in kernel_size:
             Validator.check_positive_int(kernel_size_elem, 'kernel_size item', self.cls_name)
         for stride_elem in stride:
             Validator.check_positive_int(stride_elem, 'stride item', self.cls_name)
+        self.dilation = dilation
         for dilation_elem in dilation:
             Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
         if isinstance(self.padding, str):
@@ -153,8 +153,6 @@ class Conv2d(_Conv):
     the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_,
     :math:`weight` is the convolution kernel value and :math:`X` represents the input feature map.
 
-    Here are the indices' meanings:
-
     - :math:`i` corresponds to the batch number, the range is :math:`[0, N-1]`,
       where :math:`N` is the batch size of the input.
 
@@ -181,10 +179,6 @@ class Conv2d(_Conv):
     For more details about convolution layer, please refer to `Gradient Based Learning Applied to Document Recognition
     <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_.
 
-    Note:
-        On Ascend platform, only groups convolution in depthwise convolution scenarios is supported.
-        That is, when `groups>1`, condition `in\_channels` = `out\_channels` = `groups` must be satisfied.
-
     Args:
         in_channels (int): The channel number of the input tensor of the Conv2d layer.
         out_channels (int): The channel number of the output tensor of the Conv2d layer.
@@ -198,7 +192,7 @@ class Conv2d(_Conv):
             and width directions respectively. Default: ``1`` .
         padding (Union[int, tuple[int], str], optional): The number of padding
             on the height and width directions of the input.
-            The data type is an integer or string {`valid`, `same`} or a tuple of four integers. If `padding` is an
+            The data type is an integer or a tuple of four integers or string {`valid`, `same`}. If `padding` is an
             integer, then the top, bottom, left, and right padding are all equal to `padding`.
             If `padding` is a tuple of 4 integers, then the top, bottom, left, and right padding
             is equal to `padding[0]`, `padding[1]`, `padding[2]`, and `padding[3]` respectively.
@@ -208,15 +202,15 @@ class Conv2d(_Conv):
               are the same when `stride` is set to ``1``.
               The amount of padding to is calculated by the operator internally, If the amount is even, it is
               uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
-              If this mode is set, `padding` must be 0.
+              If this mode is set, `stride` must be 1.
 
             - ``"valid"``: No padding is applied to the input, and the output returns the maximum
               possible height and width. Extra pixels that could not complete a full stride will
-              be discarded. If this mode is set, `padding` must be 0.
+              be discarded.
 
         padding_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
             ``"zeros"`` , ``"reflect"`` ``"circular"`` or ``"replicate"`` . Default: ``"zeros"`` .
-        dilation (Union(int, tuple[int]), optional): Specifies the dilation rate to use for dilated convolution.
+        dilation (Union[int, tuple[int]], optional): Specifies the dilation rate to use for dilated convolution.
             It can be a single int or a tuple of 2 or 4 integers. A single int means the dilation size is the same
             in both the height and width directions. A tuple of two ints represents the dilation size in
             the height and width directions, respectively. For a tuple of four ints, the two ints correspond
@@ -229,15 +223,19 @@ class Conv2d(_Conv):
         groups (int, optional): Splits filter into groups, `in_channels` and `out_channels` must be
             divisible by `groups`. If the groups is equal to `in_channels` and `out_channels`,
             this 2D convolution layer also can be called 2D depthwise convolution layer. Default: ``1`` .
+
+            - :math:`(C_{in} \text{ % } \text{groups} == 0)` , :math:`(C_{out} \text{ % } \text{groups} == 0)` ,
+              :math:`(C_{out} >= \text{groups})` , :math:`(\text{kernel_size[1]} = C_{in} / \text{groups})`
+
         bias (bool, optional): Whether the Conv2d layer has a bias parameter. Default: ``True`` .
-        dtype (mindspore.dtype) – Dtype of Parameters. Default: mstype.float32 .
+        dtype (mindspore.dtype, optional): Dtype of Parameters. Default: mstype.float32 .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` \
-          or :math:`(N, H_{in}, W_{in}, C_{in})`.
+          or :math:`(C_{in}, H_{in}, W_{in})`.
 
     Outputs:
-        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})` or :math:`(N, H_{out}, W_{out}, C_{out})`.
+        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})` or :math:`(C_{out}, H_{out}, W_{out})`.
 
         padding is ``'same'``:
 
@@ -258,11 +256,18 @@ class Conv2d(_Conv):
             \end{array}
 
     Raises:
+        ValueError: Args and size of the input feature map should satisfy the output formula to ensure that the size of
+            the output feature map is positive; otherwise, an error will be reported.
+        RuntimeError: On Ascend, due to the limitation of the L1 cache size of different NPU chip, if input size or
+            kernel size is too large, it may trigger an error.
         TypeError: If `in_channels`, `out_channels` or `groups` is not an int.
         TypeError: If `kernel_size`, `stride`, `padding` or `dilation` is neither an int not a tuple.
         ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
         ValueError: If `padding` is less than 0.
-        ValueError: If `padding` is a tuple whose length is not equal to 4.
+        ValueError: If `padding` is `same` , but `stride` is not equal 1.
+        ValueError: The input parameters do not satisfy the convolution output formula.
+        ValueError: The KernelSize cannot exceed the size of the input feature map.
+        ValueError: The value of padding cannot cause the calculation area to exceed the input size.
 
     Supported Platforms:
         ``Ascend``
@@ -299,22 +304,18 @@ class Conv2d(_Conv):
         super(Conv2d, self).__init__(in_channels, out_channels, kernel_size_, stride_, padding_, dilation_, False,
                                      twice(0), groups, bias, padding_mode, dtype)
         if isinstance(padding, str) and padding_mode == "zeros":
-            self.conv2d = ConvolutionStr()
+            self.conv2d = conv2d_padding_op
         else:
-            self.conv2d = Convolution()
+            self.conv2d = conv2d_ext_op
 
 
     def construct(self, input):
-        input_, is_batched = batchify(input, 2, "Conv2d")
         if self.padding_mode != "zeros":
-            output = self.conv2d(pad_ext(input_, self._reversed_padding, mode=self.padding_mode), self.weight,
-                                 self.bias, self.stride, (0, 0), self.dilation, False, (0, 0), self.groups)
+            output = self.conv2d(pad_ext(input, self._reversed_padding, mode=self.padding_mode), self.weight,
+                                 self.bias, self.stride, (0, 0), self.dilation, self.groups)
         else:
-            output = self.conv2d(input_, self.weight, self.bias, self.stride, self.padding, self.dilation, False,
-                                 (0, 0), self.groups)
-        if is_batched:
-            return output
-        return output.squeeze(0)
+            output = self.conv2d(input, self.weight, self.bias, self.stride, self.padding, self.dilation, self.groups)
+        return output
 
 
 class Conv3d(_Conv):
@@ -364,7 +365,9 @@ class Conv3d(_Conv):
     For more details about convolution layer, please refer to `Gradient Based Learning Applied to Document Recognition
     <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_.
 
-    .. warnings:
+    For the detail of limitations of the parameters, please refer to :func:`mindspore.mint.nn.functional.conv3d`.
+
+    .. warning::
         This is an experimental API that is subject to change or deletion.
 
     Args:
@@ -395,11 +398,11 @@ class Conv3d(_Conv):
 
         padding_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
             ``"zeros"`` , ``"reflect"`` ``"circular"`` or ``"replicate"`` . Default: ``"zeros"`` .
-        dilation (Union(int, tuple[int]), optional): Controlling the space between the kernel points. Default: ``1`` .
+        dilation (Union[int, tuple[int]], optional): Controlling the space between the kernel points. Default: ``1`` .
         groups (int, optional): Splits filter into groups, `in_channels` and `out_channels` must be
             divisible by `groups`. If the groups is equal to `in_channels` and `out_channels`. Default: ``1`` .
         bias (bool, optional): Whether the Conv3d layer has a bias parameter. Default: ``True`` .
-        dtype (mindspore.dtype) – Dtype of Parameters. Default: mstype.float32 .
+        dtype (mindspore.dtype): Dtype of Parameters. Default: mstype.float32 .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})` \
@@ -600,6 +603,7 @@ class ConvTranspose2d(_ConvTranspose):
     .. warning::
         - This is an experimental API that is subject to change or deletion.
         - In the scenario where inputs are non-contiguous, `output_padding` must be less than `stride` .
+        - For Atlas training products, when the dtype of input is float32, the `groups` only supports 1.
 
     Args:
         in_channels (int): Number of channels in the input image.
@@ -608,8 +612,9 @@ class ConvTranspose2d(_ConvTranspose):
         stride (Union[int, tuple(int)], optional): Stride of the convolution. Default: ``1`` .
         padding (Union[int, tuple(int)], optional): :math:`dilation * (kernel\_size - 1) - padding` zero-padding
             will be added to both sides of each dimension in the input. Default: ``0`` .
-        output_padding (Union[int, tuple(int)], optional): Additional size added to one side
-            of each dimension in the output shape. Default: ``0`` .
+        output_padding (Union[int, tuple(int)], optional): Additional size added to one side of each dimension
+            in the output shape. The value of `output_padding` must be less than `stride` or `dilation` .
+            Default: ``0`` .
         groups (int, optional): Number of blocked connections from input channels to output channels. Default: ``1``
         bias (bool, optional): If ``True``, adds a learnable bias to the output. Default: ``True`` .
         dilation (Union[int, tuple(int)], optional): Spacing between kernel elements. Default: ``1`` .
@@ -645,7 +650,7 @@ class ConvTranspose2d(_ConvTranspose):
     Supported Platforms:
         ``Ascend``
 
-    Examples::
+    Examples:
         >>> import mindspore as ms
         >>> from mindspore import mint
         >>> # With square kernels and equal stride

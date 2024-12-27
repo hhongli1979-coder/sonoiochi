@@ -28,6 +28,9 @@ from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.train import Model
 from mindspore.context import ParallelMode
 from tests.dataset_mock import MindData
+from mindspore.nn.utils import no_init_parameters
+from mindspore.parallel.auto_parallel import AutoParallel
+from hccl_test.manage.api import Hccl
 
 context.set_context(mode=context.PYNATIVE_MODE)
 
@@ -164,6 +167,28 @@ def train_common(net):
     return allreduce_fusion_dict
 
 
+def train_common_refactor(parallel_net):
+    batch_size = 32
+    learning_rate = 0.1
+    momentum = 0.9
+    epoch_size = 2
+
+    context.set_context(mode=context.GRAPH_MODE)
+
+    predict = Tensor(np.ones([batch_size, 128]), dtype=ms.float32)
+    label = Tensor(np.ones([batch_size]), dtype=ms.int32)
+    dataset = Dataset(predict, label, 2)
+    loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
+    opt = Momentum(parallel_net.network.trainable_params(), learning_rate, momentum)
+    model = Model(parallel_net, loss, opt)
+
+    model.build(epoch = 2,train_dataset = dataset)
+    parallel_net.network.init_parameters_data()
+    model.train(epoch_size, dataset, dataset_sink_mode=False)
+    allreduce_fusion_dict = _cell_graph_executor._get_allreduce_fusion(model._train_network)
+    print(allreduce_fusion_dict)
+    return allreduce_fusion_dict
+
 def test_allreduce_fusion_auto():
     """
     Feature: test_allreduce_fusion in auto mode
@@ -188,6 +213,37 @@ def test_allreduce_fusion_auto():
                    'backbone1.fc1.weight': 1}
     assert allreduce_fusion_dict == expect_dict
 
+
+def test_allreduce_fusion_auto_refactor():
+    """
+    Feature: test_allreduce_fusion in auto mode
+    Description: allreduce fusion in auto mode
+    Expectation: success
+    """
+    hccl = Hccl()
+    hccl.rank_id = 0
+    hccl.rank_size = 4
+    comm_fusion_dict = {"allreduce": {"mode": "auto", "config": None}}
+    with no_init_parameters():
+        net = SimpleDMLNet(DenseNet1(has_bias=False, activation=None), DenseNet2(has_bias=False, activation=None))
+    parallel_net = AutoParallel(net)
+    parallel_net.parallel_mode = ParallelMode.SEMI_AUTO_PARALLEL
+    parallel_net.comm_fusion(comm_fusion_dict)
+    parallel_net.parameter_broadcast = False
+    allreduce_fusion_dict = train_common_refactor(parallel_net)
+    expect_dict = {'backbone2.fc8.weight': 1,
+                   'backbone2.fc7.weight': 1,
+                   'backbone2.fc6.weight': 1,
+                   'backbone1.fc4.weight': 1,
+                   'backbone1.fc3.weight': 1,
+                   'backbone1.fc2.weight': 1,
+                   'backbone2.fc5.weight': 1,
+                   'backbone2.fc4.weight': 1,
+                   'backbone2.fc3.weight': 1,
+                   'backbone2.fc2.weight': 1,
+                   'backbone2.fc1.weight': 1,
+                   'backbone1.fc1.weight': 1}
+    assert allreduce_fusion_dict == expect_dict
 
 def test_allreduce_fusion_size():
     """

@@ -198,7 +198,8 @@ def bprop_kbk(input_x, weight, bias, running_mean, running_var, eps, momentum,
 
 def construct_pynative(input, weight, bias, running_mean, running_var, eps, momentum, process_group,
                        world_size, self_num_features, self_world_size):
-    assert self_world_size == world_size
+    if self_world_size != world_size:
+        raise ValueError('World Size Error')
     if not input.is_contiguous():
         input = input.contiguous()
     if weight is not None:
@@ -217,7 +218,8 @@ def construct_pynative(input, weight, bias, running_mean, running_var, eps, mome
                       input_shape[1], dtype=mean.dtype)
 
     num_channels = input_shape[1]
-    assert self_num_features == num_channels
+    if self_num_features != num_channels:
+        raise ValueError('Features Error')
     # C, C, 1 -> (2C + 1)
     combined = mint.cat([mean, invstd, count], dim=0)
     # Use allgather instead of allreduce because count could be different across
@@ -228,29 +230,21 @@ def construct_pynative(input, weight, bias, running_mean, running_var, eps, mome
     combined = all_gather_into_tensor(combined, process_group)
     combined = ops.reshape(combined, [world_size, -1])
     # world_size * (2C + 1) -> world_size * C, world_size * C, world_size * 1
-    mean_all, invstd_all, count_all = mint.split(
+    mean_val_all, invstd_val_all, count_val_all = mint.split(
         combined, num_channels, dim=1)
     # calculate global mean & invstd
-    mean, invstd = mint.batch_norm_gather_stats_with_counts(
-        input,
-        mean_all,
-        invstd_all,
-        running_mean,
-        running_var,
-        momentum,
-        eps,
-        count_all.view(-1)
-    )
+    mean, invstd = mint.batch_norm_gather_stats_with_counts(input, mean_val_all, invstd_val_all, running_mean,
+                                                            running_var, momentum, eps, count_val_all.view(-1))
 
     # apply element-wise normalization
     out = mint.batch_norm_elemt(input, weight, bias, mean, invstd, eps)
-    return (out, mean, invstd, count_all.view(-1))
+    return (out, mean, invstd, count_val_all.view(-1))
 
 
 def construct_kbk(input, weight, bias, running_mean, running_var, eps, momentum, process_group,
                   world_size, self_num_features, self_world_size):
-    assert self_world_size == world_size
-    # if not input.is_contiguous():
+    if self_world_size != world_size:
+        raise ValueError('World Size Error')
     input = input.contiguous()
     if weight is not None:
         weight = weight.contiguous()
@@ -268,7 +262,8 @@ def construct_kbk(input, weight, bias, running_mean, running_var, eps, momentum,
                       input_shape[1], dtype=mean.dtype)
 
     num_channels = input_shape[1]
-    assert self_num_features == num_channels
+    if self_num_features != num_channels:
+        raise ValueError('Features Error')
     # C, C, 1 -> (2C + 1)
     combined = mint.cat([mean, invstd, count], dim=0)
     # Use allgather instead of allreduce because count could be different across

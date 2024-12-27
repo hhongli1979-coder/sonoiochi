@@ -1,7 +1,7 @@
 mindspore.mint.nn.functional.relu6
 ==================================
 
-.. py:function:: mindspore.nn.functional.relu6(input, inplace=False)
+.. py:function:: mindspore.mint.nn.functional.relu6(input, inplace=False)
 
     逐元素计算输入Tensor的ReLU（修正线性单元），其上限为6。
 
@@ -23,7 +23,7 @@ mindspore.mint.nn.functional.relu6
         - **inplace** (bool, 可选) - 是否采用原地更新模式，默认值为 ``False``。
 
     返回：
-        Tensor，其shape和数据类型与`input`相同。
+        Tensor，其shape和数据类型与 `input` 相同。
 
     异常：
         - **TypeError** - `input` 不是Tensor。

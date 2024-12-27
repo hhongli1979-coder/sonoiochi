@@ -29,6 +29,11 @@
 
 namespace mindspore {
 namespace ops {
+namespace {
+constexpr auto kConvGap2 = 2;
+constexpr auto kConvSize3 = 3;
+constexpr auto kConvSize5 = 5;
+}  // namespace
 namespace conv_base {
 int64_t ConvBaseGetOutputSpatialDim(const ShapeVector &input_shape, const ShapeVector &weight_shape, size_t shape_pos,
                                     size_t i, const ArrayValue<int64_t> &stride, const ArrayValue<int64_t> &padding,
@@ -119,17 +124,46 @@ void ConvBaseFunImpl::FetchSpatialDim(const PrimitivePtr &primitive, const Infer
   const auto &stride = stride_opt.value();
   const auto &padding = padding_opt.value();
   const auto &dilation = dilation_opt.value();
+  (void)CheckAndConvertUtils::CheckInteger("stride size", spatial_len, kGreaterEqual, SizeToLong(stride.size()),
+                                           prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("dilation size", spatial_len, kGreaterEqual, SizeToLong(dilation.size()),
+                                           prim_name);
   conv_base::ConvBaseIndicesCheckPositiveVector("stride", stride, prim_name, true, spatial_len);
   conv_base::ConvBaseIndicesCheckPositiveVector("padding", padding, prim_name, false, spatial_len);
   conv_base::ConvBaseIndicesCheckPositiveVector("dilation", dilation, prim_name, true, spatial_len);
   if (transposed) {
     conv_base::ConvBaseIndicesCheckPositiveVector("output_padding", output_padding_opt.value(), prim_name, false,
                                                   spatial_len);
+  } else if (MS_UNLIKELY(!input_infos[idxes_.input_idx]->IsDynamic() && !input_infos[idxes_.weight_idx]->IsDynamic())) {
+    auto groups_opt = input_infos[idxes_.groups_idx]->GetScalarValue<int64_t>();
+    if (groups_opt.has_value()) {
+      std::vector<int64_t> input_shape_with_padding;
+      std::vector<int64_t> kernel_shape_with_dilation;
+      auto in_channels = input_shape[kIndex1];
+      int64_t groups = groups_opt.value();
+      (void)CheckAndConvertUtils::CheckInteger("in_channels/groups", in_channels / groups, kEqual,
+                                               weight_shape[kIndex1]);
+      int64_t input_rank = SizeToLong(input_shape.size());
+      for (int64_t i = 2; i < input_rank; i++) {
+        if (dilation.IsValueUnknown(i - 2) || padding.IsValueUnknown(i - 2)) {
+          break;
+        }
+        input_shape_with_padding.push_back(input_shape[i] + 2 * padding[(i - 2) % padding.size()]);
+        kernel_shape_with_dilation.push_back(dilation[(i - 2) % dilation.size()] * (weight_shape[i] - 1) + 1);
+        if (input_shape_with_padding.back() < kernel_shape_with_dilation.back()) {
+          MS_EXCEPTION(ValueError) << "For [" << prim_name << "], (Input_shape[i]{" << input_shape[i]
+                                   << "} + 2 * padding[i-2]{" << padding[(i - 2) % padding.size()]
+                                   << "})can't be less then "
+                                   << "(delation[i-2]{" << dilation[(i - 2) % dilation.size()]
+                                   << "} * (weight_shape[i]{" << weight_shape[i] << "} - 1) + 1).";
+        }
+      }
+    }
   }
 
   for (size_t i = 0; i < spatial_len; i++) {
-    (*nd_output_shape)[i + 2] = conv_base::ConvBaseGetOutputSpatialDim(
-      input_shape, weight_shape, i + 2, i, stride, padding, dilation, transposed, output_padding_opt);
+    (*nd_output_shape)[i + kConvGap2] = conv_base::ConvBaseGetOutputSpatialDim(
+      input_shape, weight_shape, i + kConvGap2, i, stride, padding, dilation, transposed, output_padding_opt);
   }
 }
 
@@ -167,11 +201,12 @@ ShapeVector ConvBaseFunImpl::FetchBatchDim(const PrimitivePtr &primitive, const 
 
   std::vector<int64_t> nd_output_shape;
   if (MS_LIKELY(!is_weight_dyn_rank)) {
-    conv_base::ConvBaseCheckRange("weight rank", SizeToLong(weight_shape.size()), 5, 3, "Convolution");
+    conv_base::ConvBaseCheckRange("weight rank", SizeToLong(weight_shape.size()), kConvSize5, kConvSize3,
+                                  "Convolution");
     nd_output_shape.resize(weight_shape.size(), abstract::Shape::kShapeDimAny);
   }
   if (MS_LIKELY(!is_input_dyn_rank)) {
-    conv_base::ConvBaseCheckRange("input rank", SizeToLong(input_shape.size()), 5, 3, "Convolution");
+    conv_base::ConvBaseCheckRange("input rank", SizeToLong(input_shape.size()), kConvSize5, kConvSize3, "Convolution");
     if (nd_output_shape.empty()) {
       nd_output_shape.resize(input_shape.size(), abstract::Shape::kShapeDimAny);
     }
