@@ -375,6 +375,15 @@ class Profiler:
             logger.warning("The profiler has schedule. Please use 'on_trace_ready' to analyse data.")
             return
 
+        if offline_path:
+            logger.warning("The parameter 'offline_path' for Profiler.analyse() is deprecated, "
+                           "please use Profiler.offline_analyse() instead.")
+
+        prof_ctx = ProfilerContext()
+        prof_ctx.pretty = pretty
+        prof_ctx.step_list = step_list
+        prof_ctx.mode = mode
+
         ProfilerInterface.analyse()
         ProfilerInterface.finalize()
 

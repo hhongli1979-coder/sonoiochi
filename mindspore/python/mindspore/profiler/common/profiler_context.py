@@ -34,6 +34,7 @@ from mindspore.profiler.common.constant import (
 )
 from mindspore.profiler.common.profiler_output_path import ProfilerOutputPath
 from mindspore.profiler.common.profiler_parameters import ProfilerParameters
+from mindspore.profiler.common.constant import AnalysisMode
 from mindspore.profiler.common.singleton import Singleton
 from mindspore.profiler.schedule import Schedule
 
@@ -55,6 +56,7 @@ class ProfilerContext:
         self._device_target: Optional[str] = None
         self._dynamic_status: Optional[bool] = None
         self._step_list: Optional[int] = None
+        self._mode: str = AnalysisMode.SYNC_MODE
         self._pretty: bool = False
         self._profiler_path_mgr: ProfilerOutputPath = None
         self._jit_level: Optional[str] = ""
@@ -87,6 +89,7 @@ class ProfilerContext:
             "device_target": self._device_target,
             "dynamic_status": self._dynamic_status,
             "step_list": self._step_list,
+            "mode": self._mode,
             "jit_level": self._jit_level,
             "context_mode": self._context_mode
         }
@@ -352,6 +355,25 @@ class ProfilerContext:
                            f"but got {type(value)}, reset to False.")
             value = False
         self._pretty = value
+
+    @property
+    def mode(self) -> str:
+        return self._mode
+
+    @mode.setter
+    def mode(self, mode: str) -> None:
+        """Set pretty print value."""
+        if not isinstance(mode, str):
+            logger.warning(f"For Profiler.analyse(), the parameter mode must be str, "
+                           f"but got {type(mode)}, reset to {AnalysisMode.SYNC_MODE}.")
+            self._mode = AnalysisMode.SYNC_MODE
+
+        if mode not in [AnalysisMode.SYNC_MODE, AnalysisMode.ASYNC_MODE]:
+            logger.warning(f"For Profiler.analyse(), the parameter mode must be sync or async, "
+                           f"but got {mode}, reset to {AnalysisMode.SYNC_MODE}.")
+            self._mode = AnalysisMode.SYNC_MODE
+
+        self._mode = mode
 
     @property
     def schedule(self) -> Schedule:
