@@ -376,25 +376,26 @@ void InferOperation::SetNodeAbsCacheById(const std::string &id, const abstract::
 }
 
 void InferOperation::UpdateNodeAbsCacheById(const std::string &id, const abstract::AbstractBasePtr &abs) {
-  std::unique_lock lock(abs_mutex_);
-  (void)node_abs_cache_.erase(id);
-  node_abs_cache_[id] = abs;
+  //std::unique_lock lock(abs_mutex_);
+  //(void)node_abs_cache_.erase(id);
+  //node_abs_cache_[id] = abs;
 }
 
 AbstractBasePtr InferOperation::GetNodeAbsById(const std::string &id) const {
   // GetNodeAbsById is used in NewGraph, need to release gil to avoid deadlock.
-  GilReleaseWithCheck release_gil;
-  std::shared_lock lock(abs_mutex_);
-  auto iter = node_abs_cache_.find(id);
-  if (iter == node_abs_cache_.end()) {
-    return nullptr;
-  }
-  return iter->second;
+  //GilReleaseWithCheck release_gil;
+  //std::shared_lock lock(abs_mutex_);
+  //auto iter = node_abs_cache_.find(id);
+  //if (iter == node_abs_cache_.end()) {
+  //  return nullptr;
+  //}
+  //return iter->second;
+  return nullptr;
 }
 
 void InferOperation::SetNodeAbsById(const std::string &id, const abstract::AbstractBasePtr &abs) {
-  std::unique_lock lock(abs_mutex_);
-  node_abs_cache_[id] = abs;
+  //std::unique_lock lock(abs_mutex_);
+  //node_abs_cache_[id] = abs;
 }
 
 py::object InferOperation::CallConstantFolding(const py::args &args) const {
