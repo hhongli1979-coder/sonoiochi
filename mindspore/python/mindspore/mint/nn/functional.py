@@ -948,7 +948,7 @@ def adaptive_max_pool1d(input, output_size, return_indices=False):
     Args:
         input (Tensor): The input of adaptive_max_pool1d, which is a 2D or 3D tensor,
             with float16, float32 or float64 data type.
-        output_size (Union[int, tuple]): The target output feature size. `output_size` is an integer or tuple.
+        output_size (int): The target output feature size. `output_size` is an integer.
         return_indices (bool, optional): Whether to return the index of the maximum value. Default: ``False`` .
 
     Returns:
@@ -962,9 +962,8 @@ def adaptive_max_pool1d(input, output_size, return_indices=False):
     Raises:
         TypeError: If `input` is not a tensor.
         TypeError: If dtype of `input` is not float16, float32 or float64.
-        TypeError: If `output_size` is not int or tuple.
+        TypeError: If `output_size` is not int.
         TypeError: If `return_indices` is not a bool.
-        ValueError: If `output_size` is a tuple and the length of `output_size` is not 1.
 
     Supported Platforms:
         ``Ascend``
