@@ -867,8 +867,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
-  if (enable_infer_boost && EnableKbkSubGraphExecute()) {
+  if (ms_context->IsEnableInferBoost() && EnableKbkSubGraphExecute()) {
     RecordGraphInputs(host_tensors, host_param_indexes);
     if (has_dynamic_shape_) {
       ActorDispatcher::set_enable_static_shape(!isDyn);

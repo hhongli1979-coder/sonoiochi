@@ -139,7 +139,7 @@ class DataPrepareActor : public DebugAwareActor {
   bool enable_prepare_case() {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
-    static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+    auto enable_infer_boost = ms_context->IsEnableInferBoost();
     return !tensors_need_reprepare_.empty() || (has_parameter_input_ && !enable_infer_boost) || is_sub_data_ ||
            has_heter_weights_;
   }
