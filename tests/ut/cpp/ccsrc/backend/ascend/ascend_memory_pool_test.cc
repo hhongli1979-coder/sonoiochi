@@ -58,13 +58,6 @@ class DefaultAscendMemoryPoolImpl : public DefaultAscendMemoryPool {
     return reinterpret_cast<void *>(1);
   }
 
-  size_t alloc_mem_buf_{0};
-  std::pair<MemBuf *, MemBufAllocator *> AllocMemBuf(size_t align_size, bool from_persistent_mem = false,
-                                                     uint32_t stream_id = kDefaultStreamIndex) override {
-    alloc_mem_buf_++;
-    return std::make_pair(nullptr, nullptr);
-  }
-
   size_t alloc_continuous_tensor_mem_{0};
   std::vector<DeviceMemPtr> AllocContinuousTensorMem(const std::vector<size_t> &size_list,
                                                      uint32_t stream_id = kDefaultStreamIndex) override {
@@ -384,10 +377,7 @@ TEST_F(TestAscendMemoryPool, test_default_enhanced_ascend_memory_pool_proxy) {
   EXPECT_EQ(pool->dump_dynamic_mem_pool_debug_info_, 1);
   EXPECT_EQ(pool->is_enable_time_event_, 1);
   EXPECT_EQ(pool->actual_peak_statistics_.Get(), 1);
-
-  enhanced_pool->AllocMemBuf(0);
   EXPECT_EQ(pool->align_memory_size_.Get(), 1);
-  EXPECT_EQ(pool->alloc_mem_buf_, 2);
 
   enhanced_pool->AllocContinuousTensorMem({});
   EXPECT_EQ(pool->alloc_continuous_tensor_mem_, 1);
