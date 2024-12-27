@@ -1,9 +1,9 @@
 #operator ones
 ones:
     args:
-        shape:
+        size:
             dtype: tuple[int]
-            type_cast: int, list[int], tensor
+            type_cast: list[int], tensor
         dtype:
             dtype: TypeId
             arg_handler: dtype_to_type_id

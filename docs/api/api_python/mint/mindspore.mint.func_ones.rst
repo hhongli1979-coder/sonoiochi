@@ -1,9 +1,12 @@
 mindspore.mint.ones
 ====================
 
-.. py:function:: mindspore.mint.ones(size, *, dtype=None)
+.. py:function:: mindspore.mint.ones(*size, *, dtype=None)
 
     创建一个值全为1的Tensor。第一个参数 `size` 指定Tensor的shape，第二个参数 `dtype` 指定填充值的数据类型。
+
+    .. warning::
+        参数 `size` 在后续版本中将不再支持Tensor类型的输入。
 
     参数：
         - **size** (Union[tuple[int], list[int], int, Tensor]) - 指定输出Tensor的shape，只允许正整数或者包含正整数的tupled、list、Tensor。

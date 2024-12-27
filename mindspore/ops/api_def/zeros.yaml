@@ -1,0 +1,10 @@
+zeros:
+  op_yaml: zeros_op.yaml
+  py_method: place_holder_ones_zeros
+  kwonlyargs: dtype
+  Ascend: pyboost
+  CPU: pyboost
+  GPU: pyboost
+  interface: function
+  varargs: size
+  # mint.zeros(*size, *, dtype=None)

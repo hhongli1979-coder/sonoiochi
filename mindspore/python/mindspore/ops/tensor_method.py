@@ -423,6 +423,11 @@ def place_holder():
         "This is a place holder function and should not be called. Please check the implementation.")
 
 
+def place_holder_ones_zeros(size, *, dtype=None):
+    logger.error(
+        "This is a place holder function for ones and zeros and should not be called. Please check the implementation.")
+
+
 unique_dim_ = UniqueDim()
 unique2_ = Unique2()
 

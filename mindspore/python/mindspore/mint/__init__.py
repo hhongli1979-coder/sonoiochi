@@ -50,6 +50,8 @@ from mindspore.ops.functional_overload import clip
 from mindspore.ops.functional_overload import fmod
 from mindspore.ops.functional_overload import max
 from mindspore.ops.functional_overload import min
+from mindspore.ops.functional_overload import ones
+from mindspore.ops.functional_overload import zeros
 # 4
 from mindspore.ops.auto_generate import sinc
 from mindspore.ops.auto_generate import sinh
@@ -1672,42 +1674,6 @@ def sum(input, dim=None, keepdim=False, *, dtype=None):
     return ops.auto_generate.sum_ext(input, dim, keepdim, dtype)
 
 
-def ones(size, *, dtype=None):
-    r"""
-    Creates a tensor filled with value ones.
-
-    Creates a tensor with shape described by the first argument and fills it with value ones in type of the second
-    argument.
-
-    Args:
-        size (Union[tuple[int], list[int], int, Tensor]): The specified shape of output tensor. Only positive integer or
-            tuple or Tensor containing positive integers are allowed. If it is a Tensor,
-            it must be a 0-D or 1-D Tensor with int32 or int64 dtypes.
-
-    Keyword Args:
-        dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor. If `dtype` is ``None`` ,
-            `mindspore.float32` will be used. Default: ``None`` .
-
-    Returns:
-        Tensor, whose dtype and size are defined by input.
-
-    Raises:
-        TypeError: If `size` is neither an int nor a tuple/list/Tensor of int.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> from mindspore import mint
-        >>> output = mint.ones((2, 2), dtype=mindspore.float32)
-        >>> print(output)
-        [[1. 1.]
-         [1. 1.]]
-    """
-    return ops.auto_generate.ones(size, dtype)
-
-
 def permute(input, dims):
     """
     Permutes the dimensions of the input tensor according to input `dims` .
@@ -2008,39 +1974,6 @@ def unique_consecutive(input, return_inverse=False, return_counts=False, dim=Non
     return ops.function.array_func.unique_consecutive(input, return_inverse, return_counts, dim)
 
 
-def zeros(size, *, dtype=None):
-    """
-    Creates a tensor filled with 0 with shape described by `size` and fills it with value 0 in type of `dtype`.
-
-    Args:
-        size (Union[tuple[int], list[int], int, Tensor]): The specified shape of output tensor. Only positive integer or
-            tuple or Tensor containing positive integers are allowed. If it is a Tensor,
-            it must be a 0-D or 1-D Tensor with int32 or int64 dtypes.
-
-    Keyword Args:
-        dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor. If `dtype` is ``None`` ,
-            mindspore.float32 will be used. Default: ``None`` .
-
-    Returns:
-        Tensor, whose dtype and size are defined by input.
-
-    Raises:
-        TypeError: If `size` is neither an int nor a tuple/list/Tensor of int.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> from mindspore import mint
-        >>> output = mint.zeros((2, 2), dtype=mindspore.float32)
-        >>> print(output)
-        [[0. 0.]
-         [0. 0.]]
-    """
-    return ops.auto_generate.zeros(size, dtype)
-
-
 def fix(input):
     """
     Alias for :func:`mindspore.mint.trunc` .
@@ -2209,6 +2142,7 @@ __all__ = [
     # 6
     'stack',
     # 7
+    'ones',
     'zeros',
     # 8
     'transpose',

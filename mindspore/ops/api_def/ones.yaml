@@ -1,0 +1,10 @@
+ones:
+  op_yaml: ones_op.yaml
+  py_method: place_holder_ones_zeros
+  kwonlyargs: dtype
+  Ascend: pyboost
+  CPU: pyboost
+  GPU: pyboost
+  interface: function
+  varargs: size
+  # mint.ones(*size, *, dtype=None)

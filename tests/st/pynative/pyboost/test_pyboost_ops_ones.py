@@ -15,9 +15,8 @@
 import pytest
 import numpy as np
 import mindspore as ms
-from mindspore import ops
+from mindspore import ops, nn
 from mindspore import Tensor, context
-from mindspore.ops.auto_generate.gen_ops_def import ones
 from mindspore.common.api import _pynative_executor
 import test_utils
 from tests.mark_utils import arg_mark
@@ -25,12 +24,12 @@ from tests.mark_utils import arg_mark
 
 @test_utils.run_with_cell
 def ones_forward_func(size, dtype):
-    return ones(size, dtype)
+    return ops.ones(size, dtype=dtype)
 
 
 @test_utils.run_with_cell
 def ones_backward_func(size, dtype):
-    return ops.grad(ones_forward_func, (0,))(size, dtype)
+    return ms.grad(ones_forward_func, (0,))(size, dtype)
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'],
@@ -102,7 +101,7 @@ def test_ones_forward_dynamic_shape(context_mode):
     """
     context.set_context(mode=context_mode)
     size_dyn = Tensor(shape=[None], dtype=ms.int64)
-    test_cell = test_utils.to_cell_obj(ones)
+    test_cell = test_utils.to_cell_obj(ops.ones)
     test_cell.set_inputs(size_dyn, ms.int32)
     size = Tensor(np.array([2, 3]).astype(np.int64))
     out = test_cell(size, ms.int32)
@@ -129,7 +128,7 @@ def test_ones_forward_dynamic_rank(context_mode):
     """
     context.set_context(mode=context_mode)
     size_dyn = Tensor(shape=None, dtype=ms.int64)
-    test_cell = test_utils.to_cell_obj(ones)
+    test_cell = test_utils.to_cell_obj(ops.ones)
     test_cell.set_inputs(size_dyn, ms.int32)
     size = Tensor(np.array([2, 3]).astype(np.int64))
     out = test_cell(size, ms.int32)
@@ -156,7 +155,7 @@ def test_ones_backward_dynamic_shape(context_mode):
     """
     context.set_context(mode=context_mode)
     size_dyn = Tensor(shape=[None], dtype=ms.int64)
-    test_cell = test_utils.to_cell_obj(ops.grad(ones, (0,)))
+    test_cell = test_utils.to_cell_obj(ms.grad(ops.ones, (0,)))
     test_cell.set_inputs(size_dyn, ms.int32)
     size = Tensor(np.array([2, 3]).astype(np.int64))
     out = test_cell(size, ms.int32)
@@ -183,7 +182,7 @@ def test_ones_backward_dynamic_rank(context_mode):
     """
     context.set_context(mode=context_mode)
     size_dyn = Tensor(shape=None, dtype=ms.int64)
-    test_cell = test_utils.to_cell_obj(ops.grad(ones, (0,)))
+    test_cell = test_utils.to_cell_obj(ms.grad(ops.ones, (0,)))
     test_cell.set_inputs(size_dyn, ms.int32)
     size = Tensor(np.array([2, 3]).astype(np.int64))
     out = test_cell(size, ms.int32)
@@ -195,3 +194,52 @@ def test_ones_backward_dynamic_rank(context_mode):
         _ = test_cell(size, ms.int32)
         _pynative_executor.sync()
 
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+@pytest.mark.parametrize('mode', ['pynative', 'kbk', 'ge'])
+def test_ones_api_overload(mode):
+    """
+    Feature: test ones function overload
+    Description: test ones forward function api overload
+    Expectation: success
+    """
+
+    class OnesSeqNet(nn.Cell):
+        def __init__(self):
+            super(OnesSeqNet, self).__init__()
+            self.op = ms.mint.ones
+
+        def construct(self, size, dtype=None):
+            out1 = self.op(*size, dtype=dtype)
+            out2 = self.op(size, dtype=dtype)
+            return out1, out2
+
+    if mode == "kbk":
+        ms.context.set_context(mode=ms.GRAPH_MODE, jit_level='O0')
+    elif mode == 'ge':
+        ms.context.set_context(mode=ms.GRAPH_MODE, jit_level='O2')
+    else:
+        ms.context.set_context(mode=ms.PYNATIVE_MODE)
+
+    ops_ones_out = ones_forward_func((2, 3), ms.float16)
+    mint_ones_out = OnesSeqNet()((2, 3), ms.float16)
+    expect_output = np.ones((2, 3), np.float16)
+    assert np.allclose(ops_ones_out.asnumpy(), expect_output)
+    assert np.allclose(mint_ones_out[0].asnumpy(), expect_output)
+    assert np.allclose(mint_ones_out[1].asnumpy(), expect_output)
+    assert ops_ones_out.dtype == ms.float16
+    assert mint_ones_out[0].dtype == ms.float16
+    assert mint_ones_out[1].dtype == ms.float16
+
+    ops_ones_out = ones_forward_func(2, ms.bool_)
+    mint_ones_out = OnesSeqNet()((2,), ms.bool_)
+    expect_output = np.ones(2, np.bool_)
+    assert np.allclose(ops_ones_out.asnumpy(), expect_output)
+    assert np.allclose(mint_ones_out[0].asnumpy(), expect_output)
+    assert np.allclose(mint_ones_out[1].asnumpy(), expect_output)
+    assert ops_ones_out.dtype == ms.bool_
+    assert mint_ones_out[0].dtype == ms.bool_
+    assert mint_ones_out[1].dtype == ms.bool_

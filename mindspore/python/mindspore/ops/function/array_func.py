@@ -64,7 +64,7 @@ from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
-    broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, view_as, \
+    broadcast_to, strided_slice, ones_op, zeros_op, max_, min_, select, zero_, view_as, \
     expand_as, unstack_ext_op, full_like_op, \
     index_fill_scalar, index_fill_tensor
 from mindspore.ops.auto_generate import tensor_scatter_elements as tensor_scatter_elements_ext
@@ -7477,6 +7477,80 @@ def type_as(input, other):
         (2, 3, 4, 5)
     """
     return type_as_(input, other)
+
+
+def ones(shape, dtype=None):
+    r"""
+    Creates a tensor filled with value ones, whose shape and type are described by the first argument `shape` and second
+    argument `dtype` respectively.
+
+    .. warning::
+        For argument `shape`, Tensor type input will be deprecated in the future version.
+
+    Args:
+        shape (Union[tuple[int], list[int], int, Tensor]): The specified shape of output tensor. Only positive integer
+            or tuple or Tensor containing positive integers are allowed. If it is a Tensor,
+            it must be a 0-D or 1-D Tensor with int32 or int64 dtypes.
+        dtype (:class:`mindspore.dtype`): The specified type of output tensor. If `dtype` is ``None`` ,
+            `mindspore.float32` will be used. Default: ``None`` .
+
+    Returns:
+        Tensor, whose dtype and shape are defined by input.
+
+    Raises:
+        TypeError: If `shape` is neither an int nor an tuple/list/Tensor of int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import ops
+        >>> output = ops.ones((2, 2), mindspore.float32)
+        >>> print(output)
+        [[1. 1.]
+         [1. 1.]]
+    """
+    if isinstance(shape, int):
+        return ones_op((shape,), dtype)
+    return ones_op(shape, dtype)
+
+
+def zeros(shape, dtype=None):
+    r"""
+    Creates a tensor filled with value zeros, whose shape and type are described by the first argument `shape` and
+    second argument `dtype` respectively.
+
+    .. warning::
+        For argument `shape`, Tensor type input will be deprecated in the future version.
+
+    Args:
+        shape (Union[tuple[int], list[int], int, Tensor]): The specified shape of output tensor. Only positive integer
+            or tuple or Tensor containing positive integers are allowed. If it is a Tensor,
+            it must be a 0-D or 1-D Tensor with int32 or int64 dtypes.
+        dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor. If `dtype` is ``None`` ,
+            mindspore.float32 will be used. Default: ``None`` .
+
+    Returns:
+        Tensor, whose dtype and shape are defined by input.
+
+    Raises:
+        TypeError: If `shape` is neither an int nor an tuple/list/Tensor of int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import ops
+        >>> output = ops.zeros((2, 2), mindspore.float32)
+        >>> print(output)
+        [[0. 0.]
+         [0. 0.]]
+    """
+    if isinstance(shape, int):
+        return zeros_op((shape,), dtype)
+    return zeros_op(shape, dtype)
 
 
 __all__ = [
