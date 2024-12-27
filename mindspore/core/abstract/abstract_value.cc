@@ -2102,7 +2102,11 @@ bool AbstractRefTensor::operator==(const AbstractBase &other) const {
   if (!other.isa<AbstractRefTensor>()) {
     return false;
   }
-  return AbstractTensor::equal_to(dynamic_cast<const AbstractTensor &>(other));
+  auto other_ref = dynamic_cast<const AbstractRefTensor &>(other);
+  if (ref_key_value_ != other_ref.ref_key_value_) {
+    return false;
+  }
+  return AbstractTensor::equal_to(other_ref);
 }
 
 AbstractBasePtr AbstractRefTensor::Join(const std::shared_ptr<AbstractRefTensor> &other) {
