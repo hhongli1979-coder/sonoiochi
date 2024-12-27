@@ -464,6 +464,7 @@ void PipelineTransformer::LabelMicroBatch() {
           continue;
         }
         node_first = data_user.first;
+        break;
       }
       if (!IsPrimitiveCNode(node_first, prim::kPrimStridedSlice) && !IsPrimitiveCNode(node_first, prim::kPrimShape)) {
         data_users.clear();

@@ -264,6 +264,14 @@ void PipelineInterleave::LabelMicroBatch() {
     if (IsPrimitiveCNode(node_user.first, prim::kPrimTupleGetItem)) {
       auto data_users = manager_->node_users()[node_user.first];
       auto node_first = data_users.front().first;
+      for (const auto &data_user : data_users) {
+        auto data_node = data_user.first;
+        if (IsPrimitiveCNode(data_node, prim::kPrimTensorDump)) {
+          continue;
+        }
+        node_first = data_user.first;
+        break;
+      }
       if (!IsPrimitiveCNode(node_first, prim::kPrimStridedSlice) && !IsPrimitiveCNode(node_first, prim::kPrimShape)) {
         data_users.clear();
         data_users = node_user_map[node_first];
