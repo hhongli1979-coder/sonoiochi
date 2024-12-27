@@ -125,7 +125,7 @@ int64_t LlmBoostBinder::SetWeightMap(const pybind11::dict &dict) {
   for (auto &item : dict) {
     auto str = std::string(pybind11::str(item.first));
     auto obj = item.second;
-    auto tensor = obj.cast<mindspore::tensor::TensorPtr>();
+    auto tensor = tensor::ConvertPyObject2Tensor(obj);
     weight_map[str] = tensor;
   }
   if (impl_ == nullptr) {
