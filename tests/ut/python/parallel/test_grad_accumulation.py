@@ -23,7 +23,11 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.train import Model
 from mindspore.nn.wrap.cell_wrapper import GradAccumulationCell, MicroBatchInterleaved
-from .test_pipeline_split import DatasetLenet
+from mindspore.nn.utils import no_init_parameters
+from mindspore.parallel.auto_parallel import AutoParallel
+from .test_loss_scale import DatasetLenet
+from hccl_test.manage.api import Hccl
+
 
 
 class MatMulCell(nn.Cell):
@@ -77,6 +81,31 @@ def test_grad_accumulation_base():
     model = Model(net, optimizer=optimizer)
     model.train(2, dataset, dataset_sink_mode=False)
 
+def test_grad_accumulation_base_refactor():
+    '''
+    Feature: grad_accumulation base 
+    Description: In grad_accumulation mode, expected success 
+    Expectation: success
+    '''
+    hccl = Hccl()
+    hccl.rank_id = 0
+    hccl.rank_size = 32    
+    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
+    label = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    strategy1 = ((16, 1), (1, 1))
+    strategy2 = ((8, 1), (1, 1))
+    with no_init_parameters():
+        net = GradAccumulationCell(Net(strategy1, strategy2), 4)
+    parallel_net = AutoParallel(net)
+    parallel_net.parallel_mode = "semi_auto_parallel"
+    parallel_net.hsdp()
+    params = net.network.trainable_params()
+    dataset = DatasetLenet(data, label, 3)
+    optimizer = nn.Lamb(params, learning_rate=0.01)
+    model = Model(parallel_net, optimizer=optimizer)
+    model.build(epoch = 2,train_dataset = dataset)
+    parallel_net.network.init_parameters_data(auto_parallel_mode=True)
+    model.train(2, dataset, dataset_sink_mode=False)
 
 def test_grad_accumulation_auto_parallel():
     '''
@@ -95,6 +124,31 @@ def test_grad_accumulation_auto_parallel():
     dataset = DatasetLenet(data, label, 3)
     optimizer = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optimizer)
+    model.train(2, dataset, dataset_sink_mode=False)
+    assert True
+
+def test_grad_accumulation_auto_parallel_refactor():
+    '''
+    Feature: grad_accumulation base
+    Description: In grad_accumulation mode, expected success
+    Expectation: success
+    '''
+    hccl = Hccl()
+    hccl.rank_id = 0
+    hccl.rank_size = 8    
+    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
+    label = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    strategy1 = ((8, 1), (1, 1))
+    strategy2 = ((4, 2), (2, 1))
+    with no_init_parameters():
+        net = GradAccumulationCell(Net(strategy1, strategy2), 4)
+    parallel_net = AutoParallel(net)
+    params = net.network.trainable_params()
+    dataset = DatasetLenet(data, label, 3)
+    optimizer = nn.Lamb(params, learning_rate=0.01)
+    model = Model(parallel_net, optimizer=optimizer)
+    model.build(epoch = 2,train_dataset = dataset)
+    parallel_net.network.init_parameters_data(auto_parallel_mode=True)
     model.train(2, dataset, dataset_sink_mode=False)
     assert True
 
@@ -135,6 +189,31 @@ def test_grad_accumulation_opt_shard():
     model = Model(net, optimizer=optimizer)
     model.train(2, dataset, dataset_sink_mode=False)
 
+def test_grad_accumulation_opt_shard_refactor():
+    '''
+    Feature: grad_accumulation + opt_shard
+    Description: In grad_accumulation mode, opt_shard is True, expected success
+    Expectation: success
+    '''
+    hccl = Hccl()
+    hccl.rank_id = 0
+    hccl.rank_size = 32    
+    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
+    label = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    strategy1 = ((16, 1), (1, 1))
+    strategy2 = ((8, 1), (1, 1))
+    with no_init_parameters():
+        net = GradAccumulationCell(Net(strategy1, strategy2), 4)
+    params = net.network.trainable_params()
+    dataset = DatasetLenet(data, label, 3)
+    optimizer = nn.Lamb(params, learning_rate=0.01)
+    parallel_net = AutoParallel(net)
+    parallel_net.parallel_mode = "semi_auto_parallel"
+    parallel_net.hsdp()
+    model = Model(parallel_net, optimizer=optimizer)
+    model.build(epoch = 2,train_dataset = dataset)
+    parallel_net.network.init_parameters_data(auto_parallel_mode=True)
+    model.train(2, dataset, dataset_sink_mode=False)
 
 def test_grad_accumulation_opt_shard_not_full():
     '''
@@ -155,7 +234,6 @@ def test_grad_accumulation_opt_shard_not_full():
     optimizer = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optimizer)
     model.train(2, dataset, dataset_sink_mode=False)
-
 
 def test_grad_accumulation_opt_shard_with_no_data_parallel():
     '''
