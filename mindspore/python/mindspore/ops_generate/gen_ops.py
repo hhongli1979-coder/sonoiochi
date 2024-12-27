@@ -20,27 +20,33 @@ import logging
 import os
 import shutil
 import pathlib
-from gen_utils import (check_change_and_replace_file, merge_files,
-                       merge_files_append, safe_load_yaml)
-from op_prim_py_generator import OpPrimPyGenerator
-from op_def_py_generator import OpDefPyGenerator
-from aclnn_kernel_register_auto_cc_generator import AclnnKernelRegisterAutoCcGenerator
-from cpp_create_prim_instance_helper_generator import CppCreatePrimInstanceHelperGenerator
-from ops_def_cc_generator import OpsDefCcGenerator
-from ops_def_h_generator import OpsDefHGenerator
-from ops_primitive_h_generator import OpsPrimitiveHGenerator
-from lite_ops_cpp_generator import LiteOpsCcGenerator, LiteOpsHGenerator
-from ops_name_h_generator import OpsNameHGenerator
-from functional_map_cpp_generator import FunctionalMapCppGenerator
-from add_tensor_docs_generator import AddTensorDocsGenerator
-from functional_overload_py_generator import FunctionalOverloadPyGenerator
+import sys
 
-from op_proto import OpProto
-from op_api_proto import load_api_protos_from_yaml
-from tensor_func_reg_cpp_generator import TensorFuncRegCppGenerator
-from gen_pyboost_func import gen_pyboost_code
+from ops_generators.op_prim_py_generator import OpPrimPyGenerator
+from ops_generators.op_def_py_generator import OpDefPyGenerator
+from ops_generators.cpp_create_prim_instance_helper_generator import CppCreatePrimInstanceHelperGenerator
+from ops_generators.ops_def_cc_generator import OpsDefCcGenerator
+from ops_generators.ops_def_h_generator import OpsDefHGenerator
+from ops_generators.ops_primitive_h_generator import OpsPrimitiveHGenerator
+from ops_generators.lite_ops_cpp_generator import LiteOpsCcGenerator, LiteOpsHGenerator
+from ops_generators.ops_name_h_generator import OpsNameHGenerator
+from aclnn_generators.aclnn_kernel_register_auto_cc_generator import AclnnKernelRegisterAutoCcGenerator
+from api_generators.functional_map_cpp_generator import FunctionalMapCppGenerator
+from api_generators.functional_overload_py_generator import FunctionalOverloadPyGenerator
+from api_generators.tensor_func_reg_cpp_generator import TensorFuncRegCppGenerator
+from doc_generators.add_tensor_docs_generator import AddTensorDocsGenerator
+from pyboost_generators.gen_pyboost_func import gen_pyboost_code
+from proto.op_proto import OpProto
+from proto.op_api_proto import load_api_protos_from_yaml
 
-import gen_constants as K
+from utils import gen_constants as K
+from utils.gen_utils import (check_change_and_replace_file, merge_files,
+                             merge_files_append, safe_load_yaml)
+
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.abspath(os.path.join(CURRENT_DIR, "../.."))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 
 
 def generate_ops_prim_file(work_path, op_protos, doc_dict, file_pre):
@@ -59,7 +65,7 @@ def generate_ops_py_files(work_path, op_protos, doc_dict, file_pre):
     """
     generate_ops_prim_file(work_path, op_protos, doc_dict, file_pre)
     generate_ops_def_file(work_path, op_protos, doc_dict, file_pre)
-    shutil.copy(os.path.join(work_path, K.PY_OPS_GEN_PATH, 'ops_auto_generate_init.txt'),
+    shutil.copy(os.path.join(work_path, K.PY_OPS_GEN_PATH, 'ops_generators', 'ops_auto_generate_init.txt'),
                 os.path.join(work_path, K.PY_AUTO_GEN_PATH, "__init__.py"))
 
 
