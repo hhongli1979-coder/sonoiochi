@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/kernel/acl/acl_kernel_build.h"
+#include "op_def/conv_pool_ops.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel_mod.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel/getnext_kernel_mod.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel/custom_op_kernel_mod.h"
@@ -22,6 +23,7 @@
 #include "transform/acl_ir/acl_helper.h"
 #include "kernel/framework_utils.h"
 #include "utils/trace_base.h"
+#include "mindspore/ops/kernel/ascend/pyboost/customize/silent_check_v3.h"
 
 namespace mindspore {
 namespace kernel {
@@ -48,6 +50,11 @@ KernelModPtr AclOpBuild(const std::shared_ptr<AnfNode> &anf_node) {
       << "#dmsg#Kernel build failed:#dmsg#Initialize acl kernel op[" << anf_node->fullname_with_scope() << "] failed."
       << trace::DumpSourceLines(anf_node);
   }
+  // if (common::GetEnv("ENABLE_SILENT_CHECK_V3") == "1" &&
+  //     kernel_mod_ptr->primitive()->name() == prim::kPrimConv2DBackpropFilter->name()) {
+  //   silentcheck::SilentChecker::GetInstance().RegisterCheck(kernel_mod_ptr);
+  //   silentcheck::SilentChecker::GetInstance().InitializeCheck(kernel_mod_ptr, input_kernel_tensors[0]);
+  // }
 
   auto build_info = AnfAlgo::GetSelectKernelBuildInfo(anf_node);
   MS_EXCEPTION_IF_NULL(build_info);
