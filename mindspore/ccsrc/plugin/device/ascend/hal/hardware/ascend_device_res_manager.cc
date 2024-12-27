@@ -132,7 +132,14 @@ void AscendDeviceResManager::Destroy() {
 
 bool AscendDeviceResManager::IsEnableVmm() const { return AscendVmmAdapter::GetInstance().IsEnabled(); }
 
+uint64_t GetClockTimeNs() {
+  auto ts = std::chrono::system_clock::now();
+  int64_t system_t = std::chrono::duration_cast<std::chrono::nanoseconds>(ts.time_since_epoch()).count();
+  return static_cast<uint64_t>(system_t);
+}
+
 bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
+  auto start_tick = GetClockTimeNs();
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(mem_manager_);
 
@@ -192,6 +199,8 @@ bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint3
   if (enable_memory_tracker) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
   }
+  auto cost = GetClockTimeNs() - start_tick;
+  MS_LOG(ERROR) << "malloc cost : " << cost << " ns.";
   return true;
 }
 
@@ -220,6 +229,7 @@ size_t AscendDeviceResManager::GetMaxUsedMemorySize() const {
 }
 
 void AscendDeviceResManager::FreeMemory(DeviceAddress *const &address) const {
+  auto start_tick = GetClockTimeNs();
   MS_EXCEPTION_IF_NULL(address);
   if (swap_manager_ != nullptr) {
     const auto &hete_info =
@@ -247,6 +257,8 @@ void AscendDeviceResManager::FreeMemory(DeviceAddress *const &address) const {
     FreeMemory(device_ptr);
     address->set_ptr(nullptr);
   }
+  auto cost = GetClockTimeNs() - start_tick;
+  MS_LOG(ERROR) << "free cost : " << cost << " ns.";
 }
 
 void AscendDeviceResManager::FreeMemory(void *ptr) const {
