@@ -436,7 +436,7 @@ FrontendOpRunInfoPtr CustomContext2OpRunInfo(const std::shared_ptr<autograd::Cus
   op_run_info->base_op_run_info.abstract =
     PyNativeAlgo::Common::SetAbstractValueToAnyValue(context->output->ToAbstract());
   op_run_info->op_grad_info->input_value_grad_type.resize(op_run_info->input_size);
-  op_run_info->op_grad_info->out_value = context.output;
+  op_run_info->op_grad_info->out_value = context->output;
   op_run_info->op_grad_info->out_abs = op_run_info->base_op_run_info.abstract;
   for (size_t i = 0; i < op_run_info->input_size; ++i) {
     const auto &value = context->inputs[i];
@@ -844,13 +844,13 @@ void GradExecutor::DoGradForCustomBprop(const std::shared_ptr<autograd::CustomCo
   for (size_t i = 0; i < context->inputs.size(); ++i) {
     context->inputs[i] = PyNativeAlgo::Common::StubNodeToValue(context->inputs[i]);
     (void)context->input_value_grad_type.emplace_back(
-      PyNativeAlgo::Common::SetValueGradInfo(context->inputs[i], InputType::kConstant));
+      PyNativeAlgo::AutoGradUtil::SetValueGradInfo(context->inputs[i], InputType::kConstant));
   }
   context->output = PyNativeAlgo::Common::StubNodeToValue(context->output);
   if (context->is_recompute) {
     context->output = ConvertOutputValueToTensor(context->output, !top_cell()->jit_out_has_dict());
   }
-  (void)PyNativeAlgo::Common::SetValueGradInfo(context->output, InputType::kOpOutput);
+  (void)PyNativeAlgo::AutoGradUtil::SetValueGradInfo(context->output, InputType::kOpOutput);
   if (context->use_bprop_inputs) {
     const size_t input_size = context->inputs.size();
     for (size_t i = 0; i < static_cast<size_t>(input_size - context->weight_size); ++i) {

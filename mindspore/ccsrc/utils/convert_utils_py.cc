@@ -96,6 +96,7 @@ void check_bprop_input_grads(const py::tuple &py_args, const py::tuple &grads, c
   }
 }
 
+/*
 ValueSimpleInfoPtr BuildSimpleInfo(const ValueSequencePtr &seq) {
   auto simple_info = std::make_shared<ValueSimpleInfo>();
   simple_info->is_tuple_output_ = true;
@@ -108,7 +109,7 @@ ValueSimpleInfoPtr BuildSimpleInfo(const ValueSequencePtr &seq) {
     (void)simple_info->shape_vector_.emplace_back(tensor->shape());
   }
   return simple_info;
-}
+}*/
 }  // namespace
 py::object BuiltinsToPyData(const Any &value);
 py::object BuiltinsToPyData(const BaseRef &value);
