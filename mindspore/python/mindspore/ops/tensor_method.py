@@ -25,7 +25,7 @@ from mindspore.ops.auto_generate.gen_ops_prim import (
     inplace_scatter_src_op, inplace_scatter_src_reduce_op, inplace_scatter_value_op, inplace_scatter_value_reduce_op
 )
 from mindspore.ops.auto_generate.gen_ops_prim import (
-    floor_div_op, floor_div_scalar_op
+    floor_div_op, floor_div_scalar_op, masked_scatter_op
 )
 # 1 common import
 
@@ -36,7 +36,7 @@ from mindspore.common import dtype as mstype
 # 4 common import
 from mindspore.common import COOTensor
 # 5 common import
-
+from mindspore.ops.function.nn_func import gelu
 # 6 common import
 
 # 7 common import
@@ -1611,13 +1611,14 @@ def tensor_subtract(input, other, *, alpha=1):
 def tensor_true_divide(input, other):
     return div(input, other)
 
-def tensor_masked_scatter(input, mask, source):
-    return masked_scatter(input, mask, source)
+def tensor_gelu(input, *, approximate):
+    return gelu(input, approximate)
 
+def tensor_masked_scatter(input, mask, source):
+    return masked_scatter_op(input, mask, source)
 
 def tensor_floor_div(input, other):
     return floor_div_op(input, other)
-
 
 def tensor_floor_div_scalar(input, other):
     return floor_div_scalar_op(input, other)
