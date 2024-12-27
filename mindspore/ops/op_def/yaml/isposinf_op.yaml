@@ -1,0 +1,14 @@
+#operator isposinf
+isposinf:
+  args:
+    input:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: IsPosInf
+  function:
+    name: isposinf_ext
+  dispatch:
+    enable: True
