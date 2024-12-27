@@ -607,6 +607,9 @@ class GELU(Cell):
     r"""
     Activation function GELU (Gaussian Error Linear Unit).
 
+    The description of GELU can be found in the article `Gaussian Error Linear Units (GELUs) <https://arxiv.org/abs/1606.08415>`_.
+    You can also refer to `BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding <https://arxiv.org/abs/1810.04805>`_.
+
     Refer to :func:`mindspore.mint.nn.functional.gelu` for more details.
 
     GELU Activation Function Graph:
@@ -627,20 +630,20 @@ class GELU(Cell):
         >>> print(output)
         [[-1.5880802e-01  3.9999299e+00 -3.1077917e-21]
          [ 1.9545976e+00 -2.2918017e-07  9.0000000e+00]]
-        >>> gelu = mint.nn.GELU(approximate=False)
-        >>> # CPU not support "approximate=False", using "approximate=True" instead
+        >>> gelu = mint.nn.GELU(approximate="none")
         >>> output = gelu(input)
         >>> print(output)
         [[-1.5865526e-01  3.9998732e+00 -0.0000000e+00]
          [ 1.9544997e+00 -1.4901161e-06  9.0000000e+00]]
     """
 
-    def __init__(self):
+    def __init__(self, approximate='none'):
         """Initialize GELU"""
         super(GELU, self).__init__()
+        self.approximate = approximate
 
     def construct(self, input):
-        return F.gelu(input)
+        return F.gelu(input, self.approximate)
 
 class Hardtanh(Cell):
     r"""
