@@ -794,6 +794,22 @@ void AutoGradUtil::CacheOutputAbstract(const ValuePtr &v, const abstract::Abstra
     }
   }
 }
+
+py::object AutoGradUtil::WrapGrads(const ValuePtr &val) {
+  if (val->isa<tensor::BaseTensor>()) {
+    const auto &tensor = val->cast<tensor::BaseTensorPtr>();
+    auto stub_node = stub::MakeStubTensor(tensor);
+    return stub_node.first;
+  } else if (val->isa<ValueSequence>()) {
+    const auto &seq = val->cast<ValueSequencePtr>();
+    py::tuple tuple_grad(seq->size());
+    for (size_t i = 0; i < seq->size(); ++i) {
+      tuple_grad[i] = WrapGrads(seq->value()[i]);
+    }
+    return std::move(tuple_grad);
+  }
+  MS_LOG(EXCEPTION) << "Grad should be a tensor, but got " << val->ToString();
+}
 }  // namespace PyNativeAlgo
 }  // namespace pynative
 }  // namespace mindspore

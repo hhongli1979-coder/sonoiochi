@@ -933,14 +933,8 @@ py::object CTensorToPyStubNodes(const ValuePtr &val) {
   if (val->isa<tensor::BaseTensor>()) {
     // We need acquire gil from outer function before call this method.
     py::module stub_tensor_module = py::module::import("mindspore.common._stub_tensor");
-    auto node = stub::MakeTopNode(kTensorType);
     auto tensor = val->cast<tensor::BaseTensorPtr>();
-    auto simple_info = std::make_shared<ValueSimpleInfo>();
-    simple_info->dtype_vector_ = {tensor->Dtype()};
-    simple_info->shape_vector_ = {tensor->shape()};
-    simple_info->size_ = 1;
-    node.second->SetValueSimpleInfo(simple_info);
-    node.second->SetValue(val);
+    auto node = stub::MakeStubTensor(tensor);
     return stub_tensor_module.attr("_convert_stub")(node.first);
   } else if (val->isa<ValueSequence>()) {
     auto val_seq = val->cast<ValueSequencePtr>();
