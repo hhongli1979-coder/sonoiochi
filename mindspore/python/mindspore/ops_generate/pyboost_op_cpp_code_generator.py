@@ -66,7 +66,8 @@ class PyboostCommonOpHeaderGenerator(BaseGenerator):
                                                                                      call_args=call_args_with_type,
                                                                                      return_type=cpp_func_return,
                                                                                      output_is_tuple=output_is_tuple)
-            save_path = os.path.join(work_path, f"{K.MS_COMMON_PYBOOST_KERNEL_PATH}/auto_generate/")
+            save_path = os.path.join(
+                work_path, f"{K.MS_PYBOOST_BASE_PATH}/auto_generate/")
             file_name = f"{op_proto.op_name}.h"
             save_file(save_path, file_name, pyboost_op_header_str)
 
@@ -93,7 +94,8 @@ class PyboostOpHeaderGenerator(BaseGenerator):
                          "gpu": template.PYBOOST_GPU_OP_HEADER_TEMPLATE,
                          "cpu": template.PYBOOST_CPU_OP_HEADER_TEMPLATE}
         if device not in template_dict:
-            raise ValueError(f"Device must be ascend, gpu, or cpu, {device} is not supported")
+            raise ValueError(
+                f"Device must be ascend, gpu, or cpu, {device} is not supported")
         self.PYBOOST_OP_HEADER_TEMPLATE = template_dict[device]
         self.code_generate_path = f"{K.MS_OPS_KERNEL_PATH}/{device}/pyboost/auto_generate/"
         self.device = device
@@ -164,7 +166,8 @@ class PyboostOpCppGenerator:
             PYBOOST_SINGLE_OP_SOURCE_TEMPLATE = template.PYBOOST_GPU_SINGLE_OP_SOURCE_TEMPLATE
             gen_path = f"{K.MS_OPS_KERNEL_PATH}/gpu/pyboost/auto_generate/"
         else:
-            raise ValueError(f"Device must be ascend, gpu, or cpu, {device} is not supported")
+            raise ValueError(
+                f"Device must be ascend, gpu, or cpu, {device} is not supported")
         self.PYBOOST_CUSTOMIZE_CALL_TEMPLATE = PYBOOST_CUSTOMIZE_CALL_TEMPLATE
         self.PYBOOST_SINGLE_OP_HEADER_TEMPLATE = PYBOOST_SINGLE_OP_HEADER_TEMPLATE
         self.PYBOOST_SINGLE_OP_SOURCE_TEMPLATE = PYBOOST_SINGLE_OP_SOURCE_TEMPLATE
@@ -205,7 +208,8 @@ class PyboostOpCppGenerator:
             call_impl = self.PYBOOST_CUSTOMIZE_CALL_TEMPLATE.replace(
                 call_args=call_args,
                 return_values=call_func_outputs,
-                customize_func=getattr(op_proto.op_dispatch, self.device) + "Customize",
+                customize_func=getattr(
+                    op_proto.op_dispatch, self.device) + "Customize",
                 check_expression=check_inplace_func,
             )
             customize_include = \
@@ -237,7 +241,8 @@ class PyboostOpCppGenerator:
         elif self.device == 'gpu':
             register_custom_kernel = f"MS_REG_PYBOOST_GPU_CUSTOM_KERNEL({op_proto.op_class.name});"
         else:
-            raise ValueError(f"Device must be ascend, gpu, or cpu, {self.device} is not supported")
+            raise ValueError(
+                f"Device must be ascend, gpu, or cpu, {self.device} is not supported")
         return register_custom_kernel
 
 
@@ -275,7 +280,8 @@ class PyboostViewOpCppGenerator:
             PYBOOST_SINGLE_OP_SOURCE_TEMPLATE = template.PYBOOST_GPU_SINGLE_OP_SOURCE_TEMPLATE
             gen_path = f"{K.MS_OPS_KERNEL_PATH}/gpu/pyboost/auto_generate/"
         else:
-            raise ValueError(f"Device must be ascend, gpu, or cpu, {device} is not supported")
+            raise ValueError(
+                f"Device must be ascend, gpu, or cpu, {device} is not supported")
         self.PYBOOST_VIEW_CALL_TEMPLATE = PYBOOST_VIEW_CALL_TEMPLATE
         self.PYBOOST_SINGLE_OP_HEADER_TEMPLATE = PYBOOST_SINGLE_OP_HEADER_TEMPLATE
         self.PYBOOST_SINGLE_OP_SOURCE_TEMPLATE = PYBOOST_SINGLE_OP_SOURCE_TEMPLATE
@@ -366,11 +372,13 @@ class AclnnOpCppCodeGenerator:
             PYBOOST_SINGLE_OP_SOURCE_TEMPLATE = template.PYBOOST_GPU_SINGLE_OP_SOURCE_TEMPLATE
             gen_path = f"{K.MS_OPS_KERNEL_PATH}/gpu/pyboost/auto_generate/"
         else:
-            raise ValueError(f"Device must be ascend, gpu, or cpu, {device} is not supported")
+            raise ValueError(
+                f"Device must be ascend, gpu, or cpu, {device} is not supported")
         self.PYBOOST_CALL_TEMPLATE = PYBOOST_CALL_TEMPLATE
         self.PYBOOST_SINGLE_OP_HEADER_TEMPLATE = template.Template(
             '#include "kernel/${device}/pyboost/auto_generate/${operator_name}.h"\n'
         )
+
         self.PYBOOST_SINGLE_OP_SOURCE_TEMPLATE = PYBOOST_SINGLE_OP_SOURCE_TEMPLATE
         self.gen_path = gen_path
         self.device = device
@@ -404,10 +412,12 @@ class AclnnOpCppCodeGenerator:
             aclnn_name = AclnnUtils.get_aclnn_interface(op_proto.op_class.name)
 
             call_args_tensor = op_parser.get_call_args_tensor()
-            create_input_address = self._generate_create_input_address(op_parser)
+            create_input_address = self._generate_create_input_address(
+                op_parser)
             malloc_inputs = self._generate_malloc_input(op_parser)
             op_outputs, call_func_outputs = op_parser.generate_pyboost_outputs()
-            get_inputs_kernel_tensors = self._generate_get_inputs_kernel_tensors(op_parser)
+            get_inputs_kernel_tensors = self._generate_get_inputs_kernel_tensors(
+                op_parser)
 
             cube_math_type, get_cube_math_type = '', ''
             if self.device == 'ascend' and is_cube(op_proto.op_class.name):
@@ -614,11 +624,14 @@ class PyboostOpFunctionGenerator(BaseGenerator):
         self.ascend_aclnn_cpp_generator.generate_aclnn_op_cpp_code(op_protos, ascend_merge_op_header,
                                                                    ascend_merge_op_function)
 
-        ascend_op_header_merge_by_chunk_size = merge_strings_by_chunk_size(ascend_merge_op_header, chunk_size=120)
-        ascend_op_function_merge_by_chunk_size = merge_strings_by_chunk_size(ascend_merge_op_function, chunk_size=120)
+        ascend_op_header_merge_by_chunk_size = merge_strings_by_chunk_size(
+            ascend_merge_op_header, chunk_size=120)
+        ascend_op_function_merge_by_chunk_size = merge_strings_by_chunk_size(
+            ascend_merge_op_function, chunk_size=120)
 
         new_gen_num = len(ascend_op_header_merge_by_chunk_size)
-        self._delete_residual_merged_ops_files(os.path.join(work_path, self.ascend_gen_path), new_gen_num)
+        self._delete_residual_merged_ops_files(os.path.join(
+            work_path, self.ascend_gen_path), new_gen_num)
 
         for i, op_header, op_function in zip(range(len(ascend_op_header_merge_by_chunk_size)),
                                              ascend_op_header_merge_by_chunk_size,
@@ -639,14 +652,20 @@ class PyboostOpFunctionGenerator(BaseGenerator):
         """
         cpu_merge_op_header = []
         cpu_merge_op_function = []
-        self.cpu_op_cpp_generator.generate_customize_op_cpp_code(op_protos, cpu_merge_op_header, cpu_merge_op_function)
-        self.cpu_view_op_cpp_generator.generate_view_op_cpp_code(op_protos, cpu_merge_op_header, cpu_merge_op_function)
-        self.cpu_aclnn_cpp_generator.generate_aclnn_op_cpp_code(op_protos, cpu_merge_op_header, cpu_merge_op_function)
-        cpu_op_header_merge_by_chunk_size = merge_strings_by_chunk_size(cpu_merge_op_header, chunk_size=120)
-        cpu_op_function_merge_by_chunk_size = merge_strings_by_chunk_size(cpu_merge_op_function, chunk_size=120)
+        self.cpu_op_cpp_generator.generate_customize_op_cpp_code(
+            op_protos, cpu_merge_op_header, cpu_merge_op_function)
+        self.cpu_view_op_cpp_generator.generate_view_op_cpp_code(
+            op_protos, cpu_merge_op_header, cpu_merge_op_function)
+        self.cpu_aclnn_cpp_generator.generate_aclnn_op_cpp_code(
+            op_protos, cpu_merge_op_header, cpu_merge_op_function)
+        cpu_op_header_merge_by_chunk_size = merge_strings_by_chunk_size(
+            cpu_merge_op_header, chunk_size=120)
+        cpu_op_function_merge_by_chunk_size = merge_strings_by_chunk_size(
+            cpu_merge_op_function, chunk_size=120)
 
         new_gen_num = len(cpu_op_header_merge_by_chunk_size)
-        self._delete_residual_merged_ops_files(os.path.join(work_path, self.cpu_gen_path), new_gen_num)
+        self._delete_residual_merged_ops_files(
+            os.path.join(work_path, self.cpu_gen_path), new_gen_num)
 
         for i, op_header, op_function in zip(range(len(cpu_op_header_merge_by_chunk_size)),
                                              cpu_op_header_merge_by_chunk_size,
@@ -667,14 +686,20 @@ class PyboostOpFunctionGenerator(BaseGenerator):
         """
         gpu_merge_op_header = []
         gpu_merge_op_function = []
-        self.gpu_op_cpp_generator.generate_customize_op_cpp_code(op_protos, gpu_merge_op_header, gpu_merge_op_function)
-        self.gpu_view_op_cpp_generator.generate_view_op_cpp_code(op_protos, gpu_merge_op_header, gpu_merge_op_function)
-        self.gpu_aclnn_cpp_generator.generate_aclnn_op_cpp_code(op_protos, gpu_merge_op_header, gpu_merge_op_function)
-        gpu_op_header_merge_by_chunk_size = merge_strings_by_chunk_size(gpu_merge_op_header, chunk_size=120)
-        gpu_op_function_merge_by_chunk_size = merge_strings_by_chunk_size(gpu_merge_op_function, chunk_size=120)
+        self.gpu_op_cpp_generator.generate_customize_op_cpp_code(
+            op_protos, gpu_merge_op_header, gpu_merge_op_function)
+        self.gpu_view_op_cpp_generator.generate_view_op_cpp_code(
+            op_protos, gpu_merge_op_header, gpu_merge_op_function)
+        self.gpu_aclnn_cpp_generator.generate_aclnn_op_cpp_code(
+            op_protos, gpu_merge_op_header, gpu_merge_op_function)
+        gpu_op_header_merge_by_chunk_size = merge_strings_by_chunk_size(
+            gpu_merge_op_header, chunk_size=120)
+        gpu_op_function_merge_by_chunk_size = merge_strings_by_chunk_size(
+            gpu_merge_op_function, chunk_size=120)
 
         new_gen_num = len(gpu_op_header_merge_by_chunk_size)
-        self._delete_residual_merged_ops_files(os.path.join(work_path, self.gpu_gen_path), new_gen_num)
+        self._delete_residual_merged_ops_files(
+            os.path.join(work_path, self.gpu_gen_path), new_gen_num)
 
         for i, op_header, op_function in zip(range(len(gpu_op_header_merge_by_chunk_size)),
                                              gpu_op_header_merge_by_chunk_size,
@@ -703,7 +728,8 @@ class PyboostOpFunctionGenerator(BaseGenerator):
             None
         """
         all_files = os.listdir(files_path)
-        old_pyboost_ops_files = [file for file in all_files if re.match(r'pyboost_.*_ops_.*\.cc', file)]
+        old_pyboost_ops_files = [file for file in all_files if re.match(
+            r'pyboost_.*_ops_.*\.cc', file)]
         old_files_num = len(old_pyboost_ops_files)
         if new_gen_num != old_files_num:
             for file in old_pyboost_ops_files:
@@ -782,7 +808,8 @@ def delete_residual_files(work_path, op_protos):
         all_operator_name.append(op_proto.op_name)
     code_generate_path_list = [f"{K.MS_OPS_KERNEL_PATH}/{device}/pyboost/auto_generate/" for device in
                                ["ascend", "gpu", "cpu"]]
-    code_generate_path_list.append(f"{K.MS_COMMON_PYBOOST_KERNEL_PATH}/auto_generate/")
+    code_generate_path_list.append(
+        f"{K.MS_COMMON_PYBOOST_KERNEL_PATH}/auto_generate/")
     for code_generate_path in code_generate_path_list:
         filter_files = []
         code_generate_path = os.path.join(work_path, code_generate_path)
@@ -843,9 +870,10 @@ class PyboostOpRegisterCppCodeGenerator:
         for op_name in all_op_names:
             factory_str += "template class OpFactory<{0}>;\n".format(op_name)
         for operator_name in all_functional_names:
-            include_str += f'#include "{K.MS_COMMON_PYBOOST_KERNEL_PATH}/auto_generate/{operator_name}.h"\n'
+            include_str += f'#include "{K.MS_PYBOOST_BASE_PATH}/auto_generate/{operator_name}.h"\n'
         op_register_file_str = self.PYBOOST_OP_REGISTER_TEMPLATE.replace(op_includes=include_str,
                                                                          op_factory_templates=factory_str)
-        save_path = os.path.join(work_path, f"{K.MS_COMMON_PYBOOST_KERNEL_PATH}/auto_generate/")
+        save_path = os.path.join(
+            work_path, f"{K.MS_PYBOOST_BASE_PATH}/auto_generate/")
         file_name = "op_register.cc"
         save_file(save_path, file_name, op_register_file_str)
