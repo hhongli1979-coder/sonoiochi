@@ -29,6 +29,9 @@
 #include "kernel/cpu/rpc/rpc_recv_kernel.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/distributed/rpc/tcp/constants.h"
+#include "include/backend/distributed/collective/collective_manager.h"
+#include "runtime/graph_scheduler/actor/memory_manager_actor.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
 namespace kernel {
@@ -127,6 +130,41 @@ int HcomReceiveKernel::ReceiveShapeForDynamic() {
   return KRET_OK;
 }
 
+bool HcomReceiveKernel::ReceiveDynamicShapeByDevice() {
+  auto hccl_result =
+    hccl::HcclAdapter::GetInstance().HcclRecv(data_shape_device_ptr_, kP2PDynamicShapeBuffSize / sizeof(size_t),
+                                              HCCL_DATA_TYPE_INT64, src_rank_, ds_stream_, ds_comm_);
+  if (hccl_result != HCCL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "HcomReceive failed, ret:" << hccl_result;
+  }
+
+  // Get the first element of received data as shape rank so that we could resize recv_shape_.
+  size_t shape_rank;
+  auto ret1 = aclrtMemcpyAsync(&shape_rank, sizeof(size_t), data_shape_device_ptr_, sizeof(size_t),
+                               ACL_MEMCPY_DEVICE_TO_HOST, ds_stream_);
+  if (ret1 != ACL_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Copy dynamic shape rank for HcclRecv failed. ret:" << ret1;
+  }
+  // Must sync stream before get shape data.
+  if (!device::ascend::AscendStreamMng::GetInstance().SyncStream(ds_stream_)) {
+    MS_LOG(EXCEPTION) << "Sync stream error for dynamic shape Send to dst rank:" << dest_rank_;
+  }
+  recv_shape_.resize(shape_rank);
+
+  // Get real shape data from the buffer.
+  auto ret2 = aclrtMemcpyAsync(recv_shape_.data(), shape_rank * sizeof(size_t),
+                               reinterpret_cast<char *>(data_shape_device_ptr_) + sizeof(size_t),
+                               shape_rank * sizeof(size_t), ACL_MEMCPY_DEVICE_TO_HOST, ds_stream_);
+  if (ret2 != ACL_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Copy dynamic shape rank for HcclRecv failed. ret:" << ret2;
+  }
+  if (!device::ascend::AscendStreamMng::GetInstance().SyncStream(ds_stream_)) {
+    MS_LOG(EXCEPTION) << "Sync stream error for dynamic shape Send to dst rank:" << dest_rank_;
+  }
+  real_shape_ = recv_shape_;
+  return true;
+}
+
 int HcomReceiveKernel::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   if (!CalcTypeShapeAndCount(inputs, outputs)) {
     return KRET_RESIZE_FAILED;
@@ -138,6 +176,9 @@ int HcomReceiveKernel::Resize(const std::vector<KernelTensor *> &inputs, const s
   if (!get_shape_attr_flag_) {
     auto shape_v = GetValue<std::vector<int64_t>>(primitive_->GetAttr("shape"));
     is_dynamic_shape_ = (std::count(shape_v.cbegin(), shape_v.cend(), -1) > 0);
+    if (is_dynamic_shape_) {
+      PrepareDeviceResForDynamicP2P();
+    }
     get_shape_attr_flag_ = true;
   }
 
@@ -154,7 +195,7 @@ int HcomReceiveKernel::Resize(const std::vector<KernelTensor *> &inputs, const s
   }
 
   real_shape_.clear();
-  ReceiveShapeForDynamic();
+  ReceiveDynamicShapeByDevice();
   // resize
   size_t size = 0;
   if (!HcomUtil::GetHcclOpSize(GetHcclDataType(), real_shape_, &size)) {
