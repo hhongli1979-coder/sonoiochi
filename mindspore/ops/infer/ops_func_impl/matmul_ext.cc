@@ -63,6 +63,7 @@ ShapeVector CheckMatMulShapes(const ShapeVector &shape1, const ShapeVector &shap
       MS_EXCEPTION(RuntimeError) << "For 'MatMulExt' op,  shape1 and shape2 must be broadcastable, but got "
                                  << shape1_padded << " and " << shape2_padded;
     }
+
     if (dim1 == 0 || dim2 == 0) {
       shape_out.push_back(0);
     } else {

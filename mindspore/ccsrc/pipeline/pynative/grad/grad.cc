@@ -582,10 +582,7 @@ void GradExecutor::InitResourceAndDfBuilder(const InputArgsInfoPtr &input_args_i
   MS_LOG(DEBUG) << "InitResourceAndDfBuilder";
   MS_EXCEPTION_IF_NULL(input_args_info);
   forward()->WaitForwardTask();
-  // We need wait construct bprop task of outer top cell finish if the main thread runs quickly when it executes
-  // gradnet and clear bprop_queue queue, bprop task of outer top cell may not finish; it will cause not found cnode
-  // error.
-  WaitBpropTask();
+  // Because bprop task will not clear now, just not wait bprop task.
   if (input_args_info->is_grad_topest_cell) {
     MS_LOG(DEBUG) << "Make new topest graph";
     ResetMetaGradInfoForNewTopCell(input_args_info);
@@ -951,6 +948,7 @@ void GradExecutor::ClearPreTopCell(const TopCellInfoPtr &new_top_cell, bool is_n
 
 void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info) {
   const auto &already_top_cell_id = top_cell()->already_run_cell_id();
+   const auto &obj_id_with_order = top_cell()->obj_id_with_grad_order();
   bool is_new_cell_id = false;
   // Get new cell id for common grad, even for dynamic shapes; the first step will come in too.
   if (top_cell_->need_compile_graph()) {
@@ -961,7 +959,7 @@ void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info
     // find when call GetTopCell
     auto it = std::find_if(
       already_run_top_cell_.begin(), already_run_top_cell_.end(),
-      [&already_top_cell_id](const auto &item) { return item.first.find(already_top_cell_id) != std::string::npos; });
+      [&obj_id_with_order](const auto &item) { return item.second->obj_id_with_grad_order() == obj_id_with_order; });
     if (it != already_run_top_cell_.end()) {
       already_run_top_cell_.erase(it);
     }
@@ -1117,7 +1115,7 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
   GetTopCellWithInputArgsRespectTo(grad, obj, args);
   MS_EXCEPTION_IF_NULL(top_cell_);
   MS_LOG(DEBUG) << "Run top cell " << top_cell_;
-
+  MS_LOG(DEBUG) << "Check size" << SizeofContainer();
   // Inputs args info must be update to current even no need compile graph again
   top_input_args_info_ = top_cell_->input_args_info();
   MS_EXCEPTION_IF_NULL(top_input_args_info_);
@@ -1131,7 +1129,7 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
     MS_LOG(DEBUG) << "No need compile graph, graph is ir_grad " << top_cell_->is_ir_grad();
     // If no need compile, we can clear construct bprop queue.
     (void)need_gc_top_cell_list_.emplace_back(top_cell_);
-    ClearBpropTask();
+    WaitBpropTask();
     top_cell_->ClearMetaGradInfo();
     // If top cell is pipeline top cell, finded_top_cell_ will be itself;
     // Otherwise, it ir top cell in already_run_top_cell_;
@@ -2306,6 +2304,17 @@ void GradExecutor::ClearBpropTask() const {
     GilReleaseWithCheck gil_release;
     bprop_queue->Clear();
   }
+}
+
+std::string GradExecutor::SizeofContainer() const {
+  std::ostringstream buf;
+  buf << "input_args_info_stack_ size: " << input_args_info_stack_.size();
+  buf << " top_cell_stack_ size: " << top_cell_stack_.size();
+  buf << " already_run_top_cell_ size: " << already_run_top_cell_.size();
+  buf << " pipeline_top_cell_map_ size: " << pipeline_top_cell_map_.size();
+  buf << " dynamic_inputs_cells_ size: " << dynamic_inputs_cells_.size();
+  buf << " need_gc_top_cell_list_ size: " << need_gc_top_cell_list_.size();
+  return buf.str();
 }
 
 void GradExecutor::WaitBpropTask() const {
