@@ -350,12 +350,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         return out
 
     def __bool__(self):
-        data = self.asnumpy()
-        if data.shape == ():
-            return bool(data)
-        if data.shape == (1,):
-            return bool(data[0])
-        raise ValueError("The truth value of an array with more than one element is ambiguous.")
+        return bool(self._item())
 
     @staticmethod
     def _convert_scalar_(data, func, message):
@@ -963,6 +958,29 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.bincount`.
         """
         return tensor_operator_registry.get('bincount')(self, weights, minlength)
+    
+    def item(self):
+        """
+        Return the value of this tensor as standard Python number.
+        This only works for tensors with one element.
+
+        Returns:
+            A scalar, type is defined by the dtype of the Tensor.
+
+        Raises:
+            ValueError: If the count of value in tensor is more than one.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor
+            >>> x = Tensor(1.2, ms.float32)
+            >>> print(x.item())
+            1.2
+        """
+        return self._item()
 
     def itemset(self, *args):
         r"""
