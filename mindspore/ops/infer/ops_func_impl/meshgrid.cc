@@ -77,7 +77,7 @@ TypePtr MeshgridFuncImpl::InferType(const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const {
   AbstractBasePtrList elements = input_args;
   elements.pop_back();
-  if (input_args.size() == 2 && input_args[kIndex0]->isa<abstract::AbstractSequence>()) {
+  if (input_args.size() == kTupleInputNum && input_args[kIndex0]->isa<abstract::AbstractSequence>()) {
     elements = input_args[kIndex0]->cast<abstract::AbstractSequencePtr>()->elements();
   }
 

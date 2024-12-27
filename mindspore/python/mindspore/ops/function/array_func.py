@@ -4200,6 +4200,7 @@ def matrix_set_diag(x, diagonal, k=0, align="RIGHT_LEFT"):  # pylint: disable=re
         k = cast_(k, mstype.int32)
     return matrix_set_diag_v3_op(x, diagonal, k)
 
+
 def meshgrid_ext(*tensors, indexing='ij'):
     """
     Generates coordinate matrices from given coordinate tensors.
@@ -4286,6 +4287,7 @@ def meshgrid_ext(*tensors, indexing='ij'):
     if indexing is None:
         indexing = 'ij'
     return meshgrid_impl(tensors, indexing)
+
 
 def meshgrid(*inputs, indexing='xy'):
     """
