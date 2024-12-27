@@ -84,6 +84,9 @@ class BACKEND_EXPORT GraphScheduler {
   // Whether graph scheduler is initialized.
   bool initialized() const { return init_; }
 
+  // Remove non weight parameter device address.
+  void RemoveNodeAddr(const GraphCompilerInfo &graph_compiler_info);
+
 #ifdef ENABLE_RPC_ACTOR
   // Returns pointer of RpcNodeScheduler to distributed module.
   RpcNodeScheduler *rpc_node_scheduler() { return rpc_node_scheduler_.get(); }
@@ -182,10 +185,6 @@ class BACKEND_EXPORT GraphScheduler {
                                            const KernelWithIndex &from_kernel_with_output_idx,
                                            const KernelWithIndex &to_kernel_with_input_idx,
                                            const KernelGraphPtr &graph);
-  void InsertParameterIndexsForActor(AbstractActor *const to_actor, const KernelWithIndex &front_node_with_idx,
-                                     const KernelWithIndex &from_kernel_with_output_idx,
-                                     const KernelWithIndex &to_kernel_with_input_idx, const KernelGraphPtr &graph);
-
   void LinkDataArrowForHostDSActor(AbstractActor *const from_actor, AbstractActor *const to_actor,
                                    const KernelWithIndex &from_kernel_with_output_idx,
                                    const KernelWithIndex &to_kernel_with_input_idx, const KernelGraphPtr &graph);
@@ -240,6 +239,7 @@ class BACKEND_EXPORT GraphScheduler {
   void LinkKernelActorsForSubGraphExecute(const ActorSet *actor_set) const;
 
   void LinkControlArrowForNoInputArrowActor(const ActorSet *actor_set);
+  void CorrectControlArrowForAutoMonadActor(AbstractActor *const auto_monad_actor, const AbstractActorPtr &copy_actor);
 
   // Persist device tensors of graph's some nodes(such as weights and value nodes).
   void PersistDeviceTensor(const GraphCompilerInfo &graph_compiler_info) const;

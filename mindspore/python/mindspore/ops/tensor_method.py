@@ -15,6 +15,7 @@
 """Tensor method for overload."""
 
 from mindspore import _checkparam as validator
+from mindspore import log as logger
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.composite.multitype_ops import _compile_utils as utils
@@ -247,7 +248,7 @@ from mindspore.ops.auto_generate import square
 # 101 squeeze
 
 # 102 std
-from mindspore.ops.function.math_func import std_ext as std
+
 # 103 sub
 from mindspore.ops.auto_generate import sub, sub_ext
 # 104 sum
@@ -255,7 +256,7 @@ from mindspore.ops.function.math_func import sum
 # 105 swapaxes
 
 # 106 t
-from mindspore.ops.auto_generate import t_ext as t
+from mindspore.ops.function.math_func import t
 # 107 tanh
 from mindspore.ops.auto_generate import tanh
 # 108 tile
@@ -265,7 +266,7 @@ from mindspore.ops.operations.manually_defined import tile
 # 110 topk
 from mindspore.ops.function.array_func import topk
 # 111 transpose
-
+from mindspore.ops.auto_generate import transpose, transpose_ext
 # 112 tril
 from mindspore.ops.function.array_func import tril
 # 113 trunc
@@ -385,6 +386,7 @@ from mindspore.ops.function.array_func import new_zeros
 from mindspore.ops.auto_generate import cosh
 from mindspore.ops.auto_generate import sinc
 from mindspore.ops.auto_generate import sinh
+from mindspore.ops.function.array_func import unsqueeze
 
 # 204 erfc
 from mindspore.ops.auto_generate import erfc
@@ -402,22 +404,24 @@ from mindspore.ops.function.math_func import nansum
 from mindspore.ops.auto_generate import log1p
 
 # 501
-from mindspore.ops.auto_generate import addbmm_op
 from mindspore.ops.function.math_func import addbmm
 # 502
-from mindspore.ops.auto_generate import addmm_op
 from mindspore.ops.function.math_func import addmm
 # 880
 from mindspore.ops.auto_generate import lerp, lerp_scalar
 
 # 790 addmv
-from mindspore.ops.auto_generate import addmv_op
+from mindspore.ops.function.math_func import addmv
 
 # 1028
 from mindspore.ops.function.math_func import var_ext
 
 
 ########################################functions########################################
+def place_holder():
+    logger.error(
+        "This is a place holder function and should not be called. Please check the implementation.")
+
 unique_dim_ = UniqueDim()
 unique2_ = Unique2()
 
@@ -450,6 +454,17 @@ def deprecated_tensor_add(input, other):
     if isinstance(other, (tuple, list)):
         other = sequence_to_tensor(other, F.dtype(input))
     return add(input, other)
+
+
+def deprecated_tensor_add_(input, other, *, alpha=1):
+    if isinstance(other, COOTensor):
+        # SparseTensor can't multiply a scalar.
+        if alpha != 1:
+            raise ValueError("If other is SparseTensor, alpha must be equal to 1.")
+        return other + input
+    if isinstance(other, (tuple, list)):
+        other = sequence_to_tensor(other, F.dtype(input))
+    return add_ext(input, other, alpha=alpha)
 
 
 # 6 all
@@ -591,12 +606,6 @@ def tensor_div(input, value, *, rounding_mode=None):
 
 # 29 eq
 def tensor_eq(input, other):
-    return eq(input, other)
-
-
-def deprecated_tensor_eq(input, other):
-    if not isinstance(other, (int, float, Tensor)):
-        return False
     return eq(input, other)
 
 
@@ -767,7 +776,16 @@ def tensor_max(input):
     return max_(input)
 
 
+def tensor_maxdim(input, dim, keepdim=False):
+    argmax_with_value_op = P.ArgMaxWithValue(dim, keepdim)
+    indices, values = argmax_with_value_op(input)
+    return values, indices
+
+
 def deprecated_tensor_max(input, axis=None, keepdims=False, *, initial=None, where=True, return_indices=False):
+    r"""
+    For details, please refer to :func:`mindspore.ops.max`.
+    """
     if isinstance(axis, (list, tuple)):
         reduce_max = P.ReduceMax
         maximum = F.maximum
@@ -798,7 +816,16 @@ def tensor_min(input):
     return min_(input)
 
 
+def tensor_mindim(input, dim, keepdim=False):
+    argmin_with_value_op = P.ArgMinWithValue(dim, keepdim)
+    indices, values = argmin_with_value_op(input)
+    return values, indices
+
+
 def deprecated_tensor_min(input, axis=None, keepdims=False, *, initial=None, where=True, return_indices=False):
+    r"""
+    For details, please refer to :func:`mindspore.ops.min`.
+    """
     if isinstance(axis, (list, tuple)):
         reduce_min = P.ReduceMin
         minimum = F.minimum
@@ -1004,8 +1031,9 @@ def tensor_square(input):
 # 101 squeeze
 
 # 102 std
-def tensor_std(input, dim=None, *, correction=1, keepdim=False):
-    return std(input, dim, correction=correction, keepdim=keepdim)
+def tensor_std(input, dim=None, *, correction=0, keepdim=False):
+    x_var = input.var(dim, correction, keepdim)
+    return F.tensor_pow(x_var, 0.5)
 
 
 def deprecated_tensor_std(self, axis=None, ddof=0, keepdims=False):
@@ -1054,6 +1082,9 @@ def tensor_t(input):
 
 
 def deprecated_tensor_t(input):
+    r"""
+    For details, please refer to :func:`mindspore.ops.t`.
+    """
     return t(input)
 
 
@@ -1083,6 +1114,14 @@ def deprecated_tensor_topk(input, k, dim=None, largest=True, sorted=True):
 
 
 # 111 transpose
+def tensor_transpose_ext(input, dim0, dim1):
+    return transpose_ext(input, dim0, dim1)
+
+
+def deprecated_tensor_transpose(input, *axes):
+    perm = validator.check_transpose_axis(axes, input.ndim)
+    return transpose(input, perm)
+
 
 # 112 tril
 def deprecated_tensor_tril(input, diagonal=0):
@@ -1397,7 +1436,7 @@ def tensor_log10(input):
 
 # 501
 def tensor_addbmm(input, batch1, batch2, *, beta=1, alpha=1):
-    return addbmm_op(input, batch1, batch2, beta=beta, alpha=alpha)
+    return addbmm(input, batch1, batch2, beta=beta, alpha=alpha)
 
 
 def deprecated_tensor_addbmm(input, batch1, batch2, *, beta=1, alpha=1):
@@ -1409,7 +1448,7 @@ def deprecated_tensor_addbmm(input, batch1, batch2, *, beta=1, alpha=1):
 
 # 502
 def tensor_addmm(input, mat1, mat2, *, beta=1, alpha=1):
-    return addmm_op(input, mat1, mat2, beta=beta, alpha=alpha)
+    return addmm(input, mat1, mat2, beta=beta, alpha=alpha)
 
 
 def deprecated_tensor_addmm(input, mat1, mat2, *, beta=1, alpha=1):
@@ -1421,11 +1460,14 @@ def deprecated_tensor_addmm(input, mat1, mat2, *, beta=1, alpha=1):
 
 # 790
 def tensor_addmv(input, mat, vec, *, beta=1, alpha=1):
-    return addmv_op(input, mat, vec, beta, alpha)
+    return addmv(input, mat, vec, beta=beta, alpha=alpha)
 
 
 def deprecated_tensor_addmv(input, mat, vec, *, beta=1, alpha=1):
-    return addmv_op(input, mat, vec, beta, alpha)
+    r"""
+    For details, please refer to :func:`mindspore.ops.addmv`.
+    """
+    return addmv(input, mat, vec, beta=beta, alpha=alpha)
 
 
 def tensor_clone(input):
@@ -1454,6 +1496,10 @@ def tensor_sinc(input):
 
 def tensor_unsqueeze(input, dim):
     return
+
+
+def deprecated_tensor_unsqueeze(input, dim):
+    return unsqueeze(input, dim)
 
 
 # 204 erfc

@@ -325,6 +325,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             return Tensor_.__repr__(self)
         return ''
 
+    def __eq__(self, other):
+        if not isinstance(other, (int, float, Tensor)):
+            return False
+        return tensor_operator_registry.get('__eq__')(self, other)
+
     def __ne__(self, other):
         if not isinstance(other, (int, float, Tensor)):
             return True
@@ -392,9 +397,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def __radd__(self, other):
         return self.__add__(other)
 
-    def __iadd__(self, other):
-        return self.__add__(other)
-
     def __rsub__(self, other):
         return tensor_operator_registry.get('__sub__')(other, self)
 
@@ -430,9 +432,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def __imod__(self, other):
         return self.__mod__(other)
-
-    def __pow__(self, other):
-        return tensor_operator_registry.get('__pow__')(self, other)
 
     def __rpow__(self, other):
         return tensor_operator_registry.get('__rpow__')(self, other)
@@ -1278,41 +1277,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('addcmul')(self, tensor1, tensor2, value)
 
-    def add_(self, other, *, alpha=1):
-        """
-        inplace update self by following compute:
-            self = self + other * alpha.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
-            The `other` tensor must be broadcastable with the `self` tensor. It may be of a different data type.
-
-        Args:
-            other (Tensor): the source tensor Add to self Tensor.
-            alpha (Number): no effect currently.
-
-        Returns:
-            Return self Tensor.
-
-        Supported Platforms:
-            ``Ascend``
-
-        Examples:
-            >>> import numpy as np
-            >>> from mindspore import Tensor
-            >>> a = Tensor(np.ones((2,3)).astype("float32"))
-            >>> b = Tensor(np.ones((2,3)).astype("float32"))
-            >>> a.add_(b)
-            >>> print(a)
-            [[2. 2. 2.]
-            [2. 2. 2.]]
-        """
-        if isinstance(other, (int, float)):
-            ret = tensor_operator_registry.get("adds_")(self, other, alpha)
-        else:
-            ret = tensor_operator_registry.get("add_")(self, other, alpha)
-        return ret
-
     def addmm_(self, mat1, mat2, *, beta=1, alpha=1):
         r"""
         For details, please refer to :func:`mindspore.ops.addmm`.
@@ -1666,13 +1630,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get("reverse_sequence")(self, seq_lengths, seq_dim, batch_dim)
 
-    def transpose(self, *axes):
-        r"""
-        For details, please refer to :func:`mindspore.ops.transpose`.
-        """
-        perm = validator.check_transpose_axis(axes, self.ndim)
-        return tensor_operator_registry.get('transpose')(self, perm)
-
     def col2im(self, output_size, kernel_size, dilation, padding_value, stride):
         """
         For details, please refer to :func:`mindspore.ops.col2im`.
@@ -1771,14 +1728,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         r"""
         Returns a Scalar of type int that represents the total number of elements in the Tensor.
 
-        Args:
-            input (Tensor): Input Tensor.
-
         Returns:
             int. A scalar representing the total of elements in the Tensor.
-
-        Raises:
-            TypeError: If `input` is not a Tensor.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1786,9 +1737,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Examples:
             >>> import mindspore
             >>> import numpy as np
-            >>> from mindspore import Tensor, ops
+            >>> from mindspore import Tensor
             >>> input_x = Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32)
-            >>> print(ops.numel(input_x))
+            >>> print(input_x.numel())
             4
         """
         return self.size
@@ -2116,7 +2067,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Examples:
             >>> import numpy as np
             >>> import mindspore as ms
-            >>> from mindspore import Tensor, ops
+            >>> from mindspore import Tensor
             >>> input = Tensor(np.array([[1, 2, 3, 4, 5]]), dtype=ms.float32)
             >>> src = Tensor(np.array([[8, 8]]), dtype=ms.float32)
             >>> index = Tensor(np.array([[2, 4]]), dtype=ms.int64)
@@ -2864,7 +2815,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             This is an experimental API that is subject to change or deletion.
 
         Args:
-            from_ (Union[number.Number, Tensor], optional): The lower bound of the uniform distribution, it can be a
+            from\_ (Union[number.Number, Tensor], optional): The lower bound of the uniform distribution, it can be a
                 scalar value or a tensor of any dimension with a single element. Default: ``0``.
             to (Union[number.Number, Tensor], optional): The upper bound of the uniform distribution, it can be a
                 scalar value or a tensor of any dimension with a single element. Default: ``1``.
@@ -3380,6 +3331,35 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('bmm')(self, mat2)
 
+    def to(self, dtype):
+        r"""
+        Performs tensor dtype conversion.
+
+        Args:
+            dtype (Number): The valid data type of the output tensor. Only constant value is allowed.
+
+        Returns:
+            Tensor, converted to the specified `dtype`.
+
+        Raises:
+            TypeError: If `dtype` is not a Number.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> input_np = np.random.randn(2, 3, 4, 5).astype(np.float32)
+            >>> input_x = Tensor(input_np)
+            >>> dtype = mindspore.int32
+            >>> output = input_x.to(dtype)
+            >>> print(output.dtype)
+            Int32
+        """
+        return self if self.dtype == dtype else self._to(dtype)
+
     def type(self, dtype=None):
         r"""
         Change the dtype of the Tensor to the `dtype` . Return the type if `dtype` is ``None`` .
@@ -3552,7 +3532,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> input_x = Tensor(np.ones([2,2]), mindspore.float32)
             >>> output = input_x.byte()
             >>> print(output.dtype)
-            uint8
+            UInt8
         """
         return self.to(mstype.uint8)
 
@@ -4259,6 +4239,23 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> x._offload()
         """
         return Tensor_._offload(self)
+
+    def _data_ptr(self):
+        r"""
+        Get the data ptr address of tensor, for CPU is host address, GPU/NPU is device address.
+        User should know how to use the data ptr address.
+        Note: this api is an experimental api, users need understatnd it before use.
+
+        Supported Platforms:
+            ``CPU/GPU/Ascend``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor
+            >>> x = ms.Tensor([1, 2, 3], ms.int64)
+            >>> data_ptr = x._data_ptr()
+        """
+        return Tensor_._data_ptr(self)
 
     def normal_(self, mean=0, std=1, *, generator=None):
         r"""

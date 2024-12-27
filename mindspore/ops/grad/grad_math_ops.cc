@@ -956,7 +956,21 @@ REG_BPROP_BUILDER("AddExt").FreeUselessValues_IO({i0, i1}, {}).SetBody(BODYFUNC(
   return ret;
 });
 
-REG_BPROP_BUILDER("InplaceAddsExt").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
+REG_BPROP_BUILDER("InplaceAddsExt").SetUnusedInputs({i0, i1, i2, i3}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto alpha = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  NodePtr dx = nullptr;
+
+  if (x->need_compute_grad_out()) {
+    dx = dout;
+  } else {
+    dx = ib->OutZeros(x);
+  }
+
+  return {dx, ib->OutZeros(y), ib->OutZeros(alpha)};
+});
 
 REG_BPROP_BUILDER("InplaceAddExt").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
@@ -1097,7 +1111,7 @@ REG_BPROP_BUILDER("Div").FreeUselessValues(FreeTensorsOfDiv).SetBody(BODYFUNC(ib
   auto x_dtype_id = ib->GetDtypeId(x);
   bc_dx = ib->Div(dout, y);
   if (y->need_compute_grad_out()) {
-    bc_dy = -(bc_dx * out);
+    bc_dy = -dout * ib->Div(out, y);
   }
   auto result = BinopGradCommon(ib, x, y, bc_dx, bc_dy);
   bool is_complex = (x_dtype_id == kNumberTypeComplex64 || x_dtype_id == kNumberTypeComplex128);
@@ -1114,13 +1128,9 @@ REG_BPROP_BUILDER("DivMod").FreeUselessValues_I({i0}).SetBody(BODYFUNC(ib) {
   auto rounding_mode = ib->GetInput(kIndex2);
 
   auto mode_value_ptr = rounding_mode->BuildValue();
-  auto mode_opt = mindspore::GetScalarValue<int64_t>(mode_value_ptr);
-  if (mode_opt.has_value()) {
-    return {ib->OutZeros(x), ib->OutZeros(y), ib->OutZeros(rounding_mode)};
-  }
-
   auto mode_type = rounding_mode->abstract()->BuildType();
   MS_EXCEPTION_IF_NULL(mode_type);
+
   if (mode_type->isa<TypeNone>()) {
     auto out = ib->GetInput(kIndex3);
     auto dout = ib->GetInput(kIndex4);
@@ -1140,7 +1150,7 @@ REG_BPROP_BUILDER("DivMod").FreeUselessValues_I({i0}).SetBody(BODYFUNC(ib) {
     result.emplace_back(ib->OutZeros(rounding_mode));
     return result;
   } else {
-    MS_LOG(EXCEPTION) << "DivMod abstract failed.";
+    return {ib->OutZeros(x), ib->OutZeros(y), ib->OutZeros(rounding_mode)};
   }
 });
 
@@ -2747,6 +2757,26 @@ REG_BPROP_BUILDER("ArgMinWithValue").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) 
   return {dx, ib->OutZeros(axis), ib->OutZeros(keep_dims)};
 });
 
+REG_BPROP_BUILDER("MaxDim").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto axis = ib->GetInput(kIndex1);
+  auto keep_dims = ib->GetInput(kIndex2);
+  auto out = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex4);
+  auto dx = ArgminOrArgmaxGrad(ib, x, axis, keep_dims, out, dout, true, true);
+  return {dx, ib->OutZeros(axis), ib->OutZeros(keep_dims)};
+});
+
+REG_BPROP_BUILDER("MinDim").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto axis = ib->GetInput(kIndex1);
+  auto keep_dims = ib->GetInput(kIndex2);
+  auto out = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex4);
+  auto dx = ArgminOrArgmaxGrad(ib, x, axis, keep_dims, out, dout, false, true);
+  return {dx, ib->OutZeros(axis), ib->OutZeros(keep_dims)};
+});
+
 REG_BPROP_BUILDER("ComplexAbs").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
@@ -3932,7 +3962,7 @@ REG_BPROP_BUILDER("Polar").FreeUselessValues_I({}).SetBody(BODYFUNC(ib) {
   }
 
   if (input_angle->need_compute_grad_out()) {
-    auto zeros = ib->ZerosLike(input_angle);
+    auto zeros = ib->ZerosLikeExt(input_angle, ib->EmitValue(kNone));
     auto ones = ib->OnesLike(input_angle);
     auto i = ib->Complex(zeros, ones);
     auto result_mul_1_j = ib->Mul(out, i);
@@ -4749,7 +4779,7 @@ REG_BPROP_BUILDER("ProdExt").SetBody(BODYFUNC(ib) {
   }
 
   if (axis->abstract()->BuildType()->isa<TypeNone>()) {
-    auto zero_input = ib->ZerosLike(input);
+    auto zero_input = ib->ZerosLikeExt(input, ib->EmitValue(kNone));
     auto zero_mask = ib->Cast(ib->Equal(input, zero_input), kInt64);
     auto zero_num = ib->SumExt(zero_mask, ib->EmitValue(kNone), ib->Value(false), ib->EmitValue(kNone));
     auto has_no_zero = ib->Equal(zero_num, ib->Tensor(static_cast<int64_t>(0)));
@@ -4762,7 +4792,9 @@ REG_BPROP_BUILDER("ProdExt").SetBody(BODYFUNC(ib) {
     };
     dx = ib->Conditional(has_no_zero, no_zero_true_branch, all_false_branch);
 
-    auto one_more_zero_true_branch = [&input](Emitter *e) -> NodePtrList { return {e->ZerosLike(input)}; };
+    auto one_more_zero_true_branch = [&input, &ib](Emitter *e) -> NodePtrList {
+      return {e->ZerosLikeExt(input, ib->EmitValue(kNone))};
+    };
     dx = ib->Conditional(has_one_more_zero, one_more_zero_true_branch, all_false_branch);
 
     auto one_zero_true_branch = [&](Emitter *e) -> NodePtrList {
@@ -4796,7 +4828,7 @@ REG_BPROP_BUILDER("ProdExt").SetBody(BODYFUNC(ib) {
       dout = keep_dims_opt.value() ? dout : ib->Reshape(dout, res[kIndex0]);
     }
 
-    auto zero_input = ib->ZerosLike(input);
+    auto zero_input = ib->ZerosLikeExt(input, ib->EmitValue(kNone));
     auto zero_mask = ib->Equal(input, zero_input);
     auto zero_num = ib->SumExt(zero_mask, ib->EmitValue(kNone), ib->Value(false), ib->EmitValue(kNone));
     auto has_no_zero = ib->Equal(zero_num, ib->Tensor(static_cast<int64_t>(0)));

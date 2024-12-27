@@ -42,7 +42,10 @@ constexpr size_t kMapTensorNum = 3;
 constexpr size_t kMapTensorKeyIndex = 0;
 constexpr size_t kMapTensorValueIndex = 1;
 constexpr size_t kMapTensorStatusIndex = 2;
+constexpr size_t kGraphInfoSavePrefixLen = 5;
 }  // namespace
+mindspore::HashSet<const tensor::Tensor *> GEBackend::weights_need_reprepare_ = {};
+
 std::string GEBackend::CompileGraph(const FuncGraphPtr &func_graph, const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(device_context);
@@ -452,8 +455,8 @@ void GEBackend::RunGraph(const std::string &graph_info, const device::DeviceCont
   // is_run_save_graph
   std::string graph_name = graph_info;
   bool is_run_save_graph = false;
-  if (graph_info.substr(0, 5) == "save.") {
-    graph_name.erase(0, 5);
+  if (graph_info.substr(0, kGraphInfoSavePrefixLen) == "save.") {
+    graph_name.erase(0, kGraphInfoSavePrefixLen);
     is_run_save_graph = true;
   }
 
@@ -518,7 +521,10 @@ void GEBackend::RunGraph(const std::string &graph_info, const device::DeviceCont
       MS_LOG(EXCEPTION) << "Launch graph failed, graph id: " + std::to_string(func_graph->graph_id());
     }
   }
-  device_context->device_res_manager_->SyncAllStreams();
+  auto ret = device_context->device_res_manager_->SyncAllStreams();
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Sync Stream failed";
+  }
 
   // output ->VectorRef *outputs
   ConstructOutputs(func_graph, outputs, device_context);
@@ -546,7 +552,8 @@ void GEBackend::RunGraph(const std::string &graph_info, const device::DeviceCont
 
 bool GEBackend::DebugOnStepBegin(const KernelGraphPtr &func_graph) {
   MS_LOG(INFO) << "Debug on step begin.";
-  if (ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE &&
+  if (common::GetEnv("ENABLE_MS_GE_DUMP") != "1" &&
+      ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE &&
       ConfigManager::GetInstance().iter_num() != 1) {
     MS_LOG(EXCEPTION) << "When using acl dump in data sink mode, sink size must be 1, but got "
                       << ConfigManager::GetInstance().iter_num() << ".";

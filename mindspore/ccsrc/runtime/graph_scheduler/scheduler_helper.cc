@@ -446,6 +446,41 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
   }
 }
 
+void SchedulerHelper::InsertParameterIndexsForActor(AbstractActor *const to_actor,
+                                                    const KernelWithIndex &front_node_with_idx,
+                                                    const KernelWithIndex &from_kernel_with_output_idx,
+                                                    const KernelWithIndex &to_kernel_with_input_idx,
+                                                    const KernelGraphPtr &graph) {
+  // Obtain the corresponding front node from back node.
+  ParameterStore &parameterStore = ParameterStore::GetInstance();
+  auto cur_graph_parameter_store = parameterStore.GetGraphParameterStore();
+  size_t real_outer_idx = cur_graph_parameter_store->GetFrontNodeToIndex(front_node_with_idx.first.get());
+  // The index of the font node is flattened
+  size_t real_inner_idx = front_node_with_idx.second;
+  auto cur_device_tensor = AnfAlgo::GetMutableOutputAddr(from_kernel_with_output_idx.first, 0, false);
+  MS_EXCEPTION_IF_NULL(cur_device_tensor);
+  // The superkernel actor is linked by input parameter, maybe the not used parameter.
+  if (to_actor->type() != KernelTransformType::kSuperKernelActor) {
+    cur_device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
+  }
+  // Cal ref count
+  auto real_node = common::AnfAlgo::FetchRealNodeSkipMonadControl({from_kernel_with_output_idx.first, 0}).first;
+  MS_EXCEPTION_IF_NULL(real_node);
+  if (real_node->isa<Parameter>() && common::AnfAlgo::IsParameterWeight(real_node->cast<ParameterPtr>())) {
+    cur_graph_parameter_store->SetUserCnt(real_outer_idx, real_inner_idx, SIZE_MAX, cur_device_tensor->GetDeviceType());
+  } else if (graph->IsRefOutputMapValue(from_kernel_with_output_idx)) {
+    MS_LOG(INFO) << "Ref input: " << from_kernel_with_output_idx.first->DebugString()
+                 << ", index: " << from_kernel_with_output_idx.second;
+    cur_graph_parameter_store->SetUserCnt(real_outer_idx, real_inner_idx, SIZE_MAX, cur_device_tensor->GetDeviceType());
+  } else {
+    cur_graph_parameter_store->IncreaseUserCnt(real_outer_idx, real_inner_idx, cur_device_tensor->GetDeviceType());
+  }
+  // Save to_actor info into parameter_index
+  ParameterInfo cur_param_info{front_node_with_idx, real_outer_idx};
+  to_actor->InsertParameterIndexs(to_kernel_with_input_idx.second, cur_param_info);
+  UpdateDataArrowRefCount(to_actor, to_kernel_with_input_idx.second, cur_device_tensor);
+}
+
 void SchedulerHelper::AddResultParameter(AbstractActor *const from_actor, OutputActor *const to_actor,
                                          const KernelWithIndex &kernel_with_index, DeviceContext *device_context,
                                          size_t output_position) {
@@ -453,18 +488,23 @@ void SchedulerHelper::AddResultParameter(AbstractActor *const from_actor, Output
     return;
   }
 
+  auto front_node_with_index = kernel_with_index;
   auto from_kernel = kernel_with_index.first;
   MS_EXCEPTION_IF_NULL(from_kernel);
   MS_EXCEPTION_IF_NULL(device_context);
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   MS_EXCEPTION_IF_NULL(graph_parameter_store);
+  if (!graph_parameter_store->IsFrontNodeInStore(from_kernel.get())) {
+    front_node_with_index = graph_parameter_store->GetRealFrontNode(kernel_with_index);
+    from_kernel = front_node_with_index.first;
+  }
   auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(from_kernel.get());
-  ParameterInfo parameter_info{kernel_with_index, outer_idx};
+  ParameterInfo parameter_info{front_node_with_index, outer_idx};
   to_actor->InsertParameterIndexs(output_position, parameter_info);
-  graph_parameter_store->SetUserCnt(outer_idx, kernel_with_index.second, SIZE_MAX, device_context->GetDeviceType());
+  graph_parameter_store->SetUserCnt(outer_idx, front_node_with_index.second, SIZE_MAX, device_context->GetDeviceType());
 
   auto device_tensor =
-    graph_parameter_store->Fetch(outer_idx, kernel_with_index.second, device_context->GetDeviceType());
+    graph_parameter_store->Fetch(outer_idx, front_node_with_index.second, device_context->GetDeviceType());
   if (device_tensor != nullptr) {
     device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
     // The device tensor of graph out need be taken over by host tensor, so set the max reference count.

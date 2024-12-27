@@ -1,5 +1,12 @@
 addbmm:
   description: |
+    addbmm(batch1, batch2, *, beta=1, alpha=1) -> Tensor
+
+    For details, please refer to :func:`mindspore.ops.addbmm`.
+
+    .. method:: Tensor.addbmm(batch1, batch2, *, beta=1, alpha=1) -> Tensor
+        :noindex:
+
     Applies batch matrix multiplication to `batch1` and `batch2`, with a reduced add step and add `self` to the result.
 
     The optional values `alpha` and `beta` are the matrix-matrix product between `batch1` and `batch2` and the scale
@@ -32,7 +39,7 @@ addbmm:
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, ops
+        >>> from mindspore import Tensor
         >>> m = np.ones((3, 3)).astype(np.float32)
         >>> arr1 = np.arange(24).astype(np.float32).reshape((2, 3, 4))
         >>> arr2 = np.arange(24).astype(np.float32).reshape((2, 4, 3))

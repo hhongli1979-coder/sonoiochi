@@ -150,6 +150,7 @@ std::unordered_map<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBa
 std::unordered_map<PyObject *, abstract::AbstractBasePtrList> kCellArgsMap;
 
 namespace {
+constexpr size_t kPhaseSavePrefixLen = 5;
 #ifdef ENABLE_DUMP_IR
 std::string GetBaseNameForIR(int64_t stage_idx, const std::string &action_name) {
   std::ostringstream oss;
@@ -530,11 +531,25 @@ void CheckAbstractConsistency(const AbstractBasePtrList &compile_abstracts, cons
   }
 }
 
+class JitCompilingScope {
+ public:
+  JitCompilingScope() { MsContext::GetInstance()->set_jit_status(kJitCompiling); }
+  ~JitCompilingScope() { MsContext::GetInstance()->set_jit_status(kNotJit); }
+};
+
 class JitRunningScope {
  public:
-  JitRunningScope() { MsContext::GetInstance()->set_jit_running(true); }
-  ~JitRunningScope() { MsContext::GetInstance()->set_jit_running(false); }
+  JitRunningScope() { MsContext::GetInstance()->set_jit_status(kJitRunning); }
+  ~JitRunningScope() { MsContext::GetInstance()->set_jit_status(kNotJit); }
 };
+
+inline pid_t GetCurrentPID() {
+#if defined(_WIN32) || defined(_WIN64)
+  return GetCurrentProcessId();
+#else
+  return getpid();
+#endif
+}
 }  // namespace
 
 std::string GetObjDesc(const py::object &source) {
@@ -962,6 +977,10 @@ py::dict GraphExecutorPy::GetAllreduceFusion(const std::string &phase) {
 // Not support multi thread, not support nested call too.
 // Here using nested_called flg to avoid nested call.
 void GraphExecutorPy::DelNetRes(const py::object &source, const py::set &id) {
+  // no need to del net res by gc in independent dataset process which is a subprocess forked by main process
+  if (process_id_ != GetCurrentPID()) {
+    return;
+  }
   ClearArgCache(source);
   // Del all graphs by different phase
   for (auto item : id) {
@@ -1009,6 +1028,8 @@ void GraphExecutorPy::ClearInfo() {
     }
   }
 }
+
+void GraphExecutorPy::set_process_id() { process_id_ = GetCurrentPID(); }
 
 std::string GraphExecutorPy::get_queue_name(const std::string &dataset_phase) {
   return CompileCacheManager::GetCachedDataQueueName(dataset_phase);
@@ -1156,7 +1177,7 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
 
 bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &args, const py::dict &kwargs,
                                    const std::string &phase, bool use_vm, bool trace_flag) {
-  JitRunningScope jit_running_scope;
+  JitCompilingScope jit_compiling_scope;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
@@ -1218,7 +1239,7 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
 
 bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &args, const py::dict &kwargs,
                                    const py::object &phase, bool use_vm) {
-  JitRunningScope jit_running_scope;
+  JitCompilingScope jit_compiling_scope;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
@@ -1879,7 +1900,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
 #ifdef WITH_BACKEND
   if (ms_context->backend_policy() == "ge") {
     if (phase_prefix == "save") {
-      phase.erase(0, 5);
+      phase.erase(0, kPhaseSavePrefixLen);
       compile::VmEvalFuncPtr run = GetVmEvalFunc("train." + phase, kCkptOutput);
       if (run == nullptr) {
         MS_LOG(INTERNAL_EXCEPTION) << "Can't find run graph func for " << phase;

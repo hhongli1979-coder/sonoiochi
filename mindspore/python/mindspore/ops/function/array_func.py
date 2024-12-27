@@ -38,6 +38,7 @@ from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor, Meshgrid
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleaveInt, RepeatInterleaveTensor
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostSearchSortedPrim, meshgrid_impl, \
     unique_consecutive_impl
+from mindspore.ops.functional_overload import where
 from mindspore.ops.operations.array_ops import (
     MatrixDiagV3,
     MatrixDiagPartV3,
@@ -486,44 +487,6 @@ def hamming_window(window_length, periodic=True, alpha=0.54, beta=0.46, *, dtype
     length = Tensor(np.array([window_length]).astype(np.int32))
     out = op(length)
     return out
-
-
-def where(condition, input, other):
-    r"""
-    Selects elements from `input` or `other` based on `condition` and returns a tensor.
-
-    .. math::
-        output_i = \begin{cases} input_i,\quad &if\ condition_i \\ other_i,\quad &otherwise \end{cases}
-
-    Args:
-        condition (Tensor[bool]): If True, yield `input`, otherwise yield `other`.
-        input (Union[Tensor, Scalar]): When `condition` is True, values to select from.
-        other (Union[Tensor, Scalar]): When `condition` is False, values to select from.
-
-    Returns:
-        Tensor, elements are selected from `input` and `other`.
-
-    Raises:
-        TypeError: If `condition` is not a Tensor.
-        TypeError: If both `input` and `other` are scalars.
-        ValueError: If `condition`, `input` and `other` can not broadcast to each other.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> from mindspore import dtype as mstype
-        >>> a = Tensor(np.arange(4).reshape((2, 2)), mstype.float32)
-        >>> b = Tensor(np.ones((2, 2)), mstype.float32)
-        >>> condition = a < 3
-        >>> output = ops.where(condition, a, b)
-        >>> print(output)
-        [[0. 1.]
-         [2. 1.]]
-    """
-    return tensor_select_(condition, input, other)
 
 
 def reverse(x, axis):
@@ -2284,7 +2247,7 @@ def scatter_mul(input_x, indices, updates):
     when the data types of parameters need to be converted.
 
     Args:
-        input_x (Parameter): The target tensor to be updated, with data type of Parameter.
+        input_x (Union[Parameter, Tensor]): The target tensor to be updated, with data type of Parameter or Tensor.
             The shape is :math:`(N,*)` where :math:`*` means any number of additional dimensions.
         indices (Tensor): The index to do mul operation whose data type must be int32 or int64.
         updates (Tensor): The tensor doing the mul operation with `input_x`,
@@ -6142,6 +6105,7 @@ def topk(input, k, dim=None, largest=True, sorted=True):
          [3, 0],
          [0, 1]]))
     """
+    validator.check_value_type("largest", largest, [bool], "topk")
     top_k_ = _get_cache_prim(P.TopK)(sorted)
     if not largest:
         input = -input
@@ -7257,10 +7221,9 @@ def gather_ext(input, dim, index):
         >>> import mindspore
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
-        >>> from mindspore.ops.function.array_func import gather_ext
         >>> input = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
         >>> index = Tensor(np.array([[0, 0], [1, 1]]), mindspore.int32)
-        >>> output = gather_ext(input, 1, index)
+        >>> output = ops.function.array_func.gather_ext(input, 1, index)
         >>> print(output)
         [[-0.1 -0.1]
          [0.5   0.5]]
@@ -7302,10 +7265,9 @@ def max_ext(input, dim=None, keepdim=False):
         >>> import mindspore
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
-        >>> from mindspore.ops.function.array_func import max_ext
         >>> y = Tensor(np.array([[0.0, 0.3, 0.4, 0.5, 0.1],
         ...                      [3.2, 0.4, 0.1, 2.9, 4.0]]), mindspore.float32)
-        >>> output, index = max_ext(y, 0, True)
+        >>> output, index = ops.function.array_func.max_ext(y, 0, True)
         >>> print(output, index)
         [[3.2 0.4 0.4 2.9 4. ]] [[1 1 0 1 1]]
     """
@@ -7353,9 +7315,8 @@ def min_ext(input, dim=None, keepdim=False):
         >>> import mindspore
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
-        >>> from mindspore.ops.function.array_func import min_ext
         >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
-        >>> output, index = min_ext(x, 0, keepdim=True)
+        >>> output, index = ops.function.array_func.min_ext(x, 0, keepdim=True)
         >>> print(output, index)
         [0.0] [0]
     """

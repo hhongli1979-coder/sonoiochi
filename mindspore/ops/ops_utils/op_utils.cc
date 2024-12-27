@@ -23,6 +23,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <functional>
 
 #include "abstract/dshape.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -45,6 +46,7 @@
 #include "utils/shape_utils.h"
 #include "ir/func_graph.h"
 #include "ops/ops_func_impl/simple_infer.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ops {
@@ -187,210 +189,6 @@ bool IsBroadcastable(const std::vector<int64_t> &x_shape, const std::vector<int6
     return false;
   }
   return true;
-}
-
-ShapeArray ConvNdInferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos,
-                            const ShapeVector &input_shape, const ShapeVector &weight_shape,
-                            const ShapeVector &output_padding, const bool padding_str) {
-  int64_t input_rank = SizeToLong(input_shape.size());
-  int64_t weight_rank = SizeToLong(weight_shape.size());
-  bool is_batch = input_rank == weight_rank ? true : false;
-  ShapeVector output_shape(input_rank, abstract::Shape::kShapeDimAny);
-  if (is_batch) {
-    output_shape[kIndex0] = input_shape[kIndex0];
-    if (padding_str) {
-      return ConvNdPaddingCommonInferShape(primitive, input_infos, input_shape, weight_shape, output_shape,
-                                           output_padding);
-    }
-    return ConvNdCommonInferShape(primitive, input_infos, input_shape, weight_shape, output_shape, output_padding);
-  } else {
-    auto _input_shape = input_shape;
-    _input_shape.insert(_input_shape.begin(), 1);
-    output_shape.insert(output_shape.begin(), 1);
-    ShapeArray real_shape_vector_array{};
-    if (padding_str) {
-      real_shape_vector_array =
-        ConvNdPaddingCommonInferShape(primitive, input_infos, _input_shape, weight_shape, output_shape, output_padding);
-    } else {
-      real_shape_vector_array =
-        ConvNdCommonInferShape(primitive, input_infos, _input_shape, weight_shape, output_shape, output_padding);
-    }
-
-    if (SizeToLong(real_shape_vector_array.size()) < 1) {
-      MS_LOG(EXCEPTION) << "Infer shape array size is less zero from ConvNdCommonInferShape";
-    }
-    auto real_shape_vector = real_shape_vector_array[kIndex0];
-    real_shape_vector.erase(real_shape_vector.begin());
-    return {real_shape_vector};
-  }
-}
-
-ShapeArray ConvNdPaddingCommonInferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos,
-                                         const ShapeVector &input_shape, const ShapeVector &weight_shape,
-                                         const ShapeVector &output_shpe, const ShapeVector &output_padding) {
-  auto prim_name = primitive->name();
-  auto nd_output_shape = output_shpe;
-  nd_output_shape[kIndex0] = input_shape[kIndex0];
-  nd_output_shape[kIndex1] = weight_shape[kIndex0];
-
-  auto padding_opt = input_infos[kIndex4]->GetScalarValue<int64_t>();
-  if (padding_opt.has_value()) {
-    auto feature_len = SizeToLong(nd_output_shape.size()) - 2;
-    mindspore::PadMode padding_enum = static_cast<mindspore::PadMode>(padding_opt.value());
-    auto stride_opt = input_infos[kIndex3]->GetArrayValue<int64_t>();
-    auto dilation_opt = input_infos[kIndex5]->GetArrayValue<int64_t>();
-    if (!stride_opt.has_value() || !dilation_opt.has_value()) {
-      if (padding_enum == PadMode::SAME) {
-        for (int i = 0; i < feature_len; i++) {
-          nd_output_shape[i + 2] = input_shape[i + 2];
-        }
-      }
-      return {nd_output_shape};
-    }
-    const auto &stride = stride_opt.value();
-    const auto &dilation = dilation_opt.value();
-    (void)CheckAndConvertUtils::CheckInteger("stride size", SizeToLong(stride.size()), kEqual, feature_len, prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("dilation size", SizeToLong(dilation.size()), kEqual, feature_len,
-                                             prim_name);
-    IndicesCheckPositiveVec("stride", stride, prim_name, true);
-    IndicesCheckPositiveVec("dilation", dilation, prim_name, true);
-
-    if (!input_infos[kIndex0]->IsDynamic() && !input_infos[kIndex1]->IsDynamic()) {
-      abstract::CheckShapeAnyAndPositive(prim_name + " x_shape", input_shape);
-      abstract::CheckShapeAnyAndPositive(prim_name + " w_shape", weight_shape);
-
-      auto group_opt = input_infos[kIndex6]->GetScalarValue<int64_t>();
-      if (group_opt.has_value()) {
-        int64_t groups = group_opt.value();
-        auto in_channels = input_shape[kIndex1];
-        auto out_channels = weight_shape[kIndex0];
-        (void)CheckAndConvertUtils::CheckInteger("groups", groups, kGreaterEqual, 1);
-        (void)CheckAndConvertUtils::CheckInteger("out_channels", out_channels, kGreaterEqual, groups);
-        (void)CheckAndConvertUtils::CheckInteger("out_channels//groups", out_channels % groups, kEqual, 0);
-        (void)CheckAndConvertUtils::CheckInteger("in_channels/groups", in_channels / groups, kEqual,
-                                                 weight_shape[kIndex1]);
-      }
-    }
-    for (int i = 0; i < feature_len; i++) {
-      nd_output_shape[i + 2] =
-        GetOutputHWPadding(input_shape, weight_shape, i + 2, i, stride, padding_enum, dilation, output_padding);
-    }
-  }
-  return {nd_output_shape};
-}
-
-ShapeArray ConvNdCommonInferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos,
-                                  const ShapeVector &input_shape, const ShapeVector &weight_shape,
-                                  const ShapeVector &output_shpe, const ShapeVector &output_padding) {
-  auto prim_name = primitive->name();
-  auto nd_output_shape = output_shpe;
-  nd_output_shape[1] = weight_shape[0];
-
-  auto stride_opt = input_infos[kIndex3]->GetArrayValue<int64_t>();
-  auto padding_opt = input_infos[kIndex4]->GetArrayValue<int64_t>();
-  auto dilation_opt = input_infos[kIndex5]->GetArrayValue<int64_t>();
-  if (!stride_opt.has_value() || !padding_opt.has_value() || !dilation_opt.has_value()) {
-    MS_LOG(DEBUG) << "stride has_value:" << stride_opt.has_value() << ", paddind has_value:" << padding_opt.has_value()
-                  << ", dilation has_value:" << dilation_opt.has_value() << ", output_shape:" << nd_output_shape;
-    return {nd_output_shape};
-  }
-
-  const auto &stride = stride_opt.value();
-  const auto &padding = padding_opt.value();
-  const auto &dilation = dilation_opt.value();
-  auto feature_len = SizeToLong(nd_output_shape.size()) - 2;
-
-  if (!input_infos[kIndex0]->IsDynamic() && !input_infos[kIndex1]->IsDynamic()) {
-    abstract::CheckShapeAnyAndPositive(prim_name + " x_shape", input_shape);
-    abstract::CheckShapeAnyAndPositive(prim_name + " w_shape", weight_shape);
-
-    (void)CheckAndConvertUtils::CheckInteger("stride size", SizeToLong(stride.size()), kEqual, feature_len, prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("padding size", SizeToLong(padding.size()), kEqual, feature_len,
-                                             prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("dilation size", SizeToLong(dilation.size()), kEqual, feature_len,
-                                             prim_name);
-    IndicesCheckPositiveVec("stride", stride, prim_name, true);
-    IndicesCheckPositiveVec("padding", padding, prim_name, false);
-    IndicesCheckPositiveVec("dilation", dilation, prim_name, true);
-
-    auto group_opt = input_infos[kIndex6]->GetScalarValue<int64_t>();
-    int64_t groups = group_opt.value();
-    (void)CheckAndConvertUtils::CheckInteger("groups", groups, kGreaterEqual, 1);
-    auto out_channels = weight_shape[kIndex0];
-    (void)CheckAndConvertUtils::CheckInteger("out_channels", out_channels, kGreaterEqual, groups);
-    (void)CheckAndConvertUtils::CheckInteger("out_channels/groups", out_channels % groups, kEqual, 0);
-
-    std::vector<int64_t> input_shape_with_padding;
-    std::vector<int64_t> kernel_shape_with_dilation;
-
-    auto in_channels = input_shape[kIndex1];
-    (void)CheckAndConvertUtils::CheckInteger("in_channels/groups", in_channels / groups, kEqual, weight_shape[kIndex1]);
-    int64_t input_rank = SizeToLong(input_shape.size());
-    for (int64_t i = 2; i < input_rank; i++) {
-      input_shape_with_padding.push_back(input_shape[i] + 2 * padding[i - 2]);
-      kernel_shape_with_dilation.push_back(dilation[i - 2] * (weight_shape[i] - 1) + 1);
-      if (input_shape_with_padding.back() < kernel_shape_with_dilation.back()) {
-        MS_EXCEPTION(ValueError) << "Kernel size: " << kernel_shape_with_dilation
-                                 << " can't be greater than actual input size:" << input_shape_with_padding;
-      }
-    }
-  }
-
-  for (int i = 0; i < feature_len; i++) {
-    nd_output_shape[i + 2] =
-      GetOutputHW(input_shape, weight_shape, i + 2, i, stride, padding, dilation, false, output_padding);
-  }
-  return {nd_output_shape};
-}
-
-void IndicesCheckPositiveVec(const string &arg_name, const ArrayValue<int64_t> &array, const string &prim_name,
-                             bool exclude_zeros) {
-  for (size_t i = 0; i < array.size(); ++i) {
-    if (exclude_zeros) {
-      if (MS_UNLIKELY(array[i] <= 0)) {
-        MS_EXCEPTION(ValueError) << "For " << prim_name << ", '" << arg_name << "' must be positive, but it's "
-                                 << array.ToString() << ".";
-      }
-    } else {
-      if (MS_UNLIKELY(array[i] < 0)) {
-        MS_EXCEPTION(ValueError) << "For " << prim_name << ", '" << arg_name << "' must be not negetive, but it's "
-                                 << array.ToString() << ".";
-      }
-    }
-  }
-}
-
-int64_t GetOutputHW(const ShapeVector &input_shape, const ShapeVector &weight_shape, size_t shape_pos, size_t i,
-                    const ArrayValue<int64_t> &stride, const ArrayValue<int64_t> &padding,
-                    const ArrayValue<int64_t> &dilation, bool transposed, const ShapeVector &output_padding) {
-  if (input_shape[shape_pos] == abstract::Shape::kShapeDimAny ||
-      weight_shape[shape_pos] == abstract::Shape::kShapeDimAny || padding.IsValueUnknown(i) ||
-      dilation.IsValueUnknown(i) || stride.IsValueUnknown(i)) {
-    return abstract::Shape::kShapeDimAny;
-  }
-
-  if (!transposed) {
-    return (input_shape[shape_pos] + 2 * padding[i] - dilation[i] * (weight_shape[shape_pos] - 1) - 1) / stride[i] + 1;
-  } else {
-    return (input_shape[shape_pos] - 1) * stride[i] - 2 * padding[i] + dilation[i] * (weight_shape[shape_pos] - 1) +
-           output_padding[i] + 1;
-  }
-}
-
-int64_t GetOutputHWPadding(const ShapeVector &input_shape, const ShapeVector &weight_shape, size_t shape_pos, size_t i,
-                           const ArrayValue<int64_t> &stride, const mindspore::PadMode &padding_enum,
-                           const ArrayValue<int64_t> &dilation, const ShapeVector &output_padding) {
-  if (input_shape[shape_pos] == abstract::Shape::kShapeDimAny ||
-      weight_shape[shape_pos] == abstract::Shape::kShapeDimAny || dilation.IsValueUnknown(i) ||
-      stride.IsValueUnknown(i)) {
-    return abstract::Shape::kShapeDimAny;
-  }
-  if (padding_enum == PadMode::SAME) {
-    return input_shape[shape_pos];
-  } else if (padding_enum != PadMode::VALID) {
-    MS_EXCEPTION(ValueError) << "Input padding string must be one of {'same', 'valid'}";
-  }
-  return (input_shape[shape_pos] - dilation[i] * (weight_shape[shape_pos] - 1) - 1) / stride[i] + 1;
 }
 
 BaseShapePtr EltwiseGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
@@ -787,6 +585,29 @@ BaseShapePtr SetPadShape(const ShapeVector &x_shape, const ArrayValue<int64_t> &
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
+void BlockInvalid(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
+                  ShapeVector out_shape) {
+  constexpr int64_t kBlockSize16 = 16;
+  constexpr int64_t kBlockSize32 = 32;
+  constexpr int64_t kKernelSize = 32;
+  std::map<TypeId, int64_t> type_to_blocksize_map = {
+    {kNumberTypeFloat16, kBlockSize16}, {kNumberTypeInt32, kBlockSize32}, {kNumberTypeFloat32, kBlockSize32}};
+  auto x_type = input_args[kInputIndex0]->GetType()->cast<TensorTypePtr>();
+  MS_EXCEPTION_IF_NULL(x_type);
+  auto x_type_id = x_type->element()->type_id();
+  auto need_block = type_to_blocksize_map.find(x_type_id) != type_to_blocksize_map.end();
+  if (need_block && !IsDynamic(out_shape)) {
+    auto output_size = std::accumulate(out_shape.cbegin(), out_shape.cend(), 1, std::multiplies<int64_t>());
+    auto valid_min_size = type_to_blocksize_map[x_type_id] * kKernelSize;
+    if (output_size < valid_min_size) {
+      MS_EXCEPTION(ValueError)
+        << "For '" << primitive->name()
+        << "', num of input element is too small, which may cause computation error, try another dtype other than "
+           "{float16, float32, int16} or run on Atlas A2 training series to bypass this issue.";
+    }
+  }
+}
+
 BaseShapePtr PadInferShapeBase(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
                                const size_t pad_dim) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -822,6 +643,11 @@ BaseShapePtr PadInferShapeBase(const PrimitivePtr &primitive, const std::vector<
   }
 
   auto out_shape = SetPadShape(x_shape, paddings);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if ((ms_context->ascend_soc_version() == kAscendVersion910) && paddings.size() == 4) {
+    BlockInvalid(primitive, input_args, out_shape->GetShapeVector());
+  }
   return out_shape;
 }
 

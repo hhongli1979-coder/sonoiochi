@@ -27,6 +27,7 @@ deprecated_tensor_method_map = {
 
     # 5 add
     "add": "deprecated_tensor_add",
+    "add_": "deprecated_tensor_add_",
     # 6 all
     "all": "tensor_all",
     # 7 allclose
@@ -74,7 +75,7 @@ deprecated_tensor_method_map = {
     # 28 divide
 
     # 29 eq
-    "eq": "deprecated_tensor_eq",
+
     # 30 erf
 
     # 31 exp
@@ -241,7 +242,7 @@ deprecated_tensor_method_map = {
     # 110 topk
     "topk": "deprecated_tensor_topk",
     # 111 transpose
-
+    "transpose": "deprecated_tensor_transpose",
     # 112 tril
     "tril": "deprecated_tensor_tril",
     # 113 trunc
@@ -349,7 +350,7 @@ deprecated_tensor_method_map = {
     # 157
 
     # 158
-
+    "unsqueeze": "deprecated_tensor_unsqueeze",
     # 159 histc
     "histc": "tensor_histc",
 
