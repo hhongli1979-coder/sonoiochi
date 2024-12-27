@@ -40,6 +40,10 @@ class BACKEND_EXPORT Pipeline {
 
   void WaitFrontend();
 
+  void WaitBpropStage();
+
+  void WaitFrontend();
+
   void ChildAfterFork();
 
  private:
