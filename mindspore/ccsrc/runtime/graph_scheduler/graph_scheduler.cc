@@ -607,6 +607,10 @@ void GraphScheduler::Clear(const ActorInfo &actor_info, const std::vector<Kernel
     DeviceTensorStore::GetInstance().Remove(root_graph_parameter.get());
   }
 
+  if (EnableInputOptimize()) {
+    ParameterStore::GetInstance().Clear(actor_info);
+  }
+
   // Clear global maps of actor info.
   (void)actors_.erase(actor_info);
 }
@@ -1894,7 +1898,7 @@ void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_com
           continue;
         }
         if (input_param->has_dynamic_shape()) {
-          cur_graph_parameter_store->SetIsPositionDynamic(real_outer_idx, true);
+          cur_graph_parameter_store->SetIsPositionDynamic(real_outer_idx, real_inner_idx, true);
         }
 
         auto cur_device_type = cur_device_tensor->GetDeviceType();
@@ -4007,7 +4011,6 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
   if (IsPersistentDeviceTensor(parameter) || device_tensor->is_ptr_persisted()) {
     device_tensor->SetNodeIndex(parameter, 0);
     SchedulerHelper::AddDeviceTensorStore(front_node, device_tensor);
-    return;
   }
 
   // If the device tensor store of this device type is not exist, then create the new device tensor of this type.
