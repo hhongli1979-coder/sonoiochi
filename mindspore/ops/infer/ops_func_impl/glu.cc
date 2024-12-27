@@ -23,6 +23,10 @@
 
 namespace mindspore {
 namespace ops {
+namespace {
+constexpr int kSize2 = 2;
+}  // namespace
+
 ShapeArray GLUFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
   const auto &input = input_infos[kIndex0];
   if (input->IsDynamicRank()) {
@@ -47,7 +51,7 @@ ShapeArray GLUFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInf
     dim_val += dim_range;
   }
   if (out_shape[dim_val] > 0) {
-    out_shape[dim_val] /= 2;
+    out_shape[dim_val] /= kSize2;
   }
   return {out_shape};
 }

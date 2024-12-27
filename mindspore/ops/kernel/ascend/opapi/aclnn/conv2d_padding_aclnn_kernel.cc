@@ -30,6 +30,10 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+constexpr int kSize2 = 2;
+}  // namespace
+
 bool Conv2DPaddingAscend::GetSymmetricPadding(const std::vector<int64_t> &stride_,
                                               const std::vector<int64_t> &dilation_, const ShapeVector &input_sizes,
                                               const ShapeVector &weight_sizes, const size_t dim,
@@ -41,7 +45,7 @@ bool Conv2DPaddingAscend::GetSymmetricPadding(const std::vector<int64_t> &stride
     auto inputSize = input_sizes[i + 2];
     auto kernelSize = weight_sizes[i + 2];
     auto total_padding = dilation * (kernelSize - 1);
-    if (stride > 2 && (total_padding % 2 == 1)) {
+    if (stride > kSize2 && (total_padding % 2 == 1)) {
       auto wiggle_room = inputSize % stride - 1;
       if (wiggle_room > 0) {
         --total_padding;
@@ -138,7 +142,7 @@ void Conv2DPaddingAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &in
                                          dilation_, transposed_, output_padding_, groups_, outputs[kIndex0],
                                          OpApiUtil::GetCubeMathType(OpApiUtil::IsAllowConvHF32()));
     } else {
-      pad_nd_.resize(2 * dim, 0);
+      pad_nd_.resize(kSize2 * dim, 0);
       for (size_t i = 0; i < dim; ++i) {
         auto delta_pad = padding_r[i] - padding_l[i];
         auto pad_idx = 2 * (dim - 1 - i);

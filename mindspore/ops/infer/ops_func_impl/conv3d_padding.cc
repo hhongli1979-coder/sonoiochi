@@ -23,6 +23,9 @@
 namespace mindspore {
 namespace ops {
 namespace {
+constexpr int kSize2 = 2;
+constexpr int kSize5 = 5;
+
 int64_t GetOutputHWPadding(const ShapeVector &input_shape, const ShapeVector &weight_shape, size_t shape_pos, size_t i,
                            const ArrayValue<int64_t> &stride, const mindspore::PadMode &padding_enum,
                            const ArrayValue<int64_t> &dilation) {
@@ -38,7 +41,7 @@ int64_t GetOutputHWPadding(const ShapeVector &input_shape, const ShapeVector &we
   }
   int64_t feature_len = SizeToLong(input_shape.size()) - 2;
   std::vector<int64_t> padding(feature_len, 0);
-  return (input_shape[shape_pos] + 2 * padding[i] - dilation[i] * (weight_shape[shape_pos] - 1) - 1) / stride[i] + 1;
+  return (input_shape[shape_pos] + kSize2 * padding[i] - dilation[i] * (weight_shape[shape_pos] - 1) - 1) / stride[i] + 1;
 }
 
 inline void IndicesCheckPositiveVectorPadding(const string &arg_name, const ArrayValue<int64_t> &array,
@@ -71,7 +74,7 @@ ShapeArray Conv3DPaddingFuncImpl::InferDynamicRank(const ShapeVector &input_shap
                                                    const ShapeVector &weight_shape) const {
   if (!IsDynamicRank(weight_shape)) {
     auto weight_shape_size = SizeToLong(weight_shape.size());
-    CheckRangePadding("weight rank", weight_shape_size, 5, 3, "Conv3dPadding");
+    CheckRangePadding("weight rank", weight_shape_size, kSize5, 3, "Conv3dPadding");
     auto output_shape = ShapeVector(weight_shape_size, abstract::Shape::kShapeDimAny);
     output_shape[1] = weight_shape[0];
     return {output_shape};
@@ -142,7 +145,7 @@ ShapeArray Conv3DPaddingFuncImpl::ConvNdCommonInferShape(const PrimitivePtr &pri
         if (padding_enum == PadMode::VALID) {
           for (int i = 0; i < SizeToLong(stride.size()); i++) {
             if (!dilation.IsValueUnknown(i)) {
-              if (input_shape[i + 2] - (weight_shape[i + 2] - 1) * dilation[i] - 1 < 0) {
+              if (input_shape[i + kSize2] - (weight_shape[i + kSize2] - 1) * dilation[i] - 1 < 0) {
                 MS_EXCEPTION(ValueError)
                   << "For primitive[Conv3DPadding], (Hin + PadUp + PadDown - (Hk - 1) * DilationH - 1), "
                   << "(Win + PadLeft + PadRight - (Wk - 1) * DilationW - 1) and (Din + PadFront + PadBack - (Dk - 1) * "
@@ -192,14 +195,13 @@ ShapeArray Conv3DPaddingFuncImpl::ConvNdInferShape(const PrimitivePtr &primitive
 ShapeArray Conv3DPaddingFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
   const auto input_shape = input_infos[kIndex0]->GetShape();
   const auto weight_shape = input_infos[kIndex1]->GetShape();
-
   if (IsDynamicRank(input_shape) || IsDynamicRank(weight_shape)) {
     return InferDynamicRank(input_shape, weight_shape);
   }
 
   int64_t weight_rank = SizeToLong(weight_shape.size());
   int64_t conv_dim = weight_rank - 2;
-  if (conv_dim == 1 || conv_dim == 2 || conv_dim == 3) {
+  if (conv_dim == 1 || conv_dim == kSize2 || conv_dim == 3) {
     return ConvNdInferShape(primitive, input_infos, input_shape, weight_shape);
   } else {
     MS_LOG(EXCEPTION) << "For primitive[Conv3DPadding], The weight size is 2, 3, or 4.";

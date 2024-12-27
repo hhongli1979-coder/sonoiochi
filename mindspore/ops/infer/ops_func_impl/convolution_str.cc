@@ -30,6 +30,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
+constexpr int kSize2 = 2;
+
 int64_t GetOutputHWConvStr(const ShapeVector &input_shape, const ShapeVector &weight_shape, size_t shape_pos, size_t i,
                            const ArrayValue<int64_t> &stride, const mindspore::PadMode &padding_enum,
                            const ArrayValue<int64_t> &dilation) {
@@ -46,7 +48,7 @@ int64_t GetOutputHWConvStr(const ShapeVector &input_shape, const ShapeVector &we
 
   int64_t dim = SizeToLong(weight_shape.size()) - 2;
   std::vector<int64_t> padding = std::vector<int64_t>(dim, 0);
-  return (input_shape[shape_pos] + 2 * padding[i] - dilation[i] * (weight_shape[shape_pos] - 1) - 1) / stride[i] + 1;
+  return (input_shape[shape_pos] + kSize2 * padding[i] - dilation[i] * (weight_shape[shape_pos] - 1) - 1) / stride[i] + 1;
 }
 
 inline void IndicesCheckPositiveVectorConvStr(const string &arg_name, const ArrayValue<int64_t> &array,

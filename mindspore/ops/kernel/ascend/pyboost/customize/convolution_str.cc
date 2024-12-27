@@ -24,6 +24,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+constexpr int kSize2 = 2;
+
 tensor::BaseTensorPtr ConvolutionStrAscendCustomize(const std::shared_ptr<OpRunner> &op,
                                                     const BaseTensorPtr &input_tensor,
                                                     const BaseTensorPtr &weight_tensor,
@@ -59,7 +61,7 @@ tensor::BaseTensorPtr ConvolutionStrAscendCustomize(const std::shared_ptr<OpRunn
       auto inputSize = input_sizes[i + 2];
       auto kernelSize = weight_sizes[i + 2];
       auto total_padding = dilation_value * (kernelSize - 1);
-      if (stride_value > 2 && (total_padding % 2 == 1)) {
+      if (stride_value > kSize2 && (total_padding % 2 == 1)) {
         auto wiggle_room = inputSize % stride_value - 1;
         if (wiggle_room > 0) {
           --total_padding;
@@ -79,7 +81,7 @@ tensor::BaseTensorPtr ConvolutionStrAscendCustomize(const std::shared_ptr<OpRunn
       pad_vector = padding_l;
     } else {
       MS_LOG(INFO) << "ConvolutionStr: symmetric padding is False.";
-      std::vector<ValuePtr> pad_nd(2 * dim, std::make_shared<Int64Imm>(0));
+      std::vector<ValuePtr> pad_nd(kSize2 * dim, std::make_shared<Int64Imm>(0));
       for (size_t i = 0; i < dim; ++i) {
         // Apply padding by the difference, leaving only a symmetric padding
         auto delta_pad = padding_r[i] - padding_l[i];
@@ -99,7 +101,6 @@ tensor::BaseTensorPtr ConvolutionStrAscendCustomize(const std::shared_ptr<OpRunn
       input_tensor_new =
         constant_pad_nd_op->Call(input_tensor, std::make_shared<ValueTuple>(pad_nd), zero);  // 注意是否可用
 
-      // auto output_padding(static_cast<size_t>(dim));
       pad_vector = padding_l;
     }
   } else if (padding_enum_imm == PadMode::VALID) {

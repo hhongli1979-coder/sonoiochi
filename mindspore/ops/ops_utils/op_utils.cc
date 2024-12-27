@@ -48,6 +48,8 @@
 
 namespace mindspore {
 namespace ops {
+constexpr int kSize2 = 2;
+
 std::vector<int64_t> CalBroadCastShape(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape,
                                        const std::string &op_name, const std::string &op_x_name,
                                        const std::string &op_y_name) {
@@ -242,7 +244,7 @@ ShapeArray ConvNdPaddingCommonInferShape(const PrimitivePtr &primitive, const In
     if (!stride_opt.has_value() || !dilation_opt.has_value()) {
       if (padding_enum == PadMode::SAME) {
         for (int i = 0; i < feature_len; i++) {
-          nd_output_shape[i + 2] = input_shape[i + 2];
+          nd_output_shape[i + kSize2] = input_shape[i + 2];
         }
       }
       return {nd_output_shape};
@@ -272,8 +274,8 @@ ShapeArray ConvNdPaddingCommonInferShape(const PrimitivePtr &primitive, const In
       }
     }
     for (int i = 0; i < feature_len; i++) {
-      nd_output_shape[i + 2] =
-        GetOutputHWPadding(input_shape, weight_shape, i + 2, i, stride, padding_enum, dilation, output_padding);
+      nd_output_shape[i + kSize2] =
+        GetOutputHWPadding(input_shape, weight_shape, i + kSize2, i, stride, padding_enum, dilation, output_padding);
     }
   }
   return {nd_output_shape};
@@ -327,7 +329,7 @@ ShapeArray ConvNdCommonInferShape(const PrimitivePtr &primitive, const InferInfo
     (void)CheckAndConvertUtils::CheckInteger("in_channels/groups", in_channels / groups, kEqual, weight_shape[kIndex1]);
     int64_t input_rank = SizeToLong(input_shape.size());
     for (int64_t i = 2; i < input_rank; i++) {
-      input_shape_with_padding.push_back(input_shape[i] + 2 * padding[i - 2]);
+      input_shape_with_padding.push_back(input_shape[i] + kSize2 * padding[i - 2]);
       kernel_shape_with_dilation.push_back(dilation[i - 2] * (weight_shape[i] - 1) + 1);
       if (input_shape_with_padding.back() < kernel_shape_with_dilation.back()) {
         MS_EXCEPTION(ValueError) << "Kernel size: " << kernel_shape_with_dilation
@@ -337,8 +339,8 @@ ShapeArray ConvNdCommonInferShape(const PrimitivePtr &primitive, const InferInfo
   }
 
   for (int i = 0; i < feature_len; i++) {
-    nd_output_shape[i + 2] =
-      GetOutputHW(input_shape, weight_shape, i + 2, i, stride, padding, dilation, false, output_padding);
+    nd_output_shape[i + kSize2] =
+      GetOutputHW(input_shape, weight_shape, i + kSize2, i, stride, padding, dilation, false, output_padding);
   }
   return {nd_output_shape};
 }
@@ -370,9 +372,9 @@ int64_t GetOutputHW(const ShapeVector &input_shape, const ShapeVector &weight_sh
   }
 
   if (!transposed) {
-    return (input_shape[shape_pos] + 2 * padding[i] - dilation[i] * (weight_shape[shape_pos] - 1) - 1) / stride[i] + 1;
+    return (input_shape[shape_pos] + kSize2 * padding[i] - dilation[i] * (weight_shape[shape_pos] - 1) - 1) / stride[i] + 1;
   } else {
-    return (input_shape[shape_pos] - 1) * stride[i] - 2 * padding[i] + dilation[i] * (weight_shape[shape_pos] - 1) +
+    return (input_shape[shape_pos] - 1) * stride[i] - kSize2 * padding[i] + dilation[i] * (weight_shape[shape_pos] - 1) +
            output_padding[i] + 1;
   }
 }

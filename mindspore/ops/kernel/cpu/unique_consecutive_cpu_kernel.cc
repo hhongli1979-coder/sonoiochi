@@ -236,6 +236,7 @@ void UniqueConsecutiveCpuKernelMod::UniqueConsecutiveDim(const std::vector<Kerne
   T1 *output_y = GetDeviceAddress<T1>(outputs, kIndex0);
   T2 *output_idx = GetDeviceAddress<T2>(outputs, kIndex1);
   T2 *output_count = GetDeviceAddress<T2>(outputs, kIndex2);
+  MS_EXCEPTION_IF_NULL(output_idx);
   MS_EXCEPTION_IF_NULL(output_count);
   auto num_zero_dims = std::count(input_shape_.begin(), input_shape_.end(), 0);
   int64_t dim0 = input_shape_[static_cast<size_t>(axis_)];

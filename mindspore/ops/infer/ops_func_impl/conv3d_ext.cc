@@ -187,14 +187,13 @@ ShapeArray Conv3DExtFuncImpl::InferShape(const PrimitivePtr &primitive, const In
   auto &weight_tensor = input_infos[kIndex1];
   auto input_shape = input_tensor->GetShape();
   auto weight_shape = weight_tensor->GetShape();
-
   if (IsDynamicRank(input_shape) || IsDynamicRank(weight_shape)) {
     return InferDynamicRank(input_shape, weight_shape);
   }
 
   int64_t weight_rank = SizeToLong(weight_shape.size());
   int64_t conv_dim = weight_rank - 2;
-  if (conv_dim == 1 || conv_dim == 2 || conv_dim == 3) {
+  if (conv_dim == 1 || conv_dim == kSize2 || conv_dim == 3) {
     return ConvNdInferShape(primitive, input_infos, input_shape, weight_shape);
   } else {
     MS_LOG(EXCEPTION) << "For [Conv3DExt], The weight size is must to equal 5 for Conv3d, but get " << weight_rank;

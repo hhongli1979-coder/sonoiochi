@@ -25,6 +25,8 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 namespace {
+constexpr int kSize9 = 9;
+
 std::vector<BaseTensorPtr> ConvertEmptyTensor(const ValueTuplePtr &tuple) {
   // It is temporarily used: when the shape is 9 zeros, similar to ":" in x[(1,2,..), :, (..),].
   std::vector<BaseTensorPtr> result;
@@ -32,7 +34,7 @@ std::vector<BaseTensorPtr> ConvertEmptyTensor(const ValueTuplePtr &tuple) {
   for (const auto &value : values) {
     auto tensor = GetValue<BaseTensorPtr>(value);
     auto shape = tensor->shape();
-    if (shape.size() == 9 && std::all_of(shape.begin(), shape.end(), [](int i) { return i == 0; })) {
+    if (shape.size() == kSize9 && std::all_of(shape.begin(), shape.end(), [](int i) { return i == 0; })) {
       auto type_id = tensor->data_type();
       std::vector<int64_t> empty_shape({0});
       result.push_back(std::make_shared<tensor::BaseTensor>(type_id, empty_shape));

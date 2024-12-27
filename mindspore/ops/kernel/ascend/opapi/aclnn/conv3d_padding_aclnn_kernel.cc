@@ -30,6 +30,9 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+constexpr int kSize2 = 2;
+}  // namespace
 
 std::vector<int64_t> Conv3DPaddingAscend::GetOriginStrides(const std::vector<int64_t> &shape) {
   if (shape.empty()) {
@@ -92,7 +95,7 @@ bool Conv3DPaddingAscend::CalcPaddingMode(std::vector<int64_t> &padding_l, std::
     auto inputSize = input_sizes[i + 2];
     auto kernelSize = weight_sizes[i + 2];
     auto total_padding = dilation * (kernelSize - 1);
-    if (stride > 2 && (total_padding % 2 == 1)) {
+    if (stride > kSize2 && (total_padding % 2 == 1)) {
       auto wiggle_room = inputSize % stride - 1;
       if (wiggle_room > 0) {
         --total_padding;
@@ -140,7 +143,6 @@ void Conv3DPaddingAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &in
     std::vector<int64_t> padding_l;
     std::vector<int64_t> padding_r;
     bool symmetric_padding = CalcPaddingMode(padding_l, padding_r, input_sizes, weight_sizes, stride_, dilation_);
-
     if (symmetric_padding) {
       MS_LOG(INFO) << "Conv3DPaddingAscend: symmetric padding.";
       pad_vector_ = padding_l;
@@ -148,7 +150,7 @@ void Conv3DPaddingAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &in
                                           dilation_, transposed_, output_padding_, groups_, outputs[kIndex0],
                                           OpApiUtil::GetCubeMathType(OpApiUtil::IsAllowConvHF32()));
     } else {
-      pad_nd_.resize(2 * dim, 0);
+      pad_nd_.resize(kSize2 * dim, 0);
       for (size_t i = 0; i < dim; ++i) {
         auto delta_pad = padding_r[i] - padding_l[i];
         auto pad_idx = 2 * (dim - 1 - i);
