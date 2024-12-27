@@ -35,3 +35,6 @@ strided_slice:
     returns:
         output:
             dtype: tensor
+    view: True
+    dispatch:
+        enable: True
