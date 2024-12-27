@@ -583,9 +583,9 @@ NodePtrList CopySliceNode::CallBackwardImpl(const NodePtr &grad_node, const tens
   auto base_tensor = base_->Value()->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(base_tensor);
   MS_EXCEPTION_IF_NULL(view_tensor->storage_info());
-  int64_t view_offset = view_tensor->storage_info()->storage_offset;
+  int64_t view_offset = static_cast<int64_t>(view_tensor->storage_info()->storage_offset);
   if (base_tensor->storage_info() != nullptr) {
-    view_offset = view_offset - base_tensor->storage_info()->storage_offset;
+    view_offset = view_offset - static_cast<int64_t>(base_tensor->storage_info()->storage_offset);
   }
   // To do, replace zeros to empty_strided.
   auto result = emitter_->ZerosLikeExt(base_, emitter_->EmitValue(kNone));
