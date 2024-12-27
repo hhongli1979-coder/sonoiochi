@@ -1,17 +1,17 @@
 # find python library
-if(MODE_ASCEND_ACL)
-    get_filename_component(PYTHON_LIB_REALPATH ${PYTHON_LIBRARIES} ABSOLUTE)
-    get_filename_component(PYTHON_LIB_DIR ${PYTHON_LIB_REALPATH} PATH)
+# if(MODE_ASCEND_ACL)
+#     get_filename_component(PYTHON_LIB_REALPATH ${PYTHON_LIBRARIES} ABSOLUTE)
+#     get_filename_component(PYTHON_LIB_DIR ${PYTHON_LIB_REALPATH} PATH)
 
-    execute_process(
-            COMMAND "${Python3_EXECUTABLE}" -c "import distutils.sysconfig as sysconfig; \
-                  print(sysconfig.get_config_var('PY3LIBRARY'))"
-            RESULT_VARIABLE result
-            OUTPUT_VARIABLE PY3LIBRARY)
-    set(PY3_LIBG ${PYTHON_LIB_DIR}/${PY3LIBRARY})
-    string(STRIP "${PY3_LIBG}" PY3_LIBG)
-    message("Python3 general library = " ${PY3_LIBG})
-endif()
+#     execute_process(
+#             COMMAND "${Python3_EXECUTABLE}" -c "import distutils.sysconfig as sysconfig; \
+#                   print(sysconfig.get_config_var('PY3LIBRARY'))"
+#             RESULT_VARIABLE result
+#             OUTPUT_VARIABLE PY3LIBRARY)
+#     set(PY3_LIBG ${PYTHON_LIB_DIR}/${PY3LIBRARY})
+#     string(STRIP "${PY3_LIBG}" PY3_LIBG)
+#     message("Python3 general library = " ${PY3_LIBG})
+# endif()
 
 if(DEFINED ENV{ASCEND_HOME_PATH})
     set(ASCEND_HOME_PATH $ENV{ASCEND_HOME_PATH})
@@ -127,13 +127,12 @@ endif()
 
 add_library(common_shared_lib_obj OBJECT ${MSLIB_SRC})
 if(BUILD_LITE)
-    add_library(mslite_shared_lib SHARED $<TARGET_OBJECTS:common_shared_lib_obj> ${MSLIB_SRC_DEPEND})
+    add_library(mslite_shared_lib SHARED $<TARGET_OBJECTS:common_shared_lib_obj>)
 else()
     add_library(mindspore_shared_lib SHARED $<TARGET_OBJECTS:common_shared_lib_obj> ${MSLIB_SRC_DEPEND})
 endif()
 if(BUILD_LITE)
-    target_link_libraries(mslite_shared_lib PRIVATE $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj>
-    $<TARGET_OBJECTS:_mindspore_transform_symbol_obj>)
+    target_link_libraries(mslite_shared_lib PRIVATE $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj> $<TARGET_OBJECTS:_mindspore_transform_symbol_obj>)
     add_dependencies(mslite_shared_lib _mindspore_transform_graph_ir_obj _mindspore_transform_symbol_obj)
 elseif(MODE_ASCEND_ACL)
     target_link_libraries(mindspore_shared_lib PRIVATE _mindspore_transform_graph_ir_obj
@@ -155,7 +154,8 @@ else()
             ${CMAKE_CURRENT_SOURCE_DIR}/model/model.cc
             ${CMAKE_SOURCE_DIR}/mindspore/core/utils/status.cc
             )
-        target_link_libraries(api_lib PRIVATE mindspore_shared_lib -Wl,--no-as-needed ${PYTHON_LIBRARIES})
+        # target_link_libraries(api_lib PRIVATE mindspore_shared_lib -Wl,--no-as-needed ${PYTHON_LIBRARIES})
+        target_link_libraries(api_lib PRIVATE mindspore_shared_lib)
         set_target_properties(api_lib PROPERTIES OUTPUT_NAME mindspore)
         set_target_properties(api_lib PROPERTIES INSTALL_RPATH "$ORIGIN")
     endif()
@@ -173,7 +173,7 @@ else()
     if(BUILD_LITE)
         target_link_libraries(mslite_shared_lib PRIVATE mindspore_core mindspore_ops ${SECUREC_LIBRARY})
     else()
-        target_link_libraries(mindspore_shared_lib PRIVATE ${PY3_LIBG} ${SECUREC_LIBRARY}
+        target_link_libraries(mindspore_shared_lib PRIVATE ${SECUREC_LIBRARY}
                 mindspore_backend mindspore mindspore_core mindspore_ops mindspore_common
                 proto_input mindspore::protobuf)
     endif()
@@ -220,9 +220,9 @@ if(MODE_ASCEND_ACL OR MSLITE_ENABLE_ACL)
     find_library(GE_RUNNER ge_runner ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
 
     if(BUILD_LITE)
-        target_link_libraries(mslite_shared_lib PRIVATE -Wl,--no-as-needed graph ${ge_compiler}
-                ${acl_retr} ${acl_cblas} ${acl_dvpp} ${acl_runtime} ${libplatform} ${libcompress} ${libopskernel}
-                ${libaicore_utils} ${libaicpu_engine_common} ${acl} ${GE_RUNNER})
+        # target_link_libraries(mslite_shared_lib PRIVATE -Wl,--no-as-needed graph ${ge_compiler}
+        #         ${acl_retr} ${acl_cblas} ${acl_dvpp} ${acl_runtime} ${libplatform} ${libcompress} ${libopskernel}
+        #         ${libaicore_utils} ${libaicpu_engine_common} ${acl} ${GE_RUNNER})
     else()
         target_link_libraries(mindspore_shared_lib PRIVATE -Wl,--no-as-needed graph ${ge_compiler}
                 ${acl_retr} ${acl_cblas} ${acl_dvpp} ${acl_runtime} ${libplatform} ${libcompress} ${libopskernel}

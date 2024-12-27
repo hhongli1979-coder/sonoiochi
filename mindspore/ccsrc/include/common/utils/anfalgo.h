@@ -56,7 +56,10 @@ class COMMON_EXPORT AnfAlgo {
     const AnfNodePtr &anf_node, size_t index, bool skip_nop_node = false,
     const std::vector<PrimitivePtr> &return_types = {prim::kPrimMakeTuple},
     abstract::AbstractBasePtr *abstract = nullptr, bool is_index_valid = false);
-
+  static KernelWithIndex VisitKernelWithReturnTypeWithoutNop(
+    const AnfNodePtr &anf_node, size_t index, bool skip_nop_node = false,
+    const std::vector<PrimitivePtr> &return_types = {prim::kPrimMakeTuple},
+    abstract::AbstractBasePtr *abstract = nullptr, bool is_index_valid = false);
   // Skip the monad node to get the real node.
   static KernelWithIndex FetchRealNodeSkipMonadControl(const KernelWithIndex &node_with_index);
 
@@ -127,6 +130,7 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsPrevNodeHasTupleGetItem(const AnfNodePtr &anf_node, size_t input_idx, bool skip_nop_node = false);
   // get prev node output width output index
   static KernelWithIndex GetPrevNodeOutput(const AnfNodePtr &anf_node, size_t input_idx, bool skip_nop_node = false);
+  static KernelWithIndex GetPrevNodeOutputWithoutNop(const AnfNodePtr &anf_node, size_t input_idx);
   // get all the untuple real prev_nodes output
   static std::vector<KernelWithIndex> GetRealPrevNodesOutput(const AnfNodePtr &anf_node, size_t input_idx,
                                                              bool skip_nop_node = false);
@@ -255,6 +259,8 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsNonTaskOp(const CNodePtr &node);
   // Check if node has none input after IR fusion.
   static bool IsNoneInput(const AnfNodePtr &node, size_t index);
+
+  static bool IsNoneInputWithoutNop(const AnfNodePtr &node, size_t index);
   // Check whether node is a call node, call nodes are those cnodes whose first input is not primitive node.
   static bool IsCallNode(const AnfNodePtr &node);
   // Get the output number according to abstract, when there is a tuple in abstract, it needs to get recursively.

@@ -147,7 +147,7 @@ std::vector<common::KernelWithIndex> FuncGraphUtils::GetNodeInputs(const AnfNode
   std::vector<common::KernelWithIndex> inputs;
   size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
-    const auto &pre_node_output = common::AnfAlgo::GetPrevNodeOutput(cnode, input_idx);
+    const auto &pre_node_output = common::AnfAlgo::GetPrevNodeOutputWithoutNop(cnode, input_idx);
     auto pre_node = pre_node_output.first;
     if (CheckPrimitiveType(pre_node, prim::kPrimMakeTuple) || CheckPrimitiveType(pre_node, kPrimMakeTupleV2)) {
       auto tuple_inputs = GetNodeInputs(pre_node);

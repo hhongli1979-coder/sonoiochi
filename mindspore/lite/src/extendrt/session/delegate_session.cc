@@ -20,7 +20,6 @@
 #include <mutex>
 #include <memory>
 #include "extendrt/utils/tensor_utils.h"
-#include "src/extendrt/utils/kernel_build_utils.h"
 #include "extendrt/delegate/factory.h"
 #include "extendrt/session/factory.h"
 #include "extendrt/utils/tensor_default_impl.h"

@@ -1870,7 +1870,7 @@ std::vector<KernelWithIndex> GetNodeInputs(const AnfNodePtr &anf_node) {
   std::vector<common::KernelWithIndex> inputs;
   size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
-    const auto &pre_node_output = common::AnfAlgo::GetPrevNodeOutput(cnode, input_idx);
+    const auto &pre_node_output = common::AnfAlgo::GetPrevNodeOutputWithoutNop(cnode, input_idx);
     auto pre_node = pre_node_output.first;
     if (opt::CheckPrimitiveType(pre_node, prim::kPrimMakeTuple) ||
         opt::CheckPrimitiveType(pre_node, prim::kPrimMakeTupleV2)) {
