@@ -1,4 +1,6 @@
 import os
+
+
 import mindspore as ms
 
 def set_device():
