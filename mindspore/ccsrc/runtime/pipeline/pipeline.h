@@ -44,6 +44,8 @@ class BACKEND_EXPORT Pipeline {
 
   void ChildAfterFork();
 
+  void SetPynativeSpin(bool spin_flag);
+
  private:
   Pipeline();
   ~Pipeline() = default;

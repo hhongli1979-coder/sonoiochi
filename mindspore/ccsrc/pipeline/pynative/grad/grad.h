@@ -28,7 +28,7 @@
 #include "pipeline/pynative/grad/top_cell.h"
 #include "pipeline/pynative/grad/jit/jit_grad.h"
 #include "runtime/pipeline/pipeline.h"
-#include "pipeline/pynative/grad/bprop_task.h"
+#include "runtime/pipeline/task/bprop_task.h"
 #include "pipeline/pynative/grad/ir/dynamic_shape.h"
 #include "pipeline/pynative/grad/variable.h"
 #include "pipeline/jit/ps/resource.h"

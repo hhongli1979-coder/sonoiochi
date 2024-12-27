@@ -70,6 +70,8 @@ class RingQueue {
 
   void set_spin(bool spin) { spin_ = spin; }
 
+  bool spin() { return spin_; }
+
  private:
   std::array<T, Capacity> buffer_;
   // CPU cache line size is 64.

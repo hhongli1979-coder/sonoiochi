@@ -2335,7 +2335,7 @@ void GradExecutor::SetTopCellDynamicAttr(const py::object &cell) {
 }
 
 void GradExecutor::DispatchGradQueueTask(std::function<void(void)> &&task) const {
-  runtime::Pipeline::Get().bprop_stage()->Push(std::make_shared<BpropTask>(task));
+  runtime::Pipeline::Get().bprop_stage()->Push(std::make_shared<runtime::BpropTask>(task));
 }
 
 void GradExecutor::ClearBpropTask() const {

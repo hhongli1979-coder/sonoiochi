@@ -251,7 +251,7 @@ void ReleaseResource(const VariablePtr &variable) {
   const auto &forward = PyNativeExecutor::forward_executor();
   if (forward->enable_async()) {
     const auto task = [variable]() { variable->Release(); };
-    runtime::Pipeline::Get().backend_stage()->Push(std::make_shared<BpropTask>(task));
+    runtime::Pipeline::Get().backend_stage()->Push(std::make_shared<runtime::BpropTask>(task));
   } else {
     variable->Release();
   }

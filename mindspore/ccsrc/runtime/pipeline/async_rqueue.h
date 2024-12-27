@@ -83,6 +83,8 @@ class BACKEND_EXPORT AsyncRQueue {
 
   void SetSpin(bool spin);
 
+  bool Spin() { return tasks_queue_.spin(); }
+
  protected:
   void WorkerLoop();
   void SetThreadName() const;

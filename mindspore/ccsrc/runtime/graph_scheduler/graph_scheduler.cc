@@ -682,9 +682,23 @@ void GraphScheduler::Initialize() {
   }
   init_ = true;
 
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+
+  auto runtime_threads_num = context_ptr->get_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS);
+  if (runtime::RuntimeConf::GetInstance()->IsDispatchThreadsNumConfigured()) {
+    runtime_threads_num = runtime::RuntimeConf::GetInstance()->dispatch_threads_num();
+  }
+
   auto &bind_core_manager = ThreadBindCore::GetInstance();
   if (bind_core_manager.is_enable_thread_bind_core_) {
-    numa_cpus_ = bind_core_manager.get_thread_bind_core_list(kBindCoreModule::kRUNTIME);
+    if (runtime_threads_num > 5) {
+      MS_LOG(WARNING)
+        << "Enabling thread bind core with a dispatch_threads_num value greater than 5 may result in performance "
+           "degradation of the Runtime module. Will not enable thread bind core feature to Runtime module.";
+    } else {
+      numa_cpus_ = bind_core_manager.get_thread_bind_core_list(kBindCoreModule::kRUNTIME);
+    }
   }
 
   BindNumaNode();
@@ -723,13 +737,6 @@ void GraphScheduler::Initialize() {
   MS_LOG(INFO) << "The actor thread number: " << actor_thread_num
                << ", the kernel thread number: " << (actor_and_kernel_thread_num - actor_thread_num);
 
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-
-  auto runtime_threads_num = context_ptr->get_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS);
-  if (runtime::RuntimeConf::GetInstance()->IsDispatchThreadsNumConfigured()) {
-    runtime_threads_num = runtime::RuntimeConf::GetInstance()->dispatch_threads_num();
-  }
   if (default_actor_thread_num_ <= kAsyncLaunchThreadNum && EnableRuntimePipeline() &&
       runtime_threads_num == static_cast<uint32_t>(1)) {
     MS_LOG(WARNING)
