@@ -46,7 +46,7 @@ def _run_optim_adamw_opt(opt, beta1, beta2, lr, eps, weight_decay, step, amsgrad
 
 def _check_param_value(betas, eps, weight_decay, lr, amsgrad, maximize, prim_name):
     """Check the type of inputs."""
-    validator.check_value_type('betas', betas, [list], prim_name)
+    validator.check_value_type('betas', betas, [tuple], prim_name)
     validator.check("betas size", len(betas), "", [2], validator.IN, prim_name)
     validator.check_value_type("betas[0]", betas[0], [float], prim_name)
     validator.check_value_type("betas[1]", betas[1], [float], prim_name)
@@ -145,7 +145,7 @@ class AdamW(Optimizer):
         ...     return loss
     """
 
-    def __init__(self, params, lr=1e-3, betas=[0.9, 0.999], eps=1e-8,
+    def __init__(self, params, lr=1e-3, betas=(0.9, 0.999), eps=1e-8,
                  weight_decay=1e-2, amsgrad=False, *, maximize=False):
         _check_param_value(betas, eps, weight_decay, lr, amsgrad, maximize, self.cls_name)
         if lr < 0.0:
