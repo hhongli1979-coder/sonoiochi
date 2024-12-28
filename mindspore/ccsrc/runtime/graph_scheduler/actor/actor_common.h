@@ -37,6 +37,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "include/common/profiler.h"
+#include "pybind_api/pybind_patch.h"
 
 namespace mindspore {
 namespace runtime {
@@ -174,6 +175,79 @@ enum class KernelTransformType {
     (op_context).SetFailed(kFailure);                                                                              \
     return;                                                                                                        \
   } while (0);
+
+#define CATCH_FUNC_ERROR_WITH_ERROR_LINE(exception_type, cnode, context, error, func_name, strategy)         \
+  do {                                                                                                       \
+    try {                                                                                                    \
+      MS_EXCEPTION_IF_NULL(cnode);                                                                           \
+      MS_EXCEPTION_IF_NULL(context);                                                                         \
+      MS_EXCEPTION_WITH_NODE(exception_type, cnode) << error.what();                                         \
+    } catch (const std::exception &error_with_line) {                                                        \
+      if (context->error_info_.empty()) {                                                                    \
+        MsException::Instance().SetException();                                                              \
+        MS_LOG(INFO) << "Failed to execute " << func_name << " for kernel: " << cnode->fullname_with_scope() \
+                     << " and catch exception: " << error_with_line.what();                                  \
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy, (*context), error_with_line.what());         \
+      }                                                                                                      \
+    }                                                                                                        \
+    return;                                                                                                  \
+  } while (0);
+
+template <typename T, typename... Args>
+static inline void CheckKernelActorFuncErrorWithLine(const std::function<T(Args &...)> &kernel_actor_func,
+                                                     OpContext<DeviceTensor> *const context, const CNodePtr &cnode,
+                                                     const std::string &func_name,
+                                                     const GraphExecutionStrategy &strategy, Args &... args) {
+  // Add error code line when kernel actor infer, resize and launch failed.
+  try {
+    if (!kernel_actor_func) {
+      MS_LOG(EXCEPTION) << "Kernel actor func [" << func_name << "] is empty";
+    }
+    kernel_actor_func(args...);
+  } catch (const py::assertion_error &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(AssertionError, cnode, context, e, func_name, strategy);
+  } catch (const py::type_error &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(TypeError, cnode, context, e, func_name, strategy);
+  } catch (const py::value_error &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(ValueError, cnode, context, e, func_name, strategy);
+  } catch (const py::index_error &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(IndexError, cnode, context, e, func_name, strategy);
+  } catch (const py::key_error &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(KeyError, cnode, context, e, func_name, strategy);
+  } catch (const py::attribute_error &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(AttributeError, cnode, context, e, func_name, strategy);
+  } catch (const py::name_error &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(NameError, cnode, context, e, func_name, strategy);
+  } catch (const py::base_exception &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(BaseException, cnode, context, e, func_name, strategy);
+  } catch (const py::keyboard_interrupt &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(KeyboardInterrupt, cnode, context, e, func_name, strategy);
+  } catch (const py::stop_iteration &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(StopIteration, cnode, context, e, func_name, strategy);
+  } catch (const py::overflow_error &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(OverflowError, cnode, context, e, func_name, strategy);
+  } catch (const py::zero_division_error &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(ZeroDivisionError, cnode, context, e, func_name, strategy);
+  } catch (const py::environment_error &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(EnvironmentError, cnode, context, e, func_name, strategy);
+  } catch (const py::io_error &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(IOError, cnode, context, e, func_name, strategy);
+  } catch (const py::os_error &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(OSError, cnode, context, e, func_name, strategy);
+  } catch (const py::memory_error &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(MemoryError, cnode, context, e, func_name, strategy);
+  } catch (const py::unbound_local_error &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(UnboundLocalError, cnode, context, e, func_name, strategy);
+  } catch (const py::not_implemented_error &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(NotImplementedError, cnode, context, e, func_name, strategy);
+  } catch (const py::indentation_error &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(IndentationError, cnode, context, e, func_name, strategy);
+  } catch (const py::runtime_warning &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(RuntimeWarning, cnode, context, e, func_name, strategy);
+  } catch (const std::exception &e) {
+    CATCH_FUNC_ERROR_WITH_ERROR_LINE(RuntimeError, cnode, context, e, func_name, strategy);
+  }
+}
 
 enum MemoryType {
   kOutputMem = 0,

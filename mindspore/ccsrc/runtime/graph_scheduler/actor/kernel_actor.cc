@@ -38,6 +38,10 @@
 namespace mindspore {
 namespace runtime {
 namespace {
+constexpr auto kLaunchKernel = "LaunchKernel";
+constexpr auto kResizeKernelMod = "ResizeKernelMod";
+constexpr auto kInferShape = "InferShape";
+constexpr auto kInferShapeAndType = "InferShapeAndType";
 bool IsSomasEnable(const SomasInfo *somas_info) {
   return ((somas_info != nullptr) && (somas_info->whole_block_size_ != 0));
 }
@@ -890,10 +894,10 @@ void KernelActor::ExecuteInferShapeTask(OpContext<DeviceTensor> *const context) 
   }
 
   if (is_dynamic_type_) {
-    InferShapeAndType();
+    InferShapeAndType(context);
   } else if (is_dynamic_shape_) {
     device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
-    InferShape();
+    InferShape(context);
   }
 
   Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelMod, context, this);
@@ -908,7 +912,7 @@ void KernelActor::ExecuteResizeKernelModTask(OpContext<DeviceTensor> *const cont
 
   if (has_dynamic_) {
     device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
-    ResizeKernelMod();
+    ResizeKernelMod(context);
 
     FetchOutputDeviceTensor(context);
     FetchWorkspaceDeviceTensor();
@@ -1010,16 +1014,16 @@ void KernelActor::InferAndResize(OpContext<DeviceTensor> *const context) {
     if (is_dynamic_type_) {
       ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kKernelInferAndResize, GetAID().Name());
       // For dynamic shape case, need Re-InferShape and Resize kernel mod.
-      InferShapeAndType();
-      ResizeKernelMod();
+      InferShapeAndType(context);
+      ResizeKernelMod(context);
     } else if (is_dynamic_shape_) {
       ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kKernelInferAndResize, GetAID().Name());
       // For dynamic shape case, need Re-InferShape and Resize kernel mod.
-      InferShape();
-      ResizeKernelMod();
+      InferShape(context);
+      ResizeKernelMod(context);
     } else if (is_dynamic_value_) {
       ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kKernelResize, GetAID().Name());
-      ResizeKernelMod();
+      ResizeKernelMod(context);
     }
 
     return;
@@ -1027,45 +1031,65 @@ void KernelActor::InferAndResize(OpContext<DeviceTensor> *const context) {
 
   if (is_dynamic_value_ && !is_dynamic_shape_ && !is_dynamic_type_) {
     ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kKernelResize, GetAID().Name());
-    ResizeKernelMod();
+    ResizeKernelMod(context);
   }
 }
 
-void KernelActor::InferShapeAndType() {
-  MS_LOG(DEBUG) << "Begin InferShapeAnyType for kernel: " << kernel_->fullname_with_scope()
-                << ", inputs: " << input_kernel_tensors_for_infer_;
-  // 1. Infer operator's output's Shape and Type.
-  auto abstract = opt::dynamic_shape::InferShapeAndType(kernel_mod_->primitive(), input_kernel_tensors_for_infer_);
-  MS_EXCEPTION_IF_NULL(abstract);
-  MS_LOG(DEBUG) << "End InferShapeAnyType for kernel: " << kernel_->fullname_with_scope()
-                << ", abstract: " << abstract->ToString();
-  // 2. Update shape of output kernel tensor.
-  opt::dynamic_shape::UpdateKernelTensorType(abstract->GetType(), output_kernel_tensors_);
-  opt::dynamic_shape::UpdateKernelTensorShape(abstract->GetShape(), output_kernel_tensors_);
+void KernelActor::InferShapeAndType(OpContext<DeviceTensor> *const context) {
+  static auto task_fun = [](CNodePtr &kernel, AbstractBasePtrList &input_kernel_tensors_for_infer,
+                            KernelMod *&kernel_mod, std::vector<KernelTensor *> &output_kernel_tensors) {
+    MS_LOG(DEBUG) << "Begin InferShapeAnyType for kernel: " << kernel->fullname_with_scope()
+                  << ", inputs: " << input_kernel_tensors_for_infer;
+    // 1. Infer operator's output's Shape and Type.
+    auto abstract = opt::dynamic_shape::InferShapeAndType(kernel_mod->primitive(), input_kernel_tensors_for_infer);
+    MS_EXCEPTION_IF_NULL(abstract);
+    MS_LOG(DEBUG) << "End InferShapeAnyType for kernel: " << kernel->fullname_with_scope()
+                  << ", abstract: " << abstract->ToString();
+    // 2. Update shape of output kernel tensor.
+    opt::dynamic_shape::UpdateKernelTensorType(abstract->GetType(), output_kernel_tensors);
+    opt::dynamic_shape::UpdateKernelTensorShape(abstract->GetShape(), output_kernel_tensors);
+  };
+  static std::function<void(CNodePtr &, AbstractBasePtrList &, KernelMod *&, std::vector<KernelTensor *> &)> task =
+    task_fun;
+  CheckKernelActorFuncErrorWithLine(task, context, kernel_, kInferShapeAndType, strategy_, kernel_,
+                                    input_kernel_tensors_for_infer_, kernel_mod_, output_kernel_tensors_);
 }
 
-void KernelActor::InferShape() {
-  MS_LOG(DEBUG) << "Begin InferShape for kernel: " << kernel_->fullname_with_scope()
-                << ", inputs: " << input_kernel_tensors_for_infer_;
-  // 1. Infer operator's output's Shape.
-  auto base_shape = opt::dynamic_shape::InferShape(kernel_mod_->primitive(), input_kernel_tensors_for_infer_);
-  MS_EXCEPTION_IF_NULL(base_shape);
-  MS_LOG(DEBUG) << "End InferShape for kernel: " << kernel_->fullname_with_scope()
-                << ", shape: " << base_shape->ToString();
-
-  // 2. Update shape of output kernel tensor.
-  opt::dynamic_shape::UpdateKernelTensorShape(base_shape, output_kernel_tensors_);
+void KernelActor::InferShape(OpContext<DeviceTensor> *const context) {
+  static auto task_fun = [](CNodePtr &kernel, AbstractBasePtrList &input_kernel_tensors_for_infer,
+                            KernelMod *&kernel_mod, std::vector<KernelTensor *> &output_kernel_tensors) {
+    MS_LOG(DEBUG) << "Begin InferShape for kernel: " << kernel->fullname_with_scope()
+                  << ", inputs: " << input_kernel_tensors_for_infer;
+    // 1. Infer operator's output's Shape.
+    auto base_shape = opt::dynamic_shape::InferShape(kernel_mod->primitive(), input_kernel_tensors_for_infer);
+    MS_EXCEPTION_IF_NULL(base_shape);
+    MS_LOG(DEBUG) << "End InferShape for kernel: " << kernel->fullname_with_scope()
+                  << ", shape: " << base_shape->ToString();
+    // 2. Update shape of output kernel tensor.
+    opt::dynamic_shape::UpdateKernelTensorShape(base_shape, output_kernel_tensors);
+  };
+  static std::function<void(CNodePtr &, AbstractBasePtrList &, KernelMod *&, std::vector<KernelTensor *> &)> task =
+    task_fun;
+  CheckKernelActorFuncErrorWithLine(task, context, kernel_, kInferShape, strategy_, kernel_,
+                                    input_kernel_tensors_for_infer_, kernel_mod_, output_kernel_tensors_);
 }
 
-void KernelActor::ResizeKernelMod() {
-  MS_LOG(DEBUG) << "Begin Resize kernel mod for kernel: " << kernel_->fullname_with_scope();
-  int ret = kernel_mod_->Resize(input_kernel_tensors_, output_kernel_tensors_);
-  MS_LOG(DEBUG) << "End Resize kernel mod for kernel: " << kernel_->fullname_with_scope()
-                << ", the output size list: " << kernel_mod_->GetOutputSizeList()
-                << ", workspace size list: " << kernel_mod_->GetWorkspaceSizeList();
-  if (ret != kernel::KRET_OK) {
-    MS_LOG_WITH_NODE(EXCEPTION, kernel_) << "Resize failed for kernel: " << kernel_->fullname_with_scope();
-  }
+void KernelActor::ResizeKernelMod(OpContext<DeviceTensor> *const context) {
+  static auto task_fun = [](CNodePtr &kernel, std::vector<KernelTensor *> &input_kernel_tensors,
+                            std::vector<KernelTensor *> &output_kernel_tensors, KernelMod *&kernel_mod) {
+    MS_LOG(DEBUG) << "Begin Resize kernel mod for kernel: " << kernel->fullname_with_scope();
+    int ret = kernel_mod->Resize(input_kernel_tensors, output_kernel_tensors);
+    MS_LOG(DEBUG) << "End Resize kernel mod for kernel: " << kernel->fullname_with_scope()
+                  << ", the output size list: " << kernel_mod->GetOutputSizeList()
+                  << ", workspace size list: " << kernel_mod->GetWorkspaceSizeList();
+    if (ret != kernel::KRET_OK) {
+      MS_LOG(EXCEPTION) << "Resize failed for kernel: " << kernel->fullname_with_scope();
+    }
+  };
+  static std::function<void(CNodePtr &, std::vector<KernelTensor *> &, std::vector<KernelTensor *> &, KernelMod *&)>
+    task = task_fun;
+  CheckKernelActorFuncErrorWithLine(task, context, kernel_, kInferShape, strategy_, kernel_, input_kernel_tensors_,
+                                    output_kernel_tensors_, kernel_mod_);
 }
 namespace {
 void TrackInputMemory(const std::vector<DeviceTensor *> &input_device_tensors,
@@ -1105,10 +1129,23 @@ void KernelActor::DispatchDebugActor(OpContext<DeviceTensor> *const context) {
 }
 
 bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context) {
-  MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
-  auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
-    kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
-  MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
+  static auto task_fun =
+    [](std::vector<const DeviceContext *> &device_contexts, CNodePtr &kernel,
+       std::vector<KernelTensor *> &input_kernel_tensors, std::vector<KernelTensor *> &workspace_kernel_tensors,
+       std::vector<KernelTensor *> &output_kernel_tensors, KernelMod *&kernel_mod, void *&stream, bool &ret) {
+      MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
+      ret = device_contexts[0]->GetKernelExecutor(false)->LaunchKernel(
+        kernel, input_kernel_tensors, workspace_kernel_tensors, output_kernel_tensors, kernel_mod, stream);
+      MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
+    };
+  static bool ret = true;
+  static std::function<void(std::vector<const DeviceContext *> &, CNodePtr &, std::vector<KernelTensor *> &,
+                            std::vector<KernelTensor *> &, std::vector<KernelTensor *> &, KernelMod *&, void *&,
+                            bool &)>
+    task = task_fun;
+  CheckKernelActorFuncErrorWithLine(task, context, kernel_, kLaunchKernel, strategy_, device_contexts_, kernel_,
+                                    input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_,
+                                    kernel_mod_, stream_, ret);
 
   DispatchDebugActor(context);
   return ret;
