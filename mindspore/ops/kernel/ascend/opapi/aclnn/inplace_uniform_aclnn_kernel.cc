@@ -25,6 +25,7 @@ namespace {
 double GetInputValueToDouble(const std::vector<KernelTensor *> &inputs, const size_t kIndex) {
   double value = 0;
   auto dtype_id = inputs[kIndex]->dtype_id();
+  std::cout << "InplaceUniformAscend::GetInputValueToDouble: " << dtype_id << std::endl;
 
   switch (dtype_id) {
     case kNumberTypeBool: {
@@ -48,8 +49,8 @@ double GetInputValueToDouble(const std::vector<KernelTensor *> &inputs, const si
       break;
     }
     default:
-      MS_LOG(EXCEPTION) << "For InplaceUniform, the dtype of input `from` and `to` only support [float, int, bool], "
-                        << "but got " << dtype_id << ".";
+      MS_EXCEPTION(TypeError) << "For InplaceUniform, the dtype of input `from` and `to` only support "
+                              << "[float, int, bool], but got " << dtype_id << ".";
   }
   return value;
 }
