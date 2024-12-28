@@ -845,6 +845,7 @@ size_t AbstractDynamicMemPool::CalMemBlockAllocSize(size_t size, bool from_persi
 void AbstractDynamicMemPool::DefragMemory() {
   MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Try to defrag memory.";
   LockGuard lock(lock_);
+  DumpDynamicMemPoolStateInfo();
   if (!enable_vmm_) {
     MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Skip defrag memory since vmm is not enabled.";
     return;
@@ -922,7 +923,7 @@ void SplitAndDumpLog(const std::string &log_str) {
   size_t count = 0;
   const size_t max_count = 1000;
   while (token && (count++ < max_count)) {
-    MS_LOG(INFO) << token;
+    MS_LOG(WARNING) << token;
 #ifdef _MSC_VER
     token = strtok_s(NULL, delim, &next_token);
 #else
@@ -932,7 +933,10 @@ void SplitAndDumpLog(const std::string &log_str) {
 }
 };  // namespace
 
-void AbstractDynamicMemPool::DumpDynamicMemPoolStateInfo() { SplitAndDumpLog(DynamicMemPoolStateInfo()); }
+void AbstractDynamicMemPool::DumpDynamicMemPoolStateInfo() {
+  SplitAndDumpLog(DynamicMemPoolStateInfo());
+  DumpDynamicMemPoolDebugInfo();
+}
 
 std::string AbstractDynamicMemPool::DynamicMemPoolStateInfo() const {
   std::stringstream ss;
@@ -959,7 +963,7 @@ std::string AbstractDynamicMemPool::DynamicMemPoolStateInfo() const {
     ss << stream_id_allocator.second->DumpStateInfo();
   }
 
-  ss << "The dynamic memory pool stat info : " << mem_stat_.ToReadableString()
+  ss << "The dynamic memory pool stat info : " << mem_stat_.ToReadableString() << ", details : " << mem_stat_.ToJson()
      << ", actual peak used mem:" << ActualPeakStatistics() / kMBToByte
      << "M. Weight used size:" << mem_buf_used_stat[static_cast<int>(AllocatorType::kWeight)] / kMBToByte
      << "M, constant value used size:" << mem_buf_used_stat[static_cast<int>(AllocatorType::kConstantValue)] / kMBToByte
@@ -970,7 +974,7 @@ std::string AbstractDynamicMemPool::DynamicMemPoolStateInfo() const {
 
 void AbstractDynamicMemPool::DumpDynamicMemPoolDebugInfo() {
   std::stringstream ss;
-  ss << "The dynamic memory pool stat info : " << mem_stat_.ToReadableString() << "\n";
+  ss << "The dynamic memory pool stat info : " << mem_stat_.ToJson() << "\n";
 
   struct AddrComparator {
     bool operator()(MemBuf *const &left, MemBuf *const &right) const { return left->addr_ < right->addr_; }
