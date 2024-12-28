@@ -46,8 +46,9 @@ ShapeArray GLUFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInf
   if (dim_val < 0) {
     dim_val += dim_range;
   }
+  constexpr auto kSize2 = 2;
   if (out_shape[dim_val] > 0) {
-    out_shape[dim_val] /= 2;
+    out_shape[dim_val] /= kSize2;
   }
   return {out_shape};
 }

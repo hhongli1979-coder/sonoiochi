@@ -25,6 +25,8 @@ namespace ops {
 namespace {
 constexpr size_t kConv3dInputArgsSize = 7;
 constexpr size_t kConv3dStridePaddingDilationLen = 3;
+constexpr auto kConv3dSize2 = 2;
+constexpr auto kConv3dSize3 = 3;
 
 int64_t GetOutputHWConv3d(const ShapeVector &input_shape, const ShapeVector &weight_shape, size_t shape_pos, size_t i,
                           const ArrayValue<int64_t> &stride, const ArrayValue<int64_t> &padding,
@@ -39,12 +41,12 @@ int64_t GetOutputHWConv3d(const ShapeVector &input_shape, const ShapeVector &wei
   }
 
   if (!transposed) {
-    return (input_shape[shape_pos] + 2 * padding[i_padding] - dilation[i_dilation] * (weight_shape[shape_pos] - 1) -
-            1) /
+    return (input_shape[shape_pos] + kConv3dSize2 * padding[i_padding] -
+            dilation[i_dilation] * (weight_shape[shape_pos] - 1) - 1) /
              stride[i_stride] +
            1;
   } else {
-    return (input_shape[shape_pos] - 1) * stride[i_stride] - 2 * padding[i_padding] +
+    return (input_shape[shape_pos] - 1) * stride[i_stride] - kConv3dSize2 * padding[i_padding] +
            dilation[i_dilation] * (weight_shape[shape_pos] - 1) + output_padding[i] + 1;
   }
 }
@@ -159,21 +161,21 @@ ShapeArray Conv3DExtFuncImpl::ConvNdCommonInferShape(const PrimitivePtr &primiti
     (void)CheckAndConvertUtils::CheckInteger("in_channels/groups", in_channels / groups, kEqual, weight_shape[kIndex1]);
     int64_t input_rank = SizeToLong(input_shape.size());
     for (int64_t i = 2; i < input_rank; i++) {
-      input_shape_with_padding.push_back(input_shape[i] + 2 * padding[(i - 2) % padding.size()]);
-      kernel_shape_with_dilation.push_back(dilation[(i - 2) % dilation.size()] * (weight_shape[i] - 1) + 1);
+      input_shape_with_padding.push_back(input_shape[i] + kConv3dSize2 * padding[(i - kConv3dSize2) % padding.size()]);
+      kernel_shape_with_dilation.push_back(dilation[(i - kConv3dSize2) % dilation.size()] * (weight_shape[i] - 1) + 1);
       if (input_shape_with_padding.back() < kernel_shape_with_dilation.back()) {
         MS_EXCEPTION(ValueError) << "For [Conv3DExt], (Input_shape[i]{" << input_shape[i] << "} + 2 * padding[i-2]{"
-                                 << padding[(i - 2) % padding.size()] << "})can't be less then "
-                                 << "(delation[i-2]{" << dilation[(i - 2) % dilation.size()] << "} * (weight_shape[i]{"
-                                 << weight_shape[i] << "} - 1) + 1).";
+                                 << padding[(i - kConv3dSize2) % padding.size()] << "})can't be less then "
+                                 << "(delation[i-2]{" << dilation[(i - kConv3dSize2) % dilation.size()]
+                                 << "} * (weight_shape[i]{" << weight_shape[i] << "} - 1) + 1).";
       }
     }
   }
 
   auto feature_len = SizeToLong(nd_output_shape.size()) - 2;
   for (int i = 0; i < feature_len; i++) {
-    nd_output_shape[i + 2] =
-      GetOutputHWConv3d(input_shape, weight_shape, i + 2, i, stride, padding, dilation, false, {0, 0, 0});
+    nd_output_shape[i + kConv3dSize2] =
+      GetOutputHWConv3d(input_shape, weight_shape, i + kConv3dSize2, i, stride, padding, dilation, false, {0, 0, 0});
   }
   return {nd_output_shape};
 }
@@ -188,14 +190,13 @@ ShapeArray Conv3DExtFuncImpl::InferShape(const PrimitivePtr &primitive, const In
   auto &weight_tensor = input_infos[kIndex1];
   auto input_shape = input_tensor->GetShape();
   auto weight_shape = weight_tensor->GetShape();
-
   if (IsDynamicRank(input_shape) || IsDynamicRank(weight_shape)) {
     return InferDynamicRank(input_shape, weight_shape);
   }
 
   int64_t weight_rank = SizeToLong(weight_shape.size());
   int64_t conv_dim = weight_rank - 2;
-  if (conv_dim == 1 || conv_dim == 2 || conv_dim == 3) {
+  if (conv_dim == 1 || conv_dim == kConv3dSize2 || conv_dim == kConv3dSize3) {
     return ConvNdInferShape(primitive, input_infos, input_shape, weight_shape);
   } else {
     MS_LOG(EXCEPTION) << "For [Conv3DExt], The weight size is must to equal 5 for Conv3d, but get " << weight_rank;

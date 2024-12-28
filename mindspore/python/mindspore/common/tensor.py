@@ -3335,8 +3335,14 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         r"""
         Performs tensor dtype conversion.
 
+        Note:
+            - If the `self` Tensor already has the correct `mindspore.dtype`, then self is returned.
+              Otherwise, the returned tensor is a copy of `self` with the desired mindspore.dtype.
+            - When converting complex numbers to boolean type, the imaginary part of the complex number is not
+              taken into account. As long as the real part is non-zero, it returns True; otherwise, it returns False.
+
         Args:
-            dtype (Number): The valid data type of the output tensor. Only constant value is allowed.
+            dtype (dtype.Number): The valid data type of the output tensor. Only constant value is allowed.
 
         Returns:
             Tensor, converted to the specified `dtype`.
@@ -3744,7 +3750,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> import numpy as np
             >>> import mindspore
             >>> from mindspore import Tensor
-            >>> from mindspore import ops
             >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
             >>> index = Tensor(np.array([0, 2]), mindspore.int32)
             >>> y = Tensor(np.array([[0.5, 1.0], [1.0, 1.5], [2.0, 2.5]]), mindspore.float32)
