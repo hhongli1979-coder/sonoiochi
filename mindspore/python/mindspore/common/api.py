@@ -143,7 +143,7 @@ def _convert_python_data(data):
     if _ms_adapter_tensor_as_parameter_output(data) and hasattr(data, "tensor"):
         return data.tensor
     if isinstance(data, (Tensor, Tensor_)) and not isinstance(data, PythonTensor):
-        return PythonTensor(data, internal=True)
+        return PythonTensor(data)
     if isinstance(data, CSRTensor) and not isinstance(data, PythonCSRTensor):
         return PythonCSRTensor(csr_tensor=data)
     if isinstance(data, COOTensor) and not isinstance(data, PythonCOOTensor):

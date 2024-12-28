@@ -19,7 +19,7 @@ from functools import reduce
 from mindspore.common.tensor import Tensor
 from mindspore.common.dtype import type_size_in_bytes
 from mindspore._c_expression import TensorNode, SequenceNode, NoneTypeNode, AnyTypeNode
-from mindspore._c_expression import TensorPython as TensorPy_
+from mindspore._c_expression import TensorPython as Tensor_
 from mindspore.common.api import _convert_python_data
 from mindspore.common._tensor_cpp_method import tensor_cpp_methods
 
@@ -158,7 +158,7 @@ class StubTensor:
         """sync real tensor."""
         if self.stub:
             val = self.stub.get_value()
-            self.tensor = Tensor(val, internal=True)
+            self.tensor = Tensor(val)
             if hasattr(self, "member_cache"):
                 for k, v in self.member_cache.items():
                     setattr(self.tensor, k, v)
@@ -174,13 +174,13 @@ class StubTensor:
     def __setstate__(self, state):
         value = state.pop("value")
         self.stub = None
-        self.tensor = Tensor(value, internal=True)
+        self.tensor = Tensor(value)
 
 
 def _init_stub_tensor_api():
     """adapt to python tensor and cpp tensor api"""
     need_init_func = set(dir(Tensor)) - set(dir(StubTensor))
-    cpp_tensor_func = dir(TensorPy_)
+    cpp_tensor_func = dir(Tensor_)
     for attr in need_init_func:
         func = inspect.getattr_static(Tensor, attr)
         if attr in cpp_tensor_func and attr not in tensor_cpp_methods:

@@ -1095,9 +1095,9 @@ void RegTensorPy(const py::module *m) {
   auto tensorpyClass = py::class_<TensorPython, std::shared_ptr<TensorPython>>(*m, "TensorPython");
   tensorpyClass.def(py::init([](py::args &va, py::kwargs &kw) {
     MS_LOG(DEBUG) << "Input Parameter: py::args & py::kwargs";
-    std::vector<std::vector<std::string>> name = {{"input_data", "object"}, {"dtype", "object"},  {"shape", "object"},
-                                                  {"init", "object"},       {"internal", "bool"}, {"const_arg", "bool"},
-                                                  {"device", "object"}};
+    std::vector<std::vector<std::string>> name = {{"input_data", "object"}, {"dtype", "object"},
+                                                  {"shape", "object"},      {"init", "object"},
+                                                  {"const_arg", "bool"},    {"device", "object"}};
     py::dict param;
     for (uint64_t i = 0; i < name.size(); i++) {
       if (name[i][1].compare("object") == 0) {
@@ -1118,8 +1118,7 @@ void RegTensorPy(const py::module *m) {
       }
     }
     auto p = TensorPythonImpl::GetPythonTensor().attr("_init")(param["input_data"], param["dtype"], param["shape"],
-                                                               param["init"], param["internal"], param["const_arg"],
-                                                               param["device"]);
+                                                               param["init"], param["const_arg"], param["device"]);
     return TensorPythonImpl::InitTensorPy(p);
   }));
   RegTensorPyProperty(&tensorpyClass);

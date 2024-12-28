@@ -38,7 +38,6 @@ using TensorPyPtrList = std::vector<std::shared_ptr<TensorPython>>;
 class COMMON_EXPORT TensorPython {
  public:
   TensorPython() = default;
-  explicit TensorPython(const py::dict &input);
   explicit TensorPython(const TensorPython &input);
   explicit TensorPython(const TensorPtr &input);
   explicit TensorPython(int64_t input, const TypePtr &dataType = nullptr);
