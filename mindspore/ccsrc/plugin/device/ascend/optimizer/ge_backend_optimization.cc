@@ -64,6 +64,7 @@
 #include "plugin/device/ascend/optimizer/ge/scalar_ops_output_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/ge/ge_convert_const_input_to_tensor_input.h"
 #include "plugin/device/ascend/optimizer/heterogeneous/insert_move_to.h"
+#include "plugin/device/ascend/optimizer/heterogeneous/insert_pre_fetch_depend.h"
 #include "backend/common/pass/insert_type_transform_op.h"
 #include "backend/common/pass/insert_tensor_move_for_communication.h"
 #include "plugin/device/ascend/optimizer/enhancer/eliminate_maketuple_getitem.h"
@@ -341,6 +342,7 @@ void GEAfterInlineOptimize(const KernelGraphPtr &kernel_graph) {
   after_inline_pm->AddPass(std::make_shared<CommonSubexpressionElimination>());
   after_inline_pm->AddPass(std::make_shared<EliminateMaketupleGetitem>());
   after_inline_pm->AddPass(std::make_shared<InsertMoveTo>());
+  after_inline_pm->AddPass(std::make_shared<InsertPreFetchDepend>());
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_GRAD_COMM_OPT)) {

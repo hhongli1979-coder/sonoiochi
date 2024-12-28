@@ -76,6 +76,7 @@
 #include "frontend/parallel/pass/overlap_grad_flash_sp.h"
 #include "frontend/parallel/pass/interleave_split_concat_branches.h"
 #include "frontend/parallel/pass/begin_end_overlap_inline.h"
+#include "frontend/parallel/pass/offload_activation.h"
 #include "frontend/parallel/pass/split_matmul_comm_elementwise_fp.h"
 #include "frontend/parallel/pass/split_layernorm_comm_fp.h"
 #include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
@@ -883,6 +884,12 @@ bool OptimizeParamGatherPass(const ResourcePtr &resource) {
   return true;
 }
 
+bool OffloadActivationPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::OffloadActivation(resource->func_graph());
+  return true;
+}
+
 bool LabelFineGrainedInterleavedIndexPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::LabelFineGrainedInterleavedIndex(resource->func_graph());
@@ -1373,6 +1380,7 @@ std::vector<PassItem> kVmPasses = {
   {"opt_b", OptPassBGroup},
   {"optimize_parallel_all_gather_comm", OptimizeParallelAllGatherCommPass},
   {"overlap_param_gather", OptimizeParamGatherPass},
+  {"offload_activation", OffloadActivationPass},
   {"cconv", CconvPass},
   {"loop_unroll", LoopUnrollPass},
   {"opt_after_cconv", OptPassAfterCconvGroup},

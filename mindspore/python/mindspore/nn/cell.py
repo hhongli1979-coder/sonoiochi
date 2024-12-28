@@ -591,6 +591,26 @@ class Cell(Cell_):
         for prim in all_prims:
             prim.add_prim_attr("strategy_gen_mode", "data_parallel")
 
+    def offload(self, mode=True, backward_prefetch=None):
+        """
+        Set the cell offload. All primitive ops in the cell will be set offload. For the intermediate activations
+        calculated by these primitive ops, we will not save them in the forward pass, but offload them and onload them
+        in the backward pass.
+
+        Note:
+            - Not supported in pynative mode
+
+        Args:
+            mode(bool): Specifies whether the activations of the primitive ops will be offload abd onload.
+            backward_prefetch(int): Specifies whether the activation is prefetched in backward pass.
+        """
+        if context._get_mode() == context.PYNATIVE_MODE:
+            raise ValueError("The Cell offload does not support PyNative mode now.")
+
+        all_prims = self._get_prims_recursively()
+        for prim in all_prims:
+            prim.offload(mode=mode, backward_prefetch=backward_prefetch)
+
     def shard(self, in_strategy, out_strategy=None, parameter_plan=None, device="Ascend", level=0):
         """
         Defining the input and output layouts of this cell and the parallel strategies of remaining ops will be

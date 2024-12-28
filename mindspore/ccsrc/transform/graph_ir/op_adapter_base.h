@@ -267,6 +267,18 @@ class FFNActivationMode {
   }
 };
 
+class MoveToMode {
+ public:
+  static std::string ConvertEnumToString(int64_t id) {
+    static const std::vector<std::string> move_to_mode = {"Ascend", "GPU", "CPU"};
+    if (id < 0 || id >= static_cast<int64_t>(move_to_mode.size())) {
+      MS_LOG(EXCEPTION) << "Invalid move to mode " << id;
+      return "";
+    }
+    return move_to_mode[id];
+  }
+};
+
 class ScatterReduceMode {
  public:
   static std::string ConvertEnumToString(int64_t id) {

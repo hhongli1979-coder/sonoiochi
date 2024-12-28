@@ -28,8 +28,10 @@
 #include "ir/anf.h"
 #include "mindspore/ops/op_def/ascend_op_name.h"
 #include "mindspore/ops/op_def/framework_op_name.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore {
 namespace device {
@@ -170,6 +172,37 @@ void AddStreamIdByGroup(const AnfNodePtr &node, bool is_pp_interleave, DeviceRes
   }
   AddStreamIdForSendRecv(node, is_pp_interleave);
 }
+
+void AssignStreamForMoveTo(const AnfNodePtr &node) {
+  const auto &dst_str = common::AnfAlgo::GetMoveToDstStr(node);
+  if (dst_str == kToCpu) {
+    auto copy_out_stream = AscendStreamMng::GetInstance().GetCopyOutStream();
+    size_t copy_out_stream_id;
+    if (copy_out_stream == nullptr) {
+      AscendStreamMng::GetInstance().CreateStream(&copy_out_stream_id);
+      MS_LOG(INFO) << "Create ascend copy out stream, stream id: " << copy_out_stream_id;
+      copy_out_stream = AscendStreamMng::GetInstance().GetStream(copy_out_stream_id);
+      AscendStreamMng::GetInstance().SetCopyOutStream(copy_out_stream);
+    }
+    copy_out_stream_id = AscendStreamMng::GetInstance().GetStreamId(copy_out_stream);
+    AnfAlgo::SetStreamId(copy_out_stream_id, node.get());
+    common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(copy_out_stream_id), node);
+  } else if (dst_str == kToNpu) {
+    auto copy_in_stream = AscendStreamMng::GetInstance().GetCopyInStream();
+    size_t copy_in_stream_id;
+    if (copy_in_stream == nullptr) {
+      AscendStreamMng::GetInstance().CreateStream(&copy_in_stream_id);
+      MS_LOG(INFO) << "Create ascend copy in stream, stream id: " << copy_in_stream_id;
+      copy_in_stream = AscendStreamMng::GetInstance().GetStream(copy_in_stream_id);
+      AscendStreamMng::GetInstance().SetCopyInStream(copy_in_stream);
+    }
+    copy_in_stream_id = AscendStreamMng::GetInstance().GetStreamId(copy_in_stream);
+    AnfAlgo::SetStreamId(copy_in_stream_id, node.get());
+    common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(copy_in_stream_id), node);
+  } else {
+    MS_LOG(EXCEPTION) << "Get error MoveTo dst string: " << dst_str;
+  }
+}
 }  // namespace
 
 void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph,
@@ -212,6 +245,8 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph,
       MS_LOG(INFO) << "Set stream id by no group for node " << node->fullname_with_scope();
       if (common::AnfAlgo::IsCommunicationOp(node) && !common::AnfAlgo::IsLcclCommunicationOp(node)) {
         AddStreamIdForCommunicationOp(node, is_pp_interleave);
+      } else if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
+        AssignStreamForMoveTo(node);
       } else {
         AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
         common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);

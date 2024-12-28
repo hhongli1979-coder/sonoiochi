@@ -52,6 +52,9 @@ class MoveToUtils {
  public:
   static CNodePtr InsertMoveTo(const KernelGraphPtr &kernel_graph, const MoveToInfo &info);
   static CNodePtr InsertMoveAssign(const KernelGraphPtr &kernel_graph, const MoveAssignInfo &info);
+
+  static CNodePtr InsertDependNode(const KernelGraphPtr &kernel_graph, const CNodePtr &pre_node,
+                                   const CNodePtr &post_node);
 };
 }  // namespace opt
 }  // namespace mindspore

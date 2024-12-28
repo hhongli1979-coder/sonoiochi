@@ -435,6 +435,7 @@ constexpr char kAttrNotRemove[] = "not_remove";
 constexpr const char kAttrValueDepend[] = "value_depend";
 constexpr const char kAttrOnlyDependShape[] = "only_depend_shape";
 constexpr char kAttrFineGrainedInterleavedBlockIndex[] = "fine_grained_interleaved_index";
+constexpr auto kAttrBackwardPrefetch = "backward_prefetch";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
@@ -786,7 +787,7 @@ constexpr auto kRealElementsSize = "real_elements_size";
 // };
 
 // MoveTo dst string
-constexpr auto kToNup = "NPU";
+constexpr auto kToNpu = "NPU";
 constexpr auto kToCpu = "CPU";
 constexpr auto kToDisk = "Disk";
 
