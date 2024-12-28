@@ -216,7 +216,9 @@ void GEBackendOptimizeACL(const KernelGraphPtr &kernel_graph) {
   } else {
     opt_acl_pm->AddPass(std::make_shared<InsertTensorMoveForCommunication>());
   }
-  opt_acl_pm->AddPass(std::make_shared<opt::ProcessDynamicShapeForSendRecv>());
+  if (common::GetConfigValue(common::kRuntimeConf, common::kDynamicP2PUseHost) == "false") {
+    opt_acl_pm->AddPass(std::make_shared<opt::ProcessDynamicShapeForSendRecv>());
+  }
   opt_acl_pm->AddPass(std::make_shared<opt::TransDependValueToInt32>());
   opt_acl_pm->AddPass(std::make_shared<opt::ProcessPartialInline>());
   opt_acl_pm->AddPass(std::make_shared<opt::ExpanderFallback>());
