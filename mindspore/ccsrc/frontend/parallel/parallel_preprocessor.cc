@@ -72,6 +72,7 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "mindspore/ccsrc/frontend/parallel/ops_info/operator_info.h"
 
+
 namespace mindspore {
 namespace parallel {
 namespace {
