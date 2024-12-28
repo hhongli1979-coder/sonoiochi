@@ -136,6 +136,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
 
   MSLogTime msTime;
   msTime.Start();
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------StepParallel";
   DumpGraph(root, std::string(STEP_PARALLEL_BEGIN));
 
   ParallelInit(processor_context);

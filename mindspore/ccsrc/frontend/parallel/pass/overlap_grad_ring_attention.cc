@@ -1239,6 +1239,7 @@ bool StaticOverlapGradRingAttention(const FuncGraphPtr &graph) {
 }
 
 bool OverlapGradRingAttention(const FuncGraphPtr &graph) {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------OverlapGradRingAttention";
   if (parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kSemiAutoParallel &&
       parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel) {
     return false;

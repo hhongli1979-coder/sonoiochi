@@ -124,6 +124,7 @@ bool StrategyUtils::CheckExtractInformation(const CNodePtr &cnode) {
 }
 
 void StrategyUtils::SetVirtualDatasetStrategy(const CNodePtr &node) {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------SetVirtualDatasetStrategy";
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   bool full_batch = ParallelContext::GetInstance()->full_batch();

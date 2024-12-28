@@ -313,6 +313,7 @@ AnfNodePtr FindAccuGrad(const CNodePtr &cnode) {
 }
 
 void SetStridedSliceStrategy(const AnfNodePtr &node) {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------SetStridedSliceStrategy";
   MS_EXCEPTION_IF_NULL(node);
   if (!IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
     return;
@@ -531,6 +532,7 @@ std::vector<std::pair<AnfNodePtr, int>> FindNextNode(
 }
 
 std::set<std::pair<AnfNodePtr, int>> FuncNodeUsersSet(const AnfNodePtr &parameter) {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------FuncNodeUsersSet";
   MS_EXCEPTION_IF_NULL(parameter->func_graph());
   MS_EXCEPTION_IF_NULL(parameter->func_graph()->manager());
   const auto &node_users_map = parameter->func_graph()->manager()->node_users();
@@ -556,6 +558,7 @@ std::set<std::pair<AnfNodePtr, int>> FuncNodeUsersSet(const AnfNodePtr &paramete
 }
 
 void HandleReceiveParam(const FuncGraphPtr &root) {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------HandleReceiveParam";
   auto parameters = root->parameters();
   auto node_users_map = root->manager()->node_users();
   auto all_nodes = TopoSort(root->get_return(), SuccDeeperSimple);
@@ -607,6 +610,7 @@ void HandleReceiveParam(const FuncGraphPtr &root) {
 }
 
 void AddVirtualAssignAdd(const FuncGraphPtr &root) {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------AddVirtualAssignAdd";
   auto parameters = root->parameters();
   auto node_users_map = root->manager()->node_users();
   for (auto &parameter : parameters) {

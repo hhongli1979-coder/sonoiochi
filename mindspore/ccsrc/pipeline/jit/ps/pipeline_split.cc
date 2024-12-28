@@ -215,6 +215,7 @@ bool PipelineSplit(const ResourcePtr &res) {
     return true;
   }
 #endif
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------PipelineSplit";
   MS_EXCEPTION_IF_NULL(res);
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);

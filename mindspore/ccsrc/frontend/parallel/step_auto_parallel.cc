@@ -135,6 +135,7 @@ bool IsSkipAutoParallel(const FuncGraphPtr &root, const std::string &strategy_se
 }
 
 bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------StepAutoParallel";
   MSLogTime msTime;
   msTime.Start();
   // Mode 'dynamic programming' will run after pipeline_split, others don't.

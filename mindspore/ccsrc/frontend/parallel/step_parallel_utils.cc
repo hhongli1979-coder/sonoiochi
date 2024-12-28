@@ -2092,6 +2092,7 @@ OperatorInfoPtr CreateOperatorInfoForNewShape(const CNodePtr &cnode) {
 }
 
 OperatorInfoPtr CreateOperatorInfo(const CNodePtr &cnode) {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------CreateOperatorInfo";
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_EXCEPTION_IF_NULL(prim);
   if (IsSupportNewShapeBaseNode(cnode)) {

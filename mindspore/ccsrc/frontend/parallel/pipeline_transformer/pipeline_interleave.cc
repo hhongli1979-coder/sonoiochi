@@ -373,6 +373,7 @@ void PipelineInterleave::BroadCastGraphStage(const FuncGraphPtr &fg) {
 }
 
 void PipelineInterleave::BroadCastColoring() {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------BroadCastColoring";
   auto need_coloring = true;
   auto all_nodes = shared_cell_->nodes();
   auto node_users = manager_->node_users();
@@ -697,6 +698,7 @@ void PipelineInterleave::RedundancyNode(const AnfNodePtr &node,
 bool PipelineInterleave::IsRedundancyParameter(const AnfNodePtr &parameter,
                                                const std::vector<AnfNodePtr> &non_cloned_parameters) {
   // RedundancyParameter: other stage's parameters included corresponding cloned parameters.
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------IsRedundancyParameter";
   auto param_ptr = parameter->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(param_ptr);
   if (!param_ptr->has_default()) {
@@ -724,6 +726,7 @@ bool PipelineInterleave::IsRedundancyParameter(const AnfNodePtr &parameter,
 }
 
 void PipelineInterleave::ElimParameter() {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------ElimParameter";
   ParallelContext::GetInstance()->get_redundancy_node().clear();
   auto parameters = root_->parameters();
   mindspore::HashMap<CNodePtr, std::vector<AnfNodePtr>> make_tuple_map;
