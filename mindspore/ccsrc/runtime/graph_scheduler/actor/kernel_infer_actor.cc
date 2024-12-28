@@ -68,10 +68,10 @@ void KernelInferActor::Run(OpContext<DeviceTensor> *const context) {
     // 2. InferShape or InferShapeAndType and update output shape(and type).
     if (is_dynamic_type_) {
       // For dynamic type case, need Re-Infer shape and type.
-      InferShapeAndType();
+      InferShapeAndType(context);
     } else if (is_dynamic_shape_) {
       // For dynamic shape case, need Re-Infer shape.
-      InferShape();
+      InferShape(context);
     }
   } catch (const std::exception &e) {
     MsException::Instance().SetException();

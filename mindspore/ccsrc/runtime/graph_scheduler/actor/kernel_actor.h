@@ -180,12 +180,12 @@ class KernelActor : public DebugAwareActor {
   void InferAndResize(OpContext<DeviceTensor> *const context);
 
   // Re-Infer shape, type and resize before kernel launch in dynamic scenarios.
-  void InferShapeAndType();
+  void InferShapeAndType(OpContext<DeviceTensor> *const context);
 
   // Re-InferShape and resize before kernel launch in dynamic scenarios.
-  void InferShape();
+  void InferShape(OpContext<DeviceTensor> *const context);
 
-  void ResizeKernelMod();
+  void ResizeKernelMod(OpContext<DeviceTensor> *const context);
 
   // Update input_device_tensors by input op data.
   void UpdateInputDeviceTensor(const OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *const context);
@@ -293,7 +293,7 @@ class KernelActor : public DebugAwareActor {
   // Record mem info, because async send may free device info.
   void SetMemInfoForRdr();
   void DispatchDebugActor(OpContext<DeviceTensor> *const context);
-  bool LaunchKernelWithDebug(OpContext<DeviceTensor> *const context);
+  void LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, bool *ret);
 
   // The real input number of kernel launch.
   size_t real_input_num_;
