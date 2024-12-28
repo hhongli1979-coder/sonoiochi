@@ -73,7 +73,8 @@ std::string GetKernelFormat(const CNodePtr &kernel_node, size_t index) {
 
 void HcclMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list) {
   static const std::vector<TypeId> kHcclSupportTypes = {kNumberTypeInt8,    kNumberTypeInt32, kNumberTypeFloat16,
-                                                        kNumberTypeFloat32, kNumberTypeInt16, kNumberTypeBFloat16};
+                                                        kNumberTypeFloat32, kNumberTypeInt16, kNumberTypeBFloat16,
+                                                        kNumberTypeInt64};
   MS_EXCEPTION_IF_NULL(kernel_info_list);
   MS_EXCEPTION_IF_NULL(kernel_node);
   std::string op_name = common::AnfAlgo::GetCNodeName(kernel_node);

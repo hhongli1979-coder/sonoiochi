@@ -1081,7 +1081,7 @@ SendAttr PipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_t us
   AnfNodePtr care_node;
   bool is_param = true;
   auto op_info_pair = GetOpInfoPair(parameter, parameter, &care_node, &is_param);
-  //MS_EXCEPTION_IF_NULL(op_info_pair.first);
+  // MS_EXCEPTION_IF_NULL(op_info_pair.first);
   Shape slice_shape;
   TensorInfo tensor_info;
   int64_t index = 0;
@@ -1682,7 +1682,9 @@ AnfNodePtr PipelineTransformer::GenNewRecvFromOld(const AnfNodePtr &node, const 
     recv->set_user_data<AnfNode>(PIPELINE_PARAM, recv_input[INDEX_ZERO]);
     recv->AddPrimalAttr(PIPELINE_PARAM, value);
     recv_input[INDEX_ZERO]->set_abstract(abstract_clone);
-    recv_input[INDEX_ZERO]->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(*tensor_layout));
+    if (tensor_layout != nullptr) {
+      recv_input[INDEX_ZERO]->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(*tensor_layout));
+    }
   } else {
     recv->AddPrimalAttr(PIPELINE_BEGIN, value);
   }
@@ -1691,7 +1693,9 @@ AnfNodePtr PipelineTransformer::GenNewRecvFromOld(const AnfNodePtr &node, const 
   recv->set_abstract(abstract_clone);
 
   recv->AddPrimalAttr(MICRO, value);
-  recv->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(*tensor_layout));
+  if (tensor_layout != nullptr) {
+    recv->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(*tensor_layout));
+  }
   recv->set_user_data<OperatorInfo>(node->user_data<OperatorInfo>());
   return recv;
 }

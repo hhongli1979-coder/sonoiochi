@@ -926,7 +926,7 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
     }
     graph->UpdateInternalParameter();
     // Set device target for parameter affinity.
-    AnfAlgo::SetParameterDeviceTarget(graph);
+    // AnfAlgo::SetParameterDeviceTarget(graph);
     // Create device address for all anf nodes of graph.
     CreateDeviceAddress(graph, device_context);
 #ifdef ENABLE_DUMP_IR
@@ -1095,7 +1095,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   PROF_END(PreprocessBeforeRun);
   graph->UpdateInternalParameter();
   // Set device target for parameter affinity.
-  AnfAlgo::SetParameterDeviceTarget(graph);
+  // AnfAlgo::SetParameterDeviceTarget(graph);
 
   PROF_START(CreateDeviceAddress);
   // Create device address for all anf nodes of graph.
