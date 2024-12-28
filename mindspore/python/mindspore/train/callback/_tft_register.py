@@ -256,6 +256,7 @@ class TFTRegister(Callback):
             raise ValueError("MindIO TFT regitster need custom switch on[MS_ENABLE_TFT='{TTP:1,UCE:1}']!")
         mode = context.get_context("mode")
         device_target = context.get_context("device_target")
+
         if device_target != "Ascend" or mode != context.GRAPH_MODE:
             raise ValueError("MindIO adataper only support on Ascend device with GRAPH Mode!")
 
