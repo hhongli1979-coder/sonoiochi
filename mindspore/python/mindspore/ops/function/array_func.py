@@ -1413,12 +1413,13 @@ def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, di
 
     Args:
         input (Tensor): The input tensor.
-        sorted(bool): Whether to sort the unique elements in ascending order before returning as output.
+        sorted (bool, optional): Whether to sort the unique elements in ascending order before returning as output.
             Default: ``True`` .
-        return_inverse(bool): Whether to also return the indices for where elements in the original input ended up in
+        return_inverse (bool, optional): Whether to also return the indices for where elements
+            in the original input ended up in
             the returned unique list. Default: ``False`` .
-        return_counts(bool): Whether to also return the counts for each unique element. Default: ``False`` .
-        dim(int): the dimension to operate upon. If ``None``, the unique of the flattened input is returned.
+        return_counts (bool, optional): Whether to also return the counts for each unique element. Default: ``False`` .
+        dim (int, optional): the dimension to operate upon. If ``None``, the unique of the flattened input is returned.
             Otherwise, each of the tensors indexed by the given dimension is treated as one of the elements to apply the
             unique operation upon. Default: ``None`` .
 
@@ -3631,6 +3632,7 @@ def scatter(input, axis, index, src):
         return scatter_prim(input, axis, index, src)
     return scatter_value_(input, axis, index, src)
 
+
 def scatter_add_ext(input, dim, index, src):
     """
     Add all elements in `src` to the index specified by `index` to `input` along dimension specified by `dim`.
@@ -4200,6 +4202,7 @@ def matrix_set_diag(x, diagonal, k=0, align="RIGHT_LEFT"):  # pylint: disable=re
         k = cast_(k, mstype.int32)
     return matrix_set_diag_v3_op(x, diagonal, k)
 
+
 def meshgrid_ext(*tensors, indexing='ij'):
     """
     Generates coordinate matrices from given coordinate tensors.
@@ -4286,6 +4289,7 @@ def meshgrid_ext(*tensors, indexing='ij'):
     if indexing is None:
         indexing = 'ij'
     return meshgrid_impl(tensors, indexing)
+
 
 def meshgrid(*inputs, indexing='xy'):
     """

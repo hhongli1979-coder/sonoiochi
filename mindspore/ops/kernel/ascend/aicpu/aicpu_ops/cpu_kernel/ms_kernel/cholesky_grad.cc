@@ -191,11 +191,12 @@ void CholeskyGradCpuKernel::CholeskyGradUnblocked(
     // Result of vertical stacking of r and B.
     auto r_stack_B = l_block.block(k, 0, number_rows_r_stack_B, k);
     auto c_bar_mul_adj = c_block.adjoint() * c_bar;
+    constexpr auto kSize2 = 2.0;
     d_bar -= c_bar_mul_adj / d_blcok;
     d_stack_c_bar = d_stack_c_bar / d_blcok;
     r_bar = r_bar - d_stack_c_bar.adjoint() * r_stack_B;
     B_bar = B_bar - c_bar * r_block;
-    d_bar = d_bar / 2.0;
+    d_bar = d_bar / kSize2;
   }
 }
 
