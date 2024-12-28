@@ -28,6 +28,7 @@
 
 namespace mindspore {
 namespace ops {
+
 BaseShapePtr ConstantPadNDFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) const {
   auto x_base_shape = input_args[kInputIndex0]->GetShape();
