@@ -17,6 +17,8 @@ nansum:
     returns:
         output: 
             dtype: tensor
+    function:
+        disable: True
     class:
         name: NanSum
     dispatch:
