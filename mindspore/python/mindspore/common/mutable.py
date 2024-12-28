@@ -222,7 +222,7 @@ def mutable(input_data, dynamic_len=False):
                      We will add set_const_arg=False statement automatically.")
         ret.set_const_arg(False)
     elif isinstance(input_data, Tensor_):
-        ret = Tensor(input_data, internal=True)
+        ret = Tensor(input_data)
         logger.info("For 'mutable', the Tensor_ in 'input_data' must not be constant. \
                      We will add set_const_arg=False statement automatically.")
         ret.set_const_arg(False)

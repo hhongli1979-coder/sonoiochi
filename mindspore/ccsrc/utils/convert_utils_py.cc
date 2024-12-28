@@ -199,9 +199,9 @@ py::object TensorToPyData(const tensor::BaseTensorPtr &tensor, const AbstractBas
   if (!py::isinstance<py::none>(scalar_obj)) {
     return scalar_obj;
   }
-
+  auto tensorpy = std::make_shared<tensor::TensorPython>(std::dynamic_pointer_cast<tensor::Tensor>(tensor));
   py::tuple v(1);
-  v[0] = tensor;
+  v[0] = tensorpy;
   v[0] = SetAdaptedAttrToTensor(v[0], abs);
   return v[0];
 }
@@ -370,10 +370,10 @@ static ValueNameToConverterVector value_name_to_converter = {
    }},
   // MetaTenser
   {tensor::MetaTensor::kTypeId,
-   [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {
-     py::tuple tuple_container(1);
-     tuple_container[0] = value->cast<tensor::MetaTensorPtr>();
-     return tuple_container[0];
+   [](const ValuePtr &value, const AbstractBasePtr &abs) -> py::object {
+     auto meta_tensor = value->cast<tensor::MetaTensorPtr>();
+     auto base_tensor = std::dynamic_pointer_cast<tensor::BaseTensor>(meta_tensor);
+     return TensorToPyData(std::make_shared<tensor::Tensor>(*base_tensor), abs);
    }},
   // StubNode: Tensor, Tuple/List, Scalar, String
   {stub::StubNode::kTypeId,
@@ -639,7 +639,8 @@ py::object VectorToPyData(const Any &value) {
     outputs = value.cast<std::vector<tensor::TensorPtr>>();
     py::tuple tensor_tuple(outputs.size());
     for (std::size_t i = 0; i < outputs.size(); ++i) {
-      tensor_tuple[i] = *outputs[i];
+      auto tensorpy = std::make_shared<tensor::TensorPython>(outputs[i]);
+      tensor_tuple[i] = *tensorpy;
     }
     ret = tensor_tuple;
   } else {
@@ -655,6 +656,7 @@ py::object VectorToPyData(const Any &value) {
   }
   return ret;
 }
+
 template <typename T>
 py::object AbstractSequenceToPyData(const VectorRef &value_list, const AbstractBasePtr &abs) {
   auto value_size = value_list.size();

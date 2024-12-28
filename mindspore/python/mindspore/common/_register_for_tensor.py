@@ -16,7 +16,7 @@
 """Registry the relation."""
 
 from __future__ import absolute_import
-from mindspore._c_expression import TensorPython as TensorPy_
+from mindspore._c_expression import TensorPython as Tensor_
 
 
 class Registry:
@@ -30,7 +30,7 @@ class Registry:
 
         if not isinstance(obj_str, str):
             raise TypeError("key for tensor registry must be string.")
-        if TensorPy_._is_test_stub() is True:  # pylint: disable=W0212
+        if Tensor_._is_test_stub() is True:  # pylint: disable=W0212
             def wrap(*args):
                 new_args = list(args)
                 new_args.append(obj_str)

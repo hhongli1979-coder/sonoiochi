@@ -62,7 +62,10 @@ TensorPython::TensorPython(const TensorPython &input)
       initializer_(input.initializer_),
       device(input.device),
       parentTensor(input.parentTensor),
-      indexOfParent(input.indexOfParent) {}
+      indexOfParent(input.indexOfParent),
+      symbolicShape(input.symbolicShape),
+      msParameterOutput(input.msParameterOutput),
+      flattenTensor(input.flattenTensor) {}
 
 TensorPython::TensorPython(TypeId dataType, const ShapeVector &shape) {
   tensorData = std::make_shared<Tensor>(dataType, shape);

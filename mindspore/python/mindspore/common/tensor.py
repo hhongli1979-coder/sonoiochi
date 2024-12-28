@@ -132,7 +132,7 @@ def _set_dtype(input_data, dtype):
     return _set_default_dtype(input_data, dtype)
 
 
-def _init(input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False, device=None):
+def _init(input_data=None, dtype=None, shape=None, init=None, const_arg=False, device=None):
     """
     Verifying parameters. Will sink to C++
     """
@@ -145,9 +145,6 @@ def _init(input_data=None, dtype=None, shape=None, init=None, internal=False, co
         input_data = _cast(input_data, dtype)
 
     input_data = _convert_stub_tensor(input_data)
-
-    if internal:
-        return {"input_data": input_data, "init": init, "const_arg": const_arg, "device": device}
 
     if input_data is None and shape is None and init is None and dtype is not None:
         validator.check_type_name('dtype', dtype, mstype.number_type + (mstype.bool_, mstype.string), "Tensor")
@@ -184,7 +181,7 @@ def _init(input_data=None, dtype=None, shape=None, init=None, internal=False, co
             "symbolic_shape": symbolic_shape}
 
 
-def tensor(input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False):
+def tensor(input_data=None, dtype=None, shape=None, init=None, const_arg=False):
     """
     Create a new Tensor in Cell.construct() or function decorated by @jit.
 
@@ -216,7 +213,7 @@ def tensor(input_data=None, dtype=None, shape=None, init=None, internal=False, c
         >>> print(y)
         [1. 2. 3.]
     """
-    return Tensor(input_data, dtype, shape, init, internal, const_arg)  # @jit.typing: () -> tensor_type[{dtype}]
+    return Tensor(input_data, dtype, shape, init, const_arg)  # @jit.typing: () -> tensor_type[{dtype}]
 
 
 class _TensorMeta(type(TensorPy_), abc.ABCMeta):
@@ -250,10 +247,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         init (Initializer): The information of init data.
             `init` is used for delayed initialization in parallel mode, when using init, `dtype` and `shape` must be
             set. Default: ``None`` .
-        internal (bool): Whether it is created by the framework.
-            ``'True'`` means that the tensor is created by framework.
-            ``'False'`` means that the tensor is created by user.
-            Default: ``False`` .
         const_arg (bool): Whether the tensor is a constant when it is used for the argument of a network.
             Default: ``False`` .
         device(str): This parameter is reserved and does not need to be configured.
