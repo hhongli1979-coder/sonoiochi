@@ -25,6 +25,7 @@ from mindspore import log as logger
 from mindspore.parallel._utils import _get_device_num, _get_gradients_mean,\
     _get_parallel_mode, _get_enable_parallel_optimizer, _is_pynative_parallel
 from mindspore.context import ParallelMode
+from mindspore import context
 from mindspore import _checkparam as validator
 from mindspore import ops, nn
 from mindspore.common import dtype as mstype
@@ -648,7 +649,7 @@ class PipelineCell(Cell):
         >>> net = LeNet5()
         >>> net = nn.PipelineCell(net, 4)
     """
-    def __init__(self, network, micro_size):
+    def __init__(self, network, micro_size, pipeline_stages, pipeline_config=None):
         super(PipelineCell, self).__init__(auto_prefix=False)
         self.network = network
         self.micro_inputs = nn.CellList()
@@ -663,11 +664,26 @@ class PipelineCell(Cell):
         if micro_size <= 0:
             raise ValueError("For 'PipelineCell', the argument 'micro_size' must be large than 0, "
                              "but got {}.".format(micro_size))
+        if not isinstance(pipeline_stages):
+            raise TypeError("For 'PipelineCell', the argument 'pipeline_stages' must be integer, "
+                            "but got the type : {}.".format(type(pipeline_stages)))
+        if pipeline_stages <= 0:
+            raise ValueError("For 'PipelineCell', the argument 'pipeline_stages' must be large than 0, "
+                             "but got {}.".format(pipeline_stages))
         for i in range(micro_size):
             micro_input = _MicroBatch(micro_size)
             self.micro_inputs.append(micro_input)
             self.add = P.Add().add_prim_attr("pipeline_end", i)
             self.add_list.append(self.add)
+        
+        context.set_auto_parallel_context(pipeline_stages=pipeline_stages)
+        if pipeline_config is not None:
+            config_dict={}
+            for key, value in pipeline_config.items():
+                splitted = key.split('.')
+                layer = splitted[0]
+                number = int(splitted[1])
+                config_dict[layer, number] = value
         self._get_attr_from_cell(network)
 
     def construct(self, *inputs):
