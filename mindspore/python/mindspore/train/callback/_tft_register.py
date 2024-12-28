@@ -22,6 +22,8 @@ from mindspore.train.callback._callback import Callback
 from mindspore import context
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
+from mindspore.ops import functional as F
+from mindspore import _c_expression as _data_dump
 from mindspore.communication import get_rank, get_group_size
 from mindspore import log as logger
 from mindspore.train.serialization import _get_cur_rank_dp
@@ -105,7 +107,7 @@ or repair_info["repair_type"] == cb_ctx.tft.RepairType.RT_UCE_LOWLEVEL.value):
         cb_params = args
         src_rank = repair_info["src"][0]
         dst_rank = repair_info["dst"][0]
-        send_recv(cb_params.network.trainable_params(), src_rank, dst_rank)
+        send_recv(cb_params.train_network.trainable_params(), src_rank, dst_rank)
     logger.info("Finish _tft_repair_callback")
 
 
@@ -132,12 +134,14 @@ def _tft_clean_callback(is_uce_error, args, ctx):
 
 def _tft_stop_callback(args, cb_ctx):
     """ Callback used for TFT stop function."""
-    logger.info("Enter _tft_stop_callback device_id: {}".format(cb_ctx.device_id))
+    logger.warning("Enter _tft_stop_callback device_id: {}".format(cb_ctx.device_id))
     _stop_device(cb_ctx.device_id)
-    if (not cb_ctx.is_uce_rank) and (not cb_ctx._is_params_consistent()):    # pylint: disable=W0212
+    if not cb_ctx._is_params_consistent():    # pylint: disable=W0212
         raise RuntimeError("Can't stop device, because training parameters are left in inconsistent state!")
-    cb_ctx.is_uce_rank = False
-    logger.info("Finish _tft_stop_callback")
+    ## TODO(fanrui)
+    # logger.warning("==================dump start")
+    # _data_dump._dump_start()
+    logger.warning("Finish _tft_stop_callback")
 
 
 class TFTRegister(Callback):
@@ -265,7 +269,6 @@ class TFTRegister(Callback):
         self.global_step = 0
         Validator.check_non_negative_int(ctrl_port)
         self.has_init_replica = False
-        self.is_uce_rank = False
         self._controller_ip = ctrl_ip
         self._controller_rank_id = ctrl_rank_id
         self._controller_port = ctrl_port
@@ -276,6 +279,8 @@ class TFTRegister(Callback):
         self.assign = mindspore.ops.Assign()
         self.g_one = Parameter(Tensor([1], dtype=mstype.int32))
         self.s1 = mindspore.hal.Stream()
+        ## TODO(fanrui)
+        # _data_dump._dump_set_dynamic()
 
     def _is_params_consistent(self):
         for key, param in self.cb_params.train_network.parameters_and_names():
@@ -337,6 +342,21 @@ class TFTRegister(Callback):
         self.tft.tft_start_processor(self._controller_ip, self._controller_port)
         logger.info("Finished start tft processor.")
 
+    def _reset_acc_grads(self):
+        for key, param in self.cb_params.train_network.parameters_and_names():
+            if self.accu_grad_name in key:
+                accu_grad = param
+                grad_val = F.cast(F.equal(accu_grad, accu_grad), F.dtype(accu_grad))
+                zeros = F.mul(grad_val, 0)
+                F.assign(accu_grad, zeros)
+
+    def on_train_step_end(self, run_context):
+        cb_params = run_context.original_args()
+        ## TODO(fanrui)
+        # if cb_params.cur_step_num == 6:
+        #     logger.warning("==================dump start")
+        #     _data_dump._dump_start()
+
     def on_train_step_end(self, run_context):
         """
         And report status to MindIO TFT after every step finished.
@@ -349,15 +369,19 @@ class TFTRegister(Callback):
             self.has_init_replica = True
             self._set_tft_optimizer_replica(run_context)
         cb_params = run_context.original_args()
-        logger.info("START Set optimizer finish step status to TFT. step: {}".format(cb_params.cur_step_num))
+        ## TODO(fanrui)
+        # if cb_params.cur_step_num == 6:
+        #     logger.warning("==================dump finish")
+        #     _data_dump._dump_stop()
+        logger.warning("START Set optimizer finish step status to TFT. step: {}".format(cb_params.cur_step_num))
+        self.tft.tft_end_updating_os(cb_params.cur_step_num)
         if cb_params.optimizer is not None:
             self.global_step = int(cb_params.optimizer.global_step.data)
             self.assign(cb_params.optimizer.tft_g_one_flag, self.g_one)
         else:
             self.global_step = int(cb_params.network.optimizer.global_step.data)
             self.assign(cb_params.network.optimizer.tft_g_one_flag, self.g_one)
-        self.tft.tft_end_updating_os(cb_params.cur_step_num)
-        logger.info("END Set optimizer finish step status to TFT.")
+        logger.warning("END Set optimizer finish step status to TFT.")
 
 
     def on_train_begin(self, run_context):
