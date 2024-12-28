@@ -26,7 +26,7 @@
 #include <vector>
 #include <algorithm>
 #include <numeric>
-#include <ofstream>
+#include <fstream>
 #include <map>
 #include <sstream>
 #include <chrono>
