@@ -11,7 +11,7 @@ mindspore.mint.nn.functional.adaptive_max_pool1d
 
     参数：
         - **input** (Tensor) - adaptive_max_pool1d的输入，为二维或三维的Tensor，数据类型为float16、float32或者float64。。
-        - **output_size** (Union[int, tuple]) - 输出特征图的size。 `output_size` 是一个整数或者tuple。
+        - **output_size** (int) - 输出特征图的size。 `output_size` 是一个整数。
         - **return_indices** (bool，可选) - 如果为 ``True`` ，输出最大值的索引，默认值为 ``False`` 。
 
     返回：
@@ -23,6 +23,5 @@ mindspore.mint.nn.functional.adaptive_max_pool1d
     异常：
         - **TypeError** - `input` 不是Tensor。
         - **TypeError** - `input` 中的数据不是float16、float32、float64。
-        - **TypeError** - `output_size` 不是int或者tuple。
+        - **TypeError** - `output_size` 不是int。
         - **TypeError** - `return_indices` 不是bool。
-        - **ValueError** - `output_size` 是tuple，但大小不是1。
