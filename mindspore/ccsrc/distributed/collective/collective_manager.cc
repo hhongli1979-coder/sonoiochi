@@ -440,7 +440,6 @@ bool CollectiveManager::DestroyDeviceSideCommunicationGroup(const std::string &g
   return true;
 }
 
-
 bool CollectiveManager::DestroyCommunicationGroup(const std::string &group_name) {
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
   if (!need_host_collective_ || !common::GetEnv(kSimulationLevel).empty()) {

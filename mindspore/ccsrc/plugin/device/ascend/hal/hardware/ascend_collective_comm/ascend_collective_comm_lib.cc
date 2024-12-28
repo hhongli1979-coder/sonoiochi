@@ -70,9 +70,9 @@ AscendCollectiveCommLib::AscendCollectiveCommLib() { global_group_name_ = kHCCLG
 
 bool AscendCollectiveCommLib::InitializeHccl() {
   // TODO() enable uce
-//  if (initialized_) {
-//    return false;
-//  }
+  //  if (initialized_) {
+  //    return false;
+  //  }
   auto ms_context = MsContext::GetInstance();
   ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
   MS_LOG(INFO) << "Create hccl_world_group with rank table.";
@@ -124,10 +124,10 @@ bool AscendCollectiveCommLib::InitializeHccl() {
 }
 
 bool AscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) {
-//  TODO() enable uce
-//  if (initialized_) {
-//    return false;
-//  }
+  //  TODO() enable uce
+  //  if (initialized_) {
+  //    return false;
+  //  }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(

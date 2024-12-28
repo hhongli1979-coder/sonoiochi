@@ -717,7 +717,8 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("recovery_path", &RecoveryContext::recovery_path,
          "Get the recovery path used to save that need to be persisted.")
     .def("ckpt_path", &RecoveryContext::GetCkptPath, "Get the recovery path used to save checkpoint.")
-    .def("set_ckpt_path", &RecoveryContext::SetCkptPath, "Set the recovery path used to save checkpoint.");
+    .def("set_ckpt_path", &RecoveryContext::SetCkptPath, "Set the recovery path used to save checkpoint.")
+    .def("set_is_reboot_node", &RecoveryContext::SetIsRebootNode, "Set reboot node flag for arf.");
 
   (void)py::class_<DeviceContextManager, std::shared_ptr<DeviceContextManager>>(m, "DeviceContextManager")
     .def_static("get_instance", &DeviceContextManager::GetInstance, py::return_value_policy::reference,

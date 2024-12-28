@@ -134,6 +134,9 @@ class MS_CORE_API UCEException {
   void set_uce_flag(bool flag) { uce_flag_ = flag; }
   bool get_uce_flag() const { return uce_flag_; }
 
+  void set_reboot_node(bool flag) { is_reboot_node_ = flag; }
+  bool is_reboot_node() const { return is_reboot_node_; }
+
   bool enable_uce() { return uce_env_; }
   void CheckUceEnv() {
     auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
@@ -152,6 +155,7 @@ class MS_CORE_API UCEException {
   bool force_stop_flag_{false};
   bool uce_flag_{false};
   bool uce_env_{false};
+  bool is_reboot_node_{false};
 };
 }  // namespace mindspore
 

@@ -1265,7 +1265,7 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
         if (!UCEException::GetInstance().get_has_throw_error()) {
           auto arf_env = common::GetEnv("MS_ENABLE_TFT");
           constexpr std::string_view arf = "ARF:1";
-          if (!(arf_env.find(arf) != std::string::npos)) {
+          if (arf_env.find(arf) == std::string::npos) {
             res_manager_->ResetStreamAndCtx();
           }
         }
@@ -1276,8 +1276,8 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   // for PyNative and KBK Sync Run mode
   auto ret = PySyncRuning(stream);
   if (!ret) {
-    MS_LOG(WARNING) << "uce flag: " << UCEException::GetInstance().get_uce_flag()
-                   << ", force stop flag: " << UCEException::GetInstance().get_force_stop_flag();
+    MS_LOG(WARNING) << "Uce flag: " << UCEException::GetInstance().get_uce_flag()
+                    << ", force stop flag: " << UCEException::GetInstance().get_force_stop_flag();
     // NOTE: pynative_synchronize=True will come to here
     if (UCEException::GetInstance().get_uce_flag()) {
       MS_LOG_WITH_NODE(EXCEPTION, kernel) << "UCEError occurs when execute.";
@@ -1319,7 +1319,7 @@ bool GeKernelExecutor::LaunchCallback(CallbackFunc callback_func, size_t stream_
     }
     auto arf_env = common::GetEnv("MS_ENABLE_TFT");
     constexpr std::string_view arf = "ARF:1";
-    if (!(arf_env.find(arf) != std::string::npos)) {
+    if (arf_env.find(arf) == std::string::npos) {
       res_manager_->ResetStreamAndCtx();
     }
     return false;

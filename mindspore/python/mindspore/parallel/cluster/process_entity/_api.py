@@ -21,14 +21,16 @@ import subprocess
 import socket
 import time
 import mindspore.log as logger
-from ._utils import _generate_cmd_args_list, _generate_cmd_args_list_with_core, _generate_url,\
-                    _is_local_ip, _convert_addr_to_ip, _send_scale_num, _get_local_ip
+from ._utils import _generate_cmd_args_list, _generate_cmd_args_list_with_core, _generate_url, \
+    _is_local_ip, _convert_addr_to_ip, _send_scale_num, _get_local_ip
+
 
 class _Node:
     """
     Base class for dynamic networking nodes.
 
     """
+
     def __init__(self, worker_num, sched_host, sched_port, timeout, args_list, output_file, tail_worker_log,
                  join, is_simulation):
         self.worker_num = worker_num
@@ -41,24 +43,26 @@ class _Node:
         self.join = join
         self.is_simulation = is_simulation
 
-
     def run(self):
         """
         Runs the node by setting environment variables and executing the entrypoint command or script.
 
         """
         os.environ["MS_WORKER_NUM"] = str(self.worker_num)
-        # If simulation level is set, environment variables for dynamic networking will not be set and scheduler will not be started.
+        # If simulation level is set, environment variables for dynamic networking will not be set,
+        # and scheduler will not be started.
         if not self.is_simulation:
             os.environ["MS_SCHED_HOST"] = self.sched_host
             os.environ["MS_SCHED_PORT"] = str(self.sched_port)
             os.environ["MS_TOPO_TIMEOUT"] = str(self.timeout)
+
 
 class _MetaServerNode(_Node):
     """
     Scheduler node for dynamic networking. Inherits from the Node class.
 
     """
+
     def run(self):
         """
         Runs the MetaServerNode by setting environment variables, setting the MS_ROLE variable to
@@ -69,16 +73,17 @@ class _MetaServerNode(_Node):
         with open(self.output_file, "w") as file_handle:
             return subprocess.Popen(self.args_list, stdout=file_handle, stderr=subprocess.STDOUT)
 
+
 class _ComputeGraphNode(_Node):
     """
     Worker node for dynamic networking. Inherits from the Node class.
     """
+
     def __init__(self, worker_num, sched_host, sched_port, timeout, node_id, args_list, output_file,
                  tail_worker_log, join, is_simulation):
         super().__init__(worker_num, sched_host, sched_port, timeout, args_list, output_file,
                          tail_worker_log, join, is_simulation)
         self.node_id = node_id
-
 
     def run(self):
         """
@@ -127,6 +132,7 @@ class _ProcessManager:
     training
 
     """
+
     def __init__(self, args):
         """
         Initializes a ProcessManager object.
@@ -214,7 +220,6 @@ class _ProcessManager:
                 self.enable_mindx = True
             except:
                 logger.warning(f"mindx is not installed, using original mindspore recovery strategy.")
-
 
     def run(self):
         """
@@ -305,7 +310,6 @@ class _ProcessManager:
             self.tail_cgn_processes.append(tail_process)
             self.proc_rank_map[i] = process
 
-
     def join_processes(self):
         """
         Join all processes to stop.
@@ -346,7 +350,6 @@ class _ProcessManager:
                         p_tail.kill()
                 break
 
-
         if self.msn_process:
             self.msn_process.wait()
             if self.msn_process.returncode != 0:
@@ -381,7 +384,7 @@ class _ProcessManager:
         if self.is_master:
             self.start_scheduler()
         self.start_workers()
-    
+
     def kill_all_workers(self):
         """
         Kill all running worker processes.
@@ -470,10 +473,10 @@ class _ProcessManager:
                 p_status = p.poll()
                 if p_status is None:
                     p_status = 666
-                return {"pid":p.pid, "status":p_status, "global_rank":global_rank_id}
+                return {"pid": p.pid, "status": p_status, "global_rank": global_rank_id}
             except KeyError:
                 logger.info(f"Process rank {rank_id} has not been initalized.")
-                return {"pid":None, "status":200, "global_rank":global_rank_id}
+                return {"pid": None, "status": 200, "global_rank": global_rank_id}
         else:
             logger.warning(f"Invalid rank id!")
         return {}
@@ -515,7 +518,6 @@ class _ProcessManager:
             log_name = os.path.join(self.log_dir, formatted_log_name + "_" + str(index) + ".log")
         return node_id, log_name
 
-
     def _analyze_log(self):
         """
         Analyze exception logs.
@@ -531,12 +533,12 @@ class _ProcessManager:
                 # Filter out node ids of the processes which exit abnormally.
                 def node_id_splitter(node_id):
                     return re.split(" is timed out", re.split("node: ", node_id)[1])[0]
+
                 for node_id in time_out_node_log:
                     time_out_node_ids.append(node_id_splitter(node_id))
             logger.error(f"Time out nodes are {time_out_node_ids}")
 
         os.system(f"grep -rn -E 'ERROR|CRITICAL|Traceback|Error' -C 5 {self.log_dir}")
-
 
     def format_worker_log_name(self):
         """

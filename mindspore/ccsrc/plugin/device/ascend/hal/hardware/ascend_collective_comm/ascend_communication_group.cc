@@ -41,10 +41,10 @@ AscendCommunicationGroup::AscendCommunicationGroup(const std::string &name, cons
 }
 
 bool AscendCommunicationGroup::Initialize(void *root_info) {
-//  TODO() enable uce
-//  if (initialized_) {
-//    return false;
-//  }
+  //  TODO() enable uce
+  //  if (initialized_) {
+  //    return false;
+  //  }
   if (hccl::HcclAdapter::GetInstance().UseHcclCM()) {
     // If using hccl CM envs to launch distributed job, no need to call HcclCommInitRootInfo. The group will be
     // initialized in rank table way.
