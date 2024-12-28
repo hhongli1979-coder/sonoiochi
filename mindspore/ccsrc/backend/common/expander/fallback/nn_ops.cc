@@ -925,17 +925,8 @@ REG_FALLBACK_BUILDER("InplaceIndexPut").SetBody(BODYFUNC(ib) {
                                    << srcIdx;
         }
       }
-      // The InnerNonZero(input) output shape is (rank) * (non zero number)
-      auto nonzero_tensor = ib->Emit("InnerNonZero", {tensor});
-      auto dim = ib->Value<int64_t>(0);
-      // The nonzero and unstack will generation tuple[tensor], the tuple size is input's rank
-      for (int64_t j = 0; j < rank; j++) {
-        auto select_tensor = ib->Emit("SelectExt", {nonzero_tensor, dim, ib->Value<int64_t>(j)});
-        new_indices.emplace_back(select_tensor);
-      }
-    } else {
-      new_indices.emplace_back(tensor);
     }
+    new_indices.emplace_back(tensor);
     if (indicesDtype != type_id) {
       needCast = true;
     }
