@@ -28,13 +28,6 @@ class OPS_API InnerInplaceIndexPutFuncImpl : public OpFuncImpl {
   ShapeArray InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
   std::vector<TypeId> InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
   bool GeneralInferRegistered() const override { return true; };
-  ShapeVector CheckAndCalOutputShapeInTupleCase(const ShapeVector &x_shape, const ShapeArray &indices_shapes) const;
-
-  std::tuple<ShapeVector, ShapeArray> TransposeToFront(const ShapeVector &x_shape,
-                                                       const ShapeArray &index_shapes) const;
-  bool IndexContiguous(const ShapeArray &index_shape) const;
-  ShapeArray ExpandIndexShape(const ShapeArray &to_expand) const;
-  bool IsExpandableTo(const ShapeVector &shape, const ShapeVector &desired) const;
 };
 }  // namespace ops
 }  // namespace mindspore
