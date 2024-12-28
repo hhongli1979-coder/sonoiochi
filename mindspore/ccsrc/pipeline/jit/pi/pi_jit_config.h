@@ -62,6 +62,7 @@ class GraphJitConfig {
     kEnableGeneratorExpressionToTuple,
     kFeatureBreakAtInlinedFunction,
     kEnableDynamicShape,
+    kEnableComparePyObject,
     kEnableMsApiInfer,
     kTraceFlag,
     kSkipException,

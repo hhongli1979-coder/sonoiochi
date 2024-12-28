@@ -2511,9 +2511,12 @@ class EqGuard : public GuardItem {
 
   bool CheckData(PyObject *obj) {
     // It is faster to use PyObject* to compare than createitem
-    // ItemDataPtr other = CreateItem(obj, specialized_, recurse_);
-    // return *dp_ == *other;
-    return *dp_ == obj;
+    if (pycompare_) {
+      return *dp_ == obj;
+    } else {
+      ItemDataPtr other = CreateItem(obj, specialized_, recurse_);
+      return *dp_ == *other;
+    }
   }
 
   virtual std::string ToString() {
