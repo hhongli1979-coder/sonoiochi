@@ -248,7 +248,7 @@ from mindspore.ops.function.math_func import diff_ext as diff
 # 98
 
 # 99
-
+from mindspore.ops.auto_generate import renorm_ext as renorm
 # 100
 
 # 101
@@ -2364,7 +2364,7 @@ __all__ = [
     # 98
 
     # 99
-
+    'renorm',
     # 100
 
     # 101

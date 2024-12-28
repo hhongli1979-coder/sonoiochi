@@ -39,6 +39,7 @@ TransposeExt: 'aclnnPermute'
 ArgMaxExt: 'aclnnArgMax'
 Equal: 'aclnnEqTensor'
 EqualExt: 'aclnnEqual'
+EqualScalar: 'aclnnEqScalar'
 Greater: 'aclnnGtTensor'
 GreaterScalar: 'aclnnGtScalar'
 ArgMaxWithValue: 'aclnnMaxDim'
@@ -113,7 +114,7 @@ ArgSort: 'aclnnArgsort'
 # 11
 
 # 12
-
+RenormExt: 'aclnnRenorm'
 # 13
 
 # 14

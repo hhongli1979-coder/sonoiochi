@@ -3348,6 +3348,112 @@ REG_BPROP_BUILDER("Renorm").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   return {ib->Select(q, grad_norm, dout)};
 });
 
+DEF_PURE_SHAPE_CALC(g_renorm_ext)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto input_shape = inputs.at(0);
+    auto dim_val = inputs.at(1)[0];
+    int64_t new_dim = dim_val >= 0 ? dim_val : (SizeToLong(input_shape.size()) + dim_val);
+    std::vector<int64_t> dims;
+    for (int64_t i = 0; i < SizeToLong(input_shape.size()); i++) {
+      if (i != new_dim) {
+        dims.push_back(i);
+      }
+    }
+    return {dims};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> ShapeVector {
+    auto shape_x = inputs.at(0);
+    auto rank = IsDynamicRank(shape_x) ? -1 : (SizeToLong(shape_x.size()) - 1);
+    return {rank};
+  });
+
+REG_BPROP_BUILDER("RenormExt").FreeUselessValues_O({i0}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto p = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto maxnorm = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+
+  auto shape = ib->GetShape(input_x);
+  auto dims_node = ib->ShapeCalc(g_renorm_ext, {input_x, dim}, {1});
+  auto norm = ib->Emit("LinalgVectorNorm",
+                       {input_x, p, dims_node[0], ib->Value(true), ib->Value<int64_t>(ib->GetDtypeId(input_x))});
+
+  norm = ib->BroadcastTo(norm, input_x);
+  auto grad_out = ib->Mul(input_x, dout);
+  grad_out = ib->Emit("SumExt", {grad_out, dims_node[0], ib->Value(true), ib->EmitValue(kNone)});
+
+  NodePtr norm_bp = nullptr;
+  float eps = 1e-7;
+  auto p_val_ptr = p->BuildValue();
+
+  float p_val;
+  bool has_val = false;
+  if (p_val_ptr->type()->type_id() == kNumberTypeInt64) {
+    auto p_opt_int = GetScalarValue<int>(p_val_ptr);
+    if (p_opt_int.has_value()) {
+      has_val = true;
+      p_val = static_cast<float>(p_opt_int.value());
+    }
+  } else {
+    auto p_opt_float = GetScalarValue<float>(p_val_ptr);
+    if (p_opt_float.has_value()) {
+      has_val = true;
+      p_val = p_opt_float.value();
+    }
+  }
+  if (has_val) {
+    if (p_val - 1 < eps) {
+      auto sig = ib->Sign(input_x);
+      norm_bp = ib->Mul(sig, grad_out);
+    } else if (p_val - 2 < eps) {
+      auto m = ib->Mul(input_x, (ib->Div(grad_out, norm)));
+      norm_bp = ib->Emit("InplaceMaskedFillScalar",
+                         {m, ib->Emit("EqualScalar", {norm, ib->Value<float>(0.0)}), ib->Value<float>(0.0)});
+    } else {
+      auto abs_ = ib->Abs(input_x);
+      auto input_scaled = ib->Mul(input_x, ib->PowTensorScalar(abs_, ib->Value<float>(p_val - 2)));
+      auto pow_ = ib->PowTensorScalar(norm, ib->Value<float>(p_val - 1));
+      auto scale_v = ib->Div(grad_out, pow_);
+      scale_v = ib->Emit("InplaceMaskedFillScalar",
+                         {scale_v, ib->Emit("EqualScalar", {norm, ib->Value<float>(0.0)}), ib->Value<float>(0.0)});
+      norm_bp = ib->Mul(input_scaled, scale_v);
+    }
+  } else {
+    auto is_equal_one = ib->Equal(p, ib->Value<float>(1.0));
+    auto equal_one_branch = [&](Emitter *e) -> NodePtrList {
+      auto sig = ib->Sign(input_x);
+      return {ib->Mul(sig, grad_out)};
+    };
+    auto is_equal_two = ib->Equal(p, ib->Value<float>(2.0));
+    auto equal_two_branch = [&](Emitter *e) -> NodePtrList {
+      auto m = ib->Mul(input_x, (ib->RealDiv(grad_out, norm)));
+      auto norm_bp_temp = ib->Emit("InplaceMaskedFillScalar",
+                                   {m, ib->Emit("EqualScalar", {norm, ib->Value<float>(0.0)}), ib->Value<float>(0.0)});
+      return {norm_bp_temp};
+    };
+    auto else_branch = [&](Emitter *e) -> NodePtrList {
+      auto abs_ = ib->Abs(input_x);
+      auto input_scaled = ib->Mul(input_x, ib->PowTensorScalar(abs_, ib->ScalarSub(p, ib->Value<float>(2.0))));
+      auto pow_ = ib->PowTensorScalar(norm, ib->ScalarSub(p, ib->Value<float>(1.0)));
+      auto scale_v = ib->RealDiv(grad_out, pow_);
+      scale_v = ib->Emit("InplaceMaskedFillScalar",
+                         {scale_v, ib->Emit("EqualScalar", {norm, ib->Value<float>(0.0)}), ib->Value<float>(0.0)});
+      return {ib->Mul(input_scaled, scale_v)};
+    };
+    auto not_equal_one_branch = [&](Emitter *e) -> NodePtrList {
+      return {ib->Conditional(is_equal_two, equal_two_branch, else_branch)};
+    };
+    norm_bp = ib->Conditional(is_equal_one, equal_one_branch, not_equal_one_branch);
+  }
+
+  auto v = ib->Emit("Adds", {norm, ib->Value<float>(eps), ib->Value<float>(1.0)});
+  auto inv_norm = ib->Reciprocal(v);
+  auto grad_norm = ib->Mul(ib->Emit("Muls", {inv_norm, maxnorm}), ib->Sub(dout, (ib->Mul(inv_norm, norm_bp))));
+  auto q = ib->Emit("GreaterScalar", {norm, maxnorm});
+
+  return {ib->Select(q, grad_norm, dout), ib->OutZeros(p), ib->OutZeros(dim), ib->OutZeros(maxnorm)};
+});
 DEF_PURE_SHAPE_CALC(g_reduce_std)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray { return ReduceStdShapeFunc(inputs.at(0), inputs.at(1)); })
   .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> ShapeVector {
