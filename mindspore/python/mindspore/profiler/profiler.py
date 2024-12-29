@@ -375,8 +375,9 @@ class Profiler:
             logger.warning("The profiler has schedule. Please use 'on_trace_ready' to analyse data.")
             return
 
-        ProfilerInterface.analyse()
         ProfilerInterface.finalize()
+        ProfilerInterface.analyse()
+        ProfilerInterface.clear()
 
     @classmethod
     def offline_analyse(cls, path: str, pretty=False, step_list=None, data_simplification=True) -> None:
