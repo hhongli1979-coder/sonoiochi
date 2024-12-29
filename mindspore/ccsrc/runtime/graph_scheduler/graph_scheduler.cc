@@ -4015,7 +4015,6 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
   if (IsPersistentDeviceTensor(parameter) || device_tensor->is_ptr_persisted()) {
     device_tensor->SetNodeIndex(parameter, 0);
     SchedulerHelper::AddDeviceTensorStore(front_node, device_tensor);
-    return;
   }
 
   // If the device tensor store of this device type is not exist, then create the new device tensor of this type.
