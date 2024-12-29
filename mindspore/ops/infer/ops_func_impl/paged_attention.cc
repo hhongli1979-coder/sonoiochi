@@ -34,7 +34,7 @@ TypePtr PagedAttentionFuncImpl::InferType(const PrimitivePtr &primitive,
                                           const std::vector<AbstractBasePtr> &input_args) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  bool enable_infer_boost = ms_context->IsEnableInferBoost();
+  auto enable_infer_boost = ms_context->IsEnableInferBoost();
   auto op_name = primitive->name();
 
   std::set<TypePtr> valid_types = {kFloat16, kBFloat16};

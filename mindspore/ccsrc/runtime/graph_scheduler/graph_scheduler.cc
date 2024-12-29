@@ -107,9 +107,8 @@ static constexpr size_t kMultiPipelineThreadNum = 3;
 bool GetNeedSyncStream(const GraphCompilerInfo &graph_compiler_info) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  static const bool enable_internal_kernel = ms_context->IsEnableInferBoost();
   static auto enable_syn = common::GetEnv("MS_SYNC_RUN");
-  if ((enable_internal_kernel || IsInferPhase(graph_compiler_info.graph_phase_)) && enable_syn != "on") {
+  if ((ms_context->IsEnableInferBoost() || IsInferPhase(graph_compiler_info.graph_phase_)) && enable_syn != "on") {
     return false;
   }
   const auto &graphs = graph_compiler_info.graphs_;
@@ -2746,9 +2745,8 @@ bool IsNeedInsertCopyActor(AbstractActor *const from_actor, AbstractActor *const
   bool need_copy = true;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
   auto to_kernel_actor = dynamic_cast<KernelActor *>(to_actor);
-  if (to_kernel_actor != nullptr && !enable_infer_boost) {
+  if (to_kernel_actor != nullptr && !ms_context->IsEnableInferBoost()) {
     auto to_kernel = to_kernel_actor->kernel();
     auto cnode = to_kernel->cast<CNodePtr>();
     if (cnode != nullptr) {

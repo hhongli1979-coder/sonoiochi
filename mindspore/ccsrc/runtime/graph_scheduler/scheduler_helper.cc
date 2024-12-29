@@ -65,8 +65,7 @@ void UpdateDataArrowRefCount(AbstractActor *const to_actor, size_t to_input_inde
   auto to_kernel_actor = dynamic_cast<KernelActor *>(to_actor);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
-  if (to_kernel_actor != nullptr && !enable_infer_boost) {
+  if (to_kernel_actor != nullptr && !ms_context->IsEnableInferBoost()) {
     auto to_kernel = to_kernel_actor->kernel();
     auto cnode = to_kernel->cast<CNodePtr>();
     if (cnode != nullptr) {

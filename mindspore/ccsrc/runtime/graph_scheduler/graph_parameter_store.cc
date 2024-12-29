@@ -167,8 +167,7 @@ Tensor *GraphParameterStore::FetchTensor(size_t args_index, const KernelWithInde
     tensor = FetchInputTensorByArg(*input_args_, args_index, node);
   }
   MS_EXCEPTION_IF_NULL(tensor);
-  static const bool enable_infer_boost = MsContext::GetInstance()->IsEnableInferBoost();
-  if (enable_infer_boost && EnableKbkSubGraphExecute()) {
+  if (MsContext::GetInstance()->IsEnableInferBoost() && EnableKbkSubGraphExecute()) {
     auto &llm_manager = LLMManager::GetInstance();
     llm_manager.add_graph_input(node.first->fullname_with_scope(), tensor->data_ptr());
   }

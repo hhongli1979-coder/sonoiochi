@@ -311,8 +311,7 @@ void KernelActor::InitWorkspaceInfo() {
 void KernelActor::InitShapeDependInfo() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
-  if (enable_infer_boost) {
+  if (ms_context->IsEnableInferBoost()) {
     return;
   }
   // Shape kernel no need to decrease ref count.
