@@ -224,6 +224,134 @@ struct BACKEND_EXPORT MemStat {
 
 class AbstractDynamicMemPool;
 
+constexpr size_t kPoolGrowSize = 1 << 20;
+
+template <class T>
+class BACKEND_EXPORT MemoryPool {
+  struct Block {
+    Block *next;
+  };
+
+  class Buffer {
+    static const std::size_t blockSize = sizeof(T) > sizeof(Block) ? sizeof(T) : sizeof(Block);
+    uint8_t data[blockSize * kPoolGrowSize];
+
+   public:
+    Buffer *const next;
+
+    Buffer(Buffer *next) : next(next) {}
+
+    T *getBlock(std::size_t index) { return reinterpret_cast<T *>(&data[blockSize * index]); }
+  };
+
+  Block *firstFreeBlock = nullptr;
+  Buffer *firstBuffer = nullptr;
+  std::size_t bufferedBlocks = kPoolGrowSize;
+
+ public:
+  MemoryPool() = default;
+  MemoryPool(MemoryPool &&memoryPool) = delete;
+  MemoryPool(const MemoryPool &memoryPool) = delete;
+  MemoryPool operator=(MemoryPool &&memoryPool) = delete;
+  MemoryPool operator=(const MemoryPool &memoryPool) = delete;
+
+  ~MemoryPool() {
+    while (firstBuffer) {
+      Buffer *buffer = firstBuffer;
+      firstBuffer = buffer->next;
+      delete buffer;
+    }
+  }
+
+  T *allocate() {
+    if (firstFreeBlock) {
+      Block *block = firstFreeBlock;
+      firstFreeBlock = block->next;
+      return reinterpret_cast<T *>(block);
+    }
+
+    if (bufferedBlocks >= kPoolGrowSize) {
+      firstBuffer = new Buffer(firstBuffer);
+      bufferedBlocks = 0;
+    }
+
+    return firstBuffer->getBlock(bufferedBlocks++);
+  }
+
+  void deallocate(T *pointer) {
+    Block *block = reinterpret_cast<Block *>(pointer);
+    block->next = firstFreeBlock;
+    firstFreeBlock = block;
+  }
+};
+
+template <class T>
+class BACKEND_EXPORT Allocator : private MemoryPool<T> {
+#if defined(_WIN32) && defined(ENABLE_OLD_WIN32_SUPPORT)
+  Allocator *copyAllocator = nullptr;
+  std::allocator<T> *rebindAllocator = nullptr;
+#endif
+
+ public:
+  typedef std::size_t size_type;
+  typedef std::ptrdiff_t difference_type;
+  typedef T *pointer;
+  typedef const T *const_pointer;
+  typedef T &reference;
+  typedef const T &const_reference;
+  typedef T value_type;
+
+  template <class U>
+  struct rebind {
+    typedef Allocator<U> other;
+  };
+
+#if defined(_WIN32) && defined(ENABLE_OLD_WIN32_SUPPORT)
+  Allocator() = default;
+
+  Allocator(Allocator &allocator) : copyAllocator(&allocator) {}
+
+  template <class U>
+  Allocator(const Allocator<U> &other) {
+    if (!std::is_same<T, U>::value) rebindAllocator = new std::allocator<T>();
+  }
+
+  ~Allocator() { delete rebindAllocator; }
+#endif
+
+  pointer allocate(size_type n, const void *hint = 0) {
+#if defined(_WIN32) && defined(ENABLE_OLD_WIN32_SUPPORT)
+    if (copyAllocator) return copyAllocator->allocate(n, hint);
+
+    if (rebindAllocator) return rebindAllocator->allocate(n, hint);
+#endif
+
+    if (n != 1 || hint) throw std::bad_alloc();
+
+    return MemoryPool<T>::allocate();
+  }
+
+  void deallocate(pointer p, size_type n) {
+#if defined(_WIN32) && defined(ENABLE_OLD_WIN32_SUPPORT)
+    if (copyAllocator) {
+      copyAllocator->deallocate(p, n);
+      return;
+    }
+
+    if (rebindAllocator) {
+      rebindAllocator->deallocate(p, n);
+      return;
+    }
+#endif
+
+    MemoryPool<T>::deallocate(p);
+  }
+
+  void construct(pointer p, const_reference val) { new (p) T(val); }
+
+  void destroy(pointer p) { p->~T(); }
+};
+
 class BACKEND_EXPORT MemBufAllocator {
  public:
   explicit MemBufAllocator(std::function<MemBlock *(size_t)> mem_block_expander,
@@ -291,9 +419,12 @@ class BACKEND_EXPORT MemBufAllocator {
   std::function<size_t(void *addr, size_t size)> mem_eager_freer_;
   bool enable_eager_free_;
 
-  std::list<MemBlock *> mem_blocks_;
-  std::set<MemBuf *, MemBufComparator> free_mem_bufs_;
-  std::set<MemBuf *, MemBufComparator> eager_free_mem_bufs_;
+  typedef Allocator<MemBlock *> BlockAllocator;
+  typedef Allocator<MemBuf *> MemAllocator;
+
+  std::list<MemBlock *, BlockAllocator> mem_blocks_;
+  std::set<MemBuf *, MemBufComparator, MemAllocator> free_mem_bufs_;
+  std::set<MemBuf *, MemBufComparator, MemAllocator> eager_free_mem_bufs_;
 
  private:
   MemBuf *search_key_;
