@@ -104,11 +104,19 @@ static const size_t kInterval = 3;
 static constexpr size_t kAsyncLaunchThreadNum = 1;
 static constexpr size_t kMultiPipelineThreadNum = 3;
 
+bool EnableSkipSyncStream() {
+  auto enable_syn = common::GetEnv("MS_SYNC_RUN");
+  if (enable_syn != "on") {
+    return true;
+  }
+  return false;
+}
+
 bool GetNeedSyncStream(const GraphCompilerInfo &graph_compiler_info) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  static auto enable_syn = common::GetEnv("MS_SYNC_RUN");
-  if ((ms_context->IsEnableInferBoost() || IsInferPhase(graph_compiler_info.graph_phase_)) && enable_syn != "on") {
+  auto enable_skip_syn = EnableSkipSyncStream();
+  if ((ms_context->IsEnableInferBoost() || IsInferPhase(graph_compiler_info.graph_phase_)) && enable_skip_syn) {
     return false;
   }
   const auto &graphs = graph_compiler_info.graphs_;
