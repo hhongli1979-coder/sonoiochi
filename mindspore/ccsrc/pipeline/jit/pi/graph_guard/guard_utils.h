@@ -56,12 +56,14 @@ class GuardItem : public std::enable_shared_from_this<GuardItem> {
   virtual PyObject *ApplyDynamicShape(PyObject *obj) { return nullptr; }
   virtual std::shared_ptr<GuardItem> Optimize();
   virtual std::shared_ptr<GuardItem> This() { return shared_from_this(); }
+  virtual void EnablePyCompare(bool enable) { pycompare_ = enable; }
 
  protected:
   TracePtr var_;
   GIType type_;
   InfoPackPtr info_;
   std::string strGuard_;
+  bool pycompare_ = true;
 };
 using GuardItemPtr = std::shared_ptr<GuardItem>;
 

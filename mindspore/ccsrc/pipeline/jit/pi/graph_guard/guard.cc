@@ -29,12 +29,14 @@ namespace pijit {
 const char kSpecializeScalar[] = "specialize_scalar";
 const char kSpecializeContainer[] = "specialize_container";
 const char kSpecializeTensor[] = "specialize_tensor";
+const char kComparePyObject[] = "compare_pyobject";
 const char kGuardRelaxCnt[] = "relax_guard_count";
 
 static std::map<std::string, bool> g_mapBoolDefaultConfig = {
   {kSpecializeScalar, false},
   {kSpecializeContainer, false},
   {kSpecializeTensor, false},
+  {kComparePyObject, true},
 };
 
 static std::map<std::string, int> g_mapIntDefaultConfig = {
@@ -372,6 +374,9 @@ bool OptGuard::GuardOn(TracePtr var, GuardLevel tp, bool needSpecialize, int rec
     item = GuardEqual(var, 0);
   }
   if (item != nullptr) {
+    if (bool_config_.find(kComparePyObject) != bool_config_.end()) {
+      item->EnablePyCompare(bool_config_[kComparePyObject]);
+    }
     size_t szItem = item->Info().Id();
     if (guardMap_.find(szItem) == guardMap_.end()) {
       if (traceMap_.find(var->Info().Id()) == traceMap_.end()) {

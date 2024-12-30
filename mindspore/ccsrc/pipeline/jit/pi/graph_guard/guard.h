@@ -122,6 +122,7 @@ class OptGuardPerf {
 extern const char kSpecializeScalar[];
 extern const char kSpecializeTensor[];
 extern const char kSpecializeContainer[];
+extern const char kComparePyObject[];
 extern const char kGuardRelaxCnt[];
 
 }  // namespace pijit
