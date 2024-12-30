@@ -15,14 +15,16 @@
 
 """Memory interfaces."""
 
-from mindspore._c_expression import RuntimeConf, DeviceManagerConf, _memory_stats, \
-    _reset_max_mem_reserved, _reset_max_mem_allocated
+from mindspore._c_expression import RuntimeConf, DeviceManagerConf, DeviceContextManager, \
+    _reset_max_mem_reserved, _reset_max_mem_allocated, _memory_stats
 from mindspore import _checkparam as Validator
 from mindspore.device_manager import _check_runtime_conf_env_valid
 from mindspore._checkparam import args_type_check
 from mindspore import log as logger
 
 _MEMORY_PATTERN = r'[1-9][0-9]*(\.)?[0-9]*GB|0\.[0-9]*GB'
+_device_context_mgr = DeviceContextManager.get_instance()
+valid_targets = ["CPU", "GPU", "Ascend"]
 
 
 @args_type_check(init_size=str, increase_size=str, max_size=str, optimize_level=str)
@@ -80,6 +82,18 @@ def _check_memory_conf_valid(memory_size):
     if memory_size == "0G" or memory_size == "0.0G":
         raise ValueError("The memory value should not be \"0GB\".")
 
+def is_initialized(device_target):
+    """
+    Returns whether specified backend is initialized.
+    """
+    if device_target not in valid_targets:
+        raise ValueError(f"For 'runtime.is_initialized', the argument 'device_target' must be one of "
+                         f"{valid_targets}, but got {device_target}.")
+    _device_context = _device_context_mgr.get_device_context(device_target)
+    if _device_context is None:
+        logger.info(f"Backend {device_target} is not created yet.")
+        return False
+    return _device_context.initialized()
 
 def memory_stats():
     """
@@ -107,6 +121,9 @@ def memory_stats():
         'persistent_mem_pool_stats': {'block_unit_size': 1073741824, 'block_counts': 0, 'blocks_info': {}}}
     """
     device_target = DeviceManagerConf.get_instance().get_device_target()
+    if not is_initialized(device_target):
+        logger.warning(f"Backend {device_target} is not initialized yet. Return empty dict.")
+        return {}
     return _memory_stats(device_target)
 
 
@@ -292,6 +309,7 @@ def max_memory_allocated():
         1536
     """
     device_target = DeviceManagerConf.get_instance().get_device_target()
+
     return _memory_stats(device_target).get("max_allocated_memory", 0)
 
 
