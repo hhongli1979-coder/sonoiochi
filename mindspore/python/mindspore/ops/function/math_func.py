@@ -387,6 +387,55 @@ def addcmul(input, tensor1, tensor2, value=1):
     return addcuml_(input, tensor1, tensor2, Tensor(value))
 
 
+<<<<<<< HEAD
+=======
+def addcmul_ext(input, tensor1, tensor2, *, value=1):
+    r"""
+    Performs the element-wise product of tensor tensor1 and tensor tensor2,
+    multiply the result by the scalar value and add it to input data.
+
+    .. math::
+        output[i] = input[i] + value * (tensor1[i] * tensor2[i])
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): The tensor to be added.
+        tensor1 (Tensor): The tensor to be multiplied.
+        tensor2 (Tensor): The tensor to be multiplied.
+
+    Keyword Args:
+        value (Number, optional): The multiplier for tensor1*tensor2. Default: ``1`` .
+
+    Returns:
+        Tensor, has the same shape and dtype as tensor1*tensor2.
+
+    Raises:
+        TypeError: If dtype of `tensor1`, `tensor2`, `input` is not Tensor.
+        ValueError: If `tensor1` could not be broadcast to a tensor with shape of `tensor2`.
+        ValueError: If `value` could not be broadcast to tensors with shapes of `tensor1*tensor2`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input_data = Tensor(np.array([1, 1, 1]), mindspore.float32)
+        >>> x1 = Tensor(np.array([[1], [2], [3]]), mindspore.float32)
+        >>> x2 = Tensor(np.array([[1, 2, 3]]), mindspore.float32)
+        >>> y = ops.addcmul(input_data, x1, x2, value=1)
+        >>> print(y)
+        [[ 2.  3.  4.]
+         [ 3.  5.  7.]
+         [ 4.  7. 10.]]
+    """
+    return addcmul_ext_op(input, tensor1, tensor2, value=value)
+
+
+>>>>>>> 20dbc0f32a9 (overload tensor.addcmul)
 def bincount(input, weights=None, minlength=0):
     """
     Counts the number of occurrences of each value in `input`.
