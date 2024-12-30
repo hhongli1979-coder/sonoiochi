@@ -20,7 +20,7 @@ for different devices (Ascend, CPU, GPU) and manages residual files associated w
 
 import os
 
-from pyboost_utils import is_cube, AclnnUtils, get_return_type
+from pyboost_utils import is_cube, AclnnUtils, get_return_type, is_op_multi_output
 import template
 import gen_constants as K
 from gen_utils import save_file
@@ -183,6 +183,7 @@ class PyboostOpCppGenerator(BaseGenerator):
             operator_name = op_proto.op_name
             op_name_str = op_proto.op_class.name
             check_inplace_func = ''
+            multi_output_str = 'true' if is_op_multi_output(op_proto.op_returns) else 'false'
             for arg in op_proto.op_returns:
                 if arg.inplace != '':
                     check_inplace_func = f'ThrowExpectionWhenInternalOverlap({arg.inplace}_tensor);'
@@ -192,7 +193,7 @@ class PyboostOpCppGenerator(BaseGenerator):
                 return_values=call_func_outputs,
                 customize_func=getattr(op_proto.op_dispatch, self.device) + "Customize",
                 check_expression=check_inplace_func,
-            )
+                is_tuple_output=multi_output_str)
             customize_include = \
                 f'#include "{K.MS_OPS_KERNEL_PATH}/{self.device}/pyboost/customize/{operator_name.lower()}.h"'
             register_custom_kernel = self._get_register_custom_kernel(op_proto)
@@ -292,11 +293,13 @@ class PyboostViewOpCppGenerator(BaseGenerator):
             call_args = op_parser.parse_original_call_args(op_proto.op_args)
             call_args_with_type = op_parser.parse_call_args_with_types()
             _, call_func_outputs = op_parser.generate_pyboost_outputs()
+            multi_output_str = 'true' if is_op_multi_output(op_proto.op_returns) else 'false'
             call_impl = self.PYBOOST_VIEW_CALL_TEMPLATE.replace(op_name=op_proto.op_class.name,
                                                                 call_args=call_args,
                                                                 call_tensors=call_args_tensor,
                                                                 return_values=call_func_outputs,
-                                                                input=call_args[0])
+                                                                input=call_args[0],
+                                                                is_tuple_output=multi_output_str)
             customize_include = f'#include "{K.MS_OPS_VIEW_PATH}/{op_proto.op_name}_strides_calc.h"'
             cpp_func_return = _generate_cpp_func_return(op_proto)
             pyboost_op_source_str = self.PYBOOST_OP_SOURCE_TEMPLATE.replace(
@@ -402,6 +405,7 @@ class AclnnOpCppCodeGenerator(BaseGenerator):
             call_args = op_parser.parse_original_call_args(op_proto.op_args)
             call_args_with_type = op_parser.parse_call_args_with_types()
             inplace_process = _generate_inplace_process_cpp_code(op_proto)
+            multi_output_str = 'true' if is_op_multi_output(op_proto.op_returns) else 'false'
             call_impl = self.PYBOOST_CALL_TEMPLATE.replace(aclnn_name=aclnn_name,
                                                            call_args=call_args,
                                                            call_tensors=call_args_tensor,
@@ -421,7 +425,8 @@ class AclnnOpCppCodeGenerator(BaseGenerator):
                                                            cast_input_code=cast_input_code,
                                                            real_call_args_tensor=real_call_args_tensor,
                                                            class_name=op_proto.op_class.name,
-                                                           op_name_str=op_proto.op_class.name)
+                                                           op_name_str=op_proto.op_class.name,
+                                                           is_tuple_output=multi_output_str)
 
             pyboost_op_source_str = self.PYBOOST_OP_SOURCE_TEMPLATE.replace(op_name=op_proto.op_class.name,
                                                                             operator_name=op_proto.op_name,

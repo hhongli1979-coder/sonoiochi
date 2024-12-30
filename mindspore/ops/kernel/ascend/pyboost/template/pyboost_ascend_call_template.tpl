@@ -29,7 +29,7 @@ std::make_shared<runtime::PyBoostDeviceTask>(
   }
 )
 );
-op->CreateOutputSimpleInfoForView();
+op->CreateOutputSimpleInfoForView(${is_tuple_output});
 ProfileTrackerInput(${call_args});
 ProfileTrackerOutput(${return_values});
 return ${return_values};

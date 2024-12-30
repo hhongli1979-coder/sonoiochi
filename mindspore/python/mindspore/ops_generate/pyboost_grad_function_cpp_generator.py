@@ -29,6 +29,7 @@ from op_proto import OpProto
 from base_generator import BaseGenerator
 from op_template_parser import OpTemplateParser
 import pyboost_utils
+from pyboost_utils import is_op_multi_output
 
 
 class PyboostGradFunctionsGenerator(BaseGenerator):
@@ -78,6 +79,7 @@ class PyboostGradFunctionsGenerator(BaseGenerator):
             convert_value_type_str = self._convert_value_type(op_proto)
             device_target = "op_runner_info->device_target"
             convert_value_type_str += self._contiguous_tensor_value(op_proto, device_target)
+            multi_output_str = 'true' if is_op_multi_output(op_proto.op_returns) else 'false'
 
             call_args_str = []
             for op_arg in op_proto.op_args:
@@ -88,7 +90,9 @@ class PyboostGradFunctionsGenerator(BaseGenerator):
                 op_name=op_name_str,
                 op_args=op_args_str,
                 convert_body=convert_value_type_str,
-                call_args=call_args_str)
+                call_args=call_args_str,
+                is_tuple_output=multi_output_str
+            )
             pyboost_func_str = pyboost_func_str + template.NEW_LINE
             pyboost_func_reg_def += template.REGISTER_PYBOOST_GRAD_DEFINE_TEMPLATE.replace(
                 pyboost_op_name=op_proto.op_class.name,
