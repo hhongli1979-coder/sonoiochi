@@ -20,6 +20,7 @@ import numpy as np
 from mindspore import log as logger
 from mindspore._c_expression import security, HookType
 from mindspore._c_expression import Tensor as Tensor_
+from mindspore._c_expression import TraceRecorder as tr
 from mindspore import _checkparam as validator
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
@@ -28,6 +29,7 @@ from mindspore.common.jit_context import jit_context
 from mindspore.ops.primitive import prim_attr_register, Primitive, PrimitiveWithInfer
 from mindspore._checkparam import check_hook_fn
 from mindspore.ops import operations as P
+from mindspore.common.jit_trace import nested_capture
 
 
 SUMMARY_TENSOR_CACHE = []
@@ -612,6 +614,9 @@ class Print(Primitive):
     def __call__(self, *args):
         # Add for jit context.
         if jit_context() and jit_context().compiled:
+            return
+        if tr.get_instance().is_nested_trace():
+            nested_capture(self, *args)
             return
         for arg in args:
             if isinstance(arg, Parameter):

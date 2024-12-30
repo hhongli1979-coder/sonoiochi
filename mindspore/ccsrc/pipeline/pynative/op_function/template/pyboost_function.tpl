@@ -1,4 +1,9 @@
 py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
+  // Capture node for jit trace.
+  if (trace::IsNestedTrace()) {
+    return trace::Capture(prim, args);
+  }
+
   #ifndef ENABLE_TEST
     MS_LOG(DEBUG) << "Run ${func_name} start";
     auto op_run_info = PyNativeAlgo::PyBoost::Init(prim, args);

@@ -64,6 +64,7 @@
 #include "pipeline/jit/ps/static_analysis/builtin_prim.h"
 #include "pipeline/jit/ps/static_analysis/prim_to_function.h"
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
+#include "pipeline/jit/trace/trace_recorder.h"
 #include "utils/check_convert_utils.h"
 #include "utils/hash_set.h"
 #include "utils/log_adapter.h"
@@ -5445,6 +5446,87 @@ class DoUnpackCallEvaluator : public TransitionPrimEvaluator {
   }
 };
 
+class TraceEvaluator : public TransitionPrimEvaluator {
+ public:
+  TraceEvaluator() : TransitionPrimEvaluator("TraceEvaluator") {}
+  ~TraceEvaluator() override = default;
+  MS_DECLARE_PARENT(TraceEvaluator, TransitionPrimEvaluator);
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
+                         const AnfNodeConfigPtr &out_conf) override {
+    auto node = out_conf->node();
+    MS_EXCEPTION_IF_NULL(node);
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto fg = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    auto trace_recorder = trace::TraceRecorder::GetInstance();
+    trace_recorder->SetNestedFlag(true);
+    auto trace_top_graph = trace_recorder->InitTopGraph(node->debug_info());
+    py::tuple py_inputs(args_abs_list.size());
+    for (size_t i = 0; i < args_abs_list.size(); ++i) {
+      auto param = trace_top_graph->add_parameter();
+      param->set_abstract(args_abs_list[i]);
+      py_inputs[i] = trace_recorder->ConvertAbstractToPyObj(args_abs_list[i], param);
+    }
+    auto trace_prim_node = cnode->input(0);
+    py::object func_obj;
+    if (trace_prim_node->has_user_data("func_obj")) {
+      func_obj = *trace_prim_node->user_data<py::object>("func_obj");
+    } else {
+      MS_LOG(EXCEPTION) << "Trace node missing function object.";
+    }
+    py::tuple output = python_adapter::CallPyFn("mindspore.common.jit_trace", "nested_run", func_obj, *py_inputs);
+    py::tuple output_args = output[0];
+    py::list file_names = output[1];
+    py::list linenos = output[2];
+
+    MS_LOG(DEBUG) << "End build graph, " << trace_top_graph << "/" << trace_top_graph->ToString()
+                  << ", output_args: " << py::str(py::cast<py::object>(output_args));
+    const auto debug_info = trace::GenerateDebugInfos(file_names, linenos);
+    if (output_args.size() == 1) {  // Maybe function output.
+      const auto &fn_res = output_args[0];
+      const auto &output_node = trace_recorder->GetNode(fn_res, debug_info);
+      trace_top_graph->set_output(output_node);
+      parse::AttachIsolatedNodes(trace_top_graph, trace_recorder->side_effect_nodes_);
+    } else {  // Definitely jit block multiple outputs.
+      AnfNodePtrList make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+      for (size_t i = 0; i < output_args.size(); ++i) {
+        (void)make_tuple_inputs.emplace_back(trace_recorder->GetNode(output_args[i], debug_info));
+      }
+      auto make_tuple_node = trace_top_graph->NewCNode(make_tuple_inputs);
+      trace_top_graph->set_output(make_tuple_node);
+      parse::AttachIsolatedNodes(trace_top_graph, trace_recorder->side_effect_nodes_);
+    }
+    MS_EXCEPTION_IF_NULL(trace_top_graph->return_node());
+    if (trace_top_graph->return_node()->debug_info() != nullptr) {
+      trace_top_graph->return_node()->debug_info()->set_trace_info(MakeTraceInfo<TraceOpt>(debug_info));
+    }
+#ifdef ENABLE_DUMP_IR
+    const auto &context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    if (context->CanDump(kIntroductory)) {
+      DumpIR("jit_trace_" + trace_top_graph->ToString() + ".ir", trace_top_graph);
+    }
+#endif
+    MS_EXCEPTION_IF_NULL(out_conf);
+    auto eng = out_conf->engine();
+    AddToManager(eng, trace_top_graph);
+    trace_recorder->Clear();
+    AnfNodePtrList new_inputs;
+    const auto &origin_inputs = cnode->inputs();
+    for (size_t i = 0; i < origin_inputs.size(); ++i) {
+      if (i == 0) {
+        new_inputs.emplace_back(NewValueNode(trace_top_graph));
+      } else {
+        new_inputs.emplace_back(origin_inputs[i]);
+      }
+    }
+    auto new_node = fg->NewCNodeInOrder(new_inputs);
+    AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
+    return engine->ForwardConfig(out_conf, fn_conf);
+  }
+};
+
 struct PrimitiveImplInferValue {
   PrimitiveImpl impl_;        // implement function of primitive
   bool eval_value_;           // whether evaluate value
@@ -5511,6 +5593,7 @@ void InitPrimEvaluatorConstructors() {
   constructor[prim::kPrimWhileLoop] = std::make_shared<WhileLoopEvaluator>();
   constructor[prim::kPrimScan] = std::make_shared<ScanEvaluator>();
   constructor[prim::kPrimForiLoop] = std::make_shared<ForiLoopEvaluator>();
+  constructor[prim::kPrimTraceGraph] = std::make_shared<TraceEvaluator>();
 }
 
 void InitBuiltinPrimEvaluatorConstructors() {
