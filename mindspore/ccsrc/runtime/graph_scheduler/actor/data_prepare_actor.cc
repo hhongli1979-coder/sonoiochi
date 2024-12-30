@@ -334,6 +334,52 @@ void UpdateDataNodeDeviceAddressSize(const AnfNodePtr &input_node, const TensorP
                << device_address_size;
   device_address->SetSize(device_address_size);
 }
+
+void RecordGraphInputsForInputOptimize(const GraphCompilerInfo *graph_compiler_info, const VectorRef &args,
+                                       bool has_dynamic_shape, bool has_continuous_memory) {
+  auto ms_context = MsContext::GetInstance();
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  MS_EXCEPTION_IF_NULL(graph_parameter_store);
+  static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+  if (enable_infer_boost && EnableKbkSubGraphExecute()) {
+    for (size_t i = 0; i < graph_compiler_info->origin_parameters_order_.size(); ++i) {
+      const auto &origin_parameter = graph_compiler_info->origin_parameters_order_[i];
+      MS_EXCEPTION_IF_NULL(origin_parameter);
+      // The input data is front of the parameter weight.
+      if (common::AnfAlgo::IsParameterWeight(origin_parameter->cast<ParameterPtr>())) {
+        MS_LOG(DEBUG) << "Skip the prepare host data for parameter: " << origin_parameter->fullname_with_scope();
+        continue;
+      }
+      auto iter = graph_compiler_info->origin_parameters_to_backend_parameters_.find(origin_parameter);
+      if (iter == graph_compiler_info->origin_parameters_to_backend_parameters_.end()) {
+        MS_LOG(DEBUG) << "Not find the parameter in the origin parameters: " << origin_parameter->fullname_with_scope();
+        continue;
+      }
+
+      for (auto origin_to_backend_pair : iter->second) {
+        (void)FetchInputTensorByArg(args, i, origin_to_backend_pair.first);
+      }
+    }
+    auto isDyn = graph_parameter_store->RecordGraphInputsAndIsDyn();
+    if (has_dynamic_shape) {
+      ActorDispatcher::set_enable_static_shape(!isDyn);
+      const auto &phase = graph_compiler_info->graph_phase_;
+      bool is_increment_graph = (phase.find("increment") != std::string::npos);
+      if (EnableTraceMemory() && is_increment_graph) {
+        if (has_continuous_memory) {
+          MS_LOG(EXCEPTION)
+            << "Can not support continuous memory allocate in dynamic shape graph when enable trace memory.";
+        }
+        if (!ActorDispatcher::enable_static_shape()) {
+          ActorDispatcher::set_enable_trace_dynamic_memory(true);
+        } else {
+          ActorDispatcher::set_enable_use_trace_memory(true);
+        }
+      }
+    }
+  }
+}
 }  // namespace
 
 mindspore::HashSet<const tensor::Tensor *> DataPrepareActor::tensors_need_reprepare_ = {};
@@ -473,11 +519,14 @@ void DataPrepareActor::SetInitTensorsIfNeeded(const std::vector<std::vector<Tens
 void DataPrepareActor::PrepareDataBeforeInputOptimize(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                                       const VectorRef &args, OpContext<DeviceTensor> *const context,
                                                       uint64_t start_time) {
-  ParameterStore::GetInstance().GetGraphParameterStore()->ResetPrepareState();
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  MS_EXCEPTION_IF_NULL(graph_parameter_store);
+  graph_parameter_store->ResetPrepareState();
   if (first_step_) {
     PrepareDataForDeviceTensorStore(input_tensors, args, context);
   }
   first_step_ = false;
+  RecordGraphInputsForInputOptimize(graph_compiler_info_, args, has_dynamic_shape_, has_continuous_memory());
   // Debug actor is blocked, must wait debug actor callback message to process continue.
   if (debug_aid_ != nullptr && strategy_ == GraphExecutionStrategy::kPipeline) {
     SendDebugReq(context);

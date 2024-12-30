@@ -167,12 +167,49 @@ Tensor *GraphParameterStore::FetchTensor(size_t args_index, const KernelWithInde
     tensor = FetchInputTensorByArg(*input_args_, args_index, node);
   }
   MS_EXCEPTION_IF_NULL(tensor);
-  static const bool enable_infer_boost = MsContext::GetInstance()->IsEnableInferBoost();
-  if (enable_infer_boost && EnableKbkSubGraphExecute()) {
-    auto &llm_manager = LLMManager::GetInstance();
-    llm_manager.add_graph_input(node.first->fullname_with_scope(), tensor->data_ptr());
-  }
   return tensor.get();
+}
+
+bool GraphParameterStore::RecordGraphInputsAndIsDyn() {
+  bool isDyn = false;
+  auto &llm_manager = LLMManager::GetInstance();
+  auto buffer_outer_size = buffers_.size();
+  auto tensor_shape_outer_size = host_tensors_shape_.size();
+  if (buffer_outer_size != tensor_shape_outer_size) {
+    MS_LOG(EXCEPTION) << "Buffer size " << buffer_outer_size << " is not same as host tensor size "
+                      << tensor_shape_outer_size;
+  }
+  for (size_t i = 0; i < buffer_outer_size; ++i) {
+    auto buffer_inner_size = buffers_[i].size();
+    auto tensor_shape_inner_size = host_tensors_shape_[i].size();
+    if (buffer_inner_size != tensor_shape_inner_size) {
+      MS_LOG(EXCEPTION) << "Index " << i << ", buffer size " << buffer_inner_size << " is not same as host tensor size "
+                        << tensor_shape_inner_size;
+    }
+    const auto &iter = index_to_front_node_.find(i);
+    if (iter == index_to_front_node_.end()) {
+      MS_LOG(INFO) << "Not found origin parameter in store by index " << i;
+      continue;
+    }
+    const auto &origin_parameter = iter->second;
+    MS_EXCEPTION_IF_NULL(origin_parameter);
+    for (size_t j = 0; j < buffer_inner_size; ++j) {
+      const auto &input_tensor = buffers_[i][j];
+      if (input_tensor == nullptr) {
+        MS_LOG(ERROR) << "The input tensor is nullptr for arg outer index: " << i << ", inner index: " << j;
+        continue;
+      }
+      if (!isDyn) {
+        if (host_tensors_shape_[i][j] != input_tensor->shape()) {
+          isDyn = true;
+        }
+      }
+      host_tensors_shape_[i][j] = input_tensor->shape();
+      input_tensor->set_name(origin_parameter->fullname_with_scope());
+      llm_manager.add_graph_input(origin_parameter->fullname_with_scope(), input_tensor->data_ptr());
+    }
+  }
+  return isDyn;
 }
 
 void GraphParameterStore::ReleaseData() {
@@ -223,6 +260,7 @@ void GraphParameterStore::FillBuffer(size_t idx, const std::vector<TensorPtr> &t
     return;
   }
   buffers_[idx] = tensors;
+  host_tensors_shape_[idx].resize(tensors.size());
 }
 
 void GraphParameterStore::InsertRefDeviceTensors(const DeviceTensorPosition &key, DeviceTensor *value) {
