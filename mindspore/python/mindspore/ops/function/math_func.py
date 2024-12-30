@@ -946,11 +946,11 @@ def float_power_ext(input, exponent):
     Examples:
         >>> from mindspore import Tensor, ops
         >>> input = Tensor([1, 2, 3])
-        >>> ops.float_power(input, 2)
+        >>> ops.function.math_func.float_power_ext(input, 2)
         Tensor(shape=[3], dtype=Float64, value= [ 1.00000000e+00,  4.00000000e+00,  9.00000000e+00])
         >>>
         >>> exp = Tensor([2, -3, -4])
-        >>> ops.float_power(input, exp)
+        >>> ops.function.math_func.float_power_ext(input, exp)
         Tensor(shape=[3], dtype=Float64, value= [ 1.00000000e+00,  1.25000000e-01,  1.23456790e-02])
     """
     if not (isinstance(input, Tensor) or isinstance(exponent, Tensor)):
@@ -5710,7 +5710,7 @@ def bernoulli_ext(input, *, generator=None):
             Default: ``None``, uses the default pseudorandom number generator.
 
     Returns:
-        output (Tensor): The output tensor, with the same shape and dtype as `input`.
+        output (Tensor), The output tensor, with the same shape and dtype as `input`.
 
     Raises:
         TypeError: If dtype of `input` is not one of: float16, float32, float64, bfloat16.
@@ -6508,7 +6508,7 @@ def diff_ext(input, n=1, dim=-1, prepend=None, append=None):
         input (Tensor): the tensor to compute the differences on.
         n (int, optional): the number of times to recursively compute the difference.
             Default: ``1`` .
-        dim (Tensor, optional): the dimension to compute the difference along.
+        dim (int, optional): the dimension to compute the difference along.
             Default is the last dimension. Default: ``0`` .
         prepend (Tensor, optional): values to prepend or append to `input` along `dim`
             before computing the difference. Their dimensions must be equivalent to that of input,
@@ -7233,7 +7233,7 @@ def logsumexp(input, axis, keep_dims=False):
     Args:
         input (Tensor): The input tensor. With float16 or float32 data type.
         axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Only constant value is allowed.
-        keep_dims (bool): If True, keep these reduced dimensions and the length is 1.
+        keep_dims (bool, optional): If True, keep these reduced dimensions and the length is 1.
             If ``False`` , don't keep these dimensions.
             Default : ``False`` .
 
@@ -8295,7 +8295,7 @@ def vector_norm_ext(x, ord=2, dim=None, keepdim=False, *, dtype=None):
     ``-inf``                        :math:`min(abs(x))`
     ``0``                           :math:`sum(x!=0)`
     other ``int`` or ``float``      :math:`sum(abs(x)^{ord})^{(1 / ord)}`
-    ==========================      ===========================================
+    ==========================      ==========================================
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
@@ -8323,7 +8323,8 @@ def vector_norm_ext(x, ord=2, dim=None, keepdim=False, *, dtype=None):
         Tensor, the result of norm calculation on the specified dimension, `dim`.
 
     Raises:
-        TypeError: If `dim` is not an int or tuple.
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `dim` is neither an int nor a list or tuple.
         ValueError: If `ord` is not in [bool, int, float, inf, -inf].
         ValueError: The elements of `dim` are duplicate.
         ValueError: If any elements of `dim` is out of range.
@@ -8387,7 +8388,7 @@ def matrix_norm_ext(A, ord='fro', dim=(-2, -1), keepdim=False, *, dtype=None):
             behavior. Default: ``'fro'`` .
         dim (Tuple(int, int), optional): calculate the dimension of the matrix norm.
             Default: ``(-2, -1)`` .
-        keepdims (bool): whether the output Tensor retains the original dimension. Default: ``False`` .
+        keepdim (bool): whether the output Tensor retains the original dimension. Default: ``False`` .
 
     Keyword Args:
         dtype (:class:`mindspore.dtype`, optional): When set, `A` will be converted to the specified type,
@@ -10841,7 +10842,7 @@ def cumprod(input, dim, dtype=None):
         y_i = x_1 * x_2 * x_3 * ... * x_i
 
     Args:
-        input (Tensor[Number]): The input tensor.
+        input (Tensor): The input tensor.
             :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
         dim (int): The dimensions to compute the cumulative product. Only constant value is allowed.
         dtype (:class:`mindspore.dtype`, optional): The desired data type of output.

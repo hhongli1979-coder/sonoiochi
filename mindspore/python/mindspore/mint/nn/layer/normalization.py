@@ -496,7 +496,7 @@ class SyncBatchNorm(_BatchNorm):
             cell tracks the running mean and variance, and when set to ``False``,
             this cell does not track such statistics. And this cell always uses batch statistics
             in both training and eval modes. Default: ``True`` .
-        process_group (:class:`mindspore.communication._comm_helper.GlobalComm`, optional): synchronization of stats
+        process_group (:class:`mindspore.communication.GlobalComm`, optional): synchronization of stats
             happen within each process group individually. Default behavior is synchronization across the whole world.
         dtype (:class:`mindspore.dtype`, optional): Dtype of Parameters. Default: ``None`` .
 
@@ -511,7 +511,7 @@ class SyncBatchNorm(_BatchNorm):
         TypeError: If `eps` is not a float.
         ValueError: If `num_features` is less than 1.
         ValueError: If `momentum` is not in range [0, 1].
-        ValueError: If rank_id in `process_groups` is not in range [0, rank_size).
+        ValueError: If rank_id in `process_group` is not in range [0, rank_size).
 
     Supported Platforms:
         ``Ascend``

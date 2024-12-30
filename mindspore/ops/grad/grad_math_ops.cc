@@ -1099,7 +1099,7 @@ REG_BPROP_BUILDER("Div").FreeUselessValues(FreeTensorsOfDiv).SetBody(BODYFUNC(ib
   auto x_dtype_id = ib->GetDtypeId(x);
   bc_dx = ib->Div(dout, y);
   if (y->need_compute_grad_out()) {
-    bc_dy = -(bc_dx * out);
+    bc_dy = -dout * ib->Div(out, y);
   }
   auto result = BinopGradCommon(ib, x, y, bc_dx, bc_dy);
   bool is_complex = (x_dtype_id == kNumberTypeComplex64 || x_dtype_id == kNumberTypeComplex128);
@@ -2772,6 +2772,26 @@ REG_BPROP_BUILDER("ArgMinWithValue").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) 
   auto out = ib->GetInput(kIndex3);
   auto dout = ib->GetInput(kIndex4);
   auto dx = ArgminOrArgmaxGrad(ib, x, axis, keep_dims, out, dout, false);
+  return {dx, ib->OutZeros(axis), ib->OutZeros(keep_dims)};
+});
+
+REG_BPROP_BUILDER("MaxDim").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto axis = ib->GetInput(kIndex1);
+  auto keep_dims = ib->GetInput(kIndex2);
+  auto out = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex4);
+  auto dx = ArgminOrArgmaxGrad(ib, x, axis, keep_dims, out, dout, true, true);
+  return {dx, ib->OutZeros(axis), ib->OutZeros(keep_dims)};
+});
+
+REG_BPROP_BUILDER("MinDim").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto axis = ib->GetInput(kIndex1);
+  auto keep_dims = ib->GetInput(kIndex2);
+  auto out = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex4);
+  auto dx = ArgminOrArgmaxGrad(ib, x, axis, keep_dims, out, dout, false, true);
   return {dx, ib->OutZeros(axis), ib->OutZeros(keep_dims)};
 });
 

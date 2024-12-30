@@ -7,6 +7,9 @@ mindspore.mint.nn.Dropout2d
     例如，在批处理输入中 :math:`i\_th` 批， :math:`j\_th` 通道的 `input[i, j]` `2D` Tensor 是一个待处理数据。
     每个通道将会独立依据伯努利分布概率 `p` 来确定是否被清零。
 
+    .. warning::
+        这是一个实验性API，后续可能修改或删除
+
     `Dropout2d` 可以提高通道特征映射之间的独立性。
 
     更多参考详见 :func:`mindspore.mint.nn.functional.dropout2d`。

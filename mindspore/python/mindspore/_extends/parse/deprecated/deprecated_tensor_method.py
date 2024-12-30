@@ -241,7 +241,7 @@ deprecated_tensor_method_map = {
     # 110 topk
     "topk": "deprecated_tensor_topk",
     # 111 transpose
-
+    "transpose": "deprecated_tensor_transpose",
     # 112 tril
     "tril": "deprecated_tensor_tril",
     # 113 trunc
@@ -344,7 +344,8 @@ deprecated_tensor_method_map = {
 
     # 155
 
-    # 156
+    # 156 addcmul
++   "addcmul": "deprecated_tensor_addcmul",
 
     # 157
     "logaddexp": "deprecated_tensor_logaddexp",
@@ -352,7 +353,7 @@ deprecated_tensor_method_map = {
     "xlogy": "tensor_xlogy",
 
     # 158
-
+    "unsqueeze": "deprecated_tensor_unsqueeze",
     # 159 histc
     "histc": "tensor_histc",
 

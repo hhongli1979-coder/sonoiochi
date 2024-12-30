@@ -136,6 +136,7 @@ Tensor
     mindspore.mint.exp2
     mindspore.mint.expm1
     mindspore.mint.fix
+    mindspore.mint.float_power
     mindspore.mint.floor
     mindspore.mint.fmod
     mindspore.mint.frac
@@ -168,6 +169,7 @@ Tensor
     mindspore.mint.sin
     mindspore.mint.sinc
     mindspore.mint.sinh
+    mindspore.mint.softmax
     mindspore.mint.sqrt
     mindspore.mint.square
     mindspore.mint.sub

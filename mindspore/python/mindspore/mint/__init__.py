@@ -17,7 +17,7 @@ from __future__ import absolute_import
 import mindspore.ops as ops
 from mindspore.ops.primitive import constexpr
 from mindspore.common.tensor import Tensor
-from mindspore.ops.function.array_func import gather_ext as gather, max_ext as max, min_ext as min
+from mindspore.ops.function.array_func import gather_ext as gather
 from mindspore.ops.function.nn_func import conv2d_ext as conv2d
 from mindspore.mint.nn.functional import sigmoid
 from mindspore.mint.nn import functional
@@ -48,6 +48,8 @@ from mindspore.ops.function.math_func import sin
 from mindspore.ops.functional_overload import clamp
 from mindspore.ops.functional_overload import clip
 from mindspore.ops.functional_overload import fmod
+from mindspore.ops.functional_overload import max
+from mindspore.ops.functional_overload import min
 # 4
 from mindspore.ops.auto_generate import sinc
 from mindspore.ops.auto_generate import sinh
@@ -271,7 +273,7 @@ from mindspore.ops.function.math_func import diff_ext as diff
 # 109
 from mindspore.ops.auto_generate import argmin_ext as argmin
 # 110
-
+from mindspore.ops.function.nn_func import softmax_ext
 # 111
 
 # 112
@@ -471,7 +473,7 @@ from mindspore.ops.auto_generate.pyboost_inner_prim import squeeze_impl
 from mindspore.ops.auto_generate.gen_ops_prim import equal_ext_op
 
 
-#1023
+# 1023
 from mindspore.ops.function.array_func import unbind_ext as unbind
 
 
@@ -595,6 +597,35 @@ def any(input, dim=None, keepdim=False):
 
 def all(input, dim=None, keepdim=False):
     r"""
+    all(input) -> Tensor
+
+    Reduces all elements of `input` by the "logical AND".
+
+    Args:
+        input (Tensor): Input Tensor, has the shape :math:`(N, *)` where :math:`*` means,
+            any number of additional dimensions.
+
+    Returns:
+        Tensor, the dtype is bool.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, mint
+        >>> x = Tensor(np.array([[True, False], [True, True]]))
+        >>> # case 1: Reduces a dimension by the "logicalAND" of all elements in the dimension.
+        >>> output = mint.all(x)
+        >>> print(output)
+        False
+
+    .. function:: all(input, dim, keepdim=False) -> Tensor
+        :noindex:
+
     Reduces a dimension of `input` by the "logical AND" of all elements in the dimension, by default. And also can
     reduce a dimension of `input` along the `dim`. Determine whether the dimensions of the output and input are the
     same by controlling `keepdim`.
@@ -605,17 +636,14 @@ def all(input, dim=None, keepdim=False):
     Args:
         input (Tensor): Input Tensor, has the shape :math:`(N, *)` where :math:`*` means,
             any number of additional dimensions.
-        dim (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce.
+        dim (Union[int, tuple(int), list(int), Tensor]): The dimensions to reduce.
             Suppose the rank of `input` is r, `dim` must be in the range [-rank(input), rank(input)).
-            Default: ``None`` , all dimensions are reduced.
         keepdim (bool, optional): If ``True`` , keep these reduced dimensions and the length is 1.
             If ``False`` , don't keep these dimensions. Default : ``False`` .
 
     Returns:
         Tensor, the dtype is bool.
 
-        - If `dim` is ``None`` , and `keepdim` is ``False`` ,
-          the output is a 0-D Tensor representing the "logical AND" of all elements in the input Tensor.
         - If `dim` is int, such as 2, and `keepdim` is ``False`` ,
           the shape of output is :math:`(input_1, input_3, ..., input_R)`.
         - If `dim` is tuple(int), such as (2, 3), and `keepdim` is ``False`` ,
@@ -635,17 +663,11 @@ def all(input, dim=None, keepdim=False):
         >>> import numpy as np
         >>> from mindspore import Tensor, mint
         >>> x = Tensor(np.array([[True, False], [True, True]]))
-        >>> # case 1: Reduces a dimension by the "logicalAND" of all elements in the dimension.
-        >>> output = mint.all(x, keepdim=True)
-        >>> print(output)
-        [[False]]
-        >>> print(output.shape)
-        (1, 1)
-        >>> # case 2: Reduces a dimension along axis 0.
+        >>> # case 1: Reduces a dimension along axis 0.
         >>> output = mint.all(x, dim=0)
         >>> print(output)
         [ True False]
-        >>> # case 3: Reduces a dimension along axis 1.
+        >>> # case 2: Reduces a dimension along axis 1.
         >>> output = mint.all(x, dim=1)
         >>> print(output)
         [False True]
@@ -661,8 +683,8 @@ def allclose(input, other, rtol=1e-05, atol=1e-08, equal_nan=False):
     .. math::
         |input-other| ≤ atol + rtol × |other|
 
-    .. warning:
-            This is an experimental API that is subject to change or deletion.
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         input (Tensor): First tensor to compare.
@@ -759,10 +781,10 @@ def cat(tensors, dim=0):
 
 def concat(tensors, dim=0):
     r"""
+    Alias for :func:`mindspore.mint.cat`.
+
     .. warning::
         This is an experimental API that is subject to change or deletion.
-
-    Alias of mint.cat().
     """
     return cat(tensors, dim)
 
@@ -825,6 +847,16 @@ def not_equal(input, other):
     return ne(input, other)
 
 
+def softmax(input, dim, *, dtype=None):
+    r"""
+    Alias of :func:`mindspore.mint.nn.functional.softmax`.
+
+    Supported Platforms:
+        ``Ascend``
+    """
+    return softmax_ext(input, dim, dtype)
+
+
 def _einsum_convert_sublist_to_label(num, ell_num=False):
     """Convert sublist to label."""
     if num == Ellipsis or ell_num and num == 52:
@@ -833,7 +865,8 @@ def _einsum_convert_sublist_to_label(num, ell_num=False):
         return chr(num + ord('A'))
     if 26 <= num < 52:
         return chr(num + ord('a') - 26)
-    raise ValueError(f'For einsum, the number in sublist must be in range [0, 52), but got {num}')
+    raise ValueError(
+        f'For einsum, the number in sublist must be in range [0, 52), but got {num}')
 
 
 def _einsum_convert_label_to_index(label):
@@ -845,7 +878,8 @@ def _einsum_convert_label_to_index(label):
         return label_num - ord('a') + 26
     if label_num == ord('.'):
         return 52
-    raise ValueError(f'For einsum, the label in equation must be in [a-zA-Z] or ., but got {label}')
+    raise ValueError(
+        f'For einsum, the label in equation must be in [a-zA-Z] or ., but got {label}')
 
 
 def _einsum_convert_sublist(equation, *operands):
@@ -868,18 +902,21 @@ def _einsum_convert_sublist(equation, *operands):
             operands_tmp = list([equation]) + list(operands[1::2])
         equation = equation_tmp
         operands = tuple(operands_tmp)
-    if len(operands) == 0: # pylint: disable=len-as-condition
-        raise ValueError("For einsum, the 'operands' must have at least one operand.")
+    if len(operands) == 0:  # pylint: disable=len-as-condition
+        raise ValueError(
+            "For einsum, the 'operands' must have at least one operand.")
     return equation, operands
 
 
 def _einsum_check_inputargs(equation, operands):
     """Check equation and operands."""
     if not isinstance(equation, str):
-        raise TypeError(f"For einsum, 'equation' must be a str, but got {type(equation)}.")
+        raise TypeError(
+            f"For einsum, 'equation' must be a str, but got {type(equation)}.")
     for operand in operands:
         if not isinstance(operand, Tensor):
-            raise TypeError(f"For einsum, members of 'operands' must be Tensor, but got {type(operand)}.")
+            raise TypeError(
+                f"For einsum, members of 'operands' must be Tensor, but got {type(operand)}.")
 
 
 @constexpr
@@ -892,7 +929,8 @@ def _einsum_parse_equation(equation):
     if '->' in equation:
         l_equation, r_equation = equation.split('->', 1)
         if l_equation == '':
-            raise ValueError('For einsum, equation must contain characters to the left fo the arrow.')
+            raise ValueError(
+                'For einsum, equation must contain characters to the left fo the arrow.')
     else:
         l_equation = equation
 
@@ -907,13 +945,15 @@ def _einsum_parse_equation(equation):
         if '.' in subequation and ('...' not in subequation or subequation.count('.') != 3):
             raise ValueError(f"For einsum, an ellipsis in the equation must include three continuous \'.\', "
                              f"and can only be found once.")
-        subequation_lst = [_einsum_convert_label_to_index(label) for label in subequation.replace('...', '.')]
+        subequation_lst = [_einsum_convert_label_to_index(
+            label) for label in subequation.replace('...', '.')]
         l_equationlst.append(subequation_lst)
 
     if "." in r_equation and ('...' not in r_equation or r_equation.count('.') != 3):
         raise ValueError(f"For einsum, an ellipsis in the equation must include three continuous \'.\', "
                          f"and can only be found once.")
-    r_equationlst = [_einsum_convert_label_to_index(label) for label in r_equation.replace('...', '.')]
+    r_equationlst = [_einsum_convert_label_to_index(
+        label) for label in r_equation.replace('...', '.')]
 
     return l_equationlst, r_equationlst, ('->' in equation)
 
@@ -1136,12 +1176,16 @@ def _einsum_multiplication(sum_dims, l_tensor, r_tensor):
 
 def _einsum(equation, operands):
     '''Einsum main process'''
-    _l_equationlst, _r_equationlst, _arrow_exist = _einsum_parse_equation(equation)
-    _ellipsis_dimnum, _labels_count, _align_rank = _einsum_parse_labels(_l_equationlst, operands)
-    _output_rank, _labels_perm_idx = _einsum_infer_output(_r_equationlst, _arrow_exist, _ellipsis_dimnum, _labels_count)
+    _l_equationlst, _r_equationlst, _arrow_exist = _einsum_parse_equation(
+        equation)
+    _ellipsis_dimnum, _labels_count, _align_rank = _einsum_parse_labels(
+        _l_equationlst, operands)
+    _output_rank, _labels_perm_idx = _einsum_infer_output(
+        _r_equationlst, _arrow_exist, _ellipsis_dimnum, _labels_count)
     _adjust_operands = _einsum_adjust_operands(operands, _l_equationlst, _ellipsis_dimnum, _labels_perm_idx,
                                                _align_rank)
-    _dim_last_op, _has_zero_dim = _einsum_find_dimlastop(_align_rank, operands, _adjust_operands)
+    _dim_last_op, _has_zero_dim = _einsum_find_dimlastop(
+        _align_rank, operands, _adjust_operands)
     _result = _adjust_operands[0]
 
     # Fast path if operands has zero dim.
@@ -1301,7 +1345,7 @@ def equal(input, other):
     Note:
         `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
 
-    .. warning:
+    .. warning::
         This is an experimental API that is subject to change or deletion.
 
     Args:
@@ -2396,7 +2440,7 @@ __all__ = [
     # 109
     'argmin',
     # 110
-
+    'softmax',
     # 111
 
     # 112
