@@ -90,6 +90,60 @@ void BuildLayout(const FuncGraphPtr &func_graph, mind_ir::ModelProto *model) {
 #endif
 namespace pipeline {
 namespace {
+std::string GetAllCompileCachePath(){
+  std::string cache_path = "";
+  std::string model_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_MODEL_NAME);
+  cache_path = MsContext::GetInstance()->get_param<std::string>(MS_CTX_COMPILE_CACHE_PATH) + model_name + "/";
+  return cache_path;
+}
+uintmax_t calculate_directory_size(const std::string& dir_path) {
+  uintmax_t total_size = 0;
+  DIR* dir = opendir(dir_path.c_str());
+  if (!dir) {
+    std::cerr << "Error opening directory: " << dir_path << ", errno: " << errno << std::endl;
+    return 0;
+  }
+  struct dirent* entry;
+  while ((entry = readdir(dir)) != nullptr) {
+    // 跳过"."和".."目录项
+    if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+      continue;
+    }
+    std::string path = dir_path + "/" + entry->d_name;
+    struct stat statbuf;
+    if (stat(path.c_str(), &statbuf) != 0) {
+      std::cerr << "Error stating file: " << path << ", errno: " << errno << std::endl;
+      continue;
+    }
+    if (S_ISDIR(statbuf.st_mode)) {
+      // 如果是目录，则递归调用
+      total_size += calculate_directory_size(path);
+    } else {
+      // 如果是文件，则累加其大小
+      total_size += statbuf.st_size;
+    }
+  }
+  closedir(dir);
+  return total_size;
+}
+void CompileCacheLRU(){
+  std::string compile_cache_size = MsContext::GetInstance()->get_param<std::string>(MS_CTX_COMPILE_CACHE_SIZE);
+  std::string toRemove = "GB";
+  size_t pos = compile_cache_size.find(toRemove);
+  if (pos != std::string::npos) {
+    compile_cache_size = compile_cache_size.substr(0, pos);
+  }
+  double compile_cache_size_ = std::stod(compile_cache_size);
+  const uintmax_t bytesPerGB = 1073741824ULL;
+  double curr_cache_size = static_cast<double>(calculate_directory_size(GetAllCompileCachePath())) / bytesPerGB;
+  if (curr_cache_size > compile_cache_size_) {
+    MS_LOG(ERROR) << "Current compile cache exceeds the quota ! Please  clean it up promptly." ;
+  } else {
+    MS_LOG(WARNING) << "Current compile cache usage: " << curr_cache_size / compile_cache_size_ * 100 << "%";
+  }
+  return;
+}
+
 std::string GetCompileCacheDir() {
   static const std::string user_defined_path = Common::GetUserDefineCachePath();
   static const uint32_t rank_id = IsStandAlone() ? 0 : GetRank();
@@ -386,6 +440,7 @@ void CompileCacheManager::CacheFuncGraph(const FuncGraphPtr &fg, const FuncGraph
   if (compile_cache_id_ == 0 && !ExportDepFilesHash(compile_cache_dep_files_hash_)) {
     MS_LOG(ERROR) << "Failed to cache the dependency files hash";
   }
+  CompileCacheLRU();
 }
 
 void CompileCacheManager::InitCompileCacheHash(const py::list &compile_cache_dep_files) {
@@ -474,6 +529,7 @@ FuncGraphPtr CompileCacheManager::GetCachedFuncGraph(const FuncGraphManagerPtr &
     DumpIR("cache_loaded_graph_" + std::to_string(compile_cache_id_) + ".ir", fg);
   }
 #endif
+  CompileCacheLRU();
   return fg;
 }
 

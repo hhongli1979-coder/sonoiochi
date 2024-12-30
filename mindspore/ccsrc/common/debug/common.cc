@@ -352,10 +352,13 @@ std::string Common::GetUserDefineCachePath() {
   if (config_path != "") {
     return config_path;
   }
+  static std::string model_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_MODEL_NAME);
+  static std::string parallel_strategy = std::to_string(MsContext::GetInstance()->get_param<int>(MS_CTX_DATA_PARALLEL)) + "_" + std::to_string(MsContext::GetInstance()->get_param<int>(MS_CTX_MODEL_PARALLEL)) + "_" + std::to_string(MsContext::GetInstance()->get_param<int>(MS_CTX_PIPELINE_STAGE));
   config_path = MsContext::GetInstance()->get_param<std::string>(MS_CTX_COMPILE_CACHE_PATH);
   if (config_path.empty()) {
     config_path = common::GetEnv(kCompilerCachePath);
   }
+  config_path = config_path + model_name + "/" + parallel_strategy + "/";
   if (config_path.empty()) {
     config_path = "./";
   } else {

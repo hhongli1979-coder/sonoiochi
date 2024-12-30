@@ -653,6 +653,8 @@ void MsContext::InitStringTypeDefaultValue() {
   set_param<std::string>(MS_CTX_JIT_LEVEL, "");
   set_param<std::string>(MS_CTX_INFER_BOOST, "off");
   set_param<std::string>(MS_CTX_PROF_MEM_OUTPUT_PATH, "");
+  set_param<std::string>(MS_CTX_MODEL_NAME, "");
+  set_param<std::string>(MS_CTX_COMPILE_CACHE_SIZE, "5GB");
 }
 
 void MsContext::InitDigitalTypeDefaultValue() {
@@ -664,6 +666,9 @@ void MsContext::InitDigitalTypeDefaultValue() {
   set_param<int>(MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL, 0);
   set_param<int>(MS_CTX_DATASET_BROADCAST_OPT_LEVEL, 0);
   set_param<int>(MS_CTX_ENABLE_COMPILE_CACHE, -1);
+  set_param<int>(MS_CTX_DATA_PARALLEL, 0);
+  set_param<int>(MS_CTX_MODEL_PARALLEL, 0);
+  set_param<int>(MS_CTX_PIPELINE_STAGE, 0);
   set_param<int>(MS_CTX_DEBUG_LEVEL, kLevelRelease);
   set_param<float>(MS_CTX_MAX_DEVICE_MEMORY, kDefaultMaxDeviceMemory);
   set_param<float>(MS_CTX_MEMPOOL_BLOCK_SIZE, kDefaultMempoolBlockSize);
