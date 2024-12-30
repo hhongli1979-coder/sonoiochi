@@ -4275,6 +4275,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             raise ValueError(f"The method of 'move_to' only supported in pynative mode, but got: {mode}.")
         return Tensor_.move_to(self, to, blocking)
 
+    def load_to(self, to):
+        return Tensor_.load_to(self, to)
+
     def _offload(self):
         r"""
         Offload tensor parameter to host. Currently, only support for pynative mode.

@@ -67,6 +67,8 @@ class AscendDeviceResManager : public DeviceResManager {
   void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
               bool blocking, bool *return_self) override;
 
+  bool To(DeviceAddressPtr device_address, const std::string &to, bool blocking) override;
+
   bool LoadCollectiveCommLib() override;
   bool IsEnableVmm() const override;
 

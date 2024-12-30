@@ -180,7 +180,6 @@ bool AscendDeviceResManager::AllocateForHete(mindspore::device::DeviceAddress *c
     auto host_ptr = swap_manager_->AllocHostMemory(address->GetSize());
     hete_info->host_ptr_ = host_ptr;
     address->set_from_mem_pool(true);
-    return true;
   }
   if (hete_info->need_alloc_hete_res_ == kernel::NeedAllocateHeteRes::NeedDiskFile) {
     if (!hete_info->file_name_.empty()) {
@@ -190,8 +189,8 @@ bool AscendDeviceResManager::AllocateForHete(mindspore::device::DeviceAddress *c
     auto file_name = swap_manager_->GetSwapFileName(device_context_->device_context_key_.device_id_);
     swap_manager_->CreateFile(file_name, address->GetSize());
     hete_info->file_name_ = file_name;
-    return true;
   }
+  return true;
 }
 
 void *AscendDeviceResManager::AllocateMemory(size_t size, uint32_t stream_id) const {
@@ -748,6 +747,65 @@ DeviceEventPtr AscendDeviceResManager::CreateEventWithFlag(bool enable_timing, b
 void AscendDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor,
                                     const std::string &to, bool blocking, bool *return_self) {
   device::MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
+}
+
+bool AscendDeviceResManager::To(DeviceAddressPtr device_address, const std::string &to, bool blocking) {
+  auto device_ptr = device_address->GetMutablePtr();
+  const auto kernel_tensor = device_address->kernel_tensor();
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  auto hete_info = kernel_tensor->heterogeneous_info();
+  const auto size = device_address->GetSize();
+  const auto stream = GetStream(kDefaultStreamIndex);
+  MS_EXCEPTION_IF_NULL(stream);
+  if (to == kToCpu) {
+    if (hete_info == nullptr) {
+      hete_info = std::make_shared<kernel::HeterogeneousInfo>();
+    }
+    if (hete_info->host_ptr_ != nullptr) {
+      MS_LOG(ERROR) << "Data is already on CPU";
+      return false;
+    }
+    if (device_ptr == nullptr) {
+      MS_LOG(ERROR) << "Data is not on NPU";
+      return false;
+    }
+    hete_info->host_ptr_ = swap_manager_->AllocHostMemory(size);
+    const auto status =
+            CALL_ASCEND_API(aclrtMemcpyAsync, hete_info->host_ptr_, size, device_ptr, size, ACL_MEMCPY_DEVICE_TO_HOST, stream);
+    if (status != ACL_SUCCESS) {
+      MS_LOG(ERROR) << "To aclrtMemcpyAsync device to host failed! src ptr: " << device_ptr
+                    << ", dst ptr: " << hete_info->host_ptr_ << ", size: " << size << ", stream: " << stream;
+      return false;
+    }
+    SyncStream(kDefaultStreamIndex);
+    FreeMemory(device_ptr);
+    kernel_tensor->set_heterogeneous_info(hete_info);
+    device_address->set_ptr(nullptr);
+  } else if (to == kToNup) {
+    if (device_ptr != nullptr) {
+      MS_LOG(ERROR) << "Data is already on NPU";
+      return false;
+    }
+    if (hete_info == nullptr || hete_info->host_ptr_ == nullptr) {
+      MS_LOG(ERROR) << "Data is not on CPU";
+      return false;
+    }
+    device_ptr = AllocateMemory(size);
+    const auto status =
+            CALL_ASCEND_API(aclrtMemcpyAsync, device_ptr, size, hete_info->host_ptr_, size, ACL_MEMCPY_HOST_TO_DEVICE, stream);
+    if (status != ACL_SUCCESS) {
+      MS_LOG(ERROR) << "Moveto kernel aclrtMemcpyAsync host to device failed! src ptr: " << device_ptr
+                    << ", dst ptr: " << hete_info->host_ptr_ << ", size: " << size << ", stream: " << stream;
+      return false;
+    }
+    SyncStream(kDefaultStreamIndex);
+    FreeForHete(hete_info);
+    device_address->set_ptr(device_ptr);
+  } else {
+    MS_LOG(ERROR) << "Not supported dst: " << to;
+    return false;
+  }
+  return true;
 }
 
 bool AscendDeviceResManager::GetMemUceInfo(int32_t device_id) {

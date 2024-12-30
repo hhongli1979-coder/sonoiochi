@@ -162,6 +162,9 @@ class TensorPy {
   // move tensor from device to host, or host to device asynchronously
   static TensorPtr MoveTo(const Tensor &self, const std::string &to, bool blocking = True);
 
+  // move tensor from device to host, or host to device asynchronously
+  static bool To(Tensor &self, const std::string &to);
+
   static void SetDeviceAddress(const Tensor &tensor, uintptr_t addr, const ShapeVector &shape, const TypePtr type_ptr);
 
   static uintptr_t DataPtr(const Tensor &tensor);
