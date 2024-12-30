@@ -16,11 +16,13 @@ import numpy as np
 
 import mindspore.context as context
 import mindspore.nn as nn
+import mindspore.runtime as rt
 from mindspore import Tensor
 from mindspore.common.api import jit
 from mindspore.ops import operations as P
 
-context.set_context(device_target="Ascend", mode=context.GRAPH_MODE, variable_memory_max_size="31GB")
+context.set_context(device_target="Ascend", mode=context.GRAPH_MODE)
+rt.set_memory(increase_size="31GB")
 
 
 class Net(nn.Cell):
