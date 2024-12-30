@@ -271,6 +271,7 @@ AscendTdtQueue::AscendTdtQueue(const std::string &channel_name) : DataQueue(chan
 }
 
 AscendTdtQueue::~AscendTdtQueue() {
+  MS_LOG(WARNING) << "AscendTdtQueue::~AscendTdtQueue start";
   if (acl_handle_ != nullptr) {
     if (CALL_ASCEND_API(acltdtDestroyChannel, acl_handle_) != ACL_SUCCESS) {
       MS_LOG(ERROR) << "Failed to destroy channel for tdt queue. The details refer to 'Ascend Error Message'.";
@@ -286,6 +287,28 @@ AscendTdtQueue::~AscendTdtQueue() {
   if (rt_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Reset device " << device_id_ << " failed.";
   }
+  MS_LOG(WARNING) << "AscendTdtQueue::~AscendTdtQueue end";
+}
+
+DataQueueStatus AscendTdtQueue::DestroyTdtQueue() {
+  MS_LOG(WARNING) << "AscendTdtQueue::DestroyTdtQueue start";
+  if (acl_handle_ != nullptr) {
+    if (CALL_ASCEND_API(acltdtDestroyChannel, acl_handle_) != ACL_SUCCESS) {
+      MS_LOG(ERROR) << "Failed to destroy channel for tdt queue. The details refer to 'Ascend Error Message'.";
+    } else {
+      tdt_handle::DelHandle(&acl_handle_);
+      acl_handle_ = nullptr;
+    }
+  }
+  if (DataQueueMgr::GetInstance().IsCreated(channel_name_)) {
+    DataQueueMgr::GetInstance().Free(channel_name_);
+  }
+  aclError rt_ret = CALL_ASCEND_API(aclrtResetDevice, device_id_);
+  if (rt_ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "Reset device " << device_id_ << " failed.";
+  }
+  MS_LOG(WARNING) << "AscendTdtQueue::DestroyTdtQueue end";
+  return DataQueueStatus::SUCCESS;
 }
 
 size_t AscendTdtQueue::QueryQueueSize() const {

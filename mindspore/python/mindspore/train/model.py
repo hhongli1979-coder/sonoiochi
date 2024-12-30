@@ -1658,6 +1658,9 @@ class Model:
                 eval_loss_fn = get_metric_fn("loss")
                 eval_loss_fn.update(outputs[self._eval_indexes[0]])
 
+        dataset_helper.stop_send();
+        dataset_helper.release();
+
         list_callback.on_eval_epoch_end(run_context)
         metrics = self._get_metrics()
         cb_params.metrics = metrics

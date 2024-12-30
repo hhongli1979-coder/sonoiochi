@@ -81,6 +81,7 @@ class AscendTdtQueue : public DataQueue {
   DataQueueStatus Push(std::vector<DataQueueItem> data) override;
   DataQueueStatus Front(std::vector<DataQueueItem> *data) const override { return DataQueueStatus::SUCCESS; }
   DataQueueStatus Pop() override { return DataQueueStatus::SUCCESS; }
+  DataQueueStatus DestroyTdtQueue();
   size_t QueryQueueSize() const override;
   std::string QueueType() const override { return queue_type_; }
 
