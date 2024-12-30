@@ -575,7 +575,7 @@ class Profiler:
                 return message
         return op_info
 
-    def analyse(self, offline_path=None, pretty=False, step_list=None, mode="sync"):
+    def analyse(self, offline_path=None, pretty=False, step_list=None, mode="sync", parallel_mode, pipeline_stages):
         """
         Collect and analyze training performance data, support calls during and after training. The example shows above.
 
@@ -637,11 +637,11 @@ class Profiler:
                 model_iteration_dict[DEFAULT_MODEL_ID] = step_list
             if offline_path is not None and not isinstance(offline_path, str):
                 raise ProfilerParamTypeErrorException("For analyse, the type of parameter offline_path must be str.")
-            self._analyse(offline_path=offline_path, model_iteration_dict=model_iteration_dict, mode=mode)
+            self._analyse(offline_path=offline_path, model_iteration_dict=model_iteration_dict, mode=mode, parallel_mode, pipeline_stages)
         except (ProfilerException, RuntimeError, OSError, TypeError, NameError) as err:
             logger.error("Profiler analyse failed: %s", str(err))
 
-    def _analyse(self, offline_path=None, model_iteration_dict=None, mode=ANALYSIS_SYNC_MODE):
+    def _analyse(self, offline_path=None, model_iteration_dict=None, mode=ANALYSIS_SYNC_MODE, parallel_mode, stage_num):
         """
         Collect and analyze training performance data, support calls during and after training. The example shows above.
 
@@ -657,8 +657,6 @@ class Profiler:
         self._init_profiler_info()
         self._is_support_step_info_collect()
         self._analyse_mode = mode
-        parallel_mode = get_auto_parallel_context("parallel_mode")
-        stage_num = get_auto_parallel_context("pipeline_stages")
 
         ProfilerInfo.set_parallel_info(parallel_mode, stage_num)
         if offline_path:
