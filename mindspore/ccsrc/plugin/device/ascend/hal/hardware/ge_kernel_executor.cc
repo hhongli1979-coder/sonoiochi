@@ -14,12 +14,18 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <algorithm>
 #include <deque>
+#include <vector>
 #include "include/common/utils/parallel_context.h"
 #include "include/common/profiler.h"
+#include "ir/tensor.h"
 #include "kernel/kernel.h"
 #include "mindapi/base/type_id.h"
 #include "mindspore/ops/op_def/array_ops.h"
@@ -44,6 +50,7 @@
 #include "kernel/graph_kernel/kernel_packet/kernel_packet_infer_functor.h"
 #include "plugin/device/ascend/kernel/graph_kernel/kernel_packet_ascend_kernel_mod.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
 #ifdef ENABLE_DVM
 #include "plugin/device/ascend/kernel/dvm/dvm_kernel_build.h"
 #endif
@@ -71,6 +78,7 @@
 #include "utils/anf_utils.h"
 #include "runtime/runtime_conf/runtime_conf.h"
 #include "kernel/ascend/availability/silent_check/ascend_silent_check.h"
+#include "openssl/md5.h"
 
 namespace mindspore::device::ascend {
 namespace {
@@ -1257,6 +1265,237 @@ void GeKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
   }
 }
 
+namespace {
+int64_t op_index = 0;
+int64_t cur_step = -1;
+const int64_t max_op_per_step = 10000;
+const int64_t max_step_number = 100;
+
+int64_t dump_step_start = -1;
+int64_t dump_step_end = -1;
+
+const std::string &GetIOStorePath() {
+  static std::string io_path = common::GetEnv("IO_STORE_PATH");
+  if (dump_step_start < 0) {
+    std::string start = common::GetEnv("IO_DUMP_STEP_START");
+    if (!start.empty()) {
+      dump_step_start = start[0] - '0';
+    } else {
+      dump_step_start = 5;
+    }
+    MS_VLOG(50001) << "HuaweiDebug dump_step_start = " << dump_step_start;
+  }
+  if (dump_step_end < 0) {
+    std::string end = common::GetEnv("IO_DUMP_STEP_END");
+    if (!end.empty()) {
+      dump_step_end = end[0] - '0';
+    } else {
+      dump_step_end = 6;
+    }
+    MS_VLOG(50001) << "HuaweiDebug dump_step_end = " << dump_step_end;
+  }
+  return io_path;
+}
+
+bool IsEnableDumpOutput() {
+  static bool enable_dump_output = []() {
+    auto var_enable_dump_output = common::GetEnv("IO_ENABLE_DUMP_OUTPUT");
+    return var_enable_dump_output == "1" || var_enable_dump_output == "true" || var_enable_dump_output == "True";
+  }();
+  return enable_dump_output;
+}
+
+/* recursive mkdir based on
+http://nion.modprobe.de/blog/archives/357-Recursive-directory-creation.html
+*/
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <string.h>
+
+#define PATH_MAX_STRING_SIZE 256
+
+/* recursive mkdir */
+int mkdir_p(const char *dir, const mode_t) {
+  char tmp[PATH_MAX_STRING_SIZE];
+  char *p = NULL;
+  struct stat sb;
+  size_t len;
+
+  /* copy path */
+  len = strnlen(dir, PATH_MAX_STRING_SIZE);
+  if (len == 0 || len == PATH_MAX_STRING_SIZE) {
+    return -1;
+  }
+  memcpy(tmp, dir, len);
+  tmp[len] = '\0';
+
+  /* remove trailing slash */
+  if (tmp[len - 1] == '/') {
+    tmp[len - 1] = '\0';
+  }
+
+  /* check if path exists and is a directory */
+  if (stat(tmp, &sb) == 0) {
+    if (S_ISDIR(sb.st_mode)) {
+      return 0;
+    }
+  }
+
+  /* recursive mkdir */
+  for (p = tmp + 1; *p; p++) {
+    if (*p == '/') {
+      *p = 0;
+      /* test path */
+      if (stat(tmp, &sb) != 0) {
+        /* path does not exist - create directory */
+        if (mkdir(tmp, S_IRWXU) < 0) {
+          return -1;
+        }
+      } else if (!S_ISDIR(sb.st_mode)) {
+        /* not a directory */
+        return -1;
+      }
+      *p = '/';
+    }
+  }
+  /* test path */
+  if (stat(tmp, &sb) != 0) {
+    /* path does not exist - create directory */
+    if (mkdir(tmp, S_IRWXU) < 0) {
+      return -1;
+    }
+  } else if (!S_ISDIR(sb.st_mode)) {
+    /* not a directory */
+    return -1;
+  }
+  return 0;
+}
+
+constexpr int md5_bit_wide = 2;
+constexpr int md5_len = 32;
+
+void calc_md5(char *input, char *output, int64_t len) {
+  unsigned char digest[MD5_DIGEST_LENGTH];
+  MD5(reinterpret_cast<unsigned char *>(input), len, reinterpret_cast<unsigned char *>(digest));
+  for (int i = 0; i < MD5_DIGEST_LENGTH; i++) {
+    int rest_len = md5_len + 1 - i * md5_bit_wide;
+    auto ret =
+      snprintf_s(&output[i * md5_bit_wide], rest_len, md5_bit_wide, "%02x", static_cast<unsigned int>(digest[i]));
+    if (ret < 0) {
+      MS_LOG(ERROR) << "snprintf_s encountered an error when record md5, which may lead to incorrect MD5 value in the "
+                       "statistic.csv file.";
+    } else if (ret >= rest_len) {
+      MS_LOG(ERROR) << "snprintf_s output is truncated when record md5, which may lead to incorrect MD5 value in the "
+                       "statistic.csv file.";
+    }
+  }
+}
+
+std::string CalcTensorMd5(const KernelTensor *tensor) {
+  std::vector<uint8_t> buffer(tensor->size());
+  auto ret = aclrtMemcpy(buffer.data(), buffer.size(), tensor->device_ptr(), tensor->size(), ACL_MEMCPY_DEVICE_TO_HOST);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(WARNING) << "Call aclrtMemcpy failed with ret code " << ret;
+    return "";
+  }
+  char md5str[33] = {0};
+  calc_md5(reinterpret_cast<char *>(buffer.data()), md5str, buffer.size());
+  return std::string(md5str);
+}
+
+std::string step_io_data_path = "";
+
+#if 0
+void WriteToFile(const char *file_name, const KernelTensor *tensor) {
+  FILE *fp = nullptr;
+  std::vector<uint8_t> buffer(tensor->size());
+  auto ret = aclrtMemcpy(buffer.data(), buffer.size(), tensor->device_ptr(), tensor->size(), ACL_MEMCPY_DEVICE_TO_HOST);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(WARNING) << "Call aclrtMemcpy failed with ret code " << ret;
+    goto lbl_exit;
+  }
+
+  if ((fp = fopen(file_name, "wb")) == nullptr) {
+    MS_LOG(EXCEPTION) << "Open file " << file_name << " for writing failed.";
+  }
+
+  fwrite(buffer.data(), buffer.size(), 1, fp);
+
+lbl_exit:
+  if (fp != nullptr) {
+    fclose(fp);
+  }
+}
+#endif
+
+constexpr char kIoDumpRanks[] = "IO_DUMP_RANKS";
+constexpr char kIoDumpOpIndices[] = "IO_DUMP_OP_INDICES";
+
+std::vector<std::string> split(const std::string &str, char delim) {
+  std::vector<std::string> result;
+  std::stringstream ss(str);
+  std::string item;
+
+  while (getline(ss, item, delim)) {
+    result.emplace_back(item);
+  }
+
+  return result;
+}
+
+std::set<int> GetValueSet(const std::string &env_var) {
+  auto var_val = common::GetEnv(env_var);
+  auto items = split(var_val, ',');
+  std::set<int> vals;
+  for (const auto &item : items) {
+    vals.insert(std::stoi(item));
+  }
+  std::ostringstream oss;
+  oss << env_var << " : [";
+  for (const auto &elem : vals) {
+    oss << " " << elem << ",";
+  }
+  oss << " ]";
+  MS_VLOG(50020) << oss.str();
+  return vals;
+}
+
+std::set<int> &GetDumpRanks() {
+  static std::set<int> dump_ranks = GetValueSet(kIoDumpRanks);
+  return dump_ranks;
+}
+
+std::set<int> &GetDumpOpIndices() {
+  static std::set<int> dump_ranks = GetValueSet(kIoDumpOpIndices);
+  return dump_ranks;
+}
+
+int GetCurrentRank() {
+  static int rank_id = []() {
+    auto var_val = common::GetEnv("RANK_ID");
+    int val = std::stoi(var_val);
+    MS_VLOG(50020) << "RANK_ID is " << val;
+    return val;
+  }();
+  return rank_id;
+}
+
+bool IsNeedDump(int64_t step, int64_t op_index) {
+  if (GetDumpRanks().count(GetCurrentRank()) == 0) {
+    return false;
+  }
+  if (GetDumpOpIndices().count(static_cast<int>(op_index)) == 0) {
+    return false;
+  }
+
+  if (step < dump_step_start || step > dump_step_end) {
+    return false;
+  }
+  return true;
+}
+}  // namespace
+
 bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelTensor *> &inputs,
                                     const vector<KernelTensor *> &workspace, const vector<KernelTensor *> &outputs,
                                     KernelMod *kernel_mod, void *stream) const {
@@ -1277,6 +1516,42 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
       MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch silent check for " << kernel->fullname_with_scope();
       silentcheck::ascend::SilentChecker::GetInstance().ExecuteCheck(kernel_mod, inputs[0], stream);
     }
+    if (!GetIOStorePath().empty()) {
+      std::string op_name = kernel_mod->primitive() == nullptr ? "" : kernel_mod->primitive()->name();
+      if (op_name == "GetNext") {
+        if (cur_step >= 0) {
+          MS_VLOG(50001) << "HuaweiDebug end step " << cur_step;
+        }
+        cur_step += 1;
+        MS_VLOG(50001) << "HuaweiDebug begin step " << cur_step;
+        op_index = 0;
+        std::ostringstream oss;
+        oss << GetIOStorePath() << "/" << cur_step;
+        step_io_data_path = oss.str();
+        mkdir_p(step_io_data_path.c_str(), 0x755);
+      } else {
+        op_index += 1;
+      }
+      int64_t op_index_info = (max_step_number + cur_step) * max_op_per_step + op_index;
+      MS_VLOG(50001) << "huaweidebug " << op_index_info << " launch kernel " << kernel->fullname_with_scope();
+    }
+    if (IsNeedDump(cur_step, op_index)) {
+      for (size_t i = 0; i < inputs.size(); ++i) {
+        int64_t op_index_info = (max_step_number)*max_op_per_step + op_index;
+        MS_VLOG(50001) << "HuaweiDebug " << op_index_info << " launch kernel " << kernel->fullname_with_scope()
+                       << " input " << i << " md5sum " << CalcTensorMd5(inputs[i]) << " type "
+                       << inputs[i]->GetType()->ToString();
+      }
+    }
+    // if (!step_io_data_path.empty()) {
+    //   for (size_t i = 0; i < inputs.size(); ++i) {
+    //     std::ostringstream oss_fname;
+    //     oss_fname << step_io_data_path << "/" << (max_op_per_step + op_index) << "." << kernel_mod->kernel_name()
+    //               << ".input" << i << ".dat";
+    //     auto file_name = oss_fname.str();
+    //     WriteToFile(file_name.c_str(), inputs[i]);
+    //   }
+    // }
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
@@ -1302,6 +1577,25 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
     MS_LOG_WITH_NODE(EXCEPTION, kernel) << "Sync run failed, detail: " << CALL_ASCEND_API(aclGetRecentErrMsg)
                                         << trace::DumpSourceLines(kernel);
   }
+  // if (!step_io_data_path.empty() && mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking()) {
+  //   for (size_t i = 0; i < outputs.size(); ++i) {
+  //     std::ostringstream oss_fname;
+  //     oss_fname << step_io_data_path << "/" << (max_op_per_step + op_index) << "." << kernel_mod->kernel_name()
+  //               << ".output" << i << ".dat";
+  //     auto file_name = oss_fname.str();
+  //     WriteToFile(file_name.c_str(), outputs[i]);
+  //   }
+  // }
+  if (IsEnableDumpOutput() && mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking() &&
+      IsNeedDump(cur_step, op_index)) {
+    for (size_t i = 0; i < outputs.size(); ++i) {
+      int64_t op_index_info = (max_step_number)*max_op_per_step + op_index;
+      MS_VLOG(50001) << "HuaweiDebug " << op_index_info << " launch kernel " << kernel->fullname_with_scope()
+                     << " output " << i << " md5sum " << CalcTensorMd5(outputs[i]) << " type "
+                     << outputs[i]->GetType()->ToString();
+    }
+  }
+
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
                kernel->fullname_with_scope(), false);
   return ret;
