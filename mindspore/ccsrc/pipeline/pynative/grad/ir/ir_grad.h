@@ -48,6 +48,11 @@ class IrGrad : public AutoGrad {
   // Update top cell output, record last_node
   void UpdateOutputNodeOfTopCell(const ValuePtr &sens_out) override;
   void CallCustomBprop(const CustomContext &context) override;
+  void CallCPPFunctionBprop(tensor::BaseTensorPtrList &input, tensor::BaseTensorPtrList &output, autograd::BackwardNodePtr &node,
+                            const std::unordered_set<BaseTensorPtr> &non_differentiable,
+                            const std::unordered_set<BaseTensorPtr> &dirty_inputs) override {
+    MS_LOG(EXCEPTION) << "IrGrad not implement CallCustomBprop";
+  };
   FuncGraphPtr Finish(const tensor::BaseTensorPtrList &weights, const std::vector<size_t> &grad_position,
                       const GradAttr &grad_attr);
 

@@ -32,6 +32,7 @@
 #include "pipeline/pynative/grad/ir/dynamic_shape.h"
 #include "pipeline/pynative/grad/variable.h"
 #include "pipeline/jit/ps/resource.h"
+#include "pipeline/pynative/grad/function.h"
 namespace mindspore {
 namespace pynative {
 namespace py = pybind11;
@@ -125,6 +126,10 @@ class ME_EXPORT GradExecutor {
   bool ReplacePipelineTopCellForwardOutput();
   void ProcessOpGradInfo(const OpGradInfoPtr &op_run_info) const;
   void CallCustomBprop(const py::object &obj, const py::object out, const py::args &args);
+  void CallCPPFunctionBprop(tensor::BaseTensorPtrList &input, tensor::BaseTensorPtrList &output,
+                            autograd::BackwardNodePtr &node,
+                            const std::unordered_set<BaseTensorPtr> &non_differentiable,
+                            const std::unordered_set<BaseTensorPtr> &dirty_inputs);
   AnfNodePtr GetInput(const ValuePtr &v, const string &obj_id) const;
   AnfNodePtr GetParamInput(const ValuePtr &v, const std::string &id) const;
   void ClearRes();

@@ -2206,6 +2206,22 @@ void GradExecutor::CallCustomBprop(const py::object &obj, const py::object out, 
   MS_LOG(DEBUG) << "End CallCustomBprop";
 }
 
+void GradExecutor::CallCPPFunctionBprop(tensor::BaseTensorPtrList &input, tensor::BaseTensorPtrList &output,
+                                        autograd::BackwardNodePtr &node,
+                                        const std::unordered_set<BaseTensorPtr> &non_differentiable,
+                                        const std::unordered_set<BaseTensorPtr> &dirty_inputs) {
+  forward()->WaitForwardTask();
+  if (forward()->enable_async()) {
+    auto auto_grad_cell_ptr = top_cell()->auto_grad_cell_ptr();
+    auto task = [auto_grad_cell_ptr, &input, &output, &node, &non_differentiable, &dirty_inputs]() {
+      (void)auto_grad_cell_ptr->CallCPPFunctionBprop(input, output, node, non_differentiable, dirty_inputs);
+    };
+    DispatchGradQueueTask(std::move(task));
+  } else {
+    (void)top_cell()->auto_grad_cell_ptr()->CallCPPFunctionBprop(input, output, node, non_differentiable, dirty_inputs);
+  }
+}
+
 void GradExecutor::SaveOutputNodeMap(const std::string &obj_id, const OpGradInfoPtr &grad_info, const CNodePtr &cnode,
                                      const std::vector<std::string> &input_value_id) const {
   MS_EXCEPTION_IF_NULL(cnode);
