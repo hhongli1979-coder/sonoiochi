@@ -362,7 +362,9 @@ from mindspore.ops.auto_generate import isneginf_ext
 # 155
 from mindspore.ops.function.math_func import median
 
-# 156
+# 156 addcmul
+from mindspore.ops.function.math_func import addcmul
+from mindspore.ops.auto_generate import addcmul_ext_op
 
 # 157
 from mindspore._c_expression import pyboost_empty
@@ -1446,7 +1448,12 @@ def tensor_median_dim(input, dim=-1, keepdim=False):
     return median(input, dim, keepdim)
 
 
-# 156
+# 156 addcmul
+def tensor_addcmul(input, tensor1, tensor2, *, value=1):
+    return addcmul_ext_op(input, tensor1, tensor2, value=value)
+
+def deprecated_tensor_addcmul(input, tensor1, tensor2, value=1):
+    return addcmul(input, tensor1, tensor2, value=value)
 
 # 157
 def tensor_empty(*size, dtype=None, device=None):
