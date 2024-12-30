@@ -36,7 +36,7 @@ TensorStorageInfoPtrList TransposeExtStridesCalc(const OldTensorInfoPtr old_tens
     dim_size = 1;
   }
   if (dim0 < -dim_size || dim0 >= dim_size || dim1 < -dim_size || dim1 >= dim_size) {
-    MS_EXCEPTION(ValueError) << "For TransposeExt, dim should in [" << -dim_size << ", " << dim_size
+    MS_EXCEPTION(ValueError) << "For primitive[TransposeExt], the dim1 must be in [" << -dim_size << ", " << dim_size
                              << "], but got dim0 " << dim0 << ", dim1 " << dim1;
   }
   auto dim0_new = DynamicDimWrap(dim0, dim_size);
