@@ -1086,6 +1086,7 @@ SendAttr PipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_t us
   TensorInfo tensor_info;
   int64_t index = 0;
   if (op_info_pair.first == nullptr) {
+    MS_LOG(WARNING) << "Op_info_pair.first is nullptr.";
     slice_shape = GetNodeShape(parameter).at(0);
   } else {
     tensor_info = GetTensorInfo(op_info_pair, is_param);
@@ -1142,6 +1143,7 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
   Shape slice_shape;
   TensorInfo tensor_info;
   if (op_info_pair.first == nullptr) {
+    MS_LOG(WARNING) << "Op_info_pair.first is nullptr.";
     slice_shape = GetNodeShape(node).at(0);
   } else {
     tensor_info = GetTensorInfo(op_info_pair, is_param);
