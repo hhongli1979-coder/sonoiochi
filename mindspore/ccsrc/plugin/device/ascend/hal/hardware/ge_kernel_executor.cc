@@ -1217,6 +1217,7 @@ bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const vector<Kernel
 }
 
 void GeKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
+  MsException::Instance().CheckException();
   static std::string env = common::GetEnv("MS_ENABLE_CKPT_D2H_ASYNC");
   if (env != "1") {
     return;
