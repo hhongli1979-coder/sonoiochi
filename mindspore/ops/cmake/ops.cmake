@@ -4,10 +4,6 @@ set(VIEW_DIR "view")
 set(UTILS_DIR "ops_utils")
 
 # ------- compiler flags ------
-if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
-    string(REPLACE " -Werror " " " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-    string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-endif()
 
 if(NOT "${CMAKE_C_FLAGS}" STREQUAL "")
     string(REPLACE "-fno-rtti" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
