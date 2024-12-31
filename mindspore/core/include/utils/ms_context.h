@@ -258,6 +258,8 @@ class MS_CORE_API MsContext {
   void SetDeviceTargetFromUser(const std::string &device_target);
   bool IsDefaultDeviceTarget() const;
   bool IsSupportDevice(const std::string &device) const { return InitFuncMap().find(device) != InitFuncMap().end(); }
+  void CheckSupportDevice(const std::string &device_target);
+  void SupportDeviceCheck(const std::string &device_target);
 
   bool IsEnableInferBoost();
   void SetMsInternalEnableCustomKernelList();

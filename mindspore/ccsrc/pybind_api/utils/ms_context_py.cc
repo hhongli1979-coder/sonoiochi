@@ -91,7 +91,8 @@ void RegMsContextDefs(const py::module *m) {
          "Return whether this MindSpore package supports specified device.")
     .def("load_plugin_error", &mindspore::MsContext::GetLoadPluginErrorStr,
          "Return error message when loading plugins for this MindSpore package.")
-    .def("_set_not_convert_jit", &mindspore::MsContext::set_not_convert_jit, "Set not convert jit.");
+    .def("_set_not_convert_jit", &mindspore::MsContext::set_not_convert_jit, "Set not convert jit.")
+    .def("check_support_device", &mindspore::MsContext::CheckSupportDevice, "Whether device support");
 }
 
 // Note: exported python enum variables beginning with '_' are for internal use

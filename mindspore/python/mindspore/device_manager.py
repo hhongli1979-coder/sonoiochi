@@ -23,7 +23,6 @@ from mindspore.parallel._ps_context import _need_reset_device_target_for_ps
 
 __all__ = ['set_device', 'set_deterministic']
 
-
 @args_type_check(device_target=str, device_id=int)
 def set_device(device_target, device_id=None):
     """
@@ -61,7 +60,7 @@ def set_device(device_target, device_id=None):
     if device_id < 0:
         raise ValueError("The device id must bigger than or equal to 0.")
 
-    MSContext.get_instance().set_device_target_inner(device_target)
+    MSContext.get_instance().check_support_device(device_target)
 
     if DeviceManagerConf.get_instance().is_device_enable():
         old_device_target = DeviceManagerConf.get_instance().get_device_target()
