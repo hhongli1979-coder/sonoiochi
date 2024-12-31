@@ -1826,12 +1826,29 @@ void MindRTBackendBase::BindCoreForMainThread() {
   }
 }
 
+void MindRTBackendBase::ProfilerOutputProcess(const GraphCompilerInfo &graph_compiler_info,
+                                              runtime::ActorSet *actor_set, VectorRef *outputs) {
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
+  MS_EXCEPTION_IF_NULL(graph_compiler_);
+  graph_compiler_->Summary(graph_compiler_info.graphs_);
+  ConstructOutputs(actor_set, outputs, root_graph_);
+  actor_set->output_actor_->FreeSummaryNodeMem();
+  runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->IsEnableInferBoost()) {
+    auto &llm_manager = LLMManager::GetInstance();
+    llm_manager.reset_graph_inputs();
+  }
+  PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kOutputProcess, actor_set->name_,
+               false);
+}
+
 void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kBackendGraphRunInner,
                                      actor_info, true);
-  // Main thread bind to core.
   BindCoreForMainThread();
-
   MS_EXCEPTION_IF_NULL(root_graph_);
   if (IsGraphOutputValueNodeOrParameter(root_graph_->output(), args, outputs)) {
     return;
@@ -1877,7 +1894,11 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   }
   MS_EXCEPTION_IF_NULL(graph_iter->second);
   const auto &graph_compiler_info = *(graph_iter->second);
-
+  // If spin is turned on in the configuration, it will be turned off when entering RunGraph.
+  if (runtime::Pipeline::Get().frontend_stage()->Spin() && !is_shut_spin_) {
+    runtime::Pipeline::Get().SetPynativeSpin(false);
+    is_shut_spin_ = true;
+  }
   // Run in the pynative mode.
   MS_EXCEPTION_IF_NULL(outputs);
   // There will be more than one kernel graph in heterogeneous scenario in a jit of PyNative Mode.
@@ -1885,6 +1906,11 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
     // The tensor needs to be converted to contiguous before being given to the actors.
     // After the view feature is supported in the graph mode, the following code will be deleted.
     RunGraphByCondition(actor_info, graph_compiler_info, args, outputs);
+    // If spin is turned on in the configuration, it will be turned on when exiting RunGraph.
+    if (is_shut_spin_) {
+      runtime::Pipeline::Get().SetPynativeSpin(true);
+      is_shut_spin_ = false;
+    }
     return;
   }
 
@@ -1919,27 +1945,16 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   }
   runtime::GraphScheduler::GetInstance().Run(actor_set, input_tensors, args);
 
-  {
-    uint64_t start_time = 0;
-    PROFILER_START(start_time);
-    MS_EXCEPTION_IF_NULL(graph_compiler_);
-    graph_compiler_->Summary(graph_compiler_info.graphs_);
-    ConstructOutputs(actor_set, outputs, root_graph_);
-    actor_set->output_actor_->FreeSummaryNodeMem();
-    runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    if (ms_context->IsEnableInferBoost()) {
-      auto &llm_manager = LLMManager::GetInstance();
-      llm_manager.reset_graph_inputs();
-    }
-    PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kOutputProcess, actor_set->name_,
-                 false);
-  }
+  ProfilerOutputProcess(graph_compiler_info, actor_set, outputs);
   // Close abstract_lock for dynamic_shape
   AnfUtils::CloseAbstractLock();
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageRunGraph, start_time_,
                                   profiler::GetClockSyscnt(), 1);
+  // If spin is turned on in the configuration, it will be turned on when exiting RunGraph.
+  if (is_shut_spin_) {
+    runtime::Pipeline::Get().SetPynativeSpin(true);
+    is_shut_spin_ = false;
+  }
   MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
 }
 

@@ -17,6 +17,9 @@
 #include <memory>
 #include "runtime/pipeline/async_rqueue.h"
 #include "runtime/pynative/lazy_fusion_kernel.h"
+#include "runtime/pynative/op_executor.h"
+#include "runtime/pipeline/task/set_spin_task.h"
+#include "runtime/pipeline/task/bprop_task.h"
 #include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
@@ -74,6 +77,23 @@ void Pipeline::ChildAfterFork() {
   backend_stage_->ChildAfterFork();
   launch_stage_->ChildAfterFork();
   MS_LOG(DEBUG) << "Pipeline reinitialize after fork end.";
+}
+
+void Pipeline::SetPynativeSpin(bool spin_flag) {
+  runtime::Pipeline::Get().frontend_stage()->Push(std::make_shared<runtime::SetSpinTask>([spin_flag]() {
+    runtime::Pipeline::Get().frontend_stage()->SetSpin(spin_flag);
+    auto wait_fn = [spin_flag]() {
+      runtime::Pipeline::Get().backend_stage()->SetSpin(spin_flag);
+      runtime::OpExecutor::DispatchLaunchTask(
+        [spin_flag]() { runtime::Pipeline::Get().launch_stage()->SetSpin(spin_flag); });
+    };
+
+    runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
+      std::make_shared<runtime::PassthroughNoWaitDeviceTask>(wait_fn));
+
+    runtime::Pipeline::Get().bprop_stage()->Push(std::make_shared<runtime::BpropTask>(
+      [spin_flag]() { runtime::Pipeline::Get().bprop_stage()->SetSpin(spin_flag); }));
+  }));
 }
 }  // namespace runtime
 }  // namespace mindspore

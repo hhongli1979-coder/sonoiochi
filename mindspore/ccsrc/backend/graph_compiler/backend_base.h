@@ -162,6 +162,8 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
   // Bind a specific core to the main thread.
   void BindCoreForMainThread();
 
+  void ProfilerOutputProcess(const GraphCompilerInfo &graph_compiler_info, runtime::ActorSet *actor_set,
+                             VectorRef *outputs);
   // When compiling FuncGraph, it is divided according to the control nodes, and obtain the control nodes and several
   // node segments. Node segments will be compiled into kernelGraphs which are expressed as GraphId and bound to
   // the corresponding device_context.
@@ -192,6 +194,7 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
   // Whether this root_graph can enable single op and graph pipeline or not.
   bool enable_graph_pipeline_{false};
   bool is_ge_backend_ = false;
+  bool is_shut_spin_ = false;
   GEBackendPtr ge_backend_;
 };
 }  // namespace compile

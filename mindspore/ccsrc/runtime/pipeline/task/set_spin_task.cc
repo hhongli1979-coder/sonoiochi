@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,20 +14,16 @@
  * limitations under the License.
  */
 
-#include "pipeline/pynative/grad/bprop_task.h"
+#include "runtime/pipeline/task/set_spin_task.h"
 #include "utils/log_adapter.h"
-#include "pybind_api/gil_scoped_long_running.h"
-#include "include/common/profiler.h"
 
 namespace mindspore {
-namespace pynative {
-void BpropTask::Run() {
-  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeBpropTask,
-                                     runtime::ProfilerRecorder::kNoName, false);
-  MS_LOG(DEBUG) << "run construct bprop task";
+namespace runtime {
+void SetSpinTask::Run() {
+  MS_LOG(DEBUG) << "run construct set spin task";
   run_task_();
   run_task_ = nullptr;
-  MS_LOG(DEBUG) << "finish construct bprop task";
+  MS_LOG(DEBUG) << "finish construct set spin task";
 }
-}  // namespace pynative
+}  // namespace runtime
 }  // namespace mindspore

@@ -1620,7 +1620,7 @@ void PyBoost::BumpVersionAsync(const tensor::BaseTensorPtr &tensor) {
   if (forward->enable_async()) {
     const auto task = [tensor]() { tensor->BumpVersion(); };
     const auto &bprop_queue = runtime::Pipeline::Get().bprop_stage();
-    bprop_queue->Push(std::make_shared<BpropTask>(task));
+    bprop_queue->Push(std::make_shared<runtime::BpropTask>(task));
   } else {
     tensor->BumpVersion();
   }

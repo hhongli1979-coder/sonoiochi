@@ -35,7 +35,8 @@ enum TaskType {
   kExitTask,
   kWaitTask,
   kStressDetectTask,
-  kRunGraphTask
+  kRunGraphTask,
+  kSetSpinTask
 };
 
 enum class KernelTaskType { kNORMAL_VIEW_TASK = 0, kCONTIGUOUS_TASK, kCOPY_TASK };

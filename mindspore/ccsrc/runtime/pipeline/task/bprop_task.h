@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PIPELINE_PYNATIVE_BPROP_TASK_H_
-#define MINDSPORE_CCSRC_PIPELINE_PYNATIVE_BPROP_TASK_H_
+#ifndef MINDSPORE_CCSRC_RUNTIME_PIPELINE_TASK_BPROP_TASK_H_
+#define MINDSPORE_CCSRC_RUNTIME_PIPELINE_TASK_BPROP_TASK_H_
 
 #include <functional>
 #include <utility>
 #include "runtime/pipeline/task/task.h"
 
 namespace mindspore {
-namespace pynative {
-class BpropTask : public runtime::AsyncTask {
+namespace runtime {
+class BpropTask : public AsyncTask {
  public:
   explicit BpropTask(const std::function<void(void)> &task) : AsyncTask(runtime::kBpropTask), run_task_(task) {}
   explicit BpropTask(std::function<void(void)> &&task) : AsyncTask(runtime::kBpropTask), run_task_(std::move(task)) {}
@@ -33,6 +33,6 @@ class BpropTask : public runtime::AsyncTask {
  private:
   std::function<void(void)> run_task_;
 };
-}  // namespace pynative
+}  // namespace runtime
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_BPROP_TASK_H_
+#endif  // MINDSPORE_CCSRC_RUNTIME_PIPELINE_TASK_BPROP_TASK_H_
