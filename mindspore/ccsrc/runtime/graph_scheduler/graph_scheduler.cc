@@ -3737,10 +3737,12 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
     auto real_from_kernel = output_with_index.first;
     auto real_from_index = output_with_index.second;
     MS_EXCEPTION_IF_NULL(real_from_kernel);
+    bool is_weight = false;
     if (IsPersistentDeviceTensor(real_from_kernel)) {
       // In the scenario where the ValueTuple is expanded, the output_with_index.second may be incorrect, so use 0 as
       // output_idx directly.
       real_from_index = 0;
+      is_weight = true;
     } else {
       if (from_actor == nullptr) {
         MS_EXCEPTION_IF_NULL(front_output_with_index.first);
@@ -3760,7 +3762,7 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
 
     if (EnableInputOptimize()) {
       for (auto &output_position : origin_output_order.second) {
-        if (from_actor != nullptr && from_actor->type() == KernelTransformType::kDataPrepareActor) {
+        if (is_weight || (from_actor != nullptr && from_actor->type() == KernelTransformType::kDataPrepareActor)) {
           MS_LOG(DEBUG) << "Output position: " << output_position
                         << " has input parameter link from node: " << front_output_with_index.first->DebugString();
           auto device_tensor = AnfAlgo::GetMutableOutputAddr(real_from_kernel, real_from_index, false);
