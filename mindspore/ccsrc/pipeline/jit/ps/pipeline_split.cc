@@ -227,6 +227,9 @@ bool PipelineSplit(const ResourcePtr &res) {
   auto manager = res->manager();
   auto root = res->func_graph();
 
+  // tag dynamic shape graph
+  parallel::TagDynamicShapeFuncGraph(root);
+
   auto global_rank = parallel::GetRank();
   auto world_group = mindspore::parallel::GetWorldGroup();
   uint32_t world_rank_size = 0;
@@ -322,6 +325,9 @@ bool ParallelVirtualDataset(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(root);
   AnfNodePtr ret = root->get_return();
 
+  // tag dynamic shape graph
+  parallel::TagDynamicShapeFuncGraph(root);
+  
   MS_EXCEPTION_IF_NULL(ret);
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
 

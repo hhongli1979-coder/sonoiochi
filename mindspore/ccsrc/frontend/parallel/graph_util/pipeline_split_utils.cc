@@ -322,7 +322,7 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   std::vector<Shapes> shape_list;
-  if (IsForwardDynamicShape()) {
+  if (InDynamicGraph(cnode)) {
     shape_list = ExtractRealDivisor(cnode);
     MS_LOG(INFO) << "the node is in dynamic shape graph, the divisor is " << ShapesToString(shape_list[0]);
   } else {
