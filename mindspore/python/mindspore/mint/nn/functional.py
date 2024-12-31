@@ -67,6 +67,7 @@ from mindspore.ops.auto_generate import prelu
 
 # 21
 from mindspore.ops.function.nn_func import conv3d_ext as conv3d
+from mindspore.ops.auto_generate import conv_transpose3d
 # 22
 
 # 23
@@ -891,6 +892,7 @@ def adaptive_avg_pool3d(input, output_size):
 
 __all__ = [
     'conv_transpose2d',
+    'conv_transpose3d',
     'max_pool2d',
     # 1
     'binary_cross_entropy_with_logits',
