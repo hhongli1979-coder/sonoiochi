@@ -572,6 +572,7 @@ void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard) {
   bool_cfg[kSpecializeScalar] = c.GetBoolConfig(GraphJitConfig::kGuardSpecializeScalar);
   bool_cfg[kSpecializeContainer] = c.GetBoolConfig(GraphJitConfig::kGuardSpecializeContainer);
   bool_cfg[kSpecializeTensor] = c.GetBoolConfig(GraphJitConfig::kGuardSpecializeTensor);
+  bool_cfg[kComparePyObject] = c.GetBoolConfig(GraphJitConfig::kEnableComparePyObject);
   int_cfg[kGuardRelaxCnt] = c.getIntConfig(GraphJitConfig::kGuardRelaxCount);
   guard->UpdateConfig(bool_cfg, int_cfg);
 }
