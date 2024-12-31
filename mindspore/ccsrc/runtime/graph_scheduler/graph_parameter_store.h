@@ -160,6 +160,31 @@ class BACKEND_EXPORT GraphParameterStore {
     return iter->second;
   }
 
+  void RecordBackendToFrontNodeMap(const KernelWithIndex &backend_node_with_index,
+                                   const KernelWithIndex &front_node_with_index) {
+    MS_EXCEPTION_IF_NULL(backend_node_with_index.first);
+    MS_EXCEPTION_IF_NULL(front_node_with_index.first);
+    const auto &iter = backend_node_to_front_node_.find(backend_node_with_index);
+    if (iter != backend_node_to_front_node_.end()) {
+      MS_LOG(DEBUG) << "Node: " << backend_node_with_index.first->DebugString()
+                    << ", index: " << backend_node_with_index.second
+                    << ", is already map to real front node: " << front_node_with_index.first->DebugString()
+                    << ", index: " << front_node_with_index.second << " in graph parameter store.";
+      return;
+    }
+    backend_node_to_front_node_.emplace(backend_node_with_index, front_node_with_index);
+  }
+
+  KernelWithIndex GetFrontNodeIndex(const KernelWithIndex &backend_node_with_index) {
+    MS_EXCEPTION_IF_NULL(backend_node_with_index.first);
+    auto iter = backend_node_to_front_node_.find(backend_node_with_index);
+    if (iter == backend_node_to_front_node_.end()) {
+      MS_LOG(EXCEPTION) << "Can not find real front node for node " << backend_node_with_index.first->DebugString()
+                        << ", index: " << backend_node_with_index.second << " in graph parameter store.";
+    }
+    return iter->second;
+  }
+
   bool IsFrontNodeInStore(AnfNode *node) {
     auto iter = front_node_to_index_.find(node);
     if (iter == front_node_to_index_.end()) {
@@ -205,6 +230,11 @@ class BACKEND_EXPORT GraphParameterStore {
     std::unique_lock<std::shared_mutex> lock(param_mutex_);
     parameter_device_tensors_.clear();
     heter_device_tensors_.clear();
+    release_data_info_.clear();
+    front_node_to_index_.clear();
+    backend_node_to_front_node_.clear();
+    index_to_front_node_.clear();
+    ref_device_tensors_.clear();
     for (auto &buffer : buffers_) {
       buffer.clear();
     }
@@ -234,6 +264,9 @@ class BACKEND_EXPORT GraphParameterStore {
   std::map<DeviceTensorPosition, std::pair<TypePtr, KernelWithIndex>> release_data_info_;
 
   std::map<AnfNode *, size_t> front_node_to_index_;
+
+  // When front node to index failed, use the map to find front node.
+  std::map<KernelWithIndex, KernelWithIndex> backend_node_to_front_node_;
   std::map<size_t, AnfNode *> index_to_front_node_;
   // Store tensor from args.
   std::vector<std::vector<TensorPtr>> buffers_;
