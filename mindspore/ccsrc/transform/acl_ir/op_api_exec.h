@@ -243,7 +243,8 @@ class ApiCachePool {
     const char *api_name = api_cache_pool.get(api_str);                                                           \
     const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());                 \
     if (get_workspace_size_func_ptr == nullptr) {                                                                 \
-      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
+      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName()                       \
+                        << ", " << transform::AscendVesrionHint();                                                \
     }                                                                                                             \
     uint64_t workspace_size = 0;                                                                                  \
     transform::aclOpExecutor *executor = nullptr;                                                                 \
@@ -285,7 +286,8 @@ class ApiCachePool {
     const char *api_name = api_cache_pool.get(api_str);                                                           \
     static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());          \
     if (get_workspace_size_func_ptr == nullptr) {                                                                 \
-      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
+      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName()                       \
+                        << ", " << transform::AscendVesrionHint();                                                \
     }                                                                                                             \
     uint64_t workspace_size = 0;                                                                                  \
     transform::aclOpExecutor *executor = nullptr;                                                                 \
@@ -328,7 +330,8 @@ class ApiCachePool {
   [](const std::string &workspace_api_name, auto &... args) -> auto {                                             \
     static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());          \
     if (get_workspace_size_func_ptr == nullptr) {                                                                 \
-      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
+      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName()                       \
+                        << ", " << transform::AscendVesrionHint();                                                \
     }                                                                                                             \
     uint64_t workspace_size = 0;                                                                                  \
     uint64_t *workspace_size_addr = &workspace_size;                                                              \
@@ -354,7 +357,8 @@ class ApiCachePool {
     const char *api_name = api_cache_pool.get(api_str);                                                           \
     static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());          \
     if (get_workspace_size_func_ptr == nullptr) {                                                                 \
-      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
+      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName()                       \
+                        << ", " << transform::AscendVesrionHint();                                                \
     }                                                                                                             \
     uint64_t workspace_size = 0;                                                                                  \
     transform::aclOpExecutor *executor = nullptr;                                                                 \
@@ -404,7 +408,8 @@ class ApiCachePool {
   [](const std::string &workspace_api_name, const auto &... args) -> auto {                                       \
     static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());          \
     if (get_workspace_size_func_ptr == nullptr) {                                                                 \
-      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
+      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName()                       \
+                        << ", " << transform::AscendVesrionHint();                                                \
     }                                                                                                             \
     uint64_t workspace_size = 0;                                                                                  \
     transform::aclOpExecutor *executor = nullptr;                                                                 \
@@ -429,7 +434,8 @@ class ApiCachePool {
   [](const std::string &workspace_api_name, const auto &... args) -> auto {                                       \
     const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());                 \
     if (get_workspace_size_func_ptr == nullptr) {                                                                 \
-      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
+      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName()                       \
+                        << ", " << transform::AscendVesrionHint();                                                \
     }                                                                                                             \
     uint64_t workspace_size = 0;                                                                                  \
     transform::aclOpExecutor *executor = nullptr;                                                                 \
@@ -461,7 +467,8 @@ class ApiCachePool {
   do {                                                                                                   \
     static const auto op_api_func = transform::GetOpApiFunc(aclnn_api.c_str());                          \
     if (op_api_func == nullptr) {                                                                        \
-      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", please check!"; \
+      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName()                       \
+                        << ", " << transform::AscendVesrionHint();                                       \
     }                                                                                                    \
     auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                            \
     auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                   \
@@ -479,7 +486,8 @@ class ApiCachePool {
   do {                                                                                                         \
     const auto op_api_func = transform::GetOpApiFunc(aclnn_api.c_str());                                       \
     if (op_api_func == nullptr) {                                                                              \
-      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", please check!";       \
+      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName()                             \
+                        << ", " << transform::AscendVesrionHint();                                             \
     }                                                                                                          \
     auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                                  \
     auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                         \
@@ -497,7 +505,8 @@ class ApiCachePool {
   do {                                                                                                   \
     static const auto op_api_func = transform::GetOpApiFunc(aclnn_api.c_str());                          \
     if (op_api_func == nullptr) {                                                                        \
-      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", please check!"; \
+      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName()                       \
+                        << ", " << transform::AscendVesrionHint();                                       \
     }                                                                                                    \
     auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                            \
     auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                   \
