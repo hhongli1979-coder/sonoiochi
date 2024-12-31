@@ -1411,9 +1411,13 @@ def tensor_median(input):
 def tensor_median_dim(input, dim=-1, keepdim=False):
     return median(input, dim, keepdim)
 
-# 156
+# 156 renorm
 def tensor_renorm(input, p, dim, maxnorm):
     return renorm_ext(input, p, dim, maxnorm)
+
+def deprecated_tensor_renorm(input, p, axis, maxnorm):
+    return renorm_ext(input, p, axis, maxnorm)
+
 # 157
 
 # 158

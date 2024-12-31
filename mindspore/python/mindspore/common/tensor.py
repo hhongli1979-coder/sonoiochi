@@ -1499,11 +1499,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('norm')(self, ord, dim, keepdim, dtype=dtype)
 
-    def renorm(self, p, axis, maxnorm):
-        """
-        For details, please refer to :func:`mindspore.ops.renorm`.
-        """
-        return tensor_operator_registry.get("renorm")(self, p, axis, maxnorm)
 
     def approximate_equal(self, other, tolerance=1e-5):
         r"""

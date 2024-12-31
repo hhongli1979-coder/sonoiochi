@@ -126,8 +126,6 @@ def test_net_2d_float16(context_mode):
                                 [[0.05133057, 0.06204224, 0.05450439, 0.02209473],
                                  [0.06045532, 0.04235840, 0.08361816, 0.04220581],
                                  [0.04977417, 0.04125977, 0.03884888, 0.02815247]]]).astype(np.float16)
-    print(output_backward)
-    print(expect_backward)
 
     assert np.allclose(output_backward, expect_backward, rtol=1e-3, atol=1e-3)
 

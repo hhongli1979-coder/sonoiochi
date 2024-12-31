@@ -343,8 +343,8 @@ deprecated_tensor_method_map = {
 
     # 154
 
-    # 155
-
+    # 155 renorm
+    "renorm": "deprecated_tensor_renorm",
     # 156
 
     # 157
