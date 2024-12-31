@@ -720,6 +720,9 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
 
   std::vector<TensorPtr> control_input = input_tensors.empty() ? std::vector<TensorPtr>() : input_tensors.back();
   PrepareDeviceTensorStoreForControlNode(parser, control_input, args, context);
+  if (UCEException::GetInstance().enable_uce() && UCEException::GetInstance().is_reboot_node() && !args.empty()) {
+    MS_LOG(EXCEPTION) << "ARF FINISH !";
+  }
 }
 
 void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vector<TensorPtr>> &input_tensors,

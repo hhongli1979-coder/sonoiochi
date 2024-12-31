@@ -126,7 +126,7 @@ class MS_CORE_API StaticAnalysisException {
 class MS_CORE_API UCEException {
  public:
   static UCEException &GetInstance();
-  bool get_has_throw_error() const { return force_stop_flag_ || uce_flag_; }
+  bool get_has_throw_error() const { return force_stop_flag_ || uce_flag_ || is_reboot_node_; }
 
   void set_force_stop_flag(bool flag) { force_stop_flag_ = flag; }
   bool get_force_stop_flag() const { return force_stop_flag_; }

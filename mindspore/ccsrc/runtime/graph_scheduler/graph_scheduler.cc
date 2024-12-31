@@ -982,6 +982,11 @@ void GraphScheduler::ProcessUceError(ActorSet *const actor_set) {
   } else if (UCEException::GetInstance().get_force_stop_flag()) {
     actor_set->is_execution_failed_ = false;
     MS_LOG(EXCEPTION) << "ForceStopError occurs when execute.";
+  } else if (UCEException::GetInstance().is_reboot_node()) {
+    MS_LOG(WARNING) << "Try to raise arf finish !";
+    actor_set->is_execution_failed_ = false;
+    UCEException::GetInstance().set_reboot_node(false);
+    MS_LOG(EXCEPTION) << "ARF FINISH !";
   }
 }
 

@@ -1663,12 +1663,6 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   // Run actor DAG.
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   MS_EXCEPTION_IF_NULL(actor_set);
-  if (UCEException::GetInstance().enable_uce() && UCEException::GetInstance().is_reboot_node() &&
-      !actor_set->kernel_actors_.empty()) {
-    MS_LOG(WARNING) << "Try to raise arf finish !";
-    UCEException::GetInstance().set_reboot_node(false);
-    MS_LOG(EXCEPTION) << "ARF FINISH !";
-  }
   runtime::GraphScheduler::GetInstance().Run(actor_set, input_tensors, args);
 
   {
