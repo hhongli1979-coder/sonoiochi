@@ -56,16 +56,47 @@ static std::unordered_map<std::string, ops::OP_DTYPE> type_not_in_yaml_str_map =
   {"any", ops::OP_DTYPE::DT_ANY},
 };
 
+class DefaultObjectsSingleton {
+ public:
+  static DefaultObjectsSingleton &GetInstance() {
+    static DefaultObjectsSingleton default_objs_instance;
+    return default_objs_instance;
+  }
+
+  const py::object &Get(const std::string &default_str) {
+    if (objects_.find(default_str) != objects_.end()) {
+      return *(objects_[default_str]);
+    }
+    MS_LOG(EXCEPTION) << "The default value should be initialized before being fetched.";
+  }
+
+  void Set(const ops::OP_DTYPE &type, const std::string &value, const std::string &kw_str) {
+    if (objects_.find(kw_str) == objects_.end()) {
+      auto obj = std::make_unique<py::object>(StrToPyObj(type, value));
+      objects_[kw_str] = std::move(obj);
+    }
+  }
+
+  py::object StrToPyObj(const ops::OP_DTYPE &type, const std::string &str);
+
+  void ClearRes() {
+    py::gil_scoped_acquire gil_acquire;
+    objects_.clear();
+  }
+
+ private:
+  std::unordered_map<std::string, std::unique_ptr<py::object>> objects_;
+};
+
 // information of single parameter
 struct FunctionParameter {
   explicit FunctionParameter(const std::string &fmt, bool is_kw_only);
   bool Check(const py::object &obj) const;
-  void SetDefaultObj(const std::string &str);
-  const py::object &GetDefaultValue() { return default_obj_; }
+  const py::object &GetDefaultValue() { return DefaultObjectsSingleton::GetInstance().Get(default_str_); }
 
   ops::OP_DTYPE type_{ops::OP_DTYPE::DT_END};
   std::vector<ops::OP_DTYPE> cast_types_;
-  py::object default_obj_;
+  std::string default_str_{""};
   bool optional_{false};
   bool allow_none_{false};
   bool kw_only_{false};
