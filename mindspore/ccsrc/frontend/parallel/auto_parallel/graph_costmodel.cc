@@ -101,6 +101,7 @@ void CostGraph::StrategyPropagate(const std::map<OperatorInfoPtr, StrategyPtr, O
     visited[op] = false;
   }
   for (auto &op_stra : ops_stras) {
+    MS_LOG(INFO) << "BFS Op, name: " << op_stra.first->name();
     BFS(op_stra.first, op_stra.second, ops_stras, &visited);
   }
 
