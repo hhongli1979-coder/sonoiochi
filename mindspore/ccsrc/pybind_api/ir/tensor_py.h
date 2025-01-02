@@ -213,8 +213,8 @@ class TensorPythonImpl {
   static const TensorPyPtr InitTensorPy(const py::dict &input);
 
   static TensorPyPtr MakeTensorOfNumpy(const py::array &input);
-  static TensorPyPtr MakePersistentDataTensorOfNumpy(const py::array &input, const py::int_ sliceNum);
-  static TensorPyPtr ConvertBytesToTensor(const py::bytes &bytesObj, const py::tuple &dims, const TypePtr &typePtr);
+  static TensorPyPtr MakePersistentDataTensorOfNumpy(const py::array &input, const py::int_ slice_num);
+  static TensorPyPtr ConvertBytesToTensor(const py::bytes &bytes_obj, const py::tuple &dims, const TypePtr &type_ptr);
   static void SetOffload(const TensorPyPtr &tensorpy);
   static py::bytes GetBytes(const TensorPyPtr &tensorpy);
   static py::array SyncAsNumpy(const TensorPyPtr &tensorpy);

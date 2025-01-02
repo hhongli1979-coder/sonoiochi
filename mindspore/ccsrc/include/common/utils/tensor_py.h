@@ -40,15 +40,15 @@ class COMMON_EXPORT TensorPython {
   TensorPython() = default;
   explicit TensorPython(const TensorPython &input);
   explicit TensorPython(const TensorPtr &input);
-  explicit TensorPython(int64_t input, const TypePtr &dataType = nullptr);
-  explicit TensorPython(int32_t input, const TypePtr &dataType = nullptr);
-  explicit TensorPython(int16_t input, const TypePtr &dataType = nullptr);
-  explicit TensorPython(int8_t input, const TypePtr &dataType = nullptr);
-  explicit TensorPython(const std::vector<int64_t> &input, const TypePtr &dataType = nullptr);
-  explicit TensorPython(const std::vector<int32_t> &input, const TypePtr &dataType = nullptr);
-  explicit TensorPython(const std::vector<double> &input, const TypePtr &dataType = nullptr);
-  explicit TensorPython(const std::vector<float> &input, const TypePtr &dataType = nullptr);
-  TensorPython(TypeId dataType, const ShapeVector &shape);
+  explicit TensorPython(int64_t input, const TypePtr &data_type = nullptr);
+  explicit TensorPython(int32_t input, const TypePtr &data_type = nullptr);
+  explicit TensorPython(int16_t input, const TypePtr &data_type = nullptr);
+  explicit TensorPython(int8_t input, const TypePtr &data_type = nullptr);
+  explicit TensorPython(const std::vector<int64_t> &input, const TypePtr &data_type = nullptr);
+  explicit TensorPython(const std::vector<int32_t> &input, const TypePtr &data_type = nullptr);
+  explicit TensorPython(const std::vector<double> &input, const TypePtr &data_type = nullptr);
+  explicit TensorPython(const std::vector<float> &input, const TypePtr &data_type = nullptr);
+  TensorPython(TypeId data_type, const ShapeVector &shape);
   ~TensorPython() = default;
 
   bool IsInitFinished();
@@ -95,7 +95,7 @@ class COMMON_EXPORT TensorPython {
   std::string ToStringRepr() const;
   static bool CheckStub();
   ParamInfoPtr GetParamInfo() const;
-  void SetParamInfo(const ParamInfoPtr &paramInfo);
+  void SetParamInfo(const ParamInfoPtr &param_info);
   const py::object GetSymbolicShape() const;
   void SetSymbolicShape(const py::object &symbolic);
   const size_t GetDataSize() const;
@@ -106,21 +106,21 @@ class COMMON_EXPORT TensorPython {
   static TensorPyPtrList FlattenTensors(const TensorPyPtrList &tensorpys, size_t fusion_size = 0);
   static bool IsFlattened(const TensorPyPtrList &tensorpys);
   static TensorPyPtrList GetFlattenedTensors(const TensorPyPtrList &tensorpys);
-  static size_t GetFusionSize(const TensorPyPtrList &flatTensorpys);
+  static size_t GetFusionSize(const TensorPyPtrList &flat_tensorpys);
   bool HasAutoGrad() const;
 
  private:
-  TensorPtr tensorData{nullptr};
+  TensorPtr tensor_{nullptr};
   bool init_finished_flag_{false};
   bool const_arg_flag_{false};
   bool virtual_flag_{false};
   py::object initializer_{py::none()};
-  py::object device{py::none()};
-  py::object parentTensor{py::none()};
-  py::object indexOfParent{py::none()};
-  py::object symbolicShape{py::none()};
-  bool msParameterOutput{false};
-  TensorPyPtr flattenTensor{nullptr};
+  py::object device_{py::none()};
+  py::object parent_tensor_{py::none()};
+  py::object index_of_parent_{py::none()};
+  py::object symbolic_shape_{py::none()};
+  bool ms_parameter_output_{false};
+  TensorPyPtr flatten_tensor_{nullptr};
 
   const TensorPyPtr GetFlattenTensor();
   void SetFlattenTensor(const TensorPyPtr tensor);
