@@ -807,17 +807,27 @@ bool TensorPythonImpl::GetConstArgFromPython(const py::dict &input) {
   if (!input.contains("const_arg") || py::isinstance<py::none>(input["const_arg"])) {
     return false;
   }
-  if (!PyBool_Check(input["const_arg"].ptr())) {
-    throw std::invalid_argument("const_arg's type No Support!");
+  py::object obj = input["const_arg"];
+  if (!PyBool_Check(obj.ptr())) {
+    MS_EXCEPTION(TypeError) << "For 'Tensor', the type of 'const_arg' should be 'bool', but got type '"
+                            << obj.get_type() << "'.";
   }
-  return input["const_arg"].cast<bool>();
+  return obj.cast<bool>();
 }
 
-py::object TensorPythonImpl::GetDeviceFromPython(const py::dict &input) {
+std::string TensorPythonImpl::GetDeviceFromPython(const py::dict &input) {
   if (!input.contains("device") || py::isinstance<py::none>(input["device"])) {
-    return py::none();
+    return "";
   }
-  return input["device"];
+  py::object obj = input["device"];
+  if (!py::isinstance<py::str>(obj)) {
+    MS_EXCEPTION(TypeError) << "For 'Tensor', the device should be string, but got '" << obj.get_type() << "'.";
+  }
+  std::string device = py::str(obj);
+  if (std::strncmp(device.c_str(), "CPU", std::strlen("CPU")) != 0) {
+    MS_EXCEPTION(ValueError) << "Only 'CPU' is supported for device, but got '" << device << "'.";
+  }
+  return device;
 }
 
 py::object TensorPythonImpl::GetSymbolicShapeFromPython(const py::dict &input) {
@@ -844,7 +854,11 @@ const TypePtr TensorPythonImpl::GetDtypeFromPython(const py::dict &input) {
     return nullptr;
   }
   if (!py::isinstance<Type>(obj)) {
-    MS_EXCEPTION(TypeError) << "dtype should be mindspore Type, but got " << py::str(obj);
+    MS_EXCEPTION(TypeError)
+      << "For 'Tensor', the 'dtype' should be one of [mindspore.int8, mindspore.int16, mindspore.int32, "
+      << "mindspore.int64, mindspore.uint8, mindspore.uint16, mindspore.uint32, mindspore.uint64, mindspore.float16, "
+      << "mindspore.float32, mindspore.float64, mindspore.bfloat16, mindspore.complex64, mindspore.complex128, "
+      << "mindspore.int4, mindspore.bool_, mindspore.string_], but got '" << obj.get_type() << "'.";
   }
   return obj.cast<TypePtr>();
 }
