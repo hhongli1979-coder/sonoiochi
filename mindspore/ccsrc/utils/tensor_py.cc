@@ -92,14 +92,9 @@ const py::object TensorPython::GetInitializer() const {
 
 void TensorPython::SetInitializer(const py::object &init) { initializer_ = init; }
 
-const py::object TensorPython::GetDevice() const {
-  if (!device_.check() || device_.is_none()) {
-    return py::none();
-  }
-  return device_;
-}
+const std::string TensorPython::GetDevice() const { return device_; }
 
-void TensorPython::SetDevice(const py::object &dev) { device_ = dev; }
+void TensorPython::SetDevice(const std::string &dev) { device_ = dev; }
 
 const TensorPtr TensorPython::GetTensor() const {
   MS_EXCEPTION_IF_NULL(tensor_);

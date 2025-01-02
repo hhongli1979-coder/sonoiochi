@@ -206,7 +206,7 @@ class TensorPythonImpl {
   static TensorPtr InitTensor(const py::dict &input);
   static py::object GetInitializerFromPython(const py::dict &input);
   static bool GetConstArgFromPython(const py::dict &input);
-  static py::object GetDeviceFromPython(const py::dict &input);
+  static std::string GetDeviceFromPython(const py::dict &input);
   static py::object GetSymbolicShapeFromPython(const py::dict &input);
   static const TypePtr GetDtypeFromPython(const py::dict &input);
   static const ShapeVector GetShapeFromPython(const py::dict &input);

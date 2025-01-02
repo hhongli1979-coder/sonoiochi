@@ -59,8 +59,8 @@ class COMMON_EXPORT TensorPython {
   void SetVirtualFlag(bool flag);
   const py::object GetInitializer() const;
   void SetInitializer(const py::object &init);
-  const py::object GetDevice() const;
-  void SetDevice(const py::object &dev);
+  const std::string GetDevice() const;
+  void SetDevice(const std::string &dev);
   const TensorPtr GetTensor() const;
   const py::object GetParentTensor();
   void SetParentTensor(const py::object &parent);
@@ -114,11 +114,11 @@ class COMMON_EXPORT TensorPython {
   bool init_finished_flag_{false};
   bool const_arg_flag_{false};
   bool virtual_flag_{false};
-  py::object initializer_{py::none()};
-  py::object device_{py::none()};
-  py::object parent_tensor_{py::none()};
-  py::object index_of_parent_{py::none()};
-  py::object symbolic_shape_{py::none()};
+  py::object initializer_;
+  std::string device_;
+  py::object parent_tensor_;
+  py::object index_of_parent_;
+  py::object symbolic_shape_;
   bool ms_parameter_output_{false};
   TensorPyPtr flatten_tensor_{nullptr};
 
