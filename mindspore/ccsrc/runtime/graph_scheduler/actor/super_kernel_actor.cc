@@ -46,12 +46,16 @@ std::vector<KernelActorPtr> value_depend_kernel_actors_;
 
 std::vector<AsyncRQueuePtr> queues_;
 std::set<std::string> allow_kernels_;
+std::set<std::string> skip_kernels_;
 
 std::mutex mtx_;
 bool need_force_resize = true;
 bool use_default_batch_launch = false;
 bool reverse_launch_ = false;
 bool seq_launch_ = false;
+std::vector<size_t> skip_stream_ids_;
+std::vector<size_t> skip_execution_order_for_streams_;
+std::map<size_t, size_t> skip_stream_ids_to_exe_order_;
 
 inline void UpdateShape(const AnfNodePtr &input_node, const DeviceTensorPtr &node_device_tensor,
                         DeviceTensor *input_device_tensor, const KernelTransformType &type) {
@@ -123,6 +127,20 @@ SuperKernelActor::~SuperKernelActor() {
   }
 }
 
+std::vector<std::string> SplitByCommaWithRepeat(const std::string &str) {
+  std::vector<std::string> result;
+  std::stringstream ss(str);
+  std::string item;
+
+  while (std::getline(ss, item, ',')) {
+    // Remove leading and trailing whitespace (if needed)
+    item.erase(0, item.find_first_not_of(" \t\n\r\f\v"));
+    item.erase(item.find_last_not_of(" \t\n\r\f\v") + 1);
+    result.push_back(item);
+  }
+  return result;
+}
+
 std::set<std::string> SplitByComma(const std::string &str) {
   std::set<std::string> result;
   std::stringstream ss(str);
@@ -160,6 +178,43 @@ void SuperKernelActor::Init() {
       for (auto &item : allow_kernels_) {
         MS_LOG(WARNING) << "lzylog allow kernels: " << item;
       }
+    }
+    // skip_kernels_
+    const static std::string skip_kernels = common::GetEnv("MS_SKIP_KERNELS");
+    if (!skip_kernels.empty()) {
+      skip_kernels_ = SplitByComma(skip_kernels);
+      for (auto &item : skip_kernels_) {
+        MS_LOG(WARNING) << "lzylog skip kernels: " << item;
+      }
+    }
+
+    // std::vector<size_t> skip_stream_ids_;
+    // std::vector<size_t> skip_execution_order_for_streams_;
+    const static std::string skip_stream_ids_env = common::GetEnv("MS_SKIP_STREAMS");
+    if (!skip_stream_ids_env.empty()) {
+      auto skip_streams_str = SplitByCommaWithRepeat(skip_stream_ids_env);
+      for (auto &item : skip_streams_str) {
+        skip_stream_ids_.push_back(std::stoul(item));
+      }
+      MS_LOG(WARNING) << "lzylog skip_stream_ids_: " << skip_stream_ids_;
+    }
+    const static std::string skip_exe_order_stream_ids_env = common::GetEnv("MS_SKIP_EXE_ORDERS");
+    if (!skip_exe_order_stream_ids_env.empty()) {
+      auto skip_exe_order_streams_str = SplitByCommaWithRepeat(skip_exe_order_stream_ids_env);
+      for (auto &item : skip_exe_order_streams_str) {
+        skip_execution_order_for_streams_.push_back(std::stoul(item));
+      }
+      MS_LOG(WARNING) << "lzylog skip_execution_order_for_streams_: " << skip_execution_order_for_streams_;
+    }
+
+    // skip_stream_ids_to_exe_order_
+    if (skip_execution_order_for_streams_.size() != skip_stream_ids_.size()) {
+      MS_LOG(EXCEPTION) << "lzylog invalid env for skip execution order.";
+    }
+    for (size_t i = 0; i < skip_execution_order_for_streams_.size(); i++) {
+      skip_stream_ids_to_exe_order_[skip_stream_ids_[i]] = skip_execution_order_for_streams_[i];
+      MS_LOG(WARNING) << "lzylog skip stream id: " << skip_stream_ids_[i]
+                      << ", exe order: " << skip_execution_order_for_streams_[i];
     }
 
     const static std::string use_default_batch_launch_env = common::GetEnv("MS_USE_DEFAULT_BATCH_LAUNCH");
@@ -853,9 +908,27 @@ void SuperKernelActor::DispatchBatchKernels(size_t index) {
     use_default_batch_launch ? device_contexts_[0]->device_res_manager_->GetStream(0) : streams_[index].second;
 
   size_t count = 0;
+  size_t exe_order = 0;
+  auto iter = skip_stream_ids_to_exe_order_.find(index);
+  bool need_skip_stream = iter != skip_stream_ids_to_exe_order_.end();
+  size_t skip_start_order = iter->second;
+
   for (auto &kernel_actor : kernel_actors) {
+    exe_order++;
     if (!kernel_actor) {
       continue;
+    }
+    if (need_skip_stream) {
+      if (exe_order >= skip_start_order) {
+        MS_LOG(WARNING) << "lzylog skip start execution order: " << exe_order << " for stream index: " << index
+                        << ", skip pos kernel: " << kernel_actor->kernel_->fullname_with_scope();
+        break;
+      }
+      if (skip_kernels_.find(kernel_actor->kernel_mod_->kernel_name()) != skip_kernels_.end()) {
+        MS_LOG(WARNING) << "lzylog skip launch kernel for stream index: " << index
+                        << ", kernel: " << kernel_actor->kernel_->fullname_with_scope();
+        continue;
+      }
     }
 
     const auto &kernel = kernel_actor->kernel_;
@@ -968,14 +1041,15 @@ void SuperKernelActor::DispatchBatchKernels(size_t index) {
     // bool need_launch = kernel_actor->kernel_mod_->kernel_name() == "TransData";
     // if (!kernel_actor->is_launch_skipped_ && need_launch) {
     if (!kernel_actor->is_launch_skipped_) {
-      if (index == 1 && allow_kernels_.find(kernel_actor->kernel_mod_->kernel_name()) == allow_kernels_.end()) {
-        MS_LOG(INFO) << "skip launch kernel: " << kernel_actor->kernel_mod_->kernel_name();
-        continue;
-      }
+      // if (index == 1 && allow_kernels_.find(kernel_actor->kernel_mod_->kernel_name()) == allow_kernels_.end()) {
+      //   MS_LOG(INFO) << "skip launch kernel: " << kernel_actor->kernel_mod_->kernel_name();
+      //   continue;
+      // }
+
       count++;
       MS_LOG(WARNING) << "lzylog launch kernel: " << kernel_actor->kernel_->fullname_with_scope()
-                      << ", executor order: " << count << ", stream: " << real_stream
-                      << ", stream id: " << real_stream_id;
+                      << ", real executor order: " << count << ", total exe order: " << exe_order
+                      << ", stream: " << real_stream << ", stream id: " << real_stream_id;
       auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
         kernel_actor->kernel_, kernel_actor->input_kernel_tensors_, kernel_actor->workspace_kernel_tensors_,
         kernel_actor->output_kernel_tensors_, kernel_actor->kernel_mod_, real_stream);
