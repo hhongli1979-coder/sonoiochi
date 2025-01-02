@@ -27,12 +27,20 @@ std::shared_ptr<KernelAsyncLaunchActor> &KernelAsyncLaunchActor::GetInstance() {
 
 void KernelAsyncLaunchActor::Initialize() {
   Async(this->GetAID(), &KernelAsyncLaunchActor::GetThreadId);
+  Async(this->GetAID(), &KernelAsyncLaunchActor::SetDeviceContext);
   Wait();
 }
 
 void KernelAsyncLaunchActor::LaunchKernel(OpContext<DeviceTensor> *const context, KernelActor *kernel_actor) {
   try {
-    kernel_actor->ExecuteLaunchKernelTask(context);
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+    if (enable_infer_boost) {
+      kernel_actor->ExecuteLaunchKernelTaskInfer(context);
+    } else {
+      kernel_actor->ExecuteLaunchKernelTask(context);
+    }
   } catch (const std::exception &e) {
     if (context->error_info_.empty()) {
       MsException::Instance().SetException();

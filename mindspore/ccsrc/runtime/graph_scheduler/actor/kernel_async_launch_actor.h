@@ -50,6 +50,14 @@ class BACKEND_EXPORT KernelAsyncLaunchActor : public ActorBase {
 
   void GetThreadId() { thread_id_ = std::this_thread::get_id(); }
 
+  void SetDeviceContext() {
+    auto context_ptr = mindspore::MsContext::GetInstance();
+    uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    std::string device_name = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+    device_context->device_res_manager_->BindDeviceToCurrentThread(false);
+  }
+
   // The thread id of exclusive thread used by this actor.
   std::thread::id thread_id_;
 };
