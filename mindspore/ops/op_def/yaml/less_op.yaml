@@ -7,8 +7,6 @@ less:
     other:
       dtype: tensor
       type_cast: number, bool
-  args_signature:
-      dtype_group: (input, other)
   returns:
     output:
       dtype: tensor
