@@ -2311,15 +2311,15 @@ py::object TensorIndex::SetItemIndexByIndexType(const TensorIndex &index, const 
 }
 
 const TensorPyPtr TensorIndex::ConvertPyObject2StubTensor(const py::handle &obj) {
-  auto pyStub = py::getattr(obj, stub::PY_ATTR_STUB);
-  auto stub = pyStub.cast<stub::StubNodePtr>();
+  auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
+  auto stub = py_stub.cast<stub::StubNodePtr>();
   if (stub == nullptr) {
     TensorPyPtr tensorpy = tensor::ConvertPyObject2TensorPy(py::getattr(obj, stub::PY_ATTR_TENSOR));
     MS_EXCEPTION_IF_NULL(tensorpy);
     return tensorpy;
   }
-  auto funcSync = obj.attr(stub::PY_ATTR_SYNC);
-  auto res = funcSync();
+  auto func_sync = obj.attr(stub::PY_ATTR_SYNC);
+  auto res = func_sync();
   TensorPyPtr tensorpy = ConvertPyObject2TensorPy(res);
   MS_EXCEPTION_IF_NULL(tensorpy);
   return tensorpy;

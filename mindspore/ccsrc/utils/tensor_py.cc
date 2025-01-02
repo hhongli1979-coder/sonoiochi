@@ -20,55 +20,55 @@
 
 namespace mindspore {
 namespace tensor {
-TensorPython::TensorPython(const TensorPtr &input) { tensorData = input; }
+TensorPython::TensorPython(const TensorPtr &input) { tensor_ = input; }
 
-TensorPython::TensorPython(int64_t input, const TypePtr &dataType) {
-  tensorData = std::make_shared<Tensor>(input, dataType);
+TensorPython::TensorPython(int64_t input, const TypePtr &data_type) {
+  tensor_ = std::make_shared<Tensor>(input, data_type);
 }
 
-TensorPython::TensorPython(int32_t input, const TypePtr &dataType) {
-  tensorData = std::make_shared<Tensor>(input, dataType);
+TensorPython::TensorPython(int32_t input, const TypePtr &data_type) {
+  tensor_ = std::make_shared<Tensor>(input, data_type);
 }
 
-TensorPython::TensorPython(int16_t input, const TypePtr &dataType) {
-  tensorData = std::make_shared<Tensor>(input, dataType);
+TensorPython::TensorPython(int16_t input, const TypePtr &data_type) {
+  tensor_ = std::make_shared<Tensor>(input, data_type);
 }
 
-TensorPython::TensorPython(int8_t input, const TypePtr &dataType) {
-  tensorData = std::make_shared<Tensor>(input, dataType);
+TensorPython::TensorPython(int8_t input, const TypePtr &data_type) {
+  tensor_ = std::make_shared<Tensor>(input, data_type);
 }
 
-TensorPython::TensorPython(const std::vector<int64_t> &input, const TypePtr &dataType) {
-  tensorData = std::make_shared<Tensor>(input, dataType);
+TensorPython::TensorPython(const std::vector<int64_t> &input, const TypePtr &data_type) {
+  tensor_ = std::make_shared<Tensor>(input, data_type);
 }
 
-TensorPython::TensorPython(const std::vector<int32_t> &input, const TypePtr &dataType) {
-  tensorData = std::make_shared<Tensor>(input, dataType);
+TensorPython::TensorPython(const std::vector<int32_t> &input, const TypePtr &data_type) {
+  tensor_ = std::make_shared<Tensor>(input, data_type);
 }
 
-TensorPython::TensorPython(const std::vector<double> &input, const TypePtr &dataType) {
-  tensorData = std::make_shared<Tensor>(input, dataType);
+TensorPython::TensorPython(const std::vector<double> &input, const TypePtr &data_type) {
+  tensor_ = std::make_shared<Tensor>(input, data_type);
 }
 
-TensorPython::TensorPython(const std::vector<float> &input, const TypePtr &dataType) {
-  tensorData = std::make_shared<Tensor>(input, dataType);
+TensorPython::TensorPython(const std::vector<float> &input, const TypePtr &data_type) {
+  tensor_ = std::make_shared<Tensor>(input, data_type);
 }
 
 TensorPython::TensorPython(const TensorPython &input)
-    : tensorData(input.tensorData),
+    : tensor_(input.tensor_),
       init_finished_flag_(input.init_finished_flag_),
       const_arg_flag_(input.const_arg_flag_),
       virtual_flag_(input.virtual_flag_),
       initializer_(input.initializer_),
-      device(input.device),
-      parentTensor(input.parentTensor),
-      indexOfParent(input.indexOfParent),
-      symbolicShape(input.symbolicShape),
-      msParameterOutput(input.msParameterOutput),
-      flattenTensor(input.flattenTensor) {}
+      device_(input.device_),
+      parent_tensor_(input.parent_tensor_),
+      index_of_parent_(input.index_of_parent_),
+      symbolic_shape_(input.symbolic_shape_),
+      ms_parameter_output_(input.ms_parameter_output_),
+      flatten_tensor_(input.flatten_tensor_) {}
 
-TensorPython::TensorPython(TypeId dataType, const ShapeVector &shape) {
-  tensorData = std::make_shared<Tensor>(dataType, shape);
+TensorPython::TensorPython(TypeId data_type, const ShapeVector &shape) {
+  tensor_ = std::make_shared<Tensor>(data_type, shape);
 }
 
 bool TensorPython::IsInitFinished() { return init_finished_flag_; }
@@ -93,45 +93,45 @@ const py::object TensorPython::GetInitializer() const {
 void TensorPython::SetInitializer(const py::object &init) { initializer_ = init; }
 
 const py::object TensorPython::GetDevice() const {
-  if (!device.check() || device.is_none()) {
+  if (!device_.check() || device_.is_none()) {
     return py::none();
   }
-  return device;
+  return device_;
 }
 
-void TensorPython::SetDevice(const py::object &dev) { device = dev; }
+void TensorPython::SetDevice(const py::object &dev) { device_ = dev; }
 
 const TensorPtr TensorPython::GetTensor() const {
-  MS_EXCEPTION_IF_NULL(tensorData);
-  return tensorData;
+  MS_EXCEPTION_IF_NULL(tensor_);
+  return tensor_;
 }
 
 const py::object TensorPython::GetParentTensor() {
-  if (!parentTensor.check() || parentTensor.is_none()) {
+  if (!parent_tensor_.check() || parent_tensor_.is_none()) {
     return py::none();
   }
-  return parentTensor;
+  return parent_tensor_;
 }
 
-void TensorPython::SetParentTensor(const py::object &parent) { parentTensor = parent; }
+void TensorPython::SetParentTensor(const py::object &parent) { parent_tensor_ = parent; }
 
 const py::object TensorPython::GetIndexOfParent() {
-  if (!indexOfParent.check() || indexOfParent.is_none()) {
+  if (!index_of_parent_.check() || index_of_parent_.is_none()) {
     return py::none();
   }
-  return indexOfParent;
+  return index_of_parent_;
 }
 
-void TensorPython::SetIndexOfParent(const py::object &index) { indexOfParent = index; }
+void TensorPython::SetIndexOfParent(const py::object &index) { index_of_parent_ = index; }
 
 const py::object TensorPython::GetSymbolicShape() const {
-  if (!symbolicShape.check() || symbolicShape.is_none()) {
+  if (!symbolic_shape_.check() || symbolic_shape_.is_none()) {
     return py::none();
   }
-  return symbolicShape;
+  return symbolic_shape_;
 }
 
-void TensorPython::SetSymbolicShape(const py::object &symbolic) { symbolicShape = symbolic; }
+void TensorPython::SetSymbolicShape(const py::object &symbolic) { symbolic_shape_ = symbolic; }
 
 py::tuple TensorPython::GetPyTupleShape() {
   auto &shape = GetTensor()->shape();
@@ -228,18 +228,18 @@ bool TensorPython::CheckStub() { return Tensor::CheckStub(); }
 
 ParamInfoPtr TensorPython::GetParamInfo() const { return GetTensor()->param_info(); }
 
-void TensorPython::SetParamInfo(const ParamInfoPtr &paramInfo) {
-  MS_EXCEPTION_IF_NULL(tensorData);
-  GetTensor()->set_param_info(paramInfo);
+void TensorPython::SetParamInfo(const ParamInfoPtr &param_info) {
+  MS_EXCEPTION_IF_NULL(tensor_);
+  GetTensor()->set_param_info(param_info);
 }
 
-const TensorPyPtr TensorPython::GetFlattenTensor() { return flattenTensor; }
+const TensorPyPtr TensorPython::GetFlattenTensor() { return flatten_tensor_; }
 
 void TensorPython::SetFlattenTensor(const TensorPyPtr tensor) {
   if (tensor == nullptr) {
     return;
   }
-  flattenTensor = tensor;
+  flatten_tensor_ = tensor;
 }
 
 bool TensorPython::IsFlattened(const TensorPyPtrList &tensorpys) {
@@ -253,18 +253,19 @@ TensorPyPtrList TensorPython::FlattenTensors(const TensorPyPtrList &tensorpys, s
   TensorPtrList tensors;
   (void)std::transform(tensorpys.begin(), tensorpys.end(), std::back_inserter(tensors),
                        [](const TensorPyPtr &p) { return p->GetTensor(); });
-  TensorPtrList outTensors = Tensor::FlattenTensors(tensors, fusion_size);
+  TensorPtrList out_tensors = Tensor::FlattenTensors(tensors, fusion_size);
   TensorPyPtrList out;
-  (void)std::transform(outTensors.begin(), outTensors.end(), std::back_inserter(out), [&tensorpys](const TensorPtr &p) {
-    auto tensorpy = std::make_shared<TensorPython>(p);
-    for (auto t : tensorpys) {
-      auto flatten = Tensor::GetFlattenedTensor(t->GetTensor());
-      if (p == flatten) {
-        t->SetFlattenTensor(tensorpy);
-      }
-    }
-    return tensorpy;
-  });
+  (void)std::transform(out_tensors.begin(), out_tensors.end(), std::back_inserter(out),
+                       [&tensorpys](const TensorPtr &p) {
+                         auto tensorpy = std::make_shared<TensorPython>(p);
+                         for (auto t : tensorpys) {
+                           auto flatten = Tensor::GetFlattenedTensor(t->GetTensor());
+                           if (p == flatten) {
+                             t->SetFlattenTensor(tensorpy);
+                           }
+                         }
+                         return tensorpy;
+                       });
   return out;
 }
 
@@ -272,37 +273,37 @@ TensorPyPtrList TensorPython::GetFlattenedTensors(const TensorPyPtrList &tensorp
   TensorPtrList tensors;
   (void)std::transform(tensorpys.begin(), tensorpys.end(), std::back_inserter(tensors),
                        [](const TensorPyPtr &p) { return p->GetTensor(); });
-  TensorPtrList outTensors = Tensor::GetFlattenedTensors(tensors);
-  if (outTensors.empty()) {
+  TensorPtrList out_tensors = Tensor::GetFlattenedTensors(tensors);
+  if (out_tensors.empty()) {
     return {};
   }
 
   // Use std::map to keep order by type id.
-  std::map<TypeId, OrderedSet<TensorPyPtr>> chunkMap;
+  std::map<TypeId, OrderedSet<TensorPyPtr>> chunk_map;
   for (auto &tensorpy : tensorpys) {
-    auto ownerTensorpy = tensorpy->GetFlattenTensor();
-    auto getNormalizeType = [](TypeId id) {
+    auto owner_tensorpy = tensorpy->GetFlattenTensor();
+    auto get_normalize_type = [](TypeId id) {
       if (id == kNumberTypeFloat) {
         // kNumberTypeFloat is an alias of kNumberTypeFloat32.
         return kNumberTypeFloat32;
       }
       return id;
     };
-    auto chunkDtype = getNormalizeType(tensorpy->GetDataType());
-    chunkMap[chunkDtype].add(ownerTensorpy);
+    auto chunk_dtype = get_normalize_type(tensorpy->GetDataType());
+    chunk_map[chunk_dtype].add(owner_tensorpy);
   }
   // Generate result tensorpy list.
-  TensorPyPtrList resultTensorpys;
-  for (auto &entry : chunkMap) {
-    auto &chunkTensors = entry.second;
-    (void)resultTensorpys.insert(resultTensorpys.end(), chunkTensors.begin(), chunkTensors.end());
+  TensorPyPtrList result_tensorpys;
+  for (auto &entry : chunk_map) {
+    auto &chunk_tensors = entry.second;
+    (void)result_tensorpys.insert(result_tensorpys.end(), chunk_tensors.begin(), chunk_tensors.end());
   }
-  return resultTensorpys;
+  return result_tensorpys;
 }
 
-size_t TensorPython::GetFusionSize(const TensorPyPtrList &flatTensorpys) {
+size_t TensorPython::GetFusionSize(const TensorPyPtrList &flat_tensorpys) {
   TensorPtrList tensors;
-  (void)std::transform(flatTensorpys.begin(), flatTensorpys.end(), std::back_inserter(tensors),
+  (void)std::transform(flat_tensorpys.begin(), flat_tensorpys.end(), std::back_inserter(tensors),
                        [](const TensorPyPtr &p) { return p->GetTensor(); });
   return Tensor::GetFusionSize(tensors);
 }
@@ -313,9 +314,9 @@ void *TensorPython::GetTensorDataObject() const { return GetTensor()->data_c(); 
 
 const DeviceSyncPtr TensorPython::GetDeviceAddress() const { return GetTensor()->device_address(); }
 
-bool TensorPython::IsMSParameterOutput() const { return msParameterOutput; }
+bool TensorPython::IsMSParameterOutput() const { return ms_parameter_output_; }
 
-void TensorPython::SetMSParameterOutput(bool flag) { msParameterOutput = flag; }
+void TensorPython::SetMSParameterOutput(bool flag) { ms_parameter_output_ = flag; }
 
 bool TensorPython::HasAutoGrad() const { return GetTensor()->HasAutoGrad(); }
 

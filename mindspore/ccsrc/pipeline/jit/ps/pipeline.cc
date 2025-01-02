@@ -2058,8 +2058,8 @@ void GraphExecutorPy::UpdataParamNodeDefaultInput(
     MS_EXCEPTION_IF_NULL(param_cast);
     auto iter = params_value.find(param_cast->name());
     if (iter != params_value.end()) {
-      auto valuePtr = iter->second->GetTensor();
-      param_cast->set_default_param(valuePtr);
+      auto value_ptr = iter->second->GetTensor();
+      param_cast->set_default_param(value_ptr);
     }
   }
 }
