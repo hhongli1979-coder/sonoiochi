@@ -52,9 +52,7 @@ class CostGraph {
   void RemoveOperator(const OperatorInfoPtr &op);
   bool IsOperatorInCostGraph(const OperatorInfoPtr &op);
   void StrategyPropagate(const std::map<OperatorInfoPtr, StrategyPtr, OpsPtrCompare> &);
-  void BFS(const OperatorInfoPtr &op, const StrategyPtr &op_stra,
-           const std::map<OperatorInfoPtr, StrategyPtr, OpsPtrCompare> &configured_ops,
-           std::map<OperatorInfoPtr, bool> *visited) const;
+  void BFS(const std::map<OperatorInfoPtr, StrategyPtr, OpsPtrCompare> &configured_ops, std::map<OperatorInfoPtr, bool> *visited) const;
   void ProcessDiffStraParams(const std::map<OperatorInfoPtr, StrategyPtr, OpsPtrCompare> &configured_ops) const;
   void ParamPropagation(const OperatorInfoPtr &curr_op, const std::shared_ptr<Edge> edge,
                         const std::map<OperatorInfoPtr, StrategyPtr, OpsPtrCompare> &configured_ops) const;

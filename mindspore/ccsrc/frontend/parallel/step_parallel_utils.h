@@ -22,6 +22,7 @@
 #include <utility>
 #include <set>
 #include <map>
+#include <unordered_map>
 #include <memory>
 #include "base/base.h"
 #include "frontend/parallel/device_manager.h"
@@ -51,6 +52,8 @@ static const std::set<std::string> ALWAYS_NEW_SHAPEBASE_OPS = {CUSTOM, INDEX_INF
 // op list for allreduce pull down
 static const std::set<std::string> ALLREDUCE_PULL_DOWN_WHITE_LIST = {
   TUPLE_GETITEM_OP, RESHAPE, TRANSPOSE, MIRROR_OPERATOR, ADD, MUL, DIV, GATHERV2};
+
+static const std::unordered_map<std::string, int64_t> sp_priority_map = {{MATMUL, 5}, {BATCH_MATMUL, 4}, {FLASH_ATTENTION_SCORE, 3}};
 
 const int64_t TWO_INPUT_SIZE = 2;
 

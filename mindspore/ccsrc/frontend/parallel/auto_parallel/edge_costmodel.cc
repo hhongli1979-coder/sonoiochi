@@ -120,10 +120,18 @@ void Edge::InitNotIdentityEdgeCost(bool *has_available_cost) {
       auto target_input_lyt = target_input.second;
       auto target_input_str = target_input.first;
       CostPtr cost;
+      MS_LOG(INFO) << "target_output_str:" << target_output_str->ToString();
+      MS_LOG(INFO) << "target_input_str:" << target_input_str->ToString();
+      MS_LOG(INFO) << "target_output_lyt:" << target_output_lyt.ToString();
+      MS_LOG(INFO) << "target_input_lyt:" << target_input_lyt.ToString();
+
       if (GetRedistributionCost(target_output_lyt, target_input_lyt, type_length, type, &cost) != SUCCESS) {
         MS_LOG(EXCEPTION) << "Failure: redistribution cost calculation failed";
       }
       MS_EXCEPTION_IF_NULL(cost);
+
+      MS_LOG(INFO) << "communication cost: " << cost->communication_cost_ << ", computation cost:" << cost->computation_cost_;
+
       MS_LOG(DEBUG) << "The redistribution cost: computation_cost: " << cost->computation_cost_
                     << ", communication_cost: " << cost->communication_cost_
                     << ", communication_without_parameter_: " << cost->communication_without_parameter_
@@ -461,6 +469,54 @@ StrategyPtr Edge::GetNextOpStrategyByPrevOpStrategyWithMiniComm(const StrategyPt
     });
   return min_next_op_stra->first;
 }
+
+
+StrategyPtr Edge::GetNextOpStrategyByCurBroadcast(const StrategyPtr &cur_op_stra, std::map<OperatorInfoPtr, int64_t, OpsPtrCompare> &waitting_list, int64_t curr_depth, bool
+&exist_candidates){
+  // OperatorInfoPtr next_op = next_op_;
+  auto next_op = next_op_;
+  const auto &swc_list = next_op->GetStrategyCost();
+  std::vector<std::shared_ptr<Edge>> &next_op_visited_edges = next_op->get_visited_edges();
+  // next_op_visited_edges.emplace_back(std::shared_ptr<Edge>(this));
+  if(next_op_visited_edges.size() == 1){
+    // first visit
+    MS_LOG(INFO) << "next_op_visited_edges size 1 first visit";
+    // Only one strategy
+    if(swc_list.size() == 1){
+      MS_LOG(INFO) << "swc_list only one swc";
+      return swc_list[0]->strategy_ptr;
+    }
+    exist_candidates = true;
+    waitting_list[next_op] = curr_depth;
+    return nullptr;
+  }
+
+  if (next_op->AllInputsVisited()){
+    MS_LOG(INFO) << "next_op AllInputsVisited";
+    // Delete next_op from the waitting_list list
+    auto it = waitting_list.find(next_op);
+    if(it != waitting_list.end()){
+      MS_LOG(INFO) << "Delete next_op: " << next_op->name() << " from waitting_list.";
+      waitting_list.erase(it);
+    }
+    MS_LOG(INFO) << "waitting_list size: " << waitting_list.size();
+    
+    return next_op->GetStrategyByVisitedEdges();
+  }
+  //There is input of next_op not visited.
+  exist_candidates = true;
+  waitting_list[next_op] = curr_depth;
+  return nullptr;
+}
+
+
+bool CompareStrategy(std::pair<StrategyPtr, std::pair<double, double>> &a, std::pair<StrategyPtr, std::pair<double, double>> &b){
+  if (std::abs(a.second.first - b.second.first) < EPS) {
+     return a.second.second < b.second.second;
+  }
+  return a.second.first < b.second.first;
+}
+
 
 StrategyPtr Edge::GetPrevOpStrategyByNextOpStrategyWithMiniComm(const StrategyPtr &next_op_stra) {
   std::vector<std::pair<StrategyPtr, double>> prev_op_stras;
