@@ -19,8 +19,6 @@ inplace_uniform:
         output:
             dtype: tensor
             inplace: input
-    labels:
-        side_effect_mem: True
     function:
         disable: True
     dispatch:
