@@ -511,7 +511,41 @@ void FetchContinuousMemoryInfo(const CNodePtr &node, bool is_input) {
   }
 }
 
-void RemoveNodeAddr(const GraphCompilerInfo &graph_compiler_info) {
+void CacheGraphOutputNodeToParameterStore(const AnfNodePtr &node, const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto real_node = common::AnfAlgo::FetchRealNodeSkipMonadControl({node, 0}).first;
+  MS_EXCEPTION_IF_NULL(real_node);
+  KernelWithIndex front_node_with_idx{nullptr, 0};
+  if (IsInternalParameter(real_node, graph)) {
+    front_node_with_idx = graph->GetFrontNodeByInternalParameter(real_node);
+  } else {
+    front_node_with_idx = graph->GetElementInTupleBackendFrontIndexMap(real_node);
+    if (front_node_with_idx.first == nullptr) {
+      front_node_with_idx = {AnfAlgo::FetchFrontNodeByBackendNode(real_node, *graph), 0};
+    }
+  }
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  MS_EXCEPTION_IF_NULL(graph_parameter_store);
+  graph_parameter_store->RecordBackendToFrontNodeMap(KernelWithIndex(real_node, 0), front_node_with_idx);
+}
+
+bool IsInternelParameterInParameterStore(const AnfNodePtr &front_node) {
+  MS_EXCEPTION_IF_NULL(front_node);
+  auto real_front_node = common::AnfAlgo::FetchRealNodeSkipMonadControl({front_node, 0}).first;
+  MS_EXCEPTION_IF_NULL(real_front_node);
+  if (EnableInputOptimize() && real_front_node->isa<Parameter>()) {
+    return true;
+  }
+  return false;
+}
+}  // namespace
+
+GraphScheduler &GraphScheduler::GetInstance() noexcept {
+  static GraphScheduler instance{};
+  return instance;
+}
+
+void GraphScheduler::RemoveNodeAddr(const GraphCompilerInfo &graph_compiler_info) {
   if (!EnableInputOptimize()) {
     return;
   }
@@ -1417,10 +1451,16 @@ void GraphScheduler::CacheGraphOutputToActor(const GraphCompilerInfo &graph_comp
 
       auto kernel_type = FetchKernelTransformType(output_kernel, graph, graph_compiler_info.origin_parameters_order_);
       auto output_actor = FetchActor(kernel_type, graph_compiler_info.name_, output_kernel, graph);
-      if (kernel_type == KernelTransformType::kGraphParameterStore) {
-        auto data_prepare_actor_name = ParameterStore::GetInstance().GetChosenGraphName() + kDataPrepareActorNameSuffix;
-        output_actor = FetchActor(data_prepare_actor_name);
+      if (EnableInputOptimize()) {
+        if (kernel_type == KernelTransformType::kGraphParameterStore ||
+            IsInternelParameterInParameterStore(output_kernel)) {
+          auto data_prepare_actor_name =
+            ParameterStore::GetInstance().GetChosenGraphName() + kDataPrepareActorNameSuffix;
+          output_actor = FetchActor(data_prepare_actor_name);
+          CacheGraphOutputNodeToParameterStore(output_with_index.first, graph);
+        }
       }
+
       // Internal parameter need update the output actor and output kernel through the front node of last graph.
       if (kernel_type == KernelTransformType::kInternalParameter) {
         auto front_output_with_index = graph->GetOriginFrontNodeByInternalParameter(
@@ -1867,6 +1907,7 @@ void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_com
         auto cur_device_type = cur_device_tensor->GetDeviceType();
         if (front_node_position_temp_map.count(front_node_with_index) > 0 &&
             !cur_graph_parameter_store->CheckDeviceTensorHeter(real_outer_idx, real_inner_idx, cur_device_type)) {
+          cur_graph_parameter_store->RecordBackendToFrontNodeMap(KernelWithIndex(input_node, 0), front_node_with_index);
           continue;
         }
 
@@ -1875,11 +1916,12 @@ void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_com
           continue;
         }
 
-        (void)cur_graph_parameter_store->Push(real_outer_idx, real_inner_idx, cur_device_tensor, cur_device_type, 0);
+        cur_graph_parameter_store->Push(real_outer_idx, real_inner_idx, cur_device_tensor, cur_device_type, 0);
         MS_LOG(DEBUG) << "Build graph parameter :" << input_node->DebugString()
                       << " for front node:" << front_node_with_index.first->DebugString()
                       << " index:" << front_node_with_index.second << " position:" << real_outer_idx;
         (void)front_node_position_temp_map.emplace(front_node_with_index, real_outer_idx);
+        cur_graph_parameter_store->RecordBackendToFrontNodeMap(KernelWithIndex(input_node, 0), front_node_with_index);
       }
     }
   }
@@ -3757,8 +3799,8 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
           MS_EXCEPTION_IF_NULL(device_tensor);
           auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
             {device_tensor->device_name(), device_tensor->device_id()});
-          SchedulerHelper::AddResultParameter(from_actor, to_actor, front_output_with_index, device_context,
-                                              output_position);
+          SchedulerHelper::AddResultParameter(from_actor, to_actor, output_with_index, front_output_with_index,
+                                              device_context, output_position);
         } else {
           SchedulerHelper::AddResultArrow(from_actor, to_actor, real_from_kernel, real_from_index, output_position);
         }

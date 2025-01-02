@@ -52,7 +52,8 @@ class SchedulerHelper {
   static void AddDataArrow(AbstractActor *const from_actor, AbstractActor *const to_actor, size_t from_output_index,
                            size_t to_input_index, const AnfNodePtr &from_kernel = nullptr);
   static void AddResultParameter(AbstractActor *const from_actor, OutputActor *const to_actor,
-                                 const KernelWithIndex &kernel_with_index, DeviceContext *device_context,
+                                 const KernelWithIndex &backend_node_with_index,
+                                 const KernelWithIndex &front_node_with_index, DeviceContext *device_context,
                                  size_t output_position);
   static void AddResultArrow(AbstractActor *const from_actor, OutputActor *const to_actor,
                              const AnfNodePtr &from_kernel, size_t from_output_index, size_t output_position);
