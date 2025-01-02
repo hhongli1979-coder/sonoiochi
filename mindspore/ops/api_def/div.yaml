@@ -11,7 +11,7 @@ div:
     Ascend: pyboost
     CPU: pyboost
     GPU: pyboost
-    interface: tensor
+    interface: tensor, function
 
   - op_yaml: divmods_op.yaml
     py_method: tensor_div
