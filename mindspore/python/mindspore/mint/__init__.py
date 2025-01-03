@@ -253,7 +253,7 @@ from mindspore.ops.function.math_func import diff_ext as diff
 # 99
 
 # 100 multiply
-
+from mindspore.ops.functional_overload import multiply
 # 101
 
 # 102
@@ -2175,13 +2175,6 @@ def cdist(x1, x2, p=2.0, compute_mode='use_mm_for_euclid_dist_if_necessary'):
           [1.4142137 1.4142137]]]
     """
     return cdist_(x1, x2, p)
-
-
-def multiply(input, other):
-    """
-    Alias for :func:`mindspore.mint.mul`.
-    """
-    return mul(input, other)
 
 
 __all__ = [

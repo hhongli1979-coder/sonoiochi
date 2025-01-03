@@ -46,3 +46,8 @@ def test_multiply(mode):
     expect_output = np.array([1, 4, 9], dtype=np.float32)
 
     assert np.allclose(output.asnumpy(), expect_output)
+
+    y = 3
+    output = multiply(x, y)
+    expect_output = np.array([3, 6, 9], dtype=np.float32)
+    assert np.allclose(output.asnumpy(), expect_output)
