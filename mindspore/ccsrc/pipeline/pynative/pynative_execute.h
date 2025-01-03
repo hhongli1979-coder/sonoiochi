@@ -90,6 +90,7 @@ class ME_EXPORT PyNativeExecutor : public std::enable_shared_from_this<PyNativeE
   void ChildAfterFork();
   py::object RunSliceOpStub(const std::vector<ValuePtr> &input_v,
                             const std::vector<SliceOpInfoPtr> &slice_op_infos) const;
+  void all_reduce();
 
  private:
   PyNativeExecutor() = default;

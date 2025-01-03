@@ -1450,6 +1450,9 @@ class _PyNativeExecutor:
         if BROADCAST_PHASE not in phase and _get_parameter_broadcast():
             _parameter_broadcast(obj)
 
+    def all_reduce(self):
+        return self._executor.all_reduce()
+
     def real_run_op(self, *args):
         """
         Run single op.

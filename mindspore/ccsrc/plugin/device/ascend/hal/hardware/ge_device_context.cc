@@ -46,6 +46,10 @@
 #include "transform/symbol/symbol_utils.h"
 #include "transform/symbol/acl_compiler_symbol.h"
 
+#include "runtime/pipeline/pipeline.h"
+#include "kernel/common/pyboost/comm_utils.h"
+#include "mindspore/ccsrc/runtime/pynative/op_executor.h"
+
 namespace mindspore {
 namespace device {
 namespace ascend {
@@ -208,6 +212,118 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
     MS_LOG(INFO) << "RunMode::kGraphMode, graph: " << func_graph->ToString();
     return RunMode::kGraphMode;
   }
+}
+
+static void *buf = nullptr;
+static aclrtEvent end_event;
+// void test(void* buf, int iters, int ksize){
+void test() {
+  auto ksize = 2 * 512;
+  auto context_ptr = MsContext::GetInstance();
+  uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({"Ascend", device_id});
+  MS_EXCEPTION_IF_NULL(device_context);
+
+  const auto &hccl_comm = device::ascend::AscendCollectiveCommLib::GetInstance().GetHcomByGroup("hccl_world_group");
+  auto comm_stream_id = device_context->device_res_manager_->GetCommunicationStreamIDByGroup("hccl_world_group");
+  auto stream = device::ascend::AscendStreamMng::GetInstance().GetStream(comm_stream_id);
+
+  // auto time10 = std::chrono::steady_clock::now();
+  kernel::pyboost::CommUtils::GetInstance().SyncOpStream(device_context, 0, comm_stream_id);
+  for (int i = 0; i < 1; ++i) {
+    auto hccl_result = HcclAllReduce(buf, buf, ksize / 2, HCCL_DATA_TYPE_FP16, HCCL_REDUCE_SUM, hccl_comm, stream);
+    if (hccl_result != HCCL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "HcclAllReduce failed, ret:" << hccl_result;
+    }
+  }
+  //    comm_handle->RecordEvent(comm_stream_id);
+
+  aclrtRecordEvent(end_event, stream);
+
+  /*
+    auto time11 = std::chrono::steady_clock::now();
+    aclrtSynchronizeStream(stream);
+    constexpr auto kMicroSendUnit = 1000000;
+    std::chrono::duration<double, std::ratio<1, kMicroSendUnit>> time11_ = (time11 - time10) / iters;
+    printf("load warmup time: %f us iters:%d \n", time11_.count(), iters);
+  */
+}
+
+void GeDeviceContext::AllReduce1() {
+  // static aclrtEvent start_event, end_event;
+  static bool init = false;
+  // static void *buf = nullptr;
+  auto ksize = 2 * 512;
+
+  if (!init) {
+    aclrtCreateEvent(&end_event);
+    auto acl_ret = aclrtMalloc((void **)&buf, ksize, ACL_MEM_MALLOC_NORMAL_ONLY);
+    if (acl_ret != 0) {
+      MS_LOG(EXCEPTION) << "allreduce aclrtMalloc for buf failed!";
+    }
+    MS_LOG(ERROR) << "Finish Malloc";
+    init = true;
+  }
+
+  auto func = []() { test(); };
+  runtime::OpExecutor::DispatchLaunchTask(func);
+
+  //  test(buf, 1, ksize);
+  //  test(buf, 1, ksize);
+  //  test(buf, 100, ksize);
+  /*
+    auto iters = 100;
+    const auto &hccl_comm = device::ascend::AscendCollectiveCommLib::GetInstance().GetHcomByGroup("hccl_world_group");
+    auto comm_stream_id = device_context->device_res_manager_->GetCommunicationStreamIDByGroup("hccl_world_group");
+    auto stream = device::ascend::AscendStreamMng::GetInstance().GetStream(comm_stream_id);
+    auto time10 = std::chrono::steady_clock::now();
+
+    for (int i = 0; i < 1; ++i) {
+      auto hccl_result = HcclAllReduce(buf, buf, ksize / 2, HCCL_DATA_TYPE_FP16, HCCL_REDUCE_SUM, hccl_comm, stream);
+      if (hccl_result != HCCL_SUCCESS) {
+        MS_LOG(EXCEPTION) << "HcclAllReduce failed, ret:" << hccl_result;
+      }
+    }
+
+    auto time11 = std::chrono::steady_clock::now();
+    const auto &hccl_comm1 = device::ascend::AscendCollectiveCommLib::GetInstance().GetHcomByGroup("hccl_world_group");
+    comm_stream_id = device_context->device_res_manager_->GetCommunicationStreamIDByGroup("hccl_world_group");
+    stream = device::ascend::AscendStreamMng::GetInstance().GetStream(comm_stream_id);
+    auto time15 = std::chrono::steady_clock::now();
+
+    //  aclrtRecordEvent(start_event, stream);
+    for (int i = 0; i < iters; ++i) {
+      auto hccl_result = HcclAllReduce(buf, buf, ksize / 2, HCCL_DATA_TYPE_FP16, HCCL_REDUCE_SUM, hccl_comm1, stream);
+      if (hccl_result != HCCL_SUCCESS) {
+        MS_LOG(EXCEPTION) << "HcclAllReduce failed, ret:" << hccl_result;
+      }
+    }
+    auto time14 = std::chrono::steady_clock::now();
+
+    for (int i = 0; i < iters; ++i) {
+      auto hccl_result = HcclAllReduce(buf, buf, ksize / 2, HCCL_DATA_TYPE_FP16, HCCL_REDUCE_SUM, hccl_comm1, stream);
+      if (hccl_result != HCCL_SUCCESS) {
+        MS_LOG(EXCEPTION) << "HcclAllReduce failed, ret:" << hccl_result;
+      }
+    }
+
+    //  aclrtRecordEvent(end_event, stream);
+    auto time12 = std::chrono::steady_clock::now();
+    aclrtSynchronizeStream(stream);
+    auto time13 = std::chrono::steady_clock::now();
+    constexpr auto kMicroSendUnit = 1000000;
+    std::chrono::duration<double, std::ratio<1, kMicroSendUnit>> time12_ = (time14 - time15) / iters;
+    printf("load 1st time: %f us \n", time12_.count());
+
+    std::chrono::duration<double, std::ratio<1, kMicroSendUnit>> time14_ = (time12 - time14) / iters;
+    printf("load 2rd time: %f us \n", time14_.count());
+
+    std::chrono::duration<double, std::ratio<1, kMicroSendUnit>> time13_ = (time13 - time15) / iters / 2;
+    printf("load and exec time: %f us \n", time13_.count());
+    std::chrono::duration<double, std::ratio<1, kMicroSendUnit>> time10_ = (time11 - time10) / 1;
+    printf("warmup time: %f us \n", time10_.count());
+  */
 }
 
 void GeDeviceContext::Initialize() {
