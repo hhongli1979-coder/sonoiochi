@@ -252,6 +252,8 @@ class COMMON_EXPORT ParallelContext {
   void set_symbol_infos(const std::vector<symshape::SymbolInfoList> &symbol_infos) { symbol_infos_ = symbol_infos; }
   const std::vector<symshape::SymbolInfoList> &symbol_infos() const { return symbol_infos_; }
 
+  void CallSetFunction(const std::string &api_name, const ValuePtr &input);
+
  private:
   ParallelContext();
   bool ParallelContextCareGraph(const FuncGraphPtr &func_graph) const;
