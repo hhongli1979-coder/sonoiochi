@@ -2608,15 +2608,14 @@ REG_BPROP_BUILDER("InplaceErfinv").CloneInplaceInput(CloneInplaceInputFuncForInp
   auto x_type = ib->GetDtype(x);
   std::cout << pi << std::endl;
 //  double pi_def = 3.141592653589793238462643383279502884;
-//  auto sqrt = ib->Sqrt(ib->Tensor(pi, x_type));
-//  auto root_pi_over_two = ib->RealDiv(sqrt, ib->Tensor(2, x_type));
-  auto exp_self_erfinv_pow_2 = ib->Exp(ib->Pow(out, ib->Tensor(2, x_type)));
+  auto exp_self_erfinv_pow_2 = ib->Exp(ib->PowTensorScalar(out, ib->Value(2)));
+//  auto pow_out = ib->Pow(ib->Erfinv(x), ib->Tensor(2, x_type)); // 910A和910B一致
+//  auto exp_self_erfinv_pow_2 = ib->Exp(pow_out); // 910A和910B不一致
 //  auto exp_self_erfinv_pow_2 = ib->Exp(ib->Pow(ib->Erfinv(x), ib->Tensor(2, x_type)));
 //  auto dx = ib->Mul(ib->Mul(root_pi_over_two, exp_self_erfinv_pow_2), dout);
-  auto dx = ib->Mul(ib->Mul(ib->Tensor(sqrt(pi) / 2, x_type), exp_self_erfinv_pow_2), dout);
-//  auto out_square = ib->Square(out);
-//  auto dx = ib->Mul((ib->Mul(dout, root_pi_over_two)), (ib->Exp(out_square)));
+  auto dx = ib->Mul(ib->Mul(ib->Tensor(sqrt(pi) / 2, x_type), exp_self_erfinv_pow_2), dout); //重点怀疑这里
   return {dx};
+//    return {exp_self_erfinv_pow_2};
 });
 
 REG_BPROP_BUILDER("Bernoulli").FreeUselessValues_IO({}, {}).SetBody(ReturnZeros);
