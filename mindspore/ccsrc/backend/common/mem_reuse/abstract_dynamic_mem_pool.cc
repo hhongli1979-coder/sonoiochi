@@ -329,6 +329,7 @@ AbstractDynamicMemPool::AbstractDynamicMemPool() {}
 
 void AbstractDynamicMemPool::ReleaseDeviceRes() {
   LockGuard lock(lock_);
+  DumpDynamicMemPoolDebugInfo();
   DumpDynamicMemPoolStateInfo();
   for (const auto &iter : stream_pair_mem_bufs_) {
     auto size = iter.second.size();
@@ -766,6 +767,7 @@ bool AbstractDynamicMemPool::DoSyncAllEvents() {
 void AbstractDynamicMemPool::DefragMemory() {
   MS_LOG(DEBUG) << "Try to defrag memory.";
   LockGuard lock(lock_);
+  DumpDynamicMemPoolDebugInfo();
   if (!enable_vmm_) {
     MS_LOG(DEBUG) << "Skip defrag memory since vmm is not enabled.";
     return;
@@ -890,7 +892,7 @@ std::string AbstractDynamicMemPool::DynamicMemPoolStateInfo() const {
 
 void AbstractDynamicMemPool::DumpDynamicMemPoolDebugInfo() {
   std::stringstream ss;
-  ss << "The dynamic memory pool stat info : " << mem_stat_.ToReadableString() << "\n";
+  ss << "The dynamic memory pool stat info : " << mem_stat_.ToJson() << "\n";
 
   struct AddrComparator {
     bool operator()(MemBuf *const &left, MemBuf *const &right) const { return left->addr_ < right->addr_; }

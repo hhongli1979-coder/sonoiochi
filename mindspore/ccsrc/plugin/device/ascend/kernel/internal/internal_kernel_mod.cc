@@ -136,6 +136,7 @@ bool InternalKernelMod::Init(const std::vector<KernelTensor *> &inputs, const st
 }
 
 int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(ERROR) << "Running with internal_kernel_mod";
   auto ret = KernelMod::Resize(inputs, outputs);
   if (ret != 0) {
     MS_LOG(ERROR) << "op " << op_type_ << " invoke resize failed";

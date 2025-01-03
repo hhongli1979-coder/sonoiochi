@@ -432,6 +432,7 @@ void SuperKernelActor::AllocateTraceMemory(OpContext<DeviceTensor> *const contex
     for (auto &block : merge_blocks) {
       MS_EXCEPTION_IF_NULL(block);
       static const size_t kMemoryAlignSize = 1024;
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo("SuperKernelActor", device::AllocatorType::kConstantValue, 0);
       void *block_addr = device_context->device_res_manager_->AllocateMemory(block->size_ + kMemoryAlignSize);
       if (block_addr == nullptr) {
         SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *(device_contexts_[0]),

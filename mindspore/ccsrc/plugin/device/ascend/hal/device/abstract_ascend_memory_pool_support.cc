@@ -82,6 +82,7 @@ bool NoAdditionalMemory() {
 
 size_t AbstractAscendMemoryPoolSupport::CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool need_recycle) {
   auto device_free_mem_size = free_mem_size();
+  // MS_LOG(ERROR) << "free mem size : " << device_free_mem_size << ", size : " << size;
   if (device_free_mem_size < size && common::IsNeedProfileMemory()) {
     device_free_mem_size = size;
   }
@@ -201,7 +202,11 @@ void AbstractAscendMemoryPoolSupport::ResetIdleMemBuf() const {
   // Warning : This method is not in used currently, removed in next release.
 }
 
-size_t AbstractAscendMemoryPoolSupport::free_mem_size() { return AscendMemAdapter::GetInstance()->FreeDevMemSize(); }
+size_t AbstractAscendMemoryPoolSupport::free_mem_size() {
+  auto free_size = AscendMemAdapter::GetInstance()->FreeDevMemSize();
+  // MS_LOG(ERROR) << "free size : " << free_size;
+  return free_size;
+}
 
 uint64_t AbstractAscendMemoryPoolSupport::total_mem_size() const {
   static constexpr uint64_t kMaxHbmSize = 1LL << 40;

@@ -951,17 +951,17 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolStateInfo() {
     }
     std::ostringstream oss_buf;
     // Dump all the memory buf info
-    oss_buf << mem_type << " pool info: Total allocated mem:" << mem_mng->mps_.total_mem_size_ / kMBToByte
-            << "M, peak used mem:" << mem_mng->mps_.used_mem_peak_size_ / kMBToByte
-            << "M, in used mem:" << mem_mng->mps_.total_used_mem_size_ / kMBToByte
-            << "M, total use by event mem:" << mem_mng->mps_.total_used_by_event_mem_size_ / kMBToByte
-            << "M, total idle mem:" << mem_mng->mps_.total_idle_mem_size_ / kMBToByte
-            << "M. Block unit size:" << mem_mng->unit_size_ / kMBToByte
-            << "M, block counts:" << mem_mng->mem_block_list_.size() << buf.str();
+    oss_buf << mem_type << " pool info: Total allocated mem:" << mem_mng->mps_.total_mem_size_
+            << "M, peak used mem:" << mem_mng->mps_.used_mem_peak_size_
+            << "M, in used mem:" << mem_mng->mps_.total_used_mem_size_
+            << "M, total use by event mem:" << mem_mng->mps_.total_used_by_event_mem_size_
+            << "M, total idle mem:" << mem_mng->mps_.total_idle_mem_size_
+            << "M. Block unit size:" << mem_mng->unit_size_ << "M, block counts:" << mem_mng->mem_block_list_.size()
+            << buf.str();
     if (is_enable_memory_statistics) {
       std::cout << "[MS_RUNTIME_PROF]" << oss_buf.str() << std::endl;
     }
-    MS_LOG(INFO) << oss_buf.str();
+    MS_LOG(DEBUG) << oss_buf.str();
   };
 
   fn(common_mem_, std::string(kCommonMem));
