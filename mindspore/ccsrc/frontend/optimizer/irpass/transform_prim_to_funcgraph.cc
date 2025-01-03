@@ -30,23 +30,30 @@ AnfNodePtr TransformPrimToFuncGraph::operator()(const OptimizerPtr &, const AnfN
   }
 
   if (!prim->HasAttr("__metamorphosis__")) {
-    MS_LOG(DEUBG) << "Primitive " << prim->ToString() << " has no attr __metamorphosis__." return nullptr;
+    MS_LOG(DEUBG) << "Primitive " << prim->ToString() << " has no attr __metamorphosis__.";
+    return nullptr;
   }
 
   auto fn = prim->GetAttr("__metamorphosis__");
   if (fn == nullptr) {
-    MS_LOG(DEBUG) << "Primitive " << prim->ToString() << "'s attr __metamorphosis__ is not a FuncGraph.";
+    MS_LOG(ERROR) << "Get attr from " << prim->ToString() << " failed.";
     return nullptr;
   }
 
   auto fg = GetValue<FuncGraphPtr>(fn);
   if (fg == nullptr) {
+    MS_LOG(DEBUG) << "Primitive " << prim->ToString() << "'s attr __metamorphosis__ is not a FuncGraph.";
     return nullptr;
   }
 
   fg->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
+  fg->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);
 
   const auto cnode = node->cast<CNodePtr>();
+  AnfNodePtrList inputs = {NewValueNode(fn)};
+  std::transform(cnode->inputs()->cbegin() + 1, conde->inputs()->cend(), std::back_inserter(inputs),
+                 [](const AnfNodePtr &n) { return n; });
+
   const auto func_graph = node->func_graph();
   func_graph->manager()->Replace(cnode->input(0), NewValueNode(fg));
 
