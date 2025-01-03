@@ -28,7 +28,11 @@ namespace mindspore {
 namespace kernel {
 inline acme::ShapeInfo TransAcmeShape(const ShapeVector &shape) {
   if (shape.size() != 0) {
-    return shape;
+    acme::ShapeInfo acme_shape;
+    for (const auto &s : shape) {
+      acme_shape.push_back(s);
+    }
+    return acme_shape;
   }
   acme::ShapeInfo acme_shape{1};
   return acme_shape;
