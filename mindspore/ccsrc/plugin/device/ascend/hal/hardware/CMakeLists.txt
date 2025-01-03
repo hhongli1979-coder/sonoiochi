@@ -3,6 +3,7 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
 endif()
 
 add_subdirectory(ascend_collective_comm)
+add_subdirectory(ascend_shared_allocator)
 
 file(GLOB_RECURSE MS_HARDWARE_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "ascend_deprecated_interface.cc"
