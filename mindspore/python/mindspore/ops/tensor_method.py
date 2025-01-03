@@ -186,7 +186,7 @@ from mindspore.ops.function.array_func import min as min_func
 # 69 minimum
 
 # 70 mul
-
+from mindspore.ops.auto_generate import mul, muls
 # 71 nan_to_num
 
 # 72 narrow
@@ -399,7 +399,6 @@ from mindspore.ops.function.math_func import addcdiv
 from mindspore.ops.auto_generate import addcdiv_ext_op
 
 # 202 multiply
-from mindspore.ops.function.math_func import mul_ext
 
 # 203 dist
 from mindspore.ops.function.math_func import dist_ext
@@ -843,8 +842,11 @@ def tensor_minimum(input, other):
 
 
 # 70 mul
-def tensor_mul(input, other):
-    return F.mul(input, other)
+def tensor_mul_tensor(input, value):
+    return mul(input, value)
+
+def tensor_mul_scalar(input, value):
+    return muls(input, value)
 
 
 # 71 nan_to_num
@@ -1457,8 +1459,11 @@ def tensor_addcdiv_ext(input, tensor1, tensor2, *, value=1):
     return addcdiv_ext_op(input, tensor1, tensor2, value=value)
 
 # 202 multiply
-def tensor_multiply(input, value):
-    return mul_ext(input, value)
+def tensor_multiply_tensor(input, value):
+    return mul(input, value)
+
+def tensor_multiply_scalar(input, value):
+    return muls(input, value)
 
 # 203 dist
 def tensor_dist(input, other, p=2):

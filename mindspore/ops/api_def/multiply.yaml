@@ -1,7 +1,2 @@
 multiply:
-  op_yaml: mul_op.yaml
-  py_method: tensor_multiply
-  Ascend: py_method
-  CPU: py_method
-  GPU: py_method
-  interface: tensor
+  alias: mul

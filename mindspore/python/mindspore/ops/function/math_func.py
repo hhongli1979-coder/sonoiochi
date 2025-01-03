@@ -13346,7 +13346,6 @@ __all__ = [
     'erf',
     'erfc',
     'cdist',
-    'dist_ext',
     'ceil',
     'bernoulli',
     'heaviside',

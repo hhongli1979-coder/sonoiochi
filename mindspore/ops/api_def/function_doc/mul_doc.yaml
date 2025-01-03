@@ -1,5 +1,7 @@
-clamp:
+mul:
   description: |
+    mul(input, other) -> Tensor
+
     Multiply other value by input Tensor.
 
     .. math::
