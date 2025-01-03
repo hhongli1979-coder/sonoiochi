@@ -49,18 +49,26 @@ int64_t ConvBaseGetOutputSpatialDim(const ShapeVector &input_shape, const ShapeV
   }
 
   if (!transposed) {
-    return (input_shape[shape_pos] + 2 * padding[i_padding] - dilation[i_dilation] * (weight_shape[shape_pos] - 1) -
-            1) /
-             stride[i_stride] +
-           1;
+    auto res =
+      (input_shape[shape_pos] + 2 * padding[i_padding] - dilation[i_dilation] * (weight_shape[shape_pos] - 1) - 1) /
+        stride[i_stride] +
+      1;
+    if (res <= 0) {
+      MS_EXCEPTION(ValueError) << "For [Convolution] primitive, output shape should not be less 1, but got " << res;
+    }
+    return res;
   } else {
     const auto &output_padding = output_padding_opt.value();
     auto i_output_padding = i % output_padding.size();
     if (output_padding.IsValueUnknown(i_output_padding)) {
       return abstract::Shape::kShapeDimAny;
     }
-    return (input_shape[shape_pos] - 1) * stride[i_stride] - 2 * padding[i_padding] +
-           dilation[i_dilation] * (weight_shape[shape_pos] - 1) + output_padding[i_output_padding] + 1;
+    auto res = (input_shape[shape_pos] - 1) * stride[i_stride] - 2 * padding[i_padding] +
+               dilation[i_dilation] * (weight_shape[shape_pos] - 1) + output_padding[i_output_padding] + 1;
+    if (res <= 0) {
+      MS_EXCEPTION(ValueError) << "For [Convolution] primitive, output shape should not be less 1, but got " << res;
+    }
+    return res;
   }
 }
 

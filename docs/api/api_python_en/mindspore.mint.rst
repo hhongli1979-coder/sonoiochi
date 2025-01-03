@@ -302,6 +302,7 @@ Convolution Layers
 
     mindspore.mint.nn.Conv2d
     mindspore.mint.nn.Conv3d
+    mindspore.mint.nn.ConvTranspose3d
     mindspore.mint.nn.ConvTranspose2d
     mindspore.mint.nn.Fold
     mindspore.mint.nn.Unfold
@@ -458,6 +459,7 @@ Convolution functions
 
     mindspore.mint.nn.functional.conv2d
     mindspore.mint.nn.functional.conv3d
+    mindspore.mint.nn.functional.conv_transpose3d
     mindspore.mint.nn.functional.conv_transpose2d
     mindspore.mint.nn.functional.fold
     mindspore.mint.nn.functional.unfold

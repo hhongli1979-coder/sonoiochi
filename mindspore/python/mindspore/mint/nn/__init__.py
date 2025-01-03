@@ -61,7 +61,7 @@ from mindspore.nn.layer import ReLU
 from mindspore.nn.layer.basic import DropoutExt as Dropout
 # 15
 from mindspore.mint.nn.layer.conv import Conv2d, ConvTranspose2d
-from mindspore.mint.nn.layer.conv import Conv3d
+from mindspore.mint.nn.layer.conv import Conv3d, ConvTranspose3d
 # 16
 from mindspore.nn.layer import LogSoftmaxExt as LogSoftmax
 # 17
@@ -969,6 +969,7 @@ __all__ = [
     'LogSoftmax',
     # 17
     'ConvTranspose2d',
+    'ConvTranspose3d',
     # 18
     'PReLU',
     # 19
