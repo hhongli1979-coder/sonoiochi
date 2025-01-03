@@ -466,6 +466,96 @@ class InsertGradientOf(Primitive):
         self.add_prim_attr('side_effect_backprop', True)
         self.f = f
 
+class Morph(PrimitiveWithInfer):
+    """
+    Morph is a primitive operator that wraps a user-defined function, allowing it to be used as a custom operator.
+
+    This primitive provides a way to encapsulate a user-defined function (`fn`) and use it within the framework.
+
+    .. note::
+        This primitive is only supported in GRAPH_MODE.
+        `fn` must satisfy the syntax constraints of the graph mode.
+
+    Args:
+        fn (Function): Mindspore's function, user customized function.
+        infer_shape (Function): Mindspore's function, user customized infer_shape function.
+        infer_dtype (Function): Mindspore's function, user customized infer_dtype function.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Raises:
+        RuntimeError: if not used in GRAPH_MODE.
+
+    Examples:
+        import numpy as np
+        import mindspore as ms
+        from mindspore import context, nn, ops, Tensor, Parameter
+        from mindspore.ops import operations as P
+        from tests.mark_utils import arg_mark
+
+        np_weight0 = np.array([1.0, 2.0, 3.0])
+        np_weight1 = np.array([4.0, 5.0, 6.0])
+        np_input_x = np.arrgy([7.0, 8.0, 9.0])
+
+        def infer_dtype(args):
+            return args
+
+        def infer_shape(args):
+            return args
+
+        def mul_by(*args):
+            def inner(x):
+                return args[0] + x
+            return inner
+
+        NUMBER_100 = 100
+
+        class MorphNet(nn.Cell):
+            def __init__(self):
+                super(MorphNet, self).__init__()
+                self.weight0 = Parameter(Tensor(np_weight0, ms.float32), name="weight0")
+                self.weight1 = Parameter(Tensor(np_weight1, ms.float32), name="weight1")
+                self.add_100 = P.Morph(mul_by(NUMBER_100), infer_shape, infer_dtype)
+
+            def construct(self, x):
+                print ("x: ", x)
+                a = x * self.weight0
+                b = self.add_100(a)
+                out = b * self.weight1
+                print ("out: ", out)
+                return out
+
+        context.set_context(mode=context.GRAPH_MODE)
+        input_x = Tensor(np_input_x, ms.float32)
+        net = MorphNet()
+        grad_op = ops.GradOperation(get_all=True, get_by_list=True)
+        grad_net = grad_op(net, net.trainable_params())
+        bwd_out = grad_net(input_x)
+        x_grad = bwd_out[0][0].asnumpy()
+        weight0_grad = bwd_out[1][0].asnumpy()
+        weight1_grad = bwd_out[1][1].asnumpy()
+        print("x_grad", x_grad)
+        print("weight0_grad", weight0_grad)
+        print("weight1_grad", weight1_grad)
+    """
+    @prim_attr_register
+    def __init__(self, fn, infer_shape, infer_dtype):
+        self.add_prim_attr('side_effect_backprop', True)
+        self.add_prim_attr('__metamorphosis__', fn)
+        # self.fn = fn
+        self._infer_shape = infer_shape
+        self._infer_dtype = infer_dtype
+
+    def infer_shape(self, *args):
+        return self._infer_shape(*args)
+
+    def infer_dtype(self, *args):
+        return self._infer_dtype(*args)
+
+    def __call__(self, *args):
+        raise RuntimeError("Metamorphosis is only supported in GRAPH_MODE")
+        # return self.fn(*args)
 
 class HookBackward(PrimitiveWithInfer):
     """
