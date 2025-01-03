@@ -437,6 +437,7 @@ def test_trace_while_grad():
             self.max = P.ReduceMax()
 
         def construct(self, idx, end, x):
+            x = x * 1
             while idx < end:
                 jit_begin("__trace__jit_block__1__", idx, x)
                 part = x[idx, :, :]
@@ -486,6 +487,7 @@ def test_while_with_param_grad():
             self.zero = Tensor(np.zeros(([2, 2, 2])), ms.float32)
 
         def construct(self, idx, end, x):
+            x = x * 1
             out = self.zero
             while idx < end:
                 jit_begin("__trace__jit_block__1__", idx, x, out)
