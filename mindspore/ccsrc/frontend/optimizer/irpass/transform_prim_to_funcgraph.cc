@@ -55,9 +55,7 @@ AnfNodePtr TransformPrimToFuncGraph::operator()(const OptimizerPtr &, const AnfN
                  [](const AnfNodePtr &n) { return n; });
 
   const auto func_graph = node->func_graph();
-  func_graph->manager()->Replace(cnode->input(0), NewValueNode(fg));
-
-  return nullptr;
+  return func_graph->NewCNode(inputs);
 }
 }  // namespace irpass
 }  // namespace opt
