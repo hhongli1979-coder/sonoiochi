@@ -923,29 +923,29 @@ void SuperKernelActor::DispatchBatchKernels(size_t index) {
   void *real_stream =
     use_default_batch_launch ? device_contexts_[0]->device_res_manager_->GetStream(0) : streams_[index].second;
 
-  size_t count = 0;
-  size_t exe_order = 0;
-  auto iter = skip_stream_ids_to_exe_order_.find(index);
-  bool need_skip_stream = iter != skip_stream_ids_to_exe_order_.end();
-  size_t skip_start_order = iter->second;
+  // size_t count = 0;
+  // size_t exe_order = 0;
+  // auto iter = skip_stream_ids_to_exe_order_.find(index);
+  // bool need_skip_stream = iter != skip_stream_ids_to_exe_order_.end();
+  // size_t skip_start_order = iter->second;
 
   for (auto &kernel_actor : kernel_actors) {
-    exe_order++;
+    // exe_order++;
     if (!kernel_actor) {
       continue;
     }
-    if (need_skip_stream) {
-      if (exe_order >= skip_start_order) {
-        MS_LOG(WARNING) << "lzylog skip start execution order: " << exe_order << " for stream index: " << index
-                        << ", skip pos kernel: " << kernel_actor->kernel_->fullname_with_scope();
-        break;
-      }
-      if (skip_kernels_.find(kernel_actor->kernel_mod_->kernel_name()) != skip_kernels_.end()) {
-        MS_LOG(WARNING) << "lzylog skip launch kernel for stream index: " << index
-                        << ", kernel: " << kernel_actor->kernel_->fullname_with_scope();
-        continue;
-      }
-    }
+    // if (need_skip_stream) {
+    //   if (exe_order >= skip_start_order) {
+    //     MS_LOG(WARNING) << "lzylog skip start execution order: " << exe_order << " for stream index: " << index
+    //                     << ", skip pos kernel: " << kernel_actor->kernel_->fullname_with_scope();
+    //     break;
+    //   }
+    //   if (skip_kernels_.find(kernel_actor->kernel_mod_->kernel_name()) != skip_kernels_.end()) {
+    //     MS_LOG(WARNING) << "lzylog skip launch kernel for stream index: " << index
+    //                     << ", kernel: " << kernel_actor->kernel_->fullname_with_scope();
+    //     continue;
+    //   }
+    // }
 
     auto commu_iter = commu_op_events_.find(kernel_actor.get());
     if (commu_iter != commu_op_events_.end()) {
@@ -955,8 +955,8 @@ void SuperKernelActor::DispatchBatchKernels(size_t index) {
       MS_EXCEPTION_IF_NULL(record_event);
       MS_EXCEPTION_IF_NULL(wait_event);
 
-      MS_LOG(WARNING) << "lzylog begin record and wait event for kernel: "
-                      << kernel_actor->kernel_->fullname_with_scope();
+      // MS_LOG(WARNING) << "lzylog begin record and wait event for kernel: "
+      //                 << kernel_actor->kernel_->fullname_with_scope();
       record_event->RecordEvent(real_stream_id);
       wait_event->WaitEvent(real_stream_id);
       continue;
@@ -1000,7 +1000,7 @@ void SuperKernelActor::DispatchBatchKernels(size_t index) {
     //   first_kt->set_stream_id(old_stream_id);
     // }
 
-    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
+    // MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
     // if (IS_OUTPUT_ON(MsLogLevel::kDebug)) {
     if (IS_OUTPUT_ON(MsLogLevel::kInfo)) {
       MS_LOG(DEBUG) << "Begin check parameter for kernel: " << kernel_actor->kernel_->fullname_with_scope();
@@ -1077,10 +1077,10 @@ void SuperKernelActor::DispatchBatchKernels(size_t index) {
       //   continue;
       // }
 
-      count++;
-      MS_LOG(WARNING) << "lzylog launch kernel: " << kernel_actor->kernel_->fullname_with_scope()
-                      << ", real executor order: " << count << ", total exe order: " << exe_order
-                      << ", stream: " << real_stream << ", stream id: " << real_stream_id;
+      // count++;
+      // MS_LOG(WARNING) << "lzylog launch kernel: " << kernel_actor->kernel_->fullname_with_scope()
+      //                 << ", real executor order: " << count << ", total exe order: " << exe_order
+      //                 << ", stream: " << real_stream << ", stream id: " << real_stream_id;
       auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
         kernel_actor->kernel_, kernel_actor->input_kernel_tensors_, kernel_actor->workspace_kernel_tensors_,
         kernel_actor->output_kernel_tensors_, kernel_actor->kernel_mod_, real_stream);
@@ -1100,7 +1100,7 @@ void SuperKernelActor::DispatchBatchKernels(size_t index) {
       if (!ret) {
         MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name: " << kernel_actor->kernel_->fullname_with_scope();
       }
-      MS_LOG(DEBUG) << "End launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
+      // MS_LOG(DEBUG) << "End launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
     }
   }
 
@@ -1121,9 +1121,9 @@ void SuperKernelActor::DispatchBatchKernels(size_t index) {
 
 void SuperKernelActor::ParallelDispatchKernels() {
   device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
-  if (!device_contexts_[0]->device_res_manager_->SyncAllStreams()) {
-    MS_LOG(EXCEPTION) << "lzylog first sync all stream failed.";
-  }
+  // if (!device_contexts_[0]->device_res_manager_->SyncAllStreams()) {
+  //   MS_LOG(EXCEPTION) << "lzylog first sync all stream failed.";
+  // }
   // New one more for sync between default stream and last launch stream;
   // for (size_t i = 0; i < parallel_dispatch_num_ + 1; i++) {
   //   auto event = device_contexts_[0]->device_res_manager_->CreateEventWithFlag(false, false);
@@ -1180,9 +1180,9 @@ void SuperKernelActor::ParallelDispatchKernels() {
       std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now() - time_start).count();
     MS_LOG(WARNING) << "lzylog early resize cost: " << total_time << " us.";
   }
-  if (!device_contexts_[0]->device_res_manager_->SyncAllStreams()) {
-    MS_LOG(EXCEPTION) << "lzylog second sync all stream failed.";
-  }
+  // if (!device_contexts_[0]->device_res_manager_->SyncAllStreams()) {
+  //   MS_LOG(EXCEPTION) << "lzylog second sync all stream failed.";
+  // }
 
   events_.front()->RecordEvent(0);
   for (size_t i = 0; i < parallel_dispatch_num_; i++) {
@@ -1287,11 +1287,11 @@ void SuperKernelActor::ParallelDispatchKernels() {
     std::array<DeviceEventPtr, 2> &event_array = iter->second;
     auto &wait_event = event_array[0];
     auto &record_event = event_array[1];
-    MS_EXCEPTION_IF_NULL(wait_event);
-    MS_EXCEPTION_IF_NULL(record_event);
+    // MS_EXCEPTION_IF_NULL(wait_event);
+    // MS_EXCEPTION_IF_NULL(record_event);
     wait_event->WaitEvent(0);
 
-    MS_LOG(WARNING) << "lzylog launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
+    // MS_LOG(WARNING) << "lzylog launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
     auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_actor->kernel_, kernel_actor->input_kernel_tensors_, kernel_actor->workspace_kernel_tensors_,
       kernel_actor->output_kernel_tensors_, kernel_actor->kernel_mod_, default_stream);
@@ -1301,16 +1301,16 @@ void SuperKernelActor::ParallelDispatchKernels() {
     record_event->RecordEvent(0);
   }
 
-  MS_LOG(WARNING) << "lzylog begin wait";
+  // MS_LOG(WARNING) << "lzylog begin wait";
   for (auto &q : queues_) {
-    MS_LOG(WARNING) << "lzylog begin release_gil";
+    // MS_LOG(WARNING) << "lzylog begin release_gil";
     GilReleaseWithCheck release_gil;
-    MS_LOG(WARNING) << "lzylog begin wait";
+    // MS_LOG(WARNING) << "lzylog begin wait";
     q->Wait();
-    MS_LOG(WARNING) << "lzylog end wait";
+    // MS_LOG(WARNING) << "lzylog end wait";
   }
 
-  MS_LOG(WARNING) << "lzylog wait 0";
+  // MS_LOG(WARNING) << "lzylog wait 0";
   events_.back()->WaitEvent(0);
 
   for (auto &e : events_) {  // lzylog
@@ -1329,17 +1329,17 @@ void SuperKernelActor::ParallelDispatchKernels() {
   }
 
   // device_contexts_[0]->device_res_manager_->SyncAllStreams();
-  for (auto &stream_pair : streams_) {
-    MS_LOG(WARNING) << "lzylog begin sync stream: " << stream_pair.first;
-    if (!device_contexts_[0]->device_res_manager_->SyncStream(stream_pair.first)) {
-      MS_LOG(EXCEPTION) << "lzylog sync stream id: " << stream_pair.first
-                        << " faild, stream ptr: " << stream_pair.second;
-    }
-    MS_LOG(WARNING) << "lzylog end sync stream: " << stream_pair.first;
-  }
-  if (!device_contexts_[0]->device_res_manager_->SyncAllStreams()) {
-    MS_LOG(EXCEPTION) << "lzylog second sync all stream failed.";
-  }
+  // for (auto &stream_pair : streams_) {
+  //   MS_LOG(WARNING) << "lzylog begin sync stream: " << stream_pair.first;
+  //   if (!device_contexts_[0]->device_res_manager_->SyncStream(stream_pair.first)) {
+  //     MS_LOG(EXCEPTION) << "lzylog sync stream id: " << stream_pair.first
+  //                       << " faild, stream ptr: " << stream_pair.second;
+  //   }
+  //   MS_LOG(WARNING) << "lzylog end sync stream: " << stream_pair.first;
+  // }
+  // if (!device_contexts_[0]->device_res_manager_->SyncAllStreams()) {
+  //   MS_LOG(EXCEPTION) << "lzylog second sync all stream failed.";
+  // }
   MS_LOG(INFO) << "lzylog end ParallelDispatchKernels";
 }
 
