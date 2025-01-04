@@ -27,11 +27,10 @@
 #include "acl/acl_rt.h"
 #include "acl/acl.h"
 #include "atb_speed/utils/config.h"
-#include "atb_speed/utils/singleton.h"
 #include "atb_speed/utils/statistic.h"
 #include "atb_speed/utils/tensor_util.h"
-#include "atb_speed/utils/model_factory.h"
 #include "atb_speed/base/context_factory.h"
+#include "atb_speed/utils/timer.h"
 
 namespace mindspore {
 namespace kernel {
@@ -137,7 +136,7 @@ int64_t BoostModelATB::SetKVCache(const std::vector<tensor::TensorPtr> &msKCache
   std::vector<atb::Tensor> vCacheTensors;
   MSTensor2Tensor(msKCacheTensors, kCacheTensors);
   MSTensor2Tensor(msVCacheTensors, vCacheTensors);
-  if (atb_speed::GetSingleton<atb_speed::Config>().IsConvertNCHWToND()) {
+  if (Singleton<atb_speed::Config>::Instance().IsConvertNCHWToND()) {
     for (auto &kCacheTensor : kCacheTensors) {
       if (kCacheTensor.desc.format == ACL_FORMAT_NCHW) {
         kCacheTensor.desc.format = ACL_FORMAT_ND;
@@ -160,7 +159,7 @@ std::vector<tensor::TensorPtr> BoostModelATB::Forward(const std::vector<tensor::
   msInternalTensors_.clear();
   std::vector<atb::Tensor> inTensors;
   MSTensor2Tensor(input, inTensors);
-  if (atb_speed::GetSingleton<atb_speed::Config>().IsConvertNCHWToND()) {
+  if (Singleton<atb_speed::Config>::Instance().IsConvertNCHWToND()) {
     for (auto &inTensor : inTensors) {
       if (inTensor.desc.format == ACL_FORMAT_NCHW) {
         inTensor.desc.format = ACL_FORMAT_ND;
@@ -184,14 +183,14 @@ std::vector<tensor::TensorPtr> BoostModelATB::Forward(const std::vector<tensor::
                  << "]:" << atb_speed::TensorUtil::TensorDescToString(outTensorDescs.at(i));
     atb_speed::Timer timer;
     msOutTensors.at(i) = CreateMsTensorFromTensorDesc(outTensorDescs.at(i));
-    atb_speed::GetSingleton<atb_speed::Statistic>().createTensorTime += timer.ElapsedMicroSecond();
-    atb_speed::GetSingleton<atb_speed::Statistic>().mallocTorchTensorSize +=
+    Singleton<atb_speed::Statistic>::Instance().createTensorTime += timer.ElapsedMicroSecond();
+    Singleton<atb_speed::Statistic>::Instance().mallocTorchTensorSize +=
       atb::Utils::GetTensorSize(outTensorDescs.at(i));
   }
 
   std::vector<atb::Tensor> outTensors;
   MSTensor2Tensor(msOutTensors, outTensors);
-  if (atb_speed::GetSingleton<atb_speed::Config>().IsConvertNCHWToND()) {
+  if (Singleton<atb_speed::Config>::Instance().IsConvertNCHWToND()) {
     for (auto &outTensor : outTensors) {
       if (outTensor.desc.format == ACL_FORMAT_NCHW) {
         outTensor.desc.format = ACL_FORMAT_ND;
