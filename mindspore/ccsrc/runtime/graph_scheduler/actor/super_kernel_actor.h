@@ -107,6 +107,14 @@ class SuperKernelActor : public DebugAwareActor {
   // Parse all nodes dependence of graph_, record device tensor store key of every kernel, calculate original ref count
   // of CNode and Parameter, prepare input and heterogeneous output device address of all kernels.
   void LinkKernelActors();
+
+  // Generate current branch name of condition_switch_actor to condition_gather_actor
+  void GenerateBranchNameForConditionActor();
+  void SetEnableRunBranchForAllBranch();
+  KernelActorPtr GenerateKernelActorForSuperKernelActor(const CNodePtr &kernel, const DeviceContext *device_context,
+                                                        const std::set<size_t> &ref_input_indexes,
+                                                        const std::set<size_t> &ref_output_indexes);
+
   void AnalyseNodesDependence(const HashMap<size_t, AnfNodePtr> &device_tensor_store_keys_map,
                               const HashMap<size_t, ParameterInfo> &parameter_indexs_map,
                               const HashMap<AnfNodePtr, std::vector<size_t>> &output_node_to_actor_output_index,

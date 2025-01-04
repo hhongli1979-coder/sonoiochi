@@ -61,6 +61,7 @@ void ConditionGatherActor::Init() {
     MS_LOG(EXCEPTION) << "The device contexts number is wrong.";
   }
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+  MS_LOG(ERROR) << "** ConditionGatherActor init.";
   input_device_tensors_.resize(branch_output_num_);
   InitOutputData();
 
@@ -100,10 +101,6 @@ void ConditionGatherActor::Init() {
       }
     }
   }
-  if (output_device_tensors_.size() != input_device_tensors_.size()) {
-    MS_LOG(EXCEPTION) << "Invalid input tensor size:" << input_device_tensors_.size()
-                      << " and output size:" << output_device_tensors_.size() << " for actor:" << GetAID();
-  }
 }
 
 void ConditionGatherActor::FetchParameterInput(size_t start_index, OpContext<DeviceTensor> *const context) {
@@ -125,6 +122,33 @@ void ConditionGatherActor::FetchParameterInput(size_t start_index, OpContext<Dev
     }
     input_device_tensors_[parameter_index.first - start_index] = device_tensor;
   }
+}
+
+void ConditionGatherActor::UpdateOutputDeviceTensorForCurrentBranch(
+  std::vector<DeviceTensor *> *const input_device_tensors, std::vector<DeviceTensor *> *output_device_tensors) {
+  auto iter = std::find(branch_names_.begin(), branch_names_.end(), current_branch_name_);
+  if (iter == branch_names_.end()) {
+    MS_LOG(EXCEPTION) << "Invalid current branch name:" << current_branch_name_ << " total:" << branch_names_
+                      << " for actor:" << GetAID();
+  }
+  size_t start_index = branch_output_num_ * LongToSize(iter - branch_names_.begin());  // branch_output_num_?
+  MS_LOG(ERROR) << "Succeed to find current branch name:" << *iter << " by index:" << start_index << ".";
+
+  // Update output device tensor from input device tensor
+  std::vector<DeviceTensor *> current_branch_input_device_tensors;
+  for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
+    if (input_device_tensors_[start_index + i] != nullptr) {
+      MS_LOG(ERROR) << "Actor:" << GetAID() << " input " << i
+                    << " device address:" << input_device_tensors_[i]->PrintInfo()
+                    << " value:" << AnfAlgo::GetValueByDeviceAddress(input_device_tensors_[i], 100);
+    }
+    current_branch_input_device_tensors.push_back((*input_device_tensors)[start_index + i]);
+    (*output_device_tensors)[i] = (*input_device_tensors)[start_index + i];
+    (*output_device_tensors)[i]->set_pointer_ref_count((*input_device_tensors)[start_index + i]->pointer_ref_count());
+  }
+
+  MS_LOG(ERROR) << "Succeed to update ref output address for current branch name:" << current_branch_name_
+                << " total:" << branch_names_;
 }
 
 void ConditionGatherActor::FetchInput(OpContext<DeviceTensor> *const context) {

@@ -35,6 +35,7 @@ void ConditionSwitchActor::Init() {
     MS_LOG(EXCEPTION) << "The device contexts number is wrong.";
   }
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+  MS_LOG(ERROR) << "** ConditionSwitchActor init.";
   input_device_tensors_.resize(common::AnfAlgo::GetInputTensorNum(kernel_));
 
   InitOutputData();
@@ -99,6 +100,36 @@ void ConditionSwitchActor::SendOutput(OpContext<DeviceTensor> *const context, si
       ActorDispatcher::Send(output_control_arrows_[i]->to_op_id_, &OpActor::RunOpControl, const_cast<AID *>(&GetAID()),
                             context);
     }
+  }
+}
+
+void ConditionSwitchActor::CheckCurrentBranchName(std::vector<DeviceTensor *> *const input_device_tensors) {
+  MS_LOG(ERROR) << "Update current branch name for condition switch actor.";
+  MS_LOG(ERROR) << "*** input_device_tensors num:" << input_device_tensors->size();
+  bool index = false;
+  for (size_t i = 0; i < input_device_tensors->size(); ++i) {
+    if (input_device_tensors->at(i) != nullptr && input_device_tensors->at(i)->kernel_tensor().get() != nullptr) {
+      MS_LOG(ERROR) << "*** " << i << " device address:" << input_device_tensors->at(i)->PrintInfo()
+                    << " value:" << AnfAlgo::GetValueByDeviceAddress(input_device_tensors->at(i), 100);
+      auto kernel_tensor = input_device_tensors->at(i)->kernel_tensor();
+      if (kernel_tensor = nullptr) {
+        MS_LOG(ERROR) << "*** kernel_tensor in nullptr";
+      } else {
+        index = kernel_tensor->GetValueWithCheck<bool>();
+        MS_LOG(ERROR) << "*** kernel_tensor:" << kernel_tensor.get() << " index:" << index;
+      }
+    }
+  }
+  bool index_1 = false;
+  if (input_device_tensors->at(0) == nullptr || input_device_tensors->at(0)->kernel_tensor() == nullptr) {
+    MS_LOG(ERROR) << "Fail to get kernel tensor at index 0. input_device_tensor num:" << input_device_tensors->size()
+                  << " input_device_tensor ptr:" << input_device_tensors->at(0)->GetPtr()
+                  << " its kernel_tensor ptr:" << input_device_tensors->at(0)->kernel_tensor().get();
+  } else {
+    index_1 = input_device_tensors->at(0)->kernel_tensor()->GetValueWithCheck<bool>();
+    MS_LOG(ERROR) << " input_device_tensor ptr:" << input_device_tensors->at(0)->GetPtr()
+                  << " its kernel_tensor ptr:" << input_device_tensors->at(0)->kernel_tensor().get()
+                  << " index:" << index_1;
   }
 }
 

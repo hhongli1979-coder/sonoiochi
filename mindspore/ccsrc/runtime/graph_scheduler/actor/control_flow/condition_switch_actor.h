@@ -47,14 +47,21 @@ class ConditionSwitchActor : public KernelActor {
 
  private:
   void FetchParameterInput(OpContext<DeviceTensor> *const context);
+  // Verify current branch name for condition_switch_actor
+  void CheckCurrentBranchName(std::vector<DeviceTensor *> *const input_device_tensors) override;
 
   friend class InlineControlFlowScheduler;
+  friend class SuperKernelActor;
   // Collect memory free list, as the ref counts of different branches are superimposed on the output,
   // so the excess reference counts of other branches need to be subtracted in advance.
   void CollectMemoryFreeList(size_t index);
 
   // Graph name of each branch,
   std::vector<std::string> branch_names_;
+  // The current execute branch between switch and gather actor.
+  std::string *current_branch_name_;
+  // Record the real execute branch by switch node.
+  bool *real_execute_branch_[2];
   // Ref count of each branch.
   std::vector<std::vector<size_t>> branch_origin_ref_count_;
   // Branch of data arrow and control arrow.

@@ -2228,7 +2228,7 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
   graph->set_device_target(device_target);
   for (const auto &node : lst) {
     MS_EXCEPTION_IF_NULL(node);
-    MS_LOG(DEBUG) << "Start create new cnode, node = " << node->DebugString();
+    MS_LOG(ERROR) << "Start create new cnode, node = " << node->DebugString();
     if (!node->isa<CNode>()) {
       MS_LOG_WITH_NODE(EXCEPTION, node) << "Node " << node->DebugString() << " is not CNode";
     }
