@@ -24,6 +24,8 @@
 
 namespace mindspore {
 namespace kernel {
+SimpleSpinLock AcmeKernelMod::lock_ = SimpleSpinLock();
+
 bool AcmeKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   acme_to_ms_input_indices_mapper_.clear();
   acme_to_ms_output_indices_mapper_.clear();
@@ -201,7 +203,11 @@ void AcmeKernelMod::GetOrGenerateTiling(const std::vector<KernelTensor *> &input
       }
       MS_LOG(INFO) << "The tiling memory pool is full, comb out not used items: " << erased_items.size();
     }
-    (void)AcmeTilingCache::GetInstance().Insert(key, tiling_info_ptr);
+    const static std::string disable_tiling_cache = common::GetEnv("MS_DISABLE_TILING_CACHE");
+    bool real_disable_tiling_cache = (!disable_tiling_cache.empty() && disable_tiling_cache == "1");
+    if (!real_disable_tiling_cache) {
+      (void)AcmeTilingCache::GetInstance().Insert(key, tiling_info_ptr);
+    }
     last_item_ = tiling_info_ptr;
   } else {
     acme_op_->SetTilingInfo(tiling_cache_item->tiling_info_);

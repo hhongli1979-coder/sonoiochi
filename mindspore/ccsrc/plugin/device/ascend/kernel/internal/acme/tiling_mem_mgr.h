@@ -25,6 +25,8 @@
 
 namespace mindspore {
 namespace kernel {
+class KernelTensor;
+
 constexpr size_t kTilingMemPoolBlockSize = 32;
 constexpr size_t kTilingMemPoolDeviceBlockNum = 3 * 1024 * 1024;
 constexpr size_t kTilingMemPoolHostBlockNum = 8 * 1024 * 1024;
@@ -124,8 +126,9 @@ class TilingMemMgr {
   TilingMemPoolHost pool_host_{kTilingMemPoolBlockSize, kTilingMemPoolHostBlockNum};
   TilingMemPoolDevice pool_device_{kTilingMemPoolBlockSize, kTilingMemPoolDeviceBlockNum};
 
- private:
   device::DeviceContext *device_context_{nullptr};
+
+ private:
   void *default_stream_{nullptr};
 };
 }  // namespace kernel

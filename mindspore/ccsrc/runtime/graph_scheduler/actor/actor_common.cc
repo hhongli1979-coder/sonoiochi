@@ -50,6 +50,8 @@ bool ActorDispatcher::enable_static_shape_ = false;
 bool ActorDispatcher::enable_trace_dynamic_memory_ = false;
 bool ActorDispatcher::enable_use_trace_memory_ = false;
 bool ActorDispatcher::enable_input_optimize_for_cur_actor_set_ = true;
+bool ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set_ = false;
+bool ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_step_ = false;
 
 bool IsRunningFailed(const OpContext<DeviceTensor> *context) {
   if (UCEException::GetInstance().enable_uce()) {
@@ -310,6 +312,9 @@ void ResetPipelineAndTraceMemoryStatus() {
   ActorDispatcher::set_enable_static_shape(false);
   ActorDispatcher::set_enable_trace_dynamic_memory(false);
   ActorDispatcher::set_enable_use_trace_memory(false);
+
+  ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_actor_set(false);
+  ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_step(false);
 }
 
 bool EnableKbkSubGraphExecute() {
@@ -377,6 +382,12 @@ bool EnableRuntimePipeline() {
 #endif
 
   return true;
+}
+
+bool EnableParallelDispatchKernel() {
+  const char kParallelDispatchKernel[] = "parallel_dispatch_kernel";
+  static bool enable_parallel_dispatch_kernel = common::IsEnableRuntimeConfig(kParallelDispatchKernel);
+  return enable_parallel_dispatch_kernel;
 }
 
 size_t GetDefragMemoryStepFreq() {

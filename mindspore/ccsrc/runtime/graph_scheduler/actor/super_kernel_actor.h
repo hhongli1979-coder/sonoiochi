@@ -62,7 +62,7 @@ class SuperKernelActor : public DebugAwareActor {
     kernel_async_launch_aid_ = KernelAsyncLaunchActor::GetInstance()->GetAID();
     somas_info_ = graph_->MutableSomasInfo();
   }
-  ~SuperKernelActor() override = default;
+  ~SuperKernelActor() override;
 
   size_t FetchInputNodePosition(const AnfNodePtr &intput_node);
   virtual void FetchInputDeviceTensor(OpContext<DeviceTensor> *const context);
@@ -146,6 +146,9 @@ class SuperKernelActor : public DebugAwareActor {
 
   void FetchParameterInput(const KernelActorPtr &kernel_actor, OpContext<DeviceTensor> *const context);
   void FreeInputParamWithoutUser(OpContext<DeviceTensor> *const context);
+
+  void DispatchBatchKernels(size_t index);
+  void ParallelDispatchKernels();
 
   friend class GraphScheduler;
   KernelGraphPtr graph_;

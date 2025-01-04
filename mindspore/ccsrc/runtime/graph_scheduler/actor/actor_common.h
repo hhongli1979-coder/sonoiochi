@@ -367,6 +367,18 @@ class ActorDispatcher {
   }
   static bool enable_use_trace_memory() { return enable_use_trace_memory_; }
 
+  static void set_enable_parallel_dispatch_kernel_for_cur_actor_set(bool enable_parallel_dispatch_kernel) {
+    enable_parallel_dispatch_kernel_for_cur_actor_set_ = enable_parallel_dispatch_kernel;
+  }
+  static bool enable_parallel_dispatch_kernel_for_cur_actor_set() {
+    return enable_parallel_dispatch_kernel_for_cur_actor_set_;
+  }
+
+  static void set_enable_parallel_dispatch_kernel_for_cur_step(bool enable_parallel_dispatch_kernel) {
+    enable_parallel_dispatch_kernel_for_cur_step_ = enable_parallel_dispatch_kernel;
+  }
+  static bool enable_parallel_dispatch_kernel_for_cur_step() { return enable_parallel_dispatch_kernel_for_cur_step_; }
+
   static void set_enable_input_optimize_for_cur_actor_set(bool enable_input_optimize) {
     enable_input_optimize_for_cur_actor_set_ = enable_input_optimize;
   }
@@ -411,7 +423,9 @@ class ActorDispatcher {
   static bool enable_trace_dynamic_memory_;
   static bool enable_use_trace_memory_;
   static bool enable_input_optimize_for_cur_actor_set_;
-};
+  static bool enable_parallel_dispatch_kernel_for_cur_actor_set_;
+  static bool enable_parallel_dispatch_kernel_for_cur_step_;
+};  // namespace runtime
 
 bool IsRunningFailed(const OpContext<DeviceTensor> *context);
 
@@ -472,6 +486,8 @@ bool EnableInputOptimize();
 // Set ture will enable async launch, and also enable infer->resize->launch pipeline if actor set contains dynamic
 // shape kernel.
 bool EnableRuntimePipeline();
+
+bool EnableParallelDispatchKernel();
 
 // If enable async launch kernel, wait all kernels launch task finish.
 // If enable infer->resize->launch pipeline, also wait all infer, resize and launch task finish.

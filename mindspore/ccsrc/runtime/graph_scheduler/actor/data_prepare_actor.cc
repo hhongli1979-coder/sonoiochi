@@ -844,6 +844,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+  static size_t enable_ues_trace_counter = 0;
   if (enable_infer_boost && EnableKbkSubGraphExecute()) {
     RecordGraphInputs(host_tensors, host_param_indexes);
     if (has_dynamic_shape_) {
@@ -860,7 +861,24 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
           ActorDispatcher::set_enable_trace_dynamic_memory(true);
         } else {
           ActorDispatcher::set_enable_use_trace_memory(true);
+          enable_ues_trace_counter++;
+          ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_actor_set(EnableParallelDispatchKernel());
+          if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
+            MS_LOG(INFO) << "Enable parallel dispatch kernel for current actor set: "
+                         << graph_compiler_info_->graph_phase_
+                         << ", enable use trace memory step count: " << enable_ues_trace_counter;
+          }
         }
+      }
+    }
+    if (!ActorDispatcher::enable_use_trace_memory()) {
+      enable_ues_trace_counter = 0;
+    }
+    if (enable_ues_trace_counter > 1) {
+      ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_step(EnableParallelDispatchKernel());
+      if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_step()) {
+        MS_LOG(INFO) << "Enable parallel dispatch kernel for current step: " << graph_compiler_info_->graph_phase_
+                     << ", enable use trace memory step count: " << enable_ues_trace_counter;
       }
     }
   }
