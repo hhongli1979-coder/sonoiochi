@@ -263,6 +263,15 @@ void SuperKernelActor::Init() {
     for (auto &com_op : commu_ops_) {
       commu_op_events_[com_op] = std::array<DeviceEventPtr, 2>();
     }
+
+    for (auto &item : commu_op_events_) {
+      auto &event_array = item.second;
+      for (size_t i = 0; i < event_array.size(); i++) {
+        auto event = device_contexts_[0]->device_res_manager_->CreateEventWithFlag(false, false);
+        MS_EXCEPTION_IF_NULL(event);
+        event_array[i] = event;
+      }
+    }
   }
 
   // Init the output data.
@@ -1116,20 +1125,20 @@ void SuperKernelActor::ParallelDispatchKernels() {
     MS_LOG(EXCEPTION) << "lzylog first sync all stream failed.";
   }
   // New one more for sync between default stream and last launch stream;
-  for (size_t i = 0; i < parallel_dispatch_num_ + 1; i++) {
-    auto event = device_contexts_[0]->device_res_manager_->CreateEventWithFlag(false, false);
-    MS_EXCEPTION_IF_NULL(event);
-    events_[i] = event;
-  }
-  // commu_op_events_;
-  for (auto &item : commu_op_events_) {
-    auto &event_array = item.second;
-    for (size_t i = 0; i < event_array.size(); i++) {
-      auto event = device_contexts_[0]->device_res_manager_->CreateEventWithFlag(false, false);
-      MS_EXCEPTION_IF_NULL(event);
-      event_array[i] = event;
-    }
-  }
+  // for (size_t i = 0; i < parallel_dispatch_num_ + 1; i++) {
+  //   auto event = device_contexts_[0]->device_res_manager_->CreateEventWithFlag(false, false);
+  //   MS_EXCEPTION_IF_NULL(event);
+  //   events_[i] = event;
+  // }
+  // // commu_op_events_;
+  // for (auto &item : commu_op_events_) {
+  //   auto &event_array = item.second;
+  //   for (size_t i = 0; i < event_array.size(); i++) {
+  //     auto event = device_contexts_[0]->device_res_manager_->CreateEventWithFlag(false, false);
+  //     MS_EXCEPTION_IF_NULL(event);
+  //     event_array[i] = event;
+  //   }
+  // }
 
   MS_LOG(INFO) << "lzylog begin ParallelDispatchKernels";
 
