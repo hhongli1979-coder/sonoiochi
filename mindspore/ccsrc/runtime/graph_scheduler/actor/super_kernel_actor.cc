@@ -1143,6 +1143,7 @@ void SuperKernelActor::ParallelDispatchKernels() {
   MS_LOG(INFO) << "lzylog begin ParallelDispatchKernels";
 
   // EarlyTiling();
+  /*
   {
     auto time_start = std::chrono::system_clock::now();
     auto &llm_manager = LLMManager::GetInstance();
@@ -1180,16 +1181,17 @@ void SuperKernelActor::ParallelDispatchKernels() {
       std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now() - time_start).count();
     MS_LOG(WARNING) << "lzylog early resize cost: " << total_time << " us.";
   }
+  */
   // if (!device_contexts_[0]->device_res_manager_->SyncAllStreams()) {
   //   MS_LOG(EXCEPTION) << "lzylog second sync all stream failed.";
   // }
 
   events_.front()->RecordEvent(0);
   for (size_t i = 0; i < parallel_dispatch_num_; i++) {
-    if (!device_contexts_[0]->device_res_manager_->SyncStream(streams_[i].first)) {
-      MS_LOG(EXCEPTION) << "lzylog sync stream id: " << streams_[i].first
-                        << " faild, stream ptr: " << streams_[i].second;
-    }
+    // if (!device_contexts_[0]->device_res_manager_->SyncStream(streams_[i].first)) {
+    //   MS_LOG(EXCEPTION) << "lzylog sync stream id: " << streams_[i].first
+    //                     << " faild, stream ptr: " << streams_[i].second;
+    // }
     events_[i]->WaitEvent(streams_[i].first);
 
     // if (i == 1) {
@@ -1289,6 +1291,15 @@ void SuperKernelActor::ParallelDispatchKernels() {
     auto &record_event = event_array[1];
     // MS_EXCEPTION_IF_NULL(wait_event);
     // MS_EXCEPTION_IF_NULL(record_event);
+
+    auto &llm_manager = LLMManager::GetInstance();
+    bool need_force_resize = llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name());
+    if (need_force_resize) {
+      kernel_actor->ResizeKernelMod();
+      kernel_actor->FetchOutputDeviceTensor(nullptr);
+      kernel_actor->FetchWorkspaceDeviceTensor();
+    }
+
     wait_event->WaitEvent(0);
 
     // MS_LOG(WARNING) << "lzylog launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
@@ -1314,9 +1325,9 @@ void SuperKernelActor::ParallelDispatchKernels() {
   events_.back()->WaitEvent(0);
 
   for (auto &e : events_) {  // lzylog
-    MS_LOG(WARNING) << "lzylog begin wait event: " << (void *)e.get();
+    // MS_LOG(WARNING) << "lzylog begin wait event: " << (void *)e.get();
     e->WaitEvent();
-    MS_LOG(WARNING) << "lzylog end wait event: " << (void *)e.get();
+    // MS_LOG(WARNING) << "lzylog end wait event: " << (void *)e.get();
   }
 
   for (auto &item : commu_op_events_) {  // lzylog
@@ -1742,8 +1753,9 @@ void SuperKernelActor::BuildAndLinkKernelActors() {
     if (!kernel_actor) {
       continue;
     }
-
-    if (common::AnfAlgo::IsCommunicationOp(kernel_actor->kernel_)) {
+    auto &llm_manager = LLMManager::GetInstance();
+    bool need_force_resize = llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name());
+    if (need_force_resize || common::AnfAlgo::IsCommunicationOp(kernel_actor->kernel_)) {
       commu_ops_.push_back(kernel_actor.get());
     }
   }
