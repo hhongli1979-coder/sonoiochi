@@ -119,7 +119,7 @@ class TilingMemMgr {
     return mgr;
   }
 
-  void CopyAsync(void *host_ptr, void *device_ptr, size_t size, const KernelTensor *output_kernel_tensor);
+  void CopyAsync(void *host_ptr, void *device_ptr, size_t size);
 
   void CopyAsyncD2H(void *host_ptr, void *device_ptr, size_t size);
 

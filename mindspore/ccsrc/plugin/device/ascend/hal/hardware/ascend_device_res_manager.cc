@@ -132,7 +132,6 @@ void AscendDeviceResManager::Destroy() {
 bool AscendDeviceResManager::IsEnableVmm() const { return AscendVmmAdapter::GetInstance().IsEnabled(); }
 
 bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
-  MS_LOG(WARNING) << "lzylog begin AllocateMemory";
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(mem_manager_);
 
@@ -220,7 +219,6 @@ size_t AscendDeviceResManager::GetMaxUsedMemorySize() const {
 }
 
 void AscendDeviceResManager::FreeMemory(DeviceAddress *const &address) const {
-  MS_LOG(WARNING) << "lzylog begin FreeMemory";
   MS_EXCEPTION_IF_NULL(address);
   if (swap_manager_ != nullptr) {
     const auto &hete_info =
@@ -251,7 +249,6 @@ void AscendDeviceResManager::FreeMemory(DeviceAddress *const &address) const {
 }
 
 void AscendDeviceResManager::FreeMemory(void *ptr) const {
-  MS_LOG(WARNING) << "lzylog begin FreeMemory";
   MS_EXCEPTION_IF_NULL(ptr);
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->FreeMemFromMemPool(ptr);

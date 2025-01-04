@@ -117,7 +117,6 @@ bool IsOnlyDependShape(const CNodePtr &kernel, size_t input_index) {
 }  // namespace
 
 SuperKernelActor::~SuperKernelActor() {
-  MS_LOG(WARNING) << "lzylog begin SuperKernelActor";
   for (auto &q : queues_) {
     q->WorkerJoin();
   }
@@ -178,17 +177,11 @@ void SuperKernelActor::Init() {
     const static std::string allow_kernels = common::GetEnv("MS_ALLOW_KERNELS");
     if (!allow_kernels.empty()) {
       allow_kernels_ = SplitByComma(allow_kernels);
-      for (auto &item : allow_kernels_) {
-        MS_LOG(WARNING) << "lzylog allow kernels: " << item;
-      }
     }
     // skip_kernels_
     const static std::string skip_kernels = common::GetEnv("MS_SKIP_KERNELS");
     if (!skip_kernels.empty()) {
       skip_kernels_ = SplitByComma(skip_kernels);
-      for (auto &item : skip_kernels_) {
-        MS_LOG(WARNING) << "lzylog skip kernels: " << item;
-      }
     }
 
     // std::vector<size_t> skip_stream_ids_;
@@ -199,7 +192,6 @@ void SuperKernelActor::Init() {
       for (auto &item : skip_streams_str) {
         skip_stream_ids_.push_back(std::stoul(item));
       }
-      MS_LOG(WARNING) << "lzylog skip_stream_ids_: " << skip_stream_ids_;
     }
     const static std::string skip_exe_order_stream_ids_env = common::GetEnv("MS_SKIP_EXE_ORDERS");
     if (!skip_exe_order_stream_ids_env.empty()) {
@@ -207,25 +199,19 @@ void SuperKernelActor::Init() {
       for (auto &item : skip_exe_order_streams_str) {
         skip_execution_order_for_streams_.push_back(std::stoul(item));
       }
-      MS_LOG(WARNING) << "lzylog skip_execution_order_for_streams_: " << skip_execution_order_for_streams_;
     }
 
     // skip_stream_ids_to_exe_order_
     if (skip_execution_order_for_streams_.size() != skip_stream_ids_.size()) {
-      MS_LOG(EXCEPTION) << "lzylog invalid env for skip execution order.";
+      MS_LOG(EXCEPTION) << "Invalid env for skip execution order.";
     }
     for (size_t i = 0; i < skip_execution_order_for_streams_.size(); i++) {
       skip_stream_ids_to_exe_order_[skip_stream_ids_[i]] = skip_execution_order_for_streams_[i];
-      MS_LOG(WARNING) << "lzylog skip stream id: " << skip_stream_ids_[i]
-                      << ", exe order: " << skip_execution_order_for_streams_[i];
     }
 
     const static std::string use_default_batch_launch_env = common::GetEnv("MS_USE_DEFAULT_BATCH_LAUNCH");
     if (!use_default_batch_launch_env.empty()) {
       use_default_batch_launch = (use_default_batch_launch_env == "1");
-    }
-    if (use_default_batch_launch && parallel_dispatch_num_ != 1) {
-      MS_LOG(EXCEPTION) << "lzylog invalid argu";
     }
 
     const static std::string reverse_launch_env = common::GetEnv("MS_REVERSE_LAUNCH");
@@ -877,42 +863,6 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
   return true;
 }
 
-// void EarlyTiling(std::vector<KernelActorPtr>&kernel_actors) {
-
-//   for (auto &kernel_actor : kernel_actors) {
-//     if (!kernel_actor) {
-//       continue;
-//     }
-
-//     if (llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name()) && need_force_resize) {
-//     const auto &kernel = kernel_actor->kernel_;
-//     const auto &iter = kernel_input_to_graph_input_indices_.find(kernel.get());
-//     if (iter != kernel_input_to_graph_input_indices_.end()) {
-//       std::vector<std::pair<size_t, size_t>> &input_to_graph_input_indices = iter->second;
-//       for (const auto &item : input_to_graph_input_indices) {
-//         kernel_actor->SetInputDeviceTensor(input_device_tensors_[item.second], item.first);
-//         kernel_actor->memory_free_list_[item.first] = input_device_tensors_[item.second];
-//         kernel_actor->CopyInputDeviceTensor(input_device_tensors_[item.second], item.first, nullptr);
-//       }
-//     }
-//     // 1.3. Prepare const value.
-//     if (!kernel_actor->device_tensor_store_keys_.empty()) {
-//       // Collect the inputs from device tensor store.
-//       kernel_actor->FetchInputByTensorStore(&kernel_actor->input_device_tensors_,
-//       &kernel_actor->input_kernel_tensors_,
-//                                             &kernel_actor->input_kernel_tensors_for_infer_,
-//                                             &kernel_actor->memory_free_list_, nullptr);
-//     }
-
-//       MS_LOG(WARNING) << "lzylog resize kernel: " << kernel_actor->kernel_->fullname_with_scope()
-//                       << ", stream: " << streams_[index].second << ", stream id: " << real_stream_id;
-//       kernel_actor->ResizeKernelMod();
-//       kernel_actor->FetchOutputDeviceTensor(nullptr);
-//       kernel_actor->FetchWorkspaceDeviceTensor();
-//     }
-
-// }
-
 void SuperKernelActor::DispatchBatchKernels(size_t index) {
   if (index >= parallel_dispatch_num_) {
     MS_LOG(EXCEPTION) << "Invalid index: " << index << ", expected less than: " << parallel_dispatch_num_;
@@ -923,29 +873,10 @@ void SuperKernelActor::DispatchBatchKernels(size_t index) {
   void *real_stream =
     use_default_batch_launch ? device_contexts_[0]->device_res_manager_->GetStream(0) : streams_[index].second;
 
-  // size_t count = 0;
-  // size_t exe_order = 0;
-  // auto iter = skip_stream_ids_to_exe_order_.find(index);
-  // bool need_skip_stream = iter != skip_stream_ids_to_exe_order_.end();
-  // size_t skip_start_order = iter->second;
-
   for (auto &kernel_actor : kernel_actors) {
-    // exe_order++;
     if (!kernel_actor) {
       continue;
     }
-    // if (need_skip_stream) {
-    //   if (exe_order >= skip_start_order) {
-    //     MS_LOG(WARNING) << "lzylog skip start execution order: " << exe_order << " for stream index: " << index
-    //                     << ", skip pos kernel: " << kernel_actor->kernel_->fullname_with_scope();
-    //     break;
-    //   }
-    //   if (skip_kernels_.find(kernel_actor->kernel_mod_->kernel_name()) != skip_kernels_.end()) {
-    //     MS_LOG(WARNING) << "lzylog skip launch kernel for stream index: " << index
-    //                     << ", kernel: " << kernel_actor->kernel_->fullname_with_scope();
-    //     continue;
-    //   }
-    // }
 
     auto commu_iter = commu_op_events_.find(kernel_actor.get());
     if (commu_iter != commu_op_events_.end()) {
@@ -955,8 +886,6 @@ void SuperKernelActor::DispatchBatchKernels(size_t index) {
       MS_EXCEPTION_IF_NULL(record_event);
       MS_EXCEPTION_IF_NULL(wait_event);
 
-      // MS_LOG(WARNING) << "lzylog begin record and wait event for kernel: "
-      //                 << kernel_actor->kernel_->fullname_with_scope();
       record_event->RecordEvent(real_stream_id);
       wait_event->WaitEvent(real_stream_id);
       continue;
@@ -980,41 +909,18 @@ void SuperKernelActor::DispatchBatchKernels(size_t index) {
                                             &kernel_actor->memory_free_list_, nullptr);
     }
 
-    // auto &llm_manager = LLMManager::GetInstance();
-    // std::lock_guard<std::mutex> lock(mtx_);
-    // if (llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name()) && need_force_resize) {
-    //   MS_LOG(INFO) << "lzylog begin resize kernel: " << kernel_actor->kernel_->fullname_with_scope();
-    //   const auto &output_kts = kernel_actor->output_kernel_tensors_;
-    //   if (output_kts.empty()) {
-    //     MS_LOG(EXCEPTION) << "The kernel[" << kernel_actor->kernel_->fullname_with_scope() << "] no output.";
-    //   }
-    //   auto &first_kt = output_kts.front();
-    //   MS_EXCEPTION_IF_NULL(first_kt);
-    //   auto old_stream_id = first_kt->stream_id();
-    //   first_kt->set_stream_id(real_stream_id);
-    //   MS_LOG(WARNING) << "lzylog resize kernel: " << kernel_actor->kernel_->fullname_with_scope()
-    //                   << ", stream: " << streams_[index].second << ", stream id: " << real_stream_id;
-    //   kernel_actor->ResizeKernelMod();
-    //   kernel_actor->FetchOutputDeviceTensor(nullptr);
-    //   kernel_actor->FetchWorkspaceDeviceTensor();
-    //   first_kt->set_stream_id(old_stream_id);
-    // }
-
-    // MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
-    // if (IS_OUTPUT_ON(MsLogLevel::kDebug)) {
-    if (IS_OUTPUT_ON(MsLogLevel::kInfo)) {
+    if (IS_OUTPUT_ON(MsLogLevel::kDebug)) {
       MS_LOG(DEBUG) << "Begin check parameter for kernel: " << kernel_actor->kernel_->fullname_with_scope();
       for (size_t i = 0; i < kernel_actor->input_kernel_tensors_.size(); i++) {
         auto &input_kt = kernel_actor->input_kernel_tensors_[i];
         if (input_kt) {
           if (input_kt->device_ptr() == nullptr) {
-            MS_LOG(ERROR) << "Find nullptr for input[" << i
-                          << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope();
+            MS_LOG(INFO) << "Find nullptr for input[" << i
+                         << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope();
           } else {
-            MS_LOG(WARNING) << "lzylog dump input[" << i
-                            << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope()
-                            << ", ptr: " << input_kt->device_ptr() << ", size: " << input_kt->size()
-                            << ", shape: " << input_kt->GetShape()->ToString();
+            MS_LOG(DEBUG) << "Dump input[" << i << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope()
+                          << ", ptr: " << input_kt->device_ptr() << ", size: " << input_kt->size()
+                          << ", shape: " << input_kt->GetShape()->ToString();
           }
         }
       }
@@ -1022,13 +928,12 @@ void SuperKernelActor::DispatchBatchKernels(size_t index) {
         auto &output_kt = kernel_actor->output_kernel_tensors_[i];
         if (output_kt) {
           if (output_kt->device_ptr() == nullptr) {
-            MS_LOG(ERROR) << "Find nullptr for output[" << i
-                          << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope();
+            MS_LOG(INFO) << "Find nullptr for output[" << i
+                         << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope();
           } else {
-            MS_LOG(WARNING) << "lzylog dump output[" << i
-                            << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope()
-                            << ", ptr: " << output_kt->device_ptr() << ", size: " << output_kt->size()
-                            << ", shape: " << output_kt->GetShape()->ToString();
+            MS_LOG(DEBUG) << "Dump output[" << i << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope()
+                          << ", ptr: " << output_kt->device_ptr() << ", size: " << output_kt->size()
+                          << ", shape: " << output_kt->GetShape()->ToString();
           }
           // output_kt->set_stream_id(real_stream_id);
         }
@@ -1037,260 +942,60 @@ void SuperKernelActor::DispatchBatchKernels(size_t index) {
         auto &ws_kt = kernel_actor->workspace_kernel_tensors_[i];
         if (ws_kt) {
           if (ws_kt->device_ptr() == nullptr) {
-            MS_LOG(ERROR) << "Find nullptr for workspace[" << i
-                          << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope();
+            MS_LOG(INFO) << "Find nullptr for workspace[" << i
+                         << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope();
           } else {
-            MS_LOG(WARNING) << "lzylog dump workspace[" << i
-                            << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope()
-                            << ", ptr: " << ws_kt->device_ptr() << ", size: " << ws_kt->size();
+            MS_LOG(DEBUG) << "Dump workspace[" << i << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope()
+                          << ", ptr: " << ws_kt->device_ptr() << ", size: " << ws_kt->size();
           }
           // ws_kt->set_stream_id(real_stream_id);
         }
       }
       MS_LOG(DEBUG) << "End check parameter for kernel: " << kernel_actor->kernel_->fullname_with_scope();
     }
-    // kernel_actor->stream_ = real_stream;
-    // kernel_actor->ExecuteLaunchKernelTask(nullptr);
-    // for (size_t i = 0; i < 560; i++) {
-    // MS_LOG(INFO) << "lzylog begin wait event: i: " << i;
-    // events_[index]->WaitEvent(streams_[index].first);
-
-    // if (!kernel_actor->is_launch_skipped_) {
-    //   MS_LOG(WARNING) << "lzylog fake launch kernel: " << kernel_actor->kernel_->fullname_with_scope()
-    //                   << ", fake launch count: " << i << ", stream: " << real_stream
-    //                   << ", stream id: " << real_stream_id;
-    //   auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
-    //     kernel_actor->kernel_, kernel_actor->input_kernel_tensors_, kernel_actor->workspace_kernel_tensors_,
-    //     kernel_actor->output_kernel_tensors_, kernel_actor->kernel_mod_, real_stream);
-    //   if (!ret) {
-    //     MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name: " << kernel_actor->kernel_->fullname_with_scope();
-    //   }
-    // }
-
-    // MS_LOG(INFO) << "lzylog end wait event: i: " << i;
-    // }
-    // bool need_launch = kernel_actor->kernel_mod_->kernel_name() == "TransData";
-    // if (!kernel_actor->is_launch_skipped_ && need_launch) {
     if (!kernel_actor->is_launch_skipped_) {
-      // if (index == 1 && allow_kernels_.find(kernel_actor->kernel_mod_->kernel_name()) == allow_kernels_.end()) {
-      //   MS_LOG(INFO) << "skip launch kernel: " << kernel_actor->kernel_mod_->kernel_name();
-      //   continue;
-      // }
-
-      // count++;
-      // MS_LOG(WARNING) << "lzylog launch kernel: " << kernel_actor->kernel_->fullname_with_scope()
-      //                 << ", real executor order: " << count << ", total exe order: " << exe_order
-      //                 << ", stream: " << real_stream << ", stream id: " << real_stream_id;
+      MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
       auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
         kernel_actor->kernel_, kernel_actor->input_kernel_tensors_, kernel_actor->workspace_kernel_tensors_,
         kernel_actor->output_kernel_tensors_, kernel_actor->kernel_mod_, real_stream);
 
-      // if (index == 0 || index == 1) {
-      // if (index == 0) {
-      //   MS_LOG(WARNING) << "lzylog begin sync stream for  : " << index
-      //                   << " kernel name: " << kernel_actor->kernel_->fullname_with_scope();
-      //   if (!device_contexts_[0]->device_res_manager_->SyncStream(streams_[index].first)) {
-      //     MS_LOG(EXCEPTION) << "lzylog sync stream id: " << streams_[index].first
-      //                       << " faild, stream ptr: " << streams_[index].second;
-      //   }
-      //   MS_LOG(WARNING) << "lzylog end sync stream for  : " << index
-      //                   << " kernel name: " << kernel_actor->kernel_->fullname_with_scope();
-      // }
-
       if (!ret) {
         MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name: " << kernel_actor->kernel_->fullname_with_scope();
       }
-      // MS_LOG(DEBUG) << "End launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
+      MS_LOG(DEBUG) << "End launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
     }
   }
 
-  // if (index < parallel_dispatch_num_ - 1) {
   events_[index + 1]->RecordEvent(streams_[index].first);
-  // } else {
-  // events_[index + 1]->RecordEvent(streams_[index].first);
-  // }
-  // if (index == 0) {
-  //   MS_LOG(WARNING) << "lzylog begin sync stream for  : " << index;
-  //   if (!device_contexts_[0]->device_res_manager_->SyncStream(streams_[index].first)) {
-  //     MS_LOG(EXCEPTION) << "lzylog sync stream id: " << streams_[index].first
-  //                       << " faild, stream ptr: " << streams_[index].second;
-  //   }
-  //   MS_LOG(WARNING) << "lzylog end sync stream for : " << index;
-  // }
 }
 
 void SuperKernelActor::ParallelDispatchKernels() {
   device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
-  // if (!device_contexts_[0]->device_res_manager_->SyncAllStreams()) {
-  //   MS_LOG(EXCEPTION) << "lzylog first sync all stream failed.";
-  // }
-  // New one more for sync between default stream and last launch stream;
-  // for (size_t i = 0; i < parallel_dispatch_num_ + 1; i++) {
-  //   auto event = device_contexts_[0]->device_res_manager_->CreateEventWithFlag(false, false);
-  //   MS_EXCEPTION_IF_NULL(event);
-  //   events_[i] = event;
-  // }
-  // // commu_op_events_;
-  // for (auto &item : commu_op_events_) {
-  //   auto &event_array = item.second;
-  //   for (size_t i = 0; i < event_array.size(); i++) {
-  //     auto event = device_contexts_[0]->device_res_manager_->CreateEventWithFlag(false, false);
-  //     MS_EXCEPTION_IF_NULL(event);
-  //     event_array[i] = event;
-  //   }
-  // }
-
-  MS_LOG(INFO) << "lzylog begin ParallelDispatchKernels";
-
-  // EarlyTiling();
-  /*
-  {
-    auto time_start = std::chrono::system_clock::now();
-    auto &llm_manager = LLMManager::GetInstance();
-    for (auto &kernel_actor : kernel_actors_) {
-      if (!kernel_actor) {
-        continue;
-      }
-
-      if (llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name()) && need_force_resize) {
-        const auto &kernel = kernel_actor->kernel_;
-        const auto &iter = kernel_input_to_graph_input_indices_.find(kernel.get());
-        if (iter != kernel_input_to_graph_input_indices_.end()) {
-          std::vector<std::pair<size_t, size_t>> &input_to_graph_input_indices = iter->second;
-          for (const auto &item : input_to_graph_input_indices) {
-            kernel_actor->SetInputDeviceTensor(input_device_tensors_[item.second], item.first);
-            kernel_actor->memory_free_list_[item.first] = input_device_tensors_[item.second];
-            kernel_actor->CopyInputDeviceTensor(input_device_tensors_[item.second], item.first, nullptr);
-          }
-        }
-        // 1.3. Prepare const value.
-        if (!kernel_actor->device_tensor_store_keys_.empty()) {
-          // Collect the inputs from device tensor store.
-          kernel_actor->FetchInputByTensorStore(
-            &kernel_actor->input_device_tensors_, &kernel_actor->input_kernel_tensors_,
-            &kernel_actor->input_kernel_tensors_for_infer_, &kernel_actor->memory_free_list_, nullptr);
-        }
-
-        MS_LOG(WARNING) << "lzylog resize kernel: " << kernel_actor->kernel_->fullname_with_scope();
-        kernel_actor->ResizeKernelMod();
-        kernel_actor->FetchOutputDeviceTensor(nullptr);
-        kernel_actor->FetchWorkspaceDeviceTensor();
-      }
-    }
-    size_t total_time =
-      std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now() - time_start).count();
-    MS_LOG(WARNING) << "lzylog early resize cost: " << total_time << " us.";
-  }
-  */
-  // if (!device_contexts_[0]->device_res_manager_->SyncAllStreams()) {
-  //   MS_LOG(EXCEPTION) << "lzylog second sync all stream failed.";
-  // }
 
   events_.front()->RecordEvent(0);
   for (size_t i = 0; i < parallel_dispatch_num_; i++) {
-    // if (!device_contexts_[0]->device_res_manager_->SyncStream(streams_[i].first)) {
-    //   MS_LOG(EXCEPTION) << "lzylog sync stream id: " << streams_[i].first
-    //                     << " faild, stream ptr: " << streams_[i].second;
-    // }
     events_[i]->WaitEvent(streams_[i].first);
-
-    // if (i == 1) {
-    //   for (size_t j = 0; j < 560; j++) {
-    //     MS_LOG(INFO) << "lzylog 1 begin wait event: j: " << j;
-    //     events_[i]->WaitEvent(streams_[i].first);
-    //     MS_LOG(INFO) << "lzylog 1 end wait event: j: " << j;
-    //   }
-    // }
   }
-  // for (size_t i = 0; i < parallel_dispatch_num_; i++) {
-  if (reverse_launch_) {
-    if (parallel_dispatch_num_ == 4) {
-      size_t i = 2;
-      queues_[i]->Push(std::make_shared<RunGraphTask>([this, i]() { DispatchBatchKernels(i); }, nullptr));
-      queues_[i]->Wait();
-      i = 3;
-      queues_[i]->Push(std::make_shared<RunGraphTask>([this, i]() { DispatchBatchKernels(i); }, nullptr));
-      queues_[i]->Wait();
-
-      i = 0;
-      queues_[i]->Push(std::make_shared<RunGraphTask>([this, i]() { DispatchBatchKernels(i); }, nullptr));
-      queues_[i]->Wait();
-      MS_LOG(WARNING) << "lzylog begin sync stream for  : " << i;
-      if (!device_contexts_[0]->device_res_manager_->SyncStream(streams_[i].first)) {
-        MS_LOG(EXCEPTION) << "lzylog sync stream id: " << streams_[i].first
-                          << " faild, stream ptr: " << streams_[i].second;
-      }
-      MS_LOG(WARNING) << "lzylog end sync stream for : " << i;
-      i = 1;
-      queues_[i]->Push(std::make_shared<RunGraphTask>([this, i]() { DispatchBatchKernels(i); }, nullptr));
-      queues_[i]->Wait();
-      MS_LOG(WARNING) << "lzylog begin sync stream for  : " << i;
-      if (!device_contexts_[0]->device_res_manager_->SyncStream(streams_[i].first)) {
-        MS_LOG(EXCEPTION) << "lzylog sync stream id: " << streams_[i].first
-                          << " faild, stream ptr: " << streams_[i].second;
-      }
-      MS_LOG(WARNING) << "lzylog end sync stream for : " << i;
-
-      i = 2;
-      MS_LOG(WARNING) << "lzylog begin sync stream for  : " << i;
-      if (!device_contexts_[0]->device_res_manager_->SyncStream(streams_[i].first)) {
-        MS_LOG(EXCEPTION) << "lzylog sync stream id: " << streams_[i].first
-                          << " faild, stream ptr: " << streams_[i].second;
-      }
-      MS_LOG(WARNING) << "lzylog end sync stream for : " << i;
-      i = 3;
-      MS_LOG(WARNING) << "lzylog begin sync stream for  : " << i;
-      if (!device_contexts_[0]->device_res_manager_->SyncStream(streams_[i].first)) {
-        MS_LOG(EXCEPTION) << "lzylog sync stream id: " << streams_[i].first
-                          << " faild, stream ptr: " << streams_[i].second;
-      }
-      MS_LOG(WARNING) << "lzylog end sync stream for : " << i;
-
-    } else {
-      for (int j = parallel_dispatch_num_ - 1; j >= 0; j--) {
-        size_t i = IntToSize(j);
-        const auto &queue = queues_[i];
-        queue->Push(std::make_shared<RunGraphTask>([this, i]() { DispatchBatchKernels(i); }, nullptr));
-
-        MS_LOG(WARNING) << "lzylog begin wait";
-        queue->Wait();
-        MS_LOG(WARNING) << "lzylog end wait";
-        // MS_LOG(WARNING) << "lzylog begin sync all stream for queue : " << i;
-        // device_contexts_[0]->device_res_manager_->SyncAllStreams();
-        // for (auto &stream_pair : streams_) {
-        // if (!device_contexts_[0]->device_res_manager_->SyncStream(streams_[i].first)) {
-        //   MS_LOG(EXCEPTION) << "lzylog sync stream id: " << streams_[i].first
-        //                     << " faild, stream ptr: " << streams_[i].second;
-        // }
-        // }
-        // MS_LOG(WARNING) << "lzylog end sync all stream for queue : " << i;
-      }
-    }
-  } else {
-    for (size_t i = 0; i < parallel_dispatch_num_; i++) {
-      // size_t i = IntToSize(j);
-      const auto &queue = queues_[i];
-      queue->Push(std::make_shared<RunGraphTask>([this, i]() { DispatchBatchKernels(i); }, nullptr));
-      if (seq_launch_) {
-        MS_LOG(WARNING) << "lzylog begin wait";
-        queue->Wait();
-        MS_LOG(WARNING) << "lzylog end wait";
-      }
+  for (size_t i = 0; i < parallel_dispatch_num_; i++) {
+    // size_t i = IntToSize(j);
+    const auto &queue = queues_[i];
+    queue->Push(std::make_shared<RunGraphTask>([this, i]() { DispatchBatchKernels(i); }, nullptr));
+    if (seq_launch_) {
+      queue->Wait();
     }
   }
 
+  // Dispatch communication ops and the kernel need force resize.
   auto *default_stream = device_contexts_[0]->device_res_manager_->GetStream(0);
   for (auto &kernel_actor : commu_ops_) {
     MS_EXCEPTION_IF_NULL(kernel_actor);
     auto iter = commu_op_events_.find(kernel_actor);
     if (iter == commu_op_events_.end()) {
-      MS_LOG(EXCEPTION) << "lzylog not find kernel actor : " << kernel_actor->kernel()->fullname_with_scope();
+      MS_LOG(EXCEPTION) << "Not find kernel actor : " << kernel_actor->kernel()->fullname_with_scope();
     }
     std::array<DeviceEventPtr, 2> &event_array = iter->second;
     auto &wait_event = event_array[0];
     auto &record_event = event_array[1];
-    // MS_EXCEPTION_IF_NULL(wait_event);
-    // MS_EXCEPTION_IF_NULL(record_event);
 
     auto &llm_manager = LLMManager::GetInstance();
     bool need_force_resize = llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name());
@@ -1302,56 +1007,34 @@ void SuperKernelActor::ParallelDispatchKernels() {
 
     wait_event->WaitEvent(0);
 
-    // MS_LOG(WARNING) << "lzylog launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
+    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
     auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_actor->kernel_, kernel_actor->input_kernel_tensors_, kernel_actor->workspace_kernel_tensors_,
       kernel_actor->output_kernel_tensors_, kernel_actor->kernel_mod_, default_stream);
     if (!ret) {
       MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name: " << kernel_actor->kernel_->fullname_with_scope();
     }
+    MS_LOG(DEBUG) << "End launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
     record_event->RecordEvent(0);
   }
 
-  // MS_LOG(WARNING) << "lzylog begin wait";
   for (auto &q : queues_) {
-    // MS_LOG(WARNING) << "lzylog begin release_gil";
     GilReleaseWithCheck release_gil;
-    // MS_LOG(WARNING) << "lzylog begin wait";
     q->Wait();
-    // MS_LOG(WARNING) << "lzylog end wait";
   }
 
-  // MS_LOG(WARNING) << "lzylog wait 0";
   events_.back()->WaitEvent(0);
 
   for (auto &e : events_) {  // lzylog
-    // MS_LOG(WARNING) << "lzylog begin wait event: " << (void *)e.get();
     e->WaitEvent();
-    // MS_LOG(WARNING) << "lzylog end wait event: " << (void *)e.get();
   }
 
-  for (auto &item : commu_op_events_) {  // lzylog
-    //   MS_LOG(WARNING) << "lzylog begin wait event: " << (void *)e.get();
+  for (auto &item : commu_op_events_) {
     for (auto &e : item.second) {
       MS_EXCEPTION_IF_NULL(e);
       e->WaitEvent();
     }
-    //   MS_LOG(WARNING) << "lzylog end wait event: " << (void *)e.get();
   }
-
-  // device_contexts_[0]->device_res_manager_->SyncAllStreams();
-  // for (auto &stream_pair : streams_) {
-  //   MS_LOG(WARNING) << "lzylog begin sync stream: " << stream_pair.first;
-  //   if (!device_contexts_[0]->device_res_manager_->SyncStream(stream_pair.first)) {
-  //     MS_LOG(EXCEPTION) << "lzylog sync stream id: " << stream_pair.first
-  //                       << " faild, stream ptr: " << stream_pair.second;
-  //   }
-  //   MS_LOG(WARNING) << "lzylog end sync stream: " << stream_pair.first;
-  // }
-  // if (!device_contexts_[0]->device_res_manager_->SyncAllStreams()) {
-  //   MS_LOG(EXCEPTION) << "lzylog second sync all stream failed.";
-  // }
-  MS_LOG(INFO) << "lzylog end ParallelDispatchKernels";
 }
 
 void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const context) {
@@ -1729,14 +1412,14 @@ void SuperKernelActor::BuildAndLinkKernelActors() {
   if (parallel_dispatch_num_ < 1) {
     MS_LOG(EXCEPTION) << "Invalid parallel dispatch num: " << parallel_dispatch_num_;
   }
-  MS_LOG(WARNING) << "lzylog parallel_dispatch_num_: " << parallel_dispatch_num_;
+  MS_LOG(INFO) << "The parallel dispatch number: " << parallel_dispatch_num_;
 
   // SplitKernelActorsToParallelDispatch();
   batch_kernel_actors_.resize(parallel_dispatch_num_);
   size_t total_kernel_num = kernel_actors_.size();
   size_t kernel_num_per_dispatcher = total_kernel_num / parallel_dispatch_num_;
 
-  MS_LOG(WARNING) << "lzylog total kernel num: " << kernel_actors_.size();
+  MS_LOG(INFO) << "Total kernel num: " << kernel_actors_.size();
   auto begin_iter = kernel_actors_.begin();
   for (size_t i = 0; i < parallel_dispatch_num_; i++) {
     if (i < parallel_dispatch_num_ - 1) {
@@ -1746,7 +1429,7 @@ void SuperKernelActor::BuildAndLinkKernelActors() {
       batch_kernel_actors_[i] =
         std::vector<KernelActorPtr>(begin_iter + i * kernel_num_per_dispatcher, kernel_actors_.end());
     }
-    MS_LOG(WARNING) << "lzylog split[" << i << "] kernel num: " << batch_kernel_actors_[i].size();
+    MS_LOG(INFO) << "The slice[" << i << "] kernel num: " << batch_kernel_actors_[i].size();
   }
 
   for (auto &kernel_actor : kernel_actors_) {

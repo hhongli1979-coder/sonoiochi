@@ -100,10 +100,6 @@ void KernelActor::Init() {
   InitOutputInfo();
   InitWorkspaceInfo();
 
-  if (kernel_info_->stream_id() != 0 && output_kernel_tensors_[0]->stream_id() != 0) {
-    MS_LOG(EXCEPTION) << "lzylog not support comunication multi stream in inference.";
-  }
-
   // Init the output data.
   InitOutputData();
   if (output_data_.size() != output_data_arrows_.size()) {
@@ -1143,7 +1139,6 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
     auto ret = LaunchKernelWithDebug(context);
     return ret;
   }
-  MS_LOG(EXCEPTION) << "lzylog not call";
   auto multi_stream_controller = device::MultiStreamController::GetInstance();
   bool ret = false;
   if (!ActorDispatcher::enable_async_launch_kernel()) {

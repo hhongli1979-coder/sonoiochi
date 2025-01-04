@@ -183,11 +183,7 @@ void AcmeKernelMod::GetOrGenerateTiling(const std::vector<KernelTensor *> &input
     }
 
     auto device_addr = TilingMemMgr::GetInstance().pool_device_.Malloc(tiling_size);
-    auto stream_id = outputs.front()->stream_id();
-    auto lzy_stream = TilingMemMgr::GetInstance().device_context_->device_res_manager_->GetStream(stream_id);
-    MS_LOG(WARNING) << "lzylog copy tiling cache kernel: " << kernel_name_ << ", stream: " << lzy_stream
-                    << ", stream id: " << stream_id;
-    TilingMemMgr::GetInstance().CopyAsync(host_addr, device_addr, tiling_size, outputs[0]);
+    TilingMemMgr::GetInstance().CopyAsync(host_addr, device_addr, tiling_size);
     auto tiling_info = std::make_shared<acme::TilingInfo>(device_addr, nullptr);
     acme_op_->SetTilingInfo(tiling_info);
     tiling_info->host_run_info_ = host_run_info_ptr;

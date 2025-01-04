@@ -825,7 +825,6 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
           isDyn = true;
         }
       }
-      MS_LOG(WARNING) << "lzylog input tensor shape: " << input_tensor->shape();
       host_tensors_[tensor_position] = input_tensor->shape();
       host_tensors[tensor_position] = input_tensor;
       host_param_indexes[tensor_position] = i;
@@ -846,9 +845,6 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
   MS_EXCEPTION_IF_NULL(ms_context);
   static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
   static size_t enable_ues_trace_counter = 0;
-  MS_LOG(WARNING) << "lzylog enable infer boost: " << enable_infer_boost;
-  MS_LOG(WARNING) << "lzylog EnableKbkSubGraphExecute: " << EnableKbkSubGraphExecute();
-  MS_LOG(WARNING) << "lzylog is dynamic: " << isDyn;
   if (enable_infer_boost && EnableKbkSubGraphExecute()) {
     RecordGraphInputs(host_tensors, host_param_indexes);
     if (has_dynamic_shape_) {
@@ -856,8 +852,6 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
 
       const auto &phase = graph_compiler_info_->graph_phase_;
       bool is_increment_graph = (phase.find("increment") != std::string::npos);
-      MS_LOG(WARNING) << "lzylog EnableTraceMemory: " << EnableTraceMemory();
-      MS_LOG(WARNING) << "lzylog is_increment_graph: " << is_increment_graph;
       if (EnableTraceMemory() && is_increment_graph) {
         if (has_continuous_memory()) {
           MS_LOG(EXCEPTION)
@@ -870,7 +864,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
           enable_ues_trace_counter++;
           ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_actor_set(EnableParallelDispatchKernel());
           if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
-            MS_LOG(INFO) << "lzylog enable_parallel_dispatch_kernel_for_cur_actor_set: "
+            MS_LOG(INFO) << "Enable parallel dispatch kernel for current actor set: "
                          << graph_compiler_info_->graph_phase_
                          << ", enable use trace memory step count: " << enable_ues_trace_counter;
           }
@@ -883,7 +877,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
     if (enable_ues_trace_counter > 1) {
       ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_step(EnableParallelDispatchKernel());
       if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_step()) {
-        MS_LOG(INFO) << "lzylog enable_parallel_dispatch_kernel_for_cur_step: " << graph_compiler_info_->graph_phase_
+        MS_LOG(INFO) << "Enable parallel dispatch kernel for current step: " << graph_compiler_info_->graph_phase_
                      << ", enable use trace memory step count: " << enable_ues_trace_counter;
       }
     }
