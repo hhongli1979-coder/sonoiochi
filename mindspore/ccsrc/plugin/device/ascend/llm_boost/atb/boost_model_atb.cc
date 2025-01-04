@@ -29,6 +29,7 @@
 #include "atb_speed/utils/config.h"
 #include "atb_speed/utils/statistic.h"
 #include "atb_speed/utils/tensor_util.h"
+#include "atb_speed/utils/model_factory.h"
 #include "atb_speed/base/context_factory.h"
 #include "atb_speed/utils/timer.h"
 
