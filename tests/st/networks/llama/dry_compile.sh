@@ -23,4 +23,4 @@ export RANK_ID=0
 export MS_DEV_RUNTIME_CONF="compile_statistics:True"
 export MS_ENBALE_NUMA=1
 
-taskset -c 0-23 python ${BASE_PATH}/test_dryrun_llama_compile.py --test_mode ${TEST_MODE} > ${TEST_MODE}.log 2>&1
+python ${BASE_PATH}/test_dryrun_llama_compile.py --test_mode ${TEST_MODE} > ${TEST_MODE}.log 2>&1
