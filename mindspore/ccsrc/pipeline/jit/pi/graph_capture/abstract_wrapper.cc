@@ -97,10 +97,16 @@ ValuePtr MaybeMakeEmptyTensor(const AbstractBasePtr &abs) {
     auto tensor = std::make_shared<tensor::Tensor>(tensor_type_ptr->type_id(), tensor_shape);
     if (abs->isa<abstract::AbstractRefTensor>()) {
       auto abs_ref_tensor = abs->cast<abstract::AbstractRefPtr>();
-      // We only need the parameter name, it was used to find the python Parameter object later
-      auto param_info = std::make_shared<ParamInfo>();
-      param_info->set_name(abs_ref_tensor->ref_key_value()->ToString());
-      tensor->set_param_info(param_info);
+      const std::string &param_name = abs_ref_tensor->ref_key_value()->ToString();
+      // If param_name is a pointer address (starts with "0x"), then it is a RefTensor created by an inplace operation,
+      // not an nn.Parameter.
+      if (param_name.rfind("0x", 0) != 0) {
+        // It is a nn.Parameter.
+        // We only need the parameter name, it was used to find the python Parameter object later
+        auto param_info = std::make_shared<ParamInfo>();
+        param_info->set_name(abs_ref_tensor->ref_key_value()->ToString());
+        tensor->set_param_info(param_info);
+      }
     }
     return tensor;
   }

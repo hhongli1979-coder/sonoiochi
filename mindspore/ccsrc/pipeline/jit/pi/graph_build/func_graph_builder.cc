@@ -1483,10 +1483,14 @@ py::object FuncGraphBuilder::ConvertMethod(const py::object &obj) {
   if (class_name == "Tensor" && !IsMsTensorMethod(obj)) {
     return py::object();
   }
-  if (class_name == "PyCapsule" && IsPyCapsuleTensorOverloadMethod(obj)) {
+  if (class_name == "PyCapsule" && (IsPyCapsuleTensorOverloadMethod(obj) || method_name == "__getitem__")) {
     class_name = "Tensor";
   }
 
+  return ConvertMethod(class_name, method_name);
+}
+
+py::object FuncGraphBuilder::ConvertMethod(const std::string &class_name, const std::string &method_name) {
   auto type_id = GetTypeIdFromClassName(class_name);
   MS_LOG(DEBUG) << "type_id: " << type_id << ", method_name: " << method_name;
   Any require = pipeline::Resource::GetMethodPtr(type_id, method_name);
