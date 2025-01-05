@@ -1073,21 +1073,19 @@ bool InferTensorSetItem(CallNode *call_node, GraphBuilder *parent) {
     return false;
   }
 
-  // parser setitem
-  constexpr auto kMeTaModule = "mindspore.ops.composite.multitype_ops";
-  auto meta = py::module::import(kMeTaModule).attr("setitem").cast<mindspore::MetaFuncGraphPtr>();
-
+  py::object method = FuncGraphBuilder::ConvertMethod("Tensor", "__setitem__");
+  MS_EXCEPTION_IF_NULL(method.ptr());
   auto fg = dynamic_cast<MindGraphBuilder *>(parent);
   std::vector<ValueNode *> args = {self};
   for (size_t i = 1 + is_not_method; i < call_node->getInputs().size(); ++i) {
     args.push_back(call_node->input(i));
   }
-  auto abs = fg->FGBuilder()->AddNode(meta, fg->HandleInputArgs(std::move(args)));
-  if (abs == nullptr) {
+  StopTraceReason stop_reason = StopTraceReason::kNonStopTrace;
+  fg->FGAddNodeWithAst(call_node, method, args, &stop_reason);
+  if (!call_node->has_abstract_wrapper()) {
+    MS_LOG(INFO) << "Tensor setitem infer failed";
     return false;
   }
-  call_node->set_abstract_wrapper(abs);
-  call_node->SetVobj(AObject::Convert(abs));
 
   TensorAssignValue(call_node, parent, self, call_node, SideEffect::kBuiltinMethod, "__setitem__");
 

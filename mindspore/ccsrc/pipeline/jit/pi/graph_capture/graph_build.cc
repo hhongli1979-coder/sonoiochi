@@ -1422,7 +1422,10 @@ bool GraphBuilder::DoSetItem(ValueNode *map, ValueNode *key, ValueNode *value) {
     push(key);
     push(value);
     bool success = DoCall({CALL_FUNCTION, 2});
-    pop();
+    new_node = pop();
+    if (!new_node->has_abstract_wrapper()) {
+      return false;
+    }
     return success;
   }
   // failed transform, restore side-effect
@@ -5176,28 +5179,11 @@ static bool MindFGForbiddenConvertFunc(const py::handle &func) {
   //   1. function with side effect such as list.__setitem__.
   //   2. function return iterator, such as enumerate.
   static std::vector<std::string> forbidden_list = {
-    "Tensor.__setitem__",
     // tolist require tensor value
-    "Tensor.tolist",
-    "list.append",
-    "list.pop",
-    "list.insert",
-    "list.clear",
-    "list.reverse",
-    "list.__setitem__",
-    "dict.__setitem__",
-    "dict.update",
-    "dict.clear",
-    "dict.pop",
-    "dict.keys",
-    "enumerate",
-    "zip",
-    "map",
-    "filter",
-    "__setitem__",
-    "getattr",
-    "range",
-    "concat",
+    "Tensor.tolist", "list.append",      "list.pop",         "list.insert", "list.clear",
+    "list.reverse",  "list.__setitem__", "dict.__setitem__", "dict.update", "dict.clear",
+    "dict.pop",      "dict.keys",        "enumerate",        "zip",         "map",
+    "filter",        "__setitem__",      "getattr",          "range",       "concat",
   };
   return std::any_of(forbidden_list.begin(), forbidden_list.end(),
                      [&qualname](const std::string &name) { return qualname == name; });
@@ -5946,6 +5932,14 @@ AbstractWrapperPtr MindGraphBuilder::HandleBuildStringOp(const PrimitivePtr &pri
 bool MindGraphBuilder::DoGetItem(const Instr &instr) {
   auto r = pop();
   auto l = pop();
+
+  AObject::Type type = l->GetVobj()->GetType();
+  if (type == AObject::kTypeTensor) {
+    push(l);
+    DoAttrAccess({LOAD_ATTR, 0, "__getitem__"});
+    push(r);
+    return DoCall({CALL_FUNCTION, 1});
+  }
   auto o = HandleMultiOp(instr, {l, r}, false);
   if (o != nullptr) {
     auto v = NewValueNode(AObject::Convert(o), instr, {l, r});
