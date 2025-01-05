@@ -99,7 +99,8 @@ bool IsPyCapsuleTensorOverloadMethod(const py::object &obj) {
     return false;
   }
   const auto &method_name = method_name_obj.cast<std::string>();
-  return ops::tensor_method_overload_map.find(method_name) != ops::tensor_method_overload_map.end();
+  return ops::tensor_method_overload_map.find(method_name) != ops::tensor_method_overload_map.end() ||
+         method_name == "__getitem__";
 }
 
 bool IsPyCapsuleOverload(const py::object &obj) {
