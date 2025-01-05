@@ -2280,8 +2280,11 @@ REG_BPROP_BUILDER("SliceExt").FreeUselessValues_IO({i0}, {}).SetBody(BODYFUNC(ib
   auto dout = ib->GetInput(kIndex6);
 
   auto dx = ib->Zeros(x);
+  auto dout_mask = ib->Zeros(x, ib->Value<int64_t>(kBool->type_id()));
+  auto select_mask = ib->Emit("OnesLikeExt", {dout, ib->Value<int64_t>(kBool->type_id())});
   (void)ib->InplaceCopy(ib->Emit("SliceExt", {dx, axis, begin, end, step}), dout);
-  return {dx, ib->OutZeros(axis), ib->OutZeros(begin), ib->OutZeros(end), ib->OutZeros(step)};
+  (void)ib->InplaceCopy(ib->Emit("SliceExt", {dout_mask, axis, begin, end, step}), select_mask);
+  return {dx, ib->OutZeros(axis), ib->OutZeros(begin), ib->OutZeros(end), ib->OutZeros(step), dout_mask};
 });
 
 DEF_PURE_SHAPE_CALC(g_narrow)
