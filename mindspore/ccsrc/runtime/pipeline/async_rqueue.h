@@ -31,8 +31,7 @@
 
 #include "include/backend/visible.h"
 #include "runtime/pipeline/task/task.h"
-
-#include "runtime/pipeline/ring_queue.h"
+#include "runtime/pipeline/spsc_queue.h"
 
 namespace mindspore {
 namespace runtime {
@@ -81,7 +80,7 @@ class BACKEND_EXPORT AsyncRQueue {
   // Call once before all ChildAfterFork
   static void ChildAfterForkPre();
 
-  bool Spin() { return tasks_queue_.spin(); }
+  bool Spin() { return false; }
 
   void SetSpin(bool spin);
 
@@ -100,7 +99,7 @@ class BACKEND_EXPORT AsyncRQueue {
 
   void BindCoreForThread();
 
-  RingQueue<AsyncTaskPtr, kQueueCapacity> tasks_queue_;
+  SPSCQueue<AsyncTaskPtr, kQueueCapacity> tasks_queue_;
 
   std::map<std::string, int> thread_to_core_idx = {
     {"frontend_queue", 0}, {"backend_queue", 1}, {"launch_queue", 2}, {"bprop_queue", 3}};

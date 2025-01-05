@@ -161,8 +161,7 @@ void AsyncRQueue::Wait() {
                                      false);
 
   MS_LOG(DEBUG) << "Start to wait thread " << name_;
-  while (!tasks_queue_.IsEmpty()) {
-  }
+  tasks_queue_.Wait();
   MsException::Instance().CheckException();
   MS_LOG(DEBUG) << "End to wait thread " << name_;
 }
@@ -245,7 +244,6 @@ void AsyncRQueue::ChildAfterFork() {
 }
 
 void AsyncRQueue::SetSpin(bool spin) {
-  tasks_queue_.set_spin(spin);
   MS_LOG(INFO) << "Thread " << name_ << " is set spin to " << spin;
 }
 }  // namespace runtime
