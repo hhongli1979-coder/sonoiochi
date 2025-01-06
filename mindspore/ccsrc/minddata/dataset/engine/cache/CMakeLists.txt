@@ -46,7 +46,7 @@ else()
     endif()
 endif()
 if(NOT MSVC)
-set(CMAKE_CXX_FLAGS "-fPIE ${CMAKE_CXX_FLAGS}")
+    set(CMAKE_CXX_FLAGS "-fPIE -Wno-unused-command-line-argument ${CMAKE_CXX_FLAGS}")
 endif()
 
 if(ENABLE_CACHE)
