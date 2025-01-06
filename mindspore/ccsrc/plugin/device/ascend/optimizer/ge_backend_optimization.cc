@@ -299,7 +299,9 @@ void GEBackendOptimizeACLAfterKernelPacket(const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (common::IsDisableRuntimeConfig(common::kRuntimeView) || context_ptr->IsEnableInferBoost() ||
+  auto ge_mode = context_ptr->GetJitLevel() == kAttrJitLevelO2;
+  if (ge_mode || (common::GetEnv("MS_DEV_JIT_ENABLE_VIEW_OP") != "1") ||
+      common::IsDisableRuntimeConfig(common::kRuntimeView) || context_ptr->IsEnableInferBoost() ||
       kernel_graph->is_from_single_op()) {
     return;
   }
