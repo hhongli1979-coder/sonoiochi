@@ -24,81 +24,136 @@
 #define kConcatMinCostPerThread 16384
 
 int DoConcat(ConcatStruct *concat, int task_id) {
+  printf("concat.c 27\n");
   NNACL_CHECK_FALSE(task_id < 0, NNACL_ERR);
+  printf("concat.c 29\n");
   NNACL_CHECK_FALSE(task_id > concat->block_size_, NNACL_ERR);
 
   int all_bytes = NNACLGetSize(concat->base_.out_[FIRST_INPUT]);
+  printf("concat.c 33\n");
   int64_t start = concat->block_splits_[task_id];
+  printf("concat.c 35\n");
   int64_t end = task_id < (concat->block_size_ - 1) ? concat->block_splits_[task_id + 1] : all_bytes;
+  printf("concat.c 37\n");
   int64_t start_row = start / concat->inner_sizes_[concat->base_.in_size_];
+  printf("concat.c 39\n");
   int64_t end_row = end / concat->inner_sizes_[concat->base_.in_size_];
+  printf("concat.c 41\n");
 
   size_t src_buf_size = concat->base_.in_size_ * sizeof(uint8_t *);
+  printf("concat.c 44\n");
   NNACL_CHECK_MALLOC_SIZE(src_buf_size);
+  printf("concat.c 46\n");
   uint8_t **src = (uint8_t **)concat->base_.env_->Alloc(concat->base_.env_->allocator_, src_buf_size);
+  printf("concat.c 48\n");
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(src);
+  printf("concat.c 50\n");
   for (size_t i = 0; i < concat->base_.in_size_; ++i) {
+    printf("concat.c 52\n");
     if (concat->is_with_data_[i]) {
+      printf("concat.c 54\n");
       src[i] = concat->inputs_ptr_[i] + start_row * concat->inner_sizes_[i];
+      printf("concat.c 56\n");
     }
   }
+  printf("concat.c 59\n");
   uint8_t *out = concat->output_ + start;
+  printf("concat.c 61\n");
 
   int input_index = concat->block_boundary_infos_[task_id].begin_input_;
+  printf("concat.c 64\n");
   int end_index = concat->block_boundary_infos_[task_id].end_input_;
+  printf("concat.c 66\n");
   if (start_row == end_row) {
+    printf("concat.c 68\n");
     if (input_index == end_index) {
+      printf("concat.c 70\n");
       memcpy(out, src[input_index] + concat->block_boundary_infos_[task_id].begin_point_,
              concat->block_boundary_infos_[task_id].end_point_ - concat->block_boundary_infos_[task_id].begin_point_);
+      printf("concat.c 73\n");
       concat->base_.env_->Free(concat->base_.env_->allocator_, src);
+      printf("concat.c 75\n");
       return NNACL_OK;
     }
+    printf("concat.c 78\n");
     int64_t size = concat->inner_sizes_[input_index] - concat->block_boundary_infos_[task_id].begin_point_;
+    printf("concat.c 80\n");
     memcpy(out, src[input_index] + concat->block_boundary_infos_[task_id].begin_point_, size);
+    printf("concat.c 82\n");
     out += size;
+    printf("concat.c 84\n");
     ++input_index;
+    printf("concat.c 86\n");
     for (; input_index < end_index; ++input_index) {
+      printf("concat.c 88\n");
       memcpy(out, src[input_index], concat->inner_sizes_[input_index]);
+      printf("concat.c 90\n");
       out += concat->inner_sizes_[input_index];
+      printf("concat.c 92\n");
     }
     memcpy(out, src[input_index], concat->block_boundary_infos_[task_id].end_point_);
+    printf("concat.c 95\n");
     concat->base_.env_->Free(concat->base_.env_->allocator_, src);
+    printf("concat.c 97\n");
     return NNACL_OK;
   }
   for (int i = 0; i < input_index; ++i) {
+    printf("concat.c 101\n");
     src[i] += concat->inner_sizes_[i];
+    printf("concat.c 103\n");
   }
   int64_t size = concat->inner_sizes_[input_index] - concat->block_boundary_infos_[task_id].begin_point_;
+  printf("concat.c 106\n");
   memcpy(out, src[input_index] + concat->block_boundary_infos_[task_id].begin_point_, size);
+  printf("concat.c 108\n");
   src[input_index] += concat->inner_sizes_[input_index];
+  printf("concat.c 110\n");
   out += size;
+  printf("concat.c 112\n");
   ++input_index;
+  printf("concat.c 114\n");
   for (; input_index < concat->base_.in_size_; ++input_index) {
+    printf("concat.c 116\n");
     memcpy(out, src[input_index], concat->inner_sizes_[input_index]);
+    printf("concat.c 118\n");
     src[input_index] += concat->inner_sizes_[input_index];
+    printf("concat.c 120\n");
     out += concat->inner_sizes_[input_index];
+    printf("concat.c 122\n");
   }
   ++start_row;
+  printf("concat.c 125\n");
   for (; start_row < end_row; ++start_row) {
+    printf("concat.c 127\n");
     for (input_index = 0; input_index < concat->base_.in_size_; ++input_index) {
+      printf("concat.c 129\n");
       memcpy(out, src[input_index], concat->inner_sizes_[input_index]);
+      printf("concat.c 131\n");
       src[input_index] += concat->inner_sizes_[input_index];
+      printf("concat.c 133\n");
       out += concat->inner_sizes_[input_index];
+      printf("concat.c 135\n");
     }
   }
   for (input_index = 0; input_index < end_index; ++input_index) {
+    printf("concat.c 139\n");
     memcpy(out, src[input_index], concat->inner_sizes_[input_index]);
+    printf("concat.c 141\n");
     out += concat->inner_sizes_[input_index];
+    printf("concat.c 143\n");
   }
   memcpy(out, src[end_index], concat->block_boundary_infos_[task_id].end_point_);
+  printf("concat.c 146\n");
 
   concat->base_.env_->Free(concat->base_.env_->allocator_, src);
+  printf("concat.c 149\n");
   return NNACL_OK;
 }
 
 int ConcatRun(void *cdata, int task_id, float l, float r) {
   ConcatStruct *concat = (ConcatStruct *)cdata;
   NNACL_CHECK_NULL_RETURN_ERR(concat);
+  printf("concat.c ConcatRun\n");
   return DoConcat(concat, task_id);
 }
 
