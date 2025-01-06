@@ -267,6 +267,10 @@ class BACKEND_EXPORT GraphScheduler {
   // Reset actor state and throw uce exception.
   void ProcessUceError(ActorSet *const actor_set);
 
+  void BindCoreForMainThread();
+
+  void UnBindCoreForMainThread();
+
   // The global maps, only be cleared in the deconstruction.
   mindspore::HashMap<ActorInfo, ActorSetPtr> actors_;
 
@@ -316,6 +320,7 @@ class BACKEND_EXPORT GraphScheduler {
   bool is_enable_custom_actor{false};
 
   bool is_bind_core_{false};
+  bool is_main_bind_core_{false};
   bool is_shut_spin_{false};
 };
 }  // namespace runtime
