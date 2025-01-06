@@ -36,6 +36,7 @@ class RingQueue {
     std::size_t next_tail = (current_tail + 1) % Capacity;
 
     while (next_tail == head_.load(std::memory_order_acquire)) {
+      std::this_thread::yield();
     }
 
     buffer_[current_tail] = value;
@@ -47,6 +48,7 @@ class RingQueue {
   void Dequeue() {
     std::size_t current_head = head_.load(std::memory_order_relaxed);
     while (current_head == tail_.load(std::memory_order_acquire)) {
+      std::this_thread::yield();
     }
 
     // Free memory when task is finished.
@@ -57,6 +59,7 @@ class RingQueue {
   const T &Head() {
     std::size_t current_head = head_.load(std::memory_order_acquire);
     while (current_head == tail_.load(std::memory_order_acquire)) {
+      std::this_thread::yield();
       // spin_ is always true unless manually set it to false.
       if (!spin_) {
         std::unique_lock<std::mutex> lock(mutex_);
