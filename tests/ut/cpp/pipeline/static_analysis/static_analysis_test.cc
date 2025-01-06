@@ -439,6 +439,9 @@ abstract::AbstractBasePtr EvalFunction(const ValuePtr &value, const abstract::Ab
 TEST_F(TestEvalCNode, test_eval_cnode) {
   FuncGraphPtr test_graph = getPyFun_.CallAndParseRet("eval_test_functions", "func");
   ASSERT_TRUE(nullptr != test_graph);
+  parse::Parser::UpdateTopFuncGraph(test_graph);
+  auto manager = Manage(test_graph, true);
+  test_graph->set_manager(manager);
   auto node_list = TopoSort(test_graph->get_return());
   AbstractBasePtr x = std::make_shared<AbstractTensor>(kFloat16, std::vector<int64_t>{1, 2, 3});
   AbstractBasePtr y = std::make_shared<AbstractTensor>(kFloat32, std::vector<int64_t>{1, 2, 3});
