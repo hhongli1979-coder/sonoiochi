@@ -89,7 +89,7 @@ bool GraphUtils::IsTupleCanBroaden(const py::object &obj) {
   py::tuple tuple = py::cast<py::tuple>(obj);
   for (auto item : tuple) {
     auto elem = py::cast<py::object>(item);
-    if (!mindspore::tensor::IsTensorPythonOrTensor(elem) && !IsTupleCanBroaden(elem)) {
+    if (!mindspore::tensor::IsTensorPy(elem) && !IsTupleCanBroaden(elem)) {
       return false;
     }
   }
@@ -103,7 +103,7 @@ bool GraphUtils::IsGradForScalar(const py::object &obj) {
 }
 
 bool GraphUtils::IsTensor(const py::object &obj) {
-  return mindspore::tensor::IsTensorPythonOrTensor(obj) || py::isinstance<mindspore::tensor::CSRTensor>(obj) ||
+  return mindspore::tensor::IsTensorPy(obj) || py::isinstance<mindspore::tensor::CSRTensor>(obj) ||
          py::isinstance<mindspore::tensor::COOTensor>(obj) || py::isinstance<mindspore::tensor::RowTensor>(obj);
 }
 

@@ -56,7 +56,7 @@ void SyncData(const py::object &arg) {
       SyncData(arg_list[i]);
     }
   }
-  if (tensor::IsTensorPythonOrTensor(arg)) {
+  if (tensor::IsTensorPy(arg)) {
     auto tensor = tensor::ConvertToTensor(arg);
     tensor->data_sync();
   }
@@ -235,8 +235,8 @@ void PrimitivePy::CheckHookConsistency(const py::object &grad_out, const py::obj
     }
   }
 
-  if (tensor::IsTensorPythonOrTensor(expected_grad_out) || IsStubTensor(expected_grad_out)) {
-    if (!tensor::IsTensorPythonOrTensor(grad_out) && !IsStubTensor(grad_out)) {
+  if (tensor::IsTensorPy(expected_grad_out) || IsStubTensor(expected_grad_out)) {
+    if (!tensor::IsTensorPy(grad_out) && !IsStubTensor(grad_out)) {
       MS_EXCEPTION(TypeError) << "The output type of function: " << py::str(co_name) << " should be a tensor but got "
                               << py::cast<std::string>(grad_out.attr("__class__").attr("__name__")) << ".";
     }

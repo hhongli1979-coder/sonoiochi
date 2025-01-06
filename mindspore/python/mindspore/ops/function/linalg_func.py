@@ -23,7 +23,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.function.math_func import _check_input_dtype, _check_attr_dtype
-from mindspore._c_expression import TensorPython as Tensor_
+from mindspore._c_expression import TensorPy as Tensor_
 from mindspore.ops.auto_generate import geqrf
 
 from ..operations import linalg_ops

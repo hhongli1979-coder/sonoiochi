@@ -186,8 +186,8 @@ static bool CheckItemValid(PyObject *sig, PyObject *org) {
   if (sig == nullptr || org == nullptr || sig == Py_None || org == Py_None) {
     return true;
   }
-  if (mindspore::tensor::IsTensorPythonOrTensor(py::cast<py::object>(sig)) &&
-      mindspore::tensor::IsTensorPythonOrTensor(py::cast<py::object>(org)) && !CheckTensorValid(sig, org)) {
+  if (mindspore::tensor::IsTensorPy(py::cast<py::object>(sig)) &&
+      mindspore::tensor::IsTensorPy(py::cast<py::object>(org)) && !CheckTensorValid(sig, org)) {
     return false;
   }
   if (PyList_Check(sig) && PyList_Check(org) && !CheckListValid(sig, org)) {

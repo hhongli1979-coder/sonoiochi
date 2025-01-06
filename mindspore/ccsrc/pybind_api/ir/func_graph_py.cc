@@ -39,7 +39,7 @@ py::dict UpdateFuncGraphHyperParams(const FuncGraphPtr &func_graph, const py::di
       py::object new_param;
 
       if (params_init.contains(param_name)) {
-        const auto &new_value = tensor::ConvertToTensorPython(params_init[param_name]);
+        const auto &new_value = tensor::ConvertToTensorPy(params_init[param_name]);
         MS_EXCEPTION_IF_NULL(new_value);
         if (new_value->GetShape() != old_value->shape() || new_value->GetDataType() != old_value->data_type()) {
           MS_EXCEPTION(ValueError)
@@ -51,7 +51,7 @@ py::dict UpdateFuncGraphHyperParams(const FuncGraphPtr &func_graph, const py::di
         }
         new_param = ParamInit(*new_value);
       } else {
-        new_param = ParamInit(std::make_shared<tensor::TensorPython>(old_value));
+        new_param = ParamInit(std::make_shared<tensor::TensorPy>(old_value));
       }
       py::setattr(new_param, "param_info", ParamInfoInit(old_value->param_info()));
       param_node->set_default_param(tensor::ConvertToTensor(new_param));

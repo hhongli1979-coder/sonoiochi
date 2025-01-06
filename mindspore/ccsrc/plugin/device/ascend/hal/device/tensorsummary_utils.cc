@@ -55,7 +55,7 @@ void SummaryReceiveData(const ScopeAclTdtDataset &dataset, const string &channel
       continue;
     }
     auto tensor_ptr = std::get<mindspore::tensor::TensorPtr>(data_elem);
-    auto tensor_py = std::make_shared<tensor::TensorPython>(tensor_ptr);
+    auto tensor_py = std::make_shared<tensor::TensorPy>(tensor_ptr);
     py::list summary_list = py::list();
     py::dict summary_value_dict;
     summary_value_dict["name"] = summary_name;

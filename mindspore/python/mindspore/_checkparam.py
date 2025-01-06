@@ -27,7 +27,7 @@ import numpy as np
 from mindspore import context
 from mindspore import log as logger
 from mindspore.common import dtype as mstype
-from mindspore._c_expression import TensorPython as Tensor_
+from mindspore._c_expression import TensorPy as Tensor_
 
 EQ = 1  # ==
 NE = 2  # !=

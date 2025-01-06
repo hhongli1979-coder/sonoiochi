@@ -491,7 +491,7 @@ ValuePtr ConvertSlice(const py::object &obj) {
       return MakeValue(value);
     }
 
-    if (tensor::IsTensorPythonOrTensor(py_attr)) {
+    if (tensor::IsTensorPy(py_attr)) {
       return tensor::ConvertToTensor(py_attr);
     }
 
@@ -905,10 +905,8 @@ static const std::vector<DataConvertFuncPtr> &GetDataConvertFuncs() {
     // AdapterTensor needs to be processed before Tensor because it inherits from Tensor.
     std::make_shared<ByFuncDataConvertFunc>(IsStubTensor, ConvertStubTensor),
     std::make_shared<ByFuncDataConvertFunc>(IsNamedTuple, ConvertNamedTuple),
-    std::make_shared<ByFuncDataConvertFunc>(tensor::IsTensorPython, ConvertTensorAndSyncCompiling),
-    std::make_shared<ByTypeDataConvertFunc<Tensor>>(ConvertTensorAndSyncCompiling),
+    std::make_shared<ByFuncDataConvertFunc>(tensor::IsTensorPy, ConvertTensorAndSyncCompiling),
     std::make_shared<ByAttrDataConvertFunc>(ConvertMsClass, PYTHON_MS_CLASS),
-    std::make_shared<ByTypeDataConvertFunc<BaseTensor>>(ObjCast<BaseTensorPtr>),
     std::make_shared<ByTypeDataConvertFunc<stub::TensorNode>>(ConvertTensorNode),
     std::make_shared<ByTypeDataConvertFunc<py::tuple>>(ConvertTuple),
     std::make_shared<ByTypeDataConvertFunc<py::list>>(ConvertList),
@@ -1369,7 +1367,7 @@ ValuePtr ConvertTensor(const py::object &obj) {
     return PyStubNodeCast(obj);
   }
 
-  if (tensor::IsTensorPythonOrTensor(obj)) {
+  if (tensor::IsTensorPy(obj)) {
     return tensor::ConvertToTensor(obj);
   }
 
@@ -1397,7 +1395,7 @@ TensorPtr ConvertTensorValue(const py::object &obj) {
     return tensor;
   }
 
-  if (tensor::IsTensorPythonOrTensor(obj)) {
+  if (tensor::IsTensorPy(obj)) {
     return tensor::ConvertToTensor(obj);
   }
 

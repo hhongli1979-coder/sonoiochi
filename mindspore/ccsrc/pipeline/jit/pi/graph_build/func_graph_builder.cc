@@ -80,10 +80,7 @@ bool Mutable(const py::object &obj, const ValuePtr &value = nullptr) {
   return py::hasattr(obj, mutable_attr) && py::cast<bool>(py::getattr(obj, mutable_attr));
 }
 
-bool IsParameter(const py::object &obj) {
-  return py::hasattr(obj, "__parameter__") &&
-         (tensor::IsTensorPythonOrTensor(obj) || py::isinstance<tensor::MetaTensor>(obj));
-}
+bool IsParameter(const py::object &obj) { return py::hasattr(obj, "__parameter__") && tensor::IsTensorPy(obj); }
 
 bool TensorArgMutable(const py::object &obj, const ValuePtr &value) {
   if (!value->isa<tensor::MetaTensor>()) {
