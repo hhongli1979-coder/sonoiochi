@@ -1022,7 +1022,6 @@ uintptr_t TensorPythonImpl::DataPtr(const TensorPyPtr &tensorpy) {
 
 void RegTensorPyProperty(py::class_<TensorPython, std::shared_ptr<TensorPython>> *tensor_class) {
   tensor_class->def_property_readonly("init_finished", &TensorPython::IsInitFinished);
-  tensor_class->def_property_readonly("tensor", &TensorPython::GetTensor);
   tensor_class->def_property("const_arg", &TensorPython::IsConstArg, &TensorPython::SetConstArg);
   tensor_class->def_property("init", &TensorPython::GetInitializer, &TensorPython::SetInitializer);
   tensor_class->def_property("virtual_flag", &TensorPython::IsVirtual, &TensorPython::SetVirtualFlag);
@@ -1066,8 +1065,7 @@ void RegTensorPyFunction(py::class_<TensorPython, std::shared_ptr<TensorPython>>
   tensor_class->def("is_init", &TensorPython::IsInit);
   tensor_class->def("set_init_flag", &TensorPython::SetInitFlag);
   tensor_class->def("dim", &TensorPython::DataDim);
-  tensor_class->def("assign_value_cpp", py::overload_cast<const Tensor &>(&TensorPython::AssignValue));
-  tensor_class->def("assign_value_cpp", py::overload_cast<const TensorPython &>(&TensorPython::AssignValue));
+  tensor_class->def("assign_value_cpp", &TensorPython::AssignValue);
   tensor_class->def("set_dtype", &TensorPython::SetDtype);
   tensor_class->def("offload", &TensorPython::Offload);
   tensor_class->def("offload_file_path", &TensorPython::GetOffloadFilePath);
@@ -1144,395 +1142,8 @@ void RegTensorPy(const py::module *m) {
 }
 
 void RegMetaTensor(const py::module *m) {
-  // Define python MetaTensor class.
-  (void)py::class_<MetaTensor, std::shared_ptr<MetaTensor>>(*m, "MetaTensor")
-    .def(py::init<TypePtr, const ShapeVector>(), py::arg("dtype"), py::arg("shape"))
-    .def_property_readonly("dtype", &MetaTensor::Dtype, "Get the MetaTensor's dtype.")
-    .def_property_readonly("shape", &MetaTensor::shape, "Get the MetaTensor's shape.")
-    .def_property("param_info", &MetaTensor::param_info, &MetaTensor::set_param_info)
-    .def(py::pickle(
-      [](const MetaTensor &t) {  // __getstate__
-        /* Return a tuple that fully encodes the state of the object */
-        return py::make_tuple(static_cast<int>(t.data_type()), t.shape());
-      },
-      [](const py::tuple &t) {  // __setstate__
-        constexpr size_t expect_size = 2;
-        if (t.size() != expect_size) {
-          throw std::runtime_error("Invalid state!");
-        }
-        /* Create a new C++ instance */
-        MetaTensor tensor(TypeId(t[0].cast<int>()), t[1].cast<ShapeVector>());
-        return tensor;
-      }));
   // Define TensorData as a python class so that ownership of tensor data can be managed.
   (void)py::class_<TensorData, TensorDataPtr>(*m, "_TensorData");
-  // Define python Tensor class.
-  // dtype should define before Tensor, because Tensor init depend dtype
-  (void)py::class_<BaseTensor, MetaTensor, std::shared_ptr<BaseTensor>>(*m, "BaseTensor");
-  auto tensor_class = py::class_<Tensor, BaseTensor, std::shared_ptr<Tensor>>(*m, "Tensor");
-  tensor_class.def(py::init([](const Tensor &tensor) { return std::make_shared<Tensor>(tensor); }), py::arg("input"))
-    .def(py::init([](const Tensor &tensor, const TypePtr &type_ptr) {
-           TypeId data_type = type_ptr ? type_ptr->type_id() : kTypeUnknown;
-           if (data_type == kTypeUnknown || tensor.data_type() == data_type) {
-             return std::make_shared<Tensor>(tensor);
-           }
-           return std::make_shared<Tensor>(tensor, data_type);
-         }),
-         py::arg("input"), py::arg("dtype"))
-    .def(py::init([](const BaseTensor &tensor) { return std::make_shared<Tensor>(tensor); }), py::arg("input"))
-    .def(py::init([](const BaseTensor &tensor, const TypePtr &type_ptr) {
-           TypeId data_type = type_ptr ? type_ptr->type_id() : kTypeUnknown;
-           if (data_type == kTypeUnknown || tensor.data_type() == data_type) {
-             return std::make_shared<Tensor>(tensor);
-           }
-           return std::make_shared<Tensor>(tensor, data_type);
-         }),
-         py::arg("input"), py::arg("dtype"))
-    .def(py::init([](const TypePtr &type_ptr, const py::tuple &shape) {
-           auto data_type = type_ptr ? type_ptr->type_id() : TypeId::kNumberTypeFloat64;
-           return std::make_shared<Tensor>(data_type, GetShapeFromTuple(shape));
-         }),
-         py::arg("dtype"), py::arg("shape"))
-    .def(py::init([](const TypePtr &type_ptr, const py::list &shape) {
-           auto data_type = type_ptr ? type_ptr->type_id() : TypeId::kNumberTypeFloat64;
-           return std::make_shared<Tensor>(data_type, GetShapeFromTuple(shape));
-         }),
-         py::arg("dtype"), py::arg("shape"))
-    .def(
-      py::init([](const py::array &input, const TypePtr &type_ptr) { return TensorPy::MakeTensor(input, type_ptr); }),
-      py::arg("input"), py::arg("dtype") = nullptr)
-    .def(py::init([](const py::float_ input, const TypePtr &type_ptr) {
-           return TensorPy::MakeTensor(py::array(input), type_ptr);
-         }),
-         py::arg("input"), py::arg("dtype") = nullptr)
-    .def(py::init([](const py::int_ input, const TypePtr &type_ptr) {
-           return TensorPy::MakeTensor(py::array(input), type_ptr);
-         }),
-         py::arg("input"), py::arg("dtype") = nullptr)
-    .def(py::init([](const py::list &input, const TypePtr &type_ptr) {
-           return TensorPy::MakeTensor(py::array(input), type_ptr);
-         }),
-         py::arg("input"), py::arg("dtype") = nullptr)
-    .def(py::init([](const py::tuple &input, const TypePtr &type_ptr) {
-           return TensorPy::MakeTensor(py::array(input), type_ptr);
-         }),
-         py::arg("input"), py::arg("dtype") = nullptr)
-    .def(py::init([](const py::bytes &input, const TypePtr &type_ptr) {
-           return TensorPy::MakeTensor(py::array(input), type_ptr);
-         }),
-         py::arg("input"), py::arg("dtype") = nullptr)
-
-    // We only suppot array/bool_/int_/float_/list/tuple/complex pybind objects as tensor input,
-    // and array/bool_/int_/float_/list/tuple init will be matched above, other pybind objects
-    // input will raise error except complex data type.
-    .def(py::init([](const py::object &input, const TypePtr &type_ptr) {
-           if (!PyComplex_CheckExact(input.ptr())) {
-             MS_LOG(EXCEPTION) << "Unsupported tensor type: " << input.get_type();
-           }
-           return TensorPy::MakeTensor(py::array(input), type_ptr);
-         }),
-         py::arg("input"), py::arg("dtype") = nullptr)
-    .def_property("init_flag", &Tensor::is_init, &Tensor::set_init_flag)
-    .def_property("adapter_flag", &Tensor::is_adapter, &Tensor::set_adapter_flag)
-    .def_property_readonly("_dtype", &Tensor::Dtype, R"mydelimiter(
-                             Get the tensor's data type.
-
-                             Returns:
-                                 type, the data type of tensor.
-
-                             Examples:
-                                 >>> data = mindspore.Tensor(np.ones((2, 1), np.int32))
-                                 >>> data.dtype
-                                 Int32
-                             )mydelimiter")
-    .def_property("_shape", TensorPy::GetPyTupleShape, &Tensor::set_shape)
-    .def_property_readonly("_size", &Tensor::DataSize, R"mydelimiter(
-                             Get tensor's data size.
-
-                             Returns:
-                                 size_t, the size of tensor.
-
-                             Examples:
-                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
-                                 >>> data.size
-                                 6
-                             )mydelimiter")
-    .def_property_readonly("_itemsize", TensorPy::GetPyItemSize, R"mydelimiter(
-                             Get the tensor's length of one element in bytes.
-
-                             Returns:
-                                 itemsize, length of one element in bytes.
-
-                             Examples:
-                                 >>> data = mindspore.Tensor(np.ones((2, 1), np.int32))
-                                 >>> data.itemsize
-                                 4
-                             )mydelimiter")
-    .def_property_readonly("_nbytes", TensorPy::GetPyNBytes, R"mydelimiter(
-                             Get the tensor's total number of bytes.
-
-                             Returns:
-                                 nbytes, total number of bytes taken by the tensor.
-
-                             Examples:
-                                 >>> data = mindspore.Tensor(np.ones((2, 1), np.int32))
-                                 >>> data.nbytes
-                                 4
-                             )mydelimiter")
-    .def_property_readonly("_strides", TensorPy::GetPyTupleStrides, R"mydelimiter(
-                             Get the tensor's tuple of bytes to step in each dimension
-                             when traversing an array.
-
-                             Returns:
-                                 tuple[int], the strides of the tensor.
-
-                             Examples:
-                                 >>> data = mindspore.Tensor(np.ones((2, 1), np.int32))
-                                 >>> data.strides
-                                 (4, 4)
-                             )mydelimiter")
-    .def("_flatten_tensors", Tensor::FlattenTensors, py::arg("fusion_size") = 0)
-    .def("setitem_index_info", TensorIndex::SetItemIndexInfo)
-    .def("getitem_index_info", TensorIndex::GetItemIndexInfo)
-    .def("__getitem__", TensorPy::TensorGetItem)
-    .def("__setitem__", TensorPy::TensorSetItem)
-    .def("_is_flattened", Tensor::IsFlattened)
-    .def("_get_flattened_tensors", Tensor::GetFlattenedTensors)
-    .def("_get_fusion_size", Tensor::GetFusionSize)
-    .def("_is_test_stub", Tensor::CheckStub)
-    .def("_item", &TensorPy::Item, R"mydelimiter(
-                            Return the value of this tensor as standard Python number.
-                            This only works for tensors with one element.
-
-                            Returns:
-                                A scalar, type is defined by the dtype of the Tensor.
-
-                            Examples:
-                                # index is None:
-                                >>> t = mindspore.Tensor([1])
-                                >>> t.item()
-                                1
-                            )mydelimiter")
-    .def("from_numpy", TensorPy::MakeTensorOfNumpy, R"mydelimiter(
-                             Creates a Tensor from a numpy.ndarray without copy.
-
-                             Arg:
-                                 array (numpy.ndarray): The input ndarray.
-
-                             Returns:
-                                 Tensor, tensor with shared data to input ndarray.
-
-                             Examples:
-                                 >>> a = np.ones((2, 3))
-                                 >>> t = mindspore.Tensor.from_numpy(a)
-                             )mydelimiter")
-    .def("persistent_data_from_numpy", TensorPy::MakePersistentDataTensorOfNumpy, R"mydelimiter(
-                             Creates a Tensor from a numpy.ndarray without copy.
-                             Use persistent data tensor.
-
-                             Arg:
-                                 array (numpy.ndarray): The input ndarray.
-                                 slice_num (int): The slice num of persistent data tensor.
-
-                             Returns:
-                                 Tensor, tensor with shared data to input ndarray.
-
-                             Examples:
-                                 >>> a = np.ones((2, 3))
-                                 >>> t = mindspore.Tensor.persistent_data_from_numpy(a, 1)
-                             )mydelimiter")
-    .def("get_bytes", &TensorPy::GetBytes, R"mydelimiter(
-                             Get raw data of tensor with type of bytes.
-
-                             Returns:
-                                 Bytes of tensor.
-
-                             Examples:
-                                 >>> import mindspore as ms
-                                 >>> from mindspore import Tensor
-                                 >>> x = ms.Tensor([1, 2, 3], ms.int16)
-                                 >>> print(x.get_bytes())
-                                 b'\x01\x00\x02\x00\x03\x00'
-                             )mydelimiter")
-    .def("convert_bytes_to_tensor", &TensorPy::ConvertBytesToTensor, R"mydelimiter(
-                             Convert raw data to tensor.
-
-                             Returns:
-                                 Tensor.
-
-                             Examples:
-                                 >>> import mindspore as ms
-                                 >>> from mindspore import Tensor
-                                 >>> x = Tensor([1, 2, 3], ms.int16)
-                                 >>> out = Tensor.convert_bytes_to_tensor(x.get_bytes(), x.shape, x.dtype)
-                                 >>> print(x.asnumpy())
-                                 [1 2 3]
-                             )mydelimiter")
-    .def("asnumpy", TensorPy::SyncAsNumpy, R"mydelimiter(
-                             Convert tensor to numpy.ndarray.
-
-                             Returns:
-                                 numpy.ndarray.
-
-                             Examples:
-                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
-                                 >>> array = data.asnumpy()
-                                 >>> array
-                                 array([[1., 1., 1.],
-                                        [1., 1., 1.]])
-                             )mydelimiter")
-    .def("_flush_from_cache", TensorPy::FlushFromCache, R"mydelimiter(
-                             Flush Cache data to Host if tensor is cache enable.
-
-                             Returns:
-                                 None.
-
-                             Examples:
-                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
-                                 >>> data._flush_from_cache()
-                             )mydelimiter")
-    .def("is_persistent_data", &Tensor::is_persistent_data, R"mydelimiter(
-                             Check if tensor have persistent data.
-
-                             Returns:
-                                 Bool.
-
-                             Examples:
-                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
-                                 >>> data.is_persistent_data()
-                             )mydelimiter")
-    .def("asnumpy_of_slice_persistent_data", TensorPy::AsNumpyOfSlice, R"mydelimiter(
-                             Convert tensor to numpy.ndarray of a slice.
-
-                             Returns:
-                                 numpy.ndarray.
-
-                             Examples:
-                                 >>> data = mindspore.Tensor(np.ones((2000000000, 256)))
-                                 >>> data.asnumpy_of_slice_persistent_data(0, 1)
-                             )mydelimiter")
-    .def("is_init", &Tensor::is_init, R"mydelimiter(
-                             Get tensor init_flag.
-
-                             Returns:
-                                 bool, whether the tensor init.
-
-                             Examples:
-                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
-                                 >>> data.is_init()
-                                 False
-                             )mydelimiter")
-    .def("set_init_flag", &Tensor::set_init_flag, R"mydelimiter(
-                             Set tensor init_flag.
-
-                             Examples:
-                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
-                                 >>> data.set_init_flag(True)
-                             )mydelimiter")
-    .def("dim", &Tensor::DataDim, R"mydelimiter(
-                             Get tensor's data dimension.
-
-                             Returns:
-                                 int, the dimension of tensor.
-
-                             Examples:
-                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
-                                 >>> data.dim()
-                                 2
-                             )mydelimiter")
-    .def("assign_value_cpp", &Tensor::AssignValue, R"mydelimiter(
-                             Assign another tensor value to this.
-
-                             Arg:
-                                 value (:class:`mindspore.tensor`): The value tensor.
-
-                             Examples:
-                                 >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
-                                 >>> data2 = mindspore.Tensor(np.ones((2, 2), np.float32))
-                                 >>> data.assign_value(data2)
-                                 >>> data.shape
-                                 (2, 2)
-                             )mydelimiter")
-    .def("set_dtype", &Tensor::SetDtype, R"mydelimiter(
-                              Set the tensor's data type.
-
-                              Arg:
-                                  dtype (:class:`mindspore.dtype`): The type of output tensor.
-
-                              Examples:
-                                  >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
-                                  >>> data.set_dtype(mindspore.int32)
-                                  mindspore.int32
-                              )mydelimiter")
-    .def("offload", &Tensor::Offload, R"mydelimiter(
-                              Offload tensor data to file.
-
-                              Arg:
-                                  str : file path to save tensor data.
-                              Returns:
-                                  bool, whether the tensor offload success.
-                              Examples:
-                                  >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
-                                  >>> data.offload('./test.data')
-                                  True
-                              )mydelimiter")
-    .def("offload_file_path", &Tensor::GetOffloadFilePath, R"mydelimiter(
-                              Offload file path for tensor.
-
-                              Returns:
-                                 str, offload file path for tensor.
-                              Examples:
-                                  >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
-                                  >>> ret = data.offload('./test.data')
-                                  >>> ret = (data.offload_file_path() != '')
-                                  True
-                              )mydelimiter")
-    .def("move_to", &TensorPy::MoveTo, py::arg("to"), py::arg("blocking") = nullptr, R"mydelimiter(
-                               Copy tensor between host and device asynchronously if blocking=False,
-                               otherwise synchronously. if the arg `to`=`CPU`, means D2H copy;
-                               if the arg `to`=`GPU` or `to`=`ASCEND`, means H2D copy.
-
-                               Args:
-                                   str: A string, "CPU" or "ASCEND" or "GPU".
-                                   bool: A bool type value, Default: ``True`` .
-
-                               Returns:
-                                      Tensor, with the same type and shape as the "self".
-
-                              Examples:
-                                  >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
-                                  >>> ret = data.move_to("CPU")
-                              )mydelimiter")
-    .def("_set_user_data", &TensorPy::SetUserData)
-    .def("_get_user_data", &TensorPy::GetUserData)
-    .def("_has_auto_grad", &Tensor::HasAutoGrad)
-    .def("set_cast_dtype", &Tensor::set_cast_dtype, py::arg("dtype") = nullptr)
-    .def("data_sync", &Tensor::data_sync)
-    .def("wait_pipeline", &Tensor::ExecuteLazyTask)
-    .def("is_contiguous", &Tensor::is_contiguous)
-    .def("_need_contiguous", &Tensor::NeedContiguous)
-    .def("stride", &Tensor::stride)
-    .def("storage_offset", &Tensor::storage_offset)
-    .def("register_hook", &pynative::autograd::RegisterHook::RegisterTensorBackwardHook)
-    .def("remove_hook", &pynative::autograd::RegisterHook::RemoveTensorBackwardHook)
-    .def("hooks", &pynative::autograd::RegisterHook::GetHooks)
-    .def("__str__", &Tensor::ToString)
-    .def("__repr__", &Tensor::ToStringRepr)
-    .def("_offload", &TensorPy::Offload)
-    .def("set_device_address", &TensorPy::SetDeviceAddress, py::arg("addr"), py::arg("shape"), py::arg("dtype"))
-    .def("_data_ptr", &TensorPy::DataPtr)
-    .def(py::pickle(
-      [](const Tensor &t) {  // __getstate__
-        /* Return a tuple that fully encodes the state of the object */
-        return py::make_tuple(TensorPy::SyncAsNumpy(t));
-      },
-      [](const py::tuple &t) {  // __setstate__
-        if (t.size() != 1) {
-          throw std::runtime_error("Invalid state!");
-        }
-        /* Create a new C++ instance */
-        return TensorPy::MakeTensor(t[0].cast<py::array>());
-      }));
 }
 
 template <typename T>
@@ -1546,6 +1157,14 @@ py::tuple GetSparseTensorShape(const T &sparse_tensor) {
 }
 
 py::tuple CSRTensorPy::GetPyTupleShape(const CSRTensor &csr_tensor) { return GetSparseTensorShape(csr_tensor); }
+
+TensorPyPtr CSRTensorPy::GetIndices(const CSRTensorPtr &csr_tensor) {
+  return std::make_shared<TensorPython>(csr_tensor->GetIndices());
+}
+
+TensorPyPtr CSRTensorPy::GetValues(const CSRTensorPtr &csr_tensor) {
+  return std::make_shared<TensorPython>(csr_tensor->GetValues());
+}
 
 void RegCSRTensor(const py::module *m) {
   // Define python CSRTensor class.
@@ -1571,13 +1190,21 @@ void RegCSRTensor(const py::module *m) {
     .def_property_readonly("_shape", CSRTensorPy::GetPyTupleShape)
     .def_property_readonly("_dtype", &CSRTensor::Dtype)
     .def_property_readonly("_indptr", &CSRTensor::GetIndptr)
-    .def_property_readonly("_indices", &CSRTensor::GetIndices)
-    .def_property_readonly("_values", &CSRTensor::GetValues)
+    .def_property_readonly("_indices", CSRTensorPy::GetIndices)
+    .def_property_readonly("_values", CSRTensorPy::GetValues)
     .def("__str__", &CSRTensor::ToString)
     .def("__repr__", &CSRTensor::ToString);
 }
 
 py::tuple COOTensorPy::GetPyTupleShape(const COOTensor &coo_tensor) { return GetSparseTensorShape(coo_tensor); }
+
+TensorPyPtr COOTensorPy::GetIndices(const COOTensorPtr &coo_tensor) {
+  return std::make_shared<TensorPython>(coo_tensor->GetIndices());
+}
+
+TensorPyPtr COOTensorPy::GetValues(const COOTensorPtr &coo_tensor) {
+  return std::make_shared<TensorPython>(coo_tensor->GetValues());
+}
 
 void RegCOOTensor(const py::module *m) {
   // Define python COOTensor class.
@@ -1598,13 +1225,21 @@ void RegCOOTensor(const py::module *m) {
          py::arg("input"))
     .def_property_readonly("_shape", COOTensorPy::GetPyTupleShape)
     .def_property_readonly("_dtype", &COOTensor::Dtype)
-    .def_property_readonly("_indices", &COOTensor::GetIndices)
-    .def_property_readonly("_values", &COOTensor::GetValues)
+    .def_property_readonly("_indices", COOTensorPy::GetIndices)
+    .def_property_readonly("_values", COOTensorPy::GetValues)
     .def("__str__", &COOTensor::ToString)
     .def("__repr__", &COOTensor::ToString);
 }
 
 py::tuple RowTensorPy::GetPyTupleShape(const RowTensor &row_tensor) { return GetSparseTensorShape(row_tensor); }
+
+TensorPyPtr RowTensorPy::GetIndices(const RowTensorPtr &row_tensor) {
+  return std::make_shared<TensorPython>(row_tensor->GetIndices());
+}
+
+TensorPyPtr RowTensorPy::GetValues(const RowTensorPtr &row_tensor) {
+  return std::make_shared<TensorPython>(row_tensor->GetValues());
+}
 
 void RegRowTensor(const py::module *m) {
   // Define python RowTensor class.
@@ -1625,8 +1260,8 @@ void RegRowTensor(const py::module *m) {
          py::arg("input"))
     .def_property_readonly("_shape", RowTensorPy::GetPyTupleShape)
     .def_property_readonly("_dtype", &RowTensor::Dtype)
-    .def_property_readonly("_indices", &RowTensor::GetIndices)
-    .def_property_readonly("_values", &RowTensor::GetValues)
+    .def_property_readonly("_indices", RowTensorPy::GetIndices)
+    .def_property_readonly("_values", RowTensorPy::GetValues)
     .def("__str__", &RowTensor::ToString)
     .def("__repr__", &RowTensor::ToString);
 }

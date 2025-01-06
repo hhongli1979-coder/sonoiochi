@@ -31,7 +31,7 @@ from mindspore.common.hook_handle import _TensorHookHandle
 
 from mindspore.common._utils import get_slice_num
 from mindspore.common._register_for_tensor import tensor_operator_registry
-from mindspore._c_expression import Tensor as Tensor_, TensorPython as TensorPy_
+from mindspore._c_expression import TensorPython as TensorPy_
 from mindspore import _checkparam as validator
 from mindspore._checkparam import check_is_number, is_stub_tensor, check_hook_fn
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
@@ -45,8 +45,8 @@ np_types = (np.int8, np.int16, np.int32, np.int64,
 
 def _check_input_data_type(input_data):
     """Check the type of input_data for Tensor"""
-    validator.check_value_type('input_data', input_data, (TensorPy_, Tensor_, Tensor, np.ndarray, np.str_,
-                                                          list, tuple, float, int, bool, complex, bytes),
+    validator.check_value_type('input_data', input_data, (TensorPy_, Tensor, np.ndarray, np.str_, list, tuple, float,
+                                                          int, bool, complex, bytes),
                                'Tensor')
     valid_dtypes = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64,
                     np.float16, np.float32, np.float64, np.bool_, np.str_, np.complex64, np.complex128)
@@ -139,7 +139,7 @@ def _init(input_data=None, dtype=None, shape=None, init=None, const_arg=False, d
     validator.check_value_type('const_arg', const_arg, bool, 'Tensor')
     _check_device(device)
 
-    if isinstance(input_data, (Tensor, Tensor_, TensorPy_)) and dtype is not None:
+    if isinstance(input_data, (Tensor, TensorPy_)) and dtype is not None:
         logger.info("It is suggested to use 'Tensor.astype()' to convert the dtype of a Tensor.")
         _cast = tensor_operator_registry.get("cast")
         input_data = _cast(input_data, dtype)

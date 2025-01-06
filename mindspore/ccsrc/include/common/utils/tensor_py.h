@@ -82,7 +82,6 @@ class COMMON_EXPORT TensorPython {
   void SetShape(const ShapeVector &shape);
   bool IsPersistentData() const;
   int DataDim() const;
-  TensorPython &AssignValue(const Tensor &tensor);
   TensorPython &AssignValue(const TensorPython &tensorpy);
   bool Offload(const std::string &file_path);
   const std::string GetOffloadFilePath() const;

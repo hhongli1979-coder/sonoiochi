@@ -136,7 +136,7 @@ const py::object TensorPython::GetSymbolicShape() const {
 void TensorPython::SetSymbolicShape(const py::object &symbolic) { symbolic_shape_ = symbolic; }
 
 py::tuple TensorPython::GetPyTupleShape() {
-  auto &shape = GetTensor()->shape();
+  auto &shape = GetBaseTensor()->shape();
   py::tuple dims(shape.size());
   for (size_t i = 0; i < dims.size(); ++i) {
     dims[i] = py::int_(shape[i]);
@@ -144,9 +144,9 @@ py::tuple TensorPython::GetPyTupleShape() {
   return dims;
 }
 
-py::int_ TensorPython::GetPyItemSize() { return GetTensor()->data().itemsize(); }
+py::int_ TensorPython::GetPyItemSize() { return GetBaseTensor()->data().itemsize(); }
 
-py::int_ TensorPython::GetPyNBytes() { return GetTensor()->data().nbytes(); }
+py::int_ TensorPython::GetPyNBytes() { return GetBaseTensor()->data().nbytes(); }
 
 static std::vector<ssize_t> GetStrides(const std::vector<ssize_t> &shape, ssize_t item_size) {
   std::vector<ssize_t> strides;
@@ -163,7 +163,7 @@ static std::vector<ssize_t> GetStrides(const std::vector<ssize_t> &shape, ssize_
 }
 
 py::tuple TensorPython::GetPyTupleStrides() {
-  auto tensor = GetTensor();
+  auto tensor = GetBaseTensor();
   std::vector<ssize_t> shape(tensor->shape().begin(), tensor->shape().end());
   std::vector<ssize_t> strides = GetStrides(shape, tensor->data().itemsize());
   py::tuple py_strides(strides.size());
@@ -173,13 +173,13 @@ py::tuple TensorPython::GetPyTupleStrides() {
   return py_strides;
 }
 
-TypePtr TensorPython::GetDtype() const { return GetTensor()->Dtype(); }
+TypePtr TensorPython::GetDtype() const { return GetBaseTensor()->Dtype(); }
 
-TypePtr TensorPython::SetDtype(const TypePtr type) { return GetTensor()->SetDtype(type); }
+TypePtr TensorPython::SetDtype(const TypePtr type) { return GetBaseTensor()->SetDtype(type); }
 
-TypeId TensorPython::GetDataType() const { return GetTensor()->data_type(); }
+TypeId TensorPython::GetDataType() const { return GetBaseTensor()->data_type(); }
 
-const ShapeVector &TensorPython::GetShape() const { return GetTensor()->shape(); }
+const ShapeVector &TensorPython::GetShape() const { return GetBaseTensor()->shape(); }
 
 bool TensorPython::IsInit() const { return GetTensor()->is_init(); }
 
@@ -189,16 +189,11 @@ bool TensorPython::IsAdapter() const { return GetTensor()->is_adapter(); }
 
 void TensorPython::SetAdapterFlag(bool flag) { GetTensor()->set_adapter_flag(flag); }
 
-void TensorPython::SetShape(const ShapeVector &shape) { GetTensor()->set_shape(shape); }
+void TensorPython::SetShape(const ShapeVector &shape) { GetBaseTensor()->set_shape(shape); }
 
 bool TensorPython::IsPersistentData() const { return GetTensor()->is_persistent_data(); }
 
-int TensorPython::DataDim() const { return GetTensor()->DataDim(); }
-
-TensorPython &TensorPython::AssignValue(const Tensor &tensor) {
-  GetTensor()->AssignValue(tensor);
-  return *this;
-}
+int TensorPython::DataDim() const { return GetBaseTensor()->DataDim(); }
 
 TensorPython &TensorPython::AssignValue(const TensorPython &tensorpy) {
   auto tensor = tensorpy.GetTensor().get();
@@ -212,27 +207,27 @@ const std::string TensorPython::GetOffloadFilePath() const { return GetTensor()-
 
 void TensorPython::SetCastDtype(const TypePtr &dtype) { GetTensor()->set_cast_dtype(dtype); }
 
-void TensorPython::DataSync(bool need_wait) const { GetTensor()->data_sync(need_wait); }
+void TensorPython::DataSync(bool need_wait) const { GetBaseTensor()->data_sync(need_wait); }
 
-void TensorPython::ExecuteLazyTask() const { GetTensor()->ExecuteLazyTask(); }
+void TensorPython::ExecuteLazyTask() const { GetBaseTensor()->ExecuteLazyTask(); }
 
-bool TensorPython::IsContiguous() const { return GetTensor()->is_contiguous(); }
+bool TensorPython::IsContiguous() const { return GetBaseTensor()->is_contiguous(); }
 
-std::vector<int64_t> TensorPython::GetStride() const { return GetTensor()->stride(); }
+std::vector<int64_t> TensorPython::GetStride() const { return GetBaseTensor()->stride(); }
 
-const int64_t TensorPython::GetStorageOffset() const { return GetTensor()->storage_offset(); }
+const int64_t TensorPython::GetStorageOffset() const { return GetBaseTensor()->storage_offset(); }
 
-std::string TensorPython::ToString() const { return GetTensor()->ToString(); }
+std::string TensorPython::ToString() const { return GetBaseTensor()->ToString(); }
 
-std::string TensorPython::ToStringRepr() const { return GetTensor()->ToStringRepr(); }
+std::string TensorPython::ToStringRepr() const { return GetBaseTensor()->ToStringRepr(); }
 
 bool TensorPython::CheckStub() { return Tensor::CheckStub(); }
 
-ParamInfoPtr TensorPython::GetParamInfo() const { return GetTensor()->param_info(); }
+ParamInfoPtr TensorPython::GetParamInfo() const { return GetBaseTensor()->param_info(); }
 
 void TensorPython::SetParamInfo(const ParamInfoPtr &param_info) {
   MS_EXCEPTION_IF_NULL(tensor_);
-  GetTensor()->set_param_info(param_info);
+  GetBaseTensor()->set_param_info(param_info);
 }
 
 const TensorPyPtr TensorPython::GetFlattenTensor() { return flatten_tensor_; }
@@ -310,17 +305,17 @@ size_t TensorPython::GetFusionSize(const TensorPyPtrList &flat_tensorpys) {
   return Tensor::GetFusionSize(tensors);
 }
 
-const size_t TensorPython::GetDataSize() const { return GetTensor()->DataSize(); }
+const size_t TensorPython::GetDataSize() const { return GetBaseTensor()->DataSize(); }
 
-void *TensorPython::GetTensorDataObject() const { return GetTensor()->data_c(); }
+void *TensorPython::GetTensorDataObject() const { return GetBaseTensor()->data_c(); }
 
-const DeviceSyncPtr TensorPython::GetDeviceAddress() const { return GetTensor()->device_address(); }
+const DeviceSyncPtr TensorPython::GetDeviceAddress() const { return GetBaseTensor()->device_address(); }
 
 bool TensorPython::IsMSParameterOutput() const { return ms_parameter_output_; }
 
 void TensorPython::SetMSParameterOutput(bool flag) { ms_parameter_output_ = flag; }
 
-bool TensorPython::HasAutoGrad() const { return GetTensor()->HasAutoGrad(); }
+bool TensorPython::HasAutoGrad() const { return GetBaseTensor()->HasAutoGrad(); }
 
 bool TensorPython::NeedContiguous() const { return GetBaseTensor()->NeedContiguous(); }
 

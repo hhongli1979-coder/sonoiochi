@@ -368,11 +368,11 @@ TEST_F(TestTensor, TensorDataTest) {
 
 TEST_F(TestTensor, TensorPyCast) {
   std::vector<int64_t> shape{2, 3, 4, 5};
-  py::tuple py_tuple = py::make_tuple(std::make_shared<Tensor>(kNumberTypeFloat32, shape));
-  auto shape1 = py::cast<Tensor &>(py_tuple[0]).shape();
+  py::tuple py_tuple = py::make_tuple(std::make_shared<TensorPython>(kNumberTypeFloat32, shape));
+  auto shape1 = py::cast<TensorPython &>(py_tuple[0]).GetShape();
   const py::tuple &t = py_tuple;
-  auto shape2 = py::cast<const Tensor &>(t[0]).shape();
-  auto shape3 = py::cast<Tensor &>(t[0]).shape();
+  auto shape2 = py::cast<const TensorPython &>(t[0]).GetShape();
+  auto shape3 = py::cast<TensorPython &>(t[0]).GetShape();
   ASSERT_EQ(shape, shape1);
   ASSERT_EQ(shape, shape2);
   ASSERT_EQ(shape, shape3);
