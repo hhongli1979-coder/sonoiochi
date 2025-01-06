@@ -327,8 +327,8 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   fold_same_value_ = MakeSubstitution(std::make_shared<FoldSameValue>(), "fold_same_value", prim::kPrimShape);
 
   // Transform prim to funcgraph
-  meta_morphosis_ MakeSubstitution(std::make_shared<TransformPrimToFuncGraph>(), "transform_prim_to_funcgraph",
-                                   IsMetamorphosisCNode);
+  meta_morphosis_ =
+    MakeSubstitution(std::make_shared<TransformPrimToFuncGraph>(), "transform_prim_to_funcgraph", IsMetamorphosisCNode);
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {

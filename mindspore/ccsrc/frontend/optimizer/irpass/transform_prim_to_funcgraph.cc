@@ -30,7 +30,7 @@ AnfNodePtr TransformPrimToFuncGraph::operator()(const OptimizerPtr &, const AnfN
   }
 
   if (!prim->HasAttr("__metamorphosis__")) {
-    MS_LOG(DEUBG) << "Primitive " << prim->ToString() << " has no attr __metamorphosis__.";
+    MS_LOG(DEBUG) << "Primitive " << prim->ToString() << " has no attr __metamorphosis__.";
     return nullptr;
   }
 
@@ -51,7 +51,7 @@ AnfNodePtr TransformPrimToFuncGraph::operator()(const OptimizerPtr &, const AnfN
 
   const auto cnode = node->cast<CNodePtr>();
   AnfNodePtrList inputs = {NewValueNode(fn)};
-  std::transform(cnode->inputs()->cbegin() + 1, conde->inputs()->cend(), std::back_inserter(inputs),
+  std::transform(cnode->inputs().cbegin() + 1, cnode->inputs().cend(), std::back_inserter(inputs),
                  [](const AnfNodePtr &n) { return n; });
 
   const auto func_graph = node->func_graph();

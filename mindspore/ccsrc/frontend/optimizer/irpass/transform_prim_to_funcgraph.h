@@ -31,7 +31,7 @@ namespace irpass {
 class TransformPrimToFuncGraph : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
-}
+};
 }  // namespace irpass
 }  // namespace opt
 }  // namespace mindspore
