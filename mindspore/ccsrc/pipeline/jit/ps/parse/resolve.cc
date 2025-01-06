@@ -153,7 +153,7 @@ ValuePtr GetParameterValue(const py::object &param_obj) {
     map_tensor->set_param_info(param_info);
     return map_tensor;
   }
-  if (tensor::IsTensorPythonOrTensor(param_obj)) {
+  if (tensor::IsTensorPy(param_obj)) {
     return tensor::ConvertToTensor(param_obj);
   }
   return py::cast<tensor::MetaTensorPtr>(param_obj);
@@ -427,10 +427,7 @@ AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, cons
   return resolved_node;
 }
 
-bool IsParameterObject(const py::object &obj) {
-  return py::hasattr(obj, "__parameter__") &&
-         (py::isinstance<tensor::MetaTensor>(obj) || tensor::IsTensorPythonOrTensor(obj));
-}
+bool IsParameterObject(const py::object &obj) { return py::hasattr(obj, "__parameter__") && tensor::IsTensorPy(obj); }
 
 bool ContainsParameter(const py::object &obj) {
   if (IsParameterObject(obj) || py::hasattr(obj, "__parameter_tuple__")) {

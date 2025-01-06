@@ -1055,11 +1055,8 @@ std::vector<int64_t> Common::BuildShape(const abstract::AbstractBasePtr &abs) {
 void Common::ClearRes() { kGradAbstractConverter.clear(); }
 
 std::string PyParser::GetIdByPyObj(const py::object &obj) {
-  if (tensor::IsTensorPythonOrTensor(obj)) {
+  if (tensor::IsTensorPy(obj)) {
     return tensor::ConvertToTensor(obj)->id();
-  }
-  if (py::isinstance<tensor::BaseTensor>(obj)) {
-    return obj.cast<tensor::BaseTensorPtr>()->id();
   }
   if (IsStubTensor(obj)) {
     return ConvertStubTensor(obj)->id();
@@ -1140,7 +1137,7 @@ void PyParser::SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object
 }
 
 std::string PyParser::BuilidPyInputTypeString(const py::object &obj) {
-  if (tensor::IsTensorPythonOrTensor(obj) || py::isinstance<mindspore::tensor::BaseTensor>(obj)) {
+  if (tensor::IsTensorPy(obj)) {
     return "Tensor";
   }
   if (IsStubTensor(obj)) {

@@ -110,7 +110,7 @@ namespace mindspore {
 namespace tensor {
 
 // Tensor python wrapper and adapter class.
-class TensorPy {
+class TensorPybind {
  public:
   // brief Create Tensor from a numpy array object.
   //
@@ -187,21 +187,27 @@ class TensorPy {
 class CSRTensorPy {
  public:
   static py::tuple GetPyTupleShape(const CSRTensor &csr_tensor);
+  static TensorPyPtr GetIndices(const CSRTensorPtr &csr_tensor);
+  static TensorPyPtr GetValues(const CSRTensorPtr &csr_tensor);
 };
 
 // COOTensor python wrapper and adapter class.
 class COOTensorPy {
  public:
   static py::tuple GetPyTupleShape(const COOTensor &coo_tensor);
+  static TensorPyPtr GetIndices(const COOTensorPtr &coo_tensor);
+  static TensorPyPtr GetValues(const COOTensorPtr &coo_tensor);
 };
 
 // RowTensor python wrapper and adapter class.
 class RowTensorPy {
  public:
   static py::tuple GetPyTupleShape(const RowTensor &row_tensor);
+  static TensorPyPtr GetIndices(const RowTensorPtr &row_tensor);
+  static TensorPyPtr GetValues(const RowTensorPtr &row_tensor);
 };
 
-class TensorPythonImpl {
+class TensorPyImpl {
  public:
   static TensorPtr InitTensor(const py::dict &input);
   static py::object GetInitializerFromPython(const py::dict &input);

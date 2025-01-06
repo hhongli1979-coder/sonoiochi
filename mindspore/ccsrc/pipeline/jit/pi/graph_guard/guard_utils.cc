@@ -1003,7 +1003,7 @@ class MetaTensorData : public ItemData {
         tensor_ptr = tensor::ConvertToTensor(obj);
         Py_DECREF(obj);
       }
-    } else if (tensor::IsTensorPythonOrTensor(obj)) {
+    } else if (tensor::IsTensorPy(obj)) {
       tensor_ptr = tensor::ConvertToTensor(obj);
     } else if (py::isinstance<mindspore::tensor::MapTensor>(obj)) {
       tensor_ptr = py::cast<mindspore::tensor::MapTensorPtr>(obj);
@@ -1041,7 +1041,7 @@ class MetaTensorData : public ItemData {
   }
 
   mindspore::tensor::TensorPyPtr MakeTensor() {
-    return std::make_shared<mindspore::tensor::TensorPython>(data_type_->type_id(), shape_);
+    return std::make_shared<mindspore::tensor::TensorPy>(data_type_->type_id(), shape_);
   }
 
   bool IsDynamicShape() const {
@@ -1169,7 +1169,7 @@ class TensorData : public MetaTensorData {
           Py_DECREF(obj);
         }
       }
-    } else if (tensor::IsTensorPythonOrTensor(obj)) {
+    } else if (tensor::IsTensorPy(obj)) {
       tensor_ptr = tensor::ConvertToTensor(obj);
     } else if (py::isinstance<mindspore::tensor::MapTensor>(obj)) {
       tensor_ptr = py::cast<mindspore::tensor::MapTensorPtr>(obj);
@@ -1784,7 +1784,7 @@ ItemDataPtr CreateMutablePyData(PyObject *obj, bool need_specialize, int recurse
 static bool CheckMetaTensorObject(PyObject *obj) { return py::isinstance<mindspore::tensor::MetaTensor>(obj); }
 
 static bool CheckTensorObject(PyObject *obj) {
-  return tensor::IsTensorPythonOrTensor(py::cast<py::object>(obj)) || IsStubTensor(py::cast<py::object>(obj));
+  return tensor::IsTensorPy(py::cast<py::object>(obj)) || IsStubTensor(py::cast<py::object>(obj));
 }
 
 static bool CheckDictKeyValueItemObject(PyObject *obj) {
@@ -2385,8 +2385,8 @@ GuardItemPtr GuardType(TracePtr obj) { return std::make_shared<TypeGuard>(obj); 
 
 GuardItemPtr GuardId(TracePtr obj) {
   auto pyObj = py::cast<py::object>(obj->GetObject());
-  bool is_param = py::hasattr(pyObj, "__parameter__") && tensor::IsTensorPythonOrTensor(pyObj);
-  if (!is_param && (IsStubTensor(pyObj) || tensor::IsTensorPythonOrTensor(pyObj))) {
+  bool is_param = py::hasattr(pyObj, "__parameter__") && tensor::IsTensorPy(pyObj);
+  if (!is_param && (IsStubTensor(pyObj) || tensor::IsTensorPy(pyObj))) {
     return GuardEqual(obj, false, INT_MAX);
   } else {
     return std::make_shared<IdGuard>(obj);

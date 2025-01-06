@@ -4619,7 +4619,7 @@ ValueNode *MindGraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &
   if (abstract_wrapper != nullptr) {
     graph_attr_node->set_abstract_wrapper(abstract_wrapper);
   }
-  if (attr_obj.ptr() != nullptr && py::hasattr(attr_obj, "__parameter__") && tensor::IsTensorPythonOrTensor(attr_obj)) {
+  if (attr_obj.ptr() != nullptr && py::hasattr(attr_obj, "__parameter__") && tensor::IsTensorPy(attr_obj)) {
     graph_->GuardValueNode(graph_attr_node, GuardLevel::GId);
     return graph_attr_node;
   }

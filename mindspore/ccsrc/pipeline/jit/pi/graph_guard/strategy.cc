@@ -151,11 +151,8 @@ constexpr int64_t kCompareDim = std::numeric_limits<int64_t>::max();
 
 static OptStrategy::CalcKind TensorComputable(PyObject *obj, ssize_t max_dim) {
   ShapeVector shape;
-  if (tensor::IsTensorPythonOrTensor(obj)) {
+  if (tensor::IsTensorPy(obj)) {
     auto tensorPtr = tensor::ConvertToTensor(obj);
-    shape = tensorPtr->shape();
-  } else if (py::isinstance<mindspore::tensor::MetaTensor>(obj)) {
-    auto tensorPtr = py::cast<mindspore::tensor::MetaTensorPtr>(obj);
     shape = tensorPtr->shape();
   }
 

@@ -400,7 +400,7 @@ void SetCustomBpropInputs(const py::object &obj, autograd::CustomContext *contex
       auto weights_tuple = py::cast<py::tuple>(weights);
       context->weight_size = weights_tuple.size();
       for (size_t i = 0; i < weights_tuple.size(); ++i) {
-        if (!tensor::IsTensorPythonOrTensor(weights_tuple[i])) {
+        if (!tensor::IsTensorPy(weights_tuple[i])) {
           MS_LOG(EXCEPTION) << "For cell bprop, element of internal params should be tensor type!";
         }
         auto tensor = tensor::ConvertToTensor(weights_tuple[i]);

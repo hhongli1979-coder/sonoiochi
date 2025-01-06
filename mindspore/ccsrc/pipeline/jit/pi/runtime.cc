@@ -963,7 +963,7 @@ static bool CheckTensorInContainer(py::object args) {
       }
     }
   }
-  if (IsStubTensor(args) || tensor::IsTensorPythonOrTensor(args)) {
+  if (IsStubTensor(args) || tensor::IsTensorPy(args)) {
     return true;
   }
   return false;
