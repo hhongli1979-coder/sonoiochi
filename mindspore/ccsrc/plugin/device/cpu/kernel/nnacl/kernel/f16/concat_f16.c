@@ -15,6 +15,7 @@
  */
 
 #include "nnacl/kernel/f16/concat_f16.h"
+#include <stdio.h>
 #include "nnacl/kernel/concat.h"
 #include "nnacl/fp16/cast_fp16.h"
 #include "nnacl/fp16/utils_fp16.h"
@@ -59,6 +60,7 @@ int ConcatFp16Run(void *cdata, int task_id, float l, float r) {
   ConcatF16Struct *concat_f16 = (ConcatF16Struct *)cdata;
   NNACL_CHECK_NULL_RETURN_ERR(concat_f16);
   ConcatStruct *concat = &concat_f16->concat_;
+  printf("concat_fp16.c fp16 run!\n");
   return DoConcat(concat, task_id);
 }
 
