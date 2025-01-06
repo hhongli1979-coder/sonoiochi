@@ -154,8 +154,8 @@ void FinalizeCommunication() {
   }
   // Finalize sub communication group
   MS_LOG(WARNING) << "Finalize sub communication";
-  auto group_map = distributed::collective::CollectiveManager::instance()->get_group_map();
-  for (const auto &item : group_map) {
+  auto group_info = distributed::collective::CollectiveManager::instance()->get_group_info();
+  for (const auto &item : group_info) {
     if (item.first == kHcclWorldGroup) {
       continue;
     }
@@ -181,8 +181,8 @@ void RebuildHcclWorldGroup() {
 void RebuildSubCommunication() {
   // rebuild sub comm
   MS_LOG(WARNING) << "Try to rebuild sub communication";
-  auto group_map = distributed::collective::CollectiveManager::instance()->get_group_map();
-  for (const auto &item : group_map) {
+  auto group_info = distributed::collective::CollectiveManager::instance()->get_group_info();
+  for (const auto &item : group_info) {
     if (item.first == kHcclWorldGroup) {
       continue;
     }

@@ -326,6 +326,9 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
     MS_LOG(WARNING) << "This rank: " << global_rank_id_ << " is not in the group ranks: " << group_ranks
                     << ". This may cause some exception when initializing the group.";
   }
+  if (group_map_.count(group_name) == 0) {
+    (void)group_infos_.emplace_back(std::make_pair(group_name, group_ranks));
+  }
   group_map_[group_name] = group_ranks;
 
   // Create simulation communication group.
