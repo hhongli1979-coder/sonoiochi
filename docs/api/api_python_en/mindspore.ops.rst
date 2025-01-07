@@ -270,6 +270,7 @@ Element-wise Operations
     mindspore.ops.lcm
     mindspore.ops.ldexp
     mindspore.ops.lerp
+    mindspore.ops.lgamma
     mindspore.ops.log
     mindspore.ops.log2
     mindspore.ops.log10
@@ -284,6 +285,7 @@ Element-wise Operations
     mindspore.ops.mul
     mindspore.ops.multiply
     mindspore.ops.mvlgamma
+    mindspore.ops.nanquantile
     mindspore.ops.neg
     mindspore.ops.negative
     mindspore.ops.nextafter
@@ -291,6 +293,7 @@ Element-wise Operations
     mindspore.ops.polygamma
     mindspore.ops.positive
     mindspore.ops.pow
+    mindspore.ops.quantile
     mindspore.ops.rad2deg
     mindspore.ops.ravel
     mindspore.ops.real
@@ -343,6 +346,7 @@ Reduction Functions
     mindspore.ops.cumprod
     mindspore.ops.cumsum
     mindspore.ops.fmax
+    mindspore.ops.fmin
     mindspore.ops.histc
     mindspore.ops.logcumsumexp
     mindspore.ops.logsumexp
@@ -412,8 +416,10 @@ Linear Algebraic Functions
     mindspore.ops.batch_dot
     mindspore.ops.bmm
     mindspore.ops.cholesky
+    mindspore.ops.cholesky_inverse
     mindspore.ops.cholesky_solve
     mindspore.ops.cond
+    mindspore.ops.det
     mindspore.ops.dot
     mindspore.ops.eigvals
     mindspore.ops.geqrf
@@ -426,6 +432,7 @@ Linear Algebraic Functions
     mindspore.ops.lu_unpack
     mindspore.ops.matmul
     mindspore.ops.matrix_band_part
+    mindspore.ops.matrix_power
     mindspore.ops.matrix_solve
     mindspore.ops.matrix_band_part
     mindspore.ops.matrix_diag
@@ -434,7 +441,7 @@ Linear Algebraic Functions
     mindspore.ops.mm
     mindspore.ops.mv
     mindspore.ops.outer
-    mindspore.ops.ormqr
+    mindspore.ops.qr
     mindspore.ops.orgqr
     mindspore.ops.ormqr
     mindspore.ops.pinv
@@ -559,6 +566,7 @@ Array Operation
     mindspore.ops.inplace_sub
     mindspore.ops.inplace_update
     mindspore.ops.is_nonzero
+    mindspore.ops.lstsq
     mindspore.ops.masked_fill
     mindspore.ops.masked_select
     mindspore.ops.meshgrid
