@@ -110,7 +110,7 @@ class COMMON_EXPORT TensorPython {
   bool HasAutoGrad() const;
 
  private:
-  TensorPtr tensor_{nullptr};
+  BaseTensorPtr tensor_{nullptr};
   bool init_finished_flag_{false};
   bool const_arg_flag_{false};
   bool virtual_flag_{false};
