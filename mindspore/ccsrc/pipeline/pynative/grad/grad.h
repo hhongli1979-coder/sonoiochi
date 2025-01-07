@@ -39,14 +39,13 @@ class ForwardExecutor;
 using ForwardExecutorPtr = std::shared_ptr<ForwardExecutor>;
 using ForwardExecutorWeakPtr = std::weak_ptr<ForwardExecutor>;
 
-class GradExecutor {
+class ME_EXPORT GradExecutor {
   // key: already run cell id, value: all already run top cell
   using TopCellIdWithTopCell = std::map<std::string, TopCellInfoPtr>;
   // key: already run cell id, value: pipeline top cell
   using PipelineTopCellMap = std::map<std::string, std::vector<TopCellInfoPtr>>;
 
  public:
-  GradExecutor() = default;
   ~GradExecutor() = default;
   explicit GradExecutor(const ForwardExecutorPtr &forward_executor = nullptr)
       : forward_executor_(ForwardExecutorWeakPtr(forward_executor)),
@@ -69,6 +68,14 @@ class GradExecutor {
                      std::forward<decltype(PH3)>(PH3), std::forward<decltype(PH4)>(PH4),
                      std::forward<decltype(PH5)>(PH5));
     };
+  std::function<void(const py::object &, const py::object &, const py::args &)> CallCustomBpropFunc =
+    [this](auto &&PH1, auto &&PH2, auto &&PH3) {
+      CallCustomBprop(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2),
+                      std::forward<decltype(PH3)>(PH3));
+    };
+  std::function<py::object(const py::args &)> GradJit = [this](auto &&PH1) {
+    return jit()->GradJit(std::forward<decltype(PH1)>(PH1));
+  };
   inline TopCellInfoPtr top_cell() const {
     MS_EXCEPTION_IF_NULL(top_cell_);
     return top_cell_;
@@ -98,8 +105,9 @@ class GradExecutor {
   py::object RunGradFunc(const autograd::GradAttr &grad_attr, const std::vector<tensor::BaseTensorPtr> &w_args,
                          const std::vector<size_t> &p_args);
   py::object RunGradGraph();
-  CNodePtr ConstructForwardGraph(const FrontendOpRunInfoPtr &op_run_info) const;
-  void RecordForwardGraph(const FrontendOpRunInfoPtr &op_run_info) const;
+  CNodePtr ConstructForwardGraph(const OpGradInfoPtr &grad_info, const std::vector<std::string> &input_value_id) const;
+  void RecordForwardGraph(const OpGradInfoPtr &grad_info) const;
+  void RecordCustomBprop(const std::shared_ptr<autograd::CustomContext> &context) const;
   void RecordForwardGraphForInput(const ValuePtr &value, const string &input_id,
                                   const abstract::AbstractBasePtr &param_abs);
   void RecordNestedGraph(const FuncGraphPtr &first_grad_fg, const GraphInfoPtr &inner_graph_info,
@@ -111,11 +119,12 @@ class GradExecutor {
   TopCellInfoPtr GetPipelineTopCell(const std::string &already_run_cell_id, const std::string &input_args_id,
                                     bool is_reverse_match) const;
   void ErasePipelineTopCell(const std::string &already_run_cell_id, const std::string &input_args_id,
-                            bool is_pipeline_ir_top_cell);
+                            bool is_pipeline_top_cell);
   void GetTopCellWithInputArgsRespectTo(const prim::GradOperationPtr &grad, const py::object &obj,
                                         const py::args &args);
   bool ReplacePipelineTopCellForwardOutput();
-  void ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const;
+  void ProcessOpGradInfo(const OpGradInfoPtr &op_run_info) const;
+  void CallCustomBprop(const py::object &obj, const py::object out, const py::args &args);
   AnfNodePtr GetInput(const ValuePtr &v, const string &obj_id) const;
   AnfNodePtr GetParamInput(const ValuePtr &v, const std::string &id) const;
   void ClearRes();
@@ -143,6 +152,7 @@ class GradExecutor {
   inline void set_forward_use_dynamic_shape_process(bool forward_use_dynamic_shape_process) {
     forward_use_dynamic_shape_process_ = forward_use_dynamic_shape_process;
   }
+  inline bool config_no_graph() const { return config_no_graph_; }
   const std::string &hook_cell_id() { return hook_cell_id_; }
   inline void set_hook_cell_id(const std::string &hook_cell_id) { hook_cell_id_ = hook_cell_id; }
 
@@ -160,9 +170,9 @@ class GradExecutor {
     MS_LOG(DEBUG) << "Push top cell " << top_cell << " on top cell stack";
   }
   bool NeedIncreaseGradOrder(const std::string &obj_id);
-  void SaveOutputNodeMap(const std::string &obj_id, const FrontendOpRunInfoPtr &op_run_info,
-                         const CNodePtr &cnode) const;
-  void DoOpGrad(const FrontendOpRunInfoPtr &op_run_info) const;
+  void SaveOutputNodeMap(const std::string &obj_id, const OpGradInfoPtr &grad_info, const CNodePtr &cnode,
+                         const std::vector<std::string> &input_value_id) const;
+  void DoOpGrad(const OpGradInfoPtr &grad_info) const;
   void SetBpropGraphJitLevel(const py::object &obj) const;
   void ClearGlobalRes() const;
   void ClearGradRes();
@@ -208,8 +218,7 @@ class GradExecutor {
   void EndGraphInner(const py::object &obj, const py::object &out, const py::args &args);
   void EndGraphImpl(const InputArgsInfoPtr &input_args_info);
   void SetForwardLastNodeInfo(const ValuePtr &v) const;
-  void GetCustomBpropPrim(const py::object &obj, const py::args &args, const InputArgsInfoPtr &input_args_info);
-  void DoGradForCustomBprop(const InputArgsInfoPtr &input_args_info, const std::string &out_id) const;
+  void DoGradForCustomBprop(const std::shared_ptr<autograd::CustomContext> &context);
   void CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info);
   void GetGradGraph(const autograd::GradAttr &grad_attr, const std::vector<tensor::BaseTensorPtr> &w_args,
                     const std::vector<size_t> &p_args);
@@ -228,6 +237,7 @@ class GradExecutor {
                                     const std::pair<AnfNodePtr, std::vector<int64_t>> &out) const;
   void ResetMetaGradInfoForNewTopCell(const InputArgsInfoPtr &input_args_info) const;
   void ClearBpropTask() const;
+  std::string SizeofContainer() const;
 
   bool init_{false};
   bool grad_flag_{false};
@@ -235,7 +245,7 @@ class GradExecutor {
   bool is_run_recompute_{false};
   bool save_graphs_{false};
   bool forward_use_dynamic_shape_process_{false};
-
+  bool config_no_graph_{true};
   // Cell which register hook
   std::string hook_cell_id_;
 

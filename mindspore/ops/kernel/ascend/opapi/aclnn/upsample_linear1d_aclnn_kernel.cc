@@ -38,12 +38,15 @@ std::tuple<std::vector<int64_t>, double, bool> UpsampleLinear1DGenerate(const st
   auto output_shape = outputs[kIndex0]->GetShapeVector();
   std::vector<int64_t> output_size{output_shape.begin() + kIndex2, output_shape.end()};
 
+  bool align_corners = inputs[kIndex3]->GetValueWithCheck<bool>();
+
   std::vector<pyfloat> scales{DEFAULT_SCALE_VALUE};
   if (inputs[kIndex2]->GetType()->type_id() != kMetaTypeNone) {
+    if (!align_corners) {
+      MS_LOG(EXCEPTION) << "For UpsampleLinear1D with align_corners false, scales was not supported.";
+    }
     scales = inputs[kIndex2]->GetValueWithCheck<std::vector<pyfloat>>();
   }
-
-  bool align_corners = inputs[kIndex3]->GetValueWithCheck<bool>();
 
   // Python float obj would be parsed by float32 number, which should be parsed
   // to double number according to PyTorch. For example, python scale is 2.6,
@@ -59,17 +62,17 @@ std::tuple<std::vector<int64_t>, double, bool> UpsampleLinear1DGenerate(const st
 void UpsampleLinear1DAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                               const std::vector<KernelTensor *> &outputs) {
   auto params = UpsampleLinear1DGenerate(inputs, outputs);
-  output_size_ = std::get<0>(params);
-  scales_l_ = std::get<1>(params);
-  align_corners_ = std::get<2>(params);
-  GetWorkspaceForResize(inputs[0], output_size_, align_corners_, scales_l_, outputs[0]);
+  output_size_ = std::get<kIndex0>(params);
+  scales_l_ = std::get<kIndex1>(params);
+  align_corners_ = std::get<kIndex2>(params);
+  GetWorkspaceForResize(inputs[kIndex0], output_size_, align_corners_, scales_l_, outputs[kIndex0]);
 }
 
 bool UpsampleLinear1DAscend::Launch(const std::vector<KernelTensor *> &inputs,
                                     const std::vector<KernelTensor *> &workspace,
                                     const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  RunOp(stream_ptr, workspace, inputs[0], output_size_, align_corners_, scales_l_, outputs[0]);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], output_size_, align_corners_, scales_l_, outputs[kIndex0]);
   return true;
 }
 

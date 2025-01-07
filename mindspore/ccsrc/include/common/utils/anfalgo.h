@@ -171,6 +171,7 @@ class COMMON_EXPORT AnfAlgo {
   static AnfNodePtr GetInputNode(const CNodePtr &node, size_t index);
   static bool IsCommunicationOp(const std::string &prim_name);
   static bool IsCommunicationOp(const AnfNodePtr &node);
+  static bool IsLcclCommunicationOp(const AnfNodePtr &node);
   static bool IsDtypeFormatSensitiveOp(const AnfNodePtr &node);
   static bool IsFusedCommunicationOp(const AnfNodePtr &node);
   static bool IsInplaceNode(const mindspore::AnfNodePtr &kernel, const string &type);
@@ -192,6 +193,7 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsDynamicShape(const AnfNodePtr &node);
   static bool IsDynamicRankNode(const AnfNodePtr &node);
   static bool IsDynamicValue(const AnfNodePtr &node);
+  static bool IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph);
   static bool IsNodeInputDynamicRank(const CNodePtr &anf_node_ptr);
   static bool IsNodeOutputDynamicRank(const AnfNodePtr &node);
   static bool IsInputAnchorDynamicRank(const AnfNodePtr &node, size_t idx);
@@ -300,7 +302,7 @@ class COMMON_EXPORT AnfAlgo {
   // Get the real output node and indexes of get item, make tuple, depend, load.
   static AnfNodePtr GetTupleIndexes(const AnfNodePtr &node, std::vector<size_t> *const index_stack);
   static bool IsNopNode(const AnfNodePtr &node);
-
+  static bool CheckStridedSliceForwardOrBackWardIsNopNode(const CNodePtr &cnode);
   template <typename T>
   static bool CheckAbsType(const AnfNodePtr &node);
   static bool CheckAbsSparseTensor(const AnfNodePtr &node);
@@ -332,6 +334,7 @@ class COMMON_EXPORT AnfAlgo {
   static std::vector<ValuePtr> TransformVectorRefToMultiValue(const VectorRef &base_ref);
   static bool HasIncorporateCallNode(const CNodePtr &cnode);
   static bool IsDynamicGraph(const FuncGraphPtr &func_graph);
+  static bool IsMonadType(const TypeId &type_id);
 };
 }  // namespace common
 }  // namespace mindspore

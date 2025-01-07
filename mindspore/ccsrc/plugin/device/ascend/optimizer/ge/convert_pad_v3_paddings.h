@@ -34,7 +34,7 @@ class ConvertBasePaddings : public PatternProcessPass {
   const CNodePtr CreateReshapeNode(const FuncGraphPtr &, const AnfNodePtr &, const ShapeVector &) const;
   const CNodePtr CreateStridedSliceNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node,
                                         int64_t index) const;
-  const CNodePtr CreateConcatNode(const FuncGraphPtr &, const std::vector<AnfNodePtr> &, const std::string &) const;
+  const CNodePtr CreateConcatNode(const FuncGraphPtr &, const std::vector<AnfNodePtr> &, const AnfNodePtr &) const;
   const CNodePtr ProcessSliceNConcat(const FuncGraphPtr &, const AnfNodePtr &, const AnfNodePtr &, const int64_t &,
                                      const int64_t &) const;
 
@@ -81,6 +81,7 @@ class ConvertPadV3Paddings : public ConvertBasePaddings {
   }
   bool ExpandInputXDims(const FuncGraphPtr &, const CNodePtr &) const override { return false; }
   void ReduceOutputDims(const FuncGraphPtr &, const CNodePtr &) const override {}
+  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 
 class ConvertPadV3GradPaddings : public ConvertBasePaddings {
@@ -110,6 +111,7 @@ class ConvertPadV3GradPaddings : public ConvertBasePaddings {
   }
   bool ExpandInputXDims(const FuncGraphPtr &, const CNodePtr &) const override;
   void ReduceOutputDims(const FuncGraphPtr &, const CNodePtr &) const override;
+  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 }  // namespace opt
 }  // namespace mindspore

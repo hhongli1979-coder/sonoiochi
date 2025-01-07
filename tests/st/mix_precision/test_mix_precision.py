@@ -28,12 +28,11 @@ from mindspore import Tensor
 from mindspore import context
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.train import Model
-from mindspore._extends.parse import compile_config
-from utils import FakeData
-from utils import allclose_nparray
-from utils import FakeDataInitMode
-from utils import find_newest_validateir_file
-from utils import clean_all_ir_files
+from tests.st.mix_precision.minx_precision_utils import FakeData
+from tests.st.mix_precision.minx_precision_utils import allclose_nparray
+from tests.st.mix_precision.minx_precision_utils import FakeDataInitMode
+from tests.st.mix_precision.minx_precision_utils import find_newest_validateir_file
+from tests.st.mix_precision.minx_precision_utils import clean_all_ir_files
 from functools import wraps
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
@@ -313,10 +312,7 @@ class TestNet(ms.nn.Cell):
         return out
 
 
-@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'],
-          level_mark='level2',
-          card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @security_off_wrap
 def test_all_subgraph_mix_precision():
     """
@@ -325,14 +321,12 @@ def test_all_subgraph_mix_precision():
     Expectation: success.
     """
     test_net = TestNet()
-    mix_net = auto_mixed_precision(test_net, 'O2')
+    mix_net = auto_mixed_precision(test_net, 'auto', dtype=ms.float16)
     x = ms.Tensor(np.ones([10, 32, 32, 32]), ms.float32)
 
     # graph mode
     context.set_context(mode=context.GRAPH_MODE)
-    compile_config.AMP_ENABLE_ALL_FG = 1
     out_graph = mix_net(x)
-    compile_config.AMP_ENABLE_ALL_FG = ''
 
     # pynative mode
     context.set_context(mode=context.PYNATIVE_MODE)
@@ -351,7 +345,7 @@ class AddNet(ms.nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])

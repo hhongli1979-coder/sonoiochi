@@ -24,6 +24,7 @@
 
 namespace mindspore {
 namespace transform {
+constexpr const char kNameApplyRotaryPosEmb[] = "ApplyRotaryPosEmb";
 constexpr const char kNameCustomOp[] = "Custom";
 constexpr const char kNameConst[] = "Const";
 constexpr const char kNameParam[] = "parameter";
@@ -51,6 +52,8 @@ constexpr const char kNameSqrt[] = "Sqrt";
 constexpr const char kNameSquare[] = "Square";
 constexpr const char kNameSquaredDifference[] = "SquaredDifference";
 constexpr const char kNamePow[] = "Pow";
+constexpr const char kNamePowScalarTensor[] = "PowScalarTensor";
+constexpr const char kNamePowTensorScalar[] = "PowTensorScalar";
 constexpr const char kNameBatchMatMul[] = "BatchMatMul";
 constexpr const char kNameBatchMatMulV2[] = "BatchMatMulV2";
 constexpr const char kNameBincount[] = "Bincount";
@@ -120,6 +123,8 @@ constexpr const char kNameApplyProximalGradientDescent[] = "ApplyProximalGradien
 constexpr const char kNameExtractImagePatches[] = "ExtractImagePatches";
 constexpr const char kNameReLU6[] = "ReLU6";
 constexpr const char kNameReLU6Grad[] = "ReLU6Grad";
+constexpr const char kNameSwiglu[] = "Swiglu";
+constexpr const char kNameSwigluGrad[] = "SwigluGrad";
 constexpr const char kNameSoftplus[] = "Softplus";
 constexpr const char kNameSoftplusGrad[] = "SoftplusGrad";
 constexpr const char kNameElu[] = "Elu";
@@ -295,6 +300,7 @@ constexpr const char kNameL2Normalize[] = "L2Normalize";
 constexpr const char kNameL2NormalizeGrad[] = "L2NormalizeGrad";
 constexpr const char kNameSoftmax[] = "Softmax";
 constexpr const char kNameIOU[] = "IOU";
+constexpr const char kNameRotatedIou[] = "RotatedIou";
 constexpr const char kNameBoundingBoxDecode[] = "BoundingBoxDecode";
 constexpr const char kNameBoundingBoxEncode[] = "BoundingBoxEncode";
 constexpr const char kNameSlice[] = "Slice";
@@ -344,6 +350,7 @@ constexpr const char kNameLARSUpdate[] = "LARSUpdate";
 constexpr const char kNameRound[] = "Round";
 constexpr const char kNamePrint[] = "Print";
 constexpr const char kNameTensorDump[] = "TensorDump";
+constexpr const char kNameTensorReport[] = "TensorReport";
 constexpr const char kNameStringFormat[] = "StringFormat";
 constexpr const char kNameApplyFtrl[] = "ApplyFtrl";
 constexpr const char kNameDiag[] = "Diag";
@@ -498,6 +505,7 @@ constexpr const char kNameTfIdfVectorizer[] = "TfIdfVectorizer";
 constexpr const char kNameMVNV2[] = "MVNV2";
 constexpr const char kNameCommonGRU[] = "CommonGRU";
 constexpr const char kNameTril[] = "Tril";
+constexpr const char kNameTrilExt[] = "TrilExt";
 constexpr const char kNameConv2DTransposeV2[] = "Conv2DTransposeV2";
 constexpr const char kNameGridSampler3D[] = "GridSampler3D";
 constexpr const char kNameGridSampler3DGrad[] = "GridSampler3DGrad";
@@ -539,10 +547,14 @@ constexpr const char kNameCoalesce[] = "Coalesce";
 constexpr const char kNameFFTWithSize[] = "FFTWithSize";
 constexpr const char kNameCumulativeLogsumexp[] = "CumulativeLogsumexp";
 constexpr const char kNameMatmulReduceScatter[] = "MatmulReduceScatter";
+constexpr const char kNameIndex[] = "Index";
 constexpr const char kNameAllGatherMatmul[] = "AllGatherMatmul";
 constexpr const char kNameGroupedMatmul[] = "GroupedMatmul";
+constexpr const char kNameMoeInitRouting[] = "MoeInitRouting";
 constexpr const char kNameMoeFinalizeRouting[] = "MoeFinalizeRouting";
+constexpr const char kNameMoeComputeExpertTokens[] = "MoeComputeExpertTokens";
 constexpr const char kNameUniformCandidateSampler[] = "UniformCandidateSampler";
+constexpr const char kNameMoeGatingTopKSoftmax[] = "MoeGatingTopKSoftmax";
 constexpr const char kNameAllFinite[] = "AllFinite";
 constexpr const char kNameInitPartitionMap[] = "InitPartitionMap";
 constexpr const char kNameInitEmbeddingHashmap[] = "InitEmbeddingHashmap";
@@ -553,6 +565,9 @@ constexpr const char kNameEmbeddingComputeVarExport[] = "EmbeddingComputeVarExpo
 constexpr const char kNameEmbeddingComputeVarImport[] = "EmbeddingComputeVarImport";
 constexpr const char kNameEmbeddingTableExport[] = "EmbeddingTableExport";
 constexpr const char kNameFakeRemoteLookupUniqued[] = "FakeRemoteLookupUniqued";
+constexpr const char kNameNonMaxSuppression[] = "NonMaxSuppression";
+constexpr const char kNameAlltoAllAllGatherBatchMatMul[] = "AlltoAllAllGatherBatchMatMul";
+constexpr const char kNameBatchMatMulReduceScatterAlltoAll[] = "BatchMatMulReduceScatterAlltoAll";
 
 class OpAdapterDesc;
 

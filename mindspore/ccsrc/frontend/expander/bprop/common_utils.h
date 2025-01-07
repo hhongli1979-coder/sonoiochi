@@ -87,11 +87,18 @@ std::vector<int64_t> GetTransposition(int64_t axis, int64_t rank);
 
 NodePtr SumGrad(Emitter *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &dout, bool keep_dims = false,
                 bool skip_mode = false);
-NodePtr MinOrMaxGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &keep_dims,
-                     const NodePtr &out, const NodePtr &dout);
+NodePtrList GetUnsqueezeTensor(Emitter *ib, const NodePtr &input, const NodePtr &axis, bool keep_dims,
+                               const NodePtrList &outputs);
+NodePtr LogSumExpGrad(Emitter *ib, const NodePtr &input, const NodePtr &dim, bool keepdim, const NodePtr &out,
+                      const NodePtr &dout);
+NodePtr VarGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &axis_node, const NodePtr &dout,
+                const NodePtr &correction, const NodePtr &keepdim);
+NodePtr MinOrMaxGrad(Emitter *ib, const NodePtr &x, const NodePtr &axis, bool keep_dims, const NodePtr &out,
+                     const NodePtr &dout);
 std::pair<ShapeVector, ShapeVector> SplitShapeIndex(const ShapeVector &input_shape, const ShapeVector &axis);
 NodePtr ArgminOrArgmaxGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &keep_dims,
-                           const NodePtr &out, const NodePtr &dout, const bool is_max);
+                           const NodePtr &out, const NodePtr &dout, const bool is_max,
+                           const bool is_minmax_dim = false);
 NodePtr MeidanDimGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &keep_dims,
                       const NodePtr &out, const NodePtr &dout);
 inline NodePtr ReduceCommonOpGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &keep_dims,
@@ -105,5 +112,8 @@ ShapeVector GetShapeByRange(const ShapeVector &v, int64_t begin = 0, int64_t end
 NodePtr MatrixTranspose(BpropBuilder *ib, const NodePtr &x);
 NodePtr MatrixTransposeExt(BpropBuilder *ib, const NodePtr &x);
 NodePtr Adjoint(BpropBuilder *ib, const NodePtr &x);
+NodePtr VectorNormGrad(BpropBuilder *ib, const NodePtr &input_node, const NodePtr &p, const NodePtr &dim_node,
+                       const NodePtr &keepdim, const NodePtr &out_node, const NodePtr &dout_node);
+std::optional<float> GetAlpha(const NodePtr &alpha);
 }  // namespace mindspore::expander::bprop
 #endif  // MINDSPORE_CCSRC_FRONTEND_EXPANDER_BPROP_GRAD_OPS_COMMON_UTILS_H_

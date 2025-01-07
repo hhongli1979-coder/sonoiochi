@@ -29,7 +29,10 @@
 #include "transform/symbol/acl_base_symbol.h"
 #include "transform/symbol/acl_compiler_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "plugin/device/ascend/device_context_conf/op_precision_conf.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_build.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/dummy_ascend_collective_comm_lib.h"
 
 namespace mindspore::transform {
 namespace {
@@ -38,7 +41,7 @@ typedef HcclResult (*HcclSetConfigFunc)(HcclConfig, HcclConfigValue);
 
 static const char k910BKey[] = "Ascend910B";
 static const char k310BKey[] = "Ascend310B";
-static const char k910CKey[] = "Ascend910C";
+static const char k910_93Key[] = "Ascend910_93";
 
 static const std::unordered_map<std::string, aclCubeMathType> kCubeMathType = {
   {"force_fp16", FORCE_FP16},
@@ -51,6 +54,10 @@ static const std::unordered_map<std::string, aclCubeMathType> kCubeMathType = {
 
 static const std::unordered_map<uint8_t, aclCubeMathType> kSelectMoreMathType = {
   {0b01, KEEP_DTYPE}, {0b00, FORCE_FP16}, {0b11, FORCE_HF32}, {0b10, ALLOW_FP32_DOWN_PRECISION}};
+
+static const std::unordered_map<std::string, bool> kMatmulEnableHf32 = {{"", false}, {"0", false}, {"1", true}};
+
+static const std::unordered_map<std::string, bool> kConvEnableHf32 = {{"", true}, {"0", false}, {"1", true}};
 
 std::mutex set_opt_mutex;
 
@@ -72,14 +79,36 @@ void *GetAclFunc(const std::string &lib_path, const std::string &func_name) {
   }
   return func;
 }
+
+bool IsMatmulHf32Enable() {
+  auto op_precision_conf = device::ascend::OpPrecisionConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(op_precision_conf);
+  auto allow_matmul_hf32 = op_precision_conf->matmul_allow_hf32();
+  auto iter = kMatmulEnableHf32.find(allow_matmul_hf32);
+  if (iter == kMatmulEnableHf32.end()) {
+    MS_LOG(EXCEPTION) << "Unexpected config matmul_allow_hf32, which is " << allow_matmul_hf32;
+  }
+  return iter->second;
+}
+
+bool IsConvHf32Enable() {
+  auto op_precision_conf = device::ascend::OpPrecisionConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(op_precision_conf);
+  auto allow_conv_hf32 = op_precision_conf->conv_allow_hf32();
+  auto iter = kConvEnableHf32.find(allow_conv_hf32);
+  if (iter == kConvEnableHf32.end()) {
+    MS_LOG(EXCEPTION) << "Unexpected config conv_allow_hf32, which is " << allow_conv_hf32;
+  }
+  return iter->second;
+}
 }  // namespace
 
 aclCubeMathType OpApiUtil::GetCubeMathType(bool use_hf32) {
   static std::string precision_mode = "not_inited";
   if (precision_mode == "not_inited") {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    precision_mode = ms_context->get_param<std::string>(MS_CTX_PRECISION_MODE);
+    auto op_precision_conf = device::ascend::OpPrecisionConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(op_precision_conf);
+    precision_mode = op_precision_conf->precision_mode();
   }
 
   if (!precision_mode.empty() && kCubeMathType.count(precision_mode) != 0) {
@@ -90,6 +119,16 @@ aclCubeMathType OpApiUtil::GetCubeMathType(bool use_hf32) {
     return kSelectMoreMathType.at(select_mode);
   }
   return AclUtil::KeepOriginDType() ? KEEP_DTYPE : ALLOW_FP32_DOWN_PRECISION;
+}
+
+bool OpApiUtil::IsAllowMatmulHF32() {
+  static bool is_allow_matmul_hf32 = IsMatmulHf32Enable();
+  return is_allow_matmul_hf32;
+}
+
+bool OpApiUtil::IsAllowConvHF32() {
+  static bool is_allow_conv_hf32 = IsConvHf32Enable();
+  return is_allow_conv_hf32;
 }
 
 void OpApiUtil::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std::string> *input_formats,
@@ -120,7 +159,7 @@ void OpApiUtil::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (context_ptr->IsEnableInferBoost() && context_ptr->ascend_soc_version() == "ascend310p" &&
       (kernel_type == INTERNAL_KERNEL ||
-       IsOneOfPrimitiveCNode(node, {prim::kPrimReshapeExt, prim::kPrimGroupedMatmul}))) {
+       IsOneOfPrimitiveCNode(node, {prim::kPrimReshapeExt, prim::kPrimReshape, prim::kPrimGroupedMatmul}))) {
     kernel::GetValidKernelBuildInfoWithInternalFormat(node, input_formats, output_formats);
     return;
   }
@@ -129,13 +168,22 @@ void OpApiUtil::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   for (size_t i = 0; i < input_num; ++i) {
     auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
     std::string input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
-    if (!AclHelper::CheckDefaultSupportFormat(input_format)) {
+    if (kernel_type == KernelType::GE_KERNEL) {
+      (*input_formats)[i] = input_format;
+    } else if (!AclHelper::CheckDefaultSupportFormat(input_format)) {
       (void)special_inputs.emplace_back(i);
     }
   }
   if (!special_inputs.empty()) {
     common::AnfAlgo::SetNodeAttr(kAttrAclSpecialInputFormat, MakeValue(special_inputs), node);
   }
+}
+
+std::string OpApiUtil::GetCommName(const std::string &group) {
+  if (!common::GetEnv(kSimulationLevel).empty()) {
+    return device::DummyAscendCollectiveCommLib::GetInstance().HcclInnerCommName(group);
+  }
+  return device::ascend::AscendCollectiveCommLib::GetInstance().HcclInnerCommName(group);
 }
 
 uint8_t AclUtil::KeepOriginDType() {
@@ -147,7 +195,7 @@ uint8_t AclUtil::KeepOriginDType() {
       version = soc_name_c;
     }
     if (version.find(k910BKey) != std::string::npos || version.find(k310BKey) != std::string::npos ||
-        version.find(k910CKey) != std::string::npos) {
+        version.find(k910_93Key) != std::string::npos) {
       need_keep_dtype = 1;
     }
   }
@@ -156,12 +204,13 @@ uint8_t AclUtil::KeepOriginDType() {
 
 void AclUtil::SetDeterministic() {
   std::lock_guard<std::mutex> lock(set_opt_mutex);
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->UseSimulationApi()) {
+  if (UseSimulationApi()) {
     return;
   }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
   bool is_deterministic = ms_context->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON" ? true : false;
+  MS_LOG(INFO) << "Set kernel deterministic value: " << (is_deterministic ? "1" : "0");
   // Set acl
   auto ret = SetCompileopt(aclCompileOpt::ACL_OP_DETERMINISTIC, is_deterministic ? "1" : "0");
   if (ret != ACL_SUCCESS) {
@@ -215,9 +264,9 @@ aclError AclUtil::SetPrecisionMode(const std::string &mode) {
 
   static int8_t is_global_precision = -1;
   if (is_global_precision == -1) {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    auto precision_mode = ms_context->get_param<std::string>(MS_CTX_PRECISION_MODE);
+    auto op_precision_conf = device::ascend::OpPrecisionConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(op_precision_conf);
+    auto precision_mode = op_precision_conf->precision_mode();
     if (!precision_mode.empty()) {
       is_global_precision = 1;
     } else {
@@ -239,9 +288,9 @@ aclError AclUtil::SetPrecisionMode(const std::string &mode) {
 
 void AclUtil::SetOpPrecisionMode() {
   std::lock_guard<std::mutex> lock(set_opt_mutex);
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto op_precision_mode = ms_context->get_param<std::string>(MS_CTX_OP_PRECISION_MODE);
+  auto op_precision_conf = device::ascend::OpPrecisionConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(op_precision_conf);
+  auto op_precision_mode = op_precision_conf->op_precision_mode();
   if (op_precision_mode.empty()) {
     return;
   }

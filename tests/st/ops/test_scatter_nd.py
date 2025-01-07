@@ -17,6 +17,7 @@ import pytest
 import tests.st.utils.test_utils as test_utils
 from tests.mark_utils import arg_mark
 
+import mindspore.runtime as rt
 from mindspore import ops
 from mindspore.common.api import _pynative_executor
 import mindspore as ms
@@ -38,8 +39,8 @@ def scatter_nd_vmap_func(indices, updates, shape):
     return ops.vmap(scatter_nd_forward_func, in_axes=(0, 0, None), out_axes=0)(indices, updates, shape)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
-          card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32, np.float16, np.int64, np.int32, np.int16, np.int8])
 @pytest.mark.parametrize("indices_type", [np.int64, np.int32])
@@ -215,7 +216,7 @@ def test_scatter_nd_exception(context_mode):
     indices = ms.Tensor(np.random.uniform(-10, 10, size=()).astype(np.int64))
     updates = ms.Tensor(np.random.uniform(-10, 10, size=[2]).astype(np.float32))
     shape = (-23, 9, 36, -4)
-    ms.context.set_context(pynative_synchronize=True)
+    rt.launch_blocking()
     with pytest.raises(RuntimeError) as info:
         _ = scatter_nd_forward_func(indices, updates, shape)
         _pynative_executor.sync()

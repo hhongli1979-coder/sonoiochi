@@ -20,10 +20,10 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/op_def/lite_ops.h"
-#include "infer/incre_flash_attention.h"
-#include "infer/prompt_flash_attention.h"
+#include "infer/ops_func_impl/incre_flash_attention.h"
 #include "infer/cxx_api/pad_fusion.h"
-#include "infer/slice.h"
+#include "op_def/auto_generate/gen_lite_ops.h"
+#include "mindspore/ops/op_def/op_enum.h"
 
 namespace mindspore::opt {
 namespace {
@@ -119,7 +119,9 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSD(
 
   // add attr
   prompt_flash_attention_prim->AddAttr("num_heads", api::MakeValue(num_heads));
-  prompt_flash_attention_prim->AddAttr("input_layout", api::MakeValue("BNSD"));
+  prompt_flash_attention_prim->AddAttr(
+    "input_layout",
+    api::MakeValue(static_cast<mindspore::ops::FASInputLayoutMode>(mindspore::ops::FASInputLayoutMode::BNSD)));
   prompt_flash_attention_prim->AddAttr("next_tokens", api::MakeValue(next_token));
   prompt_flash_attention_prim->AddAttr("scale_value", api::MakeValue(scale_value));
   prompt_flash_attention_prim->AddAttr("num_key_value_heads", api::MakeValue(num_key_value_heads));
@@ -144,7 +146,7 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSD(
     MS_LOG(ERROR) << "New prompt_flash_attention_cnode should not be null, but it is null.";
     return nullptr;
   }
-  prompt_flash_attention_cnode->set_fullname_with_scope(node->fullname_with_scope() + "_prompt_flash_attention_bnsd");
+  prompt_flash_attention_cnode->set_scope(node->scope());
   if (node->abstract() != nullptr) {
     prompt_flash_attention_cnode->set_abstract(node->abstract()->Clone());
   }

@@ -13,20 +13,22 @@
 # limitations under the License.
 # ============================================================================
 
-import os
+from functools import lru_cache, wraps
 import inspect
+import os
+
 import numpy as np
-from functools import wraps, lru_cache
 
 
 class OpsBinaryCase:
-    def __init__(self, input_info, output_info, extra_info=''):
+    def __init__(self, input_info, output_info, extra_info='', is_parallel=False):
         if not isinstance(input_info, list) or not isinstance(output_info, list):
             raise TypeError(f'In OpsBinaryCase, input_info and output_info must be list, but got ' \
                             f'input_info({type(input_info)}), output_info({type(output_info)}).')
         self.input_info = input_info
         self.output_info = output_info
         self.extra_info = extra_info
+        self.is_parallel = is_parallel
         self.check_info()
 
     def check_info(self):
@@ -56,13 +58,13 @@ class OpsBinaryCase:
         for idx, data in enumerate(input_binary_data):
             if data.shape != self.input_info[idx][0] or data.dtype != self.input_info[idx][1]:
                 raise ValueError(f'shape or dtype of input_binary_data[{idx}] is not equal to input_info[{idx}], ' \
-                                 f'but got shape {data.shape} and {self.input_info[idx][0]} ' \
-                                 f'and type {data.dtype} and {self.input_info[idx][1]}.')
+                                 f'but got binary shape {data.shape} and input_info shape {self.input_info[idx][0]}, ' \
+                                 f'and got binary dtype {data.dtype} and input_info dtype {self.input_info[idx][1]}.')
         for idx, data in enumerate(output_binary_data):
             if data.shape != self.output_info[idx][0] or data.dtype != self.output_info[idx][1]:
                 raise ValueError(f'shape or dtype of output_binary_data[{idx}] is not equal to output_info[{idx}], ' \
-                                 f'but got shape {data.shape} and {self.output_info[idx][0]} ' \
-                                 f'and type {data.dtype} and {self.output_info[idx][1]}.')
+                                 f'but got binary shape {data.shape} and out_info shape {self.output_info[idx][0]}, ' \
+                                 f'and got binary dtype {data.dtype} and out_info dtype {self.output_info[idx][1]}.')
 
 
 def ops_binary_cases(ops_case, *, binary_data_path=None, debug_info=False):
@@ -70,7 +72,7 @@ def ops_binary_cases(ops_case, *, binary_data_path=None, debug_info=False):
         raise TypeError(f'ops_case is invalid.')
     # If you want to run in local environment, please use your own local path
     if binary_data_path is None:
-        binary_data_path = '../../../../../../../workspace/mindspore_dataset/mindspore-tests-benchmark'
+        binary_data_path = '/home/workspace/mindspore_dataset/mindspore-tests-benchmark'
 
     def decorator(fn):
         if fn is None:
@@ -80,7 +82,7 @@ def ops_binary_cases(ops_case, *, binary_data_path=None, debug_info=False):
         def wrapper(*args, **kwargs):
             frame = inspect.currentframe().f_back
             file_path = frame.f_code.co_filename
-            work_path, _ = os.path.abspath(__file__).split('/st/ops/ops_binary_cases.py')
+            work_path, _ = os.path.realpath(__file__).split('/st/ops/ops_binary_cases.py')
             relative_path = os.path.relpath(file_path, work_path)
             relative_cases_path, _ = os.path.splitext(relative_path)
             cases_path = os.path.join(binary_data_path, relative_cases_path)
@@ -121,6 +123,10 @@ def ops_binary_cases_read_data(ops_case, cases_path, case_name, debug_info):
             print(f'ops_binary_cases got output_files[{idx}]: {file_path}')
     input_binary_data = read_file_by_list(input_files)
     output_binary_data = read_file_by_list(output_files)
+    if ops_case.is_parallel:
+        rank = int(os.environ.get('RANK_ID'))
+        input_binary_data = input_binary_data[rank * len(ops_case.input_info):(rank + 1) * len(ops_case.input_info)]
+        output_binary_data = output_binary_data[rank * len(ops_case.output_info):(rank + 1) * len(ops_case.output_info)]
     ops_case.check_ops_case(input_binary_data, output_binary_data)
     return input_binary_data, output_binary_data
 

@@ -18,12 +18,18 @@ How to run this:
 pytest tests/st/silent_check/test_silent_check.py
 """
 import os
+import subprocess
 import pytest
+from tests.mark_utils import arg_mark
+
+def exec_command(cmd):
+    s = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=True)
+    out = s.stdout.read().decode("UTF-8")
+    s.stdout.close()
+    return out
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_single
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
 def test_npu_asd_enable0():
     """
     Feature: Test silent check with NPU_ASD_ENABLE=0
@@ -33,18 +39,16 @@ def test_npu_asd_enable0():
     os.environ['NPU_ASD_ENABLE'] = "0"
     os.environ['MS_SAVE_GRAPHS'] = "1"
     sh_path = os.path.split(os.path.realpath(__file__))[0]
-    ret1 = os.system(f"bash {sh_path}/mpirun_silent_check.sh")
-    ret2 = os.system(f"ls ms_graphs/rank_0/verbose_ir_files/*.ir | grep insert_silent_check_v2")
+    ret1 = os.system(f"bash {sh_path}/msrun_silent_check.sh --master_port=8150 {sh_path}/silent_check.py")
+    ret2 = os.system(f"ls ms_graphs/rank_0/*.ir | grep silent_check")
     ret3 = os.system(f"grep -E 'SilentCheckV2' ms_graphs/rank_0/graph_build*.ir")
     assert ret1 == 0
     assert ret2 != 0
     assert ret3 != 0
-    os.system(f'rm -rf ms_graphs log_output ascend_log')
+    os.system(f'rm -rf ms_graphs worker_*.log ascend_log')
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_single
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
 def test_npu_asd_enable1():
     """
     Feature: Test silent check with NPU_ASD_ENABLE=1
@@ -53,16 +57,14 @@ def test_npu_asd_enable1():
     """
     os.environ['NPU_ASD_ENABLE'] = "1"
     sh_path = os.path.split(os.path.realpath(__file__))[0]
-    ret1 = os.system(f"bash {sh_path}/mpirun_silent_check.sh")
-    ret2 = os.system(f"grep -E -nr -m1 'ERROR.*silent_check_v2.cc.*SilentCheck get L' ascend_log/")
+    ret1 = os.system(f"bash {sh_path}/msrun_silent_check.sh --master_port=8151 {sh_path}/silent_check.py")
+    ret2 = os.system(f"grep -E -nr -m1 'ERROR.*silent_check_v[23].cc.*SilentCheck' ascend_log/")
     assert ret1 == 0
     assert ret2 == 0
-    os.system(f'rm -rf ms_graphs log_output ascend_log')
+    os.system(f'rm -rf ms_graphs worker_*.log ascend_log')
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_single
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
 def test_npu_asd_enable2():
     """
     Feature: Test silent check with NPU_ASD_ENABLE=2
@@ -71,18 +73,16 @@ def test_npu_asd_enable2():
     """
     os.environ['NPU_ASD_ENABLE'] = "2"
     sh_path = os.path.split(os.path.realpath(__file__))[0]
-    ret1 = os.system(f"bash {sh_path}/mpirun_silent_check.sh &> /dev/null")
-    ret2 = os.system(f"grep -E -nr -m1 'ERROR.*silent_check_v2.cc.*SilentCheck get L' ascend_log/")
-    ret3 = os.system(f"grep -E -nr -m1 'INFO.*silent_check_v2.cc.*SilentCheck' ascend_log/")
+    ret1 = os.system(f"bash {sh_path}/msrun_silent_check.sh --master_port=8152 {sh_path}/silent_check.py &> /dev/null")
+    ret2 = os.system(f"grep -E -nr -m1 'ERROR.*silent_check_v[23].cc.*SilentCheck' ascend_log/")
+    ret3 = os.system(f"grep -E -nr -m1 'INFO.*silent_check_v[23].cc.*SilentCheck' ascend_log/")
     assert ret1 != 0
     assert ret2 == 0
     assert ret3 != 0
-    os.system(f'rm -rf ms_graphs log_output ascend_log')
+    os.system(f'rm -rf ms_graphs worker_*.log ascend_log')
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_single
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
 def test_npu_asd_enable3():
     """
     Feature: Test silent check with NPU_ASD_ENABLE=3
@@ -91,10 +91,53 @@ def test_npu_asd_enable3():
     """
     os.environ['NPU_ASD_ENABLE'] = "3"
     sh_path = os.path.split(os.path.realpath(__file__))[0]
-    ret1 = os.system(f"bash {sh_path}/mpirun_silent_check.sh &> /dev/null")
-    ret2 = os.system(f"grep -E -nr -m1 'ERROR.*silent_check_v2.cc.*SilentCheck get L' ascend_log/")
-    ret3 = os.system(f"grep -E -nr -m1 'INFO.*silent_check_v2.cc.*SilentCheck' ascend_log/")
+    ret1 = os.system(f"bash {sh_path}/msrun_silent_check.sh --master_port=8153 {sh_path}/silent_check.py &> /dev/null")
+    ret2 = os.system(f"grep -E -nr -m1 'ERROR.*silent_check_v[23].cc.*SilentCheck' ascend_log/")
+    ret3 = os.system(f"grep -E -nr -m1 'INFO.*silent_check_v[23].cc.*SilentCheck' ascend_log/")
     assert ret1 != 0
     assert ret2 == 0
     assert ret3 == 0
-    os.system(f'rm -rf ms_graphs log_output ascend_log')
+    os.system(f'rm -rf ms_graphs worker_*.log ascend_log')
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
+def test_silent_check_receive():
+    """
+    Feature: Test silent check not insert check operator for receive operator.
+    Description: Test silent check not insert check operator for receive operator.
+    Expectation: SilentCheckV2 operator was not inserted for receive operator.
+    """
+    os.environ['NPU_ASD_ENABLE'] = "3"
+    os.environ['MS_SAVE_GRAPHS'] = "1"
+    sh_path = os.path.split(os.path.realpath(__file__))[0]
+    cmd = f"bash {sh_path}/msrun_silent_check.sh --master_port=8154 {sh_path}/pipeline_parallel.py &> /dev/null"
+    ret1 = os.system(cmd)
+    ret2 = os.system(f"ls ms_graphs/rank_0/*.ir | grep silent_check")
+    ret3 = os.system(f"grep -E -nr -m1 'INFO.*silent_check_v[23].cc.*SilentCheck' ascend_log/")
+    assert ret1 == 0
+    assert ret2 == 0
+    assert ret3 == 0
+
+    os.system(f'rm -rf ms_graphs worker_*.log ascend_log')
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
+@pytest.mark.parametrize("fp16_type", ("fp16_weight", "fp16_input", "fp16_getnext"))
+def test_silent_check_skip_float16_inputs(fp16_type):
+    """
+    Feature: Test silent check not insert check operator when network has fp16 weight.
+    Description: Test silent check not insert check operator when network has fp16 weight.
+    Expectation: SilentCheckV2 operator was not inserted to graph.
+    """
+    ports_map = {"fp16_weight": 8155, "fp16_input": 8156, "fp16_getnext": 8157}
+    os.environ['NPU_ASD_ENABLE'] = "3"
+    os.environ['MS_SAVE_GRAPHS'] = "1"
+    sh_path = os.path.split(os.path.realpath(__file__))[0]
+    cmd = f"bash {sh_path}/msrun_silent_check.sh --master_port={ports_map[fp16_type]}" \
+          f" {sh_path}/data_parallel.py {fp16_type}&> /dev/null"
+    ret1 = os.system(cmd)
+    ret2 = os.system(f"cat ms_graphs/rank_0/graph_build*.ir | grep '= PrimFunc_SilentCheckV2('")
+    ret3 = os.system(f"cat worker_0.log | grep ', skip inserting silent check operators'")
+    assert ret1 == 0
+    assert ret2 != 0
+    assert ret3 == 0

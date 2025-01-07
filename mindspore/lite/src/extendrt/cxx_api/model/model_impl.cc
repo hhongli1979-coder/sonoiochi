@@ -100,7 +100,7 @@ FuncGraphPtr CreateFuncGraphFromDataFlow(const void *model_data, size_t data_siz
   MS_CHECK_TRUE_RET(custom_cnode != nullptr, nullptr);
   custom_cnode->set_fullname_with_scope("Custom_" + std::string(kDataFlowGraphName));
   auto return_prim = std::make_shared<ops::Return>();
-  MS_CHECK_TRUE_RET(custom_prim != nullptr, nullptr);
+  MS_CHECK_TRUE_RET(return_prim != nullptr, nullptr);
   auto return_prim_c = return_prim->GetPrim();
   MS_CHECK_TRUE_RET(return_prim_c != nullptr, nullptr);
   auto return_cnode = func_graph->NewCNode(return_prim_c, {custom_cnode});
@@ -133,15 +133,15 @@ std::unordered_map<std::string, mindspore::Format> kStr2FormatMap{{"DEFAULT_FORM
                                                                   {"NC8HW8", mindspore::Format::NC8HW8}};
 
 Status PrimitivePyToC(const FuncGraphPtr &func_graph) {
-  MS_ASSERT(func_graph != nullptr);
+  MS_CHECK_TRUE_MSG(func_graph != nullptr, kLiteError, "func_graph is nullptr!");
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
-    MS_ASSERT(node != nullptr);
+    MS_CHECK_TRUE_MSG(node != nullptr, kLiteError, "node is nullptr!");
     if (!utils::isa<CNodePtr>(node)) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
-    MS_ASSERT(cnode != nullptr);
+    MS_CHECK_TRUE_MSG(cnode != nullptr, kLiteError, "cnode is nullptr!");
 
     // judge if primitive is PrimitivePy
     auto primpy_ptr = GetValueNode<PrimitivePtr>(cnode->input(0));
@@ -181,6 +181,7 @@ Status PrimitivePyToC(const FuncGraphPtr &func_graph) {
 
     auto new_prim = MakeValue(primc_ptr);
     auto new_value_node = NewValueNode(new_prim);
+    MS_CHECK_TRUE_MSG(new_value_node != nullptr, kLiteError, "new_value_node is nullptr!");
     new_value_node->set_abstract(new_prim->ToAbstract());
     cnode->set_input(0, new_value_node);
   }
@@ -296,6 +297,58 @@ FuncGraphPtr ModelImpl::LoadGraphByBufferImpl(const void *model_buff, size_t mod
   if (func_graph->get_attr(lite::KModelInputShape) != nullptr) {
     auto input_shape = GetValue<std::string>(func_graph->get_attr(lite::KModelInputShape));
     SetModelInfo(lite::KModelInputShape, input_shape);
+  }
+  return func_graph;
+}
+
+FuncGraphPtr ModelImpl::LoadGraphByBufferImpl(const void *model_data, size_t model_size, ModelType model_type,
+                                              const std::shared_ptr<Context> &model_context,
+                                              const std::string &model_path, const CryptoInfo &cryptoInfo) {
+  if (model_type != kMindIR) {
+    MS_LOG(ERROR) << "Invalid model type";
+    return nullptr;
+  }
+  MS_CHECK_TRUE_MSG(model_context != nullptr, nullptr, "Invalid context pointers.");
+  auto status = UpdateSharingWorkspaceConfig(model_data, model_size, model_path);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "UpdateSharingWorkspaceConfig failed!";
+    return nullptr;
+  }
+  auto mindir_path = GetConfig(lite::kConfigModelFileSection, lite::kConfigMindIRPathKey);
+  std::string weight_path = "./";
+  std::string base_path = "";
+  if (!mindir_path.empty()) {
+    base_path = mindir_path;
+  } else {
+    // user does not set mindir_path, convert from model_path
+    base_path = model_path;
+  }
+  if (base_path.find("/") != std::string::npos) {
+    weight_path = base_path.substr(0, base_path.rfind("/"));
+  }
+  auto dump_path = GetConfig(lite::kAscendContextSection, lite::kDumpPathKey);
+  if (!dump_path.empty()) {
+    auto dir_pos = model_path.find_last_of('/');
+    auto mindir_name = dir_pos != std::string::npos ? model_path.substr(dir_pos + 1) : model_path;
+    auto dot_pos = mindir_name.find_last_of('.');
+    auto model_name = mindir_name.substr(0, dot_pos);
+    (void)UpdateConfig(lite::kAscendContextSection,
+                       std::pair<std::string, std::string>(lite::kDumpModelNameKey, model_name));
+  }
+  FuncGraphPtr func_graph;
+  std::string user_info_string;
+  {
+    std::unique_lock<std::mutex> l(g_load_mindir_lock);
+    MindIRLoader mindir_loader(true, nullptr, 0, kDecModeAesGcm, false);
+    auto ret =
+      mindir_loader.LoadMindIR(model_data, model_size, weight_path, cryptoInfo, &func_graph, &user_info_string);
+    if (!ret || func_graph == nullptr) {
+      MS_LOG(ERROR) << "Failed to load MindIR model, please check the validity of the model: " << weight_path;
+      return nullptr;
+    }
+    if (!user_info_string.empty()) {
+      SetModelInfo(lite::KModelUserInfo, user_info_string);
+    }
   }
   return func_graph;
 }
@@ -465,6 +518,94 @@ Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, M
   return FuncGraphReuseManager::GetInstance()->StoreFuncGraph(func_graph, config_info_);
 }
 
+Status ModelImpl::BuildByBufferImpl(const void *model_data, size_t model_size, ModelType model_type,
+                                    const std::shared_ptr<Context> &model_context, const std::string &model_path,
+                                    const CryptoInfo &cryptoInfo) {
+  if (model_data == nullptr) {
+    MS_LOG(ERROR) << "The input model buffer is nullptr!";
+    return kLiteError;
+  }
+  if (model_size == 0) {
+    MS_LOG(ERROR) << "The input model buffer size is 0!";
+    return kLiteError;
+  }
+  std::lock_guard<std::recursive_mutex> lock(mutex_);
+  if (session_) {
+    MS_LOG(ERROR) << "Model has been called Build!";
+    return kLiteModelRebuild;
+  }
+  if (model_context == nullptr) {
+    MS_LOG(ERROR) << "Invalid context pointers!";
+    return kLiteError;
+  }
+  SetMsContext();
+  auto thread_num = model_context->GetThreadNum();
+  if (thread_num < 0) {
+    MS_LOG(ERROR) << "Invalid thread num " << thread_num;
+    return kLiteError;
+  }
+  UpdateProvider();
+  auto status = UpdateSharingWorkspaceConfig(model_data, model_size, model_path);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "UpdateSharingWorkspaceConfig failed!";
+    return kLiteError;
+  }
+  auto mindir_path = GetConfig(lite::kConfigModelFileSection, lite::kConfigMindIRPathKey);
+  if (mindir_path.empty()) {
+    (void)UpdateConfig(lite::kConfigModelFileSection,
+                       std::pair<std::string, std::string>(lite::kConfigMindIRPathKey, model_path));
+  }
+  session_ = InferSession::CreateSession(model_context, config_info_);
+  if (session_ == nullptr) {
+    MS_LOG(ERROR) << "Create session failed!";
+    return kLiteError;
+  }
+  Status ret;
+  if (model_type == kMindIR_Lite) {
+    ret = session_->CompileGraph(model_data, model_size, &graph_id_);
+    if (ret != kSuccess) {
+      MS_LOG(ERROR) << "compile graph failed!";
+      return ret;
+    }
+    return kSuccess;
+  }
+  // for model pool
+  FuncGraphPtr func_graph = FuncGraphReuseManager::GetInstance()->GetSharedFuncGraph(config_info_);
+  if (func_graph != nullptr) {
+    MS_LOG(INFO) << "the model buffer is the same as the last time. we can directly use the cached function graph.";
+    std::unique_lock<std::shared_mutex> build_lock(g_model_converter_lock);
+    return session_->CompileGraph(func_graph, nullptr, 0, &graph_id_);
+  }
+
+  if (model_type != ModelType::kDataFlow) {
+    func_graph = LoadGraphByBufferImpl(model_data, model_size, model_type, model_context, model_path, cryptoInfo);
+    if (func_graph == nullptr) {
+      MS_LOG(ERROR) << "Failed to load MindIR model, please check the validity of the model: " << model_path;
+      return kLiteError;
+    }
+    // convert and optimize func graph to infer
+    ret = ConvertGraphOnline(func_graph, model_context);
+    if (ret != kSuccess) {
+      MS_LOG(ERROR) << "convert graph failed!";
+      return ret;
+    }
+  } else {
+    // new a func graph contains a custom node, which is the data-flow graph.
+    func_graph = CreateFuncGraphFromDataFlow(model_data, model_size);
+    if (func_graph == nullptr) {
+      MS_LOG(ERROR) << "Create func graph failed from data flow graph!";
+      return kLiteError;
+    }
+  }
+  ret = session_->CompileGraph(func_graph, nullptr, 0, &graph_id_);
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "compile graph failed!";
+    return ret;
+  }
+  std::shared_lock<std::shared_mutex> build_lock(g_model_converter_lock);
+  return FuncGraphReuseManager::GetInstance()->StoreFuncGraph(func_graph, config_info_);
+}
+
 Status ModelImpl::Build(const FuncGraphPtr &func_graph, const std::shared_ptr<Context> &model_context) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_) {
@@ -518,6 +659,12 @@ Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType mode
   return BuildByBufferImpl(model_data, data_size, model_type, model_context);
 }
 
+Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
+                        const std::shared_ptr<Context> &model_context, const std::string &model_path,
+                        const CryptoInfo &cryptoInfo) {
+  return BuildByBufferImpl(model_data, data_size, model_type, model_context, model_path, cryptoInfo);
+}
+
 Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
                         const std::shared_ptr<Context> &model_context) {
   if (model_path.empty()) {
@@ -533,7 +680,7 @@ Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
 }
 
 Status ModelImpl::ConvertGraphOnline(const FuncGraphPtr &func_graph, const std::shared_ptr<Context> &model_context) {
-  MS_ASSERT(func_graph != nullptr);
+  MS_CHECK_TRUE_MSG(func_graph != nullptr, kLiteError, "func_graph is nullptr!");
   bool is_device_ascend = false;
   auto device_list = model_context->MutableDeviceInfo();
   for (const auto &device_info : device_list) {
@@ -812,8 +959,8 @@ Status ModelImpl::Preprocess(const std::vector<std::vector<MSTensor>> &inputs, s
     size_t offset = 0;
     for (size_t j = 0; j < output_unbatch.size(); j++) {
       auto ret =
-        memcpy_s(reinterpret_cast<unsigned uint8_t *>(output_batched[i].MutableData()) + offset,
-                 output_unbatch[j][i].DataSize(), output_unbatch[j][i].MutableData(), output_unbatch[j][i].DataSize());
+        memcpy_s(reinterpret_cast<uint8_t *>(output_batched[i].MutableData()) + offset, output_unbatch[j][i].DataSize(),
+                 output_unbatch[j][i].MutableData(), output_unbatch[j][i].DataSize());
       if (ret) {
         MS_LOG(ERROR) << "Memory copy failed to construct High-Dim Tensor.";
         return Status(kMEFailed, "Memory copy failed to construct High-Dim Tensor.");

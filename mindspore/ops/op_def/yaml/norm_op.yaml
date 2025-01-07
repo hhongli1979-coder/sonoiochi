@@ -1,12 +1,12 @@
 #operator norm
 norm:
   args:
-    input_x:
+    input:
       dtype: tensor
-    ord:
-      dtype: number
-      type_cast: tensor
-      default: None
+    p:
+      dtype: float
+      type_cast: int, tensor
+      default: 2.0
     dim:
       dtype: tuple[int]
       type_cast: int, list[int]

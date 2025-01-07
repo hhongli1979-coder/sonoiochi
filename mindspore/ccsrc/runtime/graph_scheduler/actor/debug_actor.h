@@ -70,17 +70,13 @@ class DebugActor : public ActorBase {
                         const AID *from_aid);
 
   // The debug on step end.
-  void DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const AID *from_aid, int total_running_count_);
+  void DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const AID *from_aid, int total_running_count_,
+                      int sink_size_);
   static inline uint64_t current_step{1};
 
  private:
-  // Check kernel output is finite or not synchronously.
-  bool CheckOverflow(const DeviceContext *device_context, const std::vector<DeviceTensor *> &inputs);
-  // Release device memory for AllFinite kernel.
+  // Print unused Kernel.
   void Finalize() override;
-
-  std::map<const DeviceContext *, kernel::KernelModPtr> finite_kernel_mods_;
-  std::map<const DeviceContext *, std::map<uint32_t, DeviceAddressPtr>> finite_output_device_addresses_;
 
   // class members
   uint32_t exec_order_ = 0;

@@ -33,8 +33,11 @@ using mindspore::CNodePtr;
 using mindspore::FileUtils;
 using mindspore::FuncGraph;
 using mindspore::FuncGraphPtr;
+using mindspore::IOMonad;
+using mindspore::UMonad;
 using mindspore::ValueNode;
 using mindspore::ValueNodePtr;
+using mindspore::ValuePtr;
 
 void GetAllFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs) {
   MS_ASSERT(all_func_graphs != nullptr);
@@ -103,6 +106,18 @@ bool DeleteDirRecursively(const std::string &dir_name) {
   (void)(closedir(dir));
   return true;
 }
+
+bool SetMonadType(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto) {
+  if (value->isa<UMonad>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UMONAD);
+  } else if (value->isa<IOMonad>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_IOMONAD);
+  } else {
+    MS_LOG(ERROR) << "Unsupported Monad type: " << value->type_name();
+    return false;
+  }
+  return true;
+}
 };  // namespace
 
 namespace mindspore {
@@ -123,6 +138,9 @@ bool IrExportBuilder::SetAbstractFuncToAttributeProto(const abstract::AbstractBa
     auto node_ptr = abstract->cast<abstract::PartialAbstractClosurePtr>()->node();
     MS_EXCEPTION_IF_NULL(node_ptr);
     attr_proto->set_s(GetUniqueNodeName(node_ptr));
+  } else if (abstract->isa<abstract::AbstractFutureFuncAtom>()) {
+    auto real_abstract = abstract->cast<abstract::AbstractFunctionPtr>()->GetUnique();
+    return SetAbstractFuncToAttributeProto(real_abstract, attr_proto);
   } else if (abstract->isa<abstract::AbstractFuncUnion>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UNIONFUNCCLOSURE);
     auto visit_func = [this, &attr_proto](const abstract::AbstractFuncAtomPtr &poss) {
@@ -154,9 +172,13 @@ std::string IrExportBuilder::GetPrimitiveUniqueName(const PrimitivePtr &primitiv
   return answer;
 }
 
-bool IrExportBuilder::BuildPrimitives() {
+bool IrExportBuilder::BuildPrimitivesByMap(std::map<PrimitivePtr, std::string> *primitives) {
   for (auto it = primitive_name_map_.begin(); it != primitive_name_map_.end(); ++it) {
     auto prim = it->first;
+    if (primitives->count(prim)) {
+      continue;
+    }
+    primitives->insert(*it);
     if (prim->name() == prim::kPrimPyExecute->name()) {
       MS_LOG(EXCEPTION) << "Cannot export a PyExecute CNode in MindIR.";
     }
@@ -188,7 +210,7 @@ bool IrExportBuilder::BuildPrimitives() {
         continue;
       }
       if (attr.second == nullptr) {
-        MS_LOG(ERROR) << "attr: " << attr.first << " has no value.";
+        MS_LOG(INFO) << "attr: " << attr.first << " has no value.";
         continue;
       }
       MS_LOG(DEBUG) << "attr: " << attr.first << " " << attr.second->DumpText() << " " << attr.second->type_name();
@@ -204,6 +226,18 @@ bool IrExportBuilder::BuildPrimitives() {
       }
     }  // Loop of attrs
   }    // Loop of primitives
+  return true;
+}
+
+bool IrExportBuilder::BuildPrimitives() {
+  // The map primitive_name_map_ may increase by SetValueToAttributeProto, so use the temp_prims to ensure every
+  // prims can be built.
+  std::map<PrimitivePtr, std::string> temp_prims;
+  while (temp_prims.size() != primitive_name_map_.size()) {
+    if (!BuildPrimitivesByMap(&temp_prims)) {
+      return false;
+    }
+  }
   return true;
 }
 
@@ -525,14 +559,20 @@ bool IrExportBuilder::SetQuantizationParamToAttrProto(const std::shared_ptr<Quan
   return true;
 }
 
+bool IrExportBuilder::SetFuncGraphToAttrProto(const FuncGraphPtr &g, mind_ir::AttributeProto *const attr_proto) {
+  auto *g_proto = attr_proto->mutable_g();
+  attr_proto->set_type(mind_ir::AttributeProto_AttributeType_GRAPH);
+  g_proto->set_name(g->ToString());
+  return BuildFuncGraph(g, g_proto);
+}
+
 bool IrExportBuilder::SetFunctorToAttrProto(const FunctorPtr &func, mind_ir::AttributeProto *const attr_proto) {
   auto *functor_proto = attr_proto->mutable_functor();
   attr_proto->set_type(mind_ir::AttributeProto_AttributeType_FUNCTOR);
   if (func->isa<ShapeCalcBaseFunctor>()) {
     functor_proto->set_type(mind_ir::FunctorProto_FunctorType_SHAPE_CALC_FUNCTOR);
   } else {
-    MS_LOG(ERROR) << "Unknown functor: " << func->ToString();
-    return false;
+    functor_proto->set_type(mind_ir::FunctorProto_FunctorType_ANY_FUNCTOR);
   }
   functor_proto->set_name(func->name());
   auto values = func->ToValue();
@@ -541,6 +581,27 @@ bool IrExportBuilder::SetFunctorToAttrProto(const FunctorPtr &func, mind_ir::Att
   }
   if (!SetValueToAttributeProto(values, functor_proto->add_values())) {
     return false;
+  }
+  return true;
+}
+
+bool IrExportBuilder::SetScalarGraphHolderToAttrProto(const ops::ScalarGraphHolderPtr &scalar_graph_holder,
+                                                      mind_ir::AttributeProto *const attr_proto) {
+  auto *graph_holder_proto = attr_proto->mutable_graph_holder();
+  attr_proto->set_type(mind_ir::AttributeProto_AttributeType_SCALAR_GRAPH_HOLDER);
+  for (size_t i = 0; i < scalar_graph_holder->GetNodeSize(); i++) {
+    auto scalar_node = scalar_graph_holder->GetScalarNode(i);
+    MS_EXCEPTION_IF_NULL(scalar_node);
+    auto *scalar_node_proto = graph_holder_proto->add_scalar_node();
+    scalar_node_proto->set_scalar_op_type(static_cast<int>(scalar_node->type_));
+
+    (void)std::for_each(scalar_node->in_index_.begin(), scalar_node->in_index_.end(),
+                        [&scalar_node_proto](int64_t idx) { scalar_node_proto->add_in_index(idx); });
+    (void)std::for_each(scalar_node->value_.begin(), scalar_node->value_.end(),
+                        [&scalar_node_proto](int64_t value) { scalar_node_proto->add_value(value); });
+  }
+  for (auto idx : scalar_graph_holder->GetShapeIndex()) {
+    graph_holder_proto->add_input_shape_index(idx);
   }
   return true;
 }
@@ -1187,6 +1248,10 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   node_proto->set_domain(node->fullname_with_scope());
   AnfNodePtr op = node->input(0);
   std::string type_name = GetOpTypeName(op);
+  if (IsValueNode<FuncGraph>(node->input(0))) {
+    node->input(0)->set_user_data<std::string>(kUniqueCacheName,
+                                               std::make_shared<std::string>(GetUniqueNodeName(node->input(0))));
+  }
   if (type_name.empty()) {
     MS_LOG(ERROR) << "Get op type name for " << op->DebugString() << " failed.";
     return false;
@@ -1435,27 +1500,20 @@ bool IrExportBuilder::SetValueToAttributeProto(const ValuePtr &value, mind_ir::A
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TYPE_NULL);
     MS_LOG(DEBUG) << "Attr string: " << value->type_name();
   } else if (value->isa<Monad>()) {
-    if (value->isa<UMonad>()) {
-      attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UMONAD);
-    } else if (value->isa<IOMonad>()) {
-      attr_proto->set_type(mind_ir::AttributeProto_AttributeType_IOMONAD);
-    } else {
-      MS_LOG(ERROR) << "Unsupported Monad type: " << value->type_name();
-      return false;
-    }
+    return SetMonadType(value, attr_proto);
   } else if (value->isa<QuantizationParam>()) {
     auto quantization_param = value->cast<std::shared_ptr<QuantizationParam>>();
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSORS);
     auto tensor_proto = attr_proto->add_tensors();
     tensor_proto->set_name(attr_proto->name());
     auto quant_param_proto = tensor_proto->add_quant_params();
-    auto ret = SetQuantizationParamToAttrProto(quantization_param, quant_param_proto);
-    if (ret != true) {
-      MS_LOG(ERROR) << "QuantizationParam Set Value to AttributeProto Error";
-      return false;
-    }
+    return SetQuantizationParamToAttrProto(quantization_param, quant_param_proto);
   } else if (value->isa<Functor>()) {
     return SetFunctorToAttrProto(value->cast<FunctorPtr>(), attr_proto);
+  } else if (value->isa<FuncGraph>()) {
+    return SetFuncGraphToAttrProto(value->cast<FuncGraphPtr>(), attr_proto);
+  } else if (value->isa<ops::ScalarGraphHolder>()) {
+    return SetScalarGraphHolderToAttrProto(value->cast<ops::ScalarGraphHolderPtr>(), attr_proto);
   } else {
     MS_LOG(ERROR) << "Unsupported type: " << value->type_name();
     return false;

@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 from tests.mark_utils import arg_mark
-import pytest
 import numpy as np
 import mindspore
 from mindspore import Tensor
@@ -29,14 +28,14 @@ class PromptFlashAttention(nn.Cell):
 
     def construct(self, query, key, value, attn_mask, actual_seq_lengths, actual_seq_lengths_kv, pse_shift,
                   deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2, num_heads, scale_value=1.0,
-                  pre_tokens=2147483547, next_tokens=0, input_layout='BSH', num_key_value_heads=0, sparse_mode=0):
+                  pre_tokens=2147483647, next_tokens=0, input_layout='BSH', num_key_value_heads=0, sparse_mode=0):
         return self.pfa(query, key, value, attn_mask, actual_seq_lengths, actual_seq_lengths_kv, pse_shift,
                         deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2, num_heads=num_heads,
                         scale_value=scale_value, pre_tokens=pre_tokens, next_tokens=next_tokens,
                         input_layout=input_layout, num_key_value_heads=num_key_value_heads, sparse_mode=sparse_mode)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_prompt_flash_attention_bsh_fwd():
     """
     Feature: test PromptFlashAttention forward in Graph modes.
@@ -60,7 +59,7 @@ def test_prompt_flash_attention_bsh_fwd():
     assert attention_out.shape == (B, S, Q_H)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_prompt_flash_attention_bnsd_fwd():
     """
     Feature: test PromptFlashAttention forward in Graph modes.
@@ -83,7 +82,7 @@ def test_prompt_flash_attention_bnsd_fwd():
     assert attention_out.shape == (B, Q_N, S, D)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_prompt_flash_attention_bnsd_mod2_fwd():
     """
     Feature: test PromptFlashAttention forward in Graph modes.

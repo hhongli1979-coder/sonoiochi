@@ -19,20 +19,18 @@
 #include "ops/ops_frontend_func_impl.h"
 #include "infer/ops_func_impl/reciprocal.h"
 #include "utils/ms_context.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "ops_utils/op_constants.h"
 
 namespace mindspore::ops {
 BaseShapePtr ReciprocalFuncImpl::InferShape(const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args) const {
   auto x_shape = input_args[kIndex0]->GetShape();
-  MS_EXCEPTION_IF_NULL(x_shape);
   return x_shape->Clone();
 }
 
 TypePtr ReciprocalFuncImpl::InferType(const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) const {
   auto input_type = input_args[kIndex0]->GetType();
-  MS_EXCEPTION_IF_NULL(input_type);
   auto input_type_id = input_type->cast<TensorTypePtr>()->element()->type_id();
   static const std::vector<TypeId> int_or_bool = {kNumberTypeUInt8,  kNumberTypeUInt16, kNumberTypeUInt32,
                                                   kNumberTypeUInt64, kNumberTypeInt8,   kNumberTypeInt16,

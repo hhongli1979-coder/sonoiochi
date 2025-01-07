@@ -179,6 +179,7 @@ const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> GraphBuilde
   {BUILD_SET_UNPACK, &GraphBuilder::DoBuildWithUnpack},
   {BUILD_MAP_UNPACK, &GraphBuilder::DoBuildMapWithUnpack},
   {BUILD_MAP_UNPACK_WITH_CALL, &GraphBuilder::DoBuildMapWithUnpack},
+  {LOAD_NAME, &GraphBuilder::DoLoadName},
 };
 
 bool GraphBuilder::DoOtherBytecode(const Instr &instr) {
@@ -597,7 +598,7 @@ bool GraphBuilder::DoReturn(const Instr &instr) {
 }
 
 ValueNode *GraphBuilder::GetCallFunctionNode(ValueNode *node, PyObject *dst_dtype) {
-  py::object prim_cast = Utils::GetModuleAttr("mindspore.ops.functional", "cast", false, true);
+  py::object prim_cast = Utils::GetModuleAttr("mindspore.ops.functional", "_cast", false, true);
   ValueNode *prim_node = NewValueNode(AObject::Convert(prim_cast), LOAD_CONST, {});
   ValueNode *dtype_node = NewValueNode(AObject::Convert(dst_dtype), LOAD_CONST, -1, {});
   std::vector<ValueNode *> cast_args = {prim_node, node, dtype_node};
@@ -725,16 +726,17 @@ bool GraphBuilder::DoRaise(const mindspore::pijit::Instr &instr) {
     return false;
   }
 
-  auto tryBlock = PopStack();
-  while (tryBlock.name == "EXCEPT_HANDLER") {
+  auto currentBlock = PopStack();
+  while (currentBlock.name == "EXCEPT_HANDLER") {
     popn(3);
     if (StackSize() < 1) {
       return false;
     }
-    tryBlock = PopStack();
+    currentBlock = PopStack();
   }
 
-  if (tryBlock.type != SETUP_FINALLY && tryBlock.type != SETUP_EXCEPT) {
+  if (currentBlock.type != SETUP_FINALLY && currentBlock.type != SETUP_EXCEPT) {
+    PushStack(currentBlock);
     return false;
   }
 
@@ -757,7 +759,7 @@ bool GraphBuilder::DoRaise(const mindspore::pijit::Instr &instr) {
   push(exc);       // value
   push(exc);       // type
 
-  cur_bci_ = tryBlock.bci - 1;
+  cur_bci_ = currentBlock.bci - 1;
   return true;
 }
 
@@ -1058,6 +1060,14 @@ ValueNode *GraphBuilder::DoMixedPrecisionAttrAccess(const Instr &instr, ValueNod
   return nullptr;
 }
 
+bool GraphBuilder::DoLoadName(const mindspore::pijit::Instr &instr) {
+  if (instr.name() == "__name__") {
+    this->graph_->FoundInnerClass();
+  }
+
+  return false;
+}
+
 bool GraphBuilder::DoAttrAccess(const Instr &instr) {
   int opcode = instr.op();
   if (opcode == LOAD_METHOD || opcode == LOAD_ATTR) {
@@ -1317,7 +1327,7 @@ ValueNode *GraphBuilder::TransformListSetItem(ValueNode *map, ValueNode *key, Va
 }
 
 ValueNode *GraphBuilder::MakeTensorCopy(ValueNode *tensor) {
-  py::object prim_cast = Utils::GetModuleAttr("mindspore.ops.functional", "cast", false, true);
+  py::object prim_cast = Utils::GetModuleAttr("mindspore.ops.functional", "_cast", false, true);
   push(NewValueNode(AObject::Convert(prim_cast), LOAD_CONST, -1, {}));
   push(tensor);
   push(tensor);
@@ -3997,6 +4007,10 @@ bool MindGraphBuilder::FGAddTopInputs(int args_count, bool has_vargs, bool has_k
   for (cur_index = 0; cur_index < args_count; ++cur_index) {
     auto cur = locals[cur_index];
     auto cur_object = cur->GetVobj()->GetPyObject();
+    if (cur_index == 0 && cur->GetName() == "self" && py::isinstance<Cell>(cur_object)) {
+      MS_LOG(INFO) << "Eliminate self node as input, node is " << cur->ToString();
+      continue;
+    }
     if (fg_builder_->IsParameterSequence(cur_object)) {
       continue;
     }
@@ -4764,6 +4778,9 @@ bool MindGraphBuilder::DoCompare(const Instr &instr) {
 }
 
 bool MindGraphBuilder::DoBuildOp(const Instr &instr) {
+  if (instr.op() == BUILD_SET) {
+    return false;
+  }
   int opcode = instr.op();
   int oparg = instr.arg();
   int tmp_arg = oparg;

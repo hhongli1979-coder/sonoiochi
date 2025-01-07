@@ -19,7 +19,8 @@
 #include <utility>
 #include "mindspore/ops/infer/symbol_ops_impl/scalar_mul.h"
 #include "mindspore/ops/infer/symbol_ops_impl/scalar_div.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "mindspore/core/include/utils/ordered_set.h"
+#include "ops_utils/op_constants.h"
 
 namespace mindspore {
 namespace symshape {
@@ -42,7 +43,7 @@ size_t Reshape::FindUnknownDim(const SymbolPtrList &symbols) {
     if (item->is_negative()) {
       unknown_dim_idx = i;
       break;
-    } else if (!item->is_positive()) {
+    } else if (!item->is_greater_equal(0)) {
       // unknown positive or negative
       notpositive_symbol_cnt++;
       notpositive_symbol_idx = i;
@@ -60,8 +61,8 @@ size_t Reshape::FindUnknownDim(const SymbolPtrList &symbols) {
 }
 
 void Reshape::RemoveSameSymbol(SymbolPtrList *inp_symbols, SymbolPtrList *out_symbols) {
-  std::set<SymbolPtr> input(inp_symbols->begin(), inp_symbols->end());
-  std::set<SymbolPtr> output(out_symbols->begin(), out_symbols->end());
+  OrderedSet<SymbolPtr> input(*inp_symbols);
+  OrderedSet<SymbolPtr> output(*out_symbols);
   for (auto it1 = input.begin(); it1 != input.end();) {
     bool removed = false;
     for (auto it2 = output.begin(); it2 != output.end();) {
@@ -91,7 +92,7 @@ SymbolPtr Reshape::Eval() {
     return GenVList();
   }
   if (std::all_of(shape->symbols().begin(), shape->symbols().end(),
-                  [](const SymbolPtr &s) { return s->as<IntSymbol>()->is_positive(); })) {
+                  [](const SymbolPtr &s) { return s->as<IntSymbol>()->is_greater_equal(0); })) {
     // all items of "shape" are positive,
     DoNotEvalOnRun();
     return input(1);
@@ -108,12 +109,11 @@ SymbolPtr Reshape::Eval() {
   OperationEmitter e(&inner_ops_);
   SetEmitter(&e);
 
-  // auto unknown_dim_symbol = ProductOutShape(out_symbols);
   auto unknown_dim_idx = FindUnknownDim(out_symbols);
   SymbolPtrList result = shape->symbols();
   if (unknown_dim_idx == out_symbols.size()) {
     for (size_t i = 0; i < result.size(); i++) {
-      if (!result[i]->as<IntSymbol>()->is_positive()) {
+      if (!result[i]->as<IntSymbol>()->is_greater_equal(0)) {
         result[i] = GenVInt();
       }
     }
@@ -142,31 +142,13 @@ SymbolPtr Reshape::Eval() {
     input_const_dims /= g;
     output_const_dims /= g;
   }
-  if (input_unknown_dims == nullptr && output_unknown_dims == nullptr) {
-    if (input_const_dims % output_const_dims != 0) {
-      MS_EXCEPTION(ValueError) << "For 'Reshape', the input " << data->ToString() << " can not be reshape to "
-                               << shape->ToString();
-    }
-    result[unknown_dim_idx] = GenInt(input_const_dims / output_const_dims);
-    return GenList(std::move(result));
-  }
-
-  // Reshape (const1, s1) to (const2, s2, U), the `U = (const1 * s1) / (const2 * s2)`
-  // if `const1 % const2 == 0`, then simplify to `U = (const1/const2) * s1 / s2`
-  if (input_const_dims % output_const_dims == 0) {
-    auto c = GenInt(input_const_dims / output_const_dims);
-    auto c_s1 = input_unknown_dims != nullptr ? Emit(std::make_shared<ScalarMul>(input_unknown_dims, c)) : c;
-    auto u = output_unknown_dims != nullptr ? Emit(std::make_shared<ScalarDiv>(c_s1, output_unknown_dims)) : c_s1;
-    result[unknown_dim_idx] = u;
-  } else {
-    auto tmp1 = input_unknown_dims != nullptr
-                  ? Emit(std::make_shared<ScalarMul>(input_unknown_dims, GenInt(input_const_dims)))
-                  : GenInt(input_const_dims);
-    auto tmp2 = output_unknown_dims != nullptr
-                  ? Emit(std::make_shared<ScalarMul>(output_unknown_dims, GenInt(output_const_dims)))
-                  : GenInt(output_const_dims);
-    result[unknown_dim_idx] = Emit(std::make_shared<ScalarDiv>(tmp1, tmp2));
-  }
+  auto tmp1 = input_unknown_dims != nullptr
+                ? Emit(std::make_shared<ScalarMul>(input_unknown_dims, GenInt(input_const_dims)))
+                : GenInt(input_const_dims);
+  auto tmp2 = output_unknown_dims != nullptr
+                ? Emit(std::make_shared<ScalarMul>(output_unknown_dims, GenInt(output_const_dims)))
+                : GenInt(output_const_dims);
+  result[unknown_dim_idx] = Emit(std::make_shared<ScalarDiv>(tmp1, tmp2));
   return GenList(std::move(result));
 }
 

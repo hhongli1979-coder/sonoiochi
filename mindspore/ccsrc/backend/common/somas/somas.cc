@@ -31,23 +31,16 @@
 #include "backend/common/somas/somas_solver_pre.h"
 #include "backend/common/somas/somas_stream.h"
 #include "backend/common/somas/somas_tensor.h"
-#include "include/backend/optimizer/helper.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/debug/common.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "include/common/utils/compile_cache_context.h"
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/string_recorder.h"
 #endif
 #include "include/common/thread_pool.h"
-#ifndef ENABLE_SECURITY
-#include "plugin/device/ascend/hal/profiler/memory_profiling.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "utils/numa_interface.h"
-#endif
-
-using mindspore::profiler::ascend::MemoryProfiling;
-using mindspore::profiler::ascend::NodeMemory;
-using mindspore::profiler::ascend::TensorMemory;
 #endif
 namespace mindspore {
 namespace somas {
@@ -88,6 +81,11 @@ void SetSomasResult(std::vector<std::pair<size_t, size_t>> &&output_somas_result
   if (!kernel_info->SetSomasResult(std::move(output_somas_result), std::move(workspace_somas_result))) {
     MS_LOG(INTERNAL_EXCEPTION) << "Node " << node->DebugString() << "set somas result fail. ";
   }
+}
+
+bool ShouldSkipNode(const SomasNodePtr &node) {
+  return node->GetType() != kCommunicationNode ||
+         node->scope_full_name_.find(kMatMulAllReduceOpName) != std::string::npos;
 }
 
 void MergeBlocks(std::vector<Block> *block_list, std::stack<Block> *merged_blocks) {
@@ -212,12 +210,10 @@ bool Somas::Assign(const KernelGraphPtr &graph_ptr) {
   if (!IsSupportSomas(*graph_ptr)) {
     return false;
   }
-#ifndef ENABLE_SECURITY
   if (context_ptr->CanDump(kIntroductory)) {
     std::string file_name = "somas_input_graph_" + std::to_string(graph_ptr->graph_id()) + ".ir";
     DumpIR(file_name, graph_ptr, true, kWholeStack);
   }
-#endif
   return Assign(*graph_ptr);
 }
 
@@ -226,7 +222,7 @@ size_t Somas::GetCommunicationReservedSize() const { return 0; }
 void Somas::CommunicationTensorProcess(const std::vector<SomasTensorPtr> &tensors) const {}
 
 bool Somas::GetEnableCacheFlag(const session::KernelGraph &graph) const {
-  return graph.execution_order().size() >= kCachedResultThreshold;
+  return graph.execution_order().size() >= kCachedResultThreshold && CompileCacheEnable();
 }
 
 std::pair<bool, std::string> Somas::GetDebugConfig() const {
@@ -332,6 +328,7 @@ void Somas::SaveSomasResult(const session::KernelGraph &graph) {
 
   std::string filename = Common::GetCompilerCachePath() + "/somas_meta/somas_graph_" +
                          std::to_string(graph.graph_id()) + "_" + hash_id_ + ".json";
+  MS_LOG(INFO) << "Save Somas Cache file " << filename;
   (void)Common::SaveStringToFile(filename, somas_json.dump());
 }
 
@@ -555,7 +552,7 @@ bool Somas::UpdateTensorsOffset(const std::vector<nlohmann::json> &tensors_json)
 
 void Somas::InitSomasModel(const session::KernelGraph &graph) {
   MS_EXCEPTION_IF_CHECK_FAIL(InitBasicInfoFromGraph(graph), "Init SOMAS basic info from graph failed.");
-#if defined(ENABLE_DUMP_IR) && !defined(ENABLE_SECURITY)
+#if defined(ENABLE_DUMP_IR)
   SubModuleId module = SubModuleId::SM_OPTIMIZER;
   std::string name = device_name_ + "_somas_initial_info." + std::to_string(graph.graph_id());
   (void)mindspore::RDR::RecordString(module, name, SomasInfo());
@@ -582,7 +579,7 @@ void Somas::InitSomasModel(const session::KernelGraph &graph) {
                << nodes_list_.size() << " nodes, " << tensors_list_.size() << " tensors, " << union_tensors_list_.size()
                << " union tensors lists, and " << contiguous_tensors_list_.size() << " contiguous tensors lists";
 
-#if defined(ENABLE_DUMP_IR) && !defined(ENABLE_SECURITY)
+#if defined(ENABLE_DUMP_IR)
   name = device_name_ + "_somas_pre_processed_info." + std::to_string(graph.graph_id());
   (void)mindspore::RDR::RecordString(module, name, SomasInfo());
   name = device_name_ + "_somas_offline_log." + std::to_string(graph.graph_id());
@@ -680,9 +677,7 @@ void Somas::InitControlTensors() {
 }
 
 bool Somas::CommonSpecNodeProcess(const session::KernelGraph &graph) {
-#ifndef ENABLE_SECURITY
   SummaryInputProcess(graph);
-#endif
   RefNodeProcess(graph);
   CommunicationNodeProcess();
   return true;
@@ -999,7 +994,6 @@ bool Somas::InitBasicInfoFromGraph(const session::KernelGraph &graph) {
   return true;
 }
 
-#ifndef ENABLE_SECURITY
 void Somas::SummaryInputProcess(const session::KernelGraph &graph) {
   bool summary_exist = graph.summary_node_exist();
   if (!summary_exist) {
@@ -1042,7 +1036,6 @@ void Somas::SummaryInputProcess(const session::KernelGraph &graph) {
 
   MS_LOG(INFO) << "Special Tensor total size: SummaryNodes: " << total_summary_size;
 }
-#endif
 
 void Somas::GraphOutputProcess(const session::KernelGraph &graph) {
   bool need_reuse_graph_output = NeedReuseGraphOutput();
@@ -1073,7 +1066,7 @@ void Somas::GraphOutputProcess(const session::KernelGraph &graph) {
     if (iter != nodes_map_.end()) {
       auto &node = iter->second.at(0);
       MS_EXCEPTION_IF_NULL(node);
-      if (output_index <= node->output_tensors_.size()) {
+      if (output_index < node->output_tensors_.size()) {
         auto &tensor = node->output_tensors_[output_index];
         MS_EXCEPTION_IF_NULL(tensor);
         if (need_reuse_graph_output) {
@@ -1239,7 +1232,7 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph &graph) {
 void Somas::CommunicationNodeProcess() {
   for (const auto &node : nodes_list_) {
     MS_EXCEPTION_IF_NULL(node);
-    if (node->GetType() != kCommunicationNode) {
+    if (ShouldSkipNode(node)) {
       continue;
     }
 
@@ -2019,14 +2012,12 @@ void Somas::DumpParameters(std::ostringstream &oss) const {
 }
 
 void Somas::DumpSomasModelInfo(const string &tag, uint32_t graph_id) const {
-#ifndef ENABLE_SECURITY
   bool force_dump = device::tracker::MemTrackerManager::GetInstance().IsEnabled() && tag == "somas_tensor_offset";
   if (save_debug_info_ || force_dump) {
     std::string file_path =
       GetSaveGraphsPathName("/" + device_name_ + "_" + tag + "_" + std::to_string(graph_id) + ".ir", debug_info_path_);
     (void)Common::SaveStringToFile(file_path, SomasInfo());
   }
-#endif
 }
 
 std::string Somas::Offline() const {

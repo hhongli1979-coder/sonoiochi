@@ -62,6 +62,9 @@ GVAR_DEF(PrimitivePtr, kPrimReshard, std::make_shared<Primitive>("Reshard"));
 GVAR_DEF(PrimitivePtr, kPrimReusing, std::make_shared<Primitive>("Reusing"));
 // Control ops
 GVAR_DEF(PrimitivePtr, kPrimMerge, std::make_shared<Primitive>("Merge"));
+GVAR_DEF(PrimitivePtr, kPrimWhileLoop, std::make_shared<Primitive>("WhileLoop"));
+GVAR_DEF(PrimitivePtr, kPrimScan, std::make_shared<Primitive>("Scan"));
+GVAR_DEF(PrimitivePtr, kPrimForiLoop, std::make_shared<Primitive>("ForiLoop"));
 
 // Other miscellaneous
 GVAR_DEF(PrimitivePtr, kPrimEnvironSet, std::make_shared<Primitive>(kEnvironSetOpName));
@@ -112,6 +115,9 @@ GVAR_DEF(PrimitivePtr, kPrimSetAttr,
 // GraphKernel ops
 GVAR_DEF(PrimitivePtr, kPrimGraphKernel, std::make_shared<Primitive>("GraphKernel"));
 
+// Custom
+GVAR_DEF(PrimitivePtr, kPrimCustom, std::make_shared<Primitive>("Custom"));
+
 // Type introspection
 GVAR_DEF(PrimitivePtr, kPrimTypeOf, std::make_shared<Primitive>("typeof"));
 GVAR_DEF(PrimitivePtr, kPrimTopTypeOf, std::make_shared<Primitive>("TopTypeof"));
@@ -127,6 +133,7 @@ GVAR_DEF(PrimitivePtr, kPrimWithExit, std::make_shared<Primitive>("with_exit"));
 GVAR_DEF(PrimitivePtr, kPrimInsertGradientOf, std::make_shared<Primitive>("InsertGradientOf"));
 GVAR_DEF(PrimitivePtr, kPrimCheckBprop, std::make_shared<Primitive>("CheckBprop"));
 GVAR_DEF(PrimitivePtr, kPrimMixedPrecisionCast, std::make_shared<Primitive>("MixedPrecisionCast"));
+GVAR_DEF(PrimitivePtr, kPrimDoUnpackCall, std::make_shared<Primitive>("DoUnpackCall"));
 
 // Sponge Ops
 GVAR_DEF(PrimitivePtr, kPrimAngleAtomEnergy, std::make_shared<Primitive>("AngleAtomEnergy"));
@@ -144,7 +151,8 @@ GVAR_DEF(PrimitivePtr, kPrimRpcRecv, std::make_shared<Primitive>("RpcRecv"));
 GVAR_DEF(PrimitivePtr, kPrimCall, std::make_shared<Primitive>(kCallOpName));
 GVAR_DEF(PrimitivePtr, kPrimRaise,
          std::make_shared<Primitive>(kRaiseOpName, mindspore::HashMap<std::string, ValuePtr>(
-                                                     {{std::string(GRAPH_FLAG_SIDE_EFFECT_IO), MakeValue(true)}})));
+                                                     {{std::string(GRAPH_FLAG_SIDE_EFFECT_IO), MakeValue(true)},
+                                                      {std::string("primitive_target"), MakeValue("CPU")}})));
 GVAR_DEF(PrimitivePtr, kPrimSwitchLayer, std::make_shared<Primitive>("switch_layer"));
 GVAR_DEF(PrimitivePtr, kPrimStringUpper, std::make_shared<Primitive>(kStringUpperOpName));
 GVAR_DEF(PrimitivePtr, kPrimStringLower, std::make_shared<Primitive>(kStringLowerOpName));

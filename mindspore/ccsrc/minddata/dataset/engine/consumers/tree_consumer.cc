@@ -24,13 +24,9 @@
 #include "minddata/dataset/engine/consumers/tree_consumer.h"
 #include "minddata/dataset/engine/datasetops/data_queue_op.h"
 #include "minddata/dataset/engine/opt/pre/getter_pass.h"
-#ifndef ENABLE_SECURITY
 #include "minddata/dataset/engine/perf/auto_tune.h"
-#endif
 #include "minddata/dataset/engine/perf/info_collector.h"
-#ifndef ENABLE_SECURITY
 #include "minddata/dataset/engine/perf/profiling.h"
-#endif
 #include "minddata/dataset/engine/tree_adapter.h"
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/data/data_utils.h"
@@ -44,9 +40,7 @@
 
 namespace mindspore {
 namespace dataset {
-#ifndef ENABLE_SECURITY
 using ProfilingRegistrationState = ProfilingManager::ProfilingRegistrationState;
-#endif
 // TreeConsumer
 TreeConsumer::TreeConsumer() : TreeConsumer(1) {}
 
@@ -56,10 +50,8 @@ TreeConsumer::TreeConsumer(int32_t num_epochs) : num_epochs_(num_epochs) {
 
 Status TreeConsumer::Init(const std::shared_ptr<DatasetNode> &root) {
   RETURN_IF_NOT_OK(tree_adapter_->Compile(root));
-#ifndef ENABLE_SECURITY
   profiling_manager_ = GlobalContext::profiling_manager();
   RETURN_IF_NOT_OK(RegisterProfilingManager());
-#endif
   return Status::OK();
 }
 
@@ -76,9 +68,20 @@ Status TreeConsumer::Terminate() {
   return Status::OK();
 }
 
-#ifndef ENABLE_SECURITY
 Status IteratorConsumer::RegisterProfilingManager() {
-  auto profiler_state = profiling_manager_->GetProfilerTreeState(tree_adapter_->tree_.get());
+  ExecutionTree *tree = nullptr;
+#if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
+  !defined(ANDROID)
+  if (tree_adapter_->tree_) {
+#endif
+    tree = tree_adapter_->tree_.get();
+#if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
+  !defined(ANDROID)
+  } else {
+    tree = tree_adapter_->receive_tree_.get();
+  }
+#endif
+  auto profiler_state = profiling_manager_->GetProfilerTreeState(tree);
   // This should never happen
   CHECK_FAIL_RETURN_UNEXPECTED(profiler_state != ProfilingManager::kEnabledTreeRegistered,
                                "Something went wrong. Current tree is already registered with the MD Profiler");
@@ -90,7 +93,7 @@ Status IteratorConsumer::RegisterProfilingManager() {
   } else if (profiler_state == ProfilingRegistrationState::kEnabledTreeNotRegistered) {
     // Profiling infrastructures need to be initialized before Op launching
     // Setup profiling manager
-    RETURN_IF_NOT_OK(profiling_manager_->RegisterTree(this->tree_adapter_.get()));
+    RETURN_IF_NOT_OK(profiling_manager_->RegisterTree(tree));
     // dataset_iterator node is used for graph mode
     std::shared_ptr<Tracing> iterator_tracing = std::make_shared<DatasetIteratorTracing>();
     RETURN_IF_NOT_OK(profiling_manager_->RegisterTracingNode(iterator_tracing));
@@ -104,7 +107,19 @@ Status IteratorConsumer::RegisterProfilingManager() {
 }
 
 Status ToDevice::RegisterProfilingManager() {
-  auto profiler_state = profiling_manager_->GetProfilerTreeState(tree_adapter_->tree_.get());
+  ExecutionTree *tree = nullptr;
+#if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
+  !defined(ANDROID)
+  if (tree_adapter_->tree_) {
+#endif
+    tree = tree_adapter_->tree_.get();
+#if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
+  !defined(ANDROID)
+  } else {
+    tree = tree_adapter_->receive_tree_.get();
+  }
+#endif
+  auto profiler_state = profiling_manager_->GetProfilerTreeState(tree);
   // This should never happen
   CHECK_FAIL_RETURN_UNEXPECTED(profiler_state != ProfilingManager::kEnabledTreeRegistered,
                                "Something went wrong. Current tree is already registered with the MD Profiler");
@@ -116,7 +131,7 @@ Status ToDevice::RegisterProfilingManager() {
   } else if (profiler_state == ProfilingRegistrationState::kEnabledTreeNotRegistered) {
     // Profiling infrastructures need to be initialized before Op launching
     // Setup profiling manager
-    RETURN_IF_NOT_OK(profiling_manager_->RegisterTree(this->tree_adapter_.get()));
+    RETURN_IF_NOT_OK(profiling_manager_->RegisterTree(tree));
     // device_queue node is used for graph mode
     std::shared_ptr<Tracing> device_queue_tracing = std::make_shared<DeviceQueueTracing>();
     RETURN_IF_NOT_OK(profiling_manager_->RegisterTracingNode(device_queue_tracing));
@@ -164,7 +179,6 @@ Status TreeConsumer::InitAutoTune() {
   }
   return Status::OK();
 }
-#endif
 
 std::string TreeConsumer::GetOffload() { return (tree_adapter_->GetOffloadJson()).dump(); }
 
@@ -174,7 +188,6 @@ Status IteratorConsumer::Init(const std::shared_ptr<DatasetNode> &root, int64_t 
     tree_adapter_ = std::make_unique<TreeAdapter>(TreeAdapter::UsageFlag::kDeReset);
   }
   RETURN_IF_NOT_OK(tree_adapter_->Compile(root, num_epochs_, global_step, dataset_size, false));
-#ifndef ENABLE_SECURITY
   profiling_manager_ = GlobalContext::profiling_manager();
   if (profiling_manager_->IsProfiling()) {
     // Init has been called already
@@ -183,7 +196,6 @@ Status IteratorConsumer::Init(const std::shared_ptr<DatasetNode> &root, int64_t 
   if (GlobalContext::config_manager()->enable_autotune()) {
     RETURN_IF_NOT_OK(InitAutoTune());
   }
-#endif
   return Status::OK();
 }
 
@@ -199,6 +211,11 @@ Status IteratorConsumer::GetNextAsVector(std::vector<TensorPtr> *const out) {
     RETURN_IF_NOT_OK(
       CollectPipelineInfo("IteratorConsumer", "GetNextAsVector", start_time, {{"TensorRowFlags", res.FlagName()}}));
     return Status::OK();
+  }
+
+  if (res.Timer()->Enabled()) {
+    // VL_MD is 10900
+    VLOG_MD(res.Timer()->Summary());
   }
 
   // Filter meta column
@@ -238,6 +255,11 @@ Status IteratorConsumer::GetNextAsMap(std::unordered_map<std::string, TensorPtr>
     RETURN_IF_NOT_OK(
       CollectPipelineInfo("IteratorConsumer", "GetNextAsMap", start_time, {{"TensorRowFlags", res.FlagName()}}));
     return Status::OK();
+  }
+
+  if (res.Timer()->Enabled()) {
+    // VL_MD is 10900
+    VLOG_MD(res.Timer()->Summary());
   }
 
   // Populate the out map from the row and return it
@@ -310,7 +332,6 @@ Status ToDevice::Init(const std::shared_ptr<DatasetNode> &root, int64_t global_s
     tree_adapter_ = std::make_unique<TreeAdapter>(TreeAdapter::UsageFlag::kDeReset);
   }
   RETURN_IF_NOT_OK(tree_adapter_->Compile(root, num_epochs_, global_step, dataset_size, true));
-#ifndef ENABLE_SECURITY
   profiling_manager_ = GlobalContext::profiling_manager();
   if (profiling_manager_->IsProfiling()) {
     // Init has been called already
@@ -319,7 +340,6 @@ Status ToDevice::Init(const std::shared_ptr<DatasetNode> &root, int64_t global_s
   if (GlobalContext::config_manager()->enable_autotune()) {
     RETURN_IF_NOT_OK(InitAutoTune());
   }
-#endif
   return Status::OK();
 }
 

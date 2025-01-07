@@ -88,17 +88,6 @@ file(GLOB CXX_API_SRCS
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/graph/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/tensor/*.cc
         )
-if(MSLITE_ENABLE_PARALLEL_INFERENCE)
-    set(CXX_API_SRCS
-            ${CXX_API_SRCS}
-            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/predict_task_queue.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_worker.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_pool.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_parallel_runner.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_parallel_runner_impl.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/resource_manager.cc
-            )
-endif()
 
 file(GLOB C_API_SRCS
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/c_api/*.cc
@@ -386,7 +375,6 @@ add_subdirectory(common)
 if(MSLITE_EXPORT_COMPUTE_IR)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/common/draw)
 endif()
-
 add_library(lite_src_mid OBJECT ${LITE_SRC})
 add_dependencies(lite_src_mid lite_src_common_mid fbs_src fbs_inner_src)
 
@@ -487,13 +475,6 @@ if(SUPPORT_NPU)
     target_link_libraries(mindspore-lite_static npu_kernel_mid)
 endif()
 
-if(SUPPORT_NNAPI)
-    add_compile_definitions(SUPPORT_NNAPI)
-    add_subdirectory(litert/delegate/nnapi)
-    target_link_libraries(mindspore-lite nnapi_kernel_mid)
-    target_link_libraries(mindspore-lite_static nnapi_kernel_mid)
-endif()
-
 if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HIMIX
         AND NOT TARGET_MIX210 AND NOT TARGET_OHOS_LITE AND NOT MACHINE_LINUX_ARM64 AND NOT TARGET_OHOS)
     if(NOT TARGET_AOS_ARM)
@@ -577,7 +558,6 @@ endif()
 
 if(SUPPORT_CUDA AND NOT (MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE))
     set(CUDA_PATH $ENV{CUDA_HOME})
-    include_directories(${OPS_DIR}/kernel/gpu)
     set(ENABLE_GPU on)
     add_definitions(-DENABLE_GPU)
     set(CUDA_VERSION 11.1)
@@ -586,7 +566,6 @@ if(SUPPORT_CUDA AND NOT (MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_C
     find_package(CUDA)
     add_subdirectory(extendrt/kernel/cuda)
     list(APPEND CUDA_NVCC_FLAGS -arch=sm_53 --expt-relaxed-constexpr)
-    add_subdirectory(${OPS_DIR}/kernel/gpu/cuda_impl/cuda_ops cuda_ops)
     target_link_libraries(mindspore-lite cuda_lite_kernel_mid cuda_ops mindspore_core mindspore_ops)
 endif()
 

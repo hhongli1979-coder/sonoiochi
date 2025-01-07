@@ -16,6 +16,8 @@ mindspore
     mindspore.CSRTensor
     mindspore.RowTensor
     mindspore.SparseTensor
+    mindspore.is_tensor
+    mindspore.from_numpy
 
 参数
 ^^^^^
@@ -46,6 +48,8 @@ mindspore
 .. mscnautosummary::
     :toctree: mindspore
 
+    mindspore.set_device
+    mindspore.set_deterministic
     mindspore.set_context
     mindspore.get_context
     mindspore.set_auto_parallel_context
@@ -95,6 +99,7 @@ mindspore
     mindspore.ckpt_to_safetensors
     mindspore.convert_model
     mindspore.export
+    mindspore.get_ckpt_path_with_strategy
     mindspore.load
     mindspore.load_checkpoint
     mindspore.load_checkpoint_async
@@ -113,6 +118,7 @@ mindspore
     mindspore.save_mindir
     mindspore.transform_checkpoint_by_rank
     mindspore.transform_checkpoints
+    mindspore.unified_safetensors
 
 自动微分
 ----------------
@@ -151,6 +157,7 @@ mindspore
     mindspore.reshard
     mindspore.shard
     mindspore.sync_pipeline_shared_parameters
+    mindspore.parallel.set_op_strategy_config
 
 即时编译
 --------
@@ -168,6 +175,7 @@ mindspore
     mindspore.constexpr
     mindspore.lazy_inline
     mindspore.no_inline
+    mindspore.set_recursion_limit
 
 工具
 -----
@@ -190,7 +198,10 @@ mindspore
     :toctree: mindspore
 
     mindspore.Profiler
+    mindspore.profiler.mstx
     mindspore.profiler.DynamicProfilerMonitor
+    mindspore.profiler.schedule
+    mindspore.profiler.tensor_board_trace_handler
     mindspore.SummaryCollector
     mindspore.SummaryLandscape
     mindspore.SummaryRecord
@@ -213,3 +224,13 @@ mindspore
     :toctree: mindspore
 
     mindspore.run_check
+
+
+安全
+^^^^^^^^^
+
+.. mscnautosummary::
+    :toctree: mindspore
+
+    mindspore.obfuscate_ckpt
+    mindspore.load_obf_params_into_net

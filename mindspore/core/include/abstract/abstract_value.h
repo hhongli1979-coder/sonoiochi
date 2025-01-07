@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,7 +26,6 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "utils/hashing.h"
-#include "utils/any.h"
 #include "utils/hash_map.h"
 #include "base/base.h"
 #include "base/user_data.h"
@@ -223,6 +222,7 @@ class MS_CORE_API AbstractBase : public Base {
   /// \return A std::ostream.
 #ifndef _MSC_VER
   friend std::ostream &operator<<(std::ostream &os, const std::shared_ptr<AbstractBase> &a) {
+    MS_EXCEPTION_IF_NULL(a);
     os << a->ToString();
     return os;
   }
@@ -743,9 +743,6 @@ using AbstractTensorPtrList = std::vector<AbstractTensorPtr>;
 class MS_CORE_API AbstractAny : public AbstractTensor {
  public:
   /// \brief Constructor of AbstractAny.
-  ///
-  /// \param[in] element The abstract to be wrapper as a abstract tensor.
-  /// \param[in] shape The dimension of abstract tensor.
   AbstractAny();
 
   /// \brief Destructor of AbstractAny.
@@ -778,17 +775,14 @@ using AbstractAnyPtrList = std::vector<AbstractAnyPtr>;
 /// and should choose other branch in control flow.
 ///
 /// AbstractNegligible is even not a Tensor type, but any type.
-class MS_CORE_API AbstractNegligible : public AbstractAny {
+class MS_CORE_API AbstractNegligible : public AbstractTensor {
  public:
   /// \brief Constructor of AbstractNegligible.
-  ///
-  /// \param[in] element The abstract to be wrapper as a abstract tensor.
-  /// \param[in] shape The dimension of abstract tensor.
-  AbstractNegligible() : AbstractAny() {}
+  AbstractNegligible();
 
   /// \brief Destructor of AbstractNegligible.
   ~AbstractNegligible() override = default;
-  MS_DECLARE_PARENT(AbstractNegligible, AbstractAny)
+  MS_DECLARE_PARENT(AbstractNegligible, AbstractTensor)
 
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
 
@@ -1806,6 +1800,7 @@ MS_CORE_API std::string ExtractLoggingInfo(const std::string &info);
 MS_CORE_API void SynchronizeSequenceElementsUseFlagsRecursively(const AbstractSequencePtr &lhs_sequence,
                                                                 const AbstractSequencePtr &rhs_sequence);
 MS_CORE_API ValuePtr GetRefKeyValue(const AbstractBasePtr &abs);
+MS_CORE_API std::string GetRefKeyFromAbstract(const AbstractBasePtr &abs);
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_ABSTRACT_ABSTRACT_VALUE_H_

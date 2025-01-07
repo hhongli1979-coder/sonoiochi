@@ -30,7 +30,7 @@
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "base/base.h"
-#include "include/common/utils/utils.h"
+#include "ops_utils/op_constants.h"
 #include "ir/anf.h"
 #include "ir/dtype/number.h"
 #include "ir/dtype/type.h"
@@ -48,7 +48,6 @@
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -241,13 +240,13 @@ ShapeVector DynamicComputeInferShape(const PrimitivePtr &primitive, const SliceI
   while (i < x_rank || j < slice_len) {
     int64_t slicing_length = -1;
     int64_t x_dim_size = x_shape[i];
-    int64_t begin;
-    int64_t end;
-    int64_t stride;
-    begin = begin_info.slice_value[j];
-    end = end_info.slice_value[j];
-    stride = strides_info.slice_value[j];
+    int64_t begin = 0;
+    int64_t end = x_shape[i];
+    int64_t stride = 1;
     if (j < slice_len) {
+      begin = begin_info.slice_value[j];
+      end = end_info.slice_value[j];
+      stride = strides_info.slice_value[j];
       if (j < mask_info.begin_pos.size() && mask_info.begin_pos[j] == 1) {
         begin = stride < 0 ? -1 : 0;
       }
@@ -272,9 +271,6 @@ ShapeVector DynamicComputeInferShape(const PrimitivePtr &primitive, const SliceI
         slicing_length = ComputeSlicingLength(begin, end, stride, x_dim_size);
       }
     } else {
-      begin = 0;
-      end = x_shape[i];
-      stride = 1;
       slicing_length = ComputeSlicingLength(begin, end, stride, x_dim_size);
     }
     infer_shape.push_back(slicing_length);

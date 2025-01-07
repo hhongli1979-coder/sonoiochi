@@ -20,9 +20,7 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "include/backend/kernel_graph.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
 #include "kernel/kernel.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 
@@ -85,6 +83,7 @@ class BACKEND_EXPORT TensorArray {
   std::vector<mindspore::kernel::AddressPtr> tensors_;
 };
 using TensorArrayPtr = std::shared_ptr<TensorArray>;
+std::vector<size_t> BACKEND_EXPORT GetUniqueTensorListSize(const std::vector<tensor::TensorPtr> &tensor_list);
 }  // namespace device
 }  // namespace mindspore
 

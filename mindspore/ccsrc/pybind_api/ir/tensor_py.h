@@ -27,7 +27,6 @@
 #include "include/common/np_dtype/np_dtypes.h"
 
 namespace py = pybind11;
-
 namespace pybind11 {
 namespace detail {
 // Similar to enums in `pybind11/numpy.h`. Determined by doing:
@@ -134,6 +133,8 @@ class TensorPy {
   static TensorPtr ConvertBytesToTensor(const py::bytes &bytes_obj, const py::tuple &dims,
                                         const TypePtr &type_ptr = nullptr);
 
+  static py::object Item(const Tensor &tensor);
+
   static py::array SyncAsNumpy(const Tensor &tensor);
 
   static py::array AsNumpy(const Tensor &tensor);
@@ -142,6 +143,10 @@ class TensorPy {
   //
   // return [py::array] Slice Data of the tensor at slice_index.
   static py::array AsNumpyOfSlice(const Tensor &tensor, const int32_t param_key, int slice_index);
+
+  static py::object TensorGetItem(const py::object &self, const py::object &py_index);
+
+  static py::object TensorSetItem(const py::object &self, const py::object &py_index, const py::object &py_value);
 
   static py::tuple GetPyTupleShape(const Tensor &tensor);
 
@@ -159,12 +164,14 @@ class TensorPy {
 
   static void SetDeviceAddress(const Tensor &tensor, uintptr_t addr, const ShapeVector &shape, const TypePtr type_ptr);
 
+  static uintptr_t DataPtr(const Tensor &tensor);
+
   struct TensorPyUserData {
     py::object obj;
     ~TensorPyUserData() {
       // cppcheck-suppress unreadVariable
       py::gil_scoped_acquire acquire_gil;
-      obj = py::none();
+      obj = py::object();
     }
   };
 

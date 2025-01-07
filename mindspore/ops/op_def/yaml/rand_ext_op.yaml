@@ -1,4 +1,4 @@
-#operator rand_like_ext
+#operator rand_ext
 rand_ext:
     args:
         shape:
@@ -19,3 +19,5 @@ rand_ext:
     dispatch:
         enable: True
         Ascend: RandExtAscend
+        CPU: None
+        GPU: None

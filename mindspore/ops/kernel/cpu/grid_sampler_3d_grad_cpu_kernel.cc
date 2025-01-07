@@ -26,7 +26,7 @@ const size_t kThree = 3;
 const size_t kFour = 4;
 const size_t kFive = 5;
 const int64_t kNumber1 = 1;
-const size_t kInputsNum = 6;
+const size_t kInputsNum = 7;
 const size_t kOutputsNum = 2;
 }  // namespace
 
@@ -248,11 +248,11 @@ void GridSampler3DGradCpuKernelMod::ComputeTask(T *grad_addr, T *x_addr, T *grid
 template <typename T>
 void GridSampler3DGradCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                                  const std::vector<KernelTensor *> &outputs) {
-  auto grad_data_addr = static_cast<T *>(inputs[kZero]->device_ptr());
-  auto x_data_addr = static_cast<T *>(inputs[kOne]->device_ptr());
-  auto grid_data_addr = static_cast<T *>(inputs[kTwo]->device_ptr());
-  auto dx_data_addr = static_cast<T *>(outputs[kZero]->device_ptr());
-  auto dgrid_data_addr = static_cast<T *>(outputs[kOne]->device_ptr());
+  auto grad_data_addr = GetDeviceAddress<T>(inputs, kZero);
+  auto x_data_addr = GetDeviceAddress<T>(inputs, kOne);
+  auto grid_data_addr = GetDeviceAddress<T>(inputs, kTwo);
+  auto dx_data_addr = GetDeviceAddress<T>(outputs, kZero);
+  auto dgrid_data_addr = GetDeviceAddress<T>(outputs, kOne);
   size_t loop_count = LongToSize(x_shape_[kZero]);
   for (size_t i = kZero; i < dx_size_; i++) {
     dx_data_addr[i] = static_cast<T>(kZero);

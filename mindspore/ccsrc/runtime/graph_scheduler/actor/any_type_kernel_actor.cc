@@ -36,7 +36,7 @@ std::mutex AnyTypeKernelActor::instance_lock_;
 AnyTypeKernelActor::AnyTypeKernelActor(const std::string &name, const KernelGraphPtr &graph,
                                        const DeviceContext *device_context, const AID &memory_manager_aid,
                                        const AID *debug_aid, const AID *recorder_aid, KernelTransformType type)
-    : SuperKernelActor(name, graph, device_context, memory_manager_aid, debug_aid, recorder_aid, type) {}
+    : SuperKernelActor(name, graph, "", device_context, memory_manager_aid, debug_aid, recorder_aid, type) {}
 
 void AnyTypeKernelActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(input_data);
@@ -131,7 +131,7 @@ void AnyTypeKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const c
     MS_EXCEPTION_IF_NULL(input_data->data_);
     size_t index = IntToSize(input_data->index_);
     if (index >= input_device_tensors_.size()) {
-      std::string error_info = "Invalid input index:" + std::to_string(index) +
+      std::string error_info = "Invalid graph input index:" + std::to_string(index) +
                                " total:" + std::to_string(input_device_tensors_.size()) +
                                " for actor:" + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
@@ -159,9 +159,9 @@ void AnyTypeKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const c
       continue;
     }
     if (device_tensor_store_key.first >= input_device_tensors_.size()) {
-      std::string error_info = "Invalid input index:" + std::to_string(device_tensor_store_key.first) +
-                               " total:" + std::to_string(input_device_tensors_.size()) +
-                               " for actor:" + GetAID().Name();
+      std::string error_info =
+        "Invalid graph input device tensor store index:" + std::to_string(device_tensor_store_key.first) +
+        " total:" + std::to_string(input_device_tensors_.size()) + " for actor:" + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
     input_device_tensors_[device_tensor_store_key.first] = device_tensor;
@@ -260,8 +260,10 @@ std::string GenerateIDForGraph(const std::vector<DeviceTensor *> &device_tensors
     } else if (abstract->isa<abstract::AbstractTensor>()) {
       id = id + "Tensor_";
     }
-    device_tensor->kernel_tensor()->SetType(abstract->BuildType());
-    device_tensor->kernel_tensor()->SetShape(abstract->BuildShape());
+    if (abstract->isa<abstract::AbstractSequence>()) {
+      device_tensor->kernel_tensor()->SetType(abstract->BuildType());
+      device_tensor->kernel_tensor()->SetShape(abstract->BuildShape());
+    }
     get_shape_and_type_string(device_tensor->host_shape(), device_tensor->type_id());
   }
   return id;
@@ -292,8 +294,23 @@ void InferParameterAbstractForModelGraph(const KernelGraphPtr &graph, const std:
       py::gil_scoped_acquire gil_acquire;
       abstract = pyexecute::GenerateAbstractFromPyObject(obj);
     } else {
-      abstract =
-        abstract::MakeAbstract(device_tensor->kernel_tensor()->GetShape(), device_tensor->kernel_tensor()->GetType());
+      TypePtr type = device_tensor->kernel_tensor()->GetType();
+      BaseShapePtr shape = device_tensor->kernel_tensor()->GetShape();
+      MS_EXCEPTION_IF_NULL(type);
+      MS_EXCEPTION_IF_NULL(shape);
+      if (type->isa<Tuple>() && shape->isa<abstract::TupleShape>()) {
+        const auto &tuple_type = type->cast<TuplePtr>();
+        const auto &tuple_shape = shape->cast<abstract::TupleShapePtr>();
+        MS_EXCEPTION_IF_NULL(tuple_shape);
+        MS_EXCEPTION_IF_NULL(tuple_type);
+        if (tuple_type->dynamic_len() && tuple_type->dynamic_element_type() != nullptr && tuple_shape->size() > 0) {
+          TypePtrList typle_list(tuple_shape->size(), tuple_type->dynamic_element_type());
+          type = std::make_shared<Tuple>(typle_list);
+          MS_LOG(DEBUG) << "Replace type from:" << device_tensor->kernel_tensor()->GetType()
+                        << " to:" << type->ToString();
+        }
+      }
+      abstract = abstract::MakeAbstract(shape, type);
     }
     MS_EXCEPTION_IF_NULL(abstract);
     MS_LOG(DEBUG) << "Infer parameter by abstract:" << abstract->ToString();
@@ -535,6 +552,7 @@ void AnyTypeKernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const cont
                     << " to device address:" << node_device_tensors_[i];
       node_device_tensors_[i]->kernel_tensor()->SetType(input_device_tensors_[i]->kernel_tensor()->GetType());
       node_device_tensors_[i]->kernel_tensor()->SetShape(input_device_tensors_[i]->kernel_tensor()->GetShape());
+      node_device_tensors_[i]->kernel_tensor()->SetValue(input_device_tensors_[i]->kernel_tensor()->GetValueTrack());
       MS_LOG(DEBUG) << "set shape:" << input_device_tensors_[i]->kernel_tensor()->GetShape()->ToString()
                     << " from device address:" << input_device_tensors_[i]
                     << " to device address:" << node_device_tensors_[i];
@@ -650,7 +668,7 @@ void AnyTypeKernelActor::FetchGraphOutput(OpContext<DeviceTensor> *const context
       index -= graph()->input_nodes().size();
       if (index >= graph_ouput_device_tensors_.size() ||
           graph_ouput_device_tensors_.size() != fallback_device_tensors_.size()) {
-        std::string error_info = "Invalid input index:" + std::to_string(index) +
+        std::string error_info = "Invalid graph output index:" + std::to_string(index) +
                                  " total:" + std::to_string(graph_ouput_device_tensors_.size()) +
                                  " for actor:" + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);

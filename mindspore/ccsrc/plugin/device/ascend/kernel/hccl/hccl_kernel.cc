@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 
 #include <map>
 #include <set>
+#include <unordered_set>
 #include "mindspore/ops/op_def/ascend_op_name.h"
 #include "mindspore/ops/op_def/other_op_name.h"
 #include "mindspore/ops/op_def/array_op_name.h"
@@ -25,16 +26,17 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 #include "utils/ms_context.h"
-#include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/multi_ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 using AscendCollectiveCommLib = mindspore::device::ascend::AscendCollectiveCommLib;
+using MultiAscendCollectiveCommLib = mindspore::device::ascend::MultiAscendCollectiveCommLib;
 namespace {
-constexpr int64_t kComplex64ConvertFloat32Num = 2;
 static std::map<std::string, std::string> kMsOpNameToHcomHcclType = {
   {mindspore::kAllReduceOpName, mindspore::kHcomOpTypeAllReduce},
   {mindspore::kReduceOpName, mindspore::kHcomOpTypeReduce},
@@ -96,7 +98,24 @@ HcclKernel::HcclKernel()
       root_id_(0),
       src_rank_(0),
       dest_rank_(0),
-      comm_(nullptr) {}
+      comm_(nullptr),
+      use_lccl_{false} {}
+
+bool isSupportLccl(const std::string &group_name, const std::string &kernel_name,
+                   const std::unordered_set<std::string> &lccl_enabled_groups) {
+#ifdef ENABLE_INTERNAL_KERNELS
+  bool enable_lccl = device::ascend::EnableLccl();
+  std::set<std::string> support_lccl_op_names = {kAllReduceOpName, kReduceScatterOpName, kBroadcastOpName,
+                                                 kAllGatherOpName, kMatMulAllReduceOpName};
+  if (enable_lccl && lccl_enabled_groups.find(group_name) != lccl_enabled_groups.end() &&
+      support_lccl_op_names.find(kernel_name) != support_lccl_op_names.end()) {
+    return true;
+  } else {
+    return false;
+  }
+#endif
+  return false;
+}
 
 bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   // set source/destination rank
@@ -119,7 +138,7 @@ bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vect
   std::set<std::string> reduce_op_names = {kAllReduceOpName, kReduceScatterOpName, kReduceOpName,
                                            kMatMulAllReduceOpName};
   if (reduce_op_names.count(kernel_name_) != 0) {
-    if (!HcomUtil::GetHcomOperationType(primitive_, &op_type_)) {
+    if (!HcomUtil::GetHcomOperationType(primitive_, &op_type_, &collective_reduce_type_)) {
       MS_LOG(ERROR) << "GetHcomOperationType fail!";
       return false;
     }
@@ -135,10 +154,14 @@ bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vect
     return false;
   }
 
-  if (common::GetEnv(kSimulationLevel).empty() && !common::IsNeedProfileMemory()) {
+  if (common::GetEnv(kSimulationLevel).empty() && !common::IsDryRun()) {
+    // Before calling each hccl operator, we need to wait for communicator to be initialized.
+    distributed::collective::CollectiveManager::instance()->WaitCommInitDone(group_);
 #ifdef ENABLE_INTERNAL_KERNELS
-    bool enable_lccl = device::ascend::EnableLccl();
-    if (enable_lccl) {
+    std::unordered_set<std::string> lccl_enabled_groups =
+      MultiAscendCollectiveCommLib::GetInstance().GetLcclEnabledGroups();
+    use_lccl_ = isSupportLccl(group_, kernel_name_, lccl_enabled_groups);
+    if (use_lccl_) {
       LoadLcclLibrary();
     } else {
       LoadHcclLibrary();
@@ -216,7 +239,7 @@ bool HcclKernel::CalcTypeShapeAndCount(const std::vector<KernelTensor *> &inputs
   if (!HcomUtil::GetHcomCount(
         primitive_, hccl_data_type_list_,
         HcomUtil::IsReceiveOp(kernel_name_) ? hccl_kernel_output_shape_list_ : hccl_kernel_input_shape_list_,
-        inputs.size(), &hccl_count_)) {
+        inputs.size(), std::nullopt, &hccl_count_)) {
     MS_LOG(ERROR) << "GetHcomCount fail!";
     return false;
   }
@@ -294,6 +317,7 @@ void HcclKernel::LoadHcclLibrary() {
     MS_EXCEPTION_IF_NULL(comm_);
     primitive_->set_attr(kAttrComm, MakeValue<int64_t>(reinterpret_cast<int64_t>(comm_)));
   }
+  primitive_->set_attr(kAttrCollectiveCommLib, MakeValue<std::string>("HCCL"));
 }
 
 #ifdef ENABLE_INTERNAL_KERNELS
@@ -310,6 +334,7 @@ void HcclKernel::LoadLcclLibrary() {
   auto get_lccl_func = DlsymFuncObj(LcclCommunicator, lowlatency_comm_lib_handle_);
   lccl_ptr_ = get_lccl_func(group_);
   MS_EXCEPTION_IF_NULL(lccl_ptr_);
+  primitive_->set_attr(kAttrCollectiveCommLib, MakeValue<std::string>("LCCL"));
 }
 #endif
 }  // namespace kernel

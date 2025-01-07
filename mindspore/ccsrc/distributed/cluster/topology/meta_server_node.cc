@@ -22,6 +22,7 @@
 #include <unordered_map>
 #include <fstream>
 #include "nlohmann/json.hpp"
+#include "utils/ms_context.h"
 #include "utils/ms_exception.h"
 #include "proto/topology.pb.h"
 #include "include/backend/distributed/ps/ps_context.h"
@@ -31,6 +32,7 @@
 #include "distributed/recovery/file_configuration.h"
 #include "distributed/cluster/topology/meta_server_node.h"
 #include "utils/convert_utils_base.h"
+#include "utils/file_utils.h"
 
 namespace mindspore {
 namespace distributed {
@@ -47,6 +49,7 @@ constexpr char kDeviceId[] = "device_id";
 
 // The keys for parsed information of rank table file.
 constexpr char kRankTableServerList[] = "server_list";
+constexpr char kRankTableClusterList[] = "cluster_list";
 constexpr char kRankTableDevice[] = "device";
 constexpr char kRankTablePodIp[] = "pod_ip";
 constexpr char kRankTableRankId[] = "rank_id";
@@ -236,12 +239,9 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
     node_info->state = NodeState::kRegistered;
     (void)time(&(node_info->last_update));
     nodes_[node_id] = node_info;
-    MS_LOG(WARNING) << "The new node: " << node_id << "(role: " << role << ")"
-                    << ", rank id: " << rank_id << ", device id: " << node_info->device_id
-                    << ", hostname: " << node_info->host_name << ", ip: " << host_ip
-                    << " is registered successfully. Currently registered node number: " << nodes_.size()
-                    << ", expected node number: " << total_node_num_;
+    size_t nodes_size = nodes_.size();
     (void)TransitionToInitialized();
+    lock.unlock();
 
     RegistrationRespMessage reg_resp_msg;
     reg_resp_msg.set_success(true);
@@ -251,6 +251,11 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
 
     auto message = CreateMessage(meta_server_addr_.GetUrl(), MessageName::kSuccess, content);
     MS_EXCEPTION_IF_NULL(message);
+    MS_LOG(WARNING) << "The new node: " << node_id << "(role: " << role << ")"
+                    << ", rank id: " << rank_id << ", device id: " << node_info->device_id
+                    << ", hostname: " << node_info->host_name << ", ip: " << host_ip
+                    << " is registered successfully. Currently registered node number: " << nodes_size
+                    << ", expected node number: " << total_node_num_;
     return message.release();
   } else {
     if (!recovery::IsEnableRecovery()) {
@@ -319,6 +324,7 @@ MessageBase *const MetaServerNode::ProcessUnregister(MessageBase *const message)
   if (nodes_.size() == 0) {
     topo_state_ = TopoState::kFinished;
   }
+  lock.unlock();
   auto response = CreateMessage(meta_server_addr_.GetUrl(), MessageName::kSuccess,
                                 std::to_string(static_cast<int>(MessageName::kSuccess)));
   MS_EXCEPTION_IF_NULL(response);
@@ -335,10 +341,11 @@ MessageBase *const MetaServerNode::ProcessHeartbeat(MessageBase *const message) 
   const auto &node_id = heartbeat.node_id();
   std::shared_lock<std::shared_mutex> lock(nodes_mutex_);
   if (nodes_.find(node_id) != nodes_.end()) {
-    auto &node = nodes_[node_id];
+    auto &node = nodes_.at(node_id);
     MS_ERROR_IF_NULL_W_RET_VAL(node, rpc::NULL_MSG);
     (void)time(&(node->last_update));
     node->state = NodeState::kRegistered;
+    lock.unlock();
 
     HeartbeatRespMessage resp_msg;
     resp_msg.set_success(static_cast<bool>(MessageName::kSuccess));
@@ -383,7 +390,7 @@ MessageBase *const MetaServerNode::ProcessReadMetadata(MessageBase *const messag
     result = MessageName::kInvalidMetadata;
   } else {
     result = MessageName::kValidMetadata;
-    std::string meta_value = metadata_[meta_msg.name()];
+    std::string meta_value = metadata_.at(meta_msg.name());
     meta_msg.set_value(meta_value);
   }
   response = CreateMessage(meta_server_addr_.GetUrl(), result, meta_msg.SerializeAsString());
@@ -418,13 +425,16 @@ MessageBase *const MetaServerNode::ProcessGetHostNames(MessageBase *const messag
   nlohmann::json hostnames = nlohmann::json::array();
   nlohmann::json retval = nlohmann::json::object();
   MessageName result;
+  auto node_role = message->body;
 
   if (nodes_.size() != total_node_num_) {
     result = MessageName::kInvalidMetadata;
-  } else {
+    retval[kHostNames] = hostnames;
+    auto response = CreateMessage(meta_server_addr_.GetUrl(), result, retval.dump());
+    MS_EXCEPTION_IF_NULL(response);
+    return response.release();
+  } else if (all_hostname_hash_.count(node_role) == 0) {
     result = MessageName::kValidMetadata;
-
-    auto node_role = message->body;
 
     // Collect all the hostnames from nodes info.
     std::vector<std::string> tmp_hostnames(nodes_.size(), "");
@@ -444,6 +454,7 @@ MessageBase *const MetaServerNode::ProcessGetHostNames(MessageBase *const messag
         continue;
       }
     }
+    lock.unlock();
 
     // The hostname of the node whose role name not match is empty, and should be skipped.
     for (size_t i = 0; i < tmp_hostnames.size(); ++i) {
@@ -451,15 +462,13 @@ MessageBase *const MetaServerNode::ProcessGetHostNames(MessageBase *const messag
         hostnames.push_back(tmp_hostnames[i]);
       }
     }
+    retval[kHostNames] = hostnames;
+    all_hostname_hash_[node_role] = retval.dump();
+  } else {
+    result = MessageName::kValidMetadata;
   }
 
-  retval[kHostNames] = hostnames;
-  try {
-    MS_LOG(DEBUG) << "Host names are " << retval.dump();
-  } catch (const std::exception &e) {
-    MS_LOG(ERROR) << "Failed to dump host names json " << e.what();
-  }
-  auto response = CreateMessage(meta_server_addr_.GetUrl(), result, retval.dump());
+  auto response = CreateMessage(meta_server_addr_.GetUrl(), result, all_hostname_hash_[node_role]);
   MS_EXCEPTION_IF_NULL(response);
   return response.release();
 }
@@ -472,6 +481,7 @@ void MetaServerNode::UpdateTopoState() {
       // Update the state of topology.
       if (topo_state_ == TopoState::kInitializing) {
         if (TransitionToInitialized()) {
+          nodes_mutex_.unlock();
           continue;
         }
         MS_LOG(INFO) << "The cluster topology is in the process of constructing, current alive node num: ("
@@ -510,7 +520,7 @@ void MetaServerNode::UpdateTopoState() {
 
       nodes_mutex_.unlock();
       static const size_t interval = 3;
-      (void)sleep(interval);
+      SleepBasedOnScale(interval);
     }
   } catch (const std::exception &e) {
     nodes_mutex_.unlock();
@@ -520,14 +530,12 @@ void MetaServerNode::UpdateTopoState() {
 
 bool MetaServerNode::TransitionToInitialized() {
   if (nodes_.size() == total_node_num_) {
-    // If RANK_TABLE_FILE is set, reassign rank ids based on provided rank table file.
+    // If env RANK_TABLE_FILE is set, reassign rank ids based on provided rank table file. Any irregular behavior of the
+    // rank table file will make rank ids not be reassigned.
     if (!ReassignNodeRankFromRanktablefile()) {
       // After all nodes are successfully registered, reassign rank ids so they could be continuous.
       ReassignNodeRank();
     }
-
-    // Assign port range for each node after cluster is initialized.
-    AssignPortRange();
 
     // Persist the cluster metadata into storage through configuration.
     if (recovery::IsEnableRecovery() && configuration_ != nullptr && configuration_->Empty()) {
@@ -537,41 +545,10 @@ bool MetaServerNode::TransitionToInitialized() {
     }
     topo_state_ = TopoState::kInitialized;
     MS_LOG(INFO) << "The cluster topology has been constructed successfully.";
+    MS_VLOG(VL_DISTRIBUTED_TRACE) << "Distribute networking cost : " << ElapsedTime(start_time_).count() << " ms.";
     return true;
   }
   return false;
-}
-
-void MetaServerNode::AssignPortRange() {
-  MS_LOG(DEBUG) << "Start assigning port range for nodes...";
-  std::unordered_map<std::string, uint32_t> each_host_node_num;
-  std::unordered_map<std::string, uint32_t> node_index_map;
-  // Assign computing graph nodes' port range according to their hosts.
-  for (const auto &n : nodes_) {
-    std::string node_id = n.first;
-    const auto &node_info = n.second;
-
-    uint32_t &host_node_num = each_host_node_num[node_info->host_name];
-    node_index_map[node_info->node_id] = host_node_num;
-    host_node_num++;
-  }
-
-  NodePortRanges node_ranges;
-  for (const auto &n : nodes_) {
-    std::string node_id = n.first;
-    const auto &node_info = n.second;
-    uint32_t node_index = node_index_map[node_id];
-    uint32_t each_node_range = kNodePortRangeNum / each_host_node_num[node_info->host_name];
-    uint32_t min_port = kStartPort + each_node_range * node_index;
-    uint32_t max_port = min_port + each_node_range - 1;
-    PortRange range;
-    range.set_min_port(min_port);
-    range.set_max_port(max_port);
-    (void)node_ranges.mutable_data()->insert({node_id, range});
-    MS_LOG(INFO) << "The port range for node " << node_id << ", rank id: " << node_info->rank_id
-                 << ", min port: " << min_port << ", max port: " << max_port;
-  }
-  (void)metadata_.insert({kNodePortRange, node_ranges.SerializeAsString()});
 }
 
 bool MetaServerNode::Recovery() {
@@ -678,9 +655,11 @@ bool MetaServerNode::CheckRankIdValidation(const std::string &node_id, const std
     return false;
   }
   // Whether rank id has already exists.
-  bool rank_id_exist = std::any_of(nodes_.begin(), nodes_.end(), [&role, &rank_id](const auto &n) {
-    return n.second->role == role && n.second->rank_id == rank_id;
-  });
+  bool rank_id_exist = false;
+  if (rank_role_to_node_info_.find(std::make_pair(rank_id, role)) != rank_role_to_node_info_.end()) {
+    rank_id_exist = true;
+  }
+
   // Whether rank id exceeds upper bound.
   bool is_extra_node = (rank_id >= role_expect_num_[role]);
   if (rank_id_exist) {
@@ -703,7 +682,13 @@ bool MetaServerNode::ReassignNodeRankFromRanktablefile() {
   if (!rank_table_file_path.empty()) {
     MS_LOG(INFO) << "Start reassigning rank ids for nodes according to rank table file, json file path: "
                  << rank_table_file_path;
-    std::ifstream jsonFile(rank_table_file_path, std::ifstream::in);
+
+    auto realpath = FileUtils::GetRealPath(rank_table_file_path.c_str());
+    if (!realpath.has_value()) {
+      MS_LOG(WARNING) << "Failed to get real path. Won't reassign rank id based on rank table file.";
+      return false;
+    }
+    std::ifstream jsonFile(realpath.value(), std::ifstream::in);
     if (!jsonFile.is_open()) {
       MS_LOG(WARNING)
         << "Failed to open rank table file. Won't reassign rank id based on rank table file. This may be because the "
@@ -765,7 +750,7 @@ bool MetaServerNode::ReassignNodeRankFromRanktablefile() {
                             << ", role: " << role << ", with host ip: " << node_info->host_ip
                             << ", device id: " << node_info->device_id << ", old rank id: " << node_info->rank_id
                             << ", new rank id: " << new_rank;
-            node_info->rank_id = std::stoi(new_rank);
+            node_info->rank_id = std::stoul(new_rank);
             (void)metadata_.insert(std::make_pair(role + node_info->node_id, std::to_string(node_info->rank_id)));
           }
         }

@@ -55,6 +55,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/utils/serialization.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/utils/func_graph_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/comm_group_info.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/delegate/factory.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/tensorrt_executor_plugin.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/litert_executor_plugin.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/ascend_ge_executor_plugin.cc
@@ -180,8 +181,8 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
             set(CPU_KERNEL_OBJECT_COUNT 0)
             add_subdirectory(${OPS_DIR}/kernel/cpu lite_kernel_mod)
             foreach(number RANGE 1 ${CPU_KERNEL_OBJECT_COUNT})
-                target_link_libraries(mindspore-extendrt _mindspore_plugin_device_cpu_kernel_obj_${number})
-                target_link_libraries(mindspore-extendrt_static _mindspore_plugin_device_cpu_kernel_obj_${number})
+                target_link_libraries(mindspore-extendrt _mindspore_ops_cpu_kernel_obj_${number})
+                target_link_libraries(mindspore-extendrt_static _mindspore_ops_cpu_kernel_obj_${number})
             endforeach()
         endif()
 
@@ -199,7 +200,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
 
     if(SUPPORT_CUDA)
         set(CUDA_PATH $ENV{CUDA_HOME})
-        include_directories(${OPS_DIR}/kernel/gpu)
         set(ENABLE_GPU on)
         add_definitions(-DENABLE_GPU)
         set(CUDA_VERSION 11.1)
@@ -208,7 +208,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         find_package(CUDA)
         add_subdirectory(kernel/cuda)
         list(APPEND CUDA_NVCC_FLAGS -arch=sm_53 --expt-relaxed-constexpr)
-        add_subdirectory(${OPS_DIR}/kernel/gpu/cuda_impl/cuda_ops cuda_ops)
         target_link_libraries(mindspore-extendrt cuda_lite_kernel_mid cuda_ops)
         target_link_libraries(mindspore-extendrt_static cuda_lite_kernel_mid cuda_ops)
         if(CMAKE_BUILD_TYPE STREQUAL "Debug")

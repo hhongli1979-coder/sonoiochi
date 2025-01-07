@@ -50,6 +50,41 @@ class MS_CORE_API AbstractFuncAtom : public AbstractFunction {
   std::size_t hash() const override { return tid(); }
 };
 
+/// \brief AbstractFutureFuncAtom defines interface for abstract of future function.
+class MS_CORE_API AbstractFutureFuncAtom : public AbstractFuncAtom {
+ public:
+  /// \brief Constructor of AbstractFutureFuncAtom.
+  AbstractFutureFuncAtom() = default;
+
+  /// \brief Destructor of AbstractFutureFuncAtom.
+  ~AbstractFutureFuncAtom() override = default;
+  MS_DECLARE_PARENT(AbstractFutureFuncAtom, AbstractFuncAtom)
+
+  AbstractFunctionPtr GetUnique() override {
+    if (resolved_ != nullptr) {
+      return resolved_;
+    }
+    return shared_from_base<AbstractFutureFuncAtom>();
+  }
+
+  std::string ToString() const override {
+    if (resolved_ == nullptr) {
+      return "AbstractFutureFuncAtom(Not Resolved)";
+    }
+
+    std::ostringstream buffer;
+    buffer << "AbstractFutureFuncAtom(";
+    buffer << resolved_->ToString();
+    buffer << ")";
+
+    return buffer.str();
+  }
+
+ protected:
+  // Resolved AbstractFunction after fully analyzed.
+  AbstractFunctionPtr resolved_{nullptr};
+};
+
 /// \brief AbstractFuncUnion defines interface for abstract of union function.
 class MS_CORE_API AbstractFuncUnion final : public AbstractFunction {
  public:
@@ -320,20 +355,8 @@ class MS_CORE_API PartialAbstractClosure final : public AbstractFuncAtom {
   /// \param[in] node The CNode this PartialAbstractClosure evaluated from.
   void set_node(const AnfNodePtr &node) { node_ = AnfNodeWeakPtr(node); }
 
-  /// \brief Get whether the args need to be appended to the end.
-  ///
-  /// \return Whether the args need to be appended to the end.
-  bool need_append_to_end() const { return need_append_to_end_; }
-
-  /// \brief Set whether the args need to be appended to the end.
-  ///
-  /// \param[in] flag Whether the args need to be appended to the end.
-  void set_need_append_to_end(bool flag) { need_append_to_end_ = flag; }
-
   AbstractFunctionPtr Copy() const override {
-    auto abs = std::make_shared<PartialAbstractClosure>(fn_, args_abs_list_, node_.lock());
-    abs->set_need_append_to_end(need_append_to_end_);
-    return abs;
+    return std::make_shared<PartialAbstractClosure>(fn_, args_abs_list_, node_.lock());
   }
 
   bool operator==(const AbstractFunction &other) const override;
@@ -352,9 +375,92 @@ class MS_CORE_API PartialAbstractClosure final : public AbstractFuncAtom {
   AbstractBasePtrList args_abs_list_;
   // The ANFNode which this PartialAbstractClosure evaluated from.
   AnfNodeWeakPtr node_;
-  bool need_append_to_end_{false};
 };
 using PartialAbstractClosurePtr = std::shared_ptr<PartialAbstractClosure>;
+
+/// \brief PrimInstanceAbstractClosure defines the abstract AbstractFuncAtom interface for creating primitive instance.
+class MS_CORE_API PrimInstanceAbstractClosure final : public AbstractFuncAtom {
+ public:
+  /// \brief Constructor of PrimInstanceAbstractClosure.
+  ///
+  /// \param[in] prim_name The name of primitive.
+  /// \param[in] args_abs_list The parameters for creating primitive instance.
+  /// \param[in] node The CNode which this PrimInstanceAbstractClosure evaluated from.
+  PrimInstanceAbstractClosure(const std::string &prim_name, const AbstractBasePtrList &args_abs_list,
+                              const AnfNodePtr &node)
+      : prim_name_(prim_name), args_abs_list_(args_abs_list), instance_node_(AnfNodePtr(node)) {}
+
+  /// \brief Destructor of PrimInstanceAbstractClosure.
+  ~PrimInstanceAbstractClosure() override = default;
+  MS_DECLARE_PARENT(PrimInstanceAbstractClosure, AbstractFuncAtom)
+
+  /// \brief Get the name of primitive.
+  ///
+  /// \return The name of primitive.
+  std::string prim_name() { return prim_name_; }
+
+  /// \brief Get the arguments.
+  ///
+  /// \return Arguments.
+  const AbstractBasePtrList &args() const { return args_abs_list_; }
+
+  /// \brief Get the node which this PrimInstanceAbstractClosure evaluated from.
+  ///
+  /// \return The node which this PrimInstanceAbstractClosure evaluated from.
+  AnfNodePtr instance_node() const { return instance_node_.lock(); }
+
+  AbstractFunctionPtr Copy() const override {
+    return std::make_shared<PrimInstanceAbstractClosure>(prim_name_, args_abs_list_, instance_node_.lock());
+  }
+
+  bool operator==(const AbstractFunction &other) const override;
+
+  std::size_t hash() const override;
+
+  std::string ToString() const override;
+
+ private:
+  std::string prim_name_;
+  AbstractBasePtrList args_abs_list_;
+  AnfNodeWeakPtr instance_node_;
+};
+using PrimInstanceAbstractClosurePtr = std::shared_ptr<PrimInstanceAbstractClosure>;
+
+/// \brief FunctionalAbstractClosure defines the abstract AbstractFuncAtom interface for functional.
+class MS_CORE_API FunctionalAbstractClosure final : public AbstractFuncAtom {
+ public:
+  /// \brief Constructor of FunctionalAbstractClosure.
+  ///
+  /// \param[in] name The name of functional.
+  FunctionalAbstractClosure(const std::string &name, bool is_method) : name_(name), is_method_(is_method) {}
+
+  /// \brief Destructor of FunctionalAbstractClosure.
+  ~FunctionalAbstractClosure() override = default;
+  MS_DECLARE_PARENT(FunctionalAbstractClosure, AbstractFuncAtom)
+
+  /// \brief Get the name of functional.
+  ///
+  /// \return The name of functional.
+  std::string name() const { return name_; }
+
+  /// \brief Check if method.
+  ///
+  /// \return Whether the functional is used as method.
+  bool is_method() const { return is_method_; }
+
+  AbstractFunctionPtr Copy() const override;
+
+  bool operator==(const AbstractFunction &other) const override;
+
+  std::size_t hash() const override;
+
+  std::string ToString() const override;
+
+ private:
+  std::string name_;
+  bool is_method_{false};
+};
+using FunctionalAbstractClosurePtr = std::shared_ptr<FunctionalAbstractClosure>;
 
 /// \brief JTransformedAbstractClosure defines interface for abstract of Function
 /// transformed through the application of J.

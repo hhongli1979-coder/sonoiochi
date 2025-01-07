@@ -120,7 +120,7 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
   pm->Add(std::make_shared<CommonSubexpressionElimination>("cse1"), OptLevel_1);
 
   // Save the original output info
-  pm->Add(std::make_shared<SaveOutputShape>(), OptLevel_1);
+  pm->Add(std::make_shared<SaveOutputShape>(), OptLevel_1, is_gpu);
 
   // Change Assign(p, a, U) to Assign(Depend(p, U), a)
   pm->Add(std::make_shared<SplitAssign>(), OptLevel_1, is_gpu || is_cpu || is_dvm);
@@ -269,7 +269,7 @@ PassManagerPtr GraphKernelOptimizer::Combine() const {
   pm->Add(std::make_shared<ParallelOpFusion>(target, ParallelConfig(PARALLEL_OPS_LIMIT)), level, is_gpu || is_ascend);
 
   // For memory efficiency, insert UpdateState for op with no cnode/param inputs to avoid early launching
-  pm->Add(std::make_shared<CompactTensorLiveness>(), OptLevel_2);
+  pm->Add(std::make_shared<CompactTensorLiveness>(), OptLevel_2, is_gpu);
   return pm;
 }
 
@@ -302,7 +302,7 @@ PassManagerPtr GraphKernelOptimizer::PostProcess() const {
 
   // Recover the original output info
   pm->Add(std::make_shared<GetitemTuple>(), OptLevel_1);
-  pm->Add(std::make_shared<RewriteOutputShape>(), OptLevel_1);
+  pm->Add(std::make_shared<RewriteOutputShape>(), OptLevel_1, is_gpu);
 
   auto enable_dyn_level = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_dynamic_shape_fusion);
   // Add infershape functor for dynamic shape graph kernel

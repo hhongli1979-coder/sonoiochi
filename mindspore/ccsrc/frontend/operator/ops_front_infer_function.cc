@@ -41,8 +41,6 @@
 #include "infer/ops_func_impl/greater_equal.h"
 #include "infer/ops_func_impl/greater.h"
 #include "infer/mod.h"
-#include "infer/strided_slice_v2.h"
-#include "infer/grad/strided_slice_v2_grad.h"
 #include "abstract/abstract_function.h"
 #include "utils/ms_context.h"
 #include "mindspore/ops/op_def/op_name.h"
@@ -1117,6 +1115,18 @@ AbstractBasePtr InferImplDtypeToEnum(const AnalysisEnginePtr &, const PrimitiveP
   return std::make_shared<AbstractScalar>(type_id);
 }
 
+AbstractBasePtr InferImplCellBackwardHook(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                          const AbstractBasePtrList &args_abs_list) {
+  AbstractBasePtrList abs_out;
+  for (const auto &arg : args_abs_list) {
+    (void)abs_out.emplace_back(arg->Clone());
+  }
+  if (args_abs_list.size() == 1) {
+    return abs_out[0];
+  }
+  return std::make_shared<AbstractTuple>(abs_out);
+}
+
 #ifndef _MSC_VER
 // String
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(StringMul, prim::kPrimStringMul, InferImplStringMul, nullptr);
@@ -1157,6 +1167,7 @@ REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ConvertToAdapterTensor, prim::kPrimConvertToA
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ConvertToMsTensor, prim::kPrimConvertToMsTensor, InferImplConvertToMsTensor,
                                    nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(DtypeToEnum, prim::kPrimDtypeToEnum, InferImplDtypeToEnum, nullptr);
+REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(CellBackwardHook, prim::kPrimCellBackwardHook, InferImplCellBackwardHook, nullptr)
 #else
 void RegPrimitiveFrontEval() {
   // String

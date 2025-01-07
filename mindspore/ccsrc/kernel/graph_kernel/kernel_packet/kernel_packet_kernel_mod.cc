@@ -30,6 +30,7 @@
 #include "symbolic_shape/symbol_engine.h"
 #include "abstract/abstract_value.h"
 #include "kernel/graph_kernel/kernel_packet/kernel_packet_infer_functor.h"
+#include "backend/common/graph_kernel/kernel_packet/kernel_packet_engine.h"
 
 namespace mindspore::kernel {
 bool KernelPacketInitializer::InitKernel(const CNodePtr &real_node, const KernelModPtr &real_kernel_mod,
@@ -47,7 +48,8 @@ bool KernelPacketInitializer::InitKernel(const CNodePtr &real_node, const Kernel
     return false;
   }
   size_t input_tensor_num = common::AnfAlgo::GetInputTensorNum(real_node);
-  packet_kernel_mod->inputs_cache_.reserve(input_tensor_num);
+  packet_kernel_mod->inputs_cache_.resize(input_tensor_num, nullptr);
+  packet_kernel_mod->is_dynamic_shape_.resize(input_tensor_num, false);
   infer->SetInnerInputNum(input_tensor_num);
   packet_kernel_mod->host_value_cache_.clear();
   packet_kernel_mod->host_value_cache_.resize(input_tensor_num);
@@ -62,15 +64,24 @@ bool KernelPacketInitializer::InitKernel(const CNodePtr &real_node, const Kernel
     auto iter = std::find(outer_inputs.begin(), outer_inputs.end(), prev_node);
     if (iter != outer_inputs.end()) {
       packet_kernel_mod->input_map_[i] = static_cast<size_t>(iter - outer_inputs.begin());
+      continue;
     } else if (value == nullptr || value->isa<ValueAny>()) {
       infer->SetInnerInput(i, prev_node->abstract());
     } else {
-      MS_LOG(DEBUG) << "The input " << i << " is a const value: " << value->ToString();
+      // const value is moved to parameter, this branch may be dead code.
+      MS_LOG(INFO) << "The input " << i << " is a const value: " << value->ToString();
     }
     auto kernel_tensor = std::make_shared<KernelTensor>(abs->GetShape(), abs->GetType(), value);
-    (void)packet_kernel_mod->inputs_cache_.emplace_back(std::move(kernel_tensor));
+    packet_kernel_mod->is_dynamic_shape_[i] = abs->GetShape()->IsDynamic();
+    packet_kernel_mod->inputs_cache_[i] = std::move(kernel_tensor);
   }
   packet_kernel_mod->real_kernel_mod_ = real_kernel_mod;
+  for (size_t input_idx = 0; input_idx < input_tensor_num; ++input_idx) {
+    if (AnfAlgo::IsLaunchIgnoredInputAddressIdx(real_node, input_idx)) {
+      packet_kernel_mod->ignored_input_idx_.emplace_back(input_idx);
+    }
+  }
+
   return true;
 }
 
@@ -101,15 +112,19 @@ int KernelPacketKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
     }
     if (host_value_cache_[i] != nullptr) {
       auto ori = inputs_cache_[i];
-      BaseShapePtr shape = ori->GetShape();
-      if (shape->IsDynamic()) {
-        shape = host_value_cache_[i]->ToAbstract()->GetShape();
-      }
+      MS_EXCEPTION_IF_NULL(ori);
+      auto shape = is_dynamic_shape_[i] ? host_value_cache_[i]->ToAbstract()->GetShape() : ori->GetShape();
       MS_LOG(DEBUG) << "Inner input " << i << " is host value: " << host_value_cache_[i]->ToString()
                     << ". Its shape is " << shape->ToString() << ", the type is " << ori->GetType();
-      inputs_cache_[i] = std::make_shared<KernelTensor>(shape, ori->GetType(), host_value_cache_[i]);
+      inputs_cache_[i] = std::make_shared<KernelTensor>(shape, ori->GetType(), kValueAny);
+      if (inputs_cache_[i]->user_data() == nullptr) {
+        inputs_cache_[i]->set_user_data(std::make_shared<UserData>());
+      }
+      inputs_cache_[i]->user_data()->set<std::pair<ValuePtr, bool>>(
+        "variable_host_value", std::make_shared<std::pair<ValuePtr, bool>>(host_value_cache_[i], true));
       inner_inputs[i] = inputs_cache_[i].get();
     } else {
+      // const value is moved to parameter, this branch may be dead code.
       inner_inputs[i] = inputs_cache_[i].get();
       MS_LOG(DEBUG) << "Inner input " << i << " of " << real_node_debug_str_ << " is const value.";
     }
@@ -133,12 +148,12 @@ int KernelPacketKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   // call this interface in Resize can reduce the launch time
   host_data_cache_.clear();
   host_data_cache_.resize(inner_input_num, nullptr);
-  std::vector<size_t> ignore_idx = real_kernel_mod_->GetLaunchIgnoredInputAddressIdx();
   for (size_t i = 0; i < inner_input_num; i++) {
     if (input_map_.count(i) != 0) {
       continue;
     }
-    if (inner_inputs[i]->size() > 0 && std::find(ignore_idx.begin(), ignore_idx.end(), i) == ignore_idx.end()) {
+    if (inner_inputs[i]->size() > 0 &&
+        std::find(ignored_input_idx_.begin(), ignored_input_idx_.end(), i) == ignored_input_idx_.end()) {
       host_data_cache_[i] = inner_inputs[i]->GetValuePtr();
     }
   }
@@ -175,11 +190,11 @@ KernelPacketKernelMod::AddressArgs KernelPacketKernelMod::GetLaunchArgs(const st
   for (size_t i = 0; i < inputs_cache_.size(); i++) {
     if (auto iter = input_map_.find(i); iter != input_map_.end()) {
       auto j = iter->second;
-      MS_LOG(DEBUG) << "Inner input " << i << " -> outer input " << j;
+      MS_LOG(DEBUG) << "Inner input " << i << " used outer input " << j;
       res_inputs[i] = inputs[j];
     } else if (auto iter = input_workspace_map_.find(i); iter != input_workspace_map_.end()) {
       auto j = iter->second;
-      MS_LOG(DEBUG) << "Inner input " << i << " -> workspace " << j;
+      MS_LOG(DEBUG) << "Inner input " << i << " used workspace " << j;
       res_inputs[i] = inputs_cache_[i].get();
       // set the device_ptr of workspaces to res_input
       res_inputs[i]->set_pointer_ref_count(workspaces[j]->pointer_ref_count());
@@ -190,6 +205,7 @@ KernelPacketKernelMod::AddressArgs KernelPacketKernelMod::GetLaunchArgs(const st
         CopyHostToDevice(res_inputs[i]->device_ptr(), host_data_cache_[i], res_inputs[i]->size(), stream_ptr);
       }
     } else {
+      // const value is moved to parameter, this branch may be dead code.
       MS_LOG(DEBUG) << "Inner input " << i << " is not found in input_map and input_workspace_map.";
       res_inputs[i] = inputs_cache_[i].get();
     }
@@ -198,5 +214,17 @@ KernelPacketKernelMod::AddressArgs KernelPacketKernelMod::GetLaunchArgs(const st
   MS_LOG(DEBUG) << "input_workspace_map_ size: " << input_workspace_map_.size();
   std::vector<KernelTensor *> res_workspace(workspaces.begin() + input_workspace_map_.size(), workspaces.end());
   return {res_inputs, res_workspace};
+}
+CNodePtr GetKernelPacketRealNode(const AnfNodePtr &kernelpacket) {
+  auto func_graph = common::AnfAlgo::GetNodeAttr<FuncGraphPtr>(kernelpacket, kAttrFuncGraph);
+  MS_EXCEPTION_IF_NULL(func_graph);
+  if (func_graph->symbol_engine() == nullptr) {
+    // rebuild symbol engine after reload mindir
+    auto symbol_engine = mindspore::graphkernel::packet::KernelPacketEngine::Build(func_graph);
+    func_graph->set_symbol_engine(symbol_engine);
+  }
+  auto real_node = func_graph->output()->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(real_node);
+  return real_node;
 }
 }  // namespace mindspore::kernel

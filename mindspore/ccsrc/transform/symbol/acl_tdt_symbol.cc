@@ -22,6 +22,7 @@ namespace mindspore {
 namespace transform {
 
 acltdtAddDataItemFunObj acltdtAddDataItem_ = nullptr;
+acltdtCleanChannelFunObj acltdtCleanChannel_ = nullptr;
 acltdtCreateChannelFunObj acltdtCreateChannel_ = nullptr;
 acltdtCreateChannelWithCapacityFunObj acltdtCreateChannelWithCapacity_ = nullptr;
 acltdtCreateDataItemFunObj acltdtCreateDataItem_ = nullptr;
@@ -57,6 +58,7 @@ void LoadAcltdtApiSymbol(const std::string &ascend_path) {
     return;
   }
   acltdtAddDataItem_ = DlsymAscendFuncObj(acltdtAddDataItem, handler);
+  acltdtCleanChannel_ = DlsymAscendFuncObj(acltdtCleanChannel, handler);
   acltdtCreateChannel_ = DlsymAscendFuncObj(acltdtCreateChannel, handler);
   acltdtCreateChannelWithCapacity_ = DlsymAscendFuncObj(acltdtCreateChannelWithCapacity, handler);
   acltdtCreateDataItem_ = DlsymAscendFuncObj(acltdtCreateDataItem, handler);
@@ -79,6 +81,18 @@ void LoadAcltdtApiSymbol(const std::string &ascend_path) {
   acltdtSendTensor_ = DlsymAscendFuncObj(acltdtSendTensor, handler);
   acltdtStopChannel_ = DlsymAscendFuncObj(acltdtStopChannel, handler);
   MS_LOG(INFO) << "Load acl tdt api success!";
+}
+
+void LoadSpecialSimulationTdtApi() {
+  acltdtQueryChannelSize_ = [](const acltdtChannelHandle *handle, size_t *ret_size_ptr) {
+    if (handle == nullptr) {
+      MS_LOG(INFO) << "Empty handle!";
+    }
+    if (ret_size_ptr != nullptr) {
+      *ret_size_ptr = 1;
+    }
+    return ACL_SUCCESS;
+  };
 }
 
 void LoadSimulationTdtApi() {
@@ -104,6 +118,7 @@ void LoadSimulationTdtApi() {
   ASSIGN_SIMU(acltdtReceiveTensor);
   ASSIGN_SIMU(acltdtSendTensor);
   ASSIGN_SIMU(acltdtStopChannel);
+  LoadSpecialSimulationTdtApi();
 }
 }  // namespace transform
 }  // namespace mindspore

@@ -25,7 +25,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "kernel/common/pyboost/op_runner.h"
 #include "runtime/pynative/op_runner.h"
-#include "pipeline/pynative/pynative_utils.h"
+#include "kernel/common/pyboost/pyboost_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -46,6 +46,7 @@ class BACKEND_EXPORT OpFactory {
   std::shared_ptr<T> Create(const std::string &device, uint32_t stream_id);
 
   bool IsRegistered(const std::string &device) const { return op_creator_.find(device) != op_creator_.end(); }
+  std::map<std::string, OpCreator> &op_creator() { return op_creator_; }
 
  private:
   OpFactory() = default;

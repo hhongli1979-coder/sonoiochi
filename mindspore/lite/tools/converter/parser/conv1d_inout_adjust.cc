@@ -25,9 +25,8 @@
 #include "mindspore/ops/op_def/lite_ops.h"
 #include "mindspore/lite/include/errorcode.h"
 #include "infer/conv2d.h"
-#include "infer/squeeze.h"
-#include "infer/unsqueeze.h"
 #include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
+#include "infer/unsqueeze.h"
 #include "ops/primitive_c.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "nnacl/op_base.h"
@@ -91,7 +90,7 @@ lite::STATUS Conv1DInOutAdjust::ExpandFilterShape(const AnfNodePtr &weight_node,
       (void)new_shape.insert(new_shape.begin() + 1, 1);
       break;
     default:
-      MS_LOG(ERROR) << "Unsupported format.";
+      MS_LOG(ERROR) << "Unsupported format!";
       return RET_ERROR;
   }
   (void)weight_tensor->set_shape(new_shape);

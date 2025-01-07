@@ -25,25 +25,38 @@
 
 namespace mindspore {
 namespace kernel {
-
+namespace {
+void ExpandParamIfNeeded(std::vector<int64_t> *const param, size_t expect_dim) {
+  if (param->size() == kIndex1) {
+    param->insert(param->end(), expect_dim - kIndex1, param->at(kIndex0));
+  }
+}
+}  // namespace
 void ConvolutionAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &outputs) {
+  const auto &weight_shape = inputs[kIndex1]->GetShapeVector();
+  auto spatial_len = weight_shape.size() - kIndex2;
   stride_ = transform::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex3]);
+  ExpandParamIfNeeded(&stride_, spatial_len);
   padding_ = transform::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex4]);
+  ExpandParamIfNeeded(&padding_, spatial_len);
   dilation_ = transform::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex5]);
+  ExpandParamIfNeeded(&dilation_, spatial_len);
   transposed_ = transform::ConvertKernelTensor<bool>(inputs[kIndex6]);
   output_padding_ = transform::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex7]);
+  ExpandParamIfNeeded(&output_padding_, spatial_len);
   groups_ = transform::ConvertKernelTensor<int64_t>(inputs[kIndex8]);
+  cube_math_type_ = OpApiUtil::GetCubeMathType(OpApiUtil::IsAllowConvHF32());
 
   GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], stride_, padding_, dilation_, transposed_,
-                        output_padding_, groups_, outputs[kIndex0], OpApiUtil::GetCubeMathType());
+                        output_padding_, groups_, outputs[kIndex0], cube_math_type_);
 }
 
 bool ConvolutionAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                                const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], stride_, padding_, dilation_,
-        transposed_, output_padding_, groups_, outputs[kIndex0], OpApiUtil::GetCubeMathType());
+        transposed_, output_padding_, groups_, outputs[kIndex0], cube_math_type_);
   return true;
 }
 

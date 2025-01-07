@@ -277,7 +277,7 @@ void GraphKernelFlags::CheckSupport() const {
 #else
       if (const_cast<GraphKernelFlags *>(this)->kernel_generator == "DVM") {
         auto const &soc_version = context->ascend_soc_version();
-        if (!soc_version.empty() && soc_version != "ascend910b" && soc_version != "ascend910c") {
+        if (!soc_version.empty() && soc_version != "ascend910b" && soc_version != "ascend910_93") {
           MS_LOG(WARNING) << "DVM does not support " << soc_version << ".";
           const_cast<GraphKernelFlags *>(this)->opt_level = OptLevel_0;
           return;
@@ -315,6 +315,7 @@ void GraphKernelFlags::Refresh() {
   if (!is_enable_runtime_cfg.empty()) {
     std::cout << "graph_kernel_flags = \"" << flags_cache_ << "\"" << std::endl;
   }
+  GraphKernelPassChecker::GetInstance().Init();
 }
 
 void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_map) {
@@ -322,11 +323,11 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   bool has_enable_dynamic_shape_fusion = (flag_map->find("enable_dynamic_shape_fusion") != flag_map->end());
   FlagRegister reg(flag_map);
   bool is_ascend{false};
-  bool is_910bc{false};
+  bool is_910b{false};
   auto context_ptr = MsContext::GetInstance();
   if (context_ptr != nullptr) {
     auto const &soc_version = context_ptr->ascend_soc_version();
-    is_910bc = (soc_version == "ascend910b") || (soc_version == "ascend910c");
+    is_910b = (soc_version == "ascend910b") || (soc_version == "ascend910_93");
     is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
   }
 
@@ -343,7 +344,7 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
 
   // Boolean flags
   reg.AddFlag("dump_as_text", &dump_as_text);
-  reg.AddFlag("enable_stitch_fusion", &enable_stitch_fusion, (opt_level == OptLevel_3 && !is_910bc));
+  reg.AddFlag("enable_stitch_fusion", &enable_stitch_fusion, (opt_level == OptLevel_3 && !is_910b));
   reg.AddFlag("enable_recompute_fusion", &enable_recompute_fusion, opt_level >= OptLevel_2);
   reg.AddFlag("enable_parallel_fusion", &enable_parallel_fusion, opt_level == OptLevel_3);
   reg.AddFlag("enable_horizontal_fusion", &enable_horizontal_fusion);
@@ -475,5 +476,54 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["disable_matmul_post_fusion"] = disable_matmul_post_fusion;
 
   return json.dump();
+}
+
+GraphKernelPassChecker &GraphKernelPassChecker::GetInstance() {
+  static GraphKernelPassChecker instance;
+  return instance;
+}
+
+void GraphKernelPassChecker::Init() {
+  enable_pass_active_ = std::vector<bool>(GraphKernelFlags::GetInstance().enable_pass.size(), false);
+  disable_pass_active_ = std::vector<bool>(GraphKernelFlags::GetInstance().disable_pass.size(), false);
+}
+
+void GraphKernelPassChecker::SetEnablePassActive(size_t index, bool value) {
+  if (index < GraphKernelFlags::GetInstance().enable_pass.size()) {
+    if (enable_pass_active_[index]) {
+      MS_LOG(WARNING) << "More than one graph kernel pass enable by "
+                      << GraphKernelFlags::GetInstance().enable_pass[index] << "!";
+    } else {
+      enable_pass_active_[index] = value;
+    }
+  }
+}
+void GraphKernelPassChecker::SetDisablePassActive(size_t index, bool value) {
+  if (index < GraphKernelFlags::GetInstance().disable_pass.size()) {
+    if (disable_pass_active_[index]) {
+      MS_LOG(WARNING) << "More than one graph kernel pass disable by "
+                      << GraphKernelFlags::GetInstance().disable_pass[index] << "!";
+    } else {
+      disable_pass_active_[index] = value;
+    }
+  }
+}
+
+void GraphKernelPassChecker::PassFlagsValidation() {
+  for (size_t i = 0; i < enable_pass_active_.size(); ++i) {
+    if (enable_pass_active_[i]) {
+      continue;
+    }
+    MS_LOG(WARNING) << "graph kernel pass enable flag \"" << GraphKernelFlags::GetInstance().enable_pass[i]
+                    << "\" is not valid!";
+  }
+
+  for (size_t i = 0; i < disable_pass_active_.size(); ++i) {
+    if (disable_pass_active_[i]) {
+      continue;
+    }
+    MS_LOG(WARNING) << "graph kernel pass disable flag \"" << GraphKernelFlags::GetInstance().disable_pass[i]
+                    << "\" is not valid!";
+  }
 }
 }  // namespace mindspore::graphkernel

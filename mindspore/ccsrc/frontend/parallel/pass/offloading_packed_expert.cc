@@ -413,7 +413,7 @@ CNodePtr CloneReshapeNode(const AnfNodePtr &input_node, mindspore::HashMap<CNode
   std::vector<ValuePtr> value_ptr_vec = value_ptr->cast<ValueTuplePtr>()->value();
 
   size_t scale_dim = 0;
-  if (node_idx == 0 || node_idx == 3) {
+  if (node_idx == kIndex0 || node_idx == kIndex3) {
     scale_dim = 1;
   }
 
@@ -421,7 +421,10 @@ CNodePtr CloneReshapeNode(const AnfNodePtr &input_node, mindspore::HashMap<CNode
   for (size_t j = 0; j < value_ptr_vec.size(); j++) {
     auto shape_value = GetValue<int64_t>(value_ptr_vec[j]);
     if (j == scale_dim) {
-      shape_value /= scale_factor;
+      auto shape_change = shape_value / SizeToLong(scale_factor);
+      if (shape_change > 0) {
+        shape_value = shape_change;
+      }
     }
     new_shape.push_back(shape_value);
   }
@@ -432,7 +435,10 @@ CNodePtr CloneReshapeNode(const AnfNodePtr &input_node, mindspore::HashMap<CNode
 
   std::vector<TypeId> dtypes = {common::AnfAlgo::GetOutputInferDataType(input_cnode, 0)};
   auto shape = common::AnfAlgo::GetOutputInferShape(input_cnode, 0);
-  shape[scale_dim] /= SizeToLong(scale_factor);
+  auto shape_change = shape[scale_dim] / SizeToLong(scale_factor);
+  if (shape_change > 0) {
+    shape[scale_dim] = shape_change;
+  }
   std::vector<ShapeVector> shapes(1, shape);
   common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, reshape_cnode.get());
   reshape_cnode->set_scope(input_cnode->scope());
@@ -597,7 +603,6 @@ void ClonePackedExpertScaledCompGraph(const std::vector<CNodePtr> &old_cnodes,
       last_batchmatmul_node = new_cnode;
     }
     graph_input_shape = common::AnfAlgo::GetOutputInferShape(new_cnode, 0);
-    MS_LOG(WARNING) << "graph_input_shape: " << graph_input_shape;
     cnode_map[cnode] = new_cnode;
     new_nodes->push_back(new_cnode);
   }
@@ -694,22 +699,22 @@ void CreateAndReplaceGraph(const FuncGraphManagerPtr &manager, const std::vector
 
 bool CheckUserSettings(const FuncGraphPtr &fg, OpeInfo *ope_info) {
   if (parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kSemiAutoParallel) {
-    MS_LOG(WARNING) << "To activate the pass, set_auto_parallel_context 'parallel_mode' should be 'semi_auto_parallel'";
+    MS_LOG(INFO) << "To activate the pass, set_auto_parallel_context 'parallel_mode' should be 'semi_auto_parallel'";
     return false;
   }
 
   if (!parallel::ParallelContext::GetInstance()->enable_all2all()) {
-    MS_LOG(WARNING) << "To activate the pass, set_auto_parallel_context 'enable_alltoall' should be true";
+    MS_LOG(INFO) << "To activate the pass, set_auto_parallel_context 'enable_alltoall' should be true";
     return false;
   }
 
   if (!MsContext::GetInstance()->IsKByKExecutorMode()) {
-    MS_LOG(WARNING) << "To activate the pass, KByKExecutorMode should be activated";
+    MS_LOG(INFO) << "To activate the pass, KByKExecutorMode should be activated";
     return false;
   }
 
   if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_OFFLOADING_PACKED_EXPERTS)) {
-    MS_LOG(WARNING) << "To activate the pass, enable_offloading_packed_experts should be activated";
+    MS_LOG(INFO) << "To activate the pass, enable_offloading_packed_experts should be activated";
     return false;
   }
 
@@ -735,20 +740,18 @@ bool SetOffloadingPackedExpertsForEachGraph(const FuncGraphPtr &func_graph, OpeI
 
 bool SetOffloadingPackedExpert(const FuncGraphPtr &func_graph) {
   if (parallel::g_device_manager == nullptr) {
-    MS_LOG(WARNING) << "parallel::g_device_manager is not initialized.";
+    MS_LOG(INFO) << "parallel::g_device_manager is not initialized.";
     return false;
   }
-  MS_LOG(WARNING) << " pass if (parallel::g_device_manager == nullptr)";
-  // MS_EXCEPTION_IF_NULL(resource);
-  // FuncGraphPtr func_graph = resource->func_graph();
+  MS_LOG(INFO) << " pass if (parallel::g_device_manager == nullptr)";
   MS_EXCEPTION_IF_NULL(func_graph);
 
   auto ope_info = OpeInfo();
   if (!CheckUserSettings(func_graph, &ope_info)) {
-    MS_LOG(WARNING) << " CheckUserSettings_not_pass";
+    MS_LOG(INFO) << " CheckUserSettings_not_pass";
     return false;
   }
-  MS_LOG(WARNING) << " pass CheckUserSettings(func_graph, &ope_info)";
+  MS_LOG(INFO) << " pass CheckUserSettings(func_graph, &ope_info)";
 
   auto manager = func_graph->manager();
   auto graphs = manager->func_graphs();
@@ -758,12 +761,9 @@ bool SetOffloadingPackedExpert(const FuncGraphPtr &func_graph) {
   auto it = std::find_if(graphs.begin(), graphs.end(), [&](const auto &each_graph) {
     return SetOffloadingPackedExpertsForEachGraph(each_graph, &ope_info);
   });
-
   if (it != graphs.end()) {
     res = true;
   }
-
-  MS_LOG(WARNING) << "Renormalize done";
   return res;
 }
 }  // namespace parallel

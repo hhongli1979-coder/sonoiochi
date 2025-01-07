@@ -19,6 +19,7 @@
 #include <string>
 #include <memory>
 #include "include/backend/distributed/recovery/recovery_context.h"
+#include "include/backend/debug/tft_adapter/tft_wait_sem.h"
 #include "runtime/graph_scheduler/graph_scheduler.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #include "runtime/pynative/op_executor.h"
@@ -27,9 +28,11 @@
 namespace mindspore {
 namespace distributed {
 using distributed::recovery::RecoveryContext;
+using mindspore::debug::tft::TFTWaitSem;
 
 bool Initialize() {
   // If this process participates in the cluster building, we need to initialize cluster context.
+  PROF_START(distributed_cluster_init);
   if (common::UseDynamicCluster()) {
     if (!InitializeCluster()) {
       MS_LOG(EXCEPTION)
@@ -40,7 +43,9 @@ bool Initialize() {
         << kSchedWorkerAddrNotConsistentError;
     }
   }
+  PROF_END(distributed_cluster_init);
 
+  PROF_START(distributed_collective_init);
   // Initialize the collective manager regardless of whether the cluster is initialized or not.
   if (!InitializeCollective()) {
     MS_LOG(EXCEPTION)
@@ -48,6 +53,7 @@ bool Initialize() {
          "spawned. You can run command: 'grep -rn -E 'ERROR|CRITICAL' -C 10' in your log directory to filter out error "
          "info.";
   }
+  PROF_END(distributed_collective_init);
 
   // If this is a scheduler node, it does not need to execute other codes like graph compiling and running. We should
   // finalize it immediately.
@@ -94,14 +100,25 @@ bool InitializeCluster() {
   // Set the callback for the cluster node.
   auto callback = std::make_shared<std::function<void(void)>>([]() {
     MS_LOG(INFO) << "Callback on exception is called.";
+    if (TFTWaitSem::IsEnable()) {
+      MS_LOG(INFO) << "Start waiting for TFT.";
+      TFTWaitSem::GetInstance().Wait();
+      MS_LOG(INFO) << "End waiting for TFT.";
+    }
+
+    MS_LOG(DEBUG) << "Start finalizing CollectiveManager in abnormal callback.";
     if (!collective::CollectiveManager::instance()->Finalize()) {
       MS_LOG(EXCEPTION) << "Failed to finalize the collective communication lib.";
     }
+    MS_LOG(DEBUG) << "End finalizing CollectiveManager in abnormal callback.";
+
+    MS_LOG(DEBUG) << "Start aborting rpc_node_scheduler.";
     // Abort graph scheduler to avoid hang in rpc communication.
     auto &graph_scheduler = runtime::GraphScheduler::GetInstance();
     if (graph_scheduler.initialized() && graph_scheduler.rpc_node_scheduler() != nullptr) {
       graph_scheduler.rpc_node_scheduler()->Abort();
     }
+    MS_LOG(DEBUG) << "End aborting rpc_node_scheduler.";
 
     MS_LOG(INFO) << "Begin finalize the EmbeddingCacheScheduler.";
     runtime::EmbeddingCacheScheduler::GetInstance().Finalize(false);

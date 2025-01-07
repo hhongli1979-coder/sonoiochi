@@ -38,7 +38,9 @@ enum CellType : int64_t { CELL_TYPE_LSTM = 0 };
 
 enum Group : int64_t { SYNC_BN_GROUP0 = 0 };
 
-enum InterpolationMode : int64_t { BILINEAR = 0, NEAREST = 1 };
+enum InterpolationMode : int64_t { BILINEAR = 0, NEAREST = 1, BICUBIC = 2 };
+
+enum Indexing : int64_t { IJ = 0, XY = 1 };
 
 enum RoundingMode : int64_t { ROUND = 0, TRUNC = 1, FLOOR = 2, CEIL = 3 };
 
@@ -48,7 +50,19 @@ enum GridSamplerPaddingMode : int64_t { ZEROS = 0, BORDER = 1, REFLECTION = 2 };
 
 enum KVCacheAlignMode : int64_t { RIGHT = 0, LEFT = 1 };
 
-enum FASInputLayoutMode : int64_t { BSH = 0, BNSD = 1, SBH = 2, BSND = 3, TND = 4, NSD = 5, SH = 6 };
+enum FASInputLayoutMode : int64_t {
+  BSH = 0,
+  BNSD = 1,
+  SBH = 2,
+  BSND = 3,
+  TND = 4,
+  TH = 5,
+  NSD = 6,
+  SH = 7,
+  BNSD_BSND = 8
+};
+
+enum PagedAttentionKVCacheQuantMode : int64_t { DEFAULT = 0, PERTOKEN = 1 };
 
 enum ErrorMode : int64_t { CYCLE = 0, SPECIFIC = 1 };
 

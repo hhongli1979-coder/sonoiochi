@@ -140,6 +140,16 @@ ATTR_MAP(LpNorm) = {{"p", ATTR_DESC(p, AnyTraits<int64_t>())},
 OUTPUT_MAP(LpNorm) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(LpNorm, prim::kPrimLpNorm->name(), ADPT_DESC(LpNorm))
 
+// LpNormV2
+INPUT_MAP(LpNormV2) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(LpNormV2) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(LpNormV2) = {{2, ATTR_DESC(p, AnyTraits<float>())},
+                            {3, ATTR_DESC(axes, AnyTraits<std::vector<int64_t>>())},
+                            {4, ATTR_DESC(keepdim, AnyTraits<bool>())},
+                            {5, ATTR_DESC(epsilon, AnyTraits<float>())}};
+OUTPUT_MAP(LpNormV2) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(LpNormV2, prim::kPrimLpNormV2->name(), ADPT_DESC(LpNormV2))
+
 // Trunc
 INPUT_MAP(Trunc) = {{1, INPUT_DESC(input_x)}};
 ATTR_MAP(Trunc) = EMPTY_ATTR_MAP;
@@ -178,17 +188,15 @@ REG_ADPT_DESC(SoftMarginLossGrad, prim::kPrimSoftMarginLossGrad->name(), ADPT_DE
 
 // Cdist
 INPUT_MAP(Cdist) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
-ATTR_MAP(Cdist) = {
-  {"p", ATTR_DESC(p, AnyTraits<float>())},
-};
+ATTR_MAP(Cdist) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(Cdist) = {{3, ATTR_DESC(p, AnyTraits<float>())}};
 OUTPUT_MAP(Cdist) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Cdist, prim::kPrimCdist->name(), ADPT_DESC(Cdist))
 
 // CdistGrad
 INPUT_MAP(CdistGrad) = {{1, INPUT_DESC(grad)}, {2, INPUT_DESC(x1)}, {3, INPUT_DESC(x2)}, {4, INPUT_DESC(cdist)}};
-ATTR_MAP(CdistGrad) = {
-  {"p", ATTR_DESC(p, AnyTraits<float>())},
-};
+ATTR_MAP(CdistGrad) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(CdistGrad) = {{5, ATTR_DESC(p, AnyTraits<float>())}};
 OUTPUT_MAP(CdistGrad) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(CdistGrad, prim::kPrimCdistGrad->name(), ADPT_DESC(CdistGrad))
 
@@ -639,16 +647,4 @@ CUST_INPUT_MAP(Logit) = {{1, INPUT_DESC(x)}};
 CUST_ATTR_MAP(Logit) = {{"eps", ATTR_DESC(eps, AnyTraits<float>())}};
 CUST_OUTPUT_MAP(Logit) = {{0, OUTPUT_DESC(output)}};
 REG_ADPT_DESC(Logit, prim::kPrimLogit->name(), CUST_ADPT_DESC(Logit))
-
-// SilentCheckV2
-INPUT_MAP(SilentCheckV2) = {
-  {1, INPUT_DESC(val)}, {2, INPUT_DESC(input_grad)}, {3, INPUT_DESC(sfda)}, {4, INPUT_DESC(step)}};
-ATTR_MAP(SilentCheckV2) = EMPTY_ATTR_MAP;
-INPUT_ATTR_MAP(SilentCheckV2) = {
-  {5, ATTR_DESC(c_min_steps, AnyTraits<int64_t>())}, {6, ATTR_DESC(c_thresh_l1, AnyTraits<float>())},
-  {7, ATTR_DESC(c_coeff_l1, AnyTraits<float>())},    {8, ATTR_DESC(c_thresh_l2, AnyTraits<float>())},
-  {9, ATTR_DESC(c_coeff_l2, AnyTraits<float>())},    {10, ATTR_DESC(npu_asd_detect, AnyTraits<int64_t>())}};
-OUTPUT_MAP(SilentCheckV2) = {
-  {0, OUTPUT_DESC(input_grad)}, {1, OUTPUT_DESC(sfda)}, {2, OUTPUT_DESC(step)}, {3, OUTPUT_DESC(result)}};
-REG_ADPT_DESC(SilentCheckV2, prim::kPrimSilentCheckV2->name(), ADPT_DESC(SilentCheckV2))
 }  // namespace mindspore::transform

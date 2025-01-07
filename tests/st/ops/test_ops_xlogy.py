@@ -22,7 +22,9 @@ import mindspore as ms
 from mindspore.mint import xlogy
 from mindspore import ops, Tensor
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.common.random_generator import generate_numpy_ndarray_by_randn
 from tests.st.utils import test_utils
+from tests.mark_utils import arg_mark
 
 
 def generate_random_input(shape, dtype):
@@ -72,7 +74,7 @@ def xlogy_forward_func(x, y):
 
 @test_utils.run_with_cell
 def xlogy_backward_func(x, y):
-    return ops.grad(xlogy_forward_func, (0, 1))(x, y)
+    return ms.grad(xlogy_forward_func, (0, 1))(x, y)
 
 
 @test_utils.run_with_cell
@@ -91,8 +93,8 @@ def test_ops_xlogy(mode):
     Description: test function xlogy.
     Expectation: expect correct result.
     """
-    x = generate_random_input((2, 3, 4), np.float32)
-    y = np.abs(generate_random_input((2, 3, 1), np.float32)) + 0.01  # y > 0
+    x = generate_numpy_ndarray_by_randn((2, 3, 4), np.float32, 'x')
+    y = np.abs(generate_numpy_ndarray_by_randn((2, 3, 1), np.float32, 'y')) + 0.01  # y > 0
 
     expect_out = generate_expect_forward_output(x, y)
     expect_out2 = generate_expect_forward_output(x, 2)
@@ -138,9 +140,8 @@ def test_ops_xlogy(mode):
     np.testing.assert_allclose(douty3.asnumpy(), expect_douty3, rtol=1e-3)
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("mode", ["pynative", "KBK"])
 def test_ops_xlogy_forward_910b_nan(mode):
     """

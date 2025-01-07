@@ -32,6 +32,7 @@
 #include "ir/tensor.h"
 #include "include/backend/visible.h"
 #include "kernel/framework_utils.h"
+#include "include/backend/device_type.h"
 
 namespace mindspore {
 using device::DeviceContext;
@@ -83,7 +84,8 @@ struct BACKEND_EXPORT GraphCompilerInfo {
                     const std::vector<AnfNodePtr> &control_nodes,
                     const std::vector<AnfNodePtr> &origin_parameters_order, const ControlNodeParserPtr &parser,
                     const KernelMapPosition &origin_outputs_order, size_t outputs_num, size_t inputs_num,
-                    const std::string &name, bool need_erase, GraphExecutionStrategy strategy, CompileFunc compile_func)
+                    const std::string &name, bool need_erase, GraphExecutionStrategy strategy, CompileFunc compile_func,
+                    const std::string &graph_phase)
       : graphs_(graphs),
         device_contexts_(device_contexts),
         tensors_mask_(tensors_mask),
@@ -98,7 +100,8 @@ struct BACKEND_EXPORT GraphCompilerInfo {
         need_erase_(need_erase),
         exist_flatten_concat_(false),
         strategy_(strategy),
-        compile_func_(std::move(compile_func)) {}
+        compile_func_(std::move(compile_func)),
+        graph_phase_(graph_phase) {}
   ~GraphCompilerInfo();
   std::vector<KernelGraphPtr> graphs_;
   std::vector<DeviceContext *> device_contexts_;
@@ -117,6 +120,7 @@ struct BACKEND_EXPORT GraphCompilerInfo {
   mutable bool exist_flatten_concat_;
   mutable GraphExecutionStrategy strategy_;
   CompileFunc compile_func_;
+  std::string graph_phase_;
 };
 
 class GraphCompiler {
@@ -140,6 +144,13 @@ class GraphCompiler {
   // Construct kernel graph from function graph and compile kernel graph in Graph mode,
   // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
   GraphId CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func_graph, const DeviceContext *device_context);
+
+  // Construct kernel graph from function graph and compile kernel graph in Graph mode,
+  // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
+  bool CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &func_graph, const DeviceContext *device_context);
+
+  // Cache kernel kernel graph if export_kbk_compile_cache_ is true.
+  void CacheGraphKbk(const std::vector<KernelGraphPtr> &graph);
 
   // Get graph by graph id, if not exist return nullptr, used in Graph mode.
   KernelGraphPtr Fetch(GraphId graph_id) const;
@@ -218,12 +229,15 @@ class GraphCompiler {
                                                      const DeviceContext *device_context,
                                                      std::vector<KernelGraphPtr> *const all_graphs,
                                                      bool *const need_return_ahead);
+  KernelGraphPtr ConvertGraphToGeNode(KernelGraphPtr kernel_graph, device::DeviceType device_target,
+                                      const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes);
 
   // The member variable 'session_' will be removed after removing session module.
   // Now all the GraphCompiler share the same 'session_'.
   session::SessionPtr session_;
   bool use_cache_to_compile_graph_ = false;
   bool export_compile_cache_ = false;
+  bool export_kbk_compile_cache_ = false;
 };
 
 }  // namespace runtime

@@ -34,8 +34,12 @@ class MS_CORE_API MsException {
  public:
   static MsException &Instance();
 
-  void SetException() {
-    exception_ptr_ = std::current_exception();
+  void SetException(const std::exception_ptr &def = nullptr) {
+    if (def != nullptr) {
+      exception_ptr_ = def;
+    } else {
+      exception_ptr_ = std::current_exception();
+    }
     if (exception_ptr_ != nullptr && listener_ != nullptr) {
       auto listener = listener_;
       listener_ = nullptr;
@@ -53,6 +57,8 @@ class MS_CORE_API MsException {
   }
 
   void SetExceptionListener(ExceptionListener *listener) { listener_ = listener; }
+
+  void ResetException() { exception_ptr_ = nullptr; }
 
  private:
   MsException() = default;
@@ -115,6 +121,37 @@ class MS_CORE_API StaticAnalysisException {
   std::exception_ptr exception_ptr_{nullptr};
   std::string msg_;
   std::mutex lock_;
+};
+
+class MS_CORE_API UCEException {
+ public:
+  static UCEException &GetInstance();
+  bool get_has_throw_error() const { return force_stop_flag_ || uce_flag_; }
+
+  void set_force_stop_flag(bool flag) { force_stop_flag_ = flag; }
+  bool get_force_stop_flag() const { return force_stop_flag_; }
+
+  void set_uce_flag(bool flag) { uce_flag_ = flag; }
+  bool get_uce_flag() const { return uce_flag_; }
+
+  bool enable_uce() { return uce_env_; }
+  void CheckUceEnv() {
+    auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
+    constexpr std::string_view optUCE = "UCE:1";
+    if (!tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos)) {
+      uce_env_ = true;
+      MS_LOG(WARNING) << "UCE enabled.";
+    }
+  }
+
+ private:
+  UCEException() = default;
+  ~UCEException() = default;
+  DISABLE_COPY_AND_ASSIGN(UCEException)
+  bool has_throw_error_{false};
+  bool force_stop_flag_{false};
+  bool uce_flag_{false};
+  bool uce_env_{false};
 };
 }  // namespace mindspore
 

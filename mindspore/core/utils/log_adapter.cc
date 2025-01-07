@@ -16,6 +16,7 @@
 
 #include "utils/log_adapter.h"
 #include <cstddef>
+#include <cstdint>
 #include <sstream>
 #include <string>
 
@@ -683,8 +684,9 @@ bool ParsePositiveInt(const std::string &str, const size_t beg, const size_t end
   int64_t val = 0;
   size_t idx = beg;
   constexpr int64_t number_10 = 10;
+  constexpr int64_t ascii_char_0 = static_cast<int64_t>('0');
   while (idx < end && IsDigit(str[idx])) {
-    val = val * number_10 + (str[idx] - '0');
+    val = val * number_10 + (static_cast<int64_t>(str[idx]) - ascii_char_0);
     if (val > std::numeric_limits<int>::max()) {
       return false;
     }
@@ -802,6 +804,9 @@ void DispVerboseLogTags() {
     {VL_DISP_VLOG_TAGS, "log level for printing vlog tags already been used"},
     {VL_PRINT_DUMP_V0, "verbose level0 for print and tensordump, etc."},
     {VL_PRINT_DUMP_V1, "verbose level1 for print and tensordump, etc."},
+    {VL_DISTRIBUTED_FD, "log for cluster under layer socket operation"},
+    {VL_DISTRIBUTED_TRACE, "log for cluster business message"},
+    {VL_ASCEND_SILENT_CHECK, "verbose level for silent check."},
   };
 
   for (auto &[tag, desc] : used_tags) {
@@ -846,7 +851,7 @@ const std::string GetSubModuleName(SubModuleId module_id) {
     "API",                // SM_API
     "SYMBOLIC_SHAPE",     // SM_SYMBOLIC_SHAPE
     "GRAPH_KERNEL",       // SM_GRAPH_KERNEL
-    "MINDIO",             // SM MINDIO
+    "LLM_BOOST",          // SM_LLM_BOOST
   };
   return sub_module_names[IntToSize(module_id % NUM_SUBMODUES)];
 }

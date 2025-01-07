@@ -27,9 +27,7 @@
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "utils/hash_map.h"
-#include "include/transform/graph_ir/types.h"
 #include "transform/graph_ir/op_adapter_base.h"
-#include "mindapi/base/shape_vector.h"
 
 namespace mindspore::transform {
 using TensorPtr = mindspore::tensor::TensorPtr;
@@ -104,6 +102,8 @@ class GeAdapterInfo {
   }
 
   const mindspore::HashMap<int, Ms2GeParamInfo> &GetMs2GeInputMap() const { return info_.input_idx_ms2ge; }
+
+  const mindspore::HashMap<int, Ms2GeParamInfo> &GetMs2GeOutputMap() const { return info_.output_idx_ms2ge; }
 
   const Ms2GeParamInfo &GetGeInputByMsInputIndex(size_t ms_input_idx) const {
     auto iter = info_.input_idx_ms2ge.find(ms_input_idx);
@@ -187,8 +187,6 @@ class GeAdapterInfo {
   GeTensorInfo info_;
   // max MindSpore input index in op prototype of INPUT_MAP and DYN_INPUT_MAP
   int max_input_ms_proto_idx_ = INT_MIN;
-  std::unordered_map<std::pair<std::string, ValuePtr>, ValuePtr, ValuePairHasher> get_attr_cache_;
-  std::unordered_map<std::pair<uint32_t, ValuePtr>, ValuePtr, ValuePairHasher> get_input_attr_cache_;
 };
 
 using GeAdapterInfoPtr = std::shared_ptr<GeAdapterInfo>;

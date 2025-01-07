@@ -51,8 +51,8 @@ def _ascend_910a_target():
 
 
 @constexpr
-def _ascend_910bc_target():
-    return MSContext.get_instance().get_ascend_soc_version() in ["ascend910b", "ascend910c"]
+def _ascend_910b_target():
+    return MSContext.get_instance().get_ascend_soc_version() in ["ascend910b", "ascend910_93"]
 
 
 @constexpr
@@ -69,6 +69,12 @@ def _enable_all_finite():
         if not checker.check_custom_version():
             logger.debug("Disable AllFinite due to version check failure.")
             return False
+    else:
+        return False
+
+    if "RANK_TABLE_FILE" in os.environ:
+        return False
+
     runtime_conf = os.environ.get('MS_DEV_RUNTIME_CONF')
     global_jit_config = context.get_jit_config()
     if runtime_conf is not None and ("all_finite:True" in runtime_conf or "all_finite:true" in runtime_conf):
@@ -82,7 +88,7 @@ def _enable_all_finite():
     if global_jit_config:
         logger.debug("Current global jit config is: {}".format(global_jit_config["jit_level"]))
         return global_jit_config["jit_level"] == "O0" or global_jit_config["jit_level"] == "O1"
-    return False
+    return True
 
 
 def _grad_unscale(scale, grad):
@@ -115,7 +121,7 @@ def _all_finite(inputs, check_overflow_mode, enable_allfinite):
     """all finite check"""
     if _ascend_target():
         if (_ascend_910a_target()) or \
-                (_ascend_910bc_target() and check_overflow_mode == "SATURATION_MODE"):
+                (_ascend_910b_target() and check_overflow_mode == "SATURATION_MODE"):
             status = Tensor([0] * 8, mstype.int32)
             status = ops.depend(status, inputs)
             get_status = _get_cache_prim(NPUGetFloatStatusV2)()(status)

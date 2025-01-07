@@ -28,7 +28,6 @@
 #include "ir/anf.h"
 #include "ir/primitive.h"
 #include "mindspore/ops/op_def/op_name.h"
-#include "kernel/kernel.h"
 #include "utils/ms_context.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
@@ -62,7 +61,6 @@ BaseShapePtr TupleToTensorFuncImpl::InferShape(const PrimitivePtr &primitive,
 }
 TypePtr TupleToTensorFuncImpl::InferType(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t input_len = 2;
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, input_len,

@@ -26,16 +26,20 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kNumberTwo = 2;
+constexpr float kDefaultOrd = 2.0;
 }
 void NormAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &outputs) {
-  if (inputs[kIndex1]->dtype_id() == kMetaTypeNone) {
-    MAKE_SCALAR(kNumberTwo, kNumberTypeFloat32, ord_scalar_);
+  auto p_dtype_id = inputs[kIndex1]->dtype_id();
+  if (p_dtype_id == kMetaTypeNone) {
+    MAKE_SCALAR(kDefaultOrd, kNumberTypeFloat32, p_scalar_);
   } else {
-    auto ord_opt = inputs[kIndex1]->GetOptionalValueWithCheck<ScalarPtr>();
-    ord_scalar_ = ord_opt.has_value() ? ord_opt.value() : std::make_shared<FP32Imm>(static_cast<float>(kNumberTwo));
+    auto p_value = (p_dtype_id == kNumberTypeFloat32)
+                     ? inputs[kIndex1]->GetValueWithCheck<float>()
+                     : static_cast<float>(inputs[kIndex1]->GetValueWithCheck<double>());
+    MAKE_SCALAR(p_value, kNumberTypeFloat32, p_scalar_);
   }
+
   const auto dim_opt = inputs[kIndex2]->GetOptionalValueWithCheck<std::vector<int64_t>>();
   if (dim_opt.has_value()) {
     dim_ = dim_opt.value();
@@ -43,15 +47,14 @@ void NormAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
     dim_ = std::vector<int64_t>{};
   }
   keepdim_ = transform::ConvertKernelTensor<bool>(inputs[kIndex3]);
-  dtype_ = outputs[kIndex0]->dtype_id();
 
-  GetWorkspaceForResize(inputs[kIndex0], ord_scalar_, dim_, keepdim_, dtype_, outputs[kIndex0]);
+  GetWorkspaceForResize(inputs[kIndex0], p_scalar_, dim_, keepdim_, outputs[kIndex0]);
 }
 
 bool NormAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                         const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  RunOp(stream_ptr, workspace, inputs[kIndex0], ord_scalar_, dim_, keepdim_, dtype_, outputs[kIndex0]);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], p_scalar_, dim_, keepdim_, outputs[kIndex0]);
   return true;
 }
 

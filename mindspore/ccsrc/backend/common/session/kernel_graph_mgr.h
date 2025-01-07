@@ -36,9 +36,7 @@ using GraphId = uint32_t;
 using GraphInfo = std::string;
 
 namespace session {
-#ifndef ENABLE_SECURITY
 bool ExistSummaryNode(const KernelGraph *graph);
-#endif
 ParamInfoPtr GetParamDefaultValue(const AnfNodePtr &node);
 
 struct PartialFuncInfo {
@@ -65,7 +63,7 @@ class BACKEND_EXPORT KernelGraphMgr {
                                                     std::vector<KernelGraphPtr> *all_out_graph,
                                                     DeviceType device_target);
 
-  std::shared_ptr<KernelGraph> ConstructKernelGraph(std::vector<KernelGraphPtr> *all_out_graph);
+  std::vector<KernelGraphPtr> ConstructKernelGraph(std::vector<KernelGraphPtr> *all_out_graph);
   std::shared_ptr<KernelGraph> ConstructPackKernelGraph(const FuncGraphPtr &func_graph,
                                                         std::vector<KernelGraphPtr> *all_out_graph,
                                                         DeviceType device_target);
@@ -98,13 +96,14 @@ class BACKEND_EXPORT KernelGraphMgr {
   void ClearPartialParameterMap() { partial_parameters_map_.clear(); }
 
   mindspore::HashMap<FuncGraph *, KernelGraphPtr> GetFrontBackendGraphMap() const { return front_backend_graph_map_; }
-  void CacheKernelGraph(const KernelGraphPtr &kg);
+  void CacheKernelGraph(const std::vector<KernelGraphPtr> &kgs);
   // do inline
   static AnfNodePtr DoInline(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph,
                              const AnfNodePtrList &func_graph_args, const ScopePtr &scope,
                              const uint32_t &target_graph_id,
                              const std::map<session::AnfWithOutIndex, session::AnfWithOutIndex> &ref_map,
                              const KernelGraphPtr &graph, bool is_switch_inline);
+  ParameterPtr CreateNewParameter(const AnfNodePtr &anf, KernelGraph *graph) const;
 
  private:
   void GetCNodeInfo(const CNodePtr &cnode, std::vector<AnfNodePtr> *cnode_inputs) const;
@@ -126,11 +125,11 @@ class BACKEND_EXPORT KernelGraphMgr {
   void ProcessNodeRetFunc(const CNodePtr &cnode, KernelGraph *graph, const std::vector<AnfNodePtr> &real_inputs);
 
   ValueNodePtr CreateValueNodeKernelGraph(const AnfNodePtr &anf, KernelGraph *graph);
-  ParameterPtr CreateNewParameter(const AnfNodePtr &anf, KernelGraph *graph) const;
   void AddParameterToGraphInputs(const std::vector<AnfNodePtr> &parameters, KernelGraph *graph) const;
   void SetReturnNode(const AnfNodePtr &node, KernelGraph *graph);
   void FlattenTuple(const CNodePtr &node);
   bool ParseKernelGraphNodesAndAttrs(const nlohmann::json &model_json);
+  bool ParseSingleKernelGraphNodesAndAttrs(const nlohmann::json &graph_json);
 
  protected:
   CNodePtr ConstructOutput(const AnfNodePtrList &outputs, const std::shared_ptr<KernelGraph> &graph);
@@ -138,6 +137,19 @@ class BACKEND_EXPORT KernelGraphMgr {
   void InitInternalOutputParameter(const AnfNodePtr &out_node, const AnfNodePtr &parameter) const;
   void ConstructKernelGraphInner(const FuncGraphPtr &func_graph, std::vector<KernelGraphPtr> *all_out_graph,
                                  DeviceType device_target, const KernelGraphPtr &graph);
+
+  std::vector<KernelGraphPtr> ConstructMultiKernelGraphByCache(
+    const nlohmann::json &model_json, const std::map<GraphId, KernelGraphPtr> &kernel_graphids_for_mindir,
+    const std::map<GraphId, mindspore::HashMap<std::string, AnfNodePtr>> &graph_ids_node_name);
+  std::vector<KernelGraphPtr> ConstructSingleKernelGraphByCache(
+    const nlohmann::json &model_json, std::vector<KernelGraphPtr> *all_out_graph,
+    const std::map<GraphId, KernelGraphPtr> &kernel_graphids_for_mindir,
+    const std::map<GraphId, mindspore::HashMap<std::string, AnfNodePtr>> &graph_ids_node_name);
+  void BuildGraphAndAttrForSingleCache(
+    const nlohmann::json &model_json, std::vector<KernelGraphPtr> *all_out_graph,
+    const std::map<GraphId, KernelGraphPtr> &graphid_to_graph,
+    const std::map<GraphId, mindspore::HashMap<std::string, AnfNodePtr>> &graph_ids_node_name,
+    mindspore::HashMap<std::string, AnfNodePtr> *name_to_node);
 
   mindspore::HashMap<GraphId, std::shared_ptr<KernelGraph>> graphs_;
   mindspore::HashMap<AnfNodePtr, AnfNodePtr> partial_parameters_map_;

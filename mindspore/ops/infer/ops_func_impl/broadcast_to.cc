@@ -33,16 +33,6 @@ ShapeVector CheckShapeValid(const ShapeVector &x_shape, const ShapeVector &input
   }
   CheckAndConvertUtils::Check("x shape", SizeToLong(x_shape.size()), kLessEqual, SizeToLong(res_shape.size()),
                               prim_name);
-  bool is_empty_shape_input =
-    std::any_of(res_shape.begin(), res_shape.end(), [](const auto &element) { return element == 0; });
-  bool is_empty_shape_x = std::any_of(x_shape.begin(), x_shape.end(), [](const auto &element) { return element == 0; });
-  if (is_empty_shape_input && !is_empty_shape_x) {
-    MS_EXCEPTION(ValueError)
-      << "For '" << prim_name
-      << "', each dimension pair, input_shape shape and target shape must be equal or input dimension is 1 or target "
-         "dimension is -1. But got input_shape shape: "
-      << x_shape << ", target shape: " << res_shape << ".";
-  }
   auto outer_dim_offset = res_shape.size() - x_shape.size();
   bool need_compute_shape = true;
   if (res_shape.end() == find(res_shape.begin(), res_shape.end(), -1)) {
@@ -86,13 +76,13 @@ BaseShapePtr BroadcastToFuncImpl::InferShape(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  auto x_shape = input_args[0]->GetShape()->GetShapeVector();
-  auto shape_shape = input_args[1]->GetShape();
+  auto x_shape = input_args[kIndex0]->GetShape()->GetShapeVector();
+  auto shape_shape = input_args[kIndex1]->GetShape();
   if (shape_shape->isa<abstract::DynamicSequenceShape>()) {
     return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
   }
 
-  auto shape_array_opt = GetArrayValue<int64_t>(input_args[1]);
+  auto shape_array_opt = GetArrayValue<int64_t>(input_args[kIndex1]);
   if (!shape_array_opt.has_value()) {
     if (shape_shape->isa<abstract::SequenceShape>()) {
       auto seq_shape = shape_shape->cast<abstract::SequenceShapePtr>();
@@ -136,14 +126,11 @@ BaseShapePtr BroadcastToFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtr BroadcastToFuncImpl::InferType(const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) const {
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  auto x_dtype = input_args[0]->GetType()->cast<TensorTypePtr>();
+  auto x_dtype = input_args[kIndex0]->GetType()->cast<TensorTypePtr>();
   MS_EXCEPTION_IF_NULL(x_dtype);
   std::set<TypePtr> template_types = {kTensorType};
   (void)CheckAndConvertUtils::CheckSubClass("x_dtype", x_dtype, template_types, primitive->name());
-  return x_dtype->Clone();
+  return x_dtype;
 }
 }  // namespace ops
 }  // namespace mindspore

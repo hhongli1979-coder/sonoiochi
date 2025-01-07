@@ -46,9 +46,7 @@ class AscendKernelRuntime;
 class AscendRuntimeCore;
 class AscendMemoryManager;
 class AscendDeviceContext;
-#ifndef ENABLE_SECURITY
 class DataDumper;
-#endif
 namespace tasksink {
 class TaskGenerator;
 }  // namespace tasksink
@@ -70,6 +68,7 @@ using kernel::AddressCommon;
 using kernel::AddressCommonPtr;
 using kernel::KernelTensor;
 using kernel::KernelTensorPtr;
+using TensorPtr = std::shared_ptr<tensor::Tensor>;
 struct StorageInfo {
   void *host_ptr_{nullptr};
   std::string file_name_{""};
@@ -176,8 +175,24 @@ class DeviceAddress : public mindspore::DeviceSync {
     }
   }
 
-  virtual bool CallAclrtMemcpy(void *dst, size_t dst_size, const void *src, size_t src_size) { return true; }
+  virtual std::string PrintInfo() const {
+    std::ostringstream ofs;
+    ofs << this << " device type:" << GetDeviceType() << " kernel tensor:" << kernel_tensor_;
+    if (kernel_tensor_ != nullptr) {
+      ofs << " " << kernel_tensor_->PrintInfo();
+    }
+    ofs << " device address deleter:" << (deleter_ != nullptr);
+    return ofs.str();
+  }
+
+  virtual bool CopyDeviceToHostWithoutSyncStream(void *dst, size_t dst_size, const void *src, size_t src_size) {
+    return true;
+  }
   virtual bool AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr) const { return true; }
+  virtual bool AsyncHostToDevice(size_t size, TypeId type, const tensor::TensorDataPtr &tensor_data,
+                                 const std::string &format) const {
+    return true;
+  }
 
   virtual bool AsyncHostToDevice(size_t size, const void *host_ptr) const { return true; }
   virtual bool AsyncDeviceToHost(size_t size, void *host_ptr) const { return true; }
@@ -192,9 +207,7 @@ class DeviceAddress : public mindspore::DeviceSync {
     return true;
   }
   // Asynchronously copy device memory to device side.
-  virtual bool AsyncDeviceToDevice(const ShapeVector &, size_t, TypeId, const void *, const std::string &) const {
-    return true;
-  }
+  virtual bool AsyncDeviceToDevice(const DeviceAddress *) const { return true; }
   virtual bool CopyDeviceToHost(void *dst, const void *src, const size_t &size) const { return true; }
   virtual bool CopyHostToDevice(void *dst, const void *src, const size_t &size) const { return true; }
   virtual void DeviceSynchronizerInit() { MS_LOG(EXCEPTION) << "Not implemented."; }
@@ -225,7 +238,14 @@ class DeviceAddress : public mindspore::DeviceSync {
       }
     }
   }
-  size_t GetSize() const { return size(); }
+  size_t GetSize() const {
+    auto kt = kernel_tensor();
+    if (kt && kt->tensor_storage_info() && kt->tensor_storage_info()->is_contiguous &&
+        (kt->tensor_storage_info()->ori_size != 0)) {
+      return kt->tensor_storage_info()->ori_size;
+    }
+    return size();
+  }
   void SetSize(size_t size) { address_common_->size_ = size; }
 
   std::string format() const { return kernel::GetFormatFromEnumToStr(address_common_->format_); }
@@ -239,8 +259,10 @@ class DeviceAddress : public mindspore::DeviceSync {
     address_common_->pointer_ref_count_->set_from_mem_pool(from_mem_pool);
   }
   virtual void set_communication_ptr(uint8_t *communication_ptr) { MS_LOG(EXCEPTION) << "Not implemented error."; }
-  bool is_ptr_persisted() const { return is_ptr_persisted_; }
-  void set_is_ptr_persisted(bool is_ptr_persisted) { is_ptr_persisted_ = is_ptr_persisted; }
+  bool is_ptr_persisted() const { return address_common_->pointer_ref_count_->is_ptr_persisted(); }
+  void set_is_ptr_persisted(bool is_ptr_persisted) {
+    address_common_->pointer_ref_count_->set_is_ptr_persisted(is_ptr_persisted);
+  }
   void set_host_shape(const ShapeVector &shape) { kernel_tensor_->set_host_shape(shape); }
   const ShapeVector &host_shape() const { return kernel_tensor_->host_shape(); }
   void set_device_shape(const ShapeVector &shape) { device_shape_ = shape; }
@@ -309,6 +331,8 @@ class DeviceAddress : public mindspore::DeviceSync {
       address_common_->pointer_ref_count_->DecreaseOriginalRefCount();
     }
   }
+
+  void IncreaseRefCount(size_t increase_cnt) { address_common_->pointer_ref_count_->IncreaseRefCount(increase_cnt); }
   size_t DecreaseRefCount() { return address_common_->pointer_ref_count_->DecreaseRefCount(); }
 
   // The related interface of dynamic reference count operation.
@@ -317,6 +341,10 @@ class DeviceAddress : public mindspore::DeviceSync {
   }
 
   int32_t dynamic_ref_count() const { return address_common_->pointer_ref_count_->dynamic_ref_count(); }
+
+  void IncreaseDynamicRefCount(const std::string &op_object, int32_t increase_cnt) {
+    address_common_->pointer_ref_count_->IncreaseDynamicRefCount(op_object, increase_cnt);
+  }
   void IncreaseDynamicRefCount(const std::string &op_object) {
     address_common_->pointer_ref_count_->IncreaseDynamicRefCount(op_object);
   }
@@ -467,6 +495,9 @@ class DeviceAddress : public mindspore::DeviceSync {
   void SetDevicePtr(void *ptr) const { address_common_->pointer_ref_count_->set_ptr(ptr); }
 
   void SetTypeId(TypeId type) const { address_common_->dtype_id_ = type; }
+  virtual bool AsyncDeviceToDevice(const ShapeVector &, size_t, TypeId, const void *, const std::string &) const {
+    return true;
+  }
 
   ShapeVector device_shape_{};
   // {node, out_index}
@@ -474,10 +505,6 @@ class DeviceAddress : public mindspore::DeviceSync {
   // The DeviceAddress is held by ValueNodes. These ValueNodes are outputs of forward network.
   // We need to release the device memory when the reference count of the device address in bprop graph is 0.
   std::vector<std::weak_ptr<ValueNode>> held_by_nodes_;
-  // The device address of the node that owns the device address cannot be updated and replaced.
-  // Application scenario: set to true when the hardware execution mode requires that ptr cannot be changed during
-  // execution.
-  bool is_ptr_persisted_{false};
   // Thread lock for ptr_.
   mutable std::recursive_mutex ptr_mutex_;
 
@@ -517,9 +544,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   friend class mindspore::device::ascend::AscendRuntimeCore;
   friend class mindspore::device::ascend::AscendMemoryManager;
   friend class mindspore::device::ascend::AscendDeviceContext;
-#ifndef ENABLE_SECURITY
   friend class mindspore::device::ascend::DataDumper;
-#endif
   friend class mindspore::SingleOpInferSession;
   friend class mindspore::RuntimeUtils;
 };

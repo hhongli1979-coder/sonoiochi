@@ -30,9 +30,10 @@ from omegaconf import OmegaConf
 import mindspore as ms
 from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell, FixedLossScaleUpdateCell
 
+from tests.device_utils import set_device
 from tests.mark_utils import arg_mark
 
-workspace = os.path.dirname(os.path.abspath(__file__))
+workspace = os.path.dirname(os.path.realpath(__file__))
 if os.path.exists(os.path.join(workspace, "mindone/examples/stable_diffusion_v2/tests")):
     os.rename(os.path.join(workspace, "mindone/examples/stable_diffusion_v2/tests"),
               os.path.join(workspace, "mindone/examples/stable_diffusion_v2/sd2_tests"))
@@ -68,9 +69,10 @@ def init_env(mode=0, debug=False, seed=42):
     ms.set_context(
         mode=mode,
         device_target="Ascend",
-        device_id=device_id,
-        ascend_config={"precision_mode": "allow_fp32_to_fp16"},  # Only effective on Ascend 901B
+        device_id=device_id,  # Only effective on Ascend 901B
     )
+    set_device()
+    ms.device_context.ascend.op_precision.precision_mode("allow_fp32_to_fp16")
 
     return device_id, rank_id, device_num
 
@@ -230,7 +232,7 @@ def parse_args(args=None):
         help="log level, options: logging.DEBUG, logging.INFO, logging.WARNING, logging.ERROR",
     )
 
-    abs_path = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ""))
+    abs_path = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), ""))
     default_args = parser.parse_args(args)
     if default_args.train_config:
         default_args.train_config = os.path.join(abs_path, default_args.train_config)

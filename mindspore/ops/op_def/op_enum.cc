@@ -100,6 +100,13 @@ StrToEnumMap StrToReductionMap = {{"SUM", Reduction::REDUCTION_SUM},
                                   {"UPDATE", Reduction::UPDATE}};
 REG_STRING_TO_ENUM_COMMON(reduction, StrToReductionMap)
 
+// Reduce
+StrToEnumMap StrToReduceMap = {{"NONE", Reduce::REDUCE_NONE},
+                               {"ADD", Reduce::ADD},
+                               {"MULTIPLY", Reduce::MULTIPLY},
+                               {"UPDATE", Reduce::REDUCE_UPDATE}};
+REG_STRING_TO_ENUM_SPECIAL(reduce, StrToReduceMap)
+
 // Activation
 StrToEnumMap StrToActivationMap = {{"NO_ACTIVATION", ActivationType::NO_ACTIVATION},
                                    {"RELU", ActivationType::RELU},
@@ -158,7 +165,11 @@ REG_STRING_TO_ENUM_COMMON(group, StrToEnumMap{{"SYNC_BN_GROUP0", Group::SYNC_BN_
 
 // InterpolationMode
 REG_STRING_TO_ENUM_COMMON(interpolation_mode, StrToEnumMap{{"BILINEAR", InterpolationMode::BILINEAR},
-                                                           {"NEAREST", InterpolationMode::NEAREST}})
+                                                           {"NEAREST", InterpolationMode::NEAREST},
+                                                           {"BICUBIC2D", InterpolationMode::BICUBIC}})
+
+// indexing
+REG_STRING_TO_ENUM_COMMON(indexing, StrToEnumMap{{"IJ", Indexing::IJ}, {"XY", Indexing::XY}})
 
 // NormMode
 StrToEnumMap StrToNormModeMap = {
@@ -181,14 +192,21 @@ REG_STRING_TO_ENUM_COMMON(fas_input_layout_mode, StrToEnumMap{{"BSH", FASInputLa
                                                               {"SBH", FASInputLayoutMode::SBH},
                                                               {"BSND", FASInputLayoutMode::BSND},
                                                               {"TND", FASInputLayoutMode::TND},
+                                                              {"TH", FASInputLayoutMode::TH},
                                                               {"NSD", FASInputLayoutMode::NSD},
-                                                              {"SH", FASInputLayoutMode::SH}})
+                                                              {"SH", FASInputLayoutMode::SH},
+                                                              {"BNSD_BSND", FASInputLayoutMode::BNSD_BSND}})
 
 // DriverName
 REG_STRING_TO_ENUM_COMMON(driver_name, StrToEnumMap{{"GELS", DriverName::GELS},
                                                     {"GELSY", DriverName::GELSY},
                                                     {"GELSD", DriverName::GELSD},
                                                     {"GELSS", DriverName::GELSS}})
+
+// PagedAttentionKVCacheQuantMode
+REG_STRING_TO_ENUM_COMMON(kv_cache_quant_mode, StrToEnumMap{{"DEFAULT", PagedAttentionKVCacheQuantMode::DEFAULT},
+                                                            {"PERTOKEN", PagedAttentionKVCacheQuantMode::PERTOKEN}})
+
 // ErrorMode
 REG_STRING_TO_ENUM_SPECIAL(error_mode, StrToEnumMap{{"CYCLE", ErrorMode::CYCLE}, {"SPECIFIC", ErrorMode::SPECIFIC}});
 

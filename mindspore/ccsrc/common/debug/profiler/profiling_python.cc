@@ -41,20 +41,21 @@ void PythonTracer::start(size_t max_threads, uint32_t rank_id) {
   rank_id_ = rank_id;
   tid_ = LongToUlong(syscall(SYS_gettid));
   py::gil_scoped_acquire gil;
-  std::vector<PyThreadState *> thread_states{PyThreadState_Get()};
+  std::vector<PyThreadState *> thread_states;
+  thread_states.reserve(max_threads);  // 预分配空间以提高性能
+  thread_states.push_back(PyThreadState_Get());
 
   if (max_threads > 1) {
-    auto thread_state = thread_states[0];
-    while (thread_state != nullptr) {
+    for (auto thread_state = thread_states[0]; thread_state != nullptr && thread_states.size() < max_threads;
+         thread_state = PyThreadState_Next(thread_state)) {
       if (thread_state != thread_states[0]) {
         thread_states.push_back(thread_state);
       }
-      thread_state = PyThreadState_Next(thread_state);
     }
-    if (thread_states.size() > max_threads) {
-      MS_LOG(WARNING) << "can only trace " << max_threads << " thread. " << thread_states.size()
-                      << " are currently active.";
-      thread_states.resize(max_threads);
+
+    if (thread_states.size() == max_threads && PyThreadState_Next(thread_states.back()) != nullptr) {
+      MS_LOG(WARNING) << "Only tracing first " << max_threads
+                      << " threads. Total active threads: " << thread_states.size();
     }
   }
 
@@ -63,7 +64,7 @@ void PythonTracer::start(size_t max_threads, uint32_t rank_id) {
     PyThreadState *thread_state = thread_states[i];
     PyThreadState_Swap(thread_state);
     std::vector<PyFrameObject *> current_stack;
-    auto frame = PyEval_GetFrame();
+    auto frame = PythonCApi::PyEval_GetFrame_MS();
     size_t depth = 0;  // Make sure we can't infinite loop.
     while (frame != nullptr && depth <= STACK_MAX_DEPTH) {
       current_stack.push_back(frame);
@@ -115,9 +116,9 @@ void PythonTracer::Flush() {
   std::unordered_map<uint32_t, std::string> op_index_map;
   for (const auto &kv : op_map_) {
     std::string op_name = kv.first;
-    int op_name_len = op_name.size();
+    uint32_t op_name_len = op_name.size();
     for (std::string &p : sys_path_list) {
-      int path_len = p.size();
+      uint32_t path_len = p.size();
       if (op_name_len >= path_len && op_name.substr(0, path_len) == p) {
         op_name = op_name.substr(path_len, op_name_len - path_len);
       }
@@ -159,10 +160,11 @@ void PythonTracer::recordReturn(TraceContext *ctx, PyFrameObject *frame, PyObjec
   std::string op_name;
   if (tag == TraceTag::kPy_Return) {
     std::string py_class_name;
-    auto f_code = PythonCApi::PyFrame_GetCode_MS(frame);
+    auto f_code = PythonCApi::PyFrame_GetCode_MS(frame).get();
+    MS_EXCEPTION_IF_NULL(f_code);
     if (reinterpret_cast<PyObject *>(f_code) == module_call_code_) {
       PyFrame_FastToLocals(frame);
-      auto f_locals = reinterpret_cast<PyObject *>(PythonCApi::PyFrame_GetLocals_MS(frame));
+      auto f_locals = reinterpret_cast<PyObject *>(PythonCApi::PyFrame_GetLocals_MS(frame).get());
       if (f_locals != nullptr) {
         auto module_class = PyDict_GetItemString(f_locals, "self");
         py_class_name = "nn.Cell." +
@@ -193,22 +195,22 @@ void PythonTracer::recordReturn(TraceContext *ctx, PyFrameObject *frame, PyObjec
 int PythonTracer::pyProfileFn(PyObject *obj, PyFrameObject *frame, int what, PyObject *arg) {
   auto ctx = reinterpret_cast<TraceContext *>(obj);
   switch (what) {
-    case PyTrace_CALL:
-      PythonTracer::singleton().recordPyCall(ctx, frame);
-      break;
-
     case PyTrace_C_CALL:
       PythonTracer::singleton().recordCCall(ctx, frame, arg);
       break;
 
-    case PyTrace_EXCEPTION:
-    case PyTrace_RETURN:
-      PythonTracer::singleton().recordReturn(ctx, frame, arg, TraceTag::kPy_Return);
+    case PyTrace_CALL:
+      PythonTracer::singleton().recordPyCall(ctx, frame);
       break;
 
     case PyTrace_C_EXCEPTION:
     case PyTrace_C_RETURN:
       PythonTracer::singleton().recordReturn(ctx, frame, arg, TraceTag::kC_Return);
+      break;
+
+    case PyTrace_EXCEPTION:
+    case PyTrace_RETURN:
+      PythonTracer::singleton().recordReturn(ctx, frame, arg, TraceTag::kPy_Return);
       break;
 
     default:
@@ -220,12 +222,12 @@ int PythonTracer::pyProfileFn(PyObject *obj, PyFrameObject *frame, int what, PyO
 void PythonTracer::call(Command cmd, uint32_t rank_id) {
   MS_LOG(INFO) << "PythonTracer Command: " << cmd;
   switch (cmd) {
-    case Command::kStartOne:
-      PythonTracer::singleton().start(1, rank_id);
-      break;
-
     case Command::kStartAll:
       PythonTracer::singleton().start();
+      break;
+
+    case Command::kStartOne:
+      PythonTracer::singleton().start(1, rank_id);
       break;
 
     case Command::kStop:

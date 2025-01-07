@@ -48,6 +48,7 @@ class FlashAttentionScoreInfo : public OperatorInfo {
 
   int64_t input_layout() { return input_layout_; }
   int64_t s1_split_num() { return s1_split_num_; }
+  int64_t n1_split_num() { return n1_split_num_; }
   bool kv_split() { return kv_split_; }
   int64_t head_num() { return head_num_; }
   bool real_shift_have_s1_dim() { return real_shift_have_s1_dim_; }
@@ -115,6 +116,8 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   Status ComputeReplaceGraphForLoadBalance(const CNodePtr &cnode);
   Status ReplaceActualSeqLenForSplitSeqInTnd(const CNodePtr &cnode);
   void CheckDynamicShape();
+  Status GetAttrsForRA();
+  void InitFromInput();
   int64_t head_num_ = 1;
   float keep_prob_ = 1.0;
   float scale_value_ = 1.0;
@@ -141,6 +144,7 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   bool enable_ring_attention_ = false;
   bool enable_flash_sp_ = false;
   bool enable_ra_send_recv_ = false;
+  bool enable_ra_cp_ = false;
   int64_t input_layout_;  // "BSH": 0; "BNSD": 1;
   int64_t sparse_mode_;
   bool kv_split_ = false;
@@ -149,6 +153,7 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   int64_t q_seq_len_;
   int64_t kv_seq_len_;
   bool dynamic_seq_flag_ = false;
+  bool is_flatten_batch_seq_ = false;
   std::vector<bool> is_input_passed_;
   size_t real_input_size_ = 0;
   std::vector<Shape> splittable_inputs_;

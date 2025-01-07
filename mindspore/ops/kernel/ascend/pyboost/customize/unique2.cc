@@ -52,7 +52,7 @@ std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> 
     LAUNCH_ACLNN_SYNC(aclnnUnique2, device_context, stream_id, input_tensor, sorted_imm, return_inverse_imm,
                       return_counts_imm, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
   const auto &cache_func_ptr = std::get<kIndex2>(return_value);
-  auto all_acl_tensor = cache_func_ptr(false, {}, true);
+  auto all_acl_tensor = cache_func_ptr(transform::ProcessCacheType::kGetOutputShape, {});
 
   // update shape
   auto output_real_shape0 = all_acl_tensor[kIndex4];
@@ -65,6 +65,11 @@ std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> 
   op->UpdateOutputShape(op->output(kIndex1), output_real_shape1);
   op->UpdateOutputShape(op->output(kIndex2), output_real_shape2);
   MS_LOG(DEBUG) << "Run device task unique2 end";
+
+  const auto &release_func = std::get<kIndex3>(return_value);
+  if (release_func) {
+    release_func();
+  }
 
   return std::make_tuple(op->output(kIndex0), op->output(kIndex1), op->output(kIndex2));
 }

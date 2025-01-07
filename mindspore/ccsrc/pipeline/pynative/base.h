@@ -30,6 +30,7 @@
 #include "include/common/utils/stub_tensor.h"
 #include "utils/simple_info.h"
 #include "ops/op_def.h"
+#include "kernel/functions/base.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
@@ -67,18 +68,32 @@ struct AsyncStatus {
   size_t custom_bprop_cell_count{0};
 };
 
-struct OpGradInfo {
-  bool is_need_recompute{false};
+using OperatorType = kernel::pyboost::OperatorType;
 
+struct OpGradInfo {
+  OpGradInfo() = default;
+  OpGradInfo(OperatorType op_type, PrimitivePtr prim, std::vector<ValuePtr> inputs, ValuePtr output)
+      : operator_type(op_type),
+        op_prim(std::move(prim)),
+        input_value(std::move(inputs)),
+        out_value(std::move(output)) {}
+  ~OpGradInfo() {
+    input_value.clear();
+    out_value = nullptr;
+  }
+  bool run_in_vm = false;
+  bool is_need_recompute{false};
   // Mark op output value whether used in bprop graph
   bool used_in_bprop_graph{false};
   // If op output value used in bprop grad and not in first step or dynamic process, need to do output value replace in
   // bprop graph
   bool need_do_forward_output_replace{true};
+  // Mark op type
+  OperatorType operator_type{OperatorType::kDefault};
   // If recompute, we record weight_size.
   size_t weight_size{0};
   // op index
-  size_t op_index;
+  size_t op_index{0};
   std::string op_info;
 
   PrimitivePtr op_prim{nullptr};
@@ -87,7 +102,7 @@ struct OpGradInfo {
 
   std::vector<ValuePtr> input_value{};
   ValuePtr out_value{nullptr};
-
+  tensor::BaseTensorPtr clone_value{nullptr};
   std::vector<InputType> input_value_grad_type{};
   ValueSimpleInfoPtr output_value_simple_info{nullptr};
 };
@@ -124,6 +139,9 @@ struct GradParam {
   std::string graph_cache_key;
   // Used for pyexecute
   CNodePtr cnode;
+  // Used for store input args
+  VectorRef args{};
+  VectorRef added_args{};
 };
 
 using GradParamPtr = std::shared_ptr<GradParam>;
@@ -133,12 +151,10 @@ struct FrontendOpRunInfo {
   OpGradInfoPtr op_grad_info;
 
   BaseOpRunInfo base_op_run_info;
-  bool run_in_vm = false;
   bool requires_grad = false;
   bool output_get_by_infer_value = false;
   bool should_be_cache = false;
   bool is_jit_input = false;
-  bool is_view_op = false;
   int mix_type{0};
   TypePtr mix_precision_type{nullptr};
   size_t input_size = 0;

@@ -503,11 +503,13 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
   ParseSupportDevice(*support_device);
   if (!e2e_dump_enabled_) {
     ParseOpDebugMode(*op_debug_mode);
+    CheckOverflowSetting();
     ParseFileFormat(
       *common_dump_settings);  // Pass in the whole json string to parse because file_format field is optional.
   } else {
     if (CheckSelectableKeyExist(*common_dump_settings, kOpDebugMode)) {
       ParseOpDebugMode(*op_debug_mode);
+      CheckOverflowSetting();
     }
   }
   ParseOverflowNumber(*common_dump_settings);  // The overflow number field is optional.
@@ -804,7 +806,7 @@ void DumpJsonParser::ParseKernels(const nlohmann::json &content) {
     } else {
       if (static_cast<int>(kernel_str.rfind('/')) == -1 && static_cast<int>(kernel_str.rfind("-op")) == -1) {
         if (backend == "ge") {
-          MS_LOG(WARNING) << "It is not supported to specify operator types on 1980B backend. " << kernel_str
+          MS_LOG(WARNING) << "It is not supported to specify operator types. " << kernel_str
                           << " maybe not take effect.";
           dump_layer_ += kernel_str + " ";
         }
@@ -818,10 +820,10 @@ void DumpJsonParser::ParseKernels(const nlohmann::json &content) {
     if (!ret) {
       MS_LOG(WARNING) << "Duplicate dump kernel name:" << kernel_str;
     }
-    if (kernel_strings_.empty()) {
-      kernel_types_.try_emplace({"", 0});
-      kernel_strings_.try_emplace({"", 0});
-    }
+  }
+  if (kernel_strings_.empty()) {
+    kernel_types_.try_emplace({"", 0});
+    kernel_strings_.try_emplace({"", 0});
   }
 }
 
@@ -937,7 +939,7 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
       auto device_target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
       if (device_target == "CPU" || device_target == "GPU") {
         MS_LOG(WARNING) << "Abnormal dump is not supported on " << device_target
-                        << " backend, and none operator data would be saved when abnormal dump is enabled.";
+                        << " backend, and none operator data would be saved when abnormal dump is enabled. ";
       }
       if (e2e_dump_enabled_ && iteration_ != "all") {
         MS_LOG(WARNING) << "For e2e exception dump, it is not support to specify iteration, set iteration to all.";
@@ -963,6 +965,20 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
   if (op_debug_mode_ != static_cast<uint32_t>(DUMP_WHOLE) && dump_mode_ != static_cast<uint32_t>(DUMP_ALL)) {
     MS_LOG(WARNING) << "Overflow dump or exception dump do not support specify kernels, the dump_mode is set to 0";
     dump_mode_ = static_cast<uint32_t>(DUMP_ALL);
+  }
+}
+
+void DumpJsonParser::CheckOverflowSetting() {
+  if (op_debug_mode_ == static_cast<uint32_t>(DUMP_BOTH_OVERFLOW)) {
+    if (input_output_ != 0) {
+      input_output_ = 0;
+      MS_LOG(WARNING) << "When the `op_debug` mode is set to 3, `input_output` should be set to 0.";
+    }
+    if (stat_calc_mode_ == kDevice && !e2e_sync_dump_enabled_) {
+      stat_calc_mode_ = kHost;
+      MS_LOG(WARNING) << "When op_debug_mode is set to 3 and e2e_enable is set to false,"
+                         "stat_calc_mode has been be set to 'host'.";
+    }
   }
 }
 
@@ -1077,8 +1093,10 @@ bool DumpJsonParser::NeedDump(const std::string &op_full_name) {
         std::string op_name = op_full_name.substr(start_index, end_index - start_index);
         transform(op_name.begin(), op_name.end(), op_name.begin(), ::tolower);
         std::string kernel_type(iter.first);
-        transform(kernel_type.begin(), kernel_type.end(), kernel_type.begin(), ::tolower);
-        if (op_name.find(kernel_type) != std::string::npos) {
+        std::string kernel_type_in_lower_case = kernel_type;
+        transform(kernel_type_in_lower_case.begin(), kernel_type_in_lower_case.end(), kernel_type_in_lower_case.begin(),
+                  ::tolower);
+        if (op_name.find(kernel_type_in_lower_case) != std::string::npos) {
           need_dump = true;
           MatchKernel(kernel_type);
           break;

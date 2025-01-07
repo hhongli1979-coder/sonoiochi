@@ -23,6 +23,7 @@ from mindspore import context, ops
 from mindspore.context import ParallelMode
 import mindspore as ms
 from mindspore.common.api import _pynative_executor
+from tests.device_utils import set_device
 import time
 
 
@@ -35,7 +36,7 @@ class AllReduceNet(nn.Cell):
         self.mul = P.Mul()
         self.all_reduce = P.AllReduce()
         self.add = P.Add()
-        self.s1 = ms.hal.Stream()
+        self.s1 = ms.runtime.Stream()
         self.conv1 = nn.Conv2d(3, 64, kernel_size=3, stride=1, padding=1, pad_mode='pad')
         self.relu1 = ops.ReLU()
         self.conv2 = nn.Conv2d(64, 128, kernel_size=3, stride=1, padding=1, pad_mode='pad')
@@ -49,11 +50,9 @@ class AllReduceNet(nn.Cell):
 
     def construct(self, x1, y1, x, enable_multi_stream):
         out = self.add(x1, y1)
-        if enable_multi_stream:
-            with ms.hal.StreamCtx(self.s1):
-                out = self.all_reduce(out)
-        else:
-            out = self.all_reduce(out)
+        out, handle = self.all_reduce(out)
+        if not enable_multi_stream:
+            handle.wait()
         x = self.conv1(x)
         x = self.relu1(x)
         x = self.conv2(x)
@@ -66,11 +65,12 @@ class AllReduceNet(nn.Cell):
         x = self.pool(x)
         x = x*2
         if enable_multi_stream:
-            self.s1.synchronize()
+            handle.wait()
         out = self.mul(out, x)
         return out
 
 def msrun_train_allreduce_8p(enable_multi_stream):
+    set_device()
     context.set_context(mode=context.PYNATIVE_MODE)
     D.init()
     context.reset_auto_parallel_context()

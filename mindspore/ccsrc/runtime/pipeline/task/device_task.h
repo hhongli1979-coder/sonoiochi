@@ -90,6 +90,12 @@ class BACKEND_EXPORT PyBoostDeviceTask : public AsyncTask {
   std::function<void()> run_func_;
 };
 
+class BACKEND_EXPORT DvmDeviceTask : public PyBoostDeviceTask {
+ public:
+  explicit DvmDeviceTask(std::function<void()> run_func) : PyBoostDeviceTask(run_func) {}
+  ~DvmDeviceTask() = default;
+};
+
 class BACKEND_EXPORT DeviceLaunchTask : public AsyncTask {
  public:
   explicit DeviceLaunchTask(std::function<void()> run_func) : AsyncTask(kKernelTask), run_func_(std::move(run_func)) {}
@@ -106,6 +112,17 @@ class BACKEND_EXPORT PassthroughDeviceTask : public AsyncTask {
   explicit PassthroughDeviceTask(std::function<void(void)> run_func)
       : AsyncTask(kDeviceOpTask), run_func_(std::move(run_func)) {}
   ~PassthroughDeviceTask() override = default;
+  void Run() override;
+
+ private:
+  std::function<void(void)> run_func_;
+};
+
+class BACKEND_EXPORT PassthroughNoWaitDeviceTask : public AsyncTask {
+ public:
+  explicit PassthroughNoWaitDeviceTask(std::function<void(void)> run_func)
+      : AsyncTask(kDeviceOpTask), run_func_(std::move(run_func)) {}
+  ~PassthroughNoWaitDeviceTask() override = default;
   void Run() override;
 
  private:

@@ -20,7 +20,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-
+#include <utility>
 #include "utils/hash_map.h"
 #include "utils/ms_utils.h"
 #include "ir/value.h"
@@ -55,6 +55,8 @@ class MatMulBase : public OperatorInfo {
 
   bool three_d_tp_ = false;
   bool enable_nd_tp_ = false;
+  bool ndtp_split_y_ = false;
+  int64_t ndtp_reduce_scatter_axis_ = -1;
   bool candidate_flag_ = false;
   bool transpose_a_ = false;
   bool transpose_b_ = false;
@@ -84,11 +86,16 @@ class MatMul : public MatMulBase {
   virtual Status ComputeReplaceGraphForInterleaved(const CNodePtr &cnode);
 
  private:
+  void ProcessMatMulLeftInput(const std::vector<Group> &x_group_list, const AnfNodePtr &matmul_actual_input_node,
+                              const size_t &all_gather_tensor_axis, const CNodePtr &cnode, GenerateGraph *gen_g,
+                              AnfNodePtr *x_all_gather, AnfNodePtr *matmul_left_input);
+  AnfNodePtr GetInputOutputNodeForNDTP(const CNodePtr &cnode, const AnfNodePtr &square_actual_input_node,
+                                       GenerateGraph *gen_g, std::vector<std::pair<AnfNodePtr, int64_t>> *input_nodes);
   Status ComputeNDTPReplaceGraph(const CNodePtr &cnode);
   int64_t GetAllGatherDim(size_t all_gather_tensor_axis, const TensorLayout &input_layout, size_t tensor_index);
   AnfNodePtr ComputePreAllGatherGraph(const CNodePtr &cnode, GenerateGraph *gen_g,
                                       const std::vector<Group> &device_group_list, int64_t all_gather_tensor_axis,
-                                      const AnfNodePtr &all_gather_node, bool transpose);
+                                      const AnfNodePtr &all_gather_node);
   AnfNodePtr ComputePostMatMulGraph(const CNodePtr &cnode, GenerateGraph *gen_g, const AnfNodePtr &matmul,
                                     const TensorLayout &input_layout, int64_t scatter_tensor_axis);
   TensorLayout InferNDTPOutputLayout();

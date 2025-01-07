@@ -122,6 +122,11 @@ bool IsDisableRuntimeConfig(const std::string &runtime_config) {
   return ((value == "False") || (value == "false"));
 }
 
+std::string GetRuntimeConfigValue(const std::string &runtime_config) {
+  const auto &value = GetConfigValue(kRuntimeConf, runtime_config);
+  return value;
+}
+
 std::string GetAllocConfigValue(const std::string &alloc_config) {
   const auto &value = GetConfigValue(kAllocConf, alloc_config);
   return value;
@@ -135,6 +140,33 @@ bool IsEnableAllocConfig(const std::string &alloc_config) {
 bool IsDisableAllocConfig(const std::string &alloc_config) {
   const auto &value = GetAllocConfigValue(alloc_config);
   return ((value == "False") || (value == "false"));
+}
+static std::set<std::string> view_ops_set;
+bool IsEnableAclnnViewOp(const std::string &op) {
+  std::string env_value = GetEnv(kAclnnViewOp);
+  // Temporarily only support Tranpose on default.
+  if (env_value.empty() && op == "Transpose") {
+    return true;
+  }
+  auto existed = view_ops_set.count(op);
+  if (existed) {
+    return true;
+  }
+  std::stringstream ss(env_value);
+  std::string item;
+  while (std::getline(ss, item, ',')) {
+    view_ops_set.insert(item);
+  }
+  existed = view_ops_set.count(op);
+  if (existed) {
+    return true;
+  }
+  return false;
+}
+
+std::string GetCacheCapaticy() {
+  static std::string capaticy_from_user = GetRuntimeConfigValue(kRuntimeAclnnCacheQueueLength);
+  return capaticy_from_user;
 }
 }  // namespace common
 }  // namespace mindspore

@@ -14,7 +14,6 @@
 # ============================================================================
 import numpy as np
 import pytest
-
 import mindspore.nn as nn
 from mindspore.ops import composite as C
 from mindspore import context, Tensor

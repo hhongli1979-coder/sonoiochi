@@ -23,13 +23,11 @@
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
-#include "mindapi/base/format.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "ops_utils/op_utils.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "plugin/device/ascend/optimizer/ir_fission/bn_split.h"
 #include "plugin/device/ascend/optimizer/get_value_helper.h"
-#include "utils/ms_context.h"
 #include "utils/trace_base.h"
 
 namespace mindspore {
@@ -262,8 +260,7 @@ CNodePtr SyncBnGradSplit::SyncBNGradSplitForTBE(const FuncGraphPtr &func_graph, 
 }
 
 std::vector<std::string> BnGradSplit::MustExistPrimitiveName() const {
-  std::vector<std::string> ret;
-  ret.emplace_back(prim::kPrimBatchNormGrad->name());
+  std::vector<std::string> ret{prim::kPrimBatchNormGrad->name()};
   return ret;
 }
 
@@ -284,6 +281,11 @@ const AnfNodePtr BnGradSplit::Process(const FuncGraphPtr &func_graph, const AnfN
     return nullptr;
   }
   return BNGradSplitForTBE(func_graph, cnode);
+}
+
+std::vector<std::string> SyncBnGradSplit::MustExistPrimitiveName() const {
+  std::vector<std::string> ret{prim::kPrimSyncBatchNormGrad->name()};
+  return ret;
 }
 
 const BaseRef SyncBnGradSplit::DefinePattern() const {

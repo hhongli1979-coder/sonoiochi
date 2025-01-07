@@ -32,7 +32,8 @@ from mindspore import context
 from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
 from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
-from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache
+from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache, \
+    _no_grad
 from mindspore.common.api import _generate_branch_control_input, _convert_python_data, _get_args_for_run_predict
 from mindspore.common.api import _process_dyn_args, _generate_dyn_compile_args
 from mindspore.common.parameter import Parameter, ParameterTuple
@@ -104,7 +105,8 @@ class Cell(Cell_):
                    '_func_graph_flags', '_parameter_layout_dict', '_params_list', '_phase', '_bprop_debug',
                    '_forward_pre_hook', '_forward_hook', '_backward_pre_hook', '_backward_hook',
                    '_cell_backward_pre_hook', '_cell_backward_hook', '_is_run', '_param_prefix',
-                   '_attr_synced', 'pynative', 'requires_grad', 'cell_type']
+                   '_attr_synced', 'pynative', 'requires_grad', 'cell_type',
+                   '_parameters_forward_hook', '_parameters_backward_hook']
     total_instance_count = 0
 
     def __init__(self, auto_prefix=True, flags=None):
@@ -142,6 +144,8 @@ class Cell(Cell_):
 
         # call gc to release GE session resources used by non-used cell objects
         if os.getenv('GC_COLLECT_IN_CELL') == '1':
+            logger.warning("The convenient environment 'GC_COLLECT_IN_CELL' is deprecated from version 2.5 "
+                           "and will be removed in a future version.")
             gc.collect()
 
         if flags:
@@ -156,7 +160,10 @@ class Cell(Cell_):
         self._backward_hook = OrderedDict()
         self._cell_backward_hook = None
         self._is_recursion_hook = False
-        self._is_call_new_graph_before = False
+
+        # parameters hook
+        self._parameters_forward_hook = None
+        self._parameters_backward_hook = None
 
         self.cell_type = None
         self.cast = Cast()
@@ -415,8 +422,6 @@ class Cell(Cell_):
             cells_compile_cache.pop(id(self), None)
         if hasattr(self, "compile_cache") and self.compile_cache:
             _cell_graph_executor.del_net_res(self, self.compile_cache)
-        if isinstance(self, GraphCell):
-            _cell_graph_executor.dec_graph_cell_count()
         Cell.total_instance_count -= 1
 
     def __delattr__(self, name):
@@ -494,12 +499,17 @@ class Cell(Cell_):
         if self._forward_pre_hook:
             inputs = self._run_forward_pre_hook(inputs)
 
-        if self._backward_hook:
-            output = self._backward_hook_construct(*inputs, **kwargs)
-        elif self._shard_fn is not None:
+        if self._shard_fn is not None:
             output = self._shard_fn(*inputs, **kwargs)
-        elif self._recompute_cell is not None:
-            output = self._recompute_cell(*inputs, **kwargs)
+        elif _pynative_executor.requires_grad():
+            if self._backward_hook:
+                output = self._backward_hook_construct(*inputs, **kwargs)
+            elif self._recompute_cell is not None:
+                output = self._recompute_cell(*inputs, **kwargs)
+            elif self.has_bprop:
+                output = self._call_custom_bprop(*inputs, **kwargs)
+            else:
+                output = self.construct(*inputs, **kwargs)
         else:
             output = self.construct(*inputs, **kwargs)
 
@@ -542,14 +552,6 @@ class Cell(Cell_):
                             f"{default_args} default argument, total {positional_args + default_args}, "
                             f"but got {len(args)}.")
 
-    def _reset_hook(self):
-        self._forward_pre_hook = None
-        self._forward_hook = None
-        self._backward_pre_hook = None
-        self._cell_backward_pre_hook = None
-        self._backward_hook = None
-        self._cell_backward_hook = None
-
     def _hook_fn_registered(self):
         '''Hook function in graph mode'''
         # Check super().__init__() in graph mode.
@@ -563,7 +565,6 @@ class Cell(Cell_):
             self._is_recursion_hook = True
             for cell in self.cells():
                 if cell._hook_fn_registered():
-                    cell._reset_hook()
                     return True
         return False
 
@@ -607,8 +608,7 @@ class Cell(Cell_):
         strategy for others will be set by sharding propagation.
         in_strategy and out_strategy define the input and output layout respectively.
         in_strategy/out_strategy should be a tuple, each element of which corresponds to the desired layout of
-        this input/output, and None represents data_parallel,
-        which can refer to the description of `mindspore.ops.Primitive.shard`.
+        this input/output, which can refer to the description of `mindspore.ops.Primitive.shard`.
         The parallel strategies of remaining operators are derived from the strategy specified by the input and output.
 
         Note:
@@ -617,8 +617,8 @@ class Cell(Cell_):
             If the input contain Parameter, its strategy should be set in `in_strategy`.
 
         Args:
-            in_strategy (tuple): Define the layout of inputs, each element of the tuple should be a tuple or None. Tuple
-                             defines the layout of the corresponding input and None represents a data parallel strategy.
+            in_strategy (tuple): Define the layout of inputs, each element of the tuple should be a tuple. Tuple
+                                 defines the layout of the corresponding input.
             out_strategy (Union[None, tuple]): Define the layout of outputs similar with in_strategy.
                                                It is not in use right now. Default: ``None`` .
             parameter_plan (Union[dict, None]): Define the layout for the specified parameters. Each element in dict
@@ -653,7 +653,7 @@ class Cell(Cell_):
             ...   def __init__(self):
             ...     self.block1 = Block()
             ...     self.block2 = Block()
-            ...     self.block2_shard = self.block2.shard(in_strategy=((2, 1),), out_strategy=(None,),
+            ...     self.block2_shard = self.block2.shard(in_strategy=((2, 1),),
             ...                                           parameter_plan={'self.block2.shard.dense1.weight': (4, 1)})
             ...   def construct(self, x):
             ...     x = self.block1(x)
@@ -737,9 +737,9 @@ class Cell(Cell_):
             self._init_check()
             self._self_check()
 
-        if not (self.requires_grad or self._dynamic_shape_inputs or self.has_bprop or self.mixed_precision_type):
+        if not (self.requires_grad or self._dynamic_shape_inputs or self.mixed_precision_type):
             if not (self._forward_pre_hook or self._forward_hook or self._backward_pre_hook or self._backward_hook or
-                    self._shard_fn or self._recompute_cell):
+                    self._shard_fn or self._recompute_cell or (self.has_bprop and _pynative_executor.requires_grad())):
                 return self.construct(*args, **kwargs)
 
             return self._run_construct(*args, **kwargs)
@@ -753,7 +753,7 @@ class Cell(Cell_):
         self._call_pre_process(*args, **kwargs)
 
         if not (self._forward_pre_hook or self._forward_hook or self._backward_pre_hook or self._backward_hook or
-                self._shard_fn or self._recompute_cell):
+                self._shard_fn or self._recompute_cell or self.has_bprop):
             output = self.construct(*args, **kwargs)
         else:
             output = self._run_construct(*args, **kwargs)
@@ -767,15 +767,10 @@ class Cell(Cell_):
         Process cell info before call construct
         """
         if self.requires_grad:
-            self._is_call_new_graph_before = True
             _pynative_executor.set_grad_flag(True)
             _pynative_executor.new_graph(self, *args, **kwargs)
         elif self._dynamic_shape_inputs is not None:
             _pynative_executor.set_cell_use_dynamic_shape_process(True)
-
-        # bprop cell in middle
-        if self.has_bprop and not self._is_call_new_graph_before and _pynative_executor.grad_flag():
-            _pynative_executor.new_graph(self, *args, **kwargs)
 
         # Set mixed precision
         if self.mixed_precision_type is not None:
@@ -790,13 +785,18 @@ class Cell(Cell_):
         elif self._dynamic_shape_inputs is not None:
             _pynative_executor.set_cell_use_dynamic_shape_process(False)
 
-        # bprop cell in middle
-        if self.has_bprop and not self._is_call_new_graph_before and _pynative_executor.grad_flag():
-            _pynative_executor.end_graph(self, output, *args, **kwargs)
-
         # mixed precision reset
         if self.mixed_precision_type is not None:
             _pynative_executor.set_mixed_precision_type(MixedPrecisionType.NOTSET, False)
+
+    def _call_custom_bprop(self, *args, **kwargs):
+        """
+        Call custom bprop for cell bprop.
+        """
+        with _no_grad():
+            output = self.construct(*args, **kwargs)
+        _pynative_executor.call_custom_bprop(self, output, *args, **kwargs)
+        return output
 
     def _add_attr(self, name, value):
         if name and name[:2] != '__' and name not in Cell.IGNORE_LIST:
@@ -1360,7 +1360,7 @@ class Cell(Cell_):
         def _updata(param):
             if param in replace:
                 return replace.get(param)
-            new_p = param.init_data(None, set_sliced=False)
+            new_p = param.init_data(None, set_sliced=param.sliced)
             replace[param] = new_p
             return new_p
 
@@ -1968,9 +1968,8 @@ class Cell(Cell_):
 
     def set_grad(self, requires_grad=True):
         """
-        Sets the cell flag for gradient. In pynative mode, this parameter specifies whether the network requires
-        gradients. If ``true`` , the backward network needed to compute the gradients will be generated when the forward
-        network is executed.
+        Sets the cell flag for gradient.
+
 
         Args:
             requires_grad (bool): Specifies if the net need to grad, if it is
@@ -2230,6 +2229,8 @@ class Cell(Cell_):
             (Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]), Tensor(shape=[1], dtype=Float32,
             value= [ 2.00000000e+00]))
         """
+        if self.has_bprop:
+            return HookHandle()
         if context._get_mode() == context.GRAPH_MODE:
             return HookHandle()
         if not check_hook_fn("register_forward_hook", hook_fn):
@@ -2347,7 +2348,10 @@ class Cell(Cell_):
         Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
         """
-        ret = self._cell_backward_pre_hook(outputs)
+        if isinstance(outputs, tuple):
+            ret = self._cell_backward_pre_hook(*outputs)
+        else:
+            ret = self._cell_backward_pre_hook(outputs)
         if isinstance(outputs, tuple):
             if not isinstance(ret, tuple):
                 ret = (ret,)
@@ -2444,9 +2448,10 @@ class Cell(Cell_):
         # cell_backward_hook has CellBackwardHook op, so keep input args as they are.
         outputs = self._cell_backward_hook(*inputs)
         # If the inputs have more than two args, the outputs will also have more than two args and will be wrapped into
-        # a tuple, so need to do unwrapping.
+        # a tuple, so need to do unwrapping. If inputs is empty, we also need to unwrap it.
+        # Because when output of runop method is one, it will not wrap a tuple, we need not unwrap it.
         is_need_unwrap = False
-        if isinstance(outputs, tuple) and len(inputs) > 1:
+        if isinstance(outputs, tuple) and len(inputs) != 1:
             is_need_unwrap = True
 
         if self._recompute_cell is not None:
@@ -2454,14 +2459,24 @@ class Cell(Cell_):
                 outputs = self._recompute_cell(*outputs, **kwargs)
             else:
                 outputs = self._recompute_cell(outputs, **kwargs)
+        elif self.has_bprop:
+            if is_need_unwrap:
+                outputs = self._call_custom_bprop(*outputs, **kwargs)
+            else:
+                outputs = self._call_custom_bprop(outputs, **kwargs)
         else:
             if is_need_unwrap:
                 outputs = self.construct(*outputs, **kwargs)
             else:
                 outputs = self.construct(outputs, **kwargs)
-
-        outputs = self._cell_backward_hook(outputs)
-        return outputs
+        if isinstance(outputs, tuple):
+            new_outputs = self._cell_backward_hook(*outputs)
+        else:
+            new_outputs = self._cell_backward_hook(outputs)
+        # if outputs is (X,) and new_outpus is X
+        if isinstance(outputs, tuple) and not isinstance(new_outputs, tuple):
+            new_outputs = (new_outputs,)
+        return new_outputs
 
     def set_param_ps(self, recurse=True, init_in_server=False):
         """
@@ -2591,6 +2606,7 @@ class Cell(Cell_):
         """
         if context.get_context("mode") == context.PYNATIVE_MODE:
             self._recompute_cell = recompute_registry.get()(self.construct)
+            self._add_recompute_flag()
             return
         self._recompute()
         if 'mp_comm_recompute' in kwargs.keys():
@@ -2693,6 +2709,103 @@ class Cell(Cell_):
         if hasattr(network, "_amp_level"):
             self._amp_level = getattr(network, "_amp_level")
 
+    def _add_recompute_flag(self):
+        """
+        Set pynative cell recomputed.
+        """
+        if not self._has_config_recompute:
+            self._has_config_recompute = True
+        else:
+            logger.info("The recompute interface can be configured only once."
+                        " If the parent cell is configured, the child cell should not be configured")
+        for cell in self.cells():
+            cell._add_recompute_flag()
+
+    def _register_parameters_hook(self, forward_hook=None, backward_hook=None, all=False):
+        """
+        Register the forward hook for parameters and register the backward hook for the corresponding gradient.
+
+        .. warning::
+            This is an experimental prototype that is subject to change and/or deletion.
+
+        Note:
+            - The `_register_parameters_hook(forward_hook, backward_hook)` only work in graph mode
+            - The `forward_hook` must be defined as the following code.
+              `parameters`: the tuple of the trainble parameters of the Cell, each element in the tuple shuould be
+               in the format of `(param_name, Parameter)`.
+            - The `forward_hook` should have the following signature:
+              forward_hook(parameters) -> None.
+            - The `backward_hook` must be defined as the following code.
+              `gradients`: the tuple of the gradients corresponding to the trainble parameters of the Cell, each
+               element in the tuple shuould be in the format of `(param_name, gradient)`.
+            - The `backward_hook` should have the following signature:
+              backward_hook(parameters) -> New gradients.
+
+        Args:
+            forward_hook (function, optional): Python function or ``None``, Forward hook function. Default: ``None``
+            backward_hook (function, optional): Python function or ``None``, Backward hook function. Default ``None``
+            all (bool, optional): bool, whether to set hooks for all sub cells recursively. Default: ``False``
+
+        Returns:
+            None
+
+        Raises:
+            RuntimeError: If the `forward_hook` or `backward_hook ` has unspoorted syntax under GRAPH MODE.
+            TypeError: If the `forward_hook` or `backward_hook` is not defined as required.
+
+        Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor, nn, ops, Parameter
+            >>>
+            >>> ms.set_context(mode=ms.GRAPH_MODE)
+            >>> def parameter_hook(parameters):
+            ...     print("--- enter parameter hook ---")
+            ...     for name, param in parameters:
+            ...         print (name, param)
+            ...     print("--- leave parameter hook ---")
+            ...
+            >>> def gradient_hook(gradients):
+            ...     print("--- enter gradient hook ---")
+            ...     outs = []
+            ...     for name, gradient in gradients:
+            ...         print(name, gradient)
+            ...         outs.append(gradient * 2) # double gradient
+            ...     print("--- leave gradient hook ---")
+            ...     return outs
+            ...
+            >>> class Net(nn.Cell):
+            ...     def __init__(self)
+            ...         super(Net, self).__init__()
+            ...         self.w = Parameter(Tensor(np.array([3.0], np.float32)), name='w')
+            ...     def construct(self, x):
+            ...         return self.w * x
+            ...
+            >>> grad = ops.GradOperation(get_by_list=True)
+            >>> net = Net()
+            >>> net._register_parameters_hook(forward_hook=parameter_hook, backward_hook=gradient_hook)
+            >>> x = Tensor(np.array([4.0]).astype(np.float32))
+            >>> output = grad(net, net.trainable_params())(x)
+            --- enter parameter hook ---
+            w
+            Tensor(shape=[1], dtype=Float32, value=[ 3.00000000e+00])
+            --- leave parameter hook ---
+            --- enter gradient hook ---
+            w
+            Tensor(shape=[1], dtype=Float32, value=[ 4.00000000e+00])
+            --- leave gradient hook ---
+            >>> print("doubled grad: ", output)
+            doubled grad: (Tensor(shape=[1], dtype=Float32, value=[ 8.00000000e+00]),)
+        """
+        if not all:
+            self._parameters_forward_hook = forward_hook
+            self._parameters_backward_hook = backward_hook
+        else:
+            for _, cell in self.cells_and_names():
+                cell._parameters_forward_hook = forward_hook
+                cell._parameters_backward_hook = backward_hook
 
 class GraphCell(Cell):
     """
@@ -2768,7 +2881,6 @@ class GraphCell(Cell):
         params_dict = update_func_graph_hyper_params(self.graph, params_init)
         for name, param in params_dict.items():
             self._params[name] = param
-        _cell_graph_executor.inc_graph_cell_count()
 
     def construct(self, *inputs):
         return self.graph(*inputs)

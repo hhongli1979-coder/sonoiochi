@@ -14,12 +14,15 @@
  * limitations under the License.
  */
 
+#include "frontend/parallel/pipeline_transformer/pipeline_interleave.h"
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include <algorithm>
 #include <list>
 #include <memory>
 #include <queue>
 #include <set>
+#include <unordered_map>
+
 #include "include/common/utils/comm_manager.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
@@ -319,7 +322,7 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   std::vector<Shapes> shape_list;
-  if (InDynamicGraph(cnode)) {
+  if (IsForwardDynamicShape()) {
     shape_list = ExtractRealDivisor(cnode);
     MS_LOG(INFO) << "the node is in dynamic shape graph, the divisor is " << ShapesToString(shape_list[0]);
   } else {
@@ -339,12 +342,20 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
       input_strategy.push_back(1);
     }
     static const auto skip_redis = (common::GetEnv("PIPELINE_SLICE_SKIP_REDISTRIBUTION") == "1");
+    auto data_stra = ParallelContext::GetInstance()->dataset_strategy();
     if (skip_redis && !full_batch && input_strategy.size() > 0) {
       auto dim = shape_list[1][0][0];
-      if (dev_num <= dim && ((dim % dev_num) == 0)) {
-        input_strategy[0] = dev_num;
-      } else if (dim < dev_num && ((dev_num % dim) == 0)) {
-        input_strategy[0] = dim;
+      if (!data_stra.empty()) {
+        auto cur_input_stra = data_stra.at(i);
+        if (dim % cur_input_stra.at(0) == 0) {
+          input_strategy[0] = cur_input_stra.at(0);
+        }
+      } else {
+        if (dev_num <= dim && ((dim % dev_num) == 0)) {
+          input_strategy[0] = dev_num;
+        } else if (dim < dev_num && ((dev_num % dim) == 0)) {
+          input_strategy[0] = dim;
+        }
       }
       auto prim = GetCNodePrimitive(node);
       if (prim->HasAttr("out_shard_size")) {
@@ -469,12 +480,16 @@ void InsertVirtualAccuGrad(const AnfNodePtr &recv, const FuncGraphManagerPtr &ma
   (void)manager->Replace(recv, virtual_node);
 }
 
-AnfNodePtr FindGradAccuParameter(const std::vector<AnfNodePtr> &parameters, const std::string &name) {
+AnfNodePtr FindGradAccuParameter(const std::vector<AnfNodePtr> &parameters, const std::string &name,
+                                 const std::string &user_name) {
   for (auto &parameter : parameters) {
     auto param_ptr = parameter->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(param_ptr);
     if (param_ptr->name() == name) {
       continue;
+    }
+    if (name.find(param_ptr->name()) == std::string::npos && user_name.find(param_ptr->name()) != std::string::npos) {
+      return parameter;
     }
     auto expect_name = "accu_grads." + name;
     if (param_ptr->name() == expect_name) {
@@ -518,8 +533,8 @@ std::vector<std::pair<AnfNodePtr, int>> FindNextNode(
 std::set<std::pair<AnfNodePtr, int>> FuncNodeUsersSet(const AnfNodePtr &parameter) {
   MS_EXCEPTION_IF_NULL(parameter->func_graph());
   MS_EXCEPTION_IF_NULL(parameter->func_graph()->manager());
-  auto node_users_map = parameter->func_graph()->manager()->node_users();
-  auto node_users = node_users_map[parameter];
+  const auto &node_users_map = parameter->func_graph()->manager()->node_users();
+  auto node_users = node_users_map.at(parameter);
   std::set<std::pair<AnfNodePtr, int>> all_node_users;
   for (auto &n_pair : node_users) {
     auto users_skip_virtual_nodes =
@@ -559,6 +574,8 @@ void HandleReceiveParam(const FuncGraphPtr &root) {
     if (!accu_parameter) {
       continue;
     }
+    MS_EXCEPTION_IF_NULL(node->func_graph());
+    MS_EXCEPTION_IF_NULL(node->func_graph()->manager());
     auto base_shape = accu_parameter->Shape();
     auto shape_ptr = dyn_cast<abstract::Shape>(base_shape);
     auto slice_shape = shape_ptr->shape();
@@ -593,12 +610,18 @@ void AddVirtualAssignAdd(const FuncGraphPtr &root) {
   auto parameters = root->parameters();
   auto node_users_map = root->manager()->node_users();
   for (auto &parameter : parameters) {
+    if (ParallelContext::GetInstance()->get_redundancy_node().find(parameter) !=
+        ParallelContext::GetInstance()->get_redundancy_node().end()) {
+      continue;
+    }
     auto parameter_ptr = parameter->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(parameter_ptr);
     auto accu_parameter = FindGradAccuParameter(parameters, parameter_ptr->name());
     if (!accu_parameter) {
       continue;
     }
+    MS_EXCEPTION_IF_NULL(parameter->func_graph());
+    MS_EXCEPTION_IF_NULL(parameter->func_graph()->manager());
     std::set<std::pair<AnfNodePtr, int>> all_node_users = FuncNodeUsersSet(parameter);
     for (auto &temp_user : all_node_users) {
       // Micro virtual operator might be inserted after cast
@@ -684,18 +707,19 @@ bool CompFunc(const AnfNodePtr &node1, const AnfNodePtr &node2) {
 }
 
 void InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_node, const FuncGraphManagerPtr &manager,
-                  const FuncGraphPtr &root, const std::string &attr_tag) {
+                  const FuncGraphPtr &root, const std::string &attr_tag, const size_t post_node_input_index) {
   MS_EXCEPTION_IF_NULL(prior_node);
   MS_EXCEPTION_IF_NULL(post_node);
   auto post_cnode = post_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(post_cnode);
-  std::vector<AnfNodePtr> depend_input = {NewValueNode(prim::kPrimDepend), post_cnode->input(1), prior_node};
+  std::vector<AnfNodePtr> depend_input = {NewValueNode(prim::kPrimDepend), post_cnode->input(post_node_input_index),
+                                          prior_node};
   auto depend_node = root->NewCNode(depend_input);
-  depend_node->set_abstract(post_cnode->input(1)->abstract());
+  depend_node->set_abstract(post_cnode->input(post_node_input_index)->abstract());
   if (!attr_tag.empty()) {
     depend_node->AddAttr(attr_tag, MakeValue<bool>(true));
   }
-  manager->SetEdge(post_node, 1, depend_node);
+  manager->SetEdge(post_node, post_node_input_index, depend_node);
 }
 
 void ReorderForForward(const std::vector<AnfNodePtr> &forward_start, const std::vector<AnfNodePtr> &forward_end,
@@ -1016,6 +1040,121 @@ void HandleMicroBatch(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphM
     auto micro = cnode->GetPrimalAttr(MICRO);
     MS_EXCEPTION_IF_NULL(micro);
     BroadCastMicroBatch(cnode, &node_users_map, micro, 0);
+  }
+}
+
+void BroadCastSeqChunk(const FuncGraphPtr &root) {
+  const auto &all_nodes = TopoSort(root->get_return(), SuccDeeperSimple);
+  std::vector<CNodePtr> slice_vector;
+  for (const auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
+      continue;
+    }
+    auto slice_cnode = node->cast<CNodePtr>();
+    auto slice_prim = GetCNodePrimitive(slice_cnode);
+    if (!slice_prim->HasAttr("seq_split_slice")) {
+      continue;
+    }
+    SetStridedSliceStrategy(slice_cnode);
+    slice_vector.push_back(slice_cnode);
+  }
+  std::set<int64_t> accu_shape_set;
+  for (const auto &slice_cnode : slice_vector) {
+    auto slice_value = slice_cnode->input(kIndex2);
+    auto value = GetValueNode(slice_value);
+    if (value == nullptr) {
+      MS_LOG(EXCEPTION) << "Current not support dynamic shape for seq pipe.";
+    }
+    auto shape_tuple = GetValue<std::vector<int64_t>>(value);  // begin
+    auto accu_value = std::accumulate(shape_tuple.begin(), shape_tuple.end(), 0);
+    accu_shape_set.insert(accu_value);
+  }
+  std::unordered_map<int64_t, int64_t> index_map;
+  int64_t index = 0;
+  for (const auto &v : accu_shape_set) {
+    index_map[v] = index;
+    ++index;
+  }
+  for (const auto &slice_cnode : slice_vector) {
+    auto shape_tuple = GetValue<std::vector<int64_t>>(GetValueNode(slice_cnode->input(kIndex2)));
+    auto accu_value = std::accumulate(shape_tuple.begin(), shape_tuple.end(), 0);
+    if (index_map.count(accu_value) == 0) {
+      MS_LOG(EXCEPTION) << "Seq pipe splitting failed.";
+    }
+    auto seq_chunk = index_map.at(accu_value);
+    slice_cnode->AddPrimalAttr(SEQ_CHUNK, MakeValue(seq_chunk));
+    auto slice_users = GetOutputNodesWithFilter(
+      slice_cnode, [&](const AnfNodePtr &anode) { return IsPrimitiveCNode(anode, prim::kPrimDepend); });
+    for (const auto &slice_user : slice_users) {
+      if (!slice_user.first->isa<CNode>()) {
+        continue;
+      }
+      auto call_cnode = slice_user.first->cast<CNodePtr>();
+      if (!IsValueNode<FuncGraph>(call_cnode->input(0))) {
+        continue;
+      }
+      call_cnode->AddPrimalAttr(SEQ_CHUNK, MakeValue(seq_chunk));
+    }
+  }
+}
+
+// Add virtual_assign_kv_cache cnode between key/value and updating for kv_cache.
+// The input of virtual_assign_kv_cache is key/value, key_cache_grad/value_cache_grad, seq_chunk
+// Cache the kv_grad and return the updated grad for key/value
+void AddVirtualAssignKvCache(const FuncGraphPtr &root) {
+  auto all_nodes = TopoSort(root->get_return(), SuccDeeperSimple);
+  auto parameters = root->parameters();
+  auto manager = root->manager();
+  auto node_users = manager->node_users();
+  for (auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimAdd)) {
+      continue;
+    }
+    auto add_cnode = node->cast<CNodePtr>();
+    auto add_input = GetInputNodeWithFilter(add_cnode->input(kIndex2), [&](const CNodePtr &cnode) {
+      bool filter = IsPrimitiveCNode(cnode, prim::kPrimLoad) || IsPrimitiveCNode(cnode, prim::kPrimDepend);
+      return std::make_pair(filter, 1);
+    });
+    if (!add_input->isa<Parameter>()) {
+      continue;
+    }
+    auto param = add_input->cast<ParameterPtr>();
+    auto param_name = param->name();
+    if (param_name.find("key_cache") == std::string::npos && param_name.find("value_cache") == std::string::npos) {
+      continue;
+    }
+    AnfNodePtr kv_add_input = add_cnode->input(kIndex1);
+    AnfNodePtr kv_equal = nullptr;
+    auto &add_users = node_users.at(add_cnode);
+    for (const auto &add_user_pair : add_users) {
+      if (!IsPrimitiveCNode(add_user_pair.first, prim::kPrimSelect)) {
+        continue;
+      }
+      kv_equal = add_user_pair.first->cast<CNodePtr>()->input(kIndex1);
+    }
+    if (!kv_equal) {
+      continue;
+    }
+    auto kv_equal_cnode = kv_equal->cast<CNodePtr>();
+    if (!IsPrimitiveCNode(kv_equal_cnode, prim::kPrimMul) ||
+        !IsPrimitiveCNode(kv_equal_cnode->input(kIndex2), prim::kPrimNotEqual)) {
+      continue;
+    }
+    auto not_equal_cnode = kv_equal_cnode->input(kIndex2)->cast<CNodePtr>();
+    auto kv_cache_grad = FindGradAccuParameter(parameters, param_name, param_name + "_grad");
+    if (!kv_cache_grad) {
+      continue;
+    }
+    OperatorAttrs attrs = {};
+    auto py_instance = CreateOpInstance(attrs, VIRTUAL_ASSIGN_KV_CACHE, VIRTUAL_ASSIGN_KV_CACHE);
+    auto value_node = NewValueNode(py_instance);
+    std::vector<AnfNodePtr> virtual_assign_kv_cache_inputs = {value_node, kv_add_input, kv_cache_grad,
+                                                              not_equal_cnode->input(kIndex1)};
+    auto func_graph = kv_add_input->func_graph();
+    auto virtual_assign_kv_cache = func_graph->NewCNode(virtual_assign_kv_cache_inputs);
+    auto kv_prim = GetCNodePrimitive(virtual_assign_kv_cache);
+    kv_prim->AddAttr("param_name", MakeValue(param_name));
+    (void)manager->Replace(kv_add_input, virtual_assign_kv_cache);
   }
 }
 

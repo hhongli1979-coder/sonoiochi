@@ -894,14 +894,14 @@ def lstsq(A, B, rcond=None, driver=None):
           is same as batch dimensions of `A`. It is computed when `driver` is one of (``"gelss"``, ``"gelsd"``),
           otherwise it is an empty tensor.
 
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
     Raises:
         TypeError: If dtype of `A` and `B` are not the same.
         ValueError: If `A` is less than 2 dimension.
         ValueError: If the shape of `A` and `B` are not matched.
         ValueError: If `driver` is not in set {``None``, ``"gels"``, ``"gelsy"``, ``"gelss"``, ``"gelsd"``}.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> import numpy as onp
@@ -910,10 +910,10 @@ def lstsq(A, B, rcond=None, driver=None):
         >>> from mindspore.scipy.linalg import lstsq
         >>> a = Tensor(onp.array([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], onp.float32))
         >>> b = Tensor(onp.array([3, 1, 3, 4], onp.float32))
-        >>> x = lstsq(a, b)
-        >>> print(x)
+        >>> solution, residual, rank, singular_value = lstsq(a, b)
+        >>> print(solution)
         [ 1. -1.  2.  2.]
-        >>> print(a @ x)  # Check the result
+        >>> print(a @ solution)  # Check the result
         [3. 1. 3. 4.]
     """
     return ops.auto_generate.lstsq_v2_op(A, B, driver)

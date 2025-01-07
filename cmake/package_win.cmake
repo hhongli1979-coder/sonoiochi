@@ -58,13 +58,7 @@ install(
 )
 
 install(
-  TARGETS mindspore_shared_lib
-  DESTINATION ${INSTALL_LIB_DIR}
-  COMPONENT mindspore
-)
-
-install(
-  TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_np_dtype
+  TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend
   DESTINATION ${INSTALL_LIB_DIR}
   COMPONENT mindspore
 )
@@ -77,23 +71,12 @@ if(MSVC AND DEBUG_MODE)
   )
 
   install(
-    FILES  $<TARGET_PDB_FILE:mindspore_shared_lib>
-    DESTINATION ${INSTALL_LIB_DIR}
-    COMPONENT mindspore
-  )
-
-  install(
     FILES  $<TARGET_PDB_FILE:mindspore_core> $<TARGET_PDB_FILE:mindspore_ops>
     $<TARGET_PDB_FILE:mindspore_common> $<TARGET_PDB_FILE:mindspore_backend>
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
   )
 
-  install(
-    FILES  $<TARGET_PDB_FILE:mindspore_np_dtype>
-    DESTINATION ${INSTALL_LIB_DIR}
-    COMPONENT mindspore
-  )
 endif()
 
 if(USE_GLOG)
@@ -277,6 +260,8 @@ install(
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/multiprocessing
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/hal
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/utils
+  ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/runtime
+  ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/device_context
   DESTINATION ${INSTALL_PY_DIR}
   COMPONENT mindspore
 )

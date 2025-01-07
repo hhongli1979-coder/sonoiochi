@@ -56,6 +56,10 @@ class CollectiveCommunicationLib {
   // method. But collective communication libraries on device side needs these inputs passed by the caller.
   virtual bool Initialize(uint32_t global_rank = UINT32_MAX, uint32_t global_rank_size = UINT32_MAX,
                           uint32_t local_rank_id = UINT32_MAX) = 0;
+  virtual bool InitializeWatchDog(uint32_t global_rank_id = UINT32_MAX, uint32_t global_rank_size = UINT32_MAX,
+                                  uint32_t local_rank_id = UINT32_MAX) {
+    return true;
+  }
 
   // Finalize collecitve communication library.
   virtual bool Finalize();
@@ -123,6 +127,14 @@ class CollectiveCommunicationLib {
                              CollectiveOpReduceType reduce_op, const std::string &group_name, void *stream = nullptr) {
     return true;
   }
+  virtual bool Gather(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type, uint32_t root_rank,
+                      const std::string &group_name, void *stream = nullptr) {
+    return true;
+  }
+  virtual bool Scatter(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type, uint32_t root_rank,
+                       const std::string &group_name, void *stream = nullptr) {
+    return true;
+  }
 
   virtual bool Send(const void *send_buff, size_t count, TypeId data_type, uint32_t peer, const std::string &group_name,
                     void *stream = nullptr) {
@@ -150,6 +162,11 @@ class CollectiveCommunicationLib {
   virtual void SetLocalGroupRank(const std::string &group_name, uint32_t local_rank_id);
 
   virtual void SetLocalGroupSize(const std::string &group_name, uint32_t local_group_size);
+
+  // A helper func to pass the host communication lib into CCOOL to assist in creating a communication group
+  virtual void SetHelperCommLib(CollectiveCommunicationLib *comm_lib);
+
+  virtual bool ResumeHcclComm() { return false; }
 
  protected:
   // Whether this collective communication library is initialized.

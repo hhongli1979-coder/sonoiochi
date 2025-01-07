@@ -86,7 +86,15 @@ REG_FALLBACK_BUILDER("FlattenExt").SetBody(BODYFUNC(ib) {
   NodePtr input = ib->GetInput(kIndex0);
   NodePtr start_dim = ib->GetInput(kIndex1);
   NodePtr end_dim = ib->GetInput(kIndex2);
-  auto shape = ib->ShapeCalc(g_flatten_ext_fallback_shapecalc, {input, start_dim, end_dim}, {1, 2})[0];
+  auto shape = ib->ShapeCalc(g_flatten_ext_fallback_shapecalc, {input, start_dim, end_dim}, {kIndex1, kIndex2})[0];
+  auto out = ib->Reshape(input, shape);
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ViewAs").SetBody(BODYFUNC(ib) {
+  NodePtr input = ib->GetInput(kIndex0);
+  NodePtr other = ib->GetInput(kIndex1);
+  auto shape = ib->Shape(other);
   auto out = ib->Reshape(input, shape);
   return {out};
 });
@@ -121,7 +129,8 @@ REG_FALLBACK_BUILDER("OnesLikeExt").SetBody(BODYFUNC(ib) {
     auto input_type = ib->GetDtype(input)->type_id();
     dtype = ib->Value(static_cast<int64_t>(input_type));
   }
-  auto out = ib->Emit("Cast", {org_out, dtype});
+  auto dtype_type = GetValue<int64_t>(dtype->BuildValue());
+  auto out = ib->Cast(org_out, static_cast<TypeId>(dtype_type));
   return {out};
 });
 
@@ -133,7 +142,48 @@ REG_FALLBACK_BUILDER("ZerosLikeExt").SetBody(BODYFUNC(ib) {
     auto input_type = ib->GetDtype(input)->type_id();
     dtype = ib->Value(static_cast<int64_t>(input_type));
   }
-  auto out = ib->Emit("Cast", {org_out, dtype});
+  auto dtype_type = GetValue<int64_t>(dtype->BuildValue());
+  auto dtype_id = static_cast<TypeId>(dtype_type);
+  if (dtype_id == kNumberTypeUInt64) {
+    return {};
+  }
+  auto out = ib->Cast(org_out, dtype_id);
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("NewOnes").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto size = ib->GetInput(kIndex1);
+  auto dtype = ib->GetInput(kIndex2);
+  int64_t dtype_val;
+  if (ib->GetDtype(dtype)->isa<TypeNone>()) {
+    auto input_type = ib->GetDtype(input)->type_id();
+    dtype_val = static_cast<int64_t>(input_type);
+  } else {
+    auto dtype_ptr = dtype->BuildValue();
+    dtype_val = GetValueWithCheck<int64_t>(dtype_ptr);
+  }
+  auto out_type = TypeIdToType(static_cast<TypeId>(dtype_val));
+  auto value = ib->Tensor(1, out_type);
+  auto out = ib->Emit("FillV2", {size, value});
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("NewZeros").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto size = ib->GetInput(kIndex1);
+  auto dtype = ib->GetInput(kIndex2);
+  int64_t dtype_val;
+  if (ib->GetDtype(dtype)->isa<TypeNone>()) {
+    auto input_type = ib->GetDtype(input)->type_id();
+    dtype_val = static_cast<int64_t>(input_type);
+  } else {
+    auto dtype_ptr = dtype->BuildValue();
+    dtype_val = GetValueWithCheck<int64_t>(dtype_ptr);
+  }
+  auto out_type = TypeIdToType(static_cast<TypeId>(dtype_val));
+  auto value = ib->Tensor(0, out_type);
+  auto out = ib->Emit("FillV2", {size, value});
   return {out};
 });
 
@@ -141,13 +191,18 @@ REG_FALLBACK_BUILDER("FillScalar").SetBody(BODYFUNC(ib) {
   auto size = ib->GetInput(kIndex0);
   auto fill_value = ib->GetInput(kIndex1);
   auto dtype = ib->GetInput(kIndex2);
-  auto value = ib->ScalarToTensor(fill_value);
-  auto org_out = ib->Emit("FillV2", {size, value});
+  NodePtr value = nullptr;
   if (ib->GetDtype(dtype)->isa<TypeNone>()) {
-    auto input_type = ib->GetDtype(fill_value)->type_id();
-    dtype = ib->Value(static_cast<int64_t>(input_type));
+    value = ib->ScalarToTensor(fill_value, ib->GetDtype(fill_value));
+  } else {
+    auto dtype_value_ptr = dtype->BuildValue();
+    MS_EXCEPTION_IF_NULL(dtype_value_ptr);
+    auto dtype_val = GetValueWithCheck<int64_t>(dtype_value_ptr);
+    auto dtype_ptr = TypeIdToType(static_cast<TypeId>(dtype_val));
+    MS_EXCEPTION_IF_NULL(dtype_ptr);
+    value = ib->ScalarToTensor(fill_value, dtype_ptr);
   }
-  auto out = ib->Emit("Cast", {org_out, dtype});
+  auto out = ib->Emit("FillV2", {size, value});
   return {out};
 });
 
@@ -389,5 +444,14 @@ REG_FALLBACK_BUILDER("Chunk").SetBody(BODYFUNC(ib) {
 });
 
 REG_FALLBACK_BUILDER("InsertGemV2InBackward").SetBody(BODYFUNC(ib) { return {ib->GetInput(kIndex0)}; });
+
+REG_FALLBACK_BUILDER("UnstackExt").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto axis = ib->GetInput(kIndex1);
+  auto input_shape = input->shape();
+  auto num = SizeToLong(input_shape.size());
+  auto output_tuple = ib->Emit("Unstack", {input}, {{"num", MakeValue(num)}, {"axis", MakeValue(axis->BuildValue())}});
+  return {output_tuple};
+});
 }  // namespace expander
 }  // namespace mindspore

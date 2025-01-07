@@ -24,15 +24,12 @@
 #include <unordered_set>
 #include "include/backend/device_address.h"
 #include "ir/tensor.h"
-#include "include/common/utils/convert_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
 #include "include/backend/kernel_graph.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
 #include "kernel/kernel.h"
-#include "utils/ms_context.h"
 #include "runtime/device/memory_manager.h"
 #include "runtime/device/memory_scheduler.h"
 #include "include/backend/visible.h"
@@ -111,9 +108,7 @@ class BACKEND_EXPORT KernelRuntime {
   }
 #endif
 
-#ifndef ENABLE_SECURITY
   virtual void PreInit() {}
-#endif
   virtual uint64_t GetAvailableMemMaxSize() const { return 0; }
   virtual uint64_t GetMsUsedHbmSize() const { return 0; }
   virtual void GenKernelEvents(const session::KernelGraph &graph);
@@ -121,8 +116,9 @@ class BACKEND_EXPORT KernelRuntime {
   virtual std::shared_ptr<DeviceEvent> CreateDeviceTimeEvent() { return nullptr; }
   virtual DeviceType GetTargetDeviceType() const = 0;
   virtual void *compute_stream() const { return nullptr; }
-  virtual void *copy_data_stream() const { return nullptr; }
   virtual void *communication_stream() const { return nullptr; }
+  virtual size_t communication_stream_id() const { return communication_stream_id_; }
+  virtual size_t GetCommunicationStreamIDByGroup(const std::string & /**/) { return communication_stream_id(); }
   void UpdateRefNodeOutputMem(const session::KernelGraph &graph) const;
   void UpdateSingleRefNodeMem(const CNodePtr &kernel, const session::KernelGraph &graph, bool reverse) const;
   virtual DeviceAddressPtr AssignExtraStaticMem(const TensorPtr &tensor, const AnfNodePtr &node, size_t index);
@@ -211,15 +207,12 @@ class BACKEND_EXPORT KernelRuntime {
 #if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
   std::shared_ptr<Debugger> debugger_;
 #endif
+  size_t communication_stream_id_{kDefaultStreamIndex};
   void *stream_{nullptr};
   void *communication_stream_{nullptr};
-  void *copy_data_stream_{nullptr};
-  void *forward_send_stream_{nullptr};
-  void *backward_send_stream_{nullptr};
-  void *forward_recv_stream_{nullptr};
-  void *backward_recv_stream_{nullptr};
   void *swap_in_steam_{nullptr};
   void *swap_out_steam_{nullptr};
+  std::map<std::string, size_t> group_comm_stream_{};
   std::shared_ptr<MemoryManager> mem_manager_{nullptr};
   std::map<uint32_t, std::pair<std::map<AnfNodePtr, std::vector<std::function<void()>>>,
                                std::map<AnfNodePtr, std::vector<std::function<void()>>>>>

@@ -103,9 +103,9 @@ std::shared_ptr<GraphCompilerInfo> ConstructGraphCompilerInfo(const KernelGraphP
   bool need_erase = false;
   GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline;
   CompileFunc comile_func{};
-  return std::make_shared<GraphCompilerInfo>(graphs, device_contexts, tensors_mask, input_tensors, control_nodes,
-                                             origin_parameters_order, parser, origin_outputs_order, outputs_num,
-                                             origin_parameters_order.size(), name, need_erase, strategy, comile_func);
+  return std::make_shared<GraphCompilerInfo>(
+    graphs, device_contexts, tensors_mask, input_tensors, control_nodes, origin_parameters_order, parser,
+    origin_outputs_order, outputs_num, origin_parameters_order.size(), name, need_erase, strategy, comile_func, "");
 }
 }  // namespace
 
@@ -419,7 +419,7 @@ void AnyTypeGraphScheduler::FixDeviceTensorStoreKeyInActor(const std::vector<Abs
             MS_LOG(DEBUG) << "Add device tensor store for front node:" << front_node->DebugString()
                           << " by node:" << pair.second->DebugString() << " device tensor:" << device_tensor
                           << " for actor:" << actor->GetAID();
-            SchedulerHelper::AddDeviceTensorStore(front_node.get(), device_tensor);
+            SchedulerHelper::AddDeviceTensorStore(front_node, device_tensor);
             PrepareDataForValueNode(pair.second, actor->device_contexts_[0]);
           } else {
             MS_LOG(WARNING) << "Failed to get device tensor store by front node:" << front_node->DebugString()
@@ -487,6 +487,17 @@ std::vector<AbstractActorPtr> AnyTypeGraphScheduler::Transform(const KernelGraph
   auto graph_compiler_info = ConstructGraphCompilerInfo(model_graph, real_graph, device_context);
   MS_LOG(INFO) << "Start transform for model graph:" << model_graph->ToString()
                << " and real graph:" << real_graph->ToString();
+  // Note: Kbk sub graph mode doesn't support PyExecutor kernel(Fallback feature) currently.
+  model_graph->set_enable_kbk_sub_graph_execute(false);
+  for (const auto &graph : graph_compiler_info->graphs_) {
+    graph->set_enable_kbk_sub_graph_execute(false);
+  }
+
+  // Input optimize do not support fallback currently.
+  model_graph->set_enable_input_optimize(false);
+  for (const auto &graph : graph_compiler_info->graphs_) {
+    graph->set_enable_input_optimize(false);
+  }
   auto actor_set = GraphScheduler::GetInstance().Transform(*graph_compiler_info);
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_LOG(INFO) << "End transform for model graph:" << model_graph->ToString()
@@ -587,7 +598,7 @@ void AnyTypeGraphScheduler::Optimize(const ActorSetPtr &actor_set,
                       << " device type:" << device_context->GetDeviceType()
                       << " type:" << other_type_device_tensor->type_id()
                       << " for actor:" << any_type_kernel_actor->GetAID();
-        SchedulerHelper::AddDeviceTensorStore(backend_node_with_index.first.get(), other_type_device_tensor);
+        SchedulerHelper::AddDeviceTensorStore(backend_node_with_index.first, other_type_device_tensor);
       }
 
       MS_LOG(INFO) << "Get backend:" << backend_node_with_index.first->DebugString()

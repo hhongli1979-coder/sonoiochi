@@ -160,12 +160,16 @@ class BatchOp : public ParallelOp<std::pair<std::unique_ptr<TensorQTable>, CBatc
   }
 
   /// Set the instance of Python multiprocessing which will passed from Python
-  /// \param python_mp PythonMultiprocessingRuntime
-  void SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_mp);
+  /// \param python_multiprocessing_runtime PythonMultiprocessingRuntime
+  void SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime);
 
   /// Return the list of PIDs of worker processes
   /// \return vector of int
   std::vector<int32_t> GetMPWorkerPIDs() const override;
+
+  // @Used by independent dataset mode to stop the subprocess
+  // @return Status The status code returned
+  Status Terminate() override;
 
  private:
   // Worker thread for doing the memcpy of batch
@@ -221,6 +225,8 @@ class BatchOp : public ParallelOp<std::pair<std::unique_ptr<TensorQTable>, CBatc
   Status InvokeBatchMapFunc(TensorTable *input, TensorTable *output, CBatchInfo info, bool *concat_batch);
 #endif
 
+  void UpdateCounterAndSendEOE(TensorRow *const row);
+
   int32_t start_batch_size_;
   const bool drop_;                                     // bool for whether to drop remainder or not
   const bool pad_;                                      // bool for whether to perform padding on tensor
@@ -235,7 +241,7 @@ class BatchOp : public ParallelOp<std::pair<std::unique_ptr<TensorQTable>, CBatc
   py::function batch_size_func_;  // Function pointer of batch size function
   py::function batch_map_func_;   // Function pointer of per batch map function
 #endif
-  std::shared_ptr<PythonMultiprocessingRuntime> python_mp_;  // python multiprocessing instance
+  std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime_;  // python multiprocessing instance
 
  protected:
   Status Launch() override;

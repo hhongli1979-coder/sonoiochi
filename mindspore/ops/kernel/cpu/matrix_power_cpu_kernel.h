@@ -21,7 +21,7 @@
 #include <unordered_map>
 #include <vector>
 #include "kernel/cpu/cpu_kernel.h"
-#include "plugin/factory/ms_factory.h"
+#include "include/common/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
@@ -50,7 +50,7 @@ class MatrixPowerCpuKernelMod : public NativeCpuKernelMod {
   CNodeWeakPtr node_wpt_;
   int64_t power_{0};
   TypeId dtype_{kTypeUnknown};
-  ShapeVector output_shape_;
+  ShapeVector output_shape_{};
   template <typename T>
   void LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
 };

@@ -21,7 +21,7 @@
 #include "ops_utils/op_utils.h"
 #include "utils/log_adapter.h"
 #include "abstract/abstract_value.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "ops_utils/op_constants.h"
 
 namespace mindspore::ops {
 namespace {
@@ -68,7 +68,6 @@ ValuePtr RangeImpl(const TypeId dtype, const std::vector<AbstractBasePtr> &input
 
     // make tensor
     auto tensor = std::make_shared<tensor::Tensor>(dtype, out_shape);
-    MS_EXCEPTION_IF_NULL(tensor);
 
     // assign value
     auto output = static_cast<T *>(tensor->data_c());

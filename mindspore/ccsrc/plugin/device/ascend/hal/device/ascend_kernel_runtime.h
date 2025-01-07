@@ -51,14 +51,12 @@ class AscendKernelRuntime : public KernelRuntime {
   DeviceAddressPtr GetInternalDeviceAddress(const session::KernelGraph &graph, const AnfNodePtr &node) override;
   void GetShadowBackendNodeMap(const session::KernelGraph &graph,
                                std::map<AnfNodePtr, AnfNodePtr> *shadow_backend_node_map) override;
-#ifndef ENABLE_SECURITY
+  size_t GetCommunicationStreamIDByGroup(const std::string &group) override;
   void PreInit() override;
-#endif
   DeviceType GetTargetDeviceType() const override { return DeviceType::kAscend; };
   std::shared_ptr<DeviceEvent> CreateDeviceEvent() override;
   std::shared_ptr<DeviceEvent> CreateDeviceTimeEvent() override;
   void *compute_stream() const override { return stream_; }
-  void *copy_data_stream() const override { return copy_data_stream_; }
   void *communication_stream() const override { return communication_stream_; }
   void *GetKernelStream(const AnfNodePtr &kernel) const override;
   // add for MindRT

@@ -1,4 +1,4 @@
-# Copyright 2019-2023 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,10 +15,11 @@
 import copy
 import os
 import random
+import re
 import subprocess
 import time
-import psutil
 
+import psutil
 import pytest
 import numpy as np
 
@@ -26,9 +27,9 @@ import mindspore
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.engine.iterators as it
+import mindspore.ops as ops
 from mindspore import log as logger
 from mindspore import Tensor
-import mindspore.ops as ops
 from util import config_get_set_seed, save_and_check_dict
 
 
@@ -36,6 +37,18 @@ from util import config_get_set_seed, save_and_check_dict
 def generator_1d():
     for i in range(64):
         yield (np.array([i]),)
+
+
+class DatasetGeneratorTwoLevelPipeline:
+    def __init__(self):
+        self.data = np.array([1, 2, 3, 4, 5, 6])
+        self.dataset = ds.GeneratorDataset(self.data, column_names=["col1"], shuffle=False)
+
+    def __getitem__(self, i):
+        return self.dataset[i]
+
+    def __len__(self):
+        return self.dataset.get_dataset_size()
 
 
 class DatasetGenerator:
@@ -58,6 +71,17 @@ class DatasetGeneratorLarge:
 
     def __len__(self):
         return 10
+
+
+class DatasetGeneratorSmall:
+    def __init__(self):
+        self.data = np.array([1, 2, 3, 4, 5, 6], dtype=np.int32)
+
+    def __getitem__(self, item):
+        return self.data[item]
+
+    def __len__(self):
+        return len(self.data)
 
 
 class DatasetGeneratorMixed:
@@ -2375,8 +2399,6 @@ def test_generator_with_next_and_dataset_size_when_iter():
 
     count = 0
     for _ in dataset.create_dict_iterator():
-        if count > 2:
-            print("epoch: get_dataset_size: {}".format(dataset.get_dataset_size()), flush=True)
         count += 1
     assert count == 50
 
@@ -2407,7 +2429,6 @@ def test_generator_multiprocessing_with_fixed_handle():
     for i in range(5):
         count = 0
         for item in dataset.create_tuple_iterator(output_numpy=True, num_epochs=1):
-            print("count: {}, type: {}, shape: {}".format(count, item[0].dtype, item[0].shape))
             assert item[0].dtype == np.int32
             assert item[0].shape == (128, 128)
             assert len(item) == 2
@@ -2639,6 +2660,7 @@ def test_generator_with_seed_and_multiprocessing_mode():
 
     def add_column(data):
         return data, np.array(random.randint(1000, 2000))
+
     dataset = dataset.map(add_column, input_columns=["data"], output_columns=["data", "data2"], num_parallel_workers=2,
                           python_multiprocessing=True)
 
@@ -2697,6 +2719,499 @@ def test_generator_with_generator_object_iterated_multi_times():
             count += 1
         assert index == 3
     assert count == 9
+
+
+@pytest.mark.parametrize("num_epochs", (-1, 1, 10))
+def test_release_generator_dataset_iter(num_epochs):
+    """
+    Feature: GeneratorDataset
+    Description: Test memory collection of GeneratorDataset
+    Expectation: After destructing all the instance created, the memory should be released
+    """
+    original_prefetch_size = ds.config.get_prefetch_size()
+    ds.config.set_prefetch_size(1)
+
+    init_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+
+    class Iterable:
+        def __init__(self):
+            self.a = [np.ones((2048 * 2048 * 3), dtype=np.int64),  # 96M
+                      np.ones((2048 * 2048 * 3 * 2), dtype=np.int64),  # 192M
+                      np.ones((2048 * 2048 * 3 * 3), dtype=np.int64),  # 288M
+                      np.ones((2048 * 2048 * 3 * 4), dtype=np.int64),  # 384M
+                      np.ones((2048 * 2048 * 3 * 5), dtype=np.int64)]  # 480M
+            self.b = [np.ones((1024 * 1024 * 5), dtype=np.int64),  # 40M
+                      np.ones((1024 * 1024 * 5 * 2), dtype=np.int64),  # 80M
+                      np.ones((1024 * 1024 * 5 * 3), dtype=np.int64),  # 120M
+                      np.ones((1024 * 1024 * 5 * 4), dtype=np.int64),  # 160M
+                      np.ones((1024 * 1024 * 5 * 5), dtype=np.int64)]  # 200M
+            self.len = len(self.a)
+
+        def __getitem__(self, index):
+            return self.a[4 - index], self.b[4 - index]
+
+        def __len__(self):
+            return self.len
+
+    # initialize user defined dataset
+    data = Iterable()
+    data_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+    assert (data_memory - init_memory) > 2000
+
+    # initialize GeneratorDataset
+    dataset = ds.GeneratorDataset(source=data, column_names=["data", "label"], shuffle=False)
+    dataset_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+    assert (dataset_memory - data_memory) < 3
+
+    # initialize Iterator
+    ds_iter = dataset.create_dict_iterator(output_numpy=True, num_epochs=num_epochs)
+    iterator_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+    assert (iterator_memory - dataset_memory) < 3
+
+    # process and fetch data
+    epochs = 1 if num_epochs == -1 else num_epochs
+    item = None
+    for _ in range(epochs):
+        for item in ds_iter:
+            break
+
+    process_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+    assert (process_memory - iterator_memory) < 3
+
+    # destruct all the instance
+    del item
+    del ds_iter
+    del dataset
+    del data
+
+    # all the memory should be released
+    end_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+    assert (end_memory - init_memory) < 3
+
+    ds.config.set_prefetch_size(original_prefetch_size)
+
+
+@pytest.mark.parametrize('num_samples', (None, 4))
+@pytest.mark.parametrize('shuffle', (None, False, True))
+def test_generator_dataset_getitem_success_distributed_sampler(num_samples, shuffle):
+    """
+    Feature: GeneratorDataset random access
+    Description: Test combinations of GeneratorDataset parameters [shuffle/num_samples]
+    Expectation: SUCCESS
+    """
+    small_dataset = DatasetGeneratorSmall()
+    origin_seed = ds.config.get_seed()
+
+    ds.config.set_seed(200)
+    dataset = ds.GeneratorDataset(small_dataset, column_names=["col1"], shuffle=shuffle, num_samples=num_samples,
+                                  num_shards=3, shard_id=0)
+    index = 0
+    for item in dataset.create_tuple_iterator(num_epochs=1, output_numpy=True):
+        assert item == dataset[index]
+        index += 1
+    ds.config.set_seed(origin_seed)
+
+
+@pytest.mark.parametrize('num_samples', (None, 4))
+@pytest.mark.parametrize('shuffle', (None, False, True))
+def test_generator_dataset_getitem_success_other_sampler(num_samples, shuffle):
+    """
+    Feature: GeneratorDataset random access
+    Description: Test combinations of GeneratorDataset parameters [shuffle/num_samples]
+    Expectation: SUCCESS
+    """
+    small_dataset = DatasetGeneratorSmall()
+    origin_seed = ds.config.get_seed()
+
+    ds.config.set_seed(200)
+    dataset = ds.GeneratorDataset(small_dataset, column_names=["col1"], shuffle=shuffle, num_samples=num_samples,
+                                  num_shards=None, shard_id=None)
+    index = 0
+    for item in dataset.create_tuple_iterator(num_epochs=1, output_numpy=True):
+        assert item == dataset[index]
+        index += 1
+    ds.config.set_seed(origin_seed)
+
+
+def test_generator_dataset_getitem_success_sampler():
+    """
+    Feature: GeneratorDataset random access
+    Description: Test combinations of GeneratorDataset parameters [shuffle/sampler]
+    Expectation: SUCCESS
+    """
+    small_dataset = DatasetGeneratorSmall()
+    origin_seed = ds.config.get_seed()
+    ds.config.set_seed(200)
+
+    weights = [0.9, 0.01, 0.4, 0.8, 0.1, 0.3]
+    sampler = ds.WeightedRandomSampler(weights, 4)
+    dataset = ds.GeneratorDataset(small_dataset, column_names=["col1"], shuffle=None, sampler=sampler)
+    index = 0
+    for item in dataset.create_tuple_iterator(num_epochs=1, output_numpy=True):
+        assert item == dataset[index]
+        index += 1
+    ds.config.set_seed(origin_seed)
+
+    # Test the source dataset is a list object.
+    dataset = ds.GeneratorDataset([1, 2, 3, 4, 5], column_names=["col1"], shuffle=False)
+    index = 0
+    for item in dataset.create_tuple_iterator(num_epochs=1, output_numpy=True):
+        assert item[0] == dataset[index]
+        index += 1
+
+
+def test_generator_dataset_getitem_schema():
+    """
+    Feature: GeneratorDataset random access
+    Description: Test combinations of GeneratorDataset parameters [schema]
+    Expectation: SUCCESS
+    """
+    small_dataset = DatasetGeneratorSmall()
+    schema = ds.Schema()
+    schema.add_column("col1", de_type=mstype.int32)
+    dataset = ds.GeneratorDataset(small_dataset, shuffle=False, schema=schema)
+    index = 0
+    for item in dataset.create_tuple_iterator(num_epochs=1, output_numpy=True):
+        assert item == dataset[index]
+        index += 1
+
+
+def test_generator_dataset_getitem_two_level_pipeline():
+    """
+    Feature: GeneratorDataset random access
+    Description: Verify GeneratorDataset random access on two level pipeline
+    Expectation: SUCCESS
+    """
+    source_dataset = DatasetGeneratorTwoLevelPipeline()
+    dataset = ds.GeneratorDataset(source_dataset, column_names=["col1"], shuffle=False)
+    index = 0
+    for item in dataset.create_tuple_iterator(num_epochs=1, output_numpy=True):
+        assert item == dataset[index]
+        index += 1
+
+
+def test_generator_dataset_getitem_exception():
+    """
+    Feature: GeneratorDataset random access exception
+    Description: Test the exception to GeneratorDataset random access
+    Expectation: Success throw exception
+    """
+    small_dataset = DatasetGeneratorSmall()
+
+    # Test source dataset do not have "__getitem__" function.
+    with pytest.raises(RuntimeError, match="Dataset don't support randomized access."):
+        dataset = ds.GeneratorDataset(source=generator_1d, column_names=["col1"], shuffle=False)
+        _ = dataset[0]
+
+    # Test the number of input indexes exceeds the number of samples
+    dataset = ds.GeneratorDataset(source=small_dataset, column_names=["col1"], shuffle=False)
+    with pytest.raises(RuntimeError, match=re.escape("Index [8] exceeded the number of data samples.")):
+        _ = dataset[8]
+
+    # Test the input index is an abnormal value.
+    dataset = ds.GeneratorDataset(source=small_dataset, column_names=["col1"], shuffle=False)
+    err_info = "Argument index with value x is not of type [<class 'int'>, <class 'numpy.number'>], " \
+               "but got <class 'str'>."
+    with pytest.raises(TypeError, match=re.escape(err_info)):
+        _ = dataset["x"]
+
+    # Test the input index is a negative number
+    with pytest.raises(RuntimeError) as err_info:
+        dataset = ds.GeneratorDataset(source=small_dataset, column_names=["col1"], shuffle=False)
+        _ = dataset[-1]
+        assert "Index [-1] can not be a negative number." in str(err_info.value)
+
+
+class SimpleBatchSampler:
+    def __init__(self):
+        self.indices = [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9]]
+
+    def __iter__(self):
+        return iter(self.indices)
+
+
+class SimpleDataset:
+    def __init__(self):
+        self.data = [np.array([i], dtype=np.int32) for i in range(10)]
+
+    def __getitem__(self, index):
+        return self.data[index]
+
+    def __len__(self):
+        return len(self.data)
+
+
+@pytest.mark.parametrize("debug_mode", (False, True))
+def test_generator_with_batch_sampler(debug_mode):
+    """
+    Feature: BatchSampler
+    Description: Test GeneratorDataset with batch_sampler
+    Expectation: Result is as expected
+    """
+
+    original_mode = ds.config.get_debug_mode()
+    ds.config.set_debug_mode(debug_mode)
+
+    dataset = ds.GeneratorDataset(SimpleDataset(), column_names=["data"], batch_sampler=SimpleBatchSampler())
+
+    assert dataset.get_dataset_size() == 5
+    assert dataset.output_shapes() == [[2, 1]]
+    assert dataset.output_types() == [np.int32]
+    assert dataset.get_col_names() == ["data"]
+    assert dataset.get_batch_size() == -1
+
+    expected_res = [[[0], [1]], [[2], [3]], [[4], [5]], [[6], [7]], [[8], [9]]]
+    for i, data in enumerate(dataset.create_dict_iterator(output_numpy=True, num_epochs=1)):
+        np.testing.assert_array_equal(data["data"], np.array(expected_res[i], dtype=np.int32))
+
+    ds.config.set_debug_mode(original_mode)
+
+
+def test_generator_with_batch_sampler_and_split():
+    """
+    Feature: BatchSampler
+    Description: Test GeneratorDataset with batch_sampler and split
+    Expectation: Result is as expected
+    """
+
+    dataset = ds.GeneratorDataset(SimpleDataset(), column_names=["data"], batch_sampler=SimpleBatchSampler())
+    train_dataset, _ = dataset.split(sizes=[3, 2], randomize=False)
+
+    expected_res = [[[0], [1]], [[2], [3]], [[4], [5]]]
+    for i, data in enumerate(train_dataset.create_dict_iterator(output_numpy=True, num_epochs=1)):
+        np.testing.assert_array_equal(data["data"], np.array(expected_res[i], dtype=np.int32))
+
+
+@pytest.mark.parametrize("debug_mode", (False, True))
+def test_generator_with_collate_fn(debug_mode):
+    """
+    Feature: BatchSampler
+    Description: Test GeneratorDataset with batch_sampler and collate_fn
+    Expectation: Result is as expected
+    """
+
+    original_mode = ds.config.get_debug_mode()
+    ds.config.set_debug_mode(debug_mode)
+
+    class DictDataset:
+        def __init__(self):
+            self.data = [({"data": np.array([i], dtype=np.int32)}, 1) for i in range(10)]
+
+        def __getitem__(self, index):
+            return self.data[index]
+
+        def __len__(self):
+            return len(self.data)
+
+    def collate_fn(data, label):
+        data = [sample["data"] for sample in data]
+        return np.stack(data, axis=0), np.stack(label, axis=0)
+
+    dataset = ds.GeneratorDataset(DictDataset(), column_names=["data", "label"],
+                                  batch_sampler=SimpleBatchSampler(), collate_fn=collate_fn)
+
+    expected_res = [[[0], [1]], [[2], [3]], [[4], [5]], [[6], [7]], [[8], [9]]]
+    for i, data in enumerate(dataset.create_dict_iterator(output_numpy=True, num_epochs=1)):
+        np.testing.assert_array_equal(data["data"], np.array(expected_res[i], dtype=np.int32))
+        np.testing.assert_array_equal(data["label"], np.array(1))
+
+    ds.config.set_debug_mode(original_mode)
+
+
+def test_generator_with_batch_sampler_in_recovery_mode():
+    """
+    Feature: BatchSampler
+    Description: Test GeneratorDataset with batch_sampler and collate_fn in recovery mode
+    Expectation: Result is as expected
+    """
+
+    class RandomBatchSampler:
+        def __init__(self):
+            self.indices = [[12, 1, 5], [10], [11, 8, 6, 7], [2, 0], [4], [3, 9]]
+            self.generator = np.random.default_rng(0)
+
+        def __iter__(self):
+            self.generator.shuffle(self.indices)
+            return iter(self.indices)
+
+    class MyDataset:
+        def __init__(self):
+            self.data = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12']
+
+        def __getitem__(self, index):
+            return self.data[index]
+
+        def __len__(self):
+            return len(self.data)
+
+    def collate_fn(batch):
+        return {"data": np.stack(batch, 0)}
+
+    def get_value_from_dict(data):
+        return data["data"]
+
+    dataset1 = ds.GeneratorDataset(MyDataset(), column_names=["data"],
+                                   batch_sampler=RandomBatchSampler(), collate_fn=collate_fn)
+    dataset2 = ds.GeneratorDataset(MyDataset(), column_names=["data"],
+                                   batch_sampler=RandomBatchSampler(), collate_fn=collate_fn)
+    dataset = dataset1 + dataset2
+    dataset = dataset.map(get_value_from_dict, input_columns=["data"])
+
+    dataset_size = dataset.get_dataset_size()
+    assert dataset_size == 12
+
+    num_epochs = 3
+
+    # iterate for the first time to save expected result
+    iterator1 = dataset.create_tuple_iterator(output_numpy=True, num_epochs=num_epochs)
+    res1 = []
+    for _ in range(num_epochs):
+        for data in iterator1:
+            res1.append(data[0].tolist())
+
+    # recovery from the second epoch and check if the result is as expected
+    init_step = dataset_size
+    dataset.set_init_step(init_step)
+    iterator2 = dataset.create_tuple_iterator(output_numpy=True, num_epochs=num_epochs)
+    res2 = []
+    for _ in range(num_epochs - init_step // dataset_size):
+        for data in iterator2:
+            res2.append(data[0].tolist())
+
+    assert res1[init_step:] == res2
+
+
+@pytest.mark.parametrize("kwargs", ({"num_samples": 1}, {"shuffle": True},
+                                    {"num_shards": 8, "shard_id": 0},
+                                    {"sampler": ds.RandomSampler()}))
+def test_generator_batch_sampler_exclusive_with_other_param(kwargs):
+    """
+    Feature: BatchSampler
+    Description: Test GeneratorDataset with batch_sampler and some exclusive params
+    Expectation: Raise error as expected
+    """
+    with pytest.raises(ValueError) as e:
+        _ = ds.GeneratorDataset(source=DatasetGenerator(), column_names=["data"],
+                                batch_sampler=SimpleBatchSampler(), **kwargs)
+    assert ("batch_sampler is mutually exclusive with num_samples, shuffle, num_shards, "
+            "shard_id and sampler") in str(e.value)
+
+
+def test_generator_invalid_batch_sampler():
+    """
+    Feature: BatchSampler
+    Description: Test GeneratorDataset with invalid batch_sampler
+    Expectation: Raise error as expected
+    """
+    with pytest.raises(TypeError) as e:
+        _ = ds.GeneratorDataset(source=DatasetGenerator(), column_names=["data"],
+                                batch_sampler=1)
+    assert "batch_sampler should have __getitem__ or __iter__ method" in str(e.value)
+
+    with pytest.raises(ValueError) as e:
+        _ = ds.GeneratorDataset(source=IterableDataset(), column_names=["data"],
+                                batch_sampler=SimpleBatchSampler())
+    assert "batch_sampler is not supported if source does not have attribute '__getitem__'" in str(e.value)
+
+    with pytest.raises(RuntimeError) as e:
+        dataset = ds.GeneratorDataset(source=DatasetGenerator(), column_names=["data"],
+                                      batch_sampler=[1, 2, 3])
+        for _ in dataset.create_dict_iterator(num_epochs=1):
+            pass
+    assert "Batch sampler should return a list, but got an integer" in str(e.value)
+
+    with pytest.raises(RuntimeError) as e:
+        dataset = ds.GeneratorDataset(source=DatasetGenerator(), column_names=["data"],
+                                      batch_sampler=[["1"], ["2"], ["3"]])
+        for _ in dataset.create_dict_iterator(num_epochs=1):
+            pass
+    assert "Python sampler should return index of type integer" in str(e.value)
+
+
+def test_generator_invalid_collate_fn():
+    """
+    Feature: BatchSampler
+    Description: Test GeneratorDataset with invalid collate_fn
+    Expectation: Raise error as expected
+    """
+    with pytest.raises(ValueError) as e:
+        _ = ds.GeneratorDataset(source=DatasetGenerator(), column_names=["data"],
+                                collate_fn=lambda batch: batch)
+    assert "collate_fn can be specified only when batch_sampler is set" in str(e.value)
+
+    with pytest.raises(TypeError) as e:
+        _ = ds.GeneratorDataset(source=DatasetGenerator(), column_names=["data"],
+                                batch_sampler=SimpleBatchSampler(), collate_fn=[])
+    assert "collate_fn should be callable" in str(e.value)
+
+
+def test_generator_dataset_with_parallel_convert():
+    """
+    Feature: Parallel convert tensor
+    Description: Test the data on parallel convert mode
+    Expectation: Keep the data the same as in normal iterations
+    """
+    ds.config.set_iterator_mode(parallel_convert=True)
+
+    datataset = ds.GeneratorDataset(generator_1d, ["data"])
+
+    i = 0
+    for item in datataset.create_dict_iterator(num_epochs=1, output_numpy=True):
+        golden = np.array([i])
+        np.testing.assert_array_equal(item["data"], golden)
+        i = i + 1
+
+    ds.config.set_iterator_mode(parallel_convert=False)
+
+
+def test_generator_dataset_with_parallel_convert_break():
+    """
+    Feature: Parallel convert tensor
+    Description: Test Interrupt iteration on parallel convert mode
+    Expectation: Iteration value is the same as expected
+    """
+    ds.config.set_iterator_mode(parallel_convert=True)
+
+    dataset = ds.GeneratorDataset(generator_1d, ["data"])
+
+    data_iter = dataset.create_dict_iterator(num_epochs=1, output_numpy=True)
+
+    index = 0
+    for item in data_iter:
+        golden = np.array([index])
+        np.testing.assert_array_equal(item["data"], golden)
+        if index == 2:
+            index += 1
+            break
+        index += 1
+
+    for item in data_iter:
+        golden = np.array([index])
+        np.testing.assert_array_equal(item["data"], golden)
+        index += 1
+
+    ds.config.set_iterator_mode(parallel_convert=False)
+
+
+def test_generator_dataset_with_parallel_convert_exception():
+    """
+    Feature: The exception on parallel convert tensor
+    Description: Test the data on parallel convert mode with exception
+    Expectation: Success throw exception
+    """
+    ds.config.set_iterator_mode(parallel_convert=True)
+
+    def generator_function():
+        raise RuntimeError("Exceptional error.")
+
+    dataset = ds.GeneratorDataset(generator_function, ["data"])
+
+    with pytest.raises(RuntimeError) as err_info:
+        for _ in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
+            pass
+        assert "Exceptional error." in str(err_info.value)
+
+    ds.config.set_iterator_mode(parallel_convert=False)
 
 
 if __name__ == "__main__":
@@ -2766,3 +3281,20 @@ if __name__ == "__main__":
     test_generator_with_invalid_max_row_size()
     test_generator_with_generator_object_iterated_multi_times()
     test_generator_with_seed_and_multiprocessing_mode()
+    test_release_generator_dataset_iter(1)
+    test_generator_dataset_getitem_success_distributed_sampler(None, True)
+    test_generator_dataset_getitem_success_other_sampler(None, True)
+    test_generator_dataset_getitem_success_sampler()
+    test_generator_dataset_getitem_schema()
+    test_generator_dataset_getitem_two_level_pipeline()
+    test_generator_dataset_getitem_exception()
+    test_generator_with_batch_sampler(False)
+    test_generator_with_batch_sampler_and_split()
+    test_generator_with_collate_fn(False)
+    test_generator_with_batch_sampler_in_recovery_mode()
+    test_generator_batch_sampler_exclusive_with_other_param({"num_samples": 1})
+    test_generator_invalid_batch_sampler()
+    test_generator_invalid_collate_fn()
+    test_generator_dataset_with_parallel_convert()
+    test_generator_dataset_with_parallel_convert_break()
+    test_generator_dataset_with_parallel_convert_exception()

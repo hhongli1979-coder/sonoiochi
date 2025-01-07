@@ -45,13 +45,7 @@ install(
 )
 
 install(
-    TARGETS mindspore_shared_lib
-    DESTINATION ${INSTALL_LIB_DIR}
-    COMPONENT mindspore
-)
-
-install(
-    TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_np_dtype
+    TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
@@ -183,6 +177,8 @@ install(
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/multiprocessing
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/hal
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/utils
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/runtime
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/device_context
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )

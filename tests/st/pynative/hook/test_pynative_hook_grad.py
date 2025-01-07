@@ -348,7 +348,7 @@ def pynative_hook_outermost_cell_record_grad():
     grad_net.set_train()
     input_ms_grad = grad_net(input_ms, out_ms)
 
-    if ms_net.grad_output_list or ms_net.grad_input_list:
+    if not ms_net.grad_output_list and not ms_net.grad_input_list:
         assert False
 
     # input grad
@@ -414,7 +414,7 @@ def test_pynative_hook_diff_hook_ascend():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_diff_hook_gpu():
@@ -635,7 +635,7 @@ def hook_wrapper():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_hookbackward_should_two_zero():

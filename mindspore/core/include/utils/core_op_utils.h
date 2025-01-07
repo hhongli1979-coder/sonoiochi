@@ -24,6 +24,35 @@
 #include "ir/primitive.h"
 #include "ir/anf.h"
 
+#ifndef MS_UNLIKELY
+#ifdef _MSC_VER
+#define MS_UNLIKELY(x) (x)
+#define MS_LIKELY(x) (x)
+#else
+#define MS_LIKELY(x) __builtin_expect(!!(x), 1)
+#define MS_UNLIKELY(x) __builtin_expect(!!(x), 0)
+#endif
+#endif
+#define MS_CHECK_VALUE(cond, msg)        \
+  do {                                   \
+    if (MS_UNLIKELY(!(cond))) {          \
+      MS_EXCEPTION(ValueError) << (msg); \
+    }                                    \
+  } while (0)
+
+#define MS_AMBIGUOUS_ELSE_BLOCKER_ \
+  switch (0)                       \
+  case 0:                          \
+  default:
+#define MS_ASSERT_TRUE(cond) \
+  MS_AMBIGUOUS_ELSE_BLOCKER_ \
+  if ((cond))                \
+    ;                        \
+  else                       \
+    MS_LOG(EXCEPTION)
+
+#define MS_ASSERT_FALSE(cond) MS_ASSERT_TRUE(!cond)
+
 namespace mindspore::ops {
 MS_CORE_API std::set<int64_t> GetInputDependValueList(const PrimitivePtr &op_prim);
 

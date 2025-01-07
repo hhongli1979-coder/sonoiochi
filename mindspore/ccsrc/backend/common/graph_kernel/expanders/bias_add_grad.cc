@@ -19,9 +19,7 @@
 #include "backend/common/graph_kernel/expanders/utils.h"
 #include "backend/common/graph_kernel/expanders/op_desc_registry.h"
 #include "backend/common/graph_kernel/model/graph_builder.h"
-#include "ir/anf.h"
 #include "mindapi/base/shape_vector.h"
-#include "utils/convert_utils_base.h"
 
 namespace mindspore::graphkernel::expanders {
 constexpr size_t kTwoDims = 2;
@@ -66,7 +64,7 @@ class BiasAddGrad : public OpDesc {
       if (input_x->shape.size() == kTwoDims) {
         reduce_axis = {0};
       } else if (input_x->shape.size() == kThreeDims) {
-        reduce_axis = {0, 1};
+        reduce_axis = {0, 2};
       } else {
         reduce_axis = {0, 2, 3};
       }

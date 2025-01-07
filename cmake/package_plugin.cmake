@@ -31,21 +31,6 @@ set(INSTALL_BASE_DIR ".")
 set(INSTALL_LIB_DIR "lib")
 set(INSTALL_PLUGIN_DIR "${INSTALL_LIB_DIR}/plugin")
 
-# set package files
-install(
-        TARGETS mindspore_shared_lib
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-)
-
-if(ENABLE_D OR ENABLE_GPU)
-    install(
-            TARGETS api_lib
-            DESTINATION ${INSTALL_LIB_DIR}
-            COMPONENT mindspore
-    )
-endif()
-
 if(ENABLE_D)
     install(
             TARGETS mindspore_ascend LIBRARY
@@ -61,12 +46,23 @@ if(ENABLE_D)
         )
         if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
             install(
+                    TARGETS mindspore_internal_kernels LIBRARY
+                    DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                    COMPONENT mindspore
+                    NAMELINK_SKIP
+            )
+            install(
                     TARGETS lowlatency_collective
                     DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                     COMPONENT mindspore
             )
         endif()
     endif()
+    install(
+        TARGETS ms_atb_boost
+        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+        COMPONENT mindspore
+    )
     install(
             TARGETS hccl_plugin
             DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
@@ -80,6 +76,8 @@ if(ENABLE_D)
     install(
             DIRECTORY
             ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/custom_compiler
+            ${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/ascend/ascendc/custom_ascendc_910
+            ${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/ascend/ascendc/custom_ascendc_910b
             DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
             COMPONENT mindspore
     )
@@ -142,6 +140,11 @@ if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
         set(_MS_INTERNAL_KERNEL_HOME $ENV{MS_INTERNAL_KERNEL_HOME})
         install(
             DIRECTORY ${_MS_INTERNAL_KERNEL_HOME}
+            DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+            COMPONENT mindspore
+        )
+        install(
+            TARGETS ms_ascend_native_boost
             DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
             COMPONENT mindspore
         )

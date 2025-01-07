@@ -28,7 +28,6 @@
 #include <utility>
 #include <memory>
 #include <functional>
-#include "utils/any.h"
 #include "utils/misc.h"
 #include "utils/signal.h"
 #include "utils/hash_map.h"
@@ -89,10 +88,10 @@ class FuncGraphPassIndex {
   FuncGraphPassIndex() : has_gen_index_(false) {}
   void set_has_gen_index(bool is_gen_index) { has_gen_index_ = is_gen_index; }
   bool has_gen_index() const { return has_gen_index_; }
-  std::map<AnfNodePtr, FuncGraphWeakPtr> node_to_fg_;
-  std::map<std::string, std::set<AnfNodePtr>> name_to_cnode_;
-  std::map<AnfNodePtr, std::set<AnfNodePtr>> subgraph_out_caller_map_;
-  std::map<AnfNodePtr, size_t> node_degree_;
+  mindspore::HashMap<AnfNodePtr, FuncGraphWeakPtr> node_to_fg_;
+  mindspore::HashMap<std::string, std::set<AnfNodePtr>> name_to_cnode_;
+  mindspore::HashMap<AnfNodePtr, std::set<AnfNodePtr>> subgraph_out_caller_map_;
+  mindspore::HashMap<AnfNodePtr, size_t> node_degree_;
 
  private:
   bool has_gen_index_;
@@ -361,6 +360,8 @@ class MS_CORE_API FuncGraphManager : public std::enable_shared_from_this<FuncGra
   std::shared_ptr<ParentComputer> func_graph_parent_;
 
   void ProcessEdgeRemove(const AnfNodePtr &node, int index, const AnfNodePtr &input);
+  static int64_t version() { return version_; }
+  static void ChangeVersion() { version_++; }
 
  private:
   // Erase OneGraph From Manager
@@ -392,6 +393,7 @@ class MS_CORE_API FuncGraphManager : public std::enable_shared_from_this<FuncGra
 
   bool is_manage_{false};
   bool drop_unused_graph_{false};
+  inline static int64_t version_{0};
 };
 
 class MS_CORE_API FuncGraphTransaction {

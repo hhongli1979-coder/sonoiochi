@@ -28,6 +28,9 @@ mindspore.set_auto_parallel_context
                \                 strategy_ckpt_config
                \                 group_ckpt_save_file
                \                 auto_pipeline
+               \                 dump_local_norm
+               \                 dump_local_norm_path
+               \                 dump_device_local_norm
     =========================  =========================
 
     参数：
@@ -66,7 +69,7 @@ mindspore.set_auto_parallel_context
         - **pipeline_config**  (dict) - 用于设置开启pipeline并行后的行为配置。目前，它支持关键字如下的关键字：
 
           - pipeline_interleave(bool)：表示是否开启interleave。
-          - pipeline_scheduler(str)：表示pipeline并行使用的调度策略。当前仅支持 ``gpipe/1f1b``。
+          - pipeline_scheduler(str)：表示pipeline并行使用的调度策略。当前仅支持 ``gpipe/1f1b/seqpipe``。
         - **parallel_optimizer_config** (dict) - 用于开启优化器并行后的行为配置。仅在enable_parallel_optimizer=True的时候生效。目前，它支持关键字如下的关键字：
 
           - gradient_accumulation_shard(bool)：设置累加梯度变量是否在数据并行维度上进行切分。开启后，将进一步减小模型的显存占用，但是会在反向计算梯度时引入额外的通信算子（ReduceScatter）。此配置仅在流水线并行训练和梯度累加模式下生效。默认值： ``True`` 。
@@ -86,6 +89,9 @@ mindspore.set_auto_parallel_context
           - save_file(str)：保存并行切分策略的路径。如果文件扩展名为 `.json`，文件以json格式保存。否则，文件以ProtoBuf格式保存。默认值： ``""``。
           - only_trainable_params(bool)：仅保存/加载可训练参数的策略信息。默认值： ``True`` 。
         - **group_ckpt_save_file** (str) - 在自动/半自动并行场景下，指定图编译过程中所创建group的保存路径。
+        - **dump_local_norm** (bool) - 在自动/半自动并行场景下，指定是否打印local norm值。
+        - **dump_local_norm_path** (str) - 在自动/半自动并行场景下，指定local norm值的保存路径。默认值： ``""``。
+        - **dump_device_local_norm** (bool) - 在自动/半自动并行场景下，指定是否打印device local norm值。
 
     异常：
         - **ValueError** - 输入key不是自动并行上下文中的属性。

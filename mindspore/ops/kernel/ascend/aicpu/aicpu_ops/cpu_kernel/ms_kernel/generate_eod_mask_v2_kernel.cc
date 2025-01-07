@@ -207,13 +207,14 @@ uint32_t GenerateEodMaskV2CpuKernel::FaultInjection(CpuKernelContext &ctx, T *ou
 }
 
 template <typename T>
-uint32_t GenerateEodMaskV2CpuKernel::Memcpy(CpuKernelContext &ctx, const T *input, T *output, size_t num) {
+uint32_t GenerateEodMaskV2CpuKernel::CopyData(CpuKernelContext &ctx, const T *input, T *output, size_t num) {
   auto task = [&](size_t start, size_t end) {
+    auto res_size = (num - start) * sizeof(T);
     auto copy_size = (end - start) * sizeof(T);
-    (void)memcpy_s(output + start, copy_size, input + start, copy_size);
+    (void)memcpy_s(output + start, res_size, input + start, copy_size);
   };
   CUST_KERNEL_HANDLE_ERROR(ctx, CpuKernelUtils::ParallelFor(ctx, num, GetPerUnitSize(ctx, num), task),
-                           "GenerateEodMaskV2 Memcpy failed.");
+                           "GenerateEodMaskV2 CopyData failed.");
   return KERNEL_STATUS_OK;
 }
 
@@ -227,11 +228,18 @@ uint32_t GenerateEodMaskV2CpuKernel::ComputeKernel(CpuKernelContext &ctx) {
   Tensor *ele_pos_tensor = ctx.Input(1);
   ele_pos_ptr_ = reinterpret_cast<int64_t *>(ele_pos_tensor->GetData());
 
+  auto output_shape = ctx.Output(0)->GetTensorShape()->GetDimSizes();
+  auto output_num = std::accumulate(output_shape.begin(), output_shape.end(), int64_t(1), std::multiplies<int64_t>());
+  if (output_num != ele_num) {
+    CUST_KERNEL_LOG_ERROR(ctx, "For GenerateEodMaskV2, input's ele_num should be equal to output, but got %d and %d",
+                          ele_num, output_num);
+    return KERNEL_STATUS_PARAM_INVALID;
+  }
   auto output = reinterpret_cast<T *>(ctx.Output(0)->GetData());
 
-  // memcpy from input to output
-  CUST_KERNEL_HANDLE_ERROR(ctx, Memcpy(ctx, input, output, static_cast<size_t>(ele_num)),
-                           "GenerateEodMaskV2 Memcpy failed.");
+  // CopyData from input to output
+  CUST_KERNEL_HANDLE_ERROR(ctx, CopyData(ctx, input, output, static_cast<size_t>(ele_num)),
+                           "GenerateEodMaskV2 CopyData failed.");
 
   // inject faults
   CUST_KERNEL_HANDLE_ERROR(ctx, FaultInjection(ctx, output, ele_num), "GenerateEodMaskV2 injected errors failed.");
@@ -276,7 +284,7 @@ uint32_t GenerateEodMaskV2CpuKernel::ParamCheck(CpuKernelContext &ctx) {
 
   auto ele_pos_shape = ctx.Input(1)->GetTensorShape()->GetDimSizes();
   ele_pos_num_ = std::accumulate(ele_pos_shape.begin(), ele_pos_shape.end(), int64_t(1), std::multiplies<int64_t>());
-  if (flip_probability_ <= 0. && ele_pos_num_ == 0) {
+  if (flip_probability_ <= 0.f && ele_pos_num_ == 0) {
     CUST_KERNEL_LOG_ERROR(ctx,
                           "when the num of ele_pos is 0, the flip_probability should be greater than 0, but got %f",
                           flip_probability_);

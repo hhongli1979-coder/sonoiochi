@@ -27,6 +27,7 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/config_manager.h"
+#include "include/common/utils/parallel_context.h"
 #include "include/common/utils/utils.h"
 #include "include/transform/graph_ir/utils.h"
 #include "ir/graph_utils.h"
@@ -43,9 +44,9 @@
 #include "mindspore/ops/op_def/lite_ops.h"
 #include "ops/op_def.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
-#include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
-#include "plugin/device/ascend/hal/hardware/dummy_ascend_collective_comm_lib.h"
-#include "plugin/device/ascend/hal/hardware/ge_utils.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/dummy_ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ge/ge_utils.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "transform/graph_ir/op_adapter.h"
 #include "transform/graph_ir/op_adapter_desc.h"
@@ -57,6 +58,8 @@
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "utils/singleton.h"
+#include "mindspore/ops/infer/ops_func_impl/all_gather_matmul.h"
+#include "mindspore/ops/infer/ops_func_impl/matmul_reduce_scatter.h"
 
 namespace mindspore::transform {
 using ::ge::Operator;
@@ -122,7 +125,8 @@ const std::map<std::string, std::vector<std::pair<size_t, TypeId>>> kTransInputD
   {kLinSpaceOpName, {{3, kNumberTypeInt32}}},
   {kResizeNearestNeighborV2GradOpName, {{2, kNumberTypeInt32}}},
   {kResizeBilinearV2OpName, {{2, kNumberTypeInt32}}},
-  {kCol2ImOpName, {{2, kNumberTypeInt32}}}};
+  {kCol2ImOpName, {{2, kNumberTypeInt32}}},
+  {kSplitOpName, {{2, kNumberTypeInt32}}}};
 
 // {node name | {{attr_name, dst_type}...}}
 const std::map<std::string, std::vector<std::pair<std::string, TypeId>>> kTransAttrDTypeMap = {
@@ -940,7 +944,8 @@ void DfGraphConvertor::ReplaceAllParameterToRefData() {
         continue;
       }
       if (op_itor->second->GetOpType() == kTypeRefData) {
-        MS_LOG(INFO) << "This process param has default, have been change to RefData: " << param->fullname_with_scope();
+        MS_LOG(DEBUG) << "This process param has default, have been change to RefData: "
+                      << param->fullname_with_scope();
         continue;
       }
       auto para = param->cast<ParameterPtr>();
@@ -2129,7 +2134,7 @@ void DfGraphConvertor::SetGraphInputs(std::vector<Operator> *inputs, AnfNodeWeak
       }
       op = SetGraphInputsForNotVar(it, &index, inputs);
     } else if (vars_[name] != nullptr) {
-      MS_LOG(INFO) << "add var input " << it->ToString() << ", index " << index;
+      MS_LOG(DEBUG) << "add var input " << it->ToString() << ", index " << index;
       op = Convert(it);
       MS_EXCEPTION_IF_NULL(op);
       if (name_records.count(name) != 0) {
@@ -3346,7 +3351,7 @@ bool DfGraphConvertor::IsIdentityRedundant(const ::ge::GNode &node) const {
 }
 
 void DfGraphConvertor::RemoveIdentity(::ge::GNode identity_node) {
-  MS_LOG(INFO) << "Start Remove Identity or IdentityN, identity_node: " << GetGNodeName(identity_node);
+  MS_LOG(DEBUG) << "Start Remove Identity or IdentityN, identity_node: " << GetGNodeName(identity_node);
   auto node_type = GetGNodeType(identity_node);
   if (node_type != kTypeIdentity && node_type != kTypeIdentityN) {
     MS_LOG(EXCEPTION) << "Node is not Identity or IdentityN, but is " << node_type
@@ -3638,7 +3643,7 @@ void DfGraphConvertor::UpdateOpDesc(const AnfNodePtr node) {
   MS_EXCEPTION_IF_NULL(op);
   std::string op_type = op->GetOpType();
   if (!IsNeedToUpdateTensorDesc(op_type, node)) {
-    MS_LOG(INFO) << "No need to set the opDesc of node: " << node->fullname_with_scope() << ", op type is " << op_type;
+    MS_LOG(DEBUG) << "No need to set the opDesc of node: " << node->fullname_with_scope() << ", op type is " << op_type;
     return;
   }
 
@@ -3788,6 +3793,9 @@ void DfGraphConvertor::TransInputDataType(const CNodePtr &node, const std::strin
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(DEBUG) << "Trans input data type of node:" << node->DebugString();
   for (auto &item : iter->second) {
+    if (node->size() <= item.first) {
+      continue;
+    }
     auto input_node = node->input(item.first);
     TypeId dst_type = item.second;
     MS_EXCEPTION_IF_NULL(input_node);
@@ -4078,11 +4086,27 @@ void DfGraphConvertor::ConvertHcclNode(const CNodePtr &node) {
 void DfGraphConvertor::AddCommAttrForHcclNode(const CNodePtr &node, const OperatorPtr &converted_op) const {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(converted_op);
-  if (!common::AnfAlgo::HasNodeAttr(kAttrGroup, node)) {
-    MS_LOG(WARNING) << "Node " << node->fullname_with_scope() << " does not have attr " << kAttrGroup << " skip.";
-    return;
+  auto primitive = GetCNodePrimitive(node);
+  MS_EXCEPTION_IF_NULL(primitive);
+  std::string group;
+  if (primitive->name() == prim::kPrimAllGatherMatmul->name() ||
+      primitive->name() == prim::kPrimMatmulReduceScatter->name()) {
+    auto index = 0;
+    if (primitive->name() == prim::kPrimAllGatherMatmul->name()) {
+      index = mindspore::ops::kAllGatherMatmulInputGroupIndex + 1;
+    } else if (primitive->name() == prim::kPrimMatmulReduceScatter->name()) {
+      index = mindspore::ops::kMatmulReduceScatterInputGroupIndex + 1;
+    }
+    auto value_node = node->input(index)->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    group = GetValue<std::string>(value_node->value());
+  } else {
+    if (!common::AnfAlgo::HasNodeAttr(kAttrGroup, node)) {
+      MS_LOG(WARNING) << "Node " << node->fullname_with_scope() << " does not have attr " << kAttrGroup << ", skip.";
+      return;
+    }
+    group = common::AnfAlgo::GetNodeAttr<std::string>(node, kAttrGroup);
   }
-  std::string group = common::AnfAlgo::GetNodeAttr<std::string>(node, kAttrGroup);
   (void)converted_op->SetAttr("group", group);
 #ifdef ENABLE_D
   if (!common::GetEnv(kSimulationLevel).empty()) {
@@ -4092,7 +4116,7 @@ void DfGraphConvertor::AddCommAttrForHcclNode(const CNodePtr &node, const Operat
     (void)converted_op->SetAttr("group", hccl_inner_comm_name);
     return;
   }
-  if (common::GetEnv(kSimulationLevel).empty() && !common::IsNeedProfileMemory()) {
+  if (common::GetEnv(kSimulationLevel).empty() && !common::IsDryRun()) {
     if (common::UseHostCollective() && !hccl::HcclAdapter::GetInstance().UseHcclCM()) {
       // For HcclCommInitRootInfo manner, set 'group' and 'comm' attrs. 'group' attr value should be hccl's inner comm
       // name.

@@ -32,10 +32,9 @@ build_option_proc_t()
 {
   if [[ "X$OPTARG" == "Xon" || "X$OPTARG" == "Xut" ]]; then
     export RUN_TESTCASES="on"
+    export ENABLE_HIDDEN="off"
   elif [[ "X$OPTARG" == "Xoff" ]]; then
     export RUN_TESTCASES="off"
-  elif [[ "X$OPTARG" == "Xst" ]]; then
-    export RUN_CPP_ST_TESTS="on"
   else
     echo "Invalid value ${OPTARG} for option -t"
     usage

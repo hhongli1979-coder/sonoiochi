@@ -22,6 +22,8 @@
 #include <tuple>
 #include <utility>
 #include <unordered_set>
+#include "plugin/device/gpu/device_context_conf/op_precision_conf.h"
+#include "plugin/device/gpu/device_context_conf/op_tuning_conf.h"
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
 #include "plugin/device/gpu/hal/device/gpu_kernel_build.h"
 #include "plugin/device/gpu/hal/device/gpu_device_address.h"
@@ -59,9 +61,7 @@
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
-#ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
-#endif
 #include "backend/common/pass/optimize_updatestate.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "backend/common/expander/fallback/expander_fallback.h"
@@ -77,6 +77,8 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/backend/debug/profiler/profiling.h"
+#include "runtime/device/tensor_array.h"
+#include "runtime/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace device {
@@ -132,7 +134,6 @@ void GPUDeviceContext::Initialize() {
   device_res_manager_->Initialize();
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
   GetKernelExecutor(false)->Initialize();
-#ifndef ENABLE_SECURITY
   // Dump json config file if dump is enabled.
   uint32_t rank_id = 0;
   if (distributed::collective::CollectiveManager::instance()->need_init()) {
@@ -144,7 +145,6 @@ void GPUDeviceContext::Initialize() {
   json_parser.Parse();
   json_parser.CopyDumpJsonToDir(rank_id);
   json_parser.CopyMSCfgJsonToDir(rank_id);
-#endif
   initialized_ = true;
 }
 
@@ -322,23 +322,10 @@ std::vector<void *> GPUDeviceResManager::AllocateContinuousMemory(const std::vec
   return mem_manager_->MallocContinuousMemFromMemPool(align_size_list, stream_id);
 }
 
-std::pair<vector<size_t>, vector<size_t>> GPUDeviceResManager::AllocDeviceMemoryForTensorList(
+std::pair<std::vector<size_t>, std::vector<size_t>> GPUDeviceResManager::AllocDeviceMemoryForTensorList(
   const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  std::unordered_set<tensor::TensorPtr> unique_list;
-  vector<size_t> before_padding_sizes;
-  for (size_t i = 0; i < tensor_list.size(); ++i) {
-    const auto &tensor = tensor_list[i];
-    if (!unique_list.insert(tensor).second) {
-      MS_LOG(EXCEPTION) << "Tensor input should be unique. Tensor[" << i << "], " << tensor->ToString();
-    }
-    auto real_size = tensor->Size();
-    if (tensor->device_address() != nullptr) {
-      const auto &device_address = std::dynamic_pointer_cast<DeviceAddress>(tensor->device_address());
-      real_size = device_address->GetSize();
-    }
-    before_padding_sizes.emplace_back(real_size);
-  }
+  std::vector<size_t> before_padding_sizes = GetUniqueTensorListSize(tensor_list);
   std::vector<size_t> after_padding_sizes;
   for (auto &size : before_padding_sizes) {
     auto align_size = GPUMemoryAllocator::GetInstance().AlignMemorySize(size);
@@ -471,11 +458,11 @@ GPUDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetPersistentMemBlocksInfoStatistics();
 }
-void GPUDeviceResManager::ResetMaxMemoryReserved() const {
+void GPUDeviceResManager::ResetMaxMemoryReserved() {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->ResetMaxMemoryReserved();
 }
-void GPUDeviceResManager::ResetMaxMemoryAllocated() const {
+void GPUDeviceResManager::ResetMaxMemoryAllocated() {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->ResetMaxMemoryAllocated();
 }
@@ -549,7 +536,7 @@ void GPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   // somas
-  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
+  if (runtime::RuntimeConf::GetInstance()->mem_optimize_level() != kOptimizeO0) {
     auto somas = std::make_shared<GPUSomas>();
     bool ret = somas->Assign(kernel_graph);
     if (ret) {
@@ -999,20 +986,16 @@ bool GPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<K
   }
   bool ret = true;
 
-#ifndef ENABLE_SECURITY
   const auto &profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
 
   if (!profiler_inst->GetEnableFlag() || !profiler_inst->GetOpTimeFlag()) {
-#endif
     auto lock = LockLaunchKernel(stream);
     ret = DoLaunchKernel(kernel, inputs, workspace, outputs, kernel_mod, stream);
-#ifndef ENABLE_SECURITY
   } else {
     auto lock = LockLaunchKernel(stream);
     ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs, kernel_mod, stream);
   }
-#endif
   if (!ret) {
     MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
     return false;
@@ -1021,7 +1004,6 @@ bool GPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<K
   return ret;
 }
 
-#ifndef ENABLE_SECURITY
 bool GPUKernelExecutor::LaunchKernelWithProfiling(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                                                   const std::vector<KernelTensor *> &workspace,
                                                   const std::vector<KernelTensor *> &outputs, KernelMod *kernel_mod,
@@ -1055,7 +1037,6 @@ bool GPUKernelExecutor::LaunchKernelWithProfiling(const CNodePtr &kernel, const 
   }
   return ret;
 }
-#endif
 
 bool GPUKernelExecutor::DoLaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                                        const std::vector<KernelTensor *> &workspace,
@@ -1069,10 +1050,8 @@ bool GPUKernelExecutor::DoLaunchKernel(const CNodePtr &kernel, const std::vector
   PROFILER_START(start_time);
   auto ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
   // Sync running.
-  auto ms_context = MsContext::GetInstance();
-  static bool sync_stream = common::IsEnableRuntimeConfig(common::kRuntimeSynchronize);
-  if ((sync_stream || ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) &&
-      !res_manager_->SyncAllStreams()) {
+  bool sync_stream = runtime::RuntimeConf::GetInstance()->launch_blocking();
+  if (sync_stream && !res_manager_->SyncAllStreams()) {
     return false;
   }
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
@@ -1105,6 +1084,11 @@ void GPUDeviceResManager::set_single_op_multi_stream_enable(bool single_op_multi
 
 void *GPUDeviceResManager::GetStream(size_t stream_id) const {
   return GPUDeviceManager::GetInstance().GetStream(stream_id);
+}
+
+size_t GPUDeviceResManager::GetCommunicationStreamID() const {
+  MS_LOG(WARNING) << "CommunicationStreamID is no create yet, return default stream.";
+  return GPUDeviceManager::GetInstance().default_stream_id();
 }
 
 bool GPUDeviceResManager::DestroyStream(size_t stream_id) const {
@@ -1211,7 +1195,7 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if ((ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) &&
-      ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) && !res_manager_->SyncAllStreams()) {
+      runtime::RuntimeConf::GetInstance()->launch_blocking() && !res_manager_->SyncAllStreams()) {
     return false;
   }
 
@@ -1335,6 +1319,9 @@ void PybindGPUStatelessFunc(py::module *m) {
   (void)m->def("gpu_get_device_properties", &GPUDeviceContext::GetDeviceProperties,
                "Get GPU device properties of specified device id.");
   (void)m->def("gpu_get_arch_list", &GPUDeviceContext::GetArchList, "Get GPU arch list of this MindSpore package.");
+
+  RegGPUOpPrecisionConf(m);
+  RegGPUOpTuningConf(m);
 }
 REGISTER_DEV_STATELESS_FUNC_CB(kGPUDevice, PybindGPUStatelessFunc);
 }  // namespace gpu

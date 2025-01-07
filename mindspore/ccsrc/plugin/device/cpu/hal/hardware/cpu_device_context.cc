@@ -28,7 +28,7 @@
 #ifdef ENABLE_AKG
 #include "kernel/cpu/akg/akg_cpu_kernel_build.h"
 #endif
-#include "plugin/factory/ms_factory.h"
+#include "include/common/factory/ms_factory.h"
 #include "kernel/cpu/cpu_kernel.h"
 #include "kernel/kernel_build_info.h"
 #include "kernel/framework_utils.h"
@@ -62,9 +62,7 @@
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "plugin/device/cpu/hal/hardware/ms_collective_comm_lib.h"
 #endif
-#ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
-#endif
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/anf_ir_dump.h"
 #endif
@@ -76,6 +74,8 @@
 #include "kernel/oplib/oplib.h"
 #include "runtime/device/move_to.h"
 #include "include/backend/debug/profiler/profiling.h"
+#include "runtime/device/tensor_array.h"
+#include "runtime/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace device {
@@ -112,7 +112,6 @@ void CPUDeviceContext::Initialize() {
   device_res_manager_->Initialize();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-#ifndef ENABLE_SECURITY
   if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
     // Dump json config file if dump is enabled.
     uint32_t rank_id = 0;
@@ -121,7 +120,6 @@ void CPUDeviceContext::Initialize() {
     json_parser.CopyDumpJsonToDir(rank_id);
     json_parser.CopyMSCfgJsonToDir(rank_id);
   }
-#endif
 #ifdef __linux__
   if (ms_context->IsDefaultDeviceTarget() && ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
     MS_LOG(INFO)
@@ -175,20 +173,7 @@ std::vector<void *> CPUDeviceResManager::AllocateContinuousMemory(const std::vec
 std::pair<vector<size_t>, vector<size_t>> CPUDeviceResManager::AllocDeviceMemoryForTensorList(
   const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  std::unordered_set<tensor::TensorPtr> unique_list;
-  vector<size_t> before_padding_sizes;
-  for (size_t i = 0; i < tensor_list.size(); ++i) {
-    const auto &tensor = tensor_list[i];
-    if (!unique_list.insert(tensor).second) {
-      MS_LOG(EXCEPTION) << "Tensor input should be unique. Tensor[" << i << "], " << tensor->ToString();
-    }
-    auto real_size = tensor->Size();
-    if (tensor->device_address() != nullptr) {
-      const auto &device_address = std::dynamic_pointer_cast<DeviceAddress>(tensor->device_address());
-      real_size = device_address->GetSize();
-    }
-    before_padding_sizes.emplace_back(real_size);
-  }
+  std::vector<size_t> before_padding_sizes = GetUniqueTensorListSize(tensor_list);
   std::vector<size_t> after_padding_sizes = before_padding_sizes;
   auto stream_id = DefaultStream();
   auto device_ptr_list = AllocateContinuousMemory(before_padding_sizes, stream_id);
@@ -612,7 +597,7 @@ void CPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   // somas
-  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
+  if (runtime::RuntimeConf::GetInstance()->mem_optimize_level() != kOptimizeO0) {
     auto somas = std::make_shared<CPUSomas>();
     bool ret = somas->Assign(kernel_graph);
     if (ret) {
@@ -631,14 +616,12 @@ bool CPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<K
                                      void * /* stream*/) const {
   MS_EXCEPTION_IF_NULL(kernel);
 
-#ifndef ENABLE_SECURITY
   const auto &profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
   if (profiler_inst->GetEnableFlag() && profiler_inst->GetOpTimeFlag()) {
     auto ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs, kernel_mod);
     return ret;
   }
-#endif
   auto ret = DoLaunchKernel(kernel, inputs, workspace, outputs, kernel_mod);
   return ret;
 }

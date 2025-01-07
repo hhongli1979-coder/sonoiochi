@@ -32,7 +32,7 @@ AnfNodePtr ExpandJPrimitive(const ValueNodePtr &vnode, const pipeline::ResourceB
   }
   // when find in J failed, try in Jmeta
   auto prim = GetValueNode<PrimitivePtr>(vnode);
-  MetaFuncGraphPtr meta = ad::Kmeta(prim, resource);
+  MetaFuncGraphPtr meta = ad::Kmeta(prim, resource, vnode);
   if (meta != nullptr) {
     return NewValueNode(meta);
   }
@@ -76,7 +76,8 @@ void ExpandJPrim::CloneUsedPrimalGraph(const FuncGraphManagerPtr &manager, FuncG
 
 bool ExpandJPrim::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) {
   // Check whether need to eliminate forward cnodes in pynative mode.
-  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
+      common::GetCompileConfig("PYNATIVE_JIT_GRAD_MODE") == "1") {
     const auto &jit = pynative::PyNativeExecutor::GetInstance()->grad_executor()->jit();
     jit->set_eliminate_forward(jit->eliminate_forward() && prim_nodes_.empty());
   }

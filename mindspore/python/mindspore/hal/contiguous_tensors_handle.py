@@ -32,7 +32,7 @@ def combine_tensor_list_contiguous(tensor_list, enable_mem_align=True):
             False is not supported. Default: ``True`` .
 
     Returns:
-            ContiguousTensorsHandle. a manager with contiguous memory.
+            ContiguousTensorsHandle, a manager with contiguous memory.
 
     Examples:
         >>> import numpy as np
@@ -62,7 +62,7 @@ class ContiguousTensorsHandle:
             False is not supported. Default: ``True`` .
 
     Returns:
-        ContiguousTensorsHandle. a manager with contiguous memory.
+        ContiguousTensorsHandle, a manager with contiguous memory.
 
     Examples:
         >>> import numpy as np
@@ -78,7 +78,7 @@ class ContiguousTensorsHandle:
         [2, 3]
     """
 
-    def __init__(self, tensor_list, enable_mem_align):
+    def __init__(self, tensor_list, enable_mem_align=True):
         if isinstance(tensor_list, (list, tuple)):
             for tensor in tensor_list:
                 if not isinstance(tensor, (Tensor, Tensor_)):
@@ -91,8 +91,6 @@ class ContiguousTensorsHandle:
             raise TypeError(f"input list must be [Tensor, ...].")
         if not isinstance(enable_mem_align, bool):
             raise TypeError(f"enable_mem_align must be bool.")
-        if not enable_mem_align:
-            raise ValueError(f"disable_mem_align is not supported.")
         padding_sizes_pair = combine_tensor_list(self.tensor_list, enable_mem_align)
         self.before_padding_sizes = padding_sizes_pair[0]
         self.after_padding_sizes = padding_sizes_pair[1]

@@ -23,6 +23,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include <map>
 #include <unordered_map>
 #include "include/api/visible.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -32,29 +33,22 @@
 #include "mindapi/base/shared_ptr.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/op_name.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
-
-#ifndef MS_UNLIKELY
-#ifdef _MSC_VER
-#define MS_UNLIKELY(x) (x)
-#define MS_LIKELY(x) (x)
-#else
-#define MS_LIKELY(x) __builtin_expect(!!(x), 1)
-#define MS_UNLIKELY(x) __builtin_expect(!!(x), 0)
+#include "ops_utils/op_constants.h"
+#include "mindapi/base/types.h"
+#include "mindspore/ops/op_def/other_op_name.h"
+#include "mindspore/ops/op_def/array_op_name.h"
+#include "mindspore/ops/op_def/math_op_name.h"
+#include "mindspore/core/include/ops/infer_info/infer_info.h"
+#include "mindspore/core/include/abstract/dshape.h"
+#include "ops/infer_info/infer_info.h"
+#if (defined(ENABLE_CPU) && !defined(_WIN32) && !defined(__APPLE__))
+#include "mindspore/ccsrc/include/backend/distributed/collective/collective_manager.h"
 #endif
-#endif
-#define MS_CHECK_VALUE(cond, msg)        \
-  do {                                   \
-    if (MS_UNLIKELY(!(cond))) {          \
-      MS_EXCEPTION(ValueError) << (msg); \
-    }                                    \
-  } while (0)
 
 namespace mindspore::ops {
 constexpr auto kBitSize = 64;
 const std::set<TypePtr> common_valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,   kUInt16,
                                               kUInt32, kUInt64, kFloat16, kFloat32, kFloat64, kBFloat16};
-
 const std::set<TypePtr> common_valid_types_with_bool = {
   kInt8, kInt16, kInt32, kInt64, kUInt8, kUInt16, kUInt32, kUInt64, kFloat16, kFloat32, kFloat64, kBool, kBFloat16};
 
@@ -71,9 +65,55 @@ const std::set<TypePtr> common_float_types = {kFloat16, kFloat32, kFloat64, kBFl
 const std::set<TypePtr> all_types = {kBool,    kInt,     kInt8,    kInt16,     kInt32,      kInt64,
                                      kUInt,    kUInt8,   kUInt16,  kUInt32,    kUInt64,     kFloat,
                                      kFloat16, kFloat32, kFloat64, kComplex64, kComplex128, kBFloat16};
+
+const std::set<TypeId> common_valid_type_ids = {kNumberTypeInt8,    kNumberTypeInt16,   kNumberTypeInt32,
+                                                kNumberTypeInt64,   kNumberTypeUInt8,   kNumberTypeUInt16,
+                                                kNumberTypeUInt32,  kNumberTypeUInt64,  kNumberTypeFloat16,
+                                                kNumberTypeFloat32, kNumberTypeFloat64, kNumberTypeBFloat16};
+
+const std::set<TypeId> common_valid_type_ids_with_bool = {
+  kNumberTypeInt8,    kNumberTypeInt16,  kNumberTypeInt32,   kNumberTypeInt64,   kNumberTypeUInt8,
+  kNumberTypeUInt16,  kNumberTypeUInt32, kNumberTypeUInt64,  kNumberTypeFloat16, kNumberTypeFloat32,
+  kNumberTypeFloat64, kNumberTypeBool,   kNumberTypeBFloat16};
+
+const std::set<TypeId> common_valid_type_ids_with_complex = {
+  kNumberTypeInt8,    kNumberTypeInt16,     kNumberTypeInt32,      kNumberTypeInt64,   kNumberTypeUInt8,
+  kNumberTypeUInt16,  kNumberTypeUInt32,    kNumberTypeUInt64,     kNumberTypeFloat16, kNumberTypeFloat32,
+  kNumberTypeFloat64, kNumberTypeComplex64, kNumberTypeComplex128, kNumberTypeBFloat16};
+
+const std::set<TypeId> common_mint_valid_type_ids = {kNumberTypeInt8,    kNumberTypeInt16,   kNumberTypeInt32,
+                                                     kNumberTypeInt64,   kNumberTypeUInt8,   kNumberTypeFloat16,
+                                                     kNumberTypeFloat32, kNumberTypeFloat64, kNumberTypeBFloat16};
+
+const std::set<TypeId> common_mint_valid_type_ids_with_bool = {
+  kNumberTypeInt8, kNumberTypeInt16,   kNumberTypeInt32,   kNumberTypeInt64,   kNumberTypeUInt8,
+  kNumberTypeBool, kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64, kNumberTypeBFloat16};
+
+const std::set<TypeId> common_valid_type_ids_with_complex_and_bool = {
+  kNumberTypeInt8,    kNumberTypeInt16,     kNumberTypeInt32,      kNumberTypeInt64,   kNumberTypeUInt8,
+  kNumberTypeUInt16,  kNumberTypeUInt32,    kNumberTypeUInt64,     kNumberTypeFloat16, kNumberTypeFloat32,
+  kNumberTypeFloat64, kNumberTypeComplex64, kNumberTypeComplex128, kNumberTypeBool,    kNumberTypeBFloat16};
+
+const std::set<TypeId> common_integral_type_ids = {kNumberTypeInt8,   kNumberTypeInt16, kNumberTypeInt32,
+                                                   kNumberTypeInt64,  kNumberTypeUInt8, kNumberTypeUInt16,
+                                                   kNumberTypeUInt32, kNumberTypeUInt64};
+
+const std::set<TypeId> common_float_type_ids = {kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64,
+                                                kNumberTypeBFloat16};
+
+const std::set<TypeId> all_type_ids = {
+  kNumberTypeBool,      kNumberTypeInt,        kNumberTypeInt8,    kNumberTypeInt16,   kNumberTypeInt32,
+  kNumberTypeInt64,     kNumberTypeUInt,       kNumberTypeUInt8,   kNumberTypeUInt16,  kNumberTypeUInt32,
+  kNumberTypeUInt64,    kNumberTypeFloat,      kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64,
+  kNumberTypeComplex64, kNumberTypeComplex128, kNumberTypeBFloat16};
+
 std::vector<int64_t> CalBroadCastShape(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape,
                                        const std::string &op_name, const std::string &op_x_name = "input1",
                                        const std::string &op_y_name = "input2");
+OPS_API std::vector<int64_t> CalBroadCastShapeV2(const std::vector<int64_t> &x_shape,
+                                                 const std::vector<int64_t> &y_shape, const std::string &op_name,
+                                                 const std::string &op_x_name = "input1",
+                                                 const std::string &op_y_name = "input2");
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name,
                                        const std::vector<abstract::AbstractBasePtr> &input_args);
 bool IsBroadcastable(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape);
@@ -96,6 +136,7 @@ TypePtr ReduceBaseInferType(const PrimitivePtr &prim, const std::vector<abstract
 abstract::ShapePtr ReduceExtInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
 TypePtr ReduceExtInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args);
 
+void BlockInvalid(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args, ShapeVector out_shape);
 BaseShapePtr SetPadShape(const ShapeVector &x_shape, const ArrayValue<int64_t> &paddings);
 BaseShapePtr PadInferShapeBase(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
                                const size_t pad_dim);
@@ -267,8 +308,52 @@ static inline TypePtr PromoteType(TypePtr a, TypePtr b, const std::string &op_na
   return typeid_typeptr[return_type_id];
 }
 
+// map used for pass to identify and replace the op by aclnnview
+static const std::map<std::string, std::string> op_enabled_aclnn = {
+  {kTransposeOpName, kTransposeViewOpName}, {kSplitOpName, kSplitViewOpName}, {kConcatOpName, kConcatViewOpName}};
+// map used for aclnn kernel select, because aclnnview op is not register by yaml.
+static const std::map<std::string, std::string> aclnn_view_to_op = {
+  {kTransposeViewOpName, kTransposeOpName}, {kSplitViewOpName, kSplitOpName}, {kConcatViewOpName, kConcatOpName}};
+
 void CheckTensorScalarRank(const PrimitivePtr &primitive, const AbstractBasePtr input_arg, const std::string &arg_name);
 bool IsFloatType(TypePtr type);
 bool IsIntegralType(TypePtr type, bool include_bool);
+OPS_API std::vector<int64_t> CalBroadCastShapeV3(const std::vector<int64_t> &x_shape,
+                                                 const std::vector<int64_t> &y_shape);
+OPS_API int ConvertReductionForAclnn(Reduction reduction);
+OPS_API size_t CalOutputSize(const std::vector<int64_t> &output_shape, const size_t &type_size);
+OPS_API ValueTuplePtr ConvertShapeVectorToValueTuple(const ShapeVector &shape_vector);
+
+static inline void CheckRank(const InferInfoPtr &infer_info, size_t supported_rank, const std::string &op_name,
+                             const std::string &input_name) {
+  auto actual_rank = infer_info->GetShape().size();
+  if (!infer_info->IsDynamicRank() && actual_rank != supported_rank) {
+    MS_LOG(EXCEPTION) << op_name << ": The rank of " << input_name << " must be " << supported_rank << ", but get "
+                      << actual_rank;
+  }
+}
+
+static inline bool IsShapeKnown(const InferInfoPtr &infer_info, size_t index) {
+  return !infer_info->IsDynamicRank() && infer_info->GetShape()[index] != mindspore::abstract::Shape::kShapeDimAny;
+}
+
+static inline void CheckWorldSize(const std::string &group, int64_t world_size, const std::string &op_name) {
+#if (defined(ENABLE_CPU) && !defined(_WIN32) && !defined(__APPLE__))
+  const auto &collective_manager = mindspore::distributed::collective::CollectiveManager::instance();
+  if (collective_manager->initialized()) {
+    auto expected_world_size = collective_manager->GetLocalGroupSize(group);
+    if (world_size != expected_world_size) {
+      MS_LOG(EXCEPTION) << op_name << ": world_size must be " << expected_world_size << ", but got " << world_size;
+    }
+  }
+#endif
+}
+
+#define RETURN_IF_OPTIONAL_HAS_VALUE(opt) \
+  do {                                    \
+    if (opt.has_value()) {                \
+      return opt.value();                 \
+    }                                     \
+  } while (0)
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_OP_UTILS_H

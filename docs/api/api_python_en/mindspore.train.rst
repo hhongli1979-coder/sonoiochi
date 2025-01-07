@@ -28,7 +28,7 @@ Callback
     mindspore.train.LambdaCallback
     mindspore.train.LearningRateScheduler
     mindspore.train.LossMonitor
-    mindspore.train.MindIOTTPAdapter
+    mindspore.train.TFTRegister
     mindspore.train.ModelCheckpoint
     mindspore.train.OnRequestExit
     mindspore.train.ReduceLROnPlateau
@@ -80,13 +80,3 @@ Utils
     mindspore.train.names
     mindspore.train.rearrange_inputs
 
-Thor
----------------
-
-.. autosummary::
-    :toctree: train
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.train.ConvertModelUtils
-    mindspore.train.ConvertNetUtils

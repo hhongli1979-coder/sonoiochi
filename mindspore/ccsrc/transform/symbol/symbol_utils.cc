@@ -31,8 +31,13 @@ namespace transform {
 static bool load_ascend_api = false;
 static bool load_simulation_api = false;
 
-void *GetLibHandler(const std::string &lib_path) {
-  auto handler = dlopen(lib_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
+void *GetLibHandler(const std::string &lib_path, bool if_global) {
+  void *handler = nullptr;
+  if (if_global) {
+    handler = dlopen(lib_path.c_str(), RTLD_LAZY | RTLD_GLOBAL);
+  } else {
+    handler = dlopen(lib_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
+  }
   if (handler == nullptr) {
     MS_LOG(INFO) << "Dlopen " << lib_path << " failed!" << dlerror();
   }
@@ -42,16 +47,18 @@ void *GetLibHandler(const std::string &lib_path) {
 std::string GetAscendPath() {
   Dl_info info;
   if (dladdr(reinterpret_cast<void *>(aclrtMalloc), &info) == 0) {
-    MS_LOG(INFO) << "Get dladdr failed, skip.";
+    MS_LOG(ERROR) << "Get dladdr failed.";
     return "";
   }
   auto path_tmp = std::string(info.dli_fname);
-  const std::string kLib64 = "lib64";
-  auto pos = path_tmp.find(kLib64);
+  const std::string kLatest = "latest";
+  auto pos = path_tmp.find(kLatest);
   if (pos == std::string::npos) {
-    MS_EXCEPTION(ValueError) << "Get ascend path failed, please check the run package.";
+    MS_EXCEPTION(ValueError)
+      << "Get ascend path failed, please check whether CANN packages are installed correctly, \n"
+         "and environment variables are set by source ${LOCAL_ASCEND}/ascend-toolkit/set_env.sh.";
   }
-  return path_tmp.substr(0, pos);
+  return path_tmp.substr(0, pos) + kLatest + "/";
 }
 
 void LoadAscendApiSymbols() {
@@ -82,6 +89,7 @@ void LoadSimulationApiSymbols() {
   LoadSimulationAclBaseApi();
   LoadSimulationRtApi();
   LoadSimulationTdtApi();
+  LoadSimulationAclOpCompilerApi();
   load_simulation_api = true;
   MS_LOG(INFO) << "Load simulation api success!";
 }

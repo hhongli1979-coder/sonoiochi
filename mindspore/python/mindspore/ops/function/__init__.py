@@ -43,6 +43,7 @@ from .array_func import (
     size,
     ones,
     ones_like,
+    zero_,
     zeros,
     zeros_like,
     shape,
@@ -166,6 +167,9 @@ from .array_func import (
     top_k,
     deepcopy,
     arange_ext,
+    view_as,
+    type_as,
+    expand_as,
 )
 from .parameter_func import (
     assign,
@@ -316,6 +320,7 @@ from .math_func import (
     sinh,
     cosh,
     tanh,
+    tanh_,
     tanhshrink,
     asinh,
     arcsinh,
@@ -363,6 +368,7 @@ from .math_func import (
     matmul,
     inner,
     baddbmm,
+    baddbmm_ext,
     cummin,
     cummax,
     cumsum,
@@ -377,6 +383,7 @@ from .math_func import (
     atleast_1d,
     dstack,
     diff,
+    diff_ext,
     atleast_2d,
     cartesian_prod,
     atleast_3d,
@@ -398,6 +405,7 @@ from .math_func import (
     remainder,
     remainder_ext,
     iou,
+    rotated_iou,
     bmm,
     trapz,
     cholesky,
@@ -441,12 +449,14 @@ from .math_func import (
     tensor_dot,
     vecdot,
     dot,
+    isnan_ext,
     batch_dot,
     eps,
 )
 from .nn_func import (
     adaptive_avg_pool1d,
     adaptive_avg_pool2d,
+    adaptive_avg_pool2d_ext,
     adaptive_avg_pool3d,
     adaptive_max_pool1d,
     adaptive_max_pool2d,
@@ -457,6 +467,7 @@ from .nn_func import (
     max_pool2d,
     max_pool3d,
     batch_norm,
+    add_rms_norm,
     rms_norm,
     bidense,
     celu,
@@ -481,11 +492,14 @@ from .nn_func import (
     hardshrink,
     soft_shrink,
     is_floating_point,
+    incre_flash_attention,
+    prompt_flash_attention,
     intopk,
     interpolate,
     upsample,
     kl_div,
     layer_norm,
+    add_layer_norm,
     log_softmax,
     lrn,
     mish,
@@ -509,6 +523,7 @@ from .nn_func import (
     prelu,
     mirror_pad,
     nll_loss,
+    mse_loss_ext,
     smooth_l1_loss,
     l1_loss,
     threshold,
@@ -525,10 +540,12 @@ from .nn_func import (
     sigmoid,
     logsigmoid,
     relu,
+    relu_,
     relu6,
     rrelu,
     conv3d,
     glu,
+    swiglu,
     multi_margin_loss,
     multilabel_margin_loss,
     multilabel_soft_margin_loss,
@@ -631,6 +648,7 @@ from .grad import (
 )
 from .debug_func import (
     print_,
+    tensordump
 )
 from .image_func import (
     bounding_box_decode,
@@ -715,6 +733,7 @@ from .clip_func import (
     clip_by_value,
     clip_by_norm,
     clamp,
+    clamp_,
     clip,
     clip_by_global_norm,
 )
@@ -745,6 +764,7 @@ from .fft_func import (
 from .other_func import (
     depend,
     partial,
+    rotary_position_embedding,
 )
 from .reshard_func import (
     reshard,

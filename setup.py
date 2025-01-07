@@ -103,7 +103,8 @@ required_package = [
     'packaging >= 20.0',
     'psutil >= 5.6.1',
     'astunparse >= 1.6.3',
-    'safetensors >= 0.4.0'
+    'safetensors >= 0.4.0',
+    'dill >=0.3.7'
 ]
 
 package_data = {
@@ -112,7 +113,7 @@ package_data = {
         '*.pyd',
         '*.dll',
         '*.pdb',
-        'bin/*',
+        'utils/bin/*',
         'lib/plugin/*',
         'lib/plugin/*/*',
         'lib/plugin/*/*/*',
@@ -201,14 +202,14 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'cache_admin=mindspore.dataset.engine.cache_admin:main',
+            'dataset-cache=mindspore.dataset.engine.cache_admin:main',
             'msrun=mindspore.parallel.cluster.run:main'
         ],
     },
     python_requires='>=3.7',
     install_requires=required_package,
     classifiers=[
-        'Development Status :: 4 - Beta',
+        'Development Status :: 5 - Production/Stable',
         'Environment :: Console',
         'Intended Audience :: Science/Research',
         'Intended Audience :: Developers',
@@ -216,6 +217,9 @@ setup(
         'Programming Language :: Python :: 3 :: Only',
         'Programming Language :: Python :: 3.7',
         'Programming Language :: Python :: 3.8',
+        'Programming Language :: Python :: 3.9',
+        'Programming Language :: Python :: 3.10',
+        'Programming Language :: Python :: 3.11',
         'Programming Language :: C++',
         'Topic :: Scientific/Engineering',
         'Topic :: Scientific/Engineering :: Artificial Intelligence',

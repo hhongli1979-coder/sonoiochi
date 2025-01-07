@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_DATASETOPS_SOURCE_GENERATOR_OP_H_
 
 #include <condition_variable>
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -44,11 +45,11 @@ constexpr int32_t kGetItemTimeOutMilliSeconds = 60000;
 
 class GeneratorOp : public PipelineOp, public RandomAccessOp {
  public:
-  GeneratorOp(py::function generator_function, std::vector<std::string> column_names,
+  GeneratorOp(const py::function &generator_function, std::vector<std::string> column_names,
               std::vector<DataType> column_types, int32_t prefetch_size, int32_t connector_size,
-              std::shared_ptr<SamplerRT> sampler, int32_t num_parallel_workers);
+              std::shared_ptr<SamplerRT> sampler, int32_t num_parallel_workers, bool has_batch_sampler);
 
-  ~GeneratorOp();
+  ~GeneratorOp() override;
 
   /// A print method typically used for debugging
   /// \param out - The output stream to write output to
@@ -71,6 +72,14 @@ class GeneratorOp : public PipelineOp, public RandomAccessOp {
   /// \return Status The status code returned
   Status operator()() override;
 
+  /// Method of calculating sample ids
+  /// @return Status The status code returned
+  Status CalculatedSampleId();
+
+  /// Get sample ids
+  /// @return Status The status code returned
+  Status GetMappedIndex(int64_t index, int64_t *out_index);
+
   /// Overrides base class reset method.  When an operator does a reset, it cleans up any state
   /// info from it's previous execution and then initializes itself so that it can be executed
   /// again.
@@ -88,13 +97,17 @@ class GeneratorOp : public PipelineOp, public RandomAccessOp {
   int32_t NumWorkers() const override { return num_parallel_workers_; }
 
   /// Set the instance of python multiprocessing which will passed from python
-  /// \param python_mp PythonMultiprocessingRuntime
-  void SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_mp);
+  /// \param python_multiprocessing_runtime PythonMultiprocessingRuntime
+  void SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime);
 
   /// \brief In pull mode, gets the next row
   /// \param row[out] - Fetched TensorRow
   /// \return Status The status code returned
   Status GetNextRowPullMode(TensorRow *const row) override;
+
+  /// Used by independent dataset mode to stop the subprocess
+  /// \return Status The status code returned
+  Status Terminate() override;
 
  protected:
   /// \brief Launch subprocesses in multiprocessing mode.
@@ -113,15 +126,20 @@ class GeneratorOp : public PipelineOp, public RandomAccessOp {
   int64_t generator_counter_;
   int32_t num_parallel_workers_;
   int64_t num_rows_sampled_;
+  bool has_batch_sampler_;
+  int64_t num_samples_collected_;
+  int64_t size_of_this_batch_;
+  std::deque<int64_t> batch_sizes_of_epoch_;
 
   py::object generator_;
+  std::vector<int64_t> sample_ids_;
 
   WaitPost wp_;
 
   bool prepared_data_{false};  // flag to indicate whether the data is prepared before taking for pull mode
   bool eof_received_{false};   // flag to indicate whether end of epoch signal is reached in pull mode
 
-  std::shared_ptr<PythonMultiprocessingRuntime> python_mp_;  // python multiprocessing instance
+  std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime_;  // python multiprocessing instance
 
   Status PyRowToTensorRow(py::object py_data, TensorRow *tensor_row);
 
@@ -144,6 +162,18 @@ class GeneratorOp : public PipelineOp, public RandomAccessOp {
   /// Check whether the target number of samples has been retrieved when eoe is hit.
   /// \return Status The status code returned
   Status CheckNumSamples() const;
+
+  /// \brief Get the size for next batch.
+  /// \return Status The status code returned.
+  Status GetNextBatchSize();
+
+  /// \brief Get the sizes of each batch for next epoch.
+  /// \return Status The status code returned.
+  Status GetNextEpochBatchSizes();
+
+  /// \brief Check whether the number of samples collected and send EOB.
+  /// \return Status The status code returned.
+  Status CheckAndSendEOB();
 };
 
 #ifndef _MSC_VER

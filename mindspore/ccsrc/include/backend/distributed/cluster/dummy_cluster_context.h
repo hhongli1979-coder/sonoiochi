@@ -40,9 +40,11 @@ class BACKEND_EXPORT ClusterContext {
 
   bool Initialize() const;
   bool Finalize(uint32_t timeout = kDefaultFinishTimeout) const;
+  void StopThreadsOnException();
   std::string node_role() const;
   uint32_t node_num(const std::string &node_role);
   bool initialized() const;
+  bool enable_cross_cluster() const;
   void set_cluster_exit_with_exception();
   bool cluster_exit_with_exception() const;
 

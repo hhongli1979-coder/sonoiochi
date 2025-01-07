@@ -52,7 +52,7 @@
 
 namespace mindspore {
 namespace opt {
-PassManagerPtr GetBackendCommonOptimizationPassManagerPtr(const FuncGraphPtr &graph) {
+PassManagerPtr GetBackendCommonOptimizationPassManagerPtr() {
   auto common_pm = std::make_shared<PassManager>("common_pm");
   common_pm->AddPass(std::make_shared<ConvertDynamicBroadcastTo>());
   common_pm->AddPass(std::make_shared<ConvertConstInputToAttr>());
@@ -67,17 +67,17 @@ PassManagerPtr GetBackendCommonOptimizationPassManagerPtr(const FuncGraphPtr &gr
   common_pm->AddPass(std::make_shared<ConvertConstInputToTensorInputForPrint>());
   common_pm->AddPass(std::make_shared<ConvertTupleOutputToMaketuple>());
   common_pm->AddPass(std::make_shared<ConvertUnusedTupleParaToMakeTuple>());
-  common_pm->AddPass(std::make_shared<FlattenConcatFission>());
+  common_pm->AddFusionPass(std::make_shared<FlattenConcatFission>());
   common_pm->AddPass(std::make_shared<AddInputStructuralForPyExecute>());
-  common_pm->AddPass(std::make_shared<BroadcastToFusion>());
+  common_pm->AddFusionPass(std::make_shared<BroadcastToFusion>());
   common_pm->AddPass(std::make_shared<AddAttrToNode>());
-  common_pm->AddPass(std::make_shared<ReplaceAddNFusion>());
+  common_pm->AddFusionPass(std::make_shared<ReplaceAddNFusion>());
   return common_pm;
 }
 
 void BackendCommonOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
-  PROF_START(backend_common_optimization);
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  PROF_START(BackendCommonOptimization);
   MS_LOG(INFO) << "Status record: start common optimization. graph id: " << kernel_graph->graph_id();
 #ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
@@ -88,10 +88,9 @@ void BackendCommonOptimization(const std::shared_ptr<session::KernelGraph> &kern
   }
 #endif
   auto optimizer = std::make_shared<GraphOptimizer>();
-  optimizer->AddPassManager(GetBackendCommonOptimizationPassManagerPtr(kernel_graph));
+  optimizer->AddPassManager(GetBackendCommonOptimizationPassManagerPtr());
   (void)optimizer->Optimize(kernel_graph);
-  kernel_graph->SetExecOrderByDefault();
-  PROF_END(backend_common_optimization);
+  PROF_END(BackendCommonOptimization);
 #ifdef ENABLE_DUMP_IR
   if (context_ptr->CanDump(kIntroductory)) {
     std::string file_name = "hwopt_common_after_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
@@ -148,6 +147,7 @@ PassManagerPtr GetCommonUnifyMindIRPassManager() {
 
 void CommonUnifyMindIR(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  PROF_START(CommonUnifyMindIR);
   MS_LOG(INFO) << "start common unify mindir opt graph:" << kernel_graph->graph_id();
 #ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
@@ -161,7 +161,7 @@ void CommonUnifyMindIR(const std::shared_ptr<session::KernelGraph> &kernel_graph
   auto opt = std::make_shared<GraphOptimizer>();
   opt->AddPassManager(GetCommonUnifyMindIRPassManager());
   (void)opt->Optimize(kernel_graph);
-  kernel_graph->SetExecOrderByDefault();
+  PROF_END(CommonUnifyMindIR);
 #ifdef ENABLE_DUMP_IR
   if (context_ptr->CanDump(kIntroductory)) {
     std::string file_name = "hwopt_common_unify_mindir_after_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
@@ -187,6 +187,7 @@ PassManagerPtr GetEliminateIllegalDataTypePassManager() {
 
 void EliminateIllegalDataTypePass(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  PROF_START(EliminateIllegalDataTypePass);
   MS_LOG(INFO) << "Start eliminate illegal data type for kernel graph id:" << kernel_graph->graph_id();
 #ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
@@ -200,7 +201,7 @@ void EliminateIllegalDataTypePass(const std::shared_ptr<session::KernelGraph> &k
   auto opt = std::make_shared<GraphOptimizer>();
   opt->AddPassManager(GetEliminateIllegalDataTypePassManager());
   (void)opt->Optimize(kernel_graph);
-  kernel_graph->SetExecOrderByDefault();
+  PROF_END(EliminateIllegalDataTypePass);
 #ifdef ENABLE_DUMP_IR
   if (context_ptr->CanDump(kIntroductory)) {
     std::string file_name =
@@ -239,6 +240,7 @@ void DynamicShapeConvertPass(const std::shared_ptr<session::KernelGraph> &kernel
 
 void OptimizationWithoutBackend(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  PROF_START(OptimizationWithoutBackend);
   MS_LOG(DEBUG) << "Start OptimizationWithoutBackend for kernel graph id:" << kernel_graph->graph_id();
 #ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
@@ -253,6 +255,7 @@ void OptimizationWithoutBackend(const std::shared_ptr<session::KernelGraph> &ker
   CommonUnifyMindIR(kernel_graph);
   BackendCommonOptimization(kernel_graph);
   MS_LOG(DEBUG) << "End OptimizationWithoutBackend for kernel graph id:" << kernel_graph->graph_id();
+  PROF_END(OptimizationWithoutBackend);
 #ifdef ENABLE_DUMP_IR
   if (context_ptr->CanDump(kIntroductory)) {
     std::string file_name =

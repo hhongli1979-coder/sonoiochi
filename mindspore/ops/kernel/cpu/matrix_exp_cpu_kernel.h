@@ -26,7 +26,7 @@
 
 #include "kernel/cpu/cpu_kernel.h"
 #include "kernel/cpu/eigen/eigen_common_utils.h"
-#include "plugin/factory/ms_factory.h"
+#include "include/common/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
@@ -68,7 +68,7 @@ class MatrixExpCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelpe
                     const std::vector<kernel::KernelTensor *> &workspace,
                     const std::vector<kernel::KernelTensor *> &outputs);
 
-  std::vector<size_t> input_shape_;
+  std::vector<size_t> input_shape_{};
   TypeId data_type_;
 };
 }  // namespace kernel

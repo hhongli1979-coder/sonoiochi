@@ -18,10 +18,8 @@
 #include <string>
 #include <vector>
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/backend/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "utils/anf_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -35,6 +33,11 @@ bool CheckCallInline(const CNodePtr &cnode) {
   return sub_kernel_graph->need_inline();
 }
 }  // namespace
+
+std::vector<std::string> ProcessCallInline::MustExistPrimitiveName() const {
+  std::vector<std::string> ret{prim::kPrimCall->name()};
+  return ret;
+}
 
 const BaseRef ProcessCallInline::DefinePattern() const {
   VarPtr Xs = std::make_shared<SeqVar>();

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "Eigen/Core"
 #include "abstract/abstract_value.h"
+#include "abstract/abstract_function.h"
 #include "abstract/utils.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "pipeline/jit/ps/parse/resolve.h"
@@ -40,8 +41,65 @@
 #include "include/common/fallback.h"
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/convert_utils.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
+namespace {
+bool ContainsWeights(const py::tuple &grads) {
+  constexpr size_t kSize2 = 2;
+  if (grads.size() < kSize2) {
+    return false;
+  }
+  if (!py::isinstance<py::tuple>(grads[0]) && !py::isinstance<py::dict>(grads[1])) {
+    return false;
+  }
+  return true;
+}
+
+void check_bprop_input_grads(const py::tuple &py_args, const py::tuple &grads, const std::string &bprop_cls_name,
+                             int filter_args_size) {
+  if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_CHECK_BPROP_FLAG) &&
+      common::GetCompileConfig("CHECK_BPROP") != "1") {
+    return;
+  }
+  if (grads.size() != py_args.size() - filter_args_size) {
+    MS_EXCEPTION(TypeError) << "For user defined method 'bprop' of net '" << bprop_cls_name
+                            << "', the number of return values(gradients) should be equal to the number of input "
+                               "arguments except 'out' and 'dout', which is: "
+                            << (py_args.size() - filter_args_size) << ", but got:" << grads.size() << ".";
+  }
+  for (size_t i = 0; i < grads.size(); i++) {
+    if (py::isinstance<tensor::Tensor>(py_args[i]) || IsStubTensor(py_args[i])) {
+      if (!py::isinstance<tensor::Tensor>(grads[i]) && !IsStubTensor(grads[i])) {
+        MS_EXCEPTION(TypeError) << "For user defined method 'bprop' of net '" << bprop_cls_name << "', the " << i
+                                << "th return value(gradient of the " << i << "th argument) should be Tensor, but got "
+                                << py::cast<std::string>(grads[i].attr("__class__").attr("__name__"))
+                                << ", and the value is " << py::cast<py::str>(grads[i]) << ".";
+      }
+
+      py::object arg_dtype = py_args[i].attr("dtype");
+      py::object grad_dtype = grads[i].attr("dtype");
+      py::tuple arg_shape = py_args[i].attr("shape");
+      py::tuple grad_shape = grads[i].attr("shape");
+      if (!grad_dtype.equal(arg_dtype)) {
+        MS_EXCEPTION(TypeError) << "For user defined method 'bprop' of net '" << bprop_cls_name << "', the " << i
+                                << "th return value(gradient of the " << i
+                                << "th argument) should have the same dtype as the " << i
+                                << "th argument, which is:" << py::cast<py::str>(arg_dtype)
+                                << ", but got: " << py::cast<py::str>(grad_dtype) << ".";
+      }
+      if (!grad_shape.equal(arg_shape)) {
+        MS_EXCEPTION(ValueError) << "For user defined method 'bprop' of net '" << bprop_cls_name << "', the " << i
+                                 << "th return value(gradient of the " << i
+                                 << "th argument) should have the same shape as the " << i
+                                 << "th argument, which is:" << py::cast<py::str>(arg_shape)
+                                 << ", but got: " << py::cast<py::str>(grad_shape) << ".";
+      }
+    }
+  }
+}
+}  // namespace
+
 py::object BuiltinsToPyData(const Any &value);
 py::object BuiltinsToPyData(const BaseRef &value);
 py::object VectorToPyData(const Any &value);
@@ -316,6 +374,12 @@ static ValueNameToConverterVector value_name_to_converter = {
      tuple_container[0] = value->cast<tensor::MetaTensorPtr>();
      return tuple_container[0];
    }},
+  // StubNode: Tensor, Tuple/List, Scalar, String
+  {stub::StubNode::kTypeId,
+   [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {
+     auto stub_node = value->cast<stub::StubNodePtr>();
+     return stub::StubNodeToPyObject(stub_node);
+   }},
   // CSRTensor
   {tensor::CSRTensor::kTypeId,
    [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {
@@ -413,7 +477,28 @@ static ValueNameToConverterVector value_name_to_converter = {
   // None
   {None::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
   // ValueAny
-  {ValueAny::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
+  {ValueAny::kTypeId,
+   [](const ValuePtr &, const AbstractBasePtr &abs) -> py::object {
+     if (abs == nullptr) {
+       return py::none();
+     }
+
+     if (!abs->isa<abstract::FuncGraphAbstractClosure>()) {
+       return py::none();
+     }
+
+     auto fg_abs = abs->cast<abstract::FuncGraphAbstractClosurePtr>();
+     auto wrapper_obj = fg_abs->func_graph()->python_obj();
+     if (wrapper_obj == nullptr) {
+       return py::none();
+     }
+
+     if (!wrapper_obj->isa<parse::PyObjectWrapper>()) {
+       return py::none();
+     }
+
+     return wrapper_obj->cast<parse::PyObjectWrapperPtr>()->obj();
+   }},
   // ValueProblem
   {ValueProblem::kTypeId, [](const ValuePtr &, const AbstractBasePtr &) -> py::object { return py::none(); }},
   // FuncGraph
@@ -836,6 +921,58 @@ tensor::TensorPtr ConvertStubTensor(const py::handle &obj) {
   return tensor;
 }
 
+tensor::TensorPtr ConvertTensorAndSyncCompiling(const py::handle &obj) {
+  auto tensor = py::cast<mindspore::tensor::TensorPtr>(obj);
+  MS_EXCEPTION_IF_NULL(tensor);
+  bool is_parameter = py::hasattr(obj, "__parameter__") && py::isinstance<tensor::MetaTensor>(obj);
+  if (JitCompiling() && !is_parameter) {
+    tensor->data_sync();
+  }
+  return tensor;
+}
+
+tensor::BaseTensorPtr StubNodeToTensor(const py::object &obj) {
+  ValuePtr tensor = nullptr;
+  if (IsStubTensor(obj)) {
+    tensor = PyStubNodeCast(obj);
+  }
+  if (tensor == nullptr) {
+    MS_LOG(EXCEPTION) << "The obj should be a tensor, but got " << py::str(obj);
+  }
+  if (utils::isa<stub::StubNode>(tensor)) {
+    auto stub = utils::cast<stub::StubNodePtr>(tensor);
+    return stub->WaitValue()->cast<tensor::BaseTensorPtr>();
+  }
+  if (tensor->isa<tensor::BaseTensor>()) {
+    return tensor->cast<tensor::BaseTensorPtr>();
+  }
+  MS_LOG(EXCEPTION) << "It should be stub tensor, but got " << tensor->ToString();
+}
+
+py::object CTensorToPyStubNodes(const ValuePtr &val) {
+  if (val->isa<tensor::BaseTensor>()) {
+    // We need acquire gil from outer function before call this method.
+    py::module stub_tensor_module = py::module::import("mindspore.common._stub_tensor");
+    auto node = stub::MakeTopNode(kTensorType);
+    auto tensor = val->cast<tensor::BaseTensorPtr>();
+    auto simple_info = std::make_shared<ValueSimpleInfo>();
+    simple_info->dtype_vector_ = {tensor->Dtype()};
+    simple_info->shape_vector_ = {tensor->shape()};
+    simple_info->size_ = 1;
+    node.second->SetValueSimpleInfo(simple_info);
+    node.second->SetValue(val);
+    return stub_tensor_module.attr("_convert_stub")(node.first);
+  } else if (val->isa<ValueSequence>()) {
+    auto val_seq = val->cast<ValueSequencePtr>();
+    py::tuple tuple_grads(val_seq->size());
+    for (size_t i = 0; i < val_seq->value().size(); ++i) {
+      tuple_grads[i] = CTensorToPyStubNodes(val_seq->value()[i]);
+    }
+    return std::move(tuple_grads);
+  }
+  return py::none();
+}
+
 ValuePtr PyStubNodeCast(const py::handle &obj) {
   auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
   auto stub = py_stub.cast<stub::StubNodePtr>();
@@ -862,12 +999,21 @@ std::pair<ShapeVector, TypePtr> GetStubTensorInfo(const py::handle &obj) {
   return {dyn_cast<abstract::Shape>(stub_abs->BuildShape())->shape(), stub_abs->BuildType()};
 }
 
+ValuePtr ConvertTensorNode(const py::object &obj) {
+  auto tensor_node = obj.cast<std::shared_ptr<stub::TensorNode>>();
+  MS_EXCEPTION_IF_NULL(tensor_node);
+  return tensor_node->WaitValue();
+}
+
 ValuePtr ShallowCopyTensorValue(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<tensor::BaseTensor>()) {
     auto tensor_value = value->cast<tensor::BaseTensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor_value);
     auto shallow_tensor = std::make_shared<tensor::Tensor>(*tensor_value);
+    if (tensor_value->is_parameter()) {
+      shallow_tensor->set_param_info(tensor_value->param_info());
+    }
     return shallow_tensor;
   } else if (value->isa<ValueSequence>()) {
     std::vector<ValuePtr> values;
@@ -885,12 +1031,18 @@ ValuePtr ShallowCopyTensorValue(const ValuePtr &value) {
   }
 }
 
-ValuePtr ConvertPyObjectToCObject(const py::object &input_object) {
+ValuePtr ConvertPyObjectToCObject(const py::object &input_object, bool is_base_tensor) {
   ValuePtr output = nullptr;
-  if (py::isinstance<tensor::Tensor>(input_object)) {
+  if (IsStubTensor(input_object)) {
+    if (is_base_tensor) {
+      output = StubNodeToTensor(input_object);
+    } else {
+      output = ConvertStubTensor(input_object);
+    }
+  } else if (py::isinstance<tensor::Tensor>(input_object)) {
     output = py::cast<tensor::TensorPtr>(input_object);
-  } else if (IsStubTensor(input_object)) {
-    output = ConvertStubTensor(input_object);
+  } else if (py::isinstance<py::none>(input_object)) {
+    output = kNone;
   } else if (py::isinstance<py::float_>(input_object)) {
     double input_value = py::cast<py::float_>(input_object);
     output = std::make_shared<tensor::Tensor>(input_value, kFloat32);
@@ -900,22 +1052,20 @@ ValuePtr ConvertPyObjectToCObject(const py::object &input_object) {
     ValuePtrList values;
     auto list_inputs = py::cast<py::list>(input_object);
     for (size_t i = 0; i < list_inputs.size(); ++i) {
-      (void)values.emplace_back(ConvertPyObjectToCObject(list_inputs[i]));
+      (void)values.emplace_back(ConvertPyObjectToCObject(list_inputs[i], is_base_tensor));
     }
     output = std::make_shared<ValueList>(values);
   } else if (py::isinstance<py::tuple>(input_object)) {
     ValuePtrList values;
     auto tuple_inputs = py::cast<py::tuple>(input_object);
     for (size_t i = 0; i < tuple_inputs.size(); ++i) {
-      (void)values.emplace_back(ConvertPyObjectToCObject(tuple_inputs[i]));
+      (void)values.emplace_back(ConvertPyObjectToCObject(tuple_inputs[i], is_base_tensor));
     }
     output = std::make_shared<ValueTuple>(values);
   } else if (py::isinstance<tensor::CSRTensor>(input_object)) {
     output = py::cast<tensor::CSRTensorPtr>(input_object);
   } else if (py::isinstance<tensor::COOTensor>(input_object)) {
     output = py::cast<tensor::COOTensorPtr>(input_object);
-  } else if (py::isinstance<py::none>(input_object)) {
-    output = kNone;
   } else {
     MS_EXCEPTION(TypeError) << "Unreasonable data type: " << input_object.get_type() << ".";
   }
@@ -923,20 +1073,22 @@ ValuePtr ConvertPyObjectToCObject(const py::object &input_object) {
   return output;
 }
 
-ValuePtr ConvertPyObjectToCTensor(const py::object &input_object) { return ConvertPyObjectToCObject(input_object); }
+ValuePtr ConvertPyObjectToCTensor(const py::object &input_object) {
+  return ConvertPyObjectToCObject(input_object, false);
+}
 
-void ConvertPyObjectToCTensor(const py::object &input_object, std::vector<ValuePtr> *tensors) {
+void ConvertPyObjectToCTensor(const py::object &input_object, std::vector<ValuePtr> *tensors, bool is_base_tensor) {
   if (!py::isinstance<py::tuple>(input_object)) {
     MS_LOG(EXCEPTION) << "Input object should be tuple";
   }
   auto tuple_inputs = py::cast<py::tuple>(input_object);
   for (size_t i = 0; i < tuple_inputs.size(); ++i) {
-    (void)tensors->emplace_back(ConvertPyObjectToCObject(tuple_inputs[i]));
+    (void)tensors->emplace_back(ConvertPyObjectToCObject(tuple_inputs[i], is_base_tensor));
   }
 }
 
 py::object ConvertCTensorToPyTensor(const py::object &input_arg) {
-  if (py::isinstance<tensor::Tensor>(input_arg)) {
+  if (py::isinstance<tensor::BaseTensor>(input_arg)) {
     return python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_CONVERT_TO_MS_TENSOR, input_arg);
   }
   if (py::isinstance<tensor::CSRTensor>(input_arg)) {
@@ -960,4 +1112,40 @@ py::object ConvertCTensorToPyTensor(const py::object &input_arg) {
 }
 
 std::string ConvertPyObjToString(const py::object &obj) { return py::str(obj).cast<std::string>(); }
+
+py::tuple CheckBpropOut(const py::object &grads_obj, const py::tuple &py_args, const std::string &bprop_cls_name) {
+  py::tuple grads;
+  if (py::isinstance<py::none>(grads_obj)) {
+    MS_EXCEPTION(TypeError) << "The python function output is none.";
+  } else if (!py::isinstance<py::tuple>(grads_obj)) {
+    MS_LOG(DEBUG) << "Wrap a tuple";
+    grads = py::make_tuple(grads_obj);
+  } else {
+    grads = py::cast<py::tuple>(grads_obj);
+  }
+  if (ContainsWeights(grads)) {
+    MS_LOG(DEBUG) << "Contain weights";
+    py::tuple input_grads = py::cast<py::tuple>(grads[0]);
+    py::dict weight_grads = py::cast<py::dict>(grads[1]);
+    check_bprop_input_grads(py_args, input_grads, bprop_cls_name, 1);
+    if (weight_grads.empty()) {
+      return input_grads;
+    }
+    py::tuple all_grads(input_grads.size() + weight_grads.size());
+    for (size_t i = 0; i < input_grads.size(); ++i) {
+      all_grads[i] = input_grads[i];
+    }
+    size_t i = 0;
+    for (auto weight_grad : weight_grads) {
+      all_grads[i + input_grads.size()] = weight_grad.second;
+      ++i;
+    }
+    return all_grads;
+  } else {
+    constexpr auto kArgsSize = 2;
+    MS_LOG(DEBUG) << "Not contain weights";
+    check_bprop_input_grads(py_args, grads, bprop_cls_name, kArgsSize);
+    return grads;
+  }
+}
 }  // namespace mindspore

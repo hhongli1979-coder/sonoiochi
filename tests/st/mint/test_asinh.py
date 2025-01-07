@@ -18,10 +18,8 @@ import numpy as np
 import mindspore as ms
 from mindspore import ops, mint, jit, JitConfig
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
-
-
-def generate_random_input(shape, dtype):
-    return np.random.randn(*shape).astype(dtype)
+from tests.st.common.random_generator import generate_numpy_ndarray_by_randn
+from tests.mark_utils import arg_mark
 
 
 def generate_expect_forward_output(x):
@@ -40,9 +38,7 @@ def asinh_backward_func(x):
     return ops.grad(asinh_forward_func, (0,))(x)
 
 
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_asinh_std(mode):
     """
@@ -50,7 +46,7 @@ def test_asinh_std(mode):
     Description: test function asinh.
     Expectation: expect correct result.
     """
-    x = generate_random_input((2, 3, 4), np.float32)
+    x = generate_numpy_ndarray_by_randn((2, 3, 4), np.float32, 'x')
     expect = generate_expect_forward_output(x)
     expect_grad = generate_expect_backward_output(x)
     if mode == 'pynative':
@@ -65,25 +61,20 @@ def test_asinh_std(mode):
     np.allclose(output_grad.asnumpy(), expect_grad, rtol=1e-5, equal_nan=True)
 
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_asinh_dynamic_shape():
     """
     Feature: dynamic shape forward, backward features.
     Description: test asinh forward with dynamic shape.
     Expectation: expect correct result.
     """
-    tensor_1 = ms.Tensor(generate_random_input((2, 3), np.float32))
-    tensor_2 = ms.Tensor(generate_random_input((3, 4, 5), np.float32))
+    tensor_1 = ms.Tensor(generate_numpy_ndarray_by_randn((2, 3), np.float32, 'tensor_1'))
+    tensor_2 = ms.Tensor(generate_numpy_ndarray_by_randn((3, 4, 5), np.float32, 'tensor_2'))
 
     TEST_OP(asinh_forward_func, [[tensor_1], [tensor_2]], 'asinh_ext', disable_mode=['GRAPH_MODE'])
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_asinh_bfloat16(mode):
     """
@@ -91,7 +82,7 @@ def test_asinh_bfloat16(mode):
     Description: testcase for asinh functional API.
     Expectation: the result match with expected result.
     """
-    x = generate_random_input((2, 3), np.float32)
+    x = generate_numpy_ndarray_by_randn((2, 3), np.float32, 'x')
     expect = generate_expect_forward_output(x).astype(np.float32)
     expect_grad = generate_expect_backward_output(x).astype(np.float32)
 

@@ -242,7 +242,8 @@ class AscendQuantRoundMode {
 class FASInputLayoutMode {
  public:
   static std::string ConvertEnumToString(int64_t id) {
-    static const std::vector<std::string> input_layout_modes = {"BSH", "BNSD", "SBH", "BSND", "TND"};
+    static const std::vector<std::string> input_layout_modes = {"BSH", "BNSD", "SBH", "BSND",     "TND",
+                                                                "TH",  "NSD",  "SH",  "BNSD_BSND"};
     if (id < 0 || id >= static_cast<int64_t>(input_layout_modes.size())) {
       MS_LOG(EXCEPTION) << "Invalid input layout mode " << id;
       return "";
@@ -269,7 +270,7 @@ class FFNActivationMode {
 class ScatterReduceMode {
  public:
   static std::string ConvertEnumToString(int64_t id) {
-    static const std::vector<std::string> reduce_mode = {"sum", "mean", "none", "update"};
+    static const std::vector<std::string> reduce_mode = {"none", "add", "multiply", "update"};
     if (id < 0 || id >= static_cast<int64_t>(reduce_mode.size())) {
       MS_LOG(EXCEPTION) << "Invalid reduce mode " << id;
       return "";
@@ -308,6 +309,18 @@ class GECoordinateTransformMode {
     static const std::vector<std::string> modes = {"asymmetric", "align_corners", "half_pixel", "crop_and_resize"};
     if (id < 0 || id >= static_cast<int64_t>(modes.size())) {
       MS_LOG(EXCEPTION) << "Invalid CoordinateTransformMode " << id;
+      return "";
+    }
+    return modes[id];
+  }
+};
+
+class GERotatedIouMode {
+ public:
+  static std::string ConvertEnumToString(int64_t id) {
+    static const std::vector<std::string> modes = {"iou", "iof"};
+    if (id < 0 || id >= static_cast<int64_t>(modes.size())) {
+      MS_LOG(EXCEPTION) << "Invalid RotatedIouMode " << id;
       return "";
     }
     return modes[id];

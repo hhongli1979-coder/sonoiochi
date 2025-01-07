@@ -19,11 +19,11 @@
 #include <vector>
 #include <functional>
 #include "pipeline/pynative/pynative_utils.h"
-#include "mindspore/ops/op_def/sequence_ops.h"
-#include "mindspore/ops/op_def/nn_ops.h"
+#include "pipeline/pynative/grad/grad_utils.h"
+#include "op_def/sequence_ops.h"
+#include "op_def/nn_ops.h"
 #include "ops_utils/op_utils.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/common/utils/hook.h"
 #include "runtime/pynative/op_function/pyboost_grad_functions.h"
 
 namespace mindspore {
@@ -518,7 +518,7 @@ AnfNodePtr IrPassForward::PassBackwardHook(const ValuePtr &value, const AnfNodeP
     MS_LOG(DEBUG) << "Hook just work on tensor, not support value " << value->ToString();
     return grad_node;
   }
-  auto auto_grad_meta = tensor->auto_grad_meta_data();
+  auto auto_grad_meta = autograd::impl::get_autograd_meta_impl(tensor);
   MS_EXCEPTION_IF_NULL(auto_grad_meta);
   if (auto_grad_meta->backward_hooks().empty()) {
     MS_LOG(DEBUG) << "Get empty backward hooks for tensor id " << tensor->id();
@@ -526,10 +526,7 @@ AnfNodePtr IrPassForward::PassBackwardHook(const ValuePtr &value, const AnfNodeP
   }
   AnfNodePtr res = grad_node;
   for (const auto &[id, hook] : auto_grad_meta->backward_hooks()) {
-    if (hook->hook_map_.size() != kSizeOne) {
-      MS_LOG(EXCEPTION) << "Tensor hook just work on one tensor value, not support value sequence";
-    }
-    auto hook_fn = hook->hook_map_.begin()->second;
+    auto hook_fn = hook->hook_;
     if (hook_fn.ptr() == nullptr) {
       MS_LOG(DEBUG) << "Hook id " << id << " have been delete by python";
       continue;
@@ -739,7 +736,7 @@ void IrPassForward::ReverseCNodeInputs(const CNodePtr &cnode, AnfNodePtrList *cn
     if (t.second->isa<ValueNode>()) {
       auto vnode = t.second->cast<ValueNodePtr>();
       auto v = vnode->value();
-      (void)PyNativeAlgo::Common::SetValueGradInfo(v, InputType::kConstant);
+      (void)PyNativeAlgo::AutoGradUtil::SetValueGradInfo(v, InputType::kConstant);
       AddCNodeInputs(cnode, cnode_inputs, t.first, PyNativeAlgo::Common::CreateValueNodeByValue(v, nullptr));
       (void)inputs_value->insert(inputs_value->begin() + SizeToLong(t.first), v);
     } else if (t.second->isa<Parameter>()) {
@@ -781,6 +778,36 @@ void IrPassForward::ReversePassCNode(const CNodePtr &cnode, ValuePtrList *inputs
 
   ReverseMakeTupleNode(cnode, inputs_value, cnode_inputs);
   ReverseConstantToAttrNode(cnode, inputs_value, cnode_inputs);
+}
+
+void IrPassForward::PassForHookOp(const OpGradInfoPtr &op_grad_info) {
+  // C++ dict object will hold python object in its user_data.
+  py::gil_scoped_acquire gil_acquire;
+  for (size_t i = 0; i < op_grad_info->input_value.size(); ++i) {
+    const auto val = op_grad_info->input_value[i];
+    if (val->isa<ValueDictionary>()) {
+      op_grad_info->input_value[i] = PyNativeAlgo::DataConvert::ConvertValueDictToValueTuple(val);
+      op_grad_info->input_abs[i] =
+        PyNativeAlgo::Common::SetAbstractValueToAnyValue(op_grad_info->input_value[i]->ToAbstract());
+    }
+  }
+  if (op_grad_info->out_value->isa<ValueDictionary>()) {
+    op_grad_info->out_value = PyNativeAlgo::DataConvert::ConvertValueDictToValueTuple(op_grad_info->out_value);
+    op_grad_info->out_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(op_grad_info->out_value->ToAbstract());
+  } else if (op_grad_info->out_value->isa<ValueSequence>()) {
+    auto val_seq = op_grad_info->out_value->cast<ValueSequencePtr>();
+    std::vector<ValuePtr> out_seq;
+    out_seq.reserve(val_seq->size());
+    for (const auto &val : val_seq->value()) {
+      if (val->isa<ValueDictionary>()) {
+        (void)out_seq.emplace_back(PyNativeAlgo::DataConvert::ConvertValueDictToValueTuple(val));
+      } else {
+        (void)out_seq.emplace_back(val);
+      }
+    }
+    op_grad_info->out_value = std::make_shared<ValueTuple>(out_seq);
+    op_grad_info->out_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(op_grad_info->out_value->ToAbstract());
+  }
 }
 
 CNodePtr IrPassForward::PassForDin(const CNodePtr &cnode, const std::string &op_name, bool is_dynamic_shape) {

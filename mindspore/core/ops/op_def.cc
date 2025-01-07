@@ -17,9 +17,6 @@
 #include "ops/op_def.h"
 #include <iostream>
 #include <memory>
-#include "mindspore/ops/op_def/other_op_name.h"
-#include "utils/ms_context.h"
-
 namespace mindspore::ops {
 
 std::unordered_map<std::string, OpDefPtr> &GetOpDefTable() {
@@ -27,28 +24,7 @@ std::unordered_map<std::string, OpDefPtr> &GetOpDefTable() {
   return gOpDefTable;
 }
 
-OpDefPtr GetCustomOpDef(const std::string &op_name) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  // The input type of the custom operator is defined as a tuple type to support PyBoost of the custom operator;
-  // Graph mode does not use this definition.
-  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode ||
-      ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
-    return nullptr;
-  }
-
-  auto &gOpDefTable = GetOpDefTable();
-  auto it = gOpDefTable.find(op_name);
-  if (it != gOpDefTable.end()) {
-    return it->second;
-  }
-  return nullptr;
-}
-
 OpDefPtr GetOpDef(const std::string &op_name) {
-  if (op_name == kCustomOpName) {
-    return GetCustomOpDef(op_name);
-  }
   auto &gOpDefTable = GetOpDefTable();
   auto it = gOpDefTable.find(op_name);
   if (it != gOpDefTable.end()) {
@@ -60,4 +36,23 @@ OpDefPtr GetOpDef(const std::string &op_name) {
 void AddOpDef(const std::string &op_name, const OpDefPtr op_def) { (void)GetOpDefTable().emplace(op_name, op_def); }
 
 bool IsPrimitiveFunction(const std::string &op_name) { return GetOpDef(op_name) != nullptr; }
+
+std::vector<OP_DTYPE> GetSourceDtypeByArgHandler(const std::string &arg_handler_func) {
+  static std::map<std::string, std::vector<OP_DTYPE>> arg_handler_map = {
+    {"to_pair", {OP_DTYPE::DT_INT, OP_DTYPE::DT_FLOAT, OP_DTYPE::DT_TUPLE_ANY, OP_DTYPE::DT_LIST_ANY}},
+    {"to_kernel_size", {OP_DTYPE::DT_INT, OP_DTYPE::DT_TUPLE_ANY, OP_DTYPE::DT_LIST_ANY}},
+    {"to_strides", {OP_DTYPE::DT_INT, OP_DTYPE::DT_TUPLE_ANY, OP_DTYPE::DT_LIST_ANY}},
+    {"to_rates", {OP_DTYPE::DT_INT, OP_DTYPE::DT_TUPLE_ANY, OP_DTYPE::DT_LIST_ANY}},
+    {"to_dilations", {OP_DTYPE::DT_INT, OP_DTYPE::DT_TUPLE_ANY, OP_DTYPE::DT_LIST_ANY}},
+    {"to_output_padding", {OP_DTYPE::DT_INT, OP_DTYPE::DT_TUPLE_ANY, OP_DTYPE::DT_LIST_ANY}},
+    {"to_2d_paddings", {OP_DTYPE::DT_INT, OP_DTYPE::DT_TUPLE_ANY, OP_DTYPE::DT_LIST_ANY}},
+    {"dtype_to_type_id", {OP_DTYPE::DT_TYPE}},
+    {"str_to_enum", {OP_DTYPE::DT_STR}},
+  };
+  auto iter = arg_handler_map.find(arg_handler_func);
+  if (iter == arg_handler_map.end()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Miss definition of arg_handler '" << arg_handler_func << "' here.";
+  }
+  return iter->second;
+}
 }  // namespace mindspore::ops

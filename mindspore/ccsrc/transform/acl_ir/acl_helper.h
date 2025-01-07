@@ -21,16 +21,16 @@
 #include <string>
 #include <memory>
 #include "ir/anf.h"
-#include "ir/tensor.h"
 #include "kernel/kernel.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace transform {
 class GeAdapterInfo;
 typedef enum ErrorAclType { kNormalOp, kUnknownOp, kInValidType, kSpecialOp, kInvalidBuildInfo } ErrorAclType;
-void SetParameterFormat(const AnfNodePtr &node, const std::string &format, std::string *old_foramt);
+BACKEND_EXPORT void SetParameterFormat(const AnfNodePtr &node, const std::string &format, std::string *old_foramt);
 
-class AclHelper {
+class BACKEND_EXPORT AclHelper {
  public:
   // Check is data layout unchanged format.
   static bool CheckDefaultSupportFormat(const string &format);
@@ -69,6 +69,9 @@ class AclHelper {
 
   // Set identity flag.
   static bool NeedIdentityFlag(const std::vector<std::string> &formats);
+
+  // convert ms Reduction to ge
+  static int64_t ConvertMsReductionToGe(Reduction ms_reduction);
 };
 }  // namespace transform
 }  // namespace mindspore

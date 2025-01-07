@@ -343,27 +343,48 @@ PYBIND_REGISTER(Food101Node, 2, ([](const py::module *m) {
                     }));
                 }));
 
-PYBIND_REGISTER(
-  GeneratorNode, 2, ([](const py::module *m) {
-    (void)py::class_<GeneratorNode, DatasetNode, std::shared_ptr<GeneratorNode>>(*m, "GeneratorNode",
-                                                                                 "to create a GeneratorNode")
-      .def(py::init([](const py::function &generator_function, const std::vector<std::string> &column_names,
-                       const std::vector<DataType> &column_types, int64_t dataset_len, const py::handle &sampler,
-                       uint32_t num_parallel_workers, const std::shared_ptr<PythonMultiprocessingRuntime> &python_mp) {
-        auto gen = std::make_shared<GeneratorNode>(generator_function, column_names, column_types, dataset_len,
-                                                   toSamplerObj(sampler), num_parallel_workers, python_mp);
-        THROW_IF_ERROR(gen->ValidateParams());
-        return gen;
-      }))
-      .def(py::init([](const py::function &generator_function, const std::shared_ptr<SchemaObj> &schema,
-                       int64_t dataset_len, const py::handle &sampler, uint32_t num_parallel_workers,
-                       const std::shared_ptr<PythonMultiprocessingRuntime> &python_mp) {
-        auto gen = std::make_shared<GeneratorNode>(generator_function, schema, dataset_len, toSamplerObj(sampler),
-                                                   num_parallel_workers, python_mp);
-        THROW_IF_ERROR(gen->ValidateParams());
-        return gen;
-      }));
-  }));
+PYBIND_REGISTER(GeneratorNode, 2, ([](const py::module *m) {
+                  (void)py::class_<GeneratorNode, DatasetNode, std::shared_ptr<GeneratorNode>>(
+                    *m, "GeneratorNode", "to create a GeneratorNode")
+                    .def(
+                      py::init([](const py::function &generator_function, const std::vector<std::string> &column_names,
+                                  const std::vector<DataType> &column_types, int64_t dataset_len,
+                                  const py::handle &sampler, uint32_t num_parallel_workers,
+                                  std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime,
+                                  bool has_batch_sampler) {
+                        auto gen = std::make_shared<GeneratorNode>(
+                          generator_function, column_names, column_types, dataset_len, toSamplerObj(sampler),
+                          num_parallel_workers, std::move(python_multiprocessing_runtime), has_batch_sampler);
+                        THROW_IF_ERROR(gen->ValidateParams());
+                        return gen;
+                      }))
+                    .def(py::init([](const py::function &generator_function, const std::shared_ptr<SchemaObj> &schema,
+                                     int64_t dataset_len, const py::handle &sampler, uint32_t num_parallel_workers,
+                                     std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime,
+                                     bool has_batch_sampler) {
+                      auto gen = std::make_shared<GeneratorNode>(
+                        generator_function, schema, dataset_len, toSamplerObj(sampler), num_parallel_workers,
+                        std::move(python_multiprocessing_runtime), has_batch_sampler);
+                      THROW_IF_ERROR(gen->ValidateParams());
+                      return gen;
+                    }))
+                    .def("Build", [](GeneratorNode &self) {
+                      std::vector<std::shared_ptr<DatasetOp>> node_ops;
+                      THROW_IF_ERROR(self.Build(&node_ops));
+                      std::shared_ptr<GeneratorOp> generator_op = std::dynamic_pointer_cast<GeneratorOp>(node_ops[0]);
+                      THROW_IF_ERROR(generator_op->CalculatedSampleId());
+                      return generator_op;
+                    });
+                }));
+
+PYBIND_REGISTER(GeneratorOp, 0, ([](const py::module *m) {
+                  (void)py::class_<GeneratorOp, std::shared_ptr<GeneratorOp>>(*m, "GeneratorOp")
+                    .def("GetMappedIndex", [](GeneratorOp &self, int64_t index) {
+                      int64_t sample_id;
+                      THROW_IF_ERROR(self.GetMappedIndex(index, &sample_id));
+                      return sample_id;
+                    });
+                }));
 
 PYBIND_REGISTER(GTZANNode, 2, ([](const py::module *m) {
                   (void)py::class_<GTZANNode, DatasetNode, std::shared_ptr<GTZANNode>>(*m, "GTZANNode",
@@ -541,8 +562,32 @@ PYBIND_REGISTER(
         minddata->SetSampleBytes(&sample_bytes);
         THROW_IF_ERROR(minddata->ValidateParams());
         return minddata;
-      }));
+      }))
+      .def("Build", [](MindDataNode &self) {
+        std::vector<std::shared_ptr<DatasetOp>> node_ops;
+        THROW_IF_ERROR(self.Build(&node_ops));
+        auto mindrecord_op = std::dynamic_pointer_cast<MindRecordOp>(node_ops[0]);
+        THROW_IF_ERROR(mindrecord_op->ShardReaderLaunch());
+        return mindrecord_op;
+      });
   }));
+
+PYBIND_REGISTER(MindRecordOp, 0, ([](const py::module *m) {
+                  (void)py::class_<MindRecordOp, std::shared_ptr<MindRecordOp>>(*m, "MindRecordOp")
+                    .def("__getitem__", [](MindRecordOp &self, size_t index) {
+                      auto out = self[index];
+                      std::vector<TensorPtr> row;
+                      row = out.getRow();
+                      {
+                        py::gil_scoped_acquire gil_acquire;
+                        py::list result;
+                        for (const auto &el : row) {
+                          result.append(el);
+                        }
+                        return result;
+                      }
+                    });
+                }));
 
 PYBIND_REGISTER(MnistNode, 2, ([](const py::module *m) {
                   (void)py::class_<MnistNode, DatasetNode, std::shared_ptr<MnistNode>>(*m, "MnistNode",

@@ -57,6 +57,7 @@
 #include "tools/optimizer/fusion/transpose_fusion.h"
 #include "tools/optimizer/fusion/batchnorm_to_scale_fusion.h"
 #include "tools/optimizer/fusion/flash_attention_fusion.h"
+#include "tools/optimizer/fusion/flash_attention_tik_fusion.h"
 #include "tools/optimizer/fusion/groupnormsilu_fusion.h"
 #include "tools/converter/quantizer/quantization_optimizer.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
@@ -95,6 +96,7 @@ constexpr auto kToNHWCFormatPass = "ToNHWCFormat";
 constexpr auto kToNCHWFormatPass = "ToNCHWFormat";
 constexpr auto kInferShapePass = "InferShapePass";
 constexpr auto kConstFoldPass = "ConstFoldPass";
+constexpr auto kAdjustCol2imPass = "AdjustCol2imPass";
 constexpr auto kRemoveRedundantOpPass = "RemoveRedundantOpPass";
 constexpr auto kAdjustMatmulPass = "AdjustMatmulPass";
 constexpr auto kAdjustQuantMatmulPass = "AdjustQuantMatmulPass";
@@ -102,6 +104,7 @@ constexpr auto kDelRedundantTranspose = "DeleteRedundantTranspose";
 constexpr auto kRemoveUnusedAddNodePass = "RemoveUnusedAddNodePass";
 constexpr auto kAdjustResizeDimsPass = "AdjustResizeDimsPass";
 constexpr auto kCustomOpFlashAttentionFusionForCustom = "FlashAttentionFusionForCustom";
+constexpr auto kFlashAttentionTikPass = "FlashAttentionTikPass";
 constexpr auto kCustomOpInsertVariableNodePass = "InsertVariableNodePass";
 constexpr auto kCustomOpFlashAttentionFusion = "FlashAttentionFusion";
 constexpr auto kCustomOpGroupNormSiluFusion = "GroupNormSiluFusion";
@@ -123,8 +126,9 @@ constexpr auto kOpsTransPose = "Transpose";
 /* 1. For compatibility reasons (on MindIRs with old primitives), ResizeBilinear op still needs to be processed.
    2. ResizeBilinear in core/ops is deprecated, avoid using name string defined in core/ops. */
 constexpr auto kNameResizeBilinear = "ResizeBilinear";
-const std::set<std::string> kSocVersionForAscendCFA = {"Ascend910B1", "Ascend910B2", "Ascend910B2C",
-                                                       "Ascend910B3", "Ascend910B4", "Ascend310P3"};
+const std::set<std::string> kSocVersionForAscendCFA = {
+  "Ascend910B1",    "Ascend910B2",    "Ascend910B2C",   "Ascend910B3",    "Ascend910B4",    "Ascend310P3",
+  "Ascend910_9391", "Ascend910_9381", "Ascend910_9392", "Ascend910_9382", "Ascend910_9372", "Ascend910_9361"};
 
 STATUS ModifyCNodeFormat(const FuncGraphPtr &func_graph, Format format) {
   CHECK_NULL_RETURN(func_graph);
@@ -587,7 +591,7 @@ STATUS AclPassImpl::MakeListToMakeTuple(const FuncGraphPtr &func_graph) {
         add_todo(fg->return_node());
       }
     }
-    TraceGuard trace_guard(std::make_shared<TraceOpt>(node->debug_info()));
+    TraceGuard trace_guard(MakeTraceInfo<TraceOpt>(node->debug_info()));
     ScopeGuard scope_guard(node->scope());
     auto new_node = MakeListNodeRewrite(node);
     if (new_node != nullptr) {
@@ -601,37 +605,6 @@ STATUS AclPassImpl::MakeListToMakeTuple(const FuncGraphPtr &func_graph) {
   return lite::RET_OK;
 }
 
-void AclPassImpl::AdjustDuplicateNodeName(const FuncGraphPtr &func_graph) {
-  std::set<std::string> nodes_name;
-  auto nodes_list = TopoSort(func_graph->get_return());
-  int index = 0;
-  for (auto &node : nodes_list) {
-    if (node == nullptr) {
-      continue;
-    }
-    auto name = node->fullname_with_scope();
-    if (nodes_name.find(name) == nodes_name.end()) {
-      (void)nodes_name.insert(name);
-      continue;
-    }
-    auto sole_name = name + "_" + std::to_string(index);
-    while (nodes_name.find(sole_name) != nodes_name.end()) {
-      ++index;
-      sole_name = name + "_" + std::to_string(index);
-    }
-    ++index;
-    if (utils::isa<CNode>(node)) {
-      node->cast<CNodePtr>()->set_fullname_with_scope(sole_name);
-      (void)nodes_name.insert(sole_name);
-      continue;
-    }
-    if (utils::isa<Parameter>(node)) {
-      node->cast<ParameterPtr>()->set_name(sole_name);
-      (void)nodes_name.insert(sole_name);
-    }
-  }
-}
-
 // this macro is used to reduce Cyclomatic complexity
 #define RUN_OPT_PASS(func_graph, config_name, pass_name)                                                   \
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), #config_name) != plugin_custom_ops.end()) { \
@@ -640,27 +613,34 @@ void AclPassImpl::AdjustDuplicateNodeName(const FuncGraphPtr &func_graph) {
                       #config_name " op pass failed.");                                                    \
   }
 
+STATUS FlashAttentionPass(const FuncGraphPtr &func_graph, const string &soc_version) {
+  MS_LOG(INFO) << "using FlashAttention";
+  if (kSocVersionForAscendCFA.find(soc_version) != kSocVersionForAscendCFA.end()) {
+    MS_LOG(INFO) << "run " << kCustomOpFlashAttentionFusion;
+    FlashAttentionFusion::SetSocVersion(soc_version);
+    if (!lite::RunOptimizerPass(func_graph, {kCustomOpFlashAttentionFusion})) {
+      MS_LOG(ERROR) << kCustomOpFlashAttentionFusion << " op pass failed.";
+      return lite::RET_ERROR;
+    }
+  } else {
+    MS_LOG(INFO) << "run " << kCustomOpFlashAttentionFusionForCustom;
+    if (!lite::RunOptimizerPass(func_graph, {kCustomOpFlashAttentionFusionForCustom})) {
+      MS_LOG(ERROR) << kCustomOpFlashAttentionFusionForCustom << " op pass failed.";
+      return lite::RET_ERROR;
+    }
+  }
+  return lite::RET_OK;
+}
+
 STATUS AclPassImpl::RunLiteInnerPass(const FuncGraphPtr &func_graph) {
   auto plugin_custom_ops = user_options_cfg_.plugin_custom_ops;
   MS_LOG(INFO) << "plugin_custom_ops: " << plugin_custom_ops;
+  auto soc_version = AclModelOptions::GetSocName();
+  MS_LOG(INFO) << "soc_version: " << soc_version;
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
       find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FlashAttention") != plugin_custom_ops.end()) {
-    MS_LOG(INFO) << "using FlashAttention";
-    auto soc_version = AclModelOptions::GetSocName();
-    MS_LOG(INFO) << "soc_version: " << soc_version;
-    MS_LOG(INFO) << "run " << kCustomOpFlashAttentionFusion;
-    if (kSocVersionForAscendCFA.find(soc_version) != kSocVersionForAscendCFA.end()) {
-      FlashAttentionFusion::SetSocVersion(soc_version);
-      if (!lite::RunOptimizerPass(func_graph, {kCustomOpFlashAttentionFusion})) {
-        MS_LOG(ERROR) << kCustomOpFlashAttentionFusion << " op pass failed.";
-        return lite::RET_ERROR;
-      }
-    } else {
-      MS_LOG(INFO) << "run " << kCustomOpFlashAttentionFusionForCustom;
-      if (!lite::RunOptimizerPass(func_graph, {kCustomOpFlashAttentionFusionForCustom})) {
-        MS_LOG(ERROR) << kCustomOpFlashAttentionFusionForCustom << " op pass failed.";
-        return lite::RET_ERROR;
-      }
+    if (FlashAttentionPass(func_graph, soc_version) != lite::RET_OK) {
+      return lite::RET_ERROR;
     }
   }
   MS_LOG(INFO) << "Insert AscendQuant node before matmul input.";
@@ -708,8 +688,17 @@ STATUS AclPassImpl::RunLiteInnerPass(const FuncGraphPtr &func_graph) {
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kAdjustMatmulPass}), lite::RET_ERROR,
                       "BMM2MM op pass failed.");
   }
-  if (!lite::RunOptimizerPass(func_graph, {kAdjustResizeDimsPass})) {
-    MS_LOG(ERROR) << "AdjustResizeDimsPass failed!";
+  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FlashAttentionTik") != plugin_custom_ops.end()) {
+    if (soc_version != "Ascend310P3") {
+      MS_LOG(WARNING) << "FlashAttentionTik is only supported on Ascend310P3";
+    } else {
+      MS_LOG(INFO) << "using FlashAttentionTik";
+      MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kFlashAttentionTikPass}), lite::RET_ERROR,
+                        "FlashAttentionTik op pass failed.");
+    }
+  }
+  if (!lite::RunOptimizerPass(func_graph, {kAdjustResizeDimsPass, kAdjustCol2imPass})) {
+    MS_LOG(ERROR) << "AdjustResizeDimsPass or AdjustCol2imPass failed!";
     return lite::RET_ERROR;
   }
   return lite::RET_OK;
@@ -751,7 +740,7 @@ STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
       return lite::RET_ERROR;
     }
   }
-  AdjustDuplicateNodeName(func_graph);
+  lite::AdjustDuplicateNodeName(func_graph);
   MS_LOG(DEBUG) << "Pre proc graph success.";
   return lite::RET_OK;
 }

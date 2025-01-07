@@ -20,6 +20,7 @@
 #include <utility>
 #include <unordered_map>
 #include <unordered_set>
+#include "base/bfloat16.h"
 #include "plugin/device/ascend/kernel/dvm/dvm_kernel_mod.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -76,6 +77,10 @@ static std::unordered_map<std::string, std::pair<OpType, int>> op_type_map = {
   {"Exp", {OP_UNARY, dvm::UnaryOpType::kExp}},
   {"Log", {OP_UNARY, dvm::UnaryOpType::kLog}},
   {"Sqrt", {OP_UNARY, dvm::UnaryOpType::kSqrt}},
+  {"Round", {OP_UNARY, dvm::UnaryOpType::kRound}},
+  {"Floor", {OP_UNARY, dvm::UnaryOpType::kFloor}},
+  {"Ceil", {OP_UNARY, dvm::UnaryOpType::kCeil}},
+  {"Trunc", {OP_UNARY, dvm::UnaryOpType::kTrunc}},
   {"Neg", {OP_NEG, 0}},
   {"Cast", {OP_CAST, 0}},
   {"Add", {OP_BINARY, dvm::BinaryOpType::kAdd}},
@@ -107,6 +112,7 @@ static std::unordered_map<std::string, std::pair<OpType, int>> op_type_map = {
   {"Slice", {OP_SLICE, 0}},
   {"StridedSlice", {OP_SLICE, 1}},
   {ops::kNameMatMul, {OP_MATMUL, 0}},
+  {ops::kNameBatchMatMul, {OP_MATMUL, 0}},
 };
 
 TypeId GetValueNodeType(const AnfNodePtr &node) {
@@ -125,7 +131,7 @@ TypeId GetValueNodeType(const AnfNodePtr &node) {
     type_id = value_type->type_id();
   }
   if (type_id != TypeId::kNumberTypeFloat32 && type_id != TypeId::kNumberTypeFloat16 &&
-      type_id != TypeId::kNumberTypeInt32) {
+      type_id != TypeId::kNumberTypeInt32 && type_id != TypeId::kNumberTypeBFloat16) {
     MS_LOG_WITH_NODE(EXCEPTION, node) << "Data type of scalar value input only supports float, but got: "
                                       << TypeIdToString(type_id) << " node: " << node->fullname_with_scope();
   }
@@ -293,6 +299,8 @@ class OpBuilder {
         auto scalar = GetScalarFromNode<int32_t>(scalar_node);
         op = scalar_index ? kernel_->Binary(binary_type, GetInput(common_node), scalar)
                           : kernel_->Binary(binary_type, scalar, GetInput(common_node));
+      } else {
+        MS_LOG(EXCEPTION) << "Some input of node " << node->fullname_with_scope() << " has unsupported dtype";
       }
     } else {
       op = kernel_->Binary(binary_type, GetInput(inputs[0]), GetInput(inputs[1]));
@@ -344,7 +352,8 @@ class OpBuilder {
     }
     auto transpose_a = GetValue<bool>(prim->GetAttr(kTransposeA));
     auto transpose_b = GetValue<bool>(prim->GetAttr(kTransposeB));
-    auto op = kernel_->MatMul(GetInput(node->input(kIndex1)), GetInput(node->input(kIndex2)), transpose_a, transpose_b);
+    auto op = kernel_->MatMul(GetInput(node->input(kIndex1)), GetInput(node->input(kIndex2)), transpose_a, transpose_b,
+                              nullptr);
     EmitOp(node, op);
   }
 
@@ -462,6 +471,10 @@ class OpBuilder {
     } else if (type_id == kNumberTypeInt32) {
       auto scalar = GetScalarFromNode<int32_t>(node);
       op = kernel_->Broadcast(scalar, shape, v_type_id, empty_input_);
+    } else if (type_id == kNumberTypeBFloat16) {
+      auto scalar = GetScalarFromNode<bfloat16>(node);
+      auto fp32_scalar = static_cast<float>(scalar);
+      op = kernel_->Broadcast(fp32_scalar, shape, dvm::DType::kFloat32, empty_input_);
     }
     if (empty_input_) {
       empty_input_ = false;  // now we have a fake input
@@ -503,13 +516,13 @@ class OpBuilder {
 
 std::unordered_map<dvm::DType, TypeId> OpBuilder::v_type_map = {{dvm::DType::kFloat32, TypeId::kNumberTypeFloat32},
                                                                 {dvm::DType::kFloat16, TypeId::kNumberTypeFloat16},
-                                                                {dvm::DType::kInt8, TypeId::kNumberTypeBool},
+                                                                {dvm::DType::kBool, TypeId::kNumberTypeBool},
                                                                 {dvm::DType::kInt32, TypeId::kNumberTypeInt32},
                                                                 {dvm::DType::kBFloat16, TypeId::kNumberTypeBFloat16}};
 
 std::unordered_map<TypeId, dvm::DType> OpBuilder::ms_type_map = {{TypeId::kNumberTypeFloat32, dvm::DType::kFloat32},
                                                                  {TypeId::kNumberTypeFloat16, dvm::DType::kFloat16},
-                                                                 {TypeId::kNumberTypeBool, dvm::DType::kInt8},
+                                                                 {TypeId::kNumberTypeBool, dvm::DType::kBool},
                                                                  {TypeId::kNumberTypeInt32, dvm::DType::kInt32},
                                                                  {TypeId::kNumberTypeBFloat16, dvm::DType::kBFloat16}};
 

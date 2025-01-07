@@ -20,6 +20,7 @@
 #include <vector>
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
+#include "include/backend/visible.h"
 
 namespace py = pybind11;
 namespace mindspore {
@@ -32,17 +33,25 @@ void RegUpdateFuncGraphHyperParams(py::module *m);
 void RegParamInfo(const py::module *m);
 void RegPrimitive(const py::module *m);
 void RegPrimitiveFunction(const py::module *m);
+void RegFunctional(const py::module *m);
 void RegSignatureEnumRW(const py::module *m);
 void RegValues(const py::module *m);
 void RegMsContext(const py::module *m);
+void RegDeviceManagerConf(const py::module *m);
 void RegSecurity(py::module *m);
 void RegForkUtils(py::module *m);
 void RegRandomSeededGenerator(py::module *m);
 void RegStress(py::module *m);
+void RegSendRecv(py::module *m);
+void RegCleanTdtChannel(py::module *m);
+void RegTFT(py::module *m);
+void RegTensorDoc(py::module *m);
+void RegReuseDataPtr(py::module *m);
 
 namespace hal {
 void RegStream(py::module *m);
 void RegEvent(py::module *m);
+void RegCommHandle(py::module *m);
 void RegMemory(py::module *m);
 void RegUtils(py::module *m);
 }  // namespace hal
@@ -50,10 +59,19 @@ namespace initializer {
 void RegRandomNormal(py::module *m);
 }
 
+namespace runtime {
+BACKEND_EXPORT void RegRuntimeConf(py::module *m);
+}  // namespace runtime
+
 namespace pynative {
 void RegPyNativeExecutor(const py::module *m);
 void RegisterPyBoostFunction(py::module *m);
+void RegisterCustomizeFunction(py::module *m);
+void RegisterFunctional(py::module *m);
 }  // namespace pynative
+namespace kernel::pyboost {
+void RegDirectOps(py::module *m);
+}
 
 namespace pijit {
 void RegPIJitInterface(py::module *m);
@@ -67,12 +85,14 @@ void RegRowTensor(const py::module *m);
 void RegMapTensor(const py::module *m);
 }  // namespace tensor
 
-#ifndef ENABLE_SECURITY
 namespace profiler {
 void RegProfilerManager(const py::module *m);
 void RegProfiler(const py::module *m);
 }  // namespace profiler
-#endif
+
+namespace dump {
+void RegDumpControl(py::module *m);
+}
 
 namespace prim {
 void RegCompositeOpsGroup(const py::module *m);

@@ -74,11 +74,14 @@
 #include "frontend/parallel/pass/overlap_gradmatmul_and_gradallreduce.h"
 #include "frontend/parallel/pass/overlap_grad_ring_attention.h"
 #include "frontend/parallel/pass/overlap_grad_flash_sp.h"
+#include "frontend/parallel/pass/interleave_split_concat_branches.h"
+#include "frontend/parallel/pass/interleave_parallel_branches.h"
 #include "frontend/parallel/pass/begin_end_overlap_inline.h"
 #include "frontend/parallel/pass/split_matmul_comm_elementwise_fp.h"
 #include "frontend/parallel/pass/split_layernorm_comm_fp.h"
 #include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
 #include "frontend/parallel/pass/overlap_grad_comm.h"
+#include "frontend/parallel/pass/overlap_param_gather.h"
 #include "frontend/optimizer/recompute.h"
 #include "frontend/optimizer/irpass/recompute.h"
 #include "frontend/optimizer/slice_activation_in_recompute.h"
@@ -96,6 +99,7 @@
 #include "pipeline/jit/ps/pipeline_split.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "pipeline/jit/ps/static_analysis/auto_monad.h"
+#include "pipeline/jit/ps/static_analysis/inplace_validation.h"
 #include "frontend/optimizer/irpass/branch_culling.h"
 #include "frontend/optimizer/irpass/meta_fg_eliminate.h"
 #include "frontend/optimizer/irpass/gradient_eliminate.h"
@@ -106,9 +110,18 @@
 #include "frontend/optimizer/irpass/expand_dump_flag.h"
 #include "frontend/optimizer/irpass/symbol_engine_optimizer.h"
 #include "frontend/optimizer/irpass/add_forward_monad_depend.h"
+#include "pipeline/jit/ps/pass_config.h"
+
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/util.h"
 #include "include/backend/distributed/ps/ps_context.h"
+#endif
+
+#ifndef REGISTER_PASS_FUNC_IMPL
+#define REGISTER_PASS_FUNC_IMPL(name)                                                                        \
+  namespace {                                                                                                \
+  static auto helper_pass_func_##name = opt::RegisterPassFunc(#name, opt::OptPassConfigLib::PassFunc(name)); \
+  }
 #endif
 
 namespace mindspore {
@@ -142,6 +155,7 @@ bool PyInterpretToExecutePass(const ResourcePtr &resource) {
   UpdateArgsSpec(func_graph, resource);
   return true;
 }
+REGISTER_PASS_FUNC_IMPL(PyInterpretToExecutePass)
 
 bool RewriterBeforeOptAPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
@@ -151,6 +165,7 @@ bool RewriterBeforeOptAPass(const ResourcePtr &resource) {
   UpdateArgsSpec(func_graph, resource);
   return true;
 }
+REGISTER_PASS_FUNC_IMPL(RewriterBeforeOptAPass)
 
 bool TransformTopGraphPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
@@ -170,6 +185,7 @@ bool TransformTopGraphPass(const ResourcePtr &resource) {
   }
   return true;
 }
+REGISTER_PASS_FUNC_IMPL(TransformTopGraphPass)
 
 bool RewriterAfterOptAPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
@@ -179,6 +195,7 @@ bool RewriterAfterOptAPass(const ResourcePtr &resource) {
   UpdateArgsSpec(func_graph, resource);
   return true;
 }
+REGISTER_PASS_FUNC_IMPL(RewriterAfterOptAPass)
 
 bool ConvertAfterRewriterPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
@@ -188,6 +205,7 @@ bool ConvertAfterRewriterPass(const ResourcePtr &resource) {
   UpdateArgsSpec(func_graph, resource);
   return true;
 }
+REGISTER_PASS_FUNC_IMPL(ConvertAfterRewriterPass)
 
 bool OrderPyExecuteAfterRewriterPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
@@ -197,6 +215,7 @@ bool OrderPyExecuteAfterRewriterPass(const ResourcePtr &resource) {
   UpdateArgsSpec(func_graph, resource);
   return true;
 }
+REGISTER_PASS_FUNC_IMPL(OrderPyExecuteAfterRewriterPass)
 
 FuncGraphPtr PrimBpOptPassStep1(const opt::irpass::OptimizeIRPassLib &irpass, const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
@@ -288,12 +307,24 @@ FuncGraphPtr JitBpropGraphPass(const ResourcePtr &resource, bool need_renormaliz
   });
   if (need_renormalize) {
     (void)map.emplace_back(std::make_pair("renormalize", opt::OptPassConfig::Renormalize()));
-    opt::OptPassConfig real_op_eliminate = opt::OptPassConfig{irpass.real_op_eliminate_};
-    (void)map.emplace_back(std::make_pair("real_op_eliminate", real_op_eliminate));
   }
   MS_EXCEPTION_IF_NULL(resource);
   auto func_graph = resource->func_graph();
   auto graph_opt = opt::Optimizer::MakeOptimizer("jit_bprop_graph_opt", resource, map);
+  return graph_opt->step(func_graph, false);
+}
+
+FuncGraphPtr HighGradBpropGraphPass(const ResourcePtr &resource) {
+  opt::irpass::OptimizeIRPassLib irpass;
+  opt::OptPassConfig grad_graph_opt = opt::OptPassConfig({
+    irpass.pynative_gradjit_primitivepy_eliminate_,
+  });
+  OptPassGroupMap map({
+    {"grad_graph_opt", grad_graph_opt},
+  });
+  MS_EXCEPTION_IF_NULL(resource);
+  auto func_graph = resource->func_graph();
+  auto graph_opt = opt::Optimizer::MakeOptimizer("high_grad_bprop_graph_opt", resource, map);
   return graph_opt->step(func_graph, false);
 }
 
@@ -329,8 +360,12 @@ FuncGraphPtr FinalBpropGraphPass(const ResourcePtr &resource, bool has_control_f
 }
 
 namespace {
+bool InplaceValidationWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) { return InplaceValidation(root); }
+bool InplaceValidationAfterExpandWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
+  return InplaceValidationAfterExpand(root);
+}
 bool ReAutoMonadWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) { return ReAutoMonad(root); }
-
+REGISTER_OPT_PASS_FUNC(ReAutoMonadWrapper)
 bool parallel_mode() {
 #if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
@@ -342,6 +377,10 @@ bool parallel_mode() {
 }
 
 void AddParallelRenormalize(OptPassGroupMap *map_a) {
+  auto update_top_fg = [](const FuncGraphPtr &root, const opt::OptimizerPtr &) {
+    parse::Parser::UpdateTopFuncGraph(root);
+    return false;
+  };
   if (parallel_mode()) {
     auto parallel_end_opt =
       find_if(map_a->begin(), map_a->end(), [](auto opt_pair) { return opt_pair.first == "meta_fg_expand"; });
@@ -349,7 +388,8 @@ void AddParallelRenormalize(OptPassGroupMap *map_a) {
       opt::irpass::OptimizeIRPassLib irpass;
       opt::OptPassConfig cast_eliminate_pass = opt::OptPassConfig({irpass.cast_eliminate_});
       auto iter = map_a->insert(parallel_end_opt, {"cast_eliminate", cast_eliminate_pass});
-      (void)map_a->insert(iter, {"parallel_renormalize", opt::OptPassConfig::Renormalize()});
+      iter = map_a->insert(iter, {"update_top_fg", opt::OptPassConfig(update_top_fg)});
+      (void)map_a->insert(iter, {"parallel_renormalize", opt::OptPassConfig::Renormalize(true)});
     }
   }
 }
@@ -503,6 +543,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   OptPassGroupMap map_a(
     {{"expand_dump_flag", opt::OptPassConfig(opt::irpass::ExpandDumpFlag())},
      {"switch_simplify", opt::OptPassConfig({irpass.switch_simplify_})},
+     {"loop_unroll", opt::OptPassConfig({irpass.loop_unroll_before_grad_})},
      {"a_1", a_1},
      {"recompute_prepare", recompute_prepare},
      {"updatestate_depend_eliminate", updatestate_depend_eliminate},
@@ -530,12 +571,15 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
      {"cell_reuse_recompute_pass", opt::OptPassConfig(opt::irpass::Recomputation())},
      {"cell_reuse_handle_not_recompute_node_pass", cell_reuse_handle_not_recompute_node_pass},
      {"before_grad", before_grad},
+     {"inplace_validation", opt::OptPassConfig(InplaceValidationWrapper)},
      {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
+     {"inplace_validation_after_expand", opt::OptPassConfig(InplaceValidationAfterExpandWrapper)},
+     {"flash_sp_send_recv_attached", opt::OptPassConfig(parallel::FlashSPSendRecvNodeAttach)},
      {"receive_attached", opt::OptPassConfig(parallel::IsolatedNodeAttach)},
      {"after_resolve", after_resolve_pass},
      {"a_after_grad", a_after_grad},
+     {"special_op_eliminate", opt::OptPassConfig({irpass.special_op_eliminate_})},
      {"renormalize", opt::OptPassConfig::Renormalize()},
-     {"real_op_eliminate", opt::OptPassConfig({irpass.real_op_eliminate_})},
      {"add_forward_monad_depend", opt::OptPassConfig(opt::irpass::AddForwardMonadDepend)},
      {"auto_monad_grad", opt::OptPassConfig(ReAutoMonadWrapper)},
      {"auto_monad_eliminator", opt::OptPassConfig(opt::AutoMonadEliminator())},
@@ -547,8 +591,11 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
 
 OptPassGroupMap GetA1A2(const opt::irpass::OptimizeIRPassLib &irpass) {
   auto opt_a = GetOptPassesA(irpass);
-  constexpr auto a1_a2_len = 10;
+  constexpr auto a1_a2_len = 11;
   OptPassGroupMap a1_a2(opt_a.begin(), opt_a.begin() + a1_a2_len);
+  opt::irpass::OptimizeIRPassLib irpass_inline;
+  opt::OptPassConfig inline_pass = opt::OptPassConfig({irpass_inline.inline_});
+  (void)a1_a2.emplace_back("parallel_inline_pass", inline_pass);
   return a1_a2;
 }
 
@@ -697,7 +744,6 @@ OptPassGroupMap GetSymbolEngineOptPass(const opt::irpass::OptimizeIRPassLib &irp
                        {"elim_not_effective", opt::OptPassConfig({irpass.elim_not_effective_node_})},
                        {"opt_reshape", opt::OptPassConfig({irpass.opt_reshape_})},
                        {"fold_const_symbol", opt::OptPassConfig({irpass.fold_const_symbol_})},
-                       {"shape_op_cse", opt::OptPassConfig(opt::irpass::ShapeOpCse())},
                        {"renormalize", opt::OptPassConfig::Renormalize()}});
   return map;
 }
@@ -736,7 +782,7 @@ void ReclaimOptimizer() {
 bool OptPassGroup(const ResourcePtr &resource, const std::string &name) {
   MS_EXCEPTION_IF_NULL(resource);
   if (resource->func_graph() == nullptr) {
-    MS_LOG(ERROR) << "Opt passes int64_t error";
+    MS_LOG(ERROR) << "Opt passes error";
     return false;
   }
 
@@ -832,13 +878,35 @@ bool OverlapGradRingAttentionPass(const ResourcePtr &resource) {
 
 bool OverlapGradFlashSP(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
-  parallel::OverlapGradFlashSP(resource->func_graph());
+  if (parallel::OverlapGradFlashSP(resource->func_graph())) {
+    FuncGraphPtr func_graph = resource->func_graph();
+    FuncGraphPtr new_fg = LiftingClone(func_graph);
+    resource->set_func_graph(new_fg);
+  }
+  return true;
+}
+
+bool InterleaveSplitConcatBranches(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::InterleaveSplitConcatBranches(resource->func_graph());
+  return true;
+}
+
+bool InterleaveParallelBranches(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::InterleaveParallelBranches(resource->func_graph());
   return true;
 }
 
 bool OptimizeParallelAllGatherCommPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::OptimizeParallelAllGatherComm(resource->func_graph());
+  return true;
+}
+
+bool OptimizeParamGatherPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::OverlapParamGather(resource->func_graph());
   return true;
 }
 
@@ -1006,6 +1074,18 @@ bool HandleGroupInfoPass(const ResourcePtr &resource) {
   return true;
 }
 
+bool LoopUnrollPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  FuncGraphPtr func_graph = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  opt::irpass::OptimizeIRPassLib irpass;
+  opt::OptPassConfig loop_unroll_pass = opt::OptPassConfig({irpass.loop_unroll_after_grad_});
+  OptPassGroupMap map({{"loop_unroll", loop_unroll_pass}});
+  auto loop_unroll_ = opt::Optimizer::MakeOptimizer("loop_unroll_optimizer", resource, map);
+  (void)loop_unroll_->step(func_graph, false);
+  return true;
+}
+
 bool OverlapRecomputeAndGradModelParallel(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::OverlapRecomputeAndGradModelParallel(resource->func_graph());
@@ -1127,12 +1207,9 @@ bool PipelineParallelScheduler(const ResourcePtr &resource) {
     auto manager = resource->manager();
     auto stage = parallel::InferStage();
     auto pp_scheduler = parallel_context->pipeline_scheduler();
-    std::shared_ptr<parallel::PipelineScheduler> scheduler = nullptr;
-    if (pp_scheduler == parallel::kPipeline1F1B) {
-      scheduler = std::make_shared<parallel::InterleavedScheduler>(manager, root, stage, stage_num);
-    } else if (pp_scheduler == parallel::kPipelineGpipe) {
-      scheduler = std::make_shared<parallel::GpipeInterleavedScheduler>(manager, root, stage, stage_num);
-    } else {
+    std::shared_ptr<parallel::PipelineScheduler> scheduler =
+      parallel::SchedulerCreator::Instance().Create(pp_scheduler, manager, root, stage, stage_num);
+    if (!scheduler) {
       MS_LOG(EXCEPTION) << "Unsupported pipeline parallel scheduler: " << pp_scheduler;
     }
     scheduler->GetBorderNode();
@@ -1157,8 +1234,10 @@ bool AutoParallelSymbolPassWithReNormalize(const ResourcePtr &resource) {
   }
   MS_LOG(INFO) << "symbol pass for parallel begin";
   // must be bind with renormalize
+  opt::irpass::OptimizeIRPassLib irpass;
   OptPassGroupMap opt_map({{"renormalize", opt::OptPassConfig::Renormalize()},
-                           {"build", opt::OptPassConfig(opt::irpass::SymbolEngineBuilder())}});
+                           {"build", opt::OptPassConfig(opt::irpass::SymbolEngineBuilder())},
+                           {"fold_same_value", opt::OptPassConfig({irpass.fold_same_value_})}});
   auto opt = opt::Optimizer::MakeOptimizer("parallel-infer-symbol", resource, opt_map, true);
   (void)opt->step(func_graph, false);
   MS_LOG(INFO) << "symbol pass for parallel end";
@@ -1298,6 +1377,17 @@ bool AddEmbeddingCachePass(const ResourcePtr &resource) {
   return true;
 }
 
+REGISTER_PASS_FUNC_IMPL(CconvPass)
+REGISTER_PASS_FUNC_IMPL(AddCacheEmbeddingPass)
+REGISTER_PASS_FUNC_IMPL(RemoveValueNodeDuplicationsPass)
+REGISTER_PASS_FUNC_IMPL(AddRecomputationPass)
+
+REGISTER_PASS_FUNC_IMPL(EnvironConversionPass)
+REGISTER_PASS_FUNC_IMPL(SliceRecomputeActivationPass)
+REGISTER_PASS_FUNC_IMPL(MicroInterLeavedOrderControlPass)
+REGISTER_PASS_FUNC_IMPL(CommOpAddAttrs)
+REGISTER_PASS_FUNC_IMPL(AddCommOpReusePass)
+
 std::vector<PassItem> kVmPasses = {
   {"py_interpret_to_execute", PyInterpretToExecutePass},
   {"rewriter_before_opt_a", RewriterBeforeOptAPass},
@@ -1309,7 +1399,9 @@ std::vector<PassItem> kVmPasses = {
   {"order_py_execute_after_rewriter", OrderPyExecuteAfterRewriterPass},
   {"opt_b", OptPassBGroup},
   {"optimize_parallel_all_gather_comm", OptimizeParallelAllGatherCommPass},
+  {"overlap_param_gather", OptimizeParamGatherPass},
   {"cconv", CconvPass},
+  {"loop_unroll", LoopUnrollPass},
   {"opt_after_cconv", OptPassAfterCconvGroup},
   {"remove_dup_value", RemoveValueNodeDuplicationsPass},
   {"tuple_transform", OptPassTransformGraphGroup},
@@ -1332,6 +1424,8 @@ std::vector<PassItem> kVmPasses = {
   {"reorder_send_recv_between_fp_bp", ReorderSendRecvBetweenFpBpPass},
   {"comm_op_add_attrs", CommOpAddAttrs},
   {"add_comm_op_reuse_tag", AddCommOpReusePass},
+  {"interleave_split_concat_branches", InterleaveSplitConcatBranches},
+  {"interleave_parallel_branches", InterleaveParallelBranches},
   {"overlap_opt_shard_in_pipeline", OverlapOptShardInPipelinePass},
   {"overlap_opt_shard_grad_in_pipeline", OverlapOptShardGradInPipelinePass},
   {"control_data_broadcast_order", ControlDataBroadcastOrderPass},
@@ -1343,7 +1437,6 @@ std::vector<PassItem> kVmPasses = {
   {"overlap_grad_ring_attention", OverlapGradRingAttentionPass},
   {"overlap_grad_flash_sp", OverlapGradFlashSP},
   {"begin_end_overlap_inline", BeginEndOverlapInlinePass},
-  {"overlap_grad_comm", OverlapGradCommPass},
   {"split_matmul_comm_elemetwise", SplitMatmulCommElementwiseOpFpPass},
   {"split_layernorm_comm", SplitLayerNormCommFpPass},
   // The pass cache hccl group, so the hccl group should be created before the pass

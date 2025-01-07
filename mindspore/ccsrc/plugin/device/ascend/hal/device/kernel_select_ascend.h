@@ -26,11 +26,23 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+enum SelectedKernelType {
+  KERNEL_TYPE_BEGIN,
+  GE_KERNEL = KERNEL_TYPE_BEGIN,
+  INTERNAL_KERNEL,
+  ACLNN_KERNEL,
+  ACLOP_KERNEL,
+  HCCL_KERNEL,
+  HOST_KERNEL,
+  KERNEL_TYPE_END,
+  NUM_KERNLE_TYPE = KERNEL_TYPE_END - KERNEL_TYPE_BEGIN
+};
 
 void HandleKernelSelectFailure(const KernelGraphPtr &graph, const CNodePtr &node,
                                const std::pair<std::string, ExceptionType> &failure_info);
 
-std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const KernelGraphPtr &graph, const CNodePtr &node);
+std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const KernelGraphPtr &graph, const CNodePtr &node,
+                                                                     std::vector<size_t> *op_selected_num = nullptr);
 
 bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node);
 
@@ -39,8 +51,8 @@ bool IsEnableInternalNode(const AnfNodePtr &node);
 void SetKernelInfoBeforeCreateKernel(const std::vector<CNodePtr> &nodes);
 
 void GenerateKernelBuildInfo(const CNodePtr &kernel, const KernelType &kernel_type);
-bool IsEmptyTupleInput(const CNodePtr &kernel, const size_t i, const TypeId cur_type_id);
-TypeId GetInputDeviceType(const AnfNodePtr &kernel_node, size_t input_idx);
+BACKEND_EXPORT bool IsEmptyTupleInput(const CNodePtr &kernel, const size_t i, const TypeId cur_type_id);
+BACKEND_EXPORT TypeId GetInputDeviceType(const AnfNodePtr &kernel_node, size_t input_idx);
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

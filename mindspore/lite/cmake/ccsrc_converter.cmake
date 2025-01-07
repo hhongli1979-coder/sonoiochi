@@ -40,12 +40,12 @@ if(MSLITE_ENABLE_CONVERTER)
                 ${CCSRC_DIR}/kernel/kernel_build_info.cc
                 ${CCSRC_DIR}/kernel/oplib/oplib.cc
                 ${CCSRC_DIR}/runtime/device/kernel_info.cc
-                ${CCSRC_DIR}/runtime/graph_scheduler/actor/actor_common.cc
                 ${CCSRC_DIR}/runtime/device/ms_device_shape_transfer.cc
                 ${CCSRC_DIR}/runtime/hardware/device_type.cc
                 ${CCSRC_DIR}/runtime/device/kernel_runtime_manager.cc
                 ${CCSRC_DIR}/runtime/hardware/device_context_manager.cc
                 ${CCSRC_DIR}/runtime/device/convert_tensor_utils.cc
+                ${CCSRC_DIR}/runtime/runtime_conf/runtime_conf.cc
                 ${CCSRC_DIR}/utils/comm_manager.cc
                 ${CCSRC_DIR}/backend/common/session/exec_order_builder.cc
                 ${CCSRC_DIR}/backend/common/session/kernel_graph.cc

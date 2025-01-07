@@ -28,6 +28,8 @@
 #include "kernel/common/pyboost/pyboost_kernel_extra_func.h"
 #include "utils/simple_info.h"
 #include "include/common/pynative/abstract_converter.h"
+#include "ops/infer_info/value_infer_info_adapter.h"
+#include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore {
 namespace kernel {
@@ -36,11 +38,11 @@ using AbstractConverter = pynative::AbstractConverter;
 using AddressInfoPair = std::pair<std::vector<kernel::KernelTensor *>, device::DeviceAddressPtrList>;
 using BaseTensor = tensor::BaseTensor;
 using BaseTensorPtr = tensor::BaseTensorPtr;
-AbstractBasePtr BACKEND_EXPORT ToAbstractNoValue(const BaseTensorPtr &tensor);
 
 class BACKEND_EXPORT PyBoostUtils {
  public:
   static AbstractBasePtr InferByOpDef(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_abs);
+
   static void DispatchRun(const std::shared_ptr<runtime::PyBoostDeviceTask> &task);
 
   static DeviceSyncPtr ContiguousByDeviceAddress(const DeviceSyncPtr &device_sync);
@@ -113,7 +115,7 @@ class BACKEND_EXPORT PyBoostUtils {
 
   static void LaunchKernel(const PrimitivePtr &primitive, const device::DeviceContext *device_context,
                            const AddressInfoPair &input_address_info, const AddressInfoPair &output_address_info,
-                           size_t stream_id = kDefaultStreamIndex);
+                           size_t stream_id = kDefaultStreamIndex, bool with_prim_attr = false);
 
   static void GetKernelTensor(const DeviceContext *device_context, size_t stream_id, size_t index,
                               std::vector<kernel::KernelTensor *> *kernel_tensor_list,
@@ -192,10 +194,9 @@ class BACKEND_EXPORT PyBoostUtils {
   static bool IsKernelModRegistered(const std::string &device_name, const std::string &op_name);
   static bool IsPyBoostCustomRegistered(const std::string &device_name, const std::string &op_name);
 
-  static kernel::KernelModPtr CreateKernelMod(const PrimitivePtr &prim, const std::string &op_name,
-                                              const DeviceContext *device_context,
+  static kernel::KernelModPtr CreateKernelMod(const PrimitivePtr &prim, const DeviceContext *device_context,
                                               const std::vector<KernelTensor *> &inputs,
-                                              const std::vector<KernelTensor *> &outputs);
+                                              const std::vector<KernelTensor *> &outputs, bool with_prim_attr);
   // return IsStrictlyMatched and KernelAttr
   static std::pair<bool, KernelAttr> SelectKernel(const std::vector<AbstractBasePtr> &inputs_abs,
                                                   const AbstractBasePtr &outputs_abs,
@@ -233,11 +234,23 @@ class BACKEND_EXPORT PyBoostUtils {
     return result;
   }
   static BaseTensorPtr ScalarToTensor(const ScalarPtr &scalar);
+  static BaseTensorPtr ScalarToTensor(const ScalarPtr &scalar, const TypePtr &tensor_dtype);
 
   static uint32_t cur_stream_id() { return cur_stream_id_; }
 
   // Set current stream for CREATE_PYBOOST_OP in front queue.
   static void set_cur_stream_id(uint32_t cur_stream_id) { cur_stream_id_ = cur_stream_id; }
+
+  static bool IsBool(const BaseTensorPtr &input_tensor) { return input_tensor->data_type() == TypeId::kNumberTypeBool; }
+
+  static bool IsBool(const ScalarPtr &alpha) { return alpha->isa<BoolImm>(); }
+
+  static bool IsFloat(const BaseTensorPtr &input_tensor) {
+    return input_tensor->data_type() >= TypeId::kNumberTypeFloat &&
+           input_tensor->data_type() <= TypeId::kNumberTypeBFloat16;
+  }
+
+  static bool IsFloat(const ScalarPtr &alpha) { return alpha->isa<FloatImm>(); }
 
  private:
   inline static uint32_t cur_stream_id_ = kDefaultStreamIndex;

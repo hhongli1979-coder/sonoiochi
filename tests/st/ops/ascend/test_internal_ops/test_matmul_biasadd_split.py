@@ -154,7 +154,7 @@ def _test_matmul_qkv(m=0, k=0, n0=0, n1=0, n2=0, mstype=ms.float16, is_dyn=False
     assert result, "compare correct."
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.parametrize('m', [32])
 @pytest.mark.parametrize('k', [1024, 2048, 128])
@@ -174,7 +174,7 @@ def test_matmul_qkv_1408_128_128(m, k, mstype, is_dyn):
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.parametrize('m', [16, 1024])
 @pytest.mark.parametrize('k', [4096])
-@pytest.mark.parametrize('mstype', [ms.float16])
+@pytest.mark.parametrize('mstype', [ms.float16, ms.bfloat16])
 @pytest.mark.parametrize('is_dyn', [False, True])
 @pytest.mark.env_onecard
 def test_matmul_qkv_11008_4096_4096(m, k, mstype, is_dyn):
@@ -186,11 +186,11 @@ def test_matmul_qkv_11008_4096_4096(m, k, mstype, is_dyn):
     _test_matmul_qkv(m, k, 11008, 4096, 4096, mstype, is_dyn)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.parametrize('m', [32, 256])
 @pytest.mark.parametrize('k', [8192])
-@pytest.mark.parametrize('mstype', [ms.float16])
+@pytest.mark.parametrize('mstype', [ms.float16, ms.bfloat16])
 @pytest.mark.parametrize('is_dyn', [False, True])
 @pytest.mark.env_onecard
 def test_matmul_ffn_3584_3584(m, k, mstype, is_dyn):

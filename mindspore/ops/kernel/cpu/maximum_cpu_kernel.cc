@@ -94,9 +94,9 @@ bool MaximumCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *>
                                        const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMaximumInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMaximumOutputsNum, kernel_name_);
-  T *input_x_ = reinterpret_cast<T *>(inputs[0]->device_ptr());
-  T *input_y_ = reinterpret_cast<T *>(inputs[1]->device_ptr());
-  T *output_ = reinterpret_cast<T *>(outputs[0]->device_ptr());
+  T *input_x_ = GetDeviceAddress<T>(inputs, kIndex0);
+  T *input_y_ = GetDeviceAddress<T>(inputs, kIndex1);
+  T *output_ = GetDeviceAddress<T>(outputs, kIndex0);
   BroadcastArith(input_x_, input_y_, output_);
   return true;
 }
@@ -147,6 +147,9 @@ void MaximumCpuKernelMod::InitTensorBroadcastShape() {
                       << "', the dimension of output must be less than or equal to 8, but got " << output_shape_.size()
                       << ".";
   }
+  broadcast_input_x_shape_.clear();
+  broadcast_input_y_shape_.clear();
+  broadcast_output_shape_.clear();
   broadcast_input_x_shape_.resize(max_dims_, 1);
   broadcast_input_y_shape_.resize(max_dims_, 1);
   broadcast_output_shape_.resize(max_dims_, 1);

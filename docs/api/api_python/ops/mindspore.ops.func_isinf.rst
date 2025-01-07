@@ -3,7 +3,7 @@ mindspore.ops.isinf
 
 .. py:function:: mindspore.ops.isinf(input)
 
-    确定输入Tensor每个位置上的元素是否为无穷大或无穷小。
+    确定输入Tensor每个位置上的元素是否为正无穷或负无穷。
 
     .. math::
 
@@ -12,7 +12,11 @@ mindspore.ops.isinf
           & \ False,\ \text{ if } x_{i} \ne  \text{Inf}
         \end{cases}
 
-    其中 :math:`Inf` 表示不是一个数字。
+    其中 :math:`Inf` 表示无穷大。
+
+    .. warning::
+        - 这是一个实验性API，后续可能修改或删除。
+        - 该API目前只支持在Atlas A2训练系列产品上使用。
 
     参数：
         - **input** (Tensor) - 输入Tensor。

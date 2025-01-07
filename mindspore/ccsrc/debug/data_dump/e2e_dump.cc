@@ -38,6 +38,7 @@
 #include "include/backend/debug/common/csv_writer.h"
 #include "abstract/utils.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "debug/debugger/debugger_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "ops/op_def.h"
 #include "debug/debug_services.h"
@@ -134,7 +135,8 @@ void E2eDump::DumpOutput(const session::KernelGraph *graph, const std::string &d
   }
 }
 
-void E2eDump::DumpOutputSingleNode(const CNodePtr &node, const std::string &dump_path, const Debugger *debugger) {
+void E2eDump::DumpOutputSingleNode(const CNodePtr &node, const std::string &dump_path, const Debugger *debugger,
+                                   const DeviceContext *device_context) {
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   if (!dump_json_parser.OutputNeedDump()) {
     return;
@@ -146,21 +148,24 @@ void E2eDump::DumpOutputSingleNode(const CNodePtr &node, const std::string &dump
     return;
   }
   DumpJsonParser::GetInstance().MatchKernel(kernel_name);
-  DumpOutputImpl(node, trans_flag, dump_path, &kernel_name, debugger);
+  DumpOutputImpl(node, trans_flag, dump_path, &kernel_name, debugger, device_context);
 }
 
 void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
-                             std::string *kernel_name, const Debugger *debugger) {
+                             std::string *kernel_name, const Debugger *debugger, const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(node);
   GetFileKernelName(NOT_NULL(kernel_name));
   auto output_size = AnfAlgo::GetOutputTensorNum(node);
+  std::vector<size_t> valid_indexes;
+  if (device_context != nullptr) {
+    valid_indexes = GetValidDumpIndex(node, output_size, false, device_context);
+  }
   for (size_t j = 0; j < output_size; ++j) {
-    if (!AnfAlgo::OutputAddrExist(node, j)) {
+    if ((device_context != nullptr &&
+         std::find(valid_indexes.begin(), valid_indexes.end(), j) == valid_indexes.end())) {
       continue;
     }
-    auto addr = AnfAlgo::GetOutputAddr(node, j);
     std::string node_name = GetKernelNodeName(node);
-    MS_EXCEPTION_IF_NULL(addr);
     auto type = common::AnfAlgo::GetOutputInferDataType(node, j);
     std::string op_type = common::AnfAlgo::GetCNodeName(node);
     std::string op_name = *kernel_name;
@@ -179,6 +184,11 @@ void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::s
       if (IsMindRTKernelByKernel()) {
         DumpMemFromTensorLoaderToFile(debugger, file_path, node_name, j);
       } else {
+        if (!AnfAlgo::OutputAddrExist(node, j, true)) {
+          continue;
+        }
+        auto addr = AnfAlgo::GetOutputAddr(node, j);
+        MS_EXCEPTION_IF_NULL(addr);
         ShapeVector int_shapes;
         GetDumpIntShape(node, j, NOT_NULL(&int_shapes), trans_flag);
         DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
@@ -234,7 +244,8 @@ void E2eDump::DumpInput(const session::KernelGraph *graph, const std::string &du
   }
 }
 
-void E2eDump::DumpInputSingleNode(const CNodePtr &node, const std::string &dump_path, const Debugger *debugger) {
+void E2eDump::DumpInputSingleNode(const CNodePtr &node, const std::string &dump_path, const Debugger *debugger,
+                                  const DeviceContext *device_context) {
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   if (!dump_json_parser.InputNeedDump()) {
     return;
@@ -246,7 +257,29 @@ void E2eDump::DumpInputSingleNode(const CNodePtr &node, const std::string &dump_
     return;
   }
   DumpJsonParser::GetInstance().MatchKernel(kernel_name);
-  DumpInputImpl(node, trans_flag, dump_path, &kernel_name, debugger);
+  DumpInputImpl(node, trans_flag, dump_path, &kernel_name, debugger, device_context);
+}
+
+tensor::TensorPtr GetConvertedTensorFromIgnoredInput(const AnfNodePtr node, size_t idx) {
+  auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, idx);
+  MS_EXCEPTION_IF_NULL(kernel_with_index.first);
+  if (!kernel_with_index.first->isa<ValueNode>()) {
+    MS_LOG(INFO) << "Prim init args is not value node for idx: " << idx;
+    return nullptr;
+  }
+  std::shared_ptr<tensor::Tensor> converted_tensor = nullptr;
+  auto input = kernel_with_index.first->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(input);
+  const auto &input_value = input->value();
+  MS_EXCEPTION_IF_NULL(input_value);
+  if (input_value->isa<Scalar>()) {
+    converted_tensor = ScalarToTensor(input_value->cast<ScalarPtr>());
+  } else if (input_value->isa<ValueSequence>()) {
+    converted_tensor = SequenceToTensor(input_value->cast<ValueSequencePtr>());
+  } else {
+    MS_LOG(INFO) << "Prim init args is not scalar or valuesequence for idx: " << idx;
+  }
+  return converted_tensor;
 }
 
 void E2eDump::DumpArgsSingleNode(const CNodePtr &node, const std::string &dump_path, const Debugger *debugger) {
@@ -277,11 +310,21 @@ void E2eDump::DumpArgsSingleNode(const CNodePtr &node, const std::string &dump_p
         string input_tensor_name = input_kernel_name + ':' + "0";
         auto arg_name = op_arg.arg_name_;
         auto t_data = debugger->GetTensor(input_tensor_name);
-        std::string type = t_data->GetTypeString();
         std::shared_ptr<tensor::Tensor> converted_tensor = nullptr;
-        converted_tensor = std::make_shared<tensor::Tensor>(
-          ConvertStringToTypeId(type), t_data->GetShape(),
-          static_cast<void *>(const_cast<char *>(t_data->GetDataPtr())), t_data->GetByteSize());
+        if (t_data == nullptr) {
+          MS_LOG(INFO) << "Dump args single node input idx: " << idx
+                       << ", use host value for node: " << node->fullname_with_scope();
+          converted_tensor = GetConvertedTensorFromIgnoredInput(node, idx - 1);
+          if (converted_tensor == nullptr) {
+            continue;
+          }
+        } else {
+          std::string type = t_data->GetTypeString();
+          converted_tensor = std::make_shared<tensor::Tensor>(
+            ConvertStringToTypeId(type), t_data->GetShape(),
+            static_cast<void *>(const_cast<char *>(t_data->GetDataPtr())), t_data->GetByteSize());
+        }
+
         json[arg_name] =
           converted_tensor->data().ToString(converted_tensor->data_type(), converted_tensor->shape(), false);
       }
@@ -312,17 +355,21 @@ void E2eDump::DumpArgsSingleNode(const CNodePtr &node, const std::string &dump_p
 }
 
 void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
-                            std::string *kernel_name, const Debugger *debugger) {
+                            std::string *kernel_name, const Debugger *debugger, const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(node);
   GetFileKernelName(NOT_NULL(kernel_name));
   auto input_size = common::AnfAlgo::GetInputTensorNum(node);
+  std::vector<size_t> valid_indexes;
+  if (device_context != nullptr) {
+    valid_indexes = GetValidDumpIndex(node, input_size, true, device_context);
+  }
   for (size_t j = 0; j < input_size; ++j) {
+    if (device_context != nullptr && std::find(valid_indexes.begin(), valid_indexes.end(), j) == valid_indexes.end()) {
+      continue;
+    }
     auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, j);
     auto input = kernel_with_index.first;
     auto index = kernel_with_index.second;
-    if (!AnfAlgo::OutputAddrExist(input, index)) {
-      continue;
-    }
     std::string node_name = GetKernelNodeName(node);
     size_t slot = j;
     if (IsMindRTKernelByKernel()) {
@@ -342,13 +389,16 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
     }
     std::string file_path = dump_path + '/' + op_type + '.' + op_name + '.' + std::to_string(task_id) + '.' +
                             std::to_string(stream_id) + '.' + std::to_string(timestamp) + ".input." + std::to_string(j);
-    auto addr = AnfAlgo::GetOutputAddr(input, index);
-    MS_EXCEPTION_IF_NULL(addr);
     if (DumpJsonParser::GetInstance().IsTensorDump()) {
       if (IsMindRTKernelByKernel()) {
         DumpMemFromTensorLoaderToFile(debugger, file_path, node_name, slot);
       } else {
         ShapeVector int_shapes;
+        if (!AnfAlgo::OutputAddrExist(input, index)) {
+          continue;
+        }
+        auto addr = AnfAlgo::GetOutputAddr(input, index);
+        MS_EXCEPTION_IF_NULL(addr);
         GetDumpIntShape(input, index, NOT_NULL(&int_shapes), trans_flag);
         DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
       }
@@ -631,7 +681,7 @@ void E2eDump::DumpRunIter(const KernelGraphPtr &graph, uint32_t rank_id) {
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
   if (backend == "ge") {
-    MS_LOG(INFO) << "On 910B or 910C platform, execution_order is not support to dump.";
+    MS_LOG(INFO) << "On Ascend910B or Ascend910_93 platform, execution_order is not support to dump.";
     return;
   }
   bool sink_mode =
@@ -731,13 +781,14 @@ void E2eDump::DumpData(const session::KernelGraph *graph, uint32_t rank_id, cons
  * Runtime category: MindRT.
  * Description: This function is for dumping a single node. It is used for mindrt in GPU and Ascend kernel-by-kernel.
  */
-bool E2eDump::DumpSingleNodeData(const CNodePtr &node, uint32_t graph_id, uint32_t rank_id, const Debugger *debugger) {
+bool E2eDump::DumpSingleNodeData(const CNodePtr &node, uint32_t graph_id, uint32_t rank_id, const Debugger *debugger,
+                                 const DeviceContext *device_context) {
   bool success = false;
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   if (dump_json_parser.DumpEnabledForIter()) {
     std::string dump_path = GenerateDumpPath(graph_id, rank_id);
-    DumpInputSingleNode(node, dump_path, debugger);
-    DumpOutputSingleNode(node, dump_path, debugger);
+    DumpInputSingleNode(node, dump_path, debugger, device_context);
+    DumpOutputSingleNode(node, dump_path, debugger, device_context);
     if (dump_json_parser.save_args_flag()) {
       DumpArgsSingleNode(node, dump_path, debugger);
     }

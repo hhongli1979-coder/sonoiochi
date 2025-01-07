@@ -45,7 +45,7 @@ class MatMulGradCell(Cell):
         return self.matmul_grad(x, y)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("context_mode", [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 @pytest.mark.parametrize("shape1, shape2, output_shape1, output_shape2", [
@@ -139,7 +139,7 @@ def test_ops_dynamic():
     TEST_OP(matmul, [[x1, y1], [x2, y2]], '', disable_yaml_check=True)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'cpu_linux'], level_mark='level0',
+@arg_mark(plat_marks=['platform_ascend', 'cpu_linux'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 def test_mix_dynamic_shape():
     """

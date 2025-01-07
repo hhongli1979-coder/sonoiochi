@@ -20,6 +20,10 @@
 #include "op_proto/inc/nn_other.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 
+// ApplyRotaryPosEmb
+DECLARE_OP_ADAPTER(ApplyRotaryPosEmb)
+DECLARE_OP_USE_OUTPUT(ApplyRotaryPosEmb)
+
 // InitPartitionMap
 DECLARE_OP_ADAPTER(InitPartitionMap)
 DECLARE_OP_USE_OUTPUT(InitPartitionMap)
@@ -112,4 +116,11 @@ DECLARE_OP_USE_DYN_OUTPUT(EmbeddingFeatureMappingImport)
 DECLARE_OP_ADAPTER(EmbeddingFeatureMappingInsert)
 DECLARE_OP_USE_DYN_INPUT(EmbeddingFeatureMappingInsert)
 
+// RotaryPositionEmbedding
+DECLARE_OP_ADAPTER(RotaryPositionEmbedding)
+DECLARE_OP_USE_OUTPUT(RotaryPositionEmbedding)
+
+// RotaryPositionEmbeddingGrad
+DECLARE_OP_ADAPTER(RotaryPositionEmbeddingGrad)
+DECLARE_OP_USE_OUTPUT(RotaryPositionEmbeddingGrad)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NN_OTHER_OPS_DECLARE_H_

@@ -16,16 +16,17 @@
 
 #include <pybind11/operators.h>
 #include <stack>
+#include <memory>
+#include <string>
 #include "kernel/oplib/oplib.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "frontend/operator/composite/composite.h"
+#include "frontend/operator/composite/functional_overload.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "utils/symbolic.h"
 #include "include/common/pybind_api/api_register.h"
 #include "include/common/utils/python_adapter.h"
-#ifndef ENABLE_SECURITY
 #include "include/common/utils/summary/event_writer.h"
-#endif
 #include "include/common/utils/config_manager.h"
 #include "include/common/utils/mpi/mpi_config.h"
 #include "utils/ms_utils.h"
@@ -46,12 +47,11 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
-
+#include "pipeline/llm_boost/utils.h"
+#include "pipeline/llm_boost/llm_boost_binder.h"
 #include "pybind_api/gil_scoped_long_running.h"
 
-#ifndef ENABLE_SECURITY
 #include "include/backend/debug/profiler/profiling.h"
-#endif
 #include "include/common/profiler.h"
 
 #include "pipeline/jit/pi/external.h"
@@ -63,9 +63,7 @@ using GraphExecutorPy = mindspore::pipeline::GraphExecutorPy;
 using Pipeline = mindspore::pipeline::Pipeline;
 using PrimitivePy = mindspore::PrimitivePy;
 using MetaFuncGraph = mindspore::MetaFuncGraph;
-#ifndef ENABLE_SECURITY
 using EventWriter = mindspore::summary::EventWriter;
-#endif  // ENABLE_SECURITY
 using OpLib = mindspore::kernel::OpLib;
 using ParallelContext = mindspore::parallel::ParallelContext;
 using CostModelContext = mindspore::parallel::CostModelContext;
@@ -73,6 +71,7 @@ using TensorTransform = mindspore::parallel::TensorTransform;
 using OffloadContext = mindspore::OffloadContext;
 using mindspore::MsCtxParam;
 using PSContext = mindspore::ps::PSContext;
+using CreateGroupConfig = mindspore::distributed::collective::CreateGroupConfig;
 using CollectiveManager = mindspore::distributed::collective::CollectiveManager;
 using RecoveryContext = mindspore::distributed::recovery::RecoveryContext;
 using DeviceContextManager = mindspore::device::DeviceContextManager;
@@ -80,7 +79,6 @@ using DeviceContext = mindspore::device::DeviceContext;
 
 constexpr int PROFILER_RECORD_STAMP = 2;
 
-#ifndef ENABLE_SECURITY
 namespace mindspore {
 namespace profiler {
 void RegProfiler(const py::module *m) {
@@ -96,8 +94,13 @@ void RegProfiler(const py::module *m) {
     .def("step_profiling_enable", &Profiler::StepProfilingEnable, py::arg("enable_flag"),
          "enable or disable step profiling")
     .def("enable_op_time", &Profiler::EnableOpTime, "Enable op_time.")
-    .def("enable_profile_memory", &Profiler::EnableProfileMemory, "Enable profile_memory.");
+    .def("enable_profile_memory", &Profiler::EnableProfileMemory, "Enable profile_memory.")
+    .def("mstx_mark", &Profiler::MstxMark, py::arg("message"), py::arg("stream") = py::none(), "Mark a profiling point")
+    .def("mstx_range_start", &Profiler::MstxRangeStart, py::arg("message"), py::arg("stream") = py::none(),
+         "Start a profiling range")
+    .def("mstx_range_end", &Profiler::MstxRangeEnd, py::arg("range_id"), "End a profiling range");
 }
+
 void RegProfilerManager(const py::module *m) {
   (void)py::class_<ProfilerManager, std::shared_ptr<ProfilerManager>>(*m, "ProfilerManager")
     .def_static("get_instance", &ProfilerManager::GetInstance, "ProfilerManager get_instance.")
@@ -124,7 +127,8 @@ void RegFrameworkProfiler(py::module *m) {
     .def(
       "_framework_profiler_clear", []() { runtime::ProfilerAnalyzer::GetInstance().Clear(); },
       "Dump json and clear data")
-    .def("_framework_profiler_enable_mi", []() { runtime::ProfilerAnalyzer::GetInstance().EnableMiProfile(); });
+    .def("_framework_profiler_enable_mi", []() { runtime::ProfilerAnalyzer::GetInstance().EnableMiProfile(); })
+    .def("_framework_profiler_disable_mi", []() { runtime::ProfilerAnalyzer::GetInstance().DisableMiProfile(); });
 }
 
 void RegFrameworkPythonProfileRecorder(py::module *m) {
@@ -135,9 +139,22 @@ void RegFrameworkPythonProfileRecorder(py::module *m) {
     .def("record_end", &runtime::PythonProfilerRecorder::record_end, "record_end");
 }
 
+void RegLlmBoostBinder(const py::module *m) {
+  (void)py::class_<pipeline::LlmBoostBinder, std::shared_ptr<pipeline::LlmBoostBinder>>(*m, "LlmBoostBinder")
+    .def(py::init<const std::string &, const std::string &>())
+    .def("init", &pipeline::LlmBoostBinder::Init, "init")
+    .def("forward", &pipeline::LlmBoostBinder::Forward, py::arg("inputs"), py::arg("params") = py::str(""), "forward")
+    .def("set_kvcache", &pipeline::LlmBoostBinder::SetKVCache, "set_kvcache")
+    .def("set_weights", &pipeline::LlmBoostBinder::SetWeight, "set_weights")
+    .def("set_weights_map", &pipeline::LlmBoostBinder::SetWeightMap, "set_weights_map")
+    .def("init_model", &pipeline::LlmBoostBinder::InitModel, "init_model")
+    .def("add_flags", &pipeline::LlmBoostBinder::AddFlags, py::arg("is_first_iteration") = py::bool_(false),
+         "add_flags");
+}
+
+void RegLlmBoostUtils(py::module *m) { m->def("_set_format", &pipeline::SetFormat, "set_format"); }
 }  // namespace profiler
 }  // namespace mindspore
-#endif  // ENABLE_SECURITY
 
 namespace mindspore {
 void RegModule(py::module *m) {
@@ -150,6 +167,7 @@ void RegModule(py::module *m) {
   RegParamInfo(m);
   RegPrimitive(m);
   RegPrimitiveFunction(m);
+  RegFunctional(m);
   RegSignatureEnumRW(m);
   RegRandomSeededGenerator(m);
   mindspore::tensor::RegMetaTensor(m);
@@ -160,30 +178,42 @@ void RegModule(py::module *m) {
   RegValues(m);
   mindspore::initializer::RegRandomNormal(m);
   RegMsContext(m);
+  RegDeviceManagerConf(m);
   RegSecurity(m);
   RegForkUtils(m);
   RegNumpyTypes(m);
   RegAmpModule(m);
   RegStress(m);
+  RegSendRecv(m);
+  RegCleanTdtChannel(m);
+  mindspore::dump::RegDumpControl(m);
+  RegTFT(m);
+  RegTensorDoc(m);
+  RegReuseDataPtr(m);
   mindspore::hal::RegStream(m);
   mindspore::hal::RegEvent(m);
+  mindspore::hal::RegCommHandle(m);
   mindspore::hal::RegMemory(m);
   mindspore::hal::RegUtils(m);
+  mindspore::runtime::RegRuntimeConf(m);
   mindspore::pynative::RegPyNativeExecutor(m);
   mindspore::pynative::RegisterPyBoostFunction(m);
+  mindspore::pynative::RegisterCustomizeFunction(m);
+  mindspore::pynative::RegisterFunctional(m);
+  mindspore::kernel::pyboost::RegDirectOps(m);
   mindspore::pijit::RegPIJitInterface(m);
   mindspore::prim::RegCompositeOpsGroup(m);
-#ifndef ENABLE_SECURITY
   mindspore::profiler::RegProfilerManager(m);
   mindspore::profiler::RegProfiler(m);
   mindspore::profiler::RegHostProfile(m);
   mindspore::profiler::RegFrameworkProfiler(m);
   mindspore::profiler::RegFrameworkPythonProfileRecorder(m);
-#endif
 #ifdef _MSC_VER
   mindspore::abstract::RegPrimitiveFrontEval();
 #endif
   mindspore::ops::RegOpEnum(m);
+  mindspore::profiler::RegLlmBoostBinder(m);
+  mindspore::profiler::RegLlmBoostUtils(m);
 }
 
 void RegModuleHelper(py::module *m) {
@@ -263,8 +293,14 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("check_argument_consistency", &GraphExecutorPy::CheckArgumentsConsistency, "Check equal of arguments.")
     .def("clear_compile_arguments_resource", &GraphExecutorPy::ClearCompileArgumentsResource,
          "Clear resource when phase cached.")
-    .def("inc_graph_cell_count", &GraphExecutorPy::IncGraphCellCount, "Increase the count of GraphCell instance.")
-    .def("dec_graph_cell_count", &GraphExecutorPy::DecGraphCellCount, "Decrease the count of GraphCell instance.");
+    .def("set_optimize_config", &GraphExecutorPy::SetOptimizeConfig, py::arg("opt_config") = py::list(),
+         "Set the optimizer config.")
+    .def("get_optimize_config", &GraphExecutorPy::GetOptimizeConfig, "Get the optimize config.")
+    .def("set_config_passes", &GraphExecutorPy::SetConfigPasses, py::arg("passes") = py::list(),
+         "Set the optimizer passes.")
+    .def("get_running_passes", &GraphExecutorPy::GetRunningPasses, "Get the running passes.")
+    .def("set_max_call_depth", &GraphExecutorPy::set_max_call_depth, py::arg("max_call_depth") = py::int_(1000),
+         "Get the running passes.");
 
   (void)m.def("reset_op_id", &mindspore::pipeline::ResetOpId, "Reset Operator Id");
   (void)m.def("reset_op_id_with_offset", &mindspore::pipeline::ResetOpIdWithOffset, "Reset Operator Id With Offset");
@@ -383,6 +419,12 @@ PYBIND11_MODULE(_c_expression, m) {
          "Set pipeline segment split num.")
     .def("get_pipeline_segment_split_num", &ParallelContext::pipeline_segment_split_num,
          "Get pipeline segment split num.")
+    .def("set_dump_local_norm", &ParallelContext::set_dump_local_norm, "Set dump_local_norm.")
+    .def("get_dump_local_norm", &ParallelContext::dump_local_norm, "Get dump_local_norm.")
+    .def("set_dump_local_norm_path", &ParallelContext::set_dump_local_norm_path, "Set dump_local_norm_path.")
+    .def("get_dump_local_norm_path", &ParallelContext::dump_local_norm_path, "Get dump_local_norm_path.")
+    .def("set_dump_device_local_norm", &ParallelContext::set_dump_device_local_norm, "Set dump_device_local_norm.")
+    .def("get_dump_device_local_norm", &ParallelContext::dump_device_local_norm, "Get dump_device_local_norm.")
     .def("set_pipeline_interleave", &ParallelContext::set_pipeline_interleave, "Set pipeline interleave.")
     .def("get_pipeline_interleave", &ParallelContext::pipeline_interleave, "Get pipeline interleave.")
     .def("set_pipeline_scheduler", &ParallelContext::set_pipeline_scheduler, "Set pipeline scheduler.")
@@ -562,7 +604,6 @@ PYBIND11_MODULE(_c_expression, m) {
     MS_LOG(INFO) << "Start register...";
     mindspore::MsContext::GetInstance()->RegisterCheckEnv(nullptr);
     mindspore::MsContext::GetInstance()->RegisterSetEnv(nullptr);
-#ifndef ENABLE_SECURITY
     MS_LOG(INFO) << "Start mindspore.profiler...";
     try {
       auto profiler = py::module::import("mindspore.profiler").attr("EnvProfiler")();
@@ -570,7 +611,6 @@ PYBIND11_MODULE(_c_expression, m) {
     } catch (const std::exception &e) {
       MS_LOG(ERROR) << "Failed to parse profiler data." << e.what();
     }
-#endif
     MS_LOG(INFO) << "Start EmbeddingCacheScheduler...";
 #if defined(__linux__) && defined(WITH_BACKEND)
     mindspore::runtime::EmbeddingCacheScheduler::GetInstance().Finalize(
@@ -591,7 +631,6 @@ PYBIND11_MODULE(_c_expression, m) {
     }
   }});
 
-#ifndef ENABLE_SECURITY
   (void)py::class_<EventWriter, std::shared_ptr<EventWriter>>(m, "EventWriter_")
     .def(py::init<const std::string &>())
     .def("GetFileName", &EventWriter::GetFileName, "Get the file name.")
@@ -601,17 +640,22 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("Flush", &EventWriter::Flush, "Flush the event.")
     .def("Close", &EventWriter::Close, "Close the write.")
     .def("Shut", &EventWriter::Shut, "Final close the write.");
-#endif  // ENABLE_SECURITY
 
   (void)py::class_<OpLib, std::shared_ptr<OpLib>>(m, "Oplib")
     .def(py::init())
     .def_static("reg_op", &OpLib::RegOp, "Register op info.");
 
+  (void)py::class_<CreateGroupConfig>(m, "CreateGroupConfig")
+    .def_readwrite("async", &CreateGroupConfig::async)
+    .def_readwrite("submit_now", &CreateGroupConfig::submit_now);
+
   (void)py::class_<CollectiveManager, std::shared_ptr<CollectiveManager>>(m, "CollectiveManager")
     .def_static("get_instance", &CollectiveManager::instance, "Get collective manager instance.")
     .def("initialized", &CollectiveManager::initialized, "Returns whether distributed module is initialized.")
-    .def("create_group", &CollectiveManager::CreateCommunicationGroup, "Create collective group.")
+    .def("create_group", &CollectiveManager::CreateCommunicationGroup, "Create collective group.",
+         pybind11::arg("group_name"), pybind11::arg("rank_list"), pybind11::arg("async") = CreateGroupConfig())
     .def("destroy_group", &CollectiveManager::DestroyCommunicationGroup, "Destroy collective group.")
+    .def("get_group_map", &CollectiveManager::get_group_map, "Get the group map")
     .def("get_local_rank_id", &CollectiveManager::GetLocalRankId, "Get the node rank id.")
     .def("get_local_group_size", &CollectiveManager::GetLocalGroupSize, "Get the node rank id.")
     .def("get_world_rank_from_group_rank", &CollectiveManager::GetWorldRankFromGroupRank,
@@ -620,8 +664,8 @@ PYBIND11_MODULE(_c_expression, m) {
          "Get group rank by world rank.")
     .def("get_rank_id", &CollectiveManager::GetRankId, "Get the node rank id.")
     .def("get_group_size", &CollectiveManager::GetGroupSize, "Get the nodes number in the collective communication.")
-    .def("get_group_ranks", &CollectiveManager::GetGroupRanks,
-         "Get group ranks for the specified communication group.");
+    .def("get_group_ranks", &CollectiveManager::GetGroupRanks, "Get group ranks for the specified communication group.")
+    .def("resume_hccl_comm", &CollectiveManager::ResumeHcclComm, "resume hccl comm.");
 
   (void)py::class_<PSContext, std::shared_ptr<PSContext>>(m, "PSContext")
     .def_static("get_instance", &PSContext::instance, "Get PS context instance.")

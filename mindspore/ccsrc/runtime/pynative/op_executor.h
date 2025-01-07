@@ -42,6 +42,8 @@ class BACKEND_EXPORT OpExecutor {
 
   void PushOpRunTask(const std::shared_ptr<PyBoostDeviceTask> &op_run_task);
 
+  void PushOpRunTask(const std::shared_ptr<DvmDeviceTask> &op_run_task);
+
   void PushSimpleOpRunTask(const std::shared_ptr<AsyncTask> &op_run_task);
 
   bool RunQueueEmpty();
@@ -62,7 +64,9 @@ class BACKEND_EXPORT OpExecutor {
 
   static bool NeedSync();
 
-  static void DispatchLaunchTask(const std::function<void()> &func);
+  void RegisterCallbackForMemoryPool();
+
+  static void DispatchLaunchTask(std::function<void()> &&func);
 
  private:
   OpExecutor();

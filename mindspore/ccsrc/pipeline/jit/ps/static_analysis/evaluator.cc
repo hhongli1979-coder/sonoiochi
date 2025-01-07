@@ -30,6 +30,7 @@
 #include "utils/compile_config.h"
 #include "pipeline/jit/ps/static_analysis/stack_frame.h"
 #include "pipeline/jit/ps/static_analysis/async_eval_result.h"
+#include "pipeline/jit/ps/pipeline.h"
 #include "frontend/expander/bprop/bprop_meta_func_graph.h"
 #include "frontend/operator/composite/unpack_call.h"
 #include "frontend/optimizer/ad/dfunctor.h"
@@ -77,6 +78,10 @@ bool ContainsAbstractAnyInner(const AbstractBasePtr &abs) {
       MS_EXCEPTION_IF_NULL(e);
       return ContainsAbstractAnyInner(e);
     });
+  }
+  if (abs->isa<AbstractKeywordArg>()) {
+    auto abs_value = abs->cast<AbstractKeywordArgPtr>()->get_arg();
+    return ContainsAbstractAnyInner(abs_value);
   }
   return abs->isa<AbstractAny>();
 }
@@ -129,6 +134,14 @@ FuncGraphPtr GetCloneBpropGraph(const MetaFuncGraphPtr &meta_func_graph, const F
   FuncGraphPtr cloned_func_graph =
     BasicClone(generated_func_graph, false, std::make_shared<UpdateInfo>(scope, bound_cnode->debug_info()));
   return cloned_func_graph;
+}
+
+uint32_t GetMaxCallDepth() {
+  int32_t max_call_depth = pipeline::GraphExecutorPy::GetInstance()->max_call_depth();
+  if (max_call_depth != -1) {
+    return IntToUint(max_call_depth);
+  }
+  return MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH);
 }
 }  // namespace
 
@@ -209,15 +222,15 @@ void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, co
   IncreaseStackFrameDepth();
   const auto &top_graph = parse::Parser::GetTopFuncGraph();
   bool no_recursive = (top_graph == nullptr ? false : top_graph->has_flag(FUNC_GRAPH_FLAG_NO_RECURSIVE));
-  const uint32_t max_depth = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH);
+  const uint32_t max_depth = GetMaxCallDepth();
   if (!no_recursive && FunctionCallDepth() > max_depth) {
     MS_LOG(EXCEPTION) << "Exceed function call depth limit " << max_depth
                       << ", (function call depth: " << FunctionCallDepth()
                       << ", simulate call depth: " << StackFrameDepth() << ").\n"
                       << "It's always happened with complex construction of code or infinite recursion or loop.\n"
                       << "Please check the code if it's has the infinite recursion "
-                      << "or call 'context.set_context(max_call_depth=value)' to adjust this value.\n"
-                      << "If max_call_depth is set larger, the system max stack depth should be set larger too "
+                      << "or call 'mindspore.set_recursion_limit(recursion_limit=value)' to adjust this value.\n"
+                      << "If recursion_limit is set larger, the system max stack depth should be set larger too "
                       << "to avoid stack overflow.\n"
                       << "For more details, please refer to the FAQ at https://www.mindspore.cn.";
   }
@@ -372,15 +385,15 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   IncreaseFunctionCallDepth();
   const auto &top_graph = parse::Parser::GetTopFuncGraph();
   bool no_recursive = (top_graph == nullptr ? false : top_graph->has_flag(FUNC_GRAPH_FLAG_NO_RECURSIVE));
-  const uint32_t max_depth = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH);
+  const uint32_t max_depth = GetMaxCallDepth();
   if (!no_recursive && FunctionCallDepth() > max_depth) {
     MS_LOG(EXCEPTION) << "Exceed function call depth limit " << max_depth
                       << ", (function call depth: " << FunctionCallDepth()
                       << ", simulate call depth: " << StackFrameDepth() << ").\n"
                       << "It's always happened with complex construction of code or infinite recursion or loop.\n"
                       << "Please check the code if it's has the infinite recursion "
-                      << "or call 'context.set_context(max_call_depth=value)' to adjust this value.\n"
-                      << "If max_call_depth is set larger, the system max stack depth should be set larger too "
+                      << "or call 'mindspore.set_recursion_limit(recursion_limit=value)' to adjust this value.\n"
+                      << "If recursion_limit is set larger, the system max stack depth should be set larger too "
                       << "to avoid stack overflow.\n"
                       << "For more details, please refer to the FAQ at https://www.mindspore.cn.";
   }
@@ -488,6 +501,28 @@ void BroadenArgs(const AbstractBasePtrList &args_abs_list, AbstractBasePtrList *
 
 AbstractBasePtrList FuncGraphEvaluator::NormalizeArgs(const AbstractBasePtrList &args_abs_list) const {
   MS_EXCEPTION_IF_NULL(func_graph_);
+  if (func_graph_->has_flag(FUNC_GRAPH_FLAG_ROLLED_HEADER)) {
+    AbstractBasePtrList new_args_abs_list;
+    bool contain_constant = false;
+    for (size_t i = 0; i < args_abs_list.size(); ++i) {
+      if (i == 1) {
+        new_args_abs_list.emplace_back(AbstractBroaden(args_abs_list[i]));
+      } else {
+        // Do not do broaden for the value may be used.
+        if (i != 0 &&
+            (!args_abs_list[i]->BuildValue()->ContainsValueAny() || args_abs_list[i]->isa<AbstractSequence>())) {
+          contain_constant = true;
+          break;
+        }
+        new_args_abs_list.emplace_back(args_abs_list[i]);
+      }
+    }
+    if (contain_constant) {
+      return args_abs_list;
+    }
+    MS_LOG(DEBUG) << "new_args_abs_list: " << mindspore::ToString(new_args_abs_list);
+    return new_args_abs_list;
+  }
   if (func_graph_->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
     AbstractBasePtrList broadened_list;
     auto broaden_scalar = !func_graph_->has_flag(FUNC_GRAPH_FLAG_VMAP_TRANSFORMED);
@@ -564,10 +599,12 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
   }
   if (this->bound_node() != nullptr) {
     auto node_debug_info = bound_node()->debug_info();
-    TraceGuard trace_guard(std::make_shared<TraceGenMetaFuncGraph>(node_debug_info));
-    auto node_location = trace::GetSourceCodeDebugInfo(node_debug_info)->location();
-    if (node_location != nullptr) {
-      meta_func_graph_->set_node_expr_src(node_location->expr_src());
+    TraceGuard trace_guard(MakeTraceInfo<TraceGenMetaFuncGraph>(node_debug_info));  // Allow null debug info.
+    if (node_debug_info != nullptr) {
+      auto node_location = trace::GetSourceCodeDebugInfo(node_debug_info)->location();
+      if (node_location != nullptr) {
+        meta_func_graph_->set_node_expr_src(node_location->expr_src());
+      }
     }
     generated_func_graph_ = meta_func_graph_->GenerateFuncGraph(args_abs_list);
   } else {
@@ -656,7 +693,7 @@ EvalResultPtr Evaluator::EvalUndeterminedArgs(const AbstractBasePtrList &args_ab
 }
 
 EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                                        const AnfNodeConfigPtr &) {
+                                        const AnfNodeConfigPtr &out_conf) {
   AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
 
   EvalResultPtr res;
@@ -690,13 +727,6 @@ EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
       std::rethrow_exception(std::current_exception());
     }
   }
-  MS_EXCEPTION_IF_NULL(res);
-  // Update the input abstract for inplace primitive.
-  if (inplace_prim() && !args_abs_list.empty() && args_abs_list[0] != res->abstract()) {
-    MS_LOG(DEBUG) << "Set inplace abstract, " << args_abs_list[0]->ToString() << " -> " << res->abstract()->ToString();
-    // Always update the inplace abstract.
-    args_abs_list[0]->set_inplace_abstract(res->abstract());
-  }
   return res;
 }
 
@@ -707,16 +737,7 @@ EvalResultPtr TransitionPrimEvaluator::Run(AnalysisEnginePtr engine, const Confi
     MS_LOG(INTERNAL_EXCEPTION) << "Size should be greater than 0, during running " << identifier_;
   }
   AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
-  EvalResultPtr res = EvalPrim(engine, args_abs_list, args_conf_list[0], out_conf);
-  MS_EXCEPTION_IF_NULL(res);
-  // Update the input abstract for inplace primitive.
-  if (inplace_prim() && !args_abs_list.empty() && args_abs_list[0] != res->abstract()) {
-    MS_LOG(DEBUG) << "Set inplace abstract, " << args_abs_list[0]->ToString() << " -> " << res->abstract()->ToString();
-    // Always update the inplace abstract.
-    args_abs_list[0]->set_inplace_abstract(res->abstract());
-  }
-  // No need to cache.
-  return res;
+  return EvalPrim(engine, args_abs_list, args_conf_list[0], out_conf);
 }
 
 EvalResultPtr SymbolicPrimEvaluator::Run(AnalysisEnginePtr, const ConfigPtrList &args_conf_list,

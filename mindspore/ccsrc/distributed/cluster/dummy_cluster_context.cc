@@ -33,11 +33,15 @@ bool ClusterContext::Initialize() const { return true; }
 
 bool ClusterContext::Finalize(uint32_t) const { return true; }
 
+void ClusterContext::StopThreadsOnException() { return; }
+
 std::string ClusterContext::node_role() const { return ""; }
 
 uint32_t ClusterContext::node_num(const std::string &) { return 0; }
 
 bool ClusterContext::initialized() const { return false; }
+
+bool ClusterContext::enable_cross_cluster() const { return false; }
 
 void ClusterContext::set_cluster_exit_with_exception() { return; }
 

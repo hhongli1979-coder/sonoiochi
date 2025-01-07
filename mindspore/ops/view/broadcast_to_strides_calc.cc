@@ -21,21 +21,10 @@
 #include "mindspore/ops/op_def/array_op_name.h"
 
 namespace mindspore::ops {
-constexpr size_t kBroadCastToInputsNum = 2;
 bool BroadcastToCheck(const std::string &prim_name, const std::vector<int64_t> &input_x,
                       const std::vector<int64_t> &x_shape) {
   CheckAndConvertUtils::Check("x shape", SizeToLong(x_shape.size()), kLessEqual, SizeToLong(input_x.size()),
                               "BroadcastTo");
-  bool is_empty_shape_input =
-    std::any_of(input_x.begin(), input_x.end(), [](const auto &element) { return element == 0; });
-  bool is_empty_shape_x = std::any_of(x_shape.begin(), x_shape.end(), [](const auto &element) { return element == 0; });
-  if (is_empty_shape_input && !is_empty_shape_x) {
-    MS_EXCEPTION(ValueError)
-      << "For '" << prim_name
-      << "', each dimension pair, input_x shape and target shape must be equal or input dimension is 1 or target "
-         "dimension is -1. But got input_x shape: "
-      << ShapeVectorToStr(x_shape) << ", target shape: " << ShapeVectorToStr(input_x) << ".";
-  }
   auto outer_dim_offset = input_x.size() - x_shape.size();
   bool flag = true;
   if (input_x.end() == find(input_x.begin(), input_x.end(), -1)) {
@@ -115,13 +104,13 @@ TensorStorageInfoPtrList BroadCastToProcess(const PrimitivePtr &prim, const tens
 }
 
 TensorStorageInfoPtrList BroadcastToCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
-  if (CheckInputsNull(inputs, kBroadCastToInputsNum) || !inputs[0]->isa<tensor::BaseTensor>()) {
+  if (!inputs[kInputIndex0]->isa<tensor::BaseTensor>()) {
     return {};
   }
 
-  auto input_tensor = inputs[0]->cast<tensor::BaseTensorPtr>();
+  auto input_tensor = inputs[kInputIndex0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
-  auto input_x = GetValue<std::vector<int64_t>>(inputs[1]);
+  auto input_x = GetValue<std::vector<int64_t>>(inputs[kInputIndex1]);
   return BroadCastToProcess(prim, input_tensor, input_x);
 }
 

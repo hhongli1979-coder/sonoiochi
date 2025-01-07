@@ -15,12 +15,8 @@
 import pytest
 import numpy as np
 import mindspore as ms
-import mindspore.ops.function as F
 import mindspore.common.dtype as mstype
-from mindspore import nn
-from mindspore import Tensor
-from mindspore.ops.function import prod
-from mindspore.ops.function.math_func import mean_ext as mean
+from mindspore import nn, Tensor, mint
 from mindspore.ops.composite import GradOperation
 from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
@@ -48,7 +44,7 @@ class ProdNet(nn.Cell):
         self.dtype = dtype
 
     def construct(self, x, keep_dims=False):
-        return prod(x, self.axis, keep_dims, self.dtype)
+        return mint.prod(x, self.axis, keep_dims, dtype=self.dtype)
 
 
 class ProdGradNet(nn.Cell):
@@ -62,15 +58,15 @@ class ProdGradNet(nn.Cell):
 
 
 def mean_func(x, axis=None, keep_dims=False, dtype=None):
-    return mean(x, axis, keep_dims, dtype)
+    return mint.mean(x, axis, keep_dims, dtype=dtype)
 
 
 def sum_func(x, axis=None, keep_dims=False, dtype=None):
-    return F.sum(x, axis, keep_dims, dtype=dtype)
+    return mint.sum(x, axis, keep_dims, dtype=dtype)
 
 
 def prod_func(x, axis=None, keep_dims=False, dtype=None):
-    return prod(x, axis, keep_dims, dtype)
+    return mint.prod(x, axis, keep_dims, dtype=dtype)
 
 
 @test_utils.run_with_cell
@@ -93,7 +89,7 @@ def sum_backward_func(x, axis=None, keep_dims=False, dtype=None):
     return ms.grad(sum_forward_func, (0))(x, axis, keep_dims, dtype)
 
 
-@arg_mark(plat_marks=['platform_ascend910b', 'platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows',
                       'cpu_macos'],
           level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('keep_dims', [False, True])
@@ -122,8 +118,8 @@ def test_mean_normal(keep_dims, in_dtype, out_dtype, context_mode):
     np.testing.assert_allclose(grads.asnumpy(), expect, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
-          card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_mean_default(context_mode):
     """
@@ -147,7 +143,7 @@ def test_mean_default(context_mode):
 
 @arg_mark(plat_marks=['platform_ascend910b', 'platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows',
                       'cpu_macos'],
-          level_mark='level1', card_mark='onecard', essential_mark='essential')
+          level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_mean_dynamic():
     """
     Feature: pyboost function.
@@ -167,9 +163,9 @@ def test_mean_dynamic():
     TEST_OP(mean_func, [[input3], [input4]], '', disable_yaml_check=True)
 
 
-@arg_mark(plat_marks=['platform_ascend910b', 'platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows',
                       'cpu_macos'],
-          level_mark='level0', card_mark='onecard', essential_mark='essential')
+          level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('keep_dims', [False, True])
 @pytest.mark.parametrize('in_dtype', [mstype.float16])
 @pytest.mark.parametrize('out_dtype', [mstype.float32])
@@ -196,8 +192,8 @@ def test_sum_normal(keep_dims, in_dtype, out_dtype, context_mode):
     np.testing.assert_allclose(grads.asnumpy(), expect, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
-          card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_sum_default(context_mode):
     """
@@ -221,7 +217,7 @@ def test_sum_default(context_mode):
 
 @arg_mark(plat_marks=['platform_ascend910b', 'platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows',
                       'cpu_macos'],
-          level_mark='level1', card_mark='onecard', essential_mark='essential')
+          level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_sum_dynamic():
     """
     Feature: pyboost function.
@@ -286,9 +282,9 @@ def test_sum_default_dtype(axis, in_dtype, context_mode):
     np.testing.assert_equal(grads.dtype, in_dtype)
 
 
-@arg_mark(plat_marks=['platform_ascend910b', 'platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows',
                       'cpu_macos'],
-          level_mark='level0', card_mark='onecard', essential_mark='essential')
+          level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('keep_dims', [False, True])
 @pytest.mark.parametrize('in_dtype', [mstype.float32])
 @pytest.mark.parametrize('out_dtype', [mstype.float32])
@@ -382,7 +378,7 @@ def test_prod_default(context_mode):
 
 @arg_mark(plat_marks=['platform_ascend910b', 'platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows',
                       'cpu_macos'],
-          level_mark='level1', card_mark='onecard', essential_mark='essential')
+          level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_prod_dynamic():
     """
     Feature: pyboost function.

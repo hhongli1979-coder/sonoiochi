@@ -25,7 +25,6 @@
 #include <vector>
 #include "include/common/expander/core/infer.h"
 #include "include/common/expander/core/node.h"
-#include "include/common/utils/utils.h"
 #include "ir/func_graph.h"
 #include "ir/functor.h"
 #include "mindspore/ops/op_def/array_op_name.h"
@@ -121,6 +120,9 @@ class COMMON_EXPORT Emitter {
   NodePtr MulNoNan(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit("MulNoNan", lhs, rhs); }
   NodePtr Xdivy(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit("Xdivy", lhs, rhs); }
   NodePtr Xlogy(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit("Xlogy", lhs, rhs); }
+  NodePtr PowTensorScalar(const NodePtr &input, const NodePtr &exponent) {
+    return Emit("PowTensorScalar", {input, exponent});
+  }
 
   virtual NodePtr Select(const NodePtr &cond, const NodePtr &lhs, const NodePtr &rhs) {
     auto [a, b] = UnifyDtype(lhs, rhs);
@@ -177,7 +179,7 @@ class COMMON_EXPORT Emitter {
     return Emit("TensorScatterUpdate", {input_x, indices, updates});
   }
   NodePtr Slice(const NodePtr &x, const NodePtr &begin, const NodePtr &size) { return Emit("Slice", {x, begin, size}); }
-  NodePtr Squeeze(const NodePtr &x, const ValuePtr &axis) { return Emit("Squeeze", {x}, {{"axis", axis}}); }
+  NodePtr Squeeze(const NodePtr &x, const ValuePtr &axis) { return Emit("Squeeze", {x, EmitValue(axis)}); }
 
   NodePtr MatrixSetDiagV3(const NodePtr &x, const NodePtr &diagonal, const NodePtr &k, const ValuePtr &align) {
     const auto diag_max_length = 200000000;
@@ -267,11 +269,18 @@ class COMMON_EXPORT Emitter {
 
   NodePtr Zeros(const NodePtr &x) {
     auto x_shape = x->shape();
-    if (!x_shape.empty() && !IsDynamicRank(x_shape)) {
-      // There are currently some problems under 0d that need to be fixed later.
+    if (!IsDynamicRank(x_shape)) {
       return Emit("Zeros", {Shape(x), Value<int64_t>(x->dtype()->type_id())});
     }
     return ZerosLike(x);
+  }
+
+  virtual NodePtr InplaceCopy(const NodePtr &variable, const NodePtr &value) {
+    return Emit("InplaceCopy", {variable, value});
+  }
+  virtual NodePtr AsStrided(const NodePtr &input, const NodePtr &size, const NodePtr &stride,
+                            const NodePtr &storage_offset) {
+    return Emit("AsStrided", {input, size, stride, storage_offset});
   }
 
   /// \brief Emit a value node
@@ -394,9 +403,10 @@ class COMMON_EXPORT Emitter {
   }
   virtual NodePtr BatchNormGradExt(const NodePtr &dout, const NodePtr &input, const NodePtr &weight,
                                    const NodePtr &running_mean, const NodePtr &running_var, const NodePtr &saved_mean,
-                                   const NodePtr &saved_rstd, const NodePtr &training, const NodePtr &eps) {
+                                   const NodePtr &saved_rstd, const NodePtr &training, const NodePtr &eps,
+                                   const NodePtr &output_mask) {
     return Emit("BatchNormGradExt",
-                {dout, input, weight, running_mean, running_var, saved_mean, saved_rstd, training, eps});
+                {dout, input, weight, running_mean, running_var, saved_mean, saved_rstd, training, eps, output_mask});
   }
   virtual NodePtr BinaryCrossEntropyGrad(const NodePtr &input, const NodePtr &target, const NodePtr &grad_output,
                                          const NodePtr &weight, const NodePtr &reduction) {
@@ -549,8 +559,9 @@ class COMMON_EXPORT Emitter {
   virtual NodePtr Generator(const NodePtr &cmd, const NodePtr &inputs) { return Emit("Generator", {cmd, inputs}); }
   virtual NodePtr GridSampler2DGrad(const NodePtr &grad, const NodePtr &input_x, const NodePtr &grid,
                                     const NodePtr &interpolation_mode, const NodePtr &padding_mode,
-                                    const NodePtr &align_corners) {
-    return Emit("GridSampler2DGrad", {grad, input_x, grid, interpolation_mode, padding_mode, align_corners});
+                                    const NodePtr &align_corners, const NodePtr &output_mask) {
+    return Emit("GridSampler2DGrad",
+                {grad, input_x, grid, interpolation_mode, padding_mode, align_corners, output_mask});
   }
   virtual NodePtr GridSampler2D(const NodePtr &input_x, const NodePtr &grid, const NodePtr &interpolation_mode,
                                 const NodePtr &padding_mode, const NodePtr &align_corners) {
@@ -558,8 +569,9 @@ class COMMON_EXPORT Emitter {
   }
   virtual NodePtr GridSampler3DGrad(const NodePtr &grad, const NodePtr &input_x, const NodePtr &grid,
                                     const NodePtr &interpolation_mode, const NodePtr &padding_mode,
-                                    const NodePtr &align_corners) {
-    return Emit("GridSampler3DGrad", {grad, input_x, grid, interpolation_mode, padding_mode, align_corners});
+                                    const NodePtr &align_corners, const NodePtr &output_mask) {
+    return Emit("GridSampler3DGrad",
+                {grad, input_x, grid, interpolation_mode, padding_mode, align_corners, output_mask});
   }
   virtual NodePtr GridSampler3D(const NodePtr &input_x, const NodePtr &grid, const NodePtr &interpolation_mode,
                                 const NodePtr &padding_mode, const NodePtr &align_corners) {
@@ -597,8 +609,8 @@ class COMMON_EXPORT Emitter {
   }
   virtual NodePtr LayerNormGradExt(const NodePtr &dy, const NodePtr &x, const NodePtr &normalized_shape,
                                    const NodePtr &mean, const NodePtr &variance, const NodePtr &gamma,
-                                   const NodePtr &beta) {
-    return Emit("LayerNormGradExt", {dy, x, normalized_shape, mean, variance, gamma, beta});
+                                   const NodePtr &beta, const NodePtr &output_mask) {
+    return Emit("LayerNormGradExt", {dy, x, normalized_shape, mean, variance, gamma, beta, output_mask});
   }
   virtual NodePtr LeakyReLUExt(const NodePtr &input, const NodePtr &negative_slope) {
     return Emit("LeakyReLUExt", {input, negative_slope});
@@ -821,6 +833,10 @@ class COMMON_EXPORT Emitter {
   virtual NodePtr UpsampleBilinear2DGrad(const NodePtr &dy, const NodePtr &input_size, const NodePtr &output_size,
                                          const NodePtr &scales, const NodePtr &align_corners) {
     return Emit("UpsampleBilinear2DGrad", {dy, input_size, output_size, scales, align_corners});
+  }
+  virtual NodePtr UpsampleBicubic2DGrad(const NodePtr &dy, const NodePtr &input_size, const NodePtr &output_size,
+                                        const NodePtr &scales, const NodePtr &align_corners) {
+    return Emit("UpsampleBicubic2DGrad", {dy, input_size, output_size, scales, align_corners});
   }
   virtual NodePtr UpsampleBilinear2D(const NodePtr &x, const NodePtr &output_size, const NodePtr &scales,
                                      const NodePtr &align_corners) {

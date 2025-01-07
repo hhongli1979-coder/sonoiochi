@@ -197,6 +197,15 @@ void CheckConfiguredPrevEdgeConsistency(const EdgePtr &edge,
   }
 }
 
+bool CheckStandAlone(const OperatorInfoPtr &op1, const OperatorInfoPtr &op2) {
+  if (op1->IsStandAlone() || op2->IsStandAlone()) {
+    MS_LOG(INFO) << "StandAlone in edge " << op1->name() << " - " << op2->name()
+                 << " doesn't propagate strategy, continue.";
+    return true;
+  }
+  return false;
+}
+
 void BFSPreNode(
   const std::shared_ptr<Edge> &edge, std::map<OperatorInfoPtr, bool> *visited, int64_t curr_depth,
   const std::map<OperatorInfoPtr, StrategyPtr, OpsPtrCompare> &configured_ops, const OperatorInfoPtr &curr_op,
@@ -207,6 +216,9 @@ void BFSPreNode(
   MS_EXCEPTION_IF_NULL(next_level);
   const auto &prev_op = edge->prev_operator();
   bool is_has_stra_op = visited->at(prev_op) || configured_ops.find(prev_op) != configured_ops.end();
+  if (CheckStandAlone(prev_op, curr_op)) {
+    return;
+  }
   if (edge->InitEdgeCost() != SUCCESS && !is_has_stra_op) {
     MS_LOG(EXCEPTION) << "Edge cost initialization failed.";
   }
@@ -273,6 +285,9 @@ void BFSNextNode(
   MS_EXCEPTION_IF_NULL(next_level);
   const auto &next_op = edge->next_operator();
   bool is_has_stra_op = visited->at(next_op) || configured_ops.find(next_op) != configured_ops.end();
+  if (CheckStandAlone(curr_op, next_op)) {
+    return;
+  }
   if (edge->InitEdgeCost() != SUCCESS && !is_has_stra_op) {
     MS_LOG(EXCEPTION) << "Edge cost initialization failed.";
   }
@@ -2204,6 +2219,73 @@ void CostGraph::CheckApproximateCostGraphEdges() {
       // Check the 'next_op'
       next_op->ExactStrategiesAndRelatedEdges();
     }
+  }
+}
+
+bool CostGraph::FindReshapeCostInCache(const TensorLayout &from, const TensorLayout &to, CostPtr *result) {
+  auto key = std::make_pair(from, to);
+  auto iter = reshape_cost_cache_.find(key);
+  if (iter != reshape_cost_cache_.end()) {
+    *result = iter->second;
+    return true;
+  }
+  return false;
+}
+
+void CostGraph::SaveReshapeCostToCache(const TensorLayout &from, const TensorLayout &to, const CostPtr &result) {
+  auto key = std::make_pair(from, to);
+  reshape_cost_cache_.emplace(key, result);
+}
+
+bool CostGraph::CheckCacheEqual(const std::vector<std::pair<StrategyPtr, TensorLayout>> &pairs_a,
+                                const std::vector<std::pair<StrategyPtr, TensorLayout>> &pairs_b) const {
+  if (pairs_a.size() != pairs_b.size()) {
+    return false;
+  }
+  for (size_t i = 0; i < pairs_a.size(); i++) {
+    std::pair<StrategyPtr, TensorLayout> pair_a = pairs_a[i];
+    std::pair<StrategyPtr, TensorLayout> pair_b = pairs_b[i];
+    if (!pair_a.first->IsEqual(pair_b.first)) {
+      return false;
+    }
+    if (pair_a.second != pair_b.second) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool CostGraph::FindCostMapInCache(const std::string &edge_name,
+                                   const std::vector<std::pair<StrategyPtr, TensorLayout>> &pre_op_output,
+                                   const std::vector<std::pair<StrategyPtr, TensorLayout>> &next_op_input,
+                                   std::map<CostPtrKey, CostPtrList> *cost_map) {
+  auto key = edge_name;
+  auto iter = cost_map_cache_.find(key);
+  if (iter == cost_map_cache_.end()) {
+    return false;
+  }
+  for (auto &layout_cost_map : iter->second) {
+    auto layout_cost_map_key = layout_cost_map.first;
+    auto layout_cost_map_value = layout_cost_map.second;
+    if (CheckCacheEqual(layout_cost_map_key.first, pre_op_output) &&
+        CheckCacheEqual(layout_cost_map_key.second, next_op_input)) {
+      *cost_map = layout_cost_map_value;
+      return true;
+    }
+  }
+  return false;
+}
+
+void CostGraph::SaveCostMapToCache(const std::string &edge_name,
+                                   const std::vector<std::pair<StrategyPtr, TensorLayout>> &pre_op_output,
+                                   const std::vector<std::pair<StrategyPtr, TensorLayout>> &next_op_input,
+                                   const std::map<CostPtrKey, CostPtrList> &cost_map) {
+  std::string key = edge_name;
+  auto iter = cost_map_cache_.find(key);
+  if (iter == cost_map_cache_.end()) {
+    cost_map_cache_[key] = {std::make_pair(std::make_pair(pre_op_output, next_op_input), cost_map)};
+  } else {
+    (void)iter->second.emplace_back(std::make_pair(std::make_pair(pre_op_output, next_op_input), cost_map));
   }
 }
 }  // namespace parallel

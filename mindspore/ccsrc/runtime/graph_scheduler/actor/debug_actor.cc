@@ -21,24 +21,32 @@
 #include "runtime/graph_scheduler/actor/debug_aware_actor.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
-#ifndef ENABLE_SECURITY
 #include "debug/data_dump/cpu_e2e_dump.h"
 #include "include/backend/debug/data_dump/e2e_dump.h"
 #include "utils/ms_context.h"
-#endif
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #include "debug/debugger/debugger_utils.h"
 #endif
 #include "debug/data_dump/data_dumper.h"
+#include "debug/hooker/hook_debugger.h"
 #include "include/common/debug/common.h"
 #include "utils/file_utils.h"
 #include "include/backend/debug/profiler/profiling.h"
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "debug/data_dump/overflow_counter.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 
 namespace mindspore {
 namespace runtime {
+// Get kernel names with dump flag.
+void GetSetDumpNames(const AnfNodePtr &node, std::vector<std::string> *set_dump_names) {
+  auto dump_flag = common::AnfAlgo::GetDumpFlag(node);
+  if (dump_flag.has_value() && dump_flag.value().compare("true") == 0) {
+    (*set_dump_names).push_back(node->fullname_with_scope());
+  }
+}
+
 void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &graphs, bool is_kbyk) {
   std::vector<std::string> all_kernel_names;
   std::vector<std::string> set_dump_names;
@@ -46,9 +54,12 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
     auto all_kernels = graph->execution_order();
     std::for_each(all_kernels.begin(), all_kernels.end(), [&](const auto &k) {
       all_kernel_names.push_back(k->fullname_with_scope());
-      auto dump_flag = common::AnfAlgo::GetDumpFlag(k);
-      if (dump_flag.has_value() && dump_flag.value().compare("true") == 0) {
-        set_dump_names.push_back(k->fullname_with_scope());
+      GetSetDumpNames(k, &set_dump_names);
+      if (IsPrimitiveCNode(k, prim::kPrimGEGraphOp)) {
+        auto inline_subgraph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(k, kAttrKernelGraph);
+        auto all_kernels = inline_subgraph->execution_order();
+        std::for_each(all_kernels.begin(), all_kernels.end(),
+                      [&](const auto &k) { GetSetDumpNames(k, &set_dump_names); });
       }
     });
   }
@@ -58,6 +69,8 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
   if (step_count_ == 1 && is_dataset_sink_ == 1) {
     step_count_num = 0;
   }
+  DumpJsonParser::GetInstance().UpdateDumpIter(step_count_num);
+  MS_LOG(INFO) << "UpdateDumpIter: " << step_count_num;
   if (!graphs.empty()) {
     auto graph = graphs[0];
     is_dataset_sink_ = graph->IsDatasetGraph();
@@ -131,7 +144,6 @@ void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<Devic
     AscendKbkDump(cnode, input_device_tensors, output_device_tensors, device_context);
 #endif
   } else if (device_context->GetDeviceType() == device::DeviceType::kCPU) {
-#ifndef ENABLE_SECURITY
     if (DumpJsonParser::GetInstance().op_debug_mode() == DumpJsonParser::DUMP_LITE_EXCEPTION) {
       MS_LOG(WARNING) << "Abnormal dump is not supported on CPU backend.";
       return;
@@ -142,7 +154,6 @@ void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<Devic
       CPUE2eDump::DumpCNodeData(cnode, kernel_graph->graph_id());
       CPUE2eDump::DumpRunIter(kernel_graph);
     }
-#endif
   } else if (device_context->GetDeviceType() == device::DeviceType::kGPU) {
 #ifdef ENABLE_DEBUGGER
     if (DumpJsonParser::GetInstance().op_debug_mode() == DumpJsonParser::DUMP_LITE_EXCEPTION) {
@@ -197,20 +208,7 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<DeviceTe
         MS_LOG(ERROR) << "Sync stream error! The node input will be dumped";
       }
     } else if (op_debug_mode == DumpJsonParser::DUMP_BOTH_OVERFLOW && dump_json_parser.DumpEnabledForIter()) {
-      uint32_t set_overflow_num = dump_json_parser.overflow_number();
-      uint32_t overflow_count = OverflowCounter::GetInstance().getCount();
-      bool is_overflow = false;
-      if (set_overflow_num == 0) {
-        is_overflow = CheckOverflow(device_context, output_device_tensors);
-      } else if (overflow_count < set_overflow_num) {
-        is_overflow = CheckOverflow(device_context, output_device_tensors);
-        if (is_overflow) {
-          OverflowCounter::GetInstance().addCount();
-        }
-      }
-      if (is_overflow) {
-        read_data = CheckReadData(cnode);
-      }
+      read_data = true;
     } else {
       read_data = CheckReadData(cnode);
     }
@@ -253,8 +251,9 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
     if (common::GetEnv("ENABLE_MS_GE_DUMP") != "1") {
       ACLDump(device_id, graphs, is_kbyk);
     }
+    auto &hookDebugger = hooker::HookDebugger::GetInstance();
+    hookDebugger.HookOnStepBegin(device_id, graphs, step_count_, is_kbyk);
   }
-#ifndef ENABLE_SECURITY
   if (DumpJsonParser::GetInstance().e2e_dump_enabled() && !graphs.empty()) {
     // First graph is the dataset graph when dataset_sink_mode = True
     auto graph = graphs[0];
@@ -267,7 +266,6 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
     }
     DumpJsonParser::GetInstance().SetDatasetSink(is_dataset_graph);
   }
-#endif
   if (backend == "ge") {
     return;
   }
@@ -287,7 +285,6 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
     debugger->PreExecuteGraphDebugger(graphs, origin_parameters_order);
   }
 #endif
-#ifndef ENABLE_SECURITY
   if (DumpJsonParser::GetInstance().e2e_dump_enabled()) {
     DumpJsonParser::GetInstance().ClearGraph();
     if (graphs.size() != device_contexts.size()) {
@@ -303,7 +300,6 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
       }
     }
   }
-#endif
 }
 
 /*
@@ -313,13 +309,18 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
  * Description: Dump parameters and constants and update dump iter for CPU. Call PostExecuteGraph Debugger for GPU and
  * Ascend and update step number of online debugger GPU.
  */
-void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const, const AID *, int total_running_count_) {
+void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const, const AID *, int total_running_count_, int sink_size_) {
   MS_LOG(INFO) << "Debug on step end. total_running_count is: " << total_running_count_;
   auto context = MsContext::GetInstance();
+  auto is_kbyk = context->IsKByKExecutorMode();
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
   step_count_ = total_running_count_;
   if (dump_flag_ == true) {
+    if (sink_size_ != 1 && !is_kbyk) {
+      MS_EXCEPTION(ValueError) << "When using acl dump in data sink mode, sink size must be 1, but got " << sink_size_
+                               << ".";
+    }
     auto registered_dumper = datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
     if (registered_dumper != nullptr) {
       device_ctx_->device_res_manager_->SyncAllStreams();
@@ -327,15 +328,16 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const, const AID *, int
     }
     dump_flag_ = false;
   }
+  auto &hookDebugger = hooker::HookDebugger::GetInstance();
+  hookDebugger.HookOnStepEnd();
+
   device_ctx_->device_res_manager_->SyncAllStreams();
   std::lock_guard<std::mutex> locker(debug_mutex_);
 
-#ifndef ENABLE_SECURITY
   if (DumpJsonParser::GetInstance().GetIterDumpFlag()) {
     CPUE2eDump::DumpParametersData();
     CPUE2eDump::DumpConstantsData();
   }
-#endif
 
 #ifdef ENABLE_DEBUGGER
   auto debugger = Debugger::GetInstance();
@@ -348,90 +350,10 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const, const AID *, int
     exec_order_ = 0;
     debugger->Debugger::PostExecuteGraphDebugger();
   }
-#ifndef ENABLE_SECURITY
   DumpJsonParser::GetInstance().UpdateDumpIter(step_count_);
   MS_LOG(INFO) << "UpdateDumpIter: " << step_count_;
 #endif
-#endif
 }
-
-bool DebugActor::CheckOverflow(const DeviceContext *device_context, const std::vector<DeviceTensor *> &inputs) {
-  std::vector<KernelTensor *> check_kernel_tensors;
-  for (size_t i = 0; i < inputs.size(); i++) {
-    auto input = inputs[i]->kernel_tensor().get();
-    auto type = input->dtype_id();
-    if (type == mindspore::kNumberTypeFloat16 || type == mindspore::kNumberTypeFloat32 ||
-        type == mindspore::kNumberTypeBFloat16) {
-      check_kernel_tensors.emplace_back(input);
-    }
-  }
-  if (check_kernel_tensors.empty()) {
-    return false;
-  }
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-
-  // 1. Get AllFinite kernel mod.
-  const auto &kernel_mod_iter = finite_kernel_mods_.find(device_context);
-  kernel::KernelModPtr finite_kernel_mod = nullptr;
-  if (kernel_mod_iter == finite_kernel_mods_.end()) {
-    const auto &new_finite_kernel_mod = device_context->GetKernelExecutor(false)->CreateKernelMod(kAllFiniteOpName);
-    MS_EXCEPTION_IF_NULL(new_finite_kernel_mod);
-    finite_kernel_mods_.emplace(device_context, new_finite_kernel_mod);
-    finite_kernel_mod = new_finite_kernel_mod;
-  } else {
-    finite_kernel_mod = kernel_mod_iter->second;
-  }
-  MS_EXCEPTION_IF_NULL(finite_kernel_mod);
-
-  // 2. Get output kernel tensor for AllFinite kernel.
-  MS_EXCEPTION_IF_NULL(check_kernel_tensors[0]);
-  const auto &stream_id =
-    check_kernel_tensors[0]->managed_by_somas() ? kDefaultStreamIndex : check_kernel_tensors[0]->stream_id();
-  const auto &kernel_stream_id = check_kernel_tensors[0]->stream_id();
-
-  auto &stream_id_to_output_device_address = finite_output_device_addresses_[device_context];
-  if (stream_id_to_output_device_address.find(stream_id) == stream_id_to_output_device_address.end()) {
-    auto finite_output_addr = device_context->device_res_manager_->AllocateMemory(1, stream_id);
-    MS_EXCEPTION_IF_NULL(finite_output_addr);
-
-    ShapeVector shape_vec = {1};
-    auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
-      finite_output_addr, 1, Format::DEFAULT_FORMAT, kNumberTypeBool, shape_vec,
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
-    kernel_tensor->set_stream_id(stream_id);
-    kernel_tensor->SetType(std::make_shared<TensorType>(kBool));
-    kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(shape_vec));
-    auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
-    MS_EXCEPTION_IF_NULL(device_address);
-    stream_id_to_output_device_address.emplace(stream_id, device_address);
-  }
-  auto &output_device_address = stream_id_to_output_device_address[stream_id];
-  MS_EXCEPTION_IF_NULL(output_device_address);
-  const auto &output_kernel_tensor = output_device_address->kernel_tensor();
-  MS_EXCEPTION_IF_NULL(output_kernel_tensor);
-
-  void *stream_ptr = device_context->device_res_manager_->GetStream(kernel_stream_id);
-  MS_EXCEPTION_IF_NULL(stream_ptr);
-  bool ret = finite_kernel_mod->Launch(check_kernel_tensors, {}, {output_kernel_tensor.get()}, stream_ptr);
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Launch AllFinite kernel failed.";
-  }
-  return output_kernel_tensor->GetValueWithCheck<bool>();
-}
-
-void DebugActor::Finalize() {
-  DumpJsonParser::GetInstance().PrintUnusedKernel();
-  for (const auto &item : finite_output_device_addresses_) {
-    auto &stream_id_to_output_device_address_map = item.second;
-    auto *device_context = item.first;
-    for (const auto &device_address_item : stream_id_to_output_device_address_map) {
-      const auto &device_address = device_address_item.second;
-      if (device_address && device_context) {
-        device_context->device_res_manager_->FreeMemory(device_address->GetMutablePtr());
-      }
-    }
-  }
-}
+void DebugActor::Finalize() { DumpJsonParser::GetInstance().PrintUnusedKernel(); }
 }  // namespace runtime
 }  // namespace mindspore

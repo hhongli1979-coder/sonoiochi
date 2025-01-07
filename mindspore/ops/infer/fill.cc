@@ -25,14 +25,13 @@
 
 #include "abstract/abstract_value.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "include/common/utils/utils.h"
+#include "ops_utils/op_constants.h"
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -109,6 +108,7 @@ class FillInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_EXCEPTION_IF_NULL(primitive);
     std::vector<size_t> inputsIndex{kIndex0, kIndex1, kIndex2};
     if (input_args.size() == kIndex2) {
       inputsIndex[kIndex1] = kIndex0;
@@ -123,7 +123,6 @@ class FillInfer : public abstract::OpInferBase {
     if (input_args[inputsIndex[kIndex1]]->GetType()->object_type() != kObjectTypeTensorType) {
       MS_EXCEPTION(TypeError) << "For '" << prim_name << "', input[1] must be tensor.";
     }
-    MS_EXCEPTION_IF_NULL(primitive);
     const uint32_t kInputDims = 1;
     auto shape_arg = input_args[inputsIndex[1]];
     MS_EXCEPTION_IF_NULL(shape_arg);

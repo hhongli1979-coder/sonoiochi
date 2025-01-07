@@ -38,7 +38,7 @@ include(CPack)
 set(INSTALL_LIB_DIR ${CMAKE_INSTALL_LIBDIR} CACHE PATH "Installation directory for libraries")
 set(INSTALL_PY_DIR ".")
 set(INSTALL_BASE_DIR ".")
-set(INSTALL_BIN_DIR "bin")
+set(INSTALL_BIN_DIR "utils/bin")
 set(INSTALL_CFG_DIR "config")
 set(INSTALL_LIB_DIR "lib")
 set(INSTALL_PLUGIN_DIR "${INSTALL_LIB_DIR}/plugin")
@@ -51,30 +51,17 @@ install(
 )
 
 install(
-    TARGETS _data_dump
-    DESTINATION ${INSTALL_BASE_DIR}
-    COMPONENT mindspore
-)
-
-install(
-    TARGETS mindspore_shared_lib
+    TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
 
-if(ENABLE_D OR ENABLE_GPU)
+if(ENABLE_TESTCASES)
     install(
-            TARGETS api_lib
-            DESTINATION ${INSTALL_LIB_DIR}
-            COMPONENT mindspore
-    )
+        TARGETS proto_input
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore)
 endif()
-
-install(
-    TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_np_dtype
-    DESTINATION ${INSTALL_LIB_DIR}
-    COMPONENT mindspore
-)
 
 if(ENABLE_D)
     install(
@@ -107,7 +94,7 @@ if(ENABLE_MINDDATA)
     )
     if(CMAKE_SYSTEM_NAME MATCHES "Linux")
         install(
-            TARGETS cache_admin cache_server
+            TARGETS dataset-cache dataset-cache-server
             OPTIONAL
             DESTINATION ${INSTALL_BIN_DIR}
             COMPONENT mindspore
@@ -219,7 +206,18 @@ if(ENABLE_D)
         )
         if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
             install(
+                    TARGETS mindspore_internal_kernels LIBRARY
+                    DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                    COMPONENT mindspore
+                    NAMELINK_SKIP
+            )
+            install(
                     TARGETS lowlatency_collective
+                    DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                    COMPONENT mindspore
+            )
+            install(
+                    TARGETS ms_ascend_native_boost
                     DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                     COMPONENT mindspore
             )
@@ -243,6 +241,11 @@ if(ENABLE_D OR ENABLE_ACL)
     endif()
     set(ASCEND_DRIVER_PATH ${ASCEND_PATH}/driver/lib64/common)
 
+    install(
+        TARGETS ms_atb_boost
+        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+        COMPONENT mindspore
+    )
     if(ENABLE_D)
         install(
           TARGETS hccl_plugin
@@ -325,6 +328,9 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/multiprocessing
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/hal
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/utils
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/device_context
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/runtime
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/device_context
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )
@@ -433,9 +439,9 @@ if(ENABLE_D)
     install(
         DIRECTORY
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/custom_compiler
+        ${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/ascend/ascendc/custom_ascendc_910
+        ${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/ascend/ascendc/custom_ascendc_910b
         DESTINATION ${INSTALL_ASCEND_DIR}
         COMPONENT mindspore
     )
 endif()
-
-

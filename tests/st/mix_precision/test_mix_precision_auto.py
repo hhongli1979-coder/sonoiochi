@@ -100,7 +100,7 @@ class Net_FP16(nn.Cell):
         return x
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize("mode", (context.GRAPH_MODE, context.PYNATIVE_MODE))
 def test_auto_mix_precision_infer_auto(mode):
@@ -218,7 +218,7 @@ def func_for_amp_fp16(x, in_c, out_c):
     return x
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize("mode", (context.GRAPH_MODE, context.PYNATIVE_MODE))
 def test_auto_mix_precision_infer_func_auto(mode):
@@ -315,7 +315,7 @@ class SubNet_FP16(nn.Cell):
         return x
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize("mode", (context.GRAPH_MODE, context.PYNATIVE_MODE))
 def test_auto_mix_precision_infer_subnet_auto(mode):
@@ -341,7 +341,7 @@ def test_auto_mix_precision_infer_subnet_auto(mode):
     assert np.allclose(out.asnumpy(), out2.asnumpy(), 0.0001, 0.0001)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize("mode", (context.GRAPH_MODE, context.PYNATIVE_MODE))
 def test_auto_mix_precision_train_subnet_auto(mode):
@@ -419,7 +419,7 @@ class NetWithRecompute(nn.Cell):
         return x
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize("mode", (context.GRAPH_MODE, context.PYNATIVE_MODE))
 def test_auto_mix_precision_recompute(mode):
@@ -458,7 +458,7 @@ class NetWithToFloat(nn.Cell):
         return x
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize("mode", (context.GRAPH_MODE, context.PYNATIVE_MODE))
 def test_auto_mix_precision_with_to_float(mode):
@@ -480,7 +480,7 @@ def test_auto_mix_precision_with_to_float(mode):
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
           essential_mark='essential')
-@pytest.mark.parametrize("mode", (context.PYNATIVE_MODE,))
+@pytest.mark.parametrize("mode", (context.GRAPH_MODE, context.PYNATIVE_MODE))
 def test_auto_mix_precision_with_keyword_arguments(mode):
     """
     Feature: auto mixed precision auto mode.
@@ -506,6 +506,31 @@ def test_auto_mix_precision_with_keyword_arguments(mode):
     input_x = Tensor(np.random.randn(16, 16).astype(np.float32))
     out1, out2 = net(input_x)
     assert out1.dtype == ms.float16 and out2.dtype == ms.float32
+
+
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize("mode", (context.GRAPH_MODE, context.PYNATIVE_MODE))
+def test_auto_mix_precision_with_AddN(mode):
+    """
+    Feature: auto mixed precision auto mode.
+    Description: test amp auto mode with AddN.
+    Expectation: success.
+    """
+    class AddnNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.addn = ops.AddN()
+
+        def construct(self, *z):
+            return self.addn(z)
+
+    context.set_context(mode=mode)
+    x = Tensor(np.array([1, 2, 3]), ms.float16)
+    y = Tensor(np.array([4, 5, 6]), ms.float32)
+    net = AddnNet()
+    net = auto_mixed_precision(net, amp_level="auto")
+    out = net(x, y, x, y)
+    assert out.dtype == ms.float32
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')

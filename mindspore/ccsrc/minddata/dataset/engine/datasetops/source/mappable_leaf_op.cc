@@ -41,13 +41,17 @@ Status MappableLeafOp::ImageDecrypt(const std::string &path, std::shared_ptr<Ten
       RETURN_STATUS_ERROR(StatusCode::kMDPythonInterpreterFailure, "[Internal ERROR] Python Interpreter is finalized.");
     }
     try {
-      py::bytes ret_py_obj = decrypt(path);
+      py::object ret_py_obj = decrypt(path);
+      if (!py::isinstance<py::bytes>(ret_py_obj)) {
+        RETURN_STATUS_ERROR(StatusCode::kMDPyFuncException,
+                            "The return value of the decrypt function is not of type bytes.");
+      }
       int64_t num_bytes = static_cast<int64_t>(len(ret_py_obj));
       CHECK_FAIL_RETURN_UNEXPECTED(num_bytes < kDeMaxDim,
                                    "The length of decrypted bytes returned by the decryption function exceeds the "
                                    "maximum value of int64, check path: " +
                                      path);
-      std::string ret_str = ret_py_obj;
+      std::string ret_str = py::cast<py::bytes>(ret_py_obj);
       RETURN_IF_NOT_OK(Tensor::CreateFromMemory(TensorShape{num_bytes}, DataType(DataType::DE_UINT8),
                                                 reinterpret_cast<const uchar *>(ret_str.c_str()), num_bytes, tensor));
     } catch (const py::error_already_set &e) {
@@ -133,6 +137,7 @@ Status MappableLeafOp::WorkerEntry(int32_t worker_id) {
 
   uint64_t start_time = GetSyscnt();
   RETURN_IF_NOT_OK(worker_in_queues_[worker_id]->PopFront(&io_block));
+  RETURN_UNEXPECTED_IF_NULL(io_block);
   RETURN_IF_NOT_OK(
     CollectOpInfo(this->NameWithID(), "WorkerGet", start_time, {{"TensorRowFlags", io_block->FlagName()}}));
   start_time = GetSyscnt();
@@ -205,9 +210,17 @@ Status MappableLeafOp::GetNextRowPullMode(TensorRow *const row) {
     MS_LOG(DEBUG) << "Set sample_ids_=" << (*sample_ids_);
   }
   if (curr_row_ + 1 > sample_ids_->Size()) {
-    *row = TensorRow(TensorRow::kFlagEOE);
-    RETURN_IF_NOT_OK(ResetAndUpdateRepeat());
-    return Status::OK();
+    // For 1 billion samples mindrecord, sampler returns 1 million per time, thus it should be called multiple times.
+    RETURN_IF_NOT_OK(sampler_->GetNextSample(&sample_row));
+    if (!sample_row.eoe()) {
+      curr_row_ = 0;
+      sample_ids_ = sample_row[0];
+      MS_LOG(DEBUG) << "Set sample_ids_=" << (*sample_ids_);
+    } else {
+      *row = TensorRow(TensorRow::kFlagEOE);
+      RETURN_IF_NOT_OK(ResetAndUpdateRepeat());
+      return Status::OK();
+    }
   }
   int64_t key;
   RETURN_IF_NOT_OK(sample_ids_->GetItemAt(&key, {curr_row_}));

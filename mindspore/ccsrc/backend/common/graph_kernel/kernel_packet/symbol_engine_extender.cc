@@ -211,11 +211,9 @@ AnfNodePtrList SymbolEngineExtender::FindCandidates(const CNodePtr &base_node) {
 ValuePtr SymbolEngineExtender::FindOnlyDependShapeInputs(const FuncGraphPtr &fg) const {
   const auto &params = fg->parameters();
   std::vector<bool> only_depend_shape(params.size(), true);
-  auto engine = fg->symbol_engine();
-  MS_EXCEPTION_IF_NULL(engine);
   // depend value when infer
   for (size_t i = 0; i < params.size(); i++) {
-    if (engine->IsDependValue(params[i])) {
+    if (params[i]->abstract()->GetSymbolicValue() != nullptr) {
       only_depend_shape[i] = false;
     }
   }
@@ -252,7 +250,7 @@ void SymbolEngineExtender::ProcessNopNode(const FuncGraphPtr &fg, AnfNodePtrList
     if (iter == fg->parameters().end()) {
       return;
     }
-    idx = iter - fg->parameters().begin();
+    idx = static_cast<size_t>(iter - fg->parameters().begin());
   }
   if (idx < inputs->size()) {
     fg->set_attr(kAttrNopOp, MakeValue(true));
@@ -261,6 +259,21 @@ void SymbolEngineExtender::ProcessNopNode(const FuncGraphPtr &fg, AnfNodePtrList
       std::swap(new_params[idx], new_params[0]);
       std::swap(inputs->at(idx), inputs->at(0));
       fg->set_parameters(new_params);
+    }
+  }
+}
+
+void SymbolEngineExtender::ConstValueToParam(const FuncGraphPtr &fg, AnfNodePtrList *inputs) const {
+  auto out_cnode = fg->output()->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(out_cnode);
+  for (size_t i = 1; i < out_cnode->size(); i++) {
+    if (out_cnode->input(i)->isa<ValueNode>()) {
+      auto vnode = out_cnode->input(i)->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(vnode);
+      auto p = fg->add_parameter();
+      p->set_abstract(vnode->value()->ToAbstract());
+      inputs->push_back(vnode);
+      out_cnode->set_input(i, p);
     }
   }
 }
@@ -288,6 +301,7 @@ bool SymbolEngineExtender::ExtendNode(const AnfNodePtr &node, const FuncGraphPtr
     return false;
   }
   ProcessNopNode(fg, &inputs);
+  ConstValueToParam(fg, &inputs);
   auto symbol_engine = KernelPacketEngine::Build(fg);
   if (symbol_engine == nullptr || !symbol_engine->SupportInfer()) {
     MS_LOG(INFO) << "Symbol engine doesn't support infer shape from node: " << node->fullname_with_scope();

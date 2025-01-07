@@ -15,20 +15,14 @@ set(CPACK_PACKAGE_DIRECTORY ${CMAKE_SOURCE_DIR}/output)
 
 set(INSTALL_LIB_DIR ${CMAKE_INSTALL_LIBDIR} CACHE PATH "Installation directory for libraries")
 set(INSTALL_BASE_DIR ".")
-set(INSTALL_BIN_DIR "bin")
+set(INSTALL_BIN_DIR "utils/bin")
 set(INSTALL_CFG_DIR "config")
 set(INSTALL_LIB_DIR "lib")
 set(INSTALL_PLUGIN_DIR "${INSTALL_LIB_DIR}/plugin")
 
 # set package files
 install(
-        TARGETS mindspore_shared_lib
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-)
-
-install(
-        TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_np_dtype
+        TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
 )
@@ -65,7 +59,7 @@ if(ENABLE_MINDDATA)
             COMPONENT mindspore
     )
     install(
-            TARGETS cache_admin cache_server
+            TARGETS dataset-cache dataset-cache-server
             OPTIONAL
             DESTINATION ${INSTALL_BIN_DIR}
             COMPONENT mindspore

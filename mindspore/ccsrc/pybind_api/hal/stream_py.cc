@@ -21,21 +21,10 @@
 #include "utils/ms_context.h"
 #include "include/common/pybind_api/api_register.h"
 #include "runtime/device/multi_stream_controller.h"
+#include "pybind_api/hal/utils_py.h"
 
 namespace mindspore {
 namespace hal {
-namespace {
-DeviceContext *GetDeviceCtx() {
-  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_name, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-  MS_EXCEPTION_IF_NULL(device_ctx);
-
-  device_ctx->Initialize();
-  return device_ctx;
-}
-}  // namespace
-
 StreamPy::StreamPy(int priority) {
   device_ctx_ = GetDeviceCtx();
   device_ctx_->device_res_manager_->CreateStreamWithPriority(&stream_id_, priority);
@@ -93,6 +82,7 @@ bool StreamPy::StreamEqual(const std::shared_ptr<StreamPy> other_stream) {
 
 void SetCurStream(const StreamPyPtr &cur_stream) {
   MS_EXCEPTION_IF_NULL(cur_stream);
+  runtime::Pipeline::Get().WaitForward();
   MS_LOG(DEBUG) << "current_stream_id:" << cur_stream->stream_id();
   cur_stream->device_ctx()->device_res_manager_->SetCurrentStreamId(cur_stream->stream_id());
 }
@@ -117,6 +107,12 @@ StreamPyPtr DefaultStream() {
   return std::make_shared<StreamPy>(device_ctx, default_stream_id);
 }
 
+StreamPyPtr CommunicationStream() {
+  auto device_ctx = GetDeviceCtx();
+  const auto &comm_stream_id = device_ctx->device_res_manager_->GetCommunicationStreamID();
+  return std::make_shared<StreamPy>(device_ctx, comm_stream_id);
+}
+
 void RegStream(py::module *m) {
   (void)py::class_<StreamPy, std::shared_ptr<StreamPy>>(*m, "Stream")
     .def(py::init<int>())
@@ -126,6 +122,7 @@ void RegStream(py::module *m) {
     .def("synchronize", &StreamPy::Synchronize)
     .def("__repr__", &StreamPy::ToStringRepr)
     .def("__eq__", &StreamPy::StreamEqual)
+    .def("device_stream", &StreamPy::stream)
     .def_property_readonly("id", &StreamPy::stream_id)
     .def_property_readonly("device_name", &StreamPy::device_name)
     .def_property_readonly("device_id", &StreamPy::device_id);
@@ -134,6 +131,7 @@ void RegStream(py::module *m) {
   (void)m->def("synchronize", &mindspore::hal::Synchronize, "Synchronize all stream");
   (void)m->def("current_stream", &mindspore::hal::CurrentStream, "Get current stream");
   (void)m->def("default_stream", &mindspore::hal::DefaultStream, "Get default stream");
+  (void)m->def("communication_stream", &mindspore::hal::CommunicationStream, "Get communication stream");
 }
 }  // namespace hal
 }  // namespace mindspore

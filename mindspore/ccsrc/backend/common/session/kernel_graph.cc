@@ -22,7 +22,6 @@
 #include "backend/common/session/exec_order_builder.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/kernel_info.h"
-#include "include/backend/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "kernel/common_utils.h"
@@ -790,6 +789,24 @@ void KernelGraph::AddRefCorrespondPairs(const AnfWithOutIndex &final_pair, const
   (void)ref_out_in_map_.emplace(final_pair, origin_pair);
 }
 
+void KernelGraph::AddOutFrontPairs(const AnfWithOutIndex &out_pair, const AnfWithOutIndex &front_pair) {
+  if (graph_output_to_front_node_map_.count(out_pair) == 0) {
+    (void)graph_output_to_front_node_map_.emplace(out_pair, front_pair);
+  }
+  if (front_node_to_graph_output_map_.count(front_pair) == 0) {
+    (void)front_node_to_graph_output_map_.emplace(front_pair, out_pair);
+  }
+}
+
+void KernelGraph::AddFrontOutPairs(const AnfWithOutIndex &front_pair, const AnfWithOutIndex &out_pair) {
+  if (front_node_to_graph_output_map_.count(front_pair) == 0) {
+    (void)front_node_to_graph_output_map_.emplace(front_pair, out_pair);
+  }
+  if (graph_output_to_front_node_map_.count(out_pair) == 0) {
+    (void)graph_output_to_front_node_map_.emplace(out_pair, front_pair);
+  }
+}
+
 void KernelGraph::ReplaceRefPair(const AnfWithOutIndex &old_pair, const AnfWithOutIndex &new_pair) {
   // replace key
   if (IsInRefOutputMap(old_pair)) {
@@ -1097,9 +1114,12 @@ void KernelGraph::UpdateInternalParameter() {
     }
     MS_LOG(INFO) << "Cache internal parameter: " << parameter->DebugString()
                  << " to front node: " << new_front_node_with_index.first->DebugString()
+                 << " full name: " << new_front_node_with_index.first->fullname_with_scope()
+                 << " node ptr:" << new_front_node_with_index.first
                  << " with index: " << new_front_node_with_index.second
                  << ", from front node: " << front_node_with_index.first->DebugString()
-                 << " with index: " << front_node_with_index.second;
+                 << " full name: " << front_node_with_index.first->fullname_with_scope()
+                 << ", node ptr: " << front_node_with_index.first << " with index: " << front_node_with_index.second;
     internal_parameter_to_front_node_map_[parameter] = new_front_node_with_index;
   }
 }
@@ -1109,6 +1129,11 @@ void KernelGraph::CacheInternalParameterToFrontNode(const AnfNodePtr &parameter,
   if ((parameter == nullptr) || (front_node_with_index.first == nullptr)) {
     return;
   }
+  MS_LOG(DEBUG) << "Cache internal parameter: " << parameter->DebugString()
+                << " to front node: " << front_node_with_index.first->DebugString()
+                << " full name: " << front_node_with_index.first->fullname_with_scope()
+                << " node ptr:" << front_node_with_index.first << " with index: " << front_node_with_index.second
+                << " for graph:" << ToString();
   internal_parameter_to_front_node_map_[parameter] = front_node_with_index;
 }
 
@@ -1176,9 +1201,11 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const AnfNodePtrList &bac
     graph_output_to_front_node_map_[backend_output_node] = front_output_node;
     front_node_to_graph_output_map_[front_output_node] = backend_output_node;
     MS_LOG(INFO) << "Backend output: " << backend_output_node.first->fullname_with_scope()
-                 << " with index: " << backend_output_node.second
+                 << " debug string: " << backend_output_node.first->DebugString()
+                 << " node ptr:" << backend_output_node.first << " with index: " << backend_output_node.second
                  << " map to front node: " << front_output_node.first->fullname_with_scope()
-                 << " with index: " << front_output_node.second;
+                 << " debug string: " << front_output_node.first->DebugString()
+                 << " node ptr: " << front_output_node.first << " with index: " << front_output_node.second;
   }
 }
 

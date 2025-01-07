@@ -15,7 +15,7 @@
  */
 #include "infer/ops_func_impl/lstsq_v2.h"
 #include <memory>
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "ops_utils/op_constants.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 
@@ -131,7 +131,7 @@ BaseShapePtr LstsqV2FuncImpl::InferShape(const PrimitivePtr &primitive,
   } else {
     output_singular_shape_vec.emplace_back(0);
   }
-  if (expected_b_dim == 2) {
+  if (expected_b_dim == kIndex2) {
     output_solusion_shape_vec.emplace_back(k);
   }
 

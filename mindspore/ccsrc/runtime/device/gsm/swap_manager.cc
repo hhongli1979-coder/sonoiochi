@@ -142,7 +142,7 @@ void SwappableTensorCandidates::Add(const DeviceAddressPtr &candidate) {
   swappable_tensors_[size_level][idx] = std::make_pair(candidate, candidate.get());
 }
 
-SwapManager::SwapManager(size_t stream_id, mindspore::device::DynamicMemPoolBestFit *device_memory_pool,
+SwapManager::SwapManager(size_t stream_id, mindspore::device::DynamicMemPool *device_memory_pool,
                          PinMemPool *pin_mem_pool)
     : stream_id_(stream_id),
       device_memory_pool_(device_memory_pool),
@@ -157,6 +157,7 @@ SwapManager::SwapManager(size_t stream_id, mindspore::device::DynamicMemPoolBest
     max_file_size_ = offload_context->offload_disk_size();
   }
   candidates_.Init(size_level_num_);
+  MS_EXCEPTION_IF_NULL(offload_context);
   (void)FileUtils::CreateNotExistDirs(offload_context->offload_path(), true);
 }
 

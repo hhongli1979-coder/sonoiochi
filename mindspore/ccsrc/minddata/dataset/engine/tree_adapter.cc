@@ -53,6 +53,11 @@
 #include "minddata/dataset/util/gil_scoped.h"
 #include "minddata/dataset/util/ftok_key.h"
 #endif
+#ifdef WITH_BACKEND
+#include "runtime/hardware/device_context.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "utils/ms_context.h"
+#endif
 
 namespace mindspore {
 namespace dataset {
@@ -375,6 +380,7 @@ Status TreeAdapter::Build(const std::shared_ptr<DatasetNode> &root_ir, int64_t i
 Status TreeAdapter::Compile(const std::shared_ptr<DatasetNode> &input_ir, int32_t num_epochs, int64_t global_step,
                             int64_t dataset_size, bool independent_dataset) {
   RETURN_UNEXPECTED_IF_NULL(input_ir);
+  VLOG_FLOW("Dataset Pipeline TreeAdapter Compile started.");
   uint64_t start_time = GetSyscnt();
   input_ir_ = input_ir;
   tree_state_ = kCompileStateIRGraphBuilt;
@@ -434,6 +440,7 @@ Status TreeAdapter::Compile(const std::shared_ptr<DatasetNode> &input_ir, int32_
   RETURN_IF_NOT_OK(Build(root_ir_, init_epoch));
   tree_state_ = kCompileStateReady;
   RETURN_IF_NOT_OK(CollectPipelineInfo("Pipeline", "Compile", start_time));
+  VLOG_FLOW("Dataset Pipeline TreeAdapter Compile finished.");
   return Status::OK();
 }
 
@@ -472,22 +479,18 @@ Status TreeAdapter::GetNext(TensorRow *row) {
     RETURN_IF_NOT_OK(Launch());
   }
   // Record profiling info
-#ifndef ENABLE_SECURITY
   uint64_t start_time = 0;
   if (tracing_ != nullptr) {
     start_time = ProfilingTime::GetCurMilliSecond();
   }
-#endif
 
   RETURN_IF_NOT_OK(tree_->root()->GetNextRow(row));  // first buf can't be eof or empty buf with none flag
   if (row->eoe()) {                                  // return empty tensor if 1st buf is a ctrl buf (no rows)
     MS_LOG(INFO) << "End of data iteration.  cur_batch_num_: " << cur_batch_num_;
-#ifndef ENABLE_SECURITY
     if (profiling_manager_ != nullptr) {
       tree_->SetEpochEnd();
       profiling_manager_->RecordEndOfEpoch(cur_batch_num_);
     }
-#endif
     RETURN_IF_NOT_OK(
       CollectPipelineInfo("Pipeline", "GetNext", build_start_time, {{"TensorRowFlags", row->FlagName()}}));
     return Status::OK();
@@ -499,7 +502,6 @@ Status TreeAdapter::GetNext(TensorRow *row) {
   }
 
   // Record profiling info
-#ifndef ENABLE_SECURITY
   if (tracing_ != nullptr) {
     uint64_t end_time = ProfilingTime::GetCurMilliSecond();
     cur_batch_num_++;
@@ -511,7 +513,6 @@ Status TreeAdapter::GetNext(TensorRow *row) {
     tracing_->Record(TIME, PIPELINE_TIME, cur_batch_num_, end_time - start_time, end_time);
     tracing_->Record(CONNECTOR_DEPTH, cur_connector_capacity_, cur_batch_num_, cur_connector_size_, end_time);
   }
-#endif
   RETURN_IF_NOT_OK(CollectPipelineInfo("Pipeline", "GetNext", build_start_time, {{"TensorRowFlags", row->FlagName()}}));
   return Status::OK();
 }
@@ -542,11 +543,62 @@ void TreeAdapter::SubprocessExit(int exit_code) {
   }
   MS_LOG(INFO) << "[Independent Dataset Process] End waiting for all pipeline threads exit.";
 
+  // wait for python multiprocessing exit
+  for (auto itr = tree_->begin(); itr != tree_->end(); ++itr) {
+    if (itr->Name() == "GeneratorOp") {
+      auto generator_op = dynamic_cast<GeneratorOp *>(itr.get().get());
+      if (generator_op->Terminate() != Status::OK()) {
+        MS_LOG(ERROR) << "Terminate GeneratorOp python multiprocessing failed.";
+      }
+    }
+    if (itr->Name() == kMapOp) {
+      auto map_op = dynamic_cast<MapOp *>(itr.get().get());
+      if (map_op->Terminate() != Status::OK()) {
+        MS_LOG(ERROR) << "Terminate MapOp python multiprocessing failed.";
+      }
+    }
+    if (itr->Name() == kBatchOp) {
+      auto batch_op = dynamic_cast<BatchOp *>(itr.get().get());
+      if (batch_op->Terminate() != Status::OK()) {
+        MS_LOG(ERROR) << "Terminate BatchOp python multiprocessing failed.";
+      }
+    }
+  }
+  MS_LOG(INFO) << "[Independent Dataset Process] The child processes of the independent process have all exited.";
+
   // the message queue should be released in main process ReceiveBridgeOp, so just release the shared memory queue
   ret = shared_memmory_queue.ReleaseCurrentShm();
   if (ret != Status::OK()) {
     MS_LOG(ERROR) << ret.ToString();
   }
+
+  MS_LOG(INFO) << "[Independent Dataset Process] The shared memory had been released.";
+
+  // need acquire gil before destroy device
+  GilAcquireWithCheck gil_acquire_with_check;
+
+#if !defined(BUILD_LITE) && defined(ENABLE_D)
+  // If the main process has exited, the independent dataset process does not need to release the device.
+  auto ms_context = MsContext::GetInstance();
+  if (ms_context != nullptr) {
+    device::DeviceContextKey device_context_key = {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET),
+                                                   ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)};
+    auto device_context = device::DeviceContextManager::GetInstance().GetDeviceContext(device_context_key.device_name_);
+
+    // destroy the device context when independent dataset exit
+    if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice && device_context &&
+        device_context->initialized()) {
+      // Destroy the device context
+      device_context->Destroy();
+    }
+    MS_LOG(INFO) << "Destroy device context successful.";
+  } else {
+    MS_LOG(ERROR) << "Get ms context failed by MsContext::GetInstance()";
+  }
+#endif
+
+  // release the gil
+  py::gil_scoped_release release;
 
   // independent will exit
   _exit(exit_code);
@@ -590,7 +642,7 @@ Status TreeAdapter::LaunchSubprocess() {
     if (message_queue.SerializeStatus(ret) != Status::OK()) {
       MS_LOG(EXCEPTION) << log_prefix << " serialize Status failed.";
     }
-    message_queue.MsgSnd(kWorkerErrorMsg);
+    RETURN_IF_NOT_OK(message_queue.MsgSnd(kWorkerErrorMsg));
 
     // waiting for the main process get the message
     sleep(kMonitorInterval * kSleepDelays);
@@ -625,7 +677,7 @@ Status TreeAdapter::LaunchSubprocess() {
       if (message_queue.SerializeStatus(ret) != Status::OK()) {
         MS_LOG(EXCEPTION) << log_prefix << " serialize Status failed.";
       }
-      message_queue.MsgSnd(kWorkerErrorMsg);
+      RETURN_IF_NOT_OK(message_queue.MsgSnd(kWorkerErrorMsg));
 
       // waiting for the main process get the message
       sleep(kMonitorInterval * kSleepDelays);
@@ -666,6 +718,7 @@ Status TreeAdapter::LaunchSubprocess() {
 #endif
 
 Status TreeAdapter::Launch() {
+  VLOG_FLOW("Dataset Pipeline launched.");
   RETURN_IF_NOT_OK(CheckTreeIfNull());
 
 #if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
@@ -680,15 +733,22 @@ Status TreeAdapter::Launch() {
     GilAcquireWithCheck gil_acquire_with_check;
     PyOS_BeforeFork();
 
-    // ignore the SIGCHLD, the independent dataset process will exit successful without to be a defunct status
-    signal(SIGCHLD, SIG_IGN);
-
     // launch the sub-process to detach dataset with send
     pid_t fpid = fork();
     if (fpid < 0) {  // fork sub-process failed
       RETURN_STATUS_UNEXPECTED("Create an independent dataset process failed.");
     } else if (fpid == 0) {  // in sub-process
       PyOS_AfterFork_Child();
+
+      // get the message queue
+      if (tree_->root()->Name() != kSendBridgeOp) {
+        MS_LOG(EXCEPTION) << "The send_tree_ root is not SendBridgeOp.";
+      }
+      auto message_queue = dynamic_cast<SendBridgeOp *>(tree_->root().get())->GetMessageQueue();
+
+      // the subprocess had been launched
+      RETURN_IF_NOT_OK(message_queue.MsgSnd(kSubprocessReadyMsg));
+      RETURN_IF_NOT_OK(message_queue.MsgRcv(kMainprocessReadyMsg));
 
       // set the seed for independent dataset process
       uint32_t seed = GlobalContext::config_manager()->seed();
@@ -727,9 +787,19 @@ Status TreeAdapter::Launch() {
     // move the receive_tree_ to tree_ and launch it
     tree_ = std::move(receive_tree_);
 
-    // get the receive_bridge_op and set the subprocess id to it
+    // get the receive_bridge_op
+    // 1. get the message queue and make sure the subprocess had been forked and response to the subprocess
+    // 2. set the subprocess id to it
     for (auto itr = tree_->begin(); itr != tree_->end(); ++itr) {
       if (itr->Name() == kReceiveBridgeOp) {
+        // get the message queue
+        auto message_queue = dynamic_cast<ReceiveBridgeOp *>(itr.get().get())->GetMessageQueue();
+
+        // make sure the subprocess had been forked and response to the subprocess
+        RETURN_IF_NOT_OK(message_queue.MsgRcv(kSubprocessReadyMsg));
+        RETURN_IF_NOT_OK(message_queue.MsgSnd(kMainprocessReadyMsg));
+
+        // set the subprocess id to it
         auto receive_bridge_op = dynamic_cast<ReceiveBridgeOp *>(itr.get().get());
         receive_bridge_op->SetSubprocessID(sub_process_id_);
         break;
@@ -754,6 +824,14 @@ Status TreeAdapter::Launch() {
 #endif
 
   RETURN_IF_NOT_OK(tree_->Launch());
+
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__) && !defined(ENABLE_ANDROID)
+  if (independent_dataset_) {
+    // ignore the SIGCHLD, the independent dataset process will exit successful without to be a defunct status
+    signal(SIGCHLD, SIG_IGN);
+  }
+#endif
+
   launched_ = true;
   return Status::OK();
 }

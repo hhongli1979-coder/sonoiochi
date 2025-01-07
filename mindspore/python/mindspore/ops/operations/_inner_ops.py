@@ -31,9 +31,11 @@ from mindspore.ops.primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim
     _run_op, _check_contains_variable
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore._c_expression import typing, HookType
+from mindspore._c_expression import pyboost_generator
 from mindspore import _checkparam as validator
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
+from mindspore.common._stub_tensor import _convert_stub
 from mindspore.communication.management import GlobalComm, get_rank, _get_group, get_group_size
 from mindspore.common.api import _pynative_executor
 from mindspore.common._register_for_adapter import ms_adapter_registry
@@ -79,7 +81,7 @@ class Generator(Primitive):
     def __call__(self, cmd, inputs):
         if cmd == 0:  # step cmd
             return inputs[0], inputs[1]
-        return super().__call__(cmd, inputs)
+        return _convert_stub(pyboost_generator(self, [cmd, inputs]))
 
 
 class Quant(PrimitiveWithInfer):
@@ -534,7 +536,8 @@ class ConvertToDynamic(PrimitiveWithCheck):
           >>>         dynamic_input = self.convert_to_dynamic(input)
           >>>         reshaped_input = self.reshape(dynamic_input, new_shape)
           >>>
-          >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="CPU")
+          >>> ms.set_context(mode=ms.GRAPH_MODE)
+          >>> ms.set_device(device_target="CPU")
           >>> input = Tensor(np.array([0, 1, 2, 3])
           >>> new_shape = (2, 2)
           >>> net = TestDynamicNet()
@@ -585,7 +588,8 @@ class GpuConvertToDynamicShape(PrimitiveWithCheck):
           >>>         dynamic_shape_input = self.convert_to_dynamic_shape(input)
           >>>         reshaped_input = self.reshape(input, new_shape)
           >>>
-          >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="GPU")
+          >>> ms.set_context(mode=ms.GRAPH_MODE)
+          >>> ms.set_device(device_target="GPU")
           >>> input = Tensor(np.array([0, 1, 2, 3])
           >>> new_shape = (2, 2)
           >>> net = TestDynamicShapeReshapeNet()
@@ -632,7 +636,8 @@ class ErrorOnDynamicShapeInput(PrimitiveWithInfer):
           >>>         dynamic_shape_input = self.convert_to_dynamic_shape(input)
           >>>         self.error_on_dynamic_shape_input(dynamic_shape_input)
           >>>
-          >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="GPU")
+          >>> ms.set_context(mode=ms.GRAPH_MODE)
+          >>> ms.set_device(device_target="GPU")
           >>> input = Tensor(np.array([0])
           >>> net = TestDynamicShapeReshapeNet()
           >>> output = net(input, new_shape)
@@ -1407,9 +1412,9 @@ class PsROIPooling(PrimitiveWithInfer):
         >>>                                  group_size=7)
         >>> out, channel_map = psRoIPooling(features, rois)
         >>> print(out.shape)
-            [4, 21, 7, 7]
+        [4, 21, 7, 7]
         >>> print(channel_map.shape)
-            [4, 21, 7, 7]
+        [4, 21, 7, 7]
     """
 
     @prim_attr_register
@@ -1567,7 +1572,32 @@ class CellBackwardHook(PrimitiveWithInfer):
         self.grad_output = None
 
     def __call__(self, *args):
-        return _run_op(self, self.name, args)
+        # If args is empty, just return.
+        if not args:
+            return args
+
+        # Collect the indices and values of arguments that are instances of Tensor
+        tensors_idx = []
+        tensors = []
+        for i, arg in enumerate(args):
+            if isinstance(arg, Tensor):
+                tensors_idx.append(i)
+                tensors.append(arg)
+
+        # If there are no Tensor arguments, return the single argument or the original tuple
+        if not tensors:
+            return args[0] if len(args) == 1 else args
+
+        new_tensors = _run_op(self, self.name, tensors)
+        if not isinstance(new_tensors, tuple):
+            new_tensors = (new_tensors,)
+
+        # Replace the original Tensor arguments with the processed ones
+        arg_list = list(args)
+        for idx, val in zip(tensors_idx, new_tensors):
+            arg_list[idx] = val
+
+        return arg_list[0] if len(arg_list) == 1 else tuple(arg_list)
 
     def infer_shape(self, *inputs_shape):
         if len(inputs_shape) == 1:
@@ -1769,7 +1799,8 @@ class KMeansCentroids(PrimitiveWithInfer):
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor
         >>> from mindspore.ops import operations as P
-        >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="Ascend")
+        >>> ms.set_context(mode=ms.GRAPH_MODE)
+        >>> ms.set_device(device_target="Ascend")
 
         >>> class Net(nn.Cell):
         >>>    def __init__(self):
@@ -2036,6 +2067,8 @@ class CheckBprop(PrimitiveWithInfer):
                              f"which is:{len(yshapes)} but got {len(xshapes)}.")
 
         def shape_equal(shape1, shape2):
+            if -2 in shape1 or -2 in shape2:
+                return True
             if len(shape1) != len(shape2):
                 return False
             for shape_axis1, shape_axis2 in zip(shape1, shape2):
@@ -2532,6 +2565,8 @@ class _VirtualConverterBegin(PrimitiveWithInfer):
         self.output_nums = output_nums
 
     def infer_shape(self, arg):
+        if self.output_nums == 0:
+            return ValueError("output_nums can\'t be zero.")
         new_arg = (arg[0] / self.output_nums,) + tuple(arg[1:])
         return (new_arg,) * self.output_nums
 

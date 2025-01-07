@@ -60,6 +60,8 @@ using complex128 = std::complex<double>;
 
 const PrimitiveSet expand_prims = {prim::kPrimMakeTuple};
 const std::set<std::string> kNodeTupleOutSet = {kMakeTupleOpName, kGetNextOpName};
+const std::vector<TypeId> monad_type_id = {TypeId::kObjectTypeMonad, TypeId::kObjectTypeUMonad,
+                                           TypeId::kObjectTypeIOMonad};
 
 void GetRealOutputRecursively(const AnfNodePtr &node, size_t output_index, std::vector<KernelWithIndex> *inputs) {
   MS_EXCEPTION_IF_NULL(node);
@@ -126,6 +128,11 @@ std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node,
                                                         const std::vector<PrimitivePtr> &return_types) {
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(DEBUG) << "Output node: " << node->fullname_with_scope();
+  if (std::any_of(return_types.begin(), return_types.end(), [&node](const PrimitivePtr &prim_type) -> bool {
+        return common::AnfAlgo::CheckPrimitiveType(node, prim_type);
+      })) {
+    return {KernelWithIndex(node, 0)};
+  }
   std::vector<KernelWithIndex> ret;
   std::vector<KernelWithIndex> ret_empty;
   // The MakeTuple/MakeSparse node need expand and recurse.
@@ -311,7 +318,8 @@ KernelWithIndex VisitKernelWithReturnTypeForTupleGetItem(const AnfNodePtr &anf_n
                                                       return_types);
   }
   if (common::AnfAlgo::IsCallNode(item_with_index_tmp.first) || item_with_index_tmp.first->isa<Parameter>() ||
-      IsPrimitiveCNode(item_with_index_tmp.first, prim::kPrimBpropCut)) {
+      IsPrimitiveCNode(item_with_index_tmp.first, prim::kPrimBpropCut) ||
+      IsPrimitiveCNode(item_with_index_tmp.first, prim::kPrimGEGraphOp)) {
     size_t real_index = item_with_index_tmp.second;
     if (abs == nullptr) {
       abs = item_with_index_tmp.first->abstract();
@@ -383,7 +391,7 @@ KernelWithIndex AnfAlgo::VisitKernelWithReturnType(const AnfNodePtr &anf_node, s
   if (IsOneOfPrimitiveCNode(cnode, follow_first_input_prims)) {
     return VisitKernelWithReturnType(cnode->input(kRealInputIndexInDepend), index, skip_nop_node, return_types);
   }
-  if (IsNopNode(cnode) && skip_nop_node) {
+  if (skip_nop_node && IsNopNode(cnode)) {
     return VisitKernelWithReturnType(cnode->input(kNopNodeRealInputIndex), 0, skip_nop_node, return_types);
   }
   return KernelWithIndex(anf_node, index);
@@ -1257,6 +1265,21 @@ bool AnfAlgo::IsCommunicationOp(const AnfNodePtr &node) {
   return IsCommunicationOp(kernel_name);
 }
 
+bool AnfAlgo::IsLcclCommunicationOp(const AnfNodePtr &node) {
+  if (!IsCommunicationOp(node)) {
+    return false;
+  }
+  auto primitive = AnfAlgo::GetCNodePrimitive(node);
+  MS_EXCEPTION_IF_NULL(primitive);
+  ValuePtr attr_collective_comm_lib = primitive->GetAttr(kAttrCollectiveCommLib);
+  if (attr_collective_comm_lib == nullptr) {
+    return false;
+  }
+
+  auto collective_comm_lib = GetValue<std::string>(attr_collective_comm_lib);
+  return (collective_comm_lib == "LCCL") ? true : false;
+}
+
 bool AnfAlgo::IsDtypeFormatSensitiveOp(const AnfNodePtr &node) {
   static const std::set<std::string> kDtypeFormatSensitiveOpNames = {kCastOpName};
   MS_EXCEPTION_IF_NULL(node);
@@ -1654,6 +1677,20 @@ bool AnfAlgo::IsNodeOutputDynamicRank(const AnfNodePtr &node) {
   return base_shape->IsDimUnknown();
 }
 
+bool AnfAlgo::IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph) {
+  if (func_graph == nullptr) {
+    return false;
+  }
+  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  return std::any_of(nodes.begin(), nodes.end(), [](const AnfNodePtr &node) {
+    if (node == nullptr || common::AnfAlgo::IsCallNode(node)) {
+      return false;
+    }
+    return common::AnfAlgo::IsDynamicShape(node) || common::AnfAlgo::IsDynamicSequence(node) ||
+           common::AnfAlgo::IsNodeMutableScalar(node);
+  });
+}
+
 bool AnfAlgo::IsDynamicShape(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
@@ -1939,6 +1976,9 @@ bool AnfAlgo::HasMonadInput(const AnfNodePtr &node) {
 
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
+  if (HasNodeAttr("graph_kernel", cnode) && HasNodeAttr("side_effect_mem", cnode)) {
+    return true;
+  }
   const auto &inputs = cnode->inputs();
   for (const auto &input : inputs) {
     MS_EXCEPTION_IF_NULL(input);
@@ -2053,7 +2093,48 @@ AnfNodePtr AnfAlgo::GetTupleIndexes(const AnfNodePtr &node, std::vector<size_t> 
   MS_LOG(DEBUG) << "Get real node:" << node->DebugString();
   return node;
 }
-
+bool AnfAlgo::CheckStridedSliceForwardOrBackWardIsNopNode(const CNodePtr &cnode) {
+  if (IsDynamicShape(cnode)) {
+    return false;
+  }
+  ShapeVector inp_shape = GetPrevNodeOutputInferShape(cnode, 0);
+  ShapeVector out_shape = GetOutputInferShape(cnode, 0);
+  constexpr size_t NO_ATTR_INP_NUM_AT_LEAST = 10;
+  constexpr size_t ATTR_NUM = 5;
+  ShapeVector attrs_val;
+  auto inp_num = cnode->size();
+  // If the following masks are all inputs, the forward input number is 10 and the backward input number is 11.
+  if (inp_num >= NO_ATTR_INP_NUM_AT_LEAST) {
+    for (size_t mask_idx = inp_num - kIndex5; mask_idx < inp_num; ++mask_idx) {
+      if (cnode->input(mask_idx)->isa<ValueNode>()) {
+        auto value_node = cnode->input(mask_idx)->cast<ValueNodePtr>();
+        MS_EXCEPTION_IF_NULL(value_node);
+        attrs_val.emplace_back(GetValue<int64_t>(value_node->value()));
+      }
+    }
+  } else if (HasNodeAttr(kAttrBeginMask, cnode) && HasNodeAttr(kAttrEndMask, cnode) &&
+             HasNodeAttr(kAttrEllipsisMask, cnode) && HasNodeAttr(kAttrNewAxisMask, cnode) &&
+             HasNodeAttr(kAttrShrinkAxisMask, cnode)) {
+    auto begin_mask = GetNodeAttr<int64_t>(cnode, kAttrBeginMask);
+    auto end_mask = GetNodeAttr<int64_t>(cnode, kAttrEndMask);
+    auto ellipsis_mask = GetNodeAttr<int64_t>(cnode, kAttrEllipsisMask);
+    auto new_axis_mask = GetNodeAttr<int64_t>(cnode, kAttrNewAxisMask);
+    auto shrink_axis_mask = GetNodeAttr<int64_t>(cnode, kAttrShrinkAxisMask);
+    attrs_val = {begin_mask, end_mask, ellipsis_mask, new_axis_mask, shrink_axis_mask};
+  }
+  if (inp_shape.size() != out_shape.size()) {
+    return false;
+  }
+  for (size_t idx = 0; idx < inp_shape.size(); ++idx) {
+    if (inp_shape[idx] != out_shape[idx]) {
+      return false;
+    }
+  }
+  if (attrs_val.size() != ATTR_NUM) {
+    return false;
+  }
+  return std::all_of(attrs_val.begin(), attrs_val.end(), [](int element) { return element == 0; });
+}
 bool AnfAlgo::IsNopNode(const AnfNodePtr &node) {
   static mindspore::HashSet<std::string> nop_nodes = {prim::kPrimReshape->name(),
                                                       kExpandDimsOpName,
@@ -2085,7 +2166,11 @@ bool AnfAlgo::IsNopNode(const AnfNodePtr &node) {
   if (AnfAlgo::HasNodeAttr(kAttrNopOp, cnode)) {
     is_nop_node = AnfAlgo::GetNodeAttr<bool>(cnode, kAttrNopOp);
   }
-  if (nop_nodes.find(AnfAlgo::GetCNodeName(cnode)) == nop_nodes.end() && !is_nop_node) {
+  auto node_name = AnfAlgo::GetCNodeName(cnode);
+  if (node_name == "StridedSlice" || node_name == "StridedSliceGrad") {
+    return CheckStridedSliceForwardOrBackWardIsNopNode(cnode);
+  }
+  if (nop_nodes.find(node_name) == nop_nodes.end() && !is_nop_node) {
     return false;
   }
 
@@ -2541,6 +2626,21 @@ ValuePtr AnfAlgo::ValueToScalar(const ValuePtr &value, TypeId type_id) {
 }
 
 namespace {
+void FlattenValueSequence(ValuePtrList *value_list, const ValuePtr &value) {
+  if (value->isa<tensor::BaseTensor>()) {
+    (void)value_list->emplace_back(value);
+    return;
+  }
+  if (!value->isa<ValueSequence>()) {
+    return;
+  }
+  auto value_seq = value->cast<ValueSequencePtr>();
+  MS_EXCEPTION_IF_NULL(value_seq);
+  for (const auto &i : value_seq->value()) {
+    FlattenValueSequence(value_list, i);
+  }
+}
+
 void IterateFindTensor(ValuePtrList *value_list, const VectorRef &ref_list) {
   MS_EXCEPTION_IF_NULL(value_list);
   for (size_t i = 0; i < ref_list.size(); ++i) {
@@ -2555,6 +2655,10 @@ void IterateFindTensor(ValuePtrList *value_list, const VectorRef &ref_list) {
       auto csr_tensor = utils::cast<tensor::CSRTensorPtr>(ref_list[i]);
       MS_EXCEPTION_IF_NULL(csr_tensor);
       (void)value_list->emplace_back(csr_tensor);
+    } else if (utils::isa<ValueSequencePtr>(ref_list[i])) {
+      auto value_seq = utils::cast<ValueSequencePtr>(ref_list[i]);
+      MS_EXCEPTION_IF_NULL(value_seq);
+      FlattenValueSequence(value_list, value_seq);
     } else {
       MS_LOG(EXCEPTION) << "The ref value " << ref_list[i].ToString() << " is not a vector ref or a tensor!";
     }
@@ -2718,6 +2822,14 @@ bool AnfAlgo::IsDynamicGraph(const FuncGraphPtr &func_graph) {
   }
   if (pyexecute_node != nullptr) {
     MS_LOG(INFO) << "Func graph:" << func_graph->ToString() << " has pyexecute node:" << pyexecute_node->DebugString();
+    return true;
+  }
+  return false;
+}
+
+bool AnfAlgo::IsMonadType(const TypeId &type_id) {
+  if (std::any_of(monad_type_id.begin(), monad_type_id.end(),
+                  [&type_id](const TypeId m_type_id) { return type_id == m_type_id; })) {
     return true;
   }
   return false;

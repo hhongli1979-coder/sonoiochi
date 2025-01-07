@@ -77,12 +77,12 @@ class AscendVmmAdapter {
   static const bool IsVmmEnabled() {
     auto ctx = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ctx);
-    if (ctx->GetJitLevel() == kAttrJitLevelO2 && common::IsDisableRuntimeConfig(common::kRuntimeGeKernel)) {
+    if (ctx->GetJitLevel() == kAttrJitLevelO2 && IsDisableGeKernel()) {
       MS_LOG(INFO) << "Jit level is O2, vmm is disabled.";
       return false;
     }
 
-    if (common::IsNeedProfileMemory()) {
+    if (common::IsDryRun()) {
       MS_LOG(INFO) << "Dry run, vmm is disabled.";
       return false;
     }
@@ -98,8 +98,8 @@ class AscendVmmAdapter {
     }
 
     const auto &soc_version = ctx->ascend_soc_version();
-    if (!(soc_version == "ascend910b" || soc_version == "ascend910c")) {
-      MS_LOG(INFO) << "Soc is neither ascend910b nor ascend910c, vmm is disabled by default.";
+    if (!(soc_version == "ascend910b" || soc_version == "ascend910_93")) {
+      MS_LOG(INFO) << "Soc is neither ascend910b nor ascend910_93, vmm is disabled by default.";
       return false;
     }
 
@@ -107,10 +107,8 @@ class AscendVmmAdapter {
       return false;
     }
 
-    // Not open vmm by default in PyNative mode
-    bool is_enable_vmm = ctx->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode;
-    MS_LOG(INFO) << "VMM is " << (is_enable_vmm ? "enabled" : "disabled") << " by default.";
-    return is_enable_vmm;
+    MS_LOG(INFO) << "VMM is enabled.";
+    return true;
   }
 
  private:

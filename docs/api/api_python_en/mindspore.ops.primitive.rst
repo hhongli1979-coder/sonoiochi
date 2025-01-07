@@ -3,12 +3,12 @@ mindspore.ops.primitive
 
 operators that can be used for constructor function of Cell
 
-For more information about dynamic shape support status, please refer to `Dynamic Shape Support Status of primitive Interface <https://mindspore.cn/docs/en/master/note/dynamic_shape_primitive.html>`_ .
+For more information about dynamic shape support status, please refer to `Dynamic Shape Support Status of primitive Interface <https://mindspore.cn/docs/en/master/api_python/dynamic_shape_primitive.html>`_ .
 
-For more information about the support for the bfloat16 data type, please refer to `Support List <https://mindspore.cn/docs/en/master/note/bfloat16_support.html>`_ .
+For more information about the support for the bfloat16 data type, please refer to `Support List <https://mindspore.cn/docs/en/master/api_python/bfloat16_support.html>`_ .
 
 For the details about the usage constraints of each operator in the operator parallel process,
-refer to `Usage Constraints During Operator Parallel <https://www.mindspore.cn/docs/en/master/note/operator_list_parallel.html>`_ .
+refer to `Usage Constraints During Operator Parallel <https://www.mindspore.cn/docs/en/master/api_python/operator_list_parallel.html>`_ .
 
 The module import method is as follows:
 
@@ -182,11 +182,11 @@ Sampling Operator
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
-    
+
     mindspore.ops.ComputeAccidentalHits
     mindspore.ops.LogUniformCandidateSampler
     mindspore.ops.UniformCandidateSampler
-    
+
 Image Processing
 ^^^^^^^^^^^^^^^^
 
@@ -194,7 +194,7 @@ Image Processing
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
-    
+
     mindspore.ops.BoundingBoxDecode
     mindspore.ops.BoundingBoxEncode
     mindspore.ops.CheckValid
@@ -566,7 +566,7 @@ Type Conversion
     mindspore.ops.ScalarCast
     mindspore.ops.ScalarToTensor
     mindspore.ops.TupleToArray
-    
+
 Parameter Operation Operator
 ----------------------------
 
@@ -608,7 +608,7 @@ Distributed training involves communication operations for data transfer. For mo
 Note that the APIs in the following list need to preset communication environment variables. For Ascend/GPU/CPU devices,
 it is recommended to use the msrun startup method without any third-party or configuration file dependencies.
 Please see the `msrun start up \
-<https://www.mindspore.cn/docs/zh-CN/master/model_train/parallel/msrun_launcher.html>`_ for more details.
+<https://www.mindspore.cn/docs/en/master/model_train/parallel/msrun_launcher.html>`_ for more details.
 
 .. msplatwarnautosummary::
     :toctree: ops
@@ -667,6 +667,7 @@ Frame Operators
     :template: classtemplate.rst
 
     mindspore.ops.Depend
+    mindspore.ops.ForiLoop
     mindspore.ops.GradOperation
     mindspore.ops.HookBackward
     mindspore.ops.HyperMap
@@ -674,6 +675,8 @@ Frame Operators
     mindspore.ops.Map
     mindspore.ops.MultitypeFuncGraph
     mindspore.ops.Partial
+    mindspore.ops.Scan
+    mindspore.ops.WhileLoop
 
 Operator Information Registration
 ---------------------------------

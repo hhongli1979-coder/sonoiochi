@@ -24,11 +24,12 @@
 #include "ops_utils/op_utils.h"
 #include "src/common/log_util.h"
 #include "tools/common/tensor_util.h"
+#include "mindspore/ops/kernel/cpu/nnacl/base/cast_base.h"
 
 namespace mindspore {
 namespace lite {
 STATUS ConstantOfShapeMapper::Mapper(const CNodePtr &cnode) {
-  MS_ASSERT(cnode != nullptr);
+  CHECK_NULL_RETURN(cnode);
   auto func_graph = cnode->func_graph();
   CHECK_NULL_RETURN(func_graph);
   auto prim = ops::GetOperator<ops::ConstantOfShape>(cnode->input(0));
@@ -46,7 +47,17 @@ STATUS ConstantOfShapeMapper::Mapper(const CNodePtr &cnode) {
         value_param = opt::BuildFloatVecParameterNode(func_graph, values, cnode->fullname_with_scope() + "_values");
       }
       break;
-    case kNumberTypeBool:
+    case kNumberTypeBool: {
+      if (values.size() == 1) {
+        value_param =
+          opt::BuildBoolValueParameterNode(func_graph, values[0], cnode->fullname_with_scope() + "_value", true);
+      } else {
+        std::vector<uint8_t> dst_values;
+        std::transform(values.begin(), values.end(), std::back_inserter(dst_values),
+                       [](float ele) { return static_cast<uint8_t>(ele); });
+        value_param = opt::BuildBoolVecParameterNode(func_graph, dst_values, cnode->fullname_with_scope() + "_values");
+      }
+    } break;
     case kNumberTypeInt:
     case kNumberTypeInt32: {
       if (values.size() == 1) {
@@ -72,8 +83,9 @@ STATUS ConstantOfShapeMapper::Mapper(const CNodePtr &cnode) {
     } break;
     case kNumberTypeFloat16: {
       if (values.size() == 1) {
+        auto value = Float32ToFloat16_(values[0]);
         value_param =
-          opt::BuildFloat16ValueParameterNode(func_graph, values[0], cnode->fullname_with_scope() + "_value", true);
+          opt::BuildFloat16ValueParameterNode(func_graph, value, cnode->fullname_with_scope() + "_value", true);
       }
     } break;
     default:

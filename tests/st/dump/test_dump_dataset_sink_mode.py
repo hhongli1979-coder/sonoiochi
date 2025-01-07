@@ -75,7 +75,7 @@ def train_net(epoch_size, repeat_size, sink_mode):
     # define the loss function
     net_loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
     model = Model(net, net_loss, net_opt, metrics={"Accuracy": Accuracy()})
-    model.train(epoch_size, ds_train, dataset_sink_mode=sink_mode)
+    model.train(epoch_size, ds_train, dataset_sink_mode=sink_mode, sink_size=1)
 
 
 def run_async_dump(test_name):

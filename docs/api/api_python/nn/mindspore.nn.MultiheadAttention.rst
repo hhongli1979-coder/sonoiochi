@@ -14,7 +14,7 @@ mindspore.nn.MultiheadAttention
 
     参数：
         - **embed_dim** (int) - 模型的总维数。
-        - **num_heads** (int) - 并行注意力头的数量。`num_heads` 需要能够被 `embed_dim` 整除（每个头的维数为 `embed_dim // num_heads`）。
+        - **num_heads** (int) - 并行注意力头的数量。`num_heads` 需要能够整除 `embed_dim` （每个头的维数为 `embed_dim // num_heads` ）。
         - **dropout** (float) - 应用到输入 `attn_output_weights` 上的随机丢弃比例. 默认值： ``0.0``。
         - **has_bias** (bool) - 是否给输入、输出投射层添加偏置。默认值： ``True``。
         - **add_bias_kv** (bool) - 是否给key、value序列的零维添加偏置。默认值： ``False``。
@@ -32,7 +32,7 @@ mindspore.nn.MultiheadAttention
           当 `batch_first=True` 时，shape为 :math:`(N, S, E_k)`。其中， :math:`S` 为源序列的长度， :math:`N` 为batch size，:math:`E_k` 为Key矩阵的维数 `kdim`。数据类型：float16、float32或者float64。
         - **value** (Tensor) - Value矩阵。当输入非Batch数据时，shape为： :math:`(S, E_v)` 。当输入Batch数据，参数 `batch_first=False` 时，shape为 :math:`(S, N, E_v)` ，
           当 `batch_first=True` 时，shape为 :math:`(N, S, E_v)`。其中， :math:`S` 为源序列的长度， :math:`N` 为batch size，:math:`E_v` 为Key矩阵的维数 `vdim`。数据类型：float16、float32或者float64。
-        - **key_padding_mask** (Tensor, 可选) - 如果指定此值，则表示shape为 :math:`(N, S)`的掩码将被用于 `key`。当输入非Batch数据时，shape为： :math:`(S)` 。支持Bool和float类型。
+        - **key_padding_mask** (Tensor, 可选) - 如果指定此值，则表示shape为 :math:`(N, S)` 的掩码将被用于 `key`。当输入非Batch数据时，shape为： :math:`(S)` 。支持Bool和float类型。
           如果输入Tensor为Bool类型，则 `key` 中对应为 ``True`` 的位置将在Attention计算时被忽略。如果输入Tensor为float类型，则将直接与 `key` 相加。float支持数据类型：float16、float32或者float64。默认值：``None``。
         - **need_weights** (bool) - 是否需要返回 `attn_output_weights`，如果为 ``True``，则输出包含 `attn_output_weights`。默认值：``True``。
         - **attn_mask** (Tensor, 可选) - 如果指定此值，则表示shape为 :math:`(L, S)` 或 :math:`(N\cdot\text{num_heads}, L, S)` 的掩码将被用于Attention计算。其中 :math:`N` 为batch size，

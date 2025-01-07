@@ -89,18 +89,25 @@ std::mutex &MultiStreamController::GetStreamMutex(const DeviceContext *device_co
 
 bool MultiStreamController::RecordEvent(const DeviceContext *device_context, int64_t task_id_on_stream,
                                         uint32_t user_stream_id,
-                                        const std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses) {
+                                        const std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses,
+                                        const DeviceEventPtr &input_event) {
   auto mem_manager = device_context->device_res_manager_->mem_manager();
   if (mem_manager == nullptr) {
     MS_LOG(WARNING) << "mem_manager_ is nullptr.";
     return false;
   }
 
-  auto event = device_context->device_res_manager_->CreateRuntimeEvent(false, true);
-  if (event == nullptr) {
-    return true;
+  DeviceEventPtr event = nullptr;
+  if (input_event != nullptr) {
+    event = input_event;
+  } else {
+    event = device_context->device_res_manager_->CreateRuntimeEvent(false, true);
+    if (event == nullptr) {
+      return true;
+    }
+    event->RecordEvent(user_stream_id);
   }
-  event->RecordEvent(user_stream_id);
+
   // Record event on mem buf.
   return mem_manager->RecordEvent(task_id_on_stream, user_stream_id, memory_stream_addresses, event);
 }
@@ -177,6 +184,25 @@ bool MultiStreamController::SyncNotDefaultStreams(const DeviceContext *device_co
     }
   }
   return ret;
+}
+
+bool MultiStreamController::WaitMultiStream(const DeviceContext *device_context, size_t wait_stream_id) {
+  MS_LOG(INFO) << "Wait multi stream on wait stream id : " << wait_stream_id << ".";
+  auto &&iter = event_pools_.find(device_context);
+  if (iter == event_pools_.end()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "device context has not initialized.";
+  }
+  auto &device_res_manager = device_context->device_res_manager_;
+  auto stream_ids = device_res_manager->GetStreamIds();
+  auto &event_pool = iter->second;
+  auto event = event_pool->Get();
+  for (auto stream_id : stream_ids) {
+    if (stream_id != wait_stream_id) {
+      event->RecordEvent(stream_id);
+      event->WaitEvent(wait_stream_id);
+    }
+  }
+  return true;
 }
 
 void TaskIdOnStreamManager::Resize(uint32_t stream_size) {

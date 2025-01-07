@@ -39,7 +39,7 @@ class GradExecutor;
 using GradExecutorPtr = std::shared_ptr<GradExecutor>;
 using GradExecutorWeakPtr = std::weak_ptr<GradExecutor>;
 
-class ForwardExecutor {
+class ME_EXPORT ForwardExecutor {
  public:
   ForwardExecutor()
       : cast_operation_(std::make_shared<CastOperation>()),
@@ -79,7 +79,8 @@ class ForwardExecutor {
     MS_LOG(DEBUG) << "Set mix precision type " << mix_precision_type << ", is push " << is_push;
   }
   void ExecuteLazyTask() const;
-  void Sync();
+  void Sync(const bool &);
+  std::function<void(const bool &)> SyncData = [this](auto &&PH1) { return Sync(std::forward<decltype(PH1)>(PH1)); };
   bool CellNotSetMixedPrecision(const FrontendOpRunInfoPtr &op_run_info);
   inline InferOperationPtr infer_operation() const {
     MS_EXCEPTION_IF_NULL(infer_operation_);
@@ -89,10 +90,9 @@ class ForwardExecutor {
   bool is_jit_compiling() const { return is_jit_compiling_; }
 
   void WaitForwardTask();
-  bool IsVmOp(const std::string &op_name) const;
   std::string GetCurrentDeviceTarget(const PrimitivePtr &op_prim) const;
   void ReInit();
-  void ForwardOpGradImpl(const FrontendOpRunInfoPtr &op_run_info) const;
+  void ForwardOpGradImpl(const OpGradInfoPtr &grad_info, const AsyncStatus &async_status) const;
   GradExecutorPtr grad() const;
   void InitOpRunInfo(const FrontendOpRunInfoPtr &op_run_info);
   // Mix precision and Implicit transform
@@ -132,7 +132,8 @@ class ForwardExecutor {
                                                     const TensorStorageInfoPtr &storage_info);
 
   void CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_info, const tensor::BaseTensorPtr &input_tensor,
-                              const TensorStorageInfoPtr &storage_info, runtime::KernelTaskType task_type);
+                              const TensorStorageInfoPtr &storage_info, runtime::KernelTaskType task_type,
+                              bool is_multi_output);
 
   void DispatchAllocateMemTask(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
                                const size_t &input_idx, bool need_wait = false);

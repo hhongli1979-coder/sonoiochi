@@ -205,6 +205,13 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   // get front anf by backend anf
   AnfNodePtr GetFrontAnfByBackendAnf(const AnfNodePtr &backend_anf) const;
   const mindspore::HashMap<AnfNodePtr, AnfNodePtr> &backend_front_anf_map() const { return backend_front_anf_map_; }
+  const mindspore::HashMap<AnfNodePtr, AnfWithOutIndex> tuple_backend_front_anf_index_map() const {
+    return tuple_backend_front_anf_index_map_;
+  }
+  void set_tuple_backend_front_anf_index_map(
+    const mindspore::HashMap<AnfNodePtr, AnfWithOutIndex> &tuple_backend_front_anf_index_map) {
+    tuple_backend_front_anf_index_map_ = tuple_backend_front_anf_index_map;
+  }
   // check backend node whether exist in map
   bool BackendNodeExistInFrontBackendMap(const AnfNodePtr &backend_anf);
   // get value node by tensor
@@ -240,10 +247,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   bool executable() const { return executable_; }
   // set executable of graph
   void set_executable(bool executable) { executable_ = executable; }
-#ifndef ENABLE_SECURITY
   // set summary_node of graph
   void set_summary_node_exist(bool summary_node_exist) { summary_node_exist_ = summary_node_exist; }
-#endif
   // check whether exist summary node in graph
   bool summary_node_exist() const { return summary_node_exist_; }
   // set need inline
@@ -483,6 +488,10 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   const std::map<AnfWithOutIndex, AnfWithOutIndex> &front_node_to_graph_output_map() const {
     return front_node_to_graph_output_map_;
   }
+  // add out front node pairs to graph_output_to_front_node_map_
+  void AddOutFrontPairs(const AnfWithOutIndex &out_pair, const AnfWithOutIndex &front_pair);
+  // add front out node pairs to front_node_to_graph_output_map_
+  void AddFrontOutPairs(const AnfWithOutIndex &front_pair, const AnfWithOutIndex &out_pair);
 
   // The interface to set/get the graph GIL flag.
   void set_is_need_gil(bool flag) { is_need_gil_ = flag; }
@@ -513,6 +522,9 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
       return AnfWithOutIndex{nullptr, 0};
     }
     return iter->second;
+  }
+  void AddToTupleBackendFrontAnfIndexMap(const AnfNodePtr &back_node, const AnfWithOutIndex &front_node) {
+    tuple_backend_front_anf_index_map_[back_node] = front_node;
   }
   const HashMap<AnfNodePtr, AnfWithOutIndex> &InternalParameterToFrontNodeMap() const {
     return internal_parameter_to_front_node_map_;
@@ -561,6 +573,16 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void set_has_kernel_need_user_data(bool has_kernel_need_user_data) {
     has_kernel_need_user_data_ = has_kernel_need_user_data;
   }
+
+  bool enable_kbk_sub_graph_execute() const { return enable_kbk_sub_graph_execute_; }
+  void set_enable_kbk_sub_graph_execute(bool enable_kbk_sub_graph_execute) {
+    enable_kbk_sub_graph_execute_ = enable_kbk_sub_graph_execute;
+  }
+
+  bool enable_input_optimize() const { return enable_input_optimize_; }
+  void set_enable_input_optimize(bool enable_input_optimize) { enable_input_optimize_ = enable_input_optimize; }
+  void set_is_from_cache(bool is_from_cache) { is_from_cache_ = is_from_cache; }
+  bool is_from_cache() { return is_from_cache_; }
   void CacheRootWeight(const std::vector<AnfNodePtr> &weights);
   const std::vector<AnfNodePtr> &GetRootWeights() const { return root_weights_; }
 
@@ -692,6 +714,13 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   bool enable_multi_stream_{false};
   // Whether this graph contains kernel which need user data.
   bool has_kernel_need_user_data_{false};
+
+  // Whether this graph could be executed as kbk graph mode which disable kernel actor message mechanism.
+  // Note: Will be deleted in the future, after runtime refactor for kbk finish.
+  bool enable_kbk_sub_graph_execute_{true};
+  // Whether this graph could executed input optimize.
+  bool enable_input_optimize_{true};
+  bool is_from_cache_{false};
   std::vector<AnfNodePtr> root_weights_;
 };
 }  // namespace session

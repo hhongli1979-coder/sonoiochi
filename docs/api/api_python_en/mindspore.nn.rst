@@ -5,7 +5,7 @@ Neural Network Cell
 
 For building predefined building blocks or computational units in neural networks.
 
-For more information about dynamic shape support status, please refer to `Dynamic Shape Support Status of nn Interface <https://mindspore.cn/docs/en/master/note/dynamic_shape_nn.html>`_ .
+For more information about dynamic shape support status, please refer to `Dynamic Shape Support Status of nn Interface <https://mindspore.cn/docs/en/master/api_python/dynamic_shape_nn.html>`_ .
 
 Compared with the previous version, the added, deleted and supported platforms change information of `mindspore.nn` operators in MindSpore, please refer to the link `mindspore.nn API Interface Change <https://gitee.com/mindspore/docs/blob/master/resource/api_updates/nn_api_updates_en.md>`_ .
 
@@ -302,11 +302,11 @@ Optimizer
     mindspore.nn.LARS
     mindspore.nn.LazyAdam
     mindspore.nn.Momentum
+    mindspore.nn.OptTFTWrapper
     mindspore.nn.ProximalAdagrad
     mindspore.nn.RMSProp
     mindspore.nn.Rprop
     mindspore.nn.SGD
-    mindspore.nn.thor
 
 Dynamic Learning Rate
 ---------------------
@@ -400,3 +400,4 @@ Tools
     mindspore.nn.Flatten
     mindspore.nn.Identity
     mindspore.nn.Unflatten
+    mindspore.nn.utils.no_init_parameters

@@ -28,7 +28,6 @@
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "utils/convert_utils_base.h"
-#include "utils/any.h"
 #include "base/base_ref.h"
 #include "base/base.h"
 #include "ir/anf.h"
@@ -114,6 +113,14 @@ COMMON_EXPORT TypeId GetMixPrecisionPromoteType(const std::vector<TypeId> &args_
 COMMON_EXPORT std::string ValueSimpleInfoToString(const ValueSimpleInfo &value_simple_info);
 
 COMMON_EXPORT abstract::AbstractBasePtr TransformValueSimpleInfoToAbstract(const ValueSimpleInfo &value_simple_info);
+
+template <typename T>
+ValuePtr OptionalToValue(const std::optional<T> &val) {
+  if (!val.has_value()) {
+    return kNone;
+  }
+  return val.value();
+}
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_CONVERT_UTILS_H_

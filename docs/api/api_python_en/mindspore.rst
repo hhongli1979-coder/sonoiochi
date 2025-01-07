@@ -18,6 +18,8 @@ Tensor
     mindspore.CSRTensor
     mindspore.RowTensor
     mindspore.SparseTensor
+    mindspore.is_tensor
+    mindspore.from_numpy
 
 Parameter
 ^^^^^^^^^^
@@ -54,6 +56,8 @@ Context
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.set_device
+    mindspore.set_deterministic
     mindspore.set_context
     mindspore.get_context
     mindspore.set_auto_parallel_context
@@ -109,6 +113,7 @@ Serialization
     mindspore.ckpt_to_safetensors
     mindspore.convert_model
     mindspore.export
+    mindspore.get_ckpt_path_with_strategy
     mindspore.load
     mindspore.load_checkpoint
     mindspore.load_checkpoint_async
@@ -127,6 +132,7 @@ Serialization
     mindspore.save_mindir
     mindspore.transform_checkpoint_by_rank
     mindspore.transform_checkpoints
+    mindspore.unified_safetensors
 
 Automatic Differentiation
 ---------------------------------
@@ -171,6 +177,7 @@ Parallel
     mindspore.reshard
     mindspore.shard
     mindspore.sync_pipeline_shared_parameters
+    mindspore.parallel.set_op_strategy_config
     
 JIT
 ---
@@ -190,6 +197,7 @@ JIT
     mindspore.constexpr
     mindspore.lazy_inline
     mindspore.no_inline
+    mindspore.set_recursion_limit
 
 Tool
 -----
@@ -216,7 +224,10 @@ Debugging and Tuning
     :template: classtemplate.rst
 
     mindspore.Profiler
+    mindspore.profiler.mstx
     mindspore.profiler.DynamicProfilerMonitor
+    mindspore.profiler.schedule
+    mindspore.profiler.tensor_board_trace_handler
     mindspore.SummaryCollector
     mindspore.SummaryLandscape
     mindspore.SummaryRecord
@@ -242,3 +253,14 @@ Installation Verification
     :template: classtemplate.rst
 
     mindspore.run_check
+
+Security
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. autosummary::
+    :toctree: mindspore
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.obfuscate_ckpt
+    mindspore.load_obf_params_into_net

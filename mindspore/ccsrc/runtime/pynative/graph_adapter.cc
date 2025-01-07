@@ -299,7 +299,7 @@ void GraphAdapter::HandleBackoffValueNode(const ValueNodePtr &value_node, const 
     new_device_tensor->set_from_persistent_mem(true);
     MS_LOG(DEBUG) << "Create backoff device tensor:" << new_device_tensor << " type:" << new_device_tensor->type_id()
                   << " for ValueNode " << value_node->ToString();
-    runtime::SchedulerHelper::AddDeviceTensorStore(front_node.get(), new_device_tensor);
+    runtime::SchedulerHelper::AddDeviceTensorStore(front_node, new_device_tensor);
   }
 }
 
@@ -332,7 +332,7 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph,
     auto device_address = HandleAddressForHeterogeneous(tensor, value_node, device_context);
     device_address = std::dynamic_pointer_cast<device::DeviceAddress>(
       kernel::pyboost::PyBoostUtils::ContiguousByDeviceAddress(device_address));
-    runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
+    runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor.get());
     tensor->set_device_address(device_address);
     auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
     MS_EXCEPTION_IF_NULL(front_node);
@@ -355,7 +355,8 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph,
 }
 
 void GraphAdapter::HandleHeterogeneousTensors(const std::vector<std::vector<tensor::TensorPtr>> &input_tensors,
-                                              const std::vector<device::DeviceContext *> &device_contexts) {
+                                              const std::vector<device::DeviceContext *> &device_contexts,
+                                              ActorSet *actor_set) {
   if (input_tensors.size() < device_contexts.size()) {
     MS_LOG(EXCEPTION) << "Invalid input_tensors size " << input_tensors.size() << " device_contexts size "
                       << device_contexts.size();
@@ -371,6 +372,7 @@ void GraphAdapter::HandleHeterogeneousTensors(const std::vector<std::vector<tens
         if (device_address->GetDeviceType() != device_context->GetDeviceType()) {
           tensor->data_sync();
           tensor->set_device_address(nullptr);
+          actor_set->data_prepare_actor_->set_heter_weights(true);
         }
       }
     }
@@ -412,6 +414,9 @@ void GraphAdapter::ReplaceGraphParameterProperties(const KernelGraphPtr &graph,
 
       auto abstract = parameter->abstract();
       MS_EXCEPTION_IF_NULL(abstract);
+      if (!abstract->isa<abstract::AbstractTensor>()) {
+        continue;
+      }
       auto shape = abstract->BuildShape();
       auto new_abs = std::make_shared<abstract::AbstractTensor>(TypeIdToType(address->type_id()), shape);
       parameter->set_abstract(new_abs);

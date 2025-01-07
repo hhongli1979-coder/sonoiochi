@@ -35,6 +35,7 @@
 #endif
 #include "utils/ms_context.h"
 #include "include/common/utils/scoped_long_running.h"
+#include "graph/graph_buffer.h"
 
 #ifndef ENABLE_LITE_ACL
 namespace py = pybind11;
@@ -120,7 +121,8 @@ Status GraphRunner::AddGraph(const std::string &name) {
   }
 
   graph_manager_.AddSavedGraphs(std::to_string(wrap_ptr->id_));
-  if (!wrap_ptr->is_added_to_ge_session_) {
+  // export air can't use session->AddGraph, it will cause atc error.
+  if (!wrap_ptr->is_added_to_ge_session_ && !wrap_ptr->export_air_) {
     MS_LOG(INFO) << "Add the graph " << (*wrap_ptr).name_ << " to GE, it's id is: " << (*wrap_ptr).id_;
     MS_EXCEPTION_IF_NULL(sess_);
     auto ret = sess_->AddGraph(static_cast<uint32_t>(wrap_ptr->id_), *(wrap_ptr->graph_ptr_), wrap_ptr->options_);
@@ -476,7 +478,7 @@ Status GraphRunner::UpdateFeatureMemory(const RunOptions &options, const void *c
   }
   ge::Status ge_ret = sess_->UpdateGraphFeatureMemoryBase(static_cast<uint32_t>(wrap_ptr->id_), memory, size);
   if (ge_ret != ge::GRAPH_SUCCESS) {
-    MS_LOG(ERROR) << "Call GE SetGraphConstMemoryBase Failed, ret is: " << ge_ret;
+    MS_LOG(ERROR) << "Call GE UpdateGraphFeatureMemoryBase Failed, ret is: " << ge_ret;
     return Status::FAILED;
   }
   return Status::SUCCESS;
@@ -538,6 +540,38 @@ Status GraphRunner::GetWrapper(const std::string &name, DfGraphWrapperPtr *wrapp
 
   *wrapper = wrap_ptr;
   return Status::SUCCESS;
+}
+
+string GraphRunner::ExportDFGraph(const std::string &file_name, const std::string &name, bool is_save_to_file) {
+  MS_LOG(DEBUG) << "Export graph begin.";
+
+  DfGraphWrapperPtr wrap_ptr = graph_manager_.GetGraphByName(name);
+  if (wrap_ptr == nullptr) {
+    MS_LOG(EXCEPTION) << "Get graph form DfGraphManager failed, graph name = " << name;
+  }
+
+  transform::DfGraphPtr ge_graph = wrap_ptr->graph_ptr_;
+  if (ge_graph == nullptr) {
+    MS_LOG(EXCEPTION) << "The graph is null";
+  }
+
+  if (is_save_to_file) {
+    // save to file
+    if (ge_graph->SaveToFile(file_name) != 0) {
+      MS_LOG(EXCEPTION) << "Export air model failed.";
+    }
+    return "";
+  }
+
+  //  save to mem and return string
+  ::ge::GraphBuffer model_data;
+  auto ge_ret = ge_graph->SaveToMem(model_data);
+  if (ge_ret != ::ge::SUCCESS) {
+    MS_LOG(EXCEPTION) << "ERROR: GE model save fail";
+  }
+
+  std::string str(reinterpret_cast<const char *>(model_data.GetData()), model_data.GetSize());
+  return str;
 }
 }  // namespace transform
 }  // namespace mindspore

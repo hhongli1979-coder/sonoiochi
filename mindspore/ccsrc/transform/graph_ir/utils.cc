@@ -334,13 +334,12 @@ GraphRunnerPtr NewGraphRunner(const GraphRunnerOptions &options) {
 void SetGraphRunner(const GraphRunnerPtr &runner) { DfGraphManager::GetInstance().SetGraphRunner(runner); }
 void ClearGraph() { DfGraphManager::GetInstance().ClearGraph(); }
 
-Status AddGraph(const std::string &name, const DfGraphPtr &graph, const OptionMap &options, const bool &is_cloud,
-                const bool &need_aoe) {
-  auto ret = DfGraphManager::GetInstance().AddGraph(name, graph, options, is_cloud);
+Status AddGraph(const std::string &name, const DfGraphPtr &graph, const DfGraphConfig &graph_config) {
+  auto ret = DfGraphManager::GetInstance().AddGraph(name, graph, graph_config);
   if (ret != Status::SUCCESS) {
     return ret;
   }
-  if (need_aoe) {
+  if (graph_config.need_aoe_) {
     transform::AddOptimizeGraph(name);
     transform::DfGraphManager::GetInstance().AoeGeGraph();
   }
@@ -516,6 +515,14 @@ bool SinkGraphCheck(const AnfNodePtr &node, bool train) {
     }
   }
   return true;
+}
+
+string ExportDFGraph(const std::string &file_name, const std::string &graph_name, bool is_save_to_file) {
+  auto graph_runner = transform::GetGraphRunner();
+  if (graph_runner == nullptr) {
+    MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
+  }
+  return graph_runner->ExportDFGraph(file_name, graph_name, is_save_to_file);
 }
 }  // namespace transform
 }  // namespace mindspore

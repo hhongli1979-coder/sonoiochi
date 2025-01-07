@@ -65,11 +65,11 @@ REG_FALLBACK_BUILDER("ArgMaxExt").SetBody(BODYFUNC(ib) {
   auto input_x = ib->GetInput(kIndex0);
   auto dim = ib->GetInput(kIndex1);
   auto keepdim = ib->GetInput(kIndex2);
-  if (input_x->dtype() == kBool) {
+  if (input_x->dtype()->type_id() == kBool->type_id()) {
     input_x = ib->Cast(input_x, kInt32);
   }
   bool is_dim_none = True;
-  auto dim_value = ib->Value(0);
+  auto dim_value = ib->Value<int64_t>(0);
   auto dim_value_ptr = dim->BuildValue();
   if (dim_value_ptr->isa<None>()) {
     input_x = ib->Reshape(input_x, {-1});
@@ -130,17 +130,11 @@ DEF_PURE_SHAPE_CALC(g_dense_shapecalc)
     ShapeVector reshape_x_shape = {-1, x_shape.back()};
     ShapeVector reshape_w_shape = {-1, w_shape.back()};
     ShapeVector reshape_ret_shape;
-    bool is_empty = std::any_of(x_shape.begin(), x_shape.end(), [](const int64_t shape) { return shape == 0; });
-    if (is_empty) {
-      reshape_x_shape[0] = 1;
-      reshape_w_shape[0] = 1;
-      return {reshape_x_shape, reshape_w_shape, reshape_ret_shape};
-    }
     reshape_ret_shape = x_shape;
     if (w_shape.size() == 1) {
       reshape_ret_shape.erase(reshape_ret_shape.end() - 1);
     } else {
-      reshape_ret_shape.back() = -1;
+      reshape_ret_shape.back() = w_shape[kIndex0];
     }
     return {reshape_x_shape, reshape_w_shape, reshape_ret_shape};
   })
@@ -253,6 +247,43 @@ REG_FALLBACK_BUILDER("SoftmaxBackward").SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+DEF_PURE_SHAPE_CALC(g_log_softmax_ext_shapecalc)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto x_shape = inputs.at(kIndex0);
+    size_t ndim = x_shape.size();
+    int64_t ret;
+    if (ndim == 0 || ndim == 1 || ndim == 3) {
+      ret = 0;
+    } else {
+      ret = 1;
+    }
+    return {{ret}};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
+    auto shape_out = inputs.at(kIndex0);
+    if (IsDynamicRank(shape_out)) {
+      return {-1};
+    }
+    return {1};
+  });
+
+REG_FALLBACK_BUILDER("LogSoftmaxExt").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto dtype = ib->GetInput(kIndex2);
+  if (!ib->GetDtype(dtype)->isa<TypeNone>()) {
+    auto dtype_opt = GetScalarValue<int64_t>(dtype->BuildValue());
+    MS_CHECK_VALUE(dtype_opt.has_value(), "For 'MeanExt', dtype must have valid value.");
+    input = ib->Cast(input, TypeIdToType(static_cast<TypeId>(dtype_opt.value())));
+  }
+  if (ib->GetDtype(dim)->isa<TypeNone>()) {
+    dim = ib->ShapeCalc(g_log_softmax_ext_shapecalc, {input})[0];
+    dim = ib->TupleGetItem(dim, 0);
+  }
+  auto out = ib->Emit("LogSoftmax", {input, dim});
+  return {out};
+});
+
 REG_FALLBACK_BUILDER("LayerNormGradExt").SetBody(BODYFUNC(ib) {
   auto dy = ib->GetInput(kIndex0);
   auto x = ib->GetInput(kIndex1);
@@ -260,329 +291,6 @@ REG_FALLBACK_BUILDER("LayerNormGradExt").SetBody(BODYFUNC(ib) {
   auto rstd = ib->GetInput(kIndex4);
   auto gamma = ib->GetInput(kIndex5);
   return {ib->Emit("LayerNormGradV3", {dy, x, rstd, mean, gamma})};
-});
-
-class UpsampleNearest1DShapeCalc : public ShapeCalcFunctor {
- public:
-  UpsampleNearest1DShapeCalc() : ShapeCalcFunctor("ShapeCalc_UpsampleNearest1D") {}
-  ~UpsampleNearest1DShapeCalc() override = default;
-  MS_DECLARE_PARENT(UpsampleNearest1DShapeCalc, ShapeCalcFunctor)
-
-  ValuePtr ToValue() const override { return nullptr; }
-  void FromValue(const ValuePtr &value) override {}
-  ShapeArray Calc(const ShapeArray &inputs) const override {
-    // inputs: {output_size}
-    auto output_size = inputs.at(0);
-    std::vector<int64_t> size{output_size.at(0), 1};
-    return {size};
-  }
-  std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &) const override { return {2}; }
-};
-REG_FUNCTOR("ShapeCalc_UpsampleNearest1D", UpsampleNearest1DShapeCalc);
-
-REG_FALLBACK_BUILDER("UpsampleNearest1D").SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto output_size = ib->GetInput(kIndex1);
-  auto scales = ib->GetInput(kIndex2);
-
-  NodePtr size_node;
-  if (output_size->abstract()->BuildType()->isa<TypeNone>()) {
-    auto value_ptr = scales->BuildValue();
-    auto x_shape = x->shape();
-    if (!IsDynamicShape(x_shape) && IsValueKnown(value_ptr)) {
-      auto scales = GetValue<std::vector<pyfloat>>(value_ptr);
-      std::vector<int64_t> size{static_cast<int64_t>(x_shape[2] * scales[0]), 1};
-      size_node = ib->Value(size);
-    } else {
-      MS_LOG(ERROR) << "For UpsampleNearest1D, x should not be dynamic shape and scales should be const.";
-      size_node = ib->Value(std::vector<int64_t>{1, 1});
-    }
-  } else {
-    auto value_ptr = output_size->BuildValue();
-    if (IsValueKnown(value_ptr)) {
-      auto output_size_val = GetValue<std::vector<int64_t>>(value_ptr);
-      std::vector<int64_t> size{output_size_val.at(0), 1};
-      size_node = ib->Value(size);
-    } else {
-      size_node = ib->ShapeCalc(std::make_shared<UpsampleNearest1DShapeCalc>(), {output_size}, {0})[0];
-    }
-  }
-
-  auto new_x = ib->ExpandDims(x, -1);
-  auto out = ib->Emit("ResizeNearestNeighborV2", {new_x, size_node, ib->Value(false), ib->Value(false)});
-
-  auto real_out = ib->Squeeze(out, MakeValue(std::vector<int64_t>{-1}));
-
-  return {real_out};
-});
-
-class UpsampleNearest2DShapeCalc : public ShapeCalcFunctor {
- public:
-  UpsampleNearest2DShapeCalc() : ShapeCalcFunctor("ShapeCalc_UpsampleNearest2D") {}
-  ~UpsampleNearest2DShapeCalc() override = default;
-  MS_DECLARE_PARENT(UpsampleNearest2DShapeCalc, ShapeCalcFunctor)
-
-  ValuePtr ToValue() const override { return nullptr; }
-  void FromValue(const ValuePtr &value) override {}
-  ShapeArray Calc(const ShapeArray &inputs) const override {
-    const int kSizeSize = 2;
-    // inputs: {output_size}
-    auto output_size = inputs.at(0);
-    std::vector<int64_t> size(kSizeSize, 1);
-    std::transform(output_size.begin(), std::min(output_size.begin() + kIndex2, output_size.end()), size.begin(),
-                   [](int64_t v) { return v; });
-    return {size};
-  }
-  std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &) const override { return {2}; }
-};
-REG_FUNCTOR("ShapeCalc_UpsampleNearest2D", UpsampleNearest2DShapeCalc);
-
-REG_FALLBACK_BUILDER("UpsampleNearest2D").SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto output_size = ib->GetInput(kIndex1);
-  auto scales = ib->GetInput(kIndex2);
-
-  NodePtr size_node;
-  auto x_shape = x->shape();
-  if (output_size->abstract()->BuildType()->isa<TypeNone>()) {
-    auto value_ptr = scales->BuildValue();
-    if (!IsDynamicShape(x_shape) && IsValueKnown(value_ptr)) {
-      auto scales = GetValue<std::vector<pyfloat>>(value_ptr);
-      std::vector<int64_t> size{static_cast<int64_t>(x_shape[2] * scales[0]),
-                                static_cast<int64_t>(x_shape[3] * scales[1])};
-      size_node = ib->Value(size);
-    } else {
-      MS_LOG(ERROR) << "For UpsampleNearest2D, x should not be dynamic and scales should be const.";
-      size_node = ib->Value(std::vector<int64_t>{1, 1});
-    }
-  } else {
-    if (IsDynamicRank(x_shape)) {
-      auto value_ptr = output_size->BuildValue();
-      if (IsValueKnown(value_ptr)) {
-        auto output_size_val = GetValue<std::vector<int64_t>>(value_ptr);
-        std::vector<int64_t> size(2, 1);
-        std::transform(output_size_val.begin(), std::min(output_size_val.begin() + kIndex2, output_size_val.end()),
-                       size.begin(), [](int64_t v) { return v; });
-        size_node = ib->Value(size);
-      } else {
-        size_node = ib->ShapeCalc(std::make_shared<UpsampleNearest2DShapeCalc>(), {output_size}, {0})[0];
-      }
-    } else {
-      size_node = output_size;
-    }
-  }
-
-  auto out = ib->Emit("ResizeNearestNeighborV2", {x, size_node, ib->Value(false), ib->Value(false)});
-
-  return {out};
-});
-
-class UpsampleNearest1DGradShapeCalc : public ShapeCalcFunctor {
- public:
-  UpsampleNearest1DGradShapeCalc() : ShapeCalcFunctor("ShapeCalc_UpsampleNearest1DGrad") {}
-  ~UpsampleNearest1DGradShapeCalc() override = default;
-  MS_DECLARE_PARENT(UpsampleNearest1DGradShapeCalc, ShapeCalcFunctor)
-
-  ValuePtr ToValue() const override { return nullptr; }
-  void FromValue(const ValuePtr &value) override {}
-  ShapeArray Calc(const ShapeArray &inputs) const override {
-    // inputs: {input_size}
-    auto input_size = inputs.at(0);
-    std::vector<int64_t> size{input_size[input_size.size() - 1], 1};
-    return {size};
-  }
-  std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &) const override { return {2}; }
-};
-REG_FUNCTOR("ShapeCalc_UpsampleNearest1DGrad", UpsampleNearest1DGradShapeCalc);
-
-REG_FALLBACK_BUILDER("UpsampleNearest1DGrad").SetBody(BODYFUNC(ib) {
-  auto grad = ib->GetInput(kIndex0);
-  auto input_size = ib->GetInput(kIndex1);
-  auto output_size = ib->GetInput(kIndex2);
-  auto scales = ib->GetInput(kIndex3);
-
-  auto value_ptr = input_size->BuildValue();
-  NodePtr size_node;
-  if (IsValueKnown(value_ptr)) {
-    auto input_size_val = GetValue<std::vector<int64_t>>(value_ptr);
-    std::vector<int64_t> size{input_size_val[input_size_val.size() - 1], 1};
-    size_node = ib->Value(size);
-  } else {
-    size_node = ib->ShapeCalc(std::make_shared<UpsampleNearest1DGradShapeCalc>(), {input_size}, {0})[0];
-  }
-
-  auto new_grad = ib->ExpandDims(grad, -1);
-  auto out = ib->Emit("ResizeNearestNeighborV2Grad", {new_grad, size_node, ib->Value(false), ib->Value(false)});
-
-  auto dx = ib->Squeeze(out, MakeValue(std::vector<int64_t>{-1}));
-
-  return {dx};
-});
-
-class UpsampleNearest2DGradShapeCalc : public ShapeCalcFunctor {
- public:
-  UpsampleNearest2DGradShapeCalc() : ShapeCalcFunctor("ShapeCalc_UpsampleNearest2DGrad") {}
-  ~UpsampleNearest2DGradShapeCalc() override = default;
-  MS_DECLARE_PARENT(UpsampleNearest2DGradShapeCalc, ShapeCalcFunctor)
-
-  ValuePtr ToValue() const override { return nullptr; }
-  void FromValue(const ValuePtr &value) override {}
-  ShapeArray Calc(const ShapeArray &inputs) const override {
-    // inputs: {input_size}
-    auto input_size = inputs.at(0);
-    std::vector<int64_t> size{input_size.begin() + (input_size.size() - kIndex2), input_size.end()};
-    return {size};
-  }
-  std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &) const override { return {2}; }
-};
-REG_FUNCTOR("ShapeCalc_UpsampleNearest2DGrad", UpsampleNearest2DGradShapeCalc);
-
-REG_FALLBACK_BUILDER("UpsampleNearest2DGrad").SetBody(BODYFUNC(ib) {
-  auto grad = ib->GetInput(kIndex0);
-  auto input_size = ib->GetInput(kIndex1);
-  auto output_size = ib->GetInput(kIndex2);
-  auto scales = ib->GetInput(kIndex3);
-
-  auto value_ptr = input_size->BuildValue();
-  NodePtr size_node;
-  if (IsValueKnown(value_ptr)) {
-    auto input_size_val = GetValue<std::vector<int64_t>>(value_ptr);
-    std::vector<int64_t> size{input_size_val.begin() + (input_size_val.size() - kIndex2), input_size_val.end()};
-    size_node = ib->Value(size);
-  } else {
-    size_node = ib->ShapeCalc(std::make_shared<UpsampleNearest2DGradShapeCalc>(), {input_size}, {0})[0];
-  }
-
-  auto dx = ib->Emit("ResizeNearestNeighborV2Grad", {grad, size_node, ib->Value(false), ib->Value(false)});
-
-  return {dx};
-});
-
-REG_FALLBACK_BUILDER("UpsampleBilinear2D").SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto output_size = ib->GetInput(kIndex1);
-  auto align_corners = ib->GetInput(kIndex3);
-  if (output_size->abstract()->BuildType()->isa<TypeNone>()) {
-    MS_LOG(EXCEPTION)
-      << "For UpsampleBilinear2D, only output_size is supported in GE backend and it should not be None.";
-  }
-  auto out = ib->Emit("ResizeBilinearV2", {x, output_size, align_corners, ib->BoolNot(align_corners)});
-  return {out};
-});
-
-REG_FALLBACK_BUILDER("UpsampleBilinear2DGrad").SetBody(BODYFUNC(ib) {
-  auto dout = ib->GetInput(kIndex0);
-  auto input_size = ib->GetInput(kIndex1);
-  auto output_size = ib->GetInput(kIndex2);
-  auto align_corners = ib->GetInput(kIndex4);
-  if (output_size->abstract()->BuildType()->isa<TypeNone>()) {
-    MS_LOG(EXCEPTION)
-      << "For UpsampleBilinear2DGrad, only output_size is supported in GE backend and it should not be None.";
-  }
-  // create original_image tensor
-  auto value_ptr = input_size->BuildValue();
-  if (!IsValueKnown(value_ptr)) {
-    MS_LOG(EXCEPTION) << "For UpsampleBilinear2DGrad, input_size should be const.";
-  }
-  auto x_type = dout->dtype()->type_id();
-  auto x_shape = GetValue<std::vector<int64_t>>(value_ptr);
-  auto x = ib->Fill(static_cast<double>(0.), x_shape, x_type);
-
-  auto out = ib->Emit("ResizeBilinearGrad", {dout, x, align_corners, ib->BoolNot(align_corners)});
-  return {out};
-});
-
-REG_FALLBACK_BUILDER("UpsampleLinear1D").SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto output_size = ib->GetInput(kIndex1);
-  auto scales = ib->GetInput(kIndex2);
-  auto align_corners = ib->GetInput(kIndex3);
-
-  NodePtr sizes_node{nullptr};
-  NodePtr scales_node{nullptr};
-  auto x_shape = x->shape();
-  if (output_size->abstract()->isa<abstract::AbstractNone>()) {
-    scales_node = scales;
-    // fetch sizes
-    auto scales_value_ptr = scales->BuildValue();
-    MS_EXCEPTION_IF_NULL(scales_value_ptr);
-    if (IsValueKnown(scales_value_ptr)) {
-      auto scales_value = GetValue<std::vector<pyfloat>>(scales_value_ptr);
-      std::vector<int64_t> sizes_vec{static_cast<int64_t>(x_shape.at(kIndex2) * scales_value.at(kIndex0))};
-      sizes_node = ib->Value(sizes_vec);
-    } else {
-      MS_LOG(EXCEPTION) << "For UpsampleLinear1D, scales should be const.";
-    }
-  } else {
-    sizes_node = output_size;
-    // fetch scales
-    auto output_size_value_ptr = output_size->BuildValue();
-    MS_EXCEPTION_IF_NULL(output_size_value_ptr);
-    if (IsValueKnown(output_size_value_ptr)) {
-      auto output_size_value = GetValue<std::vector<int64_t>>(output_size_value_ptr);
-      std::vector<float> scales_vec{static_cast<float>(output_size_value.at(kIndex0)) /
-                                    static_cast<float>(x_shape.at(kIndex2))};
-      scales_node = ib->Value(scales_vec);
-    } else {
-      MS_LOG(EXCEPTION) << "For UpsampleLinear1D, output_size should be const.";
-    }
-  }
-
-  NodePtr coordinate_transformation_mode_node{nullptr};
-  auto align_corners_ptr = align_corners->BuildValue();
-  MS_EXCEPTION_IF_NULL(align_corners_ptr);
-  if (IsValueKnown(align_corners_ptr)) {
-    auto align_corners_val = GetValue<bool>(align_corners_ptr);
-    coordinate_transformation_mode_node = align_corners_val
-                                            ? ib->Value(static_cast<int64_t>(CoordinateTransformMode::ALIGN_CORNERS))
-                                            : ib->Value(static_cast<int64_t>(CoordinateTransformMode::HALF_PIXEL));
-  } else {
-    MS_LOG(EXCEPTION) << "For UpsampleLinear1D, align_corners should be const.";
-  }
-
-  auto new_x = ib->ExpandDims(x, -2);
-  auto out = ib->Emit("ResizeD", {new_x, sizes_node, scales_node, coordinate_transformation_mode_node},
-                      {{"mode", MakeValue("linear")}});
-  auto real_out = ib->Squeeze(out, MakeValue(std::vector<int64_t>{-2}));
-
-  return {real_out};
-});
-
-REG_FALLBACK_BUILDER("UpsampleLinear1DGrad").SetBody(BODYFUNC(ib) {
-  auto dout = ib->GetInput(kIndex0);
-  auto input_size = ib->GetInput(kIndex1);
-  auto output_size = ib->GetInput(kIndex2);
-  auto scale_factor = ib->GetInput(kIndex3);
-  auto align_corners = ib->GetInput(kIndex4);
-
-  auto align_corners_ptr = align_corners->BuildValue();
-  MS_EXCEPTION_IF_NULL(align_corners_ptr);
-  if (IsValueKnown(align_corners_ptr)) {
-    auto align_corners_val = GetValue<bool>(align_corners_ptr);
-    if (!align_corners_val && !scale_factor->abstract()->BuildType()->isa<TypeNone>()) {
-      MS_LOG(EXCEPTION) << "For UpsampleLinear1DGrad with align_corners false, scales was not supported.";
-    }
-  } else {
-    MS_LOG(EXCEPTION) << "For UpsampleLinear1DGrad, align_corners should be const.";
-  }
-
-  auto dout_type = dout->dtype()->type_id();
-  NodePtr origin_image{nullptr};
-  auto value_ptr = input_size->BuildValue();
-  if (IsValueKnown(value_ptr)) {
-    auto input_size_val = GetValue<std::vector<int64_t>>(value_ptr);
-    input_size_val.insert(input_size_val.begin() + kIndex2, 1);
-    origin_image = ib->Fill(static_cast<double>(0.), input_size_val, dout_type);
-  } else {
-    MS_LOG(EXCEPTION) << "For UpsampleLinear1DGrad, input_size should be const.";
-  }
-
-  auto new_dout = ib->ExpandDims(ib->Cast(dout, TypeId::kNumberTypeFloat32), -2);
-  auto dx = ib->Emit("ResizeBilinearGrad", {new_dout, origin_image, align_corners, ib->BoolNot(align_corners)});
-
-  auto real_dx = ib->Squeeze(ib->Cast(dx, dout_type), MakeValue(std::vector<int64_t>{-2}));
-
-  return {real_dx};
 });
 
 REG_FALLBACK_BUILDER("ResizeLinear1D").SetBody(BODYFUNC(ib) {
@@ -645,15 +353,37 @@ REG_FALLBACK_BUILDER("Scatter").SetBody(BODYFUNC(ib) {
   if (!IsValueKnown(dim_val) || !IsValueKnown(reduce_val)) {
     MS_EXCEPTION(ValueError) << "For `TensorScatterElements` op, the `dim` and `reduce` must currently be a constant!";
   }
-  std::unordered_map<int64_t, std::string> reduce_val_string{{0, "none"}, {1, "add"}};
-  auto reduce_val_int = GetValue<int64_t>(reduce_val);
-  const auto iter = reduce_val_string.find(reduce_val_int);
-  if (iter == reduce_val_string.end()) {
-    MS_EXCEPTION(ValueError) << "For `Scatter` op, fail to convert `reduce` val `" << reduce_val_int << "` to string!";
+  auto idx_shape = ib->GetShape(index);
+  if (IsShapeNone(idx_shape)) {
+    return {input};
   }
-  auto reduce_string = iter->second;
-  auto out = ib->Emit("TensorScatterElements", {input, index, src},
-                      {{"reduction", MakeValue<string>(reduce_string)}, {"axis", dim_val}});
+  auto out = ib->Emit("TensorScatterElements", {input, index, src, dim, reduce});
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ScatterValue").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto index = ib->GetInput(kIndex2);
+  auto src = ib->GetInput(kIndex3);
+  auto reduce = ib->GetInput(kIndex4);
+  auto dim_val = dim->BuildValue();
+  auto reduce_val = reduce->BuildValue();
+  if (!IsValueKnown(dim_val) || !IsValueKnown(reduce_val)) {
+    MS_EXCEPTION(ValueError) << "For `TensorScatterElements` op, the `dim` and `reduce` must currently be a constant!";
+  }
+  auto idx_shape = ib->GetShape(index);
+  if (IsShapeNone(idx_shape)) {
+    return {input};
+  }
+  NodePtr expand_shape = nullptr;
+  if (IsDynamic(idx_shape)) {
+    expand_shape = ib->Emit("Shape", {index});
+  } else {
+    expand_shape = ib->Value(idx_shape);
+  }
+  auto src_tensor = ib->Emit("BroadcastTo", {ib->ScalarToTensor(src, input->dtype()), expand_shape});
+  auto out = ib->Emit("TensorScatterElements", {input, index, src_tensor, dim, reduce});
   return {out};
 });
 
@@ -695,18 +425,12 @@ REG_FALLBACK_BUILDER("ClampScalar").SetBody(BODYFUNC(ib) {
 
   auto output = x;
   if (!min_type_none) {
-    min = ib->ScalarToTensor(min, ib->GetDtype(min));
-    if (ib->GetDtype(x)->type_id() != ib->GetDtype(min)->type_id()) {
-      min = ib->Cast(min, ib->GetDtype(x)->type_id());
-    }
+    min = ib->ScalarToTensor(min, ib->GetDtype(x));
     output = ib->Maximum(output, min);
   }
 
   if (!max_type_none) {
-    max = ib->ScalarToTensor(max, ib->GetDtype(max));
-    if (ib->GetDtype(x)->type_id() != ib->GetDtype(max)->type_id()) {
-      max = ib->Cast(max, ib->GetDtype(x)->type_id());
-    }
+    max = ib->ScalarToTensor(max, ib->GetDtype(x));
     output = ib->Minimum(output, max);
   }
 
@@ -1053,6 +777,178 @@ REG_FALLBACK_BUILDER("GroupNormGrad").SetBody(BODYFUNC(ib) {
     input->dtype());
   auto dbeta = ib->Cast(ib->ReduceSum(db, ShapeVector{0}), input->dtype());
   return {ib->MakeTuple({dx, dgamma, dbeta})};
+});
+
+REG_FALLBACK_BUILDER("Index").SetBody(BODYFUNC(ib) {
+  auto input_tensor = ib->GetInput(kIndex0);
+  auto indices = ib->GetInput(kIndex1);
+  auto input_shape = input_tensor->shape();
+  auto input_shape_nums = input_shape.size();
+  if (input_shape_nums == 0) {
+    MS_EXCEPTION(ValueError) << "For `Index` op, too many indices for tensor of dimension " << input_shape_nums;
+  }
+  auto indices_abs = indices->abstract();
+  MS_EXCEPTION_IF_NULL(indices_abs);
+  auto indices_shape = indices_abs->GetShape();
+  MS_EXCEPTION_IF_NULL(indices_shape);
+  auto indices_is_dyn_seq = indices_shape->isa<abstract::DynamicSequenceShape>();
+  if (indices_is_dyn_seq) {
+    MS_EXCEPTION(ValueError) << "For `Index` op, 'indices' shape can not DynamicSequenceShape.";
+  }
+  std::vector<ShapeVector> indices_shapes = indices->shapes();
+  if (indices_shapes.empty()) {
+    MS_EXCEPTION(ValueError) << "For 'Index', 'indices' shape can't be empty.";
+  }
+  auto indices_nums = indices_shapes.size();
+  if (!IsDynamicRank(input_shape) && indices_nums > input_shape_nums) {
+    MS_EXCEPTION(ValueError) << "For 'Index', too many indices for tensor of dimension " << input_shape_nums << " (got "
+                             << indices_nums << ")";
+  }
+
+  bool needCast = false;
+  TypeId indicesDtype = ib->TupleGetItem(indices, kIndex0)->dtype()->type_id();
+  // Expand indices, then insert input and value
+  NodePtrList new_indices;
+  new_indices.emplace_back(input_tensor);
+  for (size_t i = 0; i < indices_nums; ++i) {
+    auto tensor = ib->TupleGetItem(indices, i);
+    auto type_id = tensor->dtype()->type_id();
+    if (type_id != kNumberTypeInt64 && type_id != kNumberTypeInt32 && type_id != kNumberTypeBool &&
+        type_id != kNumberTypeUInt8) {
+      MS_EXCEPTION(TypeError) << "For 'Index', tensors used as indices must be long, int, uint8, or bool tensors";
+    }
+    if (type_id == kNumberTypeBool || type_id == kNumberTypeUInt8) {
+      auto shape = tensor->shape();
+      auto rank = SizeToLong(shape.size());
+      if (IsDynamicRank(shape)) {
+        MS_EXCEPTION(ValueError) << "For 'Index', when the dytpe of tensor is bool or uint8 ,it would use "
+                                 << "'Unstack' op, the dynamic rank is not support";
+      }
+      for (int64_t j = 0; j < rank; j++) {
+        auto srcIdx = new_indices.size() - 1 + j;
+        if (!IsDynamic(shape) && !IsDynamic(input_shape) && shape[j] != input_shape[srcIdx]) {
+          MS_EXCEPTION(ValueError) << "For 'Index', the shape of the mask " << shape << " at index " << j
+                                   << " does not match the shape of the indexed tensor " << input_shape << " at index "
+                                   << srcIdx;
+        }
+      }
+      // The InnerNonZero(input) output shape is (rank) * (non zero number)
+      auto nonzero_tensor = ib->Emit("InnerNonZero", {tensor});
+      auto unstack_tensor = ib->Emit("Unstack", {nonzero_tensor}, {{"axis", MakeValue<int64_t>(0LL)}});
+      // The nonzero and unstack will generation tuple[tensor], the tuple size is input's rank
+      for (int64_t j = 0; j < rank; j++) {
+        new_indices.emplace_back(ib->TupleGetItem(unstack_tensor, j));
+      }
+    } else {
+      new_indices.emplace_back(tensor);
+    }
+    if (indicesDtype != type_id) {
+      needCast = true;
+    }
+  }
+  if (needCast) {
+    for (size_t i = 1; i < new_indices.size(); i++) {
+      if (new_indices[i]->dtype()->type_id() == kNumberTypeInt32) {
+        new_indices[i] = ib->Cast(new_indices[i], kInt64);
+      }
+    }
+  }
+  auto output = ib->Emit("InnerIndex", new_indices);
+  return {output};
+});
+
+REG_FALLBACK_BUILDER("InplaceIndexPut").SetBody(BODYFUNC(ib) {
+  auto input_tensor = ib->GetInput(kIndex0);
+  auto indices = ib->GetInput(kIndex1);
+  auto values_tensor = ib->GetInput(kIndex2);
+  auto accumulate = ib->GetInput(kIndex3);
+
+  auto indices_abs = indices->abstract();
+  MS_EXCEPTION_IF_NULL(indices_abs);
+  auto indices_shape = indices_abs->GetShape();
+  MS_EXCEPTION_IF_NULL(indices_shape);
+  auto indices_is_dyn_seq = indices_shape->isa<abstract::DynamicSequenceShape>();
+  if (indices_is_dyn_seq) {
+    MS_EXCEPTION(ValueError) << "For `InplaceIndexPut` op, 'indices' shape can not DynamicSequenceShape.";
+  }
+  std::vector<ShapeVector> indices_shapes = indices->shapes();
+  if (indices_shapes.empty()) {
+    return {input_tensor};
+  }
+  auto indices_nums = indices_shapes.size();
+  auto input_shape = ib->GetShape(input_tensor);
+  auto value_shape = ib->GetShape(values_tensor);
+  if (!IsDynamic(input_shape)) {
+    if (!IsDynamic(value_shape)) {
+      auto input_numel = std::accumulate(input_shape.begin(), input_shape.end(), kIndex1, std::multiplies<int64_t>());
+      auto values_numel = std::accumulate(value_shape.begin(), value_shape.end(), kIndex1, std::multiplies<int64_t>());
+      if (input_numel == 0 || values_numel == 0 || indices_nums == 0) {
+        return {input_tensor};
+      }
+    }
+    auto input_shape_nums = input_shape.size();
+    if (input_shape_nums == 0) {
+      MS_EXCEPTION(ValueError) << "For `InplaceIndexPut` op, too many indices for tensor of dimension "
+                               << input_shape_nums;
+    }
+  }
+  if (!IsDynamicRank(input_shape) && indices_nums > input_shape.size()) {
+    MS_EXCEPTION(ValueError) << "For 'InplaceIndexPut', too many indices for tensor of dimension " << input_shape.size()
+                             << " (got " << indices_nums << ")";
+  }
+  // Expand indices, then insert input and value
+  bool needCast = false;
+  TypeId indicesDtype = ib->TupleGetItem(indices, kIndex0)->dtype()->type_id();
+  NodePtrList new_indices;
+  new_indices.emplace_back(input_tensor);
+  for (size_t i = 0; i < indices_nums; ++i) {
+    auto tensor = ib->TupleGetItem(indices, i);
+    auto type_id = tensor->dtype()->type_id();
+    if (type_id != kNumberTypeInt64 && type_id != kNumberTypeInt32 && type_id != kNumberTypeBool &&
+        type_id != kNumberTypeUInt8) {
+      MS_EXCEPTION(TypeError)
+        << "For 'InplaceIndexPut', tensors used as indices must be long, int, uint8, or bool tensors";
+    }
+    if (type_id == kNumberTypeBool || type_id == kNumberTypeUInt8) {
+      auto shape = tensor->shape();
+      auto rank = SizeToLong(shape.size());
+      if (IsDynamicRank(shape)) {
+        MS_EXCEPTION(ValueError) << "For 'InplaceIndexPut', when the dytpe of tensor is bool or uint8 ,it would use "
+                                 << "'Unstack' op, the dynamic rank is not support";
+      }
+      for (int64_t j = 0; j < rank; j++) {
+        auto srcIdx = new_indices.size() - 1 + j;
+        if (!IsDynamic(shape) && !IsDynamic(input_shape) && shape[j] != input_shape[srcIdx]) {
+          MS_EXCEPTION(ValueError) << "For 'InplaceIndexPut', the shape of the mask " << shape << " at index " << j
+                                   << " does not match the shape of the indexed tensor " << input_shape << " at index "
+                                   << srcIdx;
+        }
+      }
+      // The InnerNonZero(input) output shape is (rank) * (non zero number)
+      auto nonzero_tensor = ib->Emit("InnerNonZero", {tensor});
+      auto unstack_tensor = ib->Emit("Unstack", {nonzero_tensor}, {{"axis", MakeValue<int64_t>(0LL)}});
+      // The nonzero and unstack will generation tuple[tensor], the tuple size is input's rank
+      for (int64_t j = 0; j < rank; j++) {
+        new_indices.emplace_back(ib->TupleGetItem(unstack_tensor, j));
+      }
+    } else {
+      new_indices.emplace_back(tensor);
+    }
+    if (indicesDtype != type_id) {
+      needCast = true;
+    }
+  }
+  if (needCast) {
+    for (size_t i = 1; i < new_indices.size(); i++) {
+      if (new_indices[i]->dtype()->type_id() == kNumberTypeInt32) {
+        new_indices[i] = ib->Cast(new_indices[i], kInt64);
+      }
+    }
+  }
+  new_indices.emplace_back(values_tensor);
+  new_indices.emplace_back(accumulate);
+  auto output = ib->Emit("InnerInplaceIndexPut", new_indices);
+  return {output};
 });
 }  // namespace expander
 }  // namespace mindspore

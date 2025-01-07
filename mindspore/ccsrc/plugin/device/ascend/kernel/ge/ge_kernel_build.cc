@@ -16,35 +16,36 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <map>
 #include "plugin/device/ascend/kernel/ge/ge_kernel_build.h"
 #include "plugin/device/ascend/kernel/ge/ge_kernel_mod.h"
-#include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/anf_ir_dump.h"
-#include "plugin/factory/ms_factory.h"
+#include "include/common/factory/ms_factory.h"
 #include "kernel/framework_utils.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/trace_base.h"
+#include "op_def/framework_ops.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-const char kAlreadyCompile[] = "AlreadyCompile";
-
-bool GraphWithNoRealKernel(const KernelGraphPtr &kernel_graph) {
-  const auto &nodes = kernel_graph->execution_order();
-  for (auto &node : nodes) {
-    if (AnfUtils::IsRealKernel(node)) {
-      return false;
-    }
-  }
-  return true;
-}
+static const char kAlreadyCompile[] = "AlreadyCompile";
 }  // namespace
 
-KernelModPtr GeOpBuild(const AnfNodePtr &anf_node, device::ascend::GeGraphExecutor *graph_executor) {
+KernelModPtr GeOpBuild(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
+
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  std::string device_name = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto graph_executor = dynamic_cast<device::ascend::GeGraphExecutor *>(device_context->graph_executor_.get());
   MS_EXCEPTION_IF_NULL(graph_executor);
 
   if (!common::AnfAlgo::CheckPrimitiveType(anf_node, prim::kPrimGEGraphOp)) {
@@ -66,18 +67,26 @@ KernelModPtr GeOpBuild(const AnfNodePtr &anf_node, device::ascend::GeGraphExecut
       << trace::DumpSourceLines(anf_node);
   }
 
+  if (kernel_mod_ptr->Resize(input_kernel_tensors, output_kernel_tensors) == KRET_RESIZE_FAILED) {
+    MS_LOG_WITH_NODE(EXCEPTION, anf_node)
+      << "#dmsg#Kernel build failed:#dmsg#hostapi kernel op[" << anf_node->fullname_with_scope() << "] Resize failed.";
+  }
+
   auto inline_subgraph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node, kAttrKernelGraph);
   MS_LOG(INFO) << "GeOpBuild, node name: " << anf_node->fullname_with_scope() << ", " << inline_subgraph->ToString();
   MS_EXCEPTION_IF_NULL(inline_subgraph);
-  if (GraphWithNoRealKernel(inline_subgraph)) {
+  if (AnfAlgo::IsNoRealKernelGraph(inline_subgraph)) {
     kernel_mod_ptr->set_skip_run(true);
     return kernel_mod_ptr;
   }
   kernel_mod_ptr->set_executor(graph_executor);
   kernel_mod_ptr->set_graph(inline_subgraph);
+  kernel_mod_ptr->set_kernel(anf_node);
 
   if (!inline_subgraph->has_flag(kAlreadyCompile)) {
     graph_executor->CompileGraphForKernel(inline_subgraph);
+    // Initialize GeTensor here for save time in RunGraph
+    graph_executor->InitGraphInfo(inline_subgraph);
     inline_subgraph->set_flag(kAlreadyCompile, true);
   }
 
@@ -94,8 +103,7 @@ KernelModPtr GeOpBuild(const AnfNodePtr &anf_node, device::ascend::GeGraphExecut
       MS_LOG_WITH_NODE(EXCEPTION, cnode) << "#dmsg#Kernel build failed:#dmsg#ge kernel op["
                                          << cnode->fullname_with_scope() << "] Resize failed.";
     }
-    const auto &key = device::ascend::GetGraphName(inline_subgraph);
-    auto dynamic_mem = graph_executor->GetGraphWorkSpaceMemory(key);
+    auto dynamic_mem = graph_executor->GetGraphWorkSpaceMemory(inline_subgraph);
     insert_func(dynamic_mem);
     kernel_mod_ptr->SetWorkspaceSizeList(workspace_list);
   }

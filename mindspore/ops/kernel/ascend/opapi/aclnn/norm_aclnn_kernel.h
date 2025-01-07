@@ -26,7 +26,7 @@ namespace kernel {
 
 class NormAscend : public AclnnKernelMod {
  public:
-  NormAscend() : AclnnKernelMod(std::move("aclnnLinalgVectorNorm")) {}
+  NormAscend() : AclnnKernelMod(std::move("aclnnNorm")) {}
   ~NormAscend() = default;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
@@ -35,9 +35,8 @@ class NormAscend : public AclnnKernelMod {
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
 
-  ScalarPtr ord_scalar_{nullptr};
+  ScalarPtr p_scalar_{nullptr};
   std::vector<int64_t> dim_{};
-  TypeId dtype_;
   bool keepdim_;
 };
 }  // namespace kernel

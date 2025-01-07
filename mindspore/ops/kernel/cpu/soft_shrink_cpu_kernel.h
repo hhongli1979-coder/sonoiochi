@@ -22,7 +22,7 @@
 #include <utility>
 #include <functional>
 #include "kernel/cpu/cpu_kernel.h"
-#include "plugin/factory/ms_factory.h"
+#include "include/common/factory/ms_factory.h"
 #include "kernel/common_utils.h"
 
 namespace mindspore {
@@ -51,7 +51,7 @@ class SoftShrinkCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelp
                     const std::vector<kernel::KernelTensor *> &workspace,
                     const std::vector<kernel::KernelTensor *> &outputs);
   size_t size_ = 1;
-  float lambd = 0.5;
+  float lambd_ = 0.5;
 };
 }  // namespace kernel
 }  // namespace mindspore

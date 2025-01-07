@@ -22,7 +22,7 @@
 #include <map>
 #include <string>
 #include "kernel/cpu/cpu_kernel.h"
-#include "plugin/factory/ms_factory.h"
+#include "include/common/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
@@ -54,8 +54,8 @@ class SequenceSetItemCpuKernelMod : public NativeCpuKernelMod {
  private:
   std::string kernel_type_;
   TypeId dtype{kTypeUnknown};
-  std::vector<int64_t> seq_shape_;
-  std::vector<int64_t> ele_shape_;
+  std::vector<int64_t> seq_shape_{};
+  std::vector<int64_t> ele_shape_{};
 };
 }  // namespace kernel
 }  // namespace mindspore

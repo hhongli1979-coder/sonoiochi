@@ -144,6 +144,7 @@
 #include "tools/optimizer/fusion/ffn_custom_pass.h"
 #include "tools/optimizer/graph/make_list_pass.h"
 #include "tools/optimizer/fusion/flash_attention_fusion.h"
+#include "tools/optimizer/fusion/flash_attention_tik_fusion.h"
 #include "tools/optimizer/fusion/groupnormsilu_fusion.h"
 #include "tools/optimizer/fusion/adjust_resize_dims_pass.h"
 #include "tools/optimizer/fusion/gnsnz_pass.h"
@@ -151,6 +152,7 @@
 #include "tools/optimizer/graph/adjust_quant_matmul_pass.h"
 #include "tools/converter/converter_funcgraph.h"
 #include "tools/optimizer/graph/add_variable_node_pass.h"
+#include "tools/optimizer/fusion/adjust_col2im_pass.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -830,6 +832,7 @@ bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param)
     {"MakeListPass", std::make_shared<opt::MakeListPass>(), true},
     {"FlashAttentionFusion", std::make_shared<opt::FlashAttentionFusion>(param->aclModelOptionCfgParam.op_attrs_map),
      false},
+    {"FlashAttentionTikPass", std::make_shared<opt::FlashAttentionTikPass>(), false},
     {"GNSNZPass", std::make_shared<opt::GNSNZPass>(), false},
     {"GroupNormSiluFusion", std::make_shared<opt::GroupNormSiluFusion>(), false},
     {"GeGluV2Fusion", std::make_shared<opt::GeGluV2Fusion>(), false},
@@ -839,7 +842,8 @@ bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param)
     {"GNBMMPass", std::make_shared<opt::GNBMMPass>(), false},
     {"FuseAddAndLayernorm", std::make_shared<opt::FuseAddAndLayernorm>(), false},
     {"AdjustMatmulPass", std::make_shared<opt::AdjustMatmulPass>(), false},
-    {"AdjustQuantMatmulPass", std::make_shared<opt::AdjustQuantMatmulPass>(), false}};
+    {"AdjustQuantMatmulPass", std::make_shared<opt::AdjustQuantMatmulPass>(), false},
+    {"AdjustCol2imPass", std::make_shared<opt::AdjustCol2imPass>(), false}};
   for (const auto &pass_info : pass_infos) {
     MS_CHECK_TRUE_RET(std::get<1>(pass_info) != nullptr, false);
     PassStorage::StorePass(std::get<0>(pass_info), std::get<1>(pass_info), std::get<opt::kInputIndexTwo>(pass_info));

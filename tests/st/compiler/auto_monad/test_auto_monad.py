@@ -16,6 +16,7 @@ import os
 import sys
 import re
 import time
+import subprocess
 import pytest
 import numpy as np
 import mindspore as ms
@@ -910,9 +911,9 @@ def test_multi_assign_print():
         np.testing.assert_almost_equal(
             net.para2.data.asnumpy(), expect_para2.asnumpy())
 
-    patterns = {'Tensor(shape=[], dtype=Int32, value=9)\n\n'
-                'Tensor(shape=[], dtype=Int32, value=9)\n\n'
-                'Tensor(shape=[], dtype=Int32, value=81)\n\n'}
+    patterns = {'Tensor(shape=[], dtype=Int32, value=9)\n'
+                'Tensor(shape=[], dtype=Int32, value=9)\n'
+                'Tensor(shape=[], dtype=Int32, value=81)\n'}
     check_output(cap.output, patterns)
 
 
@@ -1535,7 +1536,7 @@ def test_auto_mixed_precision_controlflow_auto(pynative_save_graphs):
                                                        label, cast_num)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
           essential_mark='essential')
 def test_if_cast():
     """
@@ -1568,7 +1569,7 @@ def test_if_cast():
     np.testing.assert_array_equal(r1.asnumpy(), expect.asnumpy())
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
           essential_mark='essential')
 @test_utils.run_test_with_On
 def test_while_forward():
@@ -1689,7 +1690,7 @@ def test_multi_abs_add_assign():
 
 
 @security_off_wrap
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level2', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_print_assign_print():
     """
     Feature: Auto Monad
@@ -1727,10 +1728,10 @@ def test_print_assign_print():
         sys.stdout.flush()
         time.sleep(0.1)
 
-    patterns = {'param_1:\nTensor(shape=[], dtype=Int32, value=1)\n\n'
-                'res:\nTensor(shape=[], dtype=Int32, value=10)\n\n'
-                'param_2:\nTensor(shape=[], dtype=Int32, value=5)\n\n'
-                'param_3:\nTensor(shape=[], dtype=Int32, value=3)\n\n'}
+    patterns = {'param_1:\nTensor(shape=[], dtype=Int32, value=1)\n'
+                'res:\nTensor(shape=[], dtype=Int32, value=10)\n'
+                'param_2:\nTensor(shape=[], dtype=Int32, value=5)\n'
+                'param_3:\nTensor(shape=[], dtype=Int32, value=3)\n'}
     check_output(cap.output, patterns)
     np.testing.assert_array_equal(out.asnumpy(), expect.asnumpy())
 
@@ -1821,8 +1822,8 @@ def test_return_none_with_side_effect_mutil_func():
     assert res[1] == 12
 
 
-@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_bprop_print_func():
     """
     Feature: Support side effect node in bprop.
@@ -1907,3 +1908,56 @@ def test_bprop_assign_func():
     print("out:", out)
     assert out[0] == 5
     assert out[1] == 3
+
+
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_assign_func():
+    """
+    Feature: Support side effect.
+    Description: Support side effect.
+    Expectation: No exception.
+    """
+
+    assign_data = P.Assign()
+    def my_assign(param, data):
+        assign_data(param, data)
+
+    class Net(nn.Cell):
+        def construct(self, x, y):
+            my_assign(x, y * 2)
+            my_assign(x, y * 3)
+            return x
+
+    x = Parameter(Tensor([1], dtype=ms.int32), name='para')
+    y = ms.Tensor([2], dtype=ms.int32)
+    out = Net()(x, y)
+    assert out == 6
+
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_side_effect_warning():
+    """
+    Feature: Support side effect.
+    Description: Support side effect.
+    Expectation: No exception.
+    """
+    def check_auto_monad_warning_info():
+        # Clear log files
+        log_file_name = "check_auto_monad_warning_info.log"
+        if os.path.exists(log_file_name):
+            os.remove(log_file_name)
+        assert not os.path.exists(log_file_name)
+
+        cmd_first = (f"export GLOG_v=2; pytest -sv test_auto_monad.py::test_assign_func > " + log_file_name + " 2>&1")
+        subprocess.check_output(cmd_first, shell=True)
+        assert os.path.exists(log_file_name)
+        with open(log_file_name, "r") as f_first:
+            data_first = f_first.read()
+
+        expected_msg = "Some side effect nodes were eliminated by mistake."
+        match = expected_msg in data_first
+
+        # Clean files
+        os.remove(log_file_name)
+        return match
+
+    assert not check_auto_monad_warning_info()

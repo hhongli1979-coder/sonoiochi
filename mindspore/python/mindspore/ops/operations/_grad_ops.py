@@ -30,13 +30,13 @@ from mindspore.communication.management import GlobalComm
 from mindspore.common._utils import is_shape_unknown, is_dim_unknown
 from ..auto_generate import (AbsGrad, ACosGrad, LogitGrad, AcoshGrad, AsinGrad, AsinhGrad, ReciprocalGrad, RsqrtGrad,
                              SqrtGrad, BatchNormGrad, BatchNormGradGrad, BiasAddGrad, GeLUGrad, FastGeLUGrad,
-                             AvgPoolGrad, MinimumGrad, LogSoftmaxGrad, PReLUGrad, ReluGrad, ReLU6Grad, EluGrad,
+                             AvgPoolGrad, MinimumGrad, LogSoftmaxGrad, GluGrad, PReLUGrad, ReluGrad, ReLU6Grad, EluGrad,
                              GatherDGradV2, ResizeBilinearGrad, ResizeLinear1DGrad, ResizeNearestNeighborV2Grad,
                              SigmoidGrad, HSwishGrad, NLLLossGrad, AtanGrad, GridSampler3DGrad, GridSampler2DGrad,
                              ResizeBicubicGrad, HSigmoidGrad, CholeskyGrad, ResizeNearestNeighborGrad, LayerNormGrad,
                              HShrinkGrad, LayerNormGradGrad, SiLUGrad, MaximumGrad, MaximumGradGrad, RmsNormGrad,
                              FlashAttentionScoreGrad, UpsampleTrilinear3DGrad, UpsampleNearest3DGrad, MaskedSelectGrad,
-                             BinaryCrossEntropyGrad, SoftShrinkGrad)
+                             BinaryCrossEntropyGrad, SoftShrinkGrad, SeluGrad, SmoothL1LossGrad)
 
 
 class SparseFillEmptyRowsGrad(Primitive):
@@ -1639,16 +1639,6 @@ class SliceGrad(PrimitiveWithInfer):
                 'value': None}
 
 
-class SmoothL1LossGrad(Primitive):
-    """Computes gradient for prediction on SmoothL1Loss."""
-
-    @prim_attr_register
-    def __init__(self, beta=1.0, reduction='none'):
-        self.add_prim_attr('sigma', self.beta)
-        self.reduction = validator.check_string(
-            reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
-
-
 class SoftMarginLossGrad(Primitive):
     """Computes gradient for prediction on SoftMarginLoss."""
 
@@ -1656,35 +1646,6 @@ class SoftMarginLossGrad(Primitive):
     def __init__(self, reduction="mean"):
         self.init_prim_io_names(inputs=['predict', 'label', "dout"], outputs=['gradient'])
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
-
-
-class StridedSliceV2Grad(Primitive):
-    """
-    Performs grad of StridedSliceV2 operation.
-
-    Inputs:
-        - **shapex** (Tensor) - StridedSliceV2 shape of input
-        - **begin** (tuple[int]) - A tuple which represents the location where to start. Only
-          constant value is allowed.
-        - **end** (tuple[int]) - A tuple or which represents the maximum location where to end.
-          Only constant value is allowed.
-        - **strides** (tuple[int]) - A tuple which represents the stride is continuously added
-          before reaching the maximum location. Only constant value is allowed.
-        - **dy** (Tensor) - The output of StridedSliceV2
-
-    Outputs:
-        Tensor, the shape same as the input of StridedSliceV2
-    """
-
-    @prim_attr_register
-    def __init__(self,
-                 begin_mask=0,
-                 end_mask=0,
-                 ellipsis_mask=0,
-                 new_axis_mask=0,
-                 shrink_axis_mask=0):
-        """Initialize StridedSliceV2Grad"""
-        self.init_prim_io_names(inputs=['shapex', 'begin', 'end', 'strides', 'dy'], outputs=['output'])
 
 
 class StridedSliceGrad(Primitive):
@@ -1989,15 +1950,6 @@ class MvlgammaGrad(Primitive):
     def __init__(self, p):
         self.init_prim_io_names(inputs=['y_grad', 'x'], outputs=['x_grad'])
         self.p = validator.check_value_type('p', p, [int], self.name)
-
-
-class CdistGrad(Primitive):
-    """Computes gradient for Cdist."""
-
-    @prim_attr_register
-    def __init__(self, p=2.0):
-        validator.check_value_type("p", p, [float], self.name)
-        self.init_prim_io_names(inputs=['grad', 'input_x', 'input_y', 'cdist'], outputs=['output'])
 
 
 class PdistGrad(Primitive):
@@ -2935,19 +2887,6 @@ class AffineGridGrad(Primitive):
         """Initialize AffineGridGrad."""
         validator.check_value_type("align_corners", align_corners, [bool], self.name)
         self.init_prim_io_names(inputs=['y_grad', 'x_size'], outputs=['x_grad'])
-
-
-
-class GluGrad(Primitive):
-    """
-    Computes grad for Glu operation.
-    """
-
-    @prim_attr_register
-    def __init__(self, axis):
-        self.add_prim_attr("cust_aicpu", self.name)
-        self.init_prim_io_names(inputs=["grads", "x"], outputs=["y"])
-        validator.check_value_type("axis", axis, [int], self.name)
 
 
 class MapTensorGetGrad(Primitive):

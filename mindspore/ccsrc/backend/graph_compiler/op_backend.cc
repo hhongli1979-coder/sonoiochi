@@ -22,6 +22,7 @@
 #include "op_def/structure_op_name.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_runner.h"
+#include "runtime/runtime_conf/runtime_conf.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/pipeline/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
@@ -31,9 +32,8 @@ namespace mindspore::compile {
 namespace {
 #if !defined(__APPLE__)
 bool EnablePyNativeSyncRunning() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  return ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+  bool sync_stream = runtime::RuntimeConf::GetInstance()->launch_blocking();
+  return sync_stream;
 }
 #endif
 
@@ -62,6 +62,7 @@ void WaitTasksFinish() {
 void OpBackend::Run(const BackendOpRunInfoPtr &op_run_info, const std::string &device_name, uint32_t device_id,
                     VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(op_run_info);
+  ViewBackend::ContiguousInputByRunInfo(op_run_info);
   if (op_run_info->base_op_run_info.use_dynamic_shape_process) {
     RunInnerDynamic(op_run_info, device_name, device_id, outputs);
   } else {
@@ -544,6 +545,23 @@ tensor::BaseTensorPtr PostRunOp::CreateOutputTensorDynamicImpl(const OpCompilerI
   return tensor;
 }
 
+void ViewBackend::ContiguousInputByRunInfo(const BackendOpRunInfoPtr &op_run_info) {
+  auto &inputs = op_run_info->base_op_run_info.expanded_input_values;
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    const auto &input = inputs[i];
+    if (!input->isa<tensor::BaseTensor>()) {
+      continue;
+    }
+    auto tensor = input->cast<tensor::BaseTensorPtr>();
+    if (tensor->storage_info() == nullptr) {
+      continue;
+    }
+
+    auto contiguous_tensor = runtime::DeviceAddressUtils::TensorContiguous(tensor);
+    inputs[i] = contiguous_tensor;
+  }
+}
+
 void ViewBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run_info,
                                     const runtime::KernelTaskType &task_type, bool enable_async) const {
   device::DeviceAddressPtrList input_addr_list;
@@ -662,5 +680,8 @@ void ViewBackend::AllocateMemForTensor(const tensor::BaseTensorPtr &tensor, Devi
                                         tensor->data_ptr())) {
     MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
   }
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+    MarkTensorAsOutput, "PyNative", device_address->device_name(), device_address->GetPtr(), device_address->type_id(),
+    device_address->GetShapeVector(), device_address->GetTensorStorageInfo());
 }
 }  // namespace mindspore::compile

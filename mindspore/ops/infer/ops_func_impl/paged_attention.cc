@@ -37,7 +37,7 @@ TypePtr PagedAttentionFuncImpl::InferType(const PrimitivePtr &primitive,
   bool enable_infer_boost = ms_context->IsEnableInferBoost();
   auto op_name = primitive->name();
 
-  std::set<TypePtr> valid_types = {kFloat16};
+  std::set<TypePtr> valid_types = {kFloat16, kBFloat16};
   std::map<std::string, TypePtr> types;
   (void)types.emplace("query", input_args[kPagedAttentionInputQueryIndex]->GetType());
 
@@ -55,7 +55,6 @@ TypePtr PagedAttentionFuncImpl::InferType(const PrimitivePtr &primitive,
     (void)CheckAndConvertUtils::CheckTensorTypeSame(kvcache_types, {kInt8}, op_name);
   } else {
     // else q, k, v should have same dtypes, fp16 or bf16
-    (void)valid_types.emplace(kBFloat16);
     (void)types.emplace("key_cache", key_type);
     (void)types.emplace("value_cache", value_type);
   }
@@ -64,11 +63,24 @@ TypePtr PagedAttentionFuncImpl::InferType(const PrimitivePtr &primitive,
   //  check antiquant scale and offset's dtype when they are NOT None
   if (enable_infer_boost && !IsOptionalInputNone(input_args[kPagedAttentionInputAntiquantScaleIndex]) &&
       !IsOptionalInputNone(input_args[kPagedAttentionInputAntiquantOffsetIndex])) {
-    std::map<std::string, TypePtr> antiquant_types;
-    const std::set<TypePtr> antiquant_valid_types = {kFloat16};
-    (void)antiquant_types.emplace("antiquant_scale", input_args[kPagedAttentionInputAntiquantScaleIndex]->GetType());
-    (void)antiquant_types.emplace("antiquant_offset", input_args[kPagedAttentionInputAntiquantOffsetIndex]->GetType());
-    (void)CheckAndConvertUtils::CheckTensorTypeSame(antiquant_types, antiquant_valid_types, op_name);
+    bool valid_flag = false;
+    auto scale_type = input_args[kPagedAttentionInputAntiquantScaleIndex]->GetType()->cast<TensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(scale_type);
+    auto scale_type_id = scale_type->element()->type_id();
+
+    auto offset_type = input_args[kPagedAttentionInputAntiquantOffsetIndex]->GetType()->cast<TensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(offset_type);
+    auto offset_type_id = offset_type->element()->type_id();
+    if ((scale_type_id == TypeId::kNumberTypeFloat16 && offset_type_id == TypeId::kNumberTypeFloat16) ||
+        (scale_type_id == TypeId::kNumberTypeInt64 && offset_type_id == TypeId::kNumberTypeInt32) ||
+        (scale_type_id == TypeId::kNumberTypeFloat32 && offset_type_id == TypeId::kNumberTypeInt32)) {
+      valid_flag = true;
+    }
+    if (!valid_flag) {
+      MS_LOG(EXCEPTION) << "types of antiquant_scale & antiquant_offset are not supported: "
+                        << input_args[kPagedAttentionInputAntiquantScaleIndex]->GetType() << " & "
+                        << input_args[kPagedAttentionInputAntiquantOffsetIndex]->GetType();
+    }
   }
 
   auto block_tables_type = input_args[kPagedAttentionInputBlockTablesIndex]->GetType();

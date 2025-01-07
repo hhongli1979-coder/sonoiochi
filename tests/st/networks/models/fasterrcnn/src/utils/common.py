@@ -14,6 +14,8 @@
 # ============================================================================
 import os
 import mindspore as ms
+import mindspore.runtime as rt
+from mindspore.device_context.cpu.op_tuning import threads_num
 from mindspore.communication.management import init
 from src.utils import logger
 from src.utils.local_adapter import get_rank_id, get_device_num, get_local_device_num
@@ -51,9 +53,11 @@ def init_env(cfg):
     enable_modelarts = bool(getattr(cfg, "enable_modelarts", False))
     ms.set_seed(seed)
     # Set Context
-    ms.set_context(mode=ms_mode, device_target=device_target, max_call_depth=2000, runtime_num_threads=15)
+    ms.set_context(mode=ms_mode, device_target=device_target)
+    threads_num(15)
+    ms.set_recursion_limit(2000)
     if ms_mode == 1:
-        ms.set_context(pynative_synchronize=True)
+        rt.launch_blocking()
     elif ms_mode == 0:
         ms.set_context(jit_config={"jit_level": "O2"})
     if device_target != "CPU":
@@ -76,7 +80,7 @@ def init_env(cfg):
     cfg.rank, cfg.rank_size = rank, rank_size
 
     if cfg.rank % min(cfg.rank_size, 8) == 0:
-        cfg.save_dir = os.path.abspath(cfg.save_dir)
+        cfg.save_dir = os.path.realpath(cfg.save_dir)
         if not os.path.exists(cfg.save_dir):
             os.makedirs(cfg.save_dir, exist_ok=True)
             os.makedirs(os.path.join(cfg.save_dir, "checkpoints"), exist_ok=True)

@@ -72,8 +72,49 @@ static bool CanBeIsolatedNode(const std::string &var_name, const AnfNodePtr &nod
   return GetPrimitiveFlag(prim, ATTR_NO_ELIMINATE);
 }
 
+namespace {
+bool IsDescendant(const AnfNodePtr &node, const AnfNodePtr &ancestor) {
+  if (node == ancestor) {
+    return true;
+  }
+
+  if (ancestor->isa<CNode>()) {
+    const auto &inputs = ancestor->cast<CNodePtr>()->inputs();
+    return std::any_of(inputs.begin(), inputs.end(), [&node](const auto &e) { return IsDescendant(node, e); });
+  }
+
+  return false;
+}
+
+void ReplaceNode(const FuncGraphManagerPtr &mng, const AnfNodePtr &hidden_node, const AnfNodePtr &new_node) {
+  if (hidden_node == new_node) {
+    return;
+  }
+
+  for (const auto &[node, idx] : mng->node_users()[hidden_node]) {
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode->input(idx) == hidden_node && !IsDescendant(cnode, new_node)) {
+      MS_LOG(DEBUG) << "Replace the " << idx << "'th input (" << hidden_node->DebugString() << ") of "
+                    << cnode->DebugString() << " with " << new_node->DebugString();
+      cnode->set_input(idx, new_node);
+    }
+  }
+}
+}  // namespace
+
+void FunctionBlock::ReplaceNodeWithItsHook() {
+  auto mng = mindspore::Manage(func_graph_, false);
+  for (const auto &assigned_hook : assigned_hook_) {
+    const auto &[name, node2hook] = assigned_hook;
+    MS_LOG(DEBUG) << "Add hook for variable: " << name << ".";
+    for (const auto &[hidden_node, new_node] : node2hook) {
+      ReplaceNode(mng, hidden_node, new_node);
+    }
+  }
+}
+
 // Write variable records the variable name to corresponding node
-void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr &node) {
+void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr &node, bool need_reorder) {
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(DEBUG) << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " write var `" << var_name << "` with node "
                 << node->DebugString();
@@ -110,6 +151,13 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
     MS_LOG(INFO) << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " update var `" << var_name
                  << "` with node " << node->DebugString();
     iter->second = std::make_pair(node, false);
+    if (is_used && need_reorder) {
+      MS_LOG(DEBUG) << "Replace " << hidden_node->ToString() << " with " << node->ToString();
+      assigned_hook_[var_name][hidden_node] = node;
+      iter->second = std::make_pair(node, true);
+    } else {
+      iter->second = std::make_pair(node, false);
+    }
   }
   if (!HasGlobalPyParam(var_name)) {
     UpdateLocalPyParam(var_name, node);
@@ -216,7 +264,7 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
   // If have more than one predecessor blocks then build a phi node.
   auto debug_info = std::make_shared<NodeDebugInfo>();
   debug_info->set_name(var_name);
-  TraceGuard guard(std::make_shared<TracePhi>(debug_info));
+  TraceGuard guard(MakeTraceInfo<TracePhi>(debug_info));
   ParameterPtr phi_param = std::make_shared<Parameter>(func_graph());
   MS_LOG(DEBUG) << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " generate phi node "
                 << phi_param->ToString() << " for " << var_name;
@@ -523,7 +571,7 @@ AnfNodePtr FunctionBlock::MakeInterpret(const std::string &script_text, const An
 // Add input for the block's phi parameter
 void FunctionBlock::SetPhiArgument(const ParameterPtr &phi) {
   MS_EXCEPTION_IF_NULL(phi);
-  TraceGuard trace_guard(std::make_shared<TraceResolve>(phi->debug_info()));
+  TraceGuard trace_guard(MakeTraceInfo<TraceResolve>(phi->debug_info()));
   std::string var = phi_nodes_[phi];
   MS_LOG(DEBUG) << "graph " << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " set phi " << phi->ToString()
                 << " for var `" << var << "`";
@@ -557,7 +605,7 @@ std::string GetVariableDefinedLocation(const FunctionBlock *block, const std::st
     (void)visited.insert(cur_block);
     (void)std::copy(cur_block->prev_blocks().cbegin(), cur_block->prev_blocks().cend(), std::back_inserter(todo_list));
     auto node = cur_block->ReadLocalVariable(var);
-    if (node != nullptr) {
+    if (node != nullptr && node->debug_info() != nullptr) {
       const auto &debug_info = trace::GetSourceCodeDebugInfo(node->debug_info());
       const auto &location = debug_info->location();
       return location->ToString(kSourceSectionTipNextLineHere, start_line);
@@ -618,11 +666,12 @@ std::set<AnfNodePtr> FunctionBlock::SearchAllArgsOfPhiNode(const std::string &va
     auto arg_node = defined_branch.front().second;
     MS_EXCEPTION_IF_NULL(arg_node);
     MS_LOG(DEBUG) << "graph " << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " phi "
-                  << (phi ? phi->ToString() : "null") << " may be replaced by node " << arg_node->DebugString();
+                  << (phi != nullptr ? phi->ToString() : "null") << " may be replaced by node "
+                  << arg_node->DebugString();
   }
 
   if (not_defined_branch.second != nullptr) {
-    if (!defined_branch.empty()) {
+    if (!defined_branch.empty() && phi->debug_info() != nullptr) {
       auto locaction = trace::GetSourceCodeDebugInfo(phi->debug_info())->location();
       MS_EXCEPTION_IF_NULL(locaction);
       TraceGuard trace_guard(locaction);
@@ -767,13 +816,10 @@ void FunctionBlock::SetStateAssign(const AnfNodePtr &target, const AnfNodePtr &s
   AddIsolatedNode(assign_node);
 }
 
-void FunctionBlock::ConvertUnusedNodesToIsolated(const std::pair<std::string, std::pair<AnfNodePtr, bool>> var) {
-  auto &node = var.second.first;
-  bool is_used = var.second.second;
+void FunctionBlock::ConvertUnusedNodesToIsolated(const std::string &var_name, const AnfNodePtr &node, bool is_used) {
   if (node == nullptr || is_used) {
     return;
   }
-  auto &var_name = var.first;
   if (CanBeIsolatedNode(var_name, node)) {
     const int recursive_level = 2;
     MS_LOG(INFO) << "Isolated node found(NoUse), node: " << node->DebugString(recursive_level)
@@ -795,7 +841,7 @@ void FunctionBlock::FindIsolatedNodes() {
   //
   // Add isolated nodes which is unused var but not found in used set.
   for (const auto &var : assigned_vars_) {
-    ConvertUnusedNodesToIsolated(var);
+    ConvertUnusedNodesToIsolated(var.first, var.second.first, var.second.second);
   }
 }
 
@@ -851,10 +897,10 @@ void FunctionBlock::AttachIsolatedNodesBeforeReturn() {
   }
   AnfNodePtr stop_grad_node = func_graph_->NewCNode({NewValueNode(prim::kPrimStopGradient), state});
   CNodePtr depend_node = func_graph_->NewCNode({NewValueNode(prim::kPrimDepend), old_output, stop_grad_node});
-  if (stop_grad_node->debug_info()) {
+  if (stop_grad_node->debug_info() != nullptr) {
     stop_grad_node->debug_info()->set_location(nullptr);
   }
-  if (depend_node->debug_info()) {
+  if (old_output->debug_info() != nullptr && depend_node->debug_info() != nullptr) {
     depend_node->debug_info()->set_location(old_output->debug_info()->location());
   }
   // We add this attribute for @constexpr use scene, since we must infer them before other nodes.
@@ -865,7 +911,7 @@ void FunctionBlock::AttachIsolatedNodesBeforeReturn() {
                << ", state: " << state->DebugString(recursive_level);
   func_graph_->set_output(depend_node, true);
   // Update new return node's debug_info with old one.
-  if (return_node != nullptr && return_node->debug_info()) {
+  if (return_node != nullptr && return_node->debug_info() != nullptr) {
     auto new_return = func_graph_->get_return();
     MS_EXCEPTION_IF_NULL(new_return);
     new_return->set_debug_info(return_node->debug_info());

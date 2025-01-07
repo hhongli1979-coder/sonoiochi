@@ -65,7 +65,7 @@ enum InferStrategyMode {
 
 class TensorLayoutBase {
  public:
-  explicit TensorLayoutBase(bool is_list) { is_list_ = is_list; }
+  explicit TensorLayoutBase(bool is_list) : is_list_(is_list) {}
   virtual ~TensorLayoutBase() = default;
   bool is_list() const { return is_list_; }
   bool no_shape_layout() const { return no_shape_layout_; }
@@ -351,6 +351,7 @@ class OperatorInfo {
   Ops sub_ops() const { return sub_ops_; }
   VirtualDivOp virtual_div_op() const { return virtual_div_op_; }
   Shape dev_matrix_shape() const { return dev_matrix_shape_; }
+  Shape out_dev_matrix_shape() const { return out_dev_matrix_shape_; }
   std::vector<TensorInfo> inputs_tensor_info() const { return inputs_tensor_info_; }
   std::vector<TensorInfoBasePtr> inputs_tensor_info_new() const { return inputs_tensor_info_new_; }
   void set_inputs_tensor_info(const std::vector<TensorInfo> &tensor_info) { inputs_tensor_info_ = tensor_info; }
@@ -391,6 +392,7 @@ class OperatorInfo {
   bool IsReshape() const;
   bool IsVirtualOutput() const;
   bool IsConcat() const;
+  bool IsStandAlone() const;
   bool IsTmpIdentity() const;
 
   void set_swc_index(int64_t swc, int64_t depth);
@@ -414,6 +416,7 @@ class OperatorInfo {
     cnode_ = cnode;
     cnodes_.push_back(cnode);
   }
+  void clear_cnodes() { cnodes_.clear(); }
   void set_new_shape(const std::vector<NewShapes> &shape) {
     inputs_shape_new_ = shape[0];
     outputs_shape_new_ = shape[1];
@@ -427,6 +430,10 @@ class OperatorInfo {
   StrategyPtr out_strategy() const { return out_strategy_; }
   void set_out_strategy(const StrategyPtr &strategy) { out_strategy_ = strategy; }
   void set_strategy(const StrategyPtr &strategy) { strategy_ = strategy; }
+  void clear_strategy() { strategy_ = nullptr; }
+  void clear_out_strategy() { out_strategy_ = nullptr; }
+  void set_config_by_layout(bool is_config_by_layout) { is_config_by_layout_ = is_config_by_layout; }
+  bool is_config_by_layout() { return is_config_by_layout_; }
   void set_refkey_parameter_name(std::string p_name) { refkey_parameter_name_ = std::move(p_name); }
   const std::string &refkey_parameter_name() const { return refkey_parameter_name_; }
   // When the output of a Parameter (require_grad) being used by multiple operators, the Parameter's cost is calculated
@@ -485,6 +492,13 @@ class OperatorInfo {
   // Key for user data.
   constexpr static char key[] = "OpInfo";
 
+  // return Dump IR parallel detail
+  int64_t as_loss_divisor() const { return as_loss_divisor_; }
+  TensorMaps inputs_tensor_map() const { return inputs_tensor_map_; }
+  TensorMaps outputs_tensor_map() const { return outputs_tensor_map_; }
+  NewTensorMaps inputs_tensor_map_new() const { return inputs_tensor_map_new_; }
+  NewTensorMaps outputs_tensor_map_new() const { return outputs_tensor_map_new_; }
+
  protected:
   // needed by rec_parser
   std::string type_;
@@ -516,7 +530,7 @@ class OperatorInfo {
   void DivisorsReplaceShapes();  // in dynamic shape, using divisors replace to shapes before CheckStrategy and so on
   void ResumeShapes();           // in dynamic shape, resume shapes after CheckStrategy and so on
   void DynamicShapeCheckStrategyLog();
-  void SetRepeatedCalcDevMatrix();
+  virtual void SetRepeatedCalcDevMatrix();
   void ResetTensorMapIfRepeatedCalc();
   void ResetTupleTensorMapIfRepeatedCalc(NewTensorMaps *tensor_map_new);
   void ChangeMakeTupleConstant(const CNodePtr &cnode, size_t make_tuple_index);
@@ -599,6 +613,7 @@ class OperatorInfo {
   int64_t stage_device_size_ = 0;
   bool infer_attrs_completed_ = false;
   bool is_layout_config_ = false;
+  bool is_config_by_layout_ = false;
   bool is_dynamic_shape_ = false;
   bool is_dynamic_rank_ = false;
   Shapes strategy_from_layout_;

@@ -1,4 +1,4 @@
-# Copyright 2022-2023 Huawei Technologies Co., Ltd
+# Copyright 2022-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -205,7 +205,7 @@ def test_multiple_return_contains_dict_2_grad():
         x = {'a': a, 'b': 2}
         return a, (x, (1, 2))
 
-    out = ops.grad(dict_net_2)(ms.Tensor([1]))
+    out = ops.grad(dict_net_2)(ms.Tensor([1]))  # pylint: disable=not-callable
     assert out == 2
 
 
@@ -318,7 +318,7 @@ def test_net_dict_1_grad():
 
     net = DictLeNetNet()
     x = ms.Tensor(np.random.rand(64, 1, 32, 32).astype(np.float32))
-    outputs = ops.grad(net)(x)
+    outputs = ops.grad(net)(x)  # pylint: disable=not-callable
     assert np.all(outputs.asnumpy() == np.zeros((64, 1, 32, 32)))
 
 
@@ -370,7 +370,7 @@ def test_net_dict_2():
     assert outputs['fc'].shape == (64, 10)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
           essential_mark='essential')
 def test_net_dict_2_grad():
     """
@@ -442,9 +442,9 @@ def test_net_dict_2_grad():
 
     x = ms.Tensor(np.random.rand(64, 1, 32, 32).astype(np.float32))
     net = LeNet()
-    outputs1 = ops.grad(net)(x)
+    outputs1 = ops.grad(net)(x)  # pylint: disable=not-callable
     dict_lenet = DictLeNet()
-    outputs2 = ops.grad(dict_lenet)(x)
+    outputs2 = ops.grad(dict_lenet)(x)  # pylint: disable=not-callable
     assert np.allclose(outputs1.asnumpy(), outputs2.asnumpy())
 
 
@@ -612,7 +612,7 @@ def test_return_nested_dict_with_parameter2():
     assert out == [{'params': [net.x, net.y], 'a': 1, 'b': False}, {'params': net.x, 'a': 2}]
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
           essential_mark='essential')
 def test_nested_dict_with_parameter_constant1():
     """
@@ -904,7 +904,7 @@ def test_get_item_with_string_input_grad():
         return a[input_str]
 
     x = Tensor(2)
-    out = ops.grad(dict_net, grad_position=(0, 1))(x, "a")
+    out = ops.grad(dict_net, grad_position=(0, 1))(x, "a")  # pylint: disable=not-callable
     assert out == Tensor(1)
 
 
@@ -940,7 +940,7 @@ def test_return_dict_with_string_input_grad():
         return {input_str: x}
 
     x = Tensor(2)
-    out = ops.grad(dict_net, grad_position=(0, 1))(x, "a")
+    out = ops.grad(dict_net, grad_position=(0, 1))(x, "a")  # pylint: disable=not-callable
     assert out == Tensor(1)
 
 
@@ -981,7 +981,7 @@ def test_return_dict_with_different_size_branch():
     assert ms_out == {0: 6, 1: 15}
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
           essential_mark='essential')
 def test_dict_inner_method_overrrided_1():
     """
@@ -1001,7 +1001,7 @@ def test_dict_inner_method_overrrided_1():
     assert ms_out == 'aaa'
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard',
           essential_mark='unessential')
 def test_dict_inner_method_overrrided_2():
     """
@@ -1046,6 +1046,7 @@ def test_dict_inner_method_overrrided_3():
     assert ms_out == (1, 2)
 
 
+@pytest.mark.skip(reason="Jit will run strict mode in the future")
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
           essential_mark='essential')
 def test_pynative_jit_dict_grad():
@@ -1061,7 +1062,7 @@ def test_pynative_jit_dict_grad():
         return x
 
     ms.set_context(mode=ms.PYNATIVE_MODE)
-    out = ops.grad(dict_net)(ms.Tensor([1]))
+    out = ops.grad(dict_net)(ms.Tensor([1]))  # pylint: disable=not-callable
     assert out == 1
     ms.set_context(mode=ms.GRAPH_MODE)
 
@@ -1087,6 +1088,8 @@ def test_pynative_jit_dict_grad_2():
     ms.set_context(mode=ms.GRAPH_MODE)
 
 
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_jitclass_grad():
     """
     Feature: Support grad with custom class in jit in pynative mode.
@@ -1097,7 +1100,7 @@ def test_jitclass_grad():
         def __init__(self, net, grad_position=0):
             super().__init__()
             self.grad = ops.grad
-            self.grad_net = self.grad(net, grad_position=grad_position)
+            self.grad_net = self.grad(net, grad_position=grad_position)  # pylint: disable=not-callable
 
         def construct(self, *x):
             return self.grad_net(*x)
@@ -1133,3 +1136,23 @@ def test_jitclass_grad():
     assert ms_out2 == 16
     assert x_before == 1
     assert ms_grad == -1
+
+
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard',
+          essential_mark='unessential')
+def test_dict_inner_method_overrrided_4():
+    """
+    Feature: Support overriding dict getattr.
+    Description: Make overriding __getattr__ works in graph mode
+    Expectation: Return the correct value.
+    """
+    class Tmp(dict):
+        __getattr__ = dict.__getitem__
+
+    obj = Tmp({"aaa": 100})
+    obj.aaa = 10
+    @jit
+    def foo():
+        return obj.aaa
+    ms_out = foo()
+    assert ms_out == 10

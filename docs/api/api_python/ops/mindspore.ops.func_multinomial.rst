@@ -20,6 +20,9 @@ mindspore.ops.multinomial
     .. note::
         输入的行不需要求和为1（当使用值作为权重的情况下），但必须是非负的、有限的，并且和不能为0。在使用值作为权重的情况下，可以理解为对输入沿最后一维进行了归一化操作，以此保证概率和为1。
 
+    .. warning::
+        Ascend后端不支持随机数重现功能， `seed` 参数不起作用。
+
     参数：
         - **input** (Tensor) - 输入的概率值Tensor，必须是一维或二维，数据类型为float32。
         - **num_samples** (int) - 采样的次数。
@@ -27,7 +30,7 @@ mindspore.ops.multinomial
         - **seed** (int, 可选) - 随机数种子，用于生成随机数(伪随机数)，必须是非负数。默认值： ``None`` 。
 
     返回：
-        Tensor，与输入有相同的行数。每行的采样索引数为 `num_samples` 。数据类型为float32。
+        Tensor，与输入有相同的行数。每行的采样索引数为 `num_samples` 。数据类型为int32。
 
     异常：
         - **TypeError** - 如果 `input` 不是数据类型不是float32的Tensor。

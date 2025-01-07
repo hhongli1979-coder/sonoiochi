@@ -15,13 +15,15 @@
  */
 
 #include "pipeline/pynative/pynative_execute.h"
+#include "availability/silent_check/silent_check.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "pipeline/pynative/grad/ir/ir_bprop.h"
 #include "pipeline/pynative/predict_out_type_map.h"
+#include "pipeline/pynative/op_function/auto_grad_register.h"
 #include "pipeline/jit/ps/debug/trace.h"
 #include "pybind_api/pybind_patch.h"
 #include "pybind_api/gil_scoped_long_running.h"
-#include "pybind_api/ir/hook_py.h"
+#include "pipeline/pynative/grad/hook_py.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/pybind_api/api_register.h"
 #include "frontend/optimizer/ad/grad.h"
@@ -29,11 +31,11 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_compiler.h"
 #include "runtime/pynative/op_runner.h"
+#include "runtime/pynative/lazy_fusion_kernel.h"
 #include "include/common/profiler.h"
 #include "ir/cell.h"
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/python_utils.h"
-#include "frontend/operator/ops_front_infer_function.h"
 #include "kernel/kernel_mod_cache.h"
 #include "runtime/pipeline/pipeline.h"
 
@@ -113,10 +115,12 @@ py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
   // 3. create top stub node
   auto node = stub::MakeTopNode(top_type);
   // The task in the AsyncQueue may need to acquire gil.
-  GilReleaseWithCheck release_gil;
-  // 4. set abstract and value in asynchronous thread after infer and run
-  op_run_info->stub_output = node.second;
-  forward_executor()->DispatchFrontendTask(op_run_info);
+  {
+    GilReleaseWithCheck release_gil;
+    // 4. set abstract and value in asynchronous thread after infer and run
+    op_run_info->stub_output = node.second;
+    forward_executor()->DispatchFrontendTask(op_run_info);
+  }
   // 5. return stub node
   return node.first;
 }
@@ -136,8 +140,11 @@ py::object PyNativeExecutor::RunSliceOpStub(const std::vector<ValuePtr> &input_v
   }
   auto top_type = kTensorType;
   auto node = stub::MakeTopNode(top_type);
-  GilReleaseWithCheck release_gil;
-  forward_executor()->DispatchSilceOpFrontendTask(input_values, slice_op_infos, requires_grad, node.second, stream_id);
+  {
+    GilReleaseWithCheck release_gil;
+    forward_executor()->DispatchSilceOpFrontendTask(input_values, slice_op_infos, requires_grad, node.second,
+                                                    stream_id);
+  }
   return node.first;
 }
 
@@ -176,12 +183,13 @@ void PyNativeExecutor::set_kernel_build_server_dir(const py::object &kernel_buil
 
 void PyNativeExecutor::ClearRes() const {
   runtime::Pipeline::Get().WaitAll();
+  silentcheck::SilentCheckerBase::ClearAll();
   // Clear forward tasks before clear op graphs cache.
   pynative::OpCompiler::GetInstance().ClearAllCache();
   kernel::KernelModCache::GetInstance().ClearAllCache();
   pynative::autograd::ClearAutoGradCache();
   PyNativeAlgo::Common::ClearRes();
-  tensor::RegisterHook::ClearHookMap();
+  autograd::RegisterHook::ClearHookMap();
 
   // Maybe exit in runop step
   auto ms_context = MsContext::GetInstance();
@@ -209,13 +217,11 @@ void PyNativeExecutor::Init() {
   forward_executor_->set_grad_executor(grad_executor_);
   forward_executor_->RefreshForwardCallback();
   runtime::ProfilerAnalyzer::GetInstance().SetThreadIdToName(std::this_thread::get_id(), "Python");
+  LazyFusionInit();
+  OpsAutoGradImplRegister();
 }
 
-void PyNativeExecutor::Sync() const {
-  forward_executor()->Sync();
-  runtime::ProfilerAnalyzer::GetInstance().EndStep();
-  runtime::ProfilerAnalyzer::GetInstance().StartStep();
-}
+void PyNativeExecutor::Sync() const { PyNativeExecutorTry(forward_executor()->SyncData, true); }
 
 bool PyNativeExecutor::grad_flag() const { return grad_executor()->grad_flag(); }
 
@@ -224,6 +230,8 @@ void PyNativeExecutor::set_grad_flag(bool flag) const { grad_executor()->set_gra
 bool PyNativeExecutor::enable_grad() const { return grad_executor()->enable_grad(); }
 
 void PyNativeExecutor::set_enable_grad(bool enable_grad) const { grad_executor()->set_enable_grad(enable_grad); }
+
+bool PyNativeExecutor::RequiresGrad() const { return grad_executor()->RequiresGrad(); }
 
 py::object PyNativeExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj,
                                              const py::object &weights, const py::object &grad_hash_id,
@@ -250,9 +258,13 @@ py::object PyNativeExecutor::RunGrad(const prim::GradOperationPtr &grad, const p
   return PyNativeExecutorTry(grad_executor()->Run, grad, cell, weights, grad_position, args);
 }
 
-py::object PyNativeExecutor::GradJit(const py::object &out, const py::args &args) const {
-  const auto &ret = grad_executor()->jit()->GradJit(out, args);
-  return ret;
+py::object PyNativeExecutor::GradJit(const py::args &args) const {
+  return PyNativeExecutorTry(grad_executor()->GradJit, args);
+}
+
+void PyNativeExecutor::CallCustomBprop(const py::object &cell_obj, const py::object &out, const py::args &args) const {
+  MS_EXCEPTION_IF_NULL(grad_executor()->top_cell());
+  PyNativeExecutorTry(grad_executor()->CallCustomBpropFunc, cell_obj, out, args);
 }
 
 void PyNativeExecutor::SetMixedPrecisionType(const MixedPrecisionType mix_type, bool is_push) const {
@@ -262,6 +274,7 @@ void PyNativeExecutor::SetMixedPrecisionType(const MixedPrecisionType mix_type, 
 void PyNativeExecutor::WorkerJoin() {
   GilReleaseWithCheck release_gil;
   runtime::Pipeline::Get().frontend_stage()->WorkerJoin();
+  runtime::Pipeline::Get().stress_detect()->WorkerJoin();
 }
 
 void PyNativeExecutor::SetJitCompileStatus(bool is_compiling, const std::string &phase) const {
@@ -275,11 +288,9 @@ void PyNativeExecutor::SetIsRunRecompute(bool is_runing_recompute) const {
 
 void PyNativeExecutor::set_forward_use_dynamic_shape_process(bool flag) const {
   grad_executor()->set_forward_use_dynamic_shape_process(flag);
-#ifndef ENABLE_SECURITY
   if (flag) {
     profiler::ProfilerManager::GetInstance()->SetNetDynamicShapeStatus();
   }
-#endif
 }
 
 void PyNativeExecutor::SetDynamicInput(const py::object &obj, const py::args &args) const {
@@ -306,6 +317,7 @@ void PyNativeExecutor::ParentBeforeFork() {
 void PyNativeExecutor::ChildAfterFork() {
   MS_LOG(DEBUG) << "PyNativeExecutor reinitialize after fork.";
   MS_LOG(DEBUG) << "Clear OpCompiler Cache.";
+  runtime::Pipeline::Get().ChildAfterFork();
   pynative::OpCompiler::GetInstance().ClearAllCache();
   if (forward_executor_ != nullptr) {
     MS_LOG(DEBUG) << "Clear forward_executor_ resources.";
@@ -323,6 +335,7 @@ void PyNativeExecutor::ChildAfterFork() {
     grad_executor_->ChildAfterFork();
   }
   runtime::OpRunner::ChildAfterFork();
+  OpsAutoGradImplRegister();
   MS_LOG(DEBUG) << "PyNativeExecutor reinitialize after fork done.";
 }
 
@@ -350,11 +363,13 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("end_graph", &PyNativeExecutor::EndGraph, "pynative end a graph.")
     .def("check_run", &PyNativeExecutor::CheckAlreadyRun, "pynative check graph run before.")
     .def("grad_jit", &PyNativeExecutor::GradJit, "pynative grad for jit.")
+    .def("call_custom_bprop", &PyNativeExecutor::CallCustomBprop, "pynative custom bprop")
     .def("clear_res", &PyNativeExecutor::ClearRes, "pynative clear exception res.")
     .def("sync", &PyNativeExecutor::Sync, "pynative sync stream.")
     .def("grad", &PyNativeExecutor::RunGrad, "pynative executor run grad.")
     .def("grad_flag", &PyNativeExecutor::grad_flag, "pynative grad flag")
     .def("enable_grad", &PyNativeExecutor::enable_grad, "pynative enable grad, used for with no_grad")
+    .def("requires_grad", &PyNativeExecutor::RequiresGrad, "Is current need grad")
     .def("set_grad_flag", &PyNativeExecutor::set_grad_flag, py::arg("flag") = py::bool_(false),
          "Executor set grad flag.")
     .def("set_enable_grad", &PyNativeExecutor::set_enable_grad, py::arg("enable_grad") = py::bool_(true),

@@ -56,7 +56,7 @@ class GPUDeviceResManager : public DeviceResManager {
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
                                        TypeId type_id, const std::string &device_name, uint32_t device_id,
                                        uint32_t stream_id) const override;
-  std::pair<vector<size_t>, vector<size_t>> AllocDeviceMemoryForTensorList(
+  std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
     const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) override;
   tensor::TensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
                                                     const std::vector<size_t> &before_padding_size,
@@ -73,6 +73,7 @@ class GPUDeviceResManager : public DeviceResManager {
   size_t QueryStreamSize() const override;
   std::vector<uint32_t> GetStreamIds() const override;
   void *GetStream(size_t stream_id) const;
+  size_t GetCommunicationStreamID() const override;
   bool DestroyStream(size_t stream_id) const override;
   void SetCurrentStreamId(size_t stream_id) override;
   size_t GetCurrentStreamId() const override;
@@ -114,8 +115,8 @@ class GPUDeviceResManager : public DeviceResManager {
     const override;
   std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
   GetPersistentMemBlocksInfoStatistics() const override;
-  void ResetMaxMemoryReserved() const override;
-  void ResetMaxMemoryAllocated() const override;
+  void ResetMaxMemoryReserved() override;
+  void ResetMaxMemoryAllocated() override;
 
  private:
   friend class GPUKernelExecutor;
@@ -164,12 +165,10 @@ class GPUKernelExecutor : public KernelExecutor {
   // Update kernel ref info before create kernel
   void UpdateKernelRefInfo(const KernelGraphPtr &graph) const;
 
-#ifndef ENABLE_SECURITY
   // Launch a kernel and record the elapsed time end to end.
   bool LaunchKernelWithProfiling(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                                  const std::vector<KernelTensor *> &workspace,
                                  const std::vector<KernelTensor *> &outputs, KernelMod *kernel_mod, void *stream) const;
-#endif
   // Launch a kernel by 'KernelMod' of the kernel.
   bool DoLaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                       const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,

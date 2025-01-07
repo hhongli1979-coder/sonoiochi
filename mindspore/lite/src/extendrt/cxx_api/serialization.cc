@@ -110,7 +110,7 @@ std::vector<std::string> ReadFileNames(const std::string &dir) {
 
 Key::Key(const char *dec_key, size_t key_len) {
   len = 0;
-  if (key_len >= max_key_len) {
+  if (key_len > max_key_len) {
     MS_LOG(ERROR) << "Invalid key len " << key_len << " is more than max key len " << max_key_len;
     return;
   }

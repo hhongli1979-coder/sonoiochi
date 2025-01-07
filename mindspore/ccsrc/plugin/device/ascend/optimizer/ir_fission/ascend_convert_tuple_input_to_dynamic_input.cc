@@ -19,6 +19,7 @@
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -46,7 +47,7 @@ const AnfNodePtr AscendConvertTupleInputToDynamicInput::Process(const FuncGraphP
     prim::kPrimPrint,         prim::kPrimConcat,        prim::kPrimAccumulateNV2,  prim::kPrimMeshgrid,
     prim::kPrimTensorSummary, prim::kPrimDynamicStitch, prim::kPrimParallelConcat, prim::kPrimIncreFlashAttention,
     prim::kPrimIdentityN,     prim::kPrimConcatOffset,  prim::kPrimAllFinite,      prim::kPrimFusedInferAttentionScore,
-    prim::kPrimGroupedMatmul};
+    prim::kPrimGroupedMatmul, prim::kPrimStackExt,      prim::kPrimInnerIndex,     prim::kPrimInnerInplaceIndexPut};
 
   static const PrimitiveSet need_unfold_control_node = {prim::kPrimSwitchLayer, prim::kPrimCall, prim::kPrimSwitch,
                                                         prim::kPrimCallInline};

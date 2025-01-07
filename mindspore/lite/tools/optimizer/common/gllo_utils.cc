@@ -46,6 +46,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "tools/optimizer/common/format_utils.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "infer/cxx_api/mul_fusion.h"
 
 namespace mindspore {
 namespace opt {
@@ -816,6 +817,7 @@ STATUS TransFilterFormat(const tensor::TensorPtr &tensor, schema::Format src_for
     trans_func = {{kNumberTypeFloat32, DoTransposeData<float>},
                   {kNumberTypeUInt8, DoTransposeData<uint8_t>},
                   {kNumberTypeInt8, DoTransposeData<int8_t>},
+                  {kNumberTypeBFloat16, DoTransposeData<bfloat16>},
                   {kNumberTypeFloat16, DoTransposeData<float16>}};
   auto data_type = tensor->data_type();
   auto iter = trans_func.find(data_type);
@@ -888,6 +890,50 @@ ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const tensor::Te
   return param_node;
 }
 
+ParameterPtr BuildBoolValueParameterNode(const FuncGraphPtr &func_graph, const bool &data, const std::string &node_name,
+                                         bool empty_shape) {
+  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  auto param_node = func_graph->add_parameter();
+  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+  param_node->set_name(node_name);
+  ShapeVector shape = empty_shape ? std::vector<int64_t>{} : std::vector<int64_t>{1};
+  auto tensor_info = lite::CreateTensorInfo(&data, sizeof(bool), shape, kNumberTypeBool);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "Create tensor info failed";
+    return nullptr;
+  }
+
+  auto status = lite::InitParameterFromTensorInfo(param_node, tensor_info);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "init parameter from tensor info failed";
+    return nullptr;
+  }
+  return param_node;
+}
+
+ParameterPtr BuildBoolVecParameterNode(const FuncGraphPtr &func_graph, const std::vector<uint8_t> &data,
+                                       const std::string &node_name) {
+  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  auto param_node = func_graph->add_parameter();
+  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+  param_node->set_name(node_name);
+
+  std::vector<int64_t> shape_vector{static_cast<int64_t>(data.size())};
+  auto tensor_info = lite::CreateTensorInfo(data.data(), data.size() * sizeof(uint8_t), shape_vector, kNumberTypeBool);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "Create tensor info failed";
+    return nullptr;
+  }
+
+  auto status = lite::InitParameterFromTensorInfo(param_node, tensor_info);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "init parameter from tensor info failed";
+    return nullptr;
+  }
+
+  return param_node;
+}
+
 ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const int32_t &data,
                                         const std::string &node_name, bool empty_shape) {
   MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
@@ -914,8 +960,8 @@ ValueNodePtr BuildIntVecValueNode(const FuncGraphPtr &func_graph, const std::vec
   auto value = MakeValue(data);
   MS_CHECK_TRUE_RET(value != nullptr, nullptr);
   auto value_node = std::make_shared<ValueNode>(value);
-  value_node->set_abstract(value->ToAbstract());
   MS_EXCEPTION_IF_NULL(value_node);
+  value_node->set_abstract(value->ToAbstract());
   func_graph->AddValueNode(value_node);
   return value_node;
 }
@@ -1038,7 +1084,7 @@ ParameterPtr BuildInt64ValueParameterNode(const FuncGraphPtr &func_graph, const 
   return param_node;
 }
 
-ParameterPtr BuildFloat16ValueParameterNode(const FuncGraphPtr &func_graph, const float &data,
+ParameterPtr BuildFloat16ValueParameterNode(const FuncGraphPtr &func_graph, const uint16_t &data,
                                             const std::string &node_name, bool empty_shape) {
   MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
   auto param_node = func_graph->add_parameter();
@@ -1286,19 +1332,81 @@ CNodePtr GenGatherNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_n
   }
   ops::Gather gather_node;
   auto gather_prim = gather_node.GetPrim();
-  MS_CHECK_TRUE_RET(gather_prim != nullptr, nullptr);
+  MS_CHECK_TRUE_MSG(gather_prim != nullptr, nullptr, "gather_prim is nullptr!");
   auto cnode = func_graph->NewCNode(gather_prim, {input_node, indices_node, axis_node});
-  MS_ASSERT(cnode != nullptr);
+  MS_CHECK_TRUE_MSG(cnode != nullptr, nullptr, "cnode is nullptr!");
   auto manager = Manage(func_graph);
-  MS_ASSERT(manager != nullptr);
+  MS_CHECK_TRUE_MSG(manager != nullptr, nullptr, "manager is nullptr!");
   manager->SetEdge(cnode, 1, input_node);
   manager->SetEdge(cnode, kInputIndexTwo, indices_node);
   manager->SetEdge(cnode, kInputIndexThree, axis_node);
   cnode->set_fullname_with_scope(cnode_name);
   auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(kInputSizeThree, 1);
-  MS_CHECK_TRUE_RET(quant_params_holder != nullptr, nullptr);
+  MS_CHECK_TRUE_MSG(quant_params_holder != nullptr, nullptr, "quant_params_holder is nullptr!");
   gather_prim->AddAttr("quant_params", quant_params_holder);
   return cnode;
+}
+
+CNodePtr GenShapeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const string &node_name) {
+  if (func_graph == nullptr || input_node == nullptr) {
+    MS_LOG(ERROR) << "input parameter is nullptr, which is invalid!";
+    return nullptr;
+  }
+  ops::Shape shape_node;
+  auto shape_prim = shape_node.GetPrim();
+  MS_CHECK_TRUE_MSG(shape_prim != nullptr, nullptr, "shape_prim is nullptr!");
+  auto cnode = func_graph->NewCNode(shape_prim, {input_node});
+  MS_CHECK_TRUE_MSG(cnode != nullptr, nullptr, "cnode is nullptr!");
+  cnode->set_fullname_with_scope(node_name);
+  if (input_node->abstract() != nullptr) {
+    cnode->set_abstract(input_node->abstract()->Clone());
+  }
+  return cnode;
+}
+
+CNodePtr GenDivNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &input1,
+                    const string &node_name) {
+  if (func_graph == nullptr || input_node == nullptr) {
+    MS_LOG(ERROR) << "input parameter is nullptr, which is invalid!";
+    return nullptr;
+  }
+  ops::Div div_node;
+  auto div_prim = div_node.GetPrim();
+  MS_CHECK_TRUE_RET(div_prim != nullptr, nullptr);
+  auto input1_node = BuildIntVecValueNode(func_graph, input1);
+  if (input1_node == nullptr) {
+    MS_LOG(ERROR) << "Make input1 node failed!";
+    return nullptr;
+  }
+  auto cnode = func_graph->NewCNode(div_prim, {input_node, input1_node});
+  MS_CHECK_TRUE_MSG(cnode != nullptr, nullptr, "cnode is nullptr!");
+  cnode->set_fullname_with_scope(node_name);
+  if (input_node->abstract() != nullptr) {
+    cnode->set_abstract(input_node->abstract()->Clone());
+  }
+  return cnode;
+}
+
+CNodePtr GenReshapeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const AnfNodePtr &shape_node,
+                        const std::string &cnode_name) {
+  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  MS_CHECK_TRUE_RET(input_node != nullptr, nullptr);
+  auto reshape_prim = std::make_shared<ops::Reshape>();
+  if (reshape_prim == nullptr) {
+    MS_LOG(ERROR) << "create reshape failed!";
+    return nullptr;
+  }
+  auto prim_c = reshape_prim->GetPrim();
+  ValueNodePtr value_node = NewValueNode(prim_c);
+  MS_CHECK_TRUE_MSG(value_node != nullptr, nullptr, "Create value_node return nullptr!");
+  std::vector<AnfNodePtr> op_inputs = {value_node, input_node, shape_node};
+  auto reshape_cnode = func_graph->NewCNode(op_inputs);
+  MS_CHECK_TRUE_MSG(reshape_cnode != nullptr, nullptr, "Create cnode return nullptr!");
+  reshape_cnode->set_fullname_with_scope(cnode_name);
+  if (input_node->abstract() != nullptr) {
+    reshape_cnode->set_abstract(input_node->abstract()->Clone());
+  }
+  return reshape_cnode;
 }
 
 CNodePtr GenGatherNodeDynamicIndex(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node,
@@ -1351,6 +1459,9 @@ CNodePtr GenConcatNode(const FuncGraphPtr &func_graph, const std::vector<AnfNode
   auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(input_node_vec.size(), 1);
   MS_CHECK_TRUE_RET(quant_params_holder != nullptr, nullptr);
   concat_prim->AddAttr("quant_params", quant_params_holder);
+  if (input_node_vec[0]->abstract() != nullptr) {
+    cnode->set_abstract(input_node_vec[0]->abstract()->Clone());
+  }
   return cnode;
 }
 
@@ -1369,6 +1480,32 @@ CNodePtr GenTupleGetItemNode(const FuncGraphPtr &func_graph, const CNodePtr &inp
   MS_ASSERT(tuple_cnode != nullptr);
   tuple_cnode->set_fullname_with_scope(input->fullname_with_scope() + "_getitem_" + std::to_string(index));
   return tuple_cnode;
+}
+
+CNodePtr CreateMulNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_cnode, const float mul_scale) {
+  MS_LOG(INFO) << "create mul_fusion node start.";
+  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  MS_CHECK_TRUE_RET(input_cnode != nullptr, nullptr);
+  auto mul_fusion_op = std::make_unique<ops::MulFusion>();
+  MS_CHECK_TRUE_RET(mul_fusion_op != nullptr, nullptr);
+  auto mul_fusion_prim_c = mul_fusion_op->GetPrim();
+  MS_CHECK_TRUE_RET(mul_fusion_prim_c != nullptr, nullptr);
+  auto scale_node = BuildFloatValueParameterNode(func_graph, mul_scale, input_cnode->fullname_with_scope() + "_scale");
+  if (scale_node == nullptr) {
+    MS_LOG(ERROR) << "scale_node is nullptr!";
+    return nullptr;
+  }
+  auto cnode = func_graph->NewCNode(mul_fusion_prim_c, {input_cnode, scale_node});
+  if (cnode == nullptr) {
+    MS_LOG(ERROR) << "cnode is nullptr!";
+    return nullptr;
+  }
+  cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_mul_fusion");
+  if (input_cnode->abstract() != nullptr) {
+    cnode->set_abstract(input_cnode->abstract()->Clone());
+  }
+  MS_LOG(INFO) << "create mul_fusion node end.";
+  return cnode;
 }
 
 STATUS FetchShapeFromAbstract(const abstract::AbstractBasePtr &abstract, ShapeVector *shape) {
@@ -1841,6 +1978,24 @@ const float GetFloatParameterValue(const EquivPtr &equiv, const VarPtr &input) {
     return value;
   }
   return *static_cast<float *>(param_value_lite->data_c());
+}
+
+STATUS GetPrimFromCnode(const CNodePtr &cnode, PrimitivePtr *prim_ptr) {
+  CHECK_NULL_RETURN(cnode);
+  CHECK_NULL_RETURN(prim_ptr);
+  CHECK_NULL_RETURN(cnode->input(0));
+
+  auto value_node = cnode->input(0)->cast<ValueNodePtr>();
+  if (value_node == nullptr) {
+    MS_LOG(ERROR) << "Value node[" << cnode->fullname_with_scope() << "] is nullptr.";
+    return lite::RET_ERROR;
+  }
+  *prim_ptr = GetValueNode<PrimitivePtr>(value_node);
+  if (*prim_ptr == nullptr) {
+    MS_LOG(ERROR) << "Value node[" << cnode->fullname_with_scope() << "] cast to primitive failed.";
+    return lite::RET_ERROR;
+  }
+  return lite::RET_OK;
 }
 
 };  // namespace opt

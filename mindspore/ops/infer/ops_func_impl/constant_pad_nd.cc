@@ -24,16 +24,15 @@
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ops {
 BaseShapePtr ConstantPadNDFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(primitive);
   auto x_base_shape = input_args[kInputIndex0]->GetShape();
   auto x_shape = x_base_shape->GetShapeVector();
   // input x dynamic rank
-  MS_EXCEPTION_IF_NULL(x_base_shape);
   if (x_base_shape->IsDimUnknown()) {
     return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
   }
@@ -50,7 +49,7 @@ BaseShapePtr ConstantPadNDFuncImpl::InferShape(const PrimitivePtr &primitive,
     return std::make_shared<abstract::Shape>(std::move(out_shape));
   }
   constexpr size_t kScaleNum = 2;
-  auto paddings = paddings_opt.value();
+  mindspore::ArrayValue<int64_t> paddings = paddings_opt.value();
   if (!(paddings.size() % kScaleNum == 0)) {
     MS_EXCEPTION(ValueError) << "Length of padding must be even but got " << paddings.size();
   }
@@ -72,12 +71,18 @@ BaseShapePtr ConstantPadNDFuncImpl::InferShape(const PrimitivePtr &primitive,
       (void)out_shape.emplace_back(new_dim);
     }
   }
+
+  auto ms_context = MsContext::GetInstance();
+  constexpr int kSize2 = 2;
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if ((ms_context->ascend_soc_version() == kAscendVersion910) && paddings.size() == kSize2) {
+    ops::BlockInvalid(primitive, input_args, out_shape);
+  }
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
 TypePtr ConstantPadNDFuncImpl::InferType(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   return CheckAndConvertUtils::CheckSubClass("input_x", input_args[kInputIndex0]->GetType(), {kTensorType}, prim_name);
 }

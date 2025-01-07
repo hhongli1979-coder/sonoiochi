@@ -7,7 +7,7 @@ Note that the APIs in the following list need to preset communication environmen
 For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
 without any third-party or configuration file dependencies.
 Please see the `msrun start up
-<https://www.mindspore.cn/docs/zh-CN/master/model_train/parallel/msrun_launcher.html>`_
+<https://www.mindspore.cn/docs/en/master/model_train/parallel/msrun_launcher.html>`_
 for more details.
 
 .. msplatformautosummary::
@@ -25,6 +25,8 @@ for more details.
     mindspore.communication.comm_func.gather_into_tensor
     mindspore.communication.comm_func.irecv
     mindspore.communication.comm_func.isend
+    mindspore.communication.comm_func.recv
+    mindspore.communication.comm_func.send
     mindspore.communication.comm_func.P2POp
     mindspore.communication.comm_func.reduce
     mindspore.communication.comm_func.reduce_scatter_tensor

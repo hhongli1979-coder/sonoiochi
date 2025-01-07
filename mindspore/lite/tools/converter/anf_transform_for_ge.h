@@ -32,8 +32,10 @@ namespace mindspore {
 namespace lite {
 constexpr auto kFusionNameKVCache = "KVCache";
 constexpr auto kFusionNameFlashAttention = "FlashAttention";
+constexpr auto kFusionNameFlashAttentionTik = "FlashAttentionTikPass";
 constexpr auto kFusionNameFlashAttentionAntiquant = "FlashAttentionAntiquant";
 constexpr auto kFusionNameMatMulAllReduce = "MatMulAllReduce";
+constexpr auto kFusionNameGroupNormSilu = "GroupNormSilu";
 class AnfTransformForGe {
  public:
   AnfTransformForGe();

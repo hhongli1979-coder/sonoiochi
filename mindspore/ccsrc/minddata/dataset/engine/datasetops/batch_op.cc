@@ -15,6 +15,7 @@
  */
 #include "minddata/dataset/engine/datasetops/batch_op.h"
 
+#include <limits>
 #include <utility>
 
 #include "utils/ms_utils.h"
@@ -48,7 +49,7 @@ BatchOp::BatchOp(int32_t batch_size, bool drop, bool pad, int32_t op_queue_size,
       pad_info_(std::move(pad_map)),
       batch_num_(0),
       batch_cnt_(0),
-      python_mp_(nullptr) {
+      python_multiprocessing_runtime_(nullptr) {
   // Adjust connector queue size.  After batch each row is batch_size times larger
   worker_connector_size_ = std::max(1, worker_connector_size_ / start_batch_size_);
   if (num_workers == 1) {
@@ -87,16 +88,30 @@ Status BatchOp::operator()() {
         total_step++;
         RETURN_IF_NOT_OK(callback_manager_.StepBegin(CallbackParam(op_current_epochs_ + 1, ep_step, total_step)));
       }
-      (void)table->emplace_back(std::move(new_row));
-      // if # of rows is enough to make 1 batch, send it to worker_queue
-      if (table->size() == static_cast<size_t>(cur_batch_size)) {
+      if (new_row.eob()) {
         RETURN_IF_NOT_OK(worker_in_queues_[NextWorkerID()]->EmplaceBack(
           std::make_pair(std::move(table), CBatchInfo(op_current_epochs_, batch_num++, cnt++))));
         table = std::make_unique<TensorQTable>();
-        RETURN_IF_NOT_OK(GetBatchSize(&cur_batch_size, CBatchInfo(op_current_epochs_, batch_num, cnt)));
+        RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&new_row));
+      } else {
+        (void)table->emplace_back(std::move(new_row));
+        // if # of rows is enough to make 1 batch, send it to worker_queue
+        if (table->size() == static_cast<size_t>(cur_batch_size)) {
+          RETURN_IF_NOT_OK(worker_in_queues_[NextWorkerID()]->EmplaceBack(
+            std::make_pair(std::move(table), CBatchInfo(op_current_epochs_, batch_num++, cnt++))));
+          table = std::make_unique<TensorQTable>();
+          RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&new_row));
+          if (!new_row.eoe()) {
+            RETURN_IF_NOT_OK(GetBatchSize(&cur_batch_size, CBatchInfo(op_current_epochs_, batch_num, cnt)));
+          }
+        } else {
+          RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&new_row));
+        }
       }
-      RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&new_row));
     }
+    // There should be no leftover samples when using batch sampler
+    CHECK_FAIL_RETURN_UNEXPECTED(cur_batch_size != -1 || table->empty(),
+                                 "Batch size cannot be -1 without using batch sampler.");
     // Reminder logic, execute only when there is a remainder (table is non empty) and don't drop
     if (!drop_ && !table->empty()) {
       RETURN_IF_NOT_OK(worker_in_queues_[NextWorkerID()]->EmplaceBack(
@@ -108,8 +123,10 @@ Status BatchOp::operator()() {
     RETURN_IF_NOT_OK(
       worker_in_queues_[NextWorkerID()]->EmplaceBack(std::make_pair(nullptr, CBatchInfo(BatchCtrl::kEOE))));
     UpdateRepeatAndEpochCounter();
-    RETURN_IF_NOT_OK(GetBatchSize(&cur_batch_size, CBatchInfo(op_current_epochs_, batch_num, cnt)));
     RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&new_row));
+    if (!new_row.eof()) {
+      RETURN_IF_NOT_OK(GetBatchSize(&cur_batch_size, CBatchInfo(op_current_epochs_, batch_num, cnt)));
+    }
 
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__) && defined(ENABLE_PYTHON)
     if ((num_workers_ > 1 || batch_map_func_) && GetMemoryUsage() > MAX_MEMORY_USAGE_THRESHOLD) {
@@ -155,7 +172,26 @@ Status BatchOp::BatchRows(const std::unique_ptr<TensorQTable> *tensor_row_dequeu
     for (const auto &tensor : (*batched_tensor_row)) {
       // If concat batch rows, the result should not be expend dimension.
       if (!concat_batch) {
+#ifdef ENABLE_PYTHON
+        if (tensor->type() == DataType::DE_PYTHON) {
+          py::gil_scoped_acquire gil_acquire;
+          py::dict python_dict;
+          RETURN_IF_NOT_OK(tensor->GetDataAsPythonObject(&python_dict));
+          for (const auto &[key, value] : python_dict) {
+            py::list list;
+            list.append(value);
+            try {
+              python_dict[key] = py::array(list);
+            } catch (const py::error_already_set &e) {
+              RETURN_STATUS_UNEXPECTED("Failed to batch data in type of Python dictionary: " + std::string(e.what()));
+            }
+          }
+        } else {
+          RETURN_IF_NOT_OK(tensor->ExpandDim(0));
+        }
+#else
         RETURN_IF_NOT_OK(tensor->ExpandDim(0));
+#endif
       }
     }
     return Status::OK();
@@ -175,12 +211,17 @@ Status CopyTensorToBatch(const std::shared_ptr<Tensor> &element_tensor, std::sha
                          size_t index) {
   RETURN_UNEXPECTED_IF_NULL(batched_tensor);
   // ConvertRowsToTensor has confirmed that the shape of element_tensor matches the expected shape of batch_tensor
-  auto element_size = element_tensor->SizeInBytes();
-  errno_t copy_status =
-    memcpy_s(reinterpret_cast<void *>((*batched_tensor)->GetMutableBuffer() + index * element_size),
-             element_tensor->SizeInBytes(), element_tensor->GetBuffer(), element_tensor->SizeInBytes());
-  CHECK_FAIL_RETURN_UNEXPECTED(copy_status == EOK,
-                               "Failed to copy tensor to batch, got error_t: " + std::to_string(copy_status));
+  auto element_size = static_cast<size_t>(element_tensor->SizeInBytes());
+  auto src = reinterpret_cast<const void *>(element_tensor->GetBuffer());
+  auto dest = reinterpret_cast<void *>((*batched_tensor)->GetMutableBuffer() + index * element_size);
+  if (element_size < SECUREC_MEM_MAX_LEN) {
+    errno_t copy_status = memcpy_s(dest, element_size, src, element_size);
+    CHECK_FAIL_RETURN_UNEXPECTED(copy_status == EOK,
+                                 "Failed to copy tensor to batch, got error_t: " + std::to_string(copy_status));
+  } else {
+    void *ptr = std::memcpy(dest, src, element_size);
+    CHECK_FAIL_RETURN_UNEXPECTED(ptr == dest, "Failed to copy tensor to batch.");
+  }
   return Status::OK();
 }
 
@@ -231,50 +272,53 @@ Status BatchOp::ConvertRowsToTensor(const std::unique_ptr<TensorQTable> *tensor_
     {
       // Acquire Python GIL
       py::gil_scoped_acquire gil_acquire;
-
-      py::dict new_dict;
-      size_t num_keys = 0;
-      for (size_t row_index = 0; row_index < batch_size; ++row_index) {
-        std::shared_ptr<Tensor> old_tensor = (**tensor_row_dequeue)[row_index][column_index];
-        py::dict old_dict;
-        RETURN_IF_NOT_OK(old_tensor->GetDataAsPythonObject(&old_dict));
-        if (row_index == 0) {
-          num_keys = py::len(old_dict);
-          for (auto key_val : old_dict) {
-            py::list li;
-            li.append(key_val.second);
-            new_dict[key_val.first] = li;
-          }
-        } else {
-          CHECK_FAIL_RETURN_UNEXPECTED(
-            num_keys == py::len(old_dict),
-            "Failed to create a batch since number of key/value pairs in dictionaries do not match. First row: " +
-              std::to_string(num_keys) + ", current row: " + std::to_string(py::len(new_dict)));
-          for (auto key_val : old_dict) {
-            CHECK_FAIL_RETURN_UNEXPECTED(new_dict.contains(key_val.first),
-                                         "Python dictionary keys do not match when creating a batch: " +
-                                           py::str(key_val.first).cast<std::string>() +
-                                           " was not found in previous rows.");
-            py::list li = new_dict[key_val.first];
-            li.append(key_val.second);
+      try {
+        py::dict new_dict;
+        size_t num_keys = 0;
+        for (size_t row_index = 0; row_index < batch_size; ++row_index) {
+          std::shared_ptr<Tensor> old_tensor = (**tensor_row_dequeue)[row_index][column_index];
+          py::dict old_dict;
+          RETURN_IF_NOT_OK(old_tensor->GetDataAsPythonObject(&old_dict));
+          if (row_index == 0) {
+            num_keys = py::len(old_dict);
+            for (auto key_val : old_dict) {
+              py::list li;
+              li.append(key_val.second);
+              new_dict[key_val.first] = li;
+            }
+          } else {
+            CHECK_FAIL_RETURN_UNEXPECTED(
+              num_keys == py::len(old_dict),
+              "Failed to create a batch since number of key/value pairs in dictionaries do not match. First row: " +
+                std::to_string(num_keys) + ", current row: " + std::to_string(py::len(new_dict)));
+            for (auto key_val : old_dict) {
+              CHECK_FAIL_RETURN_UNEXPECTED(new_dict.contains(key_val.first),
+                                           "Python dictionary keys do not match when creating a batch: " +
+                                             py::str(key_val.first).cast<std::string>() +
+                                             " was not found in previous rows.");
+              py::list li = new_dict[key_val.first];
+              li.append(key_val.second);
+            }
           }
         }
-      }
-      if (contains_per_batch_map) {
-        RETURN_IF_NOT_OK(Tensor::CreateFromPythonObject(new_dict, &new_tensor));
-      } else {  // convert to NumPy array
-        py::dict np_dict;
-        for (auto item : new_dict) {
-          py::list li = new_dict[item.first];
-          py::array arr = py::array(li);
-          CHECK_FAIL_RETURN_UNEXPECTED(
-            arr.dtype() != py::dtype("object_"),
-            "Batch: failed to create a NumPy array with primitive types for the dictionary objects in column " +
-              std::to_string(column_index) + ", key: '" + py::str(item.first).cast<std::string>() +
-              "'.\nIf you want a customized array, define a custom 'per_batch_map' function.");
-          np_dict[item.first] = arr;
+        if (contains_per_batch_map) {
+          RETURN_IF_NOT_OK(Tensor::CreateFromPythonObject(new_dict, &new_tensor));
+        } else {  // convert to NumPy array
+          py::dict np_dict;
+          for (auto item : new_dict) {
+            py::list li = new_dict[item.first];
+            py::array arr = py::array(li);
+            CHECK_FAIL_RETURN_UNEXPECTED(
+              arr.dtype() != py::dtype("object_"),
+              "Batch: failed to create a NumPy array with primitive types for the dictionary objects in column " +
+                std::to_string(column_index) + ", key: '" + py::str(item.first).cast<std::string>() +
+                "'.\nIf you want a customized array, define a custom 'per_batch_map' function.");
+            np_dict[item.first] = arr;
+          }
+          RETURN_IF_NOT_OK(Tensor::CreateFromPythonObject(np_dict, &new_tensor));
         }
-        RETURN_IF_NOT_OK(Tensor::CreateFromPythonObject(np_dict, &new_tensor));
+      } catch (const py::error_already_set &e) {
+        RETURN_STATUS_UNEXPECTED("Failed to batch Python dictionary: " + std::string(e.what()));
       }
     }
 #endif
@@ -293,24 +337,78 @@ Status BatchOp::ConvertRowsToTensor(const std::unique_ptr<TensorQTable> *tensor_
   return Status::OK();
 }
 
+TensorRow TimeSumOfBatch(const TensorQTable &tensor_deque) {
+  TensorRow collection;
+  if (!collection.Timer()->Enabled()) {
+    return collection;
+  }
+
+  auto first_row = (tensor_deque).front();
+  auto timer = first_row.Timer();
+  std::vector<std::string> pipeline_op = timer->op_order_;
+
+  for (auto &op : pipeline_op) {
+    double time_max = 0;
+    double time_min = std::numeric_limits<double>::max();
+    double time_avg = 0;
+    double io_time_max = 0;
+    double io_time_min = std::numeric_limits<double>::max();
+    double io_time_avg = 0;
+    bool has_io_time = false;
+    for (auto &row : tensor_deque) {
+      double row_time = row.Timer()->time_table_[op][RowTimer::kWorkerTime].front();
+      time_max = (row_time > time_max) ? row_time : time_max;
+      time_min = (row_time < time_min) ? row_time : time_min;
+      time_avg += row_time / tensor_deque.size();
+      if (row.Timer()->time_table_[op].find(RowTimer::kIOTime) != row.Timer()->time_table_[op].end()) {
+        double mr_io_time = row.Timer()->time_table_[op][RowTimer::kIOTime].front();
+        io_time_max = (mr_io_time > io_time_max) ? mr_io_time : io_time_max;
+        io_time_min = (mr_io_time < io_time_min) ? mr_io_time : io_time_min;
+        io_time_avg += mr_io_time / tensor_deque.size();
+        has_io_time = true;
+      }
+    }
+    collection.TimerRecord(op, RowTimer::kMaxTime, {time_max});
+    collection.TimerRecord(op, RowTimer::kMinTime, {time_min});
+    collection.TimerRecord(op, RowTimer::kWorkerTime, {time_avg});
+    // deal with dataset.batch.batch case
+    double accumulate_row = tensor_deque.size();
+    if (timer->time_table_[op].find(RowTimer::kRowCount) != timer->time_table_[op].end()) {
+      accumulate_row *= timer->time_table_[op][RowTimer::kRowCount].front();
+    }
+    collection.TimerRecord(op, RowTimer::kRowCount, {accumulate_row});
+    if (has_io_time) {
+      collection.TimerRecord(op, RowTimer::kIOTime, {io_time_avg});
+      collection.TimerRecord(op, RowTimer::kMaxIOTime, {io_time_max});
+      collection.TimerRecord(op, RowTimer::kMinIOTime, {io_time_min});
+    }
+  }
+  return collection;
+}
+
 Status BatchOp::WorkerEntry(int32_t workerId) {
   TaskManager::FindMe()->Post();
   // let Python layer know the worker id of this thread
-  if (python_mp_ != nullptr) {
-    python_mp_->set_thread_to_worker(workerId);
+  if (python_multiprocessing_runtime_ != nullptr) {
+    python_multiprocessing_runtime_->set_thread_to_worker(workerId);
   }
   std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> table_pair;
 
   uint64_t start_time = GetSyscnt();
+  double row_timer_start = 0;
   RETURN_IF_NOT_OK(worker_in_queues_[workerId]->PopFront(&table_pair));
   RETURN_IF_NOT_OK(CollectOpInfo(this->NameWithID(), "WorkerGet", start_time));
+  row_timer_start = GetMilliTimeStamp();
   start_time = GetSyscnt();
 
   while (table_pair.second.ctrl_ != BatchCtrl::kQuit) {
     if (table_pair.second.ctrl_ == BatchCtrl::kNoCtrl) {
       TensorRow batched_tensor_row;
+      auto collection = TimeSumOfBatch(*(table_pair.first));
       RETURN_IF_NOT_OK(MakeBatchedRow(std::move(table_pair), &batched_tensor_row));
       RETURN_IF_NOT_OK(CollectOpInfo(this->NameWithID(), "WorkerProcess", start_time));
+      batched_tensor_row.TimerRecord(NameWithID(), RowTimer::kWorkerTime, {GetMilliTimeStamp() - row_timer_start},
+                                     &collection);
       RETURN_IF_NOT_OK(worker_out_queues_[workerId]->EmplaceBack(std::move(batched_tensor_row)));
     } else if (table_pair.second.ctrl_ == BatchCtrl::kEOE) {
       RETURN_IF_NOT_OK(CollectOpInfo(this->NameWithID(), "WorkerProcess", start_time));
@@ -327,6 +425,7 @@ Status BatchOp::WorkerEntry(int32_t workerId) {
     start_time = GetSyscnt();
     RETURN_IF_NOT_OK(worker_in_queues_[workerId]->PopFront(&table_pair));
     RETURN_IF_NOT_OK(CollectOpInfo(this->NameWithID(), "WorkerGet", start_time));
+    row_timer_start = GetMilliTimeStamp();
     start_time = GetSyscnt();
   }
   RETURN_IF_NOT_OK(CollectOpInfo(this->NameWithID(), "WorkerProcess", start_time,
@@ -335,7 +434,7 @@ Status BatchOp::WorkerEntry(int32_t workerId) {
 #ifdef ENABLE_PYTHON
   // batch operation with per_batch_map use global executor in Python Layer to run transform in eager mode
   // release the executor in the current thread when the thread is done
-  if (python_mp_ == nullptr) {
+  if (python_multiprocessing_runtime_ == nullptr) {
     if (batch_map_func_) {
       py::gil_scoped_acquire gil_acquire;
       (void)batch_map_func_.attr("release_resource")();
@@ -789,15 +888,18 @@ int64_t BatchOp::GetTreeBatchSize() {
   return start_batch_size_;
 }
 
+void BatchOp::UpdateCounterAndSendEOE(TensorRow *const row) {
+  *row = TensorRow(TensorRow::kFlagEOE);
+  UpdateRepeatAndEpochCounter();
+  batch_num_ = 0;
+}
+
 Status BatchOp::GetNextRowPullMode(TensorRow *const row) {
   RETURN_UNEXPECTED_IF_NULL(row);
   row->clear();
   if (eoe_received_) {
-    UpdateRepeatAndEpochCounter();
-    *row = TensorRow(TensorRow::kFlagEOE);
+    UpdateCounterAndSendEOE(row);
     eoe_received_ = false;
-    // Reset batch_num_
-    batch_num_ = 0;
     return Status::OK();
   }
   std::unique_ptr<TensorQTable> table = std::make_unique<TensorQTable>();
@@ -807,29 +909,44 @@ Status BatchOp::GetNextRowPullMode(TensorRow *const row) {
   child_iterator_ = std::make_unique<ChildIterator>(this, 0, 0);
   int32_t cur_batch_size = 0;
   RETURN_IF_NOT_OK(GetBatchSize(&cur_batch_size, table_pair.second));
-  for (int i = 0; i < cur_batch_size; i++) {
+  if (cur_batch_size == -1) {
     TensorRow new_row;
     RETURN_IF_NOT_OK(child_[0]->GetNextRowPullMode(&new_row));
     if (new_row.eoe()) {
-      if (drop_ || table_pair.first->empty()) {
-        *row = TensorRow(TensorRow::kFlagEOE);
-        UpdateRepeatAndEpochCounter();
-        // Reset batch_num_
-        batch_num_ = 0;
-        return Status::OK();
-      } else {
-        eoe_received_ = true;
-      }
-      break;
+      UpdateCounterAndSendEOE(row);
+      return Status::OK();
     }
-    if (!new_row.empty()) {
+    if (new_row.eof()) {
+      *row = TensorRow(TensorRow::kFlagEOF);
+      return Status::OK();
+    }
+    while (!new_row.eob()) {
+      CHECK_FAIL_RETURN_UNEXPECTED(!new_row.empty(), "Expect EOB flag, but got: " + new_row.FlagName());
       (void)table_pair.first->emplace_back(new_row);
-      if (table_pair.first->size() == static_cast<size_t>(cur_batch_size)) {
+      RETURN_IF_NOT_OK(child_[0]->GetNextRowPullMode(&new_row));
+    }
+  } else {
+    for (int i = 0; i < cur_batch_size; i++) {
+      TensorRow new_row;
+      RETURN_IF_NOT_OK(child_[0]->GetNextRowPullMode(&new_row));
+      if (new_row.eoe()) {
+        if (drop_ || table_pair.first->empty()) {
+          UpdateCounterAndSendEOE(row);
+          return Status::OK();
+        } else {
+          eoe_received_ = true;
+        }
         break;
       }
-    } else {
-      if (drop_ || table_pair.first->empty()) {
-        table_pair.first = std::make_unique<TensorQTable>();  // this drops when drop == true
+      if (!new_row.empty()) {
+        (void)table_pair.first->emplace_back(new_row);
+        if (table_pair.first->size() == static_cast<size_t>(cur_batch_size)) {
+          break;
+        }
+      } else {
+        if (drop_ || table_pair.first->empty()) {
+          table_pair.first = std::make_unique<TensorQTable>();  // this drops when drop == true
+        }
       }
     }
   }
@@ -856,38 +973,47 @@ Status BatchOp::SendQuitFlagToWorker(int32_t worker_id) {
 
 Status BatchOp::AddNewWorkers(int32_t num_new_workers) {
   RETURN_IF_NOT_OK(ParallelOp::AddNewWorkers(num_new_workers));
-  if (python_mp_ != nullptr) {
+  if (python_multiprocessing_runtime_ != nullptr) {
     CHECK_FAIL_RETURN_UNEXPECTED(num_new_workers > 0, "Number of workers added should be greater than 0.");
-    python_mp_->add_new_workers(num_new_workers);
+    python_multiprocessing_runtime_->add_new_workers(num_new_workers);
   }
   return Status::OK();
 }
 
 Status BatchOp::RemoveWorkers(int32_t num_workers) {
   RETURN_IF_NOT_OK(ParallelOp::RemoveWorkers(num_workers));
-  if (python_mp_ != nullptr) {
+  if (python_multiprocessing_runtime_ != nullptr) {
     CHECK_FAIL_RETURN_UNEXPECTED(num_workers > 0, "Number of workers removed should be greater than 0.");
-    python_mp_->remove_workers(num_workers);
+    python_multiprocessing_runtime_->remove_workers(num_workers);
   }
   return Status::OK();
 }
 
-void BatchOp::SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_mp) {
-  python_mp_ = std::move(python_mp);
+void BatchOp::SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime) {
+  python_multiprocessing_runtime_ = std::move(python_multiprocessing_runtime);
 }
 
 Status BatchOp::Launch() {
   // Launch Python multiprocessing. This will create the MP pool and shared memory if needed.
-  if (python_mp_) {
+  if (python_multiprocessing_runtime_) {
     MS_LOG(DEBUG) << "Launch Python Multiprocessing for BatchOp:" << id();
-    python_mp_->launch(id());
+    python_multiprocessing_runtime_->launch(id());
   }
   return DatasetOp::Launch();
 }
 
+Status BatchOp::Terminate() {
+  // Terminate Python multiprocessing. This will stop the MP pooa.
+  if (python_multiprocessing_runtime_) {
+    MS_LOG(INFO) << "Terminate Python Multiprocessing for BatchOp:" << id();
+    python_multiprocessing_runtime_->terminate();
+  }
+  return Status::OK();
+}
+
 std::vector<int32_t> BatchOp::GetMPWorkerPIDs() const {
-  if (python_mp_ != nullptr) {
-    return python_mp_->get_pids();
+  if (python_multiprocessing_runtime_ != nullptr) {
+    return python_multiprocessing_runtime_->get_pids();
   }
   return DatasetOp::GetMPWorkerPIDs();
 }

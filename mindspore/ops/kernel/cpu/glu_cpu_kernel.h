@@ -23,7 +23,7 @@
 #include <map>
 #include <utility>
 #include "kernel/cpu/cpu_kernel.h"
-#include "plugin/factory/ms_factory.h"
+#include "include/common/factory/ms_factory.h"
 
 namespace mindspore::kernel {
 class GLUCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<GLUCpuKernelMod> {
@@ -32,6 +32,7 @@ class GLUCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<GLUC
   ~GLUCpuKernelMod() override = default;
 
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs) override {

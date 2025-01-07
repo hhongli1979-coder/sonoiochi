@@ -68,8 +68,8 @@ BACKEND_EXPORT void SetGeSession(const std::shared_ptr<::ge::Session> &sess_ptr)
 BACKEND_EXPORT GraphRunnerPtr NewGraphRunner(const GraphRunnerOptions &options);
 BACKEND_EXPORT void SetGraphRunner(const GraphRunnerPtr &runner);
 BACKEND_EXPORT void ClearGraph();
-BACKEND_EXPORT Status AddGraph(const std::string &name, const DfGraphPtr &graph, const OptionMap &options = {},
-                               const bool &is_cloud = false, const bool &need_aoe = false);
+BACKEND_EXPORT Status AddGraph(const std::string &name, const DfGraphPtr &graph,
+                               const DfGraphConfig &graph_config = DfGraphConfig({}, false, false, false));
 BACKEND_EXPORT void SetAnfGraph(const std::string &name, const AnfGraphPtr &anf_graph_ptr);
 BACKEND_EXPORT DfGraphWrapperPtr GetGraphByName(const std::string &name);
 BACKEND_EXPORT void AddOptimizeGraph(const std::string &name);
@@ -116,6 +116,7 @@ Status RegisterExternalAllocator(const std::shared_ptr<GraphRunner> &runner, con
 Status UnregisterExternalAllocator(const std::shared_ptr<GraphRunner> &runner, const void *const stream);
 
 transform::Status CompileDatasetGraph(const DatasetGraphParam &param, const std::string &phase = "dataset");
+string ExportDFGraph(const std::string &file_name, const std::string &graph_name, bool is_save_to_file);
 }  // namespace transform
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_INCLUDE_TRANSFORM_GRAPH_IR_UTILS_H_

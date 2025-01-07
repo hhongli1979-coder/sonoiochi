@@ -139,7 +139,21 @@ Status MatMulBase::GetAttrs() {
                   << mat_a_dimension_ << ", the dim of mat_b is " << mat_b_dimension_;
     return FAILED;
   }
-
+  auto ndtp_reduce_scatter_axis_iter = attrs_.find(NDTP_REDUCE_SCATTER_AXIS);
+  if (ndtp_reduce_scatter_axis_iter != attrs_.end()) {
+    MS_EXCEPTION_IF_NULL(ndtp_reduce_scatter_axis_iter->second);
+    if (ndtp_reduce_scatter_axis_iter->second->isa<Int64Imm>()) {
+      ndtp_reduce_scatter_axis_ = ndtp_reduce_scatter_axis_iter->second->cast<Int64ImmPtr>()->value();
+      if (ndtp_reduce_scatter_axis_ >= SizeToLong(mat_a_dimension_) || ndtp_reduce_scatter_axis_ < 0) {
+        MS_LOG(ERROR) << name_ << ": The value of ndtp_reduce_scatter_axis is not in [0, " << mat_a_dimension_ - 1
+                      << "].";
+        return FAILED;
+      }
+    } else {
+      MS_LOG(ERROR) << name_ << ": The value of ndtp_reduce_scatter_axis is not int64_t.";
+      return FAILED;
+    }
+  }
   MS_LOG(INFO) << name_ << ": the transpose_a is " << transpose_a_ << ", transpose_b is " << transpose_b_;
   return SUCCESS;
 }
@@ -469,24 +483,61 @@ Status MatMul::CheckNDTPInputLayout(const TensorLayout &a_in_layout, const Tenso
     axis1_1 = temp;
   }
 
+  if (a_in_layout.IsInterleavedParallel()) {
+    auto tensor_map_interleaved0 = a_in_layout.tensor_map_before();
+    auto reduce_axis_map = tensor_map_interleaved0[axis0_1];
+    if (std::find(reduce_axis_map.begin(), reduce_axis_map.end(), 0) != reduce_axis_map.end()) {
+      MS_LOG(ERROR) << "Only support splitting micro interleaved in batch axis for matmul.";
+      return FAILED;
+    }
+  }
+  if (b_in_layout.IsInterleavedParallel()) {
+    auto tensor_map_intereaved1 = b_in_layout.tensor_map_before();
+    if (std::any_of(tensor_map_intereaved1.begin(), tensor_map_intereaved1.end(),
+                    [](const auto &map1) { return std::find(map1.begin(), map1.end(), 0) != map1.end(); })) {
+      MS_LOG(ERROR) << "Only support splitting micro interleaved in batch axis for matmul.";
+      return FAILED;
+    }
+  }
+
   // for 2D-WS: x,y       y,x
   // for 3D: (z,x),y     (z,y),x
   // In the above case, the last dim are both not divided
-  if (a_tensor_map[axis0_0].size() != kSizeOne || a_tensor_map[axis0_1].size() != kSizeOne ||
-      b_tensor_map[axis1_0].size() != kSizeOne || b_tensor_map[axis1_1].size() != kSizeOne) {
+  if (b_tensor_map[axis1_0].size() != kSizeOne || b_tensor_map[axis1_1].size() != kSizeOne) {
     // Judge whether  meet these conditions for the 3D.
     return Check3DTPInputLayout(a_in_layout, b_in_layout, axis0_0, axis0_1, axis1_0, axis1_1);
   } else {
     // Judge whether  meet these conditions for 2D.
-    if (a_tensor_map[axis0_0] != b_tensor_map[axis1_1] || a_tensor_map[axis0_1] != b_tensor_map[axis1_0]) {
+    auto a_axis0_1_size = a_tensor_map[axis0_1].size();
+    auto a_y_index = a_axis0_1_size - kIndex1;
+    auto a_x_index = a_axis0_1_size - kIndex2;
+    if (a_tensor_map[axis0_1][a_y_index] != b_tensor_map[axis1_1][kIndex0]) {
+      ndtp_split_y_ = false;
+      // if not splitting y, assume the last is x index, and check whether a_tensor_map[a_x_index] is equal to
+      // b_tensor_map's.
+      a_x_index = a_axis0_1_size - kIndex1;
+    } else {
+      ndtp_split_y_ = true;
+    }
+    // support 2D TP input layout (no transpose for example):
+    // 1. (layout(..., (x, y)), layout(..., x, y)): op will insert AllGather(y) before input_a
+    // 2. (layout(..., x), layout(..., x, y)): op will not insert AllGather(y) before input_a
+    if ((a_axis0_1_size != kSizeOne || a_tensor_map[axis0_1][a_x_index] != b_tensor_map[axis1_0][kIndex0]) &&
+        (a_axis0_1_size != kSizeTwo || a_tensor_map[axis0_1][a_x_index] != b_tensor_map[axis1_0][kIndex0] ||
+         a_tensor_map[axis0_1][a_y_index] != b_tensor_map[axis1_1][kIndex0])) {
       MS_LOG(ERROR) << "For 2D MatMul/Batch MatMul, the input layout for the last two dimensions should be like: \n"
-                    << " (x, y), (x, y) when one of transpose_a and transpose_b is 'true'; or (x, y), (y, x) in the "
+                    << " ( , (x, y)), (y, x) when one of transpose_a and transpose_b is 'true'; or ( , (x, "
+                       "y)), (x, y) in the "
                        "other situation. But now they are: ("
                     << a_tensor_map[a_in_layout.tensor_shape_before().array().size() - kSizeTwo] << ", "
                     << a_tensor_map[a_in_layout.tensor_shape_before().array().size() - kSizeOne] << "), ("
                     << b_tensor_map[b_in_layout.tensor_shape_before().array().size() - kSizeTwo] << ", "
                     << b_tensor_map[b_in_layout.tensor_shape_before().array().size() - kSizeOne] << ").";
       return FAILED;
+    }
+    if (ndtp_reduce_scatter_axis_ == -1) {
+      // if ndtp_reduce_scatter_axis is not set, set it to the last axis of the output tensor for 2DTP.
+      ndtp_reduce_scatter_axis_ = SizeToLong(a_in_layout.tensor_shape_before().array().size() - kIndex1);
     }
     MS_LOG(INFO) << "2D TP inputLayout check pass, it is activated.";
     return SUCCESS;
@@ -497,19 +548,27 @@ Status MatMul::Check3DTPInputLayout(const TensorLayout &a_in_layout, const Tenso
                                     size_t axis0_1, size_t axis1_0, size_t axis1_1) {
   auto a_tensor_map = a_in_layout.tensor_map_before();
   auto b_tensor_map = b_in_layout.tensor_map_before();
+
+  auto a_axis0_size = a_tensor_map[axis0_0].size();
+  auto a_y_index = a_axis0_size - kIndex1;
+  if (a_tensor_map[axis0_0][a_y_index] != b_tensor_map[axis1_1][kIndex0]) {
+    ndtp_split_y_ = false;
+  } else {
+    ndtp_split_y_ = true;
+  }
+  // support 3D TP input layout (no transpose for example):
+  // 1. (layout(..., (..., z, y), x), layout(..., (x, z), y)): op will insert AllGather(y) before input_a
+  // 2. (layout(..., x), layout(..., (x, z), y)): op will not insert AllGather(y) before input_a
   if (a_tensor_map[axis0_1].size() != kSizeOne ||
       b_tensor_map[axis1_1].size() !=
         kSizeOne  // any one of the last dimension should not be divided more than once in the input layout
-      || a_tensor_map[axis0_0].size() != kSizeTwo ||
-      b_tensor_map[axis1_0].size() != kSizeTwo  // the second last dimension should be divide twice.
-      || a_tensor_map[axis0_0][kIndex0] != b_tensor_map[axis1_0][kIndex1]  // the z in two inputs should be equal
-      || a_tensor_map[axis0_0][kIndex1] != b_tensor_map[axis1_1][kIndex0] ||
-      a_tensor_map[axis0_1][kIndex0] != b_tensor_map[axis1_0][kIndex0]  // the pattern of x and y should be satisfied.
+      || b_tensor_map[axis1_0].size() != kSizeTwo  // the second last dimension should be divide twice (x, z).
+      || a_tensor_map[axis0_1][kIndex0] != b_tensor_map[axis1_0][kIndex0]  // the pattern of x should be satisfied.
   ) {
     MS_LOG(ERROR) << "For 3D MatMul/Batch MatMul, the input layout for the last two dimensions should be like: \n"
-                  << " ((z,x),y), (x,(y,z))  when transpose_b is 'true'; or "
-                  << " (y,(z,x)), ((y,z),x)  when transpose_a is 'true'; or "
-                  << " ((z,x),y), ((y,z),x)  in the other situation. But now they are: ("
+                  << " ((..., z, y), x), (y, (x, z))  when transpose_b is 'true'; or "
+                  << " (x, (..., z, y)), ((x ,z), y)  when transpose_a is 'true'; or "
+                  << " ((..., z, y), x), ((x, z), y)  in the other situation. But now they are: ("
                   << a_tensor_map[a_in_layout.tensor_shape_before().array().size() - kSizeTwo] << ", "
                   << a_tensor_map[a_in_layout.tensor_shape_before().array().size() - kSizeOne] << "), ("
                   << b_tensor_map[b_in_layout.tensor_shape_before().array().size() - kSizeTwo] << ", "
@@ -517,6 +576,10 @@ Status MatMul::Check3DTPInputLayout(const TensorLayout &a_in_layout, const Tenso
     return FAILED;
   }
   three_d_tp_ = true;
+  if (ndtp_reduce_scatter_axis_ == -1) {
+    // if ndtp_reduce_scatter_axis is not set, set it to the second last axis of the output tensor for 3DTP.
+    ndtp_reduce_scatter_axis_ = SizeToLong(a_in_layout.tensor_shape_before().array().size() - kIndex2);
+  }
   MS_LOG(INFO) << "3D TP inputLayout check pass, it is activated.";
   return SUCCESS;
 }
@@ -670,44 +733,76 @@ TensorLayout MatMul::InferNDTPOutputLayout() {
       output_tensor_shape.push_back(shp_dim);
     }
   }
+  if (!transpose_b_) {
+    output_tensor_shape.push_back(
+      input_layout1.tensor_shape_before().GetDimByIdx(inputs_shape_[kIndex1].size() - kIndex1));
+  } else {
+    output_tensor_shape.push_back(
+      input_layout1.tensor_shape_before().GetDimByIdx(inputs_shape_[kIndex1].size() - kIndex2));
+  }
 
   // get the unchange dims output_extended_tensor_map
   for (size_t i = 0; i < input_layout0.tensor_shape_before().array().size() - kIndex2; ++i) {
     output_extended_tensor_map.push_back(input_layout0.tensor_map_before()[i]);
   }
 
-  if (!transpose_b_) {
-    output_tensor_shape.push_back(
-      input_layout1.tensor_shape_before().GetDimByIdx(inputs_shape_[kIndex1].size() - kIndex1));
-    if (three_d_tp_) {
-      // change the position of y and z
-      Shape yz_shape(input_layout1.tensor_map_before()[input_layout1.tensor_shape_before().array().size() - kIndex2]);
-      std::swap(yz_shape[yz_shape.size() - kIndex2], yz_shape[yz_shape.size() - kIndex1]);
-      output_extended_tensor_map.push_back(yz_shape);
-    } else {
-      output_extended_tensor_map.push_back(
-        input_layout1.tensor_map_before()[input_layout1.tensor_shape_before().array().size() - kIndex2]);
-    }
-    output_extended_tensor_map.push_back(
-      input_layout1.tensor_map_before()[input_layout1.tensor_shape_before().array().size() - kIndex1]);
-  } else {
-    output_tensor_shape.push_back(
-      input_layout1.tensor_shape_before().GetDimByIdx(inputs_shape_[kIndex1].size() - kIndex2));
-    // the last two dims output_extended_tensor_map swap position and others unchange
-    if (three_d_tp_) {
-      Shape yz_shape(input_layout1.tensor_map_before()[input_layout1.tensor_shape_before().array().size() - kIndex1]);
-      std::swap(yz_shape[yz_shape.size() - kIndex2], yz_shape[yz_shape.size() - kIndex1]);
-      output_extended_tensor_map.push_back(yz_shape);
-    } else {
-      output_extended_tensor_map.push_back(
-        input_layout1.tensor_map_before()[input_layout1.tensor_shape_before().array().size() - kIndex1]);
-    }
-    output_extended_tensor_map.push_back(
+  // get the last two dims output_extended_tensor_map
+  if (three_d_tp_) {
+    // For 3D TP, the last two output_extended_tensor_map partially swap position and others unchange
+    Shape tensor_map0_0(
+      input_layout0.tensor_map_before()[input_layout0.tensor_shape_before().array().size() - kIndex2]);
+    Shape tensor_map0_1(
+      input_layout0.tensor_map_before()[input_layout0.tensor_shape_before().array().size() - kIndex1]);
+    Shape tensor_map1_0(
       input_layout1.tensor_map_before()[input_layout1.tensor_shape_before().array().size() - kIndex2]);
+    Shape tensor_map1_1(
+      input_layout1.tensor_map_before()[input_layout1.tensor_shape_before().array().size() - kIndex1]);
+    if (ndtp_split_y_) {
+      // if BS axis splits y, pop back the y first because of the AllGather(y) before matmul
+      if (!transpose_a_) {
+        tensor_map0_0.pop_back();
+        output_extended_tensor_map.push_back(tensor_map0_0);
+      } else {
+        tensor_map0_1.pop_back();
+        output_extended_tensor_map.push_back(tensor_map0_1);
+      }
+    } else {
+      if (!transpose_a_) {
+        output_extended_tensor_map.push_back(tensor_map0_0);
+      } else {
+        output_extended_tensor_map.push_back(tensor_map0_1);
+      }
+    }
+    output_extended_tensor_map.push_back(!transpose_b_ ? tensor_map1_1 : tensor_map1_0);
+    // choose which axis the x will be pushed back by the ndtp_reduce_scatter_axis_
+    output_extended_tensor_map[ndtp_reduce_scatter_axis_].push_back(!transpose_b_ ? tensor_map1_0[kIndex0]
+                                                                                  : tensor_map1_1[kIndex0]);
+  } else {
+    // For 2D TP (no transpose):
+    // 1. (..., (x, y)), (x, y) -> (..., (y, x))
+    // 2. (..., x), (x, y) -> (..., (y, x))
+    if (!transpose_a_) {
+      output_extended_tensor_map.push_back(
+        input_layout0.tensor_map_before()[input_layout0.tensor_shape_before().array().size() - kIndex2]);
+    } else {
+      output_extended_tensor_map.push_back(
+        input_layout0.tensor_map_before()[input_layout0.tensor_shape_before().array().size() - kIndex1]);
+    }
+    auto b_x_index = transpose_b_ ? (input_layout1.tensor_shape_before().array().size() - kIndex1)
+                                  : (input_layout1.tensor_shape_before().array().size() - kIndex2);
+    auto b_y_index = transpose_b_ ? (input_layout1.tensor_shape_before().array().size() - kIndex2)
+                                  : (input_layout1.tensor_shape_before().array().size() - kIndex1);
+    Shape tensor_map_yx;
+    tensor_map_yx.push_back(input_layout1.tensor_map_before()[b_y_index][kIndex0]);
+    tensor_map_yx.push_back(input_layout1.tensor_map_before()[b_x_index][kIndex0]);
+    output_extended_tensor_map.push_back(tensor_map_yx);
   }
-
   output_tensor_layout.InitFromExtendVector(input_layout0.device_arrangement_origin().array(),
                                             output_extended_tensor_map, output_tensor_shape);
+  MS_LOG(DEBUG) << name_ << ": Infer 2D/3D MatMul output layout success: {device_matrix:"
+                << output_tensor_layout.device_arrangement_origin().array()
+                << ", tensor_map:" << output_tensor_layout.tensor_map_before()
+                << ", tensor_shape:" << output_tensor_layout.tensor_shape_before().array() << "}";
   return output_tensor_layout;
 }
 
@@ -1108,27 +1203,89 @@ std::shared_ptr<Strategies> BatchMatMulInfo::GenerateBatchStrategies() {
 
 Status MatMulBase::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
-Status MatMul::ComputeNDTPReplaceGraph(const CNodePtr &cnode) {
-  GenerateGraph gen_g = GenerateGraph(attrs_);
-  if (gen_g.Init(cnode) != SUCCESS) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << "GenerateGraph Init failed";
+void MatMul::ProcessMatMulLeftInput(const std::vector<Group> &x_group_list, const AnfNodePtr &matmul_actual_input_node,
+                                    const size_t &all_gather_tensor_axis, const CNodePtr &cnode, GenerateGraph *gen_g,
+                                    AnfNodePtr *x_all_gather, AnfNodePtr *matmul_left_input) {
+  bool x_flag = !x_group_list.empty();
+  if (x_flag) {
+    OperatorAttrs all_gather_attrs;
+    Attr attr_group = std::make_pair(GROUP, MakeValue(x_group_list[kIndex0].name()));
+    all_gather_attrs.push_back(attr_group);
+    if (matmul_actual_input_node == nullptr) {
+      *x_all_gather = gen_g->PushBack({gen_g->NewOpInst(ALL_GATHER, all_gather_attrs), gen_g->virtual_input_node()});
+    } else {
+      *x_all_gather = gen_g->PushBack({gen_g->NewOpInst(ALL_GATHER, all_gather_attrs), matmul_actual_input_node});
+    }
+    *matmul_left_input =
+      this->ComputePreAllGatherGraph(cnode, gen_g, x_group_list, SizeToLong(all_gather_tensor_axis), *x_all_gather);
+  } else {
+    if (matmul_actual_input_node == nullptr) {
+      *matmul_left_input = gen_g->virtual_input_node();
+    } else {
+      *matmul_left_input = matmul_actual_input_node;
+    }
   }
+}
+
+void SetCommOpAttrs(AnfNodePtr *comm_op, const AnfNodePtr &matmul) {
+  auto comm_cnode = (*comm_op)->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(comm_cnode);
+  comm_cnode->AddPrimalAttr(kPrimalAttrForwardCommNodeUniqueId, MakeValue<std::string>(matmul->UniqueId()));
+  auto comm_prim = GetCNodePrimitive(comm_cnode);
+  auto instance_name = comm_prim->instance_name();
+  comm_prim->set_instance_name(FORWARD_OP + instance_name);
+}
+
+void SetReplaceOpCommRecompute(AnfNodePtr *replace_op, const CNodePtr &cnode) {
+  // add recompute_comm_op attrs
+  auto prim_origin = GetCNodePrimitive(cnode);
+  auto replace_op_prim = GetCNodePrimitive(*replace_op);
+  if (prim_origin != nullptr && prim_origin->HasAttr(RECOMPUTE_COMM_OP)) {
+    auto origin_recompute_op_attr = prim_origin->GetAttr(RECOMPUTE_COMM_OP);
+    replace_op_prim->AddAttr(RECOMPUTE_COMM_OP, origin_recompute_op_attr);
+  } else if (prim_origin != nullptr && prim_origin->HasAttr(RECOMPUTE)) {
+    replace_op_prim->AddAttr(RECOMPUTE_COMM_OP, prim_origin->GetAttr(RECOMPUTE));
+  }
+}
+
+void SetMatMulReplaceCommInputRecompute(AnfNodePtr *replace_comm_input_op, const CNodePtr &cnode) {
+  // add recompute attrs
+  auto prim_origin = GetCNodePrimitive(cnode);
+  auto replace_op_prim = GetCNodePrimitive(*replace_comm_input_op);
+  if (prim_origin != nullptr && prim_origin->HasAttr(RECOMPUTE_COMM_OP)) {
+    replace_op_prim->AddAttr(RECOMPUTE, prim_origin->GetAttr(RECOMPUTE_COMM_OP));
+  }
+}
+
+AnfNodePtr MatMul::GetInputOutputNodeForNDTP(const CNodePtr &cnode, const AnfNodePtr &matmul_actual_input_node,
+                                             GenerateGraph *gen_g,
+                                             std::vector<std::pair<AnfNodePtr, int64_t>> *input_nodes) {
+  MS_LOG(INFO) << name_ << "Start to create the NDTP replace graph.";
   auto input_layout0 = inputs_tensor_info_[kIndex0].tensor_layout();
   auto input_layout1 = inputs_tensor_info_[kIndex1].tensor_layout();
   auto device_matrix = DeviceMatrix(g_device_manager->global_rank(), g_device_manager->GetDeviceListInThisStage(),
                                     input_layout0.device_arrangement_origin().array());
-  size_t all_gather_tensor_axis = SECOND_FROM_END(input_layout0.tensor_shape_before().array().size());
-  size_t scatter_tensor_axis = all_gather_tensor_axis;
+  size_t all_gather_tensor_axis;
+  if (three_d_tp_) {
+    all_gather_tensor_axis = SECOND_FROM_END(input_layout0.tensor_shape_before().array().size());
+  } else {
+    all_gather_tensor_axis = LAST_INDEX(input_layout0.tensor_shape_before().array().size());
+  }
+  int64_t scatter_tensor_axis = three_d_tp_ ? ndtp_reduce_scatter_axis_ : SizeToLong(all_gather_tensor_axis);
   size_t all_gather_tensor_axis1 = SECOND_FROM_END(input_layout1.tensor_shape_before().array().size());
   if (transpose_a_) {
-    all_gather_tensor_axis += kIndex1;
+    if (three_d_tp_) {
+      all_gather_tensor_axis += kIndex1;
+    } else {
+      all_gather_tensor_axis -= kIndex1;
+    }
     // scatter_tensor_axis should remain unchanged
   }
   if (transpose_b_) {
     all_gather_tensor_axis1 += kIndex1;
   }
-  int64_t all_gather_dim0 =
-    GetAllGatherDim(all_gather_tensor_axis, input_layout0, kIndex0);  // left input all gather device dim.
+  // left input all gather device dim.
+  int64_t all_gather_dim0 = ndtp_split_y_ ? GetAllGatherDim(all_gather_tensor_axis, input_layout0, kIndex0) : -1;
   int64_t all_gather_dim1 =
     GetAllGatherDim(all_gather_tensor_axis1, input_layout1, kIndex1);  // right input (weight) all gather device dim.
 
@@ -1150,102 +1307,101 @@ Status MatMul::ComputeNDTPReplaceGraph(const CNodePtr &cnode) {
   AnfNodePtr matmul_right_input;
   AnfNodePtr x_all_gather;
   AnfNodePtr z_all_gather;
-  if (x_flag) {
-    OperatorAttrs all_gather_attrs;
-    Attr attr_group = std::make_pair(GROUP, MakeValue(x_group_list[kIndex0].name()));
-    all_gather_attrs.push_back(attr_group);
-    x_all_gather = gen_g.PushBack({gen_g.NewOpInst(ALL_GATHER, all_gather_attrs), gen_g.virtual_input_node()});
-    matmul_left_input = this->ComputePreAllGatherGraph(cnode, &gen_g, x_group_list, SizeToLong(all_gather_tensor_axis),
-                                                       x_all_gather, transpose_a_);
-  } else {
-    matmul_left_input = gen_g.virtual_input_node();
-  }
+  ProcessMatMulLeftInput(x_group_list, matmul_actual_input_node, all_gather_tensor_axis, cnode, gen_g, &x_all_gather,
+                         &matmul_left_input);
   if (z_flag) {
     OperatorAttrs all_gather_attrs;
     Attr attr_group = std::make_pair(GROUP, MakeValue(z_group_list[kIndex0].name()));
     all_gather_attrs.push_back(attr_group);
-    z_all_gather = gen_g.PushBack({gen_g.NewOpInst(ALL_GATHER, all_gather_attrs), gen_g.virtual_input_node()});
-    matmul_right_input = this->ComputePreAllGatherGraph(
-      cnode, &gen_g, z_group_list, SizeToLong(all_gather_tensor_axis1), z_all_gather, transpose_b_);
+    z_all_gather = gen_g->PushBack({gen_g->NewOpInst(ALL_GATHER, all_gather_attrs), gen_g->virtual_input_node()});
+    SetMatMulReplaceCommInputRecompute(&z_all_gather, cnode);
+    matmul_right_input =
+      this->ComputePreAllGatherGraph(cnode, gen_g, z_group_list, SizeToLong(all_gather_tensor_axis1), z_all_gather);
   } else {
-    matmul_right_input = gen_g.virtual_input_node();
+    matmul_right_input = gen_g->virtual_input_node();
   }
   // matmul
   OperatorAttrs matmul_attrs = {std::make_pair(TRANSPOSE_A, MakeValue(transpose_a_)),
                                 std::make_pair(TRANSPOSE_B, MakeValue(transpose_b_))};
-  auto matmul = gen_g.PushBack(
-    {gen_g.NewOpInst(IsPrimitiveCNode(cnode, prim::kPrimBatchMatMul) ? BATCH_MATMUL : MATMUL, matmul_attrs),
+  auto matmul = gen_g->PushBack(
+    {gen_g->NewOpInst(IsPrimitiveCNode(cnode, prim::kPrimBatchMatMul) ? BATCH_MATMUL : MATMUL, matmul_attrs),
      matmul_left_input, matmul_right_input});
-  std::pair<AnfNodePtr, int64_t> left_input_node;
-  std::pair<AnfNodePtr, int64_t> right_input_node;
-
-  left_input_node = x_flag ? std::make_pair(x_all_gather, kIndex1) : std::make_pair(matmul, kIndex1);
-  right_input_node = z_flag ? std::make_pair(z_all_gather, kIndex2) : std::make_pair(matmul, kIndex2);
-  std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {left_input_node, right_input_node};
-  // post matmul
-  AnfNodePtr post_matmul_op =
-    this->ComputePostMatMulGraph(cnode, &gen_g, matmul, input_layout0, SizeToLong(scatter_tensor_axis));
-  if (post_matmul_op != nullptr) {
-    replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
-      std::make_pair(input_nodes, post_matmul_op));
-  } else {
-    replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
-      std::make_pair(input_nodes, matmul));
+  SetReplaceOpCommRecompute(&matmul, cnode);
+  if (x_all_gather != nullptr) {
+    SetCommOpAttrs(&x_all_gather, matmul);
   }
+  if (z_all_gather != nullptr) {
+    SetCommOpAttrs(&z_all_gather, matmul);
+  }
+  if (matmul_actual_input_node == nullptr) {
+    std::pair<AnfNodePtr, int64_t> left_input_node =
+      x_flag ? std::make_pair(x_all_gather, kIndex1) : std::make_pair(matmul, kIndex1);
+    input_nodes->push_back(left_input_node);
+  }
+  std::pair<AnfNodePtr, int64_t> right_input_node =
+    z_flag ? std::make_pair(z_all_gather, kIndex2) : std::make_pair(matmul, kIndex2);
+  input_nodes->push_back(right_input_node);
+  // post matmul
+  AnfNodePtr post_matmul_op = this->ComputePostMatMulGraph(cnode, gen_g, matmul, input_layout0, scatter_tensor_axis);
+  MS_LOG(INFO) << name_ << "End to create the NDTP replace graph.";
+  return post_matmul_op == nullptr ? matmul : post_matmul_op;
+}
+
+Status MatMul::ComputeNDTPReplaceGraph(const CNodePtr &cnode) {
+  GenerateGraph gen_g = GenerateGraph(attrs_);
+  if (gen_g.Init(cnode) != SUCCESS) {
+    MS_LOG(EXCEPTION) << name_ << "GenerateGraph Init failed";
+  }
+  std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {};
+  AnfNodePtr output_node = GetInputOutputNodeForNDTP(cnode, nullptr, &gen_g, &input_nodes);
+  replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
+    std::make_pair(input_nodes, output_node));
   return SUCCESS;
 }
 
 int64_t MatMul::GetAllGatherDim(size_t all_gather_tensor_axis, const TensorLayout &input_layout, size_t tensor_index) {
   auto all_gather_tensor_axis_map = input_layout.tensor_map_before()[all_gather_tensor_axis];
+  auto axis_map_size = all_gather_tensor_axis_map.size();
 
-  if (tensor_index == kIndex0) {
-    if (three_d_tp_) {
-      return all_gather_tensor_axis_map[kIndex1] == -1
-               ? -1
-               : SizeToLong(input_layout.device_arrangement_origin().array().size() - kIndex1) -
-                   all_gather_tensor_axis_map[kIndex1];
-    } else {
-      return all_gather_tensor_axis_map[kIndex0] == -1
-               ? -1
-               : SizeToLong(input_layout.device_arrangement_origin().array().size() - 1) -
-                   all_gather_tensor_axis_map[kIndex0];  // 2D-WS doesn't allow a axis to be divided more than once.
-    }
-  } else {
-    if (three_d_tp_) {
-      return all_gather_tensor_axis_map[kIndex1] == -1
-               ? -1
-               : SizeToLong(input_layout.device_arrangement_origin().array().size() - kIndex1) -
-                   all_gather_tensor_axis_map[kIndex1];
-    }
+  if (tensor_index == kIndex0 ||
+      three_d_tp_) {  // When processing left tensor of 2D TP or both tensors of 3D TP, the allgather is needed.
+    return all_gather_tensor_axis_map[axis_map_size - kIndex1] == -1
+             ? -1
+             : SizeToLong(input_layout.device_arrangement_origin().array().size() - kIndex1) -
+                 all_gather_tensor_axis_map[axis_map_size - kIndex1];
   }
   return -1;
 }
 
 AnfNodePtr MatMul::ComputePreAllGatherGraph(const CNodePtr &cnode, GenerateGraph *gen_g,
                                             const std::vector<Group> &device_group_list, int64_t all_gather_tensor_axis,
-                                            const AnfNodePtr &all_gather_node, bool transpose) {
+                                            const AnfNodePtr &all_gather_node) {
   // BatchMatMul
   // The gather dim of the All Gather ops is 0 by default, but we need it to gather in the `all_gather_tensor_axis`,
   // so the tensor should be split in the 0 dim and concat to the  `all_gather_tensor_axis` dim
-  if (IsPrimitiveCNode(cnode, prim::kPrimBatchMatMul) || transpose) {
+  if (all_gather_tensor_axis != kIndex0) {
     size_t split_count = device_group_list[0].GetDevicesList().size();
     int64_t split_axis = kIndex0;
     Attr split_axis_attr = std::make_pair(AXIS, MakeValue(split_axis));
     Attr split_count_attr = std::make_pair(OUTPUT_NUM, MakeValue(SizeToLong(split_count)));
     OperatorAttrs split_attrs = {split_axis_attr, split_count_attr};
     auto split = gen_g->PushBack({gen_g->NewOpInst(SPLIT, split_attrs), all_gather_node});
+    SetMatMulReplaceCommInputRecompute(&split, cnode);
     // tuple get item
     std::vector<AnfNodePtr> make_tuple_inputs;
     make_tuple_inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
     for (int64_t i = 0; i < SizeToLong(split_count); ++i) {
       auto tuple_get_item = gen_g->PushBack({gen_g->NewOpInst(TUPLE_GETITEM), split, CreatInt64Imm(i)});
+      SetMatMulReplaceCommInputRecompute(&tuple_get_item, cnode);
       make_tuple_inputs.push_back(tuple_get_item);
     }
     // make tuple
     auto make_tuple = gen_g->PushBack(make_tuple_inputs);
+    SetMatMulReplaceCommInputRecompute(&make_tuple, cnode);
     // concat
     int64_t concat_axis = all_gather_tensor_axis;  // concat_axis is the index of the tensor, not the dev_matrix.
     auto concat = gen_g->PushBack({gen_g->NewOpInst(CONCAT), make_tuple, CreatInt64Imm(concat_axis)});
+    SetMatMulReplaceCommInputRecompute(&concat, cnode);
     return concat;
   } else {
     // MatMul
@@ -1264,12 +1420,11 @@ AnfNodePtr MatMul::ComputePostMatMulGraph(const CNodePtr &cnode, GenerateGraph *
   std::vector<Group> reduce_scatter_group_list;
   int64_t reduce_scatter_dim = -1;
   auto reduce_scatter_tensor_axis_map = input_layout.tensor_map_before()[reduce_scatter_tensor_axis];
-  for (const auto &dim : reduce_scatter_tensor_axis_map) {
-    if (dim == -1) {
-      continue;
-    }
-    reduce_scatter_dim = SizeToLong(input_layout.device_arrangement_origin().array().size() - kIndex1) - dim;
-    break;  // 2D-WS doesn't allow a axis to be divided more than once.
+  auto axis_map_size = reduce_scatter_tensor_axis_map.size();
+  size_t map_index = three_d_tp_ ? (axis_map_size - kIndex1) : (axis_map_size - kIndex2);
+  if (reduce_scatter_tensor_axis_map[map_index] != -1) {
+    reduce_scatter_dim = SizeToLong(input_layout.device_arrangement_origin().array().size() - kIndex1) -
+                         reduce_scatter_tensor_axis_map[map_index];
   }
   auto device_matrix = DeviceMatrix(g_device_manager->global_rank(), g_device_manager->GetDeviceListInThisStage(),
                                     input_layout.device_arrangement_origin().array());
@@ -1284,7 +1439,7 @@ AnfNodePtr MatMul::ComputePostMatMulGraph(const CNodePtr &cnode, GenerateGraph *
     Attr attr_op = std::make_pair(OP, MakeValue(REDUCE_OP_SUM));
     Attr attr_group = std::make_pair(GROUP, MakeValue(reduce_scatter_group_list[kIndex0].name()));
     OperatorAttrs attrs = {attr_op, attr_group};
-    if (IsPrimitiveCNode(cnode, prim::kPrimBatchMatMul)) {
+    if (scatter_tensor_axis != kIndex0) {
       // transpose the 0th dim and the wanted scatter dim of the tensor.
       size_t tensor_array_size_before = input_layout.tensor_shape_before().array().size();
       std::vector<int64_t> t1;
@@ -1295,10 +1450,12 @@ AnfNodePtr MatMul::ComputePostMatMulGraph(const CNodePtr &cnode, GenerateGraph *
       std::swap(t1[kIndex0], t1[scatter_tensor_axis]);
       AnfNodePtr transpose_1 = gen_g->PushBack({gen_g->NewOpInst(TRANSPOSE), matmul, CreateTuple(t1)});
       reduce_scatter_op = gen_g->PushBack({gen_g->NewOpInst(REDUCE_SCATTER, attrs), transpose_1});
+      SetCommOpAttrs(&reduce_scatter_op, matmul);
       AnfNodePtr transpose_2 = gen_g->PushBack({gen_g->NewOpInst(TRANSPOSE), reduce_scatter_op, CreateTuple(t1)});
       return transpose_2;
     } else {
       reduce_scatter_op = gen_g->PushBack({gen_g->NewOpInst(REDUCE_SCATTER, attrs), matmul});
+      SetCommOpAttrs(&reduce_scatter_op, matmul);
       return reduce_scatter_op;
     }
   }
@@ -1322,24 +1479,29 @@ Status MatMul::ComputeReplaceGraphForInterleaved(const CNodePtr &cnode) {
   std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {std::make_pair(virtual_converter_begin, 1)};
   for (int64_t i = 0; i < interleaved_num; ++i) {
     auto tuple_get_item = gen_g.PushBack({gen_g.NewOpInst(TUPLE_GETITEM), virtual_converter_begin, CreatInt64Imm(i)});
-    // matmul
-    auto matmul =
-      gen_g.PushBack({gen_g.NewOpInst(MATMUL), tuple_get_item, gen_g.virtual_input_node(), trans_a, trans_b});
-    input_nodes.push_back(std::make_pair(matmul, kIndexTwo));
-    if (forward_op_interleaved_.empty()) {
-      virtual_converter_end_inputs_vector.push_back(matmul);
-      continue;
+    if (enable_nd_tp_) {
+      auto ndtp_matmul = GetInputOutputNodeForNDTP(cnode, tuple_get_item, &gen_g, &input_nodes);
+      virtual_converter_end_inputs_vector.push_back(ndtp_matmul);
+    } else {
+      // matmul
+      auto matmul =
+        gen_g.PushBack({gen_g.NewOpInst(MATMUL), tuple_get_item, gen_g.virtual_input_node(), trans_a, trans_b});
+      input_nodes.push_back(std::make_pair(matmul, kIndexTwo));
+      if (forward_op_interleaved_.empty()) {
+        virtual_converter_end_inputs_vector.push_back(matmul);
+        continue;
+      }
+      // create allreduce/reduce_scatter
+      auto comm_op = gen_g.PushBack(
+        {gen_g.NewOpInst(forward_op_interleaved_.front().first, forward_op_interleaved_.front().second.first), matmul});
+      auto comm_cnode = comm_op->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(comm_cnode);
+      comm_cnode->AddPrimalAttr(kPrimalAttrForwardCommNodeUniqueId, MakeValue<std::string>(matmul->UniqueId()));
+      auto comm_prim = GetCNodePrimitive(comm_cnode);
+      auto instance_name = comm_prim->instance_name();
+      comm_prim->set_instance_name(FORWARD_OP + instance_name);
+      virtual_converter_end_inputs_vector.push_back(comm_op);
     }
-    // create allreduce/reduce_scatter
-    auto comm_op = gen_g.PushBack(
-      {gen_g.NewOpInst(forward_op_interleaved_.front().first, forward_op_interleaved_.front().second.first), matmul});
-    auto comm_cnode = comm_op->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(comm_cnode);
-    comm_cnode->AddPrimalAttr(kPrimalAttrForwardCommNodeUniqueId, MakeValue<std::string>(matmul->UniqueId()));
-    auto comm_prim = GetCNodePrimitive(comm_cnode);
-    auto instance_name = comm_prim->instance_name();
-    comm_prim->set_instance_name(FORWARD_OP + instance_name);
-    virtual_converter_end_inputs_vector.push_back(comm_op);
   }
   Attr input_nums_attr = {"input_nums", MakeValue(interleaved_num)};
   OperatorAttrs virtual_converter_end_attrs = {input_nums_attr};
@@ -1355,16 +1517,15 @@ Status MatMul::ComputeReplaceGraphForInterleaved(const CNodePtr &cnode) {
 
 // PCL matmul
 ReplaceGraphPtr MatMul::replace_graph(const CNodePtr &cnode) {
-  if (enable_nd_tp_) {
-    if (ComputeNDTPReplaceGraph(cnode) != SUCCESS) {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << ": ComputeNDTPReplaceGraph failed.";
-    }
-    return replace_graph_;
-  }
-
   if (inputs_tensor_info_[kIndex0].tensor_layout().IsInterleavedParallel()) {
     if (ComputeReplaceGraphForInterleaved(cnode) != SUCCESS) {
       MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << " splitting micro interleaved failed.";
+    }
+    return replace_graph_;
+  }
+  if (enable_nd_tp_) {
+    if (ComputeNDTPReplaceGraph(cnode) != SUCCESS) {
+      MS_LOG(EXCEPTION) << name_ << ": ComputeNDTPReplaceGraph failed.";
     }
     return replace_graph_;
   }

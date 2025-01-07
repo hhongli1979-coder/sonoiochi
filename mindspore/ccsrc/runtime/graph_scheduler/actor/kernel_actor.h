@@ -20,6 +20,7 @@
 #include <vector>
 #include <set>
 #include <string>
+#include <map>
 #include <memory>
 #include <utility>
 #include "utils/hash_map.h"
@@ -55,6 +56,19 @@ struct InputDataInfo {
   ShapeVector shape_;
   size_t size_;
   TypeId type_id_;
+};
+
+struct KernelLaunchInfo {
+  KernelLaunchInfo(std::vector<KernelTensor *> input_kernel_tensors, std::vector<KernelTensor *> output_kernel_tensors,
+                   std::vector<KernelTensor *> workspace_kernel_tensors, void *stream)
+      : input_kernel_tensors_(input_kernel_tensors),
+        output_kernel_tensors_(output_kernel_tensors),
+        workspace_kernel_tensors_(workspace_kernel_tensors),
+        stream_(stream) {}
+  std::vector<KernelTensor *> input_kernel_tensors_;
+  std::vector<KernelTensor *> output_kernel_tensors_;
+  std::vector<KernelTensor *> workspace_kernel_tensors_;
+  void *stream_;
 };
 
 // The kernel actor is used to receive the device tensors and control info to luanch kernel.
@@ -99,6 +113,9 @@ class KernelActor : public DebugAwareActor {
   void OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) override;
 
   const CNodePtr &kernel() const { return kernel_; }
+  KernelLaunchInfo kernel_launch_info() const {
+    return KernelLaunchInfo(input_kernel_tensors_, output_kernel_tensors_, workspace_kernel_tensors_, stream_);
+  }
   const std::set<size_t> &modifiable_ref_input_indexes() const { return modifiable_ref_input_indexes_; }
   const std::set<size_t> &modifiable_ref_output_indexes() const { return modifiable_ref_output_indexes_; }
   bool is_dynamic_shape() const { return is_dynamic_shape_; }
@@ -128,6 +145,15 @@ class KernelActor : public DebugAwareActor {
     skip_launch_shape_related_op_ = skip_launch_shape_related_op;
   }
 
+  const std::map<size_t, std::pair<DeviceTensorPtr, std::pair<const DeviceContext *, std::vector<DeviceTensor *>>>>
+    &copy_output_device_tensors() const {
+    return copy_output_device_tensors_;
+  }
+  std::vector<DeviceTensor *> GetOutputDeviceTensors() { return output_device_tensors_; }
+
+  // Reset state for UCE.
+  void ResetState() override;
+
  protected:
   void Init() override;
   void Run(OpContext<DeviceTensor> *const context) override;
@@ -145,6 +171,10 @@ class KernelActor : public DebugAwareActor {
   void RunWithMultiPipeline(OpContext<DeviceTensor> *const context);
   // Execute launch kernel asynchronously in KernelAsyncLaunchActor.
   void RunWithAsyncLaunchKernel(OpContext<DeviceTensor> *const context);
+
+  // Infer shape(and type) and resize kernel mod for dynamic shape or dynamic value, and update memory size from kernel
+  // mod to output/workspace device tensors.
+  void InferAndUpdateDeviceTensorSize(OpContext<DeviceTensor> *const context);
 
   // Infer shape(and type) and resize kernel mod.
   void InferAndResize(OpContext<DeviceTensor> *const context);
@@ -194,7 +224,10 @@ class KernelActor : public DebugAwareActor {
 
   // The received input device type and format may be different from the formal parameter in the control flow
   // scenarios, so it needs to be copied from the input data to real data that kernel launch needs.
+  // And if the kernel has a ref input and output, the ptr should be set into the output device addresses.
   std::vector<DeviceTensorPtr> copy_input_device_tensors_;
+  std::map<size_t, std::pair<DeviceTensorPtr, std::pair<const DeviceContext *, std::vector<DeviceTensor *>>>>
+    copy_output_device_tensors_;
   // Real data info that kernel launch needs, used to check the consistency of received input data.
   std::vector<std::shared_ptr<InputDataInfo>> real_input_data_infos_;
 
@@ -236,15 +269,18 @@ class KernelActor : public DebugAwareActor {
   void InitInputInfo();
   void InitOutputInfo();
   void InitWorkspaceInfo();
+  void InitMultiStreamInfo();
   void InitShapeDependInfo();
+  void InitIsMonadInput();
 
   // Fetch the device tensor for launch.
   void FetchInputDeviceTensor(OpContext<DeviceTensor> *const context);
   void FetchOutputDeviceTensor(OpContext<DeviceTensor> *const context);
   void FetchWorkspaceDeviceTensor();
   // Need copy when the data type or format between real parameters and formal parameters are inconsistent.
-  void CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *const context);
-
+  void CopyInputDeviceTensor(DeviceTensor *device_tensor, size_t input_index, OpContext<DeviceTensor> *const context);
+  void UpdateDeviceTensorCopyStore(DeviceTensor *const new_device_tensor, DeviceTensor *const input_device_tensor,
+                                   size_t input_index);
   // The processing before kernel launch: update the info of kernel launch.
   void PreLaunchKernel(OpContext<DeviceTensor> *const context);
   // The processing after kernel launch: 1.erase input, 2.free memory, 3.send output.
@@ -295,6 +331,8 @@ class KernelActor : public DebugAwareActor {
   bool skip_launch_shape_related_op_{false};
 
   bool is_output_kernel_{false};
+  std::vector<bool> is_monad_input_;
+  bool is_mc2_kernel_{false};
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;

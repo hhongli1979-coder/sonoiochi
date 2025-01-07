@@ -27,6 +27,7 @@
 #include <optional>
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 enum MsBackendPolicy {
@@ -49,6 +50,12 @@ enum JitSyntaxLevel : int {
   kStrict,      // JIT Fallback disabled.
   kCompatible,  // JIT Fallback partial enabled for Python basic type only, such as scalar, dict.
   kLax,         // JIT Fallback fully enabled.
+};
+
+enum JitStatus : int {
+  kNotJit,        // Not Jit.
+  kJitCompiling,  // Jit Compiling.
+  kJitRunning,    // Jit Running.
 };
 
 enum DebugLevel : int {
@@ -78,7 +85,7 @@ const int kOptimizeO0 = 0;
 const int kOptimizeO1 = 1;
 constexpr auto kAscendVersion910 = "ascend910";
 constexpr auto kAscendVersion910b = "ascend910b";
-constexpr auto kAscendVersion910c = "ascend910c";
+constexpr auto kAscendVersion910_93 = "ascend910_93";
 constexpr auto kAscendVersion310p = "ascend310p";
 
 const std::set<std::string> kTargetSet = {kCPUDevice, kGPUDevice, kAscendDevice, kDavinciDevice};
@@ -92,7 +99,6 @@ enum MsCtxParam : unsigned {
   // parameter of type bool
   MS_CTX_TYPE_BOOL_BEGIN,
   MS_CTX_CHECK_BPROP_FLAG = MS_CTX_TYPE_BOOL_BEGIN,
-  MS_CTX_ENABLE_DUMP,
   MS_CTX_ENABLE_DYNAMIC_MEM_POOL,
   MS_CTX_ENABLE_GPU_SUMMARY,
   MS_CTX_ENABLE_GRAPH_KERNEL,
@@ -130,10 +136,13 @@ enum MsCtxParam : unsigned {
   MS_CTX_BIAS_ADD_COMM_SWAP,
   MS_CTX_CONV_ALLOW_TF32,
   MS_CTX_MATMUL_ALLOW_TF32,
+  MS_CTX_ENABLE_HCCL_WATCHDOG,
   MS_CTX_ENABLE_BEGIN_END_INLINE_OPT,
   MS_CTX_ENABLE_CONCAT_ELIMINATE_OPT,
   MS_CTX_ENABLE_FLASH_ATTENTION_LOAD_BALANCE,
   MS_CTX_ENABLE_ALLREDUCE_SLICE_TO_REDUCESCATTER,
+  MS_CTX_ENABLE_INTERLEAVE_SPLIT_CONCAT_BRANCH,
+  MS_CTX_ENABLE_INTERLEAVE_PARALLEL_BRANCH,
   MS_CTX_ENABLE_FUSED_CAST_ADD_OPT,
   MS_CTX_NEED_CKPT,
   MS_CTX_ENABLE_OFFLOADING_PACKED_EXPERTS,
@@ -177,14 +186,12 @@ enum MsCtxParam : unsigned {
   MS_CTX_GRAPH_MEMORY_MAX_SIZE,
   MS_CTX_PRINT_FILE_PATH,
   MS_CTX_PROFILING_OPTIONS,
-  MS_CTX_SAVE_DUMP_PATH,
   MS_CTX_SAVE_GRAPHS_PATH,
   MS_CTX_COMPILE_CACHE_PATH,
   MS_CTX_VARIABLE_MEMORY_MAX_SIZE,
   MS_CTX_PYTHON_EXE_PATH,
   MS_CTX_KERNEL_BUILD_SERVER_DIR,
   MS_CTX_ENV_CONFIG_PATH,
-  MS_CTX_TUNE_MODE,
   MS_CTX_AOE_TUNE_MODE,
   MS_CTX_AOE_JOB_TYPE,
   MS_CTX_GRAPH_KERNEL_FLAGS,
@@ -304,12 +311,13 @@ class MS_CORE_API MsContext {
   std::string GetJitLevel() const;
   bool IsKByKExecutorMode();
 
-  bool UseSimulationApi();
-
   std::string GetLoadPluginErrorStr() const { return load_plugin_error_(); }
 
   void set_not_convert_jit(bool not_convert_jit) { not_convert_jit_ = not_convert_jit; }
   bool not_convert_jit() { return not_convert_jit_; }
+
+  void set_jit_status(const JitStatus &status) { jit_status_ = status; }
+  enum JitStatus jit_status() const { return jit_status_; }
 
  private:
   void RefreshExecutionMode();
@@ -349,6 +357,7 @@ class MS_CORE_API MsContext {
   static std::map<std::string, std::string> &PluginPathMap();
   enum CellReuseLevel cell_reuse_level_ = CellReuseLevel::kNoCellReuse;
   bool not_convert_jit_{false};
+  enum JitStatus jit_status_ = JitStatus::kNotJit;
 
   std::optional<bool> enable_infer_boost_ = std::nullopt;
   std::set<std::string> ms_internal_enable_custom_kernel_list_;
@@ -357,11 +366,6 @@ class MS_CORE_API MsContext {
 // set method implementation for type bool/int/uint32_t/float/std::string
 template <>
 inline void MsContext::set_param_inner<bool>(MsCtxParam param, const bool &value) {
-#ifdef ENABLE_SECURITY
-  if (param == MS_CTX_SAVE_GRAPHS_FLAG) {
-    MS_EXCEPTION(ValueError) << "The save_graphs is not supported, please without '-s on' and recompile source.";
-  }
-#endif
   bool_params_[param - MS_CTX_TYPE_BOOL_BEGIN] = value;
 }
 
@@ -382,11 +386,6 @@ inline void MsContext::set_param_inner<float>(MsCtxParam param, const float &val
 
 template <>
 inline void MsContext::set_param_inner<std::string>(MsCtxParam param, const std::string &value) {
-#ifdef ENABLE_SECURITY
-  if (param == MS_CTX_SAVE_GRAPHS_PATH) {
-    MS_EXCEPTION(ValueError) << "The save_graphs is not supported, please without '-s on' and recompile source.";
-  }
-#endif
   if (param == MS_CTX_DEVICE_TARGET) {
     SetDeviceTargetFromUser(value);
   } else {
@@ -410,6 +409,11 @@ inline const int &MsContext::get_param<int>(MsCtxParam param) const {
 template <>
 inline const uint32_t &MsContext::get_param<uint32_t>(MsCtxParam param) const {
   MarkReadStatus(param);
+  // The configuration of api interface takes priority effect.
+  if (param == MS_CTX_DEVICE_ID && DeviceManagerConf::GetInstance()->IsDeviceEnable()) {
+    return DeviceManagerConf::GetInstance()->device_id();
+  }
+
   return uint32_params_[param - MS_CTX_TYPE_UINT32_BEGIN];
 }
 
@@ -422,6 +426,14 @@ inline const float &MsContext::get_param<float>(MsCtxParam param) const {
 template <>
 inline const std::string &MsContext::get_param<std::string>(MsCtxParam param) const {
   MarkReadStatus(param);
+  // The configuration of api interface takes priority effect.
+  if (param == MS_CTX_DEVICE_TARGET && DeviceManagerConf::GetInstance()->IsDeviceEnable()) {
+    return DeviceManagerConf::GetInstance()->device_target();
+  }
+  if (param == MS_CTX_DETERMINISTIC && DeviceManagerConf::GetInstance()->IsDeterministicConfigured()) {
+    return DeviceManagerConf::GetInstance()->deterministic();
+  }
+
   return string_params_[param - MS_CTX_TYPE_STRING_BEGIN];
 }
 
@@ -436,6 +448,8 @@ template <>
 inline void MsContext::decrease_param<uint32_t>(MsCtxParam param) {
   uint32_params_[param - MS_CTX_TYPE_UINT32_BEGIN]--;
 }
+
+MS_CORE_API bool UseSimulationApi();
 
 #define MSCONTEXT_REGISTER_INIT_FUNC(name, func)                          \
   class name##InitFuncRegister {                                          \

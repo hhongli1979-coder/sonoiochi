@@ -31,6 +31,7 @@
 #include "runtime/hardware/device_context.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/stub_tensor.h"
 #include "ir/tensor.h"
 
 namespace mindspore {
@@ -63,6 +64,8 @@ class OutputActor : public AbstractActor {
   // The output actor collects output result when receive the data of actor.
   void RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) override;
 
+  void FetchParameterInput(OpContext<DeviceTensor> *const context);
+
   // The graph output need be set new device address every step or loop, to avoid that the device address
   // context of tensor be rewritten in the next step or next loop.
   void UpdateOutputDeviceAddress();
@@ -75,6 +78,14 @@ class OutputActor : public AbstractActor {
   size_t loop_count() const { return loop_count_; }
   size_t outputs_num() const { return outputs_num_; }
   const std::vector<TensorPtr> &outputs() const { return outputs_; }
+
+  void ResetState() {
+    current_outputs_num_ = 0;
+    current_count_ = 0;
+  }
+
+  // Set the stub output node and flatten them to vector by output position.
+  void SetStubOutput(const stub::StubNodePtr &stub_output);
 
  protected:
   void Init() override;
@@ -108,6 +119,9 @@ class OutputActor : public AbstractActor {
   size_t current_outputs_num_;
 
   std::map<KernelWithIndex, DeviceTensorPtr> output_node_to_tensor_device_address_;
+
+  // All flatten stub node(TensorNode, ScalarNode, StubString) by output position, used in graph pipeline case.
+  std::vector<stub::StubNodePtr> flatten_stub_nodes_{};
 };
 
 using OutputActorPtr = std::shared_ptr<OutputActor>;

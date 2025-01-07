@@ -23,7 +23,7 @@
 #include <string>
 #include <utility>
 #include "kernel/cpu/cpu_kernel.h"
-#include "plugin/factory/ms_factory.h"
+#include "include/common/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
@@ -34,7 +34,7 @@ class LpNormCpuKernelMod : public NativeCpuKernelMod {
 
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
               const std::vector<KernelTensor *> &outputs) override {
-    return is_null_input_ ? true : kernel_func_(this, inputs, outputs);
+    return kernel_func_(this, inputs, outputs);
   }
 
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;

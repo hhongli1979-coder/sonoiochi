@@ -22,7 +22,6 @@
 #include <vector>
 
 #include "ir/func_graph.h"
-#include "ir/param_info.h"
 #include "ir/tensor.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/comparison_ops.h"
@@ -975,7 +974,6 @@ OPERATOR_ONNX_CONVERT_DEFINE(BatchNorm, BatchNormalization,
                              OpNameInfo()
                                .Attr("epsilon", "epsilon", onnx::AttributeProto_AttributeType_FLOAT,
                                      SetAttrValueToProto<FP32Imm>)
-                               .CastInput(0, onnx::TensorProto_DataType_FLOAT16, onnx::TensorProto_DataType_FLOAT)
                                .CastOutputToInputType(0))
 
 OPERATOR_ONNX_CONVERT_DEFINE(Reshape, Reshape, OpNameInfo())

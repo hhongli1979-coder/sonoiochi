@@ -18,13 +18,12 @@
 
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
-#ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
-#endif
 #include "acl/error_codes/rt_error_codes.h"
 #include "plugin/device/ascend/hal/device/ascend_gmem_adapter.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace device {
@@ -187,9 +186,11 @@ void AscendStreamMng::CreateStreamWithFlags(size_t *stream_id, uint32_t flags, i
 
 aclrtEvent AscendStreamMng::ApplyRtEvent() {
   aclrtEvent rt_event = nullptr;
-  auto ret = CALL_ASCEND_API(aclrtCreateEvent, &rt_event);
+  // Use ex api of event, so that no limits on event total size.
+  uint32_t flag = ACL_EVENT_SYNC;
+  auto ret = CALL_ASCEND_API(aclrtCreateEventExWithFlag, &rt_event, flag);
   if (ret != ACL_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "aclrtCreateEvent failed, ret:" << ret;
+    MS_LOG(EXCEPTION) << "aclrtCreateEventExWithFlag failed, ret : " << ret << ".";
   }
   (void)events_.emplace_back(rt_event);
   return rt_event;
@@ -211,6 +212,22 @@ bool AscendStreamMng::DestroyStream(size_t stream_id) {
   }
   UnRegCallback(streams_.at(stream_id));
   streams_[stream_id] = nullptr;
+  return true;
+}
+
+bool AscendStreamMng::ForceDestroyAllStreams() {
+  std::lock_guard<std::mutex> lock_streams(stream_mutex_);
+  for (const auto &stream : streams_) {
+    if (stream == nullptr) {
+      continue;
+    }
+    const auto ret = CALL_ASCEND_API(aclrtDestroyStreamForce, stream);
+    if (ret != ACL_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "Call aclrtDestroyStream, ret[" << ret << "]";
+    }
+    UnRegCallback(stream);
+  }
+  streams_.clear();
   return true;
 }
 
@@ -252,9 +269,17 @@ bool AscendStreamMng::SyncStream(size_t stream_id) const {
 
 bool AscendStreamMng::SyncStream(aclrtStream stream) const {
   MS_EXCEPTION_IF_NULL(stream);
-  auto RET = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream, -1);
-  if (RET != ACL_ERROR_NONE && RET != ACL_ERROR_RT_AICORE_OVER_FLOW) {  // o for switch stream
-    MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error.";
+  MS_LOG(DEBUG) << "Sync stream: " << stream;
+  auto RET = ACL_ERROR_NONE;
+  try {
+    GilReleaseWithCheck gil_release;
+    RET = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream, -1);
+    if (RET != ACL_ERROR_NONE && RET != ACL_ERROR_RT_AICORE_OVER_FLOW) {  // o for switch stream
+      MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error.";
+      return false;
+    }
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Sync stream failed. " << e.what();
     return false;
   }
   if (RET == ACL_ERROR_RT_AICORE_OVER_FLOW) {

@@ -17,6 +17,8 @@
 #include "pybind_api/ir/tensor_py.h"
 
 #include <utility>
+#include <complex>
+#include "pybind11/complex.h"
 
 #include "include/common/pybind_api/api_register.h"
 #include "abstract/abstract_value.h"
@@ -24,14 +26,21 @@
 #include "include/common/utils/python_adapter.h"
 #include "mindspore/ccsrc/include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "pybind_api/ir/tensor_index_py.h"
-#include "pybind_api/ir/hook_py.h"
 #include "include/common/profiler.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pipeline/pipeline.h"
 #include "include/backend/mbuf_device_address.h"
+#include "pybind_api/ir/tensor_register/tensor_func_reg.h"
 
 namespace mindspore {
+namespace pynative::autograd {
+struct RegisterHook {
+  uint64_t static RegisterTensorBackwardHook(const tensor::Tensor &tensor, const py::function &hook);
+  static void RemoveTensorBackwardHook(uint64_t id);
+  static py::list GetHooks(const tensor::Tensor &tensor);
+};
+}  // namespace pynative::autograd
 namespace tensor {
 namespace {
 struct TensorToNumpyRegister {
@@ -565,8 +574,64 @@ TensorPtr TensorPy::ConvertBytesToTensor(const py::bytes &bytes_obj, const py::t
   return tensor;
 }
 
+py::object TensorPy::Item(const Tensor &tensor) {
+  auto tensor_element_count = tensor.data().size();
+  if (tensor_element_count != 1) {
+    MS_EXCEPTION(ValueError) << "The tensor should have only one element, but got " << tensor_element_count << ","
+                             << " more than one element is ambiguous.";
+  }
+  tensor.data_sync();
+  auto data_type = tensor.data_type();
+  auto data = tensor.data_c();
+  switch (data_type) {
+    case TypeId::kNumberTypeInt8:
+      return py::int_(py::cast(*static_cast<int8_t *>(data)));
+    case TypeId::kNumberTypeUInt8:
+      return py::int_(py::cast(*static_cast<uint8_t *>(data)));
+    case TypeId::kNumberTypeInt16:
+      return py::int_(py::cast(*static_cast<int16_t *>(data)));
+    case TypeId::kNumberTypeUInt16:
+      return py::int_(py::cast(*static_cast<uint16_t *>(data)));
+    case TypeId::kNumberTypeInt:
+    case TypeId::kNumberTypeInt32:
+      return py::int_(py::cast(*static_cast<int *>(data)));
+    case TypeId::kNumberTypeUInt32:
+      return py::int_(py::cast(*static_cast<uint32_t *>(data)));
+    case TypeId::kNumberTypeInt64:
+      return py::int_(py::cast(*static_cast<int64_t *>(data)));
+    case TypeId::kNumberTypeUInt64:
+      return py::int_(py::cast(*static_cast<uint64_t *>(data)));
+    case TypeId::kNumberTypeFloat16:
+      return py::float_(py::cast(*static_cast<float16 *>(data)));
+    case TypeId::kNumberTypeFloat:
+    case TypeId::kNumberTypeFloat32:
+      return py::float_(py::cast(*static_cast<float *>(data)));
+    case TypeId::kNumberTypeDouble:
+    case TypeId::kNumberTypeFloat64:
+      return py::float_(py::cast(*static_cast<double *>(data)));
+    case TypeId::kNumberTypeBFloat16:
+      return py::float_(py::cast(*static_cast<bfloat16 *>(data)));
+    case TypeId::kNumberTypeBool:
+      return py::bool_(py::cast(*static_cast<bool *>(data)));
+    case TypeId::kNumberTypeComplex64:
+    case TypeId::kNumberTypeComplex:
+      return py::cast(std::complex<double>{(*static_cast<float *>(data)), (*(static_cast<float *>(data) + 1))});
+    case TypeId::kNumberTypeComplex128:
+      return py::cast(std::complex<long double>{(*static_cast<double *>(data)), (*(static_cast<double *>(data) + 1))});
+    default:
+      MS_EXCEPTION(TypeError) << "Not support tensor data type: " << data_type << ".";
+      break;
+  }
+  return py::none();
+}
+
 py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kAsnumpy);
+  // Asnumpy should be a read-only operation and should not modify the original Tensor.
+  if (tensor.need_pipeline_sync()) {
+    runtime::Pipeline::Get().WaitAll();
+  }
+  Tensor tensor_for_copy(tensor);
   {
     py::gil_scoped_release gil_release;
 
@@ -579,21 +644,19 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
                               << numpy_version << ", please upgrade numpy version.";
     }
 
-    if (tensor.get_copy_done_flag()) {
-      const_cast<Tensor &>(tensor).set_copy_done_flag(false);
-      if (tensor.need_release_device_mem()) {
-        const_cast<Tensor &>(tensor).set_device_address(nullptr);
-      }
-      return AsNumpy(tensor);
+    // To be deleted
+    if (!tensor.get_copy_done_flag()) {
+      tensor_for_copy.data_sync();
     }
-    tensor.data_sync();
+    const_cast<Tensor &>(tensor).set_copy_done_flag(false);
 
+    // To be deleted
     // Release device address of graph output tensor.
     if (tensor.need_release_device_mem()) {
       const_cast<Tensor &>(tensor).set_device_address(nullptr);
     }
   }
-  return AsNumpy(tensor);
+  return AsNumpy(tensor_for_copy);
 }
 
 py::array TensorPy::AsNumpy(const Tensor &tensor) {
@@ -660,6 +723,18 @@ void TensorPy::SetDeviceAddress(const Tensor &tensor, uintptr_t addr, const Shap
   }
 }
 
+uintptr_t TensorPy::DataPtr(const Tensor &tensor) {
+  runtime::Pipeline::Get().WaitForward();
+  const auto device_address = tensor.device_address();
+  if (device_address == nullptr) {
+    MS_LOG(ERROR) << "Tensor device address is null";
+    return reinterpret_cast<uintptr_t>(nullptr);
+  }
+  auto *data_ptr = device_address->GetMutablePtr();
+  MS_LOG(DEBUG) << "Get Tensor data ptr " << data_ptr;
+  return reinterpret_cast<uintptr_t>(data_ptr);
+}
+
 TensorPtr TensorPy::MoveTo(const Tensor &self, const std::string &to, bool blocking) {
   py::gil_scoped_release gil_release;
   MS_LOG(INFO) << "Try move tensor to " << to;
@@ -689,6 +764,24 @@ py::array TensorPy::AsNumpyOfSlice(const Tensor &tensor, const int32_t param_key
   // Return internal numpy array if tensor data is implemented base on it.
   // And persistent tensor data is only implemented base on numpy array.
   return data_numpy->py_array(owner);
+}
+
+py::object TensorPy::TensorGetItem(const py::object &self, const py::object &py_index) {
+  static std::string config_static_shape = common::GetEnv("MS_PYNATIVE_CONFIG_STATIC_SHAPE");
+  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice ||
+      MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode || config_static_shape == "1") {
+    return self.attr("_getitem_origin")(py_index);
+  }
+  return self.attr("_getitem")(py_index);
+}
+
+py::object TensorPy::TensorSetItem(const py::object &self, const py::object &py_index, const py::object &py_value) {
+  static std::string config_static_shape = common::GetEnv("MS_PYNATIVE_CONFIG_STATIC_SHAPE");
+  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice ||
+      MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode || config_static_shape == "1") {
+    return self.attr("_setitem_origin")(py_index, py_value);
+  }
+  return self.attr("_setitem")(py_index, py_value);
 }
 
 static ShapeVector GetShapeFromTuple(const py::tuple &tuple) {
@@ -726,8 +819,8 @@ void RegMetaTensor(const py::module *m) {
   // Define python Tensor class.
   // dtype should define before Tensor, because Tensor init depend dtype
   (void)py::class_<BaseTensor, MetaTensor, std::shared_ptr<BaseTensor>>(*m, "BaseTensor");
-  (void)py::class_<Tensor, BaseTensor, std::shared_ptr<Tensor>>(*m, "Tensor")
-    .def(py::init([](const Tensor &tensor) { return std::make_shared<Tensor>(tensor); }), py::arg("input"))
+  auto tensor_class = py::class_<Tensor, BaseTensor, std::shared_ptr<Tensor>>(*m, "Tensor");
+  tensor_class.def(py::init([](const Tensor &tensor) { return std::make_shared<Tensor>(tensor); }), py::arg("input"))
     .def(py::init([](const Tensor &tensor, const TypePtr &type_ptr) {
            TypeId data_type = type_ptr ? type_ptr->type_id() : kTypeUnknown;
            if (data_type == kTypeUnknown || tensor.data_type() == data_type) {
@@ -774,6 +867,11 @@ void RegMetaTensor(const py::module *m) {
            return TensorPy::MakeTensor(py::array(input), type_ptr);
          }),
          py::arg("input"), py::arg("dtype") = nullptr)
+    .def(py::init([](const py::bytes &input, const TypePtr &type_ptr) {
+           return TensorPy::MakeTensor(py::array(input), type_ptr);
+         }),
+         py::arg("input"), py::arg("dtype") = nullptr)
+
     // We only suppot array/bool_/int_/float_/list/tuple/complex pybind objects as tensor input,
     // and array/bool_/int_/float_/list/tuple init will be matched above, other pybind objects
     // input will raise error except complex data type.
@@ -846,10 +944,25 @@ void RegMetaTensor(const py::module *m) {
     .def("_flatten_tensors", Tensor::FlattenTensors, py::arg("fusion_size") = 0)
     .def("setitem_index_info", TensorIndex::SetItemIndexInfo)
     .def("getitem_index_info", TensorIndex::GetItemIndexInfo)
+    .def("__getitem__", TensorPy::TensorGetItem)
+    .def("__setitem__", TensorPy::TensorSetItem)
     .def("_is_flattened", Tensor::IsFlattened)
     .def("_get_flattened_tensors", Tensor::GetFlattenedTensors)
     .def("_get_fusion_size", Tensor::GetFusionSize)
     .def("_is_test_stub", Tensor::CheckStub)
+    .def("_item", &TensorPy::Item, R"mydelimiter(
+                            Return the value of this tensor as standard Python number.
+                            This only works for tensors with one element.
+
+                            Returns:
+                                A scalar, type is defined by the dtype of the Tensor.
+
+                            Examples:
+                                # index is None:
+                                >>> t = mindspore.Tensor([1])
+                                >>> t.item()
+                                1
+                            )mydelimiter")
     .def("from_numpy", TensorPy::MakeTensorOfNumpy, R"mydelimiter(
                              Creates a Tensor from a numpy.ndarray without copy.
 
@@ -1024,7 +1137,7 @@ void RegMetaTensor(const py::module *m) {
                                   >>> ret = (data.offload_file_path() != '')
                                   True
                               )mydelimiter")
-    .def("move_to", &TensorPy::MoveTo, R"mydelimiter(
+    .def("move_to", &TensorPy::MoveTo, py::arg("to"), py::arg("blocking") = nullptr, R"mydelimiter(
                                Copy tensor between host and device asynchronously if blocking=False,
                                otherwise synchronously. if the arg `to`=`CPU`, means D2H copy;
                                if the arg `to`=`GPU` or `to`=`ASCEND`, means H2D copy.
@@ -1042,31 +1155,35 @@ void RegMetaTensor(const py::module *m) {
                               )mydelimiter")
     .def("_set_user_data", &TensorPy::SetUserData)
     .def("_get_user_data", &TensorPy::GetUserData)
+    .def("_has_auto_grad", &Tensor::HasAutoGrad)
     .def("set_cast_dtype", &Tensor::set_cast_dtype, py::arg("dtype") = nullptr)
     .def("data_sync", &Tensor::data_sync)
     .def("wait_pipeline", &Tensor::ExecuteLazyTask)
     .def("is_contiguous", &Tensor::is_contiguous)
+    .def("_need_contiguous", &Tensor::NeedContiguous)
     .def("stride", &Tensor::stride)
     .def("storage_offset", &Tensor::storage_offset)
-    .def("register_hook", &RegisterHook::RegisterTensorBackwardHook)
-    .def("remove_hook", &RegisterHook::RemoveTensorBackwardHook)
+    .def("register_hook", &pynative::autograd::RegisterHook::RegisterTensorBackwardHook)
+    .def("remove_hook", &pynative::autograd::RegisterHook::RemoveTensorBackwardHook)
+    .def("hooks", &pynative::autograd::RegisterHook::GetHooks)
     .def("__str__", &Tensor::ToString)
     .def("__repr__", &Tensor::ToStringRepr)
     .def("_offload", &TensorPy::Offload)
     .def("set_device_address", &TensorPy::SetDeviceAddress, py::arg("addr"), py::arg("shape"), py::arg("dtype"))
-    .def(
-      py::pickle(
-        [](const Tensor &t) {  // __getstate__
-          /* Return a tuple that fully encodes the state of the object */
-          return py::make_tuple(TensorPy::SyncAsNumpy(t));
-        },
-        [](const py::tuple &t) {  // __setstate__
-          if (t.size() != 1) {
-            throw std::runtime_error("Invalid state!");
-          }
-          /* Create a new C++ instance */
-          return TensorPy::MakeTensor(t[0].cast<py::array>());
-        }));
+    .def("_data_ptr", &TensorPy::DataPtr)
+    .def(py::pickle(
+      [](const Tensor &t) {  // __getstate__
+        /* Return a tuple that fully encodes the state of the object */
+        return py::make_tuple(TensorPy::SyncAsNumpy(t));
+      },
+      [](const py::tuple &t) {  // __setstate__
+        if (t.size() != 1) {
+          throw std::runtime_error("Invalid state!");
+        }
+        /* Create a new C++ instance */
+        return TensorPy::MakeTensor(t[0].cast<py::array>());
+      }));
+  RegTensorFunc(&tensor_class);
 }
 
 template <typename T>
@@ -1140,5 +1257,6 @@ void RegRowTensor(const py::module *m) {
     .def("__str__", &RowTensor::ToString)
     .def("__repr__", &RowTensor::ToString);
 }
+
 }  // namespace tensor
 }  // namespace mindspore

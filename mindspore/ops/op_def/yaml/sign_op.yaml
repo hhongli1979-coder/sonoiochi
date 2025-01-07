@@ -1,4 +1,4 @@
-#sign operator
+#operator sign
 sign:
   args:
     input:
@@ -8,5 +8,3 @@ sign:
       dtype: tensor
   dispatch:
     enable: True
-  class:
-    name: Sign

@@ -29,6 +29,7 @@
 #if !defined(BUILD_LITE) && defined(ENABLE_D)
 #include "minddata/dataset/core/device_tensor_ascend910b.h"
 #include "minddata/dataset/engine/datasetops/map_op/npu_map_job.h"
+#include "minddata/dataset/kernels/image/image_utils.h"
 #endif
 #include "minddata/dataset/engine/ir/datasetops/map_node.h"
 #include "minddata/dataset/kernels/tensor_op.h"
@@ -53,7 +54,7 @@ MapOp::MapOp(const std::vector<std::string> &in_col_names, const std::vector<std
       tfuncs_(std::vector<TensorOpVector>(num_workers, TensorOpVector())),
       in_columns_(in_col_names),
       out_columns_(out_col_names),
-      python_mp_(nullptr) {
+      python_multiprocessing_runtime_(nullptr) {
   // Set connector size via config.
   // If caller didn't specify the out_col_names, assume they are same as the in_columns.
 
@@ -239,34 +240,59 @@ Status MapOp::InitResource(const std::vector<std::vector<std::shared_ptr<TensorO
 
   if (dvpp_flag) {
     MS_LOG(INFO) << "Init resource for Ascend910B.";
-    auto ms_context = MsContext::GetInstance();
-    if (ms_context == nullptr) {
-      RETURN_STATUS_UNEXPECTED("Get ms context failed by MsContext::GetInstance()");
-    }
-    *device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-    if ((*device_context) == nullptr) {
-      RETURN_STATUS_UNEXPECTED("Get device context failed by ms context");
-    }
-    (*device_context)->Initialize();
-    if ((*device_context)->device_res_manager_ == nullptr) {
-      RETURN_STATUS_UNEXPECTED("The device resource manager is null.");
+    {
+      std::unique_lock<std::mutex> lock(device_context_mutex_);
+      auto ms_context = MsContext::GetInstance();
+      if (ms_context == nullptr) {
+        RETURN_STATUS_UNEXPECTED("Get ms context failed by MsContext::GetInstance()");
+      }
+      *device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+        {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      if ((*device_context) == nullptr) {
+        RETURN_STATUS_UNEXPECTED("Get device context failed by ms context");
+      }
+      (*device_context)->Initialize();
+      if ((*device_context)->device_res_manager_ == nullptr) {
+        RETURN_STATUS_UNEXPECTED("The device resource manager is null.");
+      }
+
+      std::string soc_version;
+      auto ret = AclAdapter::GetInstance().GetSocName(&soc_version);
+      if (ret != APP_ERR_OK) {
+        RETURN_STATUS_UNEXPECTED("Get Soc Version failed.");
+      }
+      if (soc_version.find("Ascend910B") == std::string::npos &&
+          soc_version.find("Ascend910_93") == std::string::npos) {
+        std::string err_msg = "The SoC: " + soc_version + " is not Ascend910B / Ascend910_93";
+        RETURN_STATUS_UNEXPECTED(err_msg);
+      }
     }
 
-    std::string soc_version;
-    auto ret = AclAdapter::GetInstance().GetSocName(&soc_version);
-    if (ret != APP_ERR_OK) {
-      RETURN_STATUS_UNEXPECTED("Get Soc Version failed.");
+    try {
+      if ((*device_context)->device_res_manager_->CreateStream(stream_id) != true) {
+        RETURN_STATUS_UNEXPECTED("Create new stream failed on Ascend910B platform.");
+      }
+      MS_LOG(INFO) << "Create new stream id: " << std::to_string(*stream_id);
+    } catch (const std::exception &e) {
+      std::string str_err = e.what();
+      if (str_err.find("driver error:out of memory") != std::string::npos) {
+        RETURN_STATUS_UNEXPECTED(
+          "Cannot reset NPU device in forked subprocess.\n    "
+          "Note: the following sevral scenarios are not supported yet.\n"
+          "    1. GeneratorDataset with num_parallel_workers>1 and "
+          "python_multiprocessing=True.\n    2. Independent dataset mode (export "
+          "MS_INDEPENDENT_DATASET=True):\n        1) Use the eager mode of dvpp "
+          "in the main process, and then start the dataset independent process. "
+          "GeneratorDataset / map / batch performs dvpp operations in thread mode.\n"
+          "        2) Initialize the device in the main process, and then start the "
+          "dataset independent process. GeneratorDataset / map / batch executes the "
+          "dvpp operation in thread mode.\n    "
+          "Suggestion: except for the scenes above to use NPU with multiprocessing, "
+          "you can set ds.config.set_multiprocessing_start_method('spawn') in your "
+          "script and rerun.");
+      }
+      MS_LOG(EXCEPTION) << e.what();
     }
-    if (soc_version.find("Ascend910B") == std::string::npos && soc_version.find("Ascend910C") == std::string::npos) {
-      std::string err_msg = "The SoC: " + soc_version + " is not Ascend910B / Ascend910C";
-      RETURN_STATUS_UNEXPECTED(err_msg);
-    }
-
-    if ((*device_context)->device_res_manager_->CreateStream(stream_id) != true) {
-      RETURN_STATUS_UNEXPECTED("Create new stream failed on Ascend910B platform.");
-    }
-    MS_LOG(INFO) << "Create new stream id: " << std::to_string(*stream_id);
   }
   return Status::OK();
 }
@@ -280,6 +306,20 @@ Status MapOp::ComputeIsDvpp(const std::shared_ptr<TensorOp> tfunc, TensorRow *i_
   std::vector<std::shared_ptr<DeviceTensorAscend910B>> device_in((*i_row).size());
   auto i = 0;
   for (auto &tensor : *i_row) {
+    // if the first op is Decode, confirm that it is in jpeg format.
+    if (tfunc->Name() == kDvppDecodeOp) {
+      CHECK_FAIL_RETURN_UNEXPECTED(tensor->shape().Rank() == 1,
+                                   "[DvppDecode] Invalid data shape. Currently only support 1D. Its rank is: " +
+                                     std::to_string(tensor->shape().Rank()));
+      CHECK_FAIL_RETURN_UNEXPECTED(
+        IsNonEmptyJPEG(tensor) == true,
+        "[DvppDecode] Invalid image type. Currently only support JPG. Its shape is: " + tensor->shape().ToString());
+      CHECK_FAIL_RETURN_UNEXPECTED(
+        tensor->type() == DataType::DE_UINT8,
+        "[DvppDecode] Invalid data type. Currently only support uint8. Its type is: " + tensor->type().ToString());
+    }
+
+    // create device tensor for input
     if (tfunc->Name() == "DvppConvertColorOp") {
       std::vector<int> channels = {1, 3, 4};
       RETURN_IF_NOT_OK(DeviceTensorAscend910B::CreateDeviceTensor(tensor, device_context, stream_id, &device_in[i],
@@ -290,7 +330,20 @@ Status MapOp::ComputeIsDvpp(const std::shared_ptr<TensorOp> tfunc, TensorRow *i_
     }
     i++;
   }
-  std::vector<std::shared_ptr<DeviceTensorAscend910B>> device_out;
+  std::vector<std::shared_ptr<DeviceTensorAscend910B>> device_out((*i_row).size());
+  if (tfunc->Name() == kDvppDecodeOp) {
+    // if the op is Decode, we should get the height and width form JPEG header and create the output tensor first
+    int img_width = 0;
+    int img_height = 0;
+    for (int32_t k = 0; k < (*i_row).size(); k++) {
+      RETURN_IF_NOT_OK(GetJpegImageInfo((*i_row)[k], &img_width, &img_height));
+      TensorShape shape{1, img_height, img_width, 3};
+      DataType type(DataType::DE_UINT8);
+      std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
+      RETURN_IF_NOT_OK(
+        DeviceTensorAscend910B::CreateDeviceTensor(shape, type, device_context, stream_id, &device_out[k]));
+    }
+  }
   Status rc = tfunc->Compute(device_in, &device_out);
   if (rc.IsError()) {
     std::string op_name = tfunc->Name();
@@ -334,8 +387,8 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
   // Handshake with TaskManager that thread creation is successful.
   TaskManager::FindMe()->Post();
   // let Python layer know the worker id of this thread
-  if (python_mp_ != nullptr) {
-    python_mp_->set_thread_to_worker(worker_id);
+  if (python_multiprocessing_runtime_ != nullptr) {
+    python_multiprocessing_runtime_->set_thread_to_worker(worker_id);
   }
 
 #if !defined(BUILD_LITE) && defined(ENABLE_D)
@@ -349,9 +402,11 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
   std::vector<std::shared_ptr<MapJob>> job_list;
 
   uint64_t start_time = GetSyscnt();
+  double row_timer_start = 0;
   // Fetch next data row and map job list
   RETURN_IF_NOT_OK(FetchNextWork(worker_id, &in_row, &job_list));
   RETURN_IF_NOT_OK(CollectOpInfo(this->NameWithID(), "WorkerGet", start_time, {{"TensorRowFlags", in_row.FlagName()}}));
+  row_timer_start = GetMilliTimeStamp();
   start_time = GetSyscnt();
 
   // Now that init work is done, drop into the main fetching loop.
@@ -381,6 +436,7 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
 #endif
       RETURN_IF_NOT_OK(
         CollectOpInfo(this->NameWithID(), "WorkerProcess", start_time, {{"TensorRowFlags", in_row.FlagName()}}));
+      out_row.TimerRecord(NameWithID(), RowTimer::kWorkerTime, {GetMilliTimeStamp() - row_timer_start}, &in_row);
       // Push the row onto the connector for next operator to consume.
       RETURN_IF_NOT_OK(worker_out_queues_[worker_id]->EmplaceBack(std::move(out_row)));
     }
@@ -389,6 +445,7 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
     RETURN_IF_NOT_OK(FetchNextWork(worker_id, &in_row, &job_list));
     RETURN_IF_NOT_OK(
       CollectOpInfo(this->NameWithID(), "WorkerGet", start_time, {{"TensorRowFlags", in_row.FlagName()}}));
+    row_timer_start = GetMilliTimeStamp();
     start_time = GetSyscnt();
   }
 
@@ -457,7 +514,7 @@ Status MapOp::WorkerCompute(const TensorRow &in_row, TensorRow *out_row,
         if (TaskManager::FindMe()->Interrupted()) {
           MS_LOG(INFO) << "Current thread had been interrupted by TaskManager.";
           return StatusCode::kMDInterrupted;
-        } else if (python_mp_ != nullptr && !python_mp_->is_running()) {
+        } else if (python_multiprocessing_runtime_ != nullptr && !python_multiprocessing_runtime_->is_running()) {
           // when sink_mode=True, dataset_size / output_shapes / output_types / columna_names ops before training
           // will cause map workers to stop first
           MS_LOG(INFO) << "The multi workers of map operation had stopped.";
@@ -549,7 +606,7 @@ Status MapOp::WorkerCompute(const TensorRow &in_row, TensorRow *out_row,
         if (TaskManager::FindMe()->Interrupted()) {
           MS_LOG(INFO) << "Current thread had been interrupted by TaskManager.";
           return StatusCode::kMDInterrupted;
-        } else if (python_mp_ != nullptr && !python_mp_->is_running()) {
+        } else if (python_multiprocessing_runtime_ != nullptr && !python_multiprocessing_runtime_->is_running()) {
           // when sink_mode=True, dataset_size / output_shapes / output_types / columna_names ops before training
           // will cause map workers to stop first
           MS_LOG(INFO) << "The multi workers of map operation had stopped.";
@@ -730,9 +787,9 @@ Status MapOp::AddNewWorkers(int32_t num_new_workers) {
       tensor_operations_.begin(), tensor_operations_.end(), std::back_inserter(tfuncs_[tfuncs_.size() - 1]),
       [](std::shared_ptr<TensorOperation> operation) -> std::shared_ptr<TensorOp> { return operation->Build(); });
   }
-  if (python_mp_ != nullptr) {
+  if (python_multiprocessing_runtime_ != nullptr) {
     CHECK_FAIL_RETURN_UNEXPECTED(num_new_workers > 0, "Number of workers added should be greater than 0.");
-    python_mp_->add_new_workers(num_new_workers);
+    python_multiprocessing_runtime_->add_new_workers(num_new_workers);
   }
   return Status::OK();
 }
@@ -742,26 +799,37 @@ Status MapOp::RemoveWorkers(int32_t num_workers) {
   for (int32_t i = 0; i < num_workers; i++) {
     tfuncs_.pop_back();
   }
-  if (python_mp_ != nullptr) {
+  if (python_multiprocessing_runtime_ != nullptr) {
     CHECK_FAIL_RETURN_UNEXPECTED(num_workers > 0, "Number of workers removed should be greater than 0.");
-    python_mp_->remove_workers(num_workers);
+    python_multiprocessing_runtime_->remove_workers(num_workers);
   }
   return Status::OK();
 }
-void MapOp::SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_mp) { python_mp_ = std::move(python_mp); }
+void MapOp::SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime) {
+  python_multiprocessing_runtime_ = std::move(python_multiprocessing_runtime);
+}
 
 Status MapOp::Launch() {
   // launch python multiprocessing. This will create the MP pool and shared memory if needed.
-  if (python_mp_) {
+  if (python_multiprocessing_runtime_) {
     MS_LOG(DEBUG) << "Launch Python Multiprocessing for MapOp:" << id();
-    python_mp_->launch(id());
+    python_multiprocessing_runtime_->launch(id());
   }
   return DatasetOp::Launch();
 }
 
+Status MapOp::Terminate() {
+  // Terminate python multiprocessing. This will stop the MP pool.
+  if (python_multiprocessing_runtime_) {
+    MS_LOG(INFO) << "Terminate Python Multiprocessing for MapOp:" << id();
+    python_multiprocessing_runtime_->terminate();
+  }
+  return Status::OK();
+}
+
 std::vector<int32_t> MapOp::GetMPWorkerPIDs() const {
-  if (python_mp_ != nullptr) {
-    return python_mp_->get_pids();
+  if (python_multiprocessing_runtime_ != nullptr) {
+    return python_multiprocessing_runtime_->get_pids();
   }
   return DatasetOp::GetMPWorkerPIDs();
 }
@@ -842,7 +910,7 @@ Status MapOp::GetNextRowPullMode(TensorRow *const row) {
 }
 
 Status MapOp::ReleaseResource(int32_t worker_id) {
-  if (python_mp_ == nullptr) {
+  if (python_multiprocessing_runtime_ == nullptr) {
     for (auto &op : tfuncs_[worker_id]) {
       if (op->Name() == kPyFuncOp) {
         RETURN_IF_NOT_OK(op->ReleaseResource());

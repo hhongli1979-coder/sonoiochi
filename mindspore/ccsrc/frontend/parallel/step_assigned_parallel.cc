@@ -39,6 +39,7 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/parameter_manager.h"
+#include "frontend/parallel/strategy_utils.h"
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
 #include "ir/anf.h"
 #include "ir/tensor.h"
@@ -223,7 +224,7 @@ static void InsertAllReduceToNodeInput(const CNodePtr &node, const std::string &
 }
 
 bool InsertAllReduceOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root, const size_t devices) {
-  int64_t device_num = (int64_t)devices;
+  int64_t device_num = SizeToLong(devices);
   if (device_num <= 1) {
     return true;
   }
@@ -337,7 +338,7 @@ bool InsertAllReduceOpsForFFN(const std::vector<AnfNodePtr> &all_nodes, const Fu
 }
 
 void ChangeReshape(const AnfNodePtr &node, const size_t devices) {
-  int64_t device_num = (int64_t)devices;
+  int64_t device_num = SizeToLong(devices);
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     return;
@@ -398,7 +399,7 @@ void ChangeReshape(const AnfNodePtr &node, const size_t devices) {
 }
 
 bool ModifyReshapeOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root, const size_t devices) {
-  int64_t device_num = (int64_t)devices;
+  int64_t device_num = SizeToLong(devices);
   MS_EXCEPTION_IF_NULL(root);
   for (auto &node : all_nodes) {
     if (!node->isa<CNode>()) {
@@ -432,7 +433,7 @@ bool ModifyReshapeOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphP
 }
 
 bool ModifyMakeTupleOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root, const size_t devices) {
-  int64_t device_num = (int64_t)devices;
+  int64_t device_num = SizeToLong(devices);
   MS_EXCEPTION_IF_NULL(root);
   for (auto &node : all_nodes) {
     if (!node->isa<CNode>()) {
@@ -463,7 +464,7 @@ bool ModifyMakeTupleOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGrap
 }
 
 bool ModifySoftmaxReshapeOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root, const size_t devices) {
-  int64_t device_num = (int64_t)devices;
+  int64_t device_num = SizeToLong(devices);
   MS_EXCEPTION_IF_NULL(root);
   for (auto &node : all_nodes) {
     if (!node->isa<CNode>()) {
@@ -523,22 +524,6 @@ bool ModifySoftmaxReshapeOps(const std::vector<AnfNodePtr> &all_nodes, const Fun
     reshape_node_abstract->set_shape(output_shape);
     MS_LOG(INFO) << "new_dst_shape: " << reshape_node_abstract->ToString();
     expect_reshape->set_abstract(reshape_node_abstract);
-  }
-  return true;
-}
-
-static bool CheckExtractInformation(const CNodePtr &cnode) {
-  if ((cnode == nullptr) || !IsValueNode<Primitive>(cnode->input(0))) {
-    return false;
-  }
-
-  ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
-  PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
-  if ((prim->name() == MAKE_TUPLE) || (prim->name() == MAKE_LIST) || (prim->name() == RECEIVE)) {
-    return false;
-  }
-  if (!IsParallelCareNode(cnode)) {
-    return false;
   }
   return true;
 }
@@ -745,7 +730,7 @@ void ExtractGraphInformation(const std::vector<AnfNodePtr> &all_nodes) {
   SetStridedSliceSplitStrategy(all_nodes);
   for (auto &node : all_nodes) {
     auto cnode = node->cast<CNodePtr>();
-    if (!CheckExtractInformation(cnode) || IsPrimitiveCNode(node, prim::kPrimSend) ||
+    if (!StrategyUtils::CheckExtractInformation(cnode) || IsPrimitiveCNode(node, prim::kPrimSend) ||
         IsPrimitiveCNode(node, std::make_shared<Primitive>("PadV3")) ||
         IsPrimitiveCNode(node, std::make_shared<Primitive>("StridedSlice")) ||
         IsPrimitiveCNode(node, std::make_shared<Primitive>("Sort")) ||
@@ -754,7 +739,7 @@ void ExtractGraphInformation(const std::vector<AnfNodePtr> &all_nodes) {
       continue;
     }
 
-    SetVirtualDatasetStrategy(cnode);
+    StrategyUtils::SetVirtualDatasetStrategy(cnode);
     ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
     PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
 
@@ -887,7 +872,7 @@ static void FixReturnRedistribution(const FuncGraphPtr &root, const size_t devic
     } else {
       auto allgather = gen_g.PushBack({NewAllGatherNode(ALL_GATHER, HCCL_WORLD_GROUP), matmul});
       // split
-      int64_t split_count = (int64_t)devices;
+      int64_t split_count = SizeToLong(devices);
       Attr split_axis_attr = std::make_pair(AXIS, MakeValue(0));
       Attr split_count_attr = std::make_pair(OUTPUT_NUM, MakeValue(split_count));
       OperatorAttrs split_attrs = {split_axis_attr, split_count_attr};

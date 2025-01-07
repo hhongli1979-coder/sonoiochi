@@ -17,6 +17,9 @@
 #include "runtime/pynative/op_executor.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "runtime/pipeline/pipeline.h"
+#include "runtime/pynative/lazy_fusion_kernel.h"
+#include "runtime/runtime_conf/runtime_conf.h"
+#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 
 namespace mindspore::runtime {
 OpExecutor &OpExecutor::GetInstance() {
@@ -34,21 +37,31 @@ void OpExecutor::Reset() {
 }
 
 void OpExecutor::PushOpRunTask(const std::shared_ptr<DeviceOpRunTask> &op_run_task) {
+  FlushLazyFusion();
   MS_EXCEPTION_IF_NULL(op_run_task);
   MS_EXCEPTION_IF_NULL(op_run_task->context());
   runtime::Pipeline::Get().backend_stage()->Push(op_run_task);
 }
 
 void OpExecutor::PushOpRunTask(const std::shared_ptr<PyBoostDeviceTask> &op_run_task) {
+  FlushLazyFusion();
+  MS_EXCEPTION_IF_NULL(op_run_task);
+  runtime::Pipeline::Get().backend_stage()->Push(op_run_task);
+}
+
+void OpExecutor::PushOpRunTask(const std::shared_ptr<DvmDeviceTask> &op_run_task) {
   MS_EXCEPTION_IF_NULL(op_run_task);
   runtime::Pipeline::Get().backend_stage()->Push(op_run_task);
 }
 
 void OpExecutor::PushSimpleOpRunTask(const std::shared_ptr<AsyncTask> &op_run_task) {
+  FlushLazyFusion();
   runtime::Pipeline::Get().backend_stage()->Push(op_run_task);
 }
 
-bool OpExecutor::RunQueueEmpty() { return runtime::Pipeline::Get().backend_stage()->Empty(); }
+bool OpExecutor::RunQueueEmpty() {
+  return runtime::Pipeline::Get().backend_stage()->Empty() && runtime::Pipeline::Get().launch_stage()->Empty();
+}
 
 void OpExecutor::WorkerJoin() {
   GilReleaseWithCheck release_gil;
@@ -56,12 +69,12 @@ void OpExecutor::WorkerJoin() {
   runtime::Pipeline::Get().launch_stage()->WorkerJoin();
 }
 
-void OpExecutor::DispatchLaunchTask(const std::function<void()> &func) {
+void OpExecutor::DispatchLaunchTask(std::function<void()> &&func) {
   if (NeedSync()) {
     runtime::Pipeline::Get().WaitForward();
     func();
   } else {
-    auto task = std::make_shared<runtime::DeviceLaunchTask>([=]() { func(); });
+    auto task = std::make_shared<runtime::DeviceLaunchTask>(std::move(func));
     runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
     runtime::Pipeline::Get().launch_stage()->Push(task);
   }
@@ -70,17 +83,22 @@ void OpExecutor::DispatchLaunchTask(const std::function<void()> &func) {
 bool OpExecutor::NeedSync() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  return context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) ||
+  return runtime::RuntimeConf::GetInstance()->launch_blocking() ||
          (context->get_param<int>(MS_CTX_EXECUTION_MODE) == mindspore::kGraphMode && !async_for_graph_);
+}
+
+void OpExecutor::RegisterCallbackForMemoryPool() {
+  device::DynamicMemPoolBestFit::set_wait_callback([]() {
+    MS_LOG(DEBUG) << "Wait all in memory pool";
+    runtime::Pipeline::Get().WaitAll();
+  });
 }
 
 void OpExecutor::ChildAfterFork() {
   MS_LOG(DEBUG) << "OpExecutor reinitialize after fork";
-  MS_LOG(DEBUG) << "Reinitialize async_queue_.";
-  runtime::Pipeline::Get().backend_stage()->ChildAfterFork();
-  runtime::Pipeline::Get().launch_stage()->ChildAfterFork();
   // Refresh the lazy callback in Tensor.
   tensor::Tensor::RegisterLazyCallback([]() { runtime::Pipeline::Get().WaitAll(); });
+  RegisterCallbackForMemoryPool();
   MS_LOG(DEBUG) << "OpExecutor reinitialize after fork done.";
 }
 }  // namespace mindspore::runtime

@@ -15,240 +15,431 @@
  */
 
 #include "plugin/device/ascend/hal/device/ascend_memory_pool.h"
-#include <algorithm>
-#include <utility>
-#include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
-#include "plugin/device/ascend/hal/device/ascend_gmem_adapter.h"
+
+#include <fcntl.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+#include <set>
+
+#include "include/backend/distributed/collective/collective_manager.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 #include "plugin/device/ascend/hal/device/ascend_vmm_adapter.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#ifdef ENABLE_DEBUGGER
+#include "plugin/device/cpu/hal/profiler/cpu_profiling.h"
+#endif
 #include "utils/log_adapter.h"
-#include "utils/convert_utils_base.h"
-#include "transform/symbol/acl_rt_symbol.h"
-#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
-// The minimum unit size (8MB) of memory block used for dynamic extend in graph run mode.
-static const size_t ASCEND_COMMON_POOL_ALLOC_UNIT_SIZE_FOR_GRAPH_RUN_MODE = 8 << 20;
-constexpr char kGlobalOverflowWorkspace[] = "GLOBAL_OVERFLOW_WORKSPACE";
+constexpr size_t kByteOffset = 8;
 
-AscendMemoryPool::AscendMemoryPool() { SetEnableVmm(AscendVmmAdapter::GetInstance().IsEnabled()); }
+DefaultAscendMemoryPool::DefaultAscendMemoryPool() {
+  MS_LOG(DEBUG) << "DefaultAscendMemoryPool constructed.";
+  SetEnableVmm(AscendVmmAdapter::GetInstance().IsEnabled());
+}
 
-void AscendMemoryPool::SetMemPoolBlockSize(size_t available_device_mem_size) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  float mem_block_size = ms_context->get_param<float>(MS_CTX_MEMPOOL_BLOCK_SIZE);
-  // set from context configuration
-  if (!common::IsFloatEqual(mem_block_size, kDefaultMempoolBlockSize)) {
-    size_t config_size = FloatToSize(mem_block_size * kGBToByte);
-    if (config_size > available_device_mem_size) {
-      MS_LOG(WARNING) << "Memory pool block size " << config_size
-                      << " is bigger than currently available maximum memory " << available_device_mem_size
-                      << ", and the actual effective value will be " << available_device_mem_size;
-    }
-    // Reserve 1G for persistent_mem
-    if (available_device_mem_size > kDynamicMemAllocUnitSize) {
-      available_device_mem_size -= kDynamicMemAllocUnitSize;
-    }
-    size_t real_block_size = std::min(config_size, available_device_mem_size);
-    SetMemAllocUintSize(real_block_size, kDynamicMemAllocUnitSize);
-    return;
-  }
-
-  // set by default configuration
-  const auto graph_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode);
-  const bool is_graph_run_mode = ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-  if (graph_mode && is_graph_run_mode) {
-    SetMemAllocUintSize(ASCEND_COMMON_POOL_ALLOC_UNIT_SIZE_FOR_GRAPH_RUN_MODE,
-                        ASCEND_COMMON_POOL_ALLOC_UNIT_SIZE_FOR_GRAPH_RUN_MODE);
-  } else {
-    SetMemAllocUintSize(kDynamicMemAllocUnitSize, kDynamicMemAllocUnitSize);
-  }
+AscendMemoryTimeEvent::AscendMemoryTimeEvent(int32_t device_id, const MemoryTimeEventPtr &memory_time_event)
+    : BaseReportData(device_id, "mindspore.memory_usage"), memory_time_event_(memory_time_event) {
+  stream_ptr_ = AscendStreamMng::GetInstance().GetStream(memory_time_event_->stream_id_);
 }
 
 namespace {
-bool NoAdditionalMemory() {
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  const auto is_cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
-  const auto is_multi_graph_sink = context->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
-  const auto is_task_sink = context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-  const auto disable_ge_kernel = common::IsDisableRuntimeConfig(common::kRuntimeGeKernel);
-  return (is_cell_reuse || is_multi_graph_sink) && is_task_sink && disable_ge_kernel;
+template <typename T>
+void EncodeIntoUInt8(T data, std::vector<uint8_t> *result) {
+  for (size_t i = 0; i < sizeof(T); i++) {
+    result->push_back((static_cast<size_t>(data) >> (i * kByteOffset)) & 0xff);
+  }
+}
+
+void EncodeStringIntoUInt8(std::string str, std::vector<uint8_t> *result) {
+  uint16_t str_type = static_cast<uint16_t>(profiler::ascend::OpRangeDataType::NAME);
+  for (size_t i = 0; i < sizeof(uint16_t); ++i) {
+    result->push_back((str_type >> (i * kByteOffset)) & 0xff);
+  }
+  uint32_t length = str.size();
+  for (size_t i = 0; i < sizeof(uint32_t); ++i) {
+    result->push_back((length >> (i * kByteOffset)) & 0xff);
+  }
+  result->insert(result->end(), str.begin(), str.end());
+}
+
+static uint64_t GetTid() {
+#ifdef __GNUC__
+  static thread_local uint64_t tid = static_cast<uint64_t>(syscall(SYS_gettid));
+#else
+  static thread_local uint64_t tid = static_cast<uint64_t>(GetCurrentThreadId());
+#endif
+  return tid;
+}
+
+static uint64_t GetPid() {
+  static thread_local uint64_t pid = static_cast<uint64_t>(getpid());
+  return pid;
+}
+
+int32_t GetDeviceId() {
+  int32_t device_id = 0;
+#if !defined(BUILD_LITE)
+  device_id = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id());
+#endif
+  return device_id;
+}
+
+void FillTidAndPid(const std::unique_ptr<AscendMemoryTimeEvent> &ascend_mmemory_time_event) {
+  ascend_mmemory_time_event->tid_ = GetTid();
+  ascend_mmemory_time_event->pid_ = GetPid();
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Fill time event info : " << ascend_mmemory_time_event->ToJson() << ".";
 }
 }  // namespace
 
-size_t AscendMemoryPool::CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool need_recycle) {
-  auto device_free_mem_size = free_mem_size();
-  if (device_free_mem_size < size && common::IsNeedProfileMemory()) {
-    device_free_mem_size = size;
+std::vector<uint8_t> AscendMemoryTimeEvent::encode() {
+  std::vector<uint8_t> result;
+  EncodeIntoUInt8<int32_t>(device_id, &result);
+  EncodeIntoUInt8<uint64_t>(tid_, &result);
+  EncodeIntoUInt8<uint64_t>(pid_, &result);
+  EncodeIntoUInt8<uint64_t>(memory_time_event_->created_at_, &result);
+  EncodeIntoUInt8<size_t>(reinterpret_cast<size_t>(memory_time_event_->addr_), &result);
+  EncodeIntoUInt8<size_t>(memory_time_event_->size_, &result);
+  EncodeIntoUInt8<size_t>(memory_time_event_->used_size_, &result);
+  EncodeIntoUInt8<size_t>(memory_time_event_->peak_size_, &result);
+  EncodeIntoUInt8<size_t>(memory_time_event_->alloc_size_, &result);
+  EncodeIntoUInt8<size_t>(memory_time_event_->used_by_event_size_, &result);
+  EncodeIntoUInt8<size_t>(memory_time_event_->eager_free_size_, &result);
+  EncodeIntoUInt8<size_t>(reinterpret_cast<size_t>(stream_ptr_), &result);
+  EncodeIntoUInt8<uint32_t>(memory_time_event_->stream_id_, &result);
+  EncodeIntoUInt8<uint8_t>(memory_time_event_->from_persistent_, &result);
+  EncodeIntoUInt8<uint8_t>(memory_time_event_->is_persistent_, &result);
+  EncodeIntoUInt8<uint8_t>(memory_time_event_->run_mode_, &result);
+  EncodeIntoUInt8<uint8_t>(memory_time_event_->alloc_type_, &result);
+  EncodeStringIntoUInt8(memory_time_event_->owner_, &result);
+
+  std::vector<uint8_t> tlv_result;
+  uint16_t data_type = static_cast<uint16_t>(profiler::ascend::OpRangeDataType::NAME);
+  for (size_t i = 0; i < sizeof(uint16_t); i++) {
+    (void)tlv_result.emplace_back(data_type >> (i * kByteOffset) & 0xff);
   }
-  if (device_free_mem_size < size) {
-    MS_LOG(INFO) << "The device memory is not enough, the free memory size is " << device_free_mem_size
-                 << ", but the alloc size is " << size;
-    MS_LOG(INFO) << "The dynamic memory pool total size is "
-                 << device::ascend::AscendMemoryPool::GetInstance().TotalMemStatistics() / kMBToByte
-                 << "M, total used size is "
-                 << device::ascend::AscendMemoryPool::GetInstance().TotalUsedMemStatistics() / kMBToByte
-                 << "M, used peak size is "
-                 << device::ascend::AscendMemoryPool::GetInstance().UsedMemPeakStatistics() / kMBToByte << "M.";
-    MS_LOG(INFO) << "Memory Statistics:" << AscendMemAdapter::GetInstance()->DevMemStatistics();
-    return 0;
+  uint32_t length = result.size();
+  for (size_t i = 0; i < sizeof(uint32_t); i++) {
+    (void)tlv_result.emplace_back(length >> (i * kByteOffset) & 0xff);
+  }
+  tlv_result.insert(tlv_result.end(), result.cbegin(), result.cend());
+  return tlv_result;
+}
+
+DefaultEnhancedAscendMemoryPool::DefaultEnhancedAscendMemoryPool(const DefaultAscendMemoryPoolPtr &instance)
+    : instance_(instance) {
+  MS_LOG(INFO) << "DefaultEnhancedAscendMemoryPool constructed.";
+  instance_->SetEnableVmm(AscendVmmAdapter::GetInstance().IsEnabled());
+}
+
+void DefaultEnhancedAscendMemoryPool::ReleaseDeviceRes() {
+  MS_LOG(INFO) << "Start release device res.";
+  instance_->ReleaseDeviceRes();
+  tracker::MemTrackerManager::GetInstance().Dump();
+  if (instance_->IsEnableTimeEvent()) {
+    profiler::ascend::ProfilingDataDumper::GetInstance().Flush();
+  }
+}
+
+DeviceMemPtr DefaultEnhancedAscendMemoryPool::AllocTensorMem(size_t size, bool from_persistent_mem, bool need_recycle,
+                                                             uint32_t stream_id) {
+  size_t align_size = AlignMemorySize(size);
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Allocate tensor mem, size : " << size << ", align_size : " << align_size
+                                       << ", from_persistent_mem : " << from_persistent_mem
+                                       << ", need_recycle : " << need_recycle << ", stream_id : " << stream_id << ".";
+  LockGuard lock(instance_->lock());
+  const auto [mem_buf, allocator] = instance_->AllocMemBuf(align_size, from_persistent_mem, stream_id);
+  if (mem_buf == nullptr) {
+    MS_LOG(INFO) << "Allocate tensor mem, return nullptr.";
+    // Dump mem pool state info and debug info when alloc tensor failed.
+    DumpDynamicMemPoolStateInfo();
+    DumpDynamicMemPoolDebugInfo();
+    return nullptr;
   }
 
-  size_t alloc_mem_size;
-  SetMemPoolBlockSize(device_free_mem_size);
-  auto alloc_mem_unit_size = MemAllocUnitSize(from_persistent_mem);
-  if (need_recycle) {
-    alloc_mem_unit_size = kDynamicMemAllocUnitSize;
-  }
-  MS_LOG(DEBUG) << "Get unit block size " << alloc_mem_unit_size;
-  alloc_mem_size = alloc_mem_unit_size;
+  mem_buf->SetDebugInfo();
+  instance_->addr_mem_buf_allocators().emplace(mem_buf->addr_, std::make_pair(mem_buf, allocator));
+  auto device_addr = mem_buf->addr_;
 
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  const bool is_graph_run_mode = ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-  if (is_graph_run_mode) {
-    // Growing at adding alloc unit size
-    while (alloc_mem_size < size) {
-      alloc_mem_size = alloc_mem_size + alloc_mem_unit_size;
+  instance_->ReportMemoryPoolInfo();
+
+  // Adapt for dry run.
+  if (IsNeedProfilieMemoryLog()) {
+    MS_LOG(WARNING) << "Need Profile Memory, Memory pool alloc, total mem: " << TotalMemStatistics()
+                    << ", peak mem: " << UsedMemPeakStatistics() << ", in use mem: " << TotalUsedMemStatistics()
+                    << ", used by event mem: " << TotalUsedByEventMemStatistics()
+                    << ", device address addr: " << device_addr << ", size: " << align_size
+                    << ", from persistent mem: " << from_persistent_mem << ", need recycle: " << need_recycle << ".";
+  }
+
+  if (tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+    tracker::CALL_MEMORY_TRACKER(AllocMemBlock, device_addr, mem_buf->size_, GetMemoryPoolType(),
+                                 ActualPeakStatistics(), TotalUsedMemStatistics(), TotalMemStatistics(), stream_id);
+  }
+
+  // Time line process.
+  if (instance_->IsEnableTimeEvent()) {
+    int32_t device_id = GetDeviceId();
+    auto ascend_memory_time_event = std::make_unique<AscendMemoryTimeEvent>(
+      device_id, instance_->GenAllocateMemoryTimeEvent(mem_buf->addr_, mem_buf->size_, stream_id, from_persistent_mem,
+                                                       allocator->is_persistent()));
+    ascend_memory_time_event->stream_ptr_ =
+      AscendStreamMng::GetInstance().GetStream(ascend_memory_time_event->memory_time_event_->stream_id_);
+    FillTidAndPid(ascend_memory_time_event);
+    profiler::ascend::ProfilingDataDumper::GetInstance().Report(std::move(ascend_memory_time_event));
+  }
+
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Allocate tensor mem, return : " << mem_buf->ToJson()
+                                       << ", stat info : " << instance_->mem_stat().ToJson() << ".";
+  return device_addr;
+}
+
+std::vector<DeviceMemPtr> DefaultEnhancedAscendMemoryPool::AllocContinuousTensorMem(
+  const std::vector<size_t> &size_list, uint32_t stream_id) {
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Alloc continuous tensor mem, stream id : " << stream_id << ".";
+  const auto &continuous_addrs = instance_->AllocContinuousTensorMem(size_list, stream_id);
+  if (continuous_addrs.size() != size_list.size()) {
+    return continuous_addrs;
+  }
+  if (continuous_addrs.size() == 1 && continuous_addrs[0] == nullptr) {
+    return continuous_addrs;
+  }
+
+  for (size_t i = 0; i < continuous_addrs.size(); i++) {
+    if (tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+      tracker::CALL_MEMORY_TRACKER(AllocMemBlock, continuous_addrs[i], size_list[i], GetMemoryPoolType(),
+                                   ActualPeakStatistics(), TotalUsedMemStatistics(), TotalMemStatistics(), stream_id);
     }
-  } else {
-    // Growing at twice of alloc unit size
-    constexpr size_t kDouble = 2;
-    while (alloc_mem_size < size) {
-      alloc_mem_size = alloc_mem_size * kDouble;
+
+    if (instance_->IsEnableTimeEvent()) {
+      int32_t device_id = GetDeviceId();
+      auto ascend_memory_time_event = std::make_unique<AscendMemoryTimeEvent>(
+        device_id, instance_->GenAllocateMemoryTimeEvent(continuous_addrs[i], size_list[i], stream_id, false, false));
+      ascend_memory_time_event->stream_ptr_ =
+        AscendStreamMng::GetInstance().GetStream(ascend_memory_time_event->memory_time_event_->stream_id_);
+      FillTidAndPid(ascend_memory_time_event);
+      profiler::ascend::ProfilingDataDumper::GetInstance().Report(std::move(ascend_memory_time_event));
+    }
+  }
+  return continuous_addrs;
+}
+
+void DefaultEnhancedAscendMemoryPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Free tensor mem, device addr : " << device_addr << ".";
+  LockGuard lock(instance_->lock());
+  DoFreeTensorMem(device_addr);
+}
+
+bool DefaultEnhancedAscendMemoryPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
+  void *enhanced_device_addr = device_addr;
+  bool ret = instance_->DoFreeTensorMem(device_addr);
+  if (ret) {
+    instance_->ReportMemoryPoolInfo();
+
+    // Adapt for dry run.
+    if (IsNeedProfilieMemoryLog()) {
+      MS_LOG(WARNING) << "Need Profile Memory, Memory pool free, total mem: " << TotalMemStatistics()
+                      << ", peak mem: " << UsedMemPeakStatistics() << ", in use mem: " << TotalUsedMemStatistics()
+                      << ", used by event mem: " << TotalUsedByEventMemStatistics()
+                      << ", device address addr: " << enhanced_device_addr << ".";
+    }
+
+    // Adapt for mem tracker.
+    if (tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+      tracker::CALL_MEMORY_TRACKER(FreeMemBlock, enhanced_device_addr, TotalUsedMemStatistics(), TotalMemStatistics());
+    }
+
+    if (instance_->IsEnableTimeEvent()) {
+      int32_t device_id = GetDeviceId();
+      auto time_event = GenFreeMemoryTimeEvent(enhanced_device_addr);
+      auto ascend_memory_time_event = std::make_unique<AscendMemoryTimeEvent>(device_id, time_event);
+      FillTidAndPid(ascend_memory_time_event);
+      profiler::ascend::ProfilingDataDumper::GetInstance().Report(std::move(ascend_memory_time_event));
+    }
+  }
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Do free tensor mem : " << enhanced_device_addr << ", return : " << ret
+                                       << ".";
+  return ret;
+}
+
+void DefaultEnhancedAscendMemoryPool::FreePartTensorMems(const std::vector<DeviceMemPtr> &free_addrs,
+                                                         const std::vector<DeviceMemPtr> &keep_addrs,
+                                                         const std::vector<size_t> &keep_addr_sizes) {
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Free part tensor mems.";
+  LockGuard lock(instance_->lock());
+  if (tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+    for (const auto &free_addr : free_addrs) {
+      tracker::CALL_MEMORY_TRACKER(FreeMemBlock, free_addr, TotalUsedMemStatistics(), TotalMemStatistics());
     }
   }
 
-  alloc_mem_size = std::min(alloc_mem_size, device_free_mem_size);
-  if (NoAdditionalMemory() && !need_recycle) {
-    alloc_mem_size = std::min(alloc_mem_size, size);
+  if (instance_->IsEnableTimeEvent()) {
+    int32_t device_id = GetDeviceId();
+    for (const auto &free_addr : free_addrs) {
+      auto time_event = GenFreeMemoryTimeEvent(free_addr);
+      auto ascend_memory_time_event = std::make_unique<AscendMemoryTimeEvent>(device_id, time_event);
+      FillTidAndPid(ascend_memory_time_event);
+      profiler::ascend::ProfilingDataDumper::GetInstance().Report(std::move(ascend_memory_time_event));
+    }
   }
-  return alloc_mem_size;
+
+  const auto keep_mem_bufs = instance_->DoFreePartTensorMems(free_addrs, keep_addrs, keep_addr_sizes);
+  if (tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+    for (const auto &mem_buf : keep_mem_bufs) {
+      tracker::CALL_MEMORY_TRACKER(AllocMemBlock, mem_buf->addr_, mem_buf->size_, GetMemoryPoolType(),
+                                   ActualPeakStatistics(), TotalUsedMemStatistics(), TotalMemStatistics(),
+                                   mem_buf->stream_id_);
+    }
+  }
+  if (instance_->IsEnableTimeEvent()) {
+    int32_t device_id = GetDeviceId();
+    for (const auto &mem_buf : keep_mem_bufs) {
+      auto ascend_memory_time_event = std::make_unique<AscendMemoryTimeEvent>(
+        device_id,
+        instance_->GenAllocateMemoryTimeEvent(mem_buf->addr_, mem_buf->size_, mem_buf->stream_id_, false, false));
+      ascend_memory_time_event->stream_ptr_ =
+        AscendStreamMng::GetInstance().GetStream(ascend_memory_time_event->memory_time_event_->stream_id_);
+      FillTidAndPid(ascend_memory_time_event);
+      profiler::ascend::ProfilingDataDumper::GetInstance().Report(std::move(ascend_memory_time_event));
+    }
+  }
 }
 
-size_t AscendMemoryPool::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
-  MS_LOG(INFO) << "Malloc Memory for Pool, size: " << size;
-  if (size == 0) {
-    MS_LOG(EXCEPTION) << "Failed to alloc memory pool resource, the size is zero!";
-  }
-  *addr = AscendMemAdapter::GetInstance()->MallocStaticDevMem(size);
-  if (*addr == nullptr) {
-    MS_LOG(EXCEPTION) << "Alloc device memory pool address is nullptr, failed to alloc memory pool resource!";
-  }
-  return size;
-}
-
-size_t AscendMemoryPool::GetMaxUsedMemSize() const {
-  void *min_used_addr = GetMinUsingMemoryAddr();
-  if (min_used_addr == nullptr) {
-    return 0;
-  }
-  return AscendMemAdapter::GetInstance()->GetDynamicMemUpperBound(min_used_addr);
-}
-
-size_t AscendMemoryPool::GetVmmUsedMemSize() const {
-  if (IsEnableVmm()) {
-    return AscendVmmAdapter::GetInstance().GetAllocatedSize();
-  }
-  return 0;
-}
-
-const bool AscendMemoryPool::IsEnableEagerFree() const {
-  return AscendGmemAdapter::GetInstance().is_eager_free_enabled();
-}
-
-const bool AscendMemoryPool::SyncAllStreams() { return AscendStreamMng::GetInstance().SyncAllStreams(); }
-
-size_t AscendMemoryPool::AllocDeviceMemByEagerFree(size_t size, DeviceMemPtr *addr) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->UseSimulationApi()) {
-    return AllocDeviceMem(size, addr);
-  }
-
-  if (IsEnableVmm()) {
-    return AscendVmmAdapter::GetInstance().AllocDeviceMem(size, addr);
-  } else if (IsEnableEagerFree()) {
-    return AscendGmemAdapter::GetInstance().AllocDeviceMem(size, addr);
+void DefaultEnhancedAscendMemoryPool::DefragMemory() {
+  if (last_vmm_used_size_ == 0) {
+    last_vmm_used_size_ = GetVmmUsedMemSize();
   } else {
-    MS_LOG(EXCEPTION) << "Eager free and VMM are both disabled.";
+    size_t vmm_used_size = GetVmmUsedMemSize();
+    if (vmm_used_size > last_vmm_used_size_) {
+      MS_LOG(WARNING) << "Current vmm used size : " << vmm_used_size
+                      << " is bigger than last vmm used size : " << last_vmm_used_size_ << ".";
+      last_vmm_used_size_ = vmm_used_size;
+    }
   }
+
+  instance_->DefragMemory();
 }
 
-size_t AscendMemoryPool::FreeDeviceMemByEagerFree(const DeviceMemPtr addr, const size_t size) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->UseSimulationApi()) {
-    return size;
+void DefaultEnhancedAscendMemoryPool::DumpDynamicMemPoolStateInfo() {
+  const auto &state_info = instance_->DynamicMemPoolStateInfo();
+  static bool is_enable_memory_statistics = common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat);
+  if (is_enable_memory_statistics) {
+    std::cout << "[MS_RUNTIME_PROF]" << state_info << std::endl;
   }
-
-  if (IsEnableVmm()) {
-    return AscendVmmAdapter::GetInstance().EagerFreeDeviceMem(addr, size);
-  } else if (IsEnableEagerFree()) {
-    return AscendGmemAdapter::GetInstance().EagerFreeDeviceMem(addr, size);
-  } else {
-    MS_LOG(EXCEPTION) << "Eager free and VMM are both disabled.";
-  }
+  instance_->DumpDynamicMemPoolStateInfo();
 }
 
-size_t AscendMemoryPool::MmapDeviceMem(const size_t size, const DeviceMemPtr addr) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->UseSimulationApi()) {
-    return size;
+const std::pair<size_t, size_t> DefaultEnhancedAscendMemoryPool::FreeIdleMemsByEagerFree() {
+  const auto [eager_free_size, real_free_size] = instance_->FreeIdleMemsByEagerFree();
+  static bool is_enable_memory_statistics = common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat);
+  if (is_enable_memory_statistics) {
+    std::cout << "Total eager free memory : " << eager_free_size << ", real free : " << real_free_size << "."
+              << std::endl;
   }
-  return AscendVmmAdapter::GetInstance().MmapDeviceMem(size, addr, total_mem_size());
+  return {eager_free_size, real_free_size};
 }
 
-bool AscendMemoryPool::FreeDeviceMem(const DeviceMemPtr &addr) {
-  MS_EXCEPTION_IF_NULL(addr);
-  int64_t max_actual = ActualPeakStatistics();
-  MS_LOG(INFO) << "Max actual used memory size is " << max_actual;
-  AscendMemAdapter::GetInstance()->UpdateActualPeakMemory(max_actual);
-  int64_t max_peak = UsedMemPeakStatistics();
-  MS_LOG(INFO) << "Max peak used memory size is " << max_peak;
-  AscendMemAdapter::GetInstance()->UpdateUsedPeakMemory(max_peak);
+bool DefaultEnhancedAscendMemoryPool::WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
+                                                uint32_t memory_stream_id) {
+  LockGuard lock(instance_->lock());
+  auto key = std::make_pair(user_stream_id, memory_stream_id);
+  auto iter = instance_->stream_pair_mem_bufs().find(key);
+  if (iter == instance_->stream_pair_mem_bufs().end()) {
+    return false;
+  }
+
+  auto mem_bufs_ = iter->second;
+  for (const auto &mem_buf : mem_bufs_) {
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Wait event for : " << mem_buf->ToJson() << ".";
+    mem_buf->WaitEvent(task_id_on_stream, user_stream_id);
+    // Remove event and try to free memory.
+    if (mem_buf->IsEventNotUsed()) {
+      instance_->mem_stat().used_by_event_size_ -= mem_buf->size_;
+      // Force clear all mem bufs.
+      for (auto &stream_pair_mem_bufs : instance_->stream_pair_mem_bufs()) {
+        (void)stream_pair_mem_bufs.second.erase(mem_buf);
+      }
+      if (mem_buf->status_ == DynamicMemBufStatus::kMemBufUsedByEvent) {
+        (void)DoFreeTensorMem(mem_buf->addr_);
+      }
+    }
+  }
   return true;
 }
 
-void AscendMemoryPool::ResetIdleMemBuf() const {
-  auto fn = [this](const MemStatusManagerPtr &mem_mng) {
-    MS_EXCEPTION_IF_NULL(mem_mng);
-    if (mem_mng->mem_block_list_.empty()) {
-      return;
+bool DefaultEnhancedAscendMemoryPool::WaitEvent(int64_t task_id_on_stream, uint32_t memory_stream_id) {
+  LockGuard lock(instance_->lock());
+  for (auto &stream_pair_mem_bufs : instance_->stream_pair_mem_bufs()) {
+    const auto &[user_stream, memory_stream] = stream_pair_mem_bufs.first;
+    if (memory_stream != memory_stream_id) {
+      continue;
     }
-    const auto &stream_ids = mem_mng->GetStreamIds();
-    for (const auto stream_id : stream_ids) {
-      auto key = std::make_pair(stream_id, DynamicMemBufStatus::kMemBufIdle);
-      const auto &&iter = mem_mng->mem_bufs_.find(key);
-      if (iter == mem_mng->mem_bufs_.end()) {
-        continue;
-      }
-      const auto &mem_buf_map = iter->second;
-      for (auto &&idle_iter = mem_buf_map.begin(); idle_iter != mem_buf_map.end(); idle_iter++) {
-        auto &mem_buf = idle_iter->second;
-        MS_EXCEPTION_IF_NULL(mem_buf);
-        (void)CALL_ASCEND_API(aclrtMemset, mem_buf->device_addr_, mem_buf->size_, 0, mem_buf->size_);
+    auto mem_bufs = stream_pair_mem_bufs.second;
+    for (const auto &mem_buf : mem_bufs) {
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Wait event for : " << mem_buf->ToJson() << ".";
+      mem_buf->WaitEvent(task_id_on_stream, user_stream);
+      // Remove event and try to free memory.
+      if (mem_buf->IsEventNotUsed()) {
+        instance_->mem_stat().used_by_event_size_ -= mem_buf->size_;
+        // Force clear all mem bufs.
+        for (auto &kv : instance_->stream_pair_mem_bufs()) {
+          (void)kv.second.erase(mem_buf);
+        }
+        if (mem_buf->status_ == DynamicMemBufStatus::kMemBufUsedByEvent) {
+          (void)DoFreeTensorMem(mem_buf->addr_);
+        }
       }
     }
-  };
-  fn(persistent_mem());
-  fn(common_mem());
-}
-
-size_t AscendMemoryPool::free_mem_size() { return AscendMemAdapter::GetInstance()->FreeDevMemSize(); }
-
-uint64_t AscendMemoryPool::total_mem_size() const {
-  static constexpr uint64_t kMaxHbmSize = 1LL << 40;
-  if (common::IsNeedProfileMemory()) {
-    return kMaxHbmSize;
-  } else {
-    return AscendMemAdapter::GetInstance()->MaxHbmSizeForMs();
   }
+  return true;
 }
+
+bool DefaultEnhancedAscendMemoryPool::SyncAllEvents() {
+  LockGuard lock(instance_->lock());
+  if (stream_pair_mem_bufs().empty()) {
+    return false;
+  }
+
+  std::set<MemBuf *> carry_event_mem_bufs;
+  for (const auto &stream_pair_mem_buf : instance_->stream_pair_mem_bufs()) {
+    for (const auto &mem_buf : stream_pair_mem_buf.second) {
+      (void)carry_event_mem_bufs.emplace(mem_buf);
+    }
+  }
+  for (auto &mem_buf : carry_event_mem_bufs) {
+    if (mem_buf->SyncAllEvents() && mem_buf->status_ == DynamicMemBufStatus::kMemBufUsedByEvent) {
+      (void)DoFreeTensorMem(mem_buf->addr_);
+    }
+  }
+
+  instance_->stream_pair_mem_bufs().clear();
+  return true;
+}
+
+BestFitAscendMemoryPool::BestFitAscendMemoryPool() {
+  MS_LOG(INFO) << "BestFitAscendMemoryPool constructed, older memory allocator is enabled.";
+  SetEnableVmm(AscendVmmAdapter::GetInstance().IsEnabled());
+}
+
+void BestFitAscendMemoryPool::ReportMemoryTimeEvent(const MemoryTimeEventPtr &time_event) {
+  int32_t device_id = GetDeviceId();
+  auto ascend_memory_time_event = std::make_unique<AscendMemoryTimeEvent>(device_id, time_event);
+  if (time_event->stream_id_ != UINT32_MAX) {
+    ascend_memory_time_event->stream_ptr_ = AscendStreamMng::GetInstance().GetStream(time_event->stream_id_);
+  }
+  FillTidAndPid(ascend_memory_time_event);
+  profiler::ascend::ProfilingDataDumper::GetInstance().Report(std::move(ascend_memory_time_event));
+}
+
+// Initialize static member in AscendMemoryPool.
+AbstractAscendMemoryPoolSupportPtr AscendMemoryPool::pool_ = nullptr;
+
+AbstractAscendMemoryPoolSupportPtr AscendMemoryPool::instance_ = nullptr;
+
+AbstractAscendMemoryPoolSupportPtr AscendMemoryPool::enhanced_instance_ = nullptr;
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

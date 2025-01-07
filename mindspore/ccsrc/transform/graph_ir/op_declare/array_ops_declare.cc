@@ -54,6 +54,7 @@ REG_ADPT_DESC(ImageSummary, "ImageSummary", ADPT_DESC(OutfeedEnqueueOpV2))
 REG_ADPT_DESC(HistogramSummary, "HistogramSummary", ADPT_DESC(OutfeedEnqueueOpV2))
 REG_ADPT_DESC(TensorDump, kNameTensorDump, ADPT_DESC(OutfeedEnqueueOpV2))
 REG_ADPT_DESC(Print, kNamePrint, ADPT_DESC(OutfeedEnqueueOpV2))
+REG_ADPT_DESC(TensorReport, kNameTensorReport, ADPT_DESC(OutfeedEnqueueOpV2))
 
 // Data
 INPUT_MAP(Data) = EMPTY_INPUT_MAP;
@@ -121,7 +122,8 @@ REG_ADPT_DESC(ExpandDims, kNameExpandDims, ADPT_DESC(ExpandDims))
 
 // Squeeze
 INPUT_MAP(Squeeze) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(Squeeze) = {{"axis", ATTR_DESC(axis, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())}};
+INPUT_ATTR_MAP(Squeeze) = {{2, ATTR_DESC(axis, AnyTraits<std::vector<int64_t>>())}};
+ATTR_MAP(Squeeze) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Squeeze) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Squeeze, prim::kPrimSqueeze->name(), ADPT_DESC(Squeeze))
 
@@ -223,10 +225,12 @@ ATTR_MAP(Size) = {{"dtype", ATTR_DESC(dtype, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Size) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Size, kNameSize, ADPT_DESC(Size))
 
+const std::vector<std::string> kMeshgridIndexings = {"ij", "xy"};
 // Meshgrid
 INPUT_MAP(Meshgrid) = EMPTY_INPUT_MAP;
 DYN_INPUT_MAP(Meshgrid) = {{1, DYN_INPUT_DESC(x)}};
-ATTR_MAP(Meshgrid) = {{"indexing", ATTR_DESC(indexing, AnyTraits<std::string>())}};
+ATTR_MAP(Meshgrid) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(Meshgrid) = {{2, ATTR_DESC(indexing, AnyTraits<GEEnumToStr>(), kMeshgridIndexings)}};
 DYN_OUTPUT_MAP(Meshgrid) = {{0, DYN_OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Meshgrid, prim::kPrimMeshgrid->name(), ADPT_DESC(Meshgrid))
 
@@ -324,9 +328,10 @@ REG_ADPT_DESC(LogSpace, prim::kPrimLogSpace->name(), CUST_ADPT_DESC(LogSpace));
 
 // UniqueConsecutive
 INPUT_MAP(UniqueConsecutive) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(UniqueConsecutive) = {{"return_idx", ATTR_DESC(return_idx, AnyTraits<bool>())},
-                               {"return_counts", ATTR_DESC(return_counts, AnyTraits<bool>())},
-                               {"axis", ATTR_DESC(axis, AnyTraits<int64_t>())}};
+ATTR_MAP(UniqueConsecutive) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(UniqueConsecutive) = {{kIndex2, ATTR_DESC(return_idx, AnyTraits<bool>())},
+                                     {kIndex3, ATTR_DESC(return_counts, AnyTraits<bool>())},
+                                     {kIndex4, ATTR_DESC(axis, AnyTraits<int64_t>())}};
 OUTPUT_MAP(UniqueConsecutive) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(idx)}, {2, OUTPUT_DESC(count)}};
 REG_ADPT_DESC(UniqueConsecutive, prim::kPrimUniqueConsecutive->name(), ADPT_DESC(UniqueConsecutive));
 

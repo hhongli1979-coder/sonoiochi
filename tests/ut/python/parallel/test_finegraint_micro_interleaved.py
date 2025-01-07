@@ -349,6 +349,20 @@ class NetTwoActivation(nn.Cell):
         return x
 
 
+class NetSplitVNoUniform(nn.Cell):
+    def __init__(self, in_layout=None, size_splits=None):
+        super().__init__()
+        self.splitv = P.SplitV(size_splits, -1, num_split=3)
+        self.splitv.shard(in_layout)
+        self.relu = P.ReLU()
+
+    def construct(self, x):
+        x = self.relu(x)
+        q, _, _ = self.splitv(x)
+        q = self.relu(q)
+        return q
+
+
 def test_interleaved_base():
     """
     Feature: test micro interleaved
@@ -380,6 +394,28 @@ def test_interleaved_two_matmul():
     w1 = Tensor(np.ones([1024, 1024]), dtype=ms.float32)
     w2 = Tensor(np.ones([1024, 1024]), dtype=ms.float16)
     net = GradWrap(NetWithLoss(NetTwoMatMul(w1, w2, layout1, layout2, out_layout1, out_layout2)))
+    phase = compile_net(net, x)
+    _ = ParallelValidator(net, phase)
+
+def test_interleaved_two_matmul_2dtp():
+    """
+    Feature: test micro interleaved using two matmul
+    Description: dev_num is 16.
+    Expectation: compile success, forward reduce_scatter
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    layout = Layout((2, 2, 2, 2, 2), ("dp", "mp_x", "mp_y", "sp", "interleaved_parallel"))
+    layout1 = (layout(("dp", "interleaved_parallel"), ("mp_x", "mp_y")), layout("mp_x", "mp_y"))
+    out_layout1 = None
+    layout2 = (layout(("dp", "interleaved_parallel"), ("mp_y", "mp_x")), layout("mp_y", "mp_x"))
+    out_layout2 = None
+    x = Tensor(np.ones([1024, 1024]), dtype=ms.float32)
+    w1 = Tensor(np.ones([1024, 1024]), dtype=ms.float32)
+    w2 = Tensor(np.ones([1024, 1024]), dtype=ms.float16)
+    net_two_matmul = NetTwoMatMul(w1, w2, layout1, layout2, out_layout1, out_layout2)
+    net_two_matmul.matmul1.add_prim_attr("enable_nd_tp", True)
+    net_two_matmul.matmul2.add_prim_attr("enable_nd_tp", True)
+    net = GradWrap(NetWithLoss(net_two_matmul))
     phase = compile_net(net, x)
     _ = ParallelValidator(net, phase)
 
@@ -498,6 +534,25 @@ def test_interleaved_with_rmsnorm():
         NetWithLoss(NetWithRmsNorm(w, bias, bias, matmul_layout, add_layout, activation_layout, rmsnorm_layout)))
     _ = compile_net(net, x)
 
+def test_interleaved_with_rmsnorm_split_norm_axis():
+    """
+    Feature: test micro interleaved split norm
+    Description: dev_num is 8.
+    Expectation: compile success
+    """
+
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    layout = Layout((2, 4, 2), ("dp", "mp", "interleaved_parallel"))
+    matmul_layout = (layout(("dp", "interleaved_parallel"), "None"), layout("None", "mp"))
+    add_layout = (layout(("dp", "interleaved_parallel"), "mp"), layout("mp"))
+    activation_layout = (layout(("dp", "interleaved_parallel"), "mp"),)
+    rmsnorm_layout = (layout(("dp", "interleaved_parallel"), "mp"), layout("mp"))
+    x = Tensor(np.ones([1024, 1024]), dtype=ms.float32)
+    w = Tensor(np.ones([1024, 1024]), dtype=ms.float32)
+    bias = Tensor(np.ones([1024,]), dtype=ms.float32)
+    net = GradWrap(
+        NetWithLoss(NetWithRmsNorm(w, bias, bias, matmul_layout, add_layout, activation_layout, rmsnorm_layout)))
+    _ = compile_net(net, x)
 
 def test_interleaved_with_layernorm():
     """
@@ -640,3 +695,23 @@ def test_interleaved_with_redistribution_optimize():
     assert validator.check_node_inputs_has("Concat-0", ["MakeTuple-1"])
     assert validator.check_node_inputs_has("StridedSlice-2", ["Concat-0"])
     assert validator.check_node_inputs_has("GeLU-0", ["StridedSlice-2"])
+
+
+def test_interleaved_with_splitv():
+    """
+    Feature: test splitv fine grain interleaved
+    Description: dev_num is 8.
+    Expectation: compile success
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0, full_batch=True)
+    layout = Layout((4, 2, 2), ("dp", "mp", "interleaved_parallel"))
+    layout1 = (layout(("dp", "interleaved_parallel"), "mp", "None"),)
+    size_splits = [256, 128, 128]
+    net = NetSplitVNoUniform(layout1, size_splits=size_splits)
+    bs = 4
+    seq_length = 1024
+    num_heads = 16
+    input_x = Tensor(np.zeros((bs * seq_length, num_heads, sum(size_splits))).astype(np.float32))
+    phase = compile_net(net, input_x)
+    validator = ParallelValidator(net, phase)
+    assert validator.check_node_inputs_has("Concat-0", ["MakeTuple-1"])

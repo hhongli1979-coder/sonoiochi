@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <unordered_map>
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "include/common/pybind_api/api_register.h"
@@ -27,6 +28,90 @@
 
 namespace mindspore {
 namespace pynative {
+static std::unordered_map<std::string, ops::OP_DTYPE> type_str_map = {
+  {"int", ops::OP_DTYPE::DT_INT},
+  {"float", ops::OP_DTYPE::DT_FLOAT},
+  {"bool", ops::OP_DTYPE::DT_BOOL},
+  {"number", ops::OP_DTYPE::DT_NUMBER},
+  {"tuple[int]", ops::OP_DTYPE::DT_TUPLE_INT},
+  {"tuple[float]", ops::OP_DTYPE::DT_TUPLE_FLOAT},
+  {"tuple[bool]", ops::OP_DTYPE::DT_TUPLE_BOOL},
+  {"tuple[tensor]", ops::OP_DTYPE::DT_TUPLE_TENSOR},
+  {"tuple[number]", ops::OP_DTYPE::DT_TUPLE_NUMBER},
+  {"tuple[str]", ops::OP_DTYPE::DT_STR},
+  {"list[int]", ops::OP_DTYPE::DT_LIST_INT},
+  {"list[float]", ops::OP_DTYPE::DT_LIST_FLOAT},
+  {"list[bool]", ops::OP_DTYPE::DT_LIST_BOOL},
+  {"list[tensor]", ops::OP_DTYPE::DT_LIST_TENSOR},
+  {"list[number]", ops::OP_DTYPE::DT_LIST_NUMBER},
+  {"list[str]", ops::OP_DTYPE::DT_LIST_STR},
+  {"tensor", ops::OP_DTYPE::DT_TENSOR},
+  {"str", ops::OP_DTYPE::DT_STR},
+  {"type", ops::OP_DTYPE::DT_TYPE},
+};
+
+static std::unordered_map<std::string, ops::OP_DTYPE> type_not_in_yaml_str_map = {
+  {"tuple[any]", ops::OP_DTYPE::DT_TUPLE_ANY},
+  {"list[any]", ops::OP_DTYPE::DT_LIST_ANY},
+  {"any", ops::OP_DTYPE::DT_ANY},
+};
+
+// information of single parameter
+struct FunctionParameter {
+  explicit FunctionParameter(const std::string &fmt, bool is_kw_only);
+  bool Check(const py::object &obj) const;
+  void SetDefaultObj(const std::string &str);
+  const py::object &GetDefaultValue() { return default_obj_; }
+
+  ops::OP_DTYPE type_{ops::OP_DTYPE::DT_END};
+  std::vector<ops::OP_DTYPE> cast_types_;
+  py::object default_obj_;
+  bool optional_{false};
+  bool allow_none_{false};
+  bool kw_only_{false};
+  std::string name_;
+  bool is_any_{false};
+  bool allow_vararg_{false};
+};
+
+// single overload
+struct FunctionSignature {
+  explicit FunctionSignature(const std::string &fmt, int index);
+  bool CheckParamValid(const py::object &obj, const FunctionParameter &param);
+  bool Parse(const py::list &args, const py::dict &kwargs, py::list *python_args);
+
+  std::string name_;
+  std::vector<FunctionParameter> params_;
+  size_t max_args_;
+  // e.g. allow input.reshape(1, 2, 3) parse as input.reshape((1, 2, 3))
+  bool allow_int_as_list_;
+  int index_;
+};
+
+// parser util
+struct PythonArgParser {
+  explicit PythonArgParser(std::vector<std::string> fmts, const std::string &function_name);
+  inline const FunctionSignature &Parse(const py::list &args, const py::dict &kwargs, py::list *python_args,
+                                        const bool &is_method);
+  std::string ParseError(const py::list &args, const py::dict &kwargs, const bool &is_method);
+
+ private:
+  std::vector<FunctionSignature> signatures_;
+  std::string function_name_;
+  size_t max_args_;
+};
+
+inline const FunctionSignature &PythonArgParser::Parse(const py::list &args, const py::dict &kwargs,
+                                                       py::list *python_args, const bool &is_method) {
+  for (auto &signature : signatures_) {
+    python_args->attr("clear")();
+    if (signature.Parse(args, kwargs, python_args)) {
+      return signature;
+    }
+  }
+  MS_EXCEPTION(TypeError) << ParseError(args, kwargs, is_method);
+}
+
 class Converter {
  public:
   explicit Converter(ops::OpDef *op_def);

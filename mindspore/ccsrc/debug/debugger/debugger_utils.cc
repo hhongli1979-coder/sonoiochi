@@ -24,6 +24,7 @@
 #include "debug/data_dump/device_statistic/kernel_launcher.h"
 #include "debug/data_dump/tensor_info_collect.h"
 #include "debug/data_dump/tensor_statistic.h"
+#include "debug/data_dump/overflow_counter.h"
 #include "debug/utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/debug/common/csv_writer.h"
@@ -36,8 +37,10 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/config_manager.h"
 #include "kernel/kernel.h"
+#include "proto/debug_graph.pb.h"
 
 constexpr int kFailure = 1;
+constexpr int kQint4ShapeModify = 2;
 constexpr auto kInput = "input";
 constexpr auto kOutput = "output";
 
@@ -50,6 +53,9 @@ using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
 namespace mindspore {
 using mindspore::TensorInfoCommForDump;
 using mindspore::TensorInfoForDump;
+
+inline mindspore::tensor::TensorPtr DeviceAddress2Tensor(device::DeviceAddressPtr device_addr, const void *src);
+inline string TensorToString(mindspore::tensor::TensorPtr tensor);
 
 /*
  * Feature group: Dump, Online debugger.
@@ -64,6 +70,9 @@ std::vector<size_t> CheckRealOutput(const std::string &node_name, const size_t &
   if (node_name == "BatchNorm") {
     MS_LOG(INFO) << "loading node named " << node_name;
     (void)real_outputs.insert(real_outputs.cend(), {0, 3, 4});
+  } else if (node_name == "FlashAttentionScore") {
+    MS_LOG(INFO) << "loading node named " << node_name;
+    (void)real_outputs.insert(real_outputs.cend(), {0, 1, 3});
   } else {
     // by default, TensorLoader will load all outputs
     for (size_t j = 0; j < output_size; ++j) {
@@ -79,14 +88,18 @@ std::vector<size_t> CheckRealOutput(const std::string &node_name, const size_t &
  * Runtime category: MindRT.
  * Description: Get Valid Tensor indexes.
  */
-vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, bool is_input) {
+vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, bool is_input,
+                                 const DeviceContext *device_context) {
   std::vector<size_t> valid_indexes;
   valid_indexes.reserve(index_size);
   if (is_input) {
     std::vector<size_t> ignored_address;
     auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
     if (kernel_mod != nullptr) {
-      ignored_address = kernel_mod->GetLaunchIgnoredInputAddressIdx();
+      MS_EXCEPTION_IF_NULL(device_context);
+      auto kernel_executor = device_context->GetKernelExecutor(false);
+      MS_EXCEPTION_IF_NULL(kernel_executor);
+      ignored_address = kernel_executor->GetLaunchIgnoredInputAddressIdx(cnode);
     }
     std::set<size_t> ignored_address_set(ignored_address.begin(), ignored_address.end());
     for (size_t index = 0; index < index_size; ++index) {
@@ -129,10 +142,17 @@ uint32_t GetSampleMode() {
 uint32_t GetSampleNum() {
   auto debugger = Debugger::GetInstance();
   MS_EXCEPTION_IF_NULL(debugger);
-  if (IsDeviceTargetGPU()) {
+  if (IsDeviceTargetGPU() || !GetSampleMode()) {
     return 0;
   }
   return DumpJsonParser::GetInstance().sample_num();
+}
+
+size_t ModifySize(const TypeId &host_type, const size_t &host_size) {
+  if (host_type == kNumberTypeInt4) {
+    return host_size / kQint4ShapeModify;
+  }
+  return host_size;
 }
 
 inline TypeId GetInputKernelType(const AnfNodePtr &input_kernel, bool trans_flag) {
@@ -193,7 +213,10 @@ void LoadInputs(const CNodePtr &cnode, std::vector<device::DeviceAddress *> devi
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   std::vector<size_t> ignored_address;
   if (kernel_mod != nullptr) {
-    ignored_address = kernel_mod->GetLaunchIgnoredInputAddressIdx();
+    MS_EXCEPTION_IF_NULL(device_context);
+    auto kernel_executor = device_context->GetKernelExecutor(false);
+    MS_EXCEPTION_IF_NULL(kernel_executor);
+    ignored_address = kernel_executor->GetLaunchIgnoredInputAddressIdx(cnode);
   }
 
   auto input_size = device_tensors.size();
@@ -289,6 +312,33 @@ bool CheckReadData(const CNodePtr &cnode) {
   return read_data;
 }
 
+bool CheckOverFlow(const DeviceContext *device_context, std::vector<device::DeviceAddress *> output_device_tensors) {
+  std::vector<KernelTensor *> kernel_tensors;
+  std::transform(output_device_tensors.begin(), output_device_tensors.end(), std::back_inserter(kernel_tensors),
+                 [](const auto &tensor_info) { return tensor_info->kernel_tensor().get(); });
+  if (kernel_tensors.empty()) {
+    return false;
+  }
+  const auto &stream_id = kernel_tensors[0]->stream_id();
+
+  uint32_t set_overflow_num = DumpJsonParser::GetInstance().overflow_number();
+  uint32_t overflow_cont = OverflowCounter::GetInstance().getCount();
+  bool is_overflow = false;
+  bool sync_ok = device_context->device_res_manager_->SyncAllStreams();
+  if (!sync_ok) {
+    MS_LOG(EXCEPTION) << "Sync stream error! Overflow check op launcher failed";
+  }
+  if (set_overflow_num == 0) {
+    is_overflow = datadump::CalCheckOverflow(device_context, kernel_tensors, stream_id);
+  } else if (overflow_cont < set_overflow_num) {
+    is_overflow = datadump::CalCheckOverflow(device_context, kernel_tensors, stream_id);
+    if (is_overflow) {
+      OverflowCounter::GetInstance().addCount();
+    }
+  }
+  return is_overflow;
+}
+
 /*
  * Feature group: Dump, Online debugger.
  * Target device group: Ascend, GPU.
@@ -304,6 +354,16 @@ void ReadDataAndDump(const CNodePtr &cnode, std::vector<device::DeviceAddress *>
     return;
   }
   auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (dump_json_parser.op_debug_mode() == DumpJsonParser::DUMP_BOTH_OVERFLOW) {
+    auto output_size = output_device_tensors.size();
+    std::vector<size_t> valid_indexes = CheckRealOutput(common::AnfAlgo::GetCNodeName(cnode), output_size);
+    std::vector<device::DeviceAddress *> valid_output_tensors;
+    std::transform(valid_indexes.begin(), valid_indexes.end(), std::back_inserter(valid_output_tensors),
+                   [&output_device_tensors](auto index) { return output_device_tensors[index]; });
+    if (!CheckOverFlow(device_context, valid_output_tensors)) {
+      return;
+    }
+  }
   auto kernel_graph = std::dynamic_pointer_cast<KernelGraph>(cnode->func_graph());
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto root_graph_id = kernel_graph->root_graph_id();
@@ -336,7 +396,7 @@ void ReadDataAndDump(const CNodePtr &cnode, std::vector<device::DeviceAddress *>
       debugger->DumpSingleNode(cnode, graph_id);
     } else {
       // for Ascend, node are dumped in root_graph_id directory.
-      debugger->DumpSingleNode(cnode, root_graph_id);
+      debugger->DumpSingleNode(cnode, root_graph_id, device_context);
     }
     debugger->ClearCurrentData();
   }
@@ -349,7 +409,8 @@ inline std::shared_ptr<TensorData> PrepareStatTensorData(mindspore::tensor::Tens
   tensor_data->SetDataPtr(static_cast<char *>(out_tensor->data_c()));
   auto byte_size = LongToSize(out_tensor->data().nbytes());
   if (tensor_info.host_type == kNumberTypeInt4) {
-    byte_size = byte_size / 2;
+    uint32_t int4_nums_per_byte = 2;
+    byte_size = byte_size / int4_nums_per_byte;
   }
   tensor_data->SetByteSize(byte_size);
   tensor_data->SetType(tensor_info.host_type);
@@ -379,16 +440,58 @@ void DumpTensorToFile(std::string file_path, mindspore::tensor::TensorPtr out_te
   }
 }
 
+device::DeviceAddressPtr HandleOverflow(const std::vector<TensorInfoForDump> &tensor_info_list,
+                                        const DeviceContext *device_context, uint32_t stream_id,
+                                        const TensorInfoCommForDump &tensor_info_comm, uint32_t set_overflow_num) {
+  if (OverflowCounter::GetInstance().getCount() >= set_overflow_num && set_overflow_num != 0) {
+    return nullptr;
+  }
+
+  std::vector<KernelTensor *> kernel_tensors;
+  for (const auto &tensor_info : tensor_info_list) {
+    if (tensor_info.io == kOutput) {
+      kernel_tensors.push_back(tensor_info.device_tensor->kernel_tensor().get());
+    }
+  }
+  return datadump::CalCheckOverflowAsync(device_context, kernel_tensors, stream_id);
+}
+
+bool ProcessOverflow(const device::DeviceAddressPtr &overflow_result, uint32_t set_overflow_num) {
+  const void *add = (overflow_result) ? overflow_result->GetPtr() : nullptr;
+  mindspore::tensor::TensorPtr my_overflow = DeviceAddress2Tensor(overflow_result, add);
+  bool is_overflow = (TensorToString(my_overflow) == "True");
+  if (is_overflow && (set_overflow_num == 0 || OverflowCounter::GetInstance().getCount() < set_overflow_num)) {
+    OverflowCounter::GetInstance().addCount();
+  } else {
+    is_overflow = false;
+  }
+  return is_overflow;
+}
+
 void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, const DeviceContext *device_context,
                         uint32_t stream_id, const TensorInfoCommForDump &tensor_info_comm) {
   bool dump_tensor = DumpJsonParser::GetInstance().IsTensorDump();
+  bool overflow_flag = (DumpJsonParser::GetInstance().op_debug_mode() == DumpJsonParser::DUMP_BOTH_OVERFLOW);
+  uint32_t set_overflow_num = DumpJsonParser::GetInstance().overflow_number();
+  device::DeviceAddressPtr overflow_result;
+
+  if (overflow_flag) {
+    overflow_result = HandleOverflow(tensor_info_list, device_context, stream_id, tensor_info_comm, set_overflow_num);
+  }
+
   bool dump_host_stat =
     (DumpJsonParser::GetInstance().IsStatisticDump() && !DumpJsonParser::GetInstance().IsDeviceCalcStats());
   if (!dump_tensor && !dump_host_stat) {
     return;
   }
   device::CallbackFunc callback_func = [tensor_info_list, device_context, stream_id, tensor_info_comm, dump_tensor,
-                                        dump_host_stat]() {
+                                        dump_host_stat, overflow_flag, set_overflow_num, overflow_result]() {
+    if (overflow_flag) {
+      bool is_overflow = ProcessOverflow(overflow_result, set_overflow_num);
+      if (!is_overflow) {
+        return;
+      }
+    }
     for (const auto &tensor_info : tensor_info_list) {
       MS_EXCEPTION_IF_NULL(tensor_info.device_tensor);
 
@@ -405,26 +508,29 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
       std::string file_path = tensor_info_comm.file_path_prefix + '.' + std::to_string(timestamp) + '.' +
                               tensor_info.io + '.' + std::to_string(tensor_info.io_index) + '.' + tensor_info.format +
                               "." + type_str;
-
       auto host_shape = tensor_info.host_shape;
+      if (host_type == kNumberTypeInt4 && !GetSampleNum()) {
+        host_shape.back() *= 2;
+      }
       mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
       MS_EXCEPTION_IF_NULL(out_tensor);
       size_t host_size = LongToSize(out_tensor->data().nbytes());
       if (host_size == 0) {
-        MS_LOG(WARNING) << "Dump tensor size is 0 for tensor: " << file_path << ". Skip it";
+        std::string file_name = tensor_info_comm.file_path_prefix;
+        if (file_name.rfind("/") != std::string::npos) {
+          file_name = file_path.substr(file_name.rfind("/") + 1);
+        }
+        MS_LOG(WARNING) << "Dump tensor size is 0 for tensor: " << file_name << ". Skip it";
         continue;
       }
+      host_size = ModifySize(host_type, host_size);
       size_t device_size = tensor_info.device_size;
-      if (host_type == kNumberTypeInt4) {
-        host_size /= 2;
-        device_size /= 2;
-      }
       if (host_size > device_size) {
         MS_LOG(ERROR) << "Dump host size " << host_size << " greater than device size " << device_size;
         continue;
       }
-      auto ret_rt_memcpy = tensor_info.device_tensor->CallAclrtMemcpy(out_tensor->data_c(), host_size,
-                                                                      tensor_info.device_ptr, device_size);
+      auto ret_rt_memcpy = tensor_info.device_tensor->CopyDeviceToHostWithoutSyncStream(
+        out_tensor->data_c(), host_size, tensor_info.device_ptr, device_size);
       MS_LOG(DEBUG) << "Callback aclrtmemcpy for " << file_path << ". result is: " << ret_rt_memcpy << file_path;
 
       // Tensor must be saved before statistic. Because the tensor would be changed in DumpTensorStatsToFile when data
@@ -450,7 +556,7 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
   }
 }
 
-void PrepareInputDataViaCallback(const CNodePtr &cnode,
+void PrepareInputDataViaCallback(const CNodePtr &cnode, const DeviceContext *device_context,
                                  const std::vector<device::DeviceAddress *> &input_device_tensors,
                                  std::vector<TensorInfoForDump> *tensor_info_list) {
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
@@ -458,7 +564,10 @@ void PrepareInputDataViaCallback(const CNodePtr &cnode,
 
   std::vector<size_t> ignored_address;
   if (kernel_mod != nullptr) {
-    ignored_address = kernel_mod->GetLaunchIgnoredInputAddressIdx();
+    MS_EXCEPTION_IF_NULL(device_context);
+    auto kernel_executor = device_context->GetKernelExecutor(false);
+    MS_EXCEPTION_IF_NULL(kernel_executor);
+    ignored_address = kernel_executor->GetLaunchIgnoredInputAddressIdx(cnode);
   }
 
   for (size_t j = 0; j < input_device_tensors.size(); ++j) {
@@ -546,7 +655,7 @@ inline mindspore::tensor::TensorPtr DeviceAddress2Tensor(device::DeviceAddressPt
     MS_LOG(WARNING) << "Dump tensor size is 0 for tensor: . Skip it";
     return out_tensor;
   }
-  device_addr->CallAclrtMemcpy(out_tensor->data_c(), host_size, src, host_size);
+  device_addr->CopyDeviceToHostWithoutSyncStream(out_tensor->data_c(), host_size, src, host_size);
   return out_tensor;
 }
 
@@ -583,6 +692,18 @@ inline void Write2File(const TensorInfoForDump &tensor_info, uint32_t stream_id,
     return;
   }
   uint64_t timestamp = Common::GetTimeStamp();
+  std::string host_type = TypeIdToString(tensor_info.host_type, true);
+
+  if (tensor_info.device_size == 0) {
+    std::string file_name = tensor_info_comm.file_path_prefix;
+    if (file_name.rfind("/") != std::string::npos) {
+      file_name = file_name.substr(file_name.rfind("/") + 1);
+    }
+    file_name = file_name + '.' + std::to_string(timestamp) + '.' + tensor_info.io + '.' +
+                std::to_string(tensor_info.io_index) + '.' + tensor_info.format + "." + host_type;
+    MS_LOG(WARNING) << "Dump tensor size is 0 for tensor: " << file_name << ". Skip it";
+    return;
+  }
 
   csv.WriteToCsv(node_type);
   csv.WriteToCsv(node_name);
@@ -592,7 +713,7 @@ inline void Write2File(const TensorInfoForDump &tensor_info, uint32_t stream_id,
   csv.WriteToCsv(tensor_info.io);
   csv.WriteToCsv(tensor_info.io_index);
   csv.WriteToCsv(tensor_info.device_size);
-  csv.WriteToCsv(TypeIdToString(tensor_info.host_type, true));
+  csv.WriteToCsv(host_type);
   csv.WriteToCsv(ShapeToString(tensor_info.host_shape));
 
   for (const auto &name : stat_name_list) {
@@ -657,7 +778,7 @@ void DumpDataViaCallback(const CNodePtr &cnode, const std::vector<device::Device
 
   std::vector<TensorInfoForDump> tensor_info_list;
   if (DumpJsonParser::GetInstance().InputNeedDump()) {
-    PrepareInputDataViaCallback(cnode, input_device_tensors, &tensor_info_list);
+    PrepareInputDataViaCallback(cnode, device_context, input_device_tensors, &tensor_info_list);
   }
   if (DumpJsonParser::GetInstance().OutputNeedDump()) {
     PrepareOutputDataViaCallback(cnode, output_device_tensors, &tensor_info_list);

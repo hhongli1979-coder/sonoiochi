@@ -3,4 +3,4 @@ mindspore.Tensor.ne
 
 .. py:method:: mindspore.Tensor.ne(other)
 
-    详情请参考 :func:`mindspore.ops.ne`。
+    :func:`mindspore.Tensor.not_equal` 的别名。

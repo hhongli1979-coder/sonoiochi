@@ -15,7 +15,7 @@
  */
 #include "mindspore/ops/infer/symbol_ops_impl/common.h"
 #include "mindspore/ops/infer/symbol_ops_impl/scalar_sub.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "ops_utils/op_constants.h"
 
 namespace mindspore {
 namespace symshape {
@@ -43,6 +43,7 @@ SymbolPtr Slice::Eval() {
     if (size->HasData()) {
       return GenVIntList(size->size());
     }
+    return GenVList();
   }
 
   auto rank = data->size();

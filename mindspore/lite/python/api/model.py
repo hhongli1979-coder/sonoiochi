@@ -82,7 +82,7 @@ def set_env(func):
     """set env for Ascend custom opp"""
 
     def wrapper(*args, **kwargs):
-        current_path = os.path.dirname(os.path.abspath(__file__))
+        current_path = os.path.dirname(os.path.realpath(__file__))
         mslite_ascend_ascendc_custom_kernel_path = os.path.join(current_path,
                                                                 "custom_kernels",
                                                                 "ascend", "ascendc",
@@ -93,6 +93,9 @@ def set_env(func):
                                                             "vendors", "mslite_tbe_and_aicpu")
         if os.path.exists(mslite_ascend_tbe_custom_kernel_path):
             if os.getenv('ASCEND_CUSTOM_OPP_PATH'):
+                if mslite_ascend_tbe_custom_kernel_path in os.environ['ASCEND_CUSTOM_OPP_PATH']:
+                    logging.info("mslite ascend tbe custom kernel path found.")
+                    return func(*args, **kwargs)
                 os.environ['ASCEND_CUSTOM_OPP_PATH'] = mslite_ascend_tbe_custom_kernel_path + ":" + \
                                                        os.environ['ASCEND_CUSTOM_OPP_PATH']
             else:
@@ -102,6 +105,9 @@ def set_env(func):
                 "mslite tbe_and_aicpu custom kernel path not found")
         if os.path.exists(mslite_ascend_ascendc_custom_kernel_path):
             if os.getenv('ASCEND_CUSTOM_OPP_PATH'):
+                if mslite_ascend_ascendc_custom_kernel_path in os.environ['ASCEND_CUSTOM_OPP_PATH']:
+                    logging.info("mslite ascend ascendc custom kernel path found.")
+                    return func(*args, **kwargs)
                 os.environ['ASCEND_CUSTOM_OPP_PATH'] = mslite_ascend_ascendc_custom_kernel_path + ":" + \
                                                        os.environ['ASCEND_CUSTOM_OPP_PATH']
             else:
@@ -111,6 +117,12 @@ def set_env(func):
         return func(*args, **kwargs)
 
     return wrapper
+
+
+def check_empty_string(arg_name, arg_value):
+    """Check if str arg is not empty"""
+    if arg_value == "":
+        raise ValueError(f"{arg_name} must not be empty string!")
 
 
 class Model(BaseModel):
@@ -135,7 +147,8 @@ class Model(BaseModel):
         return res
 
     @set_env
-    def build_from_file(self, model_path, model_type, context=None, config_path="", config_dict: dict = None):
+    def build_from_file(self, model_path, model_type, context=None, config_path="", config_dict: dict = None,
+                        dec_key=None, dec_mode="AES-GCM", dec_num_parallel=0):
         """
         Load and build a model from file.
 
@@ -189,16 +202,26 @@ class Model(BaseModel):
                     config_dict = {"ascend_context" : {"rank_table_file" : "path_b"}}
 
                 The the path_b from the config_dict will be used to compile the model.
+            dec_key (Bytes, optional) - key for decrypting model file, for example ``b'1234567890ABCDEF'``.
+                Default: ``None``.
+            dec_mode (str, optional) - decryption mode, currently support ``"AES-GCM"``, ``"AES-CBC"``, ``"SM4-CBC"``.
+                Default: ``"AES-GCM"``.
+            dec_num_parallel (int, optional) - Number of threads used during decryption, limited to 0~64.
+                Default: ``0``.
 
         Raises:
             TypeError: `model_path` is not a str.
             TypeError: `model_type` is not a ModelType.
             TypeError: `context` is neither a Context nor ``None``.
             TypeError: `config_path` is not a str.
+            TypeError: `dec_key` is not Bytes.
+            TypeError: `dec_mode` is not str.
+            TypeError: `dec_num_parallel` is not int.
             RuntimeError: `model_path` does not exist.
             RuntimeError: `config_path` does not exist.
             RuntimeError: load configuration by `config_path` failed.
             RuntimeError: build from file failed.
+            RuntimeError: `dec_mode` is an empty string.
 
         Examples:
             >>> # Testcase 1: build from file with default cpu context.
@@ -260,8 +283,17 @@ class Model(BaseModel):
                     raise RuntimeError(f"update configuration failed! Error is {ret.ToString()}."
                                        f"Setcion is {key}, config is {value}")
 
-        ret = self._model.build_from_file(
-            self.model_path_, model_type_, context._context._inner_context)
+        if dec_key:
+            check_isinstance("dec_key", dec_key, bytes)
+            check_isinstance("dec_mode", dec_mode, str)
+            check_isinstance("dec_num_parallel", dec_num_parallel, int)
+            check_empty_string("dec_mode", dec_mode)
+            ret = self._model.build_from_file_with_decrypt(
+                self.model_path_, model_type_, context._context._inner_context,
+                dec_key, len(dec_key), dec_mode, dec_num_parallel)
+        else:
+            ret = self._model.build_from_file(
+                self.model_path_, model_type_, context._context._inner_context)
         if not ret.IsOk():
             raise RuntimeError(
                 f"build_from_file failed! Error is {ret.ToString()}")
@@ -306,7 +338,7 @@ class Model(BaseModel):
 
         Tutorial Examples:
             - `Dynamic Weight Update
-              <https://www.mindspore.cn/lite/docs/en/master/use/cloud_infer/runtime_python.html#update-weights>`_
+              <https://www.mindspore.cn/lite/docs/en/master/mindir/runtime_python.html#update-weights>`_
         """
         if not isinstance(weights, list):
             raise TypeError("weights must be list, but got {}".format(type(weights)))

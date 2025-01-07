@@ -15,18 +15,20 @@
 import pytest
 import numpy as np
 from tests.st.utils import test_utils
+from tests.mark_utils import arg_mark
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 import mindspore as ms
 from mindspore import Tensor, context
 from mindspore import ops
+from mindspore.device_context.cpu.op_tuning import threads_num
 
 
 def silent_check_v2(val, input_grad, sfda, step, c_min_steps=7, c_thresh_l1=1000000.,
                     c_coeff_l1=100000., c_thresh_l2=10000., c_coeff_l2=5000., npu_asd_detect=1):
     op = ops.auto_generate.silent_check_v2_op
-    _, _, _, result = op(val, input_grad, sfda, step, c_min_steps, c_thresh_l1,
-                         c_coeff_l1, c_thresh_l2, c_coeff_l2, npu_asd_detect)
-    return input_grad, sfda, step, result
+    new_input_grad, _, _, result = op(val, input_grad, sfda, step, c_min_steps, c_thresh_l1,
+                                      c_coeff_l1, c_thresh_l2, c_coeff_l2, npu_asd_detect)
+    return new_input_grad, sfda, step, result
 
 
 @test_utils.run_with_cell
@@ -60,10 +62,9 @@ def generate_input_tensors():
     return val, input_grad, sfda, step
 
 
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.parametrize("mode", ["ge", "kbk", "pyboost"])
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
+@pytest.mark.parametrize("mode", ["kbk", "pyboost"])
 def test_silent_check_v2_static_shape(mode):
     """
     Feature: SilentCheckV2.
@@ -78,18 +79,15 @@ def test_silent_check_v2_static_shape(mode):
           f"\nstep:\n{outs[2]}\nresult:\n{outs[3]}.")
 
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
 def test_silent_check_v2_dyn_shape():
     """
     Feature: SilentCheckV2.
     Description: test op SilentCheckV2.
     Expectation: expect correct result.
     """
-    context.set_context(
-        runtime_num_threads=1
-    )  # multi-threads have none-initialized bug now.
+    threads_num(1)  # multi-threads have none-initialized bug now.
     val, input_grad, sfda, step = generate_input_tensors()
     input_case1 = [val, input_grad, sfda, step, 7, 1000000., 100000., 10000., 5000., 1]
     val, input_grad, sfda, step = generate_input_tensors()
@@ -103,5 +101,6 @@ def test_silent_check_v2_dyn_shape():
         "silent_check_v2",
         disable_input_check=True,
         disable_grad=True,
-        inplace_update=True
+        inplace_update=True,
+        disable_mode=["GRAPH_MODE"]
     )

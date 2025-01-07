@@ -91,7 +91,8 @@ mindspore_add_pkg(protobuf
         CMAKE_PATH cmake/
         CMAKE_OPTION -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_BUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
         PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2021-22570.patch
-        PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2022-1941.patch)
+        PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2022-1941.patch
+        PATCHES ${PROTOBUF_PATCH_ROOT}/protobuf.patch001)
 endif()
 include_directories(${protobuf_INC})
 include_directories(${CMAKE_BINARY_DIR}/proto_py)

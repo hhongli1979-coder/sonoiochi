@@ -13,28 +13,45 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MATMUL_ELEMWISE_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MATMUL_ELEMWISE_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_INTERNAL_MATMUL_ELEMWISE_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_INTERNAL_MATMUL_ELEMWISE_H_
 
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "plugin/device/ascend/kernel/internal/internal_kernel_mod.h"
+#include "include/internal.h"
 
 namespace mindspore {
 namespace kernel {
-class InternalMatmulElemBase : public InternalKernelMod {
+class InternalFusedMatmulElemBase : public InternalKernelMod {
  public:
-  explicit InternalMatmulElemBase(std::string &&op_type) : InternalKernelMod(std::move(op_type)) {}
-  ~InternalMatmulElemBase() = default;
+  InternalFusedMatmulElemBase() : InternalKernelMod() {}
+  ~InternalFusedMatmulElemBase() = default;
 
  protected:
-  internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
-                                     const std::vector<KernelTensor *> &outputs);
-  virtual uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
-                                     const std::vector<KernelTensor *> &outputs) = 0;
+  internal::InternalOpPtr CreateKernel(const internal::InputsImmutableInfoList &inputs,
+                                       const internal::OutputsImmutableInfoList &outputs,
+                                       const std::vector<KernelTensor *> &ms_inputs,
+                                       const std::vector<KernelTensor *> &ms_outputs) override;
+  uint64_t GenerateTilingKey(const std::vector<KernelTensor *> &inputs) override;
+
+ private:
+  internal::MatmulParam param_;
+};
+
+class InternalFusedMatmulElemUnary : public InternalFusedMatmulElemBase {
+ public:
+  InternalFusedMatmulElemUnary() : InternalFusedMatmulElemBase() {}
+  ~InternalFusedMatmulElemUnary() = default;
+};
+
+class InternalFusedMatmulElemBinary : public InternalFusedMatmulElemBase {
+ public:
+  InternalFusedMatmulElemBinary() : InternalFusedMatmulElemBase() {}
+  ~InternalFusedMatmulElemBinary() = default;
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MATMUL_ELEMWISE_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_INTERNAL_MATMUL_ELEMWISE_H_

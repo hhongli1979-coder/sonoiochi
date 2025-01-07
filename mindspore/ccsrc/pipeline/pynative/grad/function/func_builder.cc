@@ -28,6 +28,7 @@
 #include "include/backend/optimizer/op_adaptation_info_factory.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "utils/core_op_utils.h"
+#include "pipeline/pynative/grad/grad_utils.h"
 #include "frontend/operator/cc_implementations.h"
 #include "kernel/common/pyboost/op_register.h"
 #include "pipeline/pynative/grad/function/auto_generate/pyboost_native_grad_functions.h"
@@ -157,17 +158,6 @@ void SetDependValue(const PrimitivePtr &primitive, const NodePtrList &inputs) {
   }
 }
 
-std::vector<int64_t> BuildShape(const abstract::AbstractBasePtr &abs) {
-  MS_EXCEPTION_IF_NULL(abs);
-  auto base_shape = abs->BuildShape();
-  if (base_shape->isa<abstract::NoShape>()) {
-    return {};
-  }
-  auto shape = base_shape->cast<abstract::ShapePtr>();
-  MS_EXCEPTION_IF_NULL(shape);
-  return shape->shape();
-}
-
 bool ParseCond(const NodePtr &cond) {
   MS_EXCEPTION_IF_NULL(cond);
   auto cond_val = cond->Value();
@@ -237,7 +227,7 @@ NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs)
   }
   // Set abstract to tensor cache
   if (op_runner_info.output_value_simple_info != nullptr) {
-    PyNativeAlgo::AutoGrad::CacheOutputAbstract(value_result, op_runner_info.output_abs);
+    PyNativeAlgo::AutoGradUtil::CacheOutputAbstract(value_result, op_runner_info.output_abs);
   }
   auto result = NewFuncNode(value_result, op_runner_info.output_abs, InputType::kOpOutput);
   return result;
@@ -447,6 +437,15 @@ NodePtr FuncBuilder::Concat(const NodePtr &tensors, const NodePtr &axis) {
   return NativeFunc::Concat(tensors, axis);
 }
 
+NodePtr FuncBuilder::InplaceCopy(const NodePtr &variable, const NodePtr &value) {
+  return NativeFunc::InplaceCopy(variable, value);
+}
+
+NodePtr FuncBuilder::AsStrided(const NodePtr &input, const NodePtr &size, const NodePtr &stride,
+                               const NodePtr &storage_offset) {
+  return NativeFunc::AsStrided(input, size, stride, storage_offset);
+}
+
 NodePtr FuncBuilder::Abs(const NodePtr &input) { return NativeFunc::Abs(input); }
 
 NodePtr FuncBuilder::AdamW(const NodePtr &var, const NodePtr &m, const NodePtr &v, const NodePtr &max_v,
@@ -515,9 +514,9 @@ NodePtr FuncBuilder::BatchNormExt(const NodePtr &input, const NodePtr &weight, c
 NodePtr FuncBuilder::BatchNormGradExt(const NodePtr &dout, const NodePtr &input, const NodePtr &weight,
                                       const NodePtr &running_mean, const NodePtr &running_var,
                                       const NodePtr &saved_mean, const NodePtr &saved_rstd, const NodePtr &training,
-                                      const NodePtr &eps) {
+                                      const NodePtr &eps, const NodePtr &output_mask) {
   return NativeFunc::BatchNormGradExt(dout, input, weight, running_mean, running_var, saved_mean, saved_rstd, training,
-                                      eps);
+                                      eps, output_mask);
 }
 
 NodePtr FuncBuilder::BinaryCrossEntropyGrad(const NodePtr &input, const NodePtr &target, const NodePtr &grad_output,
@@ -715,12 +714,11 @@ NodePtr FuncBuilder::GeLUGrad(const NodePtr &dy, const NodePtr &x, const NodePtr
 
 NodePtr FuncBuilder::GeLU(const NodePtr &input) { return NativeFunc::GeLU(input); }
 
-NodePtr FuncBuilder::Generator(const NodePtr &cmd, const NodePtr &inputs) { return NativeFunc::Generator(cmd, inputs); }
-
 NodePtr FuncBuilder::GridSampler2DGrad(const NodePtr &grad, const NodePtr &input_x, const NodePtr &grid,
                                        const NodePtr &interpolation_mode, const NodePtr &padding_mode,
-                                       const NodePtr &align_corners) {
-  return NativeFunc::GridSampler2DGrad(grad, input_x, grid, interpolation_mode, padding_mode, align_corners);
+                                       const NodePtr &align_corners, const NodePtr &output_mask) {
+  return NativeFunc::GridSampler2DGrad(grad, input_x, grid, interpolation_mode, padding_mode, align_corners,
+                                       output_mask);
 }
 
 NodePtr FuncBuilder::GridSampler2D(const NodePtr &input_x, const NodePtr &grid, const NodePtr &interpolation_mode,
@@ -730,8 +728,9 @@ NodePtr FuncBuilder::GridSampler2D(const NodePtr &input_x, const NodePtr &grid, 
 
 NodePtr FuncBuilder::GridSampler3DGrad(const NodePtr &grad, const NodePtr &input_x, const NodePtr &grid,
                                        const NodePtr &interpolation_mode, const NodePtr &padding_mode,
-                                       const NodePtr &align_corners) {
-  return NativeFunc::GridSampler3DGrad(grad, input_x, grid, interpolation_mode, padding_mode, align_corners);
+                                       const NodePtr &align_corners, const NodePtr &output_mask) {
+  return NativeFunc::GridSampler3DGrad(grad, input_x, grid, interpolation_mode, padding_mode, align_corners,
+                                       output_mask);
 }
 
 NodePtr FuncBuilder::GridSampler3D(const NodePtr &input_x, const NodePtr &grid, const NodePtr &interpolation_mode,
@@ -779,8 +778,8 @@ NodePtr FuncBuilder::LayerNormExt(const NodePtr &input, const NodePtr &normalize
 
 NodePtr FuncBuilder::LayerNormGradExt(const NodePtr &dy, const NodePtr &x, const NodePtr &normalized_shape,
                                       const NodePtr &mean, const NodePtr &variance, const NodePtr &gamma,
-                                      const NodePtr &beta) {
-  return NativeFunc::LayerNormGradExt(dy, x, normalized_shape, mean, variance, gamma, beta);
+                                      const NodePtr &beta, const NodePtr &output_mask) {
+  return NativeFunc::LayerNormGradExt(dy, x, normalized_shape, mean, variance, gamma, beta, output_mask);
 }
 
 NodePtr FuncBuilder::LeakyReLUExt(const NodePtr &input, const NodePtr &negative_slope) {
@@ -1235,31 +1234,38 @@ NodePtr FuncBuilder::TupleGetItem(const NodePtr &input, size_t i) {
 NodePtr FuncBuilder::OutZeros(const NodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->Value()->isa<ValueSequence>()) {
-    return NewFuncNode(kNone, nullptr, InputType::kConstant);
+    return NewFuncNode(kNone, node->abstract(), InputType::kConstant);
   }
   auto val_seq = node->Value()->cast<ValueSequencePtr>();
   if (val_seq->size() == kSizeZero) {
     return NewFuncNode(kNone, nullptr, InputType::kConstant);
   }
   const auto &value = val_seq->value()[kIndexZero];
-  if (!value->isa<tensor::Tensor>()) {
+  if (!value->isa<tensor::BaseTensor>()) {
     return NewFuncNode(kNone, nullptr, InputType::kConstant);
   }
   ValuePtrList values(val_seq->size(), kNone);
-  return NewFuncNode(std::make_shared<ValueTuple>(values), nullptr, InputType::kConstant);
+  return NewFuncNode(std::make_shared<ValueTuple>(values), node->abstract(), InputType::kConstant);
 }
 
-ValuePtr FuncBuilder::Ones(const ValuePtr &value) {
-  MS_EXCEPTION_IF_NULL(value);
-  auto ones_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(value->ToAbstract());
-  NodePtrList inputs{NewFuncNode(value, ones_abs, InputType::kOpOutput)};
-  return EmitOp(prim::kPrimOnesLike, inputs)->Value();
+ValuePtr FuncBuilder::Ones(const tensor::BaseTensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->data_type() != kNumberTypeComplex64 && tensor->data_type() != kNumberTypeComplex128) {
+    return Ones(Value<ShapeVector>(tensor->shape()), Value(static_cast<int64_t>(tensor->data_type())))->Value();
+  }
+  auto ones_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(tensor->ToAbstract());
+  NodePtr input = NewFuncNode(tensor, ones_abs, InputType::kOpOutput);
+  return EmitOp(prim::kPrimOnesLike, {input})->Value();
 }
 
-ValuePtr FuncBuilder::Zeros(const ValuePtr &value) {
-  MS_EXCEPTION_IF_NULL(value);
-  auto zeros_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(value->ToAbstract());
-  auto input = NewFuncNode(value, zeros_abs, InputType::kOpOutput);
+ValuePtr FuncBuilder::Zeros(const tensor::BaseTensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->data_type() != kNumberTypeComplex64 && tensor->data_type() != kNumberTypeComplex128) {
+    return Zeros(Value<std::vector<int64_t>>(tensor->shape()), Value(static_cast<int64_t>(tensor->data_type())))
+      ->Value();
+  }
+  auto zeros_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(tensor->ToAbstract());
+  auto input = NewFuncNode(tensor, zeros_abs, InputType::kOpOutput);
   return ZerosLike(input)->Value();
 }
 
@@ -1350,17 +1356,15 @@ ValuePtr FuncBuilder::FillZeros(const ValuePtr &value, const abstract::AbstractB
       auto tensor_dtype = abs->BuildType()->cast<TensorTypePtr>();
       MS_EXCEPTION_IF_NULL(tensor_dtype);
       auto dtype = tensor_dtype->element();
-      auto shape = BuildShape(abs);
-      auto out_tensor = std::make_shared<tensor::Tensor>(dtype->type_id(), shape);
-      auto zero_node = ZerosLike(NewFuncNode(out_tensor, abs, InputType::kOpOutput));
+      auto shape = PyNativeAlgo::Common::BuildShape(abs);
+      auto zero_node = Zeros(Value(shape), Value(static_cast<int64_t>(dtype->type_id())));
       convert_value = zero_node->Value();
     } else {
       MS_LOG(DEBUG) << "None value abstract got None abstract!";
     }
-  } else if (value->isa<ValueSequence>()) {
+  } else if (value->isa<ValueSequence>() && abs->isa<abstract::AbstractSequence>()) {
     auto seq = value->cast<ValueSequencePtr>();
     auto abs_list = abs->cast<abstract::AbstractSequencePtr>();
-    MS_EXCEPTION_IF_NULL(abs_list);
     std::vector<ValuePtr> value_list;
     value_list.reserve(seq->value().size());
     for (size_t i = 0; i < seq->value().size(); ++i) {
@@ -1370,6 +1374,22 @@ ValuePtr FuncBuilder::FillZeros(const ValuePtr &value, const abstract::AbstractB
       (void)value_list.emplace_back(convert);
     }
     convert_value = std::make_shared<ValueTuple>(value_list);
+  } else if (abs->isa<abstract::AbstractDictionary>()) {
+    auto seq = value->cast<ValueSequencePtr>();
+    MS_EXCEPTION_IF_NULL(seq);
+    auto abs_list = abs->cast<abstract::AbstractDictionaryPtr>();
+    MS_EXCEPTION_IF_NULL(abs_list);
+    std::vector<ValuePtr> val_list;
+    val_list.reserve(seq->value().size());
+    MS_EXCEPTION_IF_CHECK_FAIL(seq->value().size() == abs_list->elements().size(),
+                               "Value size should be same as abs size!");
+    for (size_t i = 0; i < seq->value().size(); ++i) {
+      const auto &val = seq->value()[i];
+      const auto &temp_abs = abs_list->elements()[i].second;
+      auto convert = FillZeros(val, temp_abs);
+      (void)val_list.emplace_back(convert);
+    }
+    convert_value = std::make_shared<ValueTuple>(val_list);
   }
   return convert_value;
 }

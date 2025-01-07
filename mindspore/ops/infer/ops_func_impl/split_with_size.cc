@@ -18,19 +18,15 @@
 #include <set>
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "ops_utils/op_constants.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-std::vector<int64_t> CaculateSplitSize(const AbstractBasePtr &input_abs) {
-  std::vector<int64_t> split_size = GetArrayValue<int64_t>(input_abs).value().ToVector();
-  return split_size;
-}
+constexpr size_t KrelNum = 1;
 }  // namespace
 BaseShapePtr SplitWithSizeFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(primitive);
   auto input_shape_ptr = input_args[kIndex0]->GetShape();
   auto input_shape = input_shape_ptr->GetShapeVector();
   auto axis_value = GetScalarValue<int64_t>(input_args[kIndex2]->GetValue());
@@ -41,22 +37,34 @@ BaseShapePtr SplitWithSizeFuncImpl::InferShape(const PrimitivePtr &primitive,
   std::vector<abstract::BaseShapePtr> output_list;
 
   auto rank = SizeToLong(input_shape.size());
-  MS_CHECK_VALUE(rank > 0, CheckAndConvertUtils::FormatCheckIntegerMsg("rank", rank, kGreaterEqual, 1, primitive));
+  MS_CHECK_VALUE(rank > 0,
+                 CheckAndConvertUtils::FormatCheckIntegerMsg("rank", rank, kGreaterEqual, KrelNum, primitive));
   MS_CHECK_VALUE(axis >= -rank && axis < rank,
                  CheckAndConvertUtils::FormatCheckInRangeMsg("axis", axis, kIncludeLeft, {-rank, rank}, primitive));
   if (axis < 0) {
     axis += rank;
   }
   size_t pos = LongToSize(axis);
-  auto split_size = CaculateSplitSize(input_args[kIndex1]);
-  int64_t sum_split_size = std::accumulate(split_size.begin(), split_size.end(), 0);
-  MS_CHECK_VALUE(sum_split_size == input_shape[pos],
-                 CheckAndConvertUtils::FormatCheckIntegerMsg("sum_split_size", sum_split_size, kEqual,
-                                                             SizeToLong(input_shape[pos]), primitive));
+  auto split_size_opt = GetArrayValue<int64_t>(input_args[kIndex1]);
+  if (MS_UNLIKELY(!split_size_opt.has_value())) {
+    MS_LOG(EXCEPTION) << "split_size's value is Unknown";
+  }
+  auto split_size_value = split_size_opt.value();
+  if (!split_size_value.HasUnknownValue() && input_shape[pos] != abstract::Shape::kShapeDimAny) {
+    auto split_size = split_size_value.ToVector();
+    int64_t sum_split_size = std::accumulate(split_size.begin(), split_size.end(), 0);
+    MS_CHECK_VALUE(sum_split_size == input_shape[pos],
+                   CheckAndConvertUtils::FormatCheckIntegerMsg("sum_split_size", sum_split_size, kEqual,
+                                                               SizeToLong(input_shape[pos]), primitive));
+  }
 
   auto output_shape = input_shape;
-  for (const int64_t &size : split_size) {
-    output_shape[pos] = size;
+  for (size_t i = 0; i < split_size_value.size(); i++) {
+    if (split_size_value.IsValueUnknown(i)) {
+      output_shape[pos] = abstract::Shape::kShapeDimAny;
+    } else {
+      output_shape[pos] = split_size_value[i];
+    }
     abstract::ShapePtr output = std::make_shared<abstract::Shape>(output_shape);
     (void)output_list.emplace_back(output);
   }
@@ -65,16 +73,18 @@ BaseShapePtr SplitWithSizeFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtr SplitWithSizeFuncImpl::InferType(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(primitive);
   auto &prim_name = primitive->name();
-  auto split_size = CaculateSplitSize(input_args[kIndex1]);
-  auto infer_type = input_args[0]->GetType();
-  MS_EXCEPTION_IF_NULL(infer_type);
+  auto split_size_opt = GetArrayValue<int64_t>(input_args[kIndex1]);
+  if (MS_UNLIKELY(!split_size_opt.has_value())) {
+    MS_LOG(EXCEPTION) << "split_size's value is Unknown.";
+  }
+  auto split_size_value = split_size_opt.value();
+  auto infer_type = input_args[kIndex0]->GetType();
   static const std::set<TypePtr> valid_types = {kInt8,    kInt16,   kInt32,     kInt64,      kFloat16,
                                                 kFloat32, kFloat64, kComplex64, kComplex128, kBool};
   auto type = CheckAndConvertUtils::CheckTensorTypeValid("input", infer_type, valid_types, prim_name);
   std::vector<TypePtr> type_tuple;
-  for (size_t i = 0; i < split_size.size(); i++) {
+  for (size_t i = 0; i < split_size_value.size(); i++) {
     (void)type_tuple.emplace_back(type->Clone());
   }
   return std::make_shared<Tuple>(type_tuple);

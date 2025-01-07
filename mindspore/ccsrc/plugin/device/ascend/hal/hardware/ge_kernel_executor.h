@@ -27,8 +27,6 @@
 #include "runtime/device/memory_manager.h"
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
-#include "plugin/device/ascend/hal/hardware/ge_graph_executor.h"
-#include "plugin/device/ascend/mindio/mindio_adapter.h"
 
 namespace mindspore {
 namespace device {
@@ -55,6 +53,9 @@ class GeKernelExecutor : public KernelExecutor {
   // Adjust kernel graph before run graph, used in Graph Mode.
   void PreprocessBeforeRun(const FuncGraphPtr &graph) const override;
 
+  // Create event for graph from cache.
+  void CreateEventForCache(const KernelGraphPtr &kernel_graph) const override;
+
   // Launch a kernel via 'KernelMod' of the kernel.
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                     const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
@@ -65,7 +66,6 @@ class GeKernelExecutor : public KernelExecutor {
   void UnifyMindIR(const KernelGraphPtr &graph) const override;
   void AddMindIRPass(const KernelGraphPtr &graph) const override;
   void OptimizeExecutionOrder(const FuncGraphPtr &graph) const;
-  void AllocGraphFixedMemory() const override;
 
   // Get rank id for distributed training.
   uint32_t GetRankID() const override { return 0; }
@@ -73,20 +73,34 @@ class GeKernelExecutor : public KernelExecutor {
   bool ExecuteKernelTask(const runtime::KernelTaskType &task_type, const device::DeviceAddressPtrList &input_addr_list,
                          const device::DeviceAddressPtrList &output_addr_list, const size_t &stream_id) const override;
 
+  std::vector<size_t> GetLaunchIgnoredInputAddressIdx(const AnfNodePtr &node) const {
+    MS_EXCEPTION_IF_NULL(node);
+    auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+    std::vector<size_t> ignore_input_list;
+    for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
+      if (AnfAlgo::IsLaunchIgnoredInputAddressIdx(node, input_idx)) {
+        ignore_input_list.emplace_back(input_idx);
+      }
+    }
+    return ignore_input_list;
+  }
+
+  bool IsLaunchIgnoredInputAddressIdx(const AnfNodePtr &node, size_t input_idx) const {
+    return AnfAlgo::IsLaunchIgnoredInputAddressIdx(node, input_idx);
+  }
+
  private:
   static void DoSomas(const FuncGraphPtr &graph);
-  static void DoStreamAssign(const KernelGraphPtr &kernel_graph,
-                             const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events);
+  void DoStreamAssign(const KernelGraphPtr &kernel_graph,
+                      const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) const;
   // launch
   bool MemoryCopyAsync(const CNodePtr &node, const vector<KernelTensor *> &inputs,
                        const vector<KernelTensor *> &outputs) const;
-  bool PySyncRuning(void *stream) const;
   void DoAsyncCkpt(const CNodePtr &kernel) const;
 
   mutable std::set<CNodePtr> nop_op_to_memcpy_;
   // Maybe AscendDeviceResManager and GEDeviceResManager now
   DeviceResManager *res_manager_{nullptr};
-  GeGraphExecutor *graph_executor_{nullptr};
   bool initialized_ = false;
 };
 }  // namespace ascend

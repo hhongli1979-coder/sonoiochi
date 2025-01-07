@@ -72,7 +72,7 @@ class CustomOOC():
                 f"please check your set --op_kernel_path")
 
         if self.args.soc_version != "":
-            support_soc_version = {"ascend310p", "ascend310b", "ascend910", "ascend910b", "ascend910c"}
+            support_soc_version = {"ascend310p", "ascend310b", "ascend910", "ascend910b", "ascend910_93"}
             for item in self.args.soc_version.split(';'):
                 if item not in support_soc_version:
                     raise ValueError(
@@ -141,7 +141,7 @@ class CustomOOC():
         with open(cmake_preset_path, 'r', encoding='utf-8') as f:
             data = json.load(f)
         data[CONFIG_KEY_CONFIGUREPRESET][0][CONFIG_KEY_VARIABLE][CONFIG_KEY_COMPUTE_UNIT][
-            CONFIG_KEY_VALUE] = "ascend310p;ascend310b;ascend910;ascend910b"
+            CONFIG_KEY_VALUE] = "ascend310p;ascend310b;ascend910;ascend910b;ascend910_93"
         with os.fdopen(
                 os.open(cmake_preset_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
                         0o700), "w") as f:
@@ -274,7 +274,7 @@ class CustomOOC():
         else:
             with open('build.log', 'r') as file:
                 for line in file:
-                    logger.debug(line.strip())
+                    logger.error(line.strip())
             raise RuntimeError("Compile failed! Please see build.log in current directory for detail info.")
 
     def compile(self):

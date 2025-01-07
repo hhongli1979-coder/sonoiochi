@@ -3,12 +3,6 @@ if("${ENABLE_HIDDEN}" STREQUAL "OFF")
     string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 endif()
 
-if(ENABLE_D OR ENABLE_ACL)
-    file(GLOB_RECURSE _PREACTIVATE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-        "*.cc"
-    )
-endif()
-
 if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS_RELEASE "$ENV{CXXFLAGS} -Wno-user-defined-warnings -Wno-inconsistent-missing-override \
         -Wno-overloaded-virtual -Wno-unused-const-variable -Wno-pessimizing-move")
@@ -20,6 +14,7 @@ file(GLOB_RECURSE MS_OPTIMIZER_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "./heterogeneous/*.cc"
         "./ge_backend_optimization.cc"
         "./ge_optimization.cc"
+        "./optimizer_utils.cc"
         "./get_value_helper.cc"
         "./backend_common_unify_mindir.cc"
         "./format_type/insert_cast.cc"
@@ -41,35 +36,31 @@ file(GLOB_RECURSE MS_OPTIMIZER_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "./ir_fusion/adaptive_max_pool2d_fusion.cc"
         "./ir_fusion/flash_attention_fusion.cc"
         "./ir_fusion/mc2_fusion.cc"
-        "./ir_fusion/inference_weight_preprocess_utils.cc"
-        "./ir_fusion/inference_matmul_split_fusion.cc"
-        "./ir_fusion/inference_swiglu_fusion.cc"
-        "./ir_fusion/inference_qbmm_fusion_base.cc"
-        "./ir_fusion/inference_qbmm_add_fusion.cc"
-        "./ir_fusion/inference_qbmm_allreduce_add_fusion.cc"
-        "./ir_fusion/shape_reshape_fusion.cc"
-        "./ir_fusion/add_layer_norm_fusion.cc"
-        "./ir_fusion/add_rms_norm_fusion.cc"
-        "./ir_fusion/rms_norm_quant_fusion.cc"
-        "./ir_fusion/add_rms_norm_quant_fusion.cc"
-        "./ir_fusion/add_cast_rms_norm_cast_fusion.cc"
-        "./ir_fusion/matmul_allreduce_fusion.cc"
-        "./ir_fusion/split_concat_fusion.cc"
+        "./ir_fusion/insert_depend_for_all_gather.cc"
+        "./ir_fusion/batchmatmul_reducescatter_alltoall_fusion.cc"
+        "./ir_fusion/alltoall_allgather_batch_matmul_fusion.cc"
+        "./ir_fusion_infer/inference_weight_preprocess_utils.cc"
+        "./ir_fusion_infer/inference_matmul_split_fusion.cc"
+        "./ir_fusion_infer/inference_swiglu_fusion.cc"
+        "./ir_fusion_infer/inference_qbmm_fusion_base.cc"
+        "./ir_fusion_infer/inference_qbmm_add_fusion.cc"
+        "./ir_fusion_infer/inference_qbmm_allreduce_add_fusion.cc"
+        "./ir_fusion_infer/shape_reshape_fusion.cc"
+        "./ir_fusion_infer/add_layer_norm_fusion.cc"
+        "./ir_fusion_infer/add_rms_norm_fusion.cc"
+        "./ir_fusion_infer/rms_norm_quant_fusion.cc"
+        "./ir_fusion_infer/add_rms_norm_quant_fusion.cc"
+        "./ir_fusion_infer/add_cast_rms_norm_cast_quant_fusion.cc"
+        "./ir_fusion_infer/add_cast_rms_norm_cast_fusion.cc"
+        "./ir_fusion_infer/matmul_allreduce_fusion.cc"
+        "./ir_fusion_infer/matmul_allreduce_add_rmsnorm_fusion.cc"
+        "./ir_fusion_infer/split_concat_fusion.cc"
         "./ir_fusion_infer/matmul_elemwise_fusion.cc"
+        "./ir_fusion_infer/remove_fa_tensor_to_tuple_ops.cc"
         "./enhancer/eliminate_maketuple_getitem.cc"
         )
-list(REMOVE_ITEM MS_OPTIMIZER_910B
-        "mindir/ascend_vm_op_adapter.cc"
-        "mindir/conv2d_unify_mindir.cc"
-        "ge/dropout_for_ge.cc"
-        "ge/convert_attr_to_input.cc"
-        "ge/convert_resize_nearest_neighbor_x_dtype.cc"
-        "ge/batchnorm_transform.cc"
-        )
 
-set_property(SOURCE ${_PREACTIVATE_SRC_LIST} ${MS_OPTIMIZER_910B} PROPERTY COMPILE_DEFINITIONS
+set_property(SOURCE ${MS_OPTIMIZER_910B} PROPERTY COMPILE_DEFINITIONS
         SUBMODULE_ID=mindspore::SubModuleId::SM_PRE_ACT)
 
-if(ENABLE_D OR ENABLE_ACL)
-    add_library(_mindspore_plugin_device_ascend_optimizer_910b_obj OBJECT ${MS_OPTIMIZER_910B})
-endif()
+add_library(_mindspore_plugin_device_ascend_optimizer_910b_obj OBJECT ${MS_OPTIMIZER_910B})

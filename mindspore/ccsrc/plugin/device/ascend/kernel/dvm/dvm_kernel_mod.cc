@@ -86,6 +86,9 @@ void DvmKernelMod::CodeGen(const std::vector<ShapeVector> &inputs_shape,
       output_size_list_[i] *= LongToSize(sh);
     }
   }
+  if (UseSimulationApi()) {
+    return;
+  }
   size_t workspace_size = kernel_.CodeGen();
   if (workspace_size) {
     workspace_size_list_ = {workspace_size};

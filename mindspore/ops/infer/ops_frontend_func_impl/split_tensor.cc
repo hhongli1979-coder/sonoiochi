@@ -20,7 +20,7 @@
 #include "ops_utils/op_utils.h"
 #include "utils/log_adapter.h"
 #include "abstract/abstract_value.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "ops_utils/op_constants.h"
 
 namespace mindspore {
 namespace ops {
@@ -28,18 +28,18 @@ namespace ops {
 class SplitTensorFrontendFuncImpl : public OpFrontendFuncImpl {
  public:
   AbstractBasePtr InferAbstract(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
-    MS_EXCEPTION_IF_NULL(primitive);
     auto input_abs = input_args[kIndex0];
     auto input_shape_ptr = input_abs->GetShape();
     auto input_shape = input_shape_ptr->GetShapeVector();
     auto axis_value = input_args[kIndex2]->GetValue();
     auto split_size_value = input_args[kIndex1]->GetValue();
-    AbstractBasePtrList output_list;
+    AbstractBasePtrList output_list{};
     auto axis_opt = GetScalarValue<int64_t>(axis_value);
     auto split_sections_opt = GetScalarValue<int64_t>(split_size_value);
     if (!axis_opt.has_value() || !split_sections_opt.has_value() || IsDynamicRank(input_shape) ||
         input_shape[(axis_opt.value() + static_cast<int64_t>(input_shape.size())) %
                     static_cast<int64_t>(input_shape.size())] == abstract::Shape::kShapeDimAny) {
+      MS_EXCEPTION(ValueError) << "Unsupported dynamic shape for graph mode.";
       auto dynamic_shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
       output_list.push_back(abstract::MakeAbstractTensor(dynamic_shape, input_abs->GetType()));
       auto abs_tuple = std::make_shared<abstract::AbstractTuple>(output_list);

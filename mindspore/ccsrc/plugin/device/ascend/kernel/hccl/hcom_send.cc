@@ -19,14 +19,13 @@
 #include <string>
 #include <utility>
 
-#include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "include/backend/distributed/rpc/tcp/tcp_client.h"
 #include "distributed/cluster/actor_route_table_proxy.h"
 #include "include/backend/distributed/cluster/cluster_context.h"
 #include "include/common/utils/parallel_context.h"
 #include "proto/topology.pb.h"
-#include "runtime/graph_scheduler/actor/rpc/rpc_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 
 namespace mindspore {
 namespace kernel {
@@ -66,7 +65,9 @@ int HcomSendKernel::SendShapeForDynamic() {
       primitive_->HasAttr(kAttrDstGlobalRank) ? GetValue<int64_t>(primitive_->GetAttr(kAttrDstGlobalRank)) : dest_rank_;
     std::string server_url_key = std::to_string(src_rank) + "_" + std::to_string(dst_global_rank) + "_tag_" +
                                  std::to_string(sr_tag) + "_rpc_addr";  // rpc addr
-
+    if (primitive_->HasAttr("RING_ATTENTION_INDEX")) {
+      server_url_key = server_url_key + "_" + GetValue<std::string>(primitive_->GetAttr("RING_ATTENTION_INDEX"));
+    }
     auto node = distributed::cluster::ClusterContext::instance()->node();
     MS_EXCEPTION_IF_NULL(node);
     auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(node);
@@ -80,6 +81,7 @@ int HcomSendKernel::SendShapeForDynamic() {
     auto actor_route_table_proxy =
       std::make_shared<mindspore::distributed::cluster::ActorRouteTableProxy>(cgn, int_hccl_timeout * 1000);
     MS_EXCEPTION_IF_NULL(actor_route_table_proxy);
+    MS_LOG(INFO) << "before lookup: " << server_url_key;
     auto peer_actor_address = actor_route_table_proxy->LookupRoute(server_url_key);
     server_url_ = peer_actor_address.ip() + ":" + std::to_string(peer_actor_address.port());
 
@@ -88,7 +90,7 @@ int HcomSendKernel::SendShapeForDynamic() {
     if (!client_->Connect(server_url_, retry_count)) {
       MS_LOG(EXCEPTION) << "Failed to connect to server of actor, server_url: " << server_url_;
     }
-    MS_LOG(INFO) << "server key is " << server_url_key << ", server url is " << server_url_;
+    MS_LOG(INFO) << "after lookup, server key is " << server_url_key << ", server url is " << server_url_;
   }
 
   // rpc 4. send shape
@@ -105,7 +107,7 @@ int HcomSendKernel::SendShapeForDynamic() {
   message->to = AID("", server_url_);
   message->body = msg_str;  // use body to send
 
-  MS_LOG(DEBUG) << "send msg is " << msg_str;
+  MS_LOG(INFO) << "send msg is " << msg_str;
 
   client_->SendAsync(std::move(message));
 
@@ -161,7 +163,6 @@ int HcomSendKernel::Resize(const std::vector<KernelTensor *> &inputs, const std:
   if (!is_dynamic_shape_) {
     return KRET_OK;
   }
-
   SendShapeForDynamic();
   return KRET_OK;
 }
@@ -176,13 +177,8 @@ bool HcomSendKernel::Launch(const std::vector<KernelTensor *> &inputs, const std
   }
   MS_EXCEPTION_IF_NULL(inputs[0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto hccl_result = hccl::HcclAdapter::GetInstance().HcclSend(inputs[0]->device_ptr(), hccl_count_,
-                                                               hccl_data_type_list_[0], dest_rank_, stream_ptr, comm_);
-  if (hccl_result != HCCL_SUCCESS) {
-    MS_LOG(ERROR) << "HcomSend failed, ret:" << hccl_result;
-    return false;
-  }
-  return true;
+  auto comm_lib = distributed::collective::CollectiveManager::instance()->device_comm_lib();
+  return comm_lib->Send(inputs[0]->device_ptr(), hccl_count_, inputs[0]->dtype_id(), dest_rank_, group_, stream_ptr);
 }
 }  // namespace kernel
 }  // namespace mindspore

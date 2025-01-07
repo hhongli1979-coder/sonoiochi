@@ -119,7 +119,7 @@ std::string StrategyToString(const Strategies &strategy) {
 }
 
 Status OperatorInfo::CheckOutputStrategy(const StrategyPtr &out_strategy) {
-  if (out_strategy) {
+  if (out_strategy && name_.find("ShardIdentity") == std::string::npos) {
     MS_LOG(ERROR) << name_ << ": It does not support to set output strategy now, please modify the shard set";
     return FAILED;
   }
@@ -575,13 +575,14 @@ TensorInfoBasePtr CreateTensorInfo(const Shape &device_matrix, const ShapeBasePt
 
 Status OperatorInfo::InferTensorInfoNew() {
   size_t real_input_index = 0;
-  for (size_t i = 0; i < inputs_tensor_map_new_.size(); ++i) {
+  for (size_t i = 0; i < inputs_shape_new_.size(); ++i) {
     // noshape insert default tenosor info
     if (inputs_shape_new_[i]->size() == 0) {
       (void)inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoValue>(TensorInfo()));
       continue;
     }
-    auto input_tensor_info = CreateTensorInfo(dev_matrix_shape_, inputs_shape_new_[i], inputs_tensor_map_new_[i]);
+    auto input_tensor_info =
+      CreateTensorInfo(dev_matrix_shape_, inputs_shape_new_[i], inputs_tensor_map_new_[real_input_index]);
     inputs_tensor_info_new_.emplace_back(input_tensor_info);
     ++real_input_index;
   }
@@ -898,6 +899,20 @@ int32_t AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_n
       prim->name() == ALL_GATHER) {
     prim->set_attr(RECOMPUTE, MakeValue(true));
     prim->set_instance_name(PARALLEL_OPTIMIZER_ALLGATHER);
+    auto node_users = comm_node->func_graph()->manager()->node_users();
+    auto ag_users = node_users.at(comm_node);
+    for (const auto &node_pair : ag_users) {
+      if (IsPrimitiveCNode(node_pair.first, prim::kPrimLoad)) {
+        auto load_prim = GetCNodePrimitive(node_pair.first->cast<CNodePtr>());
+        load_prim->set_attr(RECOMPUTE, MakeValue(true));
+        load_prim->set_attr(kAttrParallelOptLoad, MakeValue(true));
+      }
+    }
+    if (IsPrimitiveCNode(comm_node->input(kIndex1), prim::kPrimCast)) {
+      auto cast_cnode = comm_node->input(kIndex1)->cast<CNodePtr>();
+      auto cast_prim = GetCNodePrimitive(cast_cnode);
+      cast_prim->set_attr(RECOMPUTE, MakeValue(true));
+    }
   }
   MS_LOG(INFO) << "Set comm fusion:" << param->param_info()->name() << "'s fusion type is " << fusion_type;
   return fusion_type;
@@ -1337,17 +1352,6 @@ Status OperatorInfo::Init(const StrategyPtr &in_strategy, const StrategyPtr &out
 }
 
 Status OperatorInfo::InitForCostModel(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy) {
-  std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts;
-  std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
-  Status status =
-    ExtractUserConfigLayout(attrs_, inputs_shape_, outputs_shape_, &in_tensor_layouts, &out_tensor_layouts);
-  if (status != SUCCESS) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << "Failure:operator " << name_ << " extract configured layout failed.";
-  }
-  if (!in_tensor_layouts.empty()) {
-    out_tensor_layouts = {};
-    return InitWithTensorLayout(in_tensor_layouts, out_tensor_layouts);
-  }
   if (InitForCostModelWithAutoRepeatCalc(in_strategy, out_strategy) != SUCCESS) {
     ReportError(name_ + " : Init for cost model failed.");
     return FAILED;
@@ -1502,10 +1506,11 @@ Status OperatorInfo::InitWithAutoRepeatCalc(const StrategyPtr &in_strategy, cons
 }
 
 Status OperatorInfo::CheckInputLayout() {
-  MS_LOG(ERROR) << "Current op " << name_
-                << " does not support config layout. Please check "
-                   "https://www.mindspore.cn/docs/zh-CN/master/note/operator_list_parallel.html to get limitation "
-                   "and more details";
+  MS_LOG(ERROR)
+    << "Current op " << name_
+    << " does not support config layout. Please check "
+       "https://www.mindspore.cn/docs/zh-CN/master/api_python/operator_list_parallel.html to get limitation "
+       "and more details";
   // Check self_define_shard attribute
   if (!self_define_shard_) {
     MS_LOG(ERROR) << "Please set add_prim_attr('self_define_shard', True) to " << name_
@@ -2317,7 +2322,7 @@ Status OperatorInfo::SetCostUnderStrategyBase(const StrategyPtr &strategy) {
 CostPtrList OperatorInfo::GetCostByStrategyPtr(const StrategyPtr &strategy) {
   auto target = std::find_if(
     strategy_cost_.begin(), strategy_cost_.end(),
-    [&](const std::shared_ptr<StrategyWithCost> &stra_cost) { return stra_cost->strategy_ptr == strategy; });
+    [&](const std::shared_ptr<StrategyWithCost> &stra_cost) { return stra_cost->strategy_ptr->IsEqual(strategy); });
   if (target == strategy_cost_.end()) {
     MS_LOG_WITH_NODE(EXCEPTION, cnode_) << "There is no StrategyWithCost with a strategy";
   }
@@ -2384,6 +2389,13 @@ bool OperatorInfo::IsVirtualOutput() const {
 
 bool OperatorInfo::IsConcat() const {
   if (name_.find(CONCATINFO) != std::string::npos) {
+    return true;
+  }
+  return false;
+}
+
+bool OperatorInfo::IsStandAlone() const {
+  if (name_.find(STAND_ALONE_INFO) != std::string::npos) {
     return true;
   }
   return false;

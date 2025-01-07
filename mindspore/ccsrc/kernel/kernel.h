@@ -80,12 +80,8 @@ class PointerRefCount {
   explicit PointerRefCount(void *ptr) : ptr_(ptr) {}
   PointerRefCount(void *ptr, const Deleter &deleter) : ptr_(ptr), deleter_(deleter) {}
 
-  PointerRefCount(const PointerRefCount &other)
-      : ptr_(other.ptr_),
-        original_ref_count_(other.original_ref_count_),
-        ref_count_(other.ref_count_.load()),
-        dynamic_ref_count_(other.dynamic_ref_count_.load()),
-        deleter_(other.deleter_) {}
+  PointerRefCount(const PointerRefCount &) = delete;
+  PointerRefCount &operator=(const PointerRefCount &) = delete;
 
   ~PointerRefCount() {
     try {
@@ -98,6 +94,13 @@ class PointerRefCount {
     } catch (...) {
       MS_LOG(ERROR) << "PointerRefCount destructed failed.";
     }
+  }
+
+  std::string PrintInfo() const {
+    std::ostringstream ofs;
+    ofs << this << " ptr:" << ptr_ << " from mem pool:" << from_mem_pool_ << " origin ref count:" << original_ref_count_
+        << " ref count:" << ref_count_ << " dynamic ref count:" << dynamic_ref_count_;
+    return ofs.str();
   }
 
   // Get raw pointer.
@@ -144,24 +147,43 @@ class PointerRefCount {
       original_ref_count_--;
     }
   }
+
+  void IncreaseRefCount(size_t increase_cnt) {
+    if (ref_count() < SIZE_MAX && (SIZE_MAX - ref_count()) > increase_cnt) {
+      ref_count_ += increase_cnt;
+      return;
+    }
+    MS_LOG(EXCEPTION) << "The reference count is:" << ref_count() << ", and can't add: " << increase_cnt << " more.";
+  }
   size_t DecreaseRefCount() { return --ref_count_; }
   void ResetRefCount() { ref_count_ = original_ref_count_; }
 
   // The related interface of dynamic reference count operation.
   void set_dynamic_ref_count(int32_t dynamic_ref_count) { dynamic_ref_count_ = dynamic_ref_count; }
   int32_t dynamic_ref_count() const { return dynamic_ref_count_; }
+
+  void IncreaseDynamicRefCount(const std::string &op_object, int32_t increase_cnt) {
+    if (dynamic_ref_count_ < INT32_MAX && (INT32_MAX - dynamic_ref_count_) > increase_cnt) {
+      auto ret = dynamic_ref_count_.fetch_add(increase_cnt) + increase_cnt;
+      MS_LOG(DEBUG) << op_object << " increases dynamic ref count to:" << ret << " for ptr:" << ptr();
+      return;
+    }
+    MS_LOG(EXCEPTION) << "The dynamic reference count is:" << dynamic_ref_count_ << ", and can't add: " << increase_cnt
+                      << " more.";
+  }
   void IncreaseDynamicRefCount(const std::string &op_object) {
     if (dynamic_ref_count_ < INT32_MAX) {
-      (void)++dynamic_ref_count_;
-      MS_LOG(DEBUG) << op_object << " increases dynamic ref count to:" << dynamic_ref_count_ << " for ptr:" << ptr();
+      auto ret = ++dynamic_ref_count_;
+      MS_LOG(DEBUG) << op_object << " increases dynamic ref count to:" << ret << " for ptr:" << ptr();
     }
   }
   int32_t DecreaseDynamicRefCount(const std::string &op_object) {
     if (dynamic_ref_count_ <= 0) {
       MS_LOG(EXCEPTION) << "The dynamic reference count is invalid value:" << dynamic_ref_count_;
     }
-    MS_LOG(DEBUG) << op_object << " The dynamic ref count decreases to:" << dynamic_ref_count_ << " for ptr:" << ptr();
-    return --dynamic_ref_count_;
+    auto ret = --dynamic_ref_count_;
+    MS_LOG(DEBUG) << op_object << " The dynamic ref count decreases to:" << ret << " for ptr:" << ptr();
+    return ret;
   }
 
   // Get pointer resource destructor.
@@ -169,6 +191,9 @@ class PointerRefCount {
 
   // Set pointer resource destructor.
   void set_deleter(const Deleter &deleter) { deleter_ = deleter; }
+
+  bool is_ptr_persisted() const { return is_ptr_persisted_; }
+  void set_is_ptr_persisted(bool is_ptr_persisted) { is_ptr_persisted_ = is_ptr_persisted; }
 
  private:
   void *ptr_{nullptr};
@@ -187,6 +212,11 @@ class PointerRefCount {
 
   // The pointer resource destructor.
   Deleter deleter_;
+
+  // The device address of the node that owns the device address cannot be updated and replaced.
+  // Application scenario: set to true when the hardware execution mode requires that ptr cannot be changed during
+  // execution.
+  bool is_ptr_persisted_{false};
 };
 using PointerRefCountPtr = std::shared_ptr<PointerRefCount>;
 
@@ -251,6 +281,7 @@ struct KernelHostInfo {
   KernelHostInfo() = default;
 
   KernelHostInfo(const KernelHostInfo &other);
+  KernelHostInfo &operator=(const KernelHostInfo &other) = delete;
 
   // The shape vector transformed according `shape_vector_` and `format_` is generally used on the operator side.
   // Operators on different platforms may require different format and shape information.
@@ -317,6 +348,22 @@ struct AddressCommon {
     shape_vector_ = other.shape_vector_;
     managed_by_somas_ = other.managed_by_somas_;
   }
+  AddressCommon &operator=(const AddressCommon &) = delete;
+
+  std::string PrintInfo() const {
+    std::ostringstream ofs;
+    ofs << "size:" << size_ << " format:" << format_ << " dtype:" << dtype_id_ << " device id:" << device_id_
+        << " device name:" << device_name_ << " shape vector:{";
+    std::for_each(shape_vector_.begin(), shape_vector_.end(), [&ofs](ShapeValueDType axis) { ofs << axis << " "; });
+    ofs << "} point ref count:";
+    if (pointer_ref_count_ == nullptr) {
+      ofs << "0";
+    } else {
+      ofs << pointer_ref_count_->PrintInfo();
+    }
+    return ofs.str();
+  }
+
   PointerRefCountPtr pointer_ref_count_;
   TensorStorageInfoPtr tensor_storage_info_{nullptr};
   uint32_t stream_id_{0};
@@ -384,8 +431,16 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
                const ValuePtr &value, const ShapeVector &host_shape, const UserDataPtr &user_data = nullptr);
 
   KernelTensor(const KernelTensor &other);
+  KernelTensor &operator=(const KernelTensor &) = delete;
 
   MS_DECLARE_PARENT(KernelTensor, AbstractBase);
+
+  std::string PrintInfo() const {
+    if (address_common_ == nullptr) {
+      return "address common:0";
+    }
+    return "address common:" + address_common_->PrintInfo();
+  }
 
   // Get the base shape for Tensor/Sequence/Scalar.
   abstract::BaseShapePtr GetShape() const override { return shape_; }
@@ -473,18 +528,11 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
     if (address_common_->dtype_id_ == kMetaTypeNone) {
       MS_LOG(DEBUG) << "None type has no valid scalar value.";
       return std::nullopt;
-    } else if (value_ && !value_->isa<ValueAny>()) {
-      if (host_info_->kernel_tensor_value_ == nullptr) {
-        host_info_->kernel_tensor_value_ = ConvertValueToKernelTensorValue(value_);
-      }
-    } else {
-      // Sync value data from device.
-      if (!SyncDataFromDeviceToHost()) {
-        MS_LOG(ERROR) << "Sync data from device to host side failed";
-        return std::nullopt;
-      }
     }
 
+    if (!SetKernelTensorValue()) {
+      return std::nullopt;
+    }
     MS_EXCEPTION_IF_NULL(host_info_->kernel_tensor_value_);
     MS_EXCEPTION_IF_CHECK_FAIL((host_info_->kernel_tensor_value_->GetDataSize() == sizeof(T)),
                                "The data size in kernel tensor value which contains a scalar [" +
@@ -510,18 +558,11 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
     if (address_common_->dtype_id_ == kMetaTypeNone) {
       MS_LOG(DEBUG) << "None type has no valid value for vector or string.";
       return std::nullopt;
-    } else if (value_ && !value_->isa<ValueAny>()) {
-      if (host_info_->kernel_tensor_value_ == nullptr) {
-        host_info_->kernel_tensor_value_ = ConvertValueToKernelTensorValue(value_);
-      }
-    } else {
-      // Sync value data from device.
-      if (!SyncDataFromDeviceToHost()) {
-        MS_LOG(ERROR) << "Sync data from device to host side failed";
-        return std::nullopt;
-      }
     }
 
+    if (!SetKernelTensorValue()) {
+      return std::nullopt;
+    }
     MS_EXCEPTION_IF_NULL(host_info_->kernel_tensor_value_);
     size_t element_num = host_info_->kernel_tensor_value_->GetDataSize() / sizeof(typename T::value_type);
     if (element_num == 0) {
@@ -690,6 +731,9 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 
   // Synchronize value data from device to host side.
   bool SyncDataFromDeviceToHost() const;
+
+  // Update the kernel_tensor_value from host or device data.
+  bool SetKernelTensorValue() const;
 
   // Calculate memory size need by the KernelTensor.
   void CalculateMemSize();

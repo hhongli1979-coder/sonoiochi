@@ -24,6 +24,7 @@ from subprocess import Popen, PIPE
 import csv
 from mindspore import log as logger
 from mindspore.profiler.common.util import get_newest_file
+from mindspore.profiler.common.util import timeit
 
 
 class AscendMsprofExporter:
@@ -127,11 +128,10 @@ class AscendMsprofExporter:
     def run_cmd(cls, cmd, timeout=300):
         """run shell command"""
         try:
-            proc = Popen(cmd, stdout=PIPE, stderr=PIPE, text=True)
+            with Popen(cmd, stdout=PIPE, stderr=PIPE, text=True) as proc:
+                outs, errs = proc.communicate(timeout=timeout)
         except (FileNotFoundError, PermissionError, CalledProcessError) as exc:
             raise RuntimeError(exc) from exc
-        try:
-            outs, errs = proc.communicate(timeout=timeout)
         except TimeoutExpired as err:
             proc.kill()
             msg = "The possible cause is that too much data is collected " \
@@ -168,6 +168,7 @@ class AscendMsprofExporter:
             logger.warning('Get the drvVersion error, use single-export mode instead. detail : %s', err)
             return False
 
+    @timeit("CANN export done")
     def export(self, model_iteration_dict=None):
         """start_time is the time to collect PROF data"""
 

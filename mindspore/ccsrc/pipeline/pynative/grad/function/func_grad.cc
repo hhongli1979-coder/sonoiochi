@@ -26,6 +26,9 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "runtime/pipeline/pipeline.h"
+#include "pipeline/pynative/grad/custom_function.h"
+#include "pipeline/pynative/grad/grad_utils.h"
+#include "frontend/optimizer/ad/pynative_jit_grad.h"
 
 namespace mindspore::pynative::autograd {
 namespace {
@@ -83,6 +86,14 @@ VectorRef GeneratePythonArgs(const OpGradInfoPtr &op_grad_info, const PrimitiveP
   return args;
 }
 
+abstract::AbstractBasePtr GenerateFlattenAbs(const ValuePtrList &flatten_values) {
+  if (flatten_values.size() == kSizeOne) {
+    return PyNativeAlgo::Common::SetAbstractValueToAnyValue(flatten_values[kIndex0]->ToAbstract());
+  }
+  auto out_value = std::make_shared<ValueTuple>(flatten_values);
+  return PyNativeAlgo::Common::SetAbstractValueToAnyValue(out_value->ToAbstract());
+}
+
 ValuePtr ValueListToValue(const ValuePtrList &values, const abstract::AbstractBasePtr &abs) {
   if (values.size() == kSizeZero) {
     MS_LOG(EXCEPTION) << "tensors size should not be empty!";
@@ -110,27 +121,6 @@ ValuePtr GenerateEmptyTupleValue() {
   return std::make_shared<ValueTuple>(tuple_list);
 }
 
-void SetFlattenTensorGradMetaData(const ValuePtrList &flatten_outs, const VariablePtr &variable) {
-  for (size_t i = 0; i < flatten_outs.size(); ++i) {
-    if (flatten_outs[i]->isa<tensor::BaseTensor>()) {
-      auto tensor = flatten_outs[i]->cast<tensor::BaseTensorPtr>();
-      auto auto_grad_meta_data = tensor->auto_grad_meta_data();
-      if (auto_grad_meta_data == nullptr) {
-        MS_LOG(DEBUG) << "Tensor " << tensor->id() << " has no auto_grad_meta_data";
-        auto_grad_meta_data = std::make_shared<AutoGradMetaData>();
-        tensor->set_auto_grad_meta_data(auto_grad_meta_data);
-      }
-      auto_grad_meta_data->set_variable(variable);
-      auto_grad_meta_data->set_output_index(i);
-    }
-  }
-}
-
-bool IsValidTensorInput(const ValuePtr &v) {
-  MS_EXCEPTION_IF_NULL(v);
-  return v->isa<tensor::BaseTensor>() || v->isa<tensor::MetaSparseTensor>();
-}
-
 bool IsNeedComputeGrad(const ValuePtr &input) {
   MS_EXCEPTION_IF_NULL(input);
   if (input->isa<tensor::BaseTensor>()) {
@@ -139,7 +129,7 @@ bool IsNeedComputeGrad(const ValuePtr &input) {
     if (auto_grad_meta_data == nullptr) {
       return false;
     }
-    auto variable = auto_grad_meta_data->variable();
+    auto variable = auto_grad_meta_data->UnsafeGetVariableImpl();
     if (variable != nullptr && variable->is_need_grad()) {
       return true;
     }
@@ -154,13 +144,56 @@ bool IsNeedComputeGrad(const ValuePtr &input) {
   return false;
 }
 
+void SetTensorGradMetaData(const ValuePtr &value, const VariablePtr &variable, size_t index) {
+  auto tensor = value->cast<tensor::BaseTensorPtr>();
+  auto auto_grad_meta_data = tensor->auto_grad_meta_data();
+  if (auto_grad_meta_data == nullptr) {
+    MS_LOG(DEBUG) << "Tensor " << tensor->id() << " has no auto_grad_meta_data";
+    auto_grad_meta_data = std::make_shared<AutoGradMetaData>();
+    tensor->set_auto_grad_meta_data(auto_grad_meta_data);
+  }
+  auto_grad_meta_data->set_variable(variable);
+  auto_grad_meta_data->set_output_index(index);
+}
+
+void SetVariable(const ValuePtrList &flatten_outs, const VariablePtr &variable) {
+  for (size_t i = 0; i < flatten_outs.size(); ++i) {
+    if (flatten_outs[i]->isa<tensor::BaseTensor>()) {
+      SetTensorGradMetaData(flatten_outs[i], variable, i);
+    }
+  }
+  MS_LOG(DEBUG) << "End update next edge for " << variable->ToString();
+}
+
+void SetVariableCustom(const ValuePtrList &flatten_inputs, const ValuePtrList &flatten_outs,
+                       const VariablePtr &variable) {
+  for (size_t i = 0; i < flatten_outs.size(); ++i) {
+    if (flatten_outs[i]->isa<tensor::BaseTensor>() && IsNeedComputeGrad(flatten_inputs[i])) {
+      SetTensorGradMetaData(flatten_outs[i], variable, i);
+    }
+  }
+  MS_LOG(DEBUG) << "End update next edge for " << variable->ToString();
+}
+
+bool IsValidTensorInput(const ValuePtr &v) {
+  MS_EXCEPTION_IF_NULL(v);
+  return v->isa<tensor::BaseTensor>() || v->isa<tensor::MetaSparseTensor>();
+}
+
 NodePtrList GenerateNodeInputs(const OpGradInfoPtr &op_grad_info, const FuncBuilderPtr &emitter) {
   NodePtrList node_inputs;
   node_inputs.reserve(op_grad_info->input_value.size() + kSizeFive);
   for (size_t i = 0; i < op_grad_info->input_value.size(); ++i) {
-    auto func_node = emitter->NewFuncNode(op_grad_info->input_value[i], op_grad_info->input_abs[i],
-                                          op_grad_info->input_value_grad_type[i]);
-    func_node->set_need_compute_grad_out(IsNeedComputeGrad(op_grad_info->input_value[i]));
+    auto input = op_grad_info->input_value[i];
+    if (op_grad_info->clone_value != nullptr && i == kIndex0) {
+      // Replace input with clone value.
+      // Copy auto grad meta data to avoid need_compute_output flag error.
+      auto src_tensor = input->cast<tensor::BaseTensorPtr>();
+      MS_EXCEPTION_IF_NULL(src_tensor);
+      op_grad_info->clone_value->set_auto_grad_meta_data(src_tensor->auto_grad_meta_data());
+      input = op_grad_info->clone_value;
+    }
+    auto func_node = emitter->NewFuncNode(input, op_grad_info->input_abs[i], op_grad_info->input_value_grad_type[i]);
     (void)node_inputs.emplace_back(func_node);
   }
   (void)node_inputs.emplace_back(
@@ -178,7 +211,7 @@ AutoGradMetaData *HasTensorHook(const ValuePtr &value) {
     MS_LOG(DEBUG) << "Hook just work on tensor, not support value " << value->ToString();
     return nullptr;
   }
-  const auto &auto_grad_meta = tensor->auto_grad_meta_data();
+  auto auto_grad_meta = impl::get_autograd_meta_impl(tensor);
   if (auto_grad_meta == nullptr || auto_grad_meta->backward_hooks().empty()) {
     MS_LOG(DEBUG) << "Get empty backward hooks for tensor id " << tensor->id();
     return nullptr;
@@ -187,18 +220,21 @@ AutoGradMetaData *HasTensorHook(const ValuePtr &value) {
 }
 
 void RunTensorHook(ValuePtrList *grad_in, AutoGradMetaData *auto_grad_meta) {
+  static const std::string kTensorHook = "TensorHook";
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunExpanderFunc,
+                                     kTensorHook, false);
   MS_EXCEPTION_IF_NULL(grad_in);
   MS_EXCEPTION_IF_NULL(auto_grad_meta);
   if (grad_in->size() != kSizeOne) {
     MS_LOG(EXCEPTION) << "Tensor hook just work on one tensor value, not support value sequence";
   }
-  runtime::Pipeline::Get().WaitForward();
+  runtime::Pipeline::Get().WaitFrontend();
   for (const auto &hook : auto_grad_meta->backward_hooks()) {
     MS_LOG(DEBUG) << "Run hook id T" << hook.first;
     MS_EXCEPTION_IF_NULL(hook.second);
     (*grad_in)[kIndex0] = (*(hook.second))(grad_in->front());
   }
-  runtime::Pipeline::Get().WaitForward();
+  runtime::Pipeline::Get().WaitFrontend();
   MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(*grad_in, "After hook print gradient in: ");
 }
 
@@ -215,9 +251,187 @@ void ReleaseResource(const VariablePtr &variable) {
   const auto &forward = PyNativeExecutor::forward_executor();
   if (forward->enable_async()) {
     const auto task = [variable]() { variable->Release(); };
-    runtime::Pipeline::Get().bprop_stage()->Push(std::make_shared<BpropTask>(task));
+    runtime::Pipeline::Get().backend_stage()->Push(std::make_shared<BpropTask>(task));
   } else {
     variable->Release();
+  }
+}
+
+void UpdateCreationType(const ValuePtrList &flatten_outputs) {
+  for (const auto &output : flatten_outputs) {
+    if (output->isa<tensor::BaseTensor>()) {
+      auto output_tensor = output->cast<tensor::BaseTensorPtr>();
+      auto view_meta = impl::get_view_autograd_meta_impl(output_tensor);
+      if (view_meta == nullptr) {
+        return;
+      }
+      view_meta->set_creation_type(CreationType::kCustomBprop);
+      view_meta->set_version_attr(output_tensor->version().current_version());
+    }
+  }
+}
+
+void CheckInplace(const OpGradInfoPtr &op_grad_info) {
+  auto output_tensor = op_grad_info->out_value->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(output_tensor);
+  auto view_meta = impl::get_view_autograd_meta_impl(output_tensor);
+  if (view_meta && view_meta->creation_type() != CreationType::kDefault) {
+    std::ostringstream ss;
+    std::string header = "A view of base is being inplace modified, ";
+    ss << header;
+    auto variable = view_meta->UnsafeGetVariableImpl();
+    if (view_meta->creation_type() == CreationType::kNoGradMode) {
+      ss << "which created in no_grad mode and inplace modified with grad mode enabled.";
+      ss << "This case is forbidden, you can put them both in no_grad mode or both in grad enabled.";
+    } else if (view_meta->creation_type() == CreationType::kMultiOutput && variable) {
+      ss << "the " << view_meta->output_index() << "'s  output of " << variable->func_node()->name()
+         << "is a view and inplace modified. ";
+    }
+    if (view_meta->creation_type() == CreationType::kMultiOutput) {
+      ss << "This view is one of output for multi output operator, "
+         << "which is forbidden. you can use out-of-place op to replace";
+    } else if (view_meta->creation_type() == CreationType::kCustomBprop) {
+      ss << "This view tensor is output of custom cell, which has custom bprop, it may not support view+inplace, it "
+            "will influence grad result,"
+         << "you can use out-of-place op to replace";
+    }
+    MS_LOG(EXCEPTION) << ss.str();
+  }
+  if (view_meta != nullptr) {
+    const auto &base_tensor = view_meta->view_info().base();
+    auto auto_grad_meta_data = impl::get_autograd_meta_impl(base_tensor);
+    if (auto_grad_meta_data) {
+      auto variable = auto_grad_meta_data->UnsafeGetVariableImpl();
+      if (variable != nullptr && variable->is_leaf()) {
+        MS_LOG(EXCEPTION) << "A view of leaf tensor that requires grad is being used in an inplace operator, "
+                          << op_grad_info->op_prim->name() << ", which is forbidden!";
+      }
+    }
+  }
+  auto meta_data = impl::get_autograd_meta_impl(output_tensor);
+  if (meta_data && meta_data->UnsafeGetVariableImpl() && meta_data->UnsafeGetVariableImpl()->is_leaf()) {
+    MS_LOG(EXCEPTION) << "A leaf tensor that requires grad is being used in an inplace operator, "
+                      << op_grad_info->op_prim->name() << ", which is forbidden!";
+  }
+}
+
+void UpdateVersion(const OpGradInfoPtr &op_grad_info, const ValuePtrList &flatten_outputs) {
+  if (op_grad_info->operator_type == OperatorType::kDefault) {
+    return;
+  }
+  if (op_grad_info->operator_type == OperatorType::kInplaceOp) {
+    PyNativeAlgo::AutoGradUtil::BumpVersion(op_grad_info->input_value[kIndex0]);
+    return;
+  }
+  if (op_grad_info->operator_type == OperatorType::kViewOp) {
+    for (const auto &output : flatten_outputs) {
+      if (output->isa<tensor::BaseTensor>()) {
+        auto out_tensor = output->cast<tensor::BaseTensorPtr>();
+        // Op like reshape may partial view.
+        if (out_tensor->storage_info() == nullptr) {
+          return;
+        }
+        auto view_meta = impl::get_view_autograd_meta_impl(out_tensor);
+        MS_EXCEPTION_IF_NULL(view_meta);
+        view_meta->set_version_attr(out_tensor->version().current_version());
+      }
+    }
+  }
+}
+
+void BuildCheckVersionFunc(const BackwardNodePtr &func, const std::vector<ValuePtr> &flatten_inputs,
+                           const std::vector<ValuePtr> &flatten_outputs) {
+  std::vector<uint32_t> version_attr;
+  std::vector<std::pair<size_t, tensor::BaseTensorPtr>> input_values_with_index;
+  auto total_size = flatten_inputs.size() + flatten_outputs.size();
+  version_attr.reserve(total_size);
+  input_values_with_index.reserve(total_size);
+  for (size_t i = 0; i < flatten_inputs.size(); ++i) {
+    const auto &input = flatten_inputs[i];
+    if (input->isa<tensor::BaseTensor>()) {
+      const auto flatten_tensor = input->cast<tensor::BaseTensorPtr>();
+      if (flatten_tensor->used_in_bprop_graph()) {
+        (void)input_values_with_index.emplace_back(std::make_pair(i, flatten_tensor));
+        (void)version_attr.emplace_back(flatten_tensor->version().current_version());
+      }
+    }
+  }
+  size_t input_size = input_values_with_index.size();
+  for (size_t i = 0; i < flatten_outputs.size(); ++i) {
+    const auto &output = flatten_outputs[i];
+    if (output->isa<tensor::BaseTensor>()) {
+      const auto flatten_tensor = output->cast<tensor::BaseTensorPtr>();
+      if (flatten_tensor->used_in_bprop_graph()) {
+        (void)input_values_with_index.emplace_back(std::make_pair(i, flatten_tensor));
+        (void)version_attr.emplace_back(flatten_tensor->version().current_version());
+      }
+    }
+  }
+  std::function<void(const std::string &op_name)> check_version_func =
+    [inputs = std::move(input_values_with_index), versions = std::move(version_attr),
+     input_size](const std::string &func_name) -> void {
+    for (size_t i = 0; i < input_size; ++i) {
+      if (inputs[i].second->version().current_version() != versions[i]) {
+        MS_LOG(EXCEPTION)
+          << "The " << i << " 's input of " << func_name
+          << " has being modified by inplace op, which will cause the gradient error, please check your "
+             "inplace operator in code.";
+      }
+    }
+    for (size_t i = input_size; i < inputs.size(); ++i) {
+      if (inputs[i].second->version().current_version() != versions[i]) {
+        MS_LOG(EXCEPTION)
+          << "The " << i - input_size << " 's output of " << func_name
+          << " has being modified by inplace op, which will cause the gradient error, please check your "
+             "inplace operator in code.";
+      }
+    }
+  };
+  func->set_check_func(check_version_func);
+}
+
+size_t ProcessDictElement(const ValueDictionaryPtr &dict_value, const ValuePtrList &real_dout, size_t index,
+                          VectorRef *args_) {
+  MS_EXCEPTION_IF_NULL(args_);
+  ValuePtrList key_inputs;
+  ValuePtrList value_inputs;
+  size_t real_dout_index = index;
+  const size_t real_dout_size = real_dout.size();
+
+  for (const auto &elem : dict_value->value()) {
+    (void)key_inputs.emplace_back(elem.first);
+    if (elem.second->isa<Scalar>()) {
+      (void)value_inputs.emplace_back(elem.second);
+    } else {
+      MS_EXCEPTION_IF_CHECK_FAIL(real_dout_index < real_dout_size, "Real dout out of index, check dict value type.");
+      (void)value_inputs.emplace_back(real_dout[real_dout_index++]);
+    }
+  }
+  (void)args_->emplace_back(std::make_shared<ValueTuple>(std::move(key_inputs)));
+  (void)args_->emplace_back(std::make_shared<ValueTuple>(std::move(value_inputs)));
+  return real_dout_index;
+}
+
+void ProcessOutputWithDict(const ValuePtrList &real_dout, size_t index, const ValuePtr &op_output, VectorRef *args_) {
+  MS_EXCEPTION_IF_NULL(args_);
+  size_t real_dout_index = index;
+  const size_t real_dout_size = real_dout.size();
+  if (op_output->isa<ValueDictionary>()) {
+    const auto &v_dict = op_output->cast<ValueDictionaryPtr>();
+    (void)ProcessDictElement(v_dict, real_dout, real_dout_index, args_);
+  } else if (op_output->isa<ValueSequence>()) {
+    const auto &vec = op_output->cast<ValueSequencePtr>()->value();
+    for (const auto &v : vec) {
+      if (v->isa<ValueDictionary>()) {
+        const auto &v_dict = v->cast<ValueDictionaryPtr>();
+        real_dout_index = ProcessDictElement(v_dict, real_dout, real_dout_index, args_);
+      } else {
+        MS_EXCEPTION_IF_CHECK_FAIL(real_dout_index < real_dout_size, "Real dout out of index, check dict value type.");
+        (void)args_->emplace_back(real_dout[real_dout_index++]);
+      }
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "Get wrong data type " << op_output->ToString();
   }
 }
 }  // namespace
@@ -226,6 +440,9 @@ ValuePtrList FuncBackwardNode::CallBackward(const ValuePtrList &gradients_in) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunExpanderFunc,
                                      name(), false);
   MS_LOG(DEBUG) << "Begin CallBackward: " << name();
+  if (check_func_ != nullptr) {
+    check_func_(name());
+  }
   PreProcess(gradients_in, emitter_);
   emitter_->SetInputs(name(), &node_inputs_, &attrs_);
   const std::vector<NodePtr> cal_grads_node = grad_func()(emitter_.get());
@@ -248,6 +465,15 @@ void FuncBackwardNode::PreProcess(const ValuePtrList &dout, const FuncBuilderPtr
   const size_t output_index = node_inputs_.size() - kIndex1;
   const auto &output_node = node_inputs_[output_index];
   const auto &op_output = output_node->Value();
+  // The flag of need compute grad should set after pruning graph, because we know whether input of network
+  // need grad in grad interface.
+  for (size_t i = 0; i < node_inputs_.size() - 1; ++i) {
+    auto value = node_inputs_[i]->Value();
+    auto func_node = std::dynamic_pointer_cast<expander::FuncNode>(node_inputs_[i]);
+    MS_EXCEPTION_IF_NULL(func_node);
+
+    func_node->set_need_compute_grad_out(IsNeedComputeGrad(value));
+  }
   if (dout.size() == kSizeOne && !op_output->isa<ValueSequence>()) {
     (void)node_inputs_.emplace_back(emitter->NewFuncNode(dout[kIndex0], output_node->abstract(), InputType::kOpOutput));
   } else {
@@ -260,12 +486,13 @@ void FuncBackwardNode::Release() {
   for (const auto &node : node_inputs_) {
     node->SetValue(nullptr);
   }
+  check_func_ = nullptr;
 }
 
 ValuePtrList HookBackwardNode::CallBackward(const ValuePtrList &grads) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunExpanderFunc,
                                      name(), false);
-  runtime::Pipeline::Get().WaitForward();
+  runtime::Pipeline::Get().WaitFrontend();
   MS_LOG(DEBUG) << "Begin HookBackwardNode CallBackward ";
   auto gradient = ValueListToValue(grads, out_abstract_);
   const auto &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
@@ -279,18 +506,19 @@ ValuePtrList HookBackwardNode::CallBackward(const ValuePtrList &grads) {
   if (utils::isa<PyObjectRef>(out)) {
     PyObjectRef py_ref = utils::cast<PyObjectRef>(out);
     auto out_py_tuple = py_ref.object_;
-    ConvertPyObjectToCTensor(out_py_tuple, &gradient_values);
+    ConvertPyObjectToCTensor(out_py_tuple, &gradient_values, false);
   }
   if (gradient_values.empty()) {
     MS_LOG(EXCEPTION) << "Hook fn output is not <PyObjectRef> type!";
   }
   auto gradient_tensors = PostProcess(gradient_values);
   MS_LOG(DEBUG) << "End HookBackwardNode CallBackward";
-  runtime::Pipeline::Get().WaitForward();
+  runtime::Pipeline::Get().WaitFrontend();
   return gradient_tensors;
 }
 
 void HookBackwardNode::Release() {
+  py::gil_scoped_acquire gil;
   prim_ = nullptr;
   args_.clear();
 }
@@ -300,11 +528,14 @@ ValuePtrList GraphBackwardNode::CallBackward(const ValuePtrList &grads) {
                                      name(), false);
   MS_LOG(DEBUG) << "Begin GraphBackwardNode CallBackward ";
   MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(grads, "bprop cut input grads: ");
-  auto graph_call_back = PyNativeAlgo::AutoGrad::CreateGraphCallBack(func_graph_, cache_key_, graph_call_condition_);
+  auto graph_call_back =
+    PyNativeAlgo::AutoGradUtil::CreateGraphCallBack(func_graph_, cache_key_, graph_call_condition_);
   // Add graph din
   const auto &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  ValuePtrList flatten_outputs;
+  PyNativeAlgo::DataConvert::FlattenValueSeqArg(op_output_, false, true, &flatten_outputs);
   auto ir_builder = FuncBuilder(name_, device_target, nullptr);
-  auto real_dout = LazeUpdateZeroGradient(grads, &ir_builder, op_output_);
+  auto real_dout = LazeUpdateZeroGradient(grads, &ir_builder, std::make_shared<ValueTuple>(flatten_outputs));
 
   // If output is jit and has dict output. Key and value will converte into tuples for inputs
   if (!graph_call_condition_.jit_out_has_dict_) {
@@ -312,17 +543,12 @@ ValuePtrList GraphBackwardNode::CallBackward(const ValuePtrList &grads) {
       (void)args_.emplace_back(arg);
     }
   } else {
-    if (!op_output_->isa<ValueDictionary>()) {
-      MS_LOG(EXCEPTION) << "Get wrong data type " << op_output_->ToString();
-    }
-    const auto &v_dict = op_output_->cast<ValueDictionaryPtr>();
-    ValuePtrList key_inputs;
-    for (const auto &elem : v_dict->value()) {
-      (void)key_inputs.emplace_back(elem.first);
-    }
-    (void)args_.emplace_back(std::make_shared<ValueTuple>(key_inputs));
-    (void)args_.emplace_back(std::make_shared<ValueTuple>(real_dout));
+    ProcessOutputWithDict(real_dout, kIndex0, op_output_, &args_);
   }
+  if (!added_args_.empty()) {
+    args_.insert(args_.end(), added_args_.begin(), added_args_.end());
+  }
+  MS_LOG(DEBUG) << "Total args size for bprop graph: " << args_.size();
   auto gradient_vec_ref = graph_call_back(args_);
   auto gradient_values = common::AnfAlgo::TransformVectorRefToMultiValue(gradient_vec_ref);
   auto gradient_tensors = PostProcess(gradient_values);
@@ -330,15 +556,73 @@ ValuePtrList GraphBackwardNode::CallBackward(const ValuePtrList &grads) {
   return gradient_tensors;
 }
 
-ValuePtrList GraphRoot::BuildFlattenSensGradient(const ValuePtrList &sens_gradient) const {
-  ValuePtrList real_gradients;
-  for (const auto &index : gradient_index_) {
-    if (index >= sens_gradient.size()) {
-      MS_LOG(EXCEPTION) << "Inputs gradient index should smaller than flatten_values size!";
-    }
-    (void)real_gradients.emplace_back(sens_gradient[index]);
+ValuePtrList CopySliceNode::CallBackward(const ValuePtrList &grads) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunExpanderFunc,
+                                     name(), false);
+  MS_LOG(DEBUG) << "Begin CallBackward: " << name();
+  const auto &grad = grads[0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(grad);
+  auto grad_node = emitter_->NewFuncNode(grad, base_->abstract(), InputType::kOpOutput);
+  auto view_tensor = op_output_->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(view_tensor);
+  NodePtrList grad_inputs = CallBackwardImpl(grad_node, view_tensor);
+  ValuePtrList cal_grads_values;
+  cal_grads_values.reserve(grad_inputs.size());
+  (void)std::transform(grad_inputs.begin(), grad_inputs.end(), std::back_inserter(cal_grads_values),
+                       [](const NodePtr &node) -> ValuePtr {
+                         if (node == nullptr) {
+                           return kNone;
+                         }
+                         return node->Value();
+                       });
+  auto gradients = PostProcess(cal_grads_values);
+  MS_LOG(DEBUG) << "End CallBackward: " << name();
+  return gradients;
+}
+
+NodePtrList CopySliceNode::CallBackwardImpl(const NodePtr &grad_node, const tensor::BaseTensorPtr &view_tensor) {
+  auto base_tensor = base_->Value()->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(base_tensor);
+  MS_EXCEPTION_IF_NULL(view_tensor->storage_info());
+  auto view_offset = view_tensor->storage_info()->storage_offset;
+  if (base_tensor->storage_info() != nullptr) {
+    view_offset = view_offset - base_tensor->storage_info()->storage_offset;
   }
-  return real_gradients;
+  // To do, replace zeros to empty_strided.
+  auto result = emitter_->ZerosLikeExt(base_, emitter_->EmitValue(kNone));
+  auto clone_grad = emitter_->InplaceCopy(result, grad_node);
+  auto grad_slice =
+    emitter_->AsStrided(clone_grad, emitter_->Value(view_tensor->storage_info()->shape),
+                        emitter_->Value(view_tensor->storage_info()->strides), emitter_->Value((int64_t)view_offset));
+  auto clone_grad_slice = emitter_->Contiguous(grad_slice);
+  (void)node_inputs_.emplace_back(clone_grad_slice);
+  emitter_->SetInputs(inplace_op_name(), &node_inputs_, &attrs_);
+  auto res = inplace_func_(emitter_.get());
+  if (res.size() != node_inputs_.size() - kIndex2) {
+    MS_LOG(EXCEPTION) << "inplace op gradient size should be same as input, but got " << res.size() << " vs "
+                      << node_inputs_.size() - kIndex2;
+  }
+  NodePtrList grad_inputs(res.size());
+  for (size_t i = 0; i < res.size(); ++i) {
+    if (i == 0) {
+      // The result of inplace func may be nullptr, we need replace with zeros.
+      if (res[i] == nullptr || res[i]->Value()->isa<None>()) {
+        res[i] = emitter_->ZerosLikeExt(node_inputs_[i], emitter_->EmitValue(kNone));
+      }
+      (void)emitter_->InplaceCopy(grad_slice, res[i]);
+      grad_inputs[i] = result;
+    } else {
+      grad_inputs[i] = res[i];
+    }
+  }
+  return grad_inputs;
+}
+
+void CopySliceNode::Release() {
+  for (const auto &node : node_inputs_) {
+    node->SetValue(nullptr);
+  }
+  base_->SetValue(nullptr);
 }
 
 FuncGrad::FuncGrad(const ValuePtrList &input_param_values, size_t op_num_in_bprop_graph, bool grad_by_value,
@@ -352,7 +636,7 @@ FuncGrad::FuncGrad(const ValuePtrList &input_param_values, size_t op_num_in_bpro
     if (!input_param_value->isa<ValueSequence>()) {
       // For hook input
       func_node->set_op_output(input_param_value);
-      PyNativeAlgo::AutoGrad::SetGradInfoForInputs(input_param_value, variable, &param_meta_grad_info_);
+      PyNativeAlgo::AutoGradUtil::SetGradInfoForInputs(input_param_value, variable, &param_meta_grad_info_);
     } else {
       variable->set_is_need_grad(false);
     }
@@ -366,11 +650,12 @@ FuncGrad::FuncGrad(const ValuePtrList &input_param_values, size_t op_num_in_bpro
 }
 
 bool FuncGrad::KPynativeOp(const GradParamPtr &grad_param) {
+  MS_LOG(DEBUG) << "Begin KPynativeOp"
+                << ", prim: " << grad_param->op_grad_info->op_prim->name();
   MS_EXCEPTION_IF_NULL(grad_param);
-
   auto &prim = grad_param->op_grad_info->op_prim;
-  if (!PyNativeAlgo::AutoGrad::IsPrimNeedGrad(prim) ||
-      (grad_by_value_ && !PyNativeAlgo::AutoGrad::NeedGrad(grad_param->op_grad_info->input_value))) {
+  if (!PyNativeAlgo::AutoGradUtil::IsPrimNeedGrad(prim) ||
+      (grad_by_value_ && !PyNativeAlgo::AutoGradUtil::NeedGrad(grad_param->op_grad_info->input_value))) {
     MS_LOG(DEBUG) << "Prim " << prim->name() << " does not need to do op grad.";
     return true;
   }
@@ -389,40 +674,47 @@ bool FuncGrad::KPynativeOp(const GradParamPtr &grad_param) {
       fn = BuildCustomBackwardNode(prim, flatten_inputs, grad_param->op_grad_info, flatten_output_size);
     }
   } else {
-    PyNativeAlgo::AutoGrad::CheckRecomputeInputs(grad_param);
+    grad_param->op_grad_info->out_abs = GenerateFlattenAbs(flatten_outputs);
     fn = BuildHookBackwardNode(prim, flatten_inputs, grad_param->op_grad_info, flatten_output_size);
   }
+  // We need update version after update next edges, to avoid update variable of inputs.
+  UpdateVersion(grad_param->op_grad_info, flatten_outputs);
+  BuildCheckVersionFunc(fn, flatten_inputs, flatten_outputs);
   auto variable = std::make_shared<FuncVariable>(fn, false);
   if (isa<FakeBackwardNode>(fn)) {
     variable->set_is_fake_bprop(true);
     variable->set_fake_prim_name(prim->name());
   }
   variable->set_is_custom_op_variable(is_custom_prim);
-
   (void)variable_set_.insert(variable);
-  SetFlattenTensorGradMetaData(flatten_outputs, variable);
-  MS_LOG(DEBUG) << "End update next edge for " << variable->ToString();
+  if (is_custom_prim) {
+    SetVariableCustom(flatten_inputs, flatten_outputs, variable);
+    return true;
+  }
+  if (grad_param->op_grad_info->operator_type != OperatorType::kInplaceOp) {
+    SetVariable(flatten_outputs, variable);
+  } else {
+    CheckInplace(grad_param->op_grad_info);
+    RebaseVariable(grad_param->op_grad_info, variable);
+  }
   return true;
 }
 
 void FuncGrad::UpdateOutputNodeOfTopCell(const ValuePtr &sens_out) {
-  MS_LOG(DEBUG) << "Real output of top cell is " << PyNativeAlgo::Common::GetIdByValue(sens_out);
-  sens_value_ = sens_out;
-  auto flatten_sens = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(sens_out);
-  ConstructParameterNodes(flatten_sens);
+  MS_LOG(DEBUG) << "Real output of top cell is " << PyNativeAlgo::Common::GetIdByValue(sens_out)
+                << ", output: " << sens_out->ToString();
+  flatten_sens_out_ = PyNativeAlgo::DataConvert::FlattenOnlyTensor(sens_out);
+  ConstructParameterNodes(flatten_sens_out_);
 }
 
 void FuncGrad::BuildForwardLastNode(const ValuePtr &sens_gradient) {
-  ValuePtrList root_gradient_value;
   if (sens_gradient == nullptr) {
-    root_gradient_value = OnsLike(sens_value_);
+    root_gradients_ = OnsLike(flatten_sens_out_);
   } else {
-    root_gradient_value = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(sens_gradient);
+    root_gradients_ = PyNativeAlgo::DataConvert::FlattenOnlyTensor(sens_gradient);
   }
   auto root = std::make_shared<GraphRoot>("GraphRoot");
-  auto flatten_args = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(sens_value_);
-  root->UpdateNextEdges(flatten_args);
-  root_gradients_ = root->BuildFlattenSensGradient(root_gradient_value);
+  UpdateNextEdges(root, flatten_sens_out_);
   auto sens_variable = std::make_shared<FuncVariable>(root, false);
   if (root_gradients_.empty()) {
     sens_variable->set_is_need_grad(false);
@@ -437,40 +729,176 @@ bool FuncGrad::KPynativeWithFProp(const GradParamPtr &grad_param) {
   if (!grad_by_value_) {
     MS_LOG(EXCEPTION) << "High grad not support pyboost call";
   }
-  auto flatten_outputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(grad_param->op_grad_info->out_value);
-  size_t flatten_output_size = flatten_outputs.size();
-  auto fn = BuildGraphBackwardNode(grad_param, flatten_output_size);
+  auto fn = BuildGraphBackwardNode(grad_param);
   auto variable = std::make_shared<FuncVariable>(fn, false);
   (void)variable_set_.insert(variable);
-  SetFlattenTensorGradMetaData(flatten_outputs, variable);
+  ValuePtrList flatten_outputs;
+  PyNativeAlgo::DataConvert::FlattenValueSeqArg(grad_param->op_grad_info->out_value, false, true, &flatten_outputs);
+  SetVariable(flatten_outputs, variable);
+  MS_LOG(DEBUG) << "End update next edge for " << variable->ToString();
   return true;
 }
 
-BackwardNodePtr FuncGrad::BuildGraphBackwardNode(const GradParamPtr &grad_param, size_t flatten_output_size) {
+void FuncGrad::CallCustomBprop(const std::shared_ptr<CustomContext> &context) {
+  MS_LOG(DEBUG) << "Begin Call CallCustomBprop";
+  BackwardNodePtr custom_fn;
+  PyNativeAlgo::AutoGradUtil::CheckRecomputeInputs(context->inputs, context->is_recompute);
+  auto flatten_inputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValueSeq(context->inputs);
+  auto flatten_outputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(context->output);
+  ConstructParameterNodes(flatten_inputs);
+  UpdateCreationType(flatten_outputs);
+  {
+    py::gil_scoped_acquire gil;
+    py::list bprop_inputs = context->original_inputs.cast<py::list>();
+    if (!context->is_recompute) {
+      bprop_inputs.append(context->original_output);
+    }
+    custom_fn = std::make_shared<CustomBackward>("CellCustomBackward", context->bprop_fn, bprop_inputs,
+                                                 GenerateFlattenAbs(flatten_outputs), context->is_recompute,
+                                                 flatten_outputs.size());
+  }
+  UpdateNextEdges(custom_fn, flatten_inputs);
+  auto variable = std::make_shared<FuncVariable>(custom_fn, false);
+  variable->set_is_custom_op_variable(true);
+  (void)variable_set_.insert(variable);
+  SetVariable(flatten_outputs, variable);
+  MS_LOG(DEBUG) << "End update next edge for custom bprop, " << variable->ToString();
+}
+
+VariablePtr FuncGrad::SafeGetVariableImpl(const tensor::BaseTensorPtr &tensor) {
+  MS_LOG(DEBUG) << "Begin SafeGetVariableImpl";
+  auto view_meta = impl::get_view_autograd_meta_impl(tensor);
+  if (view_meta == nullptr) {
+    auto auto_grad_meta_data = impl::get_autograd_meta_impl(tensor);
+    if (auto_grad_meta_data == nullptr) {
+      return nullptr;
+    }
+    return auto_grad_meta_data->UnsafeGetVariableImpl();
+  }
+  if (tensor->version().current_version() == view_meta->version_attr()) {
+    return view_meta->UnsafeGetVariableImpl();
+  }
+  auto handle = expander::bprop::BpropIRBuilderFactory::Instance().GetBuilder("AsStrided");
+  auto emitter = std::make_shared<FuncBuilder>("AsStrided", device_target_, nullptr);
+  MS_EXCEPTION_IF_NULL(tensor->storage_info());
+  auto shape_value = MakeValue(tensor->storage_info()->shape);
+  auto strided_value = MakeValue(tensor->storage_info()->strides);
+  auto offset_value = MakeValue(tensor->storage_info()->storage_offset);
+  auto base_node = emitter->NewFuncNode(view_meta->view_info().base(), nullptr, InputType::kOpOutput);
+  auto shape_node = emitter->NewFuncNode(shape_value, nullptr, InputType::kConstant);
+  auto strided_node = emitter->NewFuncNode(strided_value, nullptr, InputType::kConstant);
+  auto offset_node = emitter->NewFuncNode(offset_value, nullptr, InputType::kConstant);
+  auto output_node = emitter->NewFuncNode(tensor, nullptr, InputType::kOpOutput);
+  NodePtrList inputs_node{base_node, shape_node, strided_node, offset_node, output_node};
+  mindspore::HashMap<std::string, ValuePtr> attrs;
+  auto fn = std::make_shared<FuncBackwardNode>("AsStrided", handle->func, emitter, attrs, inputs_node, 1);
+  std::vector<ValuePtr> inputs{view_meta->view_info().base(), shape_value, strided_value, offset_value};
+  UpdateNextEdges(fn, inputs);
+  auto new_variable = std::make_shared<FuncVariable>(fn, false);
+  view_meta->set_variable(new_variable);
+  view_meta->set_output_index(kIndex0);
+  view_meta->set_version_attr(tensor->version().current_version());
+  (void)variable_set_.insert(new_variable);
+  // To do hook update
+  MS_LOG(DEBUG) << "End update next edge for new variable" << new_variable->ToString();
+  return new_variable;
+}
+
+BackwardNodePtr FuncGrad::BuildGraphBackwardNode(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
   if (ir_bprop_ == nullptr) {
     ir_bprop_ = std::make_unique<IrBprop>(std::make_shared<AdParam>(), device_target_, grad_by_value_);
   }
   grad_param->is_func_grad = true;
-  auto [cache_hit, bprop_graph] = ir_bprop_->GetBpropGraph(grad_param);
-  bool is_jit_dynamic_shape = grad_param->is_jit_graph && grad_param->use_dynamic_shape_process;
+  grad_param->is_jit_graph = true;
+  auto [cache_hit, bprop_graph] = mindspore::ad::GetBpropGraph(grad_param);
+  MS_LOG(DEBUG) << "Bprop Graph cache hit: " << cache_hit;
+  bool is_jit_dynamic_shape = grad_param->is_jit_graph && (PyNativeExecutor::grad_executor()->config_no_graph() ||
+                                                           grad_param->use_dynamic_shape_process);
   // Save replace info in first time
-  if (!cache_hit && is_jit_dynamic_shape && grad_param->has_added_v) {
+  if (!cache_hit && is_jit_dynamic_shape && grad_param->has_added_v &&
+      common::GetCompileConfig("PYNATIVE_JIT_GRAD_MODE") == "1") {
     const auto &jit = PyNativeExecutor::grad_executor()->jit();
     jit->SaveForwardOutputTensorInfoInBpropGraph(bprop_graph, grad_param->graph_cache_key);
   }
-  VectorRef input_args;
-  (void)std::transform(grad_param->op_grad_info->input_value.begin(), grad_param->op_grad_info->input_value.end(),
-                       std::back_inserter(input_args), [](const ValuePtr &v) { return v; });
+
   PyNativeAlgo::Common::DumpGraphIR("call_graph.ir", bprop_graph);
+  ValuePtrList flatten_outputs;
+  PyNativeAlgo::DataConvert::FlattenValueSeqArg(grad_param->op_grad_info->out_value, false, true, &flatten_outputs);
+  size_t flatten_output_size = flatten_outputs.size();
   auto fn = std::make_shared<GraphBackwardNode>(
-    bprop_graph->ToString(), bprop_graph, input_args, grad_param->op_grad_info->out_value, flatten_output_size,
-    grad_param->graph_cache_key, grad_param->is_control_flow, grad_param->is_jit_graph,
+    bprop_graph->ToString(), bprop_graph, grad_param->args, grad_param->added_args, grad_param->op_grad_info->out_value,
+    flatten_output_size, grad_param->graph_cache_key, grad_param->is_control_flow, grad_param->is_jit_graph,
     grad_param->use_dynamic_shape_process, grad_param->jit_out_has_dict);
-  auto flatten_inputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValueSeq(grad_param->op_grad_info->input_value);
+  (void)PyNativeAlgo::AutoGradUtil::SetValueGradInfo(grad_param->op_grad_info->out_value, InputType::kOpOutput);
+  ValuePtrList flatten_inputs;
+  PyNativeAlgo::DataConvert::FlattenValueSeqArg(std::make_shared<ValueTuple>(grad_param->op_grad_info->input_value),
+                                                false, true, &flatten_inputs);
   ConstructParameterNodes(flatten_inputs);
-  fn->UpdateNextEdges(flatten_inputs);
+  UpdateNextEdges(fn, flatten_inputs);
   return fn;
+}
+
+void FuncGrad::RebaseVariable(const OpGradInfoPtr &op_grad_info, const VariablePtr &variable) {
+  auto input_tensor = op_grad_info->input_value[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  auto view_meta = impl::get_view_autograd_meta_impl(input_tensor);
+  if (view_meta != nullptr) {
+    MS_LOG(DEBUG) << "Inplace op: " << op_grad_info->op_prim->name()
+                  << "'s input is a view tensor, try build copyslice node";
+    auto base_tensor = view_meta->view_info().base();
+    auto emitter = std::make_shared<FuncBuilder>("CopySlice", device_target_, nullptr);
+    auto handle = expander::bprop::BpropIRBuilderFactory::Instance().GetBuilder(variable->func_node()->name());
+    MS_EXCEPTION_IF_NULL(handle);
+    auto base_node = emitter->NewFuncNode(base_tensor, nullptr, InputType::kOpOutput);
+    base_node->set_need_compute_grad_out(IsNeedComputeGrad(base_tensor));
+    auto node_inputs = GenerateNodeInputs(op_grad_info, emitter);
+    auto copy_slice =
+      std::make_shared<CopySliceNode>("CopySlice", handle->func, op_grad_info->op_prim->attrs(), node_inputs, emitter,
+                                      1, base_node, op_grad_info->op_prim->name());
+    UpdateNextEdges(copy_slice, {base_tensor});
+    for (size_t i = 1; i < variable->func_node()->next_edges().size(); ++i) {
+      const auto &edge = variable->func_node()->next_edges()[i];
+      copy_slice->add_next_edge(edge);
+    }
+    auto new_base_variable = std::make_shared<FuncVariable>(copy_slice, false);
+    auto auto_grad_meta_data = base_tensor->auto_grad_meta_data();
+    MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
+    auto_grad_meta_data->set_variable(new_base_variable);
+    (void)variable_set_.insert(new_base_variable);
+    (void)SafeGetVariableImpl(input_tensor);
+    MS_LOG(DEBUG) << "End update next edge for " << new_base_variable->ToString();
+    return;
+  }
+  // inplace op input tensor is also output tensor.
+  auto auto_grad_meta = impl::get_autograd_meta_impl(input_tensor);
+  auto_grad_meta->set_variable(variable);
+  auto_grad_meta->set_output_index(0);
+  MS_LOG(DEBUG) << "End update next edge for " << variable->ToString();
+}
+
+void FuncGrad::UpdateNextEdges(const BackwardNodePtr &grad_node, const ValuePtrList &inputs) {
+  MS_LOG(DEBUG) << "Get input size " << inputs.size();
+  std::vector<Edge> next_edges(inputs.size());
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    const auto &value = inputs[i];
+    if (value->isa<tensor::BaseTensor>()) {
+      const auto &tensor = value->cast<tensor::BaseTensorPtr>();
+      auto auto_grad_meta_data = tensor->auto_grad_meta_data();
+      // Get scalar tensor
+      if (auto_grad_meta_data == nullptr) {
+        continue;
+      }
+      auto variable = SafeGetVariableImpl(tensor);
+      if (variable == nullptr || !variable->is_need_grad()) {
+        continue;
+      }
+      MS_LOG(DEBUG) << "Add next edge for tensor " << tensor->id() << "variable: " << variable->ToString();
+      next_edges[i] = Edge(variable, auto_grad_meta_data->output_index());
+    }
+    // to do sparse tensor.
+  }
+  grad_node->set_next_edges(std::move(next_edges));
 }
 
 void FuncGrad::BackPropagate() {
@@ -487,6 +915,7 @@ void FuncGrad::BackPropagate() {
     if (!variable->is_need_propagate() || !variable->is_need_grad()) {
       MS_LOG(DEBUG) << "No need grad, variable is: " << variable->ToString();
       WeightNodeNotInGradButHasTensorHook(variable, fn);
+      ReleaseResource(variable);
       continue;
     }
     if (static_cast<bool>(MS_UNLIKELY(variable->is_fake_bprop()))) {
@@ -504,11 +933,17 @@ void FuncGrad::BackPropagate() {
     }
     auto gradient_out = fn->CallBackward(gradient_in);
     MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_out, "Begin print gradient out: ");
-    if (gradient_out.size() != fn->next_edges().size()) {
-      MS_LOG(EXCEPTION) << "Fn gradient size should be same as next edges size";
+    if (gradient_out.size() < fn->next_edges().size()) {
+      MS_LOG(EXCEPTION) << "Fn gradient size should larger than next edges size, but got " << gradient_out.size()
+                        << " vs " << fn->next_edges().size()
+                        << ". This may because your network has self defined bprop function which args of construct "
+                           "function not same as bprop function outputs, please check it";
     }
     for (size_t i = 0; i < fn->next_edges().size(); ++i) {
       const auto &next_edge = fn->next_edges()[i];
+      if (!next_edge.is_defined()) {
+        continue;
+      }
       const auto &last_variable = next_edge.variable;
       // If network not calculates input grad, some op will be pruning, we need skip this op.
       if (!last_variable->is_need_grad()) {
@@ -560,7 +995,7 @@ OrderedSet<FuncVariablePtr>::reverse_iterator FuncGrad::GetLastNodeReverseIter()
 }
 
 void FuncGrad::WeightNodeNotInGradButHasTensorHook(const FuncVariablePtr &variable, const BackwardNodePtr &fn) const {
-  if (!variable->is_leaf() || !HasTensorHook(fn->op_output())) {
+  if (is_run_recompute_ || !variable->is_leaf() || !HasTensorHook(fn->op_output())) {
     return;
   }
   const auto &v = fn->op_output();
@@ -571,11 +1006,11 @@ void FuncGrad::WeightNodeNotInGradButHasTensorHook(const FuncVariablePtr &variab
   auto tensor = v->cast<tensor::BaseTensorPtr>();
   ValuePtrList grad_in{};
   if (variable->grad() == nullptr) {
-    grad_in.emplace_back(func_impl_->Zeros(v));
+    grad_in.emplace_back(func_impl_->Zeros(tensor));
   } else {
     grad_in.emplace_back(variable->grad());
   }
-  RunTensorHook(&grad_in, tensor->auto_grad_meta_data().get());
+  RunTensorHook(&grad_in, impl::get_autograd_meta_impl(tensor).get());
   auto grad_tensor = grad_in.front()->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(grad_tensor);
   variable->set_grad(grad_tensor);
@@ -587,16 +1022,16 @@ void FuncGrad::ConstructParameterNodes(const ValuePtrList &inputs) {
       continue;
     }
     const auto &tensor = value->cast<tensor::BaseTensorPtr>();
-    const auto &auto_grad_meta_data = tensor->auto_grad_meta_data();
+    const auto &auto_grad_meta_data = impl::get_autograd_meta_impl(tensor);
     // Get scalar tensor
-    if (auto_grad_meta_data == nullptr || auto_grad_meta_data->variable() != nullptr) {
+    if (auto_grad_meta_data == nullptr || auto_grad_meta_data->UnsafeGetVariableImpl() != nullptr) {
       continue;
     }
-    if (PyNativeAlgo::Common::IsParam(auto_grad_meta_data->input_type())) {
+    if (PyNativeAlgo::AutoGradUtil::IsParam(auto_grad_meta_data->input_type())) {
       param_meta_grad_info_[tensor] = auto_grad_meta_data;
     }
     if (auto_grad_meta_data->input_type() == InputType::kParameter &&
-        PyNativeAlgo::Common::IsParamRequiresGrad(tensor)) {
+        PyNativeAlgo::AutoGradUtil::IsParamRequiresGrad(tensor)) {
       auto fn = std::make_shared<BackwardNode>(tensor->param_info()->name());
       fn->set_op_output(value);
       auto variable = std::make_shared<FuncVariable>(fn, true);
@@ -610,17 +1045,18 @@ void FuncGrad::ConstructParameterNodes(const ValuePtrList &inputs) {
 BackwardNodePtr FuncGrad::BuildFuncBackwardNode(const PrimitivePtr &prim, const expander::bprop::BpropBuilderFunc &func,
                                                 const ValuePtrList &flatten_inputs, const OpGradInfoPtr &op_grad_info,
                                                 size_t flatten_output_size) {
-  PyNativeAlgo::AutoGrad::CheckAndSetAbstract(op_grad_info);
+  PyNativeAlgo::AutoGradUtil::CheckAndSetAbstract(op_grad_info);
   auto emitter = std::make_shared<FuncBuilder>(prim->name(), device_target_, nullptr);
   auto node_inputs = GenerateNodeInputs(op_grad_info, emitter);
   auto fn =
     std::make_shared<FuncBackwardNode>(prim->name(), func, emitter, prim->attrs(), node_inputs, flatten_output_size);
-  fn->UpdateNextEdges(flatten_inputs);
+  UpdateNextEdges(fn, flatten_inputs);
   return fn;
 }
 
 BackwardNodePtr FuncGrad::BuildCustomBackwardNode(const PrimitivePtr &prim, const ValuePtrList &flatten_inputs,
                                                   const OpGradInfoPtr &op_grad_info, size_t flatten_output_size) {
+  PyNativeAlgo::AutoGradUtil::CheckAndSetAbstract(op_grad_info);
   MS_EXCEPTION_IF_NULL(prim);
   MS_LOG(DEBUG) << "Try build custom bprop: " << prim->name();
   {
@@ -646,11 +1082,12 @@ BackwardNodePtr FuncGrad::BuildCustomBackwardNode(const PrimitivePtr &prim, cons
 BackwardNodePtr FuncGrad::BuildHookBackwardNode(const PrimitivePtr &prim, const ValuePtrList &flatten_inputs,
                                                 const OpGradInfoPtr &op_grad_info, size_t flatten_output_size) {
   MS_EXCEPTION_IF_NULL(prim);
-  auto bprop_cut = PyNativeAlgo::AutoGrad::BuildBpropCutPrim(prim, op_grad_info->is_need_recompute);
+  auto bprop_cut = PyNativeAlgo::AutoGradUtil::BuildBpropCutPrim(prim, op_grad_info->is_need_recompute);
   VectorRef args = GeneratePythonArgs(op_grad_info, bprop_cut);
+  // Out abs used for fill zeros, which need be flatten like output.
   auto fn = std::make_shared<HookBackwardNode>(prim->name(), bprop_cut, std::move(args), flatten_output_size,
                                                op_grad_info->out_abs);
-  fn->UpdateNextEdges(flatten_inputs);
+  UpdateNextEdges(fn, flatten_inputs);
   return fn;
 }
 
@@ -658,7 +1095,7 @@ BackwardNodePtr FuncGrad::BuildFakeBackwardNode(const PrimitivePtr &prim, const 
                                                 const OpGradInfoPtr &op_grad_info, size_t flatten_output_size) {
   MS_EXCEPTION_IF_NULL(prim);
   auto fn = std::make_shared<FakeBackwardNode>(prim->name(), flatten_output_size);
-  fn->UpdateNextEdges(flatten_inputs);
+  UpdateNextEdges(fn, flatten_inputs);
   return fn;
 }
 
@@ -691,7 +1128,7 @@ ValuePtr FuncGrad::GetGrads(const tensor::BaseTensorPtrList &weights, const std:
   // If there are input nodes, return gradient of first input node.
   // Tuple, List, scalar will be ignore
   if (IsValidTensorInput(cell_inputs_[kIndex0].first)) {
-    return PyNativeAlgo::AutoGrad::BuildSpecialValueGrad(
+    return PyNativeAlgo::AutoGradUtil::BuildSpecialValueGrad(
       cell_inputs_[kIndex0].first, cell_inputs_[kIndex0].second->grad(), func_impl_.get(), SpecialType::kZerosLikeType);
   }
   MS_LOG(DEBUG) << "Get first input node is not tensor " << cell_inputs_[0].first->ToString();
@@ -720,7 +1157,7 @@ ValuePtr FuncGrad::GetInputGrads(bool grad_all_inputs, bool get_by_position, con
         MS_LOG(DEBUG) << cell_inputs_[index].first->ToString() << "is no tensor";
         continue;
       }
-      ValuePtr real_dout = PyNativeAlgo::AutoGrad::BuildSpecialValueGrad(
+      ValuePtr real_dout = PyNativeAlgo::AutoGradUtil::BuildSpecialValueGrad(
         cell_inputs_[index].first, cell_inputs_[index].second->grad(), func_impl_.get(), SpecialType::kZerosLikeType);
       (void)input_grads.emplace_back(real_dout);
     }
@@ -754,7 +1191,7 @@ ValuePtr FuncGrad::GetWeightGrad(const tensor::BaseTensorPtr &weight) {
   if (auto_grad_meta_data == nullptr) {
     return func_impl_->Zeros(weight);
   }
-  auto variable = auto_grad_meta_data->variable();
+  auto variable = auto_grad_meta_data->UnsafeGetVariableImpl();
   const auto &func_variable = std::dynamic_pointer_cast<FuncVariable>(variable);
   MS_LOG(DEBUG) << "Get variable " << (variable != nullptr ? variable->ToString() : "is nullptr");
   if (variable != nullptr && variable->is_need_grad()) {
@@ -780,11 +1217,9 @@ void FuncGrad::ClearGrads(const tensor::BaseTensorPtrList &weights) {
   cell_inputs_.clear();
 }
 
-ValuePtrList FuncGrad::OnsLike(const ValuePtr &sens) {
-  MS_EXCEPTION_IF_NULL(sens);
-  auto flatten_values = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(sens);
-  const auto &v = PyNativeAlgo::AutoGrad::BuildSpecialValueGrad(std::make_shared<ValueTuple>(flatten_values), nullptr,
-                                                                func_impl_.get(), SpecialType::kOnesLikeType);
+ValuePtrList FuncGrad::OnsLike(const ValuePtrList &sens) {
+  const auto &v = PyNativeAlgo::AutoGradUtil::BuildSpecialValueGrad(std::make_shared<ValueTuple>(sens), nullptr,
+                                                                    func_impl_.get(), SpecialType::kOnesLikeType);
   auto v_seq = v->cast<ValueTuplePtr>();
   return v_seq->value();
 }
@@ -793,26 +1228,29 @@ void FuncGrad::CheckSensShapeAndType(const ValuePtr &sens_gradient) {
   if (sens_gradient == nullptr) {
     return;
   }
-  const auto sens_gradient_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(sens_gradient->ToAbstract());
-  const auto out_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(sens_value_->ToAbstract());
-  const auto &sens_gradient_shape = sens_gradient_abs->BuildShape()->ToString();
-  const auto &out_shape = out_abs->BuildShape()->ToString();
-  if (sens_gradient_shape != "()" && out_shape != "()") {
-    if (sens_gradient_shape != out_shape) {
-      // Sens shape in ir graph is determined by graph output, so it can be dynamic shape; But input shape is
-      // determined by user input, which could not be dynamic shape.
-      if (!sens_gradient_abs->BuildShape()->IsDynamic()) {
+  const auto flatten_sens_gradient = PyNativeAlgo::DataConvert::FlattenOnlyTensor(sens_gradient);
+  MS_EXCEPTION_IF_CHECK_FAIL(flatten_sens_out_.size() == flatten_sens_gradient.size(),
+                             "The given sens gradient's size should be same as out of network!");
+  for (size_t i = 0; i < flatten_sens_out_.size(); ++i) {
+    const auto &out_tensor = flatten_sens_out_[i]->cast<tensor::BaseTensorPtr>();
+    MS_EXCEPTION_IF_NULL(out_tensor);
+    const auto &sens_tensor = flatten_sens_gradient[i]->cast<tensor::BaseTensorPtr>();
+    MS_EXCEPTION_IF_NULL(sens_tensor);
+    const auto &out_shape = out_tensor->shape();
+    const auto &sens_gradient_shape = sens_tensor->shape();
+    if (!sens_gradient_shape.empty() && !out_shape.empty()) {
+      if (sens_gradient_shape != out_shape) {
         MS_EXCEPTION(ValueError) << "The shape should be " << out_shape << ", but got " << sens_gradient_shape << ", "
-                                 << ", sens gradient abs " << sens_gradient_abs->ToString() << ", out abs"
-                                 << out_abs->ToString();
+                                 << ", sens gradient abs " << sens_tensor->ToAbstract()->ToString() << ", out abs"
+                                 << out_tensor->ToAbstract()->ToString();
       }
-    }
-    const auto &sens_gradient_dtype = sens_gradient_abs->BuildType()->ToString();
-    const auto &out_dtype = out_abs->BuildType()->ToString();
-    if (sens_gradient_dtype != out_dtype) {
-      MS_EXCEPTION(TypeError) << "The dtype should be " << out_dtype << ", but got " << sens_gradient_dtype << ", "
-                              << ", sens gradient abs " << sens_gradient_abs->ToString() << ", out abs"
-                              << out_abs->ToString();
+      const auto &sens_gradient_dtype = sens_tensor->Dtype()->ToString();
+      const auto &out_dtype = out_tensor->Dtype()->ToString();
+      if (sens_gradient_dtype != out_dtype) {
+        MS_EXCEPTION(TypeError) << "The dtype should be " << out_dtype << ", but got " << sens_gradient_dtype << ", "
+                                << ", sens gradient abs " << sens_tensor->ToAbstract()->ToString() << ", out abs"
+                                << out_tensor->ToAbstract()->ToString();
+      }
     }
   }
 }
@@ -829,7 +1267,7 @@ void FuncGrad::PruningGradGraph(const tensor::BaseTensorPtrList &weights, const 
     }
     bool is_need_grad =
       std::any_of(variable->func_node()->next_edges().begin(), variable->func_node()->next_edges().end(),
-                  [](const auto &edge) { return edge.variable->is_need_grad(); });
+                  [](const auto &edge) { return edge.is_defined() ? edge.variable->is_need_grad() : false; });
     if (!is_need_grad) {
       variable->set_is_need_grad(false);
     }
@@ -872,14 +1310,14 @@ void FuncGrad::PruningWeights(const tensor::BaseTensorPtrList &weights, const Gr
     }
     for (const auto &weight : weights_used_in_graph_) {
       if (grad_weights_id.find(weight->id()) == grad_weights_id.end()) {
-        auto variable = weight->auto_grad_meta_data()->variable();
+        auto variable = weight->auto_grad_meta_data()->UnsafeGetVariableImpl();
         MS_EXCEPTION_IF_NULL(variable);
         variable->set_is_need_grad(false);
       }
     }
   } else {
     for (const auto &weight : weights_used_in_graph_) {
-      auto variable = weight->auto_grad_meta_data()->variable();
+      auto variable = weight->auto_grad_meta_data()->UnsafeGetVariableImpl();
       MS_EXCEPTION_IF_NULL(variable);
       variable->set_is_need_grad(false);
     }

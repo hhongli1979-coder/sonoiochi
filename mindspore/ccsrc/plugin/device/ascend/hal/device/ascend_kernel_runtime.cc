@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,7 +24,9 @@
 #include "include/common/utils/signal_util.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "utils/ms_context.h"
-#include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/device_context_conf/op_debug_conf.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/hccl_watch_dog_thread.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
@@ -33,12 +35,10 @@
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_event.h"
 #include "plugin/device/ascend/hal/device/ascend_device_synchronizer.h"
-#ifndef ENABLE_SECURITY
 #include "include/backend/debug/profiler/profiling.h"
 #include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/e2e_dump.h"
-#endif
 #include "utils/trace_base.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/parallel_context.h"
@@ -203,7 +203,6 @@ bool AscendKernelRuntime::NeedDestroyHccl() {
   return true;
 }
 
-#ifndef ENABLE_SECURITY
 void AsyncDataDumpUninit() {
   if (DumpJsonParser::GetInstance().async_dump_enabled()) {
     auto ms_context = MsContext::GetInstance();
@@ -217,7 +216,6 @@ void AsyncDataDumpUninit() {
     }
   }
 }
-#endif
 
 void AscendKernelRuntime::TaskExceptionCallback(aclrtExceptionInfo *task_fail_info) {
   if (task_fail_info == nullptr) {
@@ -229,6 +227,19 @@ void AscendKernelRuntime::TaskExceptionCallback(aclrtExceptionInfo *task_fail_in
   auto error_code = CALL_ASCEND_API(aclrtGetErrorCodeFromExceptionInfo, task_fail_info);
   auto device_id = CALL_ASCEND_API(aclrtGetDeviceIdFromExceptionInfo, task_fail_info);
   auto tid = CALL_ASCEND_API(aclrtGetThreadIdFromExceptionInfo, task_fail_info);
+  if (UCEException::GetInstance().enable_uce()) {
+    if (aclrt_get_last_error != nullptr) {
+      auto rt_error = aclrt_get_last_error(thread_level);
+      MS_LOG(ERROR) << "Run task failed, error rt code [" << rt_error << "].";
+      if (rt_error == ACL_ERROR_RT_DEVICE_MEM_ERROR) {
+        UCEException::GetInstance().set_uce_flag(true);
+        MS_LOG(ERROR) << "UCEError occurs, wait to catch.";
+      } else if (rt_error == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
+        UCEException::GetInstance().set_force_stop_flag(true);
+        MS_LOG(ERROR) << "ForceStopError occurs, wait to catch.";
+      }
+    }
+  }
   MS_LOG(ERROR) << "Run Task failed, task_id: " << task_id << ", stream_id: " << stream_id << ", tid: " << tid
                 << ", device_id: " << device_id << ", retcode: " << error_code << " (" << GetErrorMsg(error_code)
                 << ")";
@@ -236,18 +247,22 @@ void AscendKernelRuntime::TaskExceptionCallback(aclrtExceptionInfo *task_fail_in
 
 void AscendKernelRuntime::ReleaseDeviceRes() {
   MS_LOG(INFO) << "Ascend finalize start";
+  if (!initialized_) {
+    return;
+  }
   SetContextForce();
 
   // release ge runtime
   ClearGraphModelMap();
 
-#ifndef ENABLE_SECURITY
   AsyncDataDumpUninit();
-#endif
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 
+  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG)) {
+    HcclWatchDogManager::GetInstance().DestoryHandler();
+  }
   // DestroyHccl must be called before FreeDeviceMemory
   (void)DestroyHccl();
   if (mem_manager_ != nullptr) {
@@ -263,26 +278,22 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   MS_LOG(INFO) << "Ascend finalize end";
 }
 
-#ifndef ENABLE_SECURITY
 void AscendKernelRuntime::PreInit() {
   if (!ErrorManagerAdapter::Init()) {
     MS_LOG(WARNING) << "Init ErrorManager failed.";
   }
 }
-#endif
 
 bool AscendKernelRuntime::Init() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
-#ifndef ENABLE_SECURITY
   auto profiler_manager = profiler::ProfilerManager::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_manager);
   auto profiling_flag = profiler_manager->GetProfilingEnableFlag();
   if (execution_mode == kPynativeMode && profiling_flag) {
     pynative_mode_profiling_flag_ = true;
   }
-#endif
   if (initialized_) {
     SetContextForce();
     return true;
@@ -293,6 +304,10 @@ bool AscendKernelRuntime::Init() {
   }
   bool init_device = false;
   try {
+    MS_LOG(INFO)
+      << "Start inititializing kernel runtime(SetDevice & CreateDefaultStream & MemoryManagerInitialization etc).";
+    MS_VLOG(VL_FLOW)
+      << "Start inititializing kernel runtime(SetDevice & CreateDefaultStream & MemoryManagerInitialization etc).";
     // Start up profiling before aclrtSetDevice
     bool ret = InitDevice();
     if (!ret) {
@@ -302,14 +317,20 @@ bool AscendKernelRuntime::Init() {
 #ifdef ENABLE_DEBUGGER
     SetDebugger();
 #endif
-    mem_manager_ = std::make_shared<AscendMemoryManager>();
+    if (!(IS_VLOG_ON(VL_RUNTIME_FRAMEWORK_MEMORY_ALLOCATE_CHECK))) {
+      mem_manager_ = std::make_shared<AscendMemoryManager>();
+    } else {
+      mem_manager_ = std::make_shared<EnhancedAscendMemoryManager>();
+    }
     MS_EXCEPTION_IF_NULL(mem_manager_);
     mem_manager_->Initialize();
     auto rt_ret = CALL_ASCEND_API(aclrtSetExceptionInfoCallback, TaskExceptionCallback);
     if (rt_ret != ACL_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Reg SetTaskFailCallback failed, error: " << rt_ret;
     }
-    uint32_t op_execute_timeout = ms_context->get_param<uint32_t>(MS_CTX_OP_TIMEOUT);
+    auto op_debug_conf = OpDebugConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(op_debug_conf);
+    uint32_t op_execute_timeout = op_debug_conf->execute_timeout();
     std::string hccl_exec_timeout = common::GetEnv("HCCL_EXEC_TIMEOUT");
     uint32_t notify_wait_timeout;
     if (hccl_exec_timeout.empty()) {
@@ -324,10 +345,10 @@ bool AscendKernelRuntime::Init() {
       }
     }
     if (op_execute_timeout >= notify_wait_timeout) {
-      MS_LOG(WARNING) << "OpExecuteTimeout should be less than NotifyWaitTimeout, but got OpExecuteTimeout "
-                      << op_execute_timeout << ", notify_wait_timeout " << notify_wait_timeout << "."
-                      << "1. You can set OpExecuteTimeout via mindspore.set_context(op_timeout=int)."
-                      << "2. You can set NotifyWaitTimeout via environment variable HCCL_EXEC_TIMEOUT. ";
+      MS_LOG(INFO) << "OpExecuteTimeout should be less than NotifyWaitTimeout, but got OpExecuteTimeout "
+                   << op_execute_timeout << ", notify_wait_timeout " << notify_wait_timeout << "."
+                   << "1. You can set OpExecuteTimeout via mindspore.set_context(op_timeout=int)."
+                   << "2. You can set NotifyWaitTimeout via environment variable HCCL_EXEC_TIMEOUT. ";
     }
     // 310P does not contain the following interfaces
     if (ms_context->ascend_soc_version() != "ascend310p" && ms_context->ascend_soc_version() != "ascend310b") {
@@ -342,12 +363,15 @@ bool AscendKernelRuntime::Init() {
         MS_LOG(EXCEPTION) << "Set op execute timeout failed, error: " << acl_ret;
       }
     }
+    MS_VLOG(VL_FLOW) << "End inititializing kernel runtime.";
+    MS_LOG(INFO) << "End inititializing kernel runtime.";
   } catch (const std::exception &e) {
     if (init_device) {
       ResetDevice(device_id_);
     }
-    MS_LOG(EXCEPTION) << "Ascend kernel runtime initialization failed. The details refer to 'Ascend Error Message'."
-                      << "#dmsg#Framework Error Message:#dmsg#" << e.what();
+    MS_LOG(EXCEPTION) << "Ascend kernel runtime initialization failed, device id: " << device_id_
+                      << ". The details refer to 'Ascend Error Message'. #dmsg#Framework Error Message:#dmsg#"
+                      << e.what();
   }
 
   initialized_ = true;
@@ -357,7 +381,6 @@ bool AscendKernelRuntime::Init() {
 bool AscendKernelRuntime::KernelMemNotReuse(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   bool need_dump = false;
-#ifndef ENABLE_SECURITY
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   if (dump_json_parser.e2e_dump_enabled() && dump_json_parser.dump_mode() == 1) {
     auto op_name = node->fullname_with_scope();
@@ -365,7 +388,6 @@ bool AscendKernelRuntime::KernelMemNotReuse(const AnfNodePtr &node) {
       need_dump = true;
     }
   }
-#endif
   return need_dump;
 }
 
@@ -610,7 +632,7 @@ bool AscendKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size,
   }
   // cppcheck-suppress unreadVariable
   auto lock = device::KernelRuntime::LockRuntime(stream);
-  if (!common::IsNeedProfileMemory()) {
+  if (!common::IsDryRun()) {
     if (ACL_ERROR_NONE !=
         CALL_ASCEND_API(aclrtMemcpyAsync, dst, size, src, size, static_cast<aclrtMemcpyKind>(kind), stream)) {
       MS_LOG(ERROR) << "Call runtime rtMemcpyAsync error.";
@@ -630,12 +652,14 @@ void AscendKernelRuntime::SetRtDevice(uint32_t device_id) {
   uint32_t device_count = 0;
   auto ret = CALL_ASCEND_API(aclrtGetDeviceCount, &device_count);
   if (ret != ACL_ERROR_NONE) {
-    MS_EXCEPTION(DeviceProcessError) << "Call rtGetDeviceCount, ret[" << static_cast<int>(ret) << "]";
+    MS_EXCEPTION(DeviceProcessError) << "Call rtGetDeviceCount failed, ret[" << static_cast<int>(ret) << "].";
   }
 
   ret = CALL_ASCEND_API(aclrtSetDevice, UintToInt(device_id));
   if (ret != ACL_ERROR_NONE) {
-    MS_EXCEPTION(DeviceProcessError) << "Call aclrtSetDevice, ret[" << static_cast<int>(ret) << "]";
+    MS_EXCEPTION(DeviceProcessError) << "Call aclrtSetDevice failed, ret[" << static_cast<int>(ret)
+                                     << "]. Got device count[" << device_count << "] and device id[" << device_id
+                                     << "], please check if device id is valid.";
   }
   (void)initialized_device_set_.insert(device_id);
 }
@@ -647,42 +671,22 @@ void AscendKernelRuntime::CreateDefaultStream() {
   stream_ = AscendStreamMng::GetInstance().GetStream(compute_stream_id);
   MS_EXCEPTION_IF_NULL(stream_);
 
-  size_t communication_stream_id;
-  AscendStreamMng::GetInstance().CreateStream(&communication_stream_id);
-  MS_LOG(INFO) << "Create ascend communication stream, stream id: " << communication_stream_id;
-  communication_stream_ = AscendStreamMng::GetInstance().GetStream(communication_stream_id);
+  AscendStreamMng::GetInstance().CreateStream(&communication_stream_id_);
+  MS_LOG(INFO) << "Create ascend communication stream, stream id: " << communication_stream_id_;
+  communication_stream_ = AscendStreamMng::GetInstance().GetStream(communication_stream_id_);
   MS_EXCEPTION_IF_NULL(communication_stream_);
+}
 
-  size_t copy_stream_id;
-  AscendStreamMng::GetInstance().CreateStream(&copy_stream_id);
-  MS_LOG(INFO) << "Create ascend copy data stream, stream id: " << copy_stream_id;
-  copy_data_stream_ = AscendStreamMng::GetInstance().GetStream(copy_stream_id);
-  AscendStreamMng::GetInstance().SetCopyStream(copy_data_stream_);
-  MS_EXCEPTION_IF_NULL(copy_data_stream_);
-
-  size_t forward_send_stream_id;
-  AscendStreamMng::GetInstance().CreateStream(&forward_send_stream_id);
-  MS_LOG(INFO) << "Create ascend forward Send communication stream, stream id: " << forward_send_stream_id;
-  forward_send_stream_ = AscendStreamMng::GetInstance().GetStream(forward_send_stream_id);
-  MS_EXCEPTION_IF_NULL(forward_send_stream_);
-
-  size_t backward_send_stream_id;
-  AscendStreamMng::GetInstance().CreateStream(&backward_send_stream_id);
-  MS_LOG(INFO) << "Create ascend backward Send communication stream, stream id: " << backward_send_stream_id;
-  backward_send_stream_ = AscendStreamMng::GetInstance().GetStream(backward_send_stream_id);
-  MS_EXCEPTION_IF_NULL(backward_send_stream_);
-
-  size_t forward_recv_stream_id;
-  AscendStreamMng::GetInstance().CreateStream(&forward_recv_stream_id);
-  MS_LOG(INFO) << "Create ascend forward Receive communication stream, stream id: " << forward_recv_stream_id;
-  forward_recv_stream_ = AscendStreamMng::GetInstance().GetStream(forward_recv_stream_id);
-  MS_EXCEPTION_IF_NULL(forward_recv_stream_);
-
-  size_t backward_recv_stream_id;
-  AscendStreamMng::GetInstance().CreateStream(&backward_recv_stream_id);
-  MS_LOG(INFO) << "Create ascend backward Receive communication stream, stream id: " << backward_recv_stream_id;
-  backward_recv_stream_ = AscendStreamMng::GetInstance().GetStream(backward_recv_stream_id);
-  MS_EXCEPTION_IF_NULL(backward_recv_stream_);
+size_t AscendKernelRuntime::GetCommunicationStreamIDByGroup(const std::string &group) {
+  auto res = group_comm_stream_.find(group);
+  if (res != group_comm_stream_.end()) {
+    return res->second;
+  }
+  size_t group_stream_id;
+  AscendStreamMng::GetInstance().CreateStream(&group_stream_id);
+  group_comm_stream_.insert(std::pair(group, group_stream_id));
+  MS_LOG(DEBUG) << "Create new stream " << group_stream_id << " for hccl group " << group;
+  return group_stream_id;
 }
 
 bool AscendKernelRuntime::InitDevice() {
@@ -735,7 +739,7 @@ bool AscendKernelRuntime::DestroyHccl() {
     return true;
   }
   if (common::GetEnv(kSimulationLevel).empty() && !AscendCollectiveCommLib::GetInstance().DestroyHcclComm()) {
-    MS_LOG(ERROR) << "Hccl destroy failed.";
+    MS_LOG(WARNING) << "Hccl destroy failed.";
     return false;
   }
   MS_LOG(INFO) << "Hccl destroy successful.";

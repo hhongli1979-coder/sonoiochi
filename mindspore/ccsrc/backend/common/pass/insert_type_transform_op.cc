@@ -22,7 +22,6 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/common/utils/convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "ir/anf.h"
 #include "kernel/common_utils.h"
@@ -709,6 +708,10 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleToTupleUnfold(const FuncGraphP
     if (build_info->op_type() == kernel::OpType::SKIP) {
       return ProcessTupleToTupleUnfoldForSkipOp(func_graph, input, node, new_prim);
     }
+    // Dynamic type the tuple cannot be flatten when compile for first time.
+    if (node->abstract() != nullptr && node->abstract()->isa<abstract::AbstractAny>()) {
+      return {input};
+    }
     MS_LOG_WITH_NODE(EXCEPTION, node) << "Tuple to TupleUnfold pattern should have TupleGetItem as user node, but got "
                                       << node->fullname_with_scope() << ", " << node->DebugString();
   }
@@ -804,6 +807,11 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleToTupleUnfoldForTupleGetItem(c
 
   auto abs = GenerateAbsByOpInfer(prim::kPrimRealTupleGetItem, {input, index_input});
   MS_EXCEPTION_IF_NULL(abs);
+  if (common::AnfAlgo::HasAbstractRef(node) && abs->isa<abstract::AbstractTensor>()) {
+    abs = std::make_shared<abstract::AbstractRefTensor>(
+      abs->cast<abstract::AbstractTensorPtr>(),
+      node->abstract()->cast<std::shared_ptr<abstract::AbstractRefTensor>>()->ref_key_value());
+  }
   MS_LOG(DEBUG) << "Abstract for RealTupleGetItem op is " << abs->ToString();
   node->set_abstract(abs);
 

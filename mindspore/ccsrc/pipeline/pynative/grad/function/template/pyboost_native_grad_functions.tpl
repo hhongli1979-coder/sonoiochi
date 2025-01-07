@@ -22,6 +22,7 @@
 #include "include/common/utils/python_adapter.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/expander/core/node.h"
+#include "pipeline/pynative/grad/grad_utils.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "runtime/pynative/op_function/pyboost_grad_functions.h"
 ${include_op_header}
@@ -76,10 +77,27 @@ NodePtr NativeFunc::RunOpDeprecated(const PrimitivePtr &prim, const NodePtrList 
   }
   // Set abstract to tensor cache
   if (op_runner_info.output_value_simple_info != nullptr) {
-    PyNativeAlgo::AutoGrad::CacheOutputAbstract(value_result, op_runner_info.output_abs);
+    PyNativeAlgo::AutoGradUtil::CacheOutputAbstract(value_result, op_runner_info.output_abs);
   }
   auto result = std::make_shared<expander::FuncNode>(value_result, op_runner_info.output_abs, InputType::kOpOutput, inputs[0]->emitter());
   return result;
+}
+
+ValuePtr NativeFunc::ConvertNode2Value(const NodePtr &node) {
+  if (!node->Value()->isa<None>()) {
+    return node->Value();
+  }
+  const auto abs = node->abstract();
+  const auto func_impl = node->emitter();
+  if (abs->isa<abstract::AbstractTensor>()) {
+    auto tensor_dtype = abs->BuildType()->cast<TensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(tensor_dtype);
+    auto dtype = tensor_dtype->element();
+    auto shape = PyNativeAlgo::Common::BuildShape(abs);
+    auto zero_node = Zeros(func_impl->NewFuncNode(MakeValue(shape), nullptr, InputType::kConstant), func_impl->NewFuncNode(MakeValue(static_cast<int64_t>(dtype->type_id())), nullptr, InputType::kConstant));
+    return zero_node->Value();
+  }
+  return node->Value();
 }
 
 ${function_body}

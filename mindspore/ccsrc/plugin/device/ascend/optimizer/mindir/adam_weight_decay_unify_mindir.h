@@ -21,7 +21,6 @@
 #include <string>
 #include "include/backend/optimizer/optimizer.h"
 #include "mindspore/ops/op_def/math_ops.h"
-#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -43,6 +42,7 @@ class AdamWeightDecayUnifyMindIR : public PatternProcessPass {
   const AnfNodePtr CreateAdamApplyOneWithDecayAssign(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                      const AnfNodePtrList &input_list,
                                                      AnfNodePtrList *new_node_inputs) const;
+  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 }  // namespace opt
 }  // namespace mindspore

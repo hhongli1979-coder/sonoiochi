@@ -23,8 +23,6 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_metadata.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
-
-#ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/optimizer/helper.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -46,7 +44,6 @@
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "utils/anf_utils.h"
 #include "kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
-#endif
 
 namespace mindspore {
 namespace device {
@@ -54,12 +51,8 @@ namespace ascend {
 namespace {
 constexpr uint32_t kFirstItem = 0;
 constexpr size_t kOpTypeNumber = 6;
-constexpr size_t kAclnnOpSelect = 0;
-constexpr size_t kAclOpSelect = 1;
-constexpr size_t kHcclOpSelect = 2;
-constexpr size_t kHostOpSelect = 3;
-constexpr size_t kInternalOpSelect = 4;
-constexpr size_t kGeOpSelect = 5;
+constexpr const char *kOpSelectedType[] = {"GE kernel",    "internal kernel", "aclnn kernel",
+                                           "aclop kernel", "hccl kernel",     "host kernel"};
 
 std::string KernelSelectDebugString(const kernel::KernelBuildInfo *build_info,
                                     const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list) {
@@ -373,12 +366,21 @@ bool ReadAclnnEnableEnv(const std::string &op_name) {
     }
   }
 
-  static std::set<std::string> kAscendcKernelList = {"AllFinite", "AllGatherMatmul", "MatmulReduceScatter",
-                                                     "QuantBatchMatmulAllReduce"};
+  static std::set<std::string> kAscendcKernelList = {"AllFinite",
+                                                     "AllGatherMatmul",
+                                                     "MatmulReduceScatter",
+                                                     "QuantBatchMatmulAllReduce",
+                                                     "AlltoAllAllGatherBatchMatMul",
+                                                     "BatchMatMulReduceScatterAlltoAll"};
   //  In the current kbk, MatMulAllReduce can also be implemented using LCCL operator.
   bool enable_lccl = device::ascend::EnableLccl();
   if (!enable_lccl) {
-    kAscendcKernelList = {"AllFinite", "AllGatherMatmul", "MatMulAllReduce", "MatmulReduceScatter",
+    kAscendcKernelList = {"AllFinite",
+                          "AllGatherMatmul",
+                          "MatMulAllReduce",
+                          "MatmulReduceScatter",
+                          "AlltoAllAllGatherBatchMatMul",
+                          "BatchMatMulReduceScatterAlltoAll",
                           "QuantBatchMatmulAllReduce"};
   }
 
@@ -599,8 +601,23 @@ std::vector<std::string> SplitString(const std::string &str, char delim) {
   return elems;
 }
 
-std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const KernelGraphPtr &graph,
-                                                                     const CNodePtr &node) {
+void CollectOpSelectedType(std::string op_name, SelectedKernelType op_type, std::vector<size_t> *op_selected_num,
+                           std::vector<std::set<std::string>> *op_selected_type) {
+  MS_EXCEPTION_IF_NULL(op_selected_type);
+  size_t index = static_cast<size_t>(op_type);
+  if ((*op_selected_type)[index].count(op_name) == 0) {
+    (void)(*op_selected_type)[index].insert(op_name);
+    auto op_type_name = kOpSelectedType[index];
+    MS_VLOG(VL_ASCEND_KERNEL_SELECT) << op_name << " select " << op_type_name;
+    MS_LOG(INFO) << op_name << " select " << op_type_name;
+  }
+  if (op_selected_num) {
+    (*op_selected_num)[index] += 1;
+  }
+}
+
+std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const KernelGraphPtr &graph, const CNodePtr &node,
+                                                                     std::vector<size_t> *op_selected_num) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
   static std::vector<std::set<std::string>> op_selected_type(kOpTypeNumber);
@@ -610,20 +627,13 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
 
   if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimGEGraphOp)) {
     GenerateKernelBuildInfo(node, KernelType::GE_KERNEL);
-    if (op_selected_type[kGeOpSelect].count(op_name) == 0) {
-      (void)op_selected_type[kGeOpSelect].insert(op_name);
-      MS_LOG(INFO) << op_name << " select GE kernel.";
-    }
+    CollectOpSelectedType(op_name, SelectedKernelType::GE_KERNEL, op_selected_num, &op_selected_type);
     return result;
   }
 
   if (IsEnableInternalNode(node)) {
     GenerateKernelBuildInfo(node, KernelType::INTERNAL_KERNEL);
-    if (op_selected_type[kInternalOpSelect].count(op_name) == 0) {
-      (void)op_selected_type[kInternalOpSelect].insert(op_name);
-      MS_VLOG(VL_ASCEND_KERNEL_SELECT) << op_name << " select internal kernel.";
-      MS_LOG(INFO) << op_name << " select internal kernel.";
-    }
+    CollectOpSelectedType(op_name, SelectedKernelType::INTERNAL_KERNEL, op_selected_num, &op_selected_type);
     return result;
   }
 
@@ -636,19 +646,15 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
 
   if (IsEnableAclnn(graph, node)) {
     GenerateKernelBuildInfo(node, KernelType::OPAPI_KERNEL);
-    if (op_selected_type[kAclnnOpSelect].count(op_name) == 0) {
-      (void)op_selected_type[kAclnnOpSelect].insert(op_name);
-      MS_VLOG(VL_ASCEND_KERNEL_SELECT) << op_name << " select aclnn kernel.";
-      MS_LOG(INFO) << op_name << " select aclnn kernel.";
-    }
+    CollectOpSelectedType(op_name, SelectedKernelType::ACLNN_KERNEL, op_selected_num, &op_selected_type);
     return result;
   }
 
   // for backend inline
   if (IsOneOfPrimitiveCNode(
         node, {prim::kPrimCallInline, prim::kPrimSwitch, prim::kPrimPartialInline, prim::kPrimConditionSwitch,
-               prim::kPrimConditionGather, prim::kPrimReshapeExt, prim::kPrimMoveTo, prim::kPrimMoveAssign,
-               prim::kPrimStreamSend, prim::kPrimStreamRecv})) {
+               prim::kPrimConditionGather, prim::kPrimReshapeExt, prim::kPrimReshape, prim::kPrimMoveTo,
+               prim::kPrimMoveAssign, prim::kPrimStreamSend, prim::kPrimStreamRecv})) {
     GenerateKernelBuildInfo(node, KernelType::RT_KERNEL);
     return result;
   }
@@ -661,11 +667,7 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
   auto kernel_type = transform::AclHelper::GetKernelInfoFromGe(node, &acl_err_type);
   if (kernel_type == KernelType::ACL_KERNEL) {
     GenerateKernelBuildInfo(node, kernel_type);
-    if (op_selected_type[kAclOpSelect].count(op_name) == 0) {
-      (void)op_selected_type[kAclOpSelect].insert(op_name);
-      MS_VLOG(VL_ASCEND_KERNEL_SELECT) << op_name << " select aclop kernel.";
-      MS_LOG(INFO) << op_name << " select aclop kernel.";
-    }
+    CollectOpSelectedType(op_name, SelectedKernelType::ACLOP_KERNEL, op_selected_num, &op_selected_type);
     return result;
   }
 
@@ -673,11 +675,7 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
   if (kernel_type == KernelType::HCCL_KERNEL) {
     kernel::HcclMetadataInfo(node, &kernel_info_list);
     GenerateKernelBuildInfo(node, kernel_type);
-    if (op_selected_type[kHcclOpSelect].count(op_name) == 0) {
-      (void)op_selected_type[kHcclOpSelect].insert(op_name);
-      MS_VLOG(VL_ASCEND_KERNEL_SELECT) << op_name << " select hccl kernel.";
-      MS_LOG(INFO) << op_name << " select hccl kernel.";
-    }
+    CollectOpSelectedType(op_name, SelectedKernelType::HCCL_KERNEL, op_selected_num, &op_selected_type);
     return result;
   }
 
@@ -685,11 +683,7 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
   kernel::HostMetadataInfo(node, &host_kernel_info_list);
   auto match_res = SetMatchKernelInfo(node, host_kernel_info_list, KernelType::HOST_KERNEL, &acl_err_type);
   if (match_res) {
-    if (op_selected_type[kHostOpSelect].count(op_name) == 0) {
-      (void)op_selected_type[kHostOpSelect].insert(op_name);
-      MS_VLOG(VL_ASCEND_KERNEL_SELECT) << op_name << " select host kernel.";
-      MS_LOG(INFO) << op_name << " select host kernel.";
-    }
+    CollectOpSelectedType(op_name, SelectedKernelType::HOST_KERNEL, op_selected_num, &op_selected_type);
     return result;
   }
 
@@ -727,6 +721,7 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
   if (iter != kIsEnableAclnnMap.end()) {
     return iter->second;
   }
+
   if (kernel::IsEnabledAclnnDispatch(op_name)) {
     if (!kernel::IsRegisteredAclnnOp(op_name)) {
       if (kernel::IsViewOp(op_name)) {
@@ -736,6 +731,10 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
       MS_LOG_WITH_NODE(EXCEPTION, node) << "Kernel " << node->fullname_with_scope()
                                         << " is enabled dispatch in yaml, but not registered an aclnn kernelmod.";
     }
+    kIsEnableAclnnMap.insert({op_name, true});
+    return true;
+  }
+  if (kernel::IsAclnnViewOp(op_name)) {
     kIsEnableAclnnMap.insert({op_name, true});
     return true;
   }

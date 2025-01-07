@@ -24,6 +24,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/anf_visitor.h"
+#include "ops/op_def.h"
 
 namespace mindspore {
 namespace opt {
@@ -71,7 +72,6 @@ class OptimizeIRPassLib {
   SubstitutionPtr all_reduce_const_elim_;
   SubstitutionPtr mini_step_allgather_replace_;
   SubstitutionPtr micro_step_allgather_replace_;
-  SubstitutionPtr real_op_eliminate_;
   SubstitutionPtr convert_tensor_eliminate_;
   SubstitutionPtr convert_tensor_all_eliminate_;
   SubstitutionPtr get_grad_eliminate_;
@@ -96,6 +96,8 @@ class OptimizeIRPassLib {
 
   SubstitutionPtr switch_partial_eliminater_;
   SubstitutionPtr switch_layer_partial_eliminater_;
+  SubstitutionPtr loop_unroll_before_grad_;
+  SubstitutionPtr loop_unroll_after_grad_;
 
   // AddN
   SubstitutionPtr merge_addn_;
@@ -175,6 +177,9 @@ class OptimizeIRPassLib {
   // Pynative Eliminate
   SubstitutionPtr pynative_eliminate_;
 
+  // Pynative Gradjit PrimitivePy Eliminate
+  SubstitutionPtr pynative_gradjit_primitivepy_eliminate_;
+
   // Pynative no need grad eliminate
   SubstitutionPtr pynative_no_grad_eliminate_;
 
@@ -187,6 +192,7 @@ class OptimizeIRPassLib {
   SubstitutionPtr elim_shapecalc_of_broadcastargs_;
   SubstitutionPtr opt_reshape_;
   SubstitutionPtr fold_const_symbol_;
+  SubstitutionPtr fold_same_value_;
 };
 
 // the collection of irpass for resolve action
@@ -272,6 +278,16 @@ inline bool IsCNodeDoSignature(const AnfNodePtr &node) {
     return false;
   }
   return IsValueNode<prim::DoSignaturePrimitive>(cnode->input(0));
+}
+
+// Check if CNode Input 0 is PrimitivePy
+inline bool IsCNodePrimitivePy(const AnfNodePtr &node) {
+  if (node == nullptr || !node->isa<CNode>()) {
+    return false;
+  }
+  auto inp0 = node->cast<CNodePtr>()->input(0);
+  const auto &prim = GetValueNode<PrimitivePyPtr>(inp0);
+  return prim != nullptr && mindspore::ops::IsPrimitiveFunction(prim->name());
 }
 }  // namespace irpass
 }  // namespace opt

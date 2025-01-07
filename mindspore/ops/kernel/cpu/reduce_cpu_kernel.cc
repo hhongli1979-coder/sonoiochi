@@ -185,6 +185,10 @@ void ReduceMin(const T *in, T *out, size_t start, size_t end, TransposeIterator 
 
 template <typename T>
 void ReduceAll(const T *in, T *out, size_t start, size_t end, TransposeIterator *iter) {
+  if (end == 0) {
+    *out = static_cast<T>(1);
+    return;
+  }
   if (iter != nullptr) {
     for (size_t i = start; i < end; i++) {
       *out = *out && in[iter->GetPos()];
@@ -258,10 +262,13 @@ void ReduceCpuKernelFunc<T>::HandleInputAxis() {
     }
   });
 
-  // Delete the duplicate axis.
+  // Check the duplicate axis.
   sort(axis_.begin(), axis_.end());
-  auto last = std::unique(axis_.begin(), axis_.end());
-  axis_.erase(last, axis_.end());
+  for (size_t i = 1; i < axis_.size(); i++) {
+    if (axis_[i] == axis_[i - 1]) {
+      MS_LOG(EXCEPTION) << "dim=" << axis_[i] << " appears multiple times in the list of dims";
+    }
+  }
   if constexpr (std::is_same<T, float>::value) {
     SpecialExcute();
   }
@@ -375,8 +382,8 @@ bool ReduceCpuKernelFunc<T>::RunFunc(const std::vector<kernel::KernelTensor *> &
                                      const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kReduceOutputsNum, kernel_name_);
   size_t input_size = inputs[0]->size() / sizeof(T);
-  auto *input_addr = reinterpret_cast<T *>(inputs[0]->device_ptr());
-  auto *output_addr = reinterpret_cast<T *>(outputs[0]->device_ptr());
+  auto *input_addr = GetDeviceAddress<T>(inputs, kIndex0);
+  auto *output_addr = GetDeviceAddress<T>(outputs, kIndex0);
   if (need_skip_execute_) {
     auto ret = memcpy_s(output_addr, outputs[0]->size(), input_addr, inputs[0]->size());
     if (ret != EOK) {
@@ -513,11 +520,25 @@ using SpecializeReduceFuncCreator = std::function<std::shared_ptr<CpuKernelFunc>
     .AddInputAttr(MS_T)                               \
     .AddOptionalInputAttr(kObjectTypeTuple, MS_S)     \
     .AddInputAttr(kObjectTypeNumber, kNumberTypeBool) \
-    .AddOutputAttr(MS_T),                             \
+    .AddOutputAttr(kNumberTypeBool),                  \
     SpecializeReduceFunc<T>
 
 static std::vector<std::pair<KernelAttr, SpecializeReduceFuncCreator>> kernel_all_any_list = {
-  {REDUCE_AXIS_OPT_CPU_REG(kNumberTypeBool, kNumberTypeInt64, bool)}};
+  {REDUCE_AXIS_OPT_CPU_REG(kNumberTypeBool, kNumberTypeInt64, bool)},
+  {REDUCE_AXIS_OPT_CPU_REG(kNumberTypeInt8, kNumberTypeInt64, bool)},
+  {REDUCE_AXIS_OPT_CPU_REG(kNumberTypeInt16, kNumberTypeInt64, bool)},
+  {REDUCE_AXIS_OPT_CPU_REG(kNumberTypeInt32, kNumberTypeInt64, bool)},
+  {REDUCE_AXIS_OPT_CPU_REG(kNumberTypeInt64, kNumberTypeInt64, bool)},
+  {REDUCE_AXIS_OPT_CPU_REG(kNumberTypeUInt8, kNumberTypeInt64, bool)},
+  {REDUCE_AXIS_OPT_CPU_REG(kNumberTypeUInt16, kNumberTypeInt64, bool)},
+  {REDUCE_AXIS_OPT_CPU_REG(kNumberTypeUInt32, kNumberTypeInt64, bool)},
+  {REDUCE_AXIS_OPT_CPU_REG(kNumberTypeUInt64, kNumberTypeInt64, bool)},
+  {REDUCE_AXIS_OPT_CPU_REG(kNumberTypeFloat16, kNumberTypeInt64, bool)},
+  {REDUCE_AXIS_OPT_CPU_REG(kNumberTypeBFloat16, kNumberTypeInt64, bool)},
+  {REDUCE_AXIS_OPT_CPU_REG(kNumberTypeFloat32, kNumberTypeInt64, bool)},
+  {REDUCE_AXIS_OPT_CPU_REG(kNumberTypeFloat64, kNumberTypeInt64, bool)},
+  {REDUCE_AXIS_OPT_CPU_REG(kNumberTypeComplex64, kNumberTypeInt64, bool)},
+  {REDUCE_AXIS_OPT_CPU_REG(kNumberTypeComplex128, kNumberTypeInt64, bool)}};
 
 static std::vector<std::pair<KernelAttr, SpecializeReduceFuncCreator>> kernel_max_min_list = {
   {REDUCE_CPU_REG(kNumberTypeFloat32, kNumberTypeInt64, float)},
@@ -609,6 +630,11 @@ int ReduceCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const 
   int ret = KernelMod::Resize(inputs, outputs);
   if (ret != KRET_OK) {
     return ret;
+  }
+  if (kernel_type_ == kReduceAll && inputs[kIndex0]->type_id() != kNumberTypeBool) {
+    workspace_size_list_.clear();
+    auto input_num = SizeOf(inputs[kIndex0]->GetDeviceShapeVector());
+    workspace_size_list_.push_back(input_num * sizeof(bool));
   }
   ret = func_obj_->Resize(inputs, outputs);
 

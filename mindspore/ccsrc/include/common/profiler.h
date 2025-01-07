@@ -29,7 +29,6 @@
 #include <utility>
 #include <vector>
 #include "nlohmann/json.hpp"
-#include "utils/os.h"
 #include "utils/ms_utils.h"
 #include "utils/hash_map.h"
 #include "utils/log_adapter.h"
@@ -65,6 +64,7 @@ enum class ProfilerEvent {
   kKernelLaunch,
   kKernelLaunckCallback,
   kKernelUpdate,
+  kKernelPrepareData,
   kGraphLaunch,
   kInputProcess,
   kOutputProcess,
@@ -94,6 +94,7 @@ enum class ProfilerEvent {
   kPyNativeDeviceTask,
   kPyNativeLaunchTask,
   kPyNativeBpropTask,
+  kWait,
   // PyNative inner Event
   kPyNativeGilAcquire,
   kPyNativeCast,
@@ -163,6 +164,7 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kKernelLaunch, "KernelLaunch"},
   {ProfilerEvent::kKernelLaunckCallback, "KernelLaunchCallback"},
   {ProfilerEvent::kKernelUpdate, "KernelUpdate"},
+  {ProfilerEvent::kKernelPrepareData, "KernelPrepareData"},
   {ProfilerEvent::kGraphLaunch, "GraphLaunch"},
   {ProfilerEvent::kInputProcess, "InputProcess"},
   {ProfilerEvent::kOutputProcess, "OutputProcess"},
@@ -190,6 +192,7 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kPyNativeDeviceTask, "DeviceTask"},
   {ProfilerEvent::kPyNativeLaunchTask, "LaunchTask"},
   {ProfilerEvent::kPyNativeBpropTask, "BpropTask"},
+  {ProfilerEvent::kWait, "Wait"},
   {ProfilerEvent::kPyNativeGilAcquire, "AcquireGil"},
   {ProfilerEvent::kPyNativeCast, "PyNativeCast"},
   {ProfilerEvent::kPyNativeInfer, "PyNativeInfer"},
@@ -498,6 +501,9 @@ class COMMON_EXPORT ProfilerAnalyzer {
 
   // Enable MindInsight Profile
   void EnableMiProfile();
+
+  // Disable MindInsight Profile
+  void DisableMiProfile();
 
   // The used by ProfilerRecorder to record data.
   bool profiler_enable() const;

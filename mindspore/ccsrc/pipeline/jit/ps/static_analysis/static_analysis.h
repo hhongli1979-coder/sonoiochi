@@ -148,9 +148,12 @@ class AnfNodeConfig final : public Config {
   std::string ToString() const override {
     std::ostringstream buffer;
     constexpr int recursive_level = 2;
-    buffer << "Node: " << node_ << "/" << node_->DebugString(recursive_level) << "-uid(" << node_->UniqueId()
-           << "), Context: " << context_ << "/" << context_->ToString() << ", FuncGraph: " << func_graph_ << "/"
-           << func_graph_->ToString();
+    buffer << "Node: " << node_ << "/"
+           << (node_ == nullptr
+                 ? "null"
+                 : node_->DebugString(recursive_level) + std::string("-uid(") + node_->UniqueId() + std::string(")"))
+           << ", Context: " << context_ << "/" << (context_ == nullptr ? "null" : context_->ToString())
+           << ", FuncGraph: " << func_graph_ << "/" << (func_graph_ == nullptr ? "null" : func_graph_->ToString());
     return buffer.str();
   }
 
@@ -352,6 +355,8 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
  private:
   // Overloaded function.
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<PrimitiveAbstractClosure> &func);
+  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<PrimInstanceAbstractClosure> &func);
+  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<FunctionalAbstractClosure> &func);
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<PartialAbstractClosure> &func);
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<FuncGraphAbstractClosure> &func);
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<MetaFuncGraphAbstractClosure> &func);
@@ -361,12 +366,11 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<ShardTransformedAbstractClosure> &func);
   EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<VmapTransformedAbstractClosure> &func);
 
-  EvaluatorPtr HandleNestedRecursion(const std::vector<EvaluatorPtr> &evaluators, const EvaluatorPtr &eval,
-                                     const AbstractBasePtrList &args_abs_list, const EvalTraceRevIter &it,
-                                     bool *continue_flag);
   AnalysisContextPtr Run(const FuncGraphPtr &func_graph, const AnalysisContextPtr &context,
                          const ConfigPtrList &args_conf_list);
   EvalResultPtr Eval(const AnfNodeConfigPtr &conf);
+  EvalResultPtr EvalCNodeMiscellaneous(const CNodePtr &cnode, const AnfNodeConfigPtr &conf,
+                                       const AbstractBasePtr &possible_func);
   EvalResultPtr ExecuteEvaluators(const std::vector<EvaluatorPtr> &evaluators, const AnfNodeConfigPtr &out_conf,
                                   const ConfigPtrList &args_conf_list);
   EvalResultPtr ExecuteMultipleEvaluators(const std::vector<EvaluatorPtr> &evaluators, const AnfNodeConfigPtr &out_conf,
@@ -374,6 +378,12 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   EvalResultPtr ExecuteMultipleEvaluatorsMultiThread(const std::vector<EvaluatorPtr> &evaluators,
                                                      const AnfNodeConfigPtr &out_conf,
                                                      const ConfigPtrList &args_conf_list);
+
+  EvaluatorPtr HandleNestedRecursion(const std::vector<EvaluatorPtr> &evaluators, const EvaluatorPtr &eval,
+                                     const AbstractBasePtrList &args_abs_list, const EvalTraceRevIter &it,
+                                     bool *continue_flag);
+  AbstractBasePtr ObtainEvalResult(const AnfNodePtr &node, const AnfNodeConfigPtr &conf);
+  bool IsRealToComplexGradient(const CNodePtr &cnode, const AnfNodeConfigPtr &conf);
 
   const PrimEvaluatorMap &prim_constructors_;
   FuncGraphManagerPtr func_graph_manager_;

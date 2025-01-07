@@ -17,29 +17,19 @@
 #include "infer/ops_func_impl/elu_ext.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "ops_utils/op_constants.h"
 
 namespace mindspore {
 namespace ops {
-BaseShapePtr EluExtFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                        const std::vector<AbstractBasePtr> &input_args) const {
-  return input_args[kIndex0]->GetShape()->Clone();
+ShapeArray EluExtFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
+  MS_EXCEPTION_IF_NULL(input_infos[0]);
+  return {input_infos[0]->GetShape()};
 }
 
-TypePtr EluExtFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
-  return input_args[kIndex0]->GetType();
-}
-
-ShapeArray EluExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
-  MS_EXCEPTION_IF_NULL(x_tensor);
-  return {x_tensor->shape()};
-}
-
-TypePtrList EluExtFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
-  MS_EXCEPTION_IF_NULL(x_tensor);
-  return {x_tensor->Dtype()};
+std::vector<TypeId> EluExtFuncImpl::InferType(const PrimitivePtr &primitive,
+                                              const InferInfoPtrList &input_infos) const {
+  MS_EXCEPTION_IF_NULL(input_infos[0]);
+  return {input_infos[0]->GetType()};
 }
 
 REGISTER_SIMPLE_INFER(kNameEluExt, EluExtFuncImpl)

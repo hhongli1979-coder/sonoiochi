@@ -24,6 +24,7 @@
 #ifdef ENABLE_PYTHON
 #include "minddata/dataset/api/python/python_mp.h"
 #endif
+#include "minddata/dataset/engine/datasetops/source/generator_op.h"
 #include "minddata/dataset/engine/ir/datasetops/dataset_node.h"
 #include "minddata/dataset/engine/ir/datasetops/epoch_ctrl_node.h"
 #include "minddata/dataset/engine/ir/datasetops/repeat_node.h"
@@ -36,17 +37,18 @@ namespace dataset {
 class GeneratorNode : public MappableSourceNode {
  public:
   /// \brief Constructor
-  GeneratorNode(py::function generator_function, const std::vector<std::string> &column_names,
+  GeneratorNode(const py::function &generator_function, const std::vector<std::string> &column_names,
                 const std::vector<DataType> &column_types, int64_t source_len, std::shared_ptr<SamplerObj> sampler,
-                uint32_t num_parallel_workers, std::shared_ptr<PythonMultiprocessingRuntime> python_mp);
+                uint32_t num_parallel_workers,
+                std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime, bool has_batch_sampler);
 
   /// \brief Constructor
-  GeneratorNode(py::function generator_function, const std::shared_ptr<SchemaObj> &schema, int64_t source_len,
+  GeneratorNode(const py::function &generator_function, const std::shared_ptr<SchemaObj> &schema, int64_t source_len,
                 std::shared_ptr<SamplerObj> sampler, uint32_t num_parallel_workers,
-                std::shared_ptr<PythonMultiprocessingRuntime> python_mp);
+                std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime, bool has_batch_sampler);
 
   /// \brief Destructor
-  ~GeneratorNode() override = default;
+  ~GeneratorNode() override;
 
   /// \brief Node name getter
   /// \return Name of the current node
@@ -74,6 +76,10 @@ class GeneratorNode : public MappableSourceNode {
   Status GetShardId(int32_t *shard_id) override;
 
   bool IsSizeDefined() override { return false; }
+
+  /// \brief Check for batch sampler.
+  /// \return Contain batch sampler or not.
+  bool HasBatchSampler() const { return has_batch_sampler_; }
 
   /// \brief Record the vector of Repeat/EpochCtrl nodes that are ancestors of this node
   /// \param[in] the ancestor node
@@ -118,7 +124,8 @@ class GeneratorNode : public MappableSourceNode {
   std::shared_ptr<SamplerObj> sampler_;
   uint32_t num_parallel_workers_;
   int64_t source_len_;  // Length of the dataset source provided by the user, -1 means it's unknown
-  std::shared_ptr<PythonMultiprocessingRuntime> python_mp_;
+  std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime_;
+  bool has_batch_sampler_;
 
   /// \brief Base-class override for accepting IRNodePass visitor
   /// \param[in] p The node to visit

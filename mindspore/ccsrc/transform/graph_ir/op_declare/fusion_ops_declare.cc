@@ -17,32 +17,35 @@
 #include "transform/graph_ir/op_declare/fusion_ops_declare.h"
 #include <vector>
 #include <string>
+#include "mindspore/ops/infer/ops_func_impl/all_gather_matmul.h"
+#include "mindspore/ops/infer/ops_func_impl/matmul_reduce_scatter.h"
 
 namespace mindspore::transform {
 // PromptFlashAttention
 INPUT_MAP(PromptFlashAttention) = {
-  {1, INPUT_DESC(query)},
-  {2, INPUT_DESC(key)},
-  {3, INPUT_DESC(value)},
-  {4, INPUT_DESC(atten_mask)},             // optional input
-  {5, INPUT_DESC(actual_seq_lengths)},     // optional input
-  {6, INPUT_DESC(actual_seq_lengths_kv)},  // optional input
-  {7, INPUT_DESC(pse_shift)},              // optional input
-  {8, INPUT_DESC(deq_scale1)},             // optional input
-  {9, INPUT_DESC(quant_scale1)},           // optional input
-  {10, INPUT_DESC(deq_scale2)},            // optional input
-  {11, INPUT_DESC(quant_scale2)},          // optional input
-  {12, INPUT_DESC(quant_offset2)}          // optional input
+  {kIndex1, INPUT_DESC(query)},
+  {kIndex2, INPUT_DESC(key)},
+  {kIndex3, INPUT_DESC(value)},
+  {kIndex4, INPUT_DESC(atten_mask)},             // optional input
+  {kIndex5, INPUT_DESC(actual_seq_lengths)},     // optional input
+  {kIndex6, INPUT_DESC(actual_seq_lengths_kv)},  // optional input
+  {kIndex7, INPUT_DESC(pse_shift)},              // optional input
+  {kIndex8, INPUT_DESC(deq_scale1)},             // optional input
+  {kIndex9, INPUT_DESC(quant_scale1)},           // optional input
+  {kIndex10, INPUT_DESC(deq_scale2)},            // optional input
+  {kIndex11, INPUT_DESC(quant_scale2)},          // optional input
+  {kIndex12, INPUT_DESC(quant_offset2)}          // optional input
 };
-ATTR_MAP(PromptFlashAttention) = {{"num_heads", ATTR_DESC(num_heads, AnyTraits<int64_t>())},
-                                  {"pre_tokens", ATTR_DESC(pre_tokens, AnyTraits<int64_t>())},
-                                  {"next_tokens", ATTR_DESC(next_tokens, AnyTraits<int64_t>())},
-                                  {"input_layout", ATTR_DESC(input_layout, AnyTraits<std::string>())},
-                                  {"num_key_value_heads", ATTR_DESC(num_key_value_heads, AnyTraits<int64_t>())},
-                                  {"scale_value", ATTR_DESC(scale_value, AnyTraits<float>())},
-                                  {"sparse_mode", ATTR_DESC(sparse_mode, AnyTraits<int64_t>())},
-                                  {"inner_precise", ATTR_DESC(inner_precise, AnyTraits<int64_t>())}};
-OUTPUT_MAP(PromptFlashAttention) = {{0, OUTPUT_DESC(attention_out)}};
+ATTR_MAP(PromptFlashAttention) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(PromptFlashAttention) = {{kIndex13, ATTR_DESC(num_heads, AnyTraits<int64_t>())},
+                                        {kIndex14, ATTR_DESC(scale_value, AnyTraits<float>())},
+                                        {kIndex15, ATTR_DESC(pre_tokens, AnyTraits<int64_t>())},
+                                        {kIndex16, ATTR_DESC(next_tokens, AnyTraits<int64_t>())},
+                                        {kIndex17, ATTR_DESC(input_layout, AnyTraits<FASInputLayoutMode>())},
+                                        {kIndex18, ATTR_DESC(num_key_value_heads, AnyTraits<int64_t>())},
+                                        {kIndex19, ATTR_DESC(sparse_mode, AnyTraits<int64_t>())},
+                                        {kIndex20, ATTR_DESC(inner_precise, AnyTraits<int64_t>())}};
+OUTPUT_MAP(PromptFlashAttention) = {{kIndex0, OUTPUT_DESC(attention_out)}};
 REG_ADPT_DESC(PromptFlashAttention, "PromptFlashAttention", ADPT_DESC(PromptFlashAttention))
 
 // IncreFlashAttention
@@ -57,14 +60,14 @@ INPUT_MAP(IncreFlashAttention) = {{1, INPUT_DESC(query)},
                                   {11, INPUT_DESC(quant_offset2)},
                                   {12, INPUT_DESC(antiquant_scale)},
                                   {13, INPUT_DESC(antiquant_offset)},
-                                  {14, INPUT_DESC(block_table)}};
+                                  {14, INPUT_DESC(block_table)},
+                                  {15, INPUT_DESC(kv_padding_size)}};
 DYN_INPUT_MAP(IncreFlashAttention) = {{2, DYN_INPUT_DESC(key)}, {3, DYN_INPUT_DESC(value)}};
-ATTR_MAP(IncreFlashAttention) = {{"num_heads", ATTR_DESC(num_heads, AnyTraits<int64_t>())},
-                                 {"input_layout", ATTR_DESC(input_layout, AnyTraits<std::string>())},
-                                 {"scale_value", ATTR_DESC(scale_value, AnyTraits<float>())},
-                                 {"num_key_value_heads", ATTR_DESC(num_key_value_heads, AnyTraits<int64_t>())},
-                                 {"block_size", ATTR_DESC(block_size, AnyTraits<int64_t>())},
-                                 {"inner_precise", ATTR_DESC(inner_precise, AnyTraits<int64_t>())}};
+ATTR_MAP(IncreFlashAttention) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(IncreFlashAttention) = {
+  {16, ATTR_DESC(num_heads, AnyTraits<int64_t>())},  {17, ATTR_DESC(input_layout, AnyTraits<FASInputLayoutMode>())},
+  {18, ATTR_DESC(scale_value, AnyTraits<float>())},  {19, ATTR_DESC(num_key_value_heads, AnyTraits<int64_t>())},
+  {20, ATTR_DESC(block_size, AnyTraits<int64_t>())}, {21, ATTR_DESC(inner_precise, AnyTraits<int64_t>())}};
 OUTPUT_MAP(IncreFlashAttention) = {{0, OUTPUT_DESC(attention_out)}};
 REG_ADPT_DESC(IncreFlashAttention, "IncreFlashAttention", ADPT_DESC(IncreFlashAttention))
 
@@ -156,21 +159,29 @@ INPUT_ATTR_MAP(FusedInferAttentionScore) = {
 OUTPUT_MAP(FusedInferAttentionScore) = {{kIndex0, OUTPUT_DESC(attention_out)}, {kIndex1, OUTPUT_DESC(softmax_lse)}};
 REG_ADPT_DESC(FusedInferAttentionScore, "FusedInferAttentionScore", ADPT_DESC(FusedInferAttentionScore))
 
-// MatmulReduceScatter
-INPUT_MAP(MatmulReduceScatter) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {3, INPUT_DESC(bias)}};
-ATTR_MAP(MatmulReduceScatter) = {{"reduce_op", ATTR_DESC(reduce_op, AnyTraits<std::string>())},
-                                 {"is_trans_a", ATTR_DESC(is_trans_a, AnyTraits<bool>())},
-                                 {"is_trans_b", ATTR_DESC(is_trans_b, AnyTraits<bool>())},
-                                 {"comm_turn", ATTR_DESC(comm_turn, AnyTraits<int64_t>())}};
+const std::vector<std::string> MatmulReduceScatterReduceOp = {"sum"};
+INPUT_MAP(MatmulReduceScatter) = {{mindspore::ops::kMatmulReduceScatterInputInputIndex + 1, INPUT_DESC(x1)},
+                                  {mindspore::ops::kMatmulReduceScatterInputX2Index + 1, INPUT_DESC(x2)},
+                                  {mindspore::ops::kMatmulReduceScatterInputBiasIndex + 1, INPUT_DESC(bias)}};
+INPUT_ATTR_MAP(MatmulReduceScatter) = {
+  {mindspore::ops::kMatmulReduceScatterInputReduceOpIndex + 1,
+   ATTR_DESC(reduce_op, AnyTraits<GEEnumToStr>(), MatmulReduceScatterReduceOp)},
+  {mindspore::ops::kMatmulReduceScatterInputCommTurnIndex + 1, ATTR_DESC(comm_turn, AnyTraits<int64_t>())},
+  {mindspore::ops::kMatmulReduceScatterInputTransInputIndex + 1, ATTR_DESC(is_trans_a, AnyTraits<bool>())},
+  {mindspore::ops::kMatmulReduceScatterInputTransX2Index + 1, ATTR_DESC(is_trans_b, AnyTraits<bool>())}};
+ATTR_MAP(MatmulReduceScatter) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(MatmulReduceScatter) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MatmulReduceScatter, kNameMatmulReduceScatter, ADPT_DESC(MatmulReduceScatter))
 
-// AllGatherMatmul
-INPUT_MAP(AllGatherMatmul) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {3, INPUT_DESC(bias)}};
-ATTR_MAP(AllGatherMatmul) = {{"is_trans_a", ATTR_DESC(is_trans_a, AnyTraits<bool>())},
-                             {"is_trans_b", ATTR_DESC(is_trans_b, AnyTraits<bool>())},
-                             {"gather_index", ATTR_DESC(gather_index, AnyTraits<int64_t>())},
-                             {"comm_turn", ATTR_DESC(comm_turn, AnyTraits<int64_t>())}};
+INPUT_MAP(AllGatherMatmul) = {{mindspore::ops::kAllGatherMatmulInputInputIndex + 1, INPUT_DESC(x1)},
+                              {mindspore::ops::kAllGatherMatmulInputX2Index + 1, INPUT_DESC(x2)},
+                              {mindspore::ops::kAllGatherMatmulInputBiasIndex + 1, INPUT_DESC(bias)}};
+INPUT_ATTR_MAP(AllGatherMatmul) = {
+  {mindspore::ops::kAllGatherMatmulInputGatherIndexIndex + 1, ATTR_DESC(gather_index, AnyTraits<int64_t>())},
+  {mindspore::ops::kAllGatherMatmulInputCommTurnIndex + 1, ATTR_DESC(comm_turn, AnyTraits<int64_t>())},
+  {mindspore::ops::kAllGatherMatmulInputTransInputIndex + 1, ATTR_DESC(is_trans_a, AnyTraits<bool>())},
+  {mindspore::ops::kAllGatherMatmulInputTransX2Index + 1, ATTR_DESC(is_trans_b, AnyTraits<bool>())}};
+ATTR_MAP(AllGatherMatmul) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(AllGatherMatmul) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(gather_out)}};
 REG_ADPT_DESC(AllGatherMatmul, kNameAllGatherMatmul, ADPT_DESC(AllGatherMatmul))
 
@@ -189,6 +200,14 @@ ATTR_MAP(GroupedMatmul) = EMPTY_ATTR_MAP;
 DYN_OUTPUT_MAP(GroupedMatmul) = {{0, DYN_OUTPUT_DESC(y)}};
 REG_ADPT_DESC(GroupedMatmul, kNameGroupedMatmul, ADPT_DESC(GroupedMatmul))
 
+// MoeInitRouting
+INPUT_MAP(MoeInitRouting) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(row_idx)}, {3, INPUT_DESC(expert_idx)}};
+ATTR_MAP(MoeInitRouting) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(MoeInitRouting) = {{4, ATTR_DESC(active_num, AnyTraits<int64_t>())}};
+OUTPUT_MAP(MoeInitRouting) = {
+  {0, OUTPUT_DESC(expanded_x)}, {1, OUTPUT_DESC(expanded_row_idx)}, {2, OUTPUT_DESC(expanded_expert_idx)}};
+REG_ADPT_DESC(MoeInitRouting, kNameMoeInitRouting, ADPT_DESC(MoeInitRouting))
+
 // MoeFinalizeRouting
 INPUT_MAP(MoeFinalizeRouting) = {{1, INPUT_DESC(expanded_x)},
                                  {2, INPUT_DESC(x1)},
@@ -201,6 +220,13 @@ ATTR_MAP(MoeFinalizeRouting) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(MoeFinalizeRouting) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MoeFinalizeRouting, kNameMoeFinalizeRouting, ADPT_DESC(MoeFinalizeRouting))
 
+// MoeComputeExpertTokens
+INPUT_MAP(MoeComputeExpertTokens) = {{1, INPUT_DESC(sorted_experts)}};
+INPUT_ATTR_MAP(MoeComputeExpertTokens) = {{2, ATTR_DESC(num_experts, AnyTraits<int64_t>())}};
+ATTR_MAP(MoeComputeExpertTokens) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(MoeComputeExpertTokens) = {{0, OUTPUT_DESC(total_rows_before_expert)}};
+REG_ADPT_DESC(MoeComputeExpertTokens, kNameMoeComputeExpertTokens, ADPT_DESC(MoeComputeExpertTokens))
+
 // GeGluV2
 INPUT_MAP(GeGluV2) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(GeGluV2) = {{"dim", ATTR_DESC(dim, AnyTraits<int64_t>())},
@@ -208,4 +234,12 @@ ATTR_MAP(GeGluV2) = {{"dim", ATTR_DESC(dim, AnyTraits<int64_t>())},
                      {"activate_left", ATTR_DESC(activate_left, AnyTraits<bool>())}};
 OUTPUT_MAP(GeGluV2) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(gelu)}};
 REG_ADPT_DESC(GeGluV2, "GeGluV2", ADPT_DESC(GeGluV2))
+
+// MoeGatingTopKSoftmax
+INPUT_MAP(MoeGatingTopKSoftmax) = {{kIndex1, INPUT_DESC(x)}, {kIndex2, INPUT_DESC(finished)}};
+ATTR_MAP(MoeGatingTopKSoftmax) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(MoeGatingTopKSoftmax) = {{kIndex3, ATTR_DESC(k, AnyTraits<int64_t>())}};
+OUTPUT_MAP(MoeGatingTopKSoftmax) = {
+  {kIndex0, OUTPUT_DESC(y)}, {kIndex1, OUTPUT_DESC(expert_idx)}, {kIndex2, OUTPUT_DESC(row_idx)}};
+REG_ADPT_DESC(MoeGatingTopKSoftmax, kNameMoeGatingTopKSoftmax, ADPT_DESC(MoeGatingTopKSoftmax))
 }  // namespace mindspore::transform

@@ -305,6 +305,11 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   // create type id value node and add it to graph
   static ValueNodePtr CreateTypeIdValueNodeToKernelGraph(const FuncGraphPtr &func_graph, TypeId data_type);
   static ValueNodePtr CreateTypeIdValueNodeToFuncGraph(const FuncGraphPtr &func_graph, TypeId data_type);
+  static bool IsNoRealKernelGraph(const KernelGraphPtr &kernel_graph);
+
+  // Only used for ascend ops.
+  static bool IsLaunchIgnoredInputAddressIdx(const AnfNodePtr &node, size_t input_idx);
+  static std::string GetValueByDeviceAddress(DeviceAddress *const device_address, size_t element_num);
 };
 }  // namespace session
 

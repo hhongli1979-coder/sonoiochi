@@ -30,6 +30,14 @@ void OnMemoryAllocFinish(const AID &from_aid, OpContext<DeviceTensor> *const op_
     ActorDispatcher::Send(from_aid, &MemoryAwareActor::OnMemoryAllocFinish, op_context);
   }
 }
+
+bool NeedSetDebugInfo() {
+  static bool need_set_debug_info = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PROF_MEM) ||
+                                    common::IsEnableAllocConfig(common::kAllocMemoryTracker) ||
+                                    common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat) ||
+                                    common::GetEnv("GLOG_v") == "0";
+  return need_set_debug_info;
+}
 }  // namespace
 
 void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc_list,
@@ -48,8 +56,10 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
     }
 
     try {
-      // Allocate memory through the device context.
-      device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
+      if (NeedSetDebugInfo()) {
+        // Allocate memory through the device context.
+        device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
+      }
       bool success = false;
       if (device_tensor->continuous_device_addresses() == nullptr) {
         success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
@@ -70,7 +80,7 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
       return;
     }
 
-    if (common::IsNeedProfileMemory()) {
+    if (IsNeedProfilieMemoryLog()) {
       auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor);
       MS_LOG(WARNING) << "Need Profile Memory, alloc type: MemoryManagerActor, device address class ptr: "
                       << output_address << ", device address size: " << device_tensor->GetSize()
@@ -388,10 +398,11 @@ void MemoryManagerActor::FreeSomasMemory(SomasInfo *const somas_info, const Devi
   }
 
   // Somas decrease the ref count.
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), "SomasOutput", "");
   for (auto &output_address : somas_info->graph_output_device_addresses_) {
     output_address->set_from_mem_pool(true);
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(UpdateMemInfo, output_address,
-                                                   device::tracker::MemType::kSomasOutput);
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, from_aid.Name(), device::tracker::MemType::kSomasOutput,
+                                                   output_address->GetSize(), output_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, output_address, output_address->GetPtr());
     FreeMemoryByRefCount(output_address, device_context, from_aid.Name());
   }
@@ -407,7 +418,9 @@ void MemoryManagerActor::Wait(OpContext<DeviceTensor> *const op_context, const A
 // Only one of the static and dynamic reference counts will take effect.
 void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor, const DeviceContext *device_context,
                                               const std::string &op_name) {
-  MS_EXCEPTION_IF_NULL(device_tensor);
+  if (device_tensor == nullptr) {
+    return;
+  }
   if (device_tensor->original_ref_count() != SIZE_MAX) {
     // The static reference count is decremented to zero to free memory, and reset to the original count.
     size_t ref_count = device_tensor->DecreaseRefCount();

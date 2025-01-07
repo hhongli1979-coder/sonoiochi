@@ -75,8 +75,9 @@ AnfNodePtr AddMonadParameter(const FuncGraphPtr &func_graph, const std::string &
   // Create a new parameter if not existed.
   auto para = std::make_shared<Parameter>(func_graph);
   para->set_name(name);
-  MS_EXCEPTION_IF_NULL(para->debug_info());
-  para->debug_info()->set_name(name);
+  if (para->debug_info() != nullptr) {
+    para->debug_info()->set_name(name);
+  }
   para->set_abstract(abs);
   // If io monad parameter added before u monad parameter, should insert u monad before io monad in parameters
   if (io_monad_location != params_size && abs->isa<abstract::AbstractUMonad>()) {
@@ -237,10 +238,18 @@ prim::MultitypeFuncGraphPtr GetFuncMultitypeFuncGraph(const CNodePtr &cnode) {
 // The cnode is non-effect-node, and the cnode is real node, and the inputs of cnode is dynamic.
 bool IsNonEffectRealNodeAndInputIsDynamic(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
-  static const PrimitiveSet dynamic_input_node_prims = {
-    prim::kPrimStack,        prim::kPrimConcat,   prim::kPrimAddN,          prim::kPrimIdentityN,
-    prim::kPrimSparseConcat, prim::kPrimMeshgrid, prim::kPrimDynamicStitch, prim::kPrimPyExecute,
-    prim::kPrimPyInterpret,  prim::kPrimMakeDict};
+  static const PrimitiveSet dynamic_input_node_prims = {prim::kPrimStack,
+                                                        prim::kPrimConcat,
+                                                        prim::kPrimAddN,
+                                                        prim::kPrimIdentityN,
+                                                        prim::kPrimSparseConcat,
+                                                        prim::kPrimMeshgrid,
+                                                        prim::kPrimDynamicStitch,
+                                                        prim::kPrimPyExecute,
+                                                        prim::kPrimPyInterpret,
+                                                        prim::kPrimMakeDict,
+                                                        prim::kPrimIncreFlashAttention,
+                                                        prim::kPrimFusedInferAttentionScore};
   PrimitivePtr prim = cnode->empty() ? nullptr : GetValueNode<PrimitivePtr>(cnode->input(0));
   if (prim == nullptr) {
     return false;
@@ -348,7 +357,7 @@ class SccFinder {
       }
       // SCC should not be empty.
       if (scc->empty()) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Invalid SCC for: " << graph->ToString();
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, graph->return_node()) << "Invalid SCC for: " << graph->ToString();
       }
       visit_stack.pop();
     }
@@ -625,7 +634,7 @@ class SideEffectFinder {
       size_t extra_input_size = 0;
       const auto &switch_node = caller->input(0);
       if (!IsPrimitiveCNode(switch_node, prim::kPrimSwitch)) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Not switch CNode, " << switch_node->DebugString();
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, switch_node) << "Not switch CNode, " << switch_node->DebugString();
       }
       const auto &switch_cnode = dyn_cast<CNode>(switch_node);
       constexpr auto ignore_switch_and_cond_count = 2;
@@ -643,11 +652,11 @@ class SideEffectFinder {
         // The number of parameter should matched after fix.
         if (caller_input_size + extra_input_size != branch->parameters().size()) {
           constexpr auto recursive_count = 2;
-          MS_LOG(INTERNAL_EXCEPTION) << "Fix switch branch parameters failed! " << caller->DebugString(recursive_count)
-                                     << ", branch: " << branch->ToString()
-                                     << ", branch node: " << branch_node->DebugString(recursive_count)
-                                     << ", size: " << caller_input_size << " + " << extra_input_size << " not equal to "
-                                     << branch->parameters().size();
+          MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, caller)
+            << "Fix switch branch parameters failed! " << caller->DebugString(recursive_count)
+            << ", branch: " << branch->ToString() << ", branch node: " << branch_node->DebugString(recursive_count)
+            << ", size: " << caller_input_size << " + " << extra_input_size << " not equal to "
+            << branch->parameters().size();
         }
       }
     }
@@ -701,15 +710,17 @@ class SideEffectFinder {
   size_t GetInputIndex(const ValuePtr &top_index_value, const CNodePtr &origin_cnode, size_t inputs_size) {
     auto int64_imm = dyn_cast<Int64Imm>(top_index_value);
     if (int64_imm == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Invalid make_tuple: " << origin_cnode->DebugString()
-                                 << ", index: " << (top_index_value == nullptr ? "null" : top_index_value->ToString());
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, origin_cnode)
+        << "Invalid make_tuple: " << origin_cnode->DebugString()
+        << ", index: " << (top_index_value == nullptr ? "null" : top_index_value->ToString());
     }
     auto top_index = int64_imm->value();
     size_t input_index = 0;
     // Support tuple index is negative
     if (top_index < 0) {
       if (SizeToLong(inputs_size) + top_index < 0) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Invalid make_tuple: " << origin_cnode->DebugString() << " index=" << top_index;
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, origin_cnode)
+          << "Invalid make_tuple: " << origin_cnode->DebugString() << " index=" << top_index;
       }
       input_index = static_cast<size_t>(inputs_size + top_index);
     } else {
@@ -717,7 +728,8 @@ class SideEffectFinder {
       input_index = static_cast<size_t>(top_index) + 1;
     }
     if (input_index >= inputs_size) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Invalid make_tuple: " << origin_cnode->DebugString() << " index=" << top_index;
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, origin_cnode)
+        << "Invalid make_tuple: " << origin_cnode->DebugString() << " index=" << top_index;
     }
     return input_index;
   }
@@ -942,7 +954,8 @@ class SideEffectFinder {
       }
       ++parameter_index;
     }
-    MS_LOG(INTERNAL_EXCEPTION) << "Parameter not found: " << (para ? para->DebugString() : "<null>");
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, func_graph->return_node())
+      << "Parameter not found: " << (para ? para->DebugString() : "<null>");
   }
 
   // Trace effect info from function parameter.
@@ -995,11 +1008,11 @@ class SideEffectFinder {
     MS_EXCEPTION_IF_NULL(cnode);
     constexpr size_t min_call_node_size = 2;
     if (cnode->size() < min_call_node_size) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Invalid call node: " << cnode->DebugString();
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, cnode) << "Invalid call node: " << cnode->DebugString();
     }
     auto func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
     if (func_graph == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Invalid call node: " << cnode->DebugString();
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, cnode) << "Invalid call node: " << cnode->DebugString();
     }
     return ObtainEffectInfoForFuncGraph(func_graph);
   }
@@ -1134,7 +1147,8 @@ class SideEffectFinder {
     // Get SCC that this graph belongs to.
     auto scc = GetScc(func_graph);
     if (scc == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Scc should not be null, func_graph: " << func_graph->ToString();
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, func_graph->return_node())
+        << "Scc should not be null, func_graph: " << func_graph->ToString();
     }
     // To prevent SCC members be visited again, we set effect info
     // to 'kDetecting' state before start to check cnodes.
@@ -1175,7 +1189,7 @@ class SideEffectFinder {
       auto cnode_effect = ObtainEffectInfoForCNode(cnode);
       // Side effect should be detected now, except free variable nodes that not belong to current SCC.
       if (cnode_effect.state != EffectInfo::kDetected && scc->find(cnode->func_graph()) != scc->end()) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Side effect is undetectable: " << cnode->DebugString();
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, cnode) << "Side effect is undetectable: " << cnode->DebugString();
       }
     }
     return info;
@@ -1456,6 +1470,57 @@ class AutoMonadConverter {
     AttachToOutput(make_tuple_node);
   }
 
+  // Check has UpdateState user
+  bool CheckHasUpdateStateUsers(const CNodePtr &cnode) const {
+    auto fg = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    auto manager = fg->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+    const auto &node_users = manager->node_users();
+    auto found = node_users.find(cnode);
+    if (found == node_users.end()) {
+      return false;
+    }
+    for (auto &user : found->second) {
+      auto user_node = dyn_cast<CNode>(user.first);
+      if (IsPrimitiveCNode(user_node, prim::kPrimUpdateState)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Check if the node which has no_eliminate flag has other user except StopGradient,
+  // mean that the StopGradient node can be eliminated.
+  // for example:
+  // %0 = AllReduce(x)   no_eliminate node
+  // %1 = StopGradient(%1)
+  // %2 = Depend(x, %0)
+  // %3 = Depend(%2, %1)
+  // -->
+  // %0 = AllReduce(x)
+  // %1 = Depend(x, %0)
+  bool CheckHasOtherUsers(const CNodePtr &cnode) const {
+    auto fg = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    auto manager = fg->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+    const auto &node_users = manager->node_users();
+    auto found = node_users.find(cnode);
+    if (found == node_users.end()) {
+      return false;
+    }
+    for (auto &user : found->second) {
+      auto user_node = dyn_cast<CNode>(user.first);
+      if (IsPrimitiveCNode(user_node, prim::kPrimStopGradient)) {
+        continue;
+      } else {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // Clean no side effect dependency nodes.
   //   From:  output = Depend(output, StopGrad)
   //          return output
@@ -1464,21 +1529,44 @@ class AutoMonadConverter {
   void ClearIsolatedNodes() const {
     auto output = GetGraphOutput();
     constexpr size_t attach_index = 2;
-    if (IsPrimitiveCNode(output, prim::kPrimDepend)) {
-      auto attach_node = output->cast<CNodePtr>()->input(attach_index);
-      if (IsPrimitiveCNode(attach_node, prim::kPrimStopGradient)) {
-        auto attach_cnode = attach_node->cast<CNodePtr>();
-        auto input = attach_cnode->input(1);
-        // Check the input of stop_gradient.
-        if (input->isa<CNode>() && input->cast<CNodePtr>()->has_side_effect_node()) {
-          MS_LOG(WARNING) << "Some side effect nodes were eliminated by mistake.";
+    if (!IsPrimitiveCNode(output, prim::kPrimDepend)) {
+      return;
+    }
+    auto attach_node = output->cast<CNodePtr>()->input(attach_index);
+    if (!IsPrimitiveCNode(attach_node, prim::kPrimStopGradient)) {
+      return;
+    }
+    auto attach_cnode = attach_node->cast<CNodePtr>();
+    auto input = attach_cnode->input(1);
+    // Do not eliminate the node which has no_eliminate flag.
+    if (input->isa<CNode>() && IsNoEliminateNode(input->cast<CNodePtr>()) &&
+        !CheckHasOtherUsers(input->cast<CNodePtr>())) {
+      return;
+    }
+    // Check the input of stop_gradient.
+    if (input->isa<CNode>() && input->cast<CNodePtr>()->has_side_effect_node()) {
+      auto input_cnode = input->cast<CNodePtr>();
+      if (IsPrimitiveCNode(input_cnode, prim::kPrimMakeTuple)) {
+        auto make_tuple_inputs = input_cnode->inputs();
+        for (size_t index = 1; index < make_tuple_inputs.size(); ++index) {
+          auto inner_input = make_tuple_inputs[index];
+          if (inner_input->isa<CNode>() && !CheckHasUpdateStateUsers(inner_input->cast<CNodePtr>())) {
+            MS_LOG(WARNING) << "Some side effect nodes were eliminated by mistake. The node is:"
+                            << inner_input->DebugString();
+          }
         }
-        // Replace Depend(orig_output, StopGrad) node with orig_output.
-        // After that, nodes may be eliminated if have no side effects.
-        auto &orig_output = output->cast<CNodePtr>()->input(1);
-        func_graph_->set_output(orig_output);
+      } else {
+        // Has UpdateState user, mean the node is not eliminated from the graph.
+        if (!CheckHasUpdateStateUsers(input_cnode)) {
+          MS_LOG(WARNING) << "Some side effect nodes were eliminated by mistake. The node is:"
+                          << input_cnode->DebugString();
+        }
       }
     }
+    // Replace Depend(orig_output, StopGrad) node with orig_output.
+    // After that, nodes may be eliminated if have no side effects.
+    auto &orig_output = output->cast<CNodePtr>()->input(1);
+    func_graph_->set_output(orig_output);
   }
 
   void HandleOuterNode(const CNodePtr &cnode, const EffectInfo &info) {
@@ -1722,7 +1810,7 @@ class AutoMonadConverter {
 
   void AttachToOutput(const AnfNodePtr &node) const {
     auto output = GetGraphOutput();
-    TraceGuard guard(std::make_shared<TraceCopy>(output->debug_info()));
+    TraceGuard guard(MakeTraceInfo<TraceCopy>(output->debug_info()));
     auto depend = NewValueNode(prim::kPrimDepend);
     // If isolated nodes dependencies exist.
     if (IsPrimitiveCNode(output, prim::kPrimDepend) &&
@@ -1739,6 +1827,12 @@ class AutoMonadConverter {
     auto depend_cnode = func_graph_->NewCNode({depend, output, node});
     depend_cnode->set_abstract(output->abstract());
     func_graph_->set_output(depend_cnode);
+    auto need_check = output->user_data<bool>(NODE_FLAG_CHECK_INPLACE_GRAD);
+    if (need_check != nullptr && (*need_check)) {
+      MS_LOG(DEBUG) << "node need check:" << output->DebugString();
+      output->set_user_data<bool>(NODE_FLAG_CHECK_INPLACE_GRAD, std::make_shared<bool>(false));
+      depend_cnode->set_user_data<bool>(NODE_FLAG_CHECK_INPLACE_GRAD, std::make_shared<bool>(true));
+    }
   }
 
   AnfNodePtr GetGraphOutput() const {

@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
  */
 
 #include "include/common/utils/utils.h"
+#include "utils/ms_utils.h"
 
 #if defined(_WIN32) || defined(_WIN64) || defined(__APPLE__)
 #else
@@ -308,14 +309,47 @@ bool IsEnableRefMode() {
   return ret;
 }
 
+bool IsDisableGeKernel() {
+  static bool config_enable_ge_kernel = common::IsEnableRuntimeConfig(common::kRuntimeGeKernel);
+  if (config_enable_ge_kernel) {
+    return false;
+  }
+
+  static bool config_disable_ge_kernel = common::IsDisableRuntimeConfig(common::kRuntimeGeKernel);
+  // ge_kbk mix can not use rank_table
+  static bool use_hccl_rank_table = !common::UseHostCollective() && !common::GetEnv("RANK_TABLE_FILE").empty();
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  // do not use ge_kernel in 910
+  static bool use_ascend910 = context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice &&
+                              context->ascend_soc_version() == kAscendVersion910;
+  return config_disable_ge_kernel || use_hccl_rank_table || use_ascend910;
+}
+
+bool IsNeedProfilieMemoryLog() {
+  static bool is_need_profile_memory_log = IsDisableGeKernel() && common::IsDryRun();
+  return is_need_profile_memory_log;
+}
+
 bool IsMemoryPoolRecycle() {
   static bool optimize_mem = !common::IsDisableAllocConfig(common::kAllocMemoryRecycle);
-  static bool disable_ge_kernel = common::IsDisableRuntimeConfig(common::kRuntimeGeKernel);
+  static bool disable_ge_kernel = IsDisableGeKernel();
   static bool enable_ref_mode = IsEnableRefMode();
   auto context_ptr = MsContext::GetInstance();
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   return disable_ge_kernel && optimize_mem && enable_ref_mode && mode == kGraphMode && task_sink;
+}
+
+bool IsEnableGraphPipeline() {
+#ifndef WITH_BACKEND
+  // Disabled graph pipeline in UT scenario, because the scenario does not use the MS backend, but instead uses the VM
+  // backend.
+  return false;
+#endif
+
+  static bool enable_graph_pipeline = !common::IsDisableRuntimeConfig(common::kRuntimeGraphPipeline);
+  return enable_graph_pipeline && (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
 }
 
 size_t GetSystemMemorySize(const std::string &key) {
@@ -443,6 +477,24 @@ std::string GetPythonStackStr() {
        << ";Function:" << std::get<func_name_index>(stack_info) << '|';
   }
   return ss.str();
+}
+
+bool IsJit() {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  return (context->jit_status() == JitStatus::kJitCompiling) || (context->jit_status() == JitStatus::kJitRunning);
+}
+
+bool JitCompiling() {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  return context->jit_status() == JitStatus::kJitCompiling;
+}
+
+bool JitRunning() {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  return context->jit_status() == JitStatus::kJitRunning;
 }
 
 AnfNodeWeakPtrList SuccDeeperWithAttrGraph(const AnfNodePtr &node) {

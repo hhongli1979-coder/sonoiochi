@@ -41,12 +41,13 @@ static const std::set<std::string> CANDIDATE_DYNAMIC_VALUE_OPS = {RESHAPE, STRID
 static const std::set<std::string> SPLIT_TENSOR_ONLY_FOR_FIRST_INPUT_OPS = {PAD_V3};
 // the input is tuple or list
 static const std::set<std::string> INPUT_IS_TUPLE_OR_LIST_OPS = {
-  CONCAT, STACK, ADDN, INCRE_FLASH_ATTENTION, MESHGRID, FUSED_INFER_ATTENTION_SCORE, GROUPED_MATMUL, STACK_EXT, CUSTOM};
+  CONCAT,     STACK,     ADDN,  INCRE_FLASH_ATTENTION, MESHGRID, FUSED_INFER_ATTENTION_SCORE, GROUPED_MATMUL,
+  INDEX_INFO, STACK_EXT, CUSTOM};
 // support new shapebase operator
 static const std::set<std::string> SUPPORT_NEW_SHAPEBASE_OPS = {VIRTUAL_DATA_SET, FUSED_INFER_ATTENTION_SCORE,
-                                                                GROUPED_MATMUL};
+                                                                GROUPED_MATMUL, INDEX_INFO};
 // new shapebase operator always run in new logic
-static const std::set<std::string> ALWAYS_NEW_SHAPEBASE_OPS = {CUSTOM};
+static const std::set<std::string> ALWAYS_NEW_SHAPEBASE_OPS = {CUSTOM, INDEX_INFO};
 // op list for allreduce pull down
 static const std::set<std::string> ALLREDUCE_PULL_DOWN_WHITE_LIST = {
   TUPLE_GETITEM_OP, RESHAPE, TRANSPOSE, MIRROR_OPERATOR, ADD, MUL, DIV, GATHERV2};
@@ -64,6 +65,14 @@ struct CommInfo {
   std::string world_group;
   std::string communication_backend;
 };
+
+struct LossNodeInfo {
+  bool has_tuple_getitem = false;
+  bool has_make_tuple = false;
+  int64_t dout_index = 0;  // now don't support the sens is a tuple
+  CNodePtr loss_node = nullptr;
+};
+
 const std::set<std::string> COMMUNICATION_OPS = {
   ALL_REDUCE,         ALL_GATHER,      ALL_TO_ALL,         REDUCE_SCATTER,    BROADCAST,       NEIGHBOREXCHANGE,
   NEIGHBOREXCHANGEV2, SYNC_BATCH_NORM, COLLECTIVE_SCATTER, COLLECTIVE_GATHER, BATCHISENDIRECV, ALL_TO_ALLV};
@@ -77,6 +86,7 @@ bool IsParallelCareNode(const CNodePtr &cnode);
 bool IsAutoParallelCareNode(const CNodePtr &cnode);
 Shapes GetNodeShape(const AnfNodePtr &node);
 bool IsSupportNewShapeBaseNode(const CNodePtr &node);
+bool CheckShardingPropagation();
 // Extract shape from anfnode
 std::vector<Shapes> ExtractShape(const CNodePtr &node);
 std::vector<NewShapes> ExtractNewShape(const CNodePtr &node);
@@ -132,6 +142,8 @@ AnfNodePtr FindRealInputByFormalParameter(const CNodePtr &node, const AnfNodePtr
                                           const std::vector<AnfNodePtr> &all_nodes);
 std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std::vector<AnfNodePtr> &all_nodes);
 OperatorInfoPtr GetDistributeOperator(const CNodePtr &node);
+bool LayoutFound(const mindspore::HashMap<std::string, ValuePtr> &attrs);
+bool OutLayoutFound(const mindspore::HashMap<std::string, ValuePtr> &attrs);
 bool StrategyFound(const mindspore::HashMap<std::string, ValuePtr> &attrs);
 bool OutStrategyFound(const mindspore::HashMap<std::string, ValuePtr> &attrs);
 bool AttrFound(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std::string &target);
@@ -182,10 +194,6 @@ bool IsCellReuseForwardGraph(const FuncGraphPtr &graph);
 FuncGraphPtr GetCellReuseBackwardGraph(const FuncGraphPtr &forward_graph);
 bool IsCommunicationOp(const PrimitivePtr &prim);
 std::vector<std::pair<AnfNodePtr, int>> NextNodeUsers(const AnfNodePtr &node);
-void ConvertInterleaveAllGatherToConcat(const FuncGraphPtr &func_graph, const CNodePtr &virtual_converter_end,
-                                        const std::vector<std::vector<std::vector<int64_t>>> &ag_group_ranks_vectors);
-void SplitNotParallelCareOpsInterleaved(const FuncGraphPtr &root);
-void EraseVirtualConverter(const FuncGraphPtr &root);
 
 inline void SetReserved(const FuncGraphPtr &root) {
   // Keep all func graph for parallel before save result.
@@ -197,6 +205,17 @@ inline void SetReserved(const FuncGraphPtr &root) {
 }
 
 abstract::AbstractBasePtr GenerateAbsByOpInfer(const PrimitivePtr &primitive, const AnfNodePtrList &input_list);
+StrategyPtr GenerateStandAloneStra(const OperatorInfoPtr &op_info, const bool use_new_shape_base);
+void CheckStrategyAndShape(const StrategyPtr &in_strategy, const OperatorInfoPtr &op_info);
+void PaddingStrategy(const OperatorInfoPtr &op_info, const bool is_new_shape_base_node, StrategyPtr *in_strategy);
+void ObtainInOutStrategy(const StrategyMap &stra_map, const PrimitivePtr &prim, const std::string &strategy_key_name,
+                         const CNodePtr &cnode, const OperatorInfoPtr &op_info, const bool is_new_shape_base_node,
+                         StrategyPtr *in_strategy, StrategyPtr *out_strategy);
+
+TensorLayouts GetLossNodeGradOutputLayout(const LossNodeInfo &node_info);
+LossNodeInfo FindLossCNode(const FuncGraphPtr &func_graph);
+void MarkForwardCNode(const FuncGraphPtr &root);
+void InsertVirtualOutput(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes);
 }  // namespace parallel
 }  // namespace mindspore
 
