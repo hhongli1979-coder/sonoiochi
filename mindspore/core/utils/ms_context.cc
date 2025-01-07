@@ -424,13 +424,13 @@ void MsContext::ChildAfterFork() {
     static_cast<size_t>(MsCtxParam::NUM_BOOL_PARAMS + MsCtxParam::NUM_UINT32_PARAMS + MsCtxParam::NUM_INT_PARAMS +
                         MsCtxParam::NUM_FLOAT_PARAMS + MsCtxParam::NUM_STRING_PARAMS),
     false);
-  std::string device_target_ = get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target_ != kCPUDevice) {
-    // set device_target to 'CPU' as default.
-    MS_LOG(INFO) << "Process " << getpid() << " config changed: 'device_target' is reset to 'CPU'.";
-    SetDeviceTargetFromUser("CPU");
-    DeviceManagerConf::GetInstance()->set_device("CPU", 0, false);
-  }
+  // std::string device_target_ = get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  // if (device_target_ != kCPUDevice) {
+  //   // set device_target to 'CPU' as default.
+  //   MS_LOG(INFO) << "Process " << getpid() << " config changed: 'device_target' is reset to 'CPU'.";
+  //   SetDeviceTargetFromUser("CPU");
+  //   DeviceManagerConf::GetInstance()->set_device("CPU", 0, false);
+  // }
 }
 
 bool MsContext::EnableAoeOnline() const {
