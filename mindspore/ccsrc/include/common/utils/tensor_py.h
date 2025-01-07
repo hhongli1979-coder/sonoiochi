@@ -62,6 +62,7 @@ class COMMON_EXPORT TensorPython {
   const std::string GetDevice() const;
   void SetDevice(const std::string &dev);
   const TensorPtr GetTensor() const;
+  const BaseTensorPtr GetBaseTensor() const;
   const py::object GetParentTensor();
   void SetParentTensor(const py::object &parent);
   const py::object GetIndexOfParent();
@@ -110,16 +111,16 @@ class COMMON_EXPORT TensorPython {
   bool HasAutoGrad() const;
 
  private:
-  TensorPtr tensor_{nullptr};
   bool init_finished_flag_{false};
   bool const_arg_flag_{false};
   bool virtual_flag_{false};
+  bool ms_parameter_output_{false};
   py::object initializer_;
-  std::string device_;
   py::object parent_tensor_;
   py::object index_of_parent_;
   py::object symbolic_shape_;
-  bool ms_parameter_output_{false};
+  std::string device_;
+  BaseTensorPtr tensor_{nullptr};
   TensorPyPtr flatten_tensor_{nullptr};
 
   const TensorPyPtr GetFlattenTensor();

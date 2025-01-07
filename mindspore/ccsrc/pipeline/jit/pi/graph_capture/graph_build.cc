@@ -4619,8 +4619,7 @@ ValueNode *MindGraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &
   if (abstract_wrapper != nullptr) {
     graph_attr_node->set_abstract_wrapper(abstract_wrapper);
   }
-  if (attr_obj.ptr() != nullptr && py::hasattr(attr_obj, "__parameter__") &&
-      (py::isinstance<tensor::MetaTensor>(attr_obj) || tensor::IsPyObjectTensor(attr_obj))) {
+  if (attr_obj.ptr() != nullptr && py::hasattr(attr_obj, "__parameter__") && tensor::IsPyObjectTensor(attr_obj)) {
     graph_->GuardValueNode(graph_attr_node, GuardLevel::GId);
     return graph_attr_node;
   }

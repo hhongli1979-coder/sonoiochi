@@ -55,16 +55,16 @@ TensorPython::TensorPython(const std::vector<float> &input, const TypePtr &data_
 }
 
 TensorPython::TensorPython(const TensorPython &input)
-    : tensor_(input.tensor_),
-      init_finished_flag_(input.init_finished_flag_),
+    : init_finished_flag_(input.init_finished_flag_),
       const_arg_flag_(input.const_arg_flag_),
       virtual_flag_(input.virtual_flag_),
+      ms_parameter_output_(input.ms_parameter_output_),
       initializer_(input.initializer_),
-      device_(input.device_),
       parent_tensor_(input.parent_tensor_),
       index_of_parent_(input.index_of_parent_),
       symbolic_shape_(input.symbolic_shape_),
-      ms_parameter_output_(input.ms_parameter_output_),
+      device_(input.device_),
+      tensor_(input.tensor_),
       flatten_tensor_(input.flatten_tensor_) {}
 
 TensorPython::TensorPython(TypeId data_type, const ShapeVector &shape) {
@@ -97,6 +97,13 @@ const std::string TensorPython::GetDevice() const { return device_; }
 void TensorPython::SetDevice(const std::string &dev) { device_ = dev; }
 
 const TensorPtr TensorPython::GetTensor() const {
+  MS_EXCEPTION_IF_NULL(tensor_);
+  TensorPtr tensor = std::dynamic_pointer_cast<Tensor>(tensor_);
+  MS_EXCEPTION_IF_NULL(tensor);
+  return tensor;
+}
+
+const BaseTensorPtr TensorPython::GetBaseTensor() const {
   MS_EXCEPTION_IF_NULL(tensor_);
   return tensor_;
 }
