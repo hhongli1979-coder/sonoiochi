@@ -3363,10 +3363,11 @@ REG_BPROP_BUILDER("CeLU").SetBody(BODYFUNC(ib) {
 
 REG_BPROP_BUILDER("Pdist").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
-  auto out = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex2);
-  auto dx = ib->Emit("PdistGrad", {dout, x, out}, {{"p", ib->GetAttr("p")}});
-  return {dx};
+  auto p = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Emit("PdistGrad", {dout, x, out, p});
+  return {dx, ib->OutZeros(p)};
 });
 
 REG_BPROP_BUILDER("MultiMarginLoss").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
