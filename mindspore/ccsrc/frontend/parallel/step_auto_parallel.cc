@@ -353,7 +353,9 @@ void SetLayoutToOperater(const OperatorInfoPtr &operator_info, const mindspore::
     MS_LOG(INFO) << "Converted strategies from out_tensor_layouts: " << out_strategy;
     StrategyPtr out_strategy_ptr = NewStrategy(0, out_strategy);
     operator_info->set_out_strategy(out_strategy_ptr);
+    operator_info->set_out_tensor_layouts(out_tensor_layouts);
   }
+  operator_info->set_in_tensor_layouts(in_tensor_layouts);
 }
 
 void SetOutStrategyToOperator(const OperatorInfoPtr &operator_info, const PrimitivePtr &prim,

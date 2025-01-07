@@ -360,6 +360,14 @@ class OperatorInfo {
   }
   std::vector<TensorInfo> outputs_tensor_info() const { return outputs_tensor_info_; }
   std::vector<TensorInfoBasePtr> outputs_tensor_info_new() const { return outputs_tensor_info_new_; }
+  std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts() const { return in_tensor_layouts_; };
+  std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts() const { return out_tensor_layouts_; };
+  void set_in_tensor_layouts(const std::vector<std::shared_ptr<TensorLayout>> &tensor_layouts) {
+    in_tensor_layouts_ = tensor_layouts;
+  }
+  void set_out_tensor_layouts(const std::vector<std::shared_ptr<TensorLayout>> &tensor_layouts) {
+    out_tensor_layouts_ = tensor_layouts;
+  }
   std::vector<std::shared_ptr<StrategyWithCost>> strategy_cost() const { return strategy_cost_; }
   const std::string &name() const { return name_; }
   void set_name(const std::string &name) { name_ = name; }
@@ -408,6 +416,11 @@ class OperatorInfo {
   Status InitSelectedStrategy(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy) {
     set_auto_parallel(false);
     return Init(in_strategy, out_strategy);
+  }
+  Status InitLayoutStrategy(const std::vector<std::shared_ptr<TensorLayout>> &in_tensor_layouts,
+                            const std::vector<std::shared_ptr<TensorLayout>> &out_tensor_layouts) {
+    set_auto_parallel(false);
+    return Init(nullptr, nullptr, in_tensor_layouts, out_tensor_layouts);
   }
   void set_input_value(const std::vector<ValuePtr> &input_value) { input_value_ = input_value; }
   const std::vector<ValuePtr> &input_value() const { return input_value_; }
@@ -592,6 +605,8 @@ class OperatorInfo {
   std::vector<TensorInfo> outputs_tensor_info_;
   std::vector<TensorInfoBasePtr> inputs_tensor_info_new_;
   std::vector<TensorInfoBasePtr> outputs_tensor_info_new_;
+  std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts_;
+  std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts_;
   Shape dev_matrix_shape_;  // if repeated calculation, it contains the repeated_calc_num_
   Shape out_dev_matrix_shape_;
   int64_t repeated_calc_num_ = 1;
