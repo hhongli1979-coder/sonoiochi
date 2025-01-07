@@ -216,7 +216,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
       MS_LOG(EXCEPTION) << "SyncStream failed for op " << aclnn_name;                                         \
     }                                                                                                         \
     const auto &cache_func_ptr = std::get<kIndex2>(return_values);                                            \
-    const auto &all_acl_tensor = cache_func_ptr(transform::ProcessCacheType::kGetOutputShape, {});            \
+    const auto &all_acl_tensor = cache_func_ptr(device::ascend::ProcessCacheType::kGetOutputShape, {});       \
     const auto &release_func = std::get<kIndex3>(return_values);                                              \
     if (release_func) {                                                                                       \
       release_func();                                                                                         \

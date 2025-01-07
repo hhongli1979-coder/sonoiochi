@@ -53,12 +53,13 @@ using RunApiFunc = int (*)(void *, uint64_t, device::ascend::aclOpExecutor *, co
 
 extern std::set<std::string> sync_launch_api;
 
-#define REGISTER_SYNC_OP(op_api)                                         \
-  do {                                                                   \
-    if (mindspore::device::ascend::sync_launch_api.count(op_api) == 0) { \
-      mindspore::device::ascend::sync_launch_api.insert(op_api);         \
-    }                                                                    \
+#define REGISTER_SYNC_OP(op_api)                              \
+  do {                                                        \
+    if (device::ascend::sync_launch_api.count(op_api) == 0) { \
+      device::ascend::sync_launch_api.insert(op_api);         \
+    }                                                         \
   } while (false)
+
 class OpApiDefaultResource {
  public:
   static OpApiDefaultResource &GetInstance();
@@ -299,7 +300,7 @@ class ApiCachePool {
     uint64_t *workspace_size_addr = &workspace_size;                                                                   \
     device::ascend::aclOpExecutor **executor_addr = &executor;                                                         \
     auto process_cache = device::ascend::ProcessCache(nullptr);                                                        \
-    if (mindspore::device::ascend::sync_launch_api.count(std::string(api_name)) == 0 &&                                \
+    if (device::ascend::sync_launch_api.count(std::string(api_name)) == 0 &&                                           \
         HitCache(api_name, executor_addr, workspace_size_addr, args...)) {                                             \
       MS_LOG(DEBUG) << "gen executor aclnn cache hit.";                                                                \
       return std::make_tuple(workspace_size, executor, process_cache, release_func);                                   \
@@ -368,8 +369,10 @@ class ApiCachePool {
     uint64_t *workspace_size_addr = &workspace_size;                                                                   \
     device::ascend::aclOpExecutor **executor_addr = &executor;                                                         \
     uint64_t new_hash_id = hash_id;                                                                                    \
-    if (HitCacheSingle(api_name, executor_addr, workspace_size_addr, &new_hash_id, args...)) {                         \
-      return std::make_tuple(workspace_size, executor, release_func, new_hash_id, true);                               \
+    auto process_cache = device::ascend::ProcessCache(nullptr);                                                        \
+    if (device::ascend::sync_launch_api.count(std::string(api_name)) == 0 &&                                           \
+        HitCacheSingle(api_name, executor_addr, workspace_size_addr, &new_hash_id, args...)) {                         \
+      return std::make_tuple(workspace_size, executor, process_cache, release_func, new_hash_id, true);                \
     }                                                                                                                  \
     auto init_mem_func = device::ascend::OpApiDefaultResource::GetInstance().init_mem_func();                          \
     if (init_mem_func) {                                                                                               \
@@ -389,7 +392,9 @@ class ApiCachePool {
       uninit_mem_func(nullptr, false);                                                                                 \
     }                                                                                                                  \
     device::ascend::UninitCacheThreadLocal();                                                                          \
-    return std::make_tuple(workspace_size, executor, release_func, new_hash_id, false);                                \
+    auto graph_cache = device::ascend::GraphCache(executor, std::move(converted_params));                              \
+    process_cache = device::ascend::ProcessCache(graph_cache);                                                         \
+    return std::make_tuple(workspace_size, executor, process_cache, release_func, new_hash_id, false);                 \
   }                                                                                                                    \
   (aclnn_api, aclnn_api + "GetWorkspaceSize", hash_id, __VA_ARGS__)
 
