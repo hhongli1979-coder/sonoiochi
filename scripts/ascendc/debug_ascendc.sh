@@ -33,6 +33,8 @@ copy_ascendc_custom() {
   cp -r ${ascendc_910_path} ${ascendc_910b_path} ${ms_python_path}
 }
 
+
+
 delete_ascendc_custom() {
   rm -rf ${ascendc_910_path} ${ascendc_910b_path} ${ms_python_path}/custom_ascendc_*
   rm -rf ${build_build_path}/custom_ascendc_* ${build_ms_path}/custom_ascendc_*
