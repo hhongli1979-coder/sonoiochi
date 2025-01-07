@@ -27,7 +27,7 @@ from file_check import FileChecker
 from model_zoo import TinyAddNet
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_ascend_profiler_offline_analyse_with_single_device():
     """
     Feature: Ascend Offline Profiler Analysis with Single Device
@@ -40,8 +40,8 @@ def test_ascend_profiler_offline_analyse_with_single_device():
     with tempfile.TemporaryDirectory() as tmpdir:
         profiler = Profiler(output_path=tmpdir)
         net = TinyAddNet()
-        t0 = Tensor(dtype=mindspore.float32, shape=[32, None])
-        t1 = Tensor(dtype=mindspore.float32, shape=[32, None])
+        t0 = Tensor(dtype=mindspore.float32, shape=[32])
+        t1 = Tensor(dtype=mindspore.float32, shape=[32])
         net(t0, t1)
         profiler.stop()
         ProfilerInterface.finalize()
@@ -51,7 +51,7 @@ def test_ascend_profiler_offline_analyse_with_single_device():
         check_ascend_offline_analyse_files(ascend_ms_dir)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_ascend_profiler_offline_analyse_with_multi_devices():
     """
     Feature: Ascend Offline Profiler Analysis with Multi Devices
@@ -64,8 +64,8 @@ def test_ascend_profiler_offline_analyse_with_multi_devices():
     with tempfile.TemporaryDirectory() as tmpdir:
         profiler = Profiler(output_path=tmpdir)
         net = TinyAddNet()
-        t0 = Tensor(dtype=mindspore.float32, shape=[32, None])
-        t1 = Tensor(dtype=mindspore.float32, shape=[32, None])
+        t0 = Tensor(dtype=mindspore.float32, shape=[32])
+        t1 = Tensor(dtype=mindspore.float32, shape=[32])
         net(t0, t1)
         profiler.stop()
         ProfilerInterface.finalize()
