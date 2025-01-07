@@ -1,5 +1,6 @@
 AddExt: 'aclnnAdd'
 AddcdivExt: 'aclnnAddcdiv'
+AddcmulExt: 'aclnnAddcmul'
 Bmm: 'aclnnBatchMatMul'
 BatchMatMulExt: 'aclnnBatchMatMul'
 Concat: 'aclnnCat'
