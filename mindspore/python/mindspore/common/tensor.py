@@ -1762,7 +1762,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def float_power(self, other):
         r"""
-        For details, please refer to :func:`mindspore.ops.float_power`.
+        For details, please refer to :func:`mindspore.ops.float_power`,
+        The parameter `other` of the current interface is the same as the
+        parameter `exponent` of the reference interface.
         """
         return tensor_operator_registry.get('float_power')(self, other)
 
