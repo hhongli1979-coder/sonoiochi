@@ -186,8 +186,8 @@ std::vector<Triplet> SeqpipeScheduler::ExecuteOrder(size_t warm_up_size) {
     updated_micro_num += cycle_len;
   }
 
-  if (warm_up_size > fp_block_size_) {
-    warm_up_size = fp_block_size_;
+  if (warm_up_size > fp_block_size_ - 1) {
+    warm_up_size = fp_block_size_ - 1;
   }
   return MakeExecuteOrder(micro_index_list, chunk_index_list, warm_up_size);
 }
@@ -231,13 +231,25 @@ void SeqpipeScheduler::SendRecvControl(const std::pair<BorderStruct, BorderStruc
 void SeqpipeScheduler::SpecialControl(const std::pair<BorderStruct, BorderStruct> &origin_recv,
                                       const std::pair<BorderStruct, BorderStruct> &send,
                                       const std::pair<BorderStruct, BorderStruct> &recv,
-                                      const std::pair<BorderStruct, BorderStruct> &prior_cell) {
+                                      const std::pair<BorderStruct, BorderStruct> &prior_cell, size_t index) {
   if (IsPrimitiveCNode(origin_recv.second.border, prim::kPrimReceive) &&
       IsPrimitiveCNode(send.first.border, prim::kPrimSend)) {
+    SchedulerNode origin_receive_node = {"receive", origin_recv.first.seq_chunk, origin_recv.first.micro,
+                                         origin_recv.first.chunk,
+                                         origin_recv.first.border->HasPrimalAttr(kPrimalAttrForwardUniqueId)};
+    SchedulerNode send_node = {"send", send.second.seq_chunk, send.second.micro, send.second.chunk,
+                               send.second.border->HasPrimalAttr(kPrimalAttrForwardUniqueId)};
+    InsertSchedulerNode(origin_receive_node, send_node, index);
     ControlOrder(origin_recv.second, send.first, "calm_down");
   }
   if (IsPrimitiveCNode(origin_recv.second.border, prim::kPrimReceive) &&
       IsPrimitiveCNode(recv.first.border, prim::kPrimReceive)) {
+    SchedulerNode origin_receive_node = {"receive", origin_recv.first.seq_chunk, origin_recv.first.micro,
+                                         origin_recv.first.chunk,
+                                         origin_recv.first.border->HasPrimalAttr(kPrimalAttrForwardUniqueId)};
+    SchedulerNode receive_node = {"receive", recv.first.seq_chunk, recv.first.micro, recv.first.chunk,
+                                  recv.first.border->HasPrimalAttr(kPrimalAttrForwardUniqueId)};
+    InsertSchedulerNode(origin_receive_node, receive_node, index);
     ControlOrder(origin_recv.second, recv.first, "calm_down");
   }
   if (IsPrimitiveCNode(origin_recv.first.border, prim::kPrimReceive)) {
@@ -245,6 +257,18 @@ void SeqpipeScheduler::SpecialControl(const std::pair<BorderStruct, BorderStruct
   }
   if (IsPrimitiveCNode(recv.first.border, prim::kPrimReceive) &&
       IsPrimitiveCNode(send.second.border, prim::kPrimSend)) {
+    SchedulerNode send_node = {"send", send.second.seq_chunk, send.second.micro, send.second.chunk,
+                               send.second.border->HasPrimalAttr(kPrimalAttrForwardUniqueId)};
+    SchedulerNode receive_node = {"receive", recv.first.seq_chunk, recv.first.micro, recv.first.chunk,
+                                  recv.first.border->HasPrimalAttr(kPrimalAttrForwardUniqueId)};
+    if (small_micro_handle_stage_ && index == warm_up_size_ - 1) {
+      ControlOrder(send.second, recv.first, "small_micro");
+      InsertSchedulerNode(send_node, receive_node, index);
+      return;
+    }
+    auto prior = stage_ % INT64_TWO != 0 ? send_node : receive_node;
+    auto post = stage_ % INT64_TWO != 0 ? receive_node : send_node;
+    InsertSchedulerNode(prior, post, index);
     SendRecvControl(send, recv);
   }
 }
@@ -271,7 +295,13 @@ void SeqpipeScheduler::ExtractDataStruct() {
   int64_t cycle_list0 = SizeToLong(cycle_list_[0]);
   warm_up_size_ = LongToSize((stage_num_ - 1 - stage_) * bias_ + (chunk_num_ - 1) * cycle_list0 * seq_chunk_size_ +
                              seq_chunk_size_ - 1);
+  small_micro_handle_stage_ = (warm_up_size_ == fp_block_size_ - 1) && (stage_ != 0);
+  if (warm_up_size_ > fp_block_size_ - 1) {
+    warm_up_size_ = fp_block_size_ - 1;
+    before_small_micro_handle_stage_ = true;
+  }
   execute_order_ = ExecuteOrder(warm_up_size_);
+  scheduler_node_order_.resize(execute_order_.size());
   fp_execute_order_ = FpBpExecuteOrder(false);
   bp_execute_order_ = FpBpExecuteOrder(true);
   calm_down_index_ = kSizeTwo * fp_block_size_ - warm_up_size_;
@@ -325,6 +355,10 @@ int64_t SeqpipeScheduler::CurrentChunkSize(size_t recv_node_index) {
 BorderPair SeqpipeScheduler::GetBorderNodeRecv(size_t index) {
   size_t recv_node_index = index;
   if (chunk_num_ > 1 && index >= LongToSize(warm_up_size_ + 1) && index + 1 < LongToSize(calm_down_index_)) {
+    recv_node_index = index + 1;
+    MS_LOG(INFO) << "recv_node_index in 1f1b:" << recv_node_index << ", index:" << index;
+  }
+  if (chunk_num_ > 1 && small_micro_handle_stage_ && index == LongToSize(warm_up_size_)) {
     recv_node_index = index + 1;
     MS_LOG(INFO) << "recv_node_index in 1f1b:" << recv_node_index << ", index:" << index;
   }
@@ -532,21 +566,47 @@ void SeqpipeScheduler::ComputePrefetchInfo() {
                << last_stage_pre_fetched_bp_index_;
 }
 
+void SeqpipeScheduler::InsertSchedulerNode(SchedulerNode prior_node, SchedulerNode next_node, size_t index) {
+  if (scheduler_node_order_[index].count(prior_node) == 0) {
+    scheduler_node_order_[index][prior_node] = 0;
+  }
+  if (scheduler_node_order_[index].count(next_node) == 0) {
+    scheduler_node_order_[index][next_node] = scheduler_node_order_[index][prior_node] + 1;
+  } else if (scheduler_node_order_[index][next_node] <= scheduler_node_order_[index][prior_node]) {
+    auto delta = scheduler_node_order_[index][prior_node] + 1 - scheduler_node_order_[index][next_node];
+    for (auto &iter : scheduler_node_order_[index]) {
+      if (iter.second > scheduler_node_order_[index][next_node]) {
+        iter.second += delta;
+      }
+    }
+    scheduler_node_order_[index][next_node] = scheduler_node_order_[index][prior_node] + 1;
+  }
+}
+
 void SeqpipeScheduler::ControlSendRecvOrder(const BorderPair &send, const BorderPair &post_recv, size_t index) {
-  bool special_control = index <= calm_down_index_ - 1 && index == warm_up_size_ + 1;
+  bool special_control = (index + 2 < calm_down_index_ && index == warm_up_size_) ||
+                         (small_micro_handle_stage_ && index == warm_up_size_ - 1);
   if (special_control) {
-    auto idx_node = execute_order_[index];
-    auto origin_recv = execute_order_[index].is_bp
+    auto idx_node = execute_order_[index + 1];
+    auto origin_recv = execute_order_[index + 1].is_bp
                          ? sorted_bwd_begin_[idx_node.chunk][idx_node.micro][idx_node.seq_chunk]
                          : sorted_fwd_begin_[idx_node.chunk][idx_node.micro][idx_node.seq_chunk];
-    SpecialControl(origin_recv, send, post_recv, GetBorderNode(kCell, index - 1));
+    SpecialControl(origin_recv, send, post_recv, GetBorderNode(kCell, index), index);
   }
   if (!special_control && IsPrimitiveCNode(post_recv.first.border, prim::kPrimReceive) &&
       IsPrimitiveCNode(send.second.border, prim::kPrimSend)) {
-    if (warm_up_size_ == fp_block_size_ && index == warm_up_size_ - 1) {
+    SchedulerNode send_node = {"send", send.second.seq_chunk, send.second.micro, send.second.chunk,
+                               send.second.border->HasPrimalAttr(kPrimalAttrForwardUniqueId)};
+    SchedulerNode receive_node = {"receive", post_recv.first.seq_chunk, post_recv.first.micro, post_recv.first.chunk,
+                                  post_recv.first.border->HasPrimalAttr(kPrimalAttrForwardUniqueId)};
+    if (warm_up_size_ == fp_block_size_ - 1 && index == warm_up_size_ && before_small_micro_handle_stage_) {
       ControlOrder(send.second, post_recv.first, "small_micro");
+      InsertSchedulerNode(send_node, receive_node, index);
     } else {
       SendRecvControl(send, post_recv);
+      auto prior = stage_ % INT64_TWO != 0 ? send_node : receive_node;
+      auto post = stage_ % INT64_TWO != 0 ? receive_node : send_node;
+      InsertSchedulerNode(prior, post, index);
     }
   }
 }
@@ -554,7 +614,14 @@ void SeqpipeScheduler::ControlSendRecvOrder(const BorderPair &send, const Border
 void SeqsmartvppScheduler::ControlSendRecvOrder(const BorderPair &send, const BorderPair &post_recv, size_t index) {
   if (IsPrimitiveCNode(post_recv.first.border, prim::kPrimReceive) &&
       IsPrimitiveCNode(send.second.border, prim::kPrimSend)) {
+    SchedulerNode send_node = {"send", send.second.seq_chunk, send.second.micro, send.second.chunk,
+                               send.second.border->HasPrimalAttr(kPrimalAttrForwardUniqueId)};
+    SchedulerNode receive_node = {"receive", post_recv.first.seq_chunk, post_recv.first.micro, post_recv.first.chunk,
+                                  post_recv.first.border->HasPrimalAttr(kPrimalAttrForwardUniqueId)};
     SendRecvControl(send, post_recv);
+    auto prior = stage_ % INT64_TWO != 0 ? send_node : receive_node;
+    auto post = stage_ % INT64_TWO != 0 ? receive_node : send_node;
+    InsertSchedulerNode(prior, post, index);
   }
 }
 
@@ -569,18 +636,29 @@ void SeqpipeScheduler::Reorder() {
     auto next_cell = GetBorderNode(kCell, index + 1);
     ControlOrder(prior_cell.second, next_cell.first, "call_call");
     if (IsPrimitiveCNode(post_recv.first.border, prim::kPrimReceive)) {
+      SchedulerNode receive_node = {"receive", post_recv.first.seq_chunk, post_recv.first.micro, post_recv.first.chunk,
+                                    post_recv.first.border->HasPrimalAttr(kPrimalAttrForwardUniqueId)};
+      if (scheduler_node_order_[index].count(receive_node) == 0) {
+        scheduler_node_order_[index][receive_node] = 0;
+      }
       ControlOrder(prior_cell.second, post_recv.first, "call_recv");
     }
     // send to recv or recv to send
     auto send = GetBorderNode(kSend, index);
     ControlSendRecvOrder(send, post_recv, index);
     if (IsPrimitiveCNode(send.second.border, prim::kPrimSend)) {
+      SchedulerNode send_node = {"send", send.second.seq_chunk, send.second.micro, send.second.chunk,
+                                 send.second.border->HasPrimalAttr(kPrimalAttrForwardUniqueId)};
+      if (scheduler_node_order_[index].count(send_node) == 0) {
+        scheduler_node_order_[index][send_node] = 0;
+      }
       ControlOrder(send.second, next_cell.first, "send_call");
     }
     if (IsPrimitiveCNode(send.first.border, prim::kPrimSend)) {
       ControlOrder(prior_cell.second, send.first, "call_send");
     }
   }
+  SchedulerOrder();
   OptimizerShardCommReorder();
 }
 
@@ -731,6 +809,29 @@ void SeqpipeScheduler::ControlCleanAssigns() {
       ControlOrder({call_make_tuple_cnode, SizeToLong(chunk), SizeToLong(micro)},
                    {assign_node, SizeToLong(n_chunk), SizeToLong(n_micro)}, "clean_seqpipe_control");
     }
+  }
+}
+
+void SeqpipeScheduler::SchedulerOrder() {
+  if (stage_ != 0) {
+    MS_LOG(INFO) << "(node, micro, chunk, seq_chunk, is_bp): (receive, 0, 0, 0, 0)";
+  }
+  for (size_t index = 0; index < execute_order_.size() - 1; ++index) {
+    MS_LOG(INFO) << "(node, micro, chunk, seq_chunk, is_bp): (fp_bp, " << execute_order_[index].micro << ", "
+                 << execute_order_[index].chunk << ", " << execute_order_[index].seq_chunk << ", "
+                 << execute_order_[index].is_bp << ")";
+    auto scheduler_nodes = scheduler_node_order_[index];
+    std::vector<std::pair<SchedulerNode, size_t>> send_recv_nodes(scheduler_nodes.begin(), scheduler_nodes.end());
+    std::sort(send_recv_nodes.begin(), send_recv_nodes.end(),
+              [](const auto &a, const auto &b) { return a.second < b.second; });
+    for (const auto &s_node : send_recv_nodes) {
+      MS_LOG(INFO) << "(node, micro, chunk, seq_chunk, is_bp): (" << s_node.first.type << ", " << s_node.first.micro
+                   << ", " << s_node.first.chunk << ", " << s_node.first.seq_chunk << ", " << s_node.first.is_bp << ")";
+    }
+  }
+  MS_LOG(INFO) << "(node, micro, chunk, seq_chunk, is_bp): (fp_bp, " << micro_size_ - 1 << ", 0, 0, 1)";
+  if (stage_ != 0) {
+    MS_LOG(INFO) << "(node, micro, chunk, seq_chunk, is_bp): (send, " << micro_size_ - 1 << ", 0, 0, 1)";
   }
 }
 

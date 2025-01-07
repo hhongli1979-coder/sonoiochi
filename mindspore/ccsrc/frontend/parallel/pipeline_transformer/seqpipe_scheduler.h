@@ -42,6 +42,29 @@ typedef struct TripletStruct {
   }
 } Triplet;
 
+typedef struct SchedulerNodeStruct {
+  std::string type;
+  int64_t seq_chunk;
+  int64_t micro;
+  int64_t chunk;
+  bool is_bp;
+  bool operator==(const SchedulerNodeStruct &cmp) const {
+    return type == cmp.type && seq_chunk == cmp.seq_chunk && micro == cmp.micro && chunk == cmp.chunk &&
+           is_bp == cmp.is_bp;
+  }
+} SchedulerNode;
+
+struct SchedulerNodeHash {
+  size_t operator()(const SchedulerNode &node) const {
+    size_t hash = std::hash<std::string>()(node.type);
+    hash ^= std::hash<int64_t>()(node.seq_chunk) + 0x9e3779b9 + (hash << 6) + (hash >> 2);
+    hash ^= std::hash<int64_t>()(node.micro) + 0x9e3779b9 + (hash << 6) + (hash >> 2);
+    hash ^= std::hash<int64_t>()(node.chunk) + 0x9e3779b9 + (hash << 6) + (hash >> 2);
+    hash ^= std::hash<bool>()(node.is_bp) + 0x9e3779b9 + (hash << 6) + (hash >> 2);
+    return hash;
+  }
+};
+
 class SeqpipeScheduler : public PipelineScheduler {
  public:
   SeqpipeScheduler(const FuncGraphManagerPtr &manager, const FuncGraphPtr &root, int64_t stage, int64_t stage_num)
@@ -49,6 +72,7 @@ class SeqpipeScheduler : public PipelineScheduler {
   virtual ~SeqpipeScheduler() = default;
   void Reorder() override;
   void GetBorderNode() override;
+  void SchedulerOrder();
 
  protected:
   void ExtractDataStruct();
@@ -72,7 +96,7 @@ class SeqpipeScheduler : public PipelineScheduler {
   void SpecialControl(const std::pair<BorderStruct, BorderStruct> &origin_recv,
                       const std::pair<BorderStruct, BorderStruct> &send,
                       const std::pair<BorderStruct, BorderStruct> &recv,
-                      const std::pair<BorderStruct, BorderStruct> &prior_cell);
+                      const std::pair<BorderStruct, BorderStruct> &prior_cell, size_t index);
   void SendRecvControl(const std::pair<BorderStruct, BorderStruct> &send,
                        const std::pair<BorderStruct, BorderStruct> &recv);
   virtual void ControlSendRecvOrder(const BorderPair &send, const BorderPair &post_recv, size_t index);
@@ -101,6 +125,10 @@ class SeqpipeScheduler : public PipelineScheduler {
   std::vector<size_t> advanced_recv_indexs_;
   int64_t seq_chunk_size_ = 1;
   int64_t bias_ = 1;
+  bool small_micro_handle_stage_ = false;
+  bool before_small_micro_handle_stage_ = false;
+  std::vector<std::unordered_map<SchedulerNode, size_t, SchedulerNodeHash>> scheduler_node_order_;
+  void InsertSchedulerNode(SchedulerNode prior_node, SchedulerNode next_node, size_t index);
 };
 
 class SeqvppScheduler : public SeqpipeScheduler {
