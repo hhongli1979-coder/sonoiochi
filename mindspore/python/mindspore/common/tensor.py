@@ -1399,6 +1399,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def ge(self, x):
         """
         For details, please refer to :func:`mindspore.ops.ge`.
+        The parameter `x` of the current interface is the same as the parameter `other` of the reference interface.
         """
         return tensor_operator_registry.get('ge')(self, x)
 
