@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2024 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,6 +35,8 @@
 #include "pipeline/jit/ps/fallback.h"
 #include "include/common/fallback.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "mindspore/core/include/ops/op_def.h"
+#include "ops_utils/op_constants.h"
 
 namespace mindspore {
 namespace abstract {
@@ -436,6 +438,40 @@ void UpdateInplaceAbstract(const AnfNodePtr &node) {
     }
   }
 }
+
+bool IsViewNode(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto prim = GetCNodePrimitive(node);
+  if (prim == nullptr) {
+    return false;
+  }
+  auto op_def = ops::GetOpDef(prim->name());
+  auto graph_view_prim = op_def != nullptr ? op_def->is_graph_view_ : false;
+  return graph_view_prim;
+}
+
+void RemoveSideEffectFlagForVmapViewOp(const AnfNodePtr &node) {
+  auto is_view = IsViewNode(node);
+  MS_LOG(DEBUG) << "node:" << node->DebugString() << " is_view:" << is_view;
+  if (!is_view) {
+    return;
+  }
+  if (node->scope() == nullptr) {
+    return;
+  }
+  auto scope = node->scope()->name();
+  MS_LOG(DEBUG) << "scope:" << scope;
+  constexpr char vmap_rule_scope[] = "VmapRule/";
+  if (scope.find(vmap_rule_scope) != std::string::npos && node->isa<CNode>()) {
+    auto prim = GetCNodePrimitive(node);
+    if (prim == nullptr) {
+      return;
+    }
+    prim->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(false));
+  }
+}
 }  // namespace
 
 void ProgramSpecializer::SpecializeFuncGraph() {
@@ -449,6 +485,8 @@ void ProgramSpecializer::SpecializeFuncGraph() {
     }
     // Update for inplace abstract.
     UpdateInplaceAbstract(node);
+
+    RemoveSideEffectFlagForVmapViewOp(node);
 
     if (!(old_abs->isa<FuncGraphAbstractClosure>() || old_abs->isa<MetaFuncGraphAbstractClosure>() ||
           old_abs->isa<AbstractFuncUnion>() || old_abs->isa<PartialAbstractClosure>())) {

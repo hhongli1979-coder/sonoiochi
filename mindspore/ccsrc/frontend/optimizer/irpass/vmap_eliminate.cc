@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -404,6 +404,7 @@ AnfNodePtr GetVmapRule(const PrimitivePtr &prim, const pipeline::ResourceBasePtr
     if (vmap_rule_fg == nullptr) {
       MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, node) << "Fail to parse vmap rule function for " << prim->name() << ".";
     }
+
     auto vmap_rule_flag = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_PROPAGATE);
     if (vmap_rule_flag) {
       vmap_rule_fg->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
@@ -426,6 +427,7 @@ AnfNodePtr ExpandVmapPrimitive(const AnfNodePtr &vnode, const pipeline::Resource
   if (throughtout_op.count(prim->name()) > 0) {
     return vnode;
   }
+
   AnfNodePtr prim_vmap_rule = GetVmapRule(prim, resource, vnode, axis_size);
   if (prim_vmap_rule == nullptr) {
     MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, vnode) << "Primitive " << prim->name() << " transform to VmapRule failed.";
@@ -667,11 +669,54 @@ AnfNodePtr HandleVmapCellList(const FuncGraphPtr &top_func_graph, const CNodePtr
 }
 }  // namespace
 
+void RemoveViewOpMonadFromVmap(const FuncGraphPtr &vmap_fg, const pipeline::ResourceBasePtr &resource) {
+  auto manager = resource->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto nodes = TopoSort(vmap_fg->get_return());
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    if (!nodes[i]->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = nodes[i]->cast<CNodePtr>();
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    if (prim == nullptr) {
+      continue;
+    }
+    auto op_def = mindspore::ops::GetOpDef(prim->name());
+    auto graph_view_prim = op_def != nullptr ? op_def->is_graph_view_ : false;
+    MS_LOG(DEBUG) << "prim->name(): " << prim->name() << " graph_view_prim: " << graph_view_prim;
+    if (!graph_view_prim) {
+      continue;
+    }
+    prim->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(false));
+    std::vector<AnfNodePtr> new_inputs;
+    auto last_input = cnode->inputs().back();
+    auto abs = last_input->abstract();
+    if (!HasAbstractMonad(last_input)) {
+      continue;
+    }
+    for (size_t index = 0; index < cnode->inputs().size() - 1; ++index) {
+      (void)new_inputs.emplace_back(cnode->inputs()[index]);
+    }
+    auto new_view_node = vmap_fg->NewCNode(new_inputs);
+    (void)manager->Replace(nodes[i], new_view_node);
+    auto users = manager->node_users()[new_view_node];
+    for (const auto &user : users) {
+      auto user_node = user.first->cast<CNodePtr>();
+      if (IsPrimitiveCNode(user_node, prim::kPrimUpdateState)) {
+        auto monad = user_node->cast<CNodePtr>()->input(1);
+        (void)manager->Replace(user_node, monad);
+      }
+    }
+  }
+}
+
 void ExpandVmapPrim::ExpandVmapValueNode(const FuncGraphPtr &vmap_fg, const pipeline::ResourceBasePtr &resource,
                                          VisitedHashSetPair *visited_pair, int axis_size) {
   // Map ValueNode.
   auto manager = resource->manager();
   MS_EXCEPTION_IF_NULL(manager);
+  RemoveViewOpMonadFromVmap(vmap_fg, resource);
   auto value_nodes = vmap_fg->value_nodes();
 
   auto visited_graph = &visited_pair->first;
