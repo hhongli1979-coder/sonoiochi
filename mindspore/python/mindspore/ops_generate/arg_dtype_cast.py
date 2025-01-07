@@ -250,3 +250,8 @@ def type_it(op_name, arg_name, data, src_type, dst_type):
         raise TypeError(f"For '{op_name}', the type of '{arg_name}' should be one of '[{support_list}]', "
                         f"but got {type(data)}.")
     return do_type_cast(data, dst_type)
+
+
+__all__ = [
+    'type_it',
+]

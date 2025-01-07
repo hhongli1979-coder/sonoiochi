@@ -128,9 +128,22 @@ def generator_handler(op_name, arg_name, inputs):
             new_inputs.append(input_)
     return tuple(new_inputs)
 
+
 dtype_to_type_id = DtypeToEnum()
 
 # string to enum
 # A function for converting str type to enum type are written here,
 # but the backend supports str input, and converting str input to enum input is not necessary.
 str_to_enum = StringToEnum()
+
+__all__ = [
+    'arg_invalid_info',
+    'to_pair',
+    'to_kernel_size',
+    'to_strides', 'to_rates',
+    'to_dilations',
+    'to_output_padding',
+    'to_2d_paddings',
+    'dtype_to_type_id',
+    'str_to_enum'
+]
