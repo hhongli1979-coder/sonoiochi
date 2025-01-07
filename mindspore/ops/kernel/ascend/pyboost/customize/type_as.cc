@@ -24,25 +24,22 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr TypeAsAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                            const BaseTensorPtr &other_tensor) {
-  MS_LOG(DEBUG) << "Call type_as start";
-  OpRunner::InferOpOutput(op, input_tensor, other_tensor);
-  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
-  PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
-  // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor]() {
-    auto device_context = op->device_context();
-    const auto &outputs = op->outputs();
-    // Malloc for input tensors
-
-    PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-
-    // Inplace output need be front
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
-    LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), outputs[0], input_tensor);
-    MS_LOG(DEBUG) << "Launch type_as end";
-  }));
+void TypeAsAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                           const BaseTensorPtr &other_tensor) {
+  MS_LOG(DEBUG) << "TypeAs Launch start";
+  auto device_context = op->device_context();
+  const auto &device_name = device_context->device_context_key_.device_name_;
+  std::vector<ValuePtr> out_shape;
+  const ShapeVector &input_shape = input_tensor->shape();
+  std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(out_shape),
+                 [](int64_t x) { return MakeValue(x); });
+  Int64ImmPtr other_dtype = std::make_shared<Int64Imm>(other_tensor->data_type());
+  auto empty_op = CREATE_PYBOOST_OP(Empty, device_name);
+  auto empty = empty_op->Call(out_shape, other_dtype, kAscendDevice);
+  auto inplace_copy_op = CREATE_PYBOOST_OP(CopyExt, device_name);
+  auto output_tensor = inplace_copy_op->Call(empty, input_tensor);
+  op->set_outputs({output_tensor});
+  MS_LOG(DEBUG) << "TypeAs Launch end";
   return op->output(0);
 }
 }  // namespace pyboost

@@ -10,6 +10,7 @@ type_as:
             dtype: tensor
     class:
         disable: True
+    bprop_expander: False
     dispatch:
         enable: True
         Ascend: TypeAsAscend
