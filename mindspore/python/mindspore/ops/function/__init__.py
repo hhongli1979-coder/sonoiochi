@@ -538,6 +538,7 @@ from .nn_func import (
     conv1d,
     conv2d,
     conv_transpose2d,
+    conv_transpose3d,
     sigmoid,
     soft_margin_loss,
     logsigmoid,
