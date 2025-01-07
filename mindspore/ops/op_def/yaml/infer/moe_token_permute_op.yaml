@@ -1,0 +1,18 @@
+#operator moe_token_permute
+moe_token_permute:
+  args:
+    tokens:
+      dtype: tensor
+    indices:
+      dtype: tensor
+    numOutTokensOptional:
+      dtype: int
+    paddedModeOptional:
+      dtype: bool
+  returns:
+    permuteTokensOut:
+      dtype: tensor
+    sortedIndicesOut:
+      dtype: tensor
+  dispatch:
+    enable: True
