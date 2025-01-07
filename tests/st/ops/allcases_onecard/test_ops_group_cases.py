@@ -54,6 +54,7 @@ from tests.st.mint import (
     test_multinomial,
     test_nan_to_num,
     test_nn_linear,
+    test_nn_kldivloss,
 )
 from tests.st.tensor import (
     test_ravel,
@@ -147,6 +148,7 @@ ops_group_cases_registry_level0 = [
     [test_multinomial.test_multinomial_std, ("ascend910b",), 4, (('pynative', 'KBK',),)],
     [test_nan_to_num.test_nan_to_num_std, ("ascend910b",), 32, (('pynative', 'KBK', 'GE'),)],
     [test_nn_linear.test_mint_nn_linear_binary_cases_910b, ("ascend910b",), 21, (("pynative", "KBK"),)],
+    [test_nn_kldivloss.test_mint_nn_kldivloss_normal, ("ascend910b",), 4, (('pynative', 'KBK'),)],
 ]
 
 
@@ -165,6 +167,7 @@ ops_group_cases_registry_level1 = [
     [test_func_conv2d.test_conv2d_backward, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_func_conv2d.test_conv2d_vmap, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_ravel.test_tensor_ravel, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
+    [test_nn_kldivloss.test_mint_nn_kldivloss_broadcast, ("ascend910b",), 4, (('pynative', 'KBK'),)],
 ]
 
 
