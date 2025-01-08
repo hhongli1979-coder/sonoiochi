@@ -576,6 +576,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
      {"transform_prim_to_funcgraph", opt::OptPassConfig({irpass.meta_morphosis_})},
      {"my_renormalize", opt::OptPassConfig::Renormalize()},
      {"my_inline", opt::OptPassConfig({irpass.inline_})},
+     {"my_switch_simplify",  opt::OptPassConfig({irpass.switch_simplify_})},
      {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
      {"inplace_validation_after_expand", opt::OptPassConfig(InplaceValidationAfterExpandWrapper)},
      {"flash_sp_send_recv_attached", opt::OptPassConfig(parallel::FlashSPSendRecvNodeAttach)},
