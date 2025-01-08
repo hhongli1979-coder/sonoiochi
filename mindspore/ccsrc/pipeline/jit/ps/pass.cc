@@ -575,6 +575,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
      // You should move following code to the corresponding place as your need.
      {"transform_prim_to_funcgraph", opt::OptPassConfig({irpass.meta_morphosis_})},
      {"my_renormalize", opt::OptPassConfig::Renormalize()},
+     {"my_auto_monad_grad", opt::OptPassConfig(ReAutoMonadWrapper)},
      {"my_inline", opt::OptPassConfig({irpass.inline_})},
      {"my_switch_simplify",  opt::OptPassConfig({irpass.switch_simplify_})},
      {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
