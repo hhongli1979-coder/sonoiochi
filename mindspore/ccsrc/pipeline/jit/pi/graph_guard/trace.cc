@@ -1907,6 +1907,13 @@ PyObject *OpTrace::Retrieve(PTraceContext context, bool perf) {
   } else if (opcode_ == LOAD_ATTR) {
     MS_EXCEPTION_IF_CHECK_FAIL(name_.size(), "check trace");
     ret = PyObject_GetAttrString(params[0], name_.c_str());
+    if (PyMethod_Check(ret) || PyFunction_Check(ret) || PyCFunction_Check(ret)) {
+      py::object py_obj = py::reinterpret_borrow<py::object>(params[0]);
+      if (IsStubTensor(py_obj)) {
+        py_obj = python_adapter::CallPyObjMethod(py_obj, "stub_sync");
+        ret = py::getattr(py_obj, name_.c_str()).ptr();
+      }
+    }
   } else if (opcode_ == CALL_FUNCTION || opcode_ == CALL_FUNCTION_EX || opcode_ == CALL_FUNCTION_KW) {
     ret = DoCall(params, opcode_, name_);
   }
