@@ -41,6 +41,9 @@ class RingQueue {
     buffer_[current_tail] = value;
     tail_.store(next_tail, std::memory_order_release);
 
+    // cond_var_.wait is not a atomic operation.
+    // Abnormal scene: (Thread1)cond_var_ read condition -> (Thread2)cond_var_.notify_one -> (Thread1)cond_var_.wait
+    std::unique_lock<std::mutex> lock(mutex_);
     cond_var_.notify_one();
   }
 
