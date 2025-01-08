@@ -917,6 +917,34 @@ REG_BPROP_BUILDER("Add").FreeUselessValues_IO({}, {}).SetBody(BODYFUNC(ib) {
   return BinopGradCommon(ib, x, y, dx, dy);
 });
 
+REG_BPROP_BUILDER("AddScalar").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto other = ib->GetInput(kIndex1);
+  auto alpha = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+
+  NodePtr grad_input = nullptr;
+
+  auto dtype_input = ib->GetDtype(input);
+  bool is_complex_input = (*dtype_input) == (*kComplex64) || (*dtype_input) == (*kComplex128);
+
+  auto dtype_dout = ib->GetDtype(dout);
+  bool is_complex_dout = (*dtype_dout) == (*kComplex64) || (*dtype_dout) == (*kComplex128);
+
+  if (!is_complex_input && is_complex_dout) {
+    if (input->need_compute_grad_out()) {
+      grad_input = ib->Real(dout);
+    }
+    return {grad_input, ib->OutZeros(other), ib->OutZeros(alpha)};
+  }
+
+  if (input->need_compute_grad_out()) {
+    grad_input = dout;
+  }
+  return {grad_input, ib->OutZeros(other), ib->OutZeros(alpha)};
+});
+
+
 REG_BPROP_BUILDER("AddExt").FreeUselessValues_IO({i0, i1}, {}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
@@ -984,6 +1012,34 @@ REG_BPROP_BUILDER("InplaceAddExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, nullptr, dy);
   return {ib->OutZeros(x), ib->Cast(ret[1], y_dtype), ib->OutZeros(alpha)};
 });
+
+REG_BPROP_BUILDER("SubScalar").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto other = ib->GetInput(kIndex1);
+  auto alpha = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+
+  NodePtr grad_input = nullptr;
+
+  auto dtype_input = ib->GetDtype(input);
+  bool is_complex_input = (*dtype_input) == (*kComplex64) || (*dtype_input) == (*kComplex128);
+
+  auto dtype_dout = ib->GetDtype(dout);
+  bool is_complex_dout = (*dtype_dout) == (*kComplex64) || (*dtype_dout) == (*kComplex128);
+
+  if (!is_complex_input && is_complex_dout) {
+    if (input->need_compute_grad_out()) {
+      grad_input = ib->Real(dout);
+    }
+    return {grad_input, ib->OutZeros(other), ib->OutZeros(alpha)};
+  }
+
+  if (input->need_compute_grad_out()) {
+    grad_input = dout;
+  }
+  return {grad_input, ib->OutZeros(other), ib->OutZeros(alpha)};
+});
+
 
 REG_BPROP_BUILDER("SubExt").FreeUselessValues_IO({i0, i1}, {}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
