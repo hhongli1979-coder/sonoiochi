@@ -19,38 +19,45 @@
 
 int OneHotInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      OpParameter *parameter) {
-  int check_ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
-  if (check_ret != NNACL_OK) {
-    return check_ret;
+  int ret = CheckAugmentNull(inputs, inputs_size, outputs, outputs_size, parameter);
+  if (ret != NNACL_OK) {
+    return ret;
   }
   if (inputs_size != 4 && inputs_size != 3) {
     return NNACL_INPUT_TENSOR_ERROR;
   }
 
-  const TensorC *input = inputs[0];
-  const TensorC *depth_tensor = inputs[1];
-  const TensorC *on_value = inputs[2];
+  const TensorC *indices = inputs[0];
+  const TensorC *depth = inputs[1];
+  const TensorC *values = inputs[2];
   TensorC *output = outputs[0];
-  const int *depth = (int *)(depth_tensor->data_);
-  if (depth == NULL) {
-    return NNACL_NULL_PTR;
+
+  if (indices->shape_size_ >= MAX_SHAPE_SIZE) {
+    return NNACL_INPUT_TENSOR_ERROR;
   }
-  SetDataTypeFormat(output, on_value);
+
   if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
+
+  SetDataTypeFormat(output, values);
+
+  if (depth->data_ == NULL) {
+    return NNACL_INFER_INVALID;  // depth is not available yet, skip infer.
+  }
+  int a_depth = *(int *)(depth->data_);
+
   OneHotParameter *param = (OneHotParameter *)parameter;
   int axis = param->axis_;
-  int input_rank = (int)(input->shape_size_);
+  int input_rank = (int)(indices->shape_size_);
   if (axis < 0) {
-    axis += input_rank + 1;
+    axis += (input_rank + 1);
   }
-  if (input->shape_size_ >= MAX_SHAPE_SIZE) {
-    return NNACL_INPUT_TENSOR_ERROR;
-  }
-  ShapeSet(output->shape_, &(output->shape_size_), input->shape_, input->shape_size_);
-  int res_insert = ShapeInsert(output->shape_, &output->shape_size_, axis, *depth);
-  if (res_insert == NNACL_ERR) {
+
+  ShapeSet(output->shape_, &(output->shape_size_), indices->shape_, indices->shape_size_);
+
+  ret = ShapeInsert(output->shape_, &output->shape_size_, axis, a_depth);
+  if (ret == NNACL_ERR) {
     return NNACL_ERR;
   }
 
