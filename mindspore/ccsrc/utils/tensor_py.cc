@@ -97,7 +97,13 @@ const std::string TensorPython::GetDevice() const { return device_; }
 void TensorPython::SetDevice(const std::string &dev) { device_ = dev; }
 
 const TensorPtr TensorPython::GetTensor() const {
-  MS_EXCEPTION_IF_NULL(tensor_);
+  MS_LOG(EXCEPTION) << "Not impl";
+}
+
+const BaseTensorPtr &TensorPython::GetBaseTensor() {
+  if (tensor_ == nullptr) {
+    tensor_ = future_.get();
+  }
   return tensor_;
 }
 

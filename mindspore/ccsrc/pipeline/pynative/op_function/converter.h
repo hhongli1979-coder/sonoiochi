@@ -25,6 +25,7 @@
 #include "include/common/pybind_api/api_register.h"
 #include "include/common/utils/primfunc_utils.h"
 #include "ops/op_def.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace pynative {
@@ -115,6 +116,7 @@ class Converter {
  public:
   explicit Converter(ops::OpDef *op_def);
   void Parse(const py::list &python_args);
+  std::variant<tensor::TensorPyPtr, ValuePtr> ToTensorPy(const py::list &python_args, size_t i);
   ValuePtr ToTensor(const py::list &python_args, size_t i);
   std::optional<ValuePtr> ToTensorOptional(const py::list &python_args, size_t i);
   template <typename T>

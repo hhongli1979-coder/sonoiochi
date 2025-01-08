@@ -22,6 +22,7 @@
 #include <functional>
 #include <string>
 
+#include "ir/base_tensor.h"
 #include "pybind11/pybind11.h"
 
 #include "ir/tensor.h"
@@ -34,6 +35,18 @@ namespace tensor {
 class COMMON_EXPORT TensorPython;
 using TensorPyPtr = std::shared_ptr<TensorPython>;
 using TensorPyPtrList = std::vector<std::shared_ptr<TensorPython>>;
+
+class TensorPromise {
+ public:
+  TensorPromise(std::promise<BaseTensorPtr> promise) : promise_(std::move(promise)) {}
+
+  void SetValue(const BaseTensorPtr &tensor) {
+    promise_.set_value(tensor);
+  }
+
+ private:
+  std::promise<BaseTensorPtr> promise_;
+};
 
 class COMMON_EXPORT TensorPython {
  public:
@@ -62,6 +75,7 @@ class COMMON_EXPORT TensorPython {
   const std::string GetDevice() const;
   void SetDevice(const std::string &dev);
   const TensorPtr GetTensor() const;
+  const BaseTensorPtr &GetBaseTensor();
   const py::object GetParentTensor();
   void SetParentTensor(const py::object &parent);
   const py::object GetIndexOfParent();
@@ -109,6 +123,12 @@ class COMMON_EXPORT TensorPython {
   static size_t GetFusionSize(const TensorPyPtrList &flat_tensorpys);
   bool HasAutoGrad() const;
 
+  TensorPromise MakePromiseFuturePair() {
+    std::promise<BaseTensorPtr> promise;
+    future_ = promise.get_future();
+    return TensorPromise(std::move(promise));
+  }
+
  private:
   BaseTensorPtr tensor_{nullptr};
   bool init_finished_flag_{false};
@@ -121,6 +141,7 @@ class COMMON_EXPORT TensorPython {
   py::object symbolic_shape_;
   bool ms_parameter_output_{false};
   TensorPyPtr flatten_tensor_{nullptr};
+  std::future<BaseTensorPtr> future_;
 
   const TensorPyPtr GetFlattenTensor();
   void SetFlattenTensor(const TensorPyPtr tensor);

@@ -1360,12 +1360,12 @@ ValuePtr ConvertNumber(const py::object &obj) {
 }
 
 ValuePtr ConvertTensor(const py::object &obj) {
-  if (IsStubTensor(obj)) {
-    return PyStubNodeCast(obj);
-  }
-
   if (tensor::IsPyObjectTensor(obj)) {
     return tensor::ConvertPyObject2Tensor(obj);
+  }
+
+  if (IsStubTensor(obj)) {
+    return PyStubNodeCast(obj);
   }
 
   return nullptr;
