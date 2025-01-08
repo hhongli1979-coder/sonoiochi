@@ -452,6 +452,7 @@ class MSANFModelParser {
   std::map<std::string, std::unique_ptr<Byte[]>> tenor_data_;
   bool is_kernel_graph_{false};
   std::list<std::pair<const CNodePtr, const mind_ir::AttributeProto *>> node_abstract_protos_;
+  std::unordered_map<std::string, FuncGraphPtr> graphs_;
 };
 
 ValuePtr MSANFModelParser::GetValueFromAttributeProto(const mind_ir::AttributeProto &attr_proto) {
@@ -536,13 +537,12 @@ ValuePtr MSANFModelParser::GetValueFromAttributeProto(const mind_ir::AttributePr
 }
 
 FuncGraphPtr MSANFModelParser::GenerateFuncGraphValue(const mind_ir::GraphProto &graph_proto) {
-  static std::unordered_map<std::string, FuncGraphPtr> graphs;
-  auto it = graphs.find(graph_proto.name());
-  if (it != graphs.end()) {
+  auto it = graphs_.find(graph_proto.name());
+  if (it != graphs_.end()) {
     return it->second;
   }
   auto graph = std::make_shared<FuncGraph>();
-  graphs[graph_proto.name()] = graph;
+  graphs_[graph_proto.name()] = graph;
   if (!BuildFuncGraph(graph, graph_proto)) {
     MS_LOG(ERROR) << "Failed to build funcgraph for " << graph_proto.name();
   }
