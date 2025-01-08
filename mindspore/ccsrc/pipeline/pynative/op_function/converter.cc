@@ -15,10 +15,12 @@
  */
 #include "pipeline/pynative/op_function/converter.h"
 #include <unordered_map>
+#include <variant>
 #include "include/common/utils/convert_utils_py.h"
 #include "frontend/operator/composite/functional_overload.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "pipeline/pynative/pynative_utils.h"
+#include "include/common/utils/tensor_py.h"
 #include "pipeline/pynative/op_function/auto_generate/functional_map.h"
 
 namespace mindspore {
@@ -151,6 +153,34 @@ void Converter::Parse(const py::list &python_args) {
     MS_LOG(EXCEPTION) << "For operator " << op_def_->name_ << ", it requires " << op_def_->args_.size()
                       << "parameters, bug got " << python_args.size() << "parameters!";
   }
+}
+
+tensor::TensorPyPtr ConvertTensorPy(const py::object &obj) {
+  if (py::isinstance<tensor::TensorPython>((obj))) {
+    return obj.cast<tensor::TensorPyPtr>();
+  }
+  return nullptr;
+}
+
+std::variant<tensor::TensorPyPtr, ValuePtr> Converter::ToTensorPy(const py::list &python_args, size_t i) {
+  const auto &op_arg = op_def_->args_[i];
+  const py::object &obj = (python_args)[i];
+  source_type_[i] = OP_DTYPE::DT_BEGIN;
+  auto tensor_py = ConvertTensorPy(obj);
+  if (tensor_py != nullptr) {
+    tensor_py->GetBaseTensor()->set_need_pipeline_sync(true);
+    return tensor_py;
+  }
+
+  if (!op_arg.cast_dtype_.empty()) {
+    auto convert = ConvertByCastDtype(obj, op_arg, i);
+    if (convert != nullptr && convert->isa<tensor::BaseTensor>()) {
+      return convert->cast<tensor::BaseTensorPtr>();
+    }
+  }
+
+  PyNativeAlgo::PyParser::PrintTypeCastError(op_def_, python_args, i);
+  return {};
 }
 
 ValuePtr Converter::ToTensor(const py::list &python_args, size_t i) {
@@ -668,12 +698,15 @@ bool IsTensor(const py::object &obj, bool is_optional) {
   if (py::isinstance<py::none>(obj) && is_optional) {
     return true;
   }
-  if (py::isinstance<mindspore::tensor::Tensor>(obj)) {
+
+  if (mindspore::tensor::IsPyObjectTensor(obj)) {
     return true;
   }
+
   if (IsStubTensor(obj)) {
     return true;
   }
+
   return false;
 }
 
