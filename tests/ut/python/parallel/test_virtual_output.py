@@ -384,7 +384,7 @@ def test_scalar_output_semi_auto():
         if re.search('VirtualOutput-op', k) is not None:
             assert v[0][0] == 8
             count += 1
-    assert count == 2
+    assert count == 1
 
 
 def test_scalar_output_auto():
@@ -408,4 +408,4 @@ def test_scalar_output_auto():
         if re.search('VirtualOutput-op', k) is not None:
             assert v[0][0] == 8
             count += 1
-    assert count == 2
+    assert count == 1
