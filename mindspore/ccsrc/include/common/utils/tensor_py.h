@@ -38,14 +38,15 @@ using TensorPyPtrList = std::vector<std::shared_ptr<TensorPython>>;
 
 class TensorPromise {
  public:
-  TensorPromise(std::promise<BaseTensorPtr> promise) : promise_(std::move(promise)) {}
+  TensorPromise(std::unique_ptr<std::promise<BaseTensorPtr>> promise) : promise_(std::move(promise)) {}
+  TensorPromise(TensorPromise &tp) : promise_(std::move(tp.promise_)) {}
 
   void SetValue(const BaseTensorPtr &tensor) {
-    promise_.set_value(tensor);
+    promise_->set_value(tensor);
   }
 
  private:
-  std::promise<BaseTensorPtr> promise_;
+  std::unique_ptr<std::promise<BaseTensorPtr>> promise_;
 };
 
 class COMMON_EXPORT TensorPython {
@@ -124,8 +125,8 @@ class COMMON_EXPORT TensorPython {
   bool HasAutoGrad() const;
 
   TensorPromise MakePromiseFuturePair() {
-    std::promise<BaseTensorPtr> promise;
-    future_ = promise.get_future();
+    auto promise = std::make_unique<std::promise<BaseTensorPtr>>();
+    future_ = promise->get_future();
     return TensorPromise(std::move(promise));
   }
 
