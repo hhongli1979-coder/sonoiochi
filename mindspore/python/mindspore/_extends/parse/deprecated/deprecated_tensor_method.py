@@ -266,7 +266,7 @@ deprecated_tensor_method_map = {
     # 122 where
     "where": "deprecated_tensor_where",
     # 123 div_
-
+    "div_": "deprecated_tensor_div",
     # 124 fill_
 
     # 125 floor_

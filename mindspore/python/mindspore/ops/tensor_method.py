@@ -51,6 +51,8 @@ from mindspore.ops.auto_generate import abs
 
 # 5 add
 from mindspore.ops.auto_generate import add_ext, add
+
+from mindspore.ops.function.math_func import div
 # 6 all
 from mindspore.ops.auto_generate import all
 # 7 allclose
@@ -516,6 +518,8 @@ def tensor_argsort(input, dim=-1, descending=False):
 def deprecated_tensor_argsort(input, axis=-1, descending=False):
     return argsort(input, axis, descending)
 
+def deprecated_tensor_div(input, other):
+    return div(input, other)
 
 # 13 atan2
 def tensor_atan2(input, other):
