@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <set>
 #include "mindapi/base/types.h"
 #include "ops/base_operator.h"
 
@@ -32,6 +33,7 @@ class OPS_API AlltoAllV : public BaseOperator {
   MIND_API_BASE_MEMBER(AlltoAllV);
   AlltoAllV() : BaseOperator(kNameAlltoAllV) { InitIOName({"x"}, {"output"}); }
   void Init() const {}
+  //  std::set<int64_t> GetValueDependArgIndices() const override { return {1,2}; };
 };
 }  // namespace ops
 }  // namespace mindspore

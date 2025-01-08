@@ -1781,8 +1781,10 @@ void GraphScheduler::ProcessContinuousMemoryInfo(const ActorSetPtr &actor_set,
         if (common::AnfAlgo::GetCNodeName(kernel) == kFlattenConcatOpName) {
           graph_compiler_info.exist_flatten_concat_ = true;
         }
-        if (!common::AnfAlgo::IsCommunicationOp(kernel) ||
-            common::AnfAlgo::GetCNodeName(kernel) == kMatMulAllReduceOpName) {
+        bool flag = !common::AnfAlgo::IsCommunicationOp(kernel) ||
+                    common::AnfAlgo::GetCNodeName(kernel) == kMatMulAllReduceOpName ||
+                    common::AnfAlgo::GetCNodeName(kernel) == kAlltoAllVOpName;
+        if (flag) {
           continue;
         }
         auto key =
