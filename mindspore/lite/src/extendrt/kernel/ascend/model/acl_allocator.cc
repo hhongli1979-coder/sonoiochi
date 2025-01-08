@@ -43,6 +43,7 @@ uint32_t AclAllocator::GetDeviceCount() {
 }
 
 void AclAllocator::ResetDeviceId(int device_id) {
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id;
   auto ret = CALL_ASCEND_API(aclrtSetDevice, device_id);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "aclrt Set device failed.";
@@ -56,6 +57,7 @@ int AclAllocator::GetCurrentDeviceId() {
   auto ret = CALL_ASCEND_API(aclrtGetDevice, &current_device_id);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(INFO) << "not init device id, need set device id before get device id.";
+    MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << 0;
     ret = CALL_ASCEND_API(aclrtSetDevice, 0);
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "aclrtSetDevice failed.";
@@ -84,6 +86,7 @@ void *AclAllocator::Malloc(size_t size, int device_id) {
     MS_LOG(ERROR) << "device id is wrong, device id: " << device_id << ", device count: " << device_count;
     return nullptr;
   }
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id;
   auto ret = CALL_ASCEND_API(aclrtSetDevice, device_id);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "aclrtSetDevice failed.";
@@ -101,6 +104,7 @@ void *AclAllocator::Malloc(size_t size, int device_id) {
 
 void AclAllocator::Free(void *device_data, int device_id) {
   if (device_data != nullptr) {
+    MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id;
     auto ret = CALL_ASCEND_API(aclrtSetDevice, device_id);
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "aclrtSetDevice failed.";
@@ -182,6 +186,7 @@ Status AclAllocator::CopyDeviceDataToHost(void *device_data, void *host_data, si
     MS_LOG(ERROR) << "device data or host data ptr is nullptr.";
     return kLiteMemoryFailed;
   }
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id;
   auto ret = CALL_ASCEND_API(aclrtSetDevice, device_id);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "aclrtSetDevice failed.";
@@ -253,6 +258,7 @@ Status AclAllocator::CopyDeviceDataToDevice(void *src_device_data, void *dst_dev
   }
   auto current_device_id = GetCurrentDeviceId();
   if (current_device_id != dst_device_id) {
+    MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << dst_device_id;
     ret = CALL_ASCEND_API(aclrtSetDevice, dst_device_id);
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "aclrtSetDevice failed.";
@@ -264,6 +270,7 @@ Status AclAllocator::CopyDeviceDataToDevice(void *src_device_data, void *dst_dev
     MS_LOG(ERROR) << "aclrtDeviceEnablePeerAccess failed.";
     return kLiteError;
   }
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << src_device_id;
   ret = CALL_ASCEND_API(aclrtSetDevice, src_device_id);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "aclrtSetDevice failed.";

@@ -26,6 +26,7 @@ GeContextManager::~GeContextManager() { DestroyContext(); }
 
 bool GeContextManager::InitContext(uint32_t device_id) {
   device_id_ = device_id;
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id_;
   auto ret = CALL_ASCEND_API(aclrtSetDevice, device_id_);
   if (ret != ACL_RT_SUCCESS) {
     MS_LOG(ERROR) << "Failed to call aclrtSetDevice , device id " << device_id_ << ", ret: " << static_cast<int>(ret);

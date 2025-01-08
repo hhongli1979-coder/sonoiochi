@@ -62,6 +62,7 @@ void ResourceManager::Release() {
       }
       contexts_[i] = nullptr;
     }
+    MS_LOG(ERROR) << "aclrtResetDevice " << "device_id is " << deviceIds_[i];
     ret = CALL_ASCEND_API(aclrtResetDevice, deviceIds_[i]);  // Reset device
     if (ret != APP_ERR_OK) {
       MS_LOG(ERROR) << "Failed to reset device, ret = " << ret << ".";
@@ -111,6 +112,7 @@ APP_ERROR ResourceManager::InitResource(ResourceInfo &resourceInfo) {
   // Open device and create context for each chip, note: it create one context for each chip
   for (size_t i = 0; i < deviceIds_.size(); i++) {
     deviceIdMap_[deviceIds_[i]] = i;
+    MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << deviceIds_[i];
     ret = CALL_ASCEND_API(aclrtSetDevice, deviceIds_[i]);
     if (ret != APP_ERR_OK) {
       MS_LOG(ERROR) << "Failed to open acl device: " << deviceIds_[i];

@@ -82,6 +82,7 @@ DataQueueStatus AscendHostQueue::Push(std::vector<DataQueueItem> data) {
 }
 
 bool AscendHostQueue::HostQueueInit() {
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id_;
   auto rt_ret = CALL_ASCEND_API(aclrtSetDevice, device_id_);
   if (rt_ret != ACL_RT_SUCCESS) {
     MS_LOG(ERROR) << "call aclrtSetDevice failed, ret = " << rt_ret;
@@ -177,6 +178,7 @@ bool AscendHostQueue::LaunchTensor2MBuff(const std::vector<DataQueueItem> &data,
 bool AscendHostQueue::EnqueueData(void *buff, bool *need_resend) {
   MS_EXCEPTION_IF_NULL(need_resend);
   *need_resend = false;
+  MS_LOG(ERROR) << "aclrtSetDevice " << "device_id is " << device_id_;
   auto rt_error = CALL_ASCEND_API(aclrtSetDevice, device_id_);
   if (rt_error != ACL_RT_SUCCESS) {
     MS_LOG(ERROR) << "call aclrtSetDevice device failed, ret=" << rt_error;
