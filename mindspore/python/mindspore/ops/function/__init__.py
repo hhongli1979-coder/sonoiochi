@@ -164,6 +164,7 @@ from .array_func import (
     moveaxis,
     searchsorted,
     aminmax,
+    aminmax_ext,
     sort,
     top_k,
     deepcopy,

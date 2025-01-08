@@ -352,6 +352,7 @@ deprecated_tensor_method_map = {
     "xlogy": "tensor_xlogy",
 
     # 158
+    "aminmax": "deprecated_tensor_aminmax",
 
     # 159 histc
     "histc": "tensor_histc",
