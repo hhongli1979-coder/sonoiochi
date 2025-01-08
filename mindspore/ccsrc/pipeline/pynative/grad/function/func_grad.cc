@@ -926,13 +926,13 @@ void FuncGrad::BackPropagate() {
       MS_LOG(EXCEPTION) << "Fn not has gradient";
     }
     auto &gradient_in = gradient_in_iter->second;
-    MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_in, "Begin print gradient in: ");
+    MS_LOG(INFO) << PyNativeAlgo::Common::PrintDebugInfo(gradient_in, "Begin print gradient in: ", True);
     // If register hook by weight, and weight in recomputed cell.So, hook will execute, which is not expect.
     if (!is_run_recompute_ || !variable->is_leaf()) {
       CallBackwardHooks(fn->op_output(), &gradient_in);
     }
     auto gradient_out = fn->CallBackward(gradient_in);
-    MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_out, "Begin print gradient out: ");
+    MS_LOG(INFO) << PyNativeAlgo::Common::PrintDebugInfo(gradient_out, "Begin print gradient out: ", True);
     if (gradient_out.size() < fn->next_edges().size()) {
       MS_LOG(EXCEPTION) << "Fn gradient size should larger than next edges size, but got " << gradient_out.size()
                         << " vs " << fn->next_edges().size()
