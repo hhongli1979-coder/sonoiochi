@@ -18,7 +18,7 @@ from __future__ import absolute_import
 import math
 
 from mindspore.ops.auto_generate.gen_ops_prim import conv2d_ext_op, conv2d_padding_op, conv3d_ext_op, conv3d_padding_op
-from mindspore.ops.function.nn_func import pad_ext, conv_transpose2d
+from mindspore.ops.function.nn_func import pad_ext, conv_transpose2d, conv_transpose3d
 from mindspore.ops.function.array_func import rank
 import mindspore.common.dtype as mstype
 from mindspore.common.parameter import Parameter
@@ -29,7 +29,7 @@ from mindspore._extends import cell_attr_register
 from mindspore.nn.cell import Cell
 from mindspore.ops.functional import isconstant
 
-__all__ = ['Conv2d', 'ConvTranspose2d', 'Conv3d']
+__all__ = ['Conv2d', 'ConvTranspose2d', 'Conv3d', 'ConvTranspose3d']
 
 
 class _Conv(Cell):
@@ -578,6 +578,17 @@ def _pair(x, arg_name, class_name):
                      f" should be int, tuple or list, but got {x}")
 
 
+def _triple(x, arg_name, class_name):
+    if isinstance(x, int):
+        return (x, x, x)
+    if isinstance(x, (tuple, list)):
+        if len(x) == 1:
+            return (x[0], x[0], x[0])
+        return x
+    raise ValueError(f"For '{class_name}', '{arg_name}'",
+                     f" should be int, tuple or list, but got {x}")
+
+
 class ConvTranspose2d(_ConvTranspose):
     r"""
     Applies a 2D transposed convolution operator over an input image
@@ -707,6 +718,153 @@ class ConvTranspose2d(_ConvTranspose):
         )
 
         return conv_transpose2d(
+            input,
+            self.weight,
+            self.bias,
+            self.stride,
+            self.padding,
+            output_padding,
+            self.groups,
+            self.dilation,
+        )
+
+
+class ConvTranspose3d(_ConvTranspose):
+    r"""
+    Applies a 3D transposed convolution operator over an input image
+    composed of several input planes.
+
+    This module can be seen as the gradient of Conv3d with respect to its input.
+    It is also known as a fractionally-strided convolution or
+    a deconvolution (although it is not an actual deconvolution operation as it does
+    not compute a true inverse of convolution).
+
+    The parameters `kernel_size`, `stride`, `padding`, `output_padding` can either be:
+
+    - a single ``int`` -- in which case the same value is used for the depth, height and width dimensions
+    - a ``tuple`` of two ints -- in which case, the first `int` is used for the depth dimension,
+      the second `int` for the height dimension, and the third `int` for the width dimension.
+
+    .. warning::
+        - This API does not support Atlas series products.
+        - This is an experimental API that is subject to change or deletion.
+
+    The following lists some of the limitations of the parameters:
+
+    - Refer to :func:`mindspore.mint.nn.functional.conv_transpose3d` for more details.
+
+    Args:
+        in_channels (int): Number of channels in the input image.
+        out_channels (int): Number of channels produced by the convolution.
+        kernel_size (Union[int, tuple(int)]): Size of the convolving kernel.
+        stride (Union[int, tuple(int)], optional): Stride of the convolution. Default: ``1`` .
+        padding (Union[int, tuple(int)], optional): Zero-padding will be added to both sides of each dimension in the input.
+            Default: ``0`` .
+        output_padding (Union[int, tuple(int)], optional): Additional size added to one side
+            of each dimension in the output shape. Default: ``0`` .
+        groups (int, optional): Number of blocked connections from input channels to output channels. Default: ``1``
+        bias (bool, optional): If ``True``, adds a learnable bias to the output. Default: ``True`` .
+        dilation (Union[int, tuple(int)], optional): Spacing between kernel elements. Default: ``1`` .
+        padding_mode (str, optional): Specifies the padding mode with a padding value. For now, it can only be
+            set to: ``"zeros"``. Default: ``"zeros"`` .
+        dtype (mindspore.dtype, optional): Dtype of Parameters. Default: ``None`` , when it's ``None`` ,
+            the dtype of Parameters would be mstype.float32.
+
+    Variables:
+        - **weigh** (Parameter) - the learnable weights of the module of shape
+          :math:`(\text{in_channels}, \frac{\text{out_channels}}{\text{groups}},
+          kD, kH, kW)` . The values of these weights are sampled from
+          :math:`\mathcal{U}(-\sqrt{k}, \sqrt{k})` where
+          :math:`k = \frac{groups}{C_\text{out} * \prod_{i=0}^{1}\text{kernel_size}[i]}`
+        - **bias** (Parameter) - the learnable bias of the module of shape :math:`(\text{out_channels},)` .
+          If :attr:`bias` is ``True``, then the values of these weights are sampled from
+          :math:`\mathcal{U}(-\sqrt{k}, \sqrt{k})` where
+          :math:`k = \frac{groups}{C_\text{out} * \prod_{i=0}^{1}\text{kernel_size}[i]}` .
+
+    Inputs:
+        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})` or :math:`(C_{in}, D_{in}, H_{in}, W_{in})` .
+
+    Outputs:
+        Tensor of shape :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})` or :math:`(C_{out}, D_{out}, H_{out}, W_{out})`, where
+
+        .. math::
+            D_{out} = (D_{in} - 1) \times \text{stride}[0] - 2 \times \text{padding}[0] + \text{dilation}[0]
+                        \times (kD - 1) + \text{output_padding}[0] + 1
+
+        .. math::
+            H_{out} = (H_{in} - 1) \times \text{stride}[1] - 2 \times \text{padding}[1] + \text{dilation}[1]
+                        \times (kH - 1) + \text{output_padding}[1] + 1
+
+        .. math::
+            W_{out} = (W_{in} - 1) \times \text{stride}[2] - 2 \times \text{padding}[2] + \text{dilation}[2]
+                        \times (kW - 1) + \text{output_padding}[2] + 1
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples::
+        >>> import mindspore as ms
+        >>> from mindspore import mint
+        >>> # With square kernels and equal stride
+        >>> m = mint.nn.ConvTranspose3d(16, 33, 3, stride=2)
+        >>> # non-square kernels and unequal stride and with padding
+        >>> m = mint.nn.ConvTranspose3d(16, 33, (3, 5, 3), stride=(2, 1, 2), padding=(4, 2, 4))
+        >>> input = mint.randn(20, 16, 50, 100, 50)
+        >>> output = m(input)
+        >>> # exact output size can be also specified as an argument
+        >>> input = mint.randn(1, 16, 12, 12, 12)
+        >>> downsample = mint.nn.Conv3d(16, 16, 3, stride=2, padding=1)
+        >>> upsample = mint.nn.ConvTranspose3d(16, 16, 3, stride=2, padding=1)
+        >>> h = downsample(input)
+        >>> h.shape
+        (1, 16, 6, 6, 6)
+        >>> output = upsample(h, output_size=input.shape)
+        >>> output.shape
+        (1, 16, 12, 12, 12)
+
+    .. _`here`:
+        https://github.com/vdumoulin/conv_arithmetic/blob/master/README.md
+
+    .. _`Deconvolutional Networks`:
+        https://www.matthewzeiler.com/mattzeiler/deconvolutionalnetworks.pdf
+    """
+
+    def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, output_padding=0,
+                 groups=1, bias=True, dilation=1, padding_mode="zeros", dtype=None):
+        dtype = mstype.float32 if dtype is None else dtype
+        kernel_size = _triple(kernel_size, "kernel_size", "ConvTranspose3d")
+        stride = _triple(stride, "kernel_size", "ConvTranspose3d")
+        padding = _triple(padding, "kernel_size", "ConvTranspose3d")
+        dilation = _triple(dilation, "kernel_size", "ConvTranspose3d")
+        output_padding = _triple(output_padding, "kernel_size", "ConvTranspose3d")
+        super(ConvTranspose3d, self).__init__(
+            in_channels,
+            out_channels,
+            kernel_size,
+            stride,
+            padding,
+            dilation,
+            True,
+            output_padding,
+            groups,
+            bias,
+            padding_mode,
+            dtype
+        )
+
+    def construct(self, input, output_size=None):
+        num_spatial_dims = 3
+        output_padding = self._output_padding(
+            input,
+            output_size,
+            self.stride,  # type: ignore[arg-type]
+            self.padding,  # type: ignore[arg-type]
+            self.kernel_size,  # type: ignore[arg-type]
+            num_spatial_dims,
+            self.dilation,  # type: ignore[arg-type]
+        )
+
+        return conv_transpose3d(
             input,
             self.weight,
             self.bias,
