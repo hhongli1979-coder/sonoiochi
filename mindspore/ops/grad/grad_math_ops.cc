@@ -26,6 +26,21 @@
 #include "mindspore/ops/op_def/op_enum.h"
 
 namespace mindspore::expander::bprop {
+bool CloneInplaceInputFuncForInplaceDiv(const PynativeCallback &cb) {
+  if (!cb.IsNotRequiresGrad(kIndex1)) {
+    return true;
+  }
+  return false;
+}
+
+void FreeTensorOfInplaceDivTensor(const PynativeCallback &cb) {
+  auto &inputs = *cb.GetInputs();
+  if (inputs[kIndex1]->isa<tensor::BaseTensor>() && cb.IsNotRequiresGrad(kIndex1)) {
+    cb.FreeDeviceAddress(&inputs[0]);
+    MS_LOG(DEBUG) << "Clear device address for inputs[0] of" << cb.opname();
+  }
+}
+
 NodePtrList AddnGradFunc(BpropBuilder *ib) {
   auto dout = ib->GetInput(kIndex2);
   auto x_abs = ib->GetInput(kIndex0)->abstract();
@@ -1113,6 +1128,83 @@ REG_BPROP_BUILDER("FmodScalar").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   auto other = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
   return {dout, ib->OutZeros(other)};
+});
+
+REG_BPROP_BUILDER("InplaceDiv")
+.FreeUselessValues(FreeTensorOfInplaceDivTensor)
+.CloneInplaceInput(CloneInplaceInputFuncForInplaceDiv)
+.SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto other = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr bc_input = nullptr;
+  NodePtr bc_other = nullptr;
+  if (input->need_compute_grad_out()) {
+    bc_input = ib->Div(dout, other);
+  }
+
+  if (other->need_compute_grad_out()) {
+    auto div_res1 = ib->Div(input, other);
+    auto div_res2 = ib->Div(div_res1, other);
+    auto div_mul = ib->Emit("Muls", {dout, ib->Value<int64_t>(-1)});
+    bc_other = ib->Mul(div_mul, div_res2);
+  }
+  return {BinopGradCommon(ib, input, other, bc_input, bc_other)};
+});
+
+REG_BPROP_BUILDER("InplaceDivs").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto other = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+
+  auto other_tensor = ib->ScalarToTensor(other);
+  NodePtr bc_input = nullptr;
+  if (input->need_compute_grad_out()) {
+    bc_input = ib->Div(dout, other_tensor);
+  }
+
+  return {bc_input, ib->OutZeros(other)};
+});
+
+REG_BPROP_BUILDER("InplaceDivMod")
+.CloneInplaceInput(CloneInplaceInputFuncForInplaceDiv)
+.SetUnusedInputs({i0, i1, i3})
+.SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto other = ib->GetInput(kIndex1);
+  auto rounding_mode = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+
+  NodePtr bc_input = nullptr;
+  NodePtr bc_other = nullptr;
+  if (input->need_compute_grad_out()) {
+    bc_input = ib->OutZeros(dout);
+    bc_input = ib->Cast(bc_input, ib->GetDtype(input));
+  }
+
+  if (other->need_compute_grad_out()) {
+    bc_other = ib->OutZeros(dout);
+    bc_other = ib->Cast(bc_other, ib->GetDtype(other));
+  }
+
+  std::vector<NodePtr> ret = BinopGradCommon(ib, input, other, bc_input, bc_other);
+  ret.emplace_back(ib->OutZeros(rounding_mode));
+  return ret;
+});
+
+REG_BPROP_BUILDER("InplaceDivMods").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto other = ib->GetInput(kIndex1);
+  auto rounding_mode = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+
+  NodePtr bc_input = nullptr;
+  if (input->need_compute_grad_out()) {
+    bc_input = ib->OutZeros(dout);
+    bc_input = ib->Cast(bc_input, ib->GetDtype(input));
+  }
+
+  return {bc_input, ib->OutZeros(other), ib->OutZeros(rounding_mode)};
 });
 
 REG_BPROP_BUILDER("Div").FreeUselessValues(FreeTensorsOfDiv).SetBody(BODYFUNC(ib) {
