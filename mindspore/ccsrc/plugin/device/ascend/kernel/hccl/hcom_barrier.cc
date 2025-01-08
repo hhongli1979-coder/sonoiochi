@@ -21,6 +21,7 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace kernel {
@@ -40,10 +41,12 @@ bool HcomBarrierKernel::Init(const std::vector<KernelTensor *> &inputs, const st
     MS_EXCEPTION_IF_NULL(lccl_all_reduce_func_);
 
     auto context_ptr = mindspore::MsContext::GetInstance();
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+    auto device_type = device_manager_conf_ptr->device_type();
     uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    std::string device_name = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
     auto device_context =
-      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
     lccl_barrier_data_ = device_context->device_res_manager_->AllocateMemory(kBarrierDataSize);
     MS_EXCEPTION_IF_NULL(lccl_barrier_data_);
     // Set buffer value to all 0.

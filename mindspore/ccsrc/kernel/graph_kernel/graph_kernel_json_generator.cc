@@ -26,6 +26,7 @@
 #include "ir/func_graph.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "backend/common/graph_kernel/core/graph_builder.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
@@ -1417,7 +1418,7 @@ bool GetGpuInfo(nlohmann::json *target_info) { return false; }
 #else
 bool GetGpuInfo(nlohmann::json *target_info) {
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {kGPUDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    {DeviceTargetType::kGPU, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_context);
   auto deprecated_ptr = device_context->GetDeprecatedInterface();
   MS_EXCEPTION_IF_NULL(deprecated_ptr);

@@ -42,6 +42,7 @@ std::vector<GraphSegmentPtr> ConditionPartitioner::Partition(const FuncGraphPtr 
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  // 这里变量定义了没用？
   std::string default_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 
   std::vector<GraphSegmentPtr> segments;

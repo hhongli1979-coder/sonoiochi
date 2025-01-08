@@ -18,6 +18,7 @@
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "utils/log_adapter.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace device {
@@ -33,8 +34,8 @@ bool GPUDeviceSynchronizer::SyncDeviceToHost(void *host_ptr, const void *device_
     stream = GPUDeviceManager::GetInstance().default_stream();
   }
   MS_ERROR_IF_NULL(stream);
-
-  auto gpu_device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  auto device_type = GetDeviceTypeByName(device_name);
+  auto gpu_device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
   MS_EXCEPTION_IF_NULL(gpu_device_context);
   if (!gpu_device_context->device_res_manager_->BindDeviceToCurrentThread(false)) {
     MS_LOG(WARNING) << "Bind device to current thread failed.";
@@ -59,8 +60,8 @@ bool GPUDeviceSynchronizer::SyncHostToDevice(void *device_ptr, const void *host_
     stream = GPUDeviceManager::GetInstance().default_stream();
   }
   MS_ERROR_IF_NULL(stream);
-
-  auto gpu_device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  auto device_type = GetDeviceTypeByName(device_name);
+  auto gpu_device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
   MS_EXCEPTION_IF_NULL(gpu_device_context);
   if (!gpu_device_context->device_res_manager_->BindDeviceToCurrentThread(false)) {
     MS_LOG(WARNING) << "Bind device to current thread failed.";

@@ -34,6 +34,7 @@
 #include "include/common/utils/comm_manager.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace parallel {
@@ -271,16 +272,16 @@ static int64_t GetDeviceNum() {
   if (parallel::ParallelContext::GetInstance()->device_num_is_set()) {
     device_num = parallel::ParallelContext::GetInstance()->device_num();
   } else {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+    auto device_type = device_manager_conf_ptr->device_type();
     std::string world_group;
-    if (backend == kAscendDevice || backend == kDavinciDevice) {
+    if (device_type == DeviceTargetType::kAscend) {
       world_group = parallel::HCCL_WORLD_GROUP;
-    } else if (backend == kGPUDevice) {
+    } else if (device_type == DeviceTargetType::kGPU) {
       world_group = parallel::NCCL_WORLD_GROUP;
     } else {
-      MS_LOG(EXCEPTION) << "Invalid communication backend: " << backend
+      MS_LOG(EXCEPTION) << "Invalid communication backend: " << device_type
                         << " for semi_auto_parallel/auto_parallel mode,"
                            " currently only support Ascend/GPU backend.";
     }

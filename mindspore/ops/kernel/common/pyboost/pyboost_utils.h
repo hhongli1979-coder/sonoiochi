@@ -143,7 +143,7 @@ class BACKEND_EXPORT PyBoostUtils {
 
       const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
         std::make_shared<abstract::TensorShape>(ShapeVector()), kTypeNone, kNone, nullptr, 0, kOpFormat_DEFAULT,
-        kTypeNone->type_id(), ShapeVector(), device_context->device_context_key().device_name_,
+        kTypeNone->type_id(), ShapeVector(), device_context->device_context_key().device_type_,
         device_context->device_context_key().device_id_);
       kernel_tensor->set_stream_id(stream_id);
       (void)kernel_tensor_list->emplace_back(kernel_tensor.get());

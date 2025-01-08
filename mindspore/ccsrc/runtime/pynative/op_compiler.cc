@@ -21,6 +21,7 @@
 #include <vector>
 #include <unordered_set>
 #include "utils/core_op_utils.h"
+#include "utils/device_manager_conf.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "mindspore/ops/op_def/conv_pool_op_name.h"
@@ -182,8 +183,9 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
   *single_op_cache_hit = false;
   // Generate kernel graph.
   MS_EXCEPTION_IF_NULL(session_);
+  auto device_type = GetDeviceTypeByName(device_name);
   const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
   py::gil_scoped_acquire acquire_gil;

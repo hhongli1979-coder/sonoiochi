@@ -21,6 +21,7 @@
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore::ops {
 BaseShapePtr PReLUGradFuncImpl::InferShape(const PrimitivePtr &primitive,
@@ -33,8 +34,10 @@ BaseShapePtr PReLUGradFuncImpl::InferShape(const PrimitivePtr &primitive,
     auto x_rank = x_shape_vector.size();
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
     int execution_mode = context->get_param<int>(MS_CTX_EXECUTION_MODE);
-    bool is_ascend = context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice;
+    bool is_ascend = device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend;
 
     if (is_ascend && x_rank <= 1 && execution_mode == kGraphMode && !context->IsKByKExecutorMode()) {
       MS_EXCEPTION(ValueError)

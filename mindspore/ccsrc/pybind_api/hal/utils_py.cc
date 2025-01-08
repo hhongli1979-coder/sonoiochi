@@ -19,6 +19,7 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "include/common/pybind_api/api_register.h"
 #include "runtime/device/multi_stream_controller.h"
 #include "pipeline/pynative/pynative_utils.h"
@@ -68,9 +69,10 @@ std::vector<size_t> PyListToVectorSize(const py::object &py_list) {
 }  // namespace
 
 DeviceContext *GetDeviceCtx() {
-  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_name, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    {device_manager_conf_ptr->device_type(), MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_ctx);
 
   device_ctx->Initialize();

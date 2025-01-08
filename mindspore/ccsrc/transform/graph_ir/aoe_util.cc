@@ -22,6 +22,7 @@
 #include "transform/graph_ir/aoe_util.h"
 #include "utils/file_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "transform/symbol/acl_base_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 
@@ -90,8 +91,10 @@ void AoeUtil::Initialize() {
     aoe_destroy_session_ = DlsymFuncObj(AoeDestroySession, plugin_handle_);
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {device_manager_conf_ptr->device_type(), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     MS_EXCEPTION_IF_NULL(device_context);
     std::string aoe_job_type = device_context->GetAoeJobType();
     std::map<::ge::AscendString, ::ge::AscendString> globalOptions = {

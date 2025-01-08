@@ -23,6 +23,7 @@
 #include "include/common/pybind_api/api_register.h"
 #include "abstract/abstract_value.h"
 #include "utils/cache_embedding_hashmap_struct.h"
+#include "utils/device_manager_conf.h"
 #include "include/common/utils/python_adapter.h"
 #include "mindspore/ccsrc/include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "pybind_api/ir/tensor_index_py.h"
@@ -48,12 +49,16 @@ struct TensorToNumpyRegister {
 } callback_register;
 
 device::DeviceContext *GetDeviceCtx(const std::string &to) {
-  const auto &device = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (to != "CPU" && to != device) {
-    MS_LOG(EXCEPTION) << "The value of 'to' should be same with device, bug got to:" << to << ", device: " << device;
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
+  auto to_type = GetDeviceTypeByName(to);
+  if (to_type != DeviceTargetType::kCPU && to_type != device_type) {
+    MS_LOG(EXCEPTION) << "The value of 'to' should be same with device, bug got to:" << to
+                      << ", device type: " << device_type;
   }
   auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    {device_type, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_ctx);
 
   device_ctx->Initialize();
@@ -688,7 +693,9 @@ void TensorPy::Offload(const Tensor &tensor) {
 
 void TensorPy::SetDeviceAddress(const Tensor &tensor, uintptr_t addr, const ShapeVector &shape,
                                 const TypePtr type_ptr) {
-  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() != DeviceTargetType::kAscend) {
     MS_LOG(EXCEPTION) << "set_device_address now only support Ascend backend!";
   }
   uint32_t device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -768,7 +775,9 @@ py::array TensorPy::AsNumpyOfSlice(const Tensor &tensor, const int32_t param_key
 
 py::object TensorPy::TensorGetItem(const py::object &self, const py::object &py_index) {
   static std::string config_static_shape = common::GetEnv("MS_PYNATIVE_CONFIG_STATIC_SHAPE");
-  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice ||
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() != DeviceTargetType::kAscend ||
       MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode || config_static_shape == "1") {
     return self.attr("_getitem_origin")(py_index);
   }
@@ -777,7 +786,9 @@ py::object TensorPy::TensorGetItem(const py::object &self, const py::object &py_
 
 py::object TensorPy::TensorSetItem(const py::object &self, const py::object &py_index, const py::object &py_value) {
   static std::string config_static_shape = common::GetEnv("MS_PYNATIVE_CONFIG_STATIC_SHAPE");
-  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice ||
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() != DeviceTargetType::kAscend ||
       MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode || config_static_shape == "1") {
     return self.attr("_setitem_origin")(py_index, py_value);
   }

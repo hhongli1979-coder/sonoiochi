@@ -33,6 +33,7 @@
 #include "utils/file_utils.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace kernel {
@@ -721,14 +722,14 @@ std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
 
 Processor GetProcessorFromContext() {
   kernel::Processor processor = kernel::Processor::UNKNOWN;
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  auto device_info = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_info == kGPUDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_info = device_manager_conf_ptr->device_type();
+  if (device_info == DeviceTargetType::kGPU) {
     processor = kernel::Processor::CUDA;
-  } else if (device_info == kAscendDevice) {
+  } else if (device_info == DeviceTargetType::kAscend) {
     processor = kernel::Processor::AICORE;
-  } else if (device_info == kCPUDevice) {
+  } else if (device_info == DeviceTargetType::kCPU) {
     processor = kernel::Processor::CPU;
   }
   return processor;

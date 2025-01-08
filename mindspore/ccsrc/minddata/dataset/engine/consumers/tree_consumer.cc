@@ -36,6 +36,7 @@
 #endif
 #ifdef WITH_BACKEND
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #endif
 
 namespace mindspore {
@@ -412,8 +413,8 @@ Status ToDevice::GetSendInfo(std::vector<std::vector<double>> *send_info) {
 
 Status ToDevice::Terminate() {
 #ifdef WITH_BACKEND
-  RETURN_UNEXPECTED_IF_NULL(MsContext::GetInstance());
-  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  RETURN_UNEXPECTED_IF_NULL(DeviceManagerConf::GetInstance());
+  if (DeviceManagerConf::GetInstance()->device_type() == DeviceTargetType::kAscend) {
     std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
     CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
     DataQueueOp *op = dynamic_cast<DataQueueOp *>(root.get());
@@ -444,8 +445,8 @@ Status TreeConsumer::Reset(int64_t step, const int64_t dataset_size) {
   RETURN_IF_NOT_OK(this->Stop());
   RETURN_IF_NOT_OK(this->Terminate());
 #ifdef WITH_BACKEND
-  RETURN_UNEXPECTED_IF_NULL(MsContext::GetInstance());
-  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
+  RETURN_UNEXPECTED_IF_NULL(DeviceManagerConf::GetInstance());
+  if (DeviceManagerConf::GetInstance()->device_type() == DeviceTargetType::kGPU) {
     // clear the device if GPU is used.
     std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
     CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");

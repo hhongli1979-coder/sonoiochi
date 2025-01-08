@@ -26,6 +26,7 @@
 #include "kernel/kernel.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "utils/log_adapter.h"
+#include "utils/device_manager_conf.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/device_type.h"
@@ -417,7 +418,7 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensors(const std::shared_
       for (size_t i = workspace_size; i < workspace_sizes.size(); ++i) {
         auto kernel_tensor = std::make_shared<KernelTensor>(
           nullptr, workspace_sizes[i], Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
-          device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+          device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
         auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
         MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(kernel)
                       << " addr:" << device_address;
@@ -467,7 +468,7 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensorsDynamic(
   for (size_t i = 0; i < workspace_sizes.size(); ++i) {
     auto kernel_tensor = std::make_shared<KernelTensor>(
       nullptr, workspace_sizes[i], Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     MS_EXCEPTION_IF_NULL(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kWorkSpace,
@@ -840,8 +841,8 @@ void OpRunner::LaunchKernelTask(const runtime::KernelTaskType &task_type, Device
 }
 
 DeviceContext *OpRunner::GetDeviceContext(const std::string &device_type) {
-  auto type_iter = device::device_name_to_type_map.find(device_type);
-  if (type_iter == device::device_name_to_type_map.end()) {
+  auto type_iter = device_name_to_type_map.find(device_type);
+  if (type_iter == device_name_to_type_map.end()) {
     MS_LOG(EXCEPTION) << "Invalid device_type " << device_type;
   }
 
@@ -856,7 +857,8 @@ DeviceContext *OpRunner::GetDeviceContext(const std::string &device_type) {
   std::unique_lock<std::mutex> lock(*kDeviceContextMutex);
 
   auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
+  auto device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({GetDeviceTypeByName(device_type), device_id});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
 

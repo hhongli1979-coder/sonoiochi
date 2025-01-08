@@ -26,6 +26,7 @@
 #include "runtime/device/gsm/swap_manager.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/log_adapter.h"
+#include "utils/device_manager_conf.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 #include "kernel/framework_utils.h"
@@ -125,13 +126,13 @@ int64_t MoveTo::GetTensorDevice(const KernelTensor *tensor) {
   }
   MS_LOG(EXCEPTION) << "Get kernel tensor device failed.";
 }
-
+// hlj kernel_tensor refact
 device::SwapManagerPtr MoveTo::GetSwapManager(const KernelTensor *tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
-  const auto &device_name = tensor->device_name();
+  const auto device_type = tensor->device_type();
   const auto device_id = tensor->device_id();
   const auto device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   return device_context->device_res_manager_->swap_manager();

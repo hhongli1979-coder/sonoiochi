@@ -16,6 +16,7 @@
 
 #include "backend/common/pass/add_attr_to_node/add_attr_to_node_register.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace opt {
@@ -25,10 +26,10 @@ const AnfNodePtr ImagFusionProcess(const FuncGraphPtr &graph, const AnfNodePtr &
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
 
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
 
-  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+  if (device_manager_conf_ptr->device_type() != DeviceTargetType::kAscend) {
     return node;
   }
 

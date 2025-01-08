@@ -27,6 +27,7 @@
 #include "runtime/pipeline/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 
 namespace mindspore::compile {
 namespace {
@@ -566,9 +567,9 @@ void ViewBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run_i
                                     const runtime::KernelTaskType &task_type, bool enable_async) const {
   device::DeviceAddressPtrList input_addr_list;
   device::DeviceAddressPtrList output_addr_list;
-
+  auto device_type = GetDeviceTypeByName(base_op_run_info.device_target);
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {base_op_run_info.device_target, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    {device_type, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_context);
 
   for (size_t idx = 0; idx < base_op_run_info.expanded_input_values.size(); idx++) {
@@ -582,7 +583,7 @@ void ViewBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run_i
 
       auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
         nullptr, address_size, Format::DEFAULT_FORMAT, input_tensor->data_type(), input_tensor->shape(),
-        device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+        device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
       kernel_tensor->SetType(std::make_shared<TensorType>(input_tensor->Dtype()));
       kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(input_tensor->shape()));
       kernel_tensor->set_stream_id(base_op_run_info.stream_id);

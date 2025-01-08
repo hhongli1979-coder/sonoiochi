@@ -30,6 +30,7 @@
 #include "minddata/dataset/util/path.h"
 #ifdef WITH_BACKEND
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #endif
 #include "utils/ms_utils.h"
 #ifndef BUILD_LITE
@@ -846,8 +847,8 @@ ProfilingManager::ProfilingRegistrationState ProfilingManager::GetProfilerTreeSt
 std::string ProfilingManager::GetRankID() const {
   std::string rank_id = common::GetEnv("RANK_ID");
 #ifdef WITH_BACKEND
-  MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
-  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
+  MS_EXCEPTION_IF_NULL(DeviceManagerConf::GetInstance());
+  if (DeviceManagerConf::GetInstance()->device_type() == DeviceTargetType::kGPU) {
     std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
     int32_t rank_id_int = cfg->rank_id();
     // If DEVICE_ID is not set, default value is 0

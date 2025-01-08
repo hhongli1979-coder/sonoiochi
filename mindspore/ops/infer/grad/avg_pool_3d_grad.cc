@@ -24,6 +24,7 @@
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -113,9 +114,9 @@ TypePtr AvgPool3DGradInferType(const PrimitivePtr &primitive, const std::vector<
   }
   auto grad_dtype = input_args[kIndex1]->GetType();
   std::set<TypePtr> valid_types = {kFloat16, kFloat32};
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  bool is_gpu = (device_manager_conf_ptr->device_type() == DeviceTargetType::kGPU);
   if (is_gpu) {
     valid_types = {kFloat16, kFloat32, kFloat64};
   }

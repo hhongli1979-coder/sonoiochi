@@ -36,6 +36,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace distributed {
@@ -144,7 +145,7 @@ void RecoveryContext::ObtainGlobalLatestCkptInfo() {
   }
 
   // 2. AllGather the latest checkpoint info of all nodes.
-  device::DeviceContextKey host_key = {"CPU", 0};
+  device::DeviceContextKey host_key = {DeviceTargetType::kCPU, 0};
   device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(host_context);
   MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);

@@ -16,6 +16,7 @@
 
 #include "plugin/device/ascend/llm_boost/atb/buffer_device.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 #include "acl/acl.h"
 
 namespace mindspore {
@@ -28,8 +29,10 @@ BufferDevice::BufferDevice(uint64_t bufferSize) : bufferSize_(bufferSize) {
   MS_LOG(INFO) << "BufferDevice::BufferDevice called, bufferSize:" << bufferSize;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    {device_manager_conf_ptr->device_type(), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_context_);
 
   bufferSize_ = bufferSize;

@@ -20,6 +20,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/device_address.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -36,10 +37,12 @@ tensor::TensorPtr SetFormat(const py::object &py_tensor, const std::string &form
   }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    {device_manager_conf_ptr->device_type(), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_context);
-  auto device_name = device_context->device_context_key().device_name_;
+  auto device_type = device_context->device_context_key().device_type_;
   auto device_id = device_context->device_context_key().device_id_;
   auto stream_id = device_context->device_res_manager_->DefaultStream();
   auto device_sync = tensor->device_address();
@@ -54,7 +57,7 @@ tensor::TensorPtr SetFormat(const py::object &py_tensor, const std::string &form
     format = mindspore::Format::FRACTAL_NZ;
   }
   device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, static_cast<size_t>(tensor->data().nbytes()), tensor->shape(), format, tensor->data_type(), device_name,
+    nullptr, static_cast<size_t>(tensor->data().nbytes()), tensor->shape(), format, tensor->data_type(), device_type,
     device_id, stream_id);
   MS_EXCEPTION_IF_NULL(device_address);
   device_address->set_from_persistent_mem(tensor->is_parameter());

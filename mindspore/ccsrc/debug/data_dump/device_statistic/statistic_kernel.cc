@@ -49,7 +49,7 @@ DeviceAddressPtr StatisticKernel::GenerateDeviceAddress(const size_t &mem_size, 
   MS_EXCEPTION_IF_NULL(addr);
 
   auto tensor = std::make_shared<kernel::KernelTensor>(addr, mem_size, Format::DEFAULT_FORMAT, dtype_id, shape,
-                                                       device_context_->device_context_key().device_name_,
+                                                       device_context_->device_context_key().device_type_,
                                                        device_context_->device_context_key().device_id_);
   tensor->set_stream_id(kDefaultStreamIndex);
   tensor->SetType(std::make_shared<TensorType>(TypeIdToType(dtype_id)));

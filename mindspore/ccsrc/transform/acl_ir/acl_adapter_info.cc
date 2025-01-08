@@ -17,6 +17,7 @@
 #include "transform/acl_ir/acl_adapter_info.h"
 #include "include/common/utils/utils.h"
 #include "runtime/pynative/op_compiler.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 
 namespace mindspore::transform {
 std::string AclAdapterInfo::SelectFormatFromIndex(size_t index, const std::vector<std::string> &input_formats) const {
@@ -75,9 +76,9 @@ std::string GetGraphInfoForAscendSpecial(const pynative::BaseOpRunInfo &op_info,
   std::string ascend_special_info = graph_info;
   MS_EXCEPTION_IF_NULL(op_prim);
   auto op_name = op_prim->name();
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice &&
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend &&
       transform::AclAdapterManager::GetInstance().CheckAclAdapter(op_name)) {
     auto acl_info = transform::AclAdapterManager::GetInstance().GetOpInfo(op_name);
     if (!acl_info.input_selector().empty() || acl_info.output_selector() != nullptr) {

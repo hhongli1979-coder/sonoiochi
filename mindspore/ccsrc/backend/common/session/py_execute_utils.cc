@@ -23,6 +23,7 @@
 #include "kernel/cpu/pyexecute/py_execute_cpu_kernel.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 
 namespace mindspore::pyexecute {
 PyDataConverter py_data_convert_handler{nullptr};
@@ -319,10 +320,11 @@ void UserDataToRawMemory(DeviceAddress *const device_address) {
   device_address->SetSize(GetSizeForAbstract(abstract));
 
   MS_LOG(DEBUG) << "Infer abstract:" << abstract->ToString() << " size:" << device_address->GetSize()
-                << " device name:" << device_address->device_name() << " device id:" << device_address->device_id();
-
+                << " device name:" << GetDeviceNameByType(device_address->device_type())
+                << " device id:" << device_address->device_id();
+  // hlj device_address refact
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_address->device_name(), device_address->device_id()});
+    {device_address->device_type(), device_address->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   if (device_address->GetPtr() != nullptr) {

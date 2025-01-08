@@ -79,6 +79,7 @@
 #include "include/backend/debug/profiler/profiling.h"
 #include "runtime/device/tensor_array.h"
 #include "runtime/runtime_conf/runtime_conf.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace device {
@@ -267,10 +268,10 @@ void GPUDeviceResManager::FreePartMemorys(const std::vector<void *> &free_addrs,
 
 bool GPUDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(address);
-  auto device_name_in_address = GetDeviceNameByType(static_cast<const DeviceType>(address->GetDeviceType()));
-  if (device_name_in_address != device_context_->device_context_key().device_name_) {
+  auto device_name_in_address = static_cast<const DeviceType>(address->GetDeviceType());
+  if (device_name_in_address != device_context_->device_context_key().device_type_) {
     MS_LOG(EXCEPTION) << "The device address type is wrong: type name in address:" << device_name_in_address
-                      << ", type name in context:" << device_context_->device_context_key().device_name_;
+                      << ", type name in context:" << device_context_->device_context_key().device_type_;
   }
 
   if (address->GetPtr() != nullptr) {
@@ -343,15 +344,17 @@ std::pair<std::vector<size_t>, std::vector<size_t>> GPUDeviceResManager::AllocDe
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_type = device_manager_conf_ptr->device_type();
 
   // create device for all tensor in tensor list
   for (size_t i = 0; i < tensor_list.size(); ++i) {
     const auto &tensor = tensor_list[i];
     const auto &ptr = device_ptr_list[i];
     auto device_address = CreateDeviceAddress(ptr, before_padding_sizes[i], tensor->shape(), Format::DEFAULT_FORMAT,
-                                              tensor->data_type(), device_name, device_id, stream_id);
+                                              tensor->data_type(), device_type, device_id, stream_id);
     MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << ptr << ", size:" << before_padding_sizes[i]
                   << ", shape:" << tensor->shape() << ", data_type:" << TypeIdToString(tensor->data_type());
     MS_EXCEPTION_IF_NULL(device_address);
@@ -381,10 +384,12 @@ tensor::TensorPtr GPUDeviceResManager::GetSliceByTensorListIndexHandle(
   auto stream_id = DefaultStream();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_type = device_manager_conf_ptr->device_type();
 
-  auto device_address = CreateDeviceAddress(ptr, size, shape, Format::DEFAULT_FORMAT, tensor->data_type(), device_name,
+  auto device_address = CreateDeviceAddress(ptr, size, shape, Format::DEFAULT_FORMAT, tensor->data_type(), device_type,
                                             device_id, stream_id);
   tensor->set_device_address(device_address);
   return tensor;
@@ -404,11 +409,13 @@ tensor::TensorPtr GPUDeviceResManager::GetSliceByPaddingShapeHandle(const tensor
   auto stream_id = DefaultStream();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 
   auto device_address = CreateDeviceAddress(reinterpret_cast<uint8_t *>(ptr) + offset_size, tensor_size, shape,
-                                            Format::DEFAULT_FORMAT, type_id, device_name, device_id, stream_id);
+                                            Format::DEFAULT_FORMAT, type_id, device_type, device_id, stream_id);
   MS_LOG(DEBUG) << "Create DeviceAddress, offset size to ptr0:" << offset_size << ", tensor_size:" << tensor_size
                 << ", shape:" << shape << ", data_type:" << TypeIdToString(type_id);
   tensor->set_device_address(device_address);
@@ -506,8 +513,8 @@ void GPUDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tens
 
 DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
   MS_EXCEPTION_IF_NULL(kernel_tensor);
-  if (kernel_tensor->device_name().empty()) {
-    kernel_tensor->set_device_name(device_context_->device_context_key().device_name_);
+  if (kernel_tensor->device_type().empty()) {
+    kernel_tensor->set_device_type(device_context_->device_context_key().device_type_);
     kernel_tensor->set_device_id(device_context_->device_context_key().device_id_);
   }
   auto device_address = std::make_shared<GPUDeviceAddress>(kernel_tensor);
@@ -523,7 +530,7 @@ DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr 
 
 DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                           const Format &format, TypeId type_id,
-                                                          const std::string &device_name, uint32_t device_id,
+                                                          DeviceTargetType device_type, uint32_t device_id,
                                                           uint32_t stream_id) const {
   return std::make_shared<GPUDeviceAddress>(ptr, size, shape_vector, format, type_id, device_name, device_id,
                                             stream_id);
@@ -1282,7 +1289,7 @@ std::shared_ptr<void> GPUDeviceResManager::AllocateHostMemory(size_t size) const
   });
 }
 
-MS_REGISTER_DEVICE(kGPUDevice, GPUDeviceContext);
+MS_REGISTER_DEVICE(DeviceTargetType::kGPU, GPUDeviceContext);
 #ifdef WITH_BACKEND
 MSCONTEXT_REGISTER_INIT_FUNC(kGPUDevice, [](MsContext *ctx) -> void {
   MS_EXCEPTION_IF_NULL(ctx);

@@ -71,7 +71,7 @@ int64_t MultiStreamController::LaunchTaskIdOnStream(const DeviceContext *device_
     }
 
     MS_LOG(WARNING) << "LaunchTaskIdOnStream device context is not found, device_context name : "
-                    << device_context->device_context_key().device_name_ << ", stream id : " << stream_id
+                    << device_context->device_context_key().device_type_ << ", stream id : " << stream_id
                     << ", refresh context.";
     Refresh(device_context);
     return task_id_on_stream_manager_[device_context].Launch(stream_id);

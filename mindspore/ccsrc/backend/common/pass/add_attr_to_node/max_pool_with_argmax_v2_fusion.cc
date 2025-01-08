@@ -16,6 +16,7 @@
 
 #include "backend/common/pass/add_attr_to_node/add_attr_to_node_register.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace opt {
@@ -26,9 +27,9 @@ const AnfNodePtr MaxPoolWithArgmaxV2FusionProcess(const FuncGraphPtr &graph, con
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
     constexpr int64_t kAiCoreNumTypeInt32 = 3;
     common::AnfAlgo::SetNodeAttr("argmax_type", MakeValue(kAiCoreNumTypeInt32), cnode);
   }

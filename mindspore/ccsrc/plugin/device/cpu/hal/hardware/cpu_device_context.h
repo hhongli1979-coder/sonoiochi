@@ -24,6 +24,7 @@
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/memory_manager.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace device {
@@ -42,7 +43,7 @@ class CPUDeviceResManager : public DeviceResManager {
 
   DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const override;
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
-                                       TypeId type_id, const std::string &device_name, uint32_t device_id,
+                                       TypeId type_id, DeviceTargetType device_type, uint32_t device_id,
                                        uint32_t stream_id) const override;
 
   std::pair<vector<size_t>, vector<size_t>> AllocDeviceMemoryForTensorList(

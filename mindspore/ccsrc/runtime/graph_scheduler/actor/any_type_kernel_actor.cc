@@ -632,7 +632,7 @@ namespace {
 void FreeMemory(DeviceTensor *device_tensor) {
   MS_EXCEPTION_IF_NULL(device_tensor);
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_tensor->device_name(), device_tensor->device_id()});
+    {device_tensor->device_type(), device_tensor->device_id()});
   if (device_context == nullptr || device_context->device_res_manager_ == nullptr) {
     return;
   }
@@ -695,7 +695,7 @@ void AnyTypeKernelActor::FetchGraphOutput(OpContext<DeviceTensor> *const context
           }
         } else {
           auto tmp_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-            {graph_output_data->data_->device_name(), graph_output_data->data_->device_id()});
+            {graph_output_data->data_->device_type(), graph_output_data->data_->device_id()});
           MS_EXCEPTION_IF_NULL(tmp_device_context);
 
           const auto &graph_output_kernel_tensor = graph_output_data->data_->kernel_tensor();

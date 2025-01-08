@@ -42,16 +42,17 @@ namespace {
 constexpr char HCCL_WORLD_GROUP[] = "hccl_world_group";
 constexpr char NCCL_WORLD_GROUP[] = "nccl_world_group";
 size_t GetLocalRankSize() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   std::string world_group;
-  if (backend == kAscendDevice || backend == kDavinciDevice) {
+  if (device_type == DeviceTargetType::kAscend) {
     world_group = HCCL_WORLD_GROUP;
-  } else if (backend == kGPUDevice) {
+  } else if (device_type == DeviceTargetType::kGPU) {
     world_group = NCCL_WORLD_GROUP;
   } else {
-    MS_LOG(WARNING) << "Invalid communication backend: " << backend << ", currently only support Ascend/GPU backend.";
+    MS_LOG(WARNING) << "Invalid communication backend: " << device_type
+                    << ", currently only support Ascend/GPU backend.";
     return 1;
   }
   const auto &collective_manager = distributed::collective::CollectiveManager::instance();

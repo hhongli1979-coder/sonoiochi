@@ -19,6 +19,7 @@
 #include "runtime/device/move_to.h"
 #include "include/backend/device_type.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace device {
@@ -99,7 +100,9 @@ void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_te
     auto type_id = src_device_ptr != nullptr ? src_device_ptr->type_id() : src_tensor->data_type();
     auto host_shape = src_device_ptr != nullptr ? src_device_ptr->host_shape() : src_tensor->shape();
     auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    auto target_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({to, device_id});
+    auto device_type = GetDeviceTypeByName(to);
+    auto target_context =
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
     MS_EXCEPTION_IF_NULL(target_context);
     target_context->Initialize();
     auto stream_id = target_context->device_res_manager_->GetCurrentStreamId();

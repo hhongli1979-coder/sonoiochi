@@ -19,6 +19,7 @@
 #include <utility>
 #include "include/api/context.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "cxx_api/factory.h"
 #include "runtime/hardware/device_context_manager.h"
 
@@ -171,13 +172,15 @@ uint32_t MsModel::GetDeviceID() const {
 bool MsModel::CheckDeviceSupport(enum DeviceType device_type) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto cur_device_type = device_manager_conf_ptr->device_type();
+  if (cur_device_type == DeviceTargetType::kAscend) {
     if (device_type != kAscend && device_type != kAscend910) {
       return false;
     }
     const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_target, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {cur_device_type, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     MS_EXCEPTION_IF_NULL(device_context);
     auto deprecated_ptr = device_context->GetDeprecatedInterface();
     MS_EXCEPTION_IF_NULL(deprecated_ptr);

@@ -34,6 +34,7 @@
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -53,7 +54,9 @@ TypePtr BesselI1eInferType(const PrimitivePtr &primitive, const std::vector<Abst
   auto prim_name = primitive->name();
   MS_EXCEPTION_IF_NULL(input_args[0]);
   auto x_type = input_args[0]->GetType();
-  auto is_ascend = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice;
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto is_ascend = device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend;
   if (is_ascend) {
     const std::set<TypePtr> valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,   kUInt16,
                                            kUInt32, kUInt64, kFloat16, kFloat32, kBFloat16};

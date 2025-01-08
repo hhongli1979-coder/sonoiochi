@@ -29,6 +29,7 @@
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "include/common/utils/parallel_context.h"
 
 namespace mindspore {
@@ -245,10 +246,12 @@ void EmbeddingCacheScheduler::Initialize() {
   // Get or Create device context.
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   DeviceContext *device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
 
@@ -480,10 +483,12 @@ void EmbeddingCacheScheduler::Finalize(bool sync_embedding_table) {
   // Get or Create device context.
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   DeviceContext *device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
   embedding_cache_table_manager.Finalize(device_context);

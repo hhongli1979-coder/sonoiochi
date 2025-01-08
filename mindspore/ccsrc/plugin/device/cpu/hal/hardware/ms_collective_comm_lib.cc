@@ -17,6 +17,7 @@
 #include "plugin/device/cpu/hal/hardware/ms_collective_comm_lib.h"
 #include <complex>
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "include/backend/distributed/constants.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "runtime/collective/collective_communication_lib.h"
@@ -56,9 +57,10 @@ bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_
 
   // Only use AllReduceLauncher when this is CPU backend.
   // Do not initialize AllReduceLauncher if this is a large-scale cluster.
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode ||
-      (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice &&
-       global_rank_size <= kClusterScaleBound)) {
+      (device_manager_conf_ptr->device_type() == DeviceTargetType::kCPU && global_rank_size <= kClusterScaleBound)) {
     launcher_ = std::make_unique<AllReduceLauncher>();
     CHECK_IF_NULL(launcher_);
     if (!launcher_->Initialize()) {

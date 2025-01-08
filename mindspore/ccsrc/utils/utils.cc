@@ -320,8 +320,10 @@ bool IsDisableGeKernel() {
   static bool use_hccl_rank_table = !common::UseHostCollective() && !common::GetEnv("RANK_TABLE_FILE").empty();
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   // do not use ge_kernel in 910
-  static bool use_ascend910 = context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice &&
+  static bool use_ascend910 = device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend &&
                               context->ascend_soc_version() == kAscendVersion910;
   return config_disable_ge_kernel || use_hccl_rank_table || use_ascend910;
 }

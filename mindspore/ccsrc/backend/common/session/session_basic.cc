@@ -43,6 +43,7 @@
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/pynative/op_compiler.h"
 #include "utils/ms_utils.h"
+#include "utils/device_manager_conf.h"
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
 #include "include/common/utils/utils.h"
@@ -163,8 +164,10 @@ BaseRef CreateNodeOutputTensor(const session::KernelWithIndex &node_output_pair,
     // if in pynative mode,data only copied to host when user want to print data
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
     if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode &&
-        ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kGPUDevice) {
+        device_manager_conf_ptr->device_type() != DeviceTargetType::kGPU) {
       tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
     } else {
       tensor->set_sync_status(kNeedSyncDeviceToHost);
@@ -198,7 +201,7 @@ bool NeedDiscardTensorProperties(const std::string &op_device_target,
     return true;
   }
 
-  if (op_device_target == device::GetDeviceNameByType(tensor_device_address->GetDeviceType())) {
+  if (op_device_target == GetDeviceNameByType(tensor_device_address->GetDeviceType())) {
     return false;
   }
   return true;
@@ -561,10 +564,10 @@ void SessionBasic::CalculateRefCount(const AnfNodePtr &node, std::map<KernelWith
 void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
                                               std::map<std::string, size_t> *forward_op_output_tensor_id,
                                               const std::map<AnfNodePtr, size_t> &parameter_index) const {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   // Cpu can not clear device address, because it's device address and host address is the same
-  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kCPU) {
     return;
   }
   MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
@@ -784,10 +787,10 @@ tensor::BaseTensorPtr SessionBasic::GetCNodeOutputTensor(
 void SessionBasic::GetConstValueDepend(const CNodePtr &cnode, std::set<int64_t> *const_input_attr_index) const {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(const_input_attr_index);
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target != kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_target = device_manager_conf_ptr->device_type();
+  if (device_target != DeviceTargetType::kAscend) {
     return;
   }
   *const_input_attr_index = abstract::GetValueDependArgIndices(cnode);
@@ -1326,7 +1329,7 @@ void SessionBasic::ProcessInputTensorsForHeterogeneous(const std::string &cur_ta
     MS_EXCEPTION_IF_NULL(tensor);
     auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
     if (device_address != nullptr) {
-      if (device_address->GetDeviceType() != device::GetDeviceTypeByName(cur_target)) {
+      if (device_address->GetDeviceType() != GetDeviceTypeByName(cur_target)) {
         tensor->data_sync();
         tensor->set_device_address(nullptr);
       }
@@ -1479,8 +1482,9 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
       DumpIRProto(graph, "vm_build_" + std::to_string(graph->graph_id()));
       DumpIR("trace_code_graph", graph, true, kWholeStack);
     }
-    std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    if (device_target != kAscendDevice) {
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+    if (device_manager_conf_ptr->device_type() != DeviceTargetType::kAscend) {
       // Here dump data only with Ascend.
       continue;
     }
@@ -1542,15 +1546,17 @@ uint32_t GetRankId() {
   uint32_t rank_id = 0;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
 
   std::string world_group;
-  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (backend == kAscendDevice) {
+  auto backend_type = device_manager_conf_ptr->device_type();
+  if (backend_type == DeviceTargetType::kAscend) {
     world_group = kHcclWorldGroup;
-  } else if (backend == kGPUDevice) {
+  } else if (backend_type == DeviceTargetType::kGPU) {
     world_group = kNcclWorldGroup;
   } else {
-    MS_LOG(ERROR) << "Invalid backend: " << backend;
+    MS_LOG(ERROR) << "Invalid backend_type: " << backend_type;
     return rank_id;
   }
   auto env_rank_id = common::GetEnv("RANK_ID");

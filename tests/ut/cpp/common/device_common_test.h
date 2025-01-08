@@ -32,6 +32,7 @@
 #include "kernel/ops_utils.h"
 #include "kernel/common_utils.h"
 #include "kernel/framework_utils.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 #define private public
 #define protected public
 
@@ -55,9 +56,9 @@ class TestDeviceAddress : public DeviceAddress {
  public:
   TestDeviceAddress(const KernelTensorPtr &kernel_tensor) : DeviceAddress(kernel_tensor) {}
   TestDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) {}
-  TestDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
+  TestDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, DeviceTargetType device_type,
                     uint32_t device_id)
-      : DeviceAddress(ptr, size, format, type_id, device_name, device_id) {}
+      : DeviceAddress(ptr, size, format, type_id, device_type, device_id) {}
   ~TestDeviceAddress() {}
   virtual bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const {
     return true;
@@ -103,19 +104,19 @@ class TestDeviceResManager : public device::DeviceResManager {
   virtual DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
                                                TypeId type_id, const ShapeVector &shape,
                                                const UserDataPtr &user_data = nullptr) const {
-    return std::make_shared<TestDeviceAddress>(device_ptr, device_size, format, type_id, "CPU", 0);
+    return std::make_shared<TestDeviceAddress>(device_ptr, device_size, format, type_id, DeviceTargetType::kCPU, 0);
   }
 
   virtual DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
-                                               const Format &format, TypeId type_id, const std::string &device_name,
+                                               const Format &format, TypeId type_id, DeviceTargetType device_type,
                                                uint32_t device_id, uint32_t stream_id) const {
-    return std::make_shared<TestDeviceAddress>(ptr, size, "falut", type_id, device_name, 0);
+    return std::make_shared<TestDeviceAddress>(ptr, size, "falut", type_id, device_type, 0);
   }
 
   DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
     MS_EXCEPTION_IF_NULL(kernel_tensor);
-    if (kernel_tensor->device_name().empty()) {
-      kernel_tensor->set_device_name(device_context_->device_context_key().device_name_);
+    if (kernel_tensor->device_type().empty()) {
+      kernel_tensor->set_device_type(device_context_->device_context_key().device_type_);
       kernel_tensor->set_device_id(device_context_->device_context_key().device_id_);
     }
     return std::make_shared<TestDeviceAddress>(kernel_tensor);
@@ -233,7 +234,7 @@ class TestGraphExecutor : public device::GraphExecutor {
       const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(kernel, 0, false);
       MS_EXCEPTION_IF_NULL(device_tensor);
       auto context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device_tensor->device_name(), device_tensor->device_id()});
+        {device_tensor->device_type(), device_tensor->device_id()});
       MS_EXCEPTION_IF_NULL(context);
       context->device_res_manager_->AllocateMemory(device_tensor.get(), device_tensor->stream_id());
       MS_LOG(INFO) << "Alloc memory in run graph";

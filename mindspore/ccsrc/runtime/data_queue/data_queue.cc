@@ -16,6 +16,7 @@
 
 #include "include/backend/data_queue/data_queue.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
@@ -24,9 +25,11 @@ DataQueue::DataQueue(const std::string &channel_name, const size_t capacity)
     : channel_name_(channel_name), head_(0), tail_(0), size_(0), capacity_(capacity), device_context_(nullptr) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  const std::string &device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  device_context_ = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
+  device_context_ = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
   device_context_->Initialize();
 }
 }  // namespace device

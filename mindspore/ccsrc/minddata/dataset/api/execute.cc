@@ -41,6 +41,7 @@
 #endif
 #ifndef BUILD_LITE
 #include "utils/file_utils.h"
+#include "utils/device_manager_conf.h"
 namespace platform = mindspore;
 #else
 #include "mindspore/lite/src/common/file_utils.h"
@@ -104,8 +105,10 @@ Status Execute::InitResource(MapTargetDevice device_type, uint32_t device_id) {
     if (device_context_ == nullptr) {
       auto ms_context = MsContext::GetInstance();
       RETURN_UNEXPECTED_IF_NULL(ms_context);
+      auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+      RETURN_UNEXPECTED_IF_NULL(device_manager_conf_ptr);
       device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+        {device_manager_conf_ptr->device_type(), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
       RETURN_UNEXPECTED_IF_NULL(device_context_);
       device_context_->Initialize();
       RETURN_UNEXPECTED_IF_NULL(device_context_->device_res_manager_);

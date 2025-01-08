@@ -24,6 +24,7 @@
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "plugin/device/ascend/hal/device/ascend_device_synchronizer.h"
 #include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace device {
@@ -226,8 +227,8 @@ bool GeDeviceResManager::SyncCopyStream() const {
 DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   if (!is_use_cpu_memory_) {
-    if (kernel_tensor->device_name().empty()) {
-      kernel_tensor->set_device_name(kAscendDevice);
+    if (kernel_tensor->device_type().empty()) {
+      kernel_tensor->set_device_type(DeviceTargetType::kAscend);
       kernel_tensor->set_device_id(runtime_instance_->device_id());
     }
     auto device_address = std::make_shared<AscendDeviceAddress>(kernel_tensor);
@@ -235,7 +236,7 @@ DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &
     return device_address;
   } else {
     if (kernel_tensor->device_name().empty()) {
-      kernel_tensor->set_device_name(kCPUDevice);
+      kernel_tensor->set_device_type(DeviceTargetType::kCPU);
       kernel_tensor->set_device_id(0);
     }
     auto device_address = std::make_shared<cpu::CPUDeviceAddress>(kernel_tensor);

@@ -21,6 +21,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "backend/common/session/session_factory.h"
 #include "include/backend/optimizer/optimizer.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 #ifdef ENABLE_D
 #include "runtime/hardware/device_context_manager.h"
 #endif
@@ -57,7 +58,7 @@ GraphId MultiGraphAclSession::CompileGraphImpl(const AnfNodePtrList &lst, const 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    {DeviceTargetType::kAscend, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_context);
   auto deprecated_ptr = device_context->GetDeprecatedInterface();
   MS_EXCEPTION_IF_NULL(deprecated_ptr);

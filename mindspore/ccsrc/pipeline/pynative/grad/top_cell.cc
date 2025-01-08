@@ -18,6 +18,7 @@
 #include "ir/tensor.h"
 #include "include/backend/device_address.h"
 #include "include/common/profiler.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace pynative {
@@ -42,10 +43,10 @@ void TopCellInfo::UpdateTopCellInfo(bool forward_already_run, bool need_compile_
 
 void TopCellInfo::ClearDeviceMemory() const {
   MS_LOG(DEBUG) << "Clear device memory in value nodes of bprop graph, top cell: " << cell_id_;
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  const auto &device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target == kCPUDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
+  if (device_type == DeviceTargetType::kCPU) {
     MS_LOG(DEBUG) << "No need to clear device address when run in CPU device.";
     return;
   }

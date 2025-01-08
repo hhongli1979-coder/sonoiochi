@@ -27,6 +27,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/gpu/hal/hardware/gpu_deprecated_interface.h"
 #include "kernel/gpu/cuda_impl/cuda_ops/cuda_device_info.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace device {
@@ -54,7 +55,7 @@ class GPUDeviceResManager : public DeviceResManager {
 
   DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const override;
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
-                                       TypeId type_id, const std::string &device_name, uint32_t device_id,
+                                       TypeId type_id, DeviceTargetType device_type, uint32_t device_id,
                                        uint32_t stream_id) const override;
   std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
     const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) override;

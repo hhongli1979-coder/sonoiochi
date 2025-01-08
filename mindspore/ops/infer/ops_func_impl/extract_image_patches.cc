@@ -21,6 +21,7 @@
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
+#include "utils/device_manager_conf.h"
 #include "mindapi/base/types.h"
 #include "abstract/dshape.h"
 #include "ops_utils/op_constants.h"
@@ -135,9 +136,9 @@ BaseShapePtr ExtractImagePatchesFuncImpl::InferShape(const PrimitivePtr &primiti
 
 TypePtr ExtractImagePatchesFuncImpl::InferType(const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) const {
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  bool is_ascend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
   if (is_ascend) {
     const auto &prim_name = primitive->name();
     std::set<TypePtr> valid_types = {kFloat16, kFloat32};

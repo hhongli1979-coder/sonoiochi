@@ -58,6 +58,7 @@
 #include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "utils/shape_utils.h"
 #include "utils/info.h"
 #include "utils/crypto.h"
@@ -271,10 +272,12 @@ void SetLoopCount(const ResourcePtr &resource) {
     size_t graph_nums = manager->func_graphs().size();
     int64_t loop_size = ConfigManager::GetInstance().iter_num();
     const auto context_ptr = MsContext::GetInstance();
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
     bool enable_mind_rt = context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT);
-    if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
       resource->set_vm_loop(!(context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK) || enable_mind_rt), loop_size);
-    } else if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
+    } else if (device_manager_conf_ptr->device_type() == DeviceTargetType::kGPU) {
       bool run_with_mind_rt = graph_nums == 1 || enable_mind_rt;
       resource->set_vm_loop(!run_with_mind_rt, loop_size);
     }
@@ -1729,9 +1732,11 @@ void Pipeline::Run() {
         CacheFuncGraph(resource_);
 #ifdef WITH_BACKEND
         MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
-        if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+        auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+        MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+        if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
           const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-            {kAscendDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+            {DeviceTargetType::kAscend, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
           MS_EXCEPTION_IF_NULL(device_context);
           MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
           device_context->GetDeprecatedInterface()->DumpProfileParallelStrategy(resource_->func_graph());
@@ -1968,10 +1973,10 @@ FuncGraphPtr GraphExecutorPy::BuildGraph(const py::dict &init_params, const std:
   if (info_.count(phase) == 0) {
     MS_LOG(INTERNAL_EXCEPTION) << "No phase in executor: " << GetPhasePrefix(phase);
   }
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  auto target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (target != kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto target = device_manager_conf_ptr->device_type();
+  if (target != DeviceTargetType::kAscend) {
     MS_LOG(INFO) << "Only Support ascend.";
     return nullptr;
   }
@@ -2128,11 +2133,13 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   std::string name = ms_context->backend_policy();
 #ifdef WITH_BACKEND
-  if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {DeviceTargetType::kAscend, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
     if (!device_context->GetDeprecatedInterface()->IsTsdOpened(ms_context)) {
@@ -2267,6 +2274,8 @@ void ResetOpIdWithOffset() { mindspore::id_generator::reset_id_with_offset(); }
 void InitHccl() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
 #ifdef WITH_BACKEND
   auto backend = ms_context->backend_policy();
@@ -2279,8 +2288,8 @@ void InitHccl() {
   }
 #endif
   mindspore::python_adapter::set_python_env_flag(true);
-  std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (ms_context->backend_policy() == "ms" && device_name == kAscendDevice) {
+  auto device_type = device_manager_conf_ptr->device_type();
+  if (ms_context->backend_policy() == "ms" && device_type == DeviceTargetType::kAscend) {
     if (!mindspore::distributed::Initialize()) {
       MS_LOG(EXCEPTION) << "InitHccl failed.";
     }
@@ -2323,10 +2332,11 @@ uint32_t GetHcclRankSize() {
 
 void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::string &phase, const py::object encrypt,
                                   char *key) {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  auto target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (target != kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
+
+  if (device_type != DeviceTargetType::kAscend) {
     MS_EXCEPTION(ValueError) << "Only support export file in 'AIR' format with Ascend backend.";
   }
 
@@ -2593,9 +2603,11 @@ void CloseTsd(bool force) {
 #ifdef WITH_BACKEND
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
     const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {kAscendDevice, context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {DeviceTargetType::kAscend, context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
     (void)device_context->GetDeprecatedInterface()->CloseTsd(context_ptr, force);
@@ -2609,20 +2621,22 @@ void InitPipeline() {
   mindspore::python_adapter::set_python_env_flag(true);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   CompileConfigManager::GetInstance().CollectCompileConfig();
 #ifdef WITH_BACKEND
   auto backend = ms_context->backend_policy();
-  auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_type = device_manager_conf_ptr->device_type();
   if (backend == "ge") {
     const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {device_type, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->Initialize();
   }
   if (!common::UseDynamicCluster()) {
-    if (device_name == kAscendDevice) {
+    if (device_type == DeviceTargetType::kAscend) {
       const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+        {device_type, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
       MS_EXCEPTION_IF_NULL(device_context);
       MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
       if (!device_context->GetDeprecatedInterface()->OpenTsd(ms_context)) {

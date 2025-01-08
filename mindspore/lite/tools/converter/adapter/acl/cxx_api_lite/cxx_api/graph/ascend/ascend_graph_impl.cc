@@ -21,6 +21,7 @@
 #include "cxx_api/utils.h"
 #include "cxx_api/acl_utils.h"
 #include "utils/log_adapter.h"
+#include "utils/device_manager_conf.h"
 #include "base/base_ref_utils.h"
 #include "backend/common/session/executor_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
@@ -53,7 +54,7 @@ void InitHccl() {
     runtime_instance->PreInit();
 #endif
     const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {DeviceTargetType::kAscend, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
     (void)device_context->GetDeprecatedInterface()->OpenTsd(ms_context);
@@ -374,7 +375,7 @@ AscendGraphImpl::MsEnvGuard::~MsEnvGuard() {
     if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
       PythonEnvGuard guard;
       const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+        {DeviceTargetType::kAscend, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
       MS_EXCEPTION_IF_NULL(device_context);
       MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
       if (!device_context->GetDeprecatedInterface()->CloseTsd(ms_context, false)) {

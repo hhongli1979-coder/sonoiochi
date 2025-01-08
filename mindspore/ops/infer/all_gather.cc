@@ -27,6 +27,7 @@
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -107,9 +108,9 @@ class AllGatherInfer : public abstract::OpInferBase {
     const std::set<TypePtr> default_target_dtypes = {kInt8,    kUInt8,   kInt32,    kInt64,
                                                      kFloat16, kFloat32, kBFloat16, kComplex64};
     const std::set<TypePtr> target_dtypes = common_valid_types_with_bool;
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
-    auto is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+    auto is_ascend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
     if (!is_ascend) {
       (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, target_dtypes, prim_name);
     } else {

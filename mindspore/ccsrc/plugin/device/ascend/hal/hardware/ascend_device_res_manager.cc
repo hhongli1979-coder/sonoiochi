@@ -44,6 +44,7 @@
 #include "transform/acl_ir/op_api_util.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "utils/file_utils.h"
+#include "utils/device_manager_conf.h"
 #include "graph/def_types.h"
 #include "runtime/device/move_to.h"
 #include "acl/acl_rt.h"
@@ -61,7 +62,7 @@ Format GetFormat(const tensor::TensorPtr &tensor) {
     const auto temp_device_address = tensor->device_address();
     auto const device_address = std::dynamic_pointer_cast<const DeviceAddress>(temp_device_address);
     MS_EXCEPTION_IF_NULL(device_address);
-    if (device_address->device_name() != "CPU") {
+    if (device_address->device_type != DeviceTargetType::kCPU) {
       auto const src_device_address = std::dynamic_pointer_cast<const AscendDeviceAddress>(temp_device_address);
       MS_EXCEPTION_IF_NULL(src_device_address);
       format = FromStrToEnum(src_device_address->format());
@@ -355,16 +356,16 @@ std::vector<void *> AscendDeviceResManager::AllocateContinuousMemory(const std::
 DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   if (!is_use_cpu_memory_) {
-    if (kernel_tensor->device_name().empty()) {
-      kernel_tensor->set_device_name(device_context_->device_context_key().device_name_);
+    if (kernel_tensor->device_type().empty()) {
+      kernel_tensor->set_device_type(device_context_->device_context_key().device_type_);
       kernel_tensor->set_device_id(device_context_->device_context_key().device_id_);
     }
     auto device_address = std::make_shared<AscendDeviceAddress>(kernel_tensor);
     device_address->set_device_synchronizer(std::make_shared<AscendDeviceSynchronizer>());
     return device_address;
   } else {
-    if (kernel_tensor->device_name().empty()) {
-      kernel_tensor->set_device_name(kCPUDevice);
+    if (kernel_tensor->device_type().empty()) {
+      kernel_tensor->set_device_type(DeviceTargetType::kCPU);
       kernel_tensor->set_device_id(0);
     }
     auto device_address = std::make_shared<cpu::CPUDeviceAddress>(kernel_tensor);
@@ -375,14 +376,14 @@ DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(const KernelTensorP
 
 DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                              const Format &format, TypeId type_id,
-                                                             const std::string &device_name, uint32_t device_id,
+                                                             DeviceTargetType device_type, uint32_t device_id,
                                                              uint32_t stream_id) const {
   if (!is_use_cpu_memory_) {
-    return std::make_shared<AscendDeviceAddress>(ptr, size, shape_vector, format, type_id, device_name, device_id,
+    return std::make_shared<AscendDeviceAddress>(ptr, size, shape_vector, format, type_id, device_type, device_id,
                                                  stream_id);
   } else {
-    return std::make_shared<cpu::CPUDeviceAddress>(ptr, size, shape_vector, format, type_id, kCPUDevice, device_id,
-                                                   stream_id);
+    return std::make_shared<cpu::CPUDeviceAddress>(ptr, size, shape_vector, format, type_id, DeviceTargetType::kCPU,
+                                                   device_id, stream_id);
   }
 }
 
@@ -568,8 +569,10 @@ std::pair<vector<size_t>, vector<size_t>> AscendDeviceResManager::AllocDeviceMem
     }
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
     auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    auto device_type = device_manager_conf_ptr->device_type();
 
     // create device for all tensor in tensor list
     char *ptr = reinterpret_cast<char *>(device_ptr);
@@ -577,7 +580,7 @@ std::pair<vector<size_t>, vector<size_t>> AscendDeviceResManager::AllocDeviceMem
       const auto &tensor = tensor_list[i];
       auto format = GetFormat(tensor);
       auto device_address = CreateDeviceAddress(reinterpret_cast<void *>(ptr), before_padding_sizes[i], tensor->shape(),
-                                                format, tensor->data_type(), device_name, device_id, stream_id);
+                                                format, tensor->data_type(), device_type, device_id, stream_id);
       MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << reinterpret_cast<void *>(ptr)
                     << ", size:" << before_padding_sizes[i] << ", shape:" << tensor->shape()
                     << ", data_type:" << TypeIdToString(tensor->data_type());
@@ -588,9 +591,9 @@ std::pair<vector<size_t>, vector<size_t>> AscendDeviceResManager::AllocDeviceMem
         device_address->SyncDeviceToDevice(tensor->device_address().get());
       }
       tensor->set_device_address(device_address);
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", device_address->device_name(),
-                                                     device_ptr, tensor->data_type(), tensor->shape(),
-                                                     tensor->storage_info());
+      auto cur_device_name = GetDeviceNameByType(device_address->device_type());
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", cur_device_name, device_ptr,
+                                                     tensor->data_type(), tensor->shape(), tensor->storage_info());
       ptr += before_padding_sizes[i];
     }
     std::vector<size_t> after_padding_sizes(before_padding_sizes.size());
@@ -617,8 +620,10 @@ std::pair<vector<size_t>, vector<size_t>> AscendDeviceResManager::AllocDeviceMem
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_type = device_manager_conf_ptr->device_type();
 
   // create device for all tensor in tensor list
   for (size_t i = 0; i < tensor_list.size(); ++i) {
@@ -626,7 +631,7 @@ std::pair<vector<size_t>, vector<size_t>> AscendDeviceResManager::AllocDeviceMem
     const auto &ptr = device_ptr_list[i];
     auto format = GetFormat(tensor);
     auto device_address = CreateDeviceAddress(ptr, before_padding_sizes[i], tensor->shape(), format,
-                                              tensor->data_type(), device_name, device_id, stream_id);
+                                              tensor->data_type(), device_type, device_id, stream_id);
     MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << ptr << ", size:" << before_padding_sizes[i]
                   << ", shape:" << tensor->shape() << ", data_type:" << TypeIdToString(tensor->data_type());
     MS_EXCEPTION_IF_NULL(device_address);
@@ -638,7 +643,8 @@ std::pair<vector<size_t>, vector<size_t>> AscendDeviceResManager::AllocDeviceMem
     tensor->set_device_address(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "PyNative", before_padding_sizes[i], ptr,
                                                    device::tracker::MemType::kContinuousMemory);
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", device_address->device_name(), ptr,
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative",
+                                                   GetDeviceNameByType(device_address->device_type()), ptr,
                                                    tensor->data_type(), tensor->shape(), tensor->storage_info());
   }
   return std::make_pair(before_padding_sizes, after_padding_sizes);
@@ -661,11 +667,13 @@ TensorPtr AscendDeviceResManager::GetSliceByTensorListIndexHandle(const std::vec
   auto stream_id = DefaultStream();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_type = device_manager_conf_ptr->device_type();
 
   auto device_address =
-    CreateDeviceAddress(ptr, size, shape, Format::ND, tensor->data_type(), device_name, device_id, stream_id);
+    CreateDeviceAddress(ptr, size, shape, Format::ND, tensor->data_type(), device_type, device_id, stream_id);
   tensor->set_device_address(device_address);
   return tensor;
 }
@@ -685,10 +693,12 @@ TensorPtr AscendDeviceResManager::GetSliceByPaddingShapeHandle(const tensor::Ten
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
 
   auto device_address = CreateDeviceAddress(reinterpret_cast<uint8_t *>(ptr) + offset_size, tensor_size, shape,
-                                            Format::ND, type_id, device_name, device_id, stream_id);
+                                            Format::ND, type_id, device_type, device_id, stream_id);
   MS_LOG(DEBUG) << "Create DeviceAddress, offset size to ptr0:" << offset_size << ", tensor_size:" << tensor_size
                 << ", shape:" << shape << ", data_type:" << TypeIdToString(type_id);
   tensor->set_device_address(device_address);

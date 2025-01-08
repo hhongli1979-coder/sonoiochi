@@ -38,6 +38,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/anf_utils.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -92,11 +93,11 @@ class BatchISendIRecvInfer : public abstract::OpInferBase {
 
     const std::set<TypePtr> default_target_dtypes = common_valid_types;
     const std::set<TypePtr> target_dtypes = common_valid_types_with_bool;
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
 
     // flag to check different valid types on ascend
-    auto is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+    auto is_ascend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
 
     std::vector<TypePtr> out_types;
     auto recv_dtype_attr = prim->GetAttr("receive_dtypes");

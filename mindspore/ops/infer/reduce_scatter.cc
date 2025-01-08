@@ -37,6 +37,7 @@
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -106,8 +107,9 @@ class ReduceScatterInfer : public abstract::OpInferBase {
     const std::set<TypePtr> gpu_valid_types = {kBool,   kInt8,    kInt32,   kUInt32, kInt64,
                                                kUInt64, kFloat16, kFloat32, kFloat64};
     const std::string input_name = "input";
-    auto context_ptr = MsContext::GetInstance();
-    auto is_gpu = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+    auto is_gpu = (device_manager_conf_ptr->device_type() == DeviceTargetType::kGPU);
     if (is_gpu) {
       (void)CheckAndConvertUtils::CheckTensorTypeValid(input_name, dtype, gpu_valid_types, primitive->name());
     } else {

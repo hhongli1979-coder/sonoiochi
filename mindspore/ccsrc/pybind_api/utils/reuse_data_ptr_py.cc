@@ -15,6 +15,7 @@
  */
 #include "ir/tensor.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "pybind_api/ir/tensor_py.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/log_adapter.h"
@@ -27,11 +28,13 @@ void ReuseDataPtr(const tensor::TensorPtr &dst, const tensor::TensorPtr &src, si
   // get context meta
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   const auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  const auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  const auto device_type = device_manager_conf_ptr->device_type();
 
   // get device
-  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
   MS_EXCEPTION_IF_NULL(device_ctx);
   device_ctx->Initialize();
 
@@ -42,7 +45,7 @@ void ReuseDataPtr(const tensor::TensorPtr &dst, const tensor::TensorPtr &src, si
     auto device_ptr = device_ctx->device_res_manager_->AllocateMemory(src->Size(), stream_id);
     auto src_device_address = device_ctx->device_res_manager_->CreateDeviceAddress(
       reinterpret_cast<void *>(device_ptr), src->Size(), src->shape(), Format::DEFAULT_FORMAT, src->data_type(),
-      device_name, device_id, stream_id);
+      device_type, device_id, stream_id);
 
     MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << reinterpret_cast<void *>(device_ptr) << ", size:" << src->Size()
                   << ", shape:" << src->shape() << ", data_type:" << TypeIdToString(src->data_type());
@@ -62,7 +65,7 @@ void ReuseDataPtr(const tensor::TensorPtr &dst, const tensor::TensorPtr &src, si
 
   auto dst_device_address = device_ctx->device_res_manager_->CreateDeviceAddress(
     reinterpret_cast<void *>(ptr + offset_size), dst->Size(), dst->shape(), Format::DEFAULT_FORMAT, dst->data_type(),
-    device_name, device_id, stream_id);
+    device_type, device_id, stream_id);
 
   MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << reinterpret_cast<void *>(ptr) << ", size:" << dst->Size()
                 << ", shape:" << dst->shape() << ", data_type:" << TypeIdToString(dst->data_type());

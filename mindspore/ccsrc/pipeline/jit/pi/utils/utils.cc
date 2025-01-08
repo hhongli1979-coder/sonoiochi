@@ -21,6 +21,7 @@
 #include "pipeline/jit/pi/python_adapter/pydef.h"
 #include "pybind11/pybind11.h"
 #include "utils/log_adapter.h"
+#include "utils/device_manager_conf.h"
 #include "pipeline/jit/pi/utils/opcode_util.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "pipeline/jit/pi/utils/opcode_declare.h"
@@ -466,10 +467,12 @@ py::object ConvertToMsTensor(const py::object &tensor) {
 }
 
 size_t DeviceAvailableMemSize() {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   const auto &context = MsContext::GetInstance();
   uint32_t device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  const std::string &device_target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  const auto &m = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
+  const auto &m = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {device_manager_conf_ptr->device_type(), device_id});
   MS_EXCEPTION_IF_NULL(m);
   MS_EXCEPTION_IF_NULL(m->device_res_manager_);
   return m->device_res_manager_->GetAvailableMemSize();

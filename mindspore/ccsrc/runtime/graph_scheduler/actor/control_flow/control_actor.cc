@@ -19,6 +19,7 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/profile.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace runtime {
@@ -556,7 +557,7 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
                    << ", type:" << device_tensor->GetDeviceType() << ", format:" << device_tensor->format()
                    << ", formal parameter name:" << formal_parameter.first->DebugString();
       const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device_tensor->device_name(), device_tensor->device_id()});
+        {device_tensor->device_type(), device_tensor->device_id()});
       MS_EXCEPTION_IF_NULL(device_context);
       MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
       const auto &iter =
@@ -708,7 +709,7 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
   const auto &shape = addr_list[0]->host_shape();
   total_shape.insert(total_shape.end(), shape.begin(), shape.end());
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {addr_list[0]->device_name(), addr_list[0]->device_id()});
+    {addr_list[0]->device_type(), addr_list[0]->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
@@ -720,7 +721,7 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
                 << " in device address:" << addr_list[0];
   const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
     tuple_shape, tuple_type, nullptr, nullptr, total_size, addr_list[0]->format(), addr_list[0]->type_id(), total_shape,
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   kernel_tensor->set_stream_id(addr_list[0]->stream_id());
   const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(new_device_tensor);
@@ -747,7 +748,7 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
   // Merge device address list into a single device address.
   auto tmp_kernel_tensor = std::make_shared<kernel::KernelTensor>(
     new_device_tensor->GetMutablePtr(), addr_list[0]->GetSize(), kernel::GetFormatFromStrToEnum(addr_list[0]->format()),
-    addr_list[0]->type_id(), shape, device_context->device_context_key().device_name_,
+    addr_list[0]->type_id(), shape, device_context->device_context_key().device_type_,
     device_context->device_context_key().device_id_);
   tmp_kernel_tensor->set_stream_id(addr_list[0]->stream_id());
   const auto &tmp_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(tmp_kernel_tensor);
@@ -800,8 +801,10 @@ void ControlActor::MergeEmptyAddressDeviceAddress(OpContext<DeviceTensor> *const
   // Fetch the default device context for empty sequence.
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET), context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    {device_manager_conf_ptr->device_type(), context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
@@ -809,7 +812,7 @@ void ControlActor::MergeEmptyAddressDeviceAddress(OpContext<DeviceTensor> *const
   auto tuple_type = std::make_shared<Tuple>();
   const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
     tuple_shape, tuple_type, nullptr, nullptr, 0, kOpFormat_DEFAULT, TypeId::kNumberTypeInt64, ShapeVector(),
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(new_device_tensor);
   new_device_tensor->set_dynamic_ref_count(0);
@@ -844,7 +847,7 @@ void ControlActor::ResetState() {
         continue;
       }
       const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device_tensor->device_name(), device_tensor->device_id()});
+        {device_tensor->device_type(), device_tensor->device_id()});
       MS_EXCEPTION_IF_NULL(device_context);
       FreeMemoryByDeviceContext(device_tensor, device_context);
     }

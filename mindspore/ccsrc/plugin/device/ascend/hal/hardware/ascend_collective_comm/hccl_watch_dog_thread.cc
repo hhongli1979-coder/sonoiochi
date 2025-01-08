@@ -130,7 +130,7 @@ void HcclWatchDogHandler::WatchDogProcess() {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {DeviceTargetType::kAscend, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     MS_EXCEPTION_IF_NULL(device_context);
     (void)device_context->device_res_manager_->BindDeviceToCurrentThread(false);
     AscendStreamMng::GetInstance().ForceDestroyAllStreams();

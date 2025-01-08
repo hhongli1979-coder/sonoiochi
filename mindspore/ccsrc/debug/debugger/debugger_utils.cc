@@ -38,6 +38,7 @@
 #include "include/common/utils/config_manager.h"
 #include "kernel/kernel.h"
 #include "proto/debug_graph.pb.h"
+#include "utils/device_manager_conf.h"
 
 constexpr int kFailure = 1;
 constexpr int kQint4ShapeModify = 2;
@@ -116,9 +117,9 @@ vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, bool 
 }
 
 bool IsDeviceTargetGPU() {
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  return context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice;
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  return device_manager_conf_ptr->device_type() == DeviceTargetType::kGPU;
 }
 
 bool GetTransFlag() {

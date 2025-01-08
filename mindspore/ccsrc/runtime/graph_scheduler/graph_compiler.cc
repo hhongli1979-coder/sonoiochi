@@ -33,6 +33,7 @@
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "ir/tensor.h"
 #include "kernel/framework_utils.h"
 #include "include/backend/debug/profiler/profiling.h"
@@ -308,7 +309,7 @@ void UseCacheToCompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext
 #ifdef WITH_BACKEND
   if (!graph->is_from_single_op()) {
     auto cpu_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {kCPUDevice, device_context->device_context_key().device_id_});
+      {DeviceTargetType::kCPU, device_context->device_context_key().device_id_});
     MS_EXCEPTION_IF_NULL(cpu_context);
     auto cpu_executor = dynamic_cast<device::cpu::CPUKernelExecutor *>(cpu_context->GetKernelExecutor(false).get());
     MS_EXCEPTION_IF_NULL(cpu_executor);
@@ -933,7 +934,7 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
 #ifdef WITH_BACKEND
     if (!graph->is_from_single_op()) {
       auto cpu_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {kCPUDevice, device_context->device_context_key().device_id_});
+        {DeviceTargetType::kCPU, device_context->device_context_key().device_id_});
       MS_EXCEPTION_IF_NULL(cpu_device_context);
       auto cpu_executor =
         dynamic_cast<device::cpu::CPUKernelExecutor *>(cpu_device_context->GetKernelExecutor(false).get());
@@ -1069,7 +1070,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 #ifdef WITH_BACKEND
     if (!graph->is_from_single_op()) {
       auto cpu_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {kCPUDevice, device_context->device_context_key().device_id_});
+        {DeviceTargetType::kCPU, device_context->device_context_key().device_id_});
       MS_EXCEPTION_IF_NULL(cpu_device_context);
       auto cpu_executor =
         dynamic_cast<device::cpu::CPUKernelExecutor *>(cpu_device_context->GetKernelExecutor(false).get());

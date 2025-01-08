@@ -25,6 +25,7 @@
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -86,9 +87,9 @@ TypePtr GridSampler2DFuncImpl::InferType(const PrimitivePtr &prim,
                             << input_x_type->ToString()
                             << " but input[grid] data type = " << input_grid_type->ToString();
   }
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  bool is_ascend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
   auto tensor_type = input_x_type->cast<TensorTypePtr>();
   MS_EXCEPTION_IF_NULL(tensor_type);
   if (is_ascend && tensor_type->element()->type_id() == kNumberTypeFloat16) {

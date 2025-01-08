@@ -22,6 +22,7 @@
 #include "plugin/device/ascend/llm_boost/atb/workspace.h"
 #include "runtime/pynative/op_executor.h"
 #include "utils/singleton.h"
+#include "utils/device_manager_conf.h"
 
 // atb
 #include "acl/acl_rt.h"
@@ -63,10 +64,12 @@ void *BoostModelATB::GetWorkSpace(uint64_t bufferSize) {
 void BoostModelATB::InitContext() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    {device_manager_conf_ptr->device_type(), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_context_);
-  device_name_ = device_context_->device_context_key().device_name_;
+  device_name_ = GetDeviceNameByType(device_context_->device_context_key().device_type_);
   device_id_ = device_context_->device_context_key().device_id_;
   stream_id_ = device_context_->device_res_manager_->DefaultStream();
 }
@@ -222,9 +225,10 @@ atb::Tensor BoostModelATB::MSTensor2Tensor(const tensor::TensorPtr &msTensor) {
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
 
   if (device_address == nullptr) {
+    auto device_type = GetDeviceTypeByName(device_name_);
     device_address = device_context_->device_res_manager_->CreateDeviceAddress(
       nullptr, static_cast<size_t>(msTensor->data().nbytes()), msTensor->shape(), mindspore::Format::ND,
-      msTensor->data_type(), device_name_, device_id_, stream_id_);
+      msTensor->data_type(), device_type, device_id_, stream_id_);
     MS_EXCEPTION_IF_NULL(device_address);
     device_address->set_from_persistent_mem(msTensor->is_parameter());
     msTensor->set_device_address(device_address);
@@ -295,9 +299,10 @@ const tensor::TensorPtr BoostModelATB::CreateMsTensorFromTensorDesc(const atb::T
   auto device_sync = msTensor->device_address();
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
   if (device_address == nullptr) {
+    auto device_type = GetDeviceTypeByName(device_name_);
     device_address = device_context_->device_res_manager_->CreateDeviceAddress(
       nullptr, static_cast<size_t>(msTensor->data().nbytes()), msTensor->shape(), mindspore::Format::ND,
-      msTensor->data_type(), device_name_, device_id_, stream_id_);
+      msTensor->data_type(), device_type, device_id_, stream_id_);
     MS_EXCEPTION_IF_NULL(device_address);
     device_address->set_from_persistent_mem(msTensor->is_parameter());
     msTensor->set_device_address(device_address);

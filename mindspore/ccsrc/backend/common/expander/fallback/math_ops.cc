@@ -18,6 +18,7 @@
 #include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "infer/ops_func_impl/matmul_ext.h"
 #include "ops_utils/op_utils.h"
 #include "mindspore/ops/op_def/op_enum.h"
@@ -183,10 +184,10 @@ REG_FALLBACK_BUILDER("MatMulExt").SetBody(BODYFUNC(ib) {
       ret = ib->Cast(ib->Reshape(ret, shape_out), output_dtype);
       return {ret};
     }
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
-    auto target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    if (target == kAscendDevice) {
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+    auto device_type = device_manager_conf_ptr->device_type();
+    if (device_type == DeviceTargetType::kAscend) {
       auto ret = ib->BatchMatMul(input, other, false, transpose_b);
       ret = ib->Cast(ib->Reshape(ret, shape_out), output_dtype);
       return {ret};

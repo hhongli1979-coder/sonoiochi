@@ -49,6 +49,7 @@
 #include "utils/log_adapter.h"
 #include "utils/llm_manager.h"
 #include "utils/ms_utils.h"
+#include "utils/device_manager_conf.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
@@ -350,10 +351,9 @@ runtime::KernelMapPosition FetchOriginOutputOrder(const AnfNodePtr &node) {
   }
   return outputs_order;
 }
-
-MindRTBackendBase::MindRTBackendBase(const std::string &backend_name, const std::string &device_name,
-                                     uint32_t device_id)
-    : Backend(backend_name), device_name_(device_name), device_id_(device_id) {
+// hlj mindrt refact
+MindRTBackendBase::MindRTBackendBase(const std::string &backend_name, DeviceTargetType device_type, uint32_t device_id)
+    : Backend(backend_name), device_type_(device_type), device_id_(device_id) {
   root_graph_ = nullptr;
   auto ms_context = MsContext::GetInstance();
   const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
@@ -363,7 +363,7 @@ MindRTBackendBase::MindRTBackendBase(const std::string &backend_name, const std:
   graph_compiler_ = std::make_shared<GraphCompiler>();
 
   const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
   MS_EXCEPTION_IF_NULL(device_context);
   uint64_t start_time = profiler::GetClockSyscnt();
   device_context->Initialize();
@@ -393,11 +393,11 @@ void MindRTBackendBase::ProcessNotSupportCnode(const FuncGraphPtr &func_graph,
     }
 
     auto not_support_device = common::AnfAlgo::GetNodeAttr<std::string>(node, mindspore::kAttrNotSupportOpForDevice);
-    if (device::GetDeviceTypeByName(not_support_device) != old_target) {
+    if (GetDeviceTypeByName(not_support_device) != old_target) {
       continue;
     }
 
-    common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(device::GetDeviceNameByType(new_target)), node);
+    common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(GetDeviceNameByType(new_target)), node);
   }
 }
 
@@ -720,7 +720,8 @@ bool MindRTBackendBase::DumpBackendInfo() {
     const auto &graph_id = graph_id_to_device_context.first;
     MS_EXCEPTION_IF_NULL(graph_id_to_device_context.second);
     const auto &device_id = graph_id_to_device_context.second->device_context_key().device_id_;
-    const auto &device_name = graph_id_to_device_context.second->device_context_key().device_name_;
+    const auto device_type = graph_id_to_device_context.second->device_context_key().device_type_;
+    const auto &device_name = GetDeviceNameByType(device_type);
     kernel_graph_json[kGraphId] = graph_id;
     kernel_graph_json[kKernelGraphToDeviceId] = device_id;
     kernel_graph_json[kKernelGraphToDeviceName] = device_name;
@@ -820,8 +821,9 @@ bool MindRTBackendBase::LoadBackendInfo() {
         const auto &graph_id = kernelgraph[kGraphId].get<GraphId>();
         const auto &graph_device_id = kernelgraph[kKernelGraphToDeviceId].get<GraphId>();
         const auto &graph_device_name = kernelgraph[kKernelGraphToDeviceName].get<std::string>();
+        auto device_type = GetDeviceTypeByName(graph_device_name);
         const auto &device_context =
-          device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({graph_device_name, graph_device_id});
+          device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, graph_device_id});
         MS_EXCEPTION_IF_NULL(device_context);
         graph_id_to_device_context_[graph_id] = device_context;
       }
@@ -1013,43 +1015,43 @@ void CheckRunMode(device::RunMode run_mode) {
   }
 }
 }  // namespace
-
+// hlj backend_base refact
 FuncGraphPtr MindRTBackendBase::BuildDFGraph(
   const FuncGraphPtr &anf_graph, const std::map<std::string, std::shared_ptr<tensor::Tensor>> &init_tensors) {
-  if (device_name_ != kAscendDevice) {
+  if (device_type_ != DeviceTargetType::kAscend) {
     MS_LOG(INFO) << "BuildDFGraph only support in ascend.";
     return nullptr;
   }
   const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
   MS_EXCEPTION_IF_NULL(anf_graph);
   return ge_backend_->BuildDFGraph(device_context, anf_graph, init_tensors);
 }
-
+// hlj backend_base refact
 string MindRTBackendBase::ExportDFGraph(const std::string &file_name, const FuncGraphPtr &anf_graph,
                                         bool is_save_to_file) {
-  if (device_name_ != kAscendDevice) {
+  if (device_type_ != DeviceTargetType::kAscend) {
     MS_LOG(EXCEPTION) << "Only support export file in 'AIR' format with Ascend backend.";
     return nullptr;
   }
   const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
   MS_EXCEPTION_IF_NULL(anf_graph);
   return ge_backend_->ExportDFGraph(device_context, file_name, anf_graph, is_save_to_file);
 }
-
+// hlj backend_base refact
 std::unordered_set<std::string> MindRTBackendBase::GetInferParameterNames() {
   const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
   return ge_backend_->GetInferParameterNames(device_context);
 }
-
+// hlj backend_base refact
 const ActorInfo MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph) {
   WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(graph_compiler_);
@@ -1059,7 +1061,7 @@ const ActorInfo MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph)
   PROF_START(compile_backend_graph);
 
   const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
   device_context->device_res_manager_->BindDeviceToCurrentThread(false);
@@ -1532,10 +1534,10 @@ void MindRTBackendBase::CompileGraph(const FuncGraphPtr &func_graph, device::Run
     MS_LOG(INFO) << "Compile graph: " << kernel_graph->ToString() << ", kernel graph";
     if (AddKernelGraphCompileInfo(kernel_graph, session)) {
       kernel_graph->SetExecOrderByDefault();
-      auto context_ptr = MsContext::GetInstance();
-      MS_EXCEPTION_IF_NULL(context_ptr);
+      auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+      MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
       auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET), device_id_});
+        {device_manager_conf_ptr->device_type(), device_id_});
       MS_EXCEPTION_IF_NULL(device_context);
       device_context->Initialize();
       CompileKernelGraph(kernel_graph, std::make_pair(kernel_graph->inputs(), kernel_graph->outputs()), device_context,
@@ -1556,8 +1558,9 @@ void MindRTBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment, 
 
     // Get the device context.
     const auto &cur_device_name = GetCNodeTarget(segment->nodes_[0]);
+    auto device_type = GetDeviceTypeByName(cur_device_name);
     auto device_context =
-      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({cur_device_name, device_id_});
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id_});
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->Initialize();
 
@@ -1825,7 +1828,7 @@ void MindRTBackendBase::BindCoreForMainThread() {
     is_bind_core_ = true;
   }
 }
-
+// hlj backend_base refact
 void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kBackendGraphRunInner,
                                      actor_info, true);
@@ -1853,7 +1856,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
     WaitTaskFinish();
     // wait for other streams finish
     auto device_context =
-      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type_, device_id_});
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->device_res_manager_->SyncNotDefaultStreams();
     // Release python gil.
@@ -1942,7 +1945,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
                                   profiler::GetClockSyscnt(), 1);
   MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
 }
-
+// hlj backend_base refact
 std::string MindRTBackendBase::GetRandomStatus(const ActorInfo &actor_info) {
   auto iter = actor_to_graph_compiler_info_.find(actor_info);
   if (iter == actor_to_graph_compiler_info_.end()) {
@@ -1951,7 +1954,7 @@ std::string MindRTBackendBase::GetRandomStatus(const ActorInfo &actor_info) {
   MS_EXCEPTION_IF_NULL(iter->second);
 
   auto device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
   if (device_context->graph_executor_ == nullptr) {
     return "";
@@ -2033,7 +2036,7 @@ BaseRef MindRTBackendBase::ConstructOutputByAbstract(const abstract::AbstractBas
   }
   return outputs;
 }
-
+// hlj device_address refact
 void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor,
                                                      const abstract::SequenceShapePtr &tensor_shape, VectorRef *outputs,
                                                      std::vector<tensor::TensorPtr> *tuple_tensors) const {
@@ -2064,7 +2067,7 @@ void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_te
   auto tensor_device_size = device_tensor->GetSize();
   MS_EXCEPTION_IF_NULL(tensor_device_ptr);
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_tensor->device_name(), device_tensor->device_id()});
+    {device_tensor->device_type(), device_tensor->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
@@ -2091,7 +2094,7 @@ void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_te
 
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
       nullptr, split_tensor_size, kernel::GetFormatFromStrToEnum(device_tensor->format()), device_tensor->type_id(),
-      split_tensor_shape, device_context->device_context_key().device_name_,
+      split_tensor_shape, device_context->device_context_key().device_type_,
       device_context->device_context_key().device_id_);
     kernel_tensor->SetType(element_types[i]);
     kernel_tensor->SetShape((*tensor_shape)[i]);

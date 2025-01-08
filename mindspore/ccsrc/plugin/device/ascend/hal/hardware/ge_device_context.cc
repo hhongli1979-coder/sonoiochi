@@ -39,6 +39,7 @@
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/compile_cache_context.h"
 #include "utils/file_utils.h"
+#include "utils/device_manager_conf.h"
 #include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
 #include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
 #include "transform/symbol/acl_base_symbol.h"
@@ -390,7 +391,7 @@ AscendDeviceProperties GeDeviceContext::GetDeviceProperties(uint32_t) {
   return device_properties;
 }
 
-MS_REGISTER_DEVICE(kAscendDevice, GeDeviceContext);
+MS_REGISTER_DEVICE(DeviceTargetType::kAscend, GeDeviceContext);
 #ifdef WITH_BACKEND
 namespace {
 void SetContextSocVersion(MsContext *ctx) {

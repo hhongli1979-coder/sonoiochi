@@ -921,7 +921,7 @@ void ForwardExecutor::CreateInputAddressForViewOp(const tensor::BaseTensorPtr &i
     auto address_size = GetTypeByte(input_tensor->Dtype()) * static_cast<size_t>(input_tensor->ElementsNum());
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
       nullptr, address_size, Format::DEFAULT_FORMAT, input_tensor->data_type(), input_tensor->shape(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
     kernel_tensor->SetType(std::make_shared<TensorType>(input_tensor->Dtype()));
     kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(input_tensor->shape()));
     kernel_tensor->set_stream_id(op_run_info->base_op_run_info.stream_id);
@@ -979,7 +979,7 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
   // Create view output address
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     nullptr, input_device_address->GetSize(), Format::DEFAULT_FORMAT, output_tensor->data_type(),
-    output_tensor->shape(), input_device_address->device_name(), input_device_address->device_id());
+    output_tensor->shape(), input_deLvice_address->device_name(), input_device_address->device_id());
   if (input_device_address->GetDeviceType() != device::DeviceType::kAscend) {
     // Not transmitting host shape information under Ascend for better performance.
     kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(output_tensor->data_type())));

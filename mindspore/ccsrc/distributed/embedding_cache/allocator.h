@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_DISTRIBUTED_EMBEDDING_CACHE_ALLOCATOR_H_
 
 #include "runtime/hardware/device_context_manager.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace distributed {
@@ -27,7 +28,7 @@ class Allocator {
   using value_type = T;
 
   Allocator() {
-    device::DeviceContextKey host_key = {"CPU", 0};
+    device::DeviceContextKey host_key = {DeviceTargetType::kCPU, 0};
     cpu_device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
     MS_EXCEPTION_IF_NULL(cpu_device_context_);
     cpu_device_context_->Initialize();

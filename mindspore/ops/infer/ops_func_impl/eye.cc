@@ -21,6 +21,7 @@
 #include "ir/dtype.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore {
@@ -89,9 +90,9 @@ int32_t EyeFuncImpl::CheckValidation(const PrimitivePtr &primitive,
   MS_CHECK_VALUE(m_ptr.value() >= 0, prim_name + " error: m value can not be negative.");
 
   // Ascend GE Eye unsupported float64/uint16/uint32/uint64/complex64/complex128
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  bool is_ascend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
   if (is_ascend) {
     auto dtype_value = TypeIdToType(static_cast<TypeId>(dtype_ptr.value()));
     std::set<TypePtr> valid_types = {{kInt8, kUInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kBool}};

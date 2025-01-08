@@ -33,6 +33,7 @@
 #include "infer/tensor_scatter_update.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -98,8 +99,9 @@ abstract::ShapePtr TensorScatterArithmeticInferShape(const PrimitivePtr &primiti
 TypePtr TensorScatterArithmeticInferType(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
-  auto context_ptr = MsContext::GetInstance();
-  auto is_ascend_backend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto is_ascend_backend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
   if (is_ascend_backend &&
       (prim_name == prim::kPrimTensorScatterAdd->name() || prim_name == prim::kPrimTensorScatterSub->name() ||
        prim_name == prim::kPrimTensorScatterMul->name() || prim_name == prim::kPrimTensorScatterMax->name() ||

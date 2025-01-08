@@ -20,6 +20,7 @@
 #include "utils/log_adapter.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace device {
@@ -35,8 +36,8 @@ bool AscendDeviceSynchronizer::SyncDeviceToHost(void *host_ptr, const void *devi
     stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
   }
   MS_ERROR_IF_NULL(stream);
-
-  auto ascend_device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  auto device_type = GetDeviceTypeByName(device_name);
+  auto ascend_device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
   MS_EXCEPTION_IF_NULL(ascend_device_context);
   if (!ascend_device_context->device_res_manager_->BindDeviceToCurrentThread(false)) {
     MS_LOG(WARNING) << "Bind device to current thread failed.";
@@ -68,8 +69,8 @@ bool AscendDeviceSynchronizer::SyncHostToDevice(void *device_ptr, const void *ho
     stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
   }
   MS_ERROR_IF_NULL(stream);
-
-  auto ascend_device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  auto device_type = GetDeviceTypeByName(device_name);
+  auto ascend_device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
   MS_EXCEPTION_IF_NULL(ascend_device_context);
   if (!ascend_device_context->device_res_manager_->BindDeviceToCurrentThread(false)) {
     MS_LOG(WARNING) << "Bind device to current thread failed.";

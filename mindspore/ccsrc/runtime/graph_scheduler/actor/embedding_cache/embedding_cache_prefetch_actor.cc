@@ -25,6 +25,7 @@
 #include "runtime/graph_scheduler/actor/embedding_cache/device_dense_embedding_operation.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/device_sparse_embedding_operation.h"
 #include "include/backend/distributed/embedding_cache/data_queue_manager.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace runtime {
@@ -222,7 +223,7 @@ void EmbeddingCachePrefetchActor::Initialize() {
 
   // Initialize CPU device context. The origin device context for embedding cache prefetch actor is GPU or NPU. But we
   // still need the CPU device context to allocate host memory.
-  device::DeviceContextKey host_key = {"CPU", 0};
+  device::DeviceContextKey host_key = {DeviceTargetType::kCPU, 0};
   cpu_device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(cpu_device_context_);
   cpu_device_context_->Initialize();

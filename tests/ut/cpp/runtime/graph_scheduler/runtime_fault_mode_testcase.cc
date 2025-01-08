@@ -20,6 +20,7 @@
 #include "mindspore/ops/op_def/comparison_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace runtime {
@@ -208,7 +209,7 @@ TEST_F(RuntimeFaultModeTest, InvalidIOSize) {
   manager->AddFuncGraph(func_graph);
 
   auto parser = std::make_shared<ControlNodeParser>();
-  DeviceContextKey device_context_key{"CPU", 0};
+  DeviceContextKey device_context_key{DeviceTargetType::kCPU, 0};
   auto device_context = std::make_shared<TestDeviceContext>(device_context_key);
   std::vector<DeviceContext *> device_contexts(kernel_graphs.size(), device_context.get());
   try {
@@ -345,7 +346,7 @@ TEST_F(RuntimeFaultModeTest, InvalidFuncGraph1) {
   manager->AddFuncGraph(func_graph);
 
   auto parser = std::make_shared<ControlNodeParser>();
-  DeviceContextKey device_context_key{"CPU", 0};
+  DeviceContextKey device_context_key{DeviceTargetType::kCPU, 0};
   auto device_context = std::make_shared<TestDeviceContext>(device_context_key);
   std::vector<DeviceContext *> device_contexts(kernel_graphs.size(), device_context.get());
   try {
@@ -470,7 +471,7 @@ TEST_F(RuntimeFaultModeTest, InvalidFuncGraph2) {
   manager->AddFuncGraph(func_graph);
 
   auto parser = std::make_shared<ControlNodeParser>();
-  DeviceContextKey device_context_key{"CPU", 0};
+  DeviceContextKey device_context_key{DeviceTargetType::kCPU, 0};
   auto device_context = std::make_shared<TestDeviceContext>(device_context_key);
   std::vector<DeviceContext *> device_contexts(kernel_graphs.size(), device_context.get());
   try {
@@ -512,7 +513,7 @@ TEST_F(RuntimeFaultModeTest, InvalidActorSet) {
   actor_set->data_prepare_actor_ = data_prepare_actor;
 
   // Build super kernel actor.
-  DeviceContextKey device_context_key{"CPU", 0};
+  DeviceContextKey device_context_key{DeviceTargetType::kCPU, 0};
   auto device_context = std::make_shared<TestDeviceContext>(device_context_key);
   auto graph = std::make_shared<KernelGraph>();
   auto super_kernel_actor = std::make_shared<SuperKernelActor>(actor_name, graph, "", device_context.get(),
@@ -554,7 +555,7 @@ TEST_F(RuntimeFaultModeTest, OutofMemory) {
   auto &memory_manager_actor = MemoryManagerActor::GetInstance();
   auto device_tensor =
     std::make_shared<TestDeviceAddress>(nullptr, 2048, "format", TypeId::kNumberTypeUInt16, "CPU", 0);
-  DeviceContextKey device_context_key{"CPU", 0};
+  DeviceContextKey device_context_key{DeviceTargetType::kCPU, 0};
   auto device_context = std::make_shared<TestDeviceContext>(device_context_key);
   std::vector<DeviceTensor *> alloc_list{device_tensor.get()};
   OpContext<DeviceTensor> op_context;
@@ -594,14 +595,14 @@ TEST_F(RuntimeFaultModeTest, OutofMemoryByMemoryLeak) {
   kernel_graph->set_execution_order({add_node});
   kernel_graph->CacheGraphOutputToFrontNodeWithIndex({add_node}, {add_node});
 
-  DeviceContextKey device_context_key{"CPU", 0};
+  DeviceContextKey device_context_key{DeviceTargetType::kCPU, 0};
   const char device_name[] = "CPU";
-  MS_REGISTER_DEVICE(device_name, TestDeviceContext);
+  MS_REGISTER_DEVICE(DeviceTargetType::kCPU, TestDeviceContext);
   auto device_context = std::make_shared<TestDeviceContext>(device_context_key);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
   auto device_tensor = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, 1024, shp, Format::DEFAULT_FORMAT, TypeId::kNumberTypeUInt16, "CPU", 0, 0);
+    nullptr, 1024, shp, Format::DEFAULT_FORMAT, TypeId::kNumberTypeUInt16, DeviceTargetType::kCPU, 0, 0);
   AnfAlgo::SetOutputAddr(device_tensor, 0, add_node.get());
 
   std::vector<tensor::TensorPtr> tensors;

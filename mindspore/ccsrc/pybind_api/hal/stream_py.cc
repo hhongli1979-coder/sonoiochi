@@ -59,7 +59,7 @@ void StreamPy::Synchronize() {
 std::string StreamPy::ToStringRepr() const {
   std::ostringstream buf;
   MS_EXCEPTION_IF_NULL(device_ctx_);
-  buf << "Stream(device_name=" << device_ctx_->device_context_key().device_name_
+  buf << "Stream(device_name=" << device_ctx_->device_context_key().device_type_
       << ", device_id:" << std::to_string(device_ctx_->device_context_key().device_id_)
       << ", stream id:" << std::to_string(stream_id_) << ")";
   return buf.str();
@@ -75,8 +75,8 @@ bool StreamPy::StreamEqual(const std::shared_ptr<StreamPy> other_stream) {
 
   MS_LOG(DEBUG) << "stream info:" << ToStringRepr() << " other_stream info:" << other_stream->ToStringRepr();
   return (stream_id_ == other_stream->stream_id()) &&
-         (device_ctx()->device_context_key().device_name_ ==
-          other_stream->device_ctx()->device_context_key().device_name_) &&
+         (device_ctx()->device_context_key().device_type_ ==
+          other_stream->device_ctx()->device_context_key().device_type_) &&
          (device_ctx()->device_context_key().device_id_ == other_stream->device_ctx()->device_context_key().device_id_);
 }
 

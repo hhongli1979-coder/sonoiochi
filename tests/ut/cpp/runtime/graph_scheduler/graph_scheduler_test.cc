@@ -19,6 +19,8 @@
 #include "op_def/comparison_ops.h"
 #include "op_def/framework_ops.h"
 #include "op_def/math_ops.h"
+#include "utils/device_manager_conf.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace runtime {
@@ -216,8 +218,8 @@ void RunTestCase(const FuncGraphPtr &func_graph) {
   std::vector<FuncGraphPtr> graphs{func_graph};
   FuncGraphManagerPtr manager = std::make_shared<FuncGraphManager>(graphs);
   manager->AddFuncGraph(func_graph);
-  MS_REGISTER_DEVICE(device_name, TestDeviceContext);
-  DeviceContextKey device_context_key{device_name, device_id};
+  MS_REGISTER_DEVICE(DeviceTargetType::kCPU, TestDeviceContext);
+  DeviceContextKey device_context_key{DeviceTargetType::kCPU, device_id};
   auto device_context = std::make_shared<TestDeviceContext>(device_context_key);
 
   const auto backend = std::make_shared<compile::MindRTBackend>("vm", device_name, 0);
@@ -298,8 +300,8 @@ TEST_F(GraphSchedulerTest, AnyTypeKernelGraphTransform) {
   std::vector<FuncGraphPtr> graphs{func_graph};
   FuncGraphManagerPtr manager = std::make_shared<FuncGraphManager>(graphs);
   manager->AddFuncGraph(func_graph);
-  MS_REGISTER_DEVICE(device_name, TestDeviceContext);
-  DeviceContextKey device_context_key{device_name, device_id};
+  MS_REGISTER_DEVICE(DeviceTargetType::kCPU, TestDeviceContext);
+  DeviceContextKey device_context_key{DeviceTargetType::kCPU, device_id};
   auto device_context = std::make_shared<TestDeviceContext>(device_context_key);
 
   const auto backend = std::make_shared<compile::MindRTBackend>("ms", device_name, 0);

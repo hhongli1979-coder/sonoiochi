@@ -19,6 +19,7 @@
 #include <algorithm>
 #include "utils/ms_context.h"
 #include "mindspore/ccsrc/runtime/hardware/device_context_manager.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 #include "plugin/device/ascend/kernel/internal/internal_ascend_adapter.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_pool.h"
 #include "transform/symbol/acl_rt_symbol.h"
@@ -211,9 +212,11 @@ void TilingMemPoolHost::FreeInner(void *addr) {
 
 TilingMemMgr::TilingMemMgr() {
   auto context_ptr = mindspore::MsContext::GetInstance();
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  std::string device_name = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
 }
 
 void TilingMemMgr::CopyAsync(void *host_ptr, void *device_ptr, size_t size) {

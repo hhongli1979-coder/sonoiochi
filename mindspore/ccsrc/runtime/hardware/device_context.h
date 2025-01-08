@@ -39,6 +39,7 @@
 #include "runtime/pipeline/task/task.h"
 #include "ir/device_event.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "ir/tensor.h"
 #ifdef __APPLE__
 #include "async/spinlock.h"
@@ -64,12 +65,13 @@ constexpr auto RS_UNKNOWN = "RS_UNKNOWN";
 
 struct DeviceContextKey {
   // device type name, such as 'GPU' 'Ascend' 'CPU'.
-  std::string device_name_;
+  // std::string device_name_;
+  DeviceTargetType device_type_;
   uint32_t device_id_{0};
 
   // Use the result of ToString() as key to look up DeviceContext
   // in cache map which maintains created DeviceContext objects.
-  std::string ToString() const { return device_name_ + "_" + std::to_string(device_id_); }
+  std::string ToString() const { return device_type_to_name_map[device_type_] + "_" + std::to_string(device_id_); }
 };
 
 class DeviceResManager;
@@ -116,7 +118,7 @@ class DeviceContext {
   const DeviceContextKey &device_context_key() const { return device_context_key_; }
 
   // Get device address type according different device type, such GPU, Ascend.
-  DeviceType GetDeviceType() const { return GetDeviceTypeByName(device_context_key_.device_name_); }
+  DeviceType GetDeviceType() const { return device_context_key_.device_type_; }
 
   // Get kernel executor by is dynamic shape
   std::shared_ptr<KernelExecutor> GetKernelExecutor(bool is_dynamic_shape) const {
@@ -261,7 +263,7 @@ class BACKEND_EXPORT DeviceResManager {
   }
 
   virtual DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
-                                               const Format &format, TypeId type_id, const std::string &device_name,
+                                               const Format &format, TypeId type_id, DeviceTargetType device_type,
                                                uint32_t device_id, uint32_t stream_id) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }

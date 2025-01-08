@@ -20,6 +20,7 @@
 #include "transform/graph_ir/df_graph_manager.h"
 #include "transform/graph_ir/aoe_util.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "pipeline/jit/ps/base.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/phase.h"
@@ -82,9 +83,10 @@ Status DfGraphManager::AddGraph(const std::string &name, const DfGraphPtr &graph
   OptionMap new_options = graph_config.options_;
   auto ms_context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context_ptr);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {ms_context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET),
-     ms_context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    {device_manager_conf_ptr->device_type(), ms_context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_context);
   auto soc_version = ms_context_ptr->ascend_soc_version();
   auto precision_mode = device_context->GetPrecisionMode();

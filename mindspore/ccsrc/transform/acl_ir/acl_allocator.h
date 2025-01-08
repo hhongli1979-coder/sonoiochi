@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include "utils/hash_map.h"
+#include "utils/device_manager_conf.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "acl/acl_rt_allocator.h"
 
@@ -30,9 +31,11 @@ class AclAllocator {
   explicit AclAllocator(void *stream) : stream_(stream) {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
     auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
+    device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device_manager_conf_ptr->device_type(), device_id});
     MS_EXCEPTION_IF_NULL(device_context_);
   }
   ~AclAllocator() = default;

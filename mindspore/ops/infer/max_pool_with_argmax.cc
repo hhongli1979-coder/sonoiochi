@@ -47,6 +47,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/shape_utils.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -116,8 +117,8 @@ namespace {
 std::vector<int64_t> GetOutShape(const string &op_name, const std::vector<int64_t> &in_shape, Format format,
                                  PadMode pad_mode, const std::vector<int64_t> &strides,
                                  const std::vector<int64_t> &kernel_size) {
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   int64_t batch = 0, in_h = 0, in_w = 0, channel = 0;
   int64_t kernel_h = kernel_size[kMaxPoolIdx1];
   int64_t kernel_w = kernel_size[kMaxPoolIdx2];
@@ -150,8 +151,8 @@ std::vector<int64_t> GetOutShape(const string &op_name, const std::vector<int64_
     out_w = static_cast<int64_t>(std::ceil(in_w / static_cast<float>(stride_w)));
   }
   std::vector<int64_t> out_shape{batch, channel, out_h, out_w};
-  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-  bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
+  bool is_ascend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
+  bool is_gpu = (device_manager_conf_ptr->device_type() == DeviceTargetType::kGPU);
   if (is_ascend || is_gpu) {
     for (size_t i = 0; i < out_shape.size(); i++) {
       if (out_shape[i] <= 0 && out_shape[i] != -1) {

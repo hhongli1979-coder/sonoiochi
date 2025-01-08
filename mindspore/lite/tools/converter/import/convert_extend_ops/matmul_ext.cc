@@ -19,6 +19,7 @@
 #include <set>
 #include <vector>
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "infer/ops_func_impl/matmul_ext.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "tools/optimizer/common/gllo_utils.h"
@@ -113,8 +114,10 @@ AnfNodePtr GetBatchMatMulNode(const FuncGraphPtr &func_graph, const mindspore::A
 
   auto context_ptr = MsContext::GetInstance();
   MS_CHECK_TRUE_MSG(context_ptr != nullptr, nullptr, "get context failed.");
-  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (input_type_id == kNumberTypeInt8 && device_target == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
+  if (input_type_id == kNumberTypeInt8 && device_type == DeviceTargetType::kAscend) {
     bmm_type_id = kNumberTypeInt32;
   }
 
@@ -153,8 +156,10 @@ AnfNodePtr GetMatMulNode(const FuncGraphPtr &func_graph, const mindspore::AnfNod
 
   auto context_ptr = MsContext::GetInstance();
   MS_CHECK_TRUE_MSG(context_ptr != nullptr, nullptr, "get context failed.");
-  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (input_type_id == kNumberTypeInt8 && device_target == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
+  if (input_type_id == kNumberTypeInt8 && device_type == DeviceTargetType::kAscend) {
     matmul_type_id = kNumberTypeInt32;
   }
 

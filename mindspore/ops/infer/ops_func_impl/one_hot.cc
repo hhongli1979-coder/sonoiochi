@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -76,8 +77,9 @@ TypePtr OneHotFuncImpl::InferType(const PrimitivePtr &primitive, const std::vect
   const std::set<TypePtr> indices_valid_types = {kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("indices", indices_type, indices_valid_types, primitive->name());
 
-  auto context_ptr = MsContext::GetInstance();
-  auto is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto is_ascend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
   if (is_ascend && on_value_type->isa<TensorType>() && indices_type->isa<TensorType>()) {
     auto on_value_tensor_type = on_value_type->cast<TensorTypePtr>()->element();
     auto indices_tensor_type = indices_type->cast<TensorTypePtr>()->element();

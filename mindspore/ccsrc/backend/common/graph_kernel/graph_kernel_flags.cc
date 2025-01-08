@@ -23,6 +23,7 @@
 #include <utility>
 #include "nlohmann/json.hpp"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "include/common/utils/utils.h"
 
 namespace mindspore::graphkernel {
@@ -222,8 +223,10 @@ std::pair<std::string, bool> GraphKernelFlags::GetGraphKernelConfig() {
   auto jit_level_iter = jit_config.find(kAttrJitLevel);
   auto jit_level = (jit_level_iter != jit_config.end() ? jit_level_iter->second : "");
   bool enable_gk = context->get_param<bool>(MS_CTX_ENABLE_GRAPH_KERNEL);
-  auto device_target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (!enable_gk && device_target == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_target = device_manager_conf_ptr->device_type();
+  if (!enable_gk && device_target == DeviceTargetType::kAscend) {
     enable_gk = (jit_level == kAttrJitLevelO1);
   }
   // use environ flags in priority
@@ -250,10 +253,12 @@ std::pair<std::string, bool> GraphKernelFlags::GetGraphKernelConfig() {
 void GraphKernelFlags::CheckSupport() const {
 #ifndef MSLITE_ENABLE_GRAPH_KERNEL
   if (IsEnableGraphKernel()) {
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
 #ifndef USE_LLVM
-    auto is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+    auto is_cpu = (device_manager_conf_ptr->device_type() == DeviceTargetType::kCPU);
     if (is_cpu && const_cast<GraphKernelFlags *>(this)->kernel_generator == "AKG") {
       MS_LOG(WARNING)
         << "Graph Kernel Fusion is not supported without LLVM on cpu platform, and it will be turned off now. Please "
@@ -262,7 +267,7 @@ void GraphKernelFlags::CheckSupport() const {
       return;
     }
 #endif
-    auto is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+    auto is_ascend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
     if (is_ascend) {
 #ifndef ENABLE_DVM
       MS_LOG(WARNING) << "Graph Kernel Fusion is not supported without the prebuild binary file tracked by git lfs, "
@@ -326,9 +331,11 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   bool is_910b{false};
   auto context_ptr = MsContext::GetInstance();
   if (context_ptr != nullptr) {
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
     auto const &soc_version = context_ptr->ascend_soc_version();
     is_910b = (soc_version == "ascend910b") || (soc_version == "ascend910_93");
-    is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+    is_ascend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
   }
 
   // Set opt_level first, some flags' default value depends on it.

@@ -88,11 +88,11 @@ KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &t
 }
 
 KernelTensor::KernelTensor(void *device_ptr, size_t size, Format format, TypeId dtype_id, const ShapeVector &host_shape,
-                           const string &device_name, uint32_t device_id, const UserDataPtr &user_data)
+                           DeviceTargetType device_type, uint32_t device_id, const UserDataPtr &user_data)
     : host_shape_(host_shape),
       user_data_(user_data),
       address_common_(
-        std::make_shared<AddressCommon>(device_ptr, size, host_shape, format, dtype_id, device_name, device_id)) {
+        std::make_shared<AddressCommon>(device_ptr, size, host_shape, format, dtype_id, device_type, device_id)) {
   if (dtype_id == kTypeUnknown) {
     SetType(TypeIdToType(dtype_id));
   } else {
@@ -102,14 +102,14 @@ KernelTensor::KernelTensor(void *device_ptr, size_t size, Format format, TypeId 
 
 KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value,
                            void *device_ptr, size_t size, const std::string &format, TypeId dtype_id,
-                           const ShapeVector &host_shape, const string &device_name, uint32_t device_id,
+                           const ShapeVector &host_shape, DeviceTargetType device_type, uint32_t device_id,
                            const UserDataPtr &user_data)
     : KernelTensor(shape, type, value) {
   address_common_->pointer_ref_count_->set_ptr(device_ptr);
   address_common_->size_ = size;
   address_common_->format_ = GetFormatFromStrToEnum(format);
   address_common_->dtype_id_ = dtype_id;
-  address_common_->device_name_ = device_name;
+  address_common_->device_type_ = device_type;
   address_common_->device_id_ = device_id;
   host_shape_ = host_shape;
   user_data_ = user_data;

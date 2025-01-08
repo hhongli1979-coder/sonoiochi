@@ -34,6 +34,7 @@
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -63,11 +64,11 @@ void CheckParallelValidTypes(const AbstractBasePtr x, const std::string &op_name
   // and need further confirmation is required
   const std::set<TypePtr> default_target_dtypes = {kInt8, kInt32, kFloat16, kFloat32, kBFloat16};
   const std::set<TypePtr> target_dtypes = common_valid_types_with_bool;
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   // This bad code is used for parallel check, it should be removed as soon as possible!!!
   // The same bad checks are in parallel communication ops, such as AllReduce.
-  auto is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  auto is_ascend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
   if (!is_ascend) {
     (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x->GetType(), target_dtypes, op_name);
   } else {

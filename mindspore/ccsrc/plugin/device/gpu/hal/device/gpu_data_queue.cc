@@ -18,6 +18,7 @@
 #include <utility>
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "plugin/device/gpu/hal/device/queue_common.h"
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 
@@ -38,9 +39,11 @@ GpuDataQueueDynamic::GpuDataQueueDynamic(const std::string &channel_name, const 
   node_info_ = std::make_unique<NodeInfo[]>(capacity);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  const std::string &device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   device_id_ = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  device_context_ = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id_});
+  device_context_ = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id_});
   device_context_->Initialize();
   stream_ = reinterpret_cast<cudaStream_t>(gpu::GPUDeviceManager::GetInstance().default_stream());
 }
