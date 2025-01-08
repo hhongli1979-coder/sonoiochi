@@ -1,0 +1,68 @@
+conv_transpose3d:
+    description: |
+        Applies a 3D transposed convolution operator over an input image composed of several input planes,
+        sometimes also called deconvolution (although iD is not an actual deconvolution).
+
+        .. warning::
+            - This API does not support Atlas series products.
+            - This is an experimental API that is subject to change or deletion.
+
+        The following lists some of the limitations of the parameters:
+
+        - `output_padding` must be less than `stride` .
+        - `output_padding` must be less than `dilation` .
+        - :math:`((kH - 1) * dH - padH)` value range in [0, 255]. It is the same constraint for depth(kD) and width(kW) dimension.
+        - The first dimension of `weight` must be equal to `in_channels`.
+        - The first dimension of `weight` must be divisible by `groups`.
+        - The second dimension of `weight` multiplied by `groups` must be equal to the dimension of `bias`.
+        - `oD` must be greater than 0, and its value is determined by the input parameters, with the formula: :math:`oD = (iD - 1) \times sD - 2 \times padD + dD \times (kD - 1) + out\_padD + 1`.
+        - `oH` must be greater than 0, and its value is determined by the input parameters, with the formula: :math:`oH = (iH - 1) \times sH - 2 \times padH + dH \times (kH - 1) + out\_padH + 1`.
+        - `oW` must be greater than 0, and its value is determined by the input parameters, with the formula: :math:`oW = (iW - 1) \times sW - 2 \times padW + dW \times (kW - 1) + out\_padW + 1`.
+
+        Args:
+            input (Tensor): input tensor of shape :math:`(minibatch, in\_channels, iD, iH, iW)` or :math:`(in\_channels, iD, iH, iW)` .
+            weight (Tensor): filters of shape :math:`(in\_channels, \frac{out\_channels}{groups}, kD, kH, kW)` .
+            bias (Tensor, optional): bias of shape :math:`(out\_channels)` . Default: ``None`` .
+            stride (Union[int, tuple(int), list[int]], optional): the stride of the convolving kernel. Can be a single number or a
+                tuple :math:`(sD, sH, sW)` . Default: ``1`` .
+            padding (Union[int, tuple(int), list[int]], optional): zero-padding will be added to both sides of each dimension in the input.
+                Can be a single number or a tuple :math:`(padD, padH, padW)` . Default: ``0`` .
+            output_padding (Union[int, tuple(int), list[int]], optional): additional size added to one side of each dimension in the
+                output shape. Can be a single number or a tuple :math:`(out\_padD, out\_padH, out\_padW)` . Default: ``0`` .
+            groups (int, optional): split input into groups, :math:`in\_channels` should be divisible by the
+                number of groups. Default: ``1`` .
+            dilation (Union[int, tuple(int), list[int]], optional): the spacing between kernel elements. Can be a single number or
+                a tuple :math:`(dD, dH, dW)` . Default: ``1`` .
+
+        Returns:
+            Tensor of shape :math:`(minibatch, out\_channels, oD, oH, oW)` or :math:`(out\_channels, oD, oH, oW)` , where
+
+            .. math::
+                oD = (iD - 1) \times sD - 2 \times padT + dD \times (kD - 1) + out\_padD + 1
+
+            .. math::
+                oH = (iH - 1) \times sH - 2 \times padH + dH \times (kH - 1) + out\_padH + 1
+
+            .. math::
+                oW = (iW - 1) \times sW - 2 \times padW + dW \times (kW - 1) + out\_padW + 1
+
+        Raises:
+            TypeError: If `stride`, `padding`, `output_padding` or `dilation` is neither an int nor a tuple or a list.
+            TypeError: If `groups` is not an int.
+            ValueError: If the shape of `bias` is not :math:`(out\_channels)` .
+            ValueError: If `stride` or `dilation` is less than 1.
+            ValueError: If `padding` or `output_padding` is less than 0.
+            VlaueError: If `stride`, `padding`, `output_padding` or `dilation` is a tuple whose length is not equal to 3.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> from mindspore import Tensor, mint
+            >>> x = Tensor(np.ones([1, 4, 5, 5, 5]), mindspore.float32)
+            >>> weight = Tensor(np.ones([4, 8, 3, 3, 3]), mindspore.float32)
+            >>> output = mint.nn.functional.conv_transpose3d(x, weight)
+            >>> print(output.shape)
+            (1, 8, 7, 7, 7)
