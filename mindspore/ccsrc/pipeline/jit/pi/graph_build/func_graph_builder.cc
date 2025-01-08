@@ -1568,7 +1568,7 @@ py::object FuncGraphBuilder::ConvertMethod(const py::object &obj) {
       return py::object();
     }
     if (class_name == "PyCapsule" && is_tensor_method &&
-        ops::tensor_method_overload_map.find(method_name) != ops::tensor_method_overload_map.end()) {
+        (ops::tensor_method_overload_map.find(method_name) != ops::tensor_method_overload_map.end() || method_name == "__getitem__" || method_name == "__setitem__")) {
       class_name = "Tensor";
     }
   }

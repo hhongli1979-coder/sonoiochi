@@ -2108,7 +2108,8 @@ bool AbstractRefTensor::operator==(const AbstractBase &other) const {
   if (!other.isa<AbstractRefTensor>()) {
     return false;
   }
-  return AbstractTensor::equal_to(dynamic_cast<const AbstractTensor &>(other));
+  auto rhs = static_cast<const AbstractRefTensor &>(other);
+  return (*ref_key_value_ == *rhs.ref_key_value_) && AbstractTensor::equal_to(rhs);
 }
 
 AbstractBasePtr AbstractRefTensor::Join(const std::shared_ptr<AbstractRefTensor> &other) {
@@ -2155,6 +2156,11 @@ AbstractBasePtr AbstractRefTensor::Broaden() const {
   // Broaden the tensor value and keep the ref_key_value.
   auto ret = std::make_shared<AbstractRefTensor>(abs_tensor, ref_key_value_);
   return ret;
+}
+
+std::size_t AbstractRefTensor::hash() const {
+  MS_EXCEPTION_IF_NULL(ref_key_value_);
+  return hash_combine(AbstractTensor::hash(), ref_key_value_->hash());
 }
 
 std::string AbstractRefTensor::ToString() const {
@@ -2902,11 +2908,14 @@ std::string GetRefKeyFromAbstract(const AbstractBasePtr &abs) {
     return "";
   }
   MS_EXCEPTION_IF_NULL(abs_ref->ref_key_value());
-  auto ref_key = abs_ref->ref_key_value()->cast<StringImmPtr>();
-  if (ref_key == nullptr) {
-    return "";
+  if (abs_ref->ref_key_value()->isa<StringImm>()) {
+    auto ref_key = abs_ref->ref_key_value()->cast<StringImmPtr>();
+    return ref_key->value();
   }
-  return ref_key->value();
+  if (abs_ref->ref_key_value()->isa<ValueAny>()) {
+    return kValueAny->ToString();
+  }
+  return "";
 }
 }  // namespace abstract
 }  // namespace mindspore
