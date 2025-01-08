@@ -22,6 +22,7 @@
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -40,9 +41,9 @@ TypePtr BucketizeInferType(const PrimitivePtr &primitive, const std::vector<Abst
   auto prim_name = primitive->name();
   MS_EXCEPTION_IF_NULL(input_args[0]);
   auto x_type = input_args[0]->GetType();
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  auto is_ascend = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice;
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto is_ascend = device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend;
   const std::set<TypePtr> valid_types =
     is_ascend ? std::set<TypePtr>({kInt32, kInt64, kFloat32, kFloat64}) : common_valid_types;
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input", x_type, valid_types, prim_name);

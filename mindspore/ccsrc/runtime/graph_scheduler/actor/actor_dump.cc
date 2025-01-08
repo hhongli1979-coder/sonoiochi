@@ -21,6 +21,7 @@
 #include <utility>
 
 #include "runtime/graph_scheduler/scheduler_helper.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace runtime {

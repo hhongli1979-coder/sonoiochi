@@ -36,6 +36,7 @@
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -57,11 +58,11 @@ TypePtr PopulationCountInferType(const PrimitivePtr &prim, const std::vector<Abs
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  bool is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
-  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-  bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  bool is_cpu = (device_manager_conf_ptr->device_type() == DeviceTargetType::kCPU);
+  bool is_ascend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
+  bool is_gpu = (device_manager_conf_ptr->device_type() == DeviceTargetType::kGPU);
   auto input_type = input_args[0]->GetType();
   if (is_cpu || is_gpu) {
     std::set<TypePtr> check_list = {kInt8, kInt16, kInt32, kInt64, kUInt8, kUInt16, kUInt32, kUInt64};

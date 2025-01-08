@@ -27,6 +27,7 @@
 #include "include/common/utils/comm_manager.h"
 #include "include/common/utils/parallel_context.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace parallel {
@@ -93,8 +94,10 @@ GroupManager::GroupManager() { groups_.clear(); }
 bool GroupManager::CreateGroupByExecutor(const std::string &device_name, const std::string &group_name,
                                          const std::vector<uint32_t> ranks, uint32_t device_id) const {
   // The group operation thread must be same with nccl init thread in the GPU device.
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT) ||
-      (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice)) {
+      (device_manager_conf_ptr->device_type() == DeviceTargetType::kGPU)) {
     return CommManager::GetInstance().CreateGroupSync(group_name, ranks);
   } else {
     auto executor = session::ExecutorManager::Instance().GetExecutor(device_name, device_id);
@@ -106,8 +109,10 @@ bool GroupManager::CreateGroupByExecutor(const std::string &device_name, const s
 bool GroupManager::DestroyGroupByExecutor(const std::string &device_name, const std::string &group_name,
                                           uint32_t device_id) const {
   // The group operation thread must be same with nccl init thread in the GPU device.
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT) ||
-      (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice)) {
+      (device_manager_conf_ptr->device_type() == DeviceTargetType::kGPU)) {
     return CommManager::GetInstance().DestroyGroup(group_name);
   } else {
     auto executor = session::ExecutorManager::Instance().GetExecutor(device_name, device_id);
@@ -120,6 +125,8 @@ Status CreateGroups(const std::vector<std::pair<std::string, std::vector<uint32_
   // Create group through the executor
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   auto print_func = [](const auto &group, bool judge) {
     if (judge) {
       MS_LOG(INFO) << "Create group success, group name is " << group.first << ", ranks is " << group.second;
@@ -130,7 +137,7 @@ Status CreateGroups(const std::vector<std::pair<std::string, std::vector<uint32_
   bool ret = true;
   // The group operation thread must be same with nccl init thread in the GPU device.
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) ||
-      (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice)) {
+      (device_manager_conf_ptr->device_type() == DeviceTargetType::kGPU)) {
     for (auto &group : group_info) {
       ret = CommManager::GetInstance().CreateGroupSync(group.first, group.second);
       print_func(group, ret);

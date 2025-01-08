@@ -31,6 +31,7 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "include/common/utils/config_manager.h"
 #include "utils/file_utils.h"
@@ -81,15 +82,15 @@ TypeId ConvertStringToTypeId(const std::string &dtype) {
 }
 
 bool E2eDump::IsDeviceTargetGPU() {
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  return context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice;
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  return device_manager_conf_ptr->device_type() == DeviceTargetType::kGPU;
 }
 
 bool E2eDump::IsDeviceTargetAscend() {
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  return context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice;
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  return device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend;
 }
 
 bool E2eDump::IsMindRTKernelByKernel() {
@@ -654,9 +655,9 @@ void E2eDump::UpdateIterMindRTDump() {
     return;
   }
   auto graph = graph_list[0];
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice && graph->IsDatasetGraph()) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend && graph->IsDatasetGraph()) {
     MS_LOG(INFO) << "No need to update iteration for dataset graph.";
     return;
   }

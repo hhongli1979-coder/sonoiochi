@@ -37,6 +37,7 @@
 #include "utils/check_convert_utils.h"
 #include "utils/hash_map.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "ops_utils/op_utils.h"
 
 namespace mindspore {
@@ -3435,11 +3436,11 @@ void ExportLSTMWeights(const CNodePtr &node, const std::string &node_name, const
   if (bidirectional) {
     MS_LOG(EXCEPTION) << "Bidirectional mode for P.LSTM is not implemented";
   }
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto target_device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (target_device != "CPU" && target_device != "GPU") {
-    MS_LOG(EXCEPTION) << "Unsupported target device: " << target_device;
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
+  if (device_type != DeviceTargetType::kCPU && device_type != DeviceTargetType::kGPU) {
+    MS_LOG(EXCEPTION) << "Unsupported device type: " << device_type;
   }
 
   auto input_weights_name = node_name + "_input_weights";
@@ -3450,10 +3451,10 @@ void ExportLSTMWeights(const CNodePtr &node, const std::string &node_name, const
   std::vector<int64_t> split_sizes = {input_size * gate_size, hidden_size * gate_size};
   std::vector<std::string> split_outputs = {input_weights_name, hidden_weights_name};
   if (has_bias) {
-    if (target_device == "GPU") {
+    if (device_type == DeviceTargetType::kGPU) {
       (void)split_sizes.insert(split_sizes.end(), {gate_size, gate_size});
       (void)split_outputs.insert(split_outputs.end(), {input_bias_name, hidden_bias_name});
-    } else if (target_device == "CPU") {
+    } else if (device_type == DeviceTargetType::kCPU) {
       split_sizes.push_back(gate_size);
       split_outputs.push_back(input_bias_name);
     } else {
@@ -3467,10 +3468,10 @@ void ExportLSTMWeights(const CNodePtr &node, const std::string &node_name, const
   if (has_bias) {
     auto onnx_input_bias_name = node_name + "_onnx_input_bias";
     auto onnx_hidden_bias_name = node_name + "_onnx_hidden_bias";
-    if (target_device == "GPU") {
+    if (device_type == DeviceTargetType::kGPU) {
       MakeLSTMWeight(input_bias_name, onnx_input_bias_name, {num_dir, gate_size}, graph_proto);
       MakeLSTMWeight(hidden_bias_name, onnx_hidden_bias_name, {num_dir, gate_size}, graph_proto);
-    } else if (target_device == "CPU") {
+    } else if (device_type == DeviceTargetType::kCPU) {
       MakeLSTMWeight(input_bias_name, onnx_input_bias_name, {num_dir, gate_size}, graph_proto);
       auto bias_shape_name = node_name + "_bias_shape";
       AddOp("Shape", {onnx_input_bias_name}, {bias_shape_name}, graph_proto);

@@ -34,6 +34,7 @@
 #include "kernel/framework_utils.h"
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "utils/trace_base.h"
+#include "utils/device_manager_conf.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "include/backend/optimizer/optimizer.h"
 #include "include/backend/optimizer/pass_manager.h"
@@ -112,7 +113,9 @@ void CPUDeviceContext::Initialize() {
   device_res_manager_->Initialize();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kCPU) {
     // Dump json config file if dump is enabled.
     uint32_t rank_id = 0;
     auto &json_parser = DumpJsonParser::GetInstance();
@@ -121,7 +124,7 @@ void CPUDeviceContext::Initialize() {
     json_parser.CopyMSCfgJsonToDir(rank_id);
   }
 #ifdef __linux__
-  if (ms_context->IsDefaultDeviceTarget() && ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
+  if (ms_context->IsDefaultDeviceTarget() && device_manager_conf_ptr->device_type() == DeviceTargetType::kCPU) {
     MS_LOG(INFO)
       << "No device_target set, set CPU as default. You can call mindspore.set_context(device_target=\"XXX\")";
   }

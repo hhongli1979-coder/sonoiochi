@@ -39,6 +39,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/shape_utils.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -109,12 +110,12 @@ class CTCGreedyDecoderInfer : public abstract::OpInferBase {
     auto inputs_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->GetShape())[kShape];
     auto sequence_length_shape =
       CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->GetShape())[kShape];
-    auto context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context);
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
     auto value_ptr = primitive->GetAttr(kMergeRepeated);
     MS_EXCEPTION_IF_NULL(value_ptr);
     bool merge_repeated = GetValue<bool>(value_ptr);
-    if (!merge_repeated && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    if (!merge_repeated && device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
       MS_EXCEPTION(ValueError) << "For '" << prim_name
                                << ", 'merge_repeated' can't be set to false on ascend platform.";
     }

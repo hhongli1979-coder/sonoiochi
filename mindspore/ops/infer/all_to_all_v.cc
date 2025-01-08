@@ -38,6 +38,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/anf_utils.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -72,11 +73,11 @@ class AlltoAllVInfer : public abstract::OpInferBase {
   TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
     MS_EXCEPTION_IF_NULL(prim);
     const auto prim_name = prim->name();
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
 
     // flag to check different valid types on ascend
-    auto is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+    auto is_ascend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
 
     MS_EXCEPTION_IF_NULL(input_args[0]);
     if (!(input_args[0]->isa<abstract::AbstractTensor>())) {

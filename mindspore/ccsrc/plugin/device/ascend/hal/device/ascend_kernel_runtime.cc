@@ -40,6 +40,7 @@
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/e2e_dump.h"
 #include "utils/trace_base.h"
+#include "utils/device_manager_conf.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/comm_manager.h"
@@ -205,10 +206,10 @@ bool AscendKernelRuntime::NeedDestroyHccl() {
 
 void AsyncDataDumpUninit() {
   if (DumpJsonParser::GetInstance().async_dump_enabled()) {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    auto device_type = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    if (device_type == kAscendDevice) {
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+    auto device_type = device_manager_conf_ptr->device_type();
+    if (device_type == DeviceTargetType::kAscend) {
       // When it is A+M dump mode, wait until file save is finished.
       if (DumpJsonParser::GetInstance().FileFormatIsNpy()) {
         mindspore::ascend::AscendAsyncDumpManager::GetInstance().WaitForWriteFileFinished();

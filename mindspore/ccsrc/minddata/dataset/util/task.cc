@@ -22,6 +22,7 @@
 #endif
 #ifdef WITH_BACKEND
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "mindspore/ccsrc/include/backend/data_queue/data_queue_mgr.h"
 #endif
 namespace mindspore {
@@ -168,8 +169,8 @@ Status Task::Run() {
 
 Status Task::Join(WaitFlag blocking) {
 #ifdef WITH_BACKEND
-  RETURN_UNEXPECTED_IF_NULL(MsContext::GetInstance());
-  std::string device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  RETURN_UNEXPECTED_IF_NULL(DeviceManagerConf::GetInstance());
+  auto device_target = DeviceManagerConf::GetInstance()->device_type();
 #endif
   // If the current process is a subprocess of map or batch, the process ID will not be equal to process_id_.
   // And no need to join WatchDog.
@@ -200,7 +201,7 @@ Status Task::Join(WaitFlag blocking) {
           interrupt_svc->InterruptAll();
 #ifdef WITH_BACKEND
           const int kMaxWaitTimes = 5;
-          if (device_target == kAscendDevice) {
+          if (device_target == DeviceTargetType::kAscend) {
             // Because hostPush hung in DataQueueOp, wait 5 seconds and destroy the tdt
             if (wait_times > kMaxWaitTimes && my_name_.find("DataQueueOp") != std::string::npos) {
               MS_LOG(WARNING) << "Wait " << wait_times << " seconds, the task: " << my_name_

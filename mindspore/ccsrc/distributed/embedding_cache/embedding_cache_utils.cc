@@ -19,6 +19,7 @@
 #include <thread>
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
+#include "utils/device_manager_conf.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 #include "include/backend/distributed/cluster/cluster_context.h"
 #endif
@@ -39,7 +40,7 @@ void EmbeddingCacheTableManager::Initialize() {
   multi_batch_threshold_ = worker_num > 1 ? 1 : kMultiBatchThreshold;
   GetEmbeddingTableSliceBound();
 
-  device::DeviceContextKey host_key = {"CPU", 0};
+  device::DeviceContextKey host_key = {DeviceTargetType::kCPU, 0};
   cpu_device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(cpu_device_context_);
   cpu_device_context_->Initialize();

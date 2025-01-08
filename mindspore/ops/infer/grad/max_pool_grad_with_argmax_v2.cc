@@ -23,6 +23,7 @@
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -102,9 +103,9 @@ TypePtr MaxPoolGradWithArgmaxV2InferType(const PrimitivePtr &prim,
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
     (void)CheckAndConvertUtils::CheckTensorTypeValid("argmax", input_args[kInputIndex2]->GetType(), {kUInt16}, op_name);
   } else {
     (void)CheckAndConvertUtils::CheckTensorTypeValid("argmax", input_args[kInputIndex2]->GetType(), {kInt64, kInt32},

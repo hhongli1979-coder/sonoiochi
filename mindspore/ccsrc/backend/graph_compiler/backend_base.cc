@@ -49,6 +49,7 @@
 #include "utils/log_adapter.h"
 #include "utils/llm_manager.h"
 #include "utils/ms_utils.h"
+#include "utils/device_manager_conf.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
@@ -393,11 +394,11 @@ void MindRTBackendBase::ProcessNotSupportCnode(const FuncGraphPtr &func_graph,
     }
 
     auto not_support_device = common::AnfAlgo::GetNodeAttr<std::string>(node, mindspore::kAttrNotSupportOpForDevice);
-    if (device::GetDeviceTypeByName(not_support_device) != old_target) {
+    if (GetDeviceTypeByName(not_support_device) != old_target) {
       continue;
     }
 
-    common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(device::GetDeviceNameByType(new_target)), node);
+    common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(GetDeviceNameByType(new_target)), node);
   }
 }
 

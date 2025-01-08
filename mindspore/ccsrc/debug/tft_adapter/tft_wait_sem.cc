@@ -18,6 +18,7 @@
 #include <mutex>
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace debug {
@@ -46,8 +47,11 @@ TFTWaitSem::~TFTWaitSem() {}
 void TFTWaitSem::Enable() { isEnable_ = true; }
 bool TFTWaitSem::IsEnable() {
   auto msContext = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(msContext);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   if (msContext->get_param<int>(MS_CTX_EXECUTION_MODE) != kGraphMode ||
-      msContext->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+      device_manager_conf_ptr->device_type() != DeviceTargetType::kAscend) {
     return false;
   }
   return isEnable_;

@@ -41,6 +41,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/shape_utils.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -153,10 +154,10 @@ TypePtr LayerNormFuncImpl::InferType(const PrimitivePtr &primitive,
   auto beta_type = input_args[kInputIndex2]->GetType();
   // the beta and gama shape must be x_shape[begin_params_axis:]
 
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   std::vector<TypePtr> types_list;
-  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  bool is_ascend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
   if (is_ascend) {
     types_list = {x_type, gamma_type, beta_type};
   } else {

@@ -16,6 +16,7 @@
 
 #include "backend/common/pass/add_attr_to_node/add_attr_to_node_register.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace opt {
@@ -30,10 +31,10 @@ const AnfNodePtr Im2ColFusionProcess(const FuncGraphPtr &graph, const AnfNodePtr
 
   auto pads = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kPads);
 
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   // padding pads to 4 for tbe
-  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
     std::vector<int64_t> padding_pads{pads.front(), pads.front(), pads.back(), pads.back()};
     common::AnfAlgo::SetNodeAttr(kPads, MakeValue(padding_pads), cnode);
   }

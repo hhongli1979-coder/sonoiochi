@@ -27,6 +27,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
@@ -43,10 +44,10 @@ void RemoveCastBeforeAssignAdd(const FuncGraphPtr &graph) {
     MS_LOG(INFO) << "parallel::g_device_manager is not initialized.";
     return;
   }
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  std::string backend = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (backend != kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto backend = device_manager_conf_ptr->device_type();
+  if (backend != DeviceTargetType::kAscend) {
     return;
   }
   auto manager = graph->manager();

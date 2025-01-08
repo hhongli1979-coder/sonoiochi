@@ -20,6 +20,7 @@
 #include "mindspore/ops/op_def/array_op_name.h"
 #include "ir/primitive.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "include/common/utils/utils.h"
 #include "abstract/abstract_value.h"
 #include "backend/common/pass/const_input_to_attr.h"
@@ -121,10 +122,10 @@ const AnfNodePtr ConstToAttrStridedSliceGradPass::Process(const FuncGraphPtr &gr
   auto strided_slice_grad = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(strided_slice_grad);
 
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
 
-  if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
     if (!CheckAttrs(strided_slice_grad)) {
       MS_LOG(INFO) << "Check strided_slice_grad's attrs failed, graph not changed";
       return nullptr;

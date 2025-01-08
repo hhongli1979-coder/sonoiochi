@@ -19,6 +19,7 @@
 #include <string>
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "mindspore/ops/op_def/op_name.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
@@ -120,9 +121,9 @@ TypePtr MatMulFuncImpl::InferType(const PrimitivePtr &primitive, const std::vect
     MS_EXCEPTION_IF_NULL(x_type);
   }
 
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   std::set<TypePtr> valid_types;
   valid_types = {kUInt8,   kInt8,    kInt16,     kInt32,      kInt64,   kFloat16,
                  kFloat32, kFloat64, kComplex64, kComplex128, kBFloat16};
@@ -130,7 +131,7 @@ TypePtr MatMulFuncImpl::InferType(const PrimitivePtr &primitive, const std::vect
   (void)types.emplace("x", input_args[kInputIndex0]->GetType());
   (void)types.emplace("y", input_args[kInputIndex1]->GetType());
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, primitive->name());
-  if (x_type->type_id() == TypeId::kNumberTypeInt8 && device_target == kAscendDevice) {
+  if (x_type->type_id() == TypeId::kNumberTypeInt8 && device_type == DeviceTargetType::kAscend) {
     return kInt32;
   }
   return x_type;
@@ -159,10 +160,10 @@ TypePtrList MatMulFuncImpl::InferType(const PrimitivePtr &primitive, const Value
                             << "', the type of 'x2' should be same as 'x1', but got 'x1' with type Tensor["
                             << x_type->ToString() << "] and 'x2' with type Tensor[" << y_type->ToString() << "].";
   }
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (x_type->type_id() == TypeId::kNumberTypeInt8 && device_target == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
+  if (x_type->type_id() == TypeId::kNumberTypeInt8 && device_type == DeviceTargetType::kAscend) {
     ret_type = kInt32;
   }
   return {ret_type};

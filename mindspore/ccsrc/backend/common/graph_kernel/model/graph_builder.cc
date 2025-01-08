@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "mindapi/base/type_id.h"
 #include "mindapi/base/shape_vector.h"
 #include "backend/common/graph_kernel/model/node.h"
@@ -83,8 +84,10 @@ NodePtr GraphBuilder::StridedSlice(const NodePtr &input, const std::vector<int64
                {"end_mask", MakeValue(static_cast<int64_t>(0))}});
 }
 NodePtr GraphBuilder::Tanh(const NodePtr &input) const {
-  auto device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_target = device_manager_conf_ptr->device_type();
+  if (device_target == DeviceTargetType::kAscend) {
     // Tanh(x) = 1 - 2/(e^{2x}+1)
     auto tanh_exp = Exp(Mul(input, Tensor(2, input->type)));
     auto tanh_add_0 = Add(tanh_exp, Tensor(1, input->type));

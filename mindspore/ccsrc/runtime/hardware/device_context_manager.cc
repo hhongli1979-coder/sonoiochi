@@ -439,7 +439,7 @@ void DeviceContextManager::RegisterDeviceStatelessFunc(py::module *m) {
 
 DeviceContext *DeviceContextManager::GetOrCreateDeviceContext(const DeviceContextKey &device_context_key) {
   std::string device_context_key_str = device_context_key.ToString();
-  std::string name = device_context_key.device_name_;
+  auto device_type = device_context_key.device_type;
 
   auto device_context_iter = device_contexts_.find(device_context_key_str);
   if (device_context_iter != device_contexts_.end()) {
@@ -447,14 +447,15 @@ DeviceContext *DeviceContextManager::GetOrCreateDeviceContext(const DeviceContex
   }
 
   std::shared_ptr<DeviceContext> device_context;
-  auto creator_iter = device_context_creators_.find(name);
+  auto creator_iter = device_context_creators_.find(device_type);
   if (creator_iter != device_context_creators_.end()) {
     device_context = (creator_iter->second)(device_context_key);
     MS_EXCEPTION_IF_NULL(device_context);
     device_contexts_[device_context_key_str] = device_context;
-    backend_to_device_context_[name] = device_context;
+    backend_to_device_context_[device_type] = device_context;
   } else {
-    MS_LOG(EXCEPTION) << "Create device context failed, please make sure target device:" << name
+    MS_LOG(EXCEPTION) << "Create device context failed, please make sure target device :"
+                      << device_type_to_name_map[device_type]
                       << " is available, error message of loading plugins: " << std::endl
                       << GetErrorMsg();
   }

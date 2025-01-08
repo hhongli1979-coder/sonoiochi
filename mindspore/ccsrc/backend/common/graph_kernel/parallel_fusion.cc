@@ -23,6 +23,8 @@
 #include <utility>
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
+#include "utils/device_manager_conf.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "kernel/kernel.h"
 #include "backend/common/graph_kernel/graph_kernel_helper.h"
@@ -243,8 +245,10 @@ bool WhiteOpsFilter(const AnfNodePtr &node) {
   if (!common::AnfAlgo::IsGraphKernel(node)) {
     return false;
   }
-  auto device_info = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_info != kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_info = device_manager_conf_ptr->device_type();
+  if (device_info != DeviceTargetType::kAscend) {
     return true;
   }
   auto sub_graph = GetCNodeFuncGraph(node);

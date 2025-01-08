@@ -19,6 +19,7 @@
 #include "runtime/device/move_to.h"
 #include "include/backend/device_type.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace device {

@@ -21,6 +21,7 @@
 #include "ir/core_ops_primitive.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore::session {
 const size_t kDefaultContainerSize = 5000;
@@ -195,9 +196,10 @@ void ExecOrderBuilder::FindIndependentNodes() {
   std::queue<AnfNodePtr> vnode_to_visit;
   vnode_to_visit.emplace(graph_->get_return());
   bool visit_with_refcount = true;
-  auto ms_context = MsContext::GetInstance();
-  auto target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (target == kGPUDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto target = device_manager_conf_ptr->device_type();
+  if (target == DeviceTargetType::kGPU) {
     visit_with_refcount = false;
   }
   auto seen = NewSeenGeneration();

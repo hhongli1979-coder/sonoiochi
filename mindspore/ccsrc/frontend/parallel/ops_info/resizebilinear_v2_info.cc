@@ -23,6 +23,7 @@
 #include <cmath>
 
 #include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
@@ -30,6 +31,7 @@
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 #include "pipeline/jit/ps/resource.h"
 #include "ops_utils/op_utils.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace parallel {
@@ -87,11 +89,11 @@ Status ResizeBilinearV2Info::CheckStrategy(const StrategyPtr &strategy) {
     return FAILED;
   }
 
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto backend = device_manager_conf_ptr->device_type();
   if (input_strategy[3] != 1) {
-    if (backend == kGPUDevice) {
+    if (backend == DeviceTargetType::kGPU) {
       MS_LOG(ERROR) << name_ << ": Do not support split W dimension in GPU platform";
       return FAILED;
     }

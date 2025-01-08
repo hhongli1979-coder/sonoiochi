@@ -20,6 +20,7 @@
 #include "utils/ms_utils.h"
 #include "utils/ms_context.h"
 #include "utils/file_utils.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace profiler {
@@ -34,7 +35,9 @@ void CpuDataSaver::WriteFile(const std::string out_path_dir) {
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kGPU) {
     auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     device_id_ = std::to_string(device_id);
   } else {

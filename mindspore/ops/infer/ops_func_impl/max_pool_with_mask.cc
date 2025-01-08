@@ -23,6 +23,7 @@
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -200,10 +201,10 @@ int32_t MaxPoolWithMaskFuncImpl::CheckValidation(const PrimitivePtr &primitive,
           << ", " << kernel_size_array[kAttrW] << ").";
       }
 
-      auto context = MsContext::GetInstance();
-      MS_EXCEPTION_IF_NULL(context);
+      auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+      MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
       const auto &dilation_vector = dilation_array.ToVector();
-      if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice &&
+      if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend &&
           std::any_of(dilation_vector.begin(), dilation_vector.end(),
                       [](const int64_t &value) { return value != 1; })) {
         MS_EXCEPTION(ValueError) << "While running in Ascend, the attribute of `dilation` of '" << primitive->name()

@@ -23,6 +23,7 @@
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
+#include "utils/device_manager_conf.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/ps/ps_context.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -369,11 +370,13 @@ bool EnableRuntimePipeline() {
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     return false;
   }
 
-  if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kCPU) {
     return false;
   }
 
@@ -1059,7 +1062,7 @@ DeviceTensorPtr PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size
     auto new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     MS_LOG(DEBUG) << "Refresh store device tensor, from: " << new_device_tensor.get() << ", to null,"
                   << ", outer index: " << outer_index << ", inner index: " << inner_index
-                  << ", device type: " << device::GetDeviceNameByType(new_device_tensor->GetDeviceType());
+                  << ", device type: " << GetDeviceNameByType(new_device_tensor->GetDeviceType());
     new_device_tensor->SetNodeIndex(old_addr_info.second.first, old_addr_info.second.second);
     new_device_tensor->set_from_persistent_mem(true);
     graph_parameter_store->Push(outer_index, inner_index, new_device_tensor, device_context->GetDeviceType(), SIZE_MAX);
@@ -1137,7 +1140,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
         MS_LOG(DEBUG) << "Refresh store device tensor, from: " << tensor_address.get()
                       << ", to: " << device_tensor.get() << ", outer index: " << outer_index
                       << ", inner index: " << inner_index
-                      << ", device type: " << device::GetDeviceNameByType(tensor_address->GetDeviceType());
+                      << ", device type: " << GetDeviceNameByType(tensor_address->GetDeviceType());
         graph_parameter_store->Push(outer_index, inner_index, tensor_address, tensor_address->GetDeviceType(),
                                     SIZE_MAX);
         if (device_tensor != nullptr) {

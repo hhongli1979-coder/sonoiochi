@@ -21,13 +21,14 @@
 #include "utils/convert_utils_base.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace device {
 DummyCollectiveCommunicationLib::DummyCollectiveCommunicationLib() {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
     global_group_name_ = kHCCLWorldGroup;
   } else {
     global_group_name_ = kNCCLWorldGroup;

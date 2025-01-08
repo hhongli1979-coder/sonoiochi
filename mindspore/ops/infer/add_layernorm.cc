@@ -39,6 +39,7 @@
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "utils/shape_utils.h"
 #include "mindspore/ops/op_def/math_ops.h"
 
@@ -83,10 +84,10 @@ TypePtr AddLayerNormInferType(const PrimitivePtr &primitive, const std::vector<A
   auto gamma_type = input_args[kInputIndex2]->GetType();
   auto beta_type = input_args[kInputIndex3]->GetType();
 
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
   std::vector<TypePtr> types_list;
-  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  bool is_ascend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
   if (is_ascend) {
     types_list = {x_type, gamma_type, beta_type, x_type};
   } else {

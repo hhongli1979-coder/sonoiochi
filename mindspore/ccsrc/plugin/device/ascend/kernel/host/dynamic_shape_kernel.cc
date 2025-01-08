@@ -20,6 +20,7 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace kernel {
@@ -36,7 +37,7 @@ void TensorShapeKernelMod::Execute(const std::vector<KernelTensor *> &inputs,
 
   auto shape = inputs[0]->GetShapeVector();
   auto size = shape.size() > 0 ? shape.size() * sizeof(shape[0]) : 0;
-  if (device::GetDeviceTypeByName(outputs[0]->device_name()) == device::DeviceType::kCPU) {
+  if (GetDeviceTypeByName(outputs[0]->device_name()) == device::DeviceType::kCPU) {
     auto ret = memcpy_s(outputs[0]->GetHostData()->addr, outputs[0]->size(), shape.data(), LongToSize(size));
     if (ret != EOK) {
       MS_LOG(EXCEPTION) << "Execute TensorShapeKernel memcpy_s failed!";

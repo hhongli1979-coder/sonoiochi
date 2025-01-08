@@ -29,6 +29,7 @@
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -36,9 +37,9 @@ namespace {
 void PaddingsValueCheck(const PrimitivePtr &primitive, const ShapeVector &x_shape,
                         const std::vector<int64_t> &paddings_val, const std::string &prim_name) {
   const int64_t max_x_dim = 5;
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
     (void)CheckAndConvertUtils::CheckInteger("x_dim", SizeToLong(x_shape.size()), kLessThan, max_x_dim, prim_name);
     // For Ascend, ge::PadV3Grad only support paddings has positive value, and this node is called when mode
     // is not 'constant'

@@ -48,6 +48,7 @@
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -62,9 +63,9 @@ void PaddingsSizeCheck(const PrimitivePtr &primitive, const int64_t paddings_siz
   constexpr int64_t nFour = 4;
   constexpr int64_t nFive = 5;
   auto prim_name = primitive->name();
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
     auto is_dyn_paddings = primitive->GetAttr("is_dyn_paddings");
     if (is_dyn_paddings != nullptr && GetValue<bool>(is_dyn_paddings)) {
       if (paddings_size / nTwo != size) {
@@ -103,9 +104,9 @@ void PaddingsSizeCheck(const PrimitivePtr &primitive, const int64_t paddings_siz
 
 void PaddingsValueCheck(const std::string &prim_name, const std::vector<int64_t> &x_shape,
                         const std::vector<int64_t> &paddings_val) {
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
     (void)CheckAndConvertUtils::CheckPositiveVector("paddings", paddings_val, prim_name);
   }
   auto x_shape_reverse = x_shape;
@@ -169,9 +170,9 @@ abstract::ShapePtr PaddingNoTensor(abstract::BaseShapePtr paddings_shape_ptr, co
 }
 
 void CheckAscendInputXDim(const size_t &x_dim, const std::string &prim_name) {
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice && x_dim > kDim5) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend && x_dim > kDim5) {
     MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the dimension of 'x' must be no more than " << kDim5
                              << " while running in Ascend.";
   }
@@ -184,9 +185,9 @@ void AscendTransformPaddingsAttr(const PrimitivePtr &primitive,
   // 2. the mapper between `x` and `paddings` is lower to lower,
   //    which is different from that in another backends, which is lower to higher.
   // So, the transform should be activated only where the `paddings` is from the node added by pass.
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
     auto is_dyn_paddings = primitive->GetAttr("is_dyn_paddings");
     if (is_dyn_paddings != nullptr && GetValue<bool>(is_dyn_paddings)) {
       std::reverse(ori_paddings_attr->begin(), ori_paddings_attr->end());

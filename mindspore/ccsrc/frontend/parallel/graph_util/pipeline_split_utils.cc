@@ -39,6 +39,7 @@
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "frontend/parallel/parallel_node_check.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace parallel {
@@ -1351,16 +1352,16 @@ int64_t GetRank() {
 }
 
 std::string GetWorldGroup() {
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   std::string group;
-  std::string backend = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (backend == kAscendDevice) {
+  auto backend = device_manager_conf_ptr->device_type();
+  if (backend == DeviceTargetType::kAscend) {
     group = parallel::HCCL_WORLD_GROUP;
-  } else if (backend == kGPUDevice) {
+  } else if (backend == DeviceTargetType::kGPU) {
     group = parallel::NCCL_WORLD_GROUP;
   } else {
-    MS_LOG(EXCEPTION) << "Invalid backend: " << backend;
+    MS_LOG(EXCEPTION) << "Invalid backend type: " << backend;
   }
   return group;
 }
