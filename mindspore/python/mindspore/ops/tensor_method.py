@@ -46,7 +46,7 @@ from mindspore.ops.auto_generate import abs
 # 4 __abs__
 
 # 5 add
-from mindspore.ops.auto_generate import add_ext, add
+from mindspore.ops.auto_generate import add_ext, add, sub_ext
 # 6 all
 from mindspore.ops.auto_generate import all
 # 7 allclose
@@ -392,8 +392,11 @@ def tensor_abs(input):
 # 4 __abs__
 
 # 5 add
-def tensor_add_ext(input, other, alpha=1):
-    return add_ext(input, other, alpha)
+def tensor_add_ext(input, other, *, alpha=1):
+    return add_ext(input, other, alpha=alpha)
+
+def tensor_sub_ext(input, other, *, alpha=1):
+    return sub_ext(input, other, alpha=alpha)
 
 
 def deprecated_tensor_add(input, other):
