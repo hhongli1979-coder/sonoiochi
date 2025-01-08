@@ -91,6 +91,9 @@ static AbstractBasePtr GetRealAbstract(const AnfNodePtr &node) {
 }
 
 void PipelineTransformer::BroadCastGraphStage(const FuncGraphPtr &fg) {
+  if (fg == root_ || fg == main_graph_ || fg == shared_cell_) {
+    return;
+  }
   auto stage = fg->stage();
   auto value_nodes = fg->value_nodes();
   for (const auto &value_pair : value_nodes) {
