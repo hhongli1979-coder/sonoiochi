@@ -648,7 +648,7 @@ class PipelineCell(Cell):
         >>> net = LeNet5()
         >>> net = nn.PipelineCell(net, 4)
     """
-    def __init__(self, network, micro_size):
+    def __init__(self, network, micro_size, pipeline_config=None):
         super(PipelineCell, self).__init__(auto_prefix=False)
         self.network = network
         self.micro_inputs = nn.CellList()
@@ -669,6 +669,39 @@ class PipelineCell(Cell):
             self.add = P.Add().add_prim_attr("pipeline_end", i)
             self.add_list.append(self.add)
         self._get_attr_from_cell(network)
+
+        # prase pipeline_config
+        config_dict = {}
+        if pipeline_config is not None:
+            for cell_name, stage_num in pipeline_config.items():
+                config_cell_name = cell_name
+                config_stage_num = stage_num
+                config_dict[config_cell_name] = config_stage_num
+
+        # set cell.pipeline_config
+            for cell_name, cell in self.network.cells_and_names():
+                for config_cell_name, config_stage_num in config_dict.copy().items():
+                    if len(cell_name) == 0 or (len(config_cell_name) == 0):
+                        continue
+                    if (cell_name == config_cell_name):
+                        setattr(cell, "pipeline_stage", config_stage_num)
+                        del config_dict[config_cell_name]
+
+            for config_cell_name, config_stage_num in config_dict.copy().items():
+                if (str(network) == config_cell_name):
+                    setattr(network, "pipeline_stage", config_stage_num)
+                    del config_dict[config_cell_name]
+
+            # if there are any config elements left, print them
+            if config_dict:
+                for config_cell_name, config_stage_num in config_dict.items():
+                    print("pipeline_cell set pipeline_stage fail!")
+                    print("config cell name:" + str(config_cell_name))
+                print("network:" + str(self.network))
+                for cell_name, cell in self.network.cells_and_names():
+                    print("cell_name:" + cell_name)
+                    print("cell:" + str(cell))
+
 
     def construct(self, *inputs):
         ret = None
