@@ -1253,6 +1253,13 @@ void GeKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
 bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelTensor *> &inputs,
                                     const vector<KernelTensor *> &workspace, const vector<KernelTensor *> &outputs,
                                     KernelMod *kernel_mod, void *stream) const {
+  // print the device address of input tensor
+  for (const auto &input : inputs) {
+    MS_LOG(DEBUG) << "Launch Kernel input " << input->device_address()->GetMutablePtr();
+  }
+  for (const auto &output : outputs) {
+    MS_LOG(DEBUG) << "Launch Kernel output " << output->device_address()->GetMutablePtr();
+  }
   // launch kernel
   uint64_t start_time = 0;
   PROFILER_START(start_time);

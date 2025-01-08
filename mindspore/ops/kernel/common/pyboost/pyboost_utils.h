@@ -72,11 +72,16 @@ class BACKEND_EXPORT PyBoostUtils {
     (runtime::DeviceAddressUtils::CreateInputTensorAddress(device_context, stream_id, add_index(), args), ...);
   }
 
+  static void PrintTensorDeviceAddress(const tensor::BaseTensorPtr &arg) {
+    MS_LOG(DEBUG) << "aclnnSin tensor " << arg->device_address()->GetMutablePtr();
+  }
+
   template <typename... T>
   static void MallocOpInputs(const DeviceContext *device_context, const T &... args) {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocInput,
                                        runtime::ProfilerRecorder::kNoName, false);
     (runtime::DeviceAddressUtils::MallocForInput(device_context, args, false), ...);
+    // (PrintTensorDeviceAddress(args), ...);
   }
 
   template <typename... T>
