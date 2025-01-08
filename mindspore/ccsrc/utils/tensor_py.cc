@@ -102,7 +102,9 @@ const TensorPtr TensorPy::GetTensor() const {
 }
 
 const BaseTensorPtr TensorPy::GetBaseTensor() const {
-  MS_EXCEPTION_IF_NULL(tensor_);
+  if (tensor_ == nullptr) {
+    tensor_ = future_.get();
+  }
   return tensor_;
 }
 

@@ -1371,6 +1371,10 @@ ValuePtr ConvertTensor(const py::object &obj) {
     return tensor::ConvertToTensor(obj);
   }
 
+  if (IsStubTensor(obj)) {
+    return PyStubNodeCast(obj);
+  }
+
   return nullptr;
 }
 
