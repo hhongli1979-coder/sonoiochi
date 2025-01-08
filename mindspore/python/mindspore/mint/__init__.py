@@ -489,8 +489,7 @@ def add(input, other, *, alpha=1):
         alpha (number.Number): A scaling factor applied to `other`, default: ``1``.
 
     Returns:
-        Tensor with a shape that is the same as the broadcasted shape of the input `input` and `other`,
-        and the data type is the one with higher precision or higher digits among the two inputs and alpha.
+        Tensor with a shape that is the same as the broadcasted shape of the input `input` and `other`.
 
     Raises:
         TypeError: If the type of `input`, `other`, or `alpha` is not one of the following: Tensor, number.Number, bool.

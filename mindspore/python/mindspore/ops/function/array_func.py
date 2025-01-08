@@ -542,6 +542,9 @@ def empty(size, *, dtype=None, device=None):
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
+    
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         size (Union[tuple[int], list[int], int]): The specified shape of output tensor. Only positive integer or
@@ -908,8 +911,7 @@ def full_ext(size, fill_value, *, dtype=None):  # pylint: disable=redefined-oute
 
     Args:
         size (Union(tuple[int], list[int])): The specified shape of output tensor.
-        fill_value (Union(number.Number, Tensor)): Value to fill the returned tensor. It can be a Scalar number, a 0-D
-            Tensor, or a 1-D Tensor with only one element.
+        fill_value (Union(number.Number, Tensor)): Value to fill the returned tensor.
 
     Keyword Args:
         dtype (mindspore.dtype): The specified type of output tensor. `bool_` and `number` are supported, for details,
@@ -2188,7 +2190,7 @@ def unsqueeze(input, dim):
         input (Tensor): The shape of tensor is :math:`(n_1, n_2, ..., n_R)`.
         dim (int): Specifies the dimension index at which to expand
             the shape of `input`. The value of `dim` must be in the range
-            `[-input.ndim-1, input.ndim]`. Only constant value is allowed.
+            `[-input.ndim-1, input.ndim]`.
 
     Returns:
         Tensor, the shape of tensor is :math:`(1, n_1, n_2, ..., n_R)` if the
