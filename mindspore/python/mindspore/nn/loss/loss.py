@@ -729,7 +729,7 @@ class SoftmaxCrossEntropyWithLogits(LossBase):
           `labels` is int32 or int64. Otherwise, the type of `labels` is the same as the type of `logits`.
 
     Outputs:
-        Tensor, a tensor of the same shape and type as logits with the component-wise logistic losses.
+        Tensor, shape is :math:`(N, )`, type is the same as logits.
 
     Raises:
         TypeError: If `sparse` is not a bool.

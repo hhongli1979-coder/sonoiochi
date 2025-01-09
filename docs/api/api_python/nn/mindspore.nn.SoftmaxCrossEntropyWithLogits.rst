@@ -35,7 +35,7 @@ mindspore.nn.SoftmaxCrossEntropyWithLogits
         - **labels** (Tensor) - shape :math:`(N, )` 的Tensor。如果 `sparse` 为 ``True`` ，则 `labels` 的类型为int32或int64。否则，`labels` 的类型与 `logits` 的类型相同。
 
     输出：
-        Tensor，一个shape和数据类型与logits相同的Tensor。
+        Tensor，shape为 :math:`(N, )`，数据类型与logits相同。
 
     异常：
         - **TypeError** - `sparse` 不是bool。
