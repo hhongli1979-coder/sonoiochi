@@ -30,6 +30,8 @@ class OPS_API GroupedMatmulFuncImpl : public GroupedMatmulBaseFuncImpl {
     idxes_.group_list = 7;
     idxes_.split_item = 8;
     idxes_.group_type = 9;
+    idxes_.transpose_a = 10;
+    idxes_.transpose_b = 11;
   }
   ~GroupedMatmulFuncImpl() = default;
 
