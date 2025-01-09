@@ -19,14 +19,14 @@
 
 namespace mindspore::common {
 void FunctionFactory::RegisterEvalFunc(const std::string &name, EvalFunctionPtr func) {
-  if (Instance().eval_func_maps_.find(name) == Instance().eval_func_maps_.end()) {
+  if (Instance().eval_func_maps_.find(name) != Instance().eval_func_maps_.end()) {
     MS_LOG(WARNING) << "Eval func has been registered, type name: " << name;
   }
   Instance().eval_func_maps_[name] = func;
 }
 
 void FunctionFactory::RegisterConvTensorFunc(const std::string &name, ConvTensorFunctionPtr func) {
-  if (Instance().conv_tensor_func_maps_.find(name) == Instance().conv_tensor_func_maps_.end()) {
+  if (Instance().conv_tensor_func_maps_.find(name) != Instance().conv_tensor_func_maps_.end()) {
     MS_LOG(WARNING) << "Conv tensor func has been registered, type name: " << name;
   }
   Instance().conv_tensor_func_maps_[name] = func;
