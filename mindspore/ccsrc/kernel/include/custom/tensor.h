@@ -23,7 +23,7 @@
 #include "custom/visible.h"
 
 namespace mindspore::tensor {
-class Tensor;
+class BaseTensor;
 }  // namespace mindspore::tensor
 
 namespace ms {
@@ -31,11 +31,11 @@ using mindspore::TypeId;
 /// \brief Tensor represents a multi-dimensional array of elements.
 class BACKEND_API Tensor {
  public:
-  explicit Tensor(const std::shared_ptr<mindspore::tensor::Tensor> &impl);
+  explicit Tensor(const std::shared_ptr<mindspore::tensor::BaseTensor> &impl);
   ~Tensor() = default;
 
   /// \brief Get the shared_ptr of real tensor's implementation.
-  std::shared_ptr<mindspore::tensor::Tensor> impl() const { return impl_; }
+  std::shared_ptr<mindspore::tensor::BaseTensor> impl() const { return impl_; }
 
   /// \brief Get the shape of the tensor.
   /// The shape of a tensor is stored in a vector<int64_t>. Each element of the
@@ -78,7 +78,7 @@ class BACKEND_API Tensor {
   static Tensor Empty(TypeId dtype, const ShapeVector &shape);
 
  protected:
-  std::shared_ptr<mindspore::tensor::Tensor> impl_;
+  std::shared_ptr<mindspore::tensor::BaseTensor> impl_;
 };
 }  // namespace ms
 #endif  // MINDSPORE_CCSRC_KERNEL_CUSTOM_TENSOR_H_

@@ -23,9 +23,12 @@
 #include "runtime/device/device_address_utils.h"
 
 namespace ms {
-using TensorImpl = mindspore::tensor::Tensor;
+using BaseTensor = mindspore::tensor::BaseTensor;
+using BaseTensorPtr = mindspore::tensor::BaseTensorPtr;
+using RealTensor = mindspore::tensor::Tensor;
+using RealTensorPtr = mindspore::tensor::TensorPtr;
 
-Tensor::Tensor(const std::shared_ptr<TensorImpl> &impl) : impl_(impl) { MS_EXCEPTION_IF_NULL(impl); }
+Tensor::Tensor(const std::shared_ptr<BaseTensor> &impl) : impl_(impl) { MS_EXCEPTION_IF_NULL(impl); }
 
 const ShapeVector &Tensor::shape() const { return impl_->shape(); }
 
@@ -44,13 +47,13 @@ size_t Tensor::numel() const { return impl_->DataSize(); }
 size_t Tensor::bytes() const { return impl_->Size(); }
 
 Tensor Tensor::Empty(TypeId dtype, const ShapeVector &shape) {
-  auto impl = std::make_shared<TensorImpl>(dtype, shape);
+  auto impl = std::make_shared<RealTensor>(dtype, shape);
   auto context = mindspore::MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   auto device_target = context->get_param<std::string>(mindspore::MS_CTX_DEVICE_TARGET);
   auto device_context = mindspore::runtime::OpRunner::GetDeviceContext(device_target);
   auto stream_id = mindspore::kernel::pyboost::PyBoostUtils::cur_stream_id();
-  std::vector<mindspore::tensor::BaseTensorPtr> base_tensor_vec{impl->cast<mindspore::tensor::BaseTensorPtr>()};
+  std::vector<BaseTensorPtr> base_tensor_vec{impl->cast<mindspore::tensor::BaseTensorPtr>()};
   mindspore::runtime::DeviceAddressUtils::CreateOutputTensorAddress(device_context, stream_id, base_tensor_vec);
   mindspore::runtime::DeviceAddressUtils::MallocForOutputs(device_context, base_tensor_vec);
   return Tensor(impl);
