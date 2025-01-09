@@ -51,12 +51,12 @@ std::vector<py::object> CallBackwardFunc(const py::object &prim_name, const py::
     MS_LOG(EXCEPTION) << "Prim name should be string.";
   }
   auto prim_str = py::cast<std::string>(prim_name);
-  //  auto inputs_value = ConvertTupleToValueList(inputs);
-  auto conv_tensor_func = mindspore::common::FunctionFactory::GetConvTensorFunction(prim_str);
-  if (!conv_tensor_func) {
-    MS_LOG(EXCEPTION) << "Get conv tensor func failed, type name: " << prim_str;
-  }
-  auto inputs_value = conv_tensor_func(inputs);
+  auto inputs_value = ConvertTupleToValueList(inputs);
+  //  auto conv_tensor_func = mindspore::common::FunctionFactory::GetConvTensorFunction(prim_str);
+  //  if (!conv_tensor_func) {
+  //    MS_LOG(EXCEPTION) << "Get conv tensor func failed, type name: " << prim_str;
+  //  }
+  //  auto inputs_value = conv_tensor_func(inputs);
   auto out_value = Convert::PyObjToValue(out);
   auto dout_value = Convert::PyObjToValue(dout);
   auto grad_values = DoCallBackwardFunc(prim_str, inputs_value, out_value, dout_value, gradient_indexes);
