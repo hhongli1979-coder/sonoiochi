@@ -29,9 +29,46 @@
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "mindspore/ops/kernel/functions/auto_grad_guard.h"
 #include "mindspore/ops/kernel/functions/auto_generate/functions.h"
+#include <optional>
+#include <tuple>
+#include <vector>
+#include <type_traits>
 ${include_op_header}
 
 namespace mindspore::pynative {
+namespace {
+template <typename T>
+struct is_optional : std::false_type {};
+
+template <typename T>
+struct is_optional<std::optional<T>> : std::true_type {};
+
+template <typename T>
+void append_to_vector(std::vector<int>& vec, T&& value) {
+  if constexpr (is_optional<std::decay_t<T>>::value) {
+    if (value.has_value()) {
+      vec.push_back(*value);
+    } eles {
+      vec.push_back(nullptr_t)
+    };
+  } else {
+    vec.push_back(value);
+  }
+}
+
+template <size_t... Is, typename Tuple>
+std::vector<mindspore::ValuePtr> TupleToVectorImpl(std::index_sequence<Is...>, Tuple&& tuple) {
+  std::vector<mindspore::ValuePtr> result;
+  (append_to_vector(result, std::get<Is>(tuple)), ...);
+  return result;
+}
+
+template <typename... Args>
+std::vector<int> TupleToVector(const std::tuple<Args...>& tuple) {
+  return TupleToVectorImpl(std::make_index_sequence<sizeof...(Args)>{}, tuple);
+}
+}  // namespace
+
 AsyncStatus GetAsyncStatus() {
   const auto &op_status = kernel::pyboost::OpRunStatus::Get().op_status();
   AsyncStatus status = {

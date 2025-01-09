@@ -87,13 +87,14 @@ py::object ME_EXPORT ${func_name}_PYFUNC(const py::list &args) {
   return ${func_name}_Base(prim::kPrim${class_name}, args);
 }
 
-std::tuple<> ME_EXPORT ${func_name}_CTFUNC(const py::list &args) {
+std::vector<ValuePtr> ME_EXPORT ${func_name}_CTFUNC(const py::list &args) {
   // auto op_run_info = PyNativeAlgo::PyBoost::Init(prim, args);
   // op_run_info->signatures = ops::${op_def_name}.signatures_;
   static Converter converter(&ops::${op_def_name});
   converter.Parse(args);
   ${parser_body}
-  return std::make_tuple(${op_args});
+  auto inputs = std::make_tuple(${op_args});
+  return TupleToVector(inputs);
 }
 
 REGISTER_EVAL_FUNCTION(${class_name}, ${func_name}_PYFUNC);

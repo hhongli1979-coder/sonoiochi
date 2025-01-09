@@ -26,7 +26,7 @@
 
 namespace py = pybind11;
 using EvalFunctionPtr = py::object (*)(const py::list &args);
-using ConvTensorFunctionPtr = std::tuple<> (*)(const py::list &args);
+using ConvTensorFunctionPtr = std::vector<mindspore::ValuePtr> (*)(const py::list &args);
 namespace mindspore::common {
 class COMMON_EXPORT FunctionFactory {
  public:
