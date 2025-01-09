@@ -55,7 +55,6 @@ struct RegisterHook {
   inline static uint64_t unique_id_ = 0;
   static std::map<uint64_t, std::vector<uint64_t>> tensor_id_with_unique_id_;
   static std::map<uint64_t, std::weak_ptr<std::map<uint64_t, py::function>>> tensor_id_with_hook_map_;
-  static std::set<uint64_t> parameter_id_set_;
   static std::map<uint64_t, std::pair<AutoGradMetaDataWeakPtr, TensorBackwardHookPtr>> hook_meta_fn_map_;
 };
 }  // namespace mindspore::pynative::autograd

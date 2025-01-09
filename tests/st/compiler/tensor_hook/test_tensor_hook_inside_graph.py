@@ -30,6 +30,9 @@ def hook_double(grad):
 def hook_triple(grad):
     return grad * 3
 
+def hook_mul_5(grad):
+    return grad * 5
+
 def hook_print(grad):
     print("grad:", grad)
 
@@ -100,6 +103,20 @@ class HookPrintNet(nn.Cell):
         x.register_hook(hook_print)
         out = x * self.weight1
         return out
+
+class NeedReorderHookStmtNet(nn.Cell):
+    def __init__(self):
+        super(NeedReorderHookStmtNet, self).__init__()
+        self.weight0 = Parameter(Tensor(np_weight0, ms.float32), name="weight0")
+        self.weight1 = Parameter(Tensor(np_weight1, ms.float32), name="weight1")
+
+    def construct(self, x):
+        x.register_hook(hook_double)
+        x = x * self.weight0 + x - x
+        x.register_hook(hook_triple)
+        x = x * self.weight1 - x + x
+        x.register_hook(hook_mul_5)
+        return x
 
 ground_input_x = Tensor(np_input_x, ms.float32)
 ground_net = GroundNet()
@@ -214,3 +231,28 @@ def test_hook_no_return():
 
     if os.path.exists(save_graphs_path):
         shutil.rmtree(save_graphs_path)
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_need_reorder_hook_stmt_net():
+    """
+    Feature: Tensor.register_hook(hook_fn) inside graph.
+    Description: Test register hook after tensor is used.
+    Expectation: The grad of the tensor is changed (equal to reorder hook stmt before tensor is used).
+    """
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=False)
+
+    input_x = Tensor(np_input_x, ms.float32)
+    net = NeedReorderHookStmtNet()
+    grad_op = ops.GradOperation(get_all=True, get_by_list=True)
+    grad_net = grad_op(net, net.trainable_params())
+    output = grad_net(input_x)
+    output_x_grad = output[0][0].asnumpy()
+    output_weight0_grad = output[1][0].asnumpy()
+    output_weight1_grad = output[1][1].asnumpy()
+    expected_x_grad = hook_mul_5(hook_triple(hook_double(ground_output[0][0]))).asnumpy()
+    expected_weight0_grad = hook_mul_5(hook_triple(ground_output[1][0])).asnumpy()
+    expected_weight1_grad = hook_mul_5(ground_output[1][1]).asnumpy()
+
+    assert np.allclose(output_x_grad, expected_x_grad)
+    assert np.allclose(output_weight0_grad, expected_weight0_grad)
+    assert np.allclose(output_weight1_grad, expected_weight1_grad)
