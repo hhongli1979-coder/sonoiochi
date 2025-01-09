@@ -33,18 +33,18 @@ if(ENABLE_GITEE_EULER)
     execute_process(COMMAND tar -xf ${OPENCV_SRC}/opencv-4.5.2.tar.gz --strip-components 1 -C ${OPENCV_SRC})
 else()
 if(ENABLE_GITEE)
-    set(REQ_URL "https://gitee.com/mirrors/opencv/repository/archive/4.5.2.tar.gz")
-    set(SHA256 "ae258ed50aa039279c3d36afdea5c6ecf762515836b27871a8957c610d0424f8")
+    set(REQ_URL "https://gitee.com/mirrors/opencv/repository/archive/4.7.0.tar.gz")
+    set(SHA256 "8df0079cdbe179748a18d44731af62a245a45ebf5085223dc03133954c662973")
 else()
-    set(REQ_URL "https://github.com/opencv/opencv/archive/4.5.2.tar.gz")
-    set(SHA256 "ae258ed50aa039279c3d36afdea5c6ecf762515836b27871a8957c610d0424f8")
+    set(REQ_URL "https://github.com/opencv/opencv/archive/4.7.0.tar.gz")
+    set(SHA256 "8df0079cdbe179748a18d44731af62a245a45ebf5085223dc03133954c662973")
 endif()
 endif()
 
 if(MSVC)
     mindspore_add_pkg(opencv
-            VER 4.5.2
-            LIBS opencv_core452 opencv_imgcodecs452 opencv_imgproc452
+            VER 4.7.0
+            LIBS opencv_core470 opencv_imgcodecs470 opencv_imgproc470
             LIB_PATH x64/*/lib
             URL ${REQ_URL}
             SHA256 ${SHA256}
@@ -67,8 +67,8 @@ if(MSVC)
             -DBUILD_JASPER=OFF
             -DCV_TRACE=OFF    # cause memory usage increacing
             -DWITH_OPENJPEG=OFF
-            PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-0561_and_CVE-2022-0562.patch001
-            PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-0908.patch002
+            PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-0561_and_CVE-2022-0562.patch
+            PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-0908.patch
             PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-3970.patch
             PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2023-3316.patch
             PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2023-26966.patch
@@ -76,8 +76,8 @@ if(MSVC)
             PATCHES ${TOP_DIR}/third_party/patch/opencv/Fix_Binary.patch)
 elseif(WIN32)
     mindspore_add_pkg(opencv
-                VER 4.5.2
-                LIBS libopencv_core452.dll.a libopencv_imgcodecs452.dll.a libopencv_imgproc452.dll.a
+                VER 4.7.0
+                LIBS libopencv_core470.dll.a libopencv_imgcodecs470.dll.a libopencv_imgproc470.dll.a
                 LIB_PATH x64/mingw/lib
                 URL ${REQ_URL}
                 SHA256 ${SHA256}
@@ -101,8 +101,8 @@ elseif(WIN32)
                 -DCV_TRACE=OFF    # cause memory usage increacing
                 -DWITH_LAPACK=OFF
                 -DWITH_OPENJPEG=OFF
-                PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-0561_and_CVE-2022-0562.patch001
-                PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-0908.patch002
+                PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-0561_and_CVE-2022-0562.patch
+                PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-0908.patch
                 PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-3970.patch
                 PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2023-3316.patch
                 PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2023-26966.patch
@@ -110,7 +110,7 @@ elseif(WIN32)
                 PATCHES ${TOP_DIR}/third_party/patch/opencv/Fix_Binary.patch)
 else()
     mindspore_add_pkg(opencv
-                VER 4.5.2
+                VER 4.7.0
                 LIBS opencv_core opencv_imgcodecs opencv_imgproc
                 URL ${REQ_URL}
                 SHA256  ${SHA256}
@@ -133,8 +133,8 @@ else()
                 -DCV_TRACE=OFF    # cause memory usage increacing
                 -DWITH_LAPACK=OFF
                 -DWITH_OPENJPEG=OFF
-                PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-0561_and_CVE-2022-0562.patch001
-                PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-0908.patch002
+                PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-0561_and_CVE-2022-0562.patch
+                PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-0908.patch
                 PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-3970.patch
                 PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2023-3316.patch
                 PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2023-26966.patch
@@ -144,14 +144,14 @@ endif()
 
 if(MSVC)
     include_directories(${opencv_INC})
-    add_library(mindspore::opencv_core ALIAS opencv::opencv_core452)
-    add_library(mindspore::opencv_imgcodecs ALIAS opencv::opencv_imgcodecs452)
-    add_library(mindspore::opencv_imgproc ALIAS opencv::opencv_imgproc452)
+    add_library(mindspore::opencv_core ALIAS opencv::opencv_core470)
+    add_library(mindspore::opencv_imgcodecs ALIAS opencv::opencv_imgcodecs470)
+    add_library(mindspore::opencv_imgproc ALIAS opencv::opencv_imgproc470)
 elseif(WIN32)
     include_directories(${opencv_INC})
-    add_library(mindspore::opencv_core ALIAS opencv::libopencv_core452.dll.a)
-    add_library(mindspore::opencv_imgcodecs ALIAS opencv::libopencv_imgcodecs452.dll.a)
-    add_library(mindspore::opencv_imgproc ALIAS opencv::libopencv_imgproc452.dll.a)
+    add_library(mindspore::opencv_core ALIAS opencv::libopencv_core470.dll.a)
+    add_library(mindspore::opencv_imgcodecs ALIAS opencv::libopencv_imgcodecs470.dll.a)
+    add_library(mindspore::opencv_imgproc ALIAS opencv::libopencv_imgproc470.dll.a)
 else()
     include_directories(${opencv_INC}/opencv4)
     add_library(mindspore::opencv_core ALIAS opencv::opencv_core)

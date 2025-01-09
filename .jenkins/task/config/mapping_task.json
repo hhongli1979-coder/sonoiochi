@@ -31,6 +31,7 @@
       ".gitattributes",
       "cmake",
       "setup.py",
+      "third_party",
       "mindspore/ccsrc/CMakeLists.txt",
       ".gitmodules",
       "mindspore/ccsrc/include",
@@ -116,6 +117,7 @@
       ".gitattributes",
       "cmake",
       "setup.py",
+      "third_party",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -161,6 +163,7 @@
       ".gitattributes",
       "cmake",
       "setup.py",
+      "third_party",
       "mindspore/ccsrc/CMakeLists.txt",
       ".gitmodules",
       "mindspore/ccsrc/include",
@@ -243,6 +246,7 @@
       ".gitignore",
       ".gitattributes",
       "cmake",
+      "third_party",
       "mindspore/ccsrc/CMakeLists.txt",
       "setup.py",
       ".gitmodules",
@@ -356,6 +360,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "mindspore/ccsrc/CMakeLists.txt",
       "setup.py",
       ".gitmodules",
@@ -446,6 +451,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "mindspore/ccsrc/CMakeLists.txt",
       "setup.py",
       ".gitmodules",
@@ -532,6 +538,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "mindspore/ccsrc/CMakeLists.txt",
       "setup.py",
       ".gitmodules",
@@ -620,9 +627,9 @@
       "graphengine",
       ".gitignore",
       "cmake",
+      "third_party",
       "setup.py",
       ".gitattributes",
-      "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
       ".gitmodules",
       "mindspore/ccsrc/include",
@@ -729,6 +736,7 @@
       ".gitignore",
       ".gitattributes",
       "cmake",
+      "third_party",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
@@ -814,6 +822,7 @@
       ".gitignore",
       ".gitattributes",
       "cmake",
+      "third_party",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
@@ -892,6 +901,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/core/include",
@@ -920,6 +930,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/minddata/dataset/api",
@@ -958,6 +969,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/core/include",
@@ -983,6 +995,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/minddata/dataset/api",
@@ -1013,6 +1026,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
@@ -1064,6 +1078,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
@@ -1144,6 +1159,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/minddata/dataset/api",
@@ -1182,6 +1198,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "include/api",
@@ -1250,6 +1267,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/minddata/dataset/api",
@@ -1284,6 +1302,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
@@ -1338,6 +1357,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
@@ -1392,6 +1412,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
@@ -1443,6 +1464,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/core/include",
@@ -1471,6 +1493,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "third_party",
       "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
