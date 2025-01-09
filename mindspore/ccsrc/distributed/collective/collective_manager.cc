@@ -176,20 +176,25 @@ bool CollectiveManager::Initialize() {
 
   // Initialize real collective libs.
   if (!need_host_collective_) {
+    MS_LOG(INFO) << "not need host collective.";
     RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(), "Failed to initialize device communication library.");
     comm_lib_instance_ = device_comm_lib_instance_;
   } else {
+    MS_LOG(INFO) << "need host collective.";
     // Step 1: Initialize host side collective communication.
     RETURN_IF_FALSE_WITH_LOG(InitHostCommlib(), "Failed to initialize host communication library.");
     comm_lib_instance_ = host_comm_lib_instance_;
+    MS_LOG(INFO) << "initialize host communication library success.";
 
     // Step 2, 3 and 4 are for device communication library. So if the training job is only launched on CPU, they will
     // not be necessary.
     // Step 2: Assign local rank id(device id) for this process.
     RETURN_IF_FALSE_WITH_LOG(AssignLocalRank(), "Failed to assign local rank id.");
+    MS_LOG(INFO) << "Assign local rank success.";
 
     // Step 3: Initialize device side collective communication.
     RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(), "Failed to initialize device communication library.");
+    MS_LOG(INFO) << "initialize device communication library success.";
 
     // Step 4: Create global communication group.
     MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
@@ -511,6 +516,8 @@ bool CollectiveManager::InitHostCommlib() {
 }
 
 bool CollectiveManager::InitDeviceCommLib() {
+  MS_LOG(INFO) << "Start InitDeviceCommLib.";
+
   std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   // If library on device side is not supported, replace it with host library.
   if (!device_lib_supported_) {

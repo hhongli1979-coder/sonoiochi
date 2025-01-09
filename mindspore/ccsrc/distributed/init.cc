@@ -28,6 +28,7 @@ using distributed::recovery::RecoveryContext;
 
 bool Initialize() {
   // If this process participates in the cluster building, we need to initialize cluster context.
+  MS_LOG(INFO) << "mindspore::distributed::Initialize.";
   if (common::UseDynamicCluster()) {
     if (!InitializeCluster()) {
       MS_LOG(EXCEPTION)

@@ -2168,12 +2168,14 @@ void ResetOpId() { mindspore::id_generator::reset_id(); }
 void ResetOpIdWithOffset() { mindspore::id_generator::reset_id_with_offset(); }
 
 void InitHccl() {
+  MS_LOG(INFO) << "start init hccl.";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
 #ifdef WITH_BACKEND
   auto backend = ms_context->backend_policy();
   if (backend == "ge") {
+    MS_LOG(INFO) << "start init hccl with ge.";
     if (!mindspore::distributed::Initialize()) {
       MS_LOG(EXCEPTION) << "InitHccl failed.";
     }
@@ -2471,6 +2473,7 @@ void CloseTsd(bool force) {
 
 void InitPipeline() {
   // set python env flag
+  MS_LOG(INFO) << "start init pipeline.";
   RecordInitStatus();
   mindspore::python_adapter::set_python_env_flag(true);
   auto ms_context = MsContext::GetInstance();
