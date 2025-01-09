@@ -332,6 +332,30 @@ class Cell(Cell_):
         self._parallel_parameter_name_list = value
 
     @property
+    def data_parallel(self):
+        """
+        `data_parallel` represents the data parallel of current Cell.
+        """
+        return self._is_data_parallel
+
+    @data_parallel.setter
+    def data_parallel(self, value):
+        """
+        Set the `data_parallel` of a Cell.
+
+        Args:
+            value (int): The pipeline stage of a parameter.
+
+        Raises:
+            TypeError: If `value` is not int type or is a bool type.
+            ValueError: If `value` is not a positive integer.
+        """
+        if not isinstance(value, bool):
+            raise TypeError("For 'Cell', the property 'data_parallel' "
+                            "must be bool, but got type : {}".format(type(value)))
+        self._is_data_parallel = value
+
+    @property
     def pipeline_stage(self):
         """
         `pipeline_stage` represents the pipeline stage of current Cell.
@@ -470,7 +494,7 @@ class Cell(Cell_):
         return tuple(res)
 
     def _do_parameter_broadcast(self):
-        if context.get_auto_parallel_context("parallel_mode") == ParallelMode.DATA_PARALLEL:
+        if context.get_auto_parallel_context("parallel_mode") == ParallelMode.DATA_PARALLEL or hasattr(self, "_is_data_parallel"):
             if not self.parameter_broadcast_done:
                 _pynative_executor.parameter_broadcast(self, self.phase)
                 self.parameter_broadcast_done = True

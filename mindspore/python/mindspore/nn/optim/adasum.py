@@ -177,6 +177,7 @@ class _AdaSum(Cell):
     Outputs:
         - **adasum_parameters** (Tuple(Tensor)) - Tuple of parameters after adasum process.
     """
+
     def __init__(self, rank, device_number, group_number, parameter_tuple):
         super(_AdaSum, self).__init__()
         self.rank = rank
@@ -227,7 +228,8 @@ class _AdaSum(Cell):
         """generate communication op."""
         last_delta_weights = []
         fusion_attr = "origin_fusion"
-        if context.get_auto_parallel_context("parallel_mode") in ["data_parallel", "hybrid_parallel"]:
+        if context.get_auto_parallel_context("parallel_mode") in ["data_parallel", "hybrid_parallel"] or hasattr(self,
+                                                                                                                 "_is_data_parallel"):
             fusion_attr = "fusion"
         for step in range(self.calc_times):
             current_group = self.device_number * (2 ** step)
@@ -300,7 +302,8 @@ class _AdaSum(Cell):
                 neighbor_ids.append(str(neighbor_id))
                 rank_ids.append(neighbor_id)
             group_name = "-".join(neighbor_ids)
-            if context.get_auto_parallel_context("parallel_mode") in ["data_parallel", "hybrid_parallel"]:
+            if context.get_auto_parallel_context("parallel_mode") in ["data_parallel", "hybrid_parallel"] or hasattr(
+                    self, "_is_data_parallel"):
                 create_group(group_name, rank_ids)
             for parameter in self.parameter_tuple:
                 allreduce = P.AllReduce("sum", group_name)
@@ -346,6 +349,7 @@ class _AdaSum(Cell):
 
 class _AdaSumByGrad(_AdaSum):
     """Apply adasum by gradients"""
+
     def construct(self, grads):
         forward_grads = [grads]
         for i in range(self.calc_times):
@@ -387,7 +391,7 @@ def _clone_weight_process(scale, weight):
     return scale_mul(weight, scale)
 
 
-def _parallel_check():
+def _parallel_check(_is_data_parallel):
     """Parallel infos checking"""
     if context.get_auto_parallel_context("parallel_mode") == "stand_alone":
         raise RuntimeError("Stand alone mode is not supported to apply adasum.")
@@ -451,10 +455,11 @@ class AdaSumByGradWrapCell(Cell):
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> model = ms.train.Model(net, loss_fn=loss, optimizer=optim, metrics=None)
     """
+
     def __init__(self, optimizer):
         super(AdaSumByGradWrapCell, self).__init__(auto_prefix=False)
         _device_number = 8
-        _parallel_check()
+        _parallel_check(optimizer._is_data_parallel)
         self.optimizer = optimizer
         validator.check_value_type('optimizer', optimizer, (nn.Optimizer,))
         self.parameters = optimizer.parameters
@@ -521,9 +526,10 @@ class AdaSumByDeltaWeightWrapCell(Cell):
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> model = ms.train.Model(net, loss_fn=loss, optimizer=optim, metrics=None)
     """
+
     def __init__(self, optimizer):
         super(AdaSumByDeltaWeightWrapCell, self).__init__(auto_prefix=False)
-        _parallel_check()
+        _parallel_check(optimizer._is_data_parallel)
         self.optimizer = optimizer
         validator.check_value_type('optimizer', optimizer, (nn.Optimizer,))
         self.parameters = optimizer.parameters
