@@ -93,8 +93,8 @@ std::vector<ValuePtr> ME_EXPORT ${func_name}_CTFUNC(const py::list &args) {
   static Converter converter(&ops::${op_def_name});
   converter.Parse(args);
   ${parser_body}
-  auto inputs = std::make_tuple(${op_args});
-  return TupleToVector(inputs);
+  auto tuple_tmp = std::make_tuple(${op_args});
+  return TupleToVector(tuple_tmp);
 }
 
 REGISTER_EVAL_FUNCTION(${class_name}, ${func_name}_PYFUNC);

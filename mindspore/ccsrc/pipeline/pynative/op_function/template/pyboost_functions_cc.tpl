@@ -46,9 +46,9 @@ struct is_optional<std::optional<T>> : std::true_type {};
 template <typename T>
 void append_to_vector(std::vector<ValuePtr>& vec, T&& value) {
   if constexpr (is_optional<std::decay_t<T>>::value) {
-    vec.push_back(value.has_value() ? value.value() : nullptr_t);
+    vec.push_back(value.has_value() ? value.value() : nullptr);
   } else {
-    vec.push_back(&value);
+    vec.push_back(value);
   }
 }
 
