@@ -620,6 +620,8 @@ def _add_loss_network(network, loss_fn, cast_model_type):
         def __init__(self, backbone, loss_fn):
             super(WithLossCell, self).__init__(auto_prefix=False)
             self._backbone = backbone
+            if hasattr(backbone, "_is_data_parallel"):
+                self._is_data_parallel = True
             self._loss_fn = loss_fn
             self._get_attr_from_cell(backbone)
 

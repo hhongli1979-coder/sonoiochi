@@ -642,7 +642,7 @@ class Model:
         scaling_sens = 1
         if self._loss_scale_manager is not None:
             scaling_sens = self._loss_scale_manager.get_loss_scale()
-        if self._parallel_mode == ParallelMode.DATA_PARALLEL:
+        if self._parallel_mode == ParallelMode.DATA_PARALLEL or hasattr(self._network, "_is_data_parallel"):
             scaling_sens /= self._device_number
         return scaling_sens
 

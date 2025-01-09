@@ -725,21 +725,6 @@ class _AutoParallelContext:
             raise ValueError("For 'set_auto_parallel_context().set_all_reduce_fusion_split_indices', "
                              "the argument 'indices' can not be empty")
 
-        if isinstance(indices, (list)):
-            for index in indices:
-                if not isinstance(index, int) or isinstance(index, bool):
-                    raise TypeError("For 'set_auto_parallel_context().set_all_reduce_fusion_split_indices', "
-                                    "the argument 'index' must be int, but got the type : {} .".format(type(index)))
-        else:
-            raise TypeError("For 'set_auto_parallel_context().set_all_reduce_fusion_split_indices', "
-                            "the argument 'indices' must be list, but got the type : {} .".format(type(indices)))
-
-        if len(set(indices)) != len(indices):
-            raise ValueError("The indices has duplicate elements")
-
-        if sorted(indices) != indices:
-            raise ValueError("For 'set_auto_parallel_context().set_all_reduce_fusion_split_indices', "
-                             "the elements in argument 'indices' must be sorted in ascending order")
 
         new_group = self._check_and_default_group(group)
 

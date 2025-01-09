@@ -118,6 +118,8 @@ class WithLossCell(Cell):
     def __init__(self, backbone, loss_fn):
         super(WithLossCell, self).__init__(auto_prefix=False)
         self._backbone = backbone
+        if hasattr(backbone, "_is_data_parallel"):
+            self._is_data_parallel = True
         self._loss_fn = loss_fn
         self._get_attr_from_cell(backbone)
 
@@ -400,13 +402,18 @@ class TrainOneStepCell(Cell):
         self.parallel_mode = _get_parallel_mode()
         self.reducer_flag = self.parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL) or \
                             _is_pynative_parallel()
+        if hasattr(network, "_is_data_parallel"):
+            self.reducer_flag = True
         if self.reducer_flag:
-            self.mean = _get_gradients_mean()
-            self.degree = _get_device_num()
+            from mindspore.communication.management import get_group_size, create_group, get_rank
+            if hasattr(network, "_is_data_parallel"):
+                self.mean = True
+            else:
+                self.mean = _get_gradients_mean()
+            self.degree = get_group_size()
             from mindspore.communication.management import GlobalComm
             group = GlobalComm.WORLD_COMM_GROUP
             if isinstance(self.optimizer, (nn.AdaSumByGradWrapCell, nn.AdaSumByDeltaWeightWrapCell)):
-                from mindspore.communication.management import get_group_size, create_group, get_rank
                 group_number = get_group_size() // 8
                 self.degree = int(self.degree / group_number)
                 group_list = [list(range(x * self.degree, (x + 1) * self.degree)) for x in range(group_number)]

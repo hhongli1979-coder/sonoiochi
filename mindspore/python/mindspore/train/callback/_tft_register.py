@@ -305,7 +305,7 @@ class TFTRegister(Callback):
         cb_params = run_context.original_args()
         train_network = cb_params.train_network
         # in data_parallel mode, every ranks has same train parameters
-        if context.get_auto_parallel_context("parallel_mode") == "data_parallel":
+        if context.get_auto_parallel_context("parallel_mode") == "data_parallel" or hasattr(train_network, "_is_data_parallel"):
             group_size = get_group_size()
             dp = tuple(range(group_size))
         else:

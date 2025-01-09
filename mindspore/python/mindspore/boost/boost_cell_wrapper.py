@@ -197,7 +197,8 @@ class BoostTrainOneStepCell(TrainOneStepCell):
         self.train_strategy = getattr(self.optimizer, 'train_strategy', None)
 
         self.auto_boost = AutoBoost()
-        self.use_grad_accumulation = self.parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.STAND_ALONE)
+        self.use_grad_accumulation = self.parallel_mode in (
+            ParallelMode.DATA_PARALLEL, ParallelMode.STAND_ALONE) or hasattr(network, "_is_data_parallel")
         self.use_grad_accumulation = self.use_grad_accumulation & \
                                      self.auto_boost.boost_config.get("grad_accumulation", False)
         self.max_accumulation_step = 1
@@ -219,8 +220,9 @@ class BoostTrainOneStepCell(TrainOneStepCell):
         self.step = Parameter(Tensor(0, dtype=mstype.int32))
         if self.freeze:
             if self.reducer_flag:
-                self.mean = _get_gradients_mean()
-                self.degree = _get_device_num()
+                from mindspore.communication.management import get_group_size
+                self.mean = _get_gradients_mean() or hasattr(network, "_is_data_parallel")
+                self.degree = get_group_size()
             else:
                 self.mean = None
                 self.degree = None
