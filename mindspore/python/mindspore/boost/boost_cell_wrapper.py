@@ -197,7 +197,7 @@ class BoostTrainOneStepCell(TrainOneStepCell):
         self.train_strategy = getattr(self.optimizer, 'train_strategy', None)
 
         self.auto_boost = AutoBoost()
-        self.use_grad_accumulation = self.parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.STAND_ALONE)
+        self.use_grad_accumulation = self.parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.STAND_ALONE) or self.is_data_parallel
         self.use_grad_accumulation = self.use_grad_accumulation & \
                                      self.auto_boost.boost_config.get("grad_accumulation", False)
         self.max_accumulation_step = 1

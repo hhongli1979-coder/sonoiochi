@@ -208,6 +208,7 @@ class _Context:
             if parallel_mode not in (ParallelMode.DATA_PARALLEL, ParallelMode.STAND_ALONE, ParallelMode.AUTO_PARALLEL):
                 raise ValueError(f"Got {parallel_mode}, when the user enabled SEMI_AUTO_PARALELL, "
                                  f"pynative mode dose not support, you should set either "
+                                 f"mindspore.parallel.data_parallel(net,optimizer), "
                                  f"context.set_auto_parallel_context(parallel_mode='data_parallel'), "
                                  f"context.set_auto_parallel_context(parallel_mode='stand_alone') "
                                  f"or context.set_auto_parallel_context(parallel_mode='auto_parallel').")
