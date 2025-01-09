@@ -30,7 +30,7 @@ For individual contributor, please refer to [ICLA online document](https://www.m
 
 ### Code style
 
-Please follow this style to make MindSpore easy to review, maintain and develop.
+Please follow this style to make MindSpore easy to review, maintain and develop. This part introduce code style.
 
 - Coding guidelines
 

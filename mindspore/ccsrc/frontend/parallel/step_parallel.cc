@@ -3838,6 +3838,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
 #endif
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
+  MS_LOG(INFO) << "Enter StepParallel";
   std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
   bool load_strategy_on = StrategyCheckpoint::GetInstance().LoadAutoOpStrategyOn();
   HandleDataParallel();
