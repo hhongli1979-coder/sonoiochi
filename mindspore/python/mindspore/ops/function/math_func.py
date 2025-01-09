@@ -1014,14 +1014,14 @@ def logdet(input):
     return log_(det_x)
 
 
-def i0(input):
+def i0(x):
     r"""
     For details, please refer to :func:`mindspore.ops.bessel_i0`.
 
     Supported Platforms:
         ``GPU`` ``CPU``
     """
-    return bessel_i0(input)
+    return bessel_i0(x)
 
 
 def inplace_update(x, v, indices):
