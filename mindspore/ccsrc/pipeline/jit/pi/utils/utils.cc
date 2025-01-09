@@ -313,9 +313,8 @@ bool CheckContainer(PyObject *obj) {
 
 bool IsTensorPyObject(PyObject *obj) {
   return py::isinstance<mindspore::tensor::MapTensor>(obj) || mindspore::tensor::IsPyObjectTensor(obj) ||
-         py::isinstance<mindspore::tensor::MetaTensor>(obj) || py::isinstance<mindspore::tensor::CSRTensor>(obj) ||
-         py::isinstance<mindspore::tensor::RowTensor>(obj) || py::isinstance<mindspore::tensor::COOTensor>(obj) ||
-         py::isinstance<mindspore::tensor::TensorData>(obj);
+         py::isinstance<mindspore::tensor::CSRTensor>(obj) || py::isinstance<mindspore::tensor::RowTensor>(obj) ||
+         py::isinstance<mindspore::tensor::COOTensor>(obj) || py::isinstance<mindspore::tensor::TensorData>(obj);
 }
 
 bool IsMsClass(PyObject *obj) {

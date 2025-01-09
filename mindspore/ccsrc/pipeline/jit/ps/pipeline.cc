@@ -742,9 +742,7 @@ py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple 
 
     if (m_tensor != nullptr) {
       MS_LOG(DEBUG) << "Verify Tensor";
-      auto sig = py::isinstance<MetaTensor>(input_signature[count])
-                   ? input_signature[count].cast<std::shared_ptr<MetaTensor>>()
-                   : tensor::ConvertPyObject2Tensor(input_signature[count]);
+      auto sig = tensor::ConvertPyObject2Tensor(input_signature[count]);
       ShapeVector sig_shape = sig->shape();
       TypePtr sig_type = sig->Dtype();
 

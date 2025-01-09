@@ -1056,9 +1056,6 @@ std::string PyParser::GetIdByPyObj(const py::object &obj) {
   if (tensor::IsPyObjectTensor(obj)) {
     return tensor::ConvertPyObject2Tensor(obj)->id();
   }
-  if (py::isinstance<tensor::BaseTensor>(obj)) {
-    return obj.cast<tensor::BaseTensorPtr>()->id();
-  }
   if (IsStubTensor(obj)) {
     return ConvertStubTensor(obj)->id();
   }
@@ -1138,7 +1135,7 @@ void PyParser::SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object
 }
 
 std::string PyParser::BuilidPyInputTypeString(const py::object &obj) {
-  if (tensor::IsPyObjectTensor(obj) || py::isinstance<mindspore::tensor::BaseTensor>(obj)) {
+  if (tensor::IsPyObjectTensor(obj)) {
     return "Tensor";
   }
   if (IsStubTensor(obj)) {

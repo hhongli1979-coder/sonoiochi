@@ -267,9 +267,6 @@ class TensorIndex final {
     } else if (py::isinstance<py::float_>(py_object)) {
       this->float_ = py_object.cast<py::float_>();
       this->type_ = TensorIndexType::Float;
-    } else if (py::isinstance<tensor::Tensor>(py_object)) {
-      this->tensorpy_ = std::make_shared<TensorPython>(py_object.cast<tensor::TensorPtr>());
-      this->type_ = TensorIndexType::Tensor;
     } else if (IsPyObjectTensorPy(py_object)) {
       this->tensorpy_ = ConvertPyObject2TensorPy(py_object);
       this->type_ = TensorIndexType::Tensor;

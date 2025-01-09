@@ -295,7 +295,7 @@ static bool HasTensor(py::object obj) {
   if (scope.ReEnterOrError()) {
     return false;
   }
-  if (py::isinstance<mindspore::tensor::MetaTensor>(obj) || tensor::IsPyObjectTensor(obj)) {
+  if (tensor::IsPyObjectTensor(obj)) {
     return true;
   } else if (py::isinstance<py::list>(obj)) {
     auto list_obj = py::cast<py::list>(obj);

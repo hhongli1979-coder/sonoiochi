@@ -39,6 +39,7 @@ class COMMON_EXPORT TensorPython {
  public:
   TensorPython() = default;
   explicit TensorPython(const TensorPython &input);
+  explicit TensorPython(const BaseTensorPtr &input);
   explicit TensorPython(const TensorPtr &input);
   explicit TensorPython(int64_t input, const TypePtr &data_type = nullptr);
   explicit TensorPython(int32_t input, const TypePtr &data_type = nullptr);

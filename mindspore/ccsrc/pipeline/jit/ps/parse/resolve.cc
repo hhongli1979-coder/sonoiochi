@@ -428,8 +428,7 @@ AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, cons
 }
 
 bool IsParameterObject(const py::object &obj) {
-  return py::hasattr(obj, "__parameter__") &&
-         (py::isinstance<tensor::MetaTensor>(obj) || tensor::IsPyObjectTensor(obj));
+  return py::hasattr(obj, "__parameter__") && tensor::IsPyObjectTensor(obj);
 }
 
 bool ContainsParameter(const py::object &obj) {

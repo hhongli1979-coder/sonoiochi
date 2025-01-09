@@ -311,8 +311,7 @@ RootTrace::RootTrace(PyObject *pObj, TraceType tt, int index, std::string name, 
   if (pObj == nullptr) {
     return;
   }
-  if (py::isinstance<mindspore::tensor::MetaTensor>(pObj) ||
-      mindspore::tensor::IsPyObjectTensor(py::cast<py::object>(pObj)) || IsStubTensor(py::cast<py::object>(pObj))) {
+  if (mindspore::tensor::IsPyObjectTensor(py::cast<py::object>(pObj)) || IsStubTensor(py::cast<py::object>(pObj))) {
     is_specialized_ = false;
   }
 }

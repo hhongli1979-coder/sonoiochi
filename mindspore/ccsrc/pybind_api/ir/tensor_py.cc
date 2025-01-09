@@ -879,7 +879,7 @@ TensorPtr TensorPythonImpl::InitTensor(const py::dict &input) {
   TensorPtr output = nullptr;
   if (input.contains("input_data") && (!py::isinstance<py::none>(input["input_data"]))) {
     py::object input_obj = input["input_data"];
-    if (py::isinstance<BaseTensor>(input_obj) || IsPyObjectTensor(input_obj)) {
+    if (IsPyObjectTensor(input_obj)) {
       TensorPtr obj = ConvertPyObject2Tensor(input_obj);
       TypeId data_type = dtype != nullptr ? dtype->type_id() : kTypeUnknown;
       if (data_type == kTypeUnknown || obj->data_type() == data_type) {
@@ -1110,30 +1110,25 @@ void RegTensorPyFunction(py::class_<TensorPython, std::shared_ptr<TensorPython>>
 void RegTensorPy(const py::module *m) {
   auto tensorpyClass = py::class_<TensorPython, std::shared_ptr<TensorPython>>(*m, "TensorPython");
   tensorpyClass.def(py::init([](py::args &va, py::kwargs &kw) {
-    std::vector<std::vector<std::string>> name = {{"input_data", "object"}, {"dtype", "object"},
-                                                  {"shape", "object"},      {"init", "object"},
-                                                  {"const_arg", "bool"},    {"device", "object"}};
-    py::dict param;
-    for (uint64_t i = 0; i < name.size(); i++) {
-      if (name[i][1].compare("object") == 0) {
-        param[name[i][0].c_str()] = py::none();
-      }
-
-      if (name[i][1].compare("bool") == 0) {
-        param[name[i][0].c_str()] = false;
-      }
+    struct TensorInitialization {
+      PyObject *input_data_;
+      PyObject *dtype_;
+      PyObject *shape_;
+      PyObject *init_;
+      PyObject *const_arg_;
+      PyObject *device_;
+    };
+    static const char *kws[] = {"input_data", "dtype", "shape", "init", "const_arg", "device", nullptr};
+    constexpr const char fmt[] = "|OOOOOO:Tensor";
+    TensorInitialization args = {Py_None, Py_None, Py_None, Py_None, Py_False, Py_None};
+    if (!PyArg_ParseTupleAndKeywords(va.ptr(), kw.ptr(), fmt, const_cast<char **>(kws), &args.input_data_, &args.dtype_,
+                                     &args.shape_, &args.init_, &args.const_arg_, &args.device_)) {
+      MS_EXCEPTION(TypeError) << "Not support tensor input parameter type!!!";
     }
-    for (uint64_t i = 0; i < va.size(); i++) {
-      param[name[i][0].c_str()] = va[i];
-    }
-
-    for (uint64_t i = 0; i < name.size(); i++) {
-      if (kw.contains(name[i][0])) {
-        param[name[i][0].c_str()] = kw[name[i][0].c_str()];
-      }
-    }
-    auto p = TensorPythonImpl::GetPythonTensor().attr("_init")(param["input_data"], param["dtype"], param["shape"],
-                                                               param["init"], param["const_arg"], param["device"]);
+    auto p = TensorPythonImpl::GetPythonTensor().attr("_init")(
+      py::cast<py::object>(py::handle(args.input_data_)), py::cast<py::object>(py::handle(args.dtype_)),
+      py::cast<py::object>(py::handle(args.shape_)), py::cast<py::object>(py::handle(args.init_)),
+      py::cast<py::object>(py::handle(args.const_arg_)), py::cast<py::object>(py::handle(args.device_)));
     return TensorPythonImpl::InitTensorPy(p);
   }));
   RegTensorPyProperty(&tensorpyClass);
@@ -1169,20 +1164,10 @@ TensorPyPtr CSRTensorPy::GetValues(const CSRTensorPtr &csr_tensor) {
 void RegCSRTensor(const py::module *m) {
   // Define python CSRTensor class.
   (void)py::class_<CSRTensor, std::shared_ptr<CSRTensor>>(*m, "CSRTensor")
-    .def(py::init(
-           [](const BaseTensor &indptr, const BaseTensor &indices, const BaseTensor &values, const py::tuple &shape) {
-             return std::make_shared<CSRTensor>(std::make_shared<Tensor>(indptr), std::make_shared<Tensor>(indices),
-                                                std::make_shared<Tensor>(values), GetShapeFromTuple(shape));
-           }),
-         py::arg("indptr"), py::arg("indices"), py::arg("values"), py::arg("shape"))
     .def(py::init([](const TensorPyPtr &indptr, const TensorPyPtr &indices, const TensorPyPtr &values,
                      const py::tuple &shape) {
-           auto indptrTensor = indptr->GetTensor().get();
-           auto indicesTensor = indices->GetTensor().get();
-           auto valuesTensor = values->GetTensor().get();
-           return std::make_shared<CSRTensor>(std::make_shared<Tensor>(*indptrTensor),
-                                              std::make_shared<Tensor>(*indicesTensor),
-                                              std::make_shared<Tensor>(*valuesTensor), GetShapeFromTuple(shape));
+           return std::make_shared<CSRTensor>(indptr->GetTensor(), indices->GetTensor(), values->GetTensor(),
+                                              GetShapeFromTuple(shape));
          }),
          py::arg("indptr"), py::arg("indices"), py::arg("values"), py::arg("shape"))
     .def(py::init([](const CSRTensor &csr_tensor) { return std::make_shared<CSRTensor>(csr_tensor); }),
@@ -1209,16 +1194,8 @@ TensorPyPtr COOTensorPy::GetValues(const COOTensorPtr &coo_tensor) {
 void RegCOOTensor(const py::module *m) {
   // Define python COOTensor class.
   (void)py::class_<COOTensor, std::shared_ptr<COOTensor>>(*m, "COOTensor")
-    .def(py::init([](const BaseTensor &indices, const BaseTensor &values, const py::tuple &shape) {
-           return std::make_shared<COOTensor>(std::make_shared<Tensor>(indices), std::make_shared<Tensor>(values),
-                                              GetShapeFromTuple(shape));
-         }),
-         py::arg("indices"), py::arg("values"), py::arg("shape"))
     .def(py::init([](const TensorPyPtr &indices, const TensorPyPtr &values, const py::tuple &shape) {
-           auto indicesTensor = indices->GetTensor().get();
-           auto valuesTensor = values->GetTensor().get();
-           return std::make_shared<COOTensor>(std::make_shared<Tensor>(*indicesTensor),
-                                              std::make_shared<Tensor>(*valuesTensor), GetShapeFromTuple(shape));
+           return std::make_shared<COOTensor>(indices->GetTensor(), values->GetTensor(), GetShapeFromTuple(shape));
          }),
          py::arg("indices"), py::arg("values"), py::arg("shape"))
     .def(py::init([](const COOTensor &coo_tensor) { return std::make_shared<COOTensor>(coo_tensor); }),
@@ -1244,16 +1221,8 @@ TensorPyPtr RowTensorPy::GetValues(const RowTensorPtr &row_tensor) {
 void RegRowTensor(const py::module *m) {
   // Define python RowTensor class.
   (void)py::class_<RowTensor, std::shared_ptr<RowTensor>>(*m, "RowTensor")
-    .def(py::init([](const BaseTensor &indices, const BaseTensor &values, const py::tuple &shape) {
-           return std::make_shared<RowTensor>(std::make_shared<Tensor>(indices), std::make_shared<Tensor>(values),
-                                              GetShapeFromTuple(shape));
-         }),
-         py::arg("indices"), py::arg("values"), py::arg("shape"))
     .def(py::init([](const TensorPyPtr &indices, const TensorPyPtr &values, const py::tuple &shape) {
-           auto indicesTensor = indices->GetTensor().get();
-           auto valuesTensor = values->GetTensor().get();
-           return std::make_shared<RowTensor>(std::make_shared<Tensor>(*indicesTensor),
-                                              std::make_shared<Tensor>(*valuesTensor), GetShapeFromTuple(shape));
+           return std::make_shared<RowTensor>(indices->GetTensor(), values->GetTensor(), GetShapeFromTuple(shape));
          }),
          py::arg("indices"), py::arg("values"), py::arg("shape"))
     .def(py::init([](const RowTensor &row_tensor) { return std::make_shared<RowTensor>(row_tensor); }),

@@ -20,6 +20,8 @@
 
 namespace mindspore {
 namespace tensor {
+TensorPython::TensorPython(const BaseTensorPtr &input) { tensor_ = input; }
+
 TensorPython::TensorPython(const TensorPtr &input) { tensor_ = input; }
 
 TensorPython::TensorPython(int64_t input, const TypePtr &data_type) {
@@ -323,16 +325,12 @@ bool IsPyObjectTensorPy(const py::handle &obj) { return py::isinstance<TensorPyt
 
 const TensorPyPtr ConvertPyObject2TensorPy(const py::handle &obj) { return obj.cast<TensorPyPtr>(); }
 
-bool IsPyObjectTensor(const py::handle &obj) { return IsPyObjectTensorPy(obj) || py::isinstance<Tensor>(obj); }
+bool IsPyObjectTensor(const py::handle &obj) { return IsPyObjectTensorPy(obj); }
 
 const TensorPtr ConvertPyObject2Tensor(const py::handle &obj) {
   if (IsPyObjectTensorPy(obj)) {
     TensorPyPtr tensorpy = ConvertPyObject2TensorPy(obj);
     return tensorpy->GetTensor();
-  }
-
-  if (py::isinstance<Tensor>(obj)) {
-    return obj.cast<TensorPtr>();
   }
 
   return nullptr;
