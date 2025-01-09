@@ -197,6 +197,18 @@ void RebuildSubCommunication() {
   MS_LOG(WARNING) << "Rebuild communication end";
 }
 
+void CloseWatchdog() {
+  MS_LOG(WARNING) << "Try to close hccl watchdog";
+  distributed::collective::CollectiveManager::instance()->TerminateWatchdog();
+  MS_LOG(WARNING) << "Close hccl watchdog ok";
+}
+
+void RestartWatchdog() {
+  MS_LOG(WARNING) << "Try to restart hccl watchdog";
+  distributed::collective::CollectiveManager::instance()->RestartWatchdog();
+  MS_LOG(WARNING) << "Restart hccl watchdog ok";
+}
+
 void RegTFT(py::module *m) {
   (void)m->def("_stop_device", &mindspore::StopDevice, "Stop the device.");
   (void)m->def("_repair_device", &mindspore::UceMemRepair, "Repair the device.");
@@ -207,5 +219,7 @@ void RegTFT(py::module *m) {
   (void)m->def("_finalize_comm", &FinalizeCommunication, "Finalize comm.");
   (void)m->def("_rebuild_sub_group", &RebuildSubCommunication, "Rebuild comm.");
   (void)m->def("_rebuild_world_group", &RebuildHcclWorldGroup, "Rebuild comm.");
+  (void)m->def("_close_watchdog", &CloseWatchdog, "close watchdog .");
+  (void)m->def("_restart_watchdog", &RestartWatchdog, "restart watchdog.");
 }
 }  // namespace mindspore

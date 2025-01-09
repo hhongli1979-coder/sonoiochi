@@ -112,6 +112,8 @@ class BACKEND_EXPORT CollectiveManager {
   bool FinalizeDummyCommLib();
 
   bool ResumeHcclComm();
+  void TerminateWatchdog();
+  void RestartWatchdog();
 
  private:
   CollectiveManager();

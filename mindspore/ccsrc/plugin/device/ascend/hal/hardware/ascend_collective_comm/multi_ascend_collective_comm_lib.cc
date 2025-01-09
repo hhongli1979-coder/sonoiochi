@@ -117,6 +117,10 @@ bool MultiAscendCollectiveCommLib::CreateDeviceCommunicationGroup(const std::str
   return true;
 }
 
+void MultiAscendCollectiveCommLib::TerminateWatchdog() {
+  ascend_collective_comm_lib_->TerminateWatchdog();
+}
+
 bool MultiAscendCollectiveCommLib::CreateCommunicationGroup(const std::string &group_name,
                                                             const std::vector<uint32_t> &group_ranks,
                                                             uint32_t local_group_rank, uint32_t local_group_size) {

@@ -26,6 +26,7 @@ from mindspore import log as logger
 from mindspore.train.serialization import _get_cur_rank_dp
 from mindspore._c_expression import _repair_device, _stop_device, _tft_sem_post
 from mindspore._c_expression import _rebuild_world_group, _rebuild_sub_group, _finalize_comm
+from mindspore._c_expression import _close_watchdog, _restart_watchdog
 from mindspore._c_expression import clean_tdt_channel
 from mindspore._c_expression import send_recv
 from mindspore._c_expression import CollectiveManager
@@ -113,11 +114,11 @@ def _tft_repair_callback(step, need_rebuild, error_ranks, repair_info, args, cb_
             for i in range(len(repair_info["src"])):
                 src_rank = repair_info["src"][i]
                 dst_rank = repair_info["dst"][i]
-                send_recv(cb_params.network.trainable_params(), src_rank, dst_rank)
+                send_recv(cb_params.train_network.trainable_params(), src_rank, dst_rank)
         else:
             src_rank = repair_info["src"][0]
             dst_rank = repair_info["dst"][0]
-            send_recv(cb_params.network.trainable_params(), src_rank, dst_rank)
+            send_recv(cb_params.train_network.trainable_params(), src_rank, dst_rank)
     logger.warning("Finish _tft_repair_callback")
 
 
@@ -145,7 +146,10 @@ def _tft_clean_callback(is_uce_error, args, ctx):
 def _tft_stop_callback(args, cb_ctx):
     """ Callback used for TFT stop function."""
     logger.warning("Enter _tft_stop_callback device_id: {}".format(cb_ctx.device_id))
-    _finalize_comm()
+    # close watchdog before destroy hccl comm
+    if "ARF:1" in cb_ctx.tft_env:
+        _close_watchdog()
+        _finalize_comm()
     _stop_device(cb_ctx.device_id)
     if not cb_ctx._is_params_consistent():  # pylint: disable=W0212
         raise RuntimeError("Can't stop device, because training parameters are left in inconsistent state!")
@@ -156,6 +160,7 @@ def _tft_rebuild_sub_groups(fault_ranks, args, ctx):
     logger.warning("Enter _tft_rebuild_sub_groups, device id: ".format(ctx.device_id))
     _rebuild_world_group()
     _rebuild_sub_group()
+    _restart_watchdog()
     logger.warning("Enter _tft_rebuild_sub_groups ok ")
 
 
@@ -380,7 +385,6 @@ class TFTRegister(Callback):
     def __init__(self, ckpt_save_path):
         super(TFTRegister, self).__init__()
         self.tft = tft_handler.get_tft()
-        self.tft_register()
         self.global_step = 0
         self.has_init_replica = False
         self.cb_params = None
@@ -389,6 +393,8 @@ class TFTRegister(Callback):
         self.assign = mindspore.ops.Assign()
         self.g_one = Parameter(Tensor([1], dtype=mstype.int32))
         self.s1 = mindspore.hal.Stream()
+        self.tft_env = os.getenv("MS_ENABLE_TFT", "")
+        self.tft_register()
 
     def _is_params_consistent(self):
         for key, param in self.cb_params.train_network.parameters_and_names():
