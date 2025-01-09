@@ -1967,7 +1967,7 @@ GraphBuilder::GraphBuilder(const PyFrameWrapper &f)
   int free_offset = fast_local_size - nfrees;
   auto varnames_release_handle = co_wrapper.VarNames();
   PyObject *names = varnames_release_handle.ptr();
-  PyObject **fast_locals = f.FastLocal();
+  auto fast_locals = f.FastLocal();
   graph_ = NewGraph(co, f.Globals().ptr());
   frame_.ResizeLocal(nlocals);
   for (int i = 0; i < argc; i++) {

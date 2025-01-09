@@ -712,7 +712,6 @@ static void AddGradFlagForParam(const OptGuardPtr &guard, bool detach) {
   }
 }
 
-#if !IS_PYTHON_3_11_PLUS
 static std::string CallGraphCompiler(JitCompileResults *jcr, PyFunctionObject *func, const PyFrameWrapper &frame) {
   std::string phase = GetFuncGraphPhase(frame, jcr->code());
   MS_LOG(DEBUG) << "Phase is " << phase << "!";
@@ -740,7 +739,6 @@ static std::string CallGraphCompiler(JitCompileResults *jcr, PyFunctionObject *f
   jcr->set_stat(JitCompileResults::GRAPH_CALLABLE);
   return phase;
 }
-#endif
 
 std::string GraphToString(FuncGraphPtr graph) {
   std::ostringstream graph_buffer;
@@ -758,9 +756,6 @@ std::string GraphToString(FuncGraphPtr graph) {
 }
 
 static void GraphCompile(JitCompileResults *jcr, const PyFrameWrapper &frame) {
-#if IS_PYTHON_3_11_PLUS
-  MS_LOG(ERROR) << "not implement in python3.11";
-#else
   TimeRecorder recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
   GuardForFrame(frame, jcr->code(), *jcr->conf());
   AddGuardForGlobals(frame, jcr->code()->GetGuard(), jcr->conf()->GetBoolConfig(GraphJitConfig::kGuardDetachObject));
@@ -775,7 +770,6 @@ static void GraphCompile(JitCompileResults *jcr, const PyFrameWrapper &frame) {
   std::vector<PyObject *> backup;
   if (enable_dynamicshape) {
     backup = jcr->code()->GetGuard()->ApplyDynamicShape(frame.frame());
-    PyFrame_FastToLocals(frame.frame());
   }
 
   RunEnvironment runEnvironment;
@@ -785,7 +779,6 @@ static void GraphCompile(JitCompileResults *jcr, const PyFrameWrapper &frame) {
 
   if (enable_dynamicshape) {
     jcr->code()->GetGuard()->RevertDynamicShape(frame.frame(), backup);
-    PyFrame_FastToLocals(frame.frame());
   }
 
   if (jcr->conf()->GetBoolConfig(GraphJitConfig::kReuseGraph)) {
@@ -818,7 +811,6 @@ static void GraphCompile(JitCompileResults *jcr, const PyFrameWrapper &frame) {
       OptCodeHub::Register(key, jcr->code());
     }
   }
-#endif
 }
 
 extern bool UnsupportedCodeTypeCheck(PyCodeObject *co);
@@ -850,18 +842,12 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
                                   c->code());
       if (enable_dynamicshape) {
         backup = c->code()->GetGuard()->ApplyDynamicShape(frame.frame());
-#if !IS_PYTHON_3_11_PLUS
-        PyFrame_FastToLocals(frame.frame());
-#endif
       }
     }
     GraphCapture(c);
     if (c->conf()->GetBoolConfig(GraphJitConfig::kTraceFlag)) {
       if (enable_dynamicshape) {
         c->code()->GetGuard()->RevertDynamicShape(frame.frame(), backup);
-#if !IS_PYTHON_3_11_PLUS
-        PyFrame_FastToLocals(frame.frame());
-#endif
       }
       AddGuardForGlobals(frame, c->code()->GetGuard(), c->conf()->GetBoolConfig(GraphJitConfig::kGuardDetachObject));
     }
@@ -1424,7 +1410,7 @@ void AutoGrad(EvalFrameObject *frame, PyObject *ret) {
     return;
   }
   // only record primitive now
-  PyObject **f_localsplus = f.FastLocal();
+  auto f_localsplus = f.FastLocal();
   if (f_localsplus[0] == nullptr) {
     return;
   }
