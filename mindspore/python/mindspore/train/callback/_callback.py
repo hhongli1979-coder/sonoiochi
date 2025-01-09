@@ -17,7 +17,9 @@ from __future__ import absolute_import
 
 from contextlib import ExitStack
 import numpy as np
+import os
 
+from time import perf_counter
 from mindspore.common.tensor import Tensor
 from mindspore import log as logger
 from mindspore.train.summary.summary_record import _cache_summary_tensor_data
@@ -433,8 +435,16 @@ class CallbackManager(Callback):
 
     def on_train_step_end(self, run_context):
         """Called after each train step finished."""
+        rank_id = int(os.getenv("RANK_ID", "1"))
+        profile_loss = os.getenv("ENABLE_HOST_PROF", False)
         for cb in self._callbacks:
+            if profile_loss and rank_id % 1024 == 0:
+                callback_start_time = perf_counter()
             cb.on_train_step_end(run_context)
+            if profile_loss and rank_id % 1024 == 0:
+                callback_end_time = perf_counter()
+                callback_cost_time = (callback_end_time - callback_start_time) * 1000
+                logger.warning(f"for callback: {cb.__class__.__name__}, call back cost time: {callback_cost_time} ms")
 
     def on_train_end(self, run_context):
         """Called after network train end."""

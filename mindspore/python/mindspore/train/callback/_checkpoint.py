@@ -21,6 +21,7 @@ import time
 
 import threading
 import mindspore.context as context
+from time import perf_counter
 from mindspore import log as logger
 from mindspore import nn
 from mindspore import _checkparam as Validator
@@ -515,7 +516,14 @@ class ModelCheckpoint(Callback):
         Args:
             run_context (RunContext): Context of the train running.
         """
+        rank_id = int(os.getenv("RANK_ID", "1"))
+        profile_loss = os.getenv("ENABLE_HOST_PROF", False)
+        if profile_loss and rank_id % 1024 == 0:
+            get_run_context_start_time = perf_counter()
         cb_params = run_context.original_args()
+        if profile_loss and rank_id % 1024 == 0:
+            get_run_context_end_time = perf_counter()
+            get_run_context_cost_time= (get_run_context_end_time - get_run_context_start_time) * 1000
         if self._aiturbo_init_flag:
             import aiturbo
             ckpt_storage_path = self._directory
@@ -552,8 +560,12 @@ class ModelCheckpoint(Callback):
         if _get_recovery_context("enable_recovery") and cb_params.last_save_ckpt_step is not None:
             self._last_triggered_step = cb_params.last_save_ckpt_step
             cb_params.last_save_ckpt_step = None
-
+        if profile_loss and rank_id % 1024 == 0:
+            make_dir_start_time = perf_counter()
         _make_directory(self._directory)
+        if profile_loss and rank_id % 1024 == 0:
+            make_dir_end_time = perf_counter()
+            make_dir_cost_time = (make_dir_end_time - make_dir_start_time) * 1000
         # save graph (only once)
         if not self._graph_saved:
             graph_file_name = os.path.join(self._directory, self._prefix + '-graph.meta')
@@ -561,11 +573,22 @@ class ModelCheckpoint(Callback):
                 os.remove(graph_file_name)
             _save_graph(cb_params.train_network, graph_file_name)
             self._graph_saved = True
+        if profile_loss and rank_id % 1024 == 0:
+            enum_thread_start_time = perf_counter()
         thread_list = threading.enumerate()
         for thread in thread_list:
             if thread.getName() == "asyn_save_ckpt":
                 thread.join()
+        if profile_loss and rank_id % 1024 == 0:
+            enum_thread_end_time = perf_counter()
+            enum_thread_cost_time = (enum_thread_end_time - enum_thread_start_time) * 1000
+            save_ckpt_start_time = perf_counter()
         self._save_ckpt(cb_params)
+        if profile_loss and rank_id % 1024 == 0:
+            save_ckpt_end_time = perf_counter()
+            save_ckpt_cost_time = (save_ckpt_end_time - save_ckpt_start_time) * 1000
+            logger.warning(f"For checkpoint monitor, get run context cost: {get_run_context_cost_time} ms, make dir cost: "
+                           f"{make_dir_cost_time} ms, enum thread cost: {enum_thread_cost_time} ms, save ckpt cost: {save_ckpt_cost_time} ms")
 
     def end(self, run_context):
         """
