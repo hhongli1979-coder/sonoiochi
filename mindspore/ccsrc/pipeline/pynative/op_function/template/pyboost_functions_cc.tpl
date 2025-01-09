@@ -44,28 +44,24 @@ template <typename T>
 struct is_optional<std::optional<T>> : std::true_type {};
 
 template <typename T>
-void append_to_vector(std::vector<int>& vec, T&& value) {
+void append_to_vector(std::vector<ValuePtr>& vec, T&& value) {
   if constexpr (is_optional<std::decay_t<T>>::value) {
-    if (value.has_value()) {
-      vec.push_back(*value);
-    } eles {
-      vec.push_back(nullptr_t)
-    };
+    vec.push_back(value.has_value() ? value.value() : nullptr_t);
   } else {
-    vec.push_back(value);
+    vec.push_back(&value);
   }
 }
 
 template <size_t... Is, typename Tuple>
-std::vector<mindspore::ValuePtr> TupleToVectorImpl(std::index_sequence<Is...>, Tuple&& tuple) {
-  std::vector<mindspore::ValuePtr> result;
+std::vector<ValuePtr> process_tuple_impl(std::index_sequence<Is...>, Tuple&& tuple) {
+  std::vector<ValuePtr> result;
   (append_to_vector(result, std::get<Is>(tuple)), ...);
   return result;
 }
 
 template <typename... Args>
-std::vector<int> TupleToVector(const std::tuple<Args...>& tuple) {
-  return TupleToVectorImpl(std::make_index_sequence<sizeof...(Args)>{}, tuple);
+std::vector<ValuePtr> TupleToVector(const std::tuple<Args...>& tuple) {
+  return process_tuple_impl(std::make_index_sequence<sizeof...(Args)>{}, tuple);
 }
 }  // namespace
 
