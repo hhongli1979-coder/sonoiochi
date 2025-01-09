@@ -93,7 +93,7 @@ std::tuple<> ME_EXPORT ${func_name}_CTFUNC(const py::list &args) {
   static Converter converter(&ops::${op_def_name});
   converter.Parse(args);
   ${parser_body}
-  return std::make_tuple{${op_args}};
+  return std::make_tuple(${op_args});
 }
 
 REGISTER_EVAL_FUNCTION(${class_name}, ${func_name}_PYFUNC);
