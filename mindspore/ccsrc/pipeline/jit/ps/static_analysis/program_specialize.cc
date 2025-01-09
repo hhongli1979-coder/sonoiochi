@@ -1574,6 +1574,16 @@ AnfNodePtr BuildRealInputsFromPartialCNode(const AnfNodePtr &func, AnfNodeWeakPt
     auto &inputs = func_cnode->weak_inputs();
     // First element is partial, second is func so arg is start from 2
     (void)new_inputs.insert(new_inputs.cbegin(), inputs.cbegin() + arg_start_index, inputs.cend());
+    const size_t input_size = inputs.size();
+    for (size_t index = 0; index < input_size; ++index) {
+      auto old_input = inputs[index].lock();
+      MS_EXCEPTION_IF_NULL(old_input);
+      auto old_abs = old_input->abstract();
+      MS_EXCEPTION_IF_NULL(old_abs);
+      if (old_abs->inplace_abstract() != nullptr) {
+        new_inputs[index].lock()->set_abstract(old_abs->inplace_abstract());
+      }
+    }
     real_func = inputs[1].lock();
     MS_LOG(DEBUG) << "Real func: " << real_func->ToString() << ", func_cnode: " << func_cnode->DebugString()
                   << ", new_inputs size: " << new_inputs.size();
