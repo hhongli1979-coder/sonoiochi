@@ -25,12 +25,125 @@ from mindspore.common.dtype import dtype_to_nptype
 from mindspore.common import dtype as mstype
 from mindspore.communication.management import get_group_size, get_rank
 from mindspore.communication._comm_helper import _is_initialized
-from mindspore.parallel._auto_parallel_context import auto_parallel_context
+from mindspore.parallel._auto_parallel_context import auto_parallel_context, _set_auto_parallel_context, _reset_auto_parallel_context
 from mindspore.common.seed import get_seed
 from mindspore._c_expression import GraphExecutor_
 from mindspore.parallel._tensor import _load_tensor_by_layout, _load_tensor_shape_by_layout
 
 SUPPORTED_TUPLE_IN_TUPLE_STRATEGY = ["GroupedMatmul", "FusedInferAttentionScore", "Custom", "Index"]
+
+
+def _init_auto_parallel_context(net):
+    if net is None or net.__class__.__name__!="AutoParallel":
+        pass
+    else:
+        search_mode = "recursive_programming"
+        if net._parallel_mode == "semi_auto":
+            parallel_mode = "semi_auto_parallel"
+        if net._device_num == 1:
+            parallel_mode = "stand_alone"
+        elif net._parallel_mode in ["recursive_programming", "sharding_propagation"]:
+            parallel_mode = "auto_parallel"
+            search_mode = net._parallel_mode
+            
+        params = {
+            "device_num" : net._device_num,
+            "global_rank" : net._global_rank, 
+            "parallel_mode" : parallel_mode, 
+            "search_mode" : search_mode,
+            "comm_fusion" : net._comm_fusion_config,
+            "strategy_ckpt_load_file" : net._load_strategy_file_path,
+            "strategy_ckpt_save_file" : net._save_strategy_file_path,
+            "strategy_ckpt_config" : {
+                "load_file" : net._load_strategy_file_path,
+                "save_file" : net._save_strategy_file_path,
+                "only_trainable_params" : net._only_trainable_params
+            },
+            "dataset_strategy" : net._dataset_strategy,
+            "full_batch" : net._full_batch,
+            "force_fp32_communication" : net._force_fp32_communication,
+            "enable_alltoall" : net._enable_alltoall,
+            "parameter_broadcast" : net._parameter_broadcast,
+            "group_ckpt_save_file" : net._group_ckpt_save_file,
+            "dump_local_norm" : net._dump_local_norm,
+            "gradients_mean" : net._gradients_mean,
+            "gradient_fp32_sync" : net._gradient_fp32_sync,
+            "loss_repeated_mean" : net._loss_repeated_mean
+        }
+
+        #hsdp
+        params["enable_parallel_optimizer"] = net._enable_parallel_optimizer
+        if params["enable_parallel_optimizer"]:
+            parallel_optimizer_config = {}
+            parallel_optimizer_config["gradient_accumulation_shard"] = net._gradient_accumulation_shard
+            parallel_optimizer_config["parallel_optimizer_threshold"] = net._parallel_optimizer_threshold
+            if net._optimizer_weight_shard_size != -1:
+                parallel_optimizer_config["optimizer_weight_shard_size"] = net._optimizer_weight_shard_size
+            params['parallel_optimizer_config'] = parallel_optimizer_config
+        
+        #pipeline
+        params["pipeline_stages"] = net._pipeline_stages
+        if params["pipeline_stages"] > 1:
+            params['pipeline_result_broadcast'] = net._pipeline_result_broadcast
+            params['pipeline_config'] = {
+                "pipeline_interleave": net._pipeline_interleave,
+                "pipeline_scheduler": net._pipeline_scheduler
+            }
+        _set_auto_parallel_context(**params)
+
+
+def _clear_auto_parallel_context(net):
+    if net is None or net.__class__.__name__!="AutoParallel":
+        pass
+    else:
+        _reset_auto_parallel_context()
+
+
+def _init_set_context(net):
+    from mindspore.context import set_context as set_context_by_auto_parallel
+    if net is None or net.__class__.__name__ != "AutoParallel":
+        return
+
+    params = {
+        "device_id": net._device_id,
+        "device_target": net._device_target,
+        "max_device_memory": net._max_device_memory,
+        "variable_memory_max_size": net._variable_memory_max_size,
+        "mempool_block_size": net._mempool_block_size,
+        "op_timeout": net._op_timeout,
+        "save_graphs": net._save_graphs,
+        "save_graphs_path": net._save_graphs_path,
+        "deterministic": net._deterministic,
+        "print_file_path": net._print_file_path,
+        "env_config_path": net._env_config_path,
+        "precompile_only": net._precompile_only,
+        "reserve_class_name_in_scope": net._reserve_class_name_in_scope,
+        "pynative_synchronize": net._pynative_synchronize,
+        "mode": net._mode,
+        "enable_graph_kernel": net._enable_graph_kernel,
+        "graph_kernel_flags": net._graph_kernel_flags,
+        "enable_reduce_precision": net._enable_reduce_precision,
+        "aoe_tune_mode": net._aoe_tune_mode,
+        "aoe_config": net._aoe_config,
+        "check_bprop": net._check_bprop,
+        "max_call_depth": net._max_call_depth,
+        "grad_for_scalar": net._grad_for_scalar,
+        "enable_compile_cache": net._enable_compile_cache,
+        "compile_cache_path": net._compile_cache_path,
+        "inter_op_parallel_num": net._inter_op_parallel_num,
+        "runtime_num_threads": net._runtime_num_threads,
+        "disable_format_transform": net._disable_format_transform,
+        "support_binary": net._support_binary,
+        "memory_optimize_level": net._memory_optimize_level,
+        "memory_offload": net._memory_offload,
+        "ascend_config": net._ascend_config,
+        "jit_syntax_level": net._jit_syntax_level,
+        "debug_level": net._debug_level,
+        "gpu_config": net._gpu_config,
+        "jit_config": net._jit_config,
+        "exec_order": net._exec_order
+    }
+    set_context_by_auto_parallel(**params)
 
 
 def _get_parallel_mode():
@@ -631,3 +744,10 @@ def _grads_divided_by_device_num_if_recomputation(grads):
         device_num_tensor = Tensor(device_num, grads.dtype)
         new_grads = grads / device_num_tensor
     return new_grads
+
+
+def _get_real_group_size():
+    try:
+        return get_group_size()
+    except RuntimeError:
+        return int(os.getenv("RANK_SIZE", "1"))
