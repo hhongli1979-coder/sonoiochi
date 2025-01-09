@@ -404,13 +404,16 @@ AnfNodePtr GetVmapRule(const PrimitivePtr &prim, const pipeline::ResourceBasePtr
     if (vmap_rule_fg == nullptr) {
       MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, node) << "Fail to parse vmap rule function for " << prim->name() << ".";
     }
-    auto vmap_rule_flag = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_PROPAGATE);
-    if (vmap_rule_flag) {
-      vmap_rule_fg->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
-    }
+    vmap_rule_fg->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
     pipeline::ResourceBasePtr res = (resource != nullptr) ? resource : std::make_shared<pipeline::Resource>();
     (void)parse::ResolveFuncGraph(vmap_rule_fg, res);
     vmap_rule_node = NewValueNode(vmap_rule_fg);
+    auto op_def = mindspore::ops::GetOpDef(prim->name());
+    auto graph_view_prim = op_def != nullptr ? op_def->is_graph_view_ : false;
+    MS_LOG(DEBUG) << "prim->name():" << prim->name() << " graph_view_prim:" << graph_view_prim;
+    if (graph_view_prim) {
+      vmap_rule_fg->add_parameter();
+    }
   }
 
   return vmap_rule_node;

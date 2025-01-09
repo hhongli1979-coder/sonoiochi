@@ -46,7 +46,7 @@ def get_apply_ada_max_rule(prim, axis_size):
     batch_prim.add_prim_attr("batch_rank", batch_rank)
 
     def vmap_rule(var_bdim, m_bdim, v_bdim, beta1_power_bdim, lr_bdim, beta1_bdim, beta2_bdim,
-                  epsilon_bdim, grad_bdim, u_monad):
+                  epsilon_bdim, grad_bdim):
         var, var_dim = var_bdim
         m, m_dim = m_bdim
         v, v_dim = v_bdim
@@ -63,7 +63,7 @@ def get_apply_ada_max_rule(prim, axis_size):
                 raise ValueError("The source axis of `var` is None, but the source "
                                  "axis of `accum/lr/beta1/beta1_power/beta2/epsilon/grad` is not None. "
                                  "The execution order of operator `{}` cannot be guaranteed.".format(prim_name))
-            var, m, v = prim(var, m, v, beta1_power, lr, beta1, beta2, epsilon, grad, u_monad)
+            var, m, v = prim(var, m, v, beta1_power, lr, beta1, beta2, epsilon, grad)
             return (var, None), (m, None), (v, None)
         if var_dim != 0 or m_dim != var_dim or var_dim != v_dim:
             raise ValueError("For `{}`, the source axis of `var` must be equal to `accum`, and not equal to 0, "
@@ -75,7 +75,7 @@ def get_apply_ada_max_rule(prim, axis_size):
         beta2 = _bdim_at_front(beta2, beta2_dim, axis_size)
         epsilon = _bdim_at_front(epsilon, epsilon_dim, axis_size)
         grad = _bdim_at_front(grad, grad_dim, axis_size)
-        var, m, v = batch_prim(var, m, v, beta1_power, lr, beta1, beta2, epsilon, grad, u_monad)
+        var, m, v = batch_prim(var, m, v, beta1_power, lr, beta1, beta2, epsilon, grad)
         return (var, 0), (m, 0), (v, 0)
 
     return vmap_rule
@@ -93,7 +93,7 @@ def get_apply_adadelta_rule(prim, axis_size):
     batch_prim = _vmap_clone_prim(prim)
     batch_prim.add_prim_attr('batch_rank', batch_rank)
 
-    def vmap_rule(var_bdim, accum_bdim, accum_update_bdim, lr_bdim, rho_bdim, epsilon_bdim, grad_bdim, u_monad):
+    def vmap_rule(var_bdim, accum_bdim, accum_update_bdim, lr_bdim, rho_bdim, epsilon_bdim, grad_bdim):
         var, var_dim = var_bdim
         accum, accum_dim = accum_bdim
         accum_update, accum_update_dim = accum_update_bdim
@@ -107,7 +107,7 @@ def get_apply_adadelta_rule(prim, axis_size):
                 raise ValueError("The source axis of `var` is None, but the source "
                                  "axis of `accum/accum_dim/lr/rho/epsilon/grad` is not None. The execution order of "
                                  "operator `{}` cannot be guaranteed.".format(prim_name))
-            var, accum, accum_update = prim(var, accum, accum_update, lr, rho, epsilon, grad, u_monad)
+            var, accum, accum_update = prim(var, accum, accum_update, lr, rho, epsilon, grad)
             return (var, None), (accum, None), (accum_update, None)
         if var_dim != 0 or accum_dim != var_dim or accum_update_dim != var_dim:
             raise ValueError(
@@ -120,7 +120,7 @@ def get_apply_adadelta_rule(prim, axis_size):
         epsilon = _bdim_at_front(epsilon, epsilon_dim, axis_size)
         grad = _bdim_at_front(grad, grad_dim, axis_size)
 
-        var, accum, accum_update = batch_prim(var, accum, accum_update, lr, rho, epsilon, grad, u_monad)
+        var, accum, accum_update = batch_prim(var, accum, accum_update, lr, rho, epsilon, grad)
         return (var, 0), (accum, 0), (accum_update, 0)
 
     return vmap_rule
@@ -137,7 +137,7 @@ def get_apply_ftrl_rule(prim, axis_size):
     batch_prim = _vmap_clone_prim(prim)
     batch_prim.add_prim_attr('batch_rank', batch_rank)
 
-    def vmap_rule(var_bdim, accum_bdim, linear_bdim, grad_bdim, lr_bdim, l1_bdim, l2_bdim, lr_power_bdim, u_monad):
+    def vmap_rule(var_bdim, accum_bdim, linear_bdim, grad_bdim, lr_bdim, l1_bdim, l2_bdim, lr_power_bdim):
         var, var_dim = var_bdim
         accum, accum_dim = accum_bdim
         linear, linear_dim = linear_bdim
@@ -152,7 +152,7 @@ def get_apply_ftrl_rule(prim, axis_size):
                 raise ValueError("The source axis of `var` is None, "
                                  "but the source axis of `accum/linear/grad/lr/l1/l1/lr_power` is not None. "
                                  "The execution order of operator `{}` cannot be guaranteed.".format(prim_name))
-            var = prim(var, accum, linear, grad, lr, l1, l2, lr_power, u_monad)
+            var = prim(var, accum, linear, grad, lr, l1, l2, lr_power)
             return var, None
         if var_dim != 0 or accum_dim != var_dim or linear_dim != var_dim:
             raise ValueError("For `{}`, the source axis of `var/accum/linear` must be 0, "
@@ -164,7 +164,7 @@ def get_apply_ftrl_rule(prim, axis_size):
         l2 = _bdim_at_front(l2, l2_dim, axis_size)
         lr_power = _bdim_at_front(lr_power, lr_power_dim, axis_size)
 
-        var = batch_prim(var, accum, linear, grad, lr, l1, l2, lr_power, u_monad)
+        var = batch_prim(var, accum, linear, grad, lr, l1, l2, lr_power)
         return var, 0
 
     return vmap_rule
@@ -182,7 +182,7 @@ def get_apply_proximal_adagrad_rule(prim, axis_size):
     batch_prim = _vmap_clone_prim(prim)
     batch_prim.add_prim_attr('batch_rank', batch_rank)
 
-    def vmap_rule(var_bdim, accum_bdim, lr_bdim, l1_bdim, l2_bdim, grad_bdim, u_monad):
+    def vmap_rule(var_bdim, accum_bdim, lr_bdim, l1_bdim, l2_bdim, grad_bdim):
         var, var_dim = var_bdim
         accum, accum_dim = accum_bdim
         lr, lr_dim = lr_bdim
@@ -195,7 +195,7 @@ def get_apply_proximal_adagrad_rule(prim, axis_size):
                 raise ValueError("The source axis of `var` is None, but the source "
                                  "axis of `accum/lr/l1/l2/grad` is not None. The execution order of "
                                  "operator `{}` cannot be guaranteed.".format(prim_name))
-            var, accum = prim(var, accum, lr, l1, l2, grad, u_monad)
+            var, accum = prim(var, accum, lr, l1, l2, grad)
             return (var, None), (accum, None)
 
         if var_dim != 0 or accum_dim != var_dim:
@@ -207,7 +207,7 @@ def get_apply_proximal_adagrad_rule(prim, axis_size):
         l2 = _bdim_at_front(l2, l2_dim, axis_size)
         grad = _bdim_at_front(grad, grad_dim, axis_size)
 
-        var, accum = batch_prim(var, accum, lr, l1, l2, grad, u_monad)
+        var, accum = batch_prim(var, accum, lr, l1, l2, grad)
         return (var, 0), (accum, 0)
 
     return vmap_rule
@@ -225,7 +225,7 @@ def get_apply_gradient_descent_rule(prim, axis_size):
     batch_prim = _vmap_clone_prim(prim)
     batch_prim.add_prim_attr('batch_rank', batch_rank)
 
-    def vmap_rule(var_bdim, alpha_bdim, delta_bdim, u_monad):
+    def vmap_rule(var_bdim, alpha_bdim, delta_bdim):
         var, var_dim = var_bdim
         alpha, alpha_dim = alpha_bdim
         delta, delta_dim = delta_bdim
@@ -235,7 +235,7 @@ def get_apply_gradient_descent_rule(prim, axis_size):
                 raise ValueError("The source axis of `var` is None, but the source "
                                  "axis of `alpha/delta` is not None. The execution order of "
                                  "operator `{}` cannot be guaranteed.".format(prim_name))
-            var = prim(var, alpha, delta, u_monad)
+            var = prim(var, alpha, delta)
             return var, None
 
         if var_dim != 0:
@@ -245,7 +245,7 @@ def get_apply_gradient_descent_rule(prim, axis_size):
         alpha = _bdim_at_front(alpha, alpha_dim, axis_size)
         delta = _bdim_at_front(delta, delta_dim, axis_size)
 
-        var = batch_prim(var, alpha, delta, u_monad)
+        var = batch_prim(var, alpha, delta)
         return var, 0
 
     return vmap_rule
@@ -263,7 +263,7 @@ def get_apply_proximal_gradient_descent_rule(prim, axis_size):
     batch_prim = _vmap_clone_prim(prim)
     batch_prim.add_prim_attr('batch_rank', batch_rank)
 
-    def vmap_rule(var_bdim, alpha_bdim, l1_bdim, l2_bdim, delta_bdim, u_monad):
+    def vmap_rule(var_bdim, alpha_bdim, l1_bdim, l2_bdim, delta_bdim):
         var, var_dim = var_bdim
         alpha, alpha_dim = alpha_bdim
         l1, l1_dim = l1_bdim
@@ -275,7 +275,7 @@ def get_apply_proximal_gradient_descent_rule(prim, axis_size):
                 raise ValueError("The source axis of `var` is None, but the source "
                                  "axis of `alpha/l1/l2/delta` is not None. The execution order of "
                                  "operator `{}` cannot be guaranteed.".format(prim_name))
-            var = prim(var, alpha, l1, l2, delta, u_monad)
+            var = prim(var, alpha, l1, l2, delta)
             return var, None
 
         if var_dim != 0:
@@ -287,7 +287,7 @@ def get_apply_proximal_gradient_descent_rule(prim, axis_size):
         l2 = _bdim_at_front(l2, l2_dim, axis_size)
         delta = _bdim_at_front(delta, delta_dim, axis_size)
 
-        var = batch_prim(var, alpha, l1, l2, delta, u_monad)
+        var = batch_prim(var, alpha, l1, l2, delta)
         return var, 0
 
     return vmap_rule
@@ -869,7 +869,7 @@ def get_instance_norm_rule(prim, axis_size):
     batch_prim = _vmap_clone_prim(prim)
     batch_prim.add_prim_attr('batch_rank', batch_rank)
 
-    def vmap_rule(input_x_bdim, gamma_bdim, beta_bdim, mean_bdim, variance_bdim, u_monad):
+    def vmap_rule(input_x_bdim, gamma_bdim, beta_bdim, mean_bdim, variance_bdim):
         input_x, input_x_dim = input_x_bdim
         gamma, gamma_dim = gamma_bdim
         beta, beta_dim = beta_bdim
@@ -880,7 +880,7 @@ def get_instance_norm_rule(prim, axis_size):
                 raise ValueError("The source axis of `gamma` is None, but the source "
                                  "axis of `input_x/beta/mean/variance` is not None. The execution order of "
                                  "operator `{}` cannot be guaranteed.".format(prim_name))
-            output_x, updated_moving_mean, updated_moving_variance = prim(input_x, gamma, beta, mean, variance, u_monad)
+            output_x, updated_moving_mean, updated_moving_variance = prim(input_x, gamma, beta, mean, variance)
             return (output_x, None), (updated_moving_mean, None), (updated_moving_variance, None)
 
         precondition = gamma_dim != 0 or beta_dim != gamma_dim or mean_dim != gamma_dim or variance_dim != gamma_dim
@@ -891,8 +891,7 @@ def get_instance_norm_rule(prim, axis_size):
                 "but got the source axis of `var`: {}, `accum`: {}, `accum_update`: {}.".format(
                     prim_name, gamma_dim, beta_dim, mean_dim, variance_dim))
         input_x = _bdim_at_front(input_x, input_x_dim, axis_size)
-        output_x, updated_moving_mean, updated_moving_variance = batch_prim(input_x, gamma, beta, mean, variance,
-                                                                            u_monad)
+        output_x, updated_moving_mean, updated_moving_variance = batch_prim(input_x, gamma, beta, mean, variance)
         return (output_x, 0), (updated_moving_mean, 0), (updated_moving_variance, 0)
 
     return vmap_rule
@@ -1341,7 +1340,7 @@ def get_apply_adam_with_amsgrad_rule(prim, axis_size):
     batch_prim = _vmap_clone_prim(prim)
     batch_prim.add_prim_attr("batch_rank", batch_rank)
 
-    def vmap_rule(var_bdim, m_bdim, v_bdim, vhat_bdim, beta1_power_bdim, beta2_power_bdim, lr_bdim, grad_bdim, u_monad):
+    def vmap_rule(var_bdim, m_bdim, v_bdim, vhat_bdim, beta1_power_bdim, beta2_power_bdim, lr_bdim, grad_bdim):
         var, var_dim = var_bdim
         m, m_dim = m_bdim
         v, v_dim = v_bdim
@@ -1357,7 +1356,7 @@ def get_apply_adam_with_amsgrad_rule(prim, axis_size):
                 raise ValueError("The source axis of `var` is None, "
                                  "but the source axis of `m/v/vhat/beta1_power/beta2_power/lr/grad` is not None. "
                                  "The execution of operator `{}` cannot be guaranteed.".format(prim_name))
-            out_var, out_m, out_v, out_vhat = prim(var, m, v, vhat, beta1_power, beta2_power, lr, grad, u_monad)
+            out_var, out_m, out_v, out_vhat = prim(var, m, v, vhat, beta1_power, beta2_power, lr, grad)
             return (out_var, None), (out_m, None), (out_v, None), (out_vhat, None)
 
         if any(dim != 0 for dim in [var_dim, m_dim, v_dim, vhat_dim]):
@@ -1370,7 +1369,7 @@ def get_apply_adam_with_amsgrad_rule(prim, axis_size):
         lr = _bdim_at_front(lr, lr_dim, axis_size)
         grad = _bdim_at_front(grad, grad_dim, axis_size)
 
-        out_var, out_m, out_v, out_vhat = batch_prim(var, m, v, vhat, beta1_power, beta2_power, lr, grad, u_monad)
+        out_var, out_m, out_v, out_vhat = batch_prim(var, m, v, vhat, beta1_power, beta2_power, lr, grad)
         return (out_var, 0), (out_m, 0), (out_v, 0), (out_vhat, 0)
 
     return vmap_rule
@@ -1388,7 +1387,7 @@ def get_apply_adam_with_amsgrad_v2_rule(prim, axis_size):
     batch_prim.add_prim_attr("batch_rank", batch_rank)
 
     def vmap_rule(var_bdim, m_bdim, v_bdim, vhat_bdim, beta1_power_bdim, beta2_power_bdim, lr_bdim, beta1_bdim,
-                  beta2_bdim, epsilon_bdim, grad_bdim, u_monad):
+                  beta2_bdim, epsilon_bdim, grad_bdim):
         var, var_dim = var_bdim
         m, m_dim = m_bdim
         v, v_dim = v_bdim
@@ -1408,7 +1407,7 @@ def get_apply_adam_with_amsgrad_v2_rule(prim, axis_size):
                                  "but the source axis of `m/v/vhat/beta1_power/beta2_power/lr/beta1/beta2/grad` is not "
                                  "None. The execution of operator `{}` cannot be guaranteed.".format(prim_name))
             out_var, out_m, out_v, out_vhat = prim(var, m, v, vhat, beta1_power, beta2_power, lr, beta1, beta2, epsilon,
-                                                   grad, u_monad)
+                                                   grad)
             return (out_var, None), (out_m, None), (out_v, None), (out_vhat, None)
 
         if any(dim != 0 for dim in [var_dim, m_dim, v_dim, vhat_dim]):
@@ -1425,7 +1424,7 @@ def get_apply_adam_with_amsgrad_v2_rule(prim, axis_size):
         grad = _bdim_at_front(grad, grad_dim, axis_size)
 
         out_var, out_m, out_v, out_vhat = batch_prim(var, m, v, vhat, beta1_power, beta2_power, lr, beta1, beta2,
-                                                     epsilon, grad, u_monad)
+                                                     epsilon, grad)
         return (out_var, 0), (out_m, 0), (out_v, 0), (out_vhat, 0)
 
     return vmap_rule
@@ -1443,7 +1442,7 @@ def get_adam_rule(prim, axis_size):
     batch_prim.add_prim_attr("batch_rank", batch_rank)
 
     def vmap_rule(var_bdim, m_bdim, v_bdim, beta1_power_bdim, beta2_power_bdim, lr_bdim, beta1_bdim,
-                  beta2_bdim, epsilon_bdim, grad_bdim, u_monad):
+                  beta2_bdim, epsilon_bdim, grad_bdim):
         var, var_dim = var_bdim
         m, m_dim = m_bdim
         v, v_dim = v_bdim
@@ -1462,7 +1461,7 @@ def get_adam_rule(prim, axis_size):
                                  "but the source axis of `m/v/vhat/beta1_power/beta2_power/lr/beta1/beta2/epsilon grad"
                                  " is not None. The execution of operator `{}` cannot be guaranteed.".format(prim_name))
             out_var, out_m, out_v = prim(
-                var, m, v, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad, u_monad)
+                var, m, v, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad)
             return ((out_var, None), (out_m, None), (out_v, None))
 
         if any(dim != 0 for dim in [var_dim, m_dim, v_dim]):
@@ -1479,7 +1478,7 @@ def get_adam_rule(prim, axis_size):
         grad = _bdim_at_front(grad, grad_dim, axis_size)
 
         out_var, out_m, out_v = batch_prim(
-            var, m, v, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad, u_monad)
+            var, m, v, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad)
         return ((out_var, 0), (out_m, 0), (out_v, 0))
 
     return vmap_rule
@@ -1497,7 +1496,7 @@ def get_apply_power_sign_rule(prim, axis_size):
     batch_prim = _vmap_clone_prim(prim)
     batch_prim.add_prim_attr("batch_rank", batch_rank)
 
-    def vmap_rule(var_bdim, m_bdim, lr_bdim, logbase_bdim, sign_decay_bdim, beta_bdim, grad_bdim, u_monad):
+    def vmap_rule(var_bdim, m_bdim, lr_bdim, logbase_bdim, sign_decay_bdim, beta_bdim, grad_bdim):
         var, var_dim = var_bdim
         m, m_dim = m_bdim
         lr, lr_dim = lr_bdim
@@ -1511,7 +1510,7 @@ def get_apply_power_sign_rule(prim, axis_size):
                 raise ValueError("The source axis of `var` is None, but the source "
                                  "axis of `m/lr/logbase/sign_decay/beta/grad` is not None. The execution order of "
                                  "operator `{}` cannot be guaranteed.".format(prim_name))
-            var, m = prim(var, m, lr, logbase, sign_decay, beta, grad, u_monad)
+            var, m = prim(var, m, lr, logbase, sign_decay, beta, grad)
             return (var, None), (m, None)
         if var_dim != 0 or m_dim != var_dim:
             raise ValueError("For `{}`, the source axis of `var` must be equal to `m`, and not equal to 0, "
@@ -1522,7 +1521,7 @@ def get_apply_power_sign_rule(prim, axis_size):
         sign_decay = _bdim_at_front(sign_decay, sign_decay_dim, axis_size)
         beta = _bdim_at_front(beta, beta_dim, axis_size)
         grad = _bdim_at_front(grad, grad_dim, axis_size)
-        var, m = batch_prim(var, m, lr, logbase, sign_decay, beta, grad, u_monad)
+        var, m = batch_prim(var, m, lr, logbase, sign_decay, beta, grad)
         return (var, 0), (m, 0)
 
     return vmap_rule
@@ -1540,7 +1539,7 @@ def get_apply_adagrad_v2_vmap_rule(prim, axis_size):
     batch_prim.add_prim_attr('batch_rank', batch_rank)
     prim_name = prim.name
 
-    def vmap_rule(var_bdim, accum_bdim, lr_bdim, grad_bdim, u_monad):
+    def vmap_rule(var_bdim, accum_bdim, lr_bdim, grad_bdim):
         var, var_dim = var_bdim
         accum, accum_dim = accum_bdim
         lr, lr_dim = lr_bdim
@@ -1553,7 +1552,7 @@ def get_apply_adagrad_v2_vmap_rule(prim, axis_size):
                                  "axis of 'accum/lr/grad'"
                                  " is not None. The execution order of "
                                  "operator '{}' cannot be guaranteed.".format(prim_name))
-            var, accum = prim(var, accum, lr, grad, u_monad)
+            var, accum = prim(var, accum, lr, grad)
             return (var, None), (accum, None)
         if var_dim != 0 or var_dim != accum_dim:
             raise ValueError(
@@ -1564,7 +1563,7 @@ def get_apply_adagrad_v2_vmap_rule(prim, axis_size):
         lr = _bdim_at_front(lr, lr_dim, axis_size)
         grad = _bdim_at_front(grad, grad_dim, axis_size)
 
-        var, accum = batch_prim(var, accum, lr, grad, u_monad)
+        var, accum = batch_prim(var, accum, lr, grad)
         return (var, 0), (accum, 0)
 
     return vmap_rule
@@ -1584,7 +1583,7 @@ def get_apply_adagrad_da_vmap_rule(prim, axis_size):
     prim_name = prim.name
 
     def vmap_rule(var_bdim, gradient_accumulator_bdim, gradient_squared_accumulator_bdim, grad_bdim, lr_bdim, l1_bdim,
-                  l2_bdim, global_step_bdim, u_monad):
+                  l2_bdim, global_step_bdim):
         var, var_dim = var_bdim
         gradient_accumulator, gradient_accumulator_dim = gradient_accumulator_bdim
         gradient_squared_accumulator, gradient_squared_accumulator_dim = gradient_squared_accumulator_bdim
@@ -1605,8 +1604,7 @@ def get_apply_adagrad_da_vmap_rule(prim, axis_size):
             var, gradient_accumulator, gradient_squared_accumulator = prim(var, gradient_accumulator,
                                                                            gradient_squared_accumulator, grad, lr, l1,
                                                                            l2,
-                                                                           global_step,
-                                                                           u_monad)  # Low dimensional operator
+                                                                           global_step)  # Low dimensional operator
             return (var, None), (gradient_accumulator, None), (gradient_squared_accumulator, None)
         if var_dim != 0 or var_dim != gradient_accumulator_dim or var_dim != gradient_squared_accumulator_dim:
             raise ValueError(
@@ -1725,7 +1723,7 @@ def get_rmsprop_vmap_rule(prim, axis_size):
     prim_name = prim.name
 
     def vmap_rule(var_bdim, mean_square_bdim, moment_bdim, lr_bdim, grad_bdim, decay_bdim, momentum_bdim,
-                  epsilon_bdim, u_monad):
+                  epsilon_bdim):
         var, var_dim = var_bdim
         mean_square, mean_square_dim = mean_square_bdim
         moment, moment_dim = moment_bdim
@@ -1743,8 +1741,7 @@ def get_rmsprop_vmap_rule(prim, axis_size):
                                  " is not None. The execution order of "
                                  "operator '{}' cannot be guaranteed.".format(prim_name))
 
-            res = prim(var, mean_square, moment, lr, grad, decay, momentum, epsilon,
-                       u_monad)  # low dimensional operator;
+            res = prim(var, mean_square, moment, lr, grad, decay, momentum, epsilon)  # low dimensional operator;
             return (res, None)
         precondition = var_dim != 0 or var_dim != mean_square_dim or var_dim != moment_dim or var_dim != grad_dim
         if precondition:
@@ -1761,8 +1758,7 @@ def get_rmsprop_vmap_rule(prim, axis_size):
         grad = _bdim_at_front(grad, grad_dim, axis_size)
         lr = _bdim_at_front(lr, lr_dim, axis_size)
 
-        res = batch_prim(var, mean_square, moment, lr, grad, decay, momentum, epsilon,
-                         u_monad)  # High dimensional operator;
+        res = batch_prim(var, mean_square, moment, lr, grad, decay, momentum, epsilon)  # High dimensional operator;
 
         return res, 0
 
@@ -1781,7 +1777,7 @@ def get_apply_centered_rmsprop_vmap_rule(prim, axis_size):
     batch_prim.add_prim_attr("batch_rank", batch_rank)
 
     def vmap_rule(var_bdim, mean_grad_bdim, mean_square_bdim, mom_bdim, grad_bdim, lr_bdim, rho_bdim,
-                  momentum_bdim, eps_bdim, u_monad):
+                  momentum_bdim, eps_bdim):
         var, var_dim = var_bdim
         mean_grad, mean_grad_dim = mean_grad_bdim
         mean_square, mean_square_dim = mean_square_bdim
@@ -1801,7 +1797,7 @@ def get_apply_centered_rmsprop_vmap_rule(prim, axis_size):
                                  " is not None. The execution order of "
                                  "operator '{}' cannot be guaranteed.".format(prim_name))
             var = prim(var, mean_grad, mean_square,
-                       mom, grad, lr, rho, momentum, eps, u_monad)
+                       mom, grad, lr, rho, momentum, eps)
             return (var, None)
         precondition = var_dim != 0 or var_dim != mean_grad_dim or var_dim != mean_square_dim or var_dim != mom_dim
         if precondition:
@@ -1820,7 +1816,7 @@ def get_apply_centered_rmsprop_vmap_rule(prim, axis_size):
         eps = _bdim_at_front(eps, eps_dim, axis_size)
 
         var = batch_prim(var, mean_grad, mean_square,
-                         mom, grad, lr, rho, momentum, eps, u_monad)
+                         mom, grad, lr, rho, momentum, eps)
         return var, 0
 
     return vmap_rule
@@ -2060,7 +2056,7 @@ def get_sparse_apply_adagrad_vmap_rule(prim, axis_size):
     batch_prim = _vmap_clone_prim(prim)
     batch_prim.add_prim_attr('batch_rank', batch_rank)
 
-    def vmap_rule(var_bdim, accum_bdim, grad_bdim, indices_bdim, u_monad):
+    def vmap_rule(var_bdim, accum_bdim, grad_bdim, indices_bdim):
         var, var_dim = var_bdim
         accum, accum_dim = accum_bdim
         grad, grad_dim = grad_bdim
@@ -2070,7 +2066,7 @@ def get_sparse_apply_adagrad_vmap_rule(prim, axis_size):
                 ValueError("The source axis of `var` is None, but the source "
                            "axis of `accum/grad/indices` is not None. The execution order of "
                            "operator `{}` cannot be guaranteed.".format(prim_name))
-            var, accum = prim(var, accum, grad, indices, u_monad)
+            var, accum = prim(var, accum, grad, indices)
             return (var, None), (accum, None)
         if var_dim != 0 or accum_dim != var_dim:
             ValueError("For `{}`, the source axis of `var` must be equal to `accum`, and not equal to 0, "
@@ -2079,7 +2075,7 @@ def get_sparse_apply_adagrad_vmap_rule(prim, axis_size):
         grad = _bdim_at_front(grad, grad_dim, axis_size)
         indices = _bdim_at_front(indices, indices_dim, axis_size)
 
-        var, accum = batch_prim(var, accum, grad, indices, u_monad)
+        var, accum = batch_prim(var, accum, grad, indices)
         return (var, 0), (accum, 0)
 
     return vmap_rule
@@ -2097,7 +2093,7 @@ def get_sparse_apply_ftrl_vmap_rule(prim, axis_size):
     batch_prim = _vmap_clone_prim(prim)
     batch_prim.add_prim_attr('batch_rank', batch_rank)
 
-    def vmap_rule(var_bdim, accum_bdim, linear_bdim, grad_bdim, indices_bdim, u_monad):
+    def vmap_rule(var_bdim, accum_bdim, linear_bdim, grad_bdim, indices_bdim):
         var, var_dim = var_bdim
         accum, accum_dim = accum_bdim
         linear, linear_dim = linear_bdim
@@ -2108,7 +2104,7 @@ def get_sparse_apply_ftrl_vmap_rule(prim, axis_size):
                 ValueError("The source axis of `var` is None, but the source "
                            "axis of `accum/linear/grad/indices` is not None. The execution order of "
                            "operator `{}` cannot be guaranteed.".format(prim_name))
-            var, accum, linear = prim(var, accum, linear, grad, indices, u_monad)
+            var, accum, linear = prim(var, accum, linear, grad, indices)
             return (var, None), (accum, None), (linear, None)
         if var_dim != 0 or accum_dim != var_dim or linear_dim != var_dim:
             ValueError("For `{}`, the source axis of `var`, `accum` and `linear` must be equal, and "
@@ -2118,7 +2114,7 @@ def get_sparse_apply_ftrl_vmap_rule(prim, axis_size):
         grad = _bdim_at_front(grad, grad_dim, axis_size)
         indices = _bdim_at_front(indices, indices_dim, axis_size)
 
-        var, accum, linear = batch_prim(var, accum, linear, grad, indices, u_monad)
+        var, accum, linear = batch_prim(var, accum, linear, grad, indices)
         return (var, 0), (accum, 0), (linear, 0)
 
     return vmap_rule
