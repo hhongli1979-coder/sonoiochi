@@ -20,6 +20,7 @@
 #include <functional>
 #include <iterator>
 #include <utility>
+#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/auto_parallel/costmodel.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
@@ -32,65 +33,31 @@ Status Edge::InitEdgeCost() {
   pre_op_output_.clear();
   next_op_input_.clear();
   cost_map_.clear();
+  bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
+                (ParallelContext::GetInstance()->sharding_propagation());
 
   for (auto &swc : prev_op_->GetStrategyCost()) {
     MS_EXCEPTION_IF_NULL(swc);
-    (void)pre_op_output_.emplace_back(std::make_pair(swc->strategy_ptr, swc->outputs_ptr));
+    (void)pre_op_output_.emplace_back(
+      std::make_pair(swc->strategy_ptr, swc->outputs_ptr[prev_op_output_index_].tensor_layout()));
   }
   for (auto &swc : next_op_->GetStrategyCost()) {
     MS_EXCEPTION_IF_NULL(swc);
-    (void)next_op_input_.emplace_back(std::make_pair(swc->strategy_ptr, swc->inputs_ptr));
+    (void)next_op_input_.emplace_back(
+      std::make_pair(swc->strategy_ptr, swc->inputs_ptr[next_op_input_index_].tensor_layout()));
+  }
+  if (use_sp && FindCostMapInCache()) {
+    MS_LOG(INFO) << "Find the same cost map in cache, skip InitEdgeCost.";
+    return Status::SUCCESS;
   }
   if (is_identity_edge) {
-    for (auto &target_output : pre_op_output_) {
-      auto target_output_lyt = target_output.second[prev_op_output_index_].tensor_layout();
-      auto target_output_str = target_output.first;
-      for (auto &target_input : next_op_input_) {
-        auto target_input_lyt = target_input.second[next_op_input_index_].tensor_layout();
-        auto target_input_str = target_input.first;
-        // for identity_info ops, no need to compare device_matrix
-        if ((target_output_lyt == target_input_lyt) || (target_output_lyt.IsSameWithoutSplit(target_input_lyt) &&
-                                                        edge_name().find(IDENTITY_INFO) != std::string::npos)) {
-          CostPtrKey ck = {target_output_str, target_input_str};
-          CostPtr cost = std::make_shared<Cost>(0.0, 0.0);
-          MS_EXCEPTION_IF_NULL(cost);
-          cost->communication_without_parameter_ = 0.0;
-          cost->communication_with_partial_para_ = 0.0;
-          CostPtrList cl;
-          cl.push_back(cost);
-          (void)cost_map_.emplace(std::make_pair(ck, cl));
-          has_available_cost = true;
-        }
-      }
+    // the strategy of reshape will be made in step_parallel with no cost_map_, so skip InitEdgeCost
+    if (use_sp && edge_name_.find(RESHAPE) != std::string::npos) {
+      return Status::SUCCESS;
     }
+    InitIdentityEdgeCost(&has_available_cost);
   } else {
-    for (auto &target_output : pre_op_output_) {
-      auto target_output_lyt = target_output.second[prev_op_output_index_].tensor_layout();
-      auto target_output_str = target_output.first;
-      auto type_length = prev_op_->GetOutputTypeLengths()[prev_op_output_index_];
-      auto type = prev_op_->outputs_type()[prev_op_output_index_];
-      for (auto &target_input : next_op_input_) {
-        auto target_input_lyt = target_input.second[next_op_input_index_].tensor_layout();
-        auto target_input_str = target_input.first;
-        CostPtr cost;
-        if (GetRedistributionCost(target_output_lyt, target_input_lyt, type_length, type, &cost) != SUCCESS) {
-          MS_LOG(EXCEPTION) << "Failure: redistribution cost calculation failed";
-        }
-        MS_EXCEPTION_IF_NULL(cost);
-        MS_LOG(DEBUG) << "The redistribution cost: computation_cost: " << cost->computation_cost_
-                      << ", communication_cost: " << cost->communication_cost_
-                      << ", communication_without_parameter_: " << cost->communication_without_parameter_
-                      << ", communication_with_partial_para_: " << cost->communication_with_partial_para_ << ".";
-        // refine communication cost calculation for practice
-        RefineForPracticalCost(cost, true);
-        cost->communication_forward_ = cost->communication_redis_forward_;
-        CostPtrKey ck = {target_output_str, target_input_str};
-        CostPtrList cl;
-        cl.push_back(cost);
-        (void)cost_map_.emplace(std::make_pair(ck, cl));
-        has_available_cost = true;
-      }
-    }
+    InitNotIdentityEdgeCost(&has_available_cost);
   }
   if (!has_available_cost) {
     const auto fully_use = CostModelContext::GetInstance()->fully_use_device();
@@ -112,7 +79,121 @@ Status Edge::InitEdgeCost() {
     MS_LOG(ERROR) << "Generating cost for edge: " << edge_name_ << " failed.";
     return Status::FAILED;
   }
+  if (use_sp) {
+    SaveCostMapToCache();
+  }
   return Status::SUCCESS;
+}
+
+void Edge::InitIdentityEdgeCost(bool *has_available_cost) {
+  for (auto &target_output : pre_op_output_) {
+    auto target_output_lyt = target_output.second;
+    auto target_output_str = target_output.first;
+    for (auto &target_input : next_op_input_) {
+      auto target_input_lyt = target_input.second;
+      auto target_input_str = target_input.first;
+      // for identity_info ops, no need to compare device_matrix
+      if ((target_output_lyt == target_input_lyt) || (target_output_lyt.IsSameWithoutSplit(target_input_lyt) &&
+                                                      edge_name().find(IDENTITY_INFO) != std::string::npos)) {
+        CostPtrKey ck = {target_output_str, target_input_str};
+        CostPtr cost = std::make_shared<Cost>(0.0, 0.0);
+        MS_EXCEPTION_IF_NULL(cost);
+        cost->communication_without_parameter_ = 0.0;
+        cost->communication_with_partial_para_ = 0.0;
+        CostPtrList cl;
+        cl.push_back(cost);
+        (void)cost_map_.emplace(std::make_pair(ck, cl));
+        *has_available_cost = true;
+      }
+    }
+  }
+}
+
+void Edge::InitNotIdentityEdgeCost(bool *has_available_cost) {
+  for (auto &target_output : pre_op_output_) {
+    auto target_output_lyt = target_output.second;
+    auto target_output_str = target_output.first;
+    auto type_length = prev_op_->GetOutputTypeLengths()[prev_op_output_index_];
+    auto type = prev_op_->outputs_type()[prev_op_output_index_];
+    for (auto &target_input : next_op_input_) {
+      auto target_input_lyt = target_input.second;
+      auto target_input_str = target_input.first;
+      CostPtr cost;
+      if (GetRedistributionCost(target_output_lyt, target_input_lyt, type_length, type, &cost) != SUCCESS) {
+        MS_LOG(EXCEPTION) << "Failure: redistribution cost calculation failed";
+      }
+      MS_EXCEPTION_IF_NULL(cost);
+      MS_LOG(DEBUG) << "The redistribution cost: computation_cost: " << cost->computation_cost_
+                    << ", communication_cost: " << cost->communication_cost_
+                    << ", communication_without_parameter_: " << cost->communication_without_parameter_
+                    << ", communication_with_partial_para_: " << cost->communication_with_partial_para_ << ".";
+      // refine communication cost calculation for practice
+      RefineForPracticalCost(cost, true);
+      cost->communication_forward_ = cost->communication_redis_forward_;
+      CostPtrKey ck = {target_output_str, target_input_str};
+      CostPtrList cl;
+      cl.push_back(cost);
+      (void)cost_map_.emplace(std::make_pair(ck, cl));
+      *has_available_cost = true;
+    }
+  }
+}
+
+std::map<std::string, std::vector<std::pair<std::pair<std::vector<std::pair<StrategyPtr, TensorLayout>>,
+                                                      std::vector<std::pair<StrategyPtr, TensorLayout>>>,
+                                            std::map<CostPtrKey, CostPtrList>>>>
+  Edge::cost_map_cache_;
+
+std::string Edge::GetEdgeNameNoNum() {
+  std::string no_num_name = std::string(edge_name_);
+  no_num_name.erase(std::remove_if(no_num_name.begin(), no_num_name.end(), ::isdigit), no_num_name.end());
+  return no_num_name;
+}
+
+bool Edge::CheckCacheEqual(const std::vector<std::pair<StrategyPtr, TensorLayout>> &pairs_a,
+                           const std::vector<std::pair<StrategyPtr, TensorLayout>> &pairs_b) const {
+  if (pairs_a.size() != pairs_b.size()) {
+    return false;
+  }
+  for (size_t i = 0; i < pairs_a.size(); i++) {
+    std::pair<StrategyPtr, TensorLayout> pair_a = pairs_a[i];
+    std::pair<StrategyPtr, TensorLayout> pair_b = pairs_b[i];
+    if (!pair_a.first->IsEqual(pair_b.first)) {
+      return false;
+    }
+    if ((pair_a.second) != (pair_b.second)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool Edge::FindCostMapInCache() {
+  auto key = GetEdgeNameNoNum();
+  auto iter = cost_map_cache_.find(key);
+  if (iter == cost_map_cache_.end()) {
+    return false;
+  }
+  for (auto &layout_cost_map : iter->second) {
+    auto layout_cost_map_key = layout_cost_map.first;
+    auto layout_cost_map_value = layout_cost_map.second;
+    if (CheckCacheEqual(layout_cost_map_key.first, pre_op_output_) &&
+        CheckCacheEqual(layout_cost_map_key.second, next_op_input_)) {
+      cost_map_ = layout_cost_map_value;
+      return true;
+    }
+  }
+  return false;
+}
+
+void Edge::SaveCostMapToCache() {
+  std::string key = GetEdgeNameNoNum();
+  auto iter = cost_map_cache_.find(key);
+  if (iter == cost_map_cache_.end()) {
+    cost_map_cache_[key] = {std::make_pair(std::make_pair(pre_op_output_, next_op_input_), cost_map_)};
+  } else {
+    (void)iter->second.emplace_back(std::make_pair(std::make_pair(pre_op_output_, next_op_input_), cost_map_));
+  }
 }
 
 Status Edge::GetRedistributionCost(const TensorLayout &prev_op_output_layout, const TensorLayout &next_op_input_layout,
@@ -593,8 +674,8 @@ void Edge::SetCostMapAndInputOutput(const std::map<CostPtrKey, CostPtrList> &cos
 
   for (const auto &key_value : cost_map_) {
     auto &key_pair = key_value.first;
-    (void)pre_op_output_.emplace_back(std::pair<StrategyPtr, std::vector<TensorInfo>>(key_pair.first, {}));
-    (void)next_op_input_.emplace_back(std::pair<StrategyPtr, std::vector<TensorInfo>>(key_pair.second, {}));
+    (void)pre_op_output_.emplace_back(std::make_pair(key_pair.first, TensorLayout()));
+    (void)next_op_input_.emplace_back(std::make_pair(key_pair.second, TensorLayout()));
   }
 }
 
