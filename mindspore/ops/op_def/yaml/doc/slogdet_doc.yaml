@@ -1,0 +1,35 @@
+slogdet:
+    description: |
+        Computes the sign and natural logarithm of the absolute value of the determinant of a square matrix.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        Args:
+            input (Tensor) - Input tensor with shape :math:`(..., M, M)`
+            The matrix must have at least two dimensions, and the last two dimensions must have the same size.
+            The supported dtypes are float32, float64, complex64, or complex128.
+
+        Returns:
+            Tensor, the sign of the logarithm of the absolute value of the determinant, has shape :math:`input.shape[:-2]` . The dtype is the same as `input`.
+            Tensor, the logarithm of the absolute value of the determinant, has shape :math:`input.shape[:-2]` . The dtype is the same as `input`.
+
+        Raises:
+            TypeError: If `input` is not a Tensor.
+            TypeError: If dtype of `input` is not float32, float64, complex64 or complex128.
+            ValueError: The last two dimensions of `input` have different sizes.
+            ValueError: The rank of the `input` is less than 2.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> from mindspore import Tensor, mint
+            >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
+            >>> sign, output = mint.slogdet(input_x)
+            >>> print(sign)
+            [-1.   1.]
+            >>> print(output)
+            [2.80336046e+00    3.04452229e+00]
