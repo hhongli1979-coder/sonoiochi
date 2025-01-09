@@ -25,7 +25,19 @@
 namespace ms {
 using TensorImpl = mindspore::tensor::Tensor;
 
-Tensor::Tensor(const std::shared_ptr<TensorImpl> &impl) : impl_(impl) { MS_EXCEPTION_IF_NULL(impl); }
+Tensor::Tensor(const std::shared_ptr<TensorImpl> &impl) : impl_(impl) {
+  MS_EXCEPTION_IF_NULL(impl);
+  if (impl->device_address() == nullptr) {
+    auto context = mindspore::MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    auto device_target = context->get_param<std::string>(mindspore::MS_CTX_DEVICE_TARGET);
+    auto device_context = mindspore::runtime::OpRunner::GetDeviceContext(device_target);
+    auto stream_id = mindspore::kernel::pyboost::PyBoostUtils::cur_stream_id();
+    auto base_tensor = impl_->cast<mindspore::tensor::BaseTensorPtr>();
+    mindspore::runtime::DeviceAddressUtils::CreateInputTensorAddress(device_context, stream_id, 0, base_tensor);
+    mindspore::runtime::DeviceAddressUtils::MallocForInput(device_context, {base_tensor}, false);
+  }
+}
 
 const ShapeVector &Tensor::shape() const { return impl_->shape(); }
 
