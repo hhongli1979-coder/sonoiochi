@@ -35,7 +35,7 @@ void GroupedMatmulAscendCustomize(const std::shared_ptr<OpRunner> &op, const Val
                                   const std::optional<ValueTuplePtr> &antiquant_scale_tensor_list,
                                   const std::optional<ValueTuplePtr> &antiquant_offset_tensor_list,
                                   const std::optional<BaseTensorPtr> &group_list, const Int64ImmPtr &split_item,
-                                  const Int64ImmPtr &group_type);
+                                  const Int64ImmPtr &group_type, const mindspore::BoolImmPtr &transpose_a, const mindspore::BoolImmPtr &transpose_b);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -44,6 +44,8 @@ class OPS_API GroupedMatmulFuncImpl : public OpFuncImpl {
                             const std::vector<int64_t> &w_shape, const size_t idx) const;
   int64_t GetInt64Attr(const std::vector<AbstractBasePtr> &input_args, const size_t idx, const std::string &op_name,
                        const string &attr_name) const;
+  bool GetBoolAttr(const std::vector<AbstractBasePtr> &input_args, const size_t idx, const std::string &op_name,
+                   const string &attr_name) const;
   std::vector<std::vector<int64_t>> GetTupleShape(abstract::AbstractTuplePtr tuple_ptr) const;
 };
 }  // namespace ops

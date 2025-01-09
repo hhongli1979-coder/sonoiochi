@@ -24,6 +24,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/other_ops.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ops {
@@ -45,6 +46,8 @@ constexpr size_t kGmmInputGroupList = 7;
 // attr
 constexpr size_t kGmmInputSplitItem = 8;
 constexpr size_t kGmmInputGroupType = 9;
+constexpr size_t kGmmInputTransposeA = 10;
+constexpr size_t kGmmInputTransposeB = 11;
 // TensorShape
 constexpr size_t gmmTensor2D = 2;
 constexpr size_t gmmTensor3D = 3;
@@ -154,6 +157,21 @@ int64_t GroupedMatmulFuncImpl::GetInt64Attr(const std::vector<AbstractBasePtr> &
   auto attr_value = static_cast<int64_t>(attr_opt.value());
   return attr_value;
 }
+bool GroupedMatmulFuncImpl::GetBoolAttr(const std::vector<AbstractBasePtr> &input_args, const size_t idx,
+                                        const std::string &op_name, const string &attr_name) const {
+  MS_EXCEPTION_IF_NULL(input_args[idx]);
+  auto attr_type = input_args[idx]->GetType();
+  if (attr_type->isa<TypeNone>()) {
+    MS_EXCEPTION(ValueError) << "For '" << op_name << "', the " << attr_name << " must be a int. Current it's None";
+  }
+  ValuePtr attr_ptr = input_args[idx]->GetValue();
+  auto attr_opt = GetScalarValue<bool>(attr_ptr);
+  if (MS_UNLIKELY(!attr_opt.has_value())) {
+    MS_LOG(EXCEPTION) << "For " << op_name << ", failed to get " << attr_name << "'s value";
+  }
+  auto attr_value = static_cast<bool>(attr_opt.value());
+  return attr_value;
+}
 BaseShapePtr GroupedMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -165,6 +183,8 @@ BaseShapePtr GroupedMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
 
   auto group_type = GetInt64Attr(input_args, kGmmInputGroupType, op_name, "group_type");
   CheckGroupType(op_name, group_type);
+
+  auto transpose_b = GetBoolAttr(input_args, kGmmInputTransposeB, op_name, "transpose_b");
 
   CheckSplitItemAndGroupType(op_name, group_type, split_item);
 
@@ -228,9 +248,14 @@ BaseShapePtr GroupedMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
         std::vector<BaseShapePtr> output_shapes = {any_shape};
         return std::make_shared<abstract::TupleShape>(output_shapes);
       }
-      CheckXWShapeForSingle(op_name, x_shape, w_shape);
       std::vector<BaseShapePtr> outshape_merge = {};
-      ShapeVector res_shape = {x_shape[0], w_shape.back()};
+      ShapeVector res_shape = {};
+      if (transpose_b) {
+        res_shape = {x_shape[0], w_shape[1]};
+      } else {
+        CheckXWShapeForSingle(op_name, x_shape, w_shape);
+        res_shape = {x_shape[0], w_shape.back()};
+      }
       (void)outshape_merge.emplace_back(std::make_shared<abstract::TensorShape>(res_shape));
       return std::make_shared<abstract::TupleShape>(outshape_merge);
     } else {
@@ -287,9 +312,16 @@ TypePtr GroupedMatmulFuncImpl::InferType(const PrimitivePtr &primitive,
   CheckSplitItem(op_name, split_item);
 
   MS_EXCEPTION_IF_NULL(input_args[kGmmInputGroupList]);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  bool enable_infer_boost = ms_context->IsEnableInferBoost() && ms_context->ascend_soc_version() == kAscendVersion310p;
   if (split_item == singleTensor) {
-    (void)CheckAndConvertUtils::CheckTensorTypeValid("grouplist", input_args[kGmmInputGroupList]->GetType(), {kInt64},
-                                                     op_name);
+    std::set<TypePtr> group_list_valid_types = {kInt64};
+    if (enable_infer_boost) {
+      (void)group_list_valid_types.emplace(kInt32);
+    }
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("grouplist", input_args[kGmmInputGroupList]->GetType(),
+                                                     group_list_valid_types, op_name);
   }
 
   // check group_list
@@ -324,8 +356,15 @@ TypePtr GroupedMatmulFuncImpl::InferType(const PrimitivePtr &primitive,
   // support split_item 0 or 3
   std::vector<TypePtr> type_tuple;
   abstract::AbstractTuple x_list = *(input_args[kGmmInputX]->cast<abstract::AbstractTuplePtr>());
-  for (size_t i = 0; i < x_list.size(); i++) {
-    (void)type_tuple.emplace_back(x_list[i]->GetType()->Clone());
+
+  if (enable_infer_boost) {
+    for (size_t i = 0; i < x_list.size(); i++) {
+      (void)type_tuple.emplace_back(kFloat16);
+    }
+  } else {
+    for (size_t i = 0; i < x_list.size(); i++) {
+      (void)type_tuple.emplace_back(x_list[i]->GetType()->Clone());
+    }
   }
 
   return std::make_shared<Tuple>(std::move(type_tuple));
