@@ -171,6 +171,12 @@ void CopyTensorDataToDevice(const tensor::BaseTensorPtr &tensor, const AnfNodePt
   auto mem_type = tensor->is_parameter() ? device::tracker::MemType::kWeight : device::tracker::MemType::kPyNativeInput;
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
                                                  device_address.get());
+  if (tensor->is_parameter()) {
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo("PyNative", device::AllocatorType::kWeight);
+  } else {
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo(device::DynamicMemAllocatorDebugInfo::GetDebugInfo().name_,
+                                                       device::AllocatorType::kOther);
+  }
   if ((device_address->GetPtr() == nullptr) &&
       (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
     MS_LOG(EXCEPTION) << "Allocate memory failed, alloc size " << device_address->GetSize() << "B";
@@ -612,6 +618,8 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", node->fullname_with_scope(),
                                                    op_run_info->base_op_run_info.op_name);
 
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo(op_run_info->base_op_run_info.op_name,
+                                                       device::AllocatorType::kKernelOutput);
     if (!MallocForKernelInput(runtime_info, device_context, node)) {
       MS_LOG(EXCEPTION) << "Malloc for kernel input failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
@@ -630,8 +638,12 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
         MS_LOG(EXCEPTION) << "Node " << node->DebugString() << " resize failed";
       }
     }
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo(op_run_info->base_op_run_info.op_name,
+                                                       device::AllocatorType::kWorkspace);
     auto workspaces = GetWorkspaceKernelTensors(runtime_info, device_context, node, is_dynamic_shape, is_dynamic_value);
 
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo(op_run_info->base_op_run_info.op_name,
+                                                       device::AllocatorType::kKernelOutput);
     if (!MallocForKernelOutput(runtime_info, node, device_context)) {
       MS_LOG(EXCEPTION) << "Malloc for kernel output failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
@@ -822,6 +834,8 @@ void OpRunner::UpdateDeviceAddress(const KernelGraphPtr &graph,
 void OpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_run_info,
                                 const OpCompilerInfoPtr &op_compiler_info,
                                 const std::vector<tensor::BaseTensorPtr> &input_tensors) {
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(op_run_info->base_op_run_info.op_name,
+                                                     device::AllocatorType::kOther);
   CopyDataToDevice(op_compiler_info->graph_, input_tensors, op_compiler_info->device_context_);
   LaunchKernels(op_compiler_info->graph_, op_compiler_info->device_context_, op_run_info, input_tensors);
 }
@@ -875,7 +889,11 @@ void OpRunner::ChildAfterFork() {
 void DynamicOpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_run_info,
                                        const OpCompilerInfoPtr &op_compiler_info,
                                        const std::vector<tensor::BaseTensorPtr> &input_tensors) {
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(op_run_info->base_op_run_info.op_name,
+                                                     device::AllocatorType::kOther);
   DynamicOpRunner::CopyHostToDevice(op_compiler_info, input_tensors);
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(op_run_info->base_op_run_info.op_name,
+                                                     device::AllocatorType::kConstantValue);
   MallocForConstValue(op_compiler_info);
 
   const auto &simple_graph = op_compiler_info->simple_graph_;
@@ -930,6 +948,8 @@ void DynamicOpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_ru
     // Resize
     ResizeKernelMod(kernel, input_kernel_tensors, output_kernel_tensors);
 
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo(op_run_info->base_op_run_info.op_name,
+                                                       device::AllocatorType::kWorkspace);
     // Malloc workspace memory
     std::vector<device::DeviceAddressPtr> workspace_device_address;
     auto workspace_kernel_tensors = GetWorkspaceKernelTensorsDynamic(device_context, kernel, &workspace_device_address);
@@ -937,6 +957,8 @@ void DynamicOpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_ru
     // Update output tensor shape
     UpdateOutputDeviceInfo(output_edges, kernel);
 
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo(op_run_info->base_op_run_info.op_name,
+                                                       device::AllocatorType::kKernelOutput);
     // Malloc output tensor memory
     AllocateOutputMemory(output_edges, device_context);
 
@@ -1052,6 +1074,12 @@ void DynamicOpRunner::CopyHostToDevice(const OpCompilerInfoPtr &op_compiler_info
       input_tensor->is_parameter() ? device::tracker::MemType::kWeight : device::tracker::MemType::kPyNativeInput;
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
                                                    device_address.get());
+    if (input_tensor->is_parameter()) {
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo("PyNative", device::AllocatorType::kWeight);
+    } else {
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo(device::DynamicMemAllocatorDebugInfo::GetDebugInfo().name_,
+                                                         device::AllocatorType::kOther);
+    }
     if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(EXCEPTION) << "Device(id:" << device_context->device_context_key().device_id_
                         << ") memory isn't enough and alloc failed, kernel name: " << input_node->DebugString()
