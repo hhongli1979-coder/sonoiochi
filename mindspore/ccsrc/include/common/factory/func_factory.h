@@ -22,32 +22,43 @@
 
 #include "pybind11/pybind11.h"
 #include "include/common/visible.h"
+#include "ir/value.h"
 
 namespace py = pybind11;
 using EvalFunctionPtr = py::object (*)(const py::list &args);
+using ConvTensorFunctionPtr = std::vector<mindspore::ValuePtr> (*)(const py::list &args);
 namespace mindspore::common {
-class COMMON_EXPORT EvalFunctionFactory {
+class COMMON_EXPORT FunctionFactory {
  public:
-  static void Register(const std::string &name, EvalFunctionPtr func);
+  static void RegisterEvalFunc(const std::string &name, EvalFunctionPtr func);
+  static void RegisterConvTensorFunc(const std::string &name, ConvTensorFunctionPtr func);
   static EvalFunctionPtr GetEvalFunction(const std::string &name);
+  static ConvTensorFunctionPtr GetConvTensorFunction(const std::string &name);
 
   class RegisterHelper {
    public:
-    RegisterHelper(const std::string &name, EvalFunctionPtr func) {
-      mindspore::common::EvalFunctionFactory::Register(name, func);
+    explicit RegisterHelper(const std::string &name, EvalFunctionPtr func) {
+      mindspore::common::FunctionFactory::RegisterEvalFunc(name, func);
+    }
+    explicit RegisterHelper(const std::string &name, ConvTensorFunctionPtr func) {
+      mindspore::common::FunctionFactory::RegisterConvTensorFunc(name, func);
     }
   };
 
  private:
-  EvalFunctionFactory() = default;
-  ~EvalFunctionFactory() = default;
-  static EvalFunctionFactory &Instance();
+  FunctionFactory() = default;
+  ~FunctionFactory() = default;
+  static FunctionFactory &Instance();
 
-  std::unordered_map<std::string, EvalFunctionPtr> func_maps_;
+  std::unordered_map<std::string, EvalFunctionPtr> eval_func_maps_;
+  std::unordered_map<std::string, ConvTensorFunctionPtr> conv_tensor_func_maps_;
 };
 
 #define REGISTER_EVAL_FUNCTION(name, func) \
-  static mindspore::common::EvalFunctionFactory::RegisterHelper g_register_##func(#name, func);
+  static mindspore::common::FunctionFactory::RegisterHelper g_register_##func(#name, func);
+
+#define REGISTER_CONV_TENSOR_FUNCTION(name, func) \
+  static mindspore::common::FunctionFactory::RegisterHelper g_register_##func(#name, func);
 
 }  // namespace mindspore::common
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_OP_FUNCTION_FUNC_FACTORY_H

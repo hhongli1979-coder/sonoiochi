@@ -26,7 +26,7 @@ EvalFunctionPtr GetEvalFuncPtr(const py::object &key) {
     MS_LOG(EXCEPTION) << "Get eval func need key is str.";
   }
   auto func_name = py::cast<std::string>(key);
-  return common::EvalFunctionFactory::GetEvalFunction(func_name);
+  return common::FunctionFactory::GetEvalFunction(func_name);
 }
 
 py::object CallEvalFunc(const py::object &key, const py::list &args) {

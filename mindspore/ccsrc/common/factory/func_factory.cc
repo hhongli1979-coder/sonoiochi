@@ -18,22 +18,42 @@
 #include "utils/log_adapter.h"
 
 namespace mindspore::common {
-void EvalFunctionFactory::Register(const std::string &name, EvalFunctionPtr func) {
-  Instance().func_maps_[name] = func;
+void FunctionFactory::RegisterEvalFunc(const std::string &name, EvalFunctionPtr func) {
+  if (Instance().eval_func_maps_.find(name) == Instance().eval_func_maps_.end()) {
+    MS_LOG(WARNING) << "Eval func has been registered, type name: " << name;
+  }
+  Instance().eval_func_maps_[name] = func;
 }
 
-EvalFunctionPtr EvalFunctionFactory::GetEvalFunction(const std::string &name) {
-  auto it = Instance().func_maps_.find(name);
-  if (it == Instance().func_maps_.end()) {
-    MS_LOG(WARNING) << "Get func ptr failed. func name: " << name;
+void FunctionFactory::RegisterConvTensorFunc(const std::string &name, ConvTensorFunctionPtr func) {
+  if (Instance().conv_tensor_func_maps_.find(name) == Instance().conv_tensor_func_maps_.end()) {
+    MS_LOG(WARNING) << "Conv tensor func has been registered, type name: " << name;
+  }
+  Instance().conv_tensor_func_maps_[name] = func;
+}
+
+EvalFunctionPtr FunctionFactory::GetEvalFunction(const std::string &name) {
+  auto it = Instance().eval_func_maps_.find(name);
+  if (it == Instance().eval_func_maps_.end()) {
+    MS_LOG(WARNING) << "Get eval func ptr failed. func name: " << name;
     return nullptr;
   } else {
     return it->second;
   }
 }
 
-EvalFunctionFactory &EvalFunctionFactory::Instance() {
-  static EvalFunctionFactory factoryInstance;
+ConvTensorFunctionPtr FunctionFactory::GetConvTensorFunction(const std::string &name) {
+  auto it = Instance().conv_tensor_func_maps_.find(name);
+  if (it == Instance().conv_tensor_func_maps_.end()) {
+    MS_LOG(WARNING) << "Get conv tensor func ptr failed. func name: " << name;
+    return nullptr;
+  } else {
+    return it->second;
+  }
+}
+
+FunctionFactory &FunctionFactory::Instance() {
+  static FunctionFactory factoryInstance;
   return factoryInstance;
 }
 
