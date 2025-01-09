@@ -852,7 +852,7 @@ def avg_pool3d_ext(input, kernel_size, stride=None, padding=0, ceil_mode=False, 
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.arange(1 * 2 * 2 * 2 * 3).reshape((1, 2, 2, 2, 3)), mindspore.float16)
-        >>> output = ops.avg_pool3d(input_x, kernel_size=2, stride=1)
+        >>> output = ops.avg_pool3d_ext(input_x, kernel_size=2, stride=1)
         >>> print(output)
         [[[[[ 5.  6.]]]
           [[[17. 18.]]]]]
