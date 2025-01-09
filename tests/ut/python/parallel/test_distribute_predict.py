@@ -20,6 +20,10 @@ from mindspore import Tensor, Model
 from mindspore.ops import operations as P
 from mindspore import context
 from mindspore.parallel._utils import _infer_rank_list
+from mindspore.nn.utils import no_init_parameters
+from mindspore.parallel.auto_parallel import AutoParallel
+from .test_loss_scale import DatasetLenet
+from hccl_test.manage.api import Hccl
 
 
 class Net(nn.Cell):
@@ -58,6 +62,24 @@ def test_distribute_predict():
     predict_map = model.infer_predict_layout(inputs)
     output = model.predict(inputs)
     context.reset_auto_parallel_context()
+    return predict_map, output
+
+
+def test_distribute_predict_refactor():
+    hccl = Hccl()
+    hccl.rank_size = 8
+    context.set_context(mode=context.GRAPH_MODE)
+    inputs = Tensor(np.ones([32, 128]).astype(np.float32))
+    with no_init_parameters():
+        net = Net()
+    parallel_net = AutoParallel(net)
+    parallel_net.parallel_mode = "semi_auto_parallel"
+    parallel_net.hsdp()
+    model = Model(parallel_net)
+    model.build()
+    parallel_net.network.init_parameters_data()
+    predict_map = model.infer_predict_layout(inputs)
+    output = model.predict(inputs)
     return predict_map, output
 
 

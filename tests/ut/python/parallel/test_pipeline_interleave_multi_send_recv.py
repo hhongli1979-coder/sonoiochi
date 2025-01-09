@@ -24,6 +24,9 @@ from mindspore.train import Model
 from mindspore.nn.wrap.cell_wrapper import PipelineCell
 import mindspore.common.lazy_inline as lazy_inline
 from .test_pipeline_interleave import DatasetLenet
+from mindspore.nn.utils import no_init_parameters
+from mindspore.parallel.auto_parallel import AutoParallel
+from hccl_test.manage.api import Hccl
 
 
 class Net(nn.Cell):
@@ -102,4 +105,58 @@ def test_pipeline_interleave_stage1():
     dataset = DatasetLenet(data, label, 3)
     optim = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optim)
+    model.train(2, dataset, dataset_sink_mode=False)
+
+
+def test_pipeline_interleave_stage0_refactor():
+    """
+    Feature: Pipeline Interleave
+    Description: Pipeline Interleave with 1f1b scheduler stage0
+    Expectation: success
+    """
+    hccl = Hccl()
+    hccl.rank_id = 0
+    hccl.rank_size = 32  
+    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
+    label = Tensor(np.ones([32, 64]), dtype=ms.float32)
+    stra1 = ((16, 1), (1, 1))
+    stra2 = ((8, 1), (1, 1))
+    with no_init_parameters():
+        net = PipelineCell(MainNet(stra1, stra2), 4)
+    params = net.trainable_params()
+    dataset = DatasetLenet(data, label, 3)
+    optim = nn.Lamb(params, learning_rate=0.01)
+    parallel_net = AutoParallel(net)
+    parallel_net.parallel_mode = "semi_auto_parallel"
+    parallel_net.pipeline(pipeline_stages=2, pipeline_interleave=True, pipeline_scheduler='1f1b')
+    model = Model(parallel_net, optimizer=optim)
+    model.build(epoch = 2,train_dataset = dataset)
+    parallel_net.network.init_parameters_data(auto_parallel_mode=True)
+    model.train(2, dataset, dataset_sink_mode=False)
+
+
+def test_pipeline_interleave_stage1_refactor():
+    """
+    Feature: Pipeline Interleave
+    Description: Pipeline Interleave with 1f1b scheduler stage1
+    Expectation: success
+    """
+    hccl = Hccl()
+    hccl.rank_id = 16
+    hccl.rank_size = 32  
+    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
+    label = Tensor(np.ones([32, 64]), dtype=ms.float32)
+    stra1 = ((16, 1), (1, 1))
+    stra2 = ((8, 1), (1, 1))
+    with no_init_parameters():
+        net = PipelineCell(MainNet(stra1, stra2), 4)
+    params = net.trainable_params()
+    dataset = DatasetLenet(data, label, 3)
+    optim = nn.Lamb(params, learning_rate=0.01)
+    parallel_net = AutoParallel(net)
+    parallel_net.parallel_mode = "semi_auto_parallel"
+    parallel_net.pipeline(pipeline_stages=2, pipeline_interleave=True, pipeline_scheduler='1f1b')
+    model = Model(parallel_net, optimizer=optim)
+    model.build(epoch = 2,train_dataset = dataset)
+    parallel_net.network.init_parameters_data(auto_parallel_mode=True)
     model.train(2, dataset, dataset_sink_mode=False)
