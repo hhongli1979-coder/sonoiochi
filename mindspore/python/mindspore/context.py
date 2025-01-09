@@ -1224,7 +1224,7 @@ def _check_key(key):
         raise ValueError(f"Please set '{key}' through parameter ascend_config")
 
 
-@args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=(bool, int),
+@args_type_check(model_name=str, data_parallel=int, model_parallel=int, pipeline_stage=int, mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=(bool, int),
                  save_graphs_path=str, enable_dump=bool, aoe_tune_mode=str, aoe_config=dict,
                  save_dump_path=str, enable_reduce_precision=bool, variable_memory_max_size=str,
                  enable_auto_mixed_precision=bool, inter_op_parallel_num=int,
@@ -1787,6 +1787,14 @@ def set_context(**kwargs):
     _check_ascend_device_context_initialized(device, kwargs)
 
     for key, value in kwargs.items():
+        if key == 'model_name':
+            setattr(ctx, key, value)
+            ctx.set_param(ms_ctx_param.__members__[key], value)
+            continue
+        if key in ('data_parallel', 'model_parallel', 'pipeline_stage'):
+            setattr(ctx, key, value)
+            ctx.set_param(ms_ctx_param.__members__[key], int(value))
+            continue
         if key in ('enable_sparse', 'auto_tune_mode'):
             logger.warning(f"For 'context.set_context', '{key}' parameter is deprecated, "
                            "and will be removed in the next version.")
