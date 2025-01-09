@@ -2104,7 +2104,8 @@ bool AbstractRefTensor::operator==(const AbstractBase &other) const {
   if (!other.isa<AbstractRefTensor>()) {
     return false;
   }
-  return AbstractTensor::equal_to(dynamic_cast<const AbstractTensor &>(other));
+  auto rhs = static_cast<const AbstractRefTensor &>(other);
+  return (*ref_key_value_ == *rhs.ref_key_value_) && AbstractTensor::equal_to(rhs);
 }
 
 AbstractBasePtr AbstractRefTensor::Join(const std::shared_ptr<AbstractRefTensor> &other) {
@@ -2151,6 +2152,10 @@ AbstractBasePtr AbstractRefTensor::Broaden() const {
   // Broaden the tensor value and keep the ref_key_value.
   auto ret = std::make_shared<AbstractRefTensor>(abs_tensor, ref_key_value_);
   return ret;
+}
+
+std::size_t AbstractRefTensor::hash() const {
+  return hash_combine({tid(), ref_key_value_->hash(), AbstractTensor::hash()});
 }
 
 std::string AbstractRefTensor::ToString() const {
