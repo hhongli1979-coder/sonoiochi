@@ -36,8 +36,6 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorP
   const auto &op_name = op->primitive()->name();
   MS_LOG(DEBUG) << "Run device task " << op_name << " end";
 
-  runtime::Pipeline::Get().launch_stage()->Wait();
-
   const auto &group_str = GetValue<std::string>(group);
   // Before calling each hccl operator, we need to wait for communicator to be initialized.
   distributed::collective::CollectiveManager::instance()->WaitCommInitDone(group_str);
@@ -68,7 +66,8 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorP
     comm_stream_id = device_context->device_res_manager_->GetCommunicationStreamIDByGroup(group_str);
   }
 
-  [device_context, op_stream_id = op->stream_id(), comm_handle, hccl_comm, comm_stream_id, op_name, launch_func]() {
+  auto func = [device_context, op_stream_id = op->stream_id(), comm_handle, hccl_comm, comm_stream_id, op_name,
+               launch_func]() {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeLaunchTask,
                                        op_name, false);
 
@@ -88,8 +87,8 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorP
       }
     }
     comm_handle->RecordEvent(comm_stream_id);
-  }();
-
+  };
+  runtime::OpExecutor::DispatchLaunchTask(func);
   if (post_func) {
     post_func(comm_handle->event(), comm_stream_id);
   } else if (input_tensor != nullptr) {

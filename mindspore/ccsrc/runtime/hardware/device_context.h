@@ -94,6 +94,7 @@ class DeviceContext {
   // Initialize the device context.
   virtual void Initialize() = 0;
 
+  virtual void AllReduce1() {}
   // Destroy device context and release device resource.
   virtual void Destroy() {}
 

@@ -29,6 +29,9 @@
 #include "plugin/device/ascend/hal/hardware/ge/ge_graph_executor.h"
 #include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
 
+#include "graphengine/910/inc/external/hccl/hccl.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+
 namespace mindspore {
 namespace device {
 namespace ascend {
@@ -50,6 +53,8 @@ class GeDeviceContext : public DeviceInterface<GeGraphExecutor, GeKernelExecutor
   void Initialize() override;
 
   void Destroy() override;
+
+  void AllReduce1() override;
 
   bool PartitionGraph(const FuncGraphPtr &func_graph) const override;
   RunMode GetRunMode(const FuncGraphPtr &func_graph) const override;

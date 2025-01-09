@@ -275,6 +275,30 @@ class _ProcessManager:
                 avg = int(cpu_num) // self.local_worker_num
                 cpu_start = avg * i
                 cpu_end = cpu_start + avg - 1
+                if i == 0:
+                    cpu_start = 24
+                    cpu_end = 47
+                elif i == 1:
+                    cpu_start = 144
+                    cpu_end = 167
+                elif i == 2:
+                    cpu_start = 144
+                    cpu_end = 167
+                elif i == 3:
+                    cpu_start = 24
+                    cpu_end = 47
+                elif i == 4:
+                    cpu_start = 0
+                    cpu_end = 23
+                elif i == 5:
+                    cpu_start = 96
+                    cpu_end =119
+                elif i == 6:
+                    cpu_start = 120
+                    cpu_end = 143
+                elif i == 7:
+                    cpu_start = 168
+                    cpu_end =191
                 cmd = _generate_cmd_args_list_with_core(self.cmd, self.cmd_args, cpu_start, cpu_end)
             else:
                 cmd = _generate_cmd_args_list(self.cmd, self.cmd_args)

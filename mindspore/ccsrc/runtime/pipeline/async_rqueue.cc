@@ -55,7 +55,7 @@ void AsyncRQueue::BindCoreForThread() {
       MS_LOG(WARNING) << "Failed to bind thread core as no available core assigned to Pynative threads.";
     } else {
       if (const auto it = thread_to_core_idx.find(name_); it != thread_to_core_idx.end()) {
-        bind_core_manager.bind_thread_core({core_list[it->second]});
+        bind_core_manager.bind_thread_core({core_list[(it->second) * 2], core_list[(it->second) * 2 + 1]});
       }
     }
   }

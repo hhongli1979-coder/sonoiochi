@@ -353,6 +353,19 @@ void PyNativeExecutor::SetAsyncForGraph(bool flag) const {
   runtime::OpExecutor::GetInstance().set_async_for_graph(flag);
 }
 
+void PyNativeExecutor::all_reduce() {
+  auto context_ptr = MsContext::GetInstance();
+  uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({"Ascend", device_id});
+  MS_EXCEPTION_IF_NULL(device_context);
+  // printf("begin ################");
+  // device_context->AllReduce1();
+  // device_context->AllReduce1();
+  device_context->AllReduce1();
+  // printf("end ################");
+}
+
 void RegPyNativeExecutor(const py::module *m) {
   stub::RegStubNodes(m);
 
@@ -388,6 +401,7 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("run_op_async", &PyNativeExecutor::RunOpStub, "run op asynchronously")
     .def("set_async_for_graph", &PyNativeExecutor::SetAsyncForGraph, py::arg("flag") = py::bool_(false),
          "Executor set async flag.")
-    .def("constant_folding", &PyNativeExecutor::CallConstantFolding, "Call Constant Folding Primitive");
+    .def("constant_folding", &PyNativeExecutor::CallConstantFolding, "Call Constant Folding Primitive")
+    .def("all_reduce", &PyNativeExecutor::all_reduce, "call all_reduce");
 }
 }  // namespace mindspore::pynative
