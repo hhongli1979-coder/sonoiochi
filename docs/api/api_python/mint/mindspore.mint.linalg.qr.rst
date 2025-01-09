@@ -16,7 +16,7 @@ mindspore.mint.linalg.qr
 
           - ``"reduced"``：对于输入 :math:`A(*, m, n)` 输出简化大小的 :math:`Q(*, m, k)`，:math:`R(*, k, n)`，其中k为m, n的最小值。
           - ``"complete"``：对于输入 :math:`A(*, m, n)` 输出完整大小的 :math:`Q(*, m, m)`，:math:`R(*, m, n)`。
-          - ``"r"``：仅计算reduced场景下的 :math:`R(*, k, n)`，其中k为m,n的最小值，返回Q为空tensor。
+          - ``"r"``：仅计算reduced场景下的 :math:`R(*, k, n)`，其中k为m和n的最小值，返回Q为空tensor。
 
     返回：
         - **Q** (Tensor) - shape为 :math:`Q(*, m, k)` 或 :math:`(*, m, n)`，与 `A` 具有相同的dtype。
