@@ -13,7 +13,7 @@ linalg_qr:
             mode (str, optional): Matrix decomposition mode. The options are ``reduced``,
                 ``complete``, and ``r``. The default value is ``reduced``.
 
-                - ``"reduced"``: For input :math:`A(*, m, n)` output simplified size :math:`Q(*, m, k)`, :math:`R(*, k, n)`, where k is the minimum value of m, n.
+                - ``"reduced"``: For input :math:`A(*, m, n)` output simplified size :math:`Q(*, m, k)`, :math:`R(*, k, n)`, where k is the minimum value of m and n.
                 - ``"complete"``: For input :math:`A(*, m, n)` output full-size :math:`Q(*, m, m)`, :math:`R(*, m, n)`.
                 - ``"r"``: Only :math:`R(*, k, n)` in the reduced scenario is calculated, where k is the minimum value of m and n, and Q is returned as an empty tensor.
 
@@ -32,10 +32,9 @@ linalg_qr:
         Examples:
             >>> import mindspore
             >>> import numpy as np
-            >>> from mindspore import Tensor
-            >>> from mindspore.mint.linalg import qr
+            >>> from mindspore import Tensor, mint
             >>> x = Tensor(np.array([[1.0, 1.0, 2.0, 4.0], [1.0, 1.0, 2.0, 4.0]]), mindspore.float32)
-            >>> output = qr(x)
+            >>> output = mint.linalg.qr(x)
             >>> print(output)
             (Tensor(shape=[2, 2], dtype=Float32, value=
             [[-7.07106829e-01, -7.07106769e-01],
