@@ -29,6 +29,10 @@ namespace hal {
 py::dict MemoryStats(const std::string &device_target);
 void ResetMaxMemoryReserved(const std::string &device_target);
 void ResetMaxMemoryAllocated(const std::string &device_target);
+size_t TotalReservedMemory(const std::string &device_target);
+size_t TotalAllocatdMemory(const std::string &device_target);
+size_t MaxReservedMemory(const std::string &device_target);
+size_t MaxAllocatedMemory(const std::string &device_target);
 }  // namespace hal
 }  // namespace mindspore
 

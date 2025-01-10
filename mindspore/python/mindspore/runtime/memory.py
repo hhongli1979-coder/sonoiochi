@@ -16,7 +16,9 @@
 """Memory interfaces."""
 
 from mindspore._c_expression import RuntimeConf, DeviceManagerConf, _memory_stats, \
-    _reset_max_mem_reserved, _reset_max_mem_allocated, DeviceContextManager
+    _reset_max_mem_reserved, _reset_max_mem_allocated, DeviceContextManager, \
+    _total_reserved_memory, _total_allocatd_memory, _max_reserved_memory, \
+    _max_allocated_memory
 from mindspore import _checkparam as Validator
 from mindspore._checkparam import args_type_check
 from mindspore import log as logger
@@ -155,7 +157,7 @@ def memory_reserved():
     if not _is_initialized(device_target):
         logger.warning(f"Backend {device_target} is not initialized yet. Return 0.")
         return 0
-    return _memory_stats(device_target).get("total_reserved_memory", 0)
+    return _total_reserved_memory(device_target)
 
 
 def max_memory_reserved():
@@ -186,7 +188,7 @@ def max_memory_reserved():
     if not _is_initialized(device_target):
         logger.warning(f"Backend {device_target} is not initialized yet. Return 0.")
         return 0
-    return _memory_stats(device_target).get("max_reserved_memory", 0)
+    return _max_reserved_memory(device_target)
 
 
 def empty_cache():
@@ -308,7 +310,7 @@ def memory_allocated():
     if not _is_initialized(device_target):
         logger.warning(f"Backend {device_target} is not initialized yet. Return 0.")
         return 0
-    return _memory_stats(device_target).get("total_allocatd_memory", 0)
+    return _total_allocatd_memory(device_target)
 
 
 def max_memory_allocated():
@@ -339,7 +341,7 @@ def max_memory_allocated():
     if not _is_initialized(device_target):
         logger.warning(f"Backend {device_target} is not initialized yet. Return 0.")
         return 0
-    return _memory_stats(device_target).get("max_allocated_memory", 0)
+    return _max_allocated_memory(device_target)
 
 
 def reset_max_memory_reserved():

@@ -261,39 +261,49 @@ void MsContext::SetDefaultDeviceTarget() {
   default_device_target_ = true;
 }
 
+void MsContext::SupportDeviceCheck(const std::string &device_target) {
+  CheckEnv(device_target);
+  std::string device_list = "[";
+  for (auto citer = InitFuncMap().cbegin(); citer != InitFuncMap().cend(); ++citer) {
+    if (device_list == "[") {
+      device_list += "\'" + citer->first + "\'";
+    } else {
+      device_list += ", \'" + citer->first + "\'";
+    }
+  }
+  device_list += "]";
+  if (load_plugin_error_ != nullptr) {
+    auto load_plugin_error_str = load_plugin_error_();
+    if (!load_plugin_error_str.empty()) {
+      MS_EXCEPTION(RuntimeError) << "Unsupported device target " << device_target
+                                 << ". This process only supports one of the " << device_list
+                                 << ". Please check whether the " << device_target
+                                 << " environment is installed and configured correctly, and check whether "
+                                    "current mindspore wheel package was built with \"-e "
+                                 << device_target << "\". For details, please refer to \"Device load error message\"."
+                                 << std::endl
+                                 << "#umsg#Device load error message:#umsg#" << load_plugin_error_str;
+    }
+  }
+  MS_EXCEPTION(RuntimeError) << "Unsupported device target " << device_target
+                             << ". This process only supports one of the " << device_list
+                             << ". Please check whether the " << device_target
+                             << " environment is installed and configured correctly, and check whether "
+                                "current mindspore wheel package was built with \"-e "
+                             << device_target << "\".";
+}
+
+void MsContext::CheckSupportDevice(const std::string &device_target) {
+  if (!IsSupportDevice(device_target)) {
+    SupportDeviceCheck(device_target);
+  }
+}
+
 void MsContext::SetDeviceTargetFromInner(const std::string &device_target) {
   if (seter_ != nullptr) {
     if (!InitFuncMap().empty()) {
       if (auto iter = InitFuncMap().find(device_target); iter == InitFuncMap().end()) {
-        CheckEnv(device_target);
-        std::string device_list = "[";
-        for (auto citer = InitFuncMap().cbegin(); citer != InitFuncMap().cend(); ++citer) {
-          if (device_list == "[") {
-            device_list += "\'" + citer->first + "\'";
-          } else {
-            device_list += ", \'" + citer->first + "\'";
-          }
-        }
-        device_list += "]";
-        if (load_plugin_error_ != nullptr) {
-          auto load_plugin_error_str = load_plugin_error_();
-          if (!load_plugin_error_str.empty()) {
-            MS_EXCEPTION(RuntimeError) << "Unsupported device target " << device_target
-                                       << ". This process only supports one of the " << device_list
-                                       << ". Please check whether the " << device_target
-                                       << " environment is installed and configured correctly, and check whether "
-                                          "current mindspore wheel package was built with \"-e "
-                                       << device_target
-                                       << "\". For details, please refer to \"Device load error message\"." << std::endl
-                                       << "#umsg#Device load error message:#umsg#" << load_plugin_error_str;
-          }
-        }
-        MS_EXCEPTION(RuntimeError) << "Unsupported device target " << device_target
-                                   << ". This process only supports one of the " << device_list
-                                   << ". Please check whether the " << device_target
-                                   << " environment is installed and configured correctly, and check whether "
-                                      "current mindspore wheel package was built with \"-e "
-                                   << device_target << "\".";
+        SupportDeviceCheck(device_target);
       } else {
         iter->second(this);
         SetEnv(device_target);
