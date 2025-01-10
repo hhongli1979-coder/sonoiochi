@@ -88,6 +88,7 @@ constexpr auto kAttrVisited = "visited";
 constexpr auto kAttrReshapePaddingAxis = "reshape_padding_axis";
 constexpr auto kAttrBeginNormAxis = "begin_norm_axis";
 constexpr auto kAttrBeginParamsAxis = "begin_params_axis";
+constexpr auto kAttrBackwardPrefetch = "backward_prefetch";
 constexpr auto kAttrShape = "shape";
 constexpr auto kAttrMomentum = "momentum";
 constexpr auto kAttrEps = "eps";
