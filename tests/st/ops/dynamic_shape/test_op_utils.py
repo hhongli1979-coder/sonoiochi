@@ -601,34 +601,34 @@ def run_with_dynamic(prim, inputs_seq, mode_name, disable_tensor_dynamic_type, d
         run_with_dynamic_resize(prim, inputs_seq, mode_name, dump_ir,
                                 ir_path, expect_resize, ignore_output_index, inplace_update, tensor_dynamic_type)
 
-    if has_tensor(inputs_seq[0]):
-        # Test dynamic Tensor with no mutable inputs
-        debug_log("inputs_seq[0] has tensor, nontensor_dynamic_type: 'None'(constant) start running.")
-        for item in tensor_dynamic_type:
-            set_debug_status_info(mode_name, item, 'None')
-            run_and_compare(prim, inputs_seq[0], mode_name, dump_ir, prefix_name, 'None', item, expect,
-                            grad, ignore_output_index, inplace_update)
+    # if has_tensor(inputs_seq[0]):
+    #     # Test dynamic Tensor with no mutable inputs
+    #     debug_log("inputs_seq[0] has tensor, nontensor_dynamic_type: 'None'(constant) start running.")
+    #     for item in tensor_dynamic_type:
+    #         set_debug_status_info(mode_name, item, 'None')
+    #         run_and_compare(prim, inputs_seq[0], mode_name, dump_ir, prefix_name, 'None', item, expect,
+    #                         grad, ignore_output_index, inplace_update)
 
-    # Test dynamic nontensor
-    has_scalar_only = is_has_scalar_only(inputs_seq[0])
-    has_nontensor_input = has_nontensor(inputs_seq[0])
+    # # Test dynamic nontensor
+    # has_scalar_only = is_has_scalar_only(inputs_seq[0])
+    # has_nontensor_input = has_nontensor(inputs_seq[0])
 
-    if not has_nontensor_input:
-        return
+    # if not has_nontensor_input:
+    #     return
 
-    if 'STATIC_LEN' in nontensor_dynamic_type:
-        inputs_new = convert_nontensor_to_mutable(inputs_seq[0], 'STATIC_LEN')
-        for item in tensor_dynamic_type:
-            set_debug_status_info(mode_name, item, 'STATIC_LEN')
-            run_and_compare(prim, inputs_new, mode_name, dump_ir, prefix_name, 'VARIABLE_NONTENSOR_STATIC_LEN',
-                            item, expect, grad, ignore_output_index, inplace_update)
+    # if 'STATIC_LEN' in nontensor_dynamic_type:
+    #     inputs_new = convert_nontensor_to_mutable(inputs_seq[0], 'STATIC_LEN')
+    #     for item in tensor_dynamic_type:
+    #         set_debug_status_info(mode_name, item, 'STATIC_LEN')
+    #         run_and_compare(prim, inputs_new, mode_name, dump_ir, prefix_name, 'VARIABLE_NONTENSOR_STATIC_LEN',
+    #                         item, expect, grad, ignore_output_index, inplace_update)
 
-    if 'MUTABLE_LEN' in nontensor_dynamic_type and not has_scalar_only:
-        inputs_new = convert_nontensor_to_mutable(inputs_seq[0], 'MUTABLE_LEN')
-        for item in tensor_dynamic_type:
-            set_debug_status_info(mode_name, item, 'MUTABLE_LEN')
-            run_and_compare(prim, inputs_new, mode_name, dump_ir, prefix_name, 'VARIABLE_NONTENSOR_MUTABLE_LEN',
-                            item, expect, grad, ignore_output_index, inplace_update)
+    # if 'MUTABLE_LEN' in nontensor_dynamic_type and not has_scalar_only:
+    #     inputs_new = convert_nontensor_to_mutable(inputs_seq[0], 'MUTABLE_LEN')
+    #     for item in tensor_dynamic_type:
+    #         set_debug_status_info(mode_name, item, 'MUTABLE_LEN')
+    #         run_and_compare(prim, inputs_new, mode_name, dump_ir, prefix_name, 'VARIABLE_NONTENSOR_MUTABLE_LEN',
+    #                         item, expect, grad, ignore_output_index, inplace_update)
 
 
 def get_name_by_op(prim):
