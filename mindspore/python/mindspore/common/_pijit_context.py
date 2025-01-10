@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Define pijit context"""
-
+# pylint: disable=missing-docstring
 import inspect
 import types
 import functools
@@ -74,6 +74,8 @@ class PIJitCaptureContext:
 
     def _wrapper(self):
         def _fn(*args, **kwds):
+            if args and isinstance(args[0], mindspore.nn.Cell):
+                args[0].generate_scope()
             disable_pijit = self.config.get('_disable_pijit', None)
             if disable_pijit is not None and disable_pijit(args, kwds):
                 return self.fn(*args, **kwds)
