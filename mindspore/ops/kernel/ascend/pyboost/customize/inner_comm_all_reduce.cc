@@ -22,6 +22,7 @@
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "kernel/ascend/pyboost/customize/comm_common.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
+#include "graphengine/910/inc/external/hccl/hccl.h"
 
 namespace mindspore {
 namespace kernel {
@@ -45,21 +46,16 @@ void InnerCommAllReduceAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
     auto output_data_ptr = GetDevicePtrFromTensor(op_name, op->output(0));
     auto launch_func = [input_data_ptr, output_data_ptr, hccl_count, hccl_data_type, op_type_enum](
                          const HcclComm &hccl_comm, void *comm_stream_ptr) {
-      auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllReduce(
-        input_data_ptr, output_data_ptr, hccl_count, hccl_data_type, op_type_enum, comm_stream_ptr, hccl_comm);
+      auto hccl_result = HcclAllReduce(input_data_ptr, output_data_ptr, hccl_count, hccl_data_type, op_type_enum,
+                                       hccl_comm, comm_stream_ptr);
       if (hccl_result != HCCL_SUCCESS) {
         MS_LOG(EXCEPTION) << "HcomRecv failed, ret:" << hccl_result;
       }
     };
-
     CommonCommAscendFunc(op, input_tensor, group, launch_func, nullptr);
   };
 
-  if (runtime::OpExecutor::NeedSync()) {
-    run_func();
-  } else {
-    runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(std::make_shared<runtime::PassthroughDeviceTask>(run_func));
-  }
+  CommonCommRunTask(run_func);
 }
 
 }  // namespace pyboost
