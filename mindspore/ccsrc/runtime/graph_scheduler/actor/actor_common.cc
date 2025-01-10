@@ -1148,7 +1148,9 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
         device_tensor = tensor_address;
       }
       SyncDeviceTensorsInParameterStore(outer_index, inner_index, tensor_address, tensor, context, from_aid);
-      if (device_tensor != nullptr && tensor_address->GetDeviceType() != device_tensor->GetDeviceType()) {
+      if (device_tensor != nullptr && tensor_address->GetDeviceType() != device_tensor->GetDeviceType() &&
+          front_node.first->isa<Parameter>() &&
+          common::AnfAlgo::IsParameterWeight(front_node.first->cast<ParameterPtr>())) {
         tensor->set_device_address(device_tensor);
         return device_tensor.get();
       }
