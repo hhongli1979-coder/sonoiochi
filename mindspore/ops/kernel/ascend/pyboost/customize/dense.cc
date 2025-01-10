@@ -25,6 +25,7 @@
 #include "kernel/ascend/pyboost/auto_generate/add.h"
 #include "kernel/common/pyboost/auto_generate/reshape.h"
 #include "kernel/common/pyboost/auto_generate/view.h"
+#include "kernel/common/pyboost/auto_generate/contiguous.h"
 
 namespace mindspore {
 namespace kernel {
@@ -96,53 +97,50 @@ void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorP
     op->set_outputs({addmm_out});
     MS_LOG(DEBUG) << "Dense Launch end";
     return;
-  } else if (bias_tensor.has_value() && (bias_tensor.value()->shape().size() == kDim1 || input_tensor_rank == kDim3)) {
-    // reshape 2D
-    int64_t flattened_dim = 1;
-    for (size_t i = 0; i < input_tensor_rank - 1; ++i) {
-      flattened_dim = flattened_dim * input_tensor_shape[i];
+  }
+
+  auto matmul_input = input_tensor;
+  const auto &input_shape = input_tensor->shape();
+  if (input_tensor_rank == 1 || input_tensor_rank >=3) {
+    auto storage_info = input_tensor->storage_info();
+    if (storage_info != nullptr && !storage_info->is_contiguous) {
+
+      auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, device_name);
+      matmul_input = contiguous_op->Call(input_tensor);
     }
-    int64_t flattened_vector_size = 2;
-    std::vector<ValuePtr> flattened_vector(flattened_vector_size);
-    flattened_vector[kIndex0] = MakeValue(static_cast<int64_t>(flattened_dim));
-    flattened_vector[kIndex1] = MakeValue(static_cast<int64_t>(input_tensor_shape[input_tensor_rank - 1]));
-    ValueTuplePtr flattened_size = std::make_shared<ValueTuple>(flattened_vector);
-    auto reshape_op = CREATE_PYBOOST_OP(Reshape, device_name);
-    auto inp_reshape = reshape_op->Call(input_tensor, flattened_size);
-    // addmm
-    auto bias_tensor_ = bias_tensor.value();
-    auto addmm_op = CREATE_PYBOOST_OP(Addmm, device_name);
-    const auto beta = std::make_shared<Int64Imm>(1);
-    const auto alpha = std::make_shared<Int64Imm>(1);
-    auto addmm_out = addmm_op->Call(bias_tensor_, inp_reshape, weight_transposed, beta, alpha);
-    // view update shape
-    std::vector<ValuePtr> out_shape;
-    std::transform(input_tensor_shape.begin(), input_tensor_shape.end(), std::back_inserter(out_shape),
-                   [](int64_t x) { return MakeValue(x); });
-    auto addmm_out_shape = addmm_out->shape();
-    out_shape[input_tensor_rank - 1] = MakeValue(static_cast<int64_t>(addmm_out_shape[kIndex1]));
-    auto new_shape = std::make_shared<ValueTuple>(out_shape);
+
+    std::vector<ValuePtr> shape = {MakeValue<int64_t>(-1), MakeValue(input_shape.back())};
+    auto dst_shape = std::make_shared<ValueTuple>(shape);
 
     auto view_op = CREATE_PYBOOST_OP(View, device_name);
-    view_op->Call(addmm_out, new_shape);
-    op->set_outputs(view_op->outputs());
-    MS_LOG(DEBUG) << "Dense Launch end";
-    return;
-  } else {
-    auto matmul_op = CREATE_PYBOOST_OP(MatMulExt, device_name);
-    auto matmul_out = matmul_op->Call(input_tensor, weight_transposed);
-    if (bias_tensor.has_value()) {
-      auto bias_tensor_ = bias_tensor.value();
-      auto add_op = CREATE_PYBOOST_OP(Add, device_name);
-      auto add_out = add_op->Call(matmul_out, bias_tensor_);
-      op->set_outputs({add_out});
-      MS_LOG(DEBUG) << "Dense Launch end";
-      return;
-    }
-    op->set_outputs({matmul_out});
-    MS_LOG(DEBUG) << "Dense Launch end";
-    return;
+    matmul_input = view_op->Call(matmul_input, dst_shape);
   }
+
+  auto matmul_op = CREATE_PYBOOST_OP(MatMul, device_name);
+  const auto transpose_a_imm = std::make_shared<BoolImm>(False);
+  const auto transpose_b_imm = std::make_shared<BoolImm>(False);
+  auto matmul_out = matmul_op->Call(matmul_input, weight_transposed, transpose_a_imm, transpose_b_imm);
+
+  if (input_tensor_rank == 1 || input_tensor_rank>=3) {
+    std::vector<ValuePtr> shape;
+    for (size_t i = 0; i < input_shape.size() - 1; i++) {
+      shape.push_back(MakeValue(input_shape[i]));
+    }
+    shape.push_back(MakeValue(weight_transposed->shape().back()));
+    auto dst_shape = std::make_shared<ValueTuple>(shape);
+    auto view_op = CREATE_PYBOOST_OP(View, device_name);
+    matmul_out = view_op->Call(matmul_out, dst_shape);
+  }
+
+  if (bias_tensor.has_value()) {
+    auto bias_tensor_ = bias_tensor.value();
+    auto add_op = CREATE_PYBOOST_OP(Add, device_name);
+    matmul_out = add_op->Call(matmul_out, bias_tensor_);
+  }
+
+  op->set_outputs({matmul_out});
+  MS_LOG(DEBUG) << "Dense Launch end";
+  return;
 }  // namespace pyboost
 }  // namespace pyboost
 }  // namespace kernel

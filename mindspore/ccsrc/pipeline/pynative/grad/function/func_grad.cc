@@ -451,7 +451,7 @@ ValuePtrList HookBackwardNode::CallBackward(const ValuePtrList &grads) {
   if (utils::isa<PyObjectRef>(out)) {
     PyObjectRef py_ref = utils::cast<PyObjectRef>(out);
     auto out_py_tuple = py_ref.object_;
-    ConvertPyObjectToCTensor(out_py_tuple, &gradient_values);
+    ConvertPyObjectToCTensor(out_py_tuple, &gradient_values, false);
   }
   if (gradient_values.empty()) {
     MS_LOG(EXCEPTION) << "Hook fn output is not <PyObjectRef> type!";
@@ -537,7 +537,7 @@ NodePtrList CopySliceNode::CallBackwardImpl(const NodePtr &grad_node, const tens
     view_offset = view_offset - base_tensor->storage_info()->storage_offset;
   }
   // To do, replace zeros to empty_strided.
-  auto result = emitter_->Emitter::Zeros(base_);
+  auto result = emitter_->ZerosLikeExt(base_, emitter_->EmitValue(kNone));
   auto clone_grad = emitter_->InplaceCopy(result, grad_node);
   auto grad_slice =
     emitter_->AsStrided(clone_grad, emitter_->Value(view_tensor->storage_info()->shape),
@@ -555,7 +555,7 @@ NodePtrList CopySliceNode::CallBackwardImpl(const NodePtr &grad_node, const tens
     if (i == 0) {
       // The result of inplace func may be nullptr, we need replace with zeros.
       if (res[i] == nullptr || res[i]->Value()->isa<None>()) {
-        res[i] = emitter_->Emitter::Zeros(node_inputs_[i]);
+        res[i] = emitter_->ZerosLikeExt(node_inputs_[i], emitter_->EmitValue(kNone));
       }
       (void)emitter_->InplaceCopy(grad_slice, res[i]);
       grad_inputs[i] = result;
@@ -688,22 +688,22 @@ bool FuncGrad::KPynativeWithFProp(const GradParamPtr &grad_param) {
   return true;
 }
 
-void FuncGrad::CallCustomBprop(const CustomContext &context) {
+void FuncGrad::CallCustomBprop(const std::shared_ptr<CustomContext> &context) {
   MS_LOG(DEBUG) << "Begin Call CallCustomBprop";
   BackwardNodePtr custom_fn;
-  PyNativeAlgo::AutoGradUtil::CheckRecomputeInputs(context.inputs, context.is_recompute);
-  auto flatten_inputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValueSeq(context.inputs);
-  auto flatten_outputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(context.output);
+  PyNativeAlgo::AutoGradUtil::CheckRecomputeInputs(context->inputs, context->is_recompute);
+  auto flatten_inputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValueSeq(context->inputs);
+  auto flatten_outputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(context->output);
   ConstructParameterNodes(flatten_inputs);
   UpdateCreationType(flatten_outputs);
   {
     py::gil_scoped_acquire gil;
-    py::list bprop_inputs = context.original_inputs.cast<py::list>();
-    if (!context.is_recompute) {
-      bprop_inputs.append(context.original_output);
+    py::list bprop_inputs = context->original_inputs.cast<py::list>();
+    if (!context->is_recompute) {
+      bprop_inputs.append(context->original_output);
     }
-    custom_fn = std::make_shared<CustomBackward>("CellCustomBackward", context.bprop_fn, bprop_inputs,
-                                                 GenerateFlattenAbs(flatten_outputs), context.is_recompute,
+    custom_fn = std::make_shared<CustomBackward>("CellCustomBackward", context->bprop_fn, bprop_inputs,
+                                                 GenerateFlattenAbs(flatten_outputs), context->is_recompute,
                                                  flatten_outputs.size());
   }
   UpdateNextEdges(custom_fn, flatten_inputs);
@@ -948,7 +948,7 @@ void FuncGrad::WeightNodeNotInGradButHasTensorHook(const FuncVariablePtr &variab
   auto tensor = v->cast<tensor::BaseTensorPtr>();
   ValuePtrList grad_in{};
   if (variable->grad() == nullptr) {
-    grad_in.emplace_back(func_impl_->Zeros(v));
+    grad_in.emplace_back(func_impl_->Zeros(tensor));
   } else {
     grad_in.emplace_back(variable->grad());
   }

@@ -83,6 +83,7 @@ struct AutoGradUtil {
   static void ClearAutoGradStaticCache();
   static void CheckAndSetAbstract(const OpGradInfoPtr &op_grad_info);
   static void CacheOutputAbstract(const ValuePtr &v, const abstract::AbstractBasePtr &abs);
+  static py::object WrapGrads(const ValuePtr &val);
 };
 };  // namespace PyNativeAlgo
 }  // namespace pynative

@@ -460,6 +460,7 @@ class Parameter(Tensor_):
 
     @param_info.setter
     def param_info(self, param_info_):
+        Tensor_.wait_pipeline(self)
         param_info_.obj = self
         self._param_info = param_info_
         Tensor_.param_info.fset(self, param_info_)
@@ -503,6 +504,7 @@ class Parameter(Tensor_):
 
         if _is_role_worker() and self.cache_enable:
             _reinsert_hash_table_size(name_, self.param_info.name)
+        Tensor_.wait_pipeline(self)
         self.param_info.name = name_
 
     @property

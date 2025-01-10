@@ -16,23 +16,41 @@
 from __future__ import absolute_import
 from __future__ import division
 
+from typing import Any
+import numbers
 from typing import Optional
 import numpy as np
-import mindspore as ms
 from mindspore import mint
 from mindspore import ops
 from mindspore import Tensor
+
+import mindspore
+import mindspore as ms
+from mindspore.communication.comm_func import all_gather_into_tensor
+from mindspore._extends import cell_attr_register
 from mindspore.common.parameter import Parameter
-from mindspore.common.initializer import initializer
+from mindspore.common.initializer import initializer, Initializer
 from mindspore import _checkparam as validator
 from mindspore.common import dtype as mstype
 from mindspore.nn.cell import Cell
 from mindspore.nn.layer.normalization import LayerNormExt as LayerNorm
+from mindspore.ops import group_norm
+from mindspore.ops import operations as P
 from mindspore.communication import get_group_size
 from mindspore.communication._comm_helper import GlobalComm
 from mindspore.ops.function import batch_norm
+from mindspore.ops.operations import _inner_ops as inner
+from mindspore.ops.primitive import constexpr, _primexpr
+from mindspore.ops.auto_generate.gen_ops_prim import BatchNormReduceGrad
+from mindspore.ops.auto_generate.gen_ops_prim import BatchNormElemtGrad
 
 from ._functions import _SyncBatchNorm
+def _check_dim(val, target, cls_name):
+    def _check(val, target, cls_name):
+        if val != target:
+            raise ValueError(f"For '{cls_name}', the in_shape must have {target} dims, but got {val}.")
+
+    _check(val, target, cls_name)
 
 
 class _NormBase(Cell):
@@ -60,6 +78,8 @@ class _NormBase(Cell):
                 Tensor(np.empty(num_features), dtype=self.dtype), name="weight")
             self.bias = Parameter(
                 Tensor(np.empty(num_features), dtype=self.dtype), name="bias")
+            self.weight: Optional[Parameter]
+            self.bias: Optional[Parameter]
         else:
             self.weight = None
             self.bias = None
@@ -68,6 +88,8 @@ class _NormBase(Cell):
                                           requires_grad=False, name="running_mean")
             self.running_var = Parameter(Tensor(np.ones(num_features), dtype=self.dtype),
                                          requires_grad=False, name="running_var")
+            self.running_mean: Optional[Tensor]
+            self.running_var: Optional[Tensor]
             self.num_batches_tracked = Parameter(Tensor(0, dtype=ms.float32),
                                                  requires_grad=False, name="num_batches_tracked")
         else:
@@ -100,8 +122,13 @@ class _NormBase(Cell):
             ops.assign(self.bias, zero_bias)
 
     def _check_input_dim(self, input):
-        raise NotImplementedError
-
+        pass
+        """
+        if input.ndim < 2:
+            raise ValueError(
+                "expected at least 2D input (got {}D input)".format(input.ndim)
+            )
+        """
     def extend_repr(self):
         return 'num_features={}, eps={}, momentum={}, affine={}, track_running_stats={}'.format(
             self.num_features, self.eps, self.momentum, self.affine, self.track_running_stats)
@@ -120,11 +147,13 @@ class _BatchNorm(_NormBase):
             dtype=None) -> None:
         super(_BatchNorm, self).__init__(num_features, eps, momentum, affine, track_running_stats,
                                          dtype)
-        self.training = True
 
 
     def _check_input_dim(self, input):
-        raise NotImplementedError
+        if input.ndim < 2:
+            raise ValueError(
+                "expected at least 2D input (got {}D input)".format(input.ndim)
+            )
 
     def construct(self, input):
         self._check_input_dim(input)
@@ -136,9 +165,9 @@ class _BatchNorm(_NormBase):
 
         if self.training and self.track_running_stats:
             if self.num_batches_tracked is not None:
-                num_batches_tracked_one = Tensor(1, dtype=ms.float32)
-                ops.assign_add(self.num_batches_tracked,
-                               num_batches_tracked_one)
+                # num_batches_tracked_one = Tensor(1, dtype=ms.float32)
+                # ops.assign_add(self.num_batches_tracked,
+                #                num_batches_tracked_one)
                 if self.momentum is None:
                     exponential_average_factor = float(1.0 / self.num_batches_tracked)
                 else:
@@ -147,8 +176,7 @@ class _BatchNorm(_NormBase):
         if self.training:
             bn_training = True
         else:
-            bn_training = (self.running_mean is None) and (
-                self.running_var is None)
+            bn_training = (self.running_mean is None) and (self.running_var is None)
 
         return mint.functional.batch_norm(
             input,
@@ -436,8 +464,8 @@ class GroupNorm(Cell):
         """Initialize GroupNorm."""
         super(GroupNorm, self).__init__()
         ms_dtype = mstype.float32 if dtype is None else dtype
-        weight_init = 'ones'
-        bias_init = 'zeros'
+        gamma_init = 'ones'
+        beta_init = 'zeros'
 
         self.num_groups = validator.check_positive_int(
             num_groups, "num_groups", self.cls_name)
@@ -452,13 +480,13 @@ class GroupNorm(Cell):
             affine, arg_name="affine", prim_name=self.cls_name)
 
         self.weight = Parameter(initializer(
-            weight_init, self.num_channels, dtype=ms_dtype), name="weight", requires_grad=affine)
+            gamma_init, self.num_channels, dtype=ms_dtype), name="weight", requires_grad=affine)
         self.bias = Parameter(initializer(
-            bias_init, self.num_channels, dtype=ms_dtype), name="bias", requires_grad=affine)
+            beta_init, self.num_channels, dtype=ms_dtype), name="bias", requires_grad=affine)
 
     def _cal_output(self, x):
         """calculate groupnorm output"""
-        return ops.group_norm(x, self.num_groups, self.weight, self.bias, self.eps)
+        return group_norm(x, self.num_groups, self.gamma, self.beta, self.eps)
 
     def extend_repr(self):
         return 'num_groups={}, num_channels={}, eps={}, affine={}'.format(
@@ -467,6 +495,17 @@ class GroupNorm(Cell):
     def construct(self, input):
         output = self._cal_output(input)
         return output
+
+
+
+SYNCBN_GROUP_DICT = None
+
+
+def _syncbatchnorm_group_dict():
+    global SYNCBN_GROUP_DICT
+    if SYNCBN_GROUP_DICT is None:
+        SYNCBN_GROUP_DICT = dict()
+    return SYNCBN_GROUP_DICT
 
 
 class SyncBatchNorm(_BatchNorm):
@@ -482,40 +521,320 @@ class SyncBatchNorm(_BatchNorm):
     .. math::
         y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
 
-    .. warning::
-            This is an experimental API that is subject to change or deletion.
+    Note:
+        Currently, SyncBatchNorm only supports 2D and 4D inputs.
+        :math:`\gamma` and :math:`\beta` are trainable scale and shift.
 
     Args:
-        num_features (int): `C` from an expected input of size :math:`(N, C, +)`.
+        num_features (int): `C` from an expected input of size :math:`(N, C, H, W)`.
         eps (float): :math:`\epsilon`, a value added to the denominator for numerical stability. Default: ``1e-5`` .
         momentum (float): A floating hyperparameter of the momentum for the
-            running_mean and running_var computation. Default: ``0.1`` .
+            running_mean and running_var computation. Default: ``0.9`` .
         affine (bool): A bool value. When set to ``True`` , :math:`\gamma` and :math:`\beta` can be learned.
             Default: ``True`` .
-        track_running_stats (bool, optional): a boolean value that when set to ``True``, this
-            cell tracks the running mean and variance, and when set to ``False``,
-            this cell does not track such statistics. And this cell always uses batch statistics
-            in both training and eval modes. Default: ``True`` .
-        process_group (:class:`mindspore.communication._comm_helper.GlobalComm`, optional): synchronization of stats
-            happen within each process group individually. Default behavior is synchronization across the whole world.
-        dtype (:class:`mindspore.dtype`, optional): Dtype of Parameters. Default: ``None`` .
+        gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the :math:`\gamma` weight.
+            The values of str refer to the function `initializer` including ``'zeros'`` , ``'ones'`` ,
+            ``'xavier_uniform'`` , ``'he_uniform'`` , etc. Default: ``'ones'`` .
+        beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the :math:`\beta` weight.
+            The values of str refer to the function `initializer` including ``'zeros'`` , ``'ones'`` ,
+            ``'xavier_uniform'`` , ``'he_uniform'`` , etc. Default: ``'zeros'`` .
+        moving_mean_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the moving mean.
+            The values of str refer to the function `initializer` including ``'zeros'`` , ``'ones'`` ,
+            ``'xavier_uniform'`` , ``'he_uniform'`` , etc. Default: ``'zeros'`` .
+        moving_var_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the moving variance.
+            The values of str refer to the function `initializer` including ``'zeros'`` , ``'ones'`` ,
+            ``'xavier_uniform'`` , ``'he_uniform'`` , etc. Default: ``'ones'`` .
+        use_batch_statistics (bool): If ``true`` , use the mean value and variance value of current batch data. If
+            ``false`` , use the mean value and variance value of specified value. If ``None`` , training process will
+            use the mean and variance of current batch data and track the running mean and variance, eval process will
+            use the running mean and variance. Default: ``None`` .
+        process_group (str): Name of process_group.
+        dtype (:class:`mindspore.dtype`): Dtype of Parameters. Default: ``mstype.float32`` .
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, +)`.
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
 
     Outputs:
-        Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C_{out}, +)`.
+        Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
     Raises:
         TypeError: If `num_features` is not an int.
         TypeError: If `eps` is not a float.
+        TypeError: If `process_groups` is not a list.
         ValueError: If `num_features` is less than 1.
         ValueError: If `momentum` is not in range [0, 1].
         ValueError: If rank_id in `process_groups` is not in range [0, rank_size).
 
     Supported Platforms:
         ``Ascend``
+
+    Examples:
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `Ascend tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/rank_table.html>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `mpirun Startup
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html>`_ .
+
+            For the CPU device, users need to write a dynamic cluster startup script, please see the `Dynamic Cluster
+            Startup <https://www.mindspore.cn/tutorials/experts/en/master/parallel/dynamic_cluster.html>`_ .
+
+            This example should be run with multiple devices.
+
+        >>> import numpy as np
+        >>> import mindspore as ms
+        >>> from mindspore.communication import init
+        >>>
+        >>> ms.set_context(mode=ms.GRAPH_MODE)
+        >>> init()
+        >>> ms.reset_auto_parallel_context()
+        >>> ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.DATA_PARALLEL)
+        >>> sync_bn_op = ms.mint.nn.SyncBatchNorm(num_features=3, process_groups=[[0, 1], [2, 3]])
+        >>> x = ms.Tensor(np.ones([1, 3, 2, 2]), ms.float32)
+        >>> output = sync_bn_op(x)
+        >>> print(output)
+        [[[[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]
+          [[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]
+          [[ 0.999995 0.999995 ]
+           [ 0.999995 0.999995 ]]]]
     """
+    @cell_attr_register(attrs=['num_features', 'process_groups'])
+    def __init__(self,
+                 num_features: int,
+                 eps: float = 1e-5,
+                 momentum: float = 0.1,
+                 affine: bool = True,
+                 track_running_stats: bool = True,
+                 process_group: Optional[Any] = None,
+                 dtype=mstype.float32):
+        """Initialize SyncBatchNorm."""
+        factory_kwargs = {'dtype': dtype}
+        super(SyncBatchNorm, self).__init__(num_features, eps, momentum, affine, track_running_stats, **factory_kwargs)
+        self.is_global = False
+        self.process_group = process_group if process_group else GlobalComm.WORLD_COMM_GROUP
+        self.rank_size = get_group_size(self.process_group)
+        if self.process_group is not None:
+            validator.check_isinstance("process_group", self.process_group, str)
+        self.is_global = True
+        self.group_device_num = self.rank_size
+
+        if self.is_global:
+            self.bn_train = inner.SyncBatchNorm(epsilon=self.eps,
+                                                momentum=self.momentum,
+                                                group=self.process_group,
+                                                device_num=self.group_device_num)
+
+    @classmethod
+    def convert_sync_batchnorm(cls, module, process_group=None):
+        r"""Helper function to convert all :attr:`BatchNorm*D` layers in the model to
+        :class:`torch.nn.SyncBatchNorm` layers.
+
+        Args:
+            module (nn.Module): module containing one or more :attr:`BatchNorm*D` layers
+            process_group (optional): process group to scope synchronization,
+                default is the whole world
+
+        Returns:
+            The original :attr:`module` with the converted :class:`torch.nn.SyncBatchNorm`
+            layers. If the original :attr:`module` is a :attr:`BatchNorm*D` layer,
+            a new :class:`torch.nn.SyncBatchNorm` layer object will be returned
+            instead.
+
+        Example::
+
+import mindspore.python.mindspore.communication.management            >>> # Network with nn.BatchNorm layer
+            >>> module = mindspore.mint.nn.Sequential(
+            >>>            mindspore.mint.nn.Linear(20, 100),
+            >>>            mindspore.mint.nn.BatchNorm1d(100),
+            >>>          )
+            >>> # creating process group (optional)
+            >>> # ranks is a list of int identifying rank ids.
+            >>> ranks = list(range(8))
+            >>> r1, r2 = ranks[:4], ranks[4:]
+            >>> # Note: every rank calls into new_group for every
+            >>> # process group created, even if that rank is not
+            >>> # part of the group.
+            >>> process_groups = [mindspore.communication.create_group(str(i), pids) for i, pids in enumerate([r1, r2])]
+            >>> process_group = process_groups[0 if mindspore.communication.get_rank() <= 3 else 1]
+            >>> sync_bn_module = mindspore.mint.nn.SyncBatchNorm.convert_sync_batchnorm(module, process_group)
+
+        """
+        module_output = module
+        if isinstance(module, _BatchNorm):
+            module_output = ms.mint.nn.SyncBatchNorm(
+                module.num_features,
+                module.eps,
+                module.momentum,
+                module.affine,
+                module.track_running_stats,
+                process_group,
+            )
+            if module.affine:
+                with ms._no_grad():
+                    module_output.weight = module.weight
+                    module_output.bias = module.bias
+            module_output.running_mean = module.running_mean
+            module_output.running_var = module.running_var
+            module_output.num_batches_tracked = module.num_batches_tracked
+            if hasattr(module, "qconfig"):
+                module_output.qconfig = module.qconfig
+        if isinstance(module, ms.mint.nn.Sequential):
+            modules = []
+            for child in module:
+                modules.append(cls.convert_sync_batchnorm(child, process_group))
+            module_output = ms.mint.nn.Sequential(*modules)
+        else:
+            for name, child in module.name_cells().items():
+                module_output.insert_child_to_cell(
+                    name, cls.convert_sync_batchnorm(child, process_group)
+                )
+        del module
+        return module_output
+
+
+class SyncBatchNormInner(Cell):
+    def __init__(self, self_num_features, self_world_size):
+        super(SyncBatchNormInner, self).__init__()
+        self.num_features = self_num_features
+        self.world_size = self_world_size
+        self.batch_norm_reduce_grad = BatchNormReduceGrad()
+        self.batch_norm_elemt_grad = BatchNormElemtGrad()
+
+    def construct(self, input, weight, bias, running_mean, running_var, eps, momentum, process_group, world_size):
+        assert self.world_size == world_size
+        if not input.is_contiguous():
+            input = input.contiguous()
+        if weight is not None:
+            weight = weight.contiguous()
+        
+        input_shape = input.shape
+        input_numel = ops.numel(input)
+
+        size = int(input_numel // input_shape[1])
+        if size == 1 and world_size < 2:
+            raise ValueError(
+                'Expected more than 1 value per channel when training, got input size {}'.format(size))
+
+        # calculate mean/invstd for input.
+        mean, invstd = mint.batch_norm_stats(input, eps)
+        count = mint.full((1,), input_numel //
+                          input_shape[1], dtype=mean.dtype)
+
+        num_channels = input_shape[1]
+        assert self.num_features == num_channels
+        # C, C, 1 -> (2C + 1)
+        combined = mint.cat([mean, invstd, count], dim=0)
+        # Use allgather instead of allreduce because count could be different across
+        # ranks, simple all reduce op can not give correct results.
+        # batch_norm_gather_stats_with_counts calculates global mean & invstd based on
+        # all gathered mean, invstd and count.
+        # world_size * (2C + 1)
+        combined, _ = all_gather_into_tensor(combined, process_group)
+        combined = ops.reshape(combined, [world_size, -1])
+        # world_size * (2C + 1) -> world_size * C, world_size * C, world_size * 1
+        mean_all, invstd_all, count_all = mint.split(
+            combined, num_channels, dim=1)
+        # calculate global mean & invstd
+        mean, invstd = mint.batch_norm_gather_stats_with_counts(
+            input,
+            mean_all,
+            invstd_all,
+            running_mean,
+            running_var,
+            momentum,
+            eps,
+            count_all.view(-1)
+        )
+
+        # apply element-wise normalization
+        out = mint.batch_norm_elemt(input, weight, bias, mean, invstd, eps)
+        return (out, mean, invstd, count_all.view(-1))
+
+    def bprop(self, input_x, weight, bias, running_mean, running_var, eps, momentum,
+              process_group, world_size, output, doutput):
+        _, mean_param, invstd_param, count_all_param = output
+        dout, _, _, _ = doutput
+
+        if not dout.is_contiguous():
+            dout = dout.contiguous()
+
+        grad_input = grad_weight = grad_bias = None
+
+        # demo�򻯰�
+        inputG = True
+        weightG = True
+        biasG = True
+
+        # calculate local stats as well as grad_weight / grad_bias
+        sum_dy, sum_dy_xmu, grad_weight, grad_bias = self.batch_norm_reduce_grad(
+            dout,
+            input_x,
+            mean_param,
+            invstd_param,
+            weight,
+            inputG,
+            weightG,
+            biasG
+        )
+
+        if inputG:
+            # synchronizing stats used to calculate input gradient.
+            num_channels = sum_dy.shape[0]
+            combined = mint.cat([sum_dy, sum_dy_xmu], dim=0)
+
+            new_combined, _ = mindspore.communication.comm_func.all_reduce(
+                combined, group=process_group)
+
+            sum_dy, sum_dy_xmu = mint.split(new_combined, num_channels)
+
+            # backward pass for gradient calculation
+            grad_input = self.batch_norm_elemt_grad(
+                dout,
+                input_x,
+                mean_param,
+                invstd_param,
+                weight,
+                sum_dy,
+                sum_dy_xmu,
+                count_all_param
+            )
+
+        # synchronizing of grad_weight / grad_bias is not needed as distributed
+        # training would handle all reduce.
+        if weight is None or not weightG:
+            grad_weight = None
+
+        if weight is None or not biasG:
+            grad_bias = None
+
+        return grad_input, grad_weight, grad_bias, None, None, None, None, None, None
+
+
+class _SyncBatchNorm(Cell):
+    def __init__(self, num_features, world_size, dtype=ms.float32):
+        super(_SyncBatchNorm, self).__init__()
+        self.num_features = num_features
+        self.world_size = world_size
+        self.mean_param = Parameter(
+            Tensor(np.empty(num_features), dtype=dtype), requires_grad=False)
+        self.invstd_param = Parameter(
+            Tensor(np.empty(num_features), dtype=dtype), requires_grad=False)
+        self.count_all_param = Parameter(
+            Tensor(np.empty(world_size), dtype=ms.int32), requires_grad=False)
+        self.inner = SyncBatchNormInner(
+            self.num_features, self.world_size, self.mean_param, self.invstd_param, self.count_all_param)
+
+    def construct(self, input, weight, bias, running_mean, running_var, eps, momentum, process_group, world_size):
+        return self.inner(input, weight, bias, running_mean,
+                         running_var, eps, momentum, process_group, world_size)
+
+class FastGatherSyncBatchNorm(_BatchNorm):
     def __init__(self,
                  num_features: int,
                  eps: float = 1e-5,
@@ -524,26 +843,17 @@ class SyncBatchNorm(_BatchNorm):
                  track_running_stats: bool = True,
                  process_group: Optional[str] = None,
                  dtype=None):
-        super(SyncBatchNorm, self).__init__(
+        super(FastGatherSyncBatchNorm, self).__init__(
             num_features, eps, momentum, affine, track_running_stats, dtype
         )
 
         self.process_group = process_group if process_group else GlobalComm.WORLD_COMM_GROUP
         self.world_size = get_group_size(self.process_group)
-        self.sync_batch_norm = _SyncBatchNorm(
-            self.num_features, self.world_size, self.dtype)
-
-    def _check_input_dim(self, input):
-        if input.ndim < 2:
-            raise ValueError(
-                "expected at least 2D input (got {}D input)".format(input.ndim)
-            )
+        self.sync_batch_norm = _SyncBatchNorm(self.num_features, self.world_size, self.dtype)
 
     def _check_non_zero_input_channels(self, input):
         if input.shape[1] == 0:
-            raise ValueError(
-                "SyncBatchNorm number of input channels should be non-zero"
-            )
+            raise ValueError("SyncBatchNorm number of input channels should be non-zero")
 
     def construct(self, input: Tensor) -> Tensor:
         # currently only GPU input is supported
@@ -561,10 +871,10 @@ class SyncBatchNorm(_BatchNorm):
 
         if self.training and self.track_running_stats:
             assert self.num_batches_tracked is not None
-            one_tensor = Tensor(1, dtype=ms.float32)
-            ops.assign_add(self.num_batches_tracked, one_tensor)
+            # one_tensor = Tensor(1, dtype=ms.float32)
+            # ops.assign_add(self.num_batches_tracked, one_tensor)
             if self.momentum is None:  # use cumulative moving average
-                exponential_average_factor = 1.0 / self.num_batches_tracked.value()
+                exponential_average_factor = float(1.0 / self.num_batches_tracked.value())
             else:  # use exponential moving average
                 exponential_average_factor = self.momentum
 
@@ -575,8 +885,7 @@ class SyncBatchNorm(_BatchNorm):
         if self.training:
             bn_training = True
         else:
-            bn_training = (self.running_mean is None) and (
-                self.running_var is None)
+            bn_training = (self.running_mean is None) and (self.running_var is None)
 
         r"""
         Buffers are only updated if they are to be tracked and we are in training mode. Thus they only need to be
@@ -584,12 +893,8 @@ class SyncBatchNorm(_BatchNorm):
         used for normalization (i.e. in eval mode when buffers are not None).
         """
         # If buffers are not to be tracked, ensure that they won't be updated
-        running_mean = (
-            self.running_mean if not self.training or self.track_running_stats else None
-        )
-        running_var = (
-            self.running_var if not self.training or self.track_running_stats else None
-        )
+        running_mean = (self.running_mean if not self.training or self.track_running_stats else None)
+        running_var = ( self.running_var if not self.training or self.track_running_stats else None)
 
         # Don't sync batchnorm stats in inference mode (model.eval()).
         need_sync = (bn_training and self.training)
@@ -630,6 +935,369 @@ class SyncBatchNorm(_BatchNorm):
                                           self.world_size)
             return output
 
+    @classmethod
+    def convert_fast_gather_sync_batchnorm(cls, module, process_group=None):
+        r"""Helper function to convert all :attr:`BatchNorm*D` layers in the model to
+        :class:`torch.nn.SyncBatchNorm` layers.
+
+        Args:
+            module (nn.Module): module containing one or more :attr:`BatchNorm*D` layers
+            process_group (optional): process group to scope synchronization,
+                default is the whole world
+
+        Returns:
+            The original :attr:`module` with the converted :class:`torch.nn.SyncBatchNorm`
+            layers. If the original :attr:`module` is a :attr:`BatchNorm*D` layer,
+            a new :class:`torch.nn.SyncBatchNorm` layer object will be returned
+            instead.
+
+        Example::
+
+import mindspore.python.mindspore.communication.management            >>> # Network with nn.BatchNorm layer
+            >>> module = mindspore.mint.nn.Sequential(
+            >>>            mindspore.mint.nn.Linear(20, 100),
+            >>>            mindspore.mint.nn.BatchNorm1d(100),
+            >>>          )
+            >>> # creating process group (optional)
+            >>> # ranks is a list of int identifying rank ids.
+            >>> ranks = list(range(8))
+            >>> r1, r2 = ranks[:4], ranks[4:]
+            >>> # Note: every rank calls into new_group for every
+            >>> # process group created, even if that rank is not
+            >>> # part of the group.
+            >>> process_groups = [mindspore.communication.create_group(str(i), pids) for i, pids in enumerate([r1, r2])]
+            >>> process_group = process_groups[0 if mindspore.communication.get_rank() <= 3 else 1]
+            >>> sync_bn_module = mindspore.mint.nn.SyncBatchNorm.convert_sync_batchnorm(module, process_group)
+
+        """
+        module_output = module
+        if isinstance(module, _BatchNorm):
+            module_output = ms.mint.nn.FastGatherSyncBatchNorm(
+                module.num_features,
+                module.eps,
+                module.momentum,
+                module.affine,
+                module.track_running_stats,
+                process_group,
+            )
+            if module.affine:
+                with ms._no_grad():
+                    module_output.weight = module.weight
+                    module_output.bias = module.bias
+            module_output.running_mean = module.running_mean
+            module_output.running_var = module.running_var
+            module_output.num_batches_tracked = module.num_batches_tracked
+            if hasattr(module, "qconfig"):
+                module_output.qconfig = module.qconfig
+        if isinstance(module, ms.mint.nn.Sequential):
+            modules = []
+            for child in module:
+                modules.append(cls.convert_fast_gather_sync_batchnorm(child, process_group))
+            module_output = ms.mint.nn.Sequential(*modules)
+        else:
+            for name, child in module.name_cells().items():
+                module_output.insert_child_to_cell(
+                    name, cls.convert_fast_gather_sync_batchnorm(child, process_group)
+                )
+        del module
+        return module_output
+
+
+class _InstanceNorm(Cell):
+    """Instance Normalization base class."""
+
+    @cell_attr_register
+    def __init__(self,
+                 num_features,
+                 eps=1e-5,
+                 momentum=0.1,
+                 affine=False,
+                 track_running_stats: bool = False,
+                 dtype=mstype.float32):
+        """Initialize Normalization base class."""
+        super(_InstanceNorm, self).__init__()
+        gamma_init = 'ones'
+        beta_init = 'zeros'
+        validator.check_value_type('num_features', num_features, [int], self.cls_name)
+        validator.check_value_type('eps', eps, [float], self.cls_name)
+        validator.check_value_type('momentum', momentum, [float], self.cls_name)
+        validator.check_value_type('affine', affine, [bool], self.cls_name)
+        args_input = {"gamma_init": gamma_init, "beta_init": beta_init}
+        self.check_types_valid(args_input, 'InstanceNorm2d')
+        if num_features < 1:
+            raise ValueError(f"For '{self.cls_name}', the 'num_features' must be at least 1, but got {num_features}.")
+
+        if momentum < 0 or momentum > 1:
+            raise ValueError(f"For '{self.cls_name}', the 'momentum' must be a number in range [0, 1], "
+                             f"but got {momentum}.")
+        self.num_features = num_features
+        self.eps = eps
+        self.track_running_stats = track_running_stats
+        self.running_mean = Parameter(initializer('zeros', num_features, dtype=dtype), name="mean", requires_grad=False)
+        self.running_var = Parameter(initializer('ones', num_features, dtype=dtype), name="variance",
+                                     requires_grad=False)
+        self.weight = Parameter(initializer(
+            gamma_init, num_features, dtype=dtype), name="weight", requires_grad=affine)
+        self.bias = Parameter(initializer(
+            beta_init, num_features, dtype=dtype), name="bias", requires_grad=affine)
+
+        self.shape = P.Shape()
+        self.momentum = momentum
+        self.instance_bn = P.InstanceNorm(epsilon=self.eps, momentum=self.momentum)
+
+    def construct(self, x):
+        self._check_input_dim(self.shape(x), self.cls_name)
+        return self.instance_bn(x,
+                                self.weight,
+                                self.bias,
+                                self.running_mean,
+                                self.running_var)[0]
+
+    def extend_repr(self):
+        return 'num_features={}, eps={}, momentum={}, gamma={}, beta={}, moving_mean={}, moving_variance={}'.format(
+            self.num_features, self.eps, self.momentum, self.gamma, self.beta, self.moving_mean, self.moving_variance)
+
+    def check_types_valid(self, args_dict, name):
+        for key, _ in args_dict.items():
+            val = args_dict[key]
+            if not isinstance(val, (Tensor, numbers.Number, str, Initializer)):
+                raise TypeError(f"For '{self.cls_name}', the type of '{key}' must be in "
+                                f"[Tensor, numbers.Number, str, Initializer], but got type {type(val).__name__}.")
+            if isinstance(val, Tensor) and val.dtype != mstype.float32:
+                raise TypeError(f"For '{self.cls_name}', the type of '{key}' must be float32, "
+                                f"but got {val.dtype}.")
+
+
+class InstanceNorm1d(_InstanceNorm):
+    r"""
+    This layer applies Instance Normalization over a 3D input (a mini-batch of 1D inputs with
+    additional channel dimension). Refer to the paper `Instance Normalization: The Missing Ingredient for
+    Fast Stylization <https://arxiv.org/abs/1607.08022>`_. It rescales and recenters the feature using a mini-batch
+    of data and the learned parameters which can be described in the following formula.
+
+    .. math::
+        y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
+
+    The size of :math:`\gamma` and :math:`\beta`, learnable parameters vectors, is num_features if affine is True.
+    The standard-deviation is calculated via the biased estimator.
+
+    This layer uses instance statistics computed from input data in both training and evaluation modes.
+
+    InstanceNorm1d and BatchNorm1d are very similar, but have some differences. InstanceNorm1d is applied on each
+    channel of channeled data like RGB images, but BatchNorm1d is usually applied on each batch of batched data.
+
+    Note:
+        Note that the formula for updating the running_mean and running_var is
+        :math:`\hat{x}_\text{new} = (1 - \text{momentum}) \times x_t + \text{momentum} \times \hat{x}`,
+        where :math:`\hat{x}` is the estimated statistic and :math:`x_t` is the new observed value.
+
+    Args:
+        num_features (int): `C` from an expected input of size :math:`(N, C, L)`.
+        eps (float): A value added to the denominator for numerical stability. Default: ``1e-5`` .
+        momentum (float): A floating hyperparameter of the momentum for the
+            running_mean and running_var computation. Default: ``0.1`` .
+        affine (bool): A bool value. When set to True, gamma and beta can be learned. Default: ``True`` .
+        gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
+            The values of str refer to the function `initializer` including ``'zeros'`` , ``'ones'`` , etc.
+            When initialized with Tensor, the shape should be :math:`(C)`. Default: ``'ones'`` .
+        beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the beta weight.
+            The values of str refer to the function `initializer` including ``'zeros'`` , ``'ones'`` , etc.
+            When initialized with Tensor, the shape should be :math:`(C)`. Default: ``'zeros'`` .
+        dtype (:class:`mindspore.dtype`): Dtype of Parameters. Default: ``mstype.float32`` .
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N, C, L)`. Data type: float16 or float32.
+
+    Outputs:
+        Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C, L)`. Same type and
+        shape as the `x`.
+
+    Raises:
+        TypeError: If the type of `num_features` is not int.
+        TypeError: If the type of `eps` is not float.
+        TypeError: If the type of `momentum` is not float.
+        TypeError: If the type of `affine` is not bool.
+        TypeError: If the type of `gamma_init`/`beta_init` is not same, or if the initialized element type is not
+            float32.
+        ValueError: If `num_features` is less than 1.
+        ValueError: If `momentum` is not in range [0, 1].
+        ValueError: If the shape of `gamma_init` / `beta_init` is not :math:`(C)`.
+        KeyError: If any of `gamma_init`/`beta_init` is str and the homonymous class inheriting from `Initializer` not
+            exists.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> net = ms.nn.InstanceNorm1d(3)
+        >>> x = ms.Tensor(np.ones([2, 3, 5]), ms.float32)
+        >>> output = net(x)
+        >>> print(output.shape)
+        (2, 3, 5)
+    """
+
+    @staticmethod
+    @_primexpr
+    def _check_input_dim(shape, cls_name):
+        dim = len(shape)
+        _check_dim(dim, 3, cls_name)
+
+
+class InstanceNorm2d(_InstanceNorm):
+    r"""
+    This layer applies Instance Normalization over a 4D input (a mini-batch of 2D inputs with
+    additional channel dimension). Refer to the paper `Instance Normalization: The Missing Ingredient for
+    Fast Stylization <https://arxiv.org/abs/1607.08022>`_. It rescales and recenters the feature using a mini-batch
+    of data and the learned parameters which can be described in the following formula.
+
+    .. math::
+        y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
+
+    :math:`\gamma` and :math:`\beta` are learnable parameter vectors of size num_features if affine is True.
+    The standard-deviation is calculated via the biased estimator.
+
+    This layer uses instance statistics computed from input data in both training and evaluation modes.
+
+    InstanceNorm2d and BatchNorm2d are very similar, but have some differences. InstanceNorm2d is applied on each
+    channel of channeled data like RGB images, but BatchNorm2d is usually applied on each batch of batched data.
+
+    Note:
+        Note that the formula for updating the running_mean and running_var is
+        :math:`\hat{x}_\text{new} = (1 - \text{momentum}) \times x_t + \text{momentum} \times \hat{x}`,
+        where :math:`\hat{x}` is the estimated statistic and :math:`x_t` is the new observed value.
+
+    Args:
+        num_features (int): `C` from an expected input of size :math:`(N, C, H, W)`.
+        eps (float): A value added to the denominator for numerical stability. Default: ``1e-5`` .
+        momentum (float): A floating hyperparameter of the momentum for the
+            running_mean and running_var computation. Default: ``0.1`` .
+        affine (bool): A bool value. When set to ``True`` , gamma and beta can be learned. Default: ``True`` .
+        gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
+            The values of str refer to the function `initializer` including ``'zeros'`` , ``'ones'`` , etc.
+            When initialized with Tensor, the shape should be :math:`(C)`. Default: ``'ones'`` .
+        beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the beta weight.
+            The values of str refer to the function `initializer` including ``'zeros'`` , ``'ones'`` , etc.
+            When initialized with Tensor, the shape should be :math:`(C)`. Default: ``'zeros'`` .
+        dtype (:class:`mindspore.dtype`): Dtype of Parameters. Default: ``mstype.float32`` .
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N, C, H, W)`. Data type: float16 or float32.
+
+    Outputs:
+        Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C, H, W)`. Same type and
+        shape as the `x`.
+
+    Raises:
+        TypeError: If the type of `num_features` is not int.
+        TypeError: If the type of `eps` is not float.
+        TypeError: If the type of `momentum` is not float.
+        TypeError: If the type of `affine` is not bool.
+        TypeError: If the type of `gamma_init`/`beta_init` is not same, or if the initialized element type is not
+            float32.
+        ValueError: If `num_features` is less than 1.
+        ValueError: If `momentum` is not in range [0, 1].
+        ValueError: If the shape of `gamma_init` / `beta_init` is not :math:`(C)`.
+        KeyError: If any of `gamma_init`/`beta_init` is str and the homonymous class inheriting from `Initializer` not
+            exists.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> net = ms.nn.InstanceNorm2d(3)
+        >>> x = ms.Tensor(np.ones([2, 3, 2, 2]), ms.float32)
+        >>> output = net(x)
+        >>> print(output.shape)
+        (2, 3, 2, 2)
+    """
+
+    @staticmethod
+    @_primexpr
+    def _check_input_dim(shape, cls_name):
+        dim = len(shape)
+        _check_dim(dim, 4, cls_name)
+
+
+class InstanceNorm3d(_InstanceNorm):
+    r"""
+    This layer applies Instance Normalization over a 5D input (a mini-batch of 3D inputs with
+    additional channel dimension). Refer to the paper `Instance Normalization: The Missing Ingredient for
+    Fast Stylization <https://arxiv.org/abs/1607.08022>`_. It rescales and recenters the feature using a mini-batch
+    of data and the learned parameters which can be described in the following formula.
+
+    .. math::
+        y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
+
+    :math:`\gamma` and :math:`\beta` are learnable parameter vectors of size num_features if affine is True.
+    The standard-deviation is calculated via the biased estimator.
+
+    This layer uses instance statistics computed from input data in both training and evaluation modes.
+
+    InstanceNorm3d and BatchNorm3d are very similar, but have some differences. InstanceNorm3d is applied on each
+    channel of channeled data like RGB images, but BatchNorm3d is usually applied on each batch of batched data.
+
+    Note:
+        Note that the formula for updating the running_mean and running_var is
+        :math:`\hat{x}_\text{new} = (1 - \text{momentum}) \times x_t + \text{momentum} \times \hat{x}`,
+        where :math:`\hat{x}` is the estimated statistic and :math:`x_t` is the new observed value.
+
+    Args:
+        num_features (int): `C` from an expected input of size :math:`(N, C, D, H, W)`.
+        eps (float): A value added to the denominator for numerical stability. Default: ``1e-5`` .
+        momentum (float): A floating hyperparameter of the momentum for the
+            running_mean and running_var computation. Default: ``0.1`` .
+        affine (bool): A bool value. When set to ``True`` , gamma and beta can be learned. Default: ``True`` .
+        gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
+            The values of str refer to the function `initializer` including ``'zeros'`` , ``'ones'`` , etc.
+            When initialized with Tensor, the shape should be :math:`(C)`. Default: ``'ones'`` .
+        beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the beta weight.
+            The values of str refer to the function `initializer` including ``'zeros'`` , ``'ones'`` , etc.
+            When initialized with Tensor, the shape should be :math:`(C)`. Default: ``'zeros'`` .
+        dtype (:class:`mindspore.dtype`): Dtype of Parameters. Default: ``mstype.float32`` .
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N, C, D, H, W)`. Data type: float16 or float32.
+
+    Outputs:
+        Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C, D, H, W)`. Same type and
+        shape as the `x`.
+
+    Raises:
+        TypeError: If the type of `num_features` is not int.
+        TypeError: If the type of `eps` is not float.
+        TypeError: If the type of `momentum` is not float.
+        TypeError: If the type of `affine` is not bool.
+        TypeError: If the type of `gamma_init`/`beta_init` is not same, or if the initialized element type is not
+            float32.
+        ValueError: If `num_features` is less than 1.
+        ValueError: If `momentum` is not in range [0, 1].
+        ValueError: If the shape of `gamma_init` / `beta_init` is not :math:`(C)`.
+        KeyError: If any of `gamma_init`/`beta_init` is str and the homonymous class inheriting from `Initializer` not
+            exists.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> net = ms.nn.InstanceNorm3d(3)
+        >>> x = ms.Tensor(np.ones([2, 3, 5, 2, 2]), ms.float32)
+        >>> output = net(x)
+        >>> print(output.shape)
+        (2, 3, 5, 2, 2)
+    """
+
+    @staticmethod
+    @_primexpr
+    def _check_input_dim(shape, cls_name):
+        dim = len(shape)
+        _check_dim(dim, 5, cls_name)
+
 
 __all__ = [
     'GroupNorm',
@@ -638,4 +1306,9 @@ __all__ = [
     'BatchNorm3d',
     'LayerNorm',
     'SyncBatchNorm',
+    'FastGatherSyncBatchNorm',
+    'InstanceNorm1d',
+    'InstanceNorm2d',
+    'InstanceNorm3d'
 ]
+

@@ -23,6 +23,7 @@
 #include "mindspore/ops/op_def/sparse_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/array_op_name.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "pipeline/pynative/grad/hook_py.h"
@@ -47,7 +48,8 @@ using CallBackFn = std::function<VectorRef(const VectorRef &arg_list)>;
 const mindspore::HashSet<std::string> kGradBlackList{kMakeTupleOpName,         kMakeListOpName,
                                                      kTupleGetItemOpName,      kStopGradientOpName,
                                                      kUpdateStateOpName,       kNPUAllocFloatStatusOpName,
-                                                     kNPUGetFloatStatusOpName, kNPUClearFloatStatusOpName};
+                                                     kNPUGetFloatStatusOpName, kNPUClearFloatStatusOpName,
+                                                     kZerosLikeExtOpName,      kOnesLikeExtOpName};
 mindspore::HashMap<std::string, pipeline::ResourcePtr> jit_call_graph_compile_cache_;
 
 // for simply infer (simple infer will push abs in bprop queue)
@@ -469,7 +471,8 @@ ValuePtr AutoGradUtil::BuildSpecialValueGrad(const ValuePtr &value, const tensor
     return grad;
   }
   if (value->isa<tensor::BaseTensor>()) {
-    return (type == SpecialType::kZerosLikeType ? func_builder->Zeros(value) : func_builder->Ones(value));
+    const auto tensor = value->cast<tensor::BaseTensorPtr>();
+    return (type == SpecialType::kZerosLikeType ? func_builder->Zeros(tensor) : func_builder->Ones(tensor));
   }
   if (value->isa<ValueSequence>()) {
     ValuePtr zero_value = nullptr;
@@ -790,6 +793,22 @@ void AutoGradUtil::CacheOutputAbstract(const ValuePtr &v, const abstract::Abstra
       MS_LOG(EXCEPTION) << "Abstract size " << abs_seq->size() << " is not equal to value size " << value_size;
     }
   }
+}
+
+py::object AutoGradUtil::WrapGrads(const ValuePtr &val) {
+  if (val->isa<tensor::BaseTensor>()) {
+    const auto &tensor = val->cast<tensor::BaseTensorPtr>();
+    auto stub_node = stub::MakeStubTensor(tensor);
+    return stub_node.first;
+  } else if (val->isa<ValueSequence>()) {
+    const auto &seq = val->cast<ValueSequencePtr>();
+    py::tuple tuple_grad(seq->size());
+    for (size_t i = 0; i < seq->size(); ++i) {
+      tuple_grad[i] = WrapGrads(seq->value()[i]);
+    }
+    return std::move(tuple_grad);
+  }
+  MS_LOG(EXCEPTION) << "Grad should be a tensor, but got " << val->ToString();
 }
 }  // namespace PyNativeAlgo
 }  // namespace pynative

@@ -402,6 +402,17 @@ std::pair<StubNodePtr, bool> MakeStubNode(const AbstractBasePtr &abs) {
   return {nullptr, false};
 }
 
+std::pair<py::object, StubNodePtr> MakeStubTensor(const tensor::BaseTensorPtr &tensor) {
+  auto node = MakeTopNode(kTensorType);
+  auto simple_info = std::make_shared<ValueSimpleInfo>();
+  simple_info->dtype_vector_ = {tensor->Dtype()};
+  simple_info->shape_vector_ = {tensor->shape()};
+  simple_info->size_ = 1;
+  node.second->SetValueSimpleInfo(simple_info);
+  node.second->SetValue(tensor);
+  return node;
+}
+
 void FlattenStubNode(const StubNodePtr &node, std::vector<StubNodePtr> *flatten_stub_nodes) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(flatten_stub_nodes);
