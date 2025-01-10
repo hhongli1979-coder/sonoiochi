@@ -34,7 +34,9 @@ Graph::Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf)
       conf_(conf),
       guard_(nullptr),
       prune_branch_count_(0),
-      func_graph_builder_(nullptr) {
+      func_graph_builder_(nullptr),
+      graph_builder_(),
+      func_graph_args_() {
   break_info_.bci_ = -1;
   break_info_.reason_ = StopTraceReason::kNonStopTrace;
   if (!co) {
@@ -228,6 +230,7 @@ bool Graph::IsBreakAtLoop() const {
  */
 bool Graph::ShouldNeverCompile() const {
   if (this->IsBreakAtLoop() && !this->RestoreLoopStatus()) {
+    MS_LOG(DEBUG) << "Is break at loop, should never compile";
     return true;
   }
 
@@ -525,7 +528,60 @@ std::vector<TracePtr> Graph::TraceValueNodeClosure(ValueNode *node, bool *ret, i
   return list;
 }
 
-std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids) const {
+namespace {
+void CollectAllSubGraphs(const Graph *root, int bci, std::unordered_set<const Graph *> *graphs) {
+  for (auto node : root->GetTracedNodes()) {
+    if (node->GetType() == ValueNode::Call && (bci == -1 || node->bci() < bci)) {
+      auto call_node = static_cast<CallNode *>(node);
+      if (call_node->GetSubGraph() != nullptr) {
+        auto sub_graph = call_node->GetSubGraph();
+        MS_LOG(DEBUG) << "Find subgraph " << sub_graph << " " << sub_graph->GetCodeName();
+        graphs->insert(sub_graph);
+        CollectAllSubGraphs(sub_graph, sub_graph->GetStopTraceBci(), graphs);
+      }
+    }
+  }
+}
+}  // namespace
+
+std::unordered_set<ValueNode *> Graph::CollectSideEffectAliveNodes(int bci) const {
+  std::unordered_set<const Graph *> graphs;
+  CollectAllSubGraphs(this, bci, &graphs);
+
+  std::unordered_set<ValueNode *> result;
+  for (const auto &pair : side_effect_->nodes()) {
+    ValueNode *node = pair.first;
+    if ((node->GetGraph() == this && (bci == -1 || node->bci() < bci)) ||
+        graphs.find(node->GetGraph()) != graphs.end()) {
+      auto alive_nodes = side_effect_->GetKeepAlive(node);
+      result.insert(alive_nodes.begin(), alive_nodes.end());
+    }
+  }
+  for (auto *node : result) {
+    MS_LOG(DEBUG) << "Collect side-effect alive node: " << node->ToString();
+  }
+  return result;
+}
+
+std::vector<ValueNode *> Graph::CollectSideEffectRecords(int bci) const {
+  std::unordered_set<const Graph *> graphs;
+  CollectAllSubGraphs(this, bci, &graphs);
+
+  std::vector<ValueNode *> result;
+  for (const auto &pair : side_effect_->nodes()) {
+    ValueNode *node = pair.first;
+    if ((node->GetGraph() == this && (bci == -1 || node->bci() < bci)) ||
+        graphs.find(node->GetGraph()) != graphs.end()) {
+      result.push_back(node);
+    }
+  }
+  for (auto *node : result) {
+    MS_LOG(DEBUG) << "Collect side-effect record: " << node->ToString();
+  }
+  return result;
+}
+
+std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids, bool collect_side_effect) const {
   std::vector<ValueNode *> result;
   if (bci == -1) {
     result = {this->GetRetVal()};
@@ -533,11 +589,12 @@ std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids)
     BitMap alive = this->GetCFG()->GetLiveness()->CollectAlive(bci);
     result = CollectAliveNode(this->GetFrame(bci), &alive, ids);
   }
-  if (GetSideEffect()->IsEmpty()) {
-    return result;
+  if (collect_side_effect && !GetSideEffect()->IsEmpty()) {
+    auto side_effect_nodes = CollectSideEffectAliveNodes(bci);
+    result.insert(result.end(), side_effect_nodes.begin(), side_effect_nodes.end());
+    MS_LOG(DEBUG) << "Has " << side_effect_nodes.size() << " side-effect alive nodes";
   }
   // alive locals must be original node
-  result.insert(result.end(), side_effect_->GetRequiredNodes().begin(), side_effect_->GetRequiredNodes().end());
   for (auto &node : result) {
     auto new_node = this->GetSideEffect()->GetSource(node);
     if (new_node->GetOpcode() == LOAD_ATTR) {  // transform the alive attribute source

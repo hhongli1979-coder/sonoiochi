@@ -701,6 +701,11 @@ bool GraphBuilder::DoCellAccess(const Instr &instr) {
   } else if (opcode == LOAD_DEREF) {
     MS_EXCEPTION_IF_NULL(frame_.Closure(oparg)->GetValue());
     push(frame_.Closure(oparg)->GetValue());
+    //    auto aobj = frame_.Closure(oparg)->GetValue()->GetVobj();
+    //    MS_EXCEPTION_IF_NULL(aobj);
+    //    node = NewValueNode(aobj, opcode, oparg);
+    //    node->SetLineNo(instr.line());
+    //    push(node);
   } else if (opcode == STORE_DEREF) {
     if (IsFreeVar(graph_->GetCodeObj(), oparg) && !IsTopGraph()) {
       // The side-effect of free-variable STORE_DEREF in subgraph will be supported later.
@@ -1902,7 +1907,9 @@ bool GraphBuilder::DoByteCode(const Instr &instr) {
     return false;
   }
   if (!infer_succ) {
-    MS_LOG(INFO) << "Function " << graph_->GetCodeName() << " break graph at: " << instr.ToString();
+    auto fname = Utils::GetPyName(graph_->GetCodeObj()->co_filename);
+    MS_LOG(WARNING) << "Function " << graph_->GetCodeName() << " break graph at: " << instr.ToString() << ", file \""
+                    << fname << ":" << instr.line() << "\"";
     return false;
   }
 
@@ -2704,11 +2711,17 @@ StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, cons
   auto reason = sg->TraceRun();
   MS_LOG(INFO) << "new subgraph->TraceRun end: " << py::str(func);
 
+  sg->GetGraph()->set_graph_builder(sg);
+  sg->GetGraph()->set_func_graph_args(HandleInputArgs(args));
+  if (root_ == this) {
+    graph_->set_graph_builder(shared_from_this());
+  }
+
   sg->CollectSideEffectOutputs();
   auto sub_ret = sg->GetGraph()->GetRetVal();
   if (sub_ret == nullptr || !sub_ret->has_abstract_wrapper()) {
     MS_LOG(INFO) << "Failed to build subgraph for call node " << call_node->ToString();
-    sg->RollbackSideEffectRecords();
+    // sg->RollbackSideEffectRecords();
   } else if (sg->side_effect_outputs_.empty() && sub_ret->abstract_wrapper()->IsConstant() &&
              !CheckBuildSubGraph(sub_ret->GetVobj()->GetPyObject())) {
     // If there are side effect outputs, we need to build sub-graph and add these nodes as graph outputs.
@@ -2724,7 +2737,7 @@ StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, cons
 
     const FuncGraphPtr &sub_graph = BuildSubFuncGraph(sg, args, call_node);
     if (sub_graph == nullptr) {
-      sg->RollbackSideEffectRecords();
+      //      sg->RollbackSideEffectRecords();
       return StopTraceReason::kTrace_Fail;
     }
     auto callable_obj = GetPyObject(call_node->input(0));
@@ -3089,6 +3102,8 @@ bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *c
       cell_node->AddCellOper(n);
       cell_node->SetValue(arg_node);
       Py_XSETREF(PyCell_GET(cell), cell_contents);
+      MS_LOG(DEBUG) << "cell2arg: cell[" << i << "] -> arg[" << arg_index
+                    << "]: " << (arg_node != nullptr ? arg_node->ToString() : "NULL");
       // cell variable is eliminate
       // call_node->AddParam(n);
     }
@@ -3263,8 +3278,10 @@ void GraphBuilder::ResolveClosure(const py::object &func_info, CallNode *call_no
         MS_EXCEPTION_IF_NULL(cell_contents_node->GetVobj()->GetPyObject().ptr());
         freevar->SetValue(cell_contents_node);
         freevar->set_abstract_wrapper(tmp->abstract_wrapper());
+        MS_LOG(DEBUG) << "Closure[" << (ncells + i) << "] cell_contents: " << cell_contents_node->ToString();
       }
       frame->SetClosure(ncells + i, freevar);
+      MS_LOG(DEBUG) << "Set closure[" << (ncells + i) << "]: " << freevar->ToString();
     }
   }
 }
@@ -4245,11 +4262,11 @@ bool GraphBuilder::FGAddInputs(const std::vector<ValueNode *> &args) {
   for (size_t i = 0; i < args_wrapper.size(); ++i) {
     auto ret_abstract_wrapper = FGBuilder()->AddSubGraphInput(args_wrapper[i]);
     if (ret_abstract_wrapper == nullptr) {
-      MS_LOG(INFO) << "Add input fail for input: " << args[i]->ToString();
+      MS_LOG(INFO) << "Add input fail for input[" << i << "]: " << args[i]->ToString();
       return false;
     }
     args[i]->set_abstract_wrapper(ret_abstract_wrapper);
-    MS_LOG(INFO) << "Add input success for input: " << args[i]->ToString();
+    MS_LOG(INFO) << "Add input success for input[" << i << "]: " << args[i]->ToString();
   }
   return true;
 }

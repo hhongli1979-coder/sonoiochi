@@ -46,7 +46,7 @@ const std::vector<std::string> kAstFunctionList = {
 
 bool CheckSupportCreateInstance(CallNode *call_node);
 ValueNode *GetSelfFromMethod(ValueNode *method);
-class GraphBuilder {
+class GraphBuilder : public std::enable_shared_from_this<GraphBuilder> {
  public:
   static const char *ID___self__;
   static const char *ID___globals__;

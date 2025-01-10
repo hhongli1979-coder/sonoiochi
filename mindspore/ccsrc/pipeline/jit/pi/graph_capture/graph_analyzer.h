@@ -128,6 +128,11 @@ class GraphAnalyzer {
 
   bool AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes);
 
+  std::pair<bool, std::vector<ValueNode *>> AnalyzeRecursive(Graph *graph, bool is_top_graph);
+
+  bool AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::vector<ValueNode *> &alive_nodes,
+                                  std::vector<ValueNode *> *sub_graph_outputs);
+
   void UpdateCapturedOrder();
 
   void CollectCapturedAndInterpret();
@@ -149,6 +154,7 @@ class GraphAnalyzer {
   CapturedInfo info_;
   bool need_interpret_{false};
   std::vector<int> alive_locals_{};
+  std::list<Graph *> graphs_list_{};
 };
 }  // namespace pijit
 }  // namespace mindspore

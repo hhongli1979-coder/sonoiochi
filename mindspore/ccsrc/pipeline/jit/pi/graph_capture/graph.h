@@ -19,6 +19,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 #include "pipeline/jit/pi/graph_capture/cfg.h"
@@ -36,6 +37,7 @@ namespace pijit {
 class OptCode;
 class GraphJitConfig;
 class FuncGraphBuilder;
+class GraphBuilder;
 
 class FrameStates {
  public:
@@ -126,7 +128,7 @@ class Graph {
   Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf);
   virtual ~Graph() {}
 
-  const auto &break_info() const { return break_info_; }
+  const BreakInfo &break_info() const { return break_info_; }
   void set_break_info(const BreakInfo &info) { break_info_ = info; }
 
   ValueNode *GetGeneratorResult() const { return generator_result_; }
@@ -199,7 +201,10 @@ class Graph {
   void SetSideEffect(const std::shared_ptr<SideEffect> &handler);
 
   // collect alive node, output bitmap
-  std::vector<ValueNode *> CollectAliveNode(int bci, std::vector<int> * = nullptr) const;
+  std::vector<ValueNode *> CollectAliveNode(int bci, std::vector<int> * = nullptr,
+                                            bool collect_side_effect = true) const;
+  std::unordered_set<ValueNode *> CollectSideEffectAliveNodes(int bci) const;
+  std::vector<ValueNode *> CollectSideEffectRecords(int bci) const;
 
   // collect alive node, clear the bit if alive local is unbound
   static std::vector<ValueNode *> CollectAliveNode(const FrameStates &, BitMap *, std::vector<int> * = nullptr);
@@ -213,6 +218,15 @@ class Graph {
 
   void set_func_graph_builder(const std::shared_ptr<FuncGraphBuilder> &ptr) { func_graph_builder_ = ptr; }
   const auto &func_graph_builder() const { return func_graph_builder_; }
+
+  std::shared_ptr<GraphBuilder> graph_builder() const { return graph_builder_; }
+  void set_graph_builder(const std::shared_ptr<GraphBuilder> &graph_builder) { graph_builder_ = graph_builder; }
+
+  const std::vector<AbstractWrapperPtr> &func_graph_args() const { return func_graph_args_; }
+  void set_func_graph_args(const std::vector<AbstractWrapperPtr> &args) { func_graph_args_ = args; }
+
+  const std::vector<ValueNode *> &GetAliveNodes() const { return break_info_.alive_nodes_; }
+  const std::vector<int> &GetAliveLocals() const { return break_info_.alive_locals_; }
 
  private:
   void DumpBreakInfo(std::ostream *out) const;
@@ -256,6 +270,8 @@ class Graph {
   } prepare_;
 
   std::shared_ptr<FuncGraphBuilder> func_graph_builder_;
+  std::shared_ptr<GraphBuilder> graph_builder_;
+  std::vector<AbstractWrapperPtr> func_graph_args_;
 };
 }  // namespace pijit
 }  // namespace mindspore
