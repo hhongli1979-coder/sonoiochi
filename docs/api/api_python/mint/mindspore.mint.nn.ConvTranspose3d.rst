@@ -15,10 +15,8 @@ mindspore.mint.nn.ConvTranspose3d
     .. warning::
         - 该API不支持Atlas系列产品。
         - 这是一个实验性API，后续可能修改或删除。
-    
-    以下罗列参数的一些限制条件：
 
-    - 更多细节请参考 :func:`mindspore.mint.nn.functional.conv_transpose3d` 。
+    参数的一些限制条件请参考 :func:`mindspore.mint.nn.functional.conv_transpose3d` 。
 
     参数：
         - **in_channels** (int) - 输入图像中的通道数。
@@ -34,7 +32,7 @@ mindspore.mint.nn.ConvTranspose3d
         - **dtype** (mindspore.dtype, 可选) - 模型参数的类型。默认值： ``None``，此时模型参数类型为 ``mstype.float32`` 。
 
     可学习参数：
-        - **weigh** (Parameter) - 模型的可学习权重，其shape为 :math:`(\text{in_channels}, \frac{\text{out_channels}}{\text{groups}}, kD, kH, kW)`。
+        - **weight** (Parameter) - 模型的可学习权重，其shape为 :math:`(\text{in_channels}, \frac{\text{out_channels}}{\text{groups}}, kD, kH, kW)`。
           其值从分布 :math:`\mathcal{U}(-\sqrt{k}, \sqrt{k})` 中采样得到，其中 :math:`k = \frac{groups}{C_\text{out} * \prod_{i=0}^{1}\text{kernel_size}[i]}` 。
         - **bias** (Parameter) - 模型的可学习偏置，其shape为 :math:`(\text{out_channels},)` 。
           如果 `bias` 为True，则其值从分布 :math:`\mathcal{U}(-\sqrt{k}, \sqrt{k})` 中采样得到，其中 :math:`k = \frac{groups}{C_\text{out} * \prod_{i=0}^{1}\text{kernel_size}[i]}`

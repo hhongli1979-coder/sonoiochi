@@ -749,9 +749,7 @@ class ConvTranspose3d(_ConvTranspose):
         - This API does not support Atlas series products.
         - This is an experimental API that is subject to change or deletion.
 
-    The following lists some of the limitations of the parameters:
-
-    - Refer to :func:`mindspore.mint.nn.functional.conv_transpose3d` for more details.
+    Please refer to the parameter constraints in :func:`mindspore.mint.nn.functional.conv_transpose3d` .
 
     Args:
         in_channels (int): Number of channels in the input image.
@@ -771,7 +769,7 @@ class ConvTranspose3d(_ConvTranspose):
             the dtype of Parameters would be mstype.float32.
 
     Variables:
-        - **weigh** (Parameter) - the learnable weights of the module of shape
+        - **weight** (Parameter) - the learnable weights of the module of shape
           :math:`(\text{in_channels}, \frac{\text{out_channels}}{\text{groups}},
           kD, kH, kW)` . The values of these weights are sampled from
           :math:`\mathcal{U}(-\sqrt{k}, \sqrt{k})` where
