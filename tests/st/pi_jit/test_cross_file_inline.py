@@ -6,8 +6,6 @@ from tests.st.pi_jit.share.utils import pi_jit_with_config
 
 
 conf = {
-    "print_after_all": False,
-    "interpret_captured_code": True,
     "allowed_inline_modules": ["mindspore", "test_cross_file_inline_func"],
 }
 

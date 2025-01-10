@@ -61,7 +61,7 @@ JitCompileResults::JitCompileResults(bool skip)
     return;
   }
   this->tbs_ = std::make_shared<Traceback>();
-  this->conf_ = std::make_shared<GraphJitConfig>();
+  this->conf_ = std::make_shared<pijit::JitConfig>();
 }
 
 void JitCompileResults::set_stat(JitCompileResults::State s) {

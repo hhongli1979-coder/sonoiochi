@@ -291,15 +291,8 @@ std::vector<ValueNode *> EliminateWeightsSideEffect(const std::vector<ValueNode 
   return side_effect_nodes;
 }
 
-bool IsEnableSubGraphBreakOptimize(const Graph *graph) {
-#if IS_PYTHON_3_11_PLUS
-  return false;
-#else
-  return graph->Config().GetBoolConfig(GraphJitConfig::kSubgraphBreakOpt) &&
-         common::GetCompileConfig("PIJIT_SUBGRAPH_BREAK_OPTIMIZE") != "0";
-#endif
-}
 }  // namespace
+bool IsEnableSubGraphBreakOptimize(const Graph *graph);
 
 void SideEffectHandler::Run() {
   auto stop_bci = graph_->GetStopTraceBci();

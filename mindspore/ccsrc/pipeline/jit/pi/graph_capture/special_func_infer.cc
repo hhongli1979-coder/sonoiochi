@@ -29,15 +29,14 @@
 #include "pipeline/jit/pi/graph_guard/infer.h"
 #include "pipeline/jit/pi/graph_capture/side_effect.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "pipeline/jit/pi/capture_context.h"
 
 namespace mindspore {
 namespace pijit {
-extern ValueNode *GetBoundSelfHelper(CallNode *call_node, bool *is_method);
-extern void LogGuardFailed(ValueNode *node, const GraphJitConfig &conf, const std::string &msg);
 extern AObject *InferFuncResult(const py::object &func, const std::vector<AObject *> &stack_args, int opcode,
-                                const GraphJitConfig &conf, bool clear_guard);
+                                const pijit::JitConfig &conf, bool clear_guard);
 extern AObject *InferFuncResult(const py::object &func, const py::object &args, const py::object &kwargs,
-                                const GraphJitConfig &conf, bool clear_guard);
+                                const pijit::JitConfig &conf, bool clear_guard);
 
 constexpr const char *kModuleName = "mindspore._extends.pijit.pijit_func_white_list";
 constexpr const char *kFuncMapName = "_func_map";
@@ -144,9 +143,6 @@ bool GuardConstCallNodeParam(CallNode *call_node, Graph *sub_graph, int max_guar
           rep[id] = item;
         }
         continue;
-      }
-      if (static_cast<size_t>(max_guard_depth) >= INT_MAX) {
-        LogGuardFailed(i, sub_graph->Config(), "GuardConstCannNodeParm failed");
       }
       return false;
     }
@@ -325,27 +321,8 @@ static bool GuardBuiltinFunc(CallNode *call_node) {
 }
 
 static bool GuardIsInstance(CallNode *call_node) {
-  Graph *graph = call_node->GetGraph();
-  const auto &cnst = call_node->input(1)->GetConstantInfo();
-  if (cnst != nullptr && cnst->type() != nullptr) {
-    constexpr int second_arg = 2;
-    auto success = graph->GuardValueNode(call_node->input(second_arg));
-    if (!success && (call_node->GetGraph()->Config().getIntConfig(GraphJitConfig::kGuardRelaxCount) > 0)) {
-      TracePtr tr = graph->TraceValueNode(call_node->input(second_arg));
-      if (tr == nullptr) {
-        return true;
-      }
-    }
-    return success;
-  }
-  auto success = graph->GuardValueNode(call_node);
-  if (!success && (call_node->GetGraph()->Config().getIntConfig(GraphJitConfig::kGuardRelaxCount) > 0)) {
-    TracePtr tr = graph->TraceValueNode(call_node);
-    if (tr == nullptr) {
-      return true;
-    }
-  }
-  return success;
+  // all inputs is guard and the type of all local variable is constant. skip guard
+  return true;
 }
 
 bool InferBuiltinFuncOrMethod(CallNode *call_node, GraphBuilder *unused = nullptr) {
@@ -896,9 +873,9 @@ static FuncKey KeyFinderCallableType(const py::object &callable) {
 }
 
 static FuncKey KeyFinderSkipModule(const py::object &callable) {
-  const auto &modules = kPIJitConfigDefault.allowed_inline_modules();
   std::string mod = GetTopModule(callable);
-  if (modules.find(mod) != modules.end()) {
+  // capture context can't capture mindspore function as top graph. but as subgraph, we need inline it
+  if (mod == "mindspore" || !CaptureContext::GetInstance()->IsSkipModule(mod)) {
     return FUNC_KEY_EMPTY;
   }
 
@@ -909,9 +886,7 @@ static FuncKey KeyFinderSkipModule(const py::object &callable) {
   if (!PyFunction_Check(func_info) && !PyCFunction_Check(func_info) && !PyType_Check(func_info)) {
     func_info = reinterpret_cast<PyObject *>(Py_TYPE(func_info));
   }
-  if (kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
-    MS_LOG(ERROR) << "func " << std::string(py::str(func_info)) << " is forbidden to analyze, module is " << mod;
-  }
+  MS_LOG(INFO) << "func " << std::string(py::str(func_info)) << " is forbidden to analyze, module is " << mod;
   return FUNC_KEY_PIJIT_FORBIDDEN;
 }
 

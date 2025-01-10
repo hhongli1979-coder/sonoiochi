@@ -52,9 +52,9 @@
 
 namespace mindspore {
 namespace pijit {
-extern TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_depth);
+extern TracePtr GetTrace(ValueNode *node);
 
-void LogGuardFailed(ValueNode *node, const GraphJitConfig &conf, const std::string &msg);
+void LogGuardFailed(ValueNode *node, const pijit::JitConfig &conf, const std::string &msg);
 static bool GuardLoopSequence(Graph *graph, ValueNode *seq_node, Py_ssize_t seq_size = -1);
 
 const char *GraphBuilder::ID___self__ = "__self__";
@@ -826,7 +826,7 @@ bool GraphBuilder::DoCellAccess(const Instr &instr) {
 
 // Parse byteCode -- SETUP_WITH
 bool GraphBuilder::DoWith(const Instr &instr) {
-  if (graph_->Config().GetBoolConfig(GraphJitConfig::kSkipException) || PyErr_Occurred()) {
+  if (graph_->Config().skip_exception() || PyErr_Occurred()) {
     graph_->StopTraceAt(cur_bci_, StopTraceReason::kStopTraceSkip_Exception);
     return false;
   }
@@ -873,7 +873,7 @@ bool GraphBuilder::DoRaiseVarags(const mindspore::pijit::Instr &instr) {
 
 bool GraphBuilder::DoRaise(const mindspore::pijit::Instr &instr) {
 #if IS_PYTHON_3_11_PLUS
-  if (graph_->Config().GetBoolConfig(GraphJitConfig::kSkipException)) {
+  if (graph_->Config().skip_exception()) {
     graph_->StopTraceAt(cur_bci_, StopTraceReason::kStopTraceSkip_Exception);
     return false;
   }
@@ -933,7 +933,7 @@ bool GraphBuilder::DoRaise(const mindspore::pijit::Instr &instr) {
 }
 
 bool GraphBuilder::DoSetupExc(const mindspore::pijit::Instr &instr) {
-  if (graph_->Config().GetBoolConfig(GraphJitConfig::kSkipException)) {
+  if (graph_->Config().skip_exception()) {
     graph_->StopTraceAt(cur_bci_, StopTraceReason::kStopTraceSkip_Exception);
     return false;
   }
@@ -1012,7 +1012,7 @@ bool GraphBuilder::DoSetupFinally(const mindspore::pijit::Instr &instr) {
         1 SETUP_FINALLY    xxx
         the first SETUP_FINALLY points to finally block, the second points to exception block
       */
-  if (graph_->Config().GetBoolConfig(GraphJitConfig::kSkipException)) {
+  if (graph_->Config().skip_exception()) {
     graph_->StopTraceAt(cur_bci_, StopTraceReason::kStopTraceSkip_Exception);
     return false;
   }
@@ -2052,7 +2052,7 @@ bool GraphBuilder::DoImport(const Instr &instr) {
 
 bool GraphBuilder::DoByteCode(const Instr &instr) {
   MS_LOG(INFO) << "Do bytecode " << instr.ToString() << " at \"" << GetFileName(graph_) << ":" << instr.line() << "\"";
-  if (current_block_->is_loop_head() && !graph_->Config().GetBoolConfig(GraphJitConfig::kLoopUnrolling)) {
+  if (current_block_->is_loop_head() && !graph_->Config().loop_unrolling()) {
     graph_->StopTraceAt(cur_bci_, StopTraceReason::kStopTraceLoop_Unsupported);
     return false;
   }
@@ -2266,7 +2266,7 @@ bool GraphBuilder::WhiteListFuncCheckAndInfer(CallNode *call_node, const py::obj
   if (vobj_type == AObject::kTypeCell) {
     std::string module_name = GetTopModule(callable);
     if (!module_name.empty()) {
-      kPIJitConfigDefault.AddAllowedInlineModules(module_name);
+      CaptureContext::GetInstance()->AddKnownModule(module_name);
     }
   }
 
@@ -2440,11 +2440,11 @@ AObject *GraphBuilder::BuildSuperObject(PyCodeObject *co) {
   return super_obj;
 }
 
-void LogGuardFailed(ValueNode *node, const GraphJitConfig &conf, const std::string &msg) {
-  if (!conf.GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
+void LogGuardFailed(ValueNode *node, const pijit::JitConfig &conf, const std::string &msg) {
+  if (!IS_OUTPUT_ON(mindspore::MsLogLevel::kDebug)) {
     return;
   }
-  auto tr = GetTrace(node, false, true, 0, -1);
+  auto tr = GetTrace(node);
   std::stringstream s;
   if (node->GetVobj() == nullptr || node->GetVobj()->GetPyObject().ptr() == nullptr) {
     s << "infer failed\n";
@@ -2453,7 +2453,7 @@ void LogGuardFailed(ValueNode *node, const GraphJitConfig &conf, const std::stri
     s << "trace:\n" << (tr ? tr->FormatString(&cache).c_str() : "trace failed") << "\n";
   }
   s << msg << " [" << node->ToString() << "]";
-  GRAPH_JIT_LOG_F("%s", s.str().c_str());
+  MS_LOG(DEBUG) << s.str();
 }
 
 static py::object FilterCTensorInZip(AObject *vobj, py::object obj) {
@@ -2688,7 +2688,7 @@ AbstractWrapperPtrList GraphBuilder::HandleInputArgs(const std::vector<ValueNode
       }
       s << std::endl << root_->GetGraph()->ToString() << std::endl;
       std::string debug_string = s.str();
-      if (graph_->Config().GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
+      if (graph_->Config().print_after_all()) {
         GRAPH_JIT_LOG_F("%s", debug_string.c_str());
       }
       MS_LOG(INTERNAL_EXCEPTION) << "the node can't be found " << arg->ToString() << std::endl;
@@ -3684,9 +3684,7 @@ bool GraphBuilder::TraceRunForIter(const Instr &instr) {
     succ = false;
   }
   if (!succ) {
-    if (graph_->Config().GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
-      GRAPH_JIT_LOG_F("loop unsupported by trace, iter node is [%s]", iter_node->ToString().c_str());
-    }
+    MS_LOG(INFO) << "loop unsupported by trace, iter node is [" << iter_node->ToString();
     graph_->StopTraceAt(cur_bci_, StopTraceReason::kStopTraceLoop_Unsupported);
   }
   return succ;
@@ -3772,11 +3770,9 @@ bool IsSatisfyPruneLimit(int cond, Graph *graph_, ValueNode *cond_node, Opcode o
   }
   auto tr = graph_->TraceValueNode(cond_node);
   if (tr == nullptr) {
-    if (graph_->Config().getIntConfig(GraphJitConfig::kGuardRelaxCount) > 0) {
-      PyObject *bool_value = cond_node->GetVobj()->GetPyObject().ptr();
-      if (IsPyBool(bool_value) && TryGuardEscape(cond_node)) {
-        return true;
-      }
+    PyObject *bool_value = cond_node->GetVobj()->GetPyObject().ptr();
+    if (IsPyBool(bool_value) && TryGuardEscape(cond_node)) {
+      return true;
     }
     return graph_->GuardValueNodeClosure(cond_node);
   }
@@ -3784,39 +3780,24 @@ bool IsSatisfyPruneLimit(int cond, Graph *graph_, ValueNode *cond_node, Opcode o
   if (IsPyBool(cond_value) || IsPyNone(cond_value)) {
     cond_node->SetConstantValue(true);
   }
-  bool strict = graph_->Config().GetBoolConfig(GraphJitConfig::kStrictTrace);
   if (opcode.IsBoolConditionJump() && !IsPyBool(cond_value)) {
-    auto bool_type = CreateOpTrace(reinterpret_cast<PyObject *>(&PyBool_Type), LOAD_CONST, -1, {}, "", "", strict);
-    tr = CreateOpTrace(cond ? Py_True : Py_False, IS_PYTHON_3_11_PLUS ? CALL : CALL_FUNCTION, 1, {bool_type, tr}, "",
-                       "", strict);
+    auto bool_type = CreateOpTrace(reinterpret_cast<PyObject *>(&PyBool_Type), LOAD_CONST, -1, {});
+    tr = CreateOpTrace(cond ? Py_True : Py_False, IS_PYTHON_3_11_PLUS ? CALL : CALL_FUNCTION, 1, {bool_type, tr});
   } else if (opcode.IsNoneConditionJump() && !IsPyNone(cond_value)) {
-    auto none_type = CreateOpTrace(Py_None, LOAD_CONST, -1, {}, "", "", strict);
-    tr = CreateOpTrace(cond ? Py_False : Py_True, COMPARE_OP, Py_EQ, {none_type, tr}, "", "", strict);
+    auto none_type = CreateOpTrace(Py_None, LOAD_CONST, -1, {});
+    tr = CreateOpTrace(cond ? Py_False : Py_True, COMPARE_OP, Py_EQ, {none_type, tr});
   }
   graph_->GetGuardManager()->GetGuard()->GuardOn(tr, GuardLevel::GId);
   return true;
 }
 
-static void LogPrunBranch(ValueNode *cond, const Instr &instr, const GraphJitConfig &conf) {
+static void LogPrunBranch(ValueNode *cond, const Instr &instr, const pijit::JitConfig &conf) {
   MS_LOG(INFO) << "Fail to prune branch, instr: " << instr.ToString() << ", condition: " << cond->ToString();
-  if (conf.GetBoolConfig(GraphJitConfig::kPrintGuard)) {
-    GRAPH_JIT_LOG_F("Fail to prune bytecode [%s]!\n", instr.ToString().c_str());
+  if (cond->GetGraph() == nullptr || cond->GetGraph()->GetCodeObj() == nullptr) {
+    return;
   }
-
-  if (conf.GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
-    if (CondIsTrue(cond) == -1) {
-      GRAPH_JIT_LOG_F("infer failed\n");
-    } else {
-      auto tr = GetTrace(cond, false, true, 0, conf.getIntConfig(GraphJitConfig::kMaxTraceDepth));
-      std::map<Trace *, size_t> cache;
-      GRAPH_JIT_LOG_F("trace:\n%s\n", tr ? tr->FormatString(&cache).c_str() : "trace failed");
-    }
-    if (cond->GetGraph() == nullptr || cond->GetGraph()->GetCodeObj() == nullptr) {
-      return;
-    }
-    GRAPH_JIT_LOG_F("if branch prune failed, condition [%s] at [%U : %d]", cond->ToString().c_str(),
-                    cond->GetGraph()->GetCodeObj()->co_filename, cond->GetLineNo());
-  }
+  MS_LOG(INFO) << "if branch prune failed, condition [" << cond->ToString() << "] at ["
+               << cond->GetGraph()->GetCodeObj()->co_filename << ": " << cond->GetLineNo() << "]";
 }
 
 bool GraphBuilder::ConditionJumpPy311(const Instr &instr, int *pred, int *jump_bci, ValueNode **pred_node) {
@@ -3899,11 +3880,6 @@ bool GraphBuilder::TraceRunControl(const Instr &instr) {
 
 StopTraceReason GraphBuilder::TraceRun() {
   MS_LOG(INFO) << "Trace " << GetNameAndLocation(graph_);
-  if (graph_->Config().GetBoolConfig(GraphJitConfig::kPrintBytecode)) {
-    auto code = reinterpret_cast<PyObject *>(graph_->GetCodeObj());
-    PY_PRINTF("*** Print bytecode of function [%A] ***", code);
-    Utils::DisFuncObject(code);
-  }
   current_block_ = graph_->GetCFG()->GetFirstBB();
   cur_bci_ = 0;
   const auto &instrs = graph_->GetCFG()->instr_pool();
@@ -3927,17 +3903,17 @@ StopTraceReason GraphBuilder::TraceRun() {
  * it used to infer mindspore function, maybe replace with mindspore func_graph to infer.
  */
 AObject *InferFuncResult(const py::object &callable, const py::object &args, const py::object &kwargs,
-                         const GraphJitConfig &conf, bool clear_guard) {
+                         const pijit::JitConfig &conf, bool clear_guard) {
   MS_LOG(INTERNAL_EXCEPTION) << "dead code, shouldn't reach here";
 }
 
 AObject *InferFuncResult(const py::object &func, const std::vector<AObject *> &stack_args, int opcode,
-                         const GraphJitConfig &conf, bool clear_guard) {
+                         const pijit::JitConfig &conf, bool clear_guard) {
   MS_LOG(INTERNAL_EXCEPTION) << "dead code, shouldn't reach here";
 }
 
 AObject *InferFuncResult(const py::object &callable, const py::object &args, const py::object &kwargs,
-                         const GraphJitConfig &conf) {
+                         const pijit::JitConfig &conf) {
   return InferFuncResult(callable, args, kwargs, conf, true);
 }
 
@@ -4078,7 +4054,7 @@ void GraphBuilder::FGAddTopInputsWithExpander() {
 }
 
 void GraphBuilder::FGAddTopInputs() {
-  if (graph_->Config().GetBoolConfig(GraphJitConfig::kExpandGraphInput)) {
+  if (graph_->Config().expand_graph_input()) {
     FGAddTopInputsWithExpander();
   } else {
     bool has_vargs;
@@ -4404,13 +4380,12 @@ void GuardRegisterHook(ValueNode *node) {
     guard->GuardOn(hook_trace, mindspore::pijit::GuardLevel::GEqual, true);
   } else {
     auto tuple = py::cast<py::tuple>(trace->GetObject());
-    auto strict = graph->Config().GetBoolConfig(GraphJitConfig::kStrictTrace);
     for (size_t index = 0; index < tuple.size(); index++) {
       if (!pijit::HasRegisterHook(py::cast<py::object>(tuple[index]))) {
         continue;
       }
-      auto index_trace = CreateOpTrace(py::int_(index).ptr(), LOAD_CONST, -1, {}, "", "", strict);
-      auto param_trace = CreateOpTrace(tuple[index].ptr(), BINARY_SUBSCR, 2, {trace, index_trace}, "", "", strict);
+      auto index_trace = CreateOpTrace(py::int_(index).ptr(), LOAD_CONST, -1, {});
+      auto param_trace = CreateOpTrace(tuple[index].ptr(), BINARY_SUBSCR, 2, {trace, index_trace});
       auto hook_trace = CreateRegisterHookTrace(trace);
       guard->GuardOn(hook_trace, mindspore::pijit::GuardLevel::GEqual, true);
     }

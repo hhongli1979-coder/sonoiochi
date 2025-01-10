@@ -29,12 +29,12 @@
 #include "pipeline/jit/pi/graph_capture/side_effect.h"
 #include "utils/convert_utils_base.h"
 #include "pipeline/jit/pi/utils/stop_trace_reason.h"
+#include "pipeline/jit/pi/pi_jit_config.h"
 
 namespace mindspore {
 namespace pijit {
 
 class OptCode;
-class GraphJitConfig;
 class FuncGraphBuilder;
 class GuardBuilder;
 
@@ -130,7 +130,7 @@ class Graph {
     StopTraceReason reason_;
   };
 
-  Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf);
+  Graph(PyCodeObject *co, PyObject *globals, const pijit::JitConfig &conf);
   virtual ~Graph();
 
   const BreakInfo &break_info() const { return break_info_; }
@@ -154,7 +154,7 @@ class Graph {
 
   auto &GetCFG() { return cfg_; }
   const auto &GetCFG() const { return cfg_; }
-  const GraphJitConfig &Config() const { return conf_; }
+  const pijit::JitConfig &Config() const { return conf_; }
 
   const FrameStates &GetFrame(int bci) const;
   void SetFrame(int bci, const FrameStates &f);
@@ -254,7 +254,7 @@ class Graph {
 
   Allocator alloc_;
 
-  const GraphJitConfig &conf_;
+  const pijit::JitConfig &conf_;
 
   Graph *parent_{nullptr};
   std::shared_ptr<SideEffect> side_effect_;
