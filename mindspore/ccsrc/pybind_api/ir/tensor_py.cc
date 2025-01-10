@@ -757,7 +757,7 @@ uintptr_t TensorPy::DataPtr(const Tensor &tensor) {
   runtime::Pipeline::Get().WaitForward();
   const auto device_address = tensor.device_address();
   if (device_address == nullptr) {
-    MS_LOG(ERROR) << "Tensor device address is null";
+    MS_LOG(INFO) << "Tensor device address is null";
     return reinterpret_cast<uintptr_t>(nullptr);
   }
   auto *data_ptr = device_address->GetMutablePtr();
