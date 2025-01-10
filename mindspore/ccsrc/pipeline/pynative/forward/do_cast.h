@@ -30,23 +30,36 @@ class CastOperation : public CastBaseOperation {
  public:
   CastOperation() = default;
   ~CastOperation() = default;
+  void DoCast(const PyboostOpRunInfoPtr &op_run_info);
   void DoCast(const FrontendOpRunInfoPtr &op_run_info);
   void ClearRes();
   ValuePtr DoNormalCast(const FrontendOpRunInfoPtr &cast_run_info, const ValuePtr &v, const TypeId &type_id) const;
 
  private:
   bool IsValueTypeInvalid(const ValuePtr &v) const;
+  void SetTensorMixPrecisionCast(const PyboostOpRunInfoPtr &op_run_info) const;
   void SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info) const;
+  ValuePtr DoParamMixPrecisionCastTuple(const PyboostOpRunInfoPtr &op_run_info, bool *is_cast,
+                                        const ValueSequencePtr &value_seq, const std::string &op_name,
+                                        size_t index) const;
   ValuePtr DoParamMixPrecisionCastTuple(const FrontendOpRunInfoPtr &op_run_info, bool *is_cast,
                                         const ValueSequencePtr &value_seq, const std::string &op_name,
                                         size_t index) const;
+  ValuePtr DoParamMixPrecisionCast(const PyboostOpRunInfoPtr &op_run_info, bool *is_cast, const ValuePtr &v,
+                                   const std::string &op_name, size_t index) const;
   ValuePtr DoParamMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info, bool *is_cast, const ValuePtr &v,
                                    const std::string &op_name, size_t index) const;
+  ValuePtr DoAutoCast(const PyboostOpRunInfoPtr &op_run_info, const ValuePtr &v,
+                      const std::pair<TypeId, bool> &dst_type, const std::string &op_name, size_t index) const;
   ValuePtr DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v,
                       const std::pair<TypeId, bool> &dst_type, const std::string &op_name, size_t index) const;
+  void DoSignatureCast(const PyboostOpRunInfoPtr &op_run_info,
+                       const std::map<SignatureEnumDType, std::pair<TypeId, bool>> &dst_type,
+                       const std::vector<SignatureEnumDType> &dtypes) const;
   void DoSignatureCast(const FrontendOpRunInfoPtr &op_run_info,
                        const std::map<SignatureEnumDType, std::pair<TypeId, bool>> &dst_type,
                        const std::vector<SignatureEnumDType> &dtypes) const;
+  void SetImplicitCast(const PyboostOpRunInfoPtr &op_run_info);
   void SetImplicitCast(const FrontendOpRunInfoPtr &op_run_info);
 };
 using CastOperationPtr = std::shared_ptr<CastOperation>;

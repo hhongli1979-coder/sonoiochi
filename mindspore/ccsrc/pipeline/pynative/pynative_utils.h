@@ -56,6 +56,7 @@ struct Common {
   static void ReplaceCNodeWithValueNode(const FuncGraphPtr &bprop_graph);
   static const std::shared_ptr<PyNativeExecutor> &GetPyNativeExecutor();
   static ValuePtr StubNodeToValue(const ValuePtr &val);
+  static void StubNodeToValue(const PyboostOpRunInfoPtr &op_run_info);
   static void StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info);
   static tensor::BaseTensorPtr StubNodeToTensor(const ValuePtr &value);
   static tensor::BaseTensorPtr ConvertStubNodeToTensor(const ValuePtr &v, bool need_contiguous, bool requires_grad);
@@ -122,7 +123,10 @@ struct Common {
 struct PyParser {
   static std::string GetIdByPyObj(const py::object &obj);
   static std::pair<std::vector<std::string>, std::vector<ValuePtr>> GetArgsIdAndValue(const py::args &args);
+  static void SetPrim(const PyboostOpRunInfoPtr &op_run_info, const py::object &prim_arg);
   static void SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object &prim_arg);
+  static void ParseOpInputByPythonObj(const PyboostOpRunInfoPtr &op_run_info, const py::list &op_inputs,
+                                      bool stub = false);
   static void ParseOpInputByPythonObj(const FrontendOpRunInfoPtr &op_run_info, const py::list &op_inputs,
                                       bool stub = false);
   static std::string BuilidPyInputTypeString(const py::object &obj);
@@ -148,20 +152,34 @@ struct DataConvert {
   static void FlattenArgs(const std::vector<ValuePtr> &v_vec, std::vector<ValuePtr> *flatten_v, bool has_sens);
   static ValuePtrList FlattenTensorSeqInValue(const ValuePtr &v);
   static ValuePtrList FlattenTensorSeqInValueSeq(const ValuePtrList &v, bool only_flatten_tensor = true);
+  static void GetInputTensor(const PyboostOpRunInfoPtr &op_run_info, const TopCellInfoPtr &top_cell);
   static void GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const TopCellInfoPtr &top_cell);
+  static void ConvertCSRTensorToTensorList(const PyboostOpRunInfoPtr &op_run_info,
+                                           const tensor::CSRTensorPtr &csr_tensor, const TopCellInfoPtr &top_cell,
+                                           size_t index);
   static void ConvertCSRTensorToTensorList(const FrontendOpRunInfoPtr &op_run_info,
                                            const tensor::CSRTensorPtr &csr_tensor, const TopCellInfoPtr &top_cell,
                                            size_t index);
+  static void ConvertMapTensor(const PyboostOpRunInfoPtr &op_run_info, const tensor::MapTensorPtr &map_tensor,
+                               const TopCellInfoPtr &top_cell, size_t index);
   static void ConvertMapTensor(const FrontendOpRunInfoPtr &op_run_info, const tensor::MapTensorPtr &map_tensor,
                                const TopCellInfoPtr &top_cell, size_t index);
   static ValuePtr ConvertValueDictToValueTuple(const ValuePtr &v);
+  static void PlantTensorTupleToVector(const PyboostOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
+                                       size_t index, const TopCellInfoPtr &top_cell);
   static void PlantTensorTupleToVector(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
                                        size_t index, const TopCellInfoPtr &top_cell);
   static void GetTensorIdFromOutputValue(const ValuePtr &value, std::vector<std::string> *converted_tensor_id);
+  static void ConvertTupleValueToTensor(const PyboostOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
+                                        size_t index, const TopCellInfoPtr &top_cell);
   static void ConvertTupleValueToTensor(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
                                         size_t index, const TopCellInfoPtr &top_cell);
+  static void MarkInputs(const PyboostOpRunInfoPtr &op_run_info, const ValuePtr &v, size_t index,
+                         const TopCellInfoPtr &top_cell);
   static void MarkInputs(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v, size_t index,
                          const TopCellInfoPtr &top_cell);
+  static bool RunOpConvertConstInputToAttr(const PyboostOpRunInfoPtr &op_run_info, const ValuePtr &v,
+                                           size_t input_index);
   static bool RunOpConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v,
                                            size_t input_index);
   static void TransformValueNodeBaseTensorToTensor(const ValueNodePtr &value_node);
@@ -169,6 +187,7 @@ struct DataConvert {
 };
 
 struct PyBoost {
+  static PyboostOpRunInfoPtr Init_pyboost(const PrimitivePtr &prim, const py::list &args);
   static FrontendOpRunInfoPtr Init(const PrimitivePtr &prim, const py::list &args);
   static void DoGrad(const kernel::pyboost::OpPtr &op, const OpGradInfoPtr &grad_info, const AsyncStatus &async_status);
   static void SetAnyValueForAbstract(const kernel::pyboost::OpPtr &op);
@@ -195,6 +214,23 @@ struct PyBoost {
   static T OptionalToValue(const T &val) {
     return val;
   }
+
+  template <size_t N, typename... T>
+  static auto SetPyBoostCastForInputs(const PyboostOpRunInfoPtr &op_run_info,
+                                      const std::vector<std::vector<size_t>> &same_type_table, T... t) {
+    MS_EXCEPTION_IF_NULL(op_run_info);
+    op_run_info->input_size = sizeof...(t);
+    if (op_run_info->op_grad_info->op_prim->name() == kCast) {
+      return std::make_tuple(t...);
+    }
+    const auto &pyboost_cast_operation = Common::GetPyNativeExecutor()->forward_executor()->pyboost_cast_operation();
+    const auto &ret = pyboost_cast_operation->DoMixPrecisionCast(op_run_info, t...);
+    if constexpr (N != 0) {
+      return pyboost_cast_operation->DoImplicitCast<N>(op_run_info, same_type_table, ret);
+    }
+    return ret;
+  }
+
 
   template <size_t N, typename... T>
   static auto SetPyBoostCastForInputs(const FrontendOpRunInfoPtr &op_run_info,

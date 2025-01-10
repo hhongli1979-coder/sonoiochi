@@ -146,6 +146,31 @@ struct GradParam {
 
 using GradParamPtr = std::shared_ptr<GradParam>;
 
+struct PyboostOpRunInfo {
+  PyboostOpRunInfo() { op_grad_info = std::make_shared<OpGradInfo>(); }
+  OpGradInfoPtr op_grad_info;
+
+  BaseOpRunInfo base_op_run_info;
+  bool requires_grad = false;
+  bool output_get_by_infer_value = false;
+  bool should_be_cache = false;
+  int mix_type{0};
+  TypePtr mix_precision_type{nullptr};
+  size_t input_size = 0;
+  // none_intit_inputs is the inputs those not defined in Primitive's __init__ function
+  size_t none_init_inputs_num = 0;
+  // real_out return to python; out_value in OpGradInfo may be fake value;
+  ValuePtr real_out{nullptr};
+  std::string out_value_id;
+  std::vector<std::string> input_value_id{};
+  stub::StubNodePtr stub_output{nullptr};
+  std::vector<Signature> signatures{};
+  std::vector<ops::OP_DTYPE> source_type{};
+  AsyncStatus async_status;
+  mindspore::HashSet<size_t> input_to_attr{};
+};
+using PyboostOpRunInfoPtr = std::shared_ptr<PyboostOpRunInfo>;
+
 struct FrontendOpRunInfo {
   FrontendOpRunInfo() { op_grad_info = std::make_shared<OpGradInfo>(); }
   OpGradInfoPtr op_grad_info;

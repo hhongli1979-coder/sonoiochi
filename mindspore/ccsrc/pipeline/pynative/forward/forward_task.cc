@@ -38,6 +38,22 @@ void FrontendTask::SetException(const std::exception_ptr &e) {
   op_run_info_->stub_output->SetException(e);
 }
 
+void PyboostTask::Run() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
+                                     op_run_info_ != nullptr ? op_run_info_->base_op_run_info.op_name : "Others", false,
+                                     false, task_id_);
+  run_func_(op_run_info_);
+  op_run_info_ = nullptr;
+}
+
+void PyboostTask::SetException(const std::exception_ptr &e) {
+  if (op_run_info_ == nullptr) {
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(op_run_info_->stub_output);
+  op_run_info_->stub_output->SetException(e);
+}
+
 void PassthroughFrontendTask::Run() {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
                                      runtime::ProfilerRecorder::kNoName, false, false, task_id_);
