@@ -48,54 +48,17 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
             ${CCSRC_DIR}/backend/common/session/kernel_graph.cc
             ${CCSRC_DIR}/backend/common/session/exec_order_builder.cc
             ${CCSRC_DIR}/backend/common/session/anf_runtime_algorithm.cc
-            ${CCSRC_DIR}/backend/common/somas/somas.cc
-            ${CCSRC_DIR}/backend/common/somas/somas_tensor.cc
-            ${CCSRC_DIR}/backend/common/somas/somas_solver_pre.cc
-            ${CCSRC_DIR}/backend/common/somas/somas_solver_core.cc
-            ${CCSRC_DIR}/backend/common/somas/somas_solver_alg.cc
-            ${CCSRC_DIR}/backend/operator/ops_backend_infer_function.cc
             ${CCSRC_DIR}/backend/graph_compiler/graph_partition.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/mock/segment_runner.cc
             ${CCSRC_DIR}/runtime/device/ms_device_shape_transfer.cc
-            ${CCSRC_DIR}/runtime/device/kernel_info.cc
             ${CCSRC_DIR}/runtime/device/convert_tensor_utils.cc
             ${CCSRC_DIR}/runtime/device/kernel_runtime_manager.cc
-            ${CCSRC_DIR}/runtime/device/kernel_runtime.cc
-            ${CCSRC_DIR}/runtime/device/memory_scheduler.cc
-            ${CCSRC_DIR}/runtime/device/memory_offload_strategy.cc
-            ${CCSRC_DIR}/runtime/device/memory_manager.cc
-            ${CCSRC_DIR}/runtime/device/auto_mem_offload.cc
             ${CCSRC_DIR}/runtime/device/gsm/mem_usage_analyzer.cc
             ${CCSRC_DIR}/runtime/device/gsm/swap_strategy_builder.cc
-            ${CCSRC_DIR}/runtime/device/common_somas_allocator.cc
-            ${CCSRC_DIR}/runtime/pynative/op_runtime_info.cc
             ${CCSRC_DIR}/runtime/hardware/device_type.cc
-            ${CCSRC_DIR}/runtime/runtime_conf/runtime_conf.cc
-            ${CCSRC_DIR}/kernel/kernel_build_info.cc
-            ${CCSRC_DIR}/kernel/ops_utils.cc
             ${CCSRC_DIR}/kernel/common_utils.cc
-            ${CCSRC_DIR}/kernel/format_utils.cc
             ${CCSRC_DIR}/kernel/framework_utils.cc
-            ${CCSRC_DIR}/kernel/philox_random.cc
-            ${CCSRC_DIR}/kernel/kernel_factory.cc
-            ${CCSRC_DIR}/kernel/kernel.cc
             ${CCSRC_DIR}/kernel/kash/kernel_pack.cc
             ${CCSRC_DIR}/kernel/oplib/oplib.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/mock/anf_ir_dump.cc
-            ${CCSRC_DIR}/common/debug/common.cc
-            ${CCSRC_DIR}/common/debug/env_config_parser.cc
-            ${CCSRC_DIR}/backend/common/mem_reuse/dynamic_mem_pool.cc
-            ${CCSRC_DIR}/backend/common/mem_reuse/abstract_dynamic_mem_pool.cc
-            ${CCSRC_DIR}/backend/common/mem_reuse/mem_dynamic_allocator.cc
-            ${CCSRC_DIR}/backend/common/mem_reuse/mem_tracker.cc
-            ${CCSRC_DIR}/common/thread_pool.cc
-            ${CCSRC_DIR}/common/profiler.cc
-            ${CCSRC_DIR}/common/pynative/abstract_converter.cc
-            ${CCSRC_DIR}/utils/scoped_long_running.cc
-            ${CCSRC_DIR}/utils/cse.cc
-            ${CCSRC_DIR}/utils/comm_manager.cc
-            ${CCSRC_DIR}/utils/signal_util.cc
-            ${CORE_DIR}/utils/status.cc
             )
 
     add_library(mindspore-kernel-graph OBJECT ${KERNEL_GRAPH_SRC})

@@ -26,11 +26,12 @@
 
 #include "utils/hash_map.h"
 #include "ir/anf.h"
-#include "backend/graph_compiler/vmimpl.h"
 #include "backend/graph_compiler/graph_partition.h"
 
 namespace mindspore {
 namespace compile {
+using AnfNodePtrList = std::vector<AnfNodePtr>;
+using AnfNodePtrToAnfNodePtrMap = mindspore::HashMap<AnfNodePtr, AnfNodePtr>;
 struct LinConvertResult {
   RunFuncPtr run;
   RunFuncPtr simu_run;

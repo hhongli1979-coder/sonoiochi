@@ -26,30 +26,9 @@ if(MSLITE_ENABLE_CONVERTER)
 
     if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         set(CCSRC_SRC ${CCSRC_SRC}
-                ${CCSRC_DIR}/ps/ps_context.cc
-                ${CCSRC_DIR}/common/thread_pool.cc
-                ${CCSRC_DIR}/common/profiler.cc
-                ${CCSRC_DIR}/common/pynative/abstract_converter.cc
-                ${OPS_DIR}/kernel/cpu/cpu_kernel.cc
-                ${CCSRC_DIR}/distributed/cluster/dummy_cluster_context.cc
-                ${CCSRC_DIR}/kernel/ops_utils.cc
-                ${CCSRC_DIR}/kernel/common_utils.cc
-                ${CCSRC_DIR}/kernel/framework_utils.cc
-                ${CCSRC_DIR}/kernel/philox_random.cc
-                ${CCSRC_DIR}/kernel/kash/kernel_pack.cc
-                ${CCSRC_DIR}/kernel/kernel_build_info.cc
-                ${CCSRC_DIR}/kernel/oplib/oplib.cc
-                ${CCSRC_DIR}/runtime/device/kernel_info.cc
-                ${CCSRC_DIR}/runtime/device/ms_device_shape_transfer.cc
-                ${CCSRC_DIR}/runtime/hardware/device_type.cc
-                ${CCSRC_DIR}/runtime/device/kernel_runtime_manager.cc
-                ${CCSRC_DIR}/runtime/hardware/device_context_manager.cc
-                ${CCSRC_DIR}/runtime/device/convert_tensor_utils.cc
                 ${CCSRC_DIR}/runtime/runtime_conf/runtime_conf.cc
-                ${CCSRC_DIR}/utils/comm_manager.cc
-                ${CCSRC_DIR}/backend/common/session/exec_order_builder.cc
-                ${CCSRC_DIR}/backend/common/session/kernel_graph.cc
-                ${CCSRC_DIR}/backend/common/session/anf_runtime_algorithm.cc
+                ${CCSRC_DIR}/kernel/kernel_build_info.cc
+                ${CCSRC_DIR}/runtime/device/kernel_info.cc
                 ${SRC_DIR}/extendrt/utils/tensor_utils.cc
                 )
     endif()
@@ -65,45 +44,6 @@ if(MSLITE_ENABLE_CONVERTER)
     if(ENABLE_GPU)
         add_compile_definitions(ENABLE_GPU)
     endif()
-
-    if(MSLITE_ENABLE_GRAPH_KERNEL)
-
-        if(AKG_USE_LLVM)
-            add_compile_definitions(AKG_USE_LLVM)
-            message(STATUS "Converter support Graph Kernel CPU backend")
-        endif()
-
-        if(AKG_ENABLE_D)
-            add_compile_definitions(AKG_ENABLE_D)
-            message(STATUS "Converter support Graph Kernel Ascend backend")
-        endif()
-
-        if(AKG_USE_CUDA)
-            add_compile_definitions(AKG_USE_CUDA)
-            message(STATUS "Converter support Graph Kernel CUDA backend")
-        endif()
-
-        add_compile_definitions(MSLITE_ENABLE_GRAPH_KERNEL)
-        file(GLOB_RECURSE GRAPH_KERNEL_SRC
-                ${TOOLS_DIR}/graph_kernel/common/*.cc
-                ${TOOLS_DIR}/graph_kernel/converter/*.cc
-                ${CCSRC_DIR}/backend/common/graph_kernel/core/*.cc
-                ${CCSRC_DIR}/backend/common/graph_kernel/expander/*.cc
-                ${CCSRC_DIR}/backend/common/graph_kernel/expanders/*.cc
-                ${CCSRC_DIR}/backend/common/graph_kernel/model/*.cc
-                ${CCSRC_DIR}/backend/common/graph_kernel/split_model/*.cc
-                ${CCSRC_DIR}/backend/common/graph_kernel/graph_kernel_flags.cc
-                ${CCSRC_DIR}/kernel/graph_kernel/graph_kernel_json_generator.cc
-                ${CCSRC_DIR}/backend/common/optimizer/optimizer.cc
-                )
-        set_property(SOURCE ${GRAPH_KERNEL_SRC}
-            PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_GRAPH_KERNEL)
-        set(CCSRC_SRC
-                ${CCSRC_SRC}
-                ${GRAPH_KERNEL_SRC}
-                )
-    endif()
-
     set_property(SOURCE ${CCSRC_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
     add_library(ccsrc_src_mid OBJECT ${CCSRC_SRC})
     add_dependencies(ccsrc_src_mid fbs_src fbs_inner_src)

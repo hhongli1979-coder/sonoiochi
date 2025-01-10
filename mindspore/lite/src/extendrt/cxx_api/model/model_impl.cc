@@ -20,7 +20,6 @@
 #include <cstring>
 #include <memory>
 #include <unordered_map>
-#include "pybind_api/ir/primitive_py.h"
 #include "ops/primitive_c.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/common/utils.h"
@@ -49,6 +48,7 @@
 #include "src/common/common.h"
 
 namespace mindspore {
+class PrimitivePy : public Primitive {};
 namespace {
 const char *const kExecutionPlan = "execution_plan";
 const char *const kDataFlowGraphType = "data_flow";

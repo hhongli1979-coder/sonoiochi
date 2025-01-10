@@ -36,7 +36,6 @@ class GraphKernelClusterLite : public GraphKernelCluster {
 
  protected:
   std::vector<PrimitivePtr> GetClusterableOpList() override;
-  bool IsClusterableOp(const AnfNodePtr &node) override;
 
  private:
   std::string device_;
