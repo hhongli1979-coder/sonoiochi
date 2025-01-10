@@ -197,7 +197,7 @@ size_t GetVarargsIndex(const std::string &prim_name, bool is_method) {
 }
 
 bool CheckKwargs(const std::string &prim_name, const std::map<std::string, ops::OP_DTYPE> &keyword_args_dtype,
-                 const std::vector<ops::OP_DTYPE> &position_args_dtype) {
+                 const std::vector<ops::OP_DTYPE> &position_args_dtype, size_t varargs_index) {
   const auto &op_def = ops::GetOpDef(prim_name);
   for (const auto &[key, value] : keyword_args_dtype) {
     auto op_indexes = op_def->indexes_;
@@ -209,7 +209,8 @@ bool CheckKwargs(const std::string &prim_name, const std::map<std::string, ops::
     }
     // Check key index.
     auto index_key = iter->second;
-    if (index_key < position_args_dtype.size()) {
+    // Only no varargs need check key index.
+    if (index_key < position_args_dtype.size() && varargs_index == SIZE_MAX) {
       MS_LOG(DEBUG) << "Mismatch: Primitive[" << prim_name << "] got multiple values for argument '" << key << "'.";
       return false;
     }
@@ -290,7 +291,7 @@ bool MatchPrimitiveArgs(const std::string &functional_name, const std::string &p
   if (varargs_index == SIZE_MAX && inputs_size > op_args.size()) {
     return false;
   }
-  if (!CheckKwargs(prim_name, keyword_args_dtype, position_args_dtype)) {
+  if (!CheckKwargs(prim_name, keyword_args_dtype, position_args_dtype, varargs_index)) {
     return false;
   }
   if (!CheckPositionArgs(prim_name, position_args_dtype, is_method, need_pack)) {

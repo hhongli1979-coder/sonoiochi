@@ -13,10 +13,10 @@ zeros:
                 mindspore.float32 will be used. Default: ``None`` .
 
         Returns:
-            Tensor, whose dtype and size are defined by input.
+            Tensor, whose dtype and shape are defined by input.
 
         Raises:
-            TypeError: If `size` is neither an int nor an tuple/list/Tensor of int.
+            TypeError: If `size` is neither an int nor a tuple/list/Tensor of int.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
