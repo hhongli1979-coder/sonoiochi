@@ -322,6 +322,8 @@ void TensorPython::SetMSParameterOutput(bool flag) { ms_parameter_output_ = flag
 
 bool TensorPython::HasAutoGrad() const { return GetTensor()->HasAutoGrad(); }
 
+bool TensorPython::NeedContiguous() const { return GetBaseTensor()->NeedContiguous(); }
+
 bool IsPyObjectTensorPy(const py::handle &obj) { return py::isinstance<TensorPython>(obj); }
 
 const TensorPyPtr ConvertPyObject2TensorPy(const py::handle &obj) { return obj.cast<TensorPyPtr>(); }

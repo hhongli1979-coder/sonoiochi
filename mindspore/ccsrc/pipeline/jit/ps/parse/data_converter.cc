@@ -905,7 +905,7 @@ static const std::vector<DataConvertFuncPtr> &GetDataConvertFuncs() {
     // AdapterTensor needs to be processed before Tensor because it inherits from Tensor.
     std::make_shared<ByFuncDataConvertFunc>(IsStubTensor, ConvertStubTensor),
     std::make_shared<ByFuncDataConvertFunc>(IsNamedTuple, ConvertNamedTuple),
-    std::make_shared<ByFuncDataConvertFunc>(tensor::IsPyObjectTensorPy, tensor::ConvertPyObject2Tensor),
+    std::make_shared<ByFuncDataConvertFunc>(tensor::IsPyObjectTensorPy, ConvertTensorAndSyncCompiling),
     std::make_shared<ByTypeDataConvertFunc<Tensor>>(ConvertTensorAndSyncCompiling),
     std::make_shared<ByAttrDataConvertFunc>(ConvertMsClass, PYTHON_MS_CLASS),
     std::make_shared<ByTypeDataConvertFunc<BaseTensor>>(ObjCast<BaseTensorPtr>),

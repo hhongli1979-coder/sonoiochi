@@ -18,9 +18,10 @@
 
 #include <utility>
 #include <complex>
-#include "pybind11/complex.h"
 #include <algorithm>
 #include <map>
+
+#include "pybind11/complex.h"
 
 #include "include/common/pybind_api/api_register.h"
 #include "abstract/abstract_value.h"
@@ -1028,20 +1029,22 @@ void RegTensorPyProperty(py::class_<TensorPython, std::shared_ptr<TensorPython>>
   tensor_class->def_property("device", &TensorPython::GetDevice, &TensorPython::SetDevice);
   tensor_class->def_property("parent_tensor_", &TensorPython::GetParentTensor, &TensorPython::SetParentTensor);
   tensor_class->def_property("index_of_parent_", &TensorPython::GetIndexOfParent, &TensorPython::SetIndexOfParent);
+  tensor_class->def_property_readonly("symbolic_shape", &TensorPython::GetSymbolicShape);
+  tensor_class->def_property("__ms_parameter_output__", &TensorPython::IsMSParameterOutput,
+                             &TensorPython::SetMSParameterOutput);
+
+  tensor_class->def_property_readonly("dtype", &TensorPython::GetDtype);
+  tensor_class->def_property_readonly("shape", &TensorPython::GetShape);
+  tensor_class->def_property("param_info", &TensorPython::GetParamInfo, &TensorPython::SetParamInfo);
+
   tensor_class->def_property("init_flag", &TensorPython::IsInit, &TensorPython::SetInitFlag);
   tensor_class->def_property("adapter_flag", &TensorPython::IsAdapter, &TensorPython::SetAdapterFlag);
   tensor_class->def_property("_dtype", &TensorPython::GetDtype, &TensorPython::SetDtype);
   tensor_class->def_property("_shape", &TensorPython::GetPyTupleShape, &TensorPython::SetShape);
-  tensor_class->def_property_readonly("dtype", &TensorPython::GetDtype);
-  tensor_class->def_property_readonly("shape", &TensorPython::GetShape);
   tensor_class->def_property_readonly("_size", &TensorPython::GetDataSize);
   tensor_class->def_property_readonly("_itemsize", &TensorPython::GetPyItemSize);
   tensor_class->def_property_readonly("_nbytes", &TensorPython::GetPyNBytes);
   tensor_class->def_property_readonly("_strides", &TensorPython::GetPyTupleStrides);
-  tensor_class->def_property_readonly("symbolic_shape", &TensorPython::GetSymbolicShape);
-  tensor_class->def_property("param_info", &TensorPython::GetParamInfo, &TensorPython::SetParamInfo);
-  tensor_class->def_property("__ms_parameter_output__", &TensorPython::IsMSParameterOutput,
-                             &TensorPython::SetMSParameterOutput);
 }
 
 void RegTensorPyFunction(py::class_<TensorPython, std::shared_ptr<TensorPython>> *tensor_class) {
@@ -1085,7 +1088,6 @@ void RegTensorPyFunction(py::class_<TensorPython, std::shared_ptr<TensorPython>>
   tensor_class->def("set_device_address", TensorPythonImpl::SetDeviceAddress);
   tensor_class->def("__getitem__", TensorPy::TensorGetItem);
   tensor_class->def("__setitem__", TensorPy::TensorSetItem);
-  tensor_class->def("init_tensor", TensorPythonImpl::InitTensorPy);
   tensor_class->def(py::pickle(
     [](const TensorPyPtr &t) {  // __getstate__
       /* Return a tuple that fully encodes the state of the object */
@@ -1104,6 +1106,7 @@ void RegTensorPyFunction(py::class_<TensorPython, std::shared_ptr<TensorPython>>
   tensor_class->def("_has_auto_grad", &TensorPython::HasAutoGrad);
   tensor_class->def("hooks", TensorPythonImpl::GetHooks);
   tensor_class->def("_data_ptr", TensorPythonImpl::DataPtr);
+  tensor_class->def("_need_contiguous", &TensorPython::NeedContiguous);
 }
 
 void RegTensorPy(const py::module *m) {

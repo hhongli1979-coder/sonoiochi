@@ -926,9 +926,10 @@ tensor::TensorPtr ConvertStubTensor(const py::handle &obj) {
 }
 
 tensor::TensorPtr ConvertTensorAndSyncCompiling(const py::handle &obj) {
-  auto tensor = py::cast<mindspore::tensor::TensorPtr>(obj);
+  auto tensor = tensor::ConvertPyObject2Tensor(obj);
   MS_EXCEPTION_IF_NULL(tensor);
-  bool is_parameter = py::hasattr(obj, "__parameter__") && py::isinstance<tensor::MetaTensor>(obj);
+  bool is_parameter =
+    py::hasattr(obj, "__parameter__") && (py::isinstance<tensor::MetaTensor>(obj) || tensor::IsPyObjectTensor(obj));
   if (JitCompiling() && !is_parameter) {
     tensor->data_sync();
   }

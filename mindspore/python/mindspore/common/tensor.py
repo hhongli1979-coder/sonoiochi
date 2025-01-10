@@ -3457,7 +3457,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         if self.dtype == other.dtype:
             return self
-        return Tensor_.type_as(self, other)
+        return TensorPy_.type_as(self, other)
 
 
     def bool(self):
