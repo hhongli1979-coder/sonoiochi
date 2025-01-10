@@ -1023,6 +1023,13 @@ void SyncDeviceTensorsInParameterStore(size_t outer_index, size_t inner_index, c
       MemoryManagerActor::GetInstance()->AllocateMemory(&allocate_list, device_context, context, from_aid);
     }
 
+    if (device_tensor->GetSize() == 0 || tensor_address->GetSize() == 0) {
+      MS_LOG(DEBUG) << from_aid.Name() << " input size is 0, outer index" << outer_index
+                    << ", inner index: " << inner_index << ", device tensor size: " << device_tensor->GetSize()
+                    << ", tensor address size: " << tensor_address->GetSize() << ".";
+      continue;
+    }
+
     if (!AsyncCopy(device_tensor, tensor_address.get())) {
       MS_LOG(EXCEPTION) << "Sync src addr: " << tensor_address.get() << ", to dst addr: " << device_tensor
                         << " failed.";
