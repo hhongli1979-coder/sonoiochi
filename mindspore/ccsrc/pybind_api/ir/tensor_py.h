@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "pybind11/numpy.h"
+#include "pybind_api/ir/dlconverter/dlpack_utils.h"
 
 #include "ir/tensor.h"
 #include "include/common/np_dtype/np_dtypes.h"
@@ -138,6 +139,8 @@ class TensorPy {
   static py::array SyncAsNumpy(const Tensor &tensor);
 
   static py::array AsNumpy(const Tensor &tensor);
+  static TensorPtr FromDLPack(const py::object &dlpack_capsule);
+  static py::object ToDLPack(const py::object &tensor);
 
   // brief Get slice data as numpy of tensor which use persistent tensor data.
   //
