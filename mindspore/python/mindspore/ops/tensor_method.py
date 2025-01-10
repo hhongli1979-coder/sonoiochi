@@ -15,6 +15,8 @@
 """Tensor method for overload."""
 
 from mindspore import _checkparam as validator
+from mindspore import log as logger
+from mindspore import ops
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.composite.multitype_ops import _compile_utils as utils
@@ -247,7 +249,7 @@ from mindspore.ops.auto_generate import square
 # 101 squeeze
 
 # 102 std
-from mindspore.ops.function.math_func import std_ext as std
+
 # 103 sub
 from mindspore.ops.auto_generate import sub, sub_ext
 # 104 sum
@@ -255,7 +257,7 @@ from mindspore.ops.function.math_func import sum
 # 105 swapaxes
 
 # 106 t
-from mindspore.ops.auto_generate import t_ext as t
+from mindspore.ops.function.math_func import t
 # 107 tanh
 from mindspore.ops.auto_generate import tanh
 # 108 tile
@@ -265,7 +267,7 @@ from mindspore.ops.operations.manually_defined import tile
 # 110 topk
 from mindspore.ops.function.array_func import topk
 # 111 transpose
-
+from mindspore.ops.auto_generate import transpose, transpose_ext
 # 112 tril
 from mindspore.ops.function.array_func import tril
 # 113 trunc
@@ -403,22 +405,25 @@ from mindspore.ops.function.math_func import nansum
 from mindspore.ops.auto_generate import log1p
 
 # 501
-from mindspore.ops.auto_generate import addbmm_op
 from mindspore.ops.function.math_func import addbmm
 # 502
-from mindspore.ops.auto_generate import addmm_op
 from mindspore.ops.function.math_func import addmm
 # 880
 from mindspore.ops.auto_generate import lerp, lerp_scalar
 
 # 790 addmv
-from mindspore.ops.auto_generate import addmv_op
+from mindspore.ops.function.math_func import addmv
 
 # 1028
 from mindspore.ops.function.math_func import var_ext
 
 
 ########################################functions########################################
+def place_holder():
+    logger.error(
+        "This is a place holder function and should not be called. Please check the implementation.")
+
+
 unique_dim_ = UniqueDim()
 unique2_ = Unique2()
 
@@ -874,8 +879,10 @@ def deprecated_tensor_outer(input, vec2):
 def tensor_pow_tensor_tensor(input, exponent):
     return pow(input, exponent)
 
+
 def deprecated_tensor_pow(input, exponent):
     return pow(input, exponent)
+
 
 # 83 prod
 def tensor_prod(input, axis=None, keep_dims=False, dtype=None):
@@ -1004,6 +1011,14 @@ def deprecated_tensor_split(input, split_size_or_sections, axis=0):
     return split(input, split_size_or_sections, axis)
 
 
+def tensor_split_tensor(input, split_size, dim=0):
+    return deprecated_tensor_split(input, split_size, dim)
+
+
+def tensor_split_with_size(input, split_size, dim=0):
+    return deprecated_tensor_split(input, split_size, dim)
+
+
 # 99 sqrt
 def tensor_sqrt(x):
     return sqrt(x)
@@ -1017,8 +1032,9 @@ def tensor_square(input):
 # 101 squeeze
 
 # 102 std
-def tensor_std(input, dim=None, *, correction=1, keepdim=False):
-    return std(input, dim, correction=correction, keepdim=keepdim)
+def tensor_std(input, dim=None, *, correction=0, keepdim=False):
+    x_var = input.var(dim, correction, keepdim)
+    return F.tensor_pow(x_var, 0.5)
 
 
 def deprecated_tensor_std(self, axis=None, ddof=0, keepdims=False):
@@ -1067,6 +1083,9 @@ def tensor_t(input):
 
 
 def deprecated_tensor_t(input):
+    r"""
+    For details, please refer to :func:`mindspore.ops.t`.
+    """
     return t(input)
 
 
@@ -1096,6 +1115,14 @@ def deprecated_tensor_topk(input, k, dim=None, largest=True, sorted=True):
 
 
 # 111 transpose
+def tensor_transpose_ext(input, dim0, dim1):
+    return transpose_ext(input, dim0, dim1)
+
+
+def deprecated_tensor_transpose(input, *axes):
+    perm = validator.check_transpose_axis(axes, input.ndim)
+    return transpose(input, perm)
+
 
 # 112 tril
 def deprecated_tensor_tril(input, diagonal=0):
@@ -1220,6 +1247,7 @@ def tensor_inplace_masked_fill_tensor_empty(input, masked, value):
 def tensor_bincount(input, weights=None, minlength=0):
     return bincount(input, weights, minlength)
 
+
 # 134 diff
 
 # 135 double
@@ -1267,6 +1295,7 @@ def tensor_gcd(input, other):
 # 147 isinf
 def tensor_isinf():
     return isinf()
+
 
 # 148 not_equal
 def tensor_not_equal(input, other):
@@ -1385,6 +1414,7 @@ def tensor_median(input):
 def tensor_median_dim(input, dim=-1, keepdim=False):
     return median(input, dim, keepdim)
 
+
 # 156
 
 # 157
@@ -1395,13 +1425,16 @@ def tensor_median_dim(input, dim=-1, keepdim=False):
 def tensor_histc(input, bins=100, min=0, max=0):
     return histc(input, bins, min, max)
 
+
 # 160 frac
 def tensor_frac(input):
     return frac(input)
 
+
 # 161 bitwise_not
 def tensor_bitwise_not(input):
     return bitwise_not_op(input)
+
 
 # 162
 def tensor_log10(input):
@@ -1410,7 +1443,7 @@ def tensor_log10(input):
 
 # 501
 def tensor_addbmm(input, batch1, batch2, *, beta=1, alpha=1):
-    return addbmm_op(input, batch1, batch2, beta=beta, alpha=alpha)
+    return addbmm(input, batch1, batch2, beta=beta, alpha=alpha)
 
 
 def deprecated_tensor_addbmm(input, batch1, batch2, *, beta=1, alpha=1):
@@ -1422,7 +1455,7 @@ def deprecated_tensor_addbmm(input, batch1, batch2, *, beta=1, alpha=1):
 
 # 502
 def tensor_addmm(input, mat1, mat2, *, beta=1, alpha=1):
-    return addmm_op(input, mat1, mat2, beta=beta, alpha=alpha)
+    return addmm(input, mat1, mat2, beta=beta, alpha=alpha)
 
 
 def deprecated_tensor_addmm(input, mat1, mat2, *, beta=1, alpha=1):
@@ -1434,11 +1467,14 @@ def deprecated_tensor_addmm(input, mat1, mat2, *, beta=1, alpha=1):
 
 # 790
 def tensor_addmv(input, mat, vec, *, beta=1, alpha=1):
-    return addmv_op(input, mat, vec, beta, alpha)
+    return addmv(input, mat, vec, beta=beta, alpha=alpha)
 
 
 def deprecated_tensor_addmv(input, mat, vec, *, beta=1, alpha=1):
-    return addmv_op(input, mat, vec, beta, alpha)
+    r"""
+    For details, please refer to :func:`mindspore.ops.addmv`.
+    """
+    return addmv(input, mat, vec, beta=beta, alpha=alpha)
 
 
 def tensor_clone(input):
@@ -1541,14 +1577,55 @@ def deprecated_tensor_var(input, axis=None, ddof=0, keepdims=False):
             nums *= input.shape[ax]
     return _tensor_div(x_sum, nums - ddof)
 
+
 def tensor_sub_empty_(input, other, alpha=1):
     raise ValueError("should not come here for sub_ method.")
+
 
 def tensor_div_empty_(input, other, rounding_mode=None):
     raise ValueError("should not come here for div_ method.")
 
+
 def tensor_subtract(input, other, *, alpha=1):
     return tensor_sub_ext(input, other, alpha=alpha)
 
+
 def tensor_true_divide(input, other):
     return div(input, other)
+
+
+def all_gather_matmul(
+        input,
+        x2,
+        group,
+        world_size,
+        *,
+        bias=None,
+        gather_index=0,
+        gather_output=True,
+        comm_turn=0,
+        trans_input=False,
+        trans_x2=False,
+    ):
+    """
+    For details, please refer to :func:`mindspore.ops.all_gather_matmul`.
+    """
+    raise NotImplementedError('all_gather_matmul only supports Ascend.')
+
+
+def matmul_reduce_scatter(
+        input,
+        x2,
+        group,
+        world_size,
+        *,
+        reduce_op=ops.ReduceOp.SUM,
+        bias=None,
+        comm_turn=0,
+        trans_input=False,
+        trans_x2=False,
+    ):
+    """
+    For details, please refer to :func:`mindspore.ops.matmul_reduce_scatter`.
+    """
+    raise NotImplementedError('matmul_reduce_scatter only supports Ascend.')

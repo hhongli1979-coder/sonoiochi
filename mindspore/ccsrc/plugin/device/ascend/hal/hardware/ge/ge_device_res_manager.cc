@@ -60,7 +60,6 @@ void GeDeviceResManager::Destroy() {
   if (!initialized_) {
     return;
   }
-  // (void)DestroyAllEvents();
   // release runtime
   if (runtime_instance_ != nullptr) {
     runtime_instance_->ReleaseDeviceRes();
@@ -219,7 +218,7 @@ void *GeDeviceResManager::GetCopyDataStream() const {
 }
 
 bool GeDeviceResManager::SyncCopyStream() const {
-  auto copy_stream = AscendStreamMng::GetInstance().GetCopyStream();
+  auto copy_stream = GetCopyDataStream();
   MS_EXCEPTION_IF_NULL(copy_stream);
   return AscendStreamMng::GetInstance().SyncStream(copy_stream);
 }

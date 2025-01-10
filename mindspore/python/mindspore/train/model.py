@@ -188,6 +188,8 @@ def _handle_tft(func):
                         cb_initial_step = initial_step
 
                     kwargs["initial_step"] = cb_initial_step
+                    # reset all accu grads to zero
+                    obj._reset_acc_grads()
 
                     logger.info("uce wrapper repair complete  \
 initial_epoch: {}, cb_initial_step: {} ".format(initial_epoch, cb_initial_step))
@@ -1666,6 +1668,9 @@ class Model:
             cb_params.eval_results = copy.deepcopy(metrics)
             cb_params.eval_results.update({"eval_loss": eval_loss})
         list_callback.on_eval_end(run_context)
+
+        dataset_helper.stop_send()
+        dataset_helper.release()
 
         return metrics
 

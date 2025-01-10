@@ -1192,6 +1192,10 @@ void AddHookNodeForArgs(const ResourcePtr &resource, const FuncGraphPtr &new_fg)
   auto forward_graph = GetValueNode<FuncGraphPtr>(j_node->cast<CNodePtr>()->input(1));
   for (const auto &param : forward_graph->parameters()) {
     auto abs = param->abstract();
+    if (abs == nullptr) {
+      MS_LOG(DEBUG) << "Param: " << param->ToString() << " has no abstract.";
+      continue;
+    }
     if (!((abs->isa<abstract::AbstractTensor>() && abs->has_user_data("backward_hook")) ||
           (abs->isa<abstract::AbstractKeywordArg>() &&
            abs->cast<abstract::AbstractKeywordArgPtr>()->get_arg()->has_user_data("backward_hook")))) {
@@ -2029,6 +2033,8 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
 
   if (!is_equal_input_args) {
     // Use InferMindir which will find c++ infer in eval_map and backend_eval_map;
+    ModifyGraphs(resource->func_graph());
+    resource->func_graph()->set_flag("generated_from_mindir_with_prim_func", true);
     (void)InferMindir(resource->func_graph(), args_abs_list, true);
   }
   return true;

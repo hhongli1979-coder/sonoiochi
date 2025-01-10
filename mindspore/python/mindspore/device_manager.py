@@ -17,11 +17,12 @@
 
 import os
 from mindspore import log as logger
-from mindspore._c_expression import DeviceManagerConf, DeviceContextManager
+from mindspore._c_expression import DeviceManagerConf, DeviceContextManager, MSContext
 from mindspore._checkparam import args_type_check
 from mindspore.parallel._ps_context import _need_reset_device_target_for_ps
 
 __all__ = ['set_device', 'set_deterministic']
+
 
 @args_type_check(device_target=str, device_id=int)
 def set_device(device_target, device_id=None):
@@ -53,12 +54,14 @@ def set_device(device_target, device_id=None):
         logger.info("Reset device target to CPU when set_device.")
         device_target = "CPU"
 
-    is_config = True
+    is_default = False
     if device_id is None:
         device_id = 0
-        is_config = False
+        is_default = True
     if device_id < 0:
         raise ValueError("The device id must bigger than or equal to 0.")
+
+    MSContext.get_instance().set_device_target_inner(device_target)
 
     if DeviceManagerConf.get_instance().is_device_enable():
         old_device_target = DeviceManagerConf.get_instance().get_device_target()
@@ -71,7 +74,8 @@ def set_device(device_target, device_id=None):
     if device_context is not None and device_context.initialized():
         raise RuntimeError("The runtime has been initialized, please set it before the kernel is executed."
                            "Suggest setting it as early as possible.")
-    DeviceManagerConf.get_instance().set_device(device_target, device_id, is_config)
+    DeviceManagerConf.get_instance().set_device(device_target, device_id, is_default)
+
 
 @args_type_check(deterministic=bool)
 def set_deterministic(deterministic):
@@ -91,7 +95,6 @@ def set_deterministic(deterministic):
         >>> ms.set_deterministic(True)
     """
     # Check the configuration environment whether valid.
-    _check_runtime_conf_env_valid()
     if DeviceManagerConf.get_instance().is_deterministic_configured():
         raise RuntimeError("The 'mindspore.set_deterministic' can not be set repeatedly.")
 
@@ -120,15 +123,3 @@ def set_deterministic(deterministic):
             del os.environ["TE_PARALLEL_COMPILER"]
 
     DeviceManagerConf.get_instance().set_deterministic(deterministic)
-
-def _check_runtime_conf_env_valid():
-    """
-    Check whether the configuration environment of runtime is valid. If the environment is invalid, throw an exception.
-    Check the runtime cannot be initialized:
-    The kernel on the device has been executed to indicate that the runtime has been initialized.
-    """
-    device_target = DeviceManagerConf.get_instance().get_device_target()
-    device_context = DeviceContextManager.get_instance().get_device_context(device_target)
-    if device_context is not None and device_context.initialized():
-        raise RuntimeError("The runtime has been initialized, please set it before the kernel is executed."
-                           "Suggest setting it as early as possible.")

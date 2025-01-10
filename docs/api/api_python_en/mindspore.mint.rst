@@ -60,6 +60,7 @@ Indexing, Slicing, Joining, Mutating Operations
     mindspore.mint.index_select
     mindspore.mint.masked_select
     mindspore.mint.permute
+    mindspore.mint.reshape
     mindspore.mint.scatter
     mindspore.mint.scatter_add
     mindspore.mint.split
@@ -75,6 +76,7 @@ Indexing, Slicing, Joining, Mutating Operations
     mindspore.mint.triu
     mindspore.mint.unbind
     mindspore.mint.unique_consecutive
+    mindspore.mint.unsqueeze
     mindspore.mint.where
 
 Random Sampling
@@ -136,6 +138,7 @@ Pointwise Operations
     mindspore.mint.exp2
     mindspore.mint.expm1
     mindspore.mint.fix
+    mindspore.mint.float_power
     mindspore.mint.floor
     mindspore.mint.fmod
     mindspore.mint.frac
@@ -168,6 +171,7 @@ Pointwise Operations
     mindspore.mint.sin
     mindspore.mint.sinc
     mindspore.mint.sinh
+    mindspore.mint.softmax
     mindspore.mint.sqrt
     mindspore.mint.square
     mindspore.mint.sub
@@ -297,6 +301,7 @@ Convolution Layers
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.nn.Conv2d
     mindspore.mint.nn.Conv3d
     mindspore.mint.nn.ConvTranspose2d
     mindspore.mint.nn.Fold
@@ -383,6 +388,7 @@ Pooling Layers
 
     mindspore.mint.nn.AdaptiveAvgPool1d
     mindspore.mint.nn.AdaptiveAvgPool2d
+    mindspore.mint.nn.AdaptiveAvgPool3d
     mindspore.mint.nn.AvgPool2d
     mindspore.mint.nn.MaxUnpool2d
 
@@ -401,6 +407,8 @@ Padding Layers
     mindspore.mint.nn.ReflectionPad2d
     mindspore.mint.nn.ReflectionPad3d
     mindspore.mint.nn.ReplicationPad1d
+    mindspore.mint.nn.ReplicationPad2d
+    mindspore.mint.nn.ReplicationPad3d
     mindspore.mint.nn.ZeroPad1d
     mindspore.mint.nn.ZeroPad2d
     mindspore.mint.nn.ZeroPad3d
@@ -451,6 +459,7 @@ Convolution functions
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.nn.functional.conv2d
     mindspore.mint.nn.functional.conv3d
     mindspore.mint.nn.functional.conv_transpose2d
     mindspore.mint.nn.functional.fold

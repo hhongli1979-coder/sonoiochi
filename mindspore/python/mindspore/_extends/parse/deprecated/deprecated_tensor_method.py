@@ -27,6 +27,7 @@ deprecated_tensor_method_map = {
 
     # 5 add
     "add": "deprecated_tensor_add",
+    "add_": "deprecated_tensor_add_",
     # 6 all
     "all": "tensor_all",
     # 7 allclose
@@ -241,7 +242,7 @@ deprecated_tensor_method_map = {
     # 110 topk
     "topk": "deprecated_tensor_topk",
     # 111 transpose
-
+    "transpose": "deprecated_tensor_transpose",
     # 112 tril
     "tril": "deprecated_tensor_tril",
     # 113 trunc

@@ -78,6 +78,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
 
 #define GET_EXECUTOR_FOR_PYBOOST(aclnn_api, ...)                                                  \
   [](const std::string &api_str, const auto &... args) -> auto {                                  \
+    std::unique_lock<std::mutex> lock(mutex_);                                                    \
     if (capacity_ == 0) {                                                                         \
       auto [ws_size, executor, cache, release_func] = GEN_EXECUTOR(api_str, args...);             \
       std::function<void()> update_func = nullptr;                                                \
@@ -107,6 +108,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
         if (hash_cache_.size() > capacity_) {                                                     \
           hash_map_.erase(std::get<0>(hash_cache_.back()));                                       \
           auto release_func = std::get<2>(hash_cache_.back());                                    \
+          runtime::Pipeline::Get().launch_stage()->Wait();                                        \
           release_func(transform::ProcessCacheType::kReleaseParamsAndExecutor, {});               \
           hash_cache_.pop_back();                                                                 \
         }                                                                                         \
@@ -124,7 +126,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
 
 #define LAUNCH_ACLNN(aclnn_api, device_context, stream_id, ...)                                                   \
   do {                                                                                                            \
-    static auto simu = common::SimulateCompile();                                                                 \
+    static auto simu = common::IsCompileSimulation();                                                             \
     if (simu) {                                                                                                   \
       break;                                                                                                      \
     }                                                                                                             \
@@ -132,6 +134,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
     static std::unordered_map<uint64_t, std::list<CacheTuple>::iterator> hash_map_;                               \
     static std::list<CacheTuple> hash_cache_;                                                                     \
     static size_t capacity_{1024};                                                                                \
+    static std::mutex mutex_;                                                                                     \
     static std::string capaticy_from_user = common::GetCacheCapaticy();                                           \
     static bool not_set_capaticy = true;                                                                          \
     if (!capaticy_from_user.empty() && not_set_capaticy) {                                                        \
@@ -178,7 +181,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
 #define LAUNCH_ACLNN_SYNC(aclnn_api, device_context, stream_id, ...)                                          \
   [](const std::string &aclnn_name, const device::DeviceContext *device_context, size_t real_stream_id,       \
      auto &... args) -> auto {                                                                                \
-    static auto simu = common::SimulateCompile();                                                             \
+    static auto simu = common::IsCompileSimulation();                                                         \
     if (simu) {                                                                                               \
       MS_LOG(EXCEPTION) << "For " << aclnn_name << ", the output shape depends on the actual execution,"      \
                         << " and it will affect the accuracy of memory in dryrun mode.";                      \
@@ -186,6 +189,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
     static std::unordered_map<uint64_t, std::list<CacheTuple>::iterator> hash_map_;                           \
     static std::list<CacheTuple> hash_cache_;                                                                 \
     static size_t capacity_{1024};                                                                            \
+    static std::mutex mutex_;                                                                                 \
     static std::string capaticy_from_user = common::GetCacheCapaticy();                                       \
     static bool not_set_capaticy = true;                                                                      \
     if (!capaticy_from_user.empty() && not_set_capaticy) {                                                    \

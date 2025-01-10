@@ -53,6 +53,11 @@
 #include "minddata/dataset/util/gil_scoped.h"
 #include "minddata/dataset/util/ftok_key.h"
 #endif
+#ifdef WITH_BACKEND
+#include "runtime/hardware/device_context.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "utils/ms_context.h"
+#endif
 
 namespace mindspore {
 namespace dataset {
@@ -559,12 +564,18 @@ void TreeAdapter::SubprocessExit(int exit_code) {
       }
     }
   }
+  MS_LOG(INFO) << "[Independent Dataset Process] The child processes of the independent process have all exited.";
 
   // the message queue should be released in main process ReceiveBridgeOp, so just release the shared memory queue
   ret = shared_memmory_queue.ReleaseCurrentShm();
   if (ret != Status::OK()) {
     MS_LOG(ERROR) << ret.ToString();
   }
+
+  MS_LOG(INFO) << "[Independent Dataset Process] The shared memory had been released.";
+
+  // need acquire gil before destroy device
+  GilAcquireWithCheck gil_acquire_with_check;
 
 #if !defined(BUILD_LITE) && defined(ENABLE_D)
   // If the main process has exited, the independent dataset process does not need to release the device.
@@ -575,7 +586,8 @@ void TreeAdapter::SubprocessExit(int exit_code) {
     auto device_context = device::DeviceContextManager::GetInstance().GetDeviceContext(device_context_key.device_name_);
 
     // destroy the device context when independent dataset exit
-    if (device_context && device_context->initialized()) {
+    if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice && device_context &&
+        device_context->initialized()) {
       // Destroy the device context
       device_context->Destroy();
     }
@@ -584,6 +596,9 @@ void TreeAdapter::SubprocessExit(int exit_code) {
     MS_LOG(ERROR) << "Get ms context failed by MsContext::GetInstance()";
   }
 #endif
+
+  // release the gil
+  py::gil_scoped_release release;
 
   // independent will exit
   _exit(exit_code);
@@ -718,9 +733,6 @@ Status TreeAdapter::Launch() {
     GilAcquireWithCheck gil_acquire_with_check;
     PyOS_BeforeFork();
 
-    // ignore the SIGCHLD, the independent dataset process will exit successful without to be a defunct status
-    signal(SIGCHLD, SIG_IGN);
-
     // launch the sub-process to detach dataset with send
     pid_t fpid = fork();
     if (fpid < 0) {  // fork sub-process failed
@@ -812,6 +824,14 @@ Status TreeAdapter::Launch() {
 #endif
 
   RETURN_IF_NOT_OK(tree_->Launch());
+
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__) && !defined(ENABLE_ANDROID)
+  if (independent_dataset_) {
+    // ignore the SIGCHLD, the independent dataset process will exit successful without to be a defunct status
+    signal(SIGCHLD, SIG_IGN);
+  }
+#endif
+
   launched_ = true;
   return Status::OK();
 }

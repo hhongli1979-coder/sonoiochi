@@ -1836,6 +1836,57 @@ REG_BPROP_BUILDER("IndexFillTensor").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(
   return {x_grad, ib->OutZeros(dim), ib->OutZeros(indices), value_grad};
 });
 
+REG_BPROP_BUILDER("InplaceFillScalar").SetUnusedInputs({i0, i1, i2, i3}).SetBody(BODYFUNC(ib) {
+  return {ib->ZerosLikeExt(ib->GetInput(kIndex0), ib->EmitValue(kNone)), ib->OutZeros(ib->GetInput(kIndex1))};
+});
+
+REG_BPROP_BUILDER("InplaceFillTensor").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
+  NodePtr value_grad = nullptr;
+  auto value = ib->GetInput(kIndex1);
+  if (value->need_compute_grad_out()) {
+    value_grad = ib->SumExt(ib->GetInput(kIndex3), ib->EmitValue(kNone), ib->Value(false));
+  } else {
+    value_grad = ib->OutZeros(value);
+  }
+  return {ib->ZerosLikeExt(ib->GetInput(kIndex0), ib->EmitValue(kNone)), value_grad};
+});
+
+REG_BPROP_BUILDER("InplaceMaskedFillScalar").SetUnusedInputs({i0, i2, i3}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto mask = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex4);
+  NodePtr input_grad = nullptr;
+  if (input->need_compute_grad_out()) {
+    auto dout_clone = ib->Emit("Clone", {dout});
+    input_grad = ib->Emit("InplaceMaskedFillScalar", {dout_clone, mask, ib->Value<float>(0)});
+  } else {
+    input_grad = ib->OutZeros(input);
+  }
+  return {input_grad, ib->OutZeros(ib->GetInput(kIndex1)), ib->OutZeros(ib->GetInput(kIndex2))};
+});
+
+REG_BPROP_BUILDER("InplaceMaskedFillTensor").SetUnusedInputs({i0, i2, i3}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto mask = ib->GetInput(kIndex1);
+  auto value = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  NodePtr input_grad = nullptr;
+  NodePtr value_grad = nullptr;
+  if (input->need_compute_grad_out()) {
+    auto dout_clone = ib->Emit("Clone", {dout});
+    input_grad = ib->Emit("InplaceMaskedFillScalar", {dout_clone, mask, ib->Value<float>(0)});
+  } else {
+    input_grad = ib->OutZeros(input);
+  }
+  if (value->need_compute_grad_out()) {
+    auto temp = ib->Emit("MaskedSelect", {dout, mask});
+    value_grad = ib->SumExt(temp, ib->EmitValue(kNone), ib->Value(false));
+  } else {
+    value_grad = ib->OutZeros(value);
+  }
+  return {input_grad, ib->OutZeros(ib->GetInput(kIndex1)), value_grad};
+});
+
 REG_BPROP_BUILDER("UnsortedSegmentSum").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto segment_ids = ib->GetInput(kIndex1);
   auto num_segments = ib->GetInput(kIndex2);
@@ -2134,7 +2185,7 @@ REG_BPROP_BUILDER("Cast").FreeUselessValues_IO({}, {}).SetBody(BODYFUNC(ib) {
   return {dx_, ib->OutZeros(t)};
 });
 
-REG_BPROP_BUILDER("TypeAs").SetUnusedInputs({i1, i2}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("TypeAs").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
@@ -2249,18 +2300,18 @@ REG_BPROP_BUILDER("Split").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
 
 REG_BPROP_BUILDER("SplitTensor").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex4);
-  auto split_int = ib->GetInput(kIndex1);
-  auto axis = ib->GetInput(kIndex2);
-  auto dx = ib->Concat(dout, axis);
-  return {dx, ib->OutZeros(split_int), ib->OutZeros(axis)};
+  auto split_size = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto dx = ib->Concat(dout, dim);
+  return {dx, ib->OutZeros(split_size), ib->OutZeros(dim)};
 });
 
 REG_BPROP_BUILDER("SplitWithSize").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex4);
-  auto split_sections = ib->GetInput(kIndex1);
-  auto axis = ib->GetInput(kIndex2);
-  auto dx = ib->Concat(dout, axis);
-  return {dx, ib->OutZeros(split_sections), ib->OutZeros(axis)};
+  auto split_size = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto dx = ib->Concat(dout, dim);
+  return {dx, ib->OutZeros(split_size), ib->OutZeros(dim)};
 });
 
 REG_BPROP_BUILDER("Chunk").SetUnusedInputs({i0, i1, i2, i3}).SetBody(BODYFUNC(ib) {
@@ -2728,7 +2779,7 @@ REG_BPROP_BUILDER("MaskedSelect").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto mask = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
   auto dx = ib->Emit("MaskedSelectGrad", {x, mask, dout});
-  auto dmask = ib->ZerosLike(mask);
+  auto dmask = ib->ZerosLikeExt(mask, ib->EmitValue(kNone));
   auto x_shape = ib->GetShape(x);
   auto dx_shape = ib->GetShape(dx);
   if (x_shape != dx_shape) {
@@ -3091,7 +3142,7 @@ REG_BPROP_BUILDER("MaskedScatter").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   }
   NodePtr dupdates = nullptr;
   if (updates->need_compute_grad_out()) {
-    dupdates = ib->Cast(ib->Reshape(ib->ZerosLike(updates), {-1}), kFloat32);
+    dupdates = ib->Cast(ib->Reshape(ib->ZerosLikeExt(updates, ib->EmitValue(kNone)), {-1}), kFloat32);
     auto dupdates_val = ib->Cast(ib->Emit("MaskedSelect", {dout, mask}), kFloat32);
     auto length = ib->TupleGetItem(ib->Shape(dupdates_val), LongToSize(0));
     auto scatter_indices = ib->Range(length);

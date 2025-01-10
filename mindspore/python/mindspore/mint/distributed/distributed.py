@@ -171,9 +171,8 @@ def init_process_group(backend="hccl",
             for more details.
 
         >>> import mindspore as ms
-        >>> from mindspore import set_context
         >>> from mindspore.mint.distributed import init_process_group, destroy_process_group
-        >>> set_context(device_target="Ascend")
+        >>> ms.set_device(device_target="Ascend")
         >>> init_process_group()
         >>> destroy_process_group()
     """
@@ -211,11 +210,11 @@ def destroy_process_group(group=None):
 
     Note:
         - This method isn't supported in GPU and CPU versions of MindSpore.
-        - This method should be used after init_process_group().
+        - This method should be used after :func:`mindspore.mint.distributed.init_process_group`.
 
     Args:
         group (str, optional): The communication group to work on. Normally, the group should be created by
-            `mindspore.mint.distributed.new_group`. If ``None``, which means ``"hccl_world_group"`` in Ascend.
+            :func:`mindspore.mint.distributed.new_group`. If ``None``, which means ``"hccl_world_group"`` in Ascend.
             Default: ``None``.
 
     Raises:
@@ -236,9 +235,8 @@ def destroy_process_group(group=None):
             for more details.
 
         >>> import mindspore as ms
-        >>> from mindspore import set_context
         >>> from mindspore.mint.distributed import init_process_group, destroy_process_group
-        >>> set_context(device_target="Ascend")
+        >>> ms.set_device(device_target="Ascend")
         >>> init_process_group()
         >>> destroy_process_group()
     """
@@ -259,11 +257,11 @@ def get_rank(group=None):
     Get the rank ID for the current device in the specified collective communication group.
 
     Note:
-        This method should be used after mindspore.mint.distributed.init_process_group.
+        This method should be used after :func:`mindspore.mint.distributed.init_process_group`.
 
     Args:
         group (str, optional): The communication group to work on. Normally, the group should be created by
-            `mindspore.mint.distributed.new_group`. If ``None``, which means ``"hccl_world_group"`` in Ascend.
+            :func:`mindspore.mint.distributed.new_group`. If ``None``, which means ``"hccl_world_group"`` in Ascend.
             Default: ``None``.
 
     Returns:
@@ -286,9 +284,9 @@ def get_rank(group=None):
             <https://www.mindspore.cn/docs/en/master/model_train/parallel/msrun_launcher.html>`_
             for more details.
 
-        >>> from mindspore import set_context
+        >>> import mindspore as ms
         >>> from mindspore.mint.distributed import init_process_group, get_rank
-        >>> set_context(device_target="Ascend")
+        >>> ms.set_device(device_target="Ascend")
         >>> init_process_group()
         >>> rank_id = get_rank()
         >>> print(rank_id)
@@ -314,11 +312,11 @@ def get_world_size(group=None):
     Get the rank size of the specified collective communication group.
 
     Note:
-        This method should be used after mindspore.mint.distributed.init_process_group.
+        This method should be used after :func:`mindspore.mint.distributed.init_process_group`.
 
     Args:
         group (str, optional): The communication group to work on. Normally, the group should be created by
-            `mindspore.mint.distributed.new_group`. If ``None``, which means ``"hccl_world_group"`` in Ascend.
+            :func:`mindspore.mint.distributed.new_group`. If ``None``, which means ``"hccl_world_group"`` in Ascend.
             Default: ``None``.
 
     Returns:
@@ -342,9 +340,8 @@ def get_world_size(group=None):
             for more details.
 
         >>> import mindspore as ms
-        >>> from mindspore import set_context
         >>> from mindspore.mint.distributed import init_process_group, get_world_size
-        >>> set_context(device_target="Ascend")
+        >>> ms.set_device(device_target="Ascend")
         >>> init_process_group()
         >>> group_size = get_world_size()
         >>> print("group_size is: ", group_size)
@@ -376,7 +373,7 @@ def new_group(ranks=None,
     Create a new distributed group.
 
     Note:
-        This method should be used after init_process_group().
+        This method should be used after :func:`mindspore.mint.distributed.init_process_group`.
 
     Args:
         ranks (list[int], optional): List of ranks of group members. If ``None``,
@@ -408,9 +405,9 @@ def new_group(ranks=None,
             <https://www.mindspore.cn/docs/en/master/model_train/parallel/msrun_launcher.html>`_
             for more details.
 
-        >>> from mindspore import set_context
+        >>> import mindspore as ms
         >>> from mindspore.mint.distributed import init_process_group, new_group
-        >>> set_context(device_target="Ascend")
+        >>> ms.set_device(device_target="Ascend")
         >>> init_process_group()
         >>> group = new_group()
         >>> print("group is: ", group)
@@ -445,7 +442,7 @@ def get_backend(group=None):
 
     Args:
         group (str, optional): The communication group to work on.
-            Normally, the group should be created by `mindspore.mint.distributed.new_group`, If ``None``,
+            Normally, the group should be created by :func:`mindspore.mint.distributed.new_group`, If ``None``,
             which means ``"hccl_world_group"`` in Ascend. Default: ``None``.
 
     Returns:
@@ -466,9 +463,9 @@ def get_backend(group=None):
             <https://www.mindspore.cn/docs/en/master/model_train/parallel/msrun_launcher.html>`_
             for more details.
 
-        >>> from mindspore import set_context
+        >>> import mindspore as ms
         >>> from mindspore.mint.distributed import init_process_group, get_backend
-        >>> set_context(device_target="Ascend")
+        >>> ms.set_device(device_target="Ascend")
         >>> init_process_group()
         >>> backend = get_backend()
         >>> print("backend is: ", backend)
@@ -494,11 +491,11 @@ def get_global_rank(group, group_rank):
     rank which id is 'group_rank' in the user group.
 
     Note:
-        This method should be used after init_process_group().
+        This method should be used after :func:`mindspore.mint.distributed.init_process_group`.
 
     Args:
         group (str): The communication group to work on. Normally, the group should
-            be created by `mindspore.mint.distributed.new_group`. If ``None``, which
+            be created by :func:`mindspore.mint.distributed.new_group`. If ``None``, which
             means ``"hccl_world_group"`` in Ascend.
         group_rank (int): Group rank to query.
 
@@ -526,9 +523,9 @@ def get_global_rank(group, group_rank):
 
             This example should be run with 8 devices.
 
-        >>> from mindspore import set_context
+        >>> import mindspore as ms
         >>> from mindspore.mint.distributed import init_process_group, get_global_rank, new_group, get_rank
-        >>> set_context(device_target="Ascend")
+        >>> ms.set_device(device_target="Ascend")
         >>> # Launch 8 processes.
         >>> init_process_group()
         >>> rank_ids = [0,4]
@@ -561,11 +558,11 @@ def get_group_rank(group, global_rank):
     the rank ID in the world communication group.
 
     Note:
-        This method should be used after mindspore.mint.distributed.init_process_group.
+        This method should be used after :func:`mindspore.mint.distributed.init_process_group`.
 
     Args:
         group (str): The communication group to work on. Normally, the group should be
-            created by `mindspore.mint.distributed.new_group`. If ``None``, which means
+            created by :func:`mindspore.mint.distributed.new_group`. If ``None``, which means
             ``"hccl_world_group"`` in Ascend.
         global_rank (int): A rank ID in the world communication group.
 
@@ -591,9 +588,9 @@ def get_group_rank(group, global_rank):
 
             This example should be run with 8 devices.
 
-        >>> from mindspore import set_context
+        >>> import mindspore as ms
         >>> from mindspore.mint.distributed import init_process_group, new_group, get_group_rank, get_rank
-        >>> set_context(device_target="Ascend")
+        >>> ms.set_device(device_target="Ascend")
         >>> # Launch 8 processes.
         >>> init_process_group()
         >>> rank_ids = [0,4]
@@ -626,7 +623,7 @@ def get_process_group_ranks(group=None):
 
     Args:
         group (str, optional): The communication group to work on. Normally, the group should be created by
-            `mindspore.mint.distributed.new_group`. If ``None``, which means ``"hccl_world_group"`` in Ascend.
+            :func:`mindspore.mint.distributed.new_group`. If ``None``, which means ``"hccl_world_group"`` in Ascend.
             Default: ``None``.
 
     Returns:
@@ -652,10 +649,10 @@ def get_process_group_ranks(group=None):
 
             This example should be run with 4 devices.
 
-        >>> from mindspore import set_context
+        >>> import mindspore as ms
         >>> from mindspore.mint.distributed import init_process_group, get_process_group_ranks
         >>> # Launch 4 processes.
-        >>> set_context(device_target="Ascend")
+        >>> ms.set_device(device_target="Ascend")
         >>> init_process_group()
         >>> output = get_process_group_ranks()
         >>> print(output)
@@ -830,7 +827,7 @@ def all_gather_into_tensor(output_tensor, input_tensor, group=None, async_op=Fal
         >>> from mindspore.mint.distributed import all_gather_into_tensor
         >>> from mindspore import Tensor
         >>>
-        >>> ms.set_context(device_target="Ascend")
+        >>> ms.set_device(device_target="Ascend")
         >>> init_process_group()
         >>> input_tensor = Tensor(np.ones([2, 8]).astype(np.float32))
         >>> out_tensor = Tensor(np.zeros([4, 8]).astype(np.float32))
@@ -916,7 +913,7 @@ def reduce_scatter_tensor(output, input, op=ReduceOp.SUM, group=None, async_op=F
         >>> from mindspore.mint.distributed import reduce_scatter_tensor
         >>> import numpy as np
         >>>
-        >>> ms.set_context(device_target="Ascend")
+        >>> ms.set_device(device_target="Ascend")
         >>> init_process_group()
         >>> input_tensor = Tensor(np.ones([8, 8]).astype(np.float32))
         >>> output_tensor = Tensor(np.ones([4, 8]).astype(np.float32))
@@ -1063,7 +1060,7 @@ class P2POp:
         P2POp Object.
 
     Raises:
-        ValueError: when `op` is not string or function of 'isend' and 'irecv'.
+        TypeError: when `op` is not string or function of 'isend' and 'irecv'.
         TypeError: when `tensor` is not type of Tensor or 'peer' is not int.
         NotImplementedError: when `tag` is not 0.
 
@@ -1095,24 +1092,24 @@ class P2POp:
         if isinstance(op, str):
             op_name = op
             if op_name not in ["isend", "irecv"]:
-                raise ValueError(
-                    f"Expected ``op`` to be of type ``isend`` or ``irecv``, but got {op_name}"
+                raise TypeError(
+                    f"Expected op to be of type isend or irecv, but got {op_name}"
                 )
         else:
             if op not in [isend, irecv]:
-                raise ValueError(
-                    f"Expected ``op`` to be of type ``isend`` or ``irecv``, but got {op}"
+                raise TypeError(
+                    f"Expected op to be of type isend or irecv, but got {op}"
                 )
             op_name = op.__name__
 
         if not isinstance(tensor, (Tensor, Tensor_)):
             raise TypeError(
-                f"Expected ``tensor`` to be Tensor, but got {type(tensor)}."
+                f"Expected tensor to be Tensor, but got {type(tensor)}."
             )
         if not isinstance(peer, int):
             raise TypeError("For P2POp, the peer must be int")
         if tag != 0:
-            raise NotImplementedError("``tag`` not support yet.")
+            raise NotImplementedError("tag is not support yet.")
         return object.__new__(cls)
 
 
@@ -1461,11 +1458,6 @@ def broadcast(tensor, src, group=None, async_op=False):
         >>> print(data)
         [[0. 1. 2. 3.]
          [4. 5. 6. 7.]]
-
-    Tutorial Examples:
-        - `Distributed Set Communication Primitives - Broadcast
-          <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#broadcast>`_
-
     """
     if not isinstance(tensor, (Tensor, Tensor_)):
         raise TypeError("For broadcast, the input tensor must be tensor")
@@ -1528,10 +1520,6 @@ def barrier(group=None, async_op=False, device_ids=None):
         >>> # Launch 2 processes.
         >>> init_process_group()
         >>> barrier()
-
-    Tutorial Examples:
-        - `Distributed Set Communication Primitives - Barrier
-          <https://www.mindspore.cn/docs/en/master/api_python/samples/ops/communicate_ops.html#barrier>`_
     """
     if group is None:
         group = GlobalComm.WORLD_COMM_GROUP
@@ -2011,7 +1999,6 @@ def all_to_all_single(output,
     scatter and gather input with split size to/from all rank, and return result in a single tensor.
 
     Note:
-        - 'output' and 'tensor' shape should be match across ranks.
         - Only support PyNative mode, Graph mode is not currently supported.
 
     Args:

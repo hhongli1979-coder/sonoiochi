@@ -901,11 +901,11 @@ def float_power_ext(input, exponent):
     Examples:
         >>> from mindspore import Tensor, ops
         >>> input = Tensor([1, 2, 3])
-        >>> ops.float_power(input, 2)
+        >>> ops.function.math_func.float_power_ext(input, 2)
         Tensor(shape=[3], dtype=Float64, value= [ 1.00000000e+00,  4.00000000e+00,  9.00000000e+00])
         >>>
         >>> exp = Tensor([2, -3, -4])
-        >>> ops.float_power(input, exp)
+        >>> ops.function.math_func.float_power_ext(input, exp)
         Tensor(shape=[3], dtype=Float64, value= [ 1.00000000e+00,  1.25000000e-01,  1.23456790e-02])
     """
     if not (isinstance(input, Tensor) or isinstance(exponent, Tensor)):
@@ -1016,7 +1016,8 @@ def logdet(input):
 
 def i0(input):
     r"""
-    Alias for :func:`mindspore.ops.bessel_i0` .
+    For details, please refer to :func:`mindspore.ops.bessel_i0`.
+    The parameter `input` of the current interface is the same as the parameter `x` of the reference interface.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -1251,7 +1252,7 @@ def logical_or(input, other):
 
     .. math::
 
-        out_{i} = input_{i} \\vee other_{i}
+        out_{i} = input_{i} \vee other_{i}
 
     Note:
         logical_or supports broadcasting.
@@ -1715,7 +1716,7 @@ def xlogy_ext(input, other):
 
     .. math::
 
-        out_i = input_{i}\log{other_{i}}
+        out_i = input_{i} * \log({other_{i}})
 
     Inputs of `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar.
@@ -1911,11 +1912,11 @@ def polar(abs, angle):  # pylint: disable=redefined-outer-name
         >>> import mindspore
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
-        >>> abs = Tensor(np.array([1, 2]), mindspore.float64)
-        >>> angle = Tensor(np.array([np.pi / 2, 5 * np.pi / 4]), mindspore.float64)
+        >>> abs = Tensor(np.array([1, 2]), mindspore.float32)
+        >>> angle = Tensor(np.array([np.pi / 2, 5 * np.pi / 4]), mindspore.float32)
         >>> output = ops.polar(abs, angle)
         >>> print(output)
-        [ 6.12323400e-17+1.j         -1.41421356e+00-1.41421356j]
+        [ -4.3711388e-08+1.j         -1.4142137e+00-1.4142134j]
     """
     return polar_(abs, angle)
 
@@ -2891,7 +2892,7 @@ def linspace(start, end, steps):
             Must be positive int number or 0D int32/int64 Tensor.
 
     Returns:
-        Tensor, has the same dtype as `start`, and the shape of :math:`(steps)`.
+        Tensor, has the same dtype as `start`, and the shape of :math:`(steps,)`.
 
     Raises:
         TypeError: If `start` or `end` is not a Tensor.
@@ -3568,19 +3569,19 @@ def ne(input, other):
     r"""
     Computes the non-equivalence of two tensors element-wise.
 
-    Note:
-        - Inputs of `input` and `other` comply with the implicit type conversion rules to make the data types
-          consistent.
-        - When the inputs are two tensors, the shapes of them could be broadcast.
-        - When the inputs are one tensor and one scalar, the scalar could only be a constant.
-        - Broadcasting is supported.
-
     .. math::
 
         out_{i} =\begin{cases}
         & \text{True,    if } input_{i} \ne other_{i} \\
         & \text{False,   if } input_{i} = other_{i}
         \end{cases}
+
+    Note:
+        - Inputs of `input` and `other` comply with the implicit type conversion rules to make the data types
+          consistent.
+        - When the inputs are two tensors, the shapes of them could be broadcast.
+        - When the inputs are one tensor and one scalar, the scalar could only be a constant.
+        - Broadcasting is supported.
 
     Args:
         input (Union[Tensor, Number, bool]): The first input is a number or
@@ -3923,7 +3924,7 @@ def median_ext(input, dim=None, keepdim=False):
     Raises:
         TypeError: If dtype of ``input`` is not one of the following: uint8, int16, int32, int64, float16 or float32.
         TypeError: If input ``input`` is not a Tensor.
-        TypeError: If ``dim`` is not a int.
+        TypeError: If ``dim`` is not an int.
         TypeError: If ``keepdim`` is not a bool.
         ValueError: If ``dim`` is not in range of [-x.dim, x.dim-1].
 
@@ -3969,7 +3970,7 @@ def median(input, axis=-1, keepdims=False):
     Raises:
         TypeError: If dtype of `input` is not one of the following: int16, int32, int64, float32, float64.
         TypeError: If input `input` is not a Tensor.
-        TypeError: If `axis` is not a int.
+        TypeError: If `axis` is not an int.
         TypeError: If `keepdims` is not a bool.
         ValueError: If `axis` is not in range of [-x.dim, x.dim-1].
 
@@ -6448,6 +6449,7 @@ def diff(x, n=1, axis=-1, prepend=None, append=None):
     a2 = x.gather(TupleToTensor()(a[1:], mstype.int64), axis)
     return a2 - a1
 
+
 def _diff_is_scalar_or_scalar_tensor(value):
     """judge the value"""
     if isinstance(value, int):
@@ -6457,6 +6459,7 @@ def _diff_is_scalar_or_scalar_tensor(value):
         return True
 
     return False
+
 
 def _diff_check(input, n, dim):
     """judge the input n and dim"""
@@ -6471,6 +6474,7 @@ def _diff_check(input, n, dim):
 
     if input.dtype in (mstype.complex64, mstype.complex128, mstype.float64, mstype.int16):
         raise TypeError("For 'diff', 'input' do not support complex64/complex128/float64/int16")
+
 
 def _diff_helper(input, n, dim):
     """calculate the forward difference"""
@@ -6490,6 +6494,7 @@ def _diff_helper(input, n, dim):
 
     return result
 
+
 def _diff_prepend_append_on_dim(input, prepend, append, dim):
     """append tensor on dim"""
     if prepend is not None and append is None:
@@ -6499,6 +6504,7 @@ def _diff_prepend_append_on_dim(input, prepend, append, dim):
         return cat((input, append), dim)
 
     return cat((prepend, input, append), dim)
+
 
 def diff_ext(input, n=1, dim=-1, prepend=None, append=None):
     r"""
@@ -8277,6 +8283,7 @@ def _compute_vector_norm_inf(x, dim, keepdims, norm_func):
             ret_norm = ret_norm.reshape(ret_shape)
     return ret_norm
 
+
 @_primexpr
 def _check_vector_norm_inputs(x, ord):
     """vector_norm inputs check"""
@@ -8286,6 +8293,7 @@ def _check_vector_norm_inputs(x, ord):
     if not isinstance(ord, (bool, int, float)):
         raise ValueError(f"For `vector_norm`, the ord mode must be one of [bool, int, float, inf, -inf], "
                          f"but got {ord}.")
+
 
 def vector_norm_ext(x, ord=2, dim=None, keepdim=False, *, dtype=None):
     r"""
@@ -8301,7 +8309,7 @@ def vector_norm_ext(x, ord=2, dim=None, keepdim=False, *, dtype=None):
     ``-inf``                        :math:`min(abs(x))`
     ``0``                           :math:`sum(x!=0)`
     other ``int`` or ``float``      :math:`sum(abs(x)^{ord})^{(1 / ord)}`
-    ==========================      ===========================================
+    ==========================      ==========================================
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
@@ -8452,6 +8460,7 @@ def matrix_norm_ext(A, ord='fro', dim=(-2, -1), keepdim=False, *, dtype=None):
         return ops.amin(vector_norm_ext(A, 1, row_axis, keepdim, dtype=dtype), col_axis, keepdim)
     return ops.amax(vector_norm_ext(A, 1, row_axis, keepdim, dtype=dtype), col_axis, keepdim)
 
+
 @_primexpr
 def _check_linalg_norm_input(dim, ord, ndim):
     """dim check"""
@@ -8471,6 +8480,7 @@ def _check_linalg_norm_input(dim, ord, ndim):
     else:
         raise TypeError(f'For `linalg.norm`, the dim should be int, list of int or tuple of int, but got {type(dim)}')
     return dim, False
+
 
 def linalg_norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
     r"""
@@ -8580,13 +8590,13 @@ def norm_ext(input, p='fro', dim=None, keepdim=False, *, dtype=None):
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor): The input of norm with data type of bfloat16, float16 or float32.
-            The shape is :math:`(*)` where :math:`*` means, any number of additional dimensions.
-        p (Union[int, float, inf, -inf, 'fro', 'nuc'], optional): norm's mode. refer to the table above for
+        input (Tensor): The shape is :math:`(*)` or :math:`(*, m, n)`
+            where :math:`*` means, any number of additional dimensions.
+        p (Union[bool, int, float, inf, -inf, 'fro', 'nuc'], optional): norm's mode. refer to the table above for
             behavior. Default: ``fro`` .
         dim (Union[int, List(int), Tuple(int)], optional): calculate the dimension of vector norm or matrix norm.
             Default: ``None`` .
-        keepdim (bool): whether the output Tensor retains the original dimension. Default: ``False`` .
+        keepdim (bool, optional): whether the output Tensor retains the original dimension. Default: ``False`` .
 
     Keyword Args:
         dtype (:class:`mindspore.dtype`, optional): When set, `input` will be converted to the specified type,
@@ -8632,6 +8642,7 @@ def norm_ext(input, p='fro', dim=None, keepdim=False, *, dtype=None):
         return matrix_norm_ext(input, p, dim, keepdim, dtype=dtype)
     raise ValueError(f"For `norm_ext`, the value of `p` must be one of [int, float, inf, -inf, 'fro', 'nuc',] "
                      f"but got `{p}`.")
+
 
 def vector_norm(x, ord=2, axis=None, keepdims=False, *, dtype=None):
     r"""
@@ -10478,7 +10489,7 @@ def trapz(y, x=None, *, dx=1.0, dim=-1):
         TypeError: If `y` is not a Tensor.
         TypeError: If `x` is not None and is not a Tensor.
         TypeError: If `dx` is not a float number.
-        TypeError: If `dim` is not a Integer.
+        TypeError: If `dim` is not an integer.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -10531,7 +10542,7 @@ def cholesky(input_x, upper=False):
     Args:
         input_x (Tensor): Tensor of shape :math:`(*, N, N)`, where :math:`*` is zero or more batch dimensions
             consisting of symmetric positive-definite matrices, with float32 or float64 data type.
-        upper (bool): If `upper` is `True`, returns an upper-triangular matrix. If `upper` is `False`, returns
+        upper (bool, optional): If `upper` is `True`, returns an upper-triangular matrix. If `upper` is `False`, returns
             a lower-triangular matrix. Default: ``False`` .
 
     Returns:
@@ -10684,7 +10695,7 @@ def cross(input, other, dim=None):
             found with the size `3`. Default: ``None``.
 
     Returns:
-        Tensor, has the same shape and type as input `input`.
+        Tensor, has the same shape and type as `input`.
 
     Raises:
         TypeError: If `input` is not a Tensor.
@@ -10846,6 +10857,9 @@ def cumprod(input, dim, dtype=None):
     .. math::
 
         y_i = x_1 * x_2 * x_3 * ... * x_i
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         input (Tensor): The input tensor.
@@ -11104,6 +11118,9 @@ def isposinf(input):
     """
     Tests element-wise for positive infinity.
 
+    .. warning::
+        For Ascend, it is only supported on platforms above Atlas A2.
+
     Args:
         input (Tensor): Input values.
 
@@ -11131,6 +11148,9 @@ def isposinf(input):
 def isneginf(input):
     """
     Tests element-wise for negative infinity.
+
+    .. warning::
+        For Ascend, it is only supported on platforms above Atlas A2.
 
     Args:
         input (Tensor): Input Tensor.
@@ -12587,6 +12607,9 @@ def dot(input, other):
     """
     Computation a dot product between samples in two tensors.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         input (Tensor): First tensor in Dot op with datatype float16 or float32.
             The rank must be greater than or equal to 2.
@@ -12970,6 +12993,7 @@ def round(input, *, decimals=0):
     """
     return round_op(input, decimals)
 
+
 def isnan_ext(tensor):
     r"""
     Returns a new tensor with boolean elements representing if each element of input is :math:`Nan` or not.
@@ -12997,6 +13021,7 @@ def isnan_ext(tensor):
         [ True  False  False  False]
     """
     return not_equal_op(tensor, tensor)
+
 
 def rotated_iou(boxes, query_boxes, trans=False, mode=0, is_cross=True, v_threshold=0.0, e_threshold=0.0):
     r"""
@@ -13069,6 +13094,7 @@ def rotated_iou(boxes, query_boxes, trans=False, mode=0, is_cross=True, v_thresh
     iou = rotated_iou_op(boxes_cp, query_boxes_cp, trans, mode, is_cross, v_threshold, e_threshold)
     return cast_(iou, origin_dtype)
 
+
 def mul_ext(input, other):
     r"""
     Multiply other value by input Tensor.
@@ -13106,10 +13132,10 @@ def mul_ext(input, other):
         >>> import numpy as np
         >>> import mindspore
         >>> from mindspore import Tensor
-        >>> from mindspore import mint
+        >>> from mindspore import ops
         >>> x = Tensor(np.array([2, 6, 9]).astype(np.int32))
         >>> y = Tensor(np.array([4, 5, 6]).astype(np.float32))
-        >>> output = mint.mul_ext(x, y)
+        >>> output = ops.mul_ext(x, y)
         >>> print(output)
         [8. 30. 54.]
         >>> # the data type of x is int32, the data type of y is float32,

@@ -1,7 +1,8 @@
-import unittest
-import tempfile
 import os
 import fcntl
+import tempfile
+import unittest
+from unittest.mock import patch, MagicMock
 
 from mindspore.profiler.analysis.task_manager import TaskManager
 from mindspore.profiler.analysis.work_flow import WorkFlow
@@ -21,7 +22,7 @@ class TestParser(BaseParser):
                 f.write(f"{self.name}:{str(data)}\n")
             finally:
                 fcntl.flock(f.fileno(), fcntl.LOCK_UN)
-        return data + 1
+        return {"value": data.get("value", 0) + 1} if isinstance(data, dict) else {"value": 1}
 
 class ErrorParser(BaseParser):
     """Test parser implementation."""
@@ -44,6 +45,31 @@ class TestTaskManager(unittest.TestCase):
 
     def setUp(self):
         """Set up test environment."""
+        # 创建 ProfilerLogger mock
+        self.logger_patcher = patch('mindspore.profiler.analysis.task_manager.ProfilerLogger')
+        self.mock_logger = self.logger_patcher.start()
+        # 配置 mock logger 的 get_instance 方法返回值
+        self.mock_logger_instance = MagicMock()
+        self.mock_logger.get_instance.return_value = self.mock_logger_instance
+
+        # 确保所有日志方法都被mock
+        self.mock_logger_instance.info = MagicMock()
+        self.mock_logger_instance.error = MagicMock()
+        self.mock_logger_instance.warning = MagicMock()
+        self.mock_logger_instance.debug = MagicMock()
+
+        # 为 BaseParser 也添加 ProfilerLogger mock
+        self.base_logger_patcher = patch('mindspore.profiler.analysis.parser.base_parser.ProfilerLogger')
+        self.mock_base_logger = self.base_logger_patcher.start()
+        self.mock_base_logger_instance = MagicMock()
+        self.mock_base_logger.get_instance.return_value = self.mock_base_logger_instance
+
+        # 确保 BaseParser 的所有日志方法都被mock
+        self.mock_base_logger_instance.info = MagicMock()
+        self.mock_base_logger_instance.error = MagicMock()
+        self.mock_base_logger_instance.warning = MagicMock()
+        self.mock_base_logger_instance.debug = MagicMock()
+
         self.task_manager = TaskManager()
         # 创建临时文件用于验证Parser执行
         self.temp_file = tempfile.NamedTemporaryFile(delete=False)
@@ -53,6 +79,9 @@ class TestTaskManager(unittest.TestCase):
 
     def tearDown(self):
         """Clean up test environment."""
+        # 停止所有 mock
+        self.logger_patcher.stop()
+        self.base_logger_patcher.stop()
         if os.path.exists(self.output_file):
             os.remove(self.output_file)
 
@@ -93,15 +122,15 @@ class TestTaskManager(unittest.TestCase):
 
         # 创建并运行work_flow
         self.task_manager.create_flow(parser1, parser2, flow_name="test_flow")
-        self.task_manager.run(data=1)
+        self.task_manager.run()
 
         # 验证Parser是否按顺序执行
         with open(self.output_file, 'r') as f:
             output = f.read().strip().split('\n')
 
         self.assertEqual(len(output), 2)
-        self.assertEqual(output[0], "parser1:1")
-        self.assertEqual(output[1], "parser2:2")
+        self.assertEqual(output[0], "parser1:{}")
+        self.assertEqual(output[1], "parser2:{'value': 1}")
 
     def test_run_should_handle_error_when_parser_fails(self):
         """Test run method with failing parser."""
@@ -111,18 +140,16 @@ class TestTaskManager(unittest.TestCase):
 
         # 创建并运行work_flow
         self.task_manager.create_flow(parser1, parser2, parser3, flow_name="test_flow")
-        self.task_manager.run(data=1)
+        self.task_manager.run()
 
         # 验证执行顺序和错误处理
         with open(self.output_file, 'r') as f:
             output = f.read().strip().split('\n')
-            print(f"output: {output}")
 
         self.assertEqual(len(output), 3)
-        self.assertEqual(output[0], "parser1:1")
+        self.assertEqual(output[0], "parser1:{}")
         self.assertEqual(output[1], "parser2:error")
-        self.assertEqual(output[2], "parser3:2")
-
+        self.assertEqual(output[2], "parser3:{'value': 1}")
 
     def test_run_should_execute_success_when_multiple_flows(self):
         """Test run method with multiple flows."""
@@ -133,7 +160,7 @@ class TestTaskManager(unittest.TestCase):
         self.task_manager.create_flow(parser1, parser2, flow_name="test_flow1")
         self.task_manager.create_flow(parser3, flow_name="test_flow2")
 
-        self.task_manager.run(data=1)
+        self.task_manager.run()
 
         with open(self.output_file, 'r') as f:
             fcntl.flock(f.fileno(), fcntl.LOCK_EX)
@@ -143,7 +170,7 @@ class TestTaskManager(unittest.TestCase):
                 fcntl.flock(f.fileno(), fcntl.LOCK_UN)
 
         self.assertEqual(len(output), 3)
-        expected_outputs = {"parser1:1", "parser2:2", "parser3:1"}
+        expected_outputs = {"parser1:{}", "parser2:{'value': 1}", "parser3:{}"}
         self.assertEqual(set(output), expected_outputs)
 
 

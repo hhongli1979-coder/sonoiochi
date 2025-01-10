@@ -71,6 +71,7 @@
 #include "utils/anf_utils.h"
 #include "runtime/runtime_conf/runtime_conf.h"
 #include "kernel/ascend/availability/silent_check/ascend_silent_check.h"
+#include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
 
 namespace mindspore::device::ascend {
 namespace {
@@ -106,18 +107,17 @@ void RegisterSilentCheckForNode(const CNodePtr &kernel, const kernel::KernelModP
   if (silentcheck::ascend::SilentChecker::GetInstance().IsCommOpInputNotSupport()) {
     return;
   }
-  if (kernel_mod_ptr->primitive() == nullptr ||
-      !kernel_mod_ptr->primitive()->HasAttr(silentcheck::kAttrSilentCheckOpType)) {
+  if (!kernel->HasPrimalAttr(silentcheck::kAttrSilentCheckOpType)) {
     return;
   }
   std::vector<KernelTensor *> input_kernel_tensors = AnfAlgo::GetOrCreateAllInputKernelTensors(kernel);
-  if (input_kernel_tensors.empty() || input_kernel_tensors[0]->GetShapeVector().empty() ||
-      input_kernel_tensors[0]->IsDynamicShape()) {
+  if (input_kernel_tensors.empty() || input_kernel_tensors[0]->IsDynamicShape()) {
     return;
   }
-  auto check_op_type = GetValue<int>(kernel_mod_ptr->primitive()->GetAttr(silentcheck::kAttrSilentCheckOpType));
+  auto check_op_type = GetValue<int>(kernel->GetPrimalAttr(silentcheck::kAttrSilentCheckOpType));
   auto tensor_type = input_kernel_tensors[0]->dtype_id();
-  MS_VLOG(VL_ASCEND_SILENT_CHECK) << input_kernel_tensors[0]->GetType()->ToString();
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Type of input0 of " << kernel->fullname_with_scope() << " is "
+                                  << input_kernel_tensors[0]->GetType()->ToString();
   if (tensor_type != kNumberTypeFloat32 && tensor_type != kNumberTypeBFloat16) {
     if (check_op_type == silentcheck::kSilentCheckGradCommOp) {
       MS_LOG(WARNING)
@@ -1193,15 +1193,6 @@ void GeKernelExecutor::CreateEventForCache(const KernelGraphPtr &kernel_graph) c
   AclStreamAssign::GetInstance().CreateEvent(NOT_NULL(kernel_graph));
 }
 
-bool GeKernelExecutor::PySyncRuning(void *stream) const {
-  MS_EXCEPTION_IF_NULL(res_manager_);
-  auto isSync = mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking();
-  if ((isSync) && !AscendStreamMng::GetInstance().SyncStream(stream)) {
-    return false;
-  }
-  return true;
-}
-
 bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const vector<KernelTensor *> &inputs,
                                        const vector<KernelTensor *> &outputs) const {
   MS_EXCEPTION_IF_NULL(node);
@@ -1246,14 +1237,15 @@ void GeKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
   MS_LOG(DEBUG) << "cur_step:" << cur_step << ", save_steps: " << save_steps
                 << ", last_triggered_step:" << last_triggered_step;
   if (cur_step >= (last_triggered_step + save_steps) && kg != nullptr) {
+    AscendDeviceResManager *ascend_res_manager = dynamic_cast<AscendDeviceResManager *>(res_manager_);
     if (SkipOrResetCopyAction()) {
       MS_LOG(INFO) << "Enable async d2h copy";
-      SavePrevStepWeight(kg->GetRootWeights(), AscendStreamMng::GetInstance().GetCopyStream());
+      SavePrevStepWeight(kg->GetRootWeights(), ascend_res_manager->GetCopyDataStream());
     }
     if (common::AnfAlgo::HasNodeAttr(kFromRefGraph, kernel) &&
         common::AnfAlgo::GetNodeAttr<bool>(kernel, kFromRefGraph) && SkipOrResetSyncAction()) {
       MS_LOG(INFO) << "Ref op sync once action";
-      AscendStreamMng::GetInstance().SyncStream(AscendStreamMng::GetInstance().GetCopyStream());
+      AscendStreamMng::GetInstance().SyncStream(ascend_res_manager->GetCopyDataStream());
     }
   }
 }
@@ -1274,8 +1266,8 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
     MS_EXCEPTION_IF_NULL(kernel_mod);
     MS_EXCEPTION_IF_NULL(stream);
     if (!silentcheck::ascend::SilentChecker::GetInstance().IsCommOpInputNotSupport() &&
-        kernel_mod->primitive() != nullptr && kernel_mod->primitive()->HasAttr(silentcheck::kAttrSilentCheckOpType)) {
-      MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch silent check for " << kernel_mod->kernel_name();
+        kernel->HasPrimalAttr(silentcheck::kAttrSilentCheckOpType)) {
+      MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch silent check for " << kernel->fullname_with_scope();
       silentcheck::ascend::SilentChecker::GetInstance().ExecuteCheck(kernel_mod, inputs[0], stream);
     }
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
@@ -1298,14 +1290,15 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
     }
   }
   // for PyNative and KBK Sync Run mode
-  auto ret = PySyncRuning(stream);
-  if (!ret) {
-    MS_LOG_WITH_NODE(EXCEPTION, kernel) << "Sync run failed, detail: " << CALL_ASCEND_API(aclGetRecentErrMsg)
-                                        << trace::DumpSourceLines(kernel);
+  if (mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking()) {
+    if (!AscendStreamMng::GetInstance().SyncStream(stream)) {
+      MS_LOG_WITH_NODE(EXCEPTION, kernel)
+        << "Sync run failed, detail: " << CALL_ASCEND_API(aclGetRecentErrMsg) << trace::DumpSourceLines(kernel);
+    }
   }
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
                kernel->fullname_with_scope(), false);
-  return ret;
+  return true;
 }
 
 void AclrtLaunchCallback(void *user_data) {
@@ -1370,7 +1363,10 @@ bool GeKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_typ
 
   auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   // for PyNative and KBK Sync Run mode
-  auto ret = PySyncRuning(stream);
+  bool ret = true;
+  if (mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking()) {
+    ret = AscendStreamMng::GetInstance().SyncStream(stream);
+  }
   return ret;
 }
 }  // namespace mindspore::device::ascend

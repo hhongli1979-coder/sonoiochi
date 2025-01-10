@@ -158,9 +158,10 @@ std::map<std::string, std::vector<CNodePtr>> CollectCommOps(const FuncGraphPtr &
 }
 int GetHcclBuffsizeFromEnv(const std::string &env_name) {
   std::string hccl_buffer_size_env = common::GetEnv(env_name);
-  int hccl_buffer_size = 200;
+  const int DEFAULT_HCCL_BUFFER_SIZE = 200;
+  int hccl_buffer_size = DEFAULT_HCCL_BUFFER_SIZE;
   if (!hccl_buffer_size_env.empty()) {
-    MS_LOG(WARNING) << "The value of " << env_name << " is: " << hccl_buffer_size_env;
+    MS_LOG(INFO) << "The value of " << env_name << " is: " << hccl_buffer_size_env;
     try {
       hccl_buffer_size = stoi(hccl_buffer_size_env);
     } catch (const std::exception &e) {
@@ -173,21 +174,22 @@ int GetHcclBuffsizeFromEnv(const std::string &env_name) {
   return hccl_buffer_size;
 }
 void InitCommGroup(const FuncGraphPtr &root_graph) {
-  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    return;
-  }
   auto comm_ops_group = CollectCommOps(root_graph);
   int32_t default_size = GetHcclBuffsizeFromEnv("HCCL_BUFFSIZE");
   int32_t p2p_size = GetHcclBuffsizeFromEnv("MS_DEV_P2P_HCCL_BUFFSIZE");
   int32_t all2all_size = GetHcclBuffsizeFromEnv("MS_DEV_ALL2ALL_HCCL_BUFFSIZE");
   auto instance = distributed::collective::CollectHcclInitInfo::GetInstance();
   auto init_order = instance->GetInitOrder();
+  if (init_order.size() == 0) {
+    return;
+  }
   for (auto group_name : init_order) {
-    size_t init_hccl_buffsize = default_size;
+    size_t init_hccl_buffsize = static_cast<size_t>(default_size);
     if (comm_ops_group[group_name].size() == 0) {
-      init_hccl_buffsize = 200;
-      MS_LOG(WARNING) << "There are no communication ops in the group: " << group_name
-                      << ", HCCL_BUFFSIZE: " << init_hccl_buffsize << " MB.";
+      const int DEFAULT_HCCL_BUFFER_SIZE = 200;
+      init_hccl_buffsize = DEFAULT_HCCL_BUFFER_SIZE;
+      MS_LOG(INFO) << "There are no communication ops in the group: " << group_name
+                   << ", HCCL_BUFFSIZE: " << init_hccl_buffsize << " MB.";
     } else {
       std::string env_name = "HCCL_BUFFSIZE";
       bool is_dynamic = false;
@@ -196,9 +198,11 @@ void InitCommGroup(const FuncGraphPtr &root_graph) {
       for (auto comm_node : comm_ops_group[group_name]) {
         if (common::AnfAlgo::IsDynamicShape(comm_node)) {
           is_dynamic = true;
+          is_p2p = false;
           max_comm_size = 0;
-          MS_LOG(WARNING) << "There are dynamic shape operators in group " << group_name
-                          << ", and you cannot obtain the max communication size";
+          MS_LOG(INFO) << "There are dynamic shape operators in group " << group_name
+                       << ", and you cannot obtain the max communication size";
+          break;
         } else {
           for (size_t idx = 0; idx < common::AnfAlgo::GetInputNum(comm_node); ++idx) {
             size_t type_size =
@@ -215,25 +219,24 @@ void InitCommGroup(const FuncGraphPtr &root_graph) {
           }
         }
         auto node_name = AnfUtils::GetCNodeName(comm_node);
-        if (p2p_size < 0 || (node_name != "Send" && node_name != "Receive")) {
-          is_p2p = false;
-        }
+        bool is_invalid_p2p = (p2p_size < 0 || (node_name != "Send" && node_name != "Receive"));
+        is_p2p = !is_invalid_p2p;
         std::regex all2all("all2all", std::regex_constants::icase);
         if (all2all_size > 0 && std::regex_search(node_name, all2all)) {
-          init_hccl_buffsize = all2all_size;
+          init_hccl_buffsize = static_cast<size_t>(all2all_size);
           env_name = "MS_DEV_ALL2ALL_HCCL_BUFFSIZE";
         }
       }
       if (!is_dynamic) {
         size_t max_size_mb = static_cast<size_t>(static_cast<float>(max_comm_size) / 1024 / 1024) + 1;
-        MS_LOG(WARNING) << "In group: " << group_name << ", the max communication size is " << max_size_mb << " MB.";
+        MS_LOG(INFO) << "In group: " << group_name << ", the max communication size is " << max_size_mb << " MB.";
       }
       if (is_p2p) {
-        init_hccl_buffsize = p2p_size;
+        init_hccl_buffsize = static_cast<size_t>(p2p_size);
         env_name = "MS_DEV_P2P_HCCL_BUFFSIZE";
       }
-      MS_LOG(WARNING) << "For group: " << group_name << ", the hccl_buffsize is inited by " << env_name
-                      << ", and the value is " << init_hccl_buffsize << " MB.";
+      MS_LOG(INFO) << "For group: " << group_name << ", the hccl_buffsize is inited by " << env_name
+                   << ", and the value is " << init_hccl_buffsize << " MB.";
     }
     distributed::collective::CollectiveManager::instance()->SubmitCreateDeviceCommTask(group_name, init_hccl_buffsize);
     if (!distributed::collective::CollectiveManager::instance()->WaitCommInitDone(group_name)) {
@@ -241,11 +244,17 @@ void InitCommGroup(const FuncGraphPtr &root_graph) {
                         << " init done in backend phase. Please check ERROR log above.";
     }
   }
-  MS_LOG(WARNING) << "The MOC occupied by HCCL of graph: " << root_graph->ToString() << " is "
-                  << instance->GetHcclMemSize() << " MB.";
+  MS_LOG(INFO) << "The MOC occupied by HCCL of graph: " << root_graph->ToString() << " is "
+               << instance->GetHcclMemSize() << " MB.";
   // Clear initialization info after this step so new graphs could be compiled and not communicator will be initialized
   // twice.
   instance->Clear();
+}
+
+void TransformGraphToActorDAG(const GraphCompilerInfo &graph_compiler_info) {
+  const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
+  runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+  runtime::GraphScheduler::GetInstance().RemoveNodeAddr(graph_compiler_info);
 }
 }  // namespace
 
@@ -681,18 +690,24 @@ bool MindRTBackendBase::DumpBackendInfo() {
 
   auto cache_path = context.GetBackendGraphCachePath(func_graph);
   auto backinfo_json_path = cache_path + kControlNodeJsonSuffix;
-  MS_LOG(DEBUG) << "Json path:" << backinfo_json_path;
-  std::ifstream backinfo_json_stream(backinfo_json_path);
+  auto backinfo_json_real_path = Common::CreatePrefixPath(backinfo_json_path, true);
+  if (!backinfo_json_real_path.has_value()) {
+    MS_LOG(ERROR) << "Invalid backinfo json path:" << backinfo_json_real_path.value();
+  }
+  MS_LOG(DEBUG) << "Backinfo Json path:" << backinfo_json_real_path.value();
+  std::ifstream backinfo_json_stream(backinfo_json_real_path.value());
   nlohmann::json backinfo_json;
   if (!backinfo_json_stream.good()) {
-    MS_LOG(INFO) << "Backinfo json: " << backinfo_json_path << " does not exist. So make new Backinfo json file.";
+    MS_LOG(INFO) << "Backinfo json: " << backinfo_json_real_path.value()
+                 << " does not exist. So make new Backinfo json file.";
   } else {
     if (!backinfo_json_stream.is_open()) {
-      MS_LOG(ERROR) << "Load backinfo json file: " << backinfo_json_path << " error, backend graph cache missed.";
+      MS_LOG(ERROR) << "Load backinfo json file: " << backinfo_json_real_path.value()
+                    << " error, backend graph cache missed.";
       return false;
     }
     backinfo_json_stream >> backinfo_json;
-    MS_LOG(INFO) << "Load backinfo json file: " << backinfo_json_path << " succeed.";
+    MS_LOG(INFO) << "Load backinfo json file: " << backinfo_json_real_path.value() << " succeed.";
     backinfo_json_stream.close();
   }
   nlohmann::json new_data_json;
@@ -768,8 +783,8 @@ bool MindRTBackendBase::DumpBackendInfo() {
   new_data_json[kMsExcutionMode] = ms_execution_mode_;
   backinfo_json[kControlNodeCache] = new_data_json;
   context.Clear();
-  MS_LOG(DEBUG) << "Dump backinfo json to " << backinfo_json_path << ".";
-  return Common::SaveStringToFile(backinfo_json_path, backinfo_json.dump());
+  MS_LOG(DEBUG) << "Dump backinfo json to " << backinfo_json_real_path.value() << ".";
+  return Common::SaveStringToFile(backinfo_json_real_path.value(), backinfo_json.dump());
 }
 
 bool MindRTBackendBase::LoadBackendInfo() {
@@ -1134,8 +1149,7 @@ const ActorInfo MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph)
     PROF_START(GraphScheduler);
     // Transform graph to actor DAG, and schedule the actor DAG.
     ParseControlNodes(*graph_compiler_info);
-    const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(*graph_compiler_info);
-    runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+    TransformGraphToActorDAG(*graph_compiler_info);
     PROF_END(GraphScheduler);
   }
 

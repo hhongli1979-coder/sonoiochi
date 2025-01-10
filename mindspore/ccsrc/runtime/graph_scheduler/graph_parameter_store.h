@@ -30,6 +30,7 @@ namespace mindspore {
 namespace runtime {
 using mindspore::tensor::Tensor;
 using TensorPtr = std::shared_ptr<Tensor>;
+using TensorDataPtr = std::shared_ptr<mindspore::tensor::TensorData>;
 using DeviceTensor = mindspore::device::DeviceAddress;
 using DeviceTensorType = mindspore::device::DeviceType;
 using DeviceTensorPtr = std::shared_ptr<DeviceTensor>;
@@ -49,6 +50,7 @@ class BACKEND_EXPORT GraphParameterStore {
   void Resize(size_t front_parameter_size) {
     parameter_device_tensors_.resize(front_parameter_size);
     heter_device_tensors_.resize(front_parameter_size);
+    is_dynamic_.resize(front_parameter_size);
   }
 
   void ResizePosition(size_t outer_index, size_t tuple_unfold_length) {
@@ -57,6 +59,8 @@ class BACKEND_EXPORT GraphParameterStore {
     }
     parameter_device_tensors_[outer_index].resize(tuple_unfold_length);
     heter_device_tensors_[outer_index].resize(tuple_unfold_length);
+    is_dynamic_[outer_index].resize(tuple_unfold_length, false);
+    buffer_size_ += tuple_unfold_length;
   }
 
   void CheckIndexValid(size_t outer_index, size_t inner_index) {
@@ -190,6 +194,16 @@ class BACKEND_EXPORT GraphParameterStore {
     return true;
   }
 
+  void SetIsPositionDynamic(size_t outer_index, size_t inner_index, bool is_dynamic) {
+    CheckIndexValid(outer_index, inner_index);
+    is_dynamic_[outer_index][inner_index] = is_dynamic;
+  }
+
+  bool IsPositionDynamic(size_t outer_index, size_t inner_index) {
+    CheckIndexValid(outer_index, inner_index);
+    return is_dynamic_[outer_index][inner_index];
+  }
+
   void InsertNonWeightRefMaxInputs(size_t outer_index, size_t inner_index) {
     CheckIndexValid(outer_index, inner_index);
     non_weight_ref_max_inputs_.emplace(outer_index, inner_index);
@@ -223,10 +237,21 @@ class BACKEND_EXPORT GraphParameterStore {
   void InsertRefDeviceTensors(const DeviceTensorPosition &key, DeviceTensor *value);
   void RefreshRefDeviceTensor(const DeviceTensorPosition &key);
 
+  // Insert host tensor data and src device tensor into callback to avoid release before async copy finished.
+  void InsertTensorDataIntoCallback(const TensorDataPtr &tensor_data);
+  void InsertDeviceTensorIntoCallback(const DeviceTensorPtr &device_tensor);
+
   void Clear() {
     std::unique_lock<std::shared_mutex> lock(param_mutex_);
     parameter_device_tensors_.clear();
     heter_device_tensors_.clear();
+    release_data_info_.clear();
+    front_node_to_index_.clear();
+    node_to_real_front_node_.clear();
+    index_to_front_node_.clear();
+    ref_device_tensors_.clear();
+    tensor_data_in_callback_.clear();
+    device_tensor_in_callback_.clear();
     for (auto &buffer : buffers_) {
       buffer.clear();
     }
@@ -262,6 +287,12 @@ class BACKEND_EXPORT GraphParameterStore {
   std::map<size_t, AnfNode *> index_to_front_node_;
   // Store tensor from args.
   std::vector<std::vector<TensorPtr>> buffers_;
+  size_t buffer_size_{0};
+  // Protect async copy finished before release.
+  std::vector<TensorDataPtr> tensor_data_in_callback_;
+  std::vector<DeviceTensorPtr> device_tensor_in_callback_;
+  // Record the dynamic shape for each position.
+  std::vector<std::vector<bool>> is_dynamic_;
   // Record the ref map of device tensor in store.
   std::map<DeviceTensorPosition, std::set<DeviceTensor *>> ref_device_tensors_;
   // Read/Write lock for map.

@@ -88,17 +88,6 @@ file(GLOB CXX_API_SRCS
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/graph/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/tensor/*.cc
         )
-if(MSLITE_ENABLE_PARALLEL_INFERENCE)
-    set(CXX_API_SRCS
-            ${CXX_API_SRCS}
-            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/predict_task_queue.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_worker.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_pool.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_parallel_runner.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_parallel_runner_impl.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/resource_manager.cc
-            )
-endif()
 
 file(GLOB C_API_SRCS
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/c_api/*.cc
@@ -486,13 +475,6 @@ if(SUPPORT_NPU)
     target_link_libraries(mindspore-lite_static npu_kernel_mid)
 endif()
 
-if(SUPPORT_NNAPI)
-    add_compile_definitions(SUPPORT_NNAPI)
-    add_subdirectory(litert/delegate/nnapi)
-    target_link_libraries(mindspore-lite nnapi_kernel_mid)
-    target_link_libraries(mindspore-lite_static nnapi_kernel_mid)
-endif()
-
 if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HIMIX
         AND NOT TARGET_MIX210 AND NOT TARGET_OHOS_LITE AND NOT MACHINE_LINUX_ARM64 AND NOT TARGET_OHOS)
     if(NOT TARGET_AOS_ARM)
@@ -516,7 +498,7 @@ if(SUPPORT_TRAIN)
   add_dependencies(lite_train_src_mid lite_src_train_common_mid fbs_src fbs_inner_src)
 
   add_library(mindspore-lite-train SHARED $<TARGET_OBJECTS:lite_train_src_mid>)
-  target_link_libraries(mindspore-lite-train lite_src_train_common_mid)
+  target_link_libraries(mindspore-lite-train lite_src_train_common_mid securec)
   set_target_properties(mindspore-lite-train PROPERTIES OUTPUT_NAME "mindspore-lite-train")
   set_target_properties(mindspore-lite-train PROPERTIES CLEAN_DIRECT_OUTPUT 1)
   if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")

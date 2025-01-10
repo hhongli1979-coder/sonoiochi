@@ -938,6 +938,8 @@ def set_auto_parallel_context(**kwargs):
                \                 group_ckpt_save_file
                \                 auto_pipeline
                \                 dump_local_norm
+               \                 dump_local_norm_path
+               \                 dump_device_local_norm
     ===========================  ===========================
 
     Args:
@@ -1092,6 +1094,11 @@ def set_auto_parallel_context(**kwargs):
         dump_local_norm (bool): Whether to dump local_norm value, when the `parallel_mode` is set to
                         ``semi_auto_parallel`` or ``auto_parallel``.
                         Default: ``False`` .
+        dump_local_norm_path (str): The path to save dump files of local_norm value.
+                        Default: ``''`` .
+        dump_device_local_norm (bool): Whether to dump device_local_norm value, when the `parallel_mode` is set to
+                        ``semi_auto_parallel`` or ``auto_parallel``.
+                        Default: ``False`` .
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -1167,8 +1174,10 @@ def reset_auto_parallel_context():
     - pipeline_stages: 1.
     - pipeline_result_broadcast: False.
     - fusion_threshold: 64.
-    - dump_local_norm: False.
     - auto_pipeline: False.
+    - dump_local_norm: False.
+    - dump_local_norm_path: ''.
+    - dump_device_local_norm: False.
 
     Examples:
         >>> import mindspore as ms
@@ -1328,7 +1337,7 @@ def _check_context_deprecated(key):
                  op_timeout=int, deterministic=str, ascend_config=dict, jit_syntax_level=int, debug_level=int,
                  jit_enable_inplace_ops=bool, gpu_config=dict, jit_config=dict, enable_compile_cache=bool)
 def set_context(**kwargs):
-    """
+    r"""
     Set context for running environment.
 
     Context should be configured before running your program. If there is no configuration,
@@ -1346,24 +1355,23 @@ def set_context(**kwargs):
     +-------------------------+------------------------------+---------------------------+----------------------------+
     | Function Classification |   Configuration Parameters   |  Hardware Platform Support|   Replacement              |
     +=========================+==============================+===========================+============================+
-    | System Configuration    |   device_id (D)              |  CPU/GPU/Ascend           |   mindspore.set_device     |
+    | System Configuration    |   device_id (D)              |  CPU/GPU/Ascend           |   :func:`~.set_device`     |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |   device_target (D)          |  CPU/GPU/Ascend           |   mindspore.set_device     |
+    |                         |   device_target (D)          |  CPU/GPU/Ascend           |   :func:`~.set_device`     |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |  max_device_memory(D)        | GPU/Ascend                |mindspore.runtime.set_memory|
+    |                         |  max_device_memory(D)        | GPU/Ascend                |   :func:`~.set_memory`     |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         | variable_memory_max_size (D) | Ascend                    |mindspore.runtime.set_memory|
+    |                         | variable_memory_max_size (D) | Ascend                    |   :func:`~.set_memory`     |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |  mempool_block_size (D)      | GPU/Ascend                |mindspore.runtime.set_memory|
+    |                         |  mempool_block_size (D)      | GPU/Ascend                |   :func:`~.set_memory`     |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |  op_timeout (D)              | Ascend                    |mindspore.device_context.asc|
-    |                         |                              |                           |end.op_debug.execute_timeout|
+    |                         |  op_timeout (D)              | Ascend                    | :func:`~.execute_timeout`  |
     +-------------------------+------------------------------+---------------------------+----------------------------+
-    | Debug Configuration     |  save_graphs (D)             | CPU/GPU/Ascend            | MS_DEV_SAVE_GRAPHS         |
+    | Debug Configuration     |  save_graphs (D)             | CPU/GPU/Ascend            |  MS_DEV_SAVE_GRAPHS        |
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  save_graphs_path (D)        | CPU/GPU/Ascend            |  MS_DEV_SAVE_GRAPHS_PATH   |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |  deterministic (D)           | Ascend                    |mindspore.set_deterministic |
+    |                         |  deterministic (D)           | Ascend                    |:func:`~.set_deterministic` |
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  print_file_path             | Ascend                    |  NA                        |
     |                         +------------------------------+---------------------------+----------------------------+
@@ -1373,8 +1381,7 @@ def set_context(**kwargs):
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  reserve_class_name_in_scope | CPU/GPU/Ascend            |  NA                        |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |  pynative_synchronize (D)    | CPU/GPU/Ascend            | mindspore.runtime.launch_bl|
-    |                         |                              |                           | ocking                     |
+    |                         |  pynative_synchronize (D)    | CPU/GPU/Ascend            | :func:`~.launch_blocking`  |
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  debug_level (D)             | CPU/GPU/Ascend            |  NA                        |
     +-------------------------+------------------------------+---------------------------+----------------------------+
@@ -1382,25 +1389,23 @@ def set_context(**kwargs):
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  enable_reduce_precision     | Ascend                    |  NA                        |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |  aoe_tune_mode (D)           | Ascend                    |ascend.op_tuning.aoe_tune_mo|
-    |                         |                              |                           |de                          |
+    |                         |  aoe_tune_mode (D)           | Ascend                    | :func:`~.aoe_tune_mode`    |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |  aoe_config (D)              | Ascend                    |ascend.op_tuning.aoe_job_typ|
-    |                         |                              |                           |e                           |
+    |                         |  aoe_config (D)              | Ascend                    | :func:`~.aoe_job_type`     |
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  check_bprop (D)             | CPU/GPU/Ascend            |  NA                        |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |  max_call_depth (D)          | CPU/GPU/Ascend            |mindspore.set_recursion_limi|
-    |                         |                              |                           |t                           |
+    |                         |  max_call_depth (D)          | CPU/GPU/Ascend            | :func:`~.set_recur\        |
+    |                         |                              |                           | sion_limit`                |
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  grad_for_scalar (D)         | CPU/GPU/Ascend            |  derivative                |
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  enable_compile_cache (D)    | CPU/GPU/Ascend            |  MS_COMPILER_CACHE_ENABLE  |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |  inter_op_parallel_num (D)   | CPU/GPU/Ascend            |mindspore.runtime.dispatch_t|
-    |                         |                              |                           |hreads_num                  |
+    |                         |  inter_op_parallel_num (D)   | CPU/GPU/Ascend            | :func:`~.dispatch\         |
+    |                         |                              |                           | _threads_num`              |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |runtime_num_threads (D)       | CPU/GPU/Ascend            |cpu.op_tuning.threads_num   |
+    |                         |runtime_num_threads (D)       | CPU/GPU/Ascend            | :func:`~.threads_num`      |
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  compile_cache_path          | CPU/GPU/Ascend            |  NA                        |
     |                         +------------------------------+---------------------------+----------------------------+
@@ -1408,32 +1413,33 @@ def set_context(**kwargs):
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  support_binary              | CPU/GPU/Ascend            |  NA                        |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |  memory_optimize_level (D)    | CPU/GPU/Ascend            |mindspore.runtime.set_memory|
+    |                         |  memory_optimize_level (D)   | CPU/GPU/Ascend            | :func:`~.set_memory`       |
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  memory_offload              | GPU/Ascend                |  NA                        |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |  ascend_config (D)           | Ascend                    |ascend.op_precision.precisio|
-    |                         |                              |                           |n_mode                      |
-    |                         |                              |                           |ascend.op_precision.op_preci|
-    |                         |                              |                           |sion_mode                   |
-    |                         |                              |                           |ascend.op_precision.matmul_a|
-    |                         |                              |                           |llow_hf32                   |
-    |                         |                              |                           |ascend.op_precision.conv_all|
-    |                         |                              |                           |ow_hf32                     |
-    |                         |                              |                           |ascend.op_tuning.op_compile |
+    |                         |  ascend_config (D)           | Ascend                    | :func:`~.precision_mode`   |
+    |                         |                              |                           |                            |
+    |                         |                              |                           | :func:`~.op_precision_mode`|
+    |                         |                              |                           |                            |
+    |                         |                              |                           | :func:`~.matmul_allow_hf32`|
+    |                         |                              |                           |                            |
+    |                         |                              |                           | :func:`~.conv_allow_hf32`  |
+    |                         |                              |                           |                            |
+    |                         |                              |                           | :func:`~.op_compile`       |
+    |                         |                              |                           |                            |
+    |                         |                              |                           | :func:`~.debug_option`     |
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  jit_syntax_level            | CPU/GPU/Ascend            |  NA                        |
     |                         +------------------------------+---------------------------+----------------------------+
-    |                         |  gpu_config (D)              | GPU                       |gpu.op_precision.conv_allow_|
-    |                         |                              |                           |tf32                        |
-    |                         |                              |                           |gpu.op_precision.matmul_allo|
-    |                         |                              |                           |w_tf32                      |
-    |                         |                              |                           |gpu.op_precision.conv_fprop_|
-    |                         |                              |                           |algo                        |
-    |                         |                              |                           |gpu.op_precision.conv_wgrad_|
-    |                         |                              |                           |algo                        |
-    |                         |                              |                           |gpu.op_precision.conv_dgrad_|
-    |                         |                              |                           |algo                        |
+    |                         |  gpu_config (D)              | GPU                       | :func:`~.conv_allow_tf32`  |
+    |                         |                              |                           |                            |
+    |                         |                              |                           | :func:`~.matmul_allow_tf32`|
+    |                         |                              |                           |                            |
+    |                         |                              |                           | :func:`~.conv_fprop_algo`  |
+    |                         |                              |                           |                            |
+    |                         |                              |                           | :func:`~.conv_wgrad_algo`  |
+    |                         |                              |                           |                            |
+    |                         |                              |                           | :func:`~.conv_dgrad_algo`  |
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  jit_config                  | CPU/GPU/Ascend            |  NA                        |
     |                         +------------------------------+---------------------------+----------------------------+
@@ -1470,6 +1476,8 @@ def set_context(**kwargs):
             please refer to `Ascend Community document about aclrtSetOpExecuteTimeOut
             <https://www.hiascend.com/document/detail/en/CANNCommunityEdition/600alphaX/infacldevg/aclcppdevg/aclcppdevg_03_0069.html>`_.
             Default: ``900`` .
+            This parameter will be deprecated and will be removed in future versions. Please use the
+            api :func:`mindspore.device_context.ascend.op_debug.execute_timeout` instead.
         save_graphs (bool or int): Whether to save intermediate compilation graphs. Default: ``0`` .
             Available values are:
 
@@ -1526,12 +1534,17 @@ def set_context(**kwargs):
         aoe_tune_mode (str): AOE tuning mode setting, which is not set by default.
             When set to ``"online"`` , the tuning in online function is turned on.
             When set to ``"offline"`` , ge graph will be save for offline tuning.
+            This parameter will be deprecated and will be removed in future versions. Please use the
+            api :func:`mindspore.device_context.ascend.op_tuning.aoe_tune_mode` instead.
         aoe_config (dict): Set the parameters specific to Ascend Optimization Engine. It is not set by default.
 
             - job_type (str): Mode type setting, default value is ``"2"``.
 
               - ``"1"``: subgraph tuning;
               - ``"2"``: operator tuning.
+
+            This parameter will be deprecated and will be removed in future versions. Please use the
+            api :func:`mindspore.device_context.ascend.op_tuning.aoe_job_type` instead.
 
         check_bprop (bool): Whether to check back propagation nodes. The checking ensures that the shape and dtype
             of back propagation node outputs is the same as input parameters. Default: ``False`` .
@@ -1541,7 +1554,7 @@ def set_context(**kwargs):
             of subgraphs is too large. If max_call_depth is set larger than before, the system max stack depth should be
             set larger too, otherwise a `core dumped` exception may be raised because of system stack overflow.
             This parameter will be deprecated and removed in a future version. Please use the api
-            `mindspore.set_recursion_limit()` instead.
+            :func:`mindspore.set_recursion_limit` instead.
         grad_for_scalar (bool):  Whether to get gradient for scalar. Default: ``False`` .
             When grad_for_scalar is set to ``True`` , the function's scalar input can be derived.
             The default value is ``False`` . Because the back-end does not support scaling operations currently,
@@ -1564,7 +1577,8 @@ def set_context(**kwargs):
             This parameter will be deprecated and removed in a future version. Please use the environment variable
             `MS_COMPILER_CACHE_PATH` instead.
         inter_op_parallel_num(int): The thread number of op parallel at the same time. Default value is ``0`` ,
-            which means use the default num.
+            which means use the default num. This parameter will be deprecated and will be removed in future versions.
+            Please use the api :func:`mindspore.runtime.dispatch_threads_num` instead.
         runtime_num_threads(int): The thread pool number of cpu kernel used in runtime,
             which must bigger than or equal to 0. Default value is ``30`` , if you run many processes at
             the same time, you should set the value smaller to avoid thread contention. If set runtime_num_threads to 1,
@@ -1623,10 +1637,15 @@ def set_context(**kwargs):
               - allow_mix_precision_bf16: Automatic mixing precision, facing the whole network operator, according to
                 the built-in optimization strategy, automatically reduces the precision of some operators to bfloat16.
 
+              This parameter will be deprecated and will be removed in future versions. Please use the
+              api :func:`mindspore.device_context.ascend.op_precision.precision_mode` instead.
+
             - jit_compile (bool): Whether to select online compilation. When set to 'True', online compilation is
               prioritized. When set to 'False', compiled operator binary files are prioritized to improve compilation
               performance. The default settings are online compilation for static shape, and compiled operator binary
               files for dynamic shape.
+              This parameter will be deprecated and will be removed in future versions. Please use the
+              api :func:`mindspore.device_context.ascend.op_tuning.op_compile` instead.
             - atomic_clean_policy (int): The policy for cleaning memory occupied by atomic operators in the network.
               Default: ``1`` .
 
@@ -1637,9 +1656,13 @@ def set_context(**kwargs):
             - matmul_allow_hf32 (bool): Whether to convert FP32 to HF32 for Matmul operators. Default value: ``False``.
               This is an experimental prototype that is subject to change and/or deletion.
               For detailed information, please refer to `Ascend community <https://www.hiascend.com/>`_ .
+              This parameter will be deprecated and will be removed in future versions. Please use the
+              api :func:`mindspore.device_context.ascend.op_precision.matmul_allow_hf32` instead.
             - conv_allow_hf32 (bool): Whether to convert FP32 to HF32 for Conv operators. Default value: ``True``.
               This is an experimental prototype that is subject to change and/or deletion.
               For detailed information, please refer to `Ascend community <https://www.hiascend.com/>`_ .
+              This parameter will be deprecated and will be removed in future versions. Please use the
+              api :func:`mindspore.device_context.ascend.op_precision.conv_allow_hf32` instead.
             - exception_dump (str): Enable exception dump for Ascend operators, providing the input and output data for
               failing Ascend operators. The value can be ``"0"`` , ``"1"`` and ``"2"``. For ``"0"`` , exception dump is
               turned off; for ``"1"``, all inputs and outputs will be dumped for AICore exception operators;
@@ -1647,15 +1670,20 @@ def set_context(**kwargs):
               but improving performance. Default: ``"2"`` .
             - op_precision_mode (str): Path to config file of op precision mode. For detailed information, please refer
               to `Ascend community <https://www.hiascend.com/>`_ .
+              This parameter will be deprecated and will be removed in future versions. Please use the
+              api :func:`mindspore.device_context.ascend.op_precision.op_precision_mode` instead.
             - op_debug_option (str): Enable debugging options for Ascend operators, default not enabled.
               The value currently only supports being set to ``"oom"``.
 
               - ``"oom"``: When there is a memory out of bounds during the execution of an operator,
                 AscendCL will return an error code of ``EZ9999``.
 
+              This parameter will be deprecated and will be removed in future versions. Please use the
+              api :func:`mindspore.device_context.ascend.op_debug.debug_option` instead.
+
             - ge_options (dict): Set options for CANN. The options are divided into two categories: global and session.
               This is an experimental prototype that is subject to change and/or deletion.
-              For detailed information, please refer to `Ascend community <https://www.hiascend.com/document/detail/zh/canncommercial/70RC1/inferapplicationdev/graphdevg/atlasgeapi_07_0119.html>`_ .
+              For detailed information, please refer to `Ascend community <https://www.hiascend.com/document/detail/zh/canncommercial/80RC3/apiref/ascendgraphapi/atlasgeapi_07_0146.html>`_ .
               The configuration options in `ge_options` may be duplicated with the options in `ascend_config`. If the
               same configuration options are set in both `ascend_config` and `ge_options`, the one set in `ge_options`
               shall prevail.
@@ -1679,11 +1707,11 @@ def set_context(**kwargs):
                 Default: False.
               - enable_grad_comm_opt (bool): Enable overlap between dx ops and data parallel communication ops if True.
                 Currently, do not support
-                `LazyInline <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.lazy_inline.html>`
+                `O2 <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.JitConfig.html>`_
                 Default: False.
               - enable_opt_shard_comm_opt (bool): Enable overlap between forward ops
                 and optimizer parallel allgather communication if True. Currently, do not support
-                `LazyInline <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.lazy_inline.html>`
+                `O2 <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.JitConfig.html>`_
                 Default: False.
               - compute_communicate_fusion_level (int): Enable the fusion between compute and communicate.
                 Default: ``0``. Note: This function must be used with Ascend Training Solution 24.0.RC2 or later.
@@ -1770,6 +1798,10 @@ def set_context(**kwargs):
                 sized workspace is needed to store intermediate results.
               - winograd_nonfused: This algorithm uses the Winograd Transform approach to compute the convolution. A
                 significant workspace may be needed to store intermediate results.
+
+              This parameter will be deprecated and will be removed in future versions. Please use the
+              api :func:`mindspore.device_context.gpu.op_tuning.conv_fprop_algo` instead.
+
             - conv_dgrad_algo (str): Specifies convolution data grad algorithm and the default value is 'normal',
               The value range is as follows:
 
@@ -1789,6 +1821,10 @@ def set_context(**kwargs):
                 sized workspace is needed to store intermediate results. The results are deterministic.
               - winograd_nonfused: This algorithm uses the Winograd Transform approach to compute the convolution.
                 A significant workspace may be needed to store intermediate results. The results are deterministic.
+
+              This parameter will be deprecated and will be removed in future versions. Please use the
+              api :func:`mindspore.device_context.gpu.op_tuning.conv_dgrad_algo` instead.
+
             - conv_wgrad_algo (str): Specifies convolution filter grad algorithm and the default value is 'normal',
               The value range is as follows:
 
@@ -1808,10 +1844,18 @@ def set_context(**kwargs):
               - fft_tiling: This algorithm uses the Fast-Fourier Transform approach but splits the inputs into tiles.
                 A significant memory workspace is needed to store intermediate results but less than fft for large size
                 images. The results are deterministic.
+
+              This parameter will be deprecated and will be removed in future versions. Please use the
+              api :func:`mindspore.device_context.gpu.op_tuning.conv_wgrad_algo` instead.
+
             - conv_allow_tf32 (bool): The flag below controls to allow Tensor core TF32 computation on CUDNN and the
               default value is ``True``.
+              This parameter will be deprecated and will be removed in future versions. Please use the
+              api :func:`mindspore.device_context.gpu.op_precision.conv_allow_tf32` instead.
             - matmul_allow_tf32 (bool): The flag below controls to allow Tensor core TF32 computation on CUBLAS and the
               default value is ``False``.
+              This parameter will be deprecated and will be removed in future versions. Please use the
+              api :func:`mindspore.device_context.gpu.op_precision.matmul_allow_tf32` instead.
 
         jit_config (dict): Set the global jit config for compile, take effect in network defined in Cell or jit
             decorators. It is not set by default.

@@ -119,7 +119,7 @@ def eig(A):
     Returns:
         - **eigen_values** (Tensor) - Shape :math:`(*, N)`. eigenvalues of
           the corresponding matrix. The eigenvalues may not have an order.
-        - **eigen_vectors** (Tensor) - Shape :math:`(*, N, N)`,columns of eigen vectors represent
+        - **eigen_vectors** (Tensor) - Shape :math:`(*, N, N)`, columns of eigen vectors represent
         - **normalized** (unit length) eigenvectors of corresponding eigenvalues.
 
     Raises:
@@ -157,7 +157,7 @@ def eigvals(A):
             with float32, float64, complex64 or complex128 data type.
 
     Returns:
-        Tensor, with shape :math:`(*, N)`. Returns the eigenvalues of
+        **eigen_values** (Tensor) - Shape :math:`(*, N)`. Returns the eigenvalues of
         the corresponding matrix, which may not have an order.
 
     Raises:
@@ -217,9 +217,10 @@ def svd(input, full_matrices=False, compute_uv=True):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, set_context
+        >>> import mindspore as ms
+        >>> from mindspore import Tensor
         >>> from mindspore import ops
-        >>> set_context(device_target="CPU")
+        >>> ms.set_device(device_target="CPU")
         >>> input = Tensor(np.array([[1, 2], [-4, -5], [2, 1]]).astype(np.float32))
         >>> s, u, v = ops.svd(input, full_matrices=True, compute_uv=True)
         >>> print(s)

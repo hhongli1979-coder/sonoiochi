@@ -28,6 +28,7 @@
 #include "runtime/device/device_address_utils.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_exception.h"
 #include "utils/phase.h"
 #include "utils/llm_manager.h"
 #include "include/common/utils/convert_utils.h"
@@ -336,8 +337,6 @@ void UpdateDataNodeDeviceAddressSize(const AnfNodePtr &input_node, const TensorP
 }
 }  // namespace
 
-mindspore::HashSet<const tensor::Tensor *> DataPrepareActor::tensors_need_reprepare_ = {};
-
 std::atomic<size_t> DataPrepareActor::execution_count_ = 0;
 
 void DataPrepareActor::Init() {
@@ -347,6 +346,14 @@ void DataPrepareActor::Init() {
     MS_LOG(EXCEPTION) << "The number of graphs is not equal to the number of device contexts.";
   }
 
+  size_t host_data_size = 0;
+  if (host_data_source_actor_ != nullptr) {
+    host_data_size = host_data_source_actor_->data_nodes().size();
+  }
+  has_parameter_input_ = graph_compiler_info_->inputs_num_ > host_data_size;
+  MS_LOG(INFO) << graph_compiler_info_->name_
+               << " has the parameter input num: " << graph_compiler_info_->inputs_num_ - host_data_size;
+
   for (const auto &graph : graph_compiler_info_->graphs_) {
     MS_EXCEPTION_IF_NULL(graph);
     if (graph->is_dynamic_shape()) {
@@ -354,6 +361,7 @@ void DataPrepareActor::Init() {
       break;
     }
   }
+  tensors_need_reprepare_[this] = {};
 }
 
 void DataPrepareActor::UpdateDynamicShapeAndSize(const AnfNodePtr &input_node, const TensorPtr &input_tensor) const {
@@ -532,7 +540,7 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
       PrepareDataForDeviceTensorStore(input_tensors, args, context);
     }
     PrepareDataForHostTensorQueue(input_tensors, args, context);
-    tensors_need_reprepare_.clear();
+    tensors_need_reprepare_[this].clear();
   } catch (const std::exception &e) {
     std::string error_info = e.what();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
@@ -587,7 +595,7 @@ void DataPrepareActor::OnDebugFinish(OpContext<DeviceTensor> *const context) {
 }
 
 TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tensors, size_t tensor_index,
-                                             const VectorRef &args, const KernelWithIndex &front_node) const {
+                                             const VectorRef &args, const KernelWithIndex &front_node) {
   if (!tensors.empty()) {
     MS_EXCEPTION_IF_CHECK_FAIL((tensor_index < tensors.size()), "The tensor index is out of range.");
     auto tensor = tensors[tensor_index];
@@ -609,12 +617,12 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
   auto tensor = FetchInputTensorByArg(args, arg_index, front_node);
   // The tensor needs to be updated if modified.
   if (tensor != nullptr && tensor->update_value_callback() == nullptr && tensor->is_parameter()) {
-    static auto callback = [](const tensor::Tensor *tensor) { tensors_need_reprepare_.insert(tensor); };
+    auto callback = [this](const tensor::Tensor *tensor) { tensors_need_reprepare_[this].insert(tensor); };
     tensor->set_update_value_callback(callback);
   }
 
-  if (tensor != nullptr && !tensors_need_reprepare_.empty() && tensor->is_parameter()) {
-    auto erased_num = tensors_need_reprepare_.erase(tensor.get());
+  if (tensor != nullptr && !tensors_need_reprepare_[this].empty() && tensor->is_parameter()) {
+    auto erased_num = tensors_need_reprepare_[this].erase(tensor.get());
     MS_LOG(DEBUG) << "Erase " << erased_num << " tensor which is reprepared.";
   }
 
@@ -898,7 +906,7 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
     return;
   }
 
-  if (!first_step_) {
+  if (!(first_step_ || UCEException::GetInstance().get_uce_flag())) {
     return;
   }
 
@@ -907,6 +915,9 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
   // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
   if (device_tensor->IsPtrValid()) {
     CopyDataFromDeviceTensorStore(front_node, node, device_tensor, device_context, context);
+    if (UCEException::GetInstance().get_uce_flag()) {
+      SyncTensorData(tensor, device_tensor, node, device_context, context, real_strategy_);
+    }
     return;
   }
 
@@ -1018,10 +1029,29 @@ void DataPrepareActor::PrepareDataForStringValue(const ValueNodePtr &node, size_
 
   const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
+  // Copy data from value to device.
+  auto copy_to_device = [&node_value, &device_tensor, this, &node, &context]() {
+    auto value = GetValue<std::string>(node_value);
+    size_t tensor_size = value.size();
+    ShapeVector shape = {1, SizeToLong(tensor_size)};
+    // account '\0' to string size, keep consistent with method `CreateDeviceAddressForScalarAndString` defined in
+    // `device_address_utils.cc`
+    size_t string_tensor_size = tensor_size + 1;
+    const auto &kernel_tensor = device_tensor->kernel_tensor();
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    if (!device_tensor->SyncHostToDevice(shape, string_tensor_size, kObjectTypeString, kernel_tensor->GetValuePtr())) {
+      std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
+    }
+  };
+
   // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
   if (device_tensor->GetPtr() != nullptr) {
-    if (first_step_) {
+    if (first_step_ || UCEException::GetInstance().get_uce_flag()) {
       CopyDataFromDeviceTensorStore(front_node, node, device_tensor, device_context, context);
+    }
+    if (UCEException::GetInstance().get_uce_flag()) {
+      copy_to_device();
     }
     return;
   }
@@ -1046,19 +1076,7 @@ void DataPrepareActor::PrepareDataForStringValue(const ValueNodePtr &node, size_
                     << ", device address addr: " << device_tensor->GetPtr();
   }
 
-  // Copy data from value to device.
-  auto value = GetValue<std::string>(node_value);
-  size_t tensor_size = value.size();
-  ShapeVector shape = {1, SizeToLong(tensor_size)};
-  // account '\0' to string size, keep consistent with method `CreateDeviceAddressForScalarAndString` defined in
-  // `device_address_utils.cc`
-  size_t string_tensor_size = tensor_size + 1;
-  const auto &kernel_tensor = device_tensor->kernel_tensor();
-  MS_EXCEPTION_IF_NULL(kernel_tensor);
-  if (!device_tensor->SyncHostToDevice(shape, string_tensor_size, kObjectTypeString, kernel_tensor->GetValuePtr())) {
-    std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope();
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
-  }
+  copy_to_device();
   CopyDataFromDeviceTensorStore(front_node, node, device_tensor, device_context, context);
 }
 
@@ -1066,7 +1084,7 @@ void DataPrepareActor::PrepareDataForSequenceAndScalarValue(const ValueNodePtr &
                                                             const AnfNodePtr &front_node,
                                                             const DeviceContext *device_context,
                                                             OpContext<DeviceTensor> *const context) const {
-  if (!first_step_) {
+  if (!(first_step_ || UCEException::GetInstance().get_uce_flag())) {
     return;
   }
   MS_EXCEPTION_IF_NULL(node);
@@ -1085,9 +1103,21 @@ void DataPrepareActor::PrepareDataForSequenceAndScalarValue(const ValueNodePtr &
 
   const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
+  auto copy_to_device = [&device_tensor, &node, this, &context]() {
+    const auto &kernel_tensor = device_tensor->kernel_tensor();
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    if (!device_tensor->SyncHostToDevice(kernel_tensor->GetShapeVector(), kernel_tensor->size(),
+                                         kernel_tensor->dtype_id(), kernel_tensor->GetValuePtr())) {
+      std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
+    }
+  };
   // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
   if (device_tensor->GetPtr() != nullptr) {
     CopyDataFromDeviceTensorStore(front_node, node, device_tensor, device_context, context);
+    if (UCEException::GetInstance().get_uce_flag()) {
+      copy_to_device();
+    }
     return;
   }
 
@@ -1115,13 +1145,7 @@ void DataPrepareActor::PrepareDataForSequenceAndScalarValue(const ValueNodePtr &
   }
 
   // 2. Sync copy data from host to device.
-  const auto &kernel_tensor = device_tensor->kernel_tensor();
-  MS_EXCEPTION_IF_NULL(kernel_tensor);
-  if (!device_tensor->SyncHostToDevice(kernel_tensor->GetShapeVector(), kernel_tensor->size(),
-                                       kernel_tensor->dtype_id(), kernel_tensor->GetValuePtr())) {
-    std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope();
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
-  }
+  copy_to_device();
 
   // 3. Handle heterogeneous scene.
   CopyDataFromDeviceTensorStore(front_node, node, device_tensor, device_context, context);
@@ -1312,7 +1336,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
 void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeParserPtr &control_node_parser,
                                                               const std::vector<TensorPtr> &tensors,
                                                               const VectorRef &args,
-                                                              OpContext<DeviceTensor> *const context) const {
+                                                              OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(control_node_parser);
   if (!control_node_parser->IsInited()) {
     return;

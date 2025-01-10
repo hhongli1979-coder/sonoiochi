@@ -120,7 +120,7 @@
 
 #include "pybind_api/ir/log_adapter_py.h"  // Only include one-time in the whole project.
 #include "pybind_api/ir/py_execute_py.h"   // Only include one-time in the whole project.
-#include "pybind_api/ir/tensor_register/tensor_func_reg.h"
+#include "pybind_api/ir/tensor_register/auto_generate/tensor_func_utils.h"
 #include "include/common/utils/compile_cache_context.h"
 
 namespace mindspore {
@@ -150,6 +150,7 @@ std::unordered_map<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBa
 std::unordered_map<PyObject *, abstract::AbstractBasePtrList> kCellArgsMap;
 
 namespace {
+constexpr size_t kPhaseSavePrefixLen = 5;
 #ifdef ENABLE_DUMP_IR
 std::string GetBaseNameForIR(int64_t stage_idx, const std::string &action_name) {
   std::ostringstream oss;
@@ -530,10 +531,16 @@ void CheckAbstractConsistency(const AbstractBasePtrList &compile_abstracts, cons
   }
 }
 
+class JitCompilingScope {
+ public:
+  JitCompilingScope() { MsContext::GetInstance()->set_jit_status(kJitCompiling); }
+  ~JitCompilingScope() { MsContext::GetInstance()->set_jit_status(kNotJit); }
+};
+
 class JitRunningScope {
  public:
-  JitRunningScope() { MsContext::GetInstance()->set_jit_running(true); }
-  ~JitRunningScope() { MsContext::GetInstance()->set_jit_running(false); }
+  JitRunningScope() { MsContext::GetInstance()->set_jit_status(kJitRunning); }
+  ~JitRunningScope() { MsContext::GetInstance()->set_jit_status(kNotJit); }
 };
 
 inline pid_t GetCurrentPID() {
@@ -1170,7 +1177,7 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
 
 bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &args, const py::dict &kwargs,
                                    const std::string &phase, bool use_vm, bool trace_flag) {
-  JitRunningScope jit_running_scope;
+  JitCompilingScope jit_compiling_scope;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
@@ -1232,7 +1239,7 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
 
 bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &args, const py::dict &kwargs,
                                    const py::object &phase, bool use_vm) {
-  JitRunningScope jit_running_scope;
+  JitCompilingScope jit_compiling_scope;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
@@ -1893,7 +1900,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
 #ifdef WITH_BACKEND
   if (ms_context->backend_policy() == "ge") {
     if (phase_prefix == "save") {
-      phase.erase(0, 5);
+      phase.erase(0, kPhaseSavePrefixLen);
       compile::VmEvalFuncPtr run = GetVmEvalFunc("train." + phase, kCkptOutput);
       if (run == nullptr) {
         MS_LOG(INTERNAL_EXCEPTION) << "Can't find run graph func for " << phase;

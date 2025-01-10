@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -41,6 +41,7 @@
 #include "include/common/fallback.h"
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/convert_utils.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace {
@@ -98,6 +99,7 @@ void check_bprop_input_grads(const py::tuple &py_args, const py::tuple &grads, c
   }
 }
 }  // namespace
+
 py::object BuiltinsToPyData(const Any &value);
 py::object BuiltinsToPyData(const BaseRef &value);
 py::object VectorToPyData(const Any &value);
@@ -919,6 +921,16 @@ tensor::TensorPtr ConvertStubTensor(const py::handle &obj) {
   return tensor;
 }
 
+tensor::TensorPtr ConvertTensorAndSyncCompiling(const py::handle &obj) {
+  auto tensor = py::cast<mindspore::tensor::TensorPtr>(obj);
+  MS_EXCEPTION_IF_NULL(tensor);
+  bool is_parameter = py::hasattr(obj, "__parameter__") && py::isinstance<tensor::MetaTensor>(obj);
+  if (JitCompiling() && !is_parameter) {
+    tensor->data_sync();
+  }
+  return tensor;
+}
+
 tensor::BaseTensorPtr StubNodeToTensor(const py::object &obj) {
   ValuePtr tensor = nullptr;
   if (IsStubTensor(obj)) {
@@ -954,9 +966,7 @@ py::object CTensorToPyStubNodes(const ValuePtr &val) {
     auto val_seq = val->cast<ValueSequencePtr>();
     py::tuple tuple_grads(val_seq->size());
     for (size_t i = 0; i < val_seq->value().size(); ++i) {
-      if (val_seq->value()[i]->isa<tensor::BaseTensor>()) {
-        tuple_grads[i] = CTensorToPyStubNodes(val_seq->value()[i]);
-      }
+      tuple_grads[i] = CTensorToPyStubNodes(val_seq->value()[i]);
     }
     return std::move(tuple_grads);
   }

@@ -52,6 +52,12 @@ bool ActorDispatcher::enable_trace_dynamic_memory_ = false;
 bool ActorDispatcher::enable_use_trace_memory_ = false;
 bool ActorDispatcher::enable_input_optimize_for_cur_actor_set_ = true;
 
+bool IsSuperKernelActor(const AnfNodePtr &node, const KernelGraphPtr &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  return (kernel_graph->is_graph_run_mode() &&
+          ((node == nullptr) || node->isa<CNode>() || kernel_graph->IsChildGraphResult(node)));
+}
+
 bool IsRunningFailed(const OpContext<DeviceTensor> *context) {
   if (UCEException::GetInstance().enable_uce()) {
     if (UCEException::GetInstance().get_force_stop_flag()) {
@@ -246,7 +252,7 @@ bool IsSkippedLaunch(const CNodePtr &kernel, const KernelGraphPtr &kernel_graph)
   if (first_get_launch_skipped_env) {
     launch_skipped = common::GetEnv(kLaunchSkippedEnv);
     first_get_launch_skipped_env = false;
-    if (launch_skipped.empty() && common::SimulateCompile()) {
+    if (launch_skipped.empty() && common::IsCompileSimulation()) {
       launch_skipped = "ALL";
     }
   }
@@ -543,8 +549,7 @@ KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const Kerne
   }
   // In sink mode, the data exchange between child graphs is expressed as parameters. These parameters are stored
   // in the graph and should be obtained from the super kernel actor.
-  if (kernel_graph->is_graph_run_mode() &&
-      ((node == nullptr) || node->isa<CNode>() || kernel_graph->IsChildGraphResult(node))) {
+  if (IsSuperKernelActor(node, kernel_graph)) {
     return KernelTransformType::kSuperKernelActor;
   }
 
@@ -891,13 +896,20 @@ bool IsEmptySequenceTensor(tensor::Tensor *tensor) {
   return sequence_shape->size() == 0;
 }
 
-void UpdateDynamicShapeAndSize(tensor::Tensor *input_tensor, DeviceTensor *device_tensor) {
+void UpdateDynamicShapeAndSize(tensor::Tensor *input_tensor, DeviceTensor *device_tensor, size_t outer_index,
+                               size_t inner_index) {
   MS_EXCEPTION_IF_NULL(device_tensor);
   if (input_tensor == nullptr || IsEmptySequenceTensor(input_tensor)) {
     return;
   }
 
-  if (!IsDynamic(device_tensor->host_shape()) && !IsDynamic(device_tensor->GetShapeVector())) {
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  MS_EXCEPTION_IF_NULL(graph_parameter_store);
+  if (!IsDynamic(device_tensor->host_shape()) && !graph_parameter_store->IsPositionDynamic(outer_index, inner_index)) {
+    MS_LOG(DEBUG) << "No need to update dynamic shape and size, host shape dynamic is "
+                  << IsDynamic(device_tensor->host_shape()) << ", graph parameter store outer index: " << outer_index
+                  << ", inner index: " << inner_index << ", dynamic is "
+                  << graph_parameter_store->IsPositionDynamic(outer_index, inner_index);
     return;
   }
 
@@ -906,9 +918,13 @@ void UpdateDynamicShapeAndSize(tensor::Tensor *input_tensor, DeviceTensor *devic
   MS_EXCEPTION_IF_NULL(output_kernel_tensor);
   if (input_tensor->base_shape_ptr() == nullptr || (!input_tensor->base_shape_ptr()->isa<abstract::SequenceShape>())) {
     output_kernel_tensor->SetShape(input_tensor->ToAbstract()->GetShape());
+    MS_LOG(DEBUG) << "Kernel tensor: " << output_kernel_tensor.get() << ", shape is "
+                  << output_kernel_tensor->GetShapeVector();
     return;
   }
   output_kernel_tensor->SetShape(input_tensor->base_shape_ptr());
+  MS_LOG(DEBUG) << "Kernel tensor: " << output_kernel_tensor.get() << ", shape is "
+                << output_kernel_tensor->GetShapeVector();
 
   // Update size.
   auto device_format = device_tensor->format();
@@ -927,18 +943,30 @@ void UpdateDynamicShapeAndSize(tensor::Tensor *input_tensor, DeviceTensor *devic
 
 void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::Tensor *tensor,
                                 OpContext<DeviceTensor> *const context, const AID &from_aid) {
-  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kCopyData, from_aid.Name());
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kKernelPrepareData, from_aid.Name());
   MS_EXCEPTION_IF_NULL(context);
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto device_tensors = graph_parameter_store->Fetch(outer_index, inner_index);
   if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), from_aid.Name(), "");
   }
+  bool in_callback = false;
   for (const auto device_tensor : device_tensors) {
     // Update dynamic shape and size.
     MS_EXCEPTION_IF_NULL(device_tensor);
-    UpdateDynamicShapeAndSize(tensor, device_tensor);
+    UpdateDynamicShapeAndSize(tensor, device_tensor, outer_index, inner_index);
     graph_parameter_store->ResetAddrRefCount(outer_index, inner_index, device_tensor->GetDeviceType());
+    if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagNotUsed)) {
+      MS_LOG(DEBUG) << from_aid.Name() << " do not use input outer index: " << outer_index
+                    << ", inner index: " << inner_index << ", address: " << device_tensor
+                    << " from graph parameter store.";
+      continue;
+    }
+    if (device_tensor->GetSize() == 0) {
+      MS_LOG(DEBUG) << from_aid.Name() << " input size is 0, outer index" << outer_index
+                    << ", inner index: " << inner_index << ", address: " << device_tensor << ".";
+      continue;
+    }
 
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device_tensor->device_name(), device_tensor->device_id()});
@@ -948,32 +976,43 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
       MemoryManagerActor::GetInstance()->AllocateMemory(&allocate_list, device_context, context, from_aid);
     }
 
-    if (!device_tensor->AsyncHostToDevice(LongToSize(tensor->data().nbytes()), tensor->data_type(), tensor->data_ptr(),
-                                          tensor->device_info().host_format_)) {
+    auto tensor_size = LongToSize(tensor->data().nbytes());
+    if (tensor_size > 0 && !device_tensor->AsyncHostToDevice(tensor_size, tensor->data_type(), tensor->data_ptr(),
+                                                             tensor->device_info().host_format_)) {
       MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
+    }
+    if (!in_callback) {
+      graph_parameter_store->InsertTensorDataIntoCallback(tensor->data_ptr());
+      in_callback = true;
     }
   }
 }
 
 void SyncDeviceTensorsInParameterStore(size_t outer_index, size_t inner_index, const DeviceTensorPtr &tensor_address,
-                                       OpContext<DeviceTensor> *const context, const AID &from_aid) {
-  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kCopyData, from_aid.Name());
+                                       tensor::Tensor *tensor, OpContext<DeviceTensor> *const context,
+                                       const AID &from_aid) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kKernelPrepareData, from_aid.Name());
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(tensor_address);
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto device_tensors = graph_parameter_store->Fetch(outer_index, inner_index);
+  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), from_aid.Name(), "");
+  }
+  bool in_callback = false;
   for (const auto device_tensor : device_tensors) {
     // Update dynamic shape and size.
+    UpdateDynamicShapeAndSize(tensor, device_tensor, outer_index, inner_index);
     MS_EXCEPTION_IF_NULL(device_tensor);
+    if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagNotUsed)) {
+      MS_LOG(DEBUG) << from_aid.Name() << " do not use input outer index: " << outer_index
+                    << ", inner index: " << inner_index << ", address: " << device_tensor
+                    << " from graph parameter store.";
+      continue;
+    }
     if (device_tensor == tensor_address.get()) {
       continue;
     }
-    const auto &kernel_tensor = device_tensor->kernel_tensor();
-    MS_EXCEPTION_IF_NULL(kernel_tensor);
-    const auto &updated_kernel_tensor = tensor_address->kernel_tensor();
-    MS_EXCEPTION_IF_NULL(updated_kernel_tensor);
-    kernel_tensor->SetShape(updated_kernel_tensor->GetShape());
-    device_tensor->SetSize(tensor_address->GetSize());
     UpdateRefCount(device_tensor, true);
 
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
@@ -988,12 +1027,16 @@ void SyncDeviceTensorsInParameterStore(size_t outer_index, size_t inner_index, c
       MS_LOG(EXCEPTION) << "Sync src addr: " << tensor_address.get() << ", to dst addr: " << device_tensor
                         << " failed.";
     }
+    if (!in_callback) {
+      graph_parameter_store->InsertDeviceTensorIntoCallback(tensor_address);
+      in_callback = true;
+    }
   }
 }
 
-DeviceTensor *PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size_t> &parameter_index, Tensor *tensor,
-                                         const DeviceContext *device_context, OpContext<DeviceTensor> *const context,
-                                         const AID &from_aid) {
+DeviceTensorPtr PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size_t> &parameter_index, Tensor *tensor,
+                                           const DeviceContext *device_context, OpContext<DeviceTensor> *const context,
+                                           const AID &from_aid) {
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto outer_index = parameter_index.second;
   auto inner_index = parameter_index.first.second;
@@ -1018,6 +1061,7 @@ DeviceTensor *PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size_t
                   << ", outer index: " << outer_index << ", inner index: " << inner_index
                   << ", device type: " << device::GetDeviceNameByType(new_device_tensor->GetDeviceType());
     new_device_tensor->SetNodeIndex(old_addr_info.second.first, old_addr_info.second.second);
+    new_device_tensor->set_from_persistent_mem(true);
     graph_parameter_store->Push(outer_index, inner_index, new_device_tensor, device_context->GetDeviceType(), SIZE_MAX);
     device_tensor = new_device_tensor;
   }
@@ -1034,7 +1078,17 @@ DeviceTensor *PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size_t
     tensor->set_device_address(device_tensor);
   }
   graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
-  return device_tensor.get();
+  return device_tensor;
+}
+
+bool IsNeedSync(Tensor *tensor) {
+  if (tensor == nullptr) {
+    return false;
+  }
+  // Sub data need sync each step
+  auto data_ptr = tensor->data_ptr();
+  auto sync_flag = (data_ptr != nullptr && data_ptr->is_sub_data());
+  return sync_flag;
 }
 
 DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
@@ -1044,9 +1098,10 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto outer_index = parameter_index.second;
   auto inner_index = parameter_index.first.second;
-  auto device_tensor = graph_parameter_store->Fetch(outer_index, inner_index, device_context->GetDeviceType());
+  auto device_tensor =
+    graph_parameter_store->FetchMutableAddr(outer_index, inner_index, device_context->GetDeviceType());
   if (graph_parameter_store->GetDeviceTensorPrepared(outer_index, inner_index)) {
-    return device_tensor;
+    return device_tensor.get();
   }
   auto front_node = parameter_index.first;
   MS_EXCEPTION_IF_NULL(front_node.first);
@@ -1055,7 +1110,6 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
   auto tensor = graph_parameter_store->FetchTensor(outer_index, front_node);
   MS_EXCEPTION_IF_NULL(tensor);
   auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
-
   try {
     // Prepare data if got tensor address.
     if (tensor_address != nullptr) {
@@ -1066,26 +1120,38 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
       if (tensor_address->GetPtr() == nullptr) {
         MS_LOG(EXCEPTION) << "Tensor address is not null, but got device ptr null.";
       }
+      if (IsNeedSync(tensor)) {
+        if (!tensor_address->AsyncHostToDevice(LongToSize(tensor->data().nbytes()), tensor->data_type(),
+                                               tensor->data_ptr(), tensor->device_info().host_format_)) {
+          MS_LOG(EXCEPTION) << "Sync tensor host to device failed.";
+        }
+      }
 
       UpdateRefCount(tensor_address.get(), true);
       graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
-      if (tensor_address.get() == device_tensor) {
+      if (tensor_address == device_tensor) {
         return tensor_address.get();
       }
       // Set tensor address to graph parameter store.
       if (device_tensor == nullptr || tensor_address->GetDeviceType() == device_tensor->GetDeviceType()) {
-        MS_LOG(DEBUG) << "Refresh store device tensor, from: " << tensor_address.get() << ", to: " << device_tensor
-                      << ", outer index: " << outer_index << ", inner index: " << inner_index
+        MS_LOG(DEBUG) << "Refresh store device tensor, from: " << tensor_address.get()
+                      << ", to: " << device_tensor.get() << ", outer index: " << outer_index
+                      << ", inner index: " << inner_index
                       << ", device type: " << device::GetDeviceNameByType(tensor_address->GetDeviceType());
         graph_parameter_store->Push(outer_index, inner_index, tensor_address, tensor_address->GetDeviceType(),
                                     SIZE_MAX);
         if (device_tensor != nullptr) {
           const auto &node_with_index = device_tensor->GetNodeIndex();
           tensor_address->SetNodeIndex(node_with_index.first, node_with_index.second);
+          tensor_address->set_flag(device_tensor->flag());
         }
-        device_tensor = tensor_address.get();
+        device_tensor = tensor_address;
       }
-      SyncDeviceTensorsInParameterStore(outer_index, inner_index, tensor_address, context, from_aid);
+      SyncDeviceTensorsInParameterStore(outer_index, inner_index, tensor_address, tensor, context, from_aid);
+      if (device_tensor != nullptr && tensor_address->GetDeviceType() != device_tensor->GetDeviceType()) {
+        tensor->set_device_address(device_tensor);
+        return device_tensor.get();
+      }
 
       return tensor_address.get();
     }
@@ -1102,7 +1168,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
     }
     (*context).SetFailed(kFailure);
   }
-  return device_tensor;
+  return device_tensor.get();
 }
 
 DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,

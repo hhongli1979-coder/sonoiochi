@@ -393,7 +393,8 @@ void BuildCheckVersionFunc(const BackwardNodePtr &func, const std::vector<ValueP
 size_t ProcessDictElement(const ValueDictionaryPtr &dict_value, const ValuePtrList &real_dout, size_t index,
                           VectorRef *args_) {
   MS_EXCEPTION_IF_NULL(args_);
-  ValuePtrList key_inputs, value_inputs;
+  ValuePtrList key_inputs;
+  ValuePtrList value_inputs;
   size_t real_dout_index = index;
   const size_t real_dout_size = real_dout.size();
 
@@ -583,7 +584,7 @@ NodePtrList CopySliceNode::CallBackwardImpl(const NodePtr &grad_node, const tens
   auto base_tensor = base_->Value()->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(base_tensor);
   MS_EXCEPTION_IF_NULL(view_tensor->storage_info());
-  int64_t view_offset = view_tensor->storage_info()->storage_offset;
+  auto view_offset = view_tensor->storage_info()->storage_offset;
   if (base_tensor->storage_info() != nullptr) {
     view_offset = view_offset - base_tensor->storage_info()->storage_offset;
   }
@@ -592,7 +593,7 @@ NodePtrList CopySliceNode::CallBackwardImpl(const NodePtr &grad_node, const tens
   auto clone_grad = emitter_->InplaceCopy(result, grad_node);
   auto grad_slice =
     emitter_->AsStrided(clone_grad, emitter_->Value(view_tensor->storage_info()->shape),
-                        emitter_->Value(view_tensor->storage_info()->strides), emitter_->Value(view_offset));
+                        emitter_->Value(view_tensor->storage_info()->strides), emitter_->Value((int64_t)view_offset));
   auto clone_grad_slice = emitter_->Contiguous(grad_slice);
   (void)node_inputs_.emplace_back(clone_grad_slice);
   emitter_->SetInputs(inplace_op_name(), &node_inputs_, &attrs_);
@@ -678,7 +679,6 @@ bool FuncGrad::KPynativeOp(const GradParamPtr &grad_param) {
   }
   // We need update version after update next edges, to avoid update variable of inputs.
   UpdateVersion(grad_param->op_grad_info, flatten_outputs);
-  BuildCheckVersionFunc(fn, flatten_inputs, flatten_outputs);
   auto variable = std::make_shared<FuncVariable>(fn, false);
   if (isa<FakeBackwardNode>(fn)) {
     variable->set_is_fake_bprop(true);
@@ -690,6 +690,8 @@ bool FuncGrad::KPynativeOp(const GradParamPtr &grad_param) {
     SetVariableCustom(flatten_inputs, flatten_outputs, variable);
     return true;
   }
+  // Custom hook no need build check func
+  BuildCheckVersionFunc(fn, flatten_inputs, flatten_outputs);
   if (grad_param->op_grad_info->operator_type != OperatorType::kInplaceOp) {
     SetVariable(flatten_outputs, variable);
   } else {
@@ -738,22 +740,22 @@ bool FuncGrad::KPynativeWithFProp(const GradParamPtr &grad_param) {
   return true;
 }
 
-void FuncGrad::CallCustomBprop(const CustomContext &context) {
+void FuncGrad::CallCustomBprop(const std::shared_ptr<CustomContext> &context) {
   MS_LOG(DEBUG) << "Begin Call CallCustomBprop";
   BackwardNodePtr custom_fn;
-  PyNativeAlgo::AutoGradUtil::CheckRecomputeInputs(context.inputs, context.is_recompute);
-  auto flatten_inputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValueSeq(context.inputs);
-  auto flatten_outputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(context.output);
+  PyNativeAlgo::AutoGradUtil::CheckRecomputeInputs(context->inputs, context->is_recompute);
+  auto flatten_inputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValueSeq(context->inputs);
+  auto flatten_outputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(context->output);
   ConstructParameterNodes(flatten_inputs);
   UpdateCreationType(flatten_outputs);
   {
     py::gil_scoped_acquire gil;
-    py::list bprop_inputs = context.original_inputs.cast<py::list>();
-    if (!context.is_recompute) {
-      bprop_inputs.append(context.original_output);
+    py::list bprop_inputs = context->original_inputs.cast<py::list>();
+    if (!context->is_recompute) {
+      bprop_inputs.append(context->original_output);
     }
-    custom_fn = std::make_shared<CustomBackward>("CellCustomBackward", context.bprop_fn, bprop_inputs,
-                                                 GenerateFlattenAbs(flatten_outputs), context.is_recompute,
+    custom_fn = std::make_shared<CustomBackward>("CellCustomBackward", context->bprop_fn, bprop_inputs,
+                                                 GenerateFlattenAbs(flatten_outputs), context->is_recompute,
                                                  flatten_outputs.size());
   }
   UpdateNextEdges(custom_fn, flatten_inputs);

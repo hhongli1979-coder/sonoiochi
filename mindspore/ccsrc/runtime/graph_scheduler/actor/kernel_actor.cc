@@ -84,12 +84,8 @@ void KernelActor::Init() {
   is_dynamic_type_ = common::AnfAlgo::IsAnyTypeOutput(kernel_);
   has_dynamic_ = is_dynamic_shape_ || is_dynamic_type_ || is_dynamic_value_;
   bool is_value_dyn = (is_dynamic_value_ && (is_dynamic_shape_ || is_dynamic_type_));
-  static std::set<std::string> no_dyn_need_update_ops = {kDynamicGetNextV2OpName, kDynamicGetNextAscendOpName,
-                                                         kReceiveOpName};
-  bool is_compute_dyn = kernel_mod_->IsNeedUpdateOutputShapeAndSize() &&
-                        no_dyn_need_update_ops.find(kernel_mod_->kernel_name()) == no_dyn_need_update_ops.end();
-
-  if (is_value_dyn || is_compute_dyn) {
+  if (is_value_dyn || (kernel_mod_->IsNeedUpdateOutputShapeAndSize() &&
+                       no_dyn_need_update_ops.find(kernel_mod_->kernel_name()) == no_dyn_need_update_ops.end())) {
     CheckDryRun(kernel_);
   }
 
@@ -680,13 +676,13 @@ void KernelActor::UpdateDeviceTensorCopyStore(DeviceTensor *const new_device_ten
                   << " type:" << output_device_tensors_[input_index]->GetDeviceType() << " and " << new_device_tensor
                   << " type:" << new_device_tensor->GetDeviceType() << " for copy actor:" << GetAID();
     DeviceTensorCopyStore::GetInstance().Insert(output_device_tensors_[input_index], new_device_tensor);
-    MS_LOG(DEBUG) << "Add device tensor copy store for device address:" << new_device_tensor
-                  << " type:" << new_device_tensor->GetDeviceType() << " and "
-                  << AnfAlgo::GetPrevNodeMutableOutputAddr(kernel_, input_index)
-                  << " type:" << AnfAlgo::GetPrevNodeMutableOutputAddr(kernel_, input_index)->GetDeviceType()
-                  << " for copy actor:" << GetAID();
-    DeviceTensorCopyStore::GetInstance().Insert(AnfAlgo::GetPrevNodeMutableOutputAddr(kernel_, input_index).get(),
-                                                new_device_tensor);
+    auto prev_output_device_tensor = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel_, input_index);
+    if (prev_output_device_tensor != nullptr) {
+      MS_LOG(DEBUG) << "Add device tensor copy store for device address:" << new_device_tensor
+                    << " type:" << new_device_tensor->GetDeviceType() << " and " << prev_output_device_tensor
+                    << " type:" << prev_output_device_tensor->GetDeviceType() << " for copy actor:" << GetAID();
+      DeviceTensorCopyStore::GetInstance().Insert(prev_output_device_tensor.get(), new_device_tensor);
+    }
     MS_LOG(DEBUG) << "Set ptr:" << new_device_tensor->GetPtr() << " from device tensor:" << new_device_tensor
                   << " to device tensor:" << output_device_tensors_[input_index] << " for ref pair (" << pair.first
                   << ", " << pair.second << ") for actor:" << GetAID();
@@ -727,7 +723,7 @@ void KernelActor::CopyInputDeviceTensor(DeviceTensor *device_tensor, size_t inpu
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, "The input index is of range.");
   }
   if (copy_input_device_tensors_[input_index] == nullptr) {
-    const auto &pre_kernel_tensor = AnfAlgo::GetPrevNodeOutputKernelTensor(kernel_, input_index);
+    const auto &pre_kernel_tensor = device_tensor->kernel_tensor();
     MS_EXCEPTION_IF_NULL(pre_kernel_tensor);
     auto new_kernel_tensor = std::make_shared<kernel::KernelTensor>(
       pre_kernel_tensor->GetShape(), pre_kernel_tensor->GetType(), pre_kernel_tensor->GetValueTrack(), nullptr,

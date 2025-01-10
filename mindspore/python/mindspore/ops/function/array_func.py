@@ -64,7 +64,7 @@ from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
-    broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, view_as, type_as, \
+    broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, view_as, \
     expand_as, unstack_ext_op, full_like_op, \
     index_fill_scalar, index_fill_tensor
 from mindspore.ops.auto_generate import tensor_scatter_elements as tensor_scatter_elements_ext
@@ -124,6 +124,7 @@ tensor_shape_ = P.TensorShape()
 tensor_slice = slice_op
 tile_ = P.Tile()
 transpose_ = P.Transpose()
+type_as_ = P.TypeAs()
 tuple_to_array_ = P.TupleToArray()
 tuple_to_tensor_ = TupleToTensor()
 unique_ = P.Unique()
@@ -550,7 +551,7 @@ def empty(size, *, dtype=None, device=None):
         dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor. If `dtype` is ``None`` ,
             `mindspore.float32` will be used. Default: ``None`` .
         device (string, optional): The specified device of the output tensor. Support ``CPU`` and ``Ascend``. If
-            `device = None`, `mindspore.context.device_target` will be used. Default ``None``.
+            `device = None`, the value set by `mindspore.set_device` will be used. Default ``None``.
 
     Returns:
         Tensor, whose dtype and size are defined by input.
@@ -588,7 +589,7 @@ def empty_like(input, *, dtype=None, device=None):
             tensor will have the same dtype as input `input`. Default ``None``.
         device (string, optional): The specified device of the output tensor. Support ``CPU`` and ``Ascend``. If
             `device = None`, the tensor will have the same device as input `input` and if the device of the input
-            tensor is not defined, `mindspore.context.device_target` will be used. Default ``None``.
+            tensor is not defined, the value set by `mindspore.set_device` will be used. Default ``None``.
 
     Returns:
         Tensor, has the same shape, type and device as `input` but with uninitialized data (May be a random value).
@@ -1450,12 +1451,13 @@ def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, di
 
     Args:
         input (Tensor): The input tensor.
-        sorted(bool): Whether to sort the unique elements in ascending order before returning as output.
+        sorted (bool, optional): Whether to sort the unique elements in ascending order before returning as output.
             Default: ``True`` .
-        return_inverse(bool): Whether to also return the indices for where elements in the original input ended up in
+        return_inverse (bool, optional): Whether to also return the indices for where elements
+            in the original input ended up in
             the returned unique list. Default: ``False`` .
-        return_counts(bool): Whether to also return the counts for each unique element. Default: ``False`` .
-        dim(int): the dimension to operate upon. If ``None``, the unique of the flattened input is returned.
+        return_counts (bool, optional): Whether to also return the counts for each unique element. Default: ``False`` .
+        dim (int, optional): the dimension to operate upon. If ``None``, the unique of the flattened input is returned.
             Otherwise, each of the tensors indexed by the given dimension is treated as one of the elements to apply the
             unique operation upon. Default: ``None`` .
 
@@ -2227,6 +2229,7 @@ def squeeze(input, axis=None):
         - Please note that in dynamic graph mode, the output Tensor will share data with the input Tensor,
           and there is no Tensor data copy process.
         - The dimension index starts at 0 and must be in the range `[-input.ndim, input.ndim]`.
+        - In GE mode, only support remove dimensions of size 1 from the shape of input tensor.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
@@ -3668,6 +3671,7 @@ def scatter(input, axis, index, src):
         return scatter_prim(input, axis, index, src)
     return scatter_value_(input, axis, index, src)
 
+
 def scatter_add_ext(input, dim, index, src):
     """
     Add all elements in `src` to the index specified by `index` to `input` along dimension specified by `dim`.
@@ -4237,6 +4241,7 @@ def matrix_set_diag(x, diagonal, k=0, align="RIGHT_LEFT"):  # pylint: disable=re
         k = cast_(k, mstype.int32)
     return matrix_set_diag_v3_op(x, diagonal, k)
 
+
 def meshgrid_ext(*tensors, indexing='ij'):
     """
     Generates coordinate matrices from given coordinate tensors.
@@ -4323,6 +4328,7 @@ def meshgrid_ext(*tensors, indexing='ij'):
     if indexing is None:
         indexing = 'ij'
     return meshgrid_impl(tensors, indexing)
+
 
 def meshgrid(*inputs, indexing='xy'):
     """
@@ -5584,7 +5590,7 @@ def tensor_split(input, indices_or_sections, axis=0):
               and :math:`axis=0` , the input tensor will be split into sections :math:`input[:1]` ,
               :math:`input[1:4]` , and :math:`input[4:]` .
 
-        axis (int): The axis along which to split. Default: ``0`` .
+        axis (int, optional): The axis along which to split. Default: ``0`` .
 
     Returns:
         A tuple of sub-tensors.
@@ -6016,9 +6022,6 @@ def aminmax(input, *, axis=0, keepdims=False):
     argmax_with_value_op = _get_cache_prim(ArgMaxWithValue)(axis, keepdims)
     _, output0 = argmin_with_value_op(input)
     _, output1 = argmax_with_value_op(input)
-    if keepdims is True and input.ndim == 0:
-        output0 = ops.reshape(output0, [1])
-        output1 = ops.reshape(output1, [1])
     return output0, output1
 
 
@@ -6142,6 +6145,7 @@ def topk(input, k, dim=None, largest=True, sorted=True):
          [3, 0],
          [0, 1]]))
     """
+    validator.check_value_type("largest", largest, [bool], "topk")
     top_k_ = _get_cache_prim(P.TopK)(sorted)
     if not largest:
         input = -input
@@ -6615,6 +6619,9 @@ def nonzero(input, *, as_tuple=False):
         >>> print(output)
         (Tensor(shape=[3], dtype=Int64, value=[0, 2, 4]), )
     """
+    if not isinstance(as_tuple, bool):
+        raise TypeError(
+            f"For array function 'nonzero', 'as_tuple' must be bool, but got {type(as_tuple)}.")
     if as_tuple:
         return non_zero_ext_(input)
     return non_zero_(input)
@@ -6999,7 +7006,7 @@ def _check_rank_range(x_rank, limit, arg_name, op_name):
 
 def repeat_interleave(input, repeats, axis=None):
     """
-    Repeat elements of a tensor along an axis, like `numpy.repeat`.
+    Repeat elements of a tensor along an axis, like :func:`mindspore.numpy.repeat`.
 
     Args:
         input (Tensor): The tensor to repeat values for. Must be of type: float16,
@@ -7039,7 +7046,7 @@ def repeat_interleave(input, repeats, axis=None):
 
 def repeat_interleave_ext(input, repeats, dim=None, output_size=None):
     r"""
-    Repeat elements of a tensor along an axis, like `numpy.repeat`.
+    Repeat elements of a tensor along an axis, like :func:`mindspore.numpy.repeat`.
 
     .. warning::
         Only support on Atlas A2 training series.
@@ -7080,7 +7087,7 @@ def repeat_interleave_ext(input, repeats, dim=None, output_size=None):
 
 def repeat_elements(x, rep, axis=0):
     """
-    Repeat elements of a tensor along an axis, like `numpy.repeat` .
+    Repeat elements of a tensor along an axis, like :func:`mindspore.numpy.repeat` .
 
     Note:
         It is recommended to use :func:'mindspore.mint.repeat_interleave', the dimension of input 'x' can support
@@ -7429,6 +7436,51 @@ def from_numpy(array):
         [1 2]
     """
     return Tensor.from_numpy(array)
+
+
+def type_as(input, other):
+    r"""
+    Returns input cast to the type of the with the other.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Note:
+        When converting complex numbers to boolean type, the imaginary part of the complex number is not
+        taken into account. As long as the real part is non-zero, it returns True; otherwise, it returns False.
+
+    Args:
+        input (Tensor): The shape of tensor is :math:`(x_0, x_1, ..., x_R)`.
+            The tensor whose data type is to be converted.
+        other (Tensor): The shape of tensor is :math:`(x_0, x_1, ..., x_R)`.
+            The tensor whose data type is specified.
+
+    Returns:
+        Tensor, the shape of tensor is the same as `input`, :math:`(x_0, x_1, ..., x_R)`.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `other` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input_np = np.random.randn(2, 3, 4, 5).astype(np.float32)
+        >>> input = Tensor(input_np)
+        >>> other_np = np.random.randn(2, 3, 4).astype(np.int32)
+        >>> other = Tensor(other_np)
+        >>> output = ops.type_as(input, other)
+        >>> print(output.dtype)
+        Int32
+        >>> print(output.shape)
+        (2, 3, 4, 5)
+    """
+    return type_as_(input, other)
+
 
 __all__ = [
     'unique',

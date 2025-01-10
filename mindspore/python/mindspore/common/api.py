@@ -275,7 +275,9 @@ def __get_compile_cache_dep_files(file_path, compile_cache_dep_files, pkg):
             else:
                 whole_module = module_name
                 if n.name is not None:
-                    whole_module += "." + n.name
+                    if not whole_module.endswith("."):
+                        whole_module += "."
+                    whole_module += n.name
             try:
                 module_spec = importlib.util.find_spec(whole_module, pkg)
             except (ModuleNotFoundError, ValueError):
@@ -320,6 +322,7 @@ def _contains_auto_grad_tensor(obj):
             if _contains_auto_grad_tensor(obj[key]):
                 return True
     return False
+
 
 def _add_mutable_attr(args_list, compile_args, is_grad):
     """Restore the mutable attr for every arg."""
@@ -573,6 +576,7 @@ def _get_hook_key(*args, **kwargs):
             hook_key += _get_tensor_hook_key(value)
 
     return hook_key
+
 
 class _MindsporeFunctionExecutor:
     """
@@ -1403,8 +1407,6 @@ class _no_grad(contextlib.ContextDecorator):
         self.prev_state = False
 
     def __enter__(self):
-        if context.get_context("mode") == context.GRAPH_MODE:
-            raise RuntimeError("For no_grad feature, currently only support Pynative mode, but got Graph mode.")
         self.prev_state = _pynative_executor.enable_grad()
         _pynative_executor.set_enable_grad(False)
 

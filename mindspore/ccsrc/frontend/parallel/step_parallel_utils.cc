@@ -2666,7 +2666,7 @@ void ConvertLayoutToStrategy(Dimensions *sub_strategy_vec, const std::vector<std
                              const std::vector<int64_t> &device_matrix,
                              const std::vector<std::vector<int64_t>> &tensor_map) {
   const int64_t alias_len = (int64_t)alias_name.size() - 1;
-  for (const auto sub_tensor_map : tensor_map) {
+  for (const auto &sub_tensor_map : tensor_map) {
     auto dim_strategy = 1;
     for (const int64_t tensor_ind : sub_tensor_map) {
       if (tensor_ind == -1) {
@@ -2899,7 +2899,8 @@ static bool IsCohesiveNode(const CNodePtr &cnode) {
          IsPrimitiveCNode(cnode, prim::kPrimDepend) || IsPrimitiveCNode(cnode, prim::kPrimAllGather) ||
          IsPrimitiveCNode(cnode, prim::kPrimMiniStepAllGather) || IsPrimitiveCNode(cnode, prim::kPrimMirrorMicroStep) ||
          IsPrimitiveCNode(cnode, prim::kPrimMicroStepAllGather) || IsPrimitiveCNode(cnode, prim::kPrimMirror) ||
-         IsPrimitiveCNode(cnode, prim::kPrimMirrorMiniStep) || IsPrimitiveCNode(cnode, prim::kPrimVirtualDiv);
+         IsPrimitiveCNode(cnode, prim::kPrimMirrorMiniStep) || IsPrimitiveCNode(cnode, prim::kPrimVirtualDiv) ||
+         IsPrimitiveCNode(cnode, prim::kPrimInsertGradientOf);
 }
 
 ParameterMap NodeParameterName(const CNodePtr &node, int64_t index, size_t curr_depth) {
@@ -3463,14 +3464,13 @@ LossNodeInfo FindLossCNode(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   CNodePtr return_node = func_graph->get_return();
   MS_EXCEPTION_IF_NULL(return_node);
-  if (return_node->size() < 2) {
+  if (return_node->size() <= 1) {
     MS_LOG_WITH_NODE(EXCEPTION, return_node) << "Failure: " << return_node->DebugString() << " size is smaller than 2";
   }
   auto pre_node_pair = GetRealKernelNode(return_node->input(1), -1, nullptr);
   auto pre_node = pre_node_pair.first;
   MS_EXCEPTION_IF_NULL(pre_node);
   auto pre_cnode = pre_node->cast<CNodePtr>();
-
   if (pre_cnode == nullptr || !IsValueNode<Primitive>(pre_cnode->input(0))) {
     return loss_node_info;
   }
@@ -3583,7 +3583,6 @@ void MarkForwardCNode(const FuncGraphPtr &root) {
   MS_EXCEPTION_IF_NULL(ret);
   auto all_nodes = TopoSort(ret, SuccDeeperSimple);
   auto graph_set = FindForwardGraphByRootNodes(all_nodes);
-
   if (graph_set.empty()) {
     MS_LOG(INFO) << "Can not find the forward graph, so mark the ops in root graph";
     auto fgs = root->manager()->func_graphs();

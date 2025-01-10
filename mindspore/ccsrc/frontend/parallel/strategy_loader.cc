@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -97,7 +97,7 @@ void StrategyLoader::SaveStrategyToFile(const std::vector<AnfNodePtr> &all_nodes
   if (strategy_search_mode != kShardingPropagation) {
     MS_LOG(EXCEPTION) << "Current mode: " << strategy_search_mode << " doesn't support save strategy.";
   }
-  if (!StrategyCheckpoint::GetInstance().SaveAutoOpStrategyOn() || GetRank() % 8 != 0) {
+  if (!StrategyCheckpoint::GetInstance().SaveAutoOpStrategyOn() || GetRank() % DEVICE_NUM_PER_SERVER != 0) {
     return;
   }
   StrategyMap stra_map;

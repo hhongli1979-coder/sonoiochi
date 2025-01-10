@@ -24,7 +24,7 @@ from mindspore.mint.nn import functional
 from mindspore.mint import linalg
 from mindspore.mint import special
 from mindspore.mint import distributed
-from mindspore.ops import erf, where
+from mindspore.ops import erf
 from mindspore.ops.function.math_func import linspace_ext as linspace
 from mindspore.ops.function.math_func import median_ext as median
 from mindspore.ops.function.array_func import ones_like_ext as ones_like
@@ -45,7 +45,7 @@ from mindspore.ops.function.math_func import roll
 # 2
 from mindspore.ops.function.math_func import sin
 # 3
-from mindspore.ops.functional_overload import clamp
+from mindspore.ops.functional_overload import clamp, where
 from mindspore.ops.functional_overload import clip
 from mindspore.ops.functional_overload import fmod
 from mindspore.ops.functional_overload import max
@@ -194,7 +194,7 @@ from mindspore.ops.functional import less_equal, le
 # 70
 from mindspore.ops.functional import negative, neg
 # 71
-from mindspore.ops.functional import isfinite
+
 # 72
 
 # 73
@@ -272,7 +272,7 @@ from mindspore.ops.function.math_func import diff_ext as diff
 # 109
 from mindspore.ops.auto_generate import argmin_ext as argmin
 # 110
-
+from mindspore.ops.function.nn_func import softmax_ext
 # 111
 
 # 112
@@ -431,7 +431,7 @@ from mindspore.ops.function.math_func import var_mean_ext as var_mean
 from mindspore.ops.function.math_func import nan_to_num
 
 # 613
-from mindspore.ops.auto_generate import nansum
+from mindspore.ops.functional_overload import nansum
 
 # 664
 from mindspore.ops.function.array_func import meshgrid_ext as meshgrid
@@ -532,7 +532,7 @@ def any(input, dim=None, keepdim=False):
         input (Tensor): Input Tensor, has the shape :math:`(N, *)` where :math:`*` means,
             any number of additional dimensions.
         dim (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce.
-            Suppose the rank of `input` is r, `dim` must be in the range [-rank(input), rank(input)).
+            Suppose the rank of `input` is r, `dim` must be in the range [-r,r).
             Default: ``None`` , all dimensions are reduced.
         keepdim (bool, optional): If ``True`` , keep these reduced dimensions and the length is 1.
             If ``False`` , don't keep these dimensions. Default : ``False`` .
@@ -544,7 +544,7 @@ def any(input, dim=None, keepdim=False):
           the output is a 0-D Tensor representing the "logical OR" of all elements in the input Tensor.
         - If `dim` is int, such as 2, and `keepdim` is ``False`` ,
           the shape of output is :math:`(input_1, input_3, ..., input_R)`.
-        - If `dim` is tuple(int), such as (2, 3), and `keepdim` is ``False`` ,
+        - If `dim` is tuple(int) or list(int), such as (2, 3), and `keepdim` is ``False`` ,
           the shape of output is :math:`(input_1, input_4, ..., input_R)`.
         - If `dim` is 1-D Tensor, such as [2, 3], and `keepdim` is ``False`` ,
           the shape of output is :math:`(input_1, input_4, ..., input_R)`.
@@ -581,6 +581,35 @@ def any(input, dim=None, keepdim=False):
 
 def all(input, dim=None, keepdim=False):
     r"""
+    all(input) -> Tensor
+
+    Reduces all elements of `input` by the "logical AND".
+
+    Args:
+        input (Tensor): Input Tensor, has the shape :math:`(N, *)` where :math:`*` means,
+            any number of additional dimensions.
+
+    Returns:
+        Tensor, the dtype is bool.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, mint
+        >>> x = Tensor(np.array([[True, False], [True, True]]))
+        >>> # case 1: Reduces a dimension by the "logicalAND" of all elements in the dimension.
+        >>> output = mint.all(x)
+        >>> print(output)
+        False
+
+    .. function:: all(input, dim, keepdim=False) -> Tensor
+        :noindex:
+
     Reduces a dimension of `input` by the "logical AND" of all elements in the dimension, by default. And also can
     reduce a dimension of `input` along the `dim`. Determine whether the dimensions of the output and input are the
     same by controlling `keepdim`.
@@ -591,20 +620,17 @@ def all(input, dim=None, keepdim=False):
     Args:
         input (Tensor): Input Tensor, has the shape :math:`(N, *)` where :math:`*` means,
             any number of additional dimensions.
-        dim (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce.
+        dim (Union[int, tuple(int), list(int), Tensor]): The dimensions to reduce.
             Suppose the rank of `input` is r, `dim` must be in the range [-rank(input), rank(input)).
-            Default: ``None`` , all dimensions are reduced.
         keepdim (bool, optional): If ``True`` , keep these reduced dimensions and the length is 1.
             If ``False`` , don't keep these dimensions. Default : ``False`` .
 
     Returns:
         Tensor, the dtype is bool.
 
-        - If `dim` is ``None`` , and `keepdim` is ``False`` ,
-          the output is a 0-D Tensor representing the "logical AND" of all elements in the input Tensor.
         - If `dim` is int, such as 2, and `keepdim` is ``False`` ,
           the shape of output is :math:`(input_1, input_3, ..., input_R)`.
-        - If `dim` is tuple(int), such as (2, 3), and `keepdim` is ``False`` ,
+        - If `dim` is tuple(int) or list(int), such as (2, 3), and `keepdim` is ``False`` ,
           the shape of output is :math:`(input_1, input_4, ..., input_R)`.
         - If `dim` is 1-D Tensor, such as [2, 3], and `keepdim` is ``False`` ,
           the shape of output is :math:`(input_1, input_4, ..., input_R)`.
@@ -621,17 +647,11 @@ def all(input, dim=None, keepdim=False):
         >>> import numpy as np
         >>> from mindspore import Tensor, mint
         >>> x = Tensor(np.array([[True, False], [True, True]]))
-        >>> # case 1: Reduces a dimension by the "logicalAND" of all elements in the dimension.
-        >>> output = mint.all(x, keepdim=True)
-        >>> print(output)
-        [[False]]
-        >>> print(output.shape)
-        (1, 1)
-        >>> # case 2: Reduces a dimension along axis 0.
+        >>> # case 1: Reduces a dimension along axis 0.
         >>> output = mint.all(x, dim=0)
         >>> print(output)
         [ True False]
-        >>> # case 3: Reduces a dimension along axis 1.
+        >>> # case 2: Reduces a dimension along axis 1.
         >>> output = mint.all(x, dim=1)
         >>> print(output)
         [False True]
@@ -749,6 +769,9 @@ def concat(tensors, dim=0):
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
     """
     return cat(tensors, dim)
 
@@ -763,6 +786,9 @@ def cummax(input, dim):
             y_{i} = \max(x_{1}, x_{2}, ... , x_{i})
         \end{array}
 
+    .. note::
+        O2 mode is not supported in Ascend.
+
     Args:
         input (Tensor): The input Tensor. Rank of `input` must be greater than 0.
         dim (int): The dimension to do the operation over. The value of `dim` must be in the range
@@ -776,9 +802,6 @@ def cummax(input, dim):
         TypeError: If `input` is not a Tensor.
         TypeError: If `dim` is not an int.
         ValueError: If `dim` is out the range of `[-input.ndim, input.ndim - 1]`.
-
-    .. note::
-        O2 mode is not supported in Ascend.
 
     Supported Platforms:
         ``Ascend``
@@ -806,9 +829,22 @@ def cummax(input, dim):
 
 def not_equal(input, other):
     r"""
-    Alias of mint.ne().
+    Alias for :func:`mindspore.mint.ne` .
+
+    Supported Platforms:
+        ``Ascend``
     """
     return ne(input, other)
+
+
+def softmax(input, dim, *, dtype=None):
+    r"""
+    Alias for :func:`mindspore.mint.nn.functional.softmax`.
+
+    Supported Platforms:
+        ``Ascend``
+    """
+    return softmax_ext(input, dim, dtype)
 
 
 def _einsum_convert_sublist_to_label(num, ell_num=False):
@@ -1328,6 +1364,45 @@ def equal(input, other):
     return result.item()
 
 
+def isfinite(input):
+    r"""
+    Determine which elements are finite for each position. If elements are not ``NaN`` , ``-INF`` , ``INF``,
+    they are finite.
+
+    .. math::
+        out_i = \begin{cases}
+          & \text{ if } input_{i} = \text{Finite},\ \ True \\
+          & \text{ if } input_{i} \ne \text{Finite},\ \ False
+        \end{cases}
+
+    Args:
+        input (Tensor): The input tensor.
+
+    Returns:
+        Tensor, has the same shape of input, and the dtype is bool.
+
+    Raises:
+        TypeError: If input is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, mint
+        >>> x = Tensor(np.array([np.log(-1), 1, np.log(0)]), mindspore.float32)
+        >>> output = mint.isfinite(x)
+        >>> print(output)
+        [False True False]
+        >>> x = Tensor(2.1, mindspore.float64)
+        >>> output = mint.isfinite(x)
+        >>> print(output)
+        True
+    """
+    return ops.auto_generate.isfinite(input)
+
+
 def item(input):
     r"""
     Returns the value of this tensor as a standard Python number.
@@ -1799,6 +1874,7 @@ def squeeze(input, dim):
         - Please note that in dynamic graph mode, the output Tensor will share data with the input Tensor,
           and there is no Tensor data copy process.
         - The dimension index starts at 0 and must be in the range `[-input.ndim, input.ndim]`.
+        - In GE mode, only support remove dimensions of size 1 from the shape of input tensor.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
@@ -1893,7 +1969,8 @@ def sub(input, other, *, alpha=1):
 
 def swapaxes(input, axis0, axis1):
     '''
-    Alias for :func:`mindspore.mint.transpose` .
+    Alias for :func:`mindspore.mint.transpose` . The `input` corresponds to the `input` in the reference interface,
+    and the parameters `axis0` and `axis1` correspond to `dim0` and `dim1` in the reference interface respectively.
 
     For more details, see :func:`mindspore.mint.transpose` .
 
@@ -2394,7 +2471,7 @@ __all__ = [
     # 109
     'argmin',
     # 110
-
+    'softmax',
     # 111
 
     # 112

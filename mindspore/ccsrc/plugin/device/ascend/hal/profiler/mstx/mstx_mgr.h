@@ -22,12 +22,17 @@
 #include <string>
 #include <unordered_set>
 #include <unordered_map>
+#include <utility>
 #include "acl/acl_prof.h"
 #include "hccl/hccl_types.h"
+#include "runtime/pipeline/task/task.h"
 
 namespace mindspore {
 namespace profiler {
 namespace ascend {
+
+enum class MstxTaskType { mark, start, end };
+
 class MstxMgr {
  public:
   MstxMgr();
@@ -42,9 +47,15 @@ class MstxMgr {
   uint64_t RangeStart(const char *message, void *stream);
   void RangeEnd(uint64_t id);
 
+  static void MarkImpl(const char *message, void *stream);
+  static void RangeStartImpl(const char *message, void *stream, uint64_t msRangeId);
+  static void RangeEndImpl(uint64_t msRangeId);
+
   void Enable();
   void Disable();
   bool IsEnable();
+
+  inline bool GetRangeId() { return msRangeId_++; }
 
  private:
   bool IsProfEnable();
@@ -53,24 +64,52 @@ class MstxMgr {
 
  private:
   std::atomic<bool> isEnable_{false};
+  std::atomic<uint64_t> msRangeId_{1};
+  std::mutex idStreamsMtx_;
+  std::unordered_set<int> msRangeIdsWithStream_;
+};
+
+class MstxFrontendTask : public runtime::AsyncTask {
+ public:
+  MstxFrontendTask(std::function<void(void)> run_func, MstxTaskType type)
+      : runtime::AsyncTask(runtime::kFrontendTask), run_func_(std::move(run_func)), type_(type) {}
+  ~MstxFrontendTask() override = default;
+  void Run() override;
+
+ private:
+  std::function<void(void)> run_func_;
+  MstxTaskType type_;
+};
+
+class MstxDeviceTask : public runtime::AsyncTask {
+ public:
+  MstxDeviceTask(std::function<void(void)> run_func, MstxTaskType type)
+      : runtime::AsyncTask(runtime::kDeviceOpTask), run_func_(std::move(run_func)), type_(type) {}
+  ~MstxDeviceTask() override = default;
+  void Run() override;
+
+ private:
+  std::function<void(void)> run_func_;
+  MstxTaskType type_;
 };
 
 std::string GetMstxHcomMsg(const std::string &opName, uint64_t dataCnt, HcclDataType dataType, HcclComm comm);
 
-#define MSTX_START(rangeId, opName, dataType, dataCnt, comm, stream)                                   \
-  do {                                                                                                 \
-    if (mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) {                              \
-      rangeId = mindspore::profiler::ascend::MstxMgr::GetInstance().RangeStart(                        \
-        mindspore::profiler::ascend::GetMstxHcomMsg(opName, dataCnt, dataType, comm).c_str(), stream); \
-    }                                                                                                  \
+#define MSTX_START(rangeId, opName, dataType, dataCnt, comm, stream)                                            \
+  do {                                                                                                          \
+    if (mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) {                                       \
+      rangeId = mindspore::profiler::ascend::MstxMgr::GetInstance().GetRangeId();                               \
+      mindspore::profiler::ascend::MstxMgr::RangeStartImpl(                                                     \
+        mindspore::profiler::ascend::GetMstxHcomMsg(opName, dataCnt, dataType, comm).c_str(), stream, rangeId); \
+    }                                                                                                           \
   } while (0);
 
 // Match MSRX_START to use.
-#define MSTX_END(rangeId)                                                    \
-  do {                                                                       \
-    if (mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) {    \
-      mindspore::profiler::ascend::MstxMgr::GetInstance().RangeEnd(rangeId); \
-    }                                                                        \
+#define MSTX_END(rangeId)                                                 \
+  do {                                                                    \
+    if (mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) { \
+      mindspore::profiler::ascend::MstxMgr::RangeEndImpl(rangeId);        \
+    }                                                                     \
   } while (0);
 
 }  // namespace ascend

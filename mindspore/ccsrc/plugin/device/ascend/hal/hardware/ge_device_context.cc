@@ -45,6 +45,7 @@
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 #include "transform/symbol/acl_compiler_symbol.h"
+#include "kernel/ascend/availability/silent_check/ascend_silent_check.h"
 
 namespace mindspore {
 namespace device {
@@ -292,6 +293,7 @@ void GeDeviceContext::Destroy() {
   if (device_res_manager_ == nullptr) {
     return;
   }
+  silentcheck::ascend::SilentChecker::GetInstance().ClearCheckHooks();
   // Device resource manager must be destroyed before 'FinalizeGe' unless some runtime APIs will throw exception.
   // for ge, has destropy in graph_executor->finalize
   device_res_manager_->Destroy();

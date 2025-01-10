@@ -100,6 +100,7 @@ mindspore.Tensor
     mindspore.Tensor.choose
     mindspore.Tensor.chunk
     mindspore.Tensor.clamp
+    mindspore.Tensor.clamp_
     mindspore.Tensor.clip
     mindspore.Tensor.clone
     mindspore.Tensor.col2im
@@ -246,7 +247,7 @@ mindspore.Tensor
     mindspore.Tensor.maximum
     mindspore.Tensor.mean
     mindspore.Tensor.median
-    mindspore.Tensor.method_t
+    mindspore.Tensor.t
     mindspore.Tensor.mH
     mindspore.Tensor.min
     mindspore.Tensor.minimum

@@ -397,9 +397,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def __radd__(self, other):
         return self.__add__(other)
 
-    def __iadd__(self, other):
-        return self.__add__(other)
-
     def __rsub__(self, other):
         return tensor_operator_registry.get('__sub__')(other, self)
 
@@ -435,9 +432,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def __imod__(self, other):
         return self.__mod__(other)
-
-    def __pow__(self, other):
-        return tensor_operator_registry.get('__pow__')(self, other)
 
     def __rpow__(self, other):
         return tensor_operator_registry.get('__rpow__')(self, other)
@@ -807,7 +801,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def ndimension(self):
         r"""
-        Alias for :func:`mindspore.Tensor.ndim`.
+        Alias for :attr:`mindspore.Tensor.ndim`.
         """
         return len(self._shape)
 
@@ -946,6 +940,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         Raises:
             ValueError: If the count of value in tensor is more than one.
+            TypeError: The type of element in tensor is not supported.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -969,7 +964,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Args:
             args (Union[(numbers.Number), (int/tuple(int), numbers.Number)]): The arguments that
                 specify the index and value. If `args` contain one argument (a scalar),
-                it is only used in case tensor is of size 1. If `args` contain two
+                it is only used in case tensor is of size 1. If `args` contains two
                 arguments, the last argument is the value to be set and must be a
                 scalar, the first argument specifies a single tensor element location.
                 It is either an int or a tuple.
@@ -1138,6 +1133,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> print(z.is_contiguous())
             True
         """
+        if not self._need_contiguous():
+            return self
         return tensor_operator_registry.get('contiguous')(self)
 
     def is_contiguous(self):
@@ -1282,41 +1279,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.addcmul`.
         """
         return tensor_operator_registry.get('addcmul')(self, tensor1, tensor2, value)
-
-    def add_(self, other, *, alpha=1):
-        """
-        inplace update self by following compute:
-            self = self + other * alpha.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
-            The `other` tensor must be broadcastable with the `self` tensor. It may be of a different data type.
-
-        Args:
-            other (Tensor): the source tensor Add to self Tensor.
-            alpha (Number): no effect currently.
-
-        Returns:
-            Return self Tensor.
-
-        Supported Platforms:
-            ``Ascend``
-
-        Examples:
-            >>> import numpy as np
-            >>> from mindspore import Tensor
-            >>> a = Tensor(np.ones((2,3)).astype("float32"))
-            >>> b = Tensor(np.ones((2,3)).astype("float32"))
-            >>> a.add_(b)
-            >>> print(a)
-            [[2. 2. 2.]
-            [2. 2. 2.]]
-        """
-        if isinstance(other, (int, float)):
-            ret = tensor_operator_registry.get("adds_")(self, other, alpha)
-        else:
-            ret = tensor_operator_registry.get("add_")(self, other, alpha)
-        return ret
 
     def addmm_(self, mat1, mat2, *, beta=1, alpha=1):
         r"""
@@ -1548,7 +1510,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def approximate_equal(self, other, tolerance=1e-5):
         r"""
-        For details, please refer to :func:`mindspore.ops.approximate_equal`.
+        For details, please refer to :func:`mindspore.ops.approximate_equal`,
+        The parameter `other` of current interface is the same as the parameter `y` of the reference interface.
         """
         validator.check_isinstance("x", self, Tensor)
         validator.check_isinstance("y", other, Tensor)
@@ -1592,6 +1555,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def logsumexp(self, axis, keepdims=False):
         r"""
         For details, please refer to :func:`mindspore.ops.logsumexp`.
+
+        Note:
+            The input parameter `keepdims` of the inputs has the same meaning as the input parameter `keep_dims` in
+            :func:`mindspore.ops.logsumexp`.
         """
         return tensor_operator_registry.get('logsumexp')(self, axis, keepdims)
 
@@ -1603,7 +1570,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def i0(self):
         r"""
-        For details, please refer to :func:`mindspore.ops.i0`.
+        For details, please refer to :func:`mindspore.ops.bessel_i0`.
         """
         return tensor_operator_registry.get('i0')(self)
 
@@ -1670,13 +1637,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.reverse_sequence`.
         """
         return tensor_operator_registry.get("reverse_sequence")(self, seq_lengths, seq_dim, batch_dim)
-
-    def transpose(self, *axes):
-        r"""
-        For details, please refer to :func:`mindspore.ops.transpose`.
-        """
-        perm = validator.check_transpose_axis(axes, self.ndim)
-        return tensor_operator_registry.get('transpose')(self, perm)
 
     def col2im(self, output_size, kernel_size, dilation, padding_value, stride):
         """
@@ -1776,14 +1736,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         r"""
         Returns a Scalar of type int that represents the total number of elements in the Tensor.
 
-        Args:
-            input (Tensor): Input Tensor.
-
         Returns:
             int. A scalar representing the total of elements in the Tensor.
-
-        Raises:
-            TypeError: If `input` is not a Tensor.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -1896,8 +1850,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def argmax_with_value(self, axis=0, keep_dims=False):
         """
-        Returns the maximum value with corresponding index.
-
         Compute the max value of input Tensor on the specified axis, and return the max value and index.
 
         Note:
@@ -1906,9 +1858,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             - The value range of `axis` is [-dims, dims - 1]. `dims` is the dimension length of this tensor.
 
         Args:
-            axis (int): The dimension to reduce. Default: ``0`` .
-            keep_dims (bool): Whether to reduce dimension, if ``true`` the output will keep the same dimension as the
-                            input, the output will reduce dimension if ``false`` . Default: ``False`` .
+            axis (int, optional): The dimension to reduce. Default: ``0`` .
+            keep_dims (bool, optional): Whether to reduce dimension, if ``true`` the output will keep the same dimension
+                as the input, the output will reduce dimension if ``false`` . Default: ``False`` .
 
         Returns:
             tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the maximum value of the input
@@ -1945,7 +1897,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def argmin_with_value(self, axis=0, keep_dims=False):
         """
-        Returns the minimum value with corresponding index.
+        Compute the max value of input Tensor on the specified axis, return the minimum value and index.
 
         Note:
             - In auto_parallel and semi_auto_parallel mode, the first output index can not be used.
@@ -1953,9 +1905,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             - The value range of `axis` is [-dims, dims - 1]. `dims` is the dimension length of this tensor.
 
         Args:
-            axis (int): The dimension to reduce. Default: 0.
-            keep_dims (bool): Whether to reduce dimension, if true the output will keep the same dimension as the input,
-                            the output will reduce dimension if false. Default: ``False``.
+            axis (int, optional): The dimension to reduce. Default: ``0``.
+            keep_dims (bool, optional): Whether to reduce dimension, if true the output will keep the same dimension
+                as the input, the output will reduce dimension if false. Default: ``False``.
 
         Returns:
             tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
@@ -2121,7 +2073,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Examples:
             >>> import numpy as np
             >>> import mindspore as ms
-            >>> from mindspore import Tensor, ops
+            >>> from mindspore import Tensor
             >>> input = Tensor(np.array([[1, 2, 3, 4, 5]]), dtype=ms.float32)
             >>> src = Tensor(np.array([[8, 8]]), dtype=ms.float32)
             >>> index = Tensor(np.array([[2, 4]]), dtype=ms.int64)
@@ -2579,7 +2531,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def diagonal(self, offset=0, axis1=0, axis2=1):
         """
-        For details, please refer to :func:`mindspore.ops.diagonal`.
+        For details, please refer to :func:`mindspore.ops.diagonal`,
+        the parameter `axis1` of the current interface is the same as the parameter `dim1` of the reference interface,
+        the parameter `axis2` of the current interface is the same as the parameter `dim2` of the reference interface.
         """
         return tensor_operator_registry.get('diagonal')(self, offset, axis1, axis2)
 
@@ -2869,7 +2823,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             This is an experimental API that is subject to change or deletion.
 
         Args:
-            from_ (Union[number.Number, Tensor], optional): The lower bound of the uniform distribution, it can be a
+            from\_ (Union[number.Number, Tensor], optional): The lower bound of the uniform distribution, it can be a
                 scalar value or a tensor of any dimension with a single element. Default: ``0``.
             to (Union[number.Number, Tensor], optional): The upper bound of the uniform distribution, it can be a
                 scalar value or a tensor of any dimension with a single element. Default: ``1``.
@@ -3359,6 +3313,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def xlogy(self, y):
         r"""
         For details, please refer to :func:`mindspore.ops.xlogy`.
+        The parameter `y` of the current interface is the same as the parameter `other` of the reference interface.
         """
         return tensor_operator_registry.get("xlogy")(self, y)
 
@@ -3384,6 +3339,41 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.bmm`.
         """
         return tensor_operator_registry.get('bmm')(self, mat2)
+
+    def to(self, dtype):
+        r"""
+        Performs tensor dtype conversion.
+
+        Note:
+            - If the `self` Tensor already has the correct `mindspore.dtype`, then self is returned.
+              Otherwise, the returned tensor is a copy of `self` with the desired mindspore.dtype.
+            - When converting complex numbers to boolean type, the imaginary part of the complex number is not
+              taken into account. As long as the real part is non-zero, it returns True; otherwise, it returns False.
+
+        Args:
+            dtype (dtype.Number): The valid data type of the output tensor. Only constant value is allowed.
+
+        Returns:
+            Tensor, converted to the specified `dtype`.
+
+        Raises:
+            TypeError: If `dtype` is not a Number.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> input_np = np.random.randn(2, 3, 4, 5).astype(np.float32)
+            >>> input_x = Tensor(input_np)
+            >>> dtype = mindspore.int32
+            >>> output = input_x.to(dtype)
+            >>> print(output.dtype)
+            Int32
+        """
+        return self if self.dtype == dtype else self._to(dtype)
 
     def type(self, dtype=None):
         r"""
@@ -3412,6 +3402,50 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         if dtype is None:
             return str(self.dtype)
         return self.astype(dtype)
+
+
+    def type_as(self, other):
+        r"""
+        Returns self tensor cast to the type of the with the input other tensor.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        Note:
+            When converting complex numbers to boolean type, the imaginary part of the complex number is not
+            taken into account. As long as the real part is non-zero, it returns True; otherwise, it returns False.
+
+        Args:
+            other (Tensor): The tensor whose data type is specified.
+                The shape of tensor is :math:`(x_0, x_1, ..., x_R)`.
+
+        Returns:
+            Tensor, the shape of tensor is the same as `self`, :math:`(x_0, x_1, ..., x_R)`.
+
+        Raises:
+            TypeError: If `other` is not a Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> input_np = np.random.randn(2, 3, 4, 5).astype(np.float32)
+            >>> self = Tensor(input_np)
+            >>> other_np = np.random.randn(2, 3, 4).astype(np.int32)
+            >>> other = Tensor(other_np)
+            >>> output = self.type_as(other)
+            >>> print(output.dtype)
+            Int32
+            >>> print(output.shape)
+            (2, 3, 4, 5)
+        """
+        if self.dtype == other.dtype:
+            return self
+        return Tensor_.type_as(self, other)
+
 
     def bool(self):
         r"""
@@ -3557,7 +3591,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> input_x = Tensor(np.ones([2,2]), mindspore.float32)
             >>> output = input_x.byte()
             >>> print(output.dtype)
-            uint8
+            UInt8
         """
         return self.to(mstype.uint8)
 
@@ -3702,7 +3736,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def multiply(self, value):
         r"""
-        For details, please refer to :func:`mindspore.ops.multiply`.
+        For details, please refer to :func:`mindspore.ops.mul`.
+        The parameter `value` of the current interface is the same as the parameter `other` of the reference interface.
         """
         return tensor_operator_registry.get('multiply')(self, value)
 
@@ -3769,7 +3804,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> import numpy as np
             >>> import mindspore
             >>> from mindspore import Tensor
-            >>> from mindspore import ops
             >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
             >>> index = Tensor(np.array([0, 2]), mindspore.int32)
             >>> y = Tensor(np.array([[0.5, 1.0], [1.0, 1.5], [2.0, 2.5]]), mindspore.float32)
@@ -3972,7 +4006,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                 the tensor will have the same dtype as `self`. Default ``None``.
             device (string, optional): The specified device of the output tensor. Support ``CPU`` and ``Ascend``. If
                 `device = None`, the tensor will have the same device as `self` and if the device of `self` is not
-                defined, `mindspore.context.device_target` will be used. Default ``None``.
+                defined, the value set by `mindspore.set_device` will be used. Default ``None``.
 
         Returns:
             Tensor, the shape, dtype and device is defined above but with uninitialized data (May be a random value).
