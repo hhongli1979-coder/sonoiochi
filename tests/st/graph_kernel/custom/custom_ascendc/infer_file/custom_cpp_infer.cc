@@ -17,6 +17,7 @@
 #include <vector>
 #include <stdint.h>
 #include "custom_aot_extra.h"
+#include "type_id.h"
 
 extern "C" std::vector<int64_t> aclnnAddCustomInferShape(int *ndims, int64_t **shapes, AotExtra *extra) {
   std::vector<int64_t> output_shape;
@@ -35,3 +36,5 @@ extern "C" std::vector<int64_t> MulInferShape(int *ndims, int64_t **shapes, AotE
   }
   return output_shape;
 }
+
+extern "C" TypeId MulInferType(std::vector<TypeId> type_ids, AotExtra *extra) { return type_ids[0]; }
