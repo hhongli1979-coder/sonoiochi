@@ -1084,7 +1084,9 @@ py::object GeneratePartialFunc(int top_argc, const std::vector<Graph *> &need_pa
     CodeGenerator::EraseUnusedInstr(&res);
     int co_argcount = alive_size + (iter == need_pack.rbegin() ? stack_effect : 0);
     co_argcount = iter + 1 == need_pack.rend() ? top_argc : co_argcount;
-    MS_EXCEPTION_IF_CHECK_FAIL(co.CellVarsSize() == 0, "Cell vars size should be 0");
+    if (iter + 1 != need_pack.rend()) {
+      MS_EXCEPTION_IF_CHECK_FAIL(co.CellVarsSize() == 0, "Cell vars size should be 0");
+    }
     CodeGenerator::Code ccode = {
       co_argcount,
       0,
