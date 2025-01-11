@@ -122,12 +122,12 @@ Status CacheValidationPass::Visit(std::shared_ptr<MapNode> node, bool *const mod
     // to walk the IR tree again.
     node->HasCacheAbove();
 
-    auto tfuncs = node->TensorOperations();
-    for (size_t i = 0; i < tfuncs.size(); i++) {
-      if (tfuncs[i]->IsRandomOp()) {
-        RETURN_STATUS_UNEXPECTED("MapNode containing random operation is not supported as a descendant of cache.");
-      }
-    }
+    // auto tfuncs = node->TensorOperations();
+    // for (size_t i = 0; i < tfuncs.size(); i++) {
+    //   if (tfuncs[i]->IsRandomOp()) {
+    //     RETURN_STATUS_UNEXPECTED("MapNode containing random operation is not supported as a descendant of cache.");
+    //   }
+    // }
   }
   return Status::OK();
 }

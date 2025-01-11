@@ -87,12 +87,12 @@ Status MapNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) {
   // to TensorOp, we need to check the randomness here.
   // When TensorOperation captures the randomness behavior, remove this code
   // and the temporary code in CacheValidation pre pass in IR optimizer.
-  if (IsDescendantOfCache()) {
-    auto itr = std::find_if(tensor_ops.begin(), tensor_ops.end(), [](const auto &it) { return !it->Deterministic(); });
-    if (itr != tensor_ops.end()) {
-      RETURN_STATUS_UNEXPECTED("MapNode containing random operation is not supported as a descendant of cache.");
-    }
-  }
+  // if (IsDescendantOfCache()) {
+  //   auto itr = std::find_if(tensor_ops.begin(), tensor_ops.end(), [](const auto &it) { return !it->Deterministic(); });
+  //   if (itr != tensor_ops.end()) {
+  //     RETURN_STATUS_UNEXPECTED("MapNode containing random operation is not supported as a descendant of cache.");
+  //   }
+  // }
 
 #if !defined(BUILD_LITE) && defined(ENABLE_D)
   // whether mixing DVPP operators with CPU operators
