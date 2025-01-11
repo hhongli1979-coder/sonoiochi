@@ -38,7 +38,7 @@ bool InplaceDivModsAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inp
  MS_EXCEPTION_IF_NULL(stream_ptr);
  auto other = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex1]);
  auto rounding_mode = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex2]);
- RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], rounding_mode);
+ RunOp(stream_ptr, workspace, inputs[kIndex0], other, rounding_mode);
  return true;
 }
 MS_ACLNN_KERNEL_FACTORY_REG(InplaceDivMods, InplaceDivModsAclnnKernelMod);
