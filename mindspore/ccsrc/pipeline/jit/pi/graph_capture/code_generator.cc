@@ -1039,7 +1039,7 @@ py::object GeneratePartialFunc(int top_argc, const std::vector<Graph *> &need_pa
     int alive_size = info.alive_nodes_.size();
     int alive_local_size = alive_local.size();
     int stack_effect = PyCompile_OpcodeStackEffect(break_point->op(), break_point->arg());
-    alive_size -= g->GetSideEffect()->GetRequiredNodes().size();
+    // alive_size -= g->GetSideEffect()->GetRequiredNodes().size();  // todo fixme
 
     // make partial func call if break point is call
     if (code.ptr() != nullptr) {
@@ -1117,7 +1117,7 @@ py::object GeneratePartialFunc(const std::vector<Graph *> &need_pack) {
 
     // compute arguments count
     int activate_argc = info.alive_nodes_.size();
-    activate_argc -= g->GetSideEffect()->GetRequiredNodes().size();
+    // activate_argc -= g->GetSideEffect()->GetRequiredNodes().size();  // todo fixme
     argc += activate_argc;
 
     // check it's call
