@@ -17,10 +17,12 @@ import os
 import re
 from collections import defaultdict
 
-from mindspore import log as logger
+from mindspore.profiler.analysis.parser.framework_cann_relation_parser import FrameworkCannRelationParser
 from mindspore.profiler.analysis.viewer.base_viewer import BaseViewer
 from mindspore.profiler.common.file_manager import FileManager
 from mindspore.profiler.common.log import ProfilerLogger
+
+from mindspore import log as logger
 
 
 class AscendCommunicationViewer(BaseViewer):
@@ -54,6 +56,7 @@ class AscendCommunicationViewer(BaseViewer):
         self.step_list = [{"step_id": None, "start_ts": 0, "end_ts": float('inf'), "comm_ops": {}}]
         self.output_communication = {}
         self.output_matrix_data = {}
+        self.trace_container = None
         self._output_path = kwargs.get("ascend_profiler_output_path")
         self._msprof_analyze_output_path = kwargs.get("msprof_analyze_output_path")
         self._ascend_ms_dir = kwargs.get("ascend_ms_dir")
@@ -82,12 +85,37 @@ class AscendCommunicationViewer(BaseViewer):
         """
         self._logger.info("AscendCommunicationViewer start")
         try:
+            self._check_input_data(data)
+            self._init_step_list()
             self._generate_communication()
             self._generate_matrix()
             self._save_analyze_data()
         except Exception as e:  # pylint: disable=W0703
             self._logger.error("Failed to save ascend communication data, error: %s", e, exc_info=True)
         self._logger.info("AscendCommunicationViewer end")
+
+    def _check_input_data(self, data):
+        """
+        Check input data.
+        """
+        self.trace_container = data.get("trace_view_container", None)
+        if self.trace_container is None:
+            raise ValueError("trace view container is None")
+
+    def _init_step_list(self):
+        """
+        Init step list.
+        """
+        step_id_to_time_dict = FrameworkCannRelationParser.generate_step_id_dict_by_trace_container(
+            self.trace_container)
+        for step_id, (start_time, end_time) in step_id_to_time_dict.items():
+            step_dict = {
+                "step_id": step_id,
+                "start_ts": start_time,
+                "end_ts": end_time,
+                "comm_ops": {}
+            }
+            self.step_list.append(step_dict)
 
     def _save_analyze_data(self):
         """
