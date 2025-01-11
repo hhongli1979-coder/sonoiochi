@@ -273,6 +273,7 @@ Other Operations
     mindspore.mint.cummin
     mindspore.mint.cumsum
     mindspore.mint.diag
+    mindspore.mint.diagonal
     mindspore.mint.flatten
     mindspore.mint.flip
     mindspore.mint.repeat_interleave

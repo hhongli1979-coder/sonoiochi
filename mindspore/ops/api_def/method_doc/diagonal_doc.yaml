@@ -1,0 +1,5 @@
+diagonal:
+  description: |
+    diagonal(offset=0, axis1=0, axis2=1) -> Tensor
+
+    For details, please refer to :func:`mindspore.ops.diagonal`.

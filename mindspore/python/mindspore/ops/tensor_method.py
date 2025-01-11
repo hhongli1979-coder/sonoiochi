@@ -1657,6 +1657,14 @@ def tensor_diag(input, diagonal=0):
 def deprecated_tensor_diag(input):
     return F.diag(input)
 
+# 859
+def tensor_diagonal(input, offset=0, axis1=0, axis2=1):
+    ndim = input.ndim
+    if ndim < 2:
+        const_utils.raise_value_error(
+            'diagonal requires an array of at least two dimensions')
+    return F.diagonal(input, offset, axis1, axis2)
+
 # 1028
 def tensor_var(input, dim=None, *, correction=1, keepdim=False):
     return var_ext(input, dim, correction=correction, keepdim=keepdim)
