@@ -53,7 +53,7 @@ class AscendCommunicationViewer(BaseViewer):
 
     def __init__(self, **kwargs):
         super().__init__()
-        self.step_list = [{"step_id": None, "start_ts": 0, "end_ts": float('inf'), "comm_ops": {}}]
+        self.step_list = []
         self.output_communication = {}
         self.output_matrix_data = {}
         self.trace_container = None
