@@ -22,12 +22,12 @@ workspace = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__f
 sys.path.insert(0, os.path.join(workspace, "mindformers"))
 from mindformers import LlamaConfig, TransformerOpParallelConfig, LlamaForCausalLM, build_context
 from mindformers.tools.register import MindFormerConfig
-from mindspore import set_seed
+from mindspore import set_seed, context
 from mindspore.nn.utils import no_init_parameters
 from infer_qwen import generate_input_ids
 
 
-def build_model(config_path, batch_size=1, model_parallel=1, use_bf16=False):
+def build_model(config_path, batch_size=1, model_parallel=1, use_bf16=False, single_device_id=None):
     set_seed(0)
     np.random.seed(0)
     # set model config
@@ -35,7 +35,8 @@ def build_model(config_path, batch_size=1, model_parallel=1, use_bf16=False):
 
     if model_parallel == 1:
         config.use_parallel = False
-        device_id = int(os.getenv('DEVICE_ID', '0'))
+        device_id = int(single_device_id)
+        context.set_context(device_id=device_id)
         config.context.device_id = device_id
     else:
         # set parallel method
@@ -64,7 +65,7 @@ def build_model(config_path, batch_size=1, model_parallel=1, use_bf16=False):
 
 
 def run_qwen_1p_bs1(args):
-    model_config = build_model(args.yaml_file, batch_size=1, model_parallel=1)
+    model_config = build_model(args.yaml_file, batch_size=1, model_parallel=1, single_device_id=args.single_device_id)
     # build model from config
     build_model_start = time.time()
     with no_init_parameters():
@@ -102,6 +103,8 @@ if __name__ == "__main__":
                         help='predict yaml path')
     parser.add_argument('--test_mode', default='', type=str,
                         help='test mode.')
+    parser.add_argument('--single_device_id', default='', type=str,
+                        help='set device id in single mode.')
     args_ = parser.parse_args()
     test_mode = args_.test_mode
     if test_mode == "test_qwen_1p_bs1":

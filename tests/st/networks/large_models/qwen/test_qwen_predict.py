@@ -31,8 +31,9 @@ def test_qwen_1p_bs1():
     """
     test_case = "test_qwen_1p_bs1"
     sh_path = os.path.split(os.path.realpath(__file__))[0]
+    device_id = os.getenv("DEVICE_ID")
     ret = os.system(
-        f"bash {sh_path}/mpirun_launch_init_param.sh {sh_path}/configs/predict_qwen1.5.yaml 1 {test_case}")
+        f"bash {sh_path}/mpirun_launch_init_param.sh {sh_path}/configs/predict_qwen1.5.yaml 1 {test_case} {device_id}")
     log_path = f"{sh_path}/{test_case}.log"
     os.system(f"cat {log_path}")
     assert ret == 0
