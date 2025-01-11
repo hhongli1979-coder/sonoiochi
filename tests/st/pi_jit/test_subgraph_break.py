@@ -18,7 +18,7 @@ import mindspore as ms
 from mindspore import Tensor, jit, context, ops, nn
 from mindspore._c_expression import get_code_extra
 
-from .share.utils import match_array
+from tests.st.pi_jit.share.utils import match_array, assert_has_graph_break
 from tests.mark_utils import arg_mark
 
 context.set_context(mode=context.PYNATIVE_MODE)
@@ -35,13 +35,6 @@ def fib():
 G = fib()
 
 jit_cfg = {'compile_with_try': False}
-
-
-def assert_graph_break_count(func, break_count: int):
-    jcr = get_code_extra(func)
-    assert jcr is not None
-    assert jcr['stat'] == 'GRAPH_CALLABLE'
-    assert jcr['break_count_'] == break_count
 
 
 def assert_equals(x, y):
@@ -87,7 +80,7 @@ def test_call_function_graph_break_two_layers_v1():
     o2 = f1(x)
 
     match_array(o1, o2)
-    assert_graph_break_count(f1, 1)
+    assert_has_graph_break(f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -117,7 +110,7 @@ def test_call_function_graph_break_two_layers_v2():
     o2 = f1(x)
 
     match_array(o1, o2)
-    assert_graph_break_count(f1, 1)
+    assert_has_graph_break(f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -148,7 +141,7 @@ def test_call_function_graph_break_two_layers_v3():
     o2 = f1(x)
 
     match_array(o1, o2)
-    assert_graph_break_count(f1, 1)
+    assert_has_graph_break(f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -180,7 +173,7 @@ def test_call_function_graph_break_two_layers_v4():
     o2 = f1(x)
 
     match_array(o1, o2)
-    assert_graph_break_count(f1, 1)
+    assert_has_graph_break(f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -218,7 +211,7 @@ def test_call_function_graph_break_three_layers_v1():
     o2 = f1(x)
 
     match_array(o1, o2)
-    assert_graph_break_count(f1, 1)
+    assert_has_graph_break(f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -297,7 +290,7 @@ def test_call_function_graph_break_four_layers_v1():
     o2 = f1(x)
 
     match_array(o1, o2)
-    assert_graph_break_count(f1, 1)
+    assert_has_graph_break(f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -329,7 +322,7 @@ def test_call_function_graph_break_in_loop_v1():
     o2 = f1(x)
 
     match_array(o1, o2)
-    assert_graph_break_count(f1, 1)
+    assert_has_graph_break(f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -363,7 +356,7 @@ def test_call_function_graph_break_in_loop_v2():
     o2 = compiled_f1(x)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    assert_has_graph_break(compiled_f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -402,7 +395,7 @@ def test_call_function_graph_break_in_loop_v3():
     o2 = compiled_f1(x, num_loops)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    assert_has_graph_break(compiled_f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -449,7 +442,7 @@ def test_call_function_graph_break_in_loop_v4():
     o2 = compiled_f1(x)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    assert_has_graph_break(compiled_f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -493,7 +486,7 @@ def test_call_function_graph_break_in_loop_v5():
     o2 = compiled_f1(x)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    assert_has_graph_break(compiled_f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -533,7 +526,7 @@ def test_call_function_graph_break_in_loop_v6():
     o2 = compiled_f1(x, params)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    assert_has_graph_break(compiled_f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -567,7 +560,7 @@ def test_call_function_graph_break_in_loop_v7():
     o2 = compiled_f1(x, y)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    assert_has_graph_break(compiled_f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -603,7 +596,7 @@ def test_call_function_graph_break_in_loop_v8():
     o2 = compiled_f1(x)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    assert_has_graph_break(compiled_f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -640,7 +633,7 @@ def test_call_function_graph_break_in_loop_v9():
     o2 = compiled_f1(x, y)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    assert_has_graph_break(compiled_f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -678,7 +671,7 @@ def test_call_function_graph_break_in_loop_v10():
     o2 = compiled_f1(x, y)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    assert_has_graph_break(compiled_f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -712,7 +705,7 @@ def test_call_function_graph_break_in_loop_v11():
     o2 = compiled_f1(x, y)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    assert_has_graph_break(compiled_f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -744,7 +737,7 @@ def test_call_function_graph_break_in_loop_v12():
     o2 = compiled_f1(x, y)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    assert_has_graph_break(compiled_f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -844,7 +837,7 @@ def test_break_at_first_statement():
     o2 = f1(x, y)
 
     match_array(o1, o2)
-    assert_graph_break_count(f1, 1)
+    assert_has_graph_break(f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -876,7 +869,7 @@ def test_break_at_first_statement():
     o2 = f1(x, y)
 
     match_array(o1, o2)
-    assert_graph_break_count(f1, 1)
+    assert_has_graph_break(f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -906,7 +899,7 @@ def test_param_is_dict_and_is_alive_local_v1():
     o2 = f1(x, y)
 
     match_array(o1, o2)
-    assert_graph_break_count(f1, 1)
+    assert_has_graph_break(f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -937,7 +930,7 @@ def test_param_is_dict_and_is_alive_local_v2():
     o2 = f1(x)
 
     match_array(o1, o2)
-    assert_graph_break_count(f1, 1)
+    assert_has_graph_break(f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -976,7 +969,7 @@ def test_function_output_type_unsupported_v1():
     o2 = compiled_f1(x, y)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    assert_has_graph_break(compiled_f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -1016,7 +1009,7 @@ def test_function_output_type_unsupported_v2():
     o2 = compiled_f1(x, y)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    assert_has_graph_break(compiled_f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -1055,7 +1048,7 @@ def test_function_output_type_unsupported_v3():
     o2 = compiled_f1(x, y)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    assert_has_graph_break(compiled_f1, break_count=1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -1095,7 +1088,7 @@ def test_function_output_type_unsupported_v4():
     o2 = compiled_f1(x, y)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    assert_has_graph_break(compiled_f1, break_count=1)
 
 
 GLOBAL_SCALE = 2.0
@@ -1198,7 +1191,7 @@ def test_many_params_and_many_alive_locals_and_free_vars():
     o2 = compiled_f1(x, y, batch_size, shape, config, tensor_array)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    assert_has_graph_break(compiled_f1, break_count=1)
 
 
 class SetattrNetV1(nn.Cell):
@@ -1255,7 +1248,7 @@ def test_setattr_side_effect_v1():
     o2 = net2(x)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(net2.construct, 1)
+    assert_has_graph_break(net2.construct, break_count=1)
     assert_equals(net1.scalar, net2.scalar)
     match_array(net1.tensor, net2.tensor, error=7)
     assert_equals(net1.list_attr, net2.list_attr)
