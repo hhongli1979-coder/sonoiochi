@@ -1104,43 +1104,32 @@ py::object GeneratePartialFunc(int top_argc, const std::vector<Graph *> &need_pa
   return code;
 }
 
-py::object GeneratePartialFunc(const std::vector<Graph *> &need_pack, Graph::BreakInfo *info) {
-  if (need_pack.size() <= 1) {
-    MS_LOG(INFO) << "No subgraph";
-    return py::object();
-  }
+py::object GeneratePartialFunc(const std::vector<Graph *> &need_pack) {
+  MS_EXCEPTION_IF_CHECK_FAIL(need_pack.size() > 1,
+                             "need_pack size should > 1, but is " + std::to_string(need_pack.size()));
   int argc = 0;
+  const Instr *break_point = nullptr;
   for (Graph *g : need_pack) {
     // find node
-    const auto &nodes = g->GetTracedNodes();
-    int tar = g->GetStopTraceBci();
-    auto iter = std::find_if(nodes.begin(), nodes.end(), [&tar](ValueNode *node) { return node->bci() == tar; });
-
-    info->bci_ = g->GetStopTraceBci();
-    info->break_point_ = g->GetCFG()->instr_pool()[info->bci_].get();
-    info->break_point_node_ = iter == nodes.end() ? nullptr : *iter;
-    info->reason_ = g->GetStopTraceReason();
-    info->alive_locals_.clear();
-    info->alive_nodes_ = g->CollectAliveNode(info->bci_, &info->alive_locals_);
+    const Graph::BreakInfo &info = g->break_info();
+    break_point = info.break_point_;
 
     // compute arguments count
-    int activate_argc = info->alive_nodes_.size();
+    int activate_argc = info.alive_nodes_.size();
     activate_argc -= g->GetSideEffect()->GetRequiredNodes().size();
     argc += activate_argc;
 
-    g->set_break_info(*info);
     // check it's call
-    if (info->break_point_node_ == nullptr || info->break_point_node_->GetType() != AbstractNode::Call) {
+    if (info.break_point_node_ == nullptr || info.break_point_node_->GetType() != AbstractNode::Call) {
       break;
     }
     // no graph, no break
-    g = static_cast<CallNode *>(*iter)->GetSubGraph();
+    g = static_cast<CallNode *>(info.break_point_node_)->GetSubGraph();
   }
-  argc += PyCompile_OpcodeStackEffect(info->break_point_->op(), info->break_point_->arg());
+  argc += PyCompile_OpcodeStackEffect(break_point->op(), break_point->arg());
 
   PyCodeWrapper co(need_pack.back()->GetCodeObj());
-  MS_LOG(INFO) << "last break point is " << co.Name() << " at " << co.FileName() << " line "
-               << info->break_point_->line();
+  MS_LOG(INFO) << "last break point is " << co.Name() << " at " << co.FileName() << " line " << break_point->line();
   return GeneratePartialFunc(argc, need_pack);
 }
 
@@ -1148,11 +1137,17 @@ bool CodeBreakGenerator::BreakAtCall(CodeGenerator *cg) const {
   if (break_point_node_ == nullptr || break_point_node_->GetType() != ValueNode::Call) {
     return false;
   }
+  if (need_pack_.size() <= 1) {
+    MS_LOG(INFO) << "No subgraph";
+    return false;
+  }
   MS_LOG(DEBUG) << "Break point node is: " << break_point_node_->ToString();
   int argc = interpret_.outputs.size();
 
-  Graph::BreakInfo info;
-  auto code = GeneratePartialFunc(need_pack_, &info);
+  auto code = GeneratePartialFunc(need_pack_);
+  if (code.ptr() == nullptr) {
+    return false;  // fallback
+  }
 
   auto parent = GetJitCompileResults(co_);
   auto child = CreateJitCompileResults(code);
@@ -1161,6 +1156,7 @@ bool CodeBreakGenerator::BreakAtCall(CodeGenerator *cg) const {
   child->set_tbs(parent->tbs());
 
   // call partial function
+  const Graph::BreakInfo &info = need_pack_.back()->break_info();
   auto end = interpret_.outputs.begin() + argc;
   auto last_stack = end - info.alive_locals_.size();
   auto iter = interpret_.outputs.begin();
@@ -1197,6 +1193,9 @@ void CodeBreakGenerator::CallUntrackedCode(CodeGenerator *code_gen) {
   const auto &list = GetCFG()->instr_pool();
   int start_bci = break_bci_;
   Opcode start_op(list[start_bci]->op());
+  if (start_op.IsCall() && BreakAtCall(code_gen)) {
+    return;
+  }
 
   int untracked_bci;
   int untracked_stack_effect;
