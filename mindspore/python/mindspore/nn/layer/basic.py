@@ -442,9 +442,6 @@ class Dropout3d(Cell):
 
 class Upsample(Cell):
     r"""
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
     For details, please refer to :func:`mindspore.ops.interpolate`.
 
     Supported Platforms:
@@ -486,6 +483,9 @@ class Upsample(Cell):
 class UpsampleExt(Cell):
     r"""
     For details, please refer to :func:`mindspore.mint.nn.functional.interpolate`.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Supported Platforms:
         ``Ascend``
@@ -586,9 +586,6 @@ class Flatten(Cell):
 class Identity(Cell):
     r"""
     A placeholder identity operator that returns the same as input.
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
 
     Args:
         args (Any): Any argument.
@@ -773,12 +770,12 @@ class Linear(Cell):
     .. math::
         \text{outputs} = X * kernel + bias
 
-    .. warning::
-        In PyNative mode, if `bias` is ``False`` , the `x` cannot be greater than 6D.
-
     where :math:`X` is the input tensors, :math:`\text{kernel}` is a weight matrix with the same
     data type as the :math:`X` created by the layer, and :math:`\text{bias}` is a bias vector
-    with the same data type as the :math:`X` created by the layer (only if has_bias is True).
+    with the same data type as the :math:`X` created by the layer (only if the parameter `bias` is True).
+
+    .. warning::
+        In PyNative mode, if `bias` is ``False`` , the `x` cannot be greater than 6D.
 
     Args:
         in_features (int): The number of features in the input space.

@@ -1779,7 +1779,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def fmin(self, other):
         r"""
-        For details, please refer to :func:`mindspore.ops.fmin`.
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         return tensor_operator_registry.get('fmin')(self, other)
 
@@ -2274,7 +2274,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         r"""
         Clamps tensor values between the specified minimum value and maximum value.
 
-        Limits the value of :math:`input` to a range, whose lower limit is `min` and upper limit is `max` .
+        Limits the value of :math:`self` to a range, whose lower limit is `min` and upper limit is `max` .
 
         .. warning::
 
@@ -2284,9 +2284,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
             out_i= \left\{
             \begin{array}{align}
-                max & \text{ if } input_i\ge max \\
-                input_i & \text{ if } min \lt input_i \lt max \\
-                min & \text{ if } input_i \le min \\
+                max & \text{ if } self_i\ge max \\
+                self_i & \text{ if } min \lt self_i \lt max \\
+                min & \text{ if } self_i \le min \\
             \end{array}\right.
 
         Note:
@@ -2294,20 +2294,19 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             - When `min` is None and `max` is not None, the elements in Tensor larger than `max` will become `max`;
             - When `min` is not None and `max` is None, the elements in Tensor smaller than `min` will become `min`;
             - If `min` is greater than `max`, the value of all elements in Tensor will be set to `max`;
-            - The data type of `input`, `min` and `max` should support implicit type conversion and cannot be bool type.
+            - The data type of `self`, `min` and `max` should support implicit type conversion and cannot be bool type.
 
         Args:
-            input (Tensor): Input data, which type is Tensor. Tensors of arbitrary dimensions are supported.
             min (Union(Tensor, float, int), optional): The minimum value. Default: ``None`` .
             max (Union(Tensor, float, int), optional): The maximum value. Default: ``None`` .
 
         Returns:
             Tensor, a clipped Tensor.
-            The data type and shape are the same as input.
+            The data type and shape are the same as self.
 
         Raises:
             ValueError: If both `min` and `max` are None.
-            TypeError: If the type of `input` is not in Tensor.
+            TypeError: If the type of `self` is not in Tensor.
             TypeError: If the type of `min` is not in None, Tensor, float or int.
             TypeError: If the type of `max` is not in None, Tensor, float or int.
 
@@ -2315,9 +2314,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``Ascend``
 
         Examples:
-            >>> # case 1: the data type of input is Tensor
             >>> import mindspore
-            >>> from mindspore import Tensor, ops
+            >>> from mindspore import Tensor
             >>> import numpy as np
             >>> min_value = Tensor(5, mindspore.float32)
             >>> max_value = Tensor(20, mindspore.float32)
@@ -2489,7 +2487,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def det(self):
         r"""
-        For details, please refer to :func:`mindspore.ops.det`.
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         return tensor_operator_registry.get('det')(self)
 
@@ -2525,7 +2523,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def lgamma(self):
         r"""
-        For details, please refer to :func:`mindspore.ops.lgamma`.
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         return tensor_operator_registry.get('lgamma')(self)
 
@@ -3051,7 +3049,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Return the positions of all non-zero values.
 
         Note:
-           The rank of `self` should be greater than or equal to 1.
+           The rank of `self`.
+
+           - Ascend: its rank can be equal to 0.
+           - CPU/GPU: its rank should be greater than or eaqual to 1.
 
         Keyword Args:
             as_tuple (bool, optional): Whether the output is tuple.
@@ -3069,7 +3070,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Raises:
             TypeError: If `self` is not Tensor.
             TypeError: If `as_tuple` is not bool.
-            ValueError: If dim of `self` equals to 0.
+            RuntimeError: On GPU and CPU, if dim of `input` equals to 0.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -3646,7 +3647,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def cholesky_inverse(self, upper=False):
         r"""
-        For details, please refer to :func:`mindspore.ops.cholesky_inverse`.
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         return tensor_operator_registry.get('cholesky_inverse')(self, upper=upper)
 
@@ -3892,7 +3893,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def lstsq(self, A):
         r"""
-        For details, please refer to :func:`mindspore.ops.lstsq`.
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         return tensor_operator_registry.get('lstsq')(self, A)
 
@@ -3950,11 +3951,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def matrix_power(self, n):
         r"""
-        For details, please refer to :func:`mindspore.ops.matrix_power`.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
-
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         return tensor_operator_registry.get('matrix_power')(self, n)
 
@@ -4058,13 +4055,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def quantile(self, q, axis=None, keepdims=False):
         r"""
-        For details, please refer to :func:`mindspore.ops.quantile`.
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         return tensor_operator_registry.get('quantile')(self, q, axis, keepdims)
 
     def nanquantile(self, q, axis=None, keepdims=False):
         """
-        For details, please refer to :func:`mindspore.ops.nanquantile`.
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         return tensor_operator_registry.get('nanquantile')(self, q, axis, keepdims)
 
@@ -4091,7 +4088,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def qr(self, some=True):
         r"""
-        For details, please refer to :func:`mindspore.ops.qr`.
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         validator.check_value_type('some', some, bool, 'Tensor.qr')
         return tensor_operator_registry.get('qr')(self, 'reduced' if some else 'complete')
