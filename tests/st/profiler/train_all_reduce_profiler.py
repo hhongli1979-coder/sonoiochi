@@ -16,7 +16,7 @@
 
 import mindspore.context as context
 from mindspore.communication.management import init, get_rank, get_group_size
-from mindspore.profiler import ProfilerLevel, tensor_board_trace_handler, Profiler, schedule
+from mindspore.profiler import ProfilerLevel, tensor_board_trace_handler, Profiler
 from mindspore.profiler.common.path_manager import PathManager
 from mindspore.profiler.profiler_interface import ProfilerInterface
 
@@ -32,6 +32,7 @@ size = get_group_size()
 
 
 def train_kbk_all_reduce_profiler():
+    from mindspore.profiler import schedule
     kbk_output_path = "./kbk_communication"
     PathManager.make_dir_safety(kbk_output_path)
     step_num = 7
@@ -40,6 +41,7 @@ def train_kbk_all_reduce_profiler():
 
 
 def train_pynative_all_reduce_profiler():
+    from mindspore.profiler import schedule
     pynative_output_path = "./pynative_communication"
     PathManager.make_dir_safety(pynative_output_path)
     step_num = 6
@@ -64,3 +66,8 @@ def _train_profiler(tmpdir, step_num, schedule, context_mode, jit_level=None):
             profiler.step()
     ProfilerInterface.finalize()
     ProfilerInterface.clear()
+
+
+if __name__ == '__main__':
+    train_kbk_all_reduce_profiler()
+    train_pynative_all_reduce_profiler()

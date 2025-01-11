@@ -22,55 +22,60 @@ from file_check import FileChecker
 from tests.mark_utils import arg_mark
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
-def test_dynamic_step_kbk_profiler():
+class TestCommunicationStepProfiler(TestCase):
+    """
+    Test communication step profiler
+    """
+
     kbk_output_path = "./kbk_communication"
-    return_code = os.system(
-        "msrun --worker_num=8 --local_worker_num=8 --join=True python -m train_all_reduce_profiler "
-        "train_kbk_all_reduce_profiler")
-    assert return_code == 0
-    ascend_ms_dir_nums = len(
-        [d for d in os.listdir(kbk_output_path) if os.path.isdir(os.path.join(kbk_output_path, d))])
-    assert ascend_ms_dir_nums == 8
-    # 1. Check communication.json file
-    communication_json = os.path.join(
-        glob.glob(f"{kbk_output_path}/*_ascend_ms")[0],
-        "ASCEND_PROFILER_OUTPUT",
-        "communication.json"
-    )
-    # 2. Check communication_matrix.json file
-    communication_matrix_json = os.path.join(
-        glob.glob(f"{kbk_output_path}/*_ascend_ms")[0],
-        "ASCEND_PROFILER_OUTPUT",
-        "communication_matrix.json"
-    )
-    FileChecker.check_json_keys(communication_json, ["step1", "step2", "step3", "step4"])
-    FileChecker.check_json_keys(communication_matrix_json, ["step1", "step2", "step3", "step4"])
-    PathManager.remove_path_safety(kbk_output_path)
-
-
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
-def test_dynamic_step_pynative_profiler():
     pynative_output_path = "./pynative_communication"
-    return_code = os.system(
-        "msrun --worker_num=8 --local_worker_num=8 --join=True python train_all_reduce_profiler "
-        "train_pynative_all_reduce_profiler")
-    assert return_code == 0
-    ascend_ms_dir_nums = len([d for d in os.listdir(pynative_output_path)
-                              if os.path.isdir(os.path.join(pynative_output_path, d))])
-    assert ascend_ms_dir_nums == 8
-    # 1. Check communication.json file
-    communication_json = os.path.join(
-        glob.glob(f"{pynative_output_path}/*_ascend_ms")[0],
-        "ASCEND_PROFILER_OUTPUT",
-        "communication.json"
-    )
-    # 2. Check communication_matrix.json file
-    communication_matrix_json = os.path.join(
-        glob.glob(f"{pynative_output_path}/*_ascend_ms")[0],
-        "ASCEND_PROFILER_OUTPUT",
-        "communication_matrix.json"
-    )
-    FileChecker.check_json_keys(communication_json, ["step1", "step2", "step3", "step4"])
-    FileChecker.check_json_keys(communication_matrix_json, ["step1", "step2", "step3", "step4"])
-    PathManager.remove_path_safety(pynative_output_path)
+
+    def setup_class(self):
+        return_code = os.system(
+            "msrun --worker_num=8 --local_worker_num=8 --join=True train_all_reduce_profiler.py")
+        assert return_code == 0
+
+    def teardown_class(self):
+        # Delete profiler Data
+        PathManager.remove_path_safety(self.kbk_output_path)
+        PathManager.remove_path_safety(self.pynative_output_path)
+
+    @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+    def test_dynamic_step_kbk_profiler(self):
+        ascend_ms_dir_nums = len(
+            [d for d in os.listdir(self.kbk_output_path) if os.path.isdir(os.path.join(self.kbk_output_path, d))])
+        assert ascend_ms_dir_nums == 8
+        # 1. Check communication.json file
+        communication_json = os.path.join(
+            glob.glob(f"{self.kbk_output_path}/*_ascend_ms")[0],
+            "ASCEND_PROFILER_OUTPUT",
+            "communication.json"
+        )
+        # 2. Check communication_matrix.json file
+        communication_matrix_json = os.path.join(
+            glob.glob(f"{self.kbk_output_path}/*_ascend_ms")[0],
+            "ASCEND_PROFILER_OUTPUT",
+            "communication_matrix.json"
+        )
+        FileChecker.check_json_keys(communication_json, ["step1", "step2", "step3", "step4"])
+        FileChecker.check_json_keys(communication_matrix_json, ["step1", "step2", "step3", "step4"])
+
+    @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+    def test_dynamic_step_pynative_profiler(self):
+        ascend_ms_dir_nums = len([d for d in os.listdir(self.pynative_output_path)
+                                  if os.path.isdir(os.path.join(self.pynative_output_path, d))])
+        assert ascend_ms_dir_nums == 8
+        # 1. Check communication.json file
+        communication_json = os.path.join(
+            glob.glob(f"{self.pynative_output_path}/*_ascend_ms")[0],
+            "ASCEND_PROFILER_OUTPUT",
+            "communication.json"
+        )
+        # 2. Check communication_matrix.json file
+        communication_matrix_json = os.path.join(
+            glob.glob(f"{self.pynative_output_path}/*_ascend_ms")[0],
+            "ASCEND_PROFILER_OUTPUT",
+            "communication_matrix.json"
+        )
+        FileChecker.check_json_keys(communication_json, ["step1", "step2", "step3", "step4"])
+        FileChecker.check_json_keys(communication_matrix_json, ["step1", "step2", "step3", "step4"])
