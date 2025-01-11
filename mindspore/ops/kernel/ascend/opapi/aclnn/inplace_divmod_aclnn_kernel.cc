@@ -36,6 +36,9 @@ bool InplaceDivModAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inpu
                                          const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   auto rounding_mode = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex2]);
+  std::cout << "The rounding_mode is" << std::endl;
+  std::cout << rounding_mode << std::endl;
+  std::cout << "---------------------" << std::endl;
   RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], rounding_mode);
   return true;
 }
