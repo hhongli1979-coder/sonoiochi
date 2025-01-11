@@ -827,38 +827,6 @@ def test_break_at_first_statement():
 
     def f1(x: Tensor, y: Tensor):
         z = f2()
-        return x + y + z
-
-    x = Tensor([1, 2, 3])
-    y = Tensor([1, 1, 1])
-    o1 = f1(x, y)
-
-    f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
-    o2 = f1(x, y)
-
-    match_array(o1, o2)
-    assert_has_graph_break(f1, break_count=1)
-
-
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-def test_break_at_first_statement():
-    """
-    Feature: test graph break in call_function.
-    Description: graph break at first statement.
-    Expectation: The result of PIJit is same as pynative.
-    """
-
-    def f3():
-        next(G)  # break
-        a = Tensor([2, 4, 6])
-        return a + 1
-
-    def f2():
-        a = f3()
-        return ops.mul(a, 2)
-
-    def f1(x: Tensor, y: Tensor):
-        z = f2()
         return x - y - z
 
     x = Tensor([1, 2, 3])

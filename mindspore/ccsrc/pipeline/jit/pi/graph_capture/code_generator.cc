@@ -789,21 +789,20 @@ void CodeBreakGenerator::CallCapturedCode(CodeGenerator *code_gen) {
 }
 
 void CodeBreakGenerator::FixInterpretOuput(CodeGenerator *code_gen) {
-  if (captured_.outputs.empty()) {
-    return;
-  }
-  MS_EXCEPTION_IF_CHECK_FAIL(extra_local_ != -1, "can't find graph output");
-  if (captured_.outputs.size() > 1) {
-    // fill interpret local map
-    code_gen->NewInstr(LOAD_FAST, extra_local_);
-    code_gen->NewInstr(UNPACK_SEQUENCE, captured_.outputs.size());
-    for (auto i : captured_.outputs) {
-      code_gen->MarkAlive(i);
-      code_gen->NewInstr(STORE_FAST, code_gen->AllocLocal(i, 0));
+  if (!captured_.outputs.empty()) {
+    MS_EXCEPTION_IF_CHECK_FAIL(extra_local_ != -1, "can't find graph output");
+    if (captured_.outputs.size() > 1) {
+      // fill interpret local map
+      code_gen->NewInstr(LOAD_FAST, extra_local_);
+      code_gen->NewInstr(UNPACK_SEQUENCE, captured_.outputs.size());
+      for (auto i : captured_.outputs) {
+        code_gen->MarkAlive(i);
+        code_gen->NewInstr(STORE_FAST, code_gen->AllocLocal(i, 0));
+      }
+    } else {
+      code_gen->MarkAlive(captured_.outputs[0]);
+      code_gen->MakeSameLocal(nullptr, captured_.outputs[0]);
     }
-  } else {
-    code_gen->MarkAlive(captured_.outputs[0]);
-    code_gen->MakeSameLocal(nullptr, captured_.outputs[0]);
   }
   // reconstruct interpret values if need
   HandleOutputOpt(code_gen);
