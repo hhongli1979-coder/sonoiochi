@@ -99,7 +99,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
       auto release_func = std::function<void()>(nullptr);                                         \
       return std::make_tuple(ws_size, executor, cache, release_func, update_func);                \
     } else {                                                                                      \
-      MS_LOG(INFO) << "Api " << api_str << " miss cache, with hash id:" << hash_id;               \
+      MS_LOG(INFO) << "Api " << api_str << " miss cache_1, with hash id:" << hash_id;             \
       auto [ws_size, executor, cache, fail_cache] = GEN_EXECUTOR_FOR_RESIZE(api_str, args...);    \
       auto update_func = std::function<void()>(nullptr);                                          \
       if (hash_id != 0 && !fail_cache) {                                                          \
