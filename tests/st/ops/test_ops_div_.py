@@ -3,6 +3,7 @@ import pytest
 from tests.mark_utils import arg_mark
 import mindspore.common.dtype as mstype
 import mindspore.nn as nn
+import mindspore as ms
 from mindspore import Tensor
 from mindspore import context
 from mindspore import ops
@@ -67,12 +68,12 @@ def ops_div_binary_case4(input_binary_data=None, output_binary_data=None):
     output = inplace_div_rounding_mode_backward_func(Tensor(input_binary_data[0]), 9, 'floor')
     assert np.allclose(output[0].asnumpy(), output_binary_data, 1e-04, 1e-04)
 
-@arg_mark(plat_marks=['platform_ascend'],
+@arg_mark(plat_marks=['platform_ascend910b'],
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE])
-def test_divide_none_tensor(mode):
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
+def test_inplace_div_backward(mode):
     """
     Feature: tensor.divide()
     Description: Verify the result of tensor.divide
