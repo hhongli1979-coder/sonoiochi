@@ -41,7 +41,7 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorP
                           const StringImmPtr &group, const std::function<void(const HcclComm &, void *)> &launch_func,
                           const std::function<void(const DeviceEventPtr &, size_t)> &post_func) {
   const auto &op_name = op->primitive()->name();
-  MS_LOG(DEBUG) << "Run device task " << op_name << " end";
+  MS_LOG(WARNING) << "Run device task CommonCommAscendFunc " << op_name << " end";
 
   const auto &group_str = GetValue<std::string>(group);
   // Before calling each hccl operator, we need to wait for communicator to be initialized.
