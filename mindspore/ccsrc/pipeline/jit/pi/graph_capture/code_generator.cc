@@ -1052,7 +1052,8 @@ py::object GeneratePartialFunc(int top_argc, const std::vector<Graph *> &need_pa
 
       // call partial function
       std::string key = GenerateObjectKey(func);
-      MapAdd(g->GetGlobals(), key, func);
+      // MapAdd(g->GetGlobals(), key, func);  // todo check
+      MapAdd(need_pack[0]->GetGlobals(), key, func);
       oper.push_back(std::make_unique<Instr>(LOAD_GLOBAL, 0, key));
       for (int i = 0; i < new_code->co_argcount; ++i) {
         oper.push_back(std::make_unique<Instr>(LOAD_FAST, offset + i));
