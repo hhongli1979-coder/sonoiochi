@@ -33,7 +33,7 @@ class TestCommunicationStepProfiler(TestCase):
     def setup_class(self):
         return_code = os.system(
             "msrun --worker_num=8 --local_worker_num=8 --join=True train_all_reduce_profiler.py")
-        assert return_code == 0
+        self.assertEqual(return_code, 0, "msrun process execution failure.")
 
     def teardown_class(self):
         # Delete profiler Data
@@ -44,6 +44,7 @@ class TestCommunicationStepProfiler(TestCase):
     def test_dynamic_step_kbk_profiler(self):
         ascend_ms_dir_nums = len(
             [d for d in os.listdir(self.kbk_output_path) if os.path.isdir(os.path.join(self.kbk_output_path, d))])
+        self.assertEqual(ascend_ms_dir_nums, 8, "The number of data generated in kbk mode is incorrect.")
         assert ascend_ms_dir_nums == 8
         # 1. Check communication.json file
         communication_json = os.path.join(
@@ -64,7 +65,7 @@ class TestCommunicationStepProfiler(TestCase):
     def test_dynamic_step_pynative_profiler(self):
         ascend_ms_dir_nums = len([d for d in os.listdir(self.pynative_output_path)
                                   if os.path.isdir(os.path.join(self.pynative_output_path, d))])
-        assert ascend_ms_dir_nums == 8
+        self.assertEqual(ascend_ms_dir_nums, 8, "The number of data generated in pynative mode is incorrect.")
         # 1. Check communication.json file
         communication_json = os.path.join(
             glob.glob(f"{self.pynative_output_path}/*_ascend_ms")[0],
