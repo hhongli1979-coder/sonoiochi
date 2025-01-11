@@ -23,6 +23,7 @@ from mindspore.profiler.common.file_manager import FileManager
 from mindspore.profiler.common.log import ProfilerLogger
 
 from mindspore import log as logger
+from mindspore.profiler.common.constant import JitLevel
 
 
 class AscendCommunicationViewer(BaseViewer):
@@ -60,6 +61,8 @@ class AscendCommunicationViewer(BaseViewer):
         self._output_path = kwargs.get("ascend_profiler_output_path")
         self._msprof_analyze_output_path = kwargs.get("msprof_analyze_output_path")
         self._ascend_ms_dir = kwargs.get("ascend_ms_dir")
+        self._is_set_schedule = kwargs.get("is_set_schedule")
+        self._jit_level = kwargs.get("jit_level")
         ProfilerLogger.init(self._ascend_ms_dir)
         self._logger = ProfilerLogger.get_instance()
         self._communication_input_path = os.path.join(
@@ -105,6 +108,21 @@ class AscendCommunicationViewer(BaseViewer):
     def _init_step_list(self):
         """
         Init step list.
+        """
+        if not self._is_set_schedule or self._jit_level == JitLevel.GRAPH_LEVEL:
+            self._set_default_step_list()
+        else:
+            self._update_step_list()
+
+    def _set_default_step_list(self):
+        """
+        Set default step list.
+        """
+        self.step_list = [{"step_id": None, "start_ts": 0, "end_ts": float('inf'), "comm_ops": {}}]
+
+    def _update_step_list(self):
+        """
+        Dynamic graph scene update step list.
         """
         step_id_to_time_dict = FrameworkCannRelationParser.generate_step_id_dict_by_trace_container(
             self.trace_container)
