@@ -1083,6 +1083,7 @@ py::object GeneratePartialFunc(int top_argc, const std::vector<Graph *> &need_pa
     CodeGenerator::EraseUnusedInstr(&res);
     int co_argcount = alive_size + (iter == need_pack.rbegin() ? stack_effect : 0);
     co_argcount = iter + 1 == need_pack.rend() ? top_argc : co_argcount;
+    MS_EXCEPTION_IF_CHECK_FAIL(co.CellVarsSize() == 0, "Cell vars size should be 0");
     CodeGenerator::Code ccode = {
       co_argcount,
       0,
@@ -1126,6 +1127,7 @@ py::object GeneratePartialFunc(const std::vector<Graph *> &need_pack) {
     // no graph, no break
     g = static_cast<CallNode *>(info.break_point_node_)->GetSubGraph();
   }
+  MS_EXCEPTION_IF_NULL(break_point);
   argc += PyCompile_OpcodeStackEffect(break_point->op(), break_point->arg());
 
   PyCodeWrapper co(need_pack.back()->GetCodeObj());
@@ -1172,8 +1174,9 @@ bool CodeBreakGenerator::BreakAtCall(CodeGenerator *cg) const {
   for (; iter != last_stack; ++iter) {
     cg->LoadValue(*iter);
   }
-  cg->NewInstr(info.break_point_->op(), info.break_point_->arg());
-  argc += PyCompile_OpcodeStackEffect(info.break_point_->op(), info.break_point_->arg());
+  const Instr *break_point = info.break_point_;
+  cg->AddInstr(std::make_unique<Instr>(break_point->op(), break_point->arg(), break_point->name()));
+  argc += PyCompile_OpcodeStackEffect(break_point->op(), break_point->arg());
   for (; iter != end; ++iter) {
     cg->LoadValue(*iter);
   }
