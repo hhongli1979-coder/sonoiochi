@@ -18,6 +18,7 @@ BASE_PATH=$(cd "$(dirname $0)"; pwd)
 CONFIG_FILE=$1
 USE_DEVICE_NUM=$2
 TEST_MODE=$3
+SINGLE_DEVICE_ID=$4
 MF_PATH=${BASE_PATH}/../../mindformers
 pip install -r ${MF_PATH}/requirements.txt
 
@@ -26,4 +27,5 @@ export MS_MEMORY_POOL_RECYCLE=1
 mpirun --allow-run-as-root -n ${USE_DEVICE_NUM} \
   python ${BASE_PATH}/infer_qwen_init_param.py \
   --yaml_file ${CONFIG_FILE} \
-  --test_mode ${TEST_MODE} >${BASE_PATH}/${TEST_MODE}.log 2>&1
+  --test_mode ${TEST_MODE} \
+  --single_device_id ${SINGLE_DEVICE_ID} >${BASE_PATH}/${TEST_MODE}.log 2>&1
