@@ -37,11 +37,11 @@ def inplace_div_rounding_mode_backward_func(input, other, rounding_mode):
 
 @test_utils.run_with_cell
 def inplace_div_dyn_func(input, other):
-    return input.div_(other)
+    return Net1()(input, other)
 
 @test_utils.run_with_cell
 def inplace_div_rounding_mode_func(input, other, rounding_mode):
-    return input.div_(other, rounding_mode)
+    return Net2()(input, other, rounding_mode)
 
 @ops_binary_cases(OpsBinaryCase(input_info=[((6, 64, 88, 160), np.float32), ((6, 64, 88, 160), np.float32)],
                                 output_info=[((6, 64, 88, 160), np.float32), ((6, 64, 88, 160), np.float32)],
