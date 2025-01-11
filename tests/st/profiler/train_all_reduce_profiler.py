@@ -16,7 +16,7 @@
 
 import mindspore.context as context
 from mindspore.communication.management import init, get_rank, get_group_size
-from mindspore.profiler import ProfilerLevel, tensor_board_trace_handler, Profiler
+from mindspore.profiler import ProfilerLevel, tensor_board_trace_handler, Profiler, schedule
 from mindspore.profiler.common.path_manager import PathManager
 from mindspore.profiler.profiler_interface import ProfilerInterface
 
@@ -31,8 +31,25 @@ rank = get_rank()
 size = get_group_size()
 
 
-def _train_profiler(tmpdir, net, step_num, schedule, context_mode, jit_level=None):
+def train_kbk_all_reduce_profiler():
+    kbk_output_path = "./kbk_communication"
+    PathManager.make_dir_safety(kbk_output_path)
+    step_num = 7
+    schedule = schedule(wait=0, warmup=1, active=4, repeat=1, skip_first=0)
+    _train_profiler(kbk_output_path, step_num, schedule, ms.GRAPH_MODE, "O0")
+
+
+def train_pynative_all_reduce_profiler():
+    pynative_output_path = "./pynative_communication"
+    PathManager.make_dir_safety(pynative_output_path)
+    step_num = 6
+    schedule = schedule(wait=0, warmup=1, active=4, repeat=1, skip_first=0)
+    _train_profiler(pynative_output_path, step_num, schedule, ms.PYNATIVE_MODE)
+
+
+def _train_profiler(tmpdir, step_num, schedule, context_mode, jit_level=None):
     """ Collect performance data according to step"""
+    all_reduce_net = AllReduceNet()
     context.set_context(mode=context_mode, device_target="Ascend")
     if jit_level:
         context.set_context(jit_config={"jit_level": jit_level})
@@ -43,25 +60,7 @@ def _train_profiler(tmpdir, net, step_num, schedule, context_mode, jit_level=Non
                   schedule=schedule,
                   on_trace_ready=tensor_board_trace_handler) as profiler:
         for _ in range(step_num):
-            net()
+            all_reduce_net()
             profiler.step()
     ProfilerInterface.finalize()
     ProfilerInterface.clear()
-
-
-def train_kbk_profiler():
-    kbk_output_path = "./kbk_communication"
-    PathManager.make_dir_safety(kbk_output_path)
-    step_num = 7
-    schedule = schedule(wait=0, warmup=1, active=4, repeat=1, skip_first=0)
-    net = AllReduceNet()
-    _train_profiler(kbk_output_path, net, step_num, schedule, ms.GRAPH_MODE, "O0")
-
-
-def train_pynative_profiler():
-    pynative_output_path = "./pynative_communication"
-    PathManager.make_dir_safety(pynative_output_path)
-    step_num = 6
-    schedule = schedule(wait=0, warmup=1, active=4, repeat=1, skip_first=0)
-    net = AllReduceNet()
-    _train_profiler(pynative_output_path, net, step_num, schedule, ms.PYNATIVE_MODE)

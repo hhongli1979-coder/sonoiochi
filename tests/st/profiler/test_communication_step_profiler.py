@@ -22,12 +22,12 @@ from file_check import FileChecker
 from tests.mark_utils import arg_mark
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_dynamic_step_kbk_profiler():
     kbk_output_path = "./kbk_communication"
     return_code = os.system(
-        "msrun --worker_num=8 --local_worker_num=8 --join=True python -m train_matmul_allreduce_profiler "
-        "train_kbk_profiler")
+        "msrun --worker_num=8 --local_worker_num=8 --join=True python -m train_all_reduce_profiler "
+        "train_kbk_all_reduce_profiler")
     assert return_code == 0
     ascend_ms_dir_nums = len(
         [d for d in os.listdir(kbk_output_path) if os.path.isdir(os.path.join(kbk_output_path, d))])
@@ -49,12 +49,12 @@ def test_dynamic_step_kbk_profiler():
     PathManager.remove_path_safety(kbk_output_path)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_dynamic_step_pynative_profiler():
     pynative_output_path = "./pynative_communication"
     return_code = os.system(
-        "msrun --worker_num=8 --local_worker_num=8 --join=True python train_matmul_allreduce_profiler "
-        "train_pynative_profiler")
+        "msrun --worker_num=8 --local_worker_num=8 --join=True python train_all_reduce_profiler "
+        "train_pynative_all_reduce_profiler")
     assert return_code == 0
     ascend_ms_dir_nums = len([d for d in os.listdir(pynative_output_path)
                               if os.path.isdir(os.path.join(pynative_output_path, d))])
