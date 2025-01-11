@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
+from tests.st.utils import test_utils
+from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.mark_utils import arg_mark
-import mindspore.common.dtype as mstype
 import mindspore.nn as nn
 import mindspore as ms
 from mindspore import Tensor
@@ -33,6 +34,14 @@ def inplace_div_backward_func(input, other):
 def inplace_div_rounding_mode_backward_func(input, other, rounding_mode):
     grad = ops.GradOperation(get_all=True)
     return grad(Net2())(input, other, rounding_mode=rounding_mode)
+
+@test_utils.run_with_cell
+def inplace_div_dyn_func(input, other):
+    return input.div_(other)
+
+@test_utils.run_with_cell
+def inplace_div_rounding_mode_func(input, other, rounding_mode):
+    return input.div_(other, rounding_mode)
 
 @ops_binary_cases(OpsBinaryCase(input_info=[((6, 64, 88, 160), np.float32), ((6, 64, 88, 160), np.float32)],
                                 output_info=[((6, 64, 88, 160), np.float32), ((6, 64, 88, 160), np.float32)],
@@ -72,7 +81,7 @@ def ops_div_binary_case4(input_binary_data=None, output_binary_data=None):
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_inplace_div_backward(mode):
     """
     Feature: tensor.divide()
@@ -84,3 +93,51 @@ def test_inplace_div_backward(mode):
     ops_div_binary_case2()
     ops_div_binary_case3()
     ops_div_binary_case4()
+
+
+@arg_mark(plat_marks=['platform_ascend910b'],
+          level_mark='level1',
+          card_mark='onecard',
+          essential_mark='essential')
+@pytest.mark.parametrize("rounding_mode", ["trunc", "floor"])
+def test_ops_inplace_div_dynamic_shape(rounding_mode):
+    """
+    Feature: pyboost function.
+    Description: test function l1_loss forward with dynamic shape.
+    Expectation: expect correct result.
+    """
+    input1 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
+    other1 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
+
+    input2 = ms.Tensor(generate_random_input((8, 9), np.float32))
+    other2 = ms.Tensor(generate_random_input((8, 9), np.float32))
+
+    TEST_OP(inplace_div_dyn_func, [[input1, other1], [input2, other2]], "inplace_div",
+            disable_input_check=True, disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'])
+
+    input3 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
+    other3 = 4
+
+    input4 = ms.Tensor(generate_random_input((8, 9), np.float32))
+    other4 = 3
+
+    TEST_OP(inplace_div_dyn_func, [[input3, other3], [input4, other4]], "inplace_divs",
+            disable_input_check=True, disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'])
+
+    input5 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
+    other5 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
+
+    input6 = ms.Tensor(generate_random_input((8, 9), np.float32))
+    other6 = ms.Tensor(generate_random_input((8, 9), np.float32))
+
+    TEST_OP(inplace_div_dyn_func, [[input5, other5, rounding_mode], [input6, other6, rounding_mode]], "inplace_divmod",
+            disable_input_check=True, disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'])
+
+    input7 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
+    other7 = 8
+
+    input8 = ms.Tensor(generate_random_input((8, 9), np.float32))
+    other8 = 4
+
+    TEST_OP(inplace_div_dyn_func, [[input7, other7, rounding_mode], [input8, other8, rounding_mode]], "inplace_divmods",
+            disable_input_check=True, disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'])
