@@ -248,9 +248,6 @@ class CodeBreakGenerator {
 
   void RestoreLocals(CodeGenerator *code_gen, bool load) const;
 
-  // return co_cellvars and co_freevars
-  std::vector<std::string> GetClosureNames() const;
-
   FuncGraphBuilderPtr FGBuilder() const { return fg_builder_; }
 
   void Compile(const std::string &name, int argc, int kw_only, int flags, const py::object &stub) const;

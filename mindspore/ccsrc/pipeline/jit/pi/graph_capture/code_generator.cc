@@ -714,8 +714,9 @@ static std::vector<std::unique_ptr<Instr>> MakeFunc(const py::object &code, cons
   return instrs;
 }
 
-std::vector<std::string> CodeBreakGenerator::GetClosureNames() const {
-  PyCodeWrapper co(co_);
+// return co_cellvars and co_freevars
+static std::vector<std::string> GetClosureNames(PyCodeObject *code) {
+  PyCodeWrapper co(code);
   py::tuple cells = co.CellVars();
   py::tuple frees = co.FreeVars();
 
@@ -743,7 +744,7 @@ py::object CodeBreakGenerator::MakeCapturedCode(std::vector<std::unique_ptr<Inst
   code_gen.SetArgsInfo(argc, 0);
   code_gen.SetCodeFlags(flags | code_flag);
   code_gen.SetFirstLineNumber(captured_.operations[0]->GetLineNo());
-  code_gen.SetFreeVariableNames(GetClosureNames());
+  code_gen.SetFreeVariableNames(GetClosureNames(co_));
   code_gen.SetCodeName(MakeCompiledName(py::str(co_->co_name)));
   code_gen.SetFileName(py::cast<py::object>(co_->co_filename));
 
@@ -918,7 +919,7 @@ py::object CodeBreakGenerator::MakeUntrackedCode(int untracked_bci, int untracke
     std::move(list),
     py::cast<std::vector<std::string>>(PyCodeWrapper(co_).VarNames()),
     std::vector<std::string>(),
-    GetClosureNames(),
+    GetClosureNames(co_),
     MakeBrkName(PyUnicode_AsUTF8(co_->co_name), untracked_bci),
     py::reinterpret_borrow<py::object>(co_->co_filename),
   };
@@ -1084,7 +1085,7 @@ py::object GeneratePartialFunc(int top_argc, const std::vector<Graph *> &need_pa
     CodeGenerator::EraseUnusedInstr(&res);
     int co_argcount = alive_size + (iter == need_pack.rbegin() ? stack_effect : 0);
     co_argcount = iter + 1 == need_pack.rend() ? top_argc : co_argcount;
-    if (iter + 1 != need_pack.rend()) {
+    if (iter + 1 != need_pack.rend()) {  // not top graph
       MS_EXCEPTION_IF_CHECK_FAIL(co.CellVarsSize() == 0, "Cell vars size should be 0");
     }
     CodeGenerator::Code ccode = {
@@ -1095,8 +1096,8 @@ py::object GeneratePartialFunc(int top_argc, const std::vector<Graph *> &need_pa
       break_point->line(),
       std::move(res),
       co.VarNames().cast<std::vector<std::string>>(),
-      co.CellVars().cast<std::vector<std::string>>(),
-      co.FreeVars().cast<std::vector<std::string>>(),
+      std::vector<std::string>(),  // cellvars
+      GetClosureNames(co.ptr()),  // freevars
       std::string() + co.Name() + "_at_" + std::to_string(break_bci + 1),
       py::reinterpret_borrow<py::object>(co.ptr()->co_filename),
     };
