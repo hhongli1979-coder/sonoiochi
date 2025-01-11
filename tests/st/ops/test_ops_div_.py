@@ -40,7 +40,7 @@ def inplace_div_dyn_func(input, other):
     return Net1()(input, other)
 
 @test_utils.run_with_cell
-def inplace_div_rounding_mode_func(input, other, rounding_mode):
+def inplace_div_rounding_mode_dyn_func(input, other, rounding_mode):
     return Net2()(input, other, rounding_mode)
 
 @ops_binary_cases(OpsBinaryCase(input_info=[((6, 64, 88, 160), np.float32), ((6, 64, 88, 160), np.float32)],
@@ -130,7 +130,7 @@ def test_ops_inplace_div_dynamic_shape(rounding_mode):
     input6 = ms.Tensor(generate_random_input((8, 9), np.float32))
     other6 = ms.Tensor(generate_random_input((8, 9), np.float32))
 
-    TEST_OP(inplace_div_dyn_func, [[input5, other5, rounding_mode], [input6, other6, rounding_mode]], "inplace_divmod",
+    TEST_OP(inplace_div_rounding_mode_dyn_func, [[input5, other5, rounding_mode], [input6, other6, rounding_mode]], "inplace_divmod",
             disable_input_check=True, disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'], inplace_update=True)
 
     input7 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
@@ -139,5 +139,5 @@ def test_ops_inplace_div_dynamic_shape(rounding_mode):
     input8 = ms.Tensor(generate_random_input((8, 9), np.float32))
     other8 = 4
 
-    TEST_OP(inplace_div_dyn_func, [[input7, other7, rounding_mode], [input8, other8, rounding_mode]], "inplace_divmods",
+    TEST_OP(inplace_div_rounding_mode_dyn_func, [[input7, other7, rounding_mode], [input8, other8, rounding_mode]], "inplace_divmods",
             disable_input_check=True, disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'], inplace_update=True)
