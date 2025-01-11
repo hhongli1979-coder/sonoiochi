@@ -24,6 +24,7 @@
 #include "kernel/ascend/pyboost/customize/comm_common.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "graphengine/910/inc/external/hccl/hccl.h"
 
 namespace mindspore {
 namespace kernel {
@@ -48,8 +49,8 @@ void DistCommAllGatherAscendCustomize(const std::shared_ptr<OpRunner> &op, const
     auto size = input_tensor->Size();
     auto launch_func = [input_data_ptr, output_data_ptr, hccl_count, hccl_data_type, rank_size_imm, size,
                         gather_tensors, op_name](const HcclComm &hccl_comm, void *comm_stream_ptr) {
-      auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllGather(input_data_ptr, output_data_ptr, hccl_count,
-                                                                        hccl_data_type, comm_stream_ptr, hccl_comm);
+      auto hccl_result =
+        HcclAllGather(input_data_ptr, output_data_ptr, hccl_count, hccl_data_type, hccl_comm, comm_stream_ptr);
       if (hccl_result != HCCL_SUCCESS) {
         MS_LOG(EXCEPTION) << "HcclAllGather failed, ret:" << hccl_result;
       }
