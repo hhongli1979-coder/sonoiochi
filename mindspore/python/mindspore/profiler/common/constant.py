@@ -135,7 +135,7 @@ class EventConstant:
     NAME = "name"
     CUSTOM_INFO = "custom_info"
     TOP_SCOPE_NAMES = ('Default', 'Gradients', 'recompute_Default')
-    KERNEL_LAUNCH_KEYWORDS = ("KernelLaunch", "LaunchTask")
+    KERNEL_LAUNCH_KEYWORDS = ("KernelLaunch", "LaunchTask", "CopyData")
     MSTX_KEYWORD = "Mstx"
 
     FLOW_OP = "flow"
