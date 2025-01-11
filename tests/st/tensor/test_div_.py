@@ -5,7 +5,6 @@ import mindspore.common.dtype as mstype
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
-from mindspore import context
 
 
 class NetNone(nn.Cell):
