@@ -301,6 +301,8 @@ class CodeBreakGenerator {
   int extra_local_;
 
   bool no_graph_;
+
+  std::vector<Graph *> need_pack_{};
 };
 
 // add a key and value to py::dict, check key conflict or rename the key

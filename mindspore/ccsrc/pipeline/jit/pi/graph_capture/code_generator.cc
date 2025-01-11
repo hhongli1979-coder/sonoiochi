@@ -1104,10 +1104,13 @@ py::object GeneratePartialFunc(int top_argc, const std::vector<Graph *> &need_pa
   return code;
 }
 
-py::object GeneratePartialFunc(Graph *top_graph, Graph::BreakInfo *info) {
-  std::vector<Graph *> need_pack;
+py::object GeneratePartialFunc(const std::vector<Graph *> &need_pack, Graph::BreakInfo *info) {
+  if (need_pack.size() <= 1) {
+    MS_LOG(INFO) << "No subgraph";
+    return py::object();
+  }
   int argc = 0;
-  for (Graph *g = top_graph; g != nullptr && g->GetStopTraceBci() >= 0;) {
+  for (Graph *g : need_pack) {
     // find node
     const auto &nodes = g->GetTracedNodes();
     int tar = g->GetStopTraceBci();
@@ -1126,7 +1129,6 @@ py::object GeneratePartialFunc(Graph *top_graph, Graph::BreakInfo *info) {
     argc += activate_argc;
 
     g->set_break_info(*info);
-    need_pack.push_back(g);
     // check it's call
     if (info->break_point_node_ == nullptr || info->break_point_node_->GetType() != AbstractNode::Call) {
       break;
@@ -1146,12 +1148,11 @@ bool CodeBreakGenerator::BreakAtCall(CodeGenerator *cg) const {
   if (break_point_node_ == nullptr || break_point_node_->GetType() != ValueNode::Call) {
     return false;
   }
-  auto call_node = static_cast<CallNode *>(break_point_node_);
-  auto graph = call_node->GetGraph();
+  MS_LOG(DEBUG) << "Break point node is: " << break_point_node_->ToString();
   int argc = interpret_.outputs.size();
 
   Graph::BreakInfo info;
-  auto code = GeneratePartialFunc(graph, &info);
+  auto code = GeneratePartialFunc(need_pack_, &info);
 
   auto parent = GetJitCompileResults(co_);
   auto child = CreateJitCompileResults(code);
@@ -1388,6 +1389,8 @@ void CodeBreakGenerator::Init(const Graph *graph, const GraphAnalyzer &analyzer)
   graph_inputs_info_.globals = info.graph_inputs_.globals;
   side_effect_handler_ = graph->GetSideEffect();
   no_graph_ = captured_.operations.empty();
+
+  need_pack_.insert(need_pack_.end(), analyzer.graphs_list().begin(), analyzer.graphs_list().end());
 
   const auto &nodes = graph->GetTracedNodes();
   if (nodes.size() > 0 && nodes.back()->bci() >= break_bci_) {

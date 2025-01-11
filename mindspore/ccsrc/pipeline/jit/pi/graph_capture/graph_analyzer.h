@@ -113,6 +113,8 @@ class GraphAnalyzer {
 
   const auto &alive_locals() const { return alive_locals_; }
 
+  const std::list<Graph *> &graphs_list() const { return graphs_list_; }
+
  private:
   // Collect top-graph closure side-effect nodes.
   void CollectClosureSideEffect();
