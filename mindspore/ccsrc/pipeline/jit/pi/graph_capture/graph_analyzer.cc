@@ -613,10 +613,10 @@ bool GraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) {
                                  << node->ToString();
     }
   }
-//  ExpandGraphOutput();
-//  std::reverse(outputs_optimize.operations.begin(), outputs_optimize.operations.end());
-//  // avoid missing value, update use-def at last, update all inputs use new node
-//  UpdateUseDefNode();
+  //  ExpandGraphOutput();
+  //  std::reverse(outputs_optimize.operations.begin(), outputs_optimize.operations.end());
+  //  // avoid missing value, update use-def at last, update all inputs use new node
+  //  UpdateUseDefNode();
   return true;
 }
 
@@ -705,7 +705,8 @@ static CallNode *FindBreakAtCall(Graph *graph) {
   //  return nullptr;
 }
 
-static bool TryAddSubGraphOutput(CallNode *call_node, Graph *parent_graph, Graph *sub_graph) {
+static bool TryAddSubGraphOutput(const std::vector<ValueNode *> &subgraph_outputs, CallNode *call_node,
+                                 Graph *parent_graph, Graph *sub_graph) {
   const FuncGraphBuilderPtr &sub_fg_builder = sub_graph->graph_builder()->FGBuilder();
   if (sub_fg_builder->graph() == nullptr) {
     MS_LOG(INFO) << "Failed to build sub-graph: " << sub_graph->GetCodeName();
@@ -721,9 +722,15 @@ static bool TryAddSubGraphOutput(CallNode *call_node, Graph *parent_graph, Graph
     call_node->SetVobj(AObject::Convert(res));
     call_node->set_abstract_wrapper(res);
     bool succ = false;
-    if (sub_fg_builder->GetOutputSize() == 1) {
+    if (subgraph_outputs.size() == 1) {
+      MS_EXCEPTION_IF_CHECK_FAIL(sub_fg_builder->GetOutputSize() == 1, "Graph output num should be 1");
       MS_LOG(INFO) << "Subgraph return single output";
       succ = fg_builder->AddOutput(res, true);
+      if (succ) {
+        AnfNodePtr node = fg_builder->ReadLocalVariable(res);
+        MS_EXCEPTION_IF_NULL(node);
+        fg_builder->UpdateNodesMap(subgraph_outputs[0]->abstract_wrapper(), node);
+      }
     } else {
       MS_LOG(INFO) << "Subgraph with multiple outputs";
       auto res_abs = res->abstract();
@@ -731,6 +738,7 @@ static bool TryAddSubGraphOutput(CallNode *call_node, Graph *parent_graph, Graph
       auto res_abs_tuple = res_abs->cast<abstract::AbstractTuplePtr>();
       MS_EXCEPTION_IF_NULL(res_abs_tuple);
       const auto &elements = res_abs_tuple->elements();
+      MS_EXCEPTION_IF_CHECK_FAIL(elements.size() == subgraph_outputs.size(), "Graph output num not equal");
       for (size_t i = 0; i < elements.size(); ++i) {
         AbstractWrapperPtr index = fg_builder->AddLocalVariable(py::int_(i));
         auto cur_ret = fg_builder->AddNode(prim::kPrimTupleGetItem, {res, index});
@@ -738,6 +746,9 @@ static bool TryAddSubGraphOutput(CallNode *call_node, Graph *parent_graph, Graph
         if (!succ) {
           MS_LOG(WARNING) << "Failed to flatten subgraph output at index " << i;
           break;
+        } else {
+          AnfNodePtr node = fg_builder->ReadLocalVariable(cur_ret);
+          fg_builder->UpdateNodesMap(subgraph_outputs[i]->abstract_wrapper(), node);
         }
       }
     }
@@ -815,7 +826,7 @@ std::pair<bool, std::vector<ValueNode *>> GraphAnalyzer::AnalyzeRecursive(Graph 
         if (sub_graph_outputs.empty()) {
           MS_LOG(INFO) << "Subgraph is empty: " << sub_graph << " " << sub_graph->GetCodeName();
         } else {
-          has_graph = TryAddSubGraphOutput(call_node, graph, sub_graph);
+          has_graph = TryAddSubGraphOutput(sub_graph_outputs, call_node, graph, sub_graph);
         }
       }
       if (has_graph) {
