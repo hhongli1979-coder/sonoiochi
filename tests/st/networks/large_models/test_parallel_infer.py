@@ -60,7 +60,8 @@ class TestInferParallel:
     def setup_method():
         os.environ['ASCEND_HOME_PATH'] = "/usr/local/Ascend/latest"
 
-    @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='essential')
+    @arg_mark(plat_marks=['platform_ascend910b', 'platform_ascend310p'],
+              level_mark='level0', card_mark='allcards', essential_mark='essential')
     def test_base_cases(self):
         """
         Feature: Infer interface
@@ -68,11 +69,13 @@ class TestInferParallel:
         Expectation: AssertionError
         """
         commands = [
-            (f"export ASCEND_RT_VISIBLE_DEVICES=0,1 && export LCAL_IF_PORT=10068 && msrun --worker_num=2 "
+            (f"npu-smi info | grep -q 310P && export MS_ENABLE_INTERNAL_BOOST=off;"
+             f"export ASCEND_RT_VISIBLE_DEVICES=0,1 && export LCAL_IF_PORT=10068 && msrun --worker_num=2 "
              f"--local_worker_num=2 --master_port=8222 --log_dir=parallel_qwen2_0_5b_predict_mp2 --join=True "
              f"{cur_dir}/run_parallel.py --mode parallel_qwen2_0_5b_predict_mp2",
              'parallel_qwen2_0_5b_predict_mp2/worker_0.log', 792),  # command, log_path, expect_peak_memory
-            (f"export ASCEND_RT_VISIBLE_DEVICES=2,3 && export LCAL_IF_PORT=10070 && msrun --worker_num=2 "
+            (f"npu-smi info | grep -q 310P && export MS_ENABLE_INTERNAL_BOOST=off;"
+             f"export ASCEND_RT_VISIBLE_DEVICES=2,3 && export LCAL_IF_PORT=10070 && msrun --worker_num=2 "
              f"--local_worker_num=2 --master_port=8230 --log_dir=parallel_qwen2_0_5b_predict_mp2_static --join=True  "
              f"{cur_dir}/run_parallel.py --mode parallel_qwen2_0_5b_predict_mp2_static",
              'parallel_qwen2_0_5b_predict_mp2_static/worker_0.log', 868),
