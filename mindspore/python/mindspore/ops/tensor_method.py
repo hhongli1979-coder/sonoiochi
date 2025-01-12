@@ -1418,10 +1418,7 @@ def tensor_frac(input):
     return frac(input)
 
 # 161 bitwise_not baddbmm bitwise_or bitwise_and bitwise_xor logical_xor
-def deprecated_baddbmm(input, batch1, batch2, beta=1, alpha=1):
-    return F.baddbmm(input, batch1, batch2, beta=beta, alpha=alpha)
-
-def tensor_baddbmm(input, batch1, batch2, *, beta=1, alpha=1):
+def deprecated_baddbmm(input, batch1, batch2, *, beta=1, alpha=1):
     return F.baddbmm(input, batch1, batch2, beta=beta, alpha=alpha)
 
 def tensor_bitwise_not(input):
