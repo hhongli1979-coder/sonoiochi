@@ -63,8 +63,7 @@ py::object ME_EXPORT PyboostCellBackwardHookBase(const PrimitivePtr &prim, const
         op_run_info->requires_grad, op,
         op_run_info->requires_grad
           ? PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index()
-          : 0,
-        input_tensor_list);
+          : 0);
       // Do auto grad
       if (op_run_info->requires_grad) {
         op_run_info->op_grad_info->op_prim = op->primitive();
