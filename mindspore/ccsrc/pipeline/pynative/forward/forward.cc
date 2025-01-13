@@ -364,8 +364,8 @@ void UpdateOutputStubNodeValue(const FrontendOpRunInfoPtr &op_run_info) {
   }
 }
 
-BackendOpRunInfoPtr CreateBackendOpRunInfo(const PyboostOpRunInfoPtr &op_run_info) {
-  auto backend_op_run_info = std::make_shared<BackendOpRunInfo>(
+PyboostBackendOpRunInfoPtr CreateBackendOpRunInfo(const PyboostOpRunInfoPtr &op_run_info) {
+  auto backend_op_run_info = std::make_shared<PyboostBackendOpRunInfo>(
     op_run_info->base_op_run_info, std::make_shared<Primitive>(*op_run_info->op_grad_info->op_prim), true, false);
   // Erase RandomOp cache avoid memory leak.
   if (AnfAlgo::NeedEraseCache(backend_op_run_info->op_prim)) {
@@ -1185,7 +1185,7 @@ void ForwardExecutor::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_inf
 }
 
 VectorRef ForwardExecutor::RunOpBackendInner(const PyboostOpRunInfoPtr &op_run_info,
-                                             const BackendOpRunInfoPtr &backend_op_run_info) {
+                                             const PyboostBackendOpRunInfoPtr &backend_op_run_info) {
   MS_LOG(DEBUG) << "RunOpBackendInner start";
   MS_EXCEPTION_IF_NULL(op_run_info);
   auto ms_context = MsContext::GetInstance();
@@ -1229,7 +1229,7 @@ VectorRef ForwardExecutor::RunOpBackendInner(const FrontendOpRunInfoPtr &op_run_
 }
 
 void ForwardExecutor::RunOpBackend(const PyboostOpRunInfoPtr &op_run_info,
-                                   const BackendOpRunInfoPtr &backend_op_run_info) {
+                                   const PyboostBackendOpRunInfoPtr &backend_op_run_info) {
   // Run op with selected backend, nop is no need run backend
   op_run_info->real_out = RunOpWithBackendPolicy(op_run_info, backend_op_run_info);
   // Not use GetNext abs
@@ -1251,7 +1251,7 @@ void ForwardExecutor::RunOpBackend(const FrontendOpRunInfoPtr &op_run_info,
 }
 
 ValuePtr ForwardExecutor::RunOpWithBackendPolicy(const PyboostOpRunInfoPtr &op_run_info,
-                                                 const BackendOpRunInfoPtr &backend_op_run_info) {
+                                                 const PyboostBackendOpRunInfoPtr &backend_op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
 #ifndef ENABLE_TEST
   if (PyNativeAlgo::Common::IsVmOp(op_run_info->base_op_run_info.op_name)) {
@@ -1420,7 +1420,7 @@ void ForwardExecutor::Sync(const bool &) {
 }
 
 ValuePtr ForwardExecutor::RunOpInMs(const PyboostOpRunInfoPtr &op_run_info,
-                                    const BackendOpRunInfoPtr &backend_op_run_info) {
+                                    const PyboostBackendOpRunInfoPtr &backend_op_run_info) {
   if (!ScopedFallbackRunning::on()) {
     GilReleaseWithCheck gil_relase;
     return RunOpInMsInner(op_run_info, backend_op_run_info);
@@ -1664,7 +1664,7 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
 }
 
 ValuePtr ForwardExecutor::RunOpInMsInner(const PyboostOpRunInfoPtr &op_run_info,
-                                         const BackendOpRunInfoPtr &backend_op_run_info) {
+                                         const PyboostBackendOpRunInfoPtr &backend_op_run_info) {
   const auto &outputs = RunOpBackendInner(op_run_info, backend_op_run_info);
   bool is_out_sequence = (op_run_info->base_op_run_info.abstract == nullptr ||
                           op_run_info->base_op_run_info.abstract->isa<abstract::AbstractSequence>());

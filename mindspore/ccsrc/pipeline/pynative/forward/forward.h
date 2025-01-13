@@ -120,20 +120,20 @@ class ME_EXPORT ForwardExecutor {
   }
   ValuePtr RunOpInVM(const PyboostOpRunInfoPtr &op_run_info) const;
   ValuePtr RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const;
-  ValuePtr RunOpInMs(const PyboostOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info);
+  ValuePtr RunOpInMs(const PyboostOpRunInfoPtr &op_run_info, const PyboostBackendOpRunInfoPtr &backend_op_run_info);
   ValuePtr RunOpInMs(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info);
-  ValuePtr RunOpInMsInner(const PyboostOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info);
+  ValuePtr RunOpInMsInner(const PyboostOpRunInfoPtr &op_run_info, const PyboostBackendOpRunInfoPtr &backend_op_run_info);
   ValuePtr RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info);
   ValuePtr RunOpWithBackendPolicy(const PyboostOpRunInfoPtr &op_run_info,
-                                  const BackendOpRunInfoPtr &backend_op_run_info);
+                                  const PyboostBackendOpRunInfoPtr &backend_op_run_info);
   ValuePtr RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info,
                                   const BackendOpRunInfoPtr &backend_op_run_info);
-  void RunOpBackend(const PyboostOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info);
+  void RunOpBackend(const PyboostOpRunInfoPtr &op_run_info, const PyboostBackendOpRunInfoPtr &backend_op_run_info);
   void RunOpBackend(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info);
   void RunOpBackendSync(const PyboostOpRunInfoPtr &op_run_info);
   void RunOpBackendSync(const FrontendOpRunInfoPtr &op_run_info);
 
-  VectorRef RunOpBackendInner(const PyboostOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info);
+  VectorRef RunOpBackendInner(const PyboostOpRunInfoPtr &op_run_info, const PyboostBackendOpRunInfoPtr &backend_op_run_info);
   VectorRef RunOpBackendInner(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info);
   // Infer output abstract
   void InferOutputAbstract(const PyboostOpRunInfoPtr &op_run_info) const;

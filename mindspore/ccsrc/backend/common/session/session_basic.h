@@ -60,6 +60,22 @@ using mindspore::debug::Summary;
 using AnyList = std::vector<Any>;
 using AnyListPtr = std::shared_ptr<AnyList>;
 
+
+struct PyboostBackendOpRunInfo {
+  ~PyboostBackendOpRunInfo() = default;
+  PyboostBackendOpRunInfo(pynative::PyboostBaseOpRunInfo base_op_run_info, PrimitivePtr prim, bool is_infer, bool is_gradient_out)
+      : base_op_run_info(std::move(base_op_run_info)),
+        op_prim(std::move(prim)),
+        is_infer(is_infer),
+        is_gradient_out(is_gradient_out) {}
+
+  pynative::PyboostBaseOpRunInfo base_op_run_info;
+  PrimitivePtr op_prim;
+  bool is_infer = false;
+  bool is_gradient_out = false;
+};
+using PyboostBackendOpRunInfoPtr = std::shared_ptr<PyboostBackendOpRunInfo>;
+
 struct BackendOpRunInfo {
   ~BackendOpRunInfo() = default;
   BackendOpRunInfo(pynative::BaseOpRunInfo base_op_run_info, PrimitivePtr prim, bool is_infer, bool is_gradient_out)
@@ -127,6 +143,9 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
   void GetModelOutputsInfo(uint32_t graph_id, std::vector<tensor::TensorPtr> *outputs,
                            std::vector<std::string> *output_names) const;
   // create a single run op graph
+  std::shared_ptr<KernelGraph> ConstructSingleOpGraph(const PyboostBackendOpRunInfoPtr &op_run_info,
+                                                      const std::vector<ValuePtr> &input_values,
+                                                      const std::vector<InputType> &input_type);
   std::shared_ptr<KernelGraph> ConstructSingleOpGraph(const BackendOpRunInfoPtr &op_run_info,
                                                       const std::vector<ValuePtr> &input_values,
                                                       const std::vector<InputType> &input_type);

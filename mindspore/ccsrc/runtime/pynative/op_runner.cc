@@ -530,6 +530,32 @@ void ResizeKernelMod(const CNodePtr &kernel, const std::vector<kernel::KernelTen
 }
 
 void SetOutputDeviceAddressFlag(const pynative::OpCompilerInfoPtr &op_compiler_info,
+                                const session::PyboostBackendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_compiler_info);
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  const auto &simple_graph = op_compiler_info->simple_graph_;
+  size_t output_size = simple_graph->outputs_.size();
+  // Reset grad output flag.
+  const auto &outputs = simple_graph->outputs_;
+  for (const auto &output : outputs) {
+    output->is_grad_ = false;
+  }
+
+  if (op_run_info->is_gradient_out) {
+    const auto &output_indexes = op_run_info->base_op_run_info.output_indexes;
+    for (auto index : output_indexes) {
+      if (index >= output_size) {
+        MS_LOG(EXCEPTION) << "Gradient output index " << index << " >= graph output size " << output_size;
+      }
+      const auto &output = outputs[index];
+      MS_EXCEPTION_IF_NULL(output);
+      output->is_grad_ = true;
+      MS_LOG(DEBUG) << "Set grad flag for op " << op_run_info->base_op_run_info.op_name << " index " << index;
+    }
+  }
+}
+
+void SetOutputDeviceAddressFlag(const pynative::OpCompilerInfoPtr &op_compiler_info,
                                 const session::BackendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   MS_EXCEPTION_IF_NULL(op_run_info);
@@ -589,6 +615,68 @@ void TrackerACLMemory(const std::vector<kernel::KernelTensor *> &input_tensors,
       MarkTensorAsOutput, "PyNative", kernel_tensor->device_name(), kernel_tensor->device_ptr(),
       kernel_tensor->dtype_id(), kernel_tensor->GetDeviceShapeVector(), kernel_tensor->tensor_storage_info());
   }
+}
+
+void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *device_context,
+                   const session::PyboostBackendOpRunInfoPtr &op_run_info,
+                   const std::vector<tensor::BaseTensorPtr> &input_tensors) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_LOG(DEBUG) << "Start";
+
+  // Get device address from OpRuntimeInfo
+  const auto &execution_order = graph->execution_order();
+  for (auto const &node : execution_order) {
+    MS_EXCEPTION_IF_NULL(node);
+    MS_LOG(DEBUG) << "Start launch kernel " << node->fullname_with_scope() << " kernel type "
+                  << AnfAlgo::GetKernelType(node);
+    auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(node);
+    bool is_dynamic_value = common::AnfAlgo::IsDynamicValue(node);
+    auto runtime_info = node->user_data<runtime::OpRuntimeInfo>();
+    MS_EXCEPTION_IF_NULL(runtime_info);
+
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", node->fullname_with_scope(),
+                                                   op_run_info->base_op_run_info.op_name);
+
+    if (!MallocForKernelInput(runtime_info, device_context, node)) {
+      MS_LOG(EXCEPTION) << "Malloc for kernel input failed, Memory isn't enough, node:" << node->fullname_with_scope();
+    }
+
+    auto inputs = GetInputKernelTensors(runtime_info, node);
+    auto outputs = GetOutputKernelTensors(runtime_info);
+    if (is_dynamic_shape) {
+      auto input_kernel_tensors_for_infer = GetInputKernelTensorsForInfer(runtime_info, node);
+      auto out_shape = InferNodeRealShape(node, input_kernel_tensors_for_infer);
+      opt::dynamic_shape::UpdateKernelTensorShape(out_shape, outputs);
+      ResizeKernelMod(node, inputs, outputs);
+    } else if (is_dynamic_value) {
+      auto kernel_mod = runtime_info->GetKernelMod();
+      MS_EXCEPTION_IF_NULL(kernel_mod);
+      if (kernel_mod->Resize(inputs, outputs) != static_cast<int>(kernel::KRET_OK)) {
+        MS_LOG(EXCEPTION) << "Node " << node->DebugString() << " resize failed";
+      }
+    }
+    auto workspaces = GetWorkspaceKernelTensors(runtime_info, device_context, node, is_dynamic_shape, is_dynamic_value);
+
+    if (!MallocForKernelOutput(runtime_info, node, device_context)) {
+      MS_LOG(EXCEPTION) << "Malloc for kernel output failed, Memory isn't enough, node:" << node->fullname_with_scope();
+    }
+
+    MS_EXCEPTION_IF_NULL(device_context);
+    MS_EXCEPTION_IF_NULL(device_context->GetKernelExecutor(true));
+    auto kernel_mod = AnfAlgo::GetKernelMod(node);
+    const size_t stream_id = op_run_info->base_op_run_info.stream_id;
+    auto stream = device_context->device_res_manager_->GetStream(stream_id);
+    static auto no_simu = !common::IsCompileSimulation();
+    TrackerACLMemory(inputs, outputs);
+    if (no_simu && !device_context->GetKernelExecutor(false)->LaunchKernel(node, inputs, workspaces, outputs,
+                                                                           kernel_mod, stream)) {
+      MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << node->fullname_with_scope();
+    }
+    runtime::DeviceAddressUtils::ProcessCrossStreamAddress(op_run_info->base_op_run_info.op_name, device_context,
+                                                           stream_id, inputs, outputs);
+  }
+  MS_LOG(DEBUG) << "End";
 }
 
 void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *device_context,
@@ -784,6 +872,29 @@ std::vector<kernel::KernelTensor *> GetOutputKernelTensors(const std::vector<Edg
 }  // namespace
 
 std::vector<tensor::BaseTensorPtr> OpRunner::GetTensorWithoutValueMask(
+  const session::PyboostBackendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  std::vector<tensor::BaseTensorPtr> tensors_without_value_node;
+  const auto &input_values = op_run_info->base_op_run_info.expanded_input_values;
+  const auto &input_masks = op_run_info->base_op_run_info.input_types;
+  if (input_values.size() != input_masks.size()) {
+    MS_LOG(EXCEPTION) << "Input tensors size " << input_values.size() << " should be equal to tensors mask size "
+                      << input_masks.size();
+  }
+  for (size_t index = 0; index < input_masks.size(); ++index) {
+    runtime::DeviceAddressUtils::CreateKernelTensor(input_values[index]);
+    if (input_masks.at(index) != InputType::kConstant) {
+      if (!input_values[index]->isa<tensor::BaseTensor>()) {
+        MS_LOG(EXCEPTION) << "The " << index << "' input shoulde be a Tensor, but got "
+                          << input_values[index]->ToString();
+      }
+      (void)tensors_without_value_node.emplace_back(input_values.at(index)->cast<tensor::BaseTensorPtr>());
+    }
+  }
+  return tensors_without_value_node;
+}
+
+std::vector<tensor::BaseTensorPtr> OpRunner::GetTensorWithoutValueMask(
   const session::BackendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   std::vector<tensor::BaseTensorPtr> tensors_without_value_node;
@@ -817,6 +928,13 @@ void OpRunner::UpdateDeviceAddress(const KernelGraphPtr &graph,
   UpdateInputNodeDeviceAddress(input_nodes, tensors_without_value_mask, device_context, is_sync);
   pynative::OpCompiler::UpdateRefNodeOutputDeviceAddress(graph);
   MS_LOG(DEBUG) << "End";
+}
+
+void OpRunner::RunSingleOpGraph(const session::PyboostBackendOpRunInfoPtr &op_run_info,
+                                const OpCompilerInfoPtr &op_compiler_info,
+                                const std::vector<tensor::BaseTensorPtr> &input_tensors) {
+  CopyDataToDevice(op_compiler_info->graph_, input_tensors, op_compiler_info->device_context_);
+  LaunchKernels(op_compiler_info->graph_, op_compiler_info->device_context_, op_run_info, input_tensors);
 }
 
 void OpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_run_info,
@@ -870,6 +988,104 @@ DeviceContext *OpRunner::GetDeviceContext(const std::string &device_type) {
 void OpRunner::ChildAfterFork() {
   kDeviceContexts.fill(nullptr);
   kDeviceContextMutex = std::make_unique<std::mutex>();
+}
+
+void DynamicOpRunner::RunSingleOpGraph(const session::PyboostBackendOpRunInfoPtr &op_run_info,
+                                       const OpCompilerInfoPtr &op_compiler_info,
+                                       const std::vector<tensor::BaseTensorPtr> &input_tensors) {
+  DynamicOpRunner::CopyHostToDevice(op_compiler_info, input_tensors);
+  MallocForConstValue(op_compiler_info);
+
+  const auto &simple_graph = op_compiler_info->simple_graph_;
+  const auto &single_ops = simple_graph->single_ops_;
+  bool is_need_infer = false;
+  auto op_num = single_ops.size();
+  MS_EXCEPTION_IF_NULL(op_run_info->base_op_run_info.abstract);
+  if (op_num > 1 || op_run_info->base_op_run_info.abstract->BuildShape()->IsDynamic()) {
+    is_need_infer = true;
+  }
+
+  SetOutputDeviceAddressFlag(op_compiler_info, op_run_info);
+
+  const auto *device_context = op_compiler_info->device_context_;
+  // Execute all kernels
+  for (size_t i = 0; i < op_num; ++i) {
+    const auto &single_op = single_ops[i];
+    const CNodePtr &kernel = single_op->kernel_;
+    MS_EXCEPTION_IF_NULL(kernel);
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", kernel->fullname_with_scope(),
+                                                   op_run_info->base_op_run_info.op_name);
+
+    // Fetch input kernel tensor.
+    const auto &input_edges = single_op->inputs_;
+    const auto &output_edges = single_op->outputs_;
+
+    const auto &input_kernel_tensors = GetInputKernelTensors(input_edges);
+    const auto &input_abstracts = GetInputInferAbstract(input_edges);
+    const auto &output_kernel_tensors = GetOutputKernelTensors(output_edges, device_context);
+
+    BaseShapePtr out_shape;
+    static auto no_simu = !common::IsCompileSimulation();
+    if (is_need_infer) {
+      if (!no_simu) {
+        bool is_dyn_shape = common::AnfAlgo::IsDynamicShape(kernel) || common::AnfAlgo::IsDynamicSequence(kernel);
+        bool is_dyn_value = common::AnfAlgo::IsDynamicValue(kernel);
+        bool is_dyn_type = common::AnfAlgo::IsAnyTypeOutput(kernel);
+        if (is_dyn_value && (is_dyn_shape || is_dyn_type)) {
+          MS_LOG(EXCEPTION) << "For " << kernel->fullname_with_scope()
+                            << ", the output shape depends on the actual execution, and it will affect the accuracy of "
+                               "memory in dryrun mode.";
+        }
+      }
+      out_shape = InferNodeRealShape(kernel, input_abstracts);
+    } else {
+      kernel->set_abstract(op_run_info->base_op_run_info.abstract);
+      out_shape = op_run_info->base_op_run_info.abstract->GetShape();
+    }
+    // Update output kernel tensor.
+    opt::dynamic_shape::UpdateKernelTensorShape(out_shape, output_kernel_tensors);
+
+    // Resize
+    ResizeKernelMod(kernel, input_kernel_tensors, output_kernel_tensors);
+
+    // Malloc workspace memory
+    std::vector<device::DeviceAddressPtr> workspace_device_address;
+    auto workspace_kernel_tensors = GetWorkspaceKernelTensorsDynamic(device_context, kernel, &workspace_device_address);
+
+    // Update output tensor shape
+    UpdateOutputDeviceInfo(output_edges, kernel);
+
+    // Malloc output tensor memory
+    AllocateOutputMemory(output_edges, device_context);
+
+    // Launch kernel
+    MS_EXCEPTION_IF_NULL(device_context);
+    MS_EXCEPTION_IF_NULL(device_context->GetKernelExecutor(true));
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    const size_t stream_id = op_run_info->base_op_run_info.stream_id;
+    auto stream = device_context->device_res_manager_->GetStream(stream_id);
+    TrackerACLMemory(input_kernel_tensors, output_kernel_tensors);
+    if (no_simu &&
+        !device_context->GetKernelExecutor(true)->LaunchKernel(kernel, input_kernel_tensors, workspace_kernel_tensors,
+                                                               output_kernel_tensors, kernel_mod, stream)) {
+      MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << kernel->fullname_with_scope();
+    }
+
+    if (is_need_infer) {
+      if (kernel_mod->IsNeedUpdateOutputShapeAndSize()) {
+        if (!no_simu && no_dyn_need_update_ops.find(kernel_mod->kernel_name()) == no_dyn_need_update_ops.end()) {
+          MS_LOG(EXCEPTION) << "For " << kernel->fullname_with_scope()
+                            << ", the output shape depends on the actual execution, and it will affect the accuracy of "
+                               "memory in dryrun mode.";
+        }
+        kernel_mod->UpdateOutputShapeAndSize(input_kernel_tensors, output_kernel_tensors);
+        UpdateOutputShape(output_edges);
+      }
+    }
+    runtime::DeviceAddressUtils::ProcessCrossStreamAddress(op_run_info->base_op_run_info.op_name, device_context,
+                                                           stream_id, input_kernel_tensors, output_kernel_tensors);
+  }
 }
 
 void DynamicOpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_run_info,

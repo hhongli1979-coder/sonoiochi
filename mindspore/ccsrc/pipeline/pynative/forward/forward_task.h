@@ -98,6 +98,28 @@ class SliceOpFrontendTask : public runtime::AsyncTask {
   size_t stream_id_{kDefaultStreamIndex};
 };
 
+
+using PyboostBackendOpRunInfoPtr = session::PyboostBackendOpRunInfoPtr;
+class PyboostBackendTask : public runtime::AsyncTask {
+ public:
+  PyboostBackendTask(
+    std::function<void(const PyboostOpRunInfoPtr &op_run_info, const PyboostBackendOpRunInfoPtr &backend_op_run_info)>
+      run_func,
+    PyboostOpRunInfoPtr op_run_info, PyboostBackendOpRunInfoPtr backend_op_run_info)
+      : AsyncTask(runtime::kBackendTask),
+        run_func_(std::move(run_func)),
+        op_run_info_(std::move(op_run_info)),
+        backend_op_run_info_(std::move(backend_op_run_info)) {}
+  ~PyboostBackendTask() override = default;
+  void Run() override;
+
+ private:
+  std::function<void(const PyboostOpRunInfoPtr &op_run_info, const PyboostBackendOpRunInfoPtr &backend_op_run_info)>
+    run_func_;
+  PyboostOpRunInfoPtr op_run_info_;
+  PyboostBackendOpRunInfoPtr backend_op_run_info_;
+};
+
 using BackendOpRunInfoPtr = session::BackendOpRunInfoPtr;
 class BackendTask : public runtime::AsyncTask {
  public:

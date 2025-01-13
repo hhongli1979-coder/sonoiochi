@@ -39,6 +39,30 @@ namespace py = pybind11;
 constexpr size_t kDefaultContainerSize = 5000;
 enum class SensType { kNormal = 0, kTuple = 1, kDict = 2 };
 
+
+struct PyboostBaseOpRunInfo {
+  uint64_t py_prim_id_{0};
+  bool has_dynamic_output = false;
+  bool is_mixed_precision_cast = false;
+  bool use_dynamic_shape_process = false;
+  bool need_earse_cache = false;
+  size_t stream_id{kDefaultStreamIndex};
+  std::string op_name;
+  std::string next_op_name;
+  std::string device_target = "Unknown";
+#if defined(__APPLE__)
+  int next_input_index = 0;
+#else
+  size_t next_input_index = 0;
+#endif
+  std::vector<ValuePtr> expanded_input_values;
+  std::vector<InputType> input_types;
+  AbstractBasePtr abstract;
+  std::vector<size_t> output_indexes;
+  std::vector<int64_t> dyn_input_sizes;
+  std::vector<tensor::BaseTensorPtr> output_tensors;
+};
+
 struct BaseOpRunInfo {
   uint64_t py_prim_id_{0};
   bool has_dynamic_output = false;
@@ -150,7 +174,7 @@ struct PyboostOpRunInfo {
   PyboostOpRunInfo() { op_grad_info = std::make_shared<OpGradInfo>(); }
   OpGradInfoPtr op_grad_info;
 
-  BaseOpRunInfo base_op_run_info;
+  PyboostBaseOpRunInfo base_op_run_info;
   bool requires_grad = false;
   bool output_get_by_infer_value = false;
   bool should_be_cache = false;

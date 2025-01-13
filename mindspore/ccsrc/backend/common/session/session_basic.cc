@@ -205,6 +205,50 @@ bool NeedDiscardTensorProperties(const std::string &op_device_target,
 }
 
 ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph,
+                                     const tensor::BaseTensorPtr &input_tensor, const PyboostBackendOpRunInfoPtr &op_run_info,
+                                     InputType input_type) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto param = graph->NewParameter();
+  MS_EXCEPTION_IF_NULL(param);
+  if (input_type == InputType::kParameter) {
+    param->set_default_param(input_tensor);
+  }
+
+  // set the kernel info of parameter
+  auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
+  if (NeedDiscardTensorProperties(op_run_info->base_op_run_info.device_target, device_address)) {
+    kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{kOpFormat_DEFAULT});
+    TypeId param_init_data_type = common::AnfAlgo::IsParameterWeight(param) ? kTypeUnknown : input_tensor->data_type();
+    kernel_build_info_builder->SetOutputsDeviceType(std::vector<TypeId>{param_init_data_type});
+  } else {
+    kernel_build_info_builder->SetOutputsDeviceType(std::vector<TypeId>{device_address->type_id()});
+    kernel_build_info_builder->SetOutputsReshapeType({device_address->padding_type()});
+    kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{device_address->format()});
+  }
+  if (input_tensor->isa<tensor::MapTensor>()) {
+    auto map_tensor = input_tensor->cast<tensor::MapTensorPtr>();
+    auto map_tensor_abs = std::make_shared<abstract::AbstractMapTensor>(map_tensor);
+    AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), param.get());
+    param->set_abstract(map_tensor_abs);
+    return param;
+  }
+  AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), param.get());
+  // construct abstract of parameter
+  auto type_of_tensor = input_tensor->Dtype();
+  std::shared_ptr<abstract::AbstractTensor> abstract;
+  // Base_shape_ptr is set in dynamic shape scenario, if nullptr, not dynamic shape
+  if (input_tensor->base_shape_ptr() != nullptr) {
+    abstract = std::make_shared<abstract::AbstractTensor>(type_of_tensor, input_tensor->base_shape_ptr());
+  } else {
+    abstract = std::make_shared<abstract::AbstractTensor>(type_of_tensor, input_tensor->shape());
+  }
+  param->set_abstract(abstract);
+  return param;
+}
+
+ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph,
                                      const tensor::BaseTensorPtr &input_tensor, const BackendOpRunInfoPtr &op_run_info,
                                      InputType input_type) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -1193,6 +1237,72 @@ void SessionBasic::CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr
   // create output
   auto g_output = graph->NewCNode(make_tuple_inputs);
   graph->set_output(g_output);
+}
+
+std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const PyboostBackendOpRunInfoPtr &op_run_info,
+                                                                  const std::vector<ValuePtr> &input_values,
+                                                                  const std::vector<InputType> &input_type) {
+  auto graph = NewPynativeKernelGraph();
+  std::vector<AnfNodePtr> inputs;
+  // set input[0]
+  auto op_prim = op_run_info->op_prim;
+  MS_EXCEPTION_IF_NULL(op_prim);
+  // Decoupling of frontend PrimitivePy and backend Primitive
+  auto new_prim = std::make_shared<Primitive>(*op_prim);
+  if (op_run_info->base_op_run_info.use_dynamic_shape_process) {
+    AnfAlgo::SetDynamicAttrToPrim(new_prim);
+  }
+  (void)inputs.emplace_back(std::make_shared<ValueNode>(new_prim));
+  // set input parameter
+  if (input_values.size() != input_type.size()) {
+    MS_LOG(EXCEPTION) << "Input tensors size " << input_values.size() << " should be equal to tensors mask size "
+                      << input_type.size();
+  }
+  for (size_t i = 0; i < input_values.size(); ++i) {
+    if (input_type[i] == InputType::kConstant) {
+      auto value_node = graph->NewValueNode(input_values[i]);
+      (void)inputs.emplace_back(value_node);
+      continue;
+    }
+    auto parameter =
+      ConstructRunOpParameter(graph, input_values[i]->cast<tensor::BaseTensorPtr>(), op_run_info, input_type[i]);
+    (void)inputs.emplace_back(parameter);
+    auto mutable_inputs = graph->MutableInputs();
+    MS_EXCEPTION_IF_NULL(mutable_inputs);
+    (void)mutable_inputs->emplace_back(parameter);
+  }
+  // set execution order
+  auto cnode = graph->NewCNode(inputs);
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto is_mutable = common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, cnode);
+  if (is_mutable) {
+    graph->set_flag(kAttrMutableKernel, true);
+  }
+  // set abstract,which include inferred shapes and types
+  cnode->set_abstract(op_run_info->base_op_run_info.abstract);
+  common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(op_run_info->base_op_run_info.has_dynamic_output),
+                               cnode);
+  if (op_run_info->base_op_run_info.is_mixed_precision_cast) {
+    common::AnfAlgo::SetNodeAttr(kAttrPynativeNextOpName, MakeValue(op_run_info->base_op_run_info.next_op_name), cnode);
+    common::AnfAlgo::SetNodeAttr(kAttrPynativeNextIndex, MakeValue(op_run_info->base_op_run_info.next_input_index),
+                                 cnode);
+  }
+  // set execution order
+  graph->set_execution_order({cnode});
+  CreateOutputNode(cnode, graph);
+  graph->SetInputNodes();
+  auto manager = MakeManager({graph});
+  if (manager != nullptr) {
+    manager->AddFuncGraph(graph);
+    graph->set_manager(manager);
+  }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
+    UnifyMindIR(graph);
+  }
+  graph->UpdateGraphDynamicAttr();
+  return graph;
 }
 
 std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const BackendOpRunInfoPtr &op_run_info,

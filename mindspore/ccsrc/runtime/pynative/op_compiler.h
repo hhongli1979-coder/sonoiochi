@@ -32,6 +32,9 @@
 namespace mindspore {
 using device::DeviceContext;
 using session::KernelWithIndex;
+
+using PyboostGetGraphInfoFunc = std::function<std::string(const pynative::PyboostBaseOpRunInfo &op_info, const PrimitivePtr &op_prim,
+                                                   const std::string &graph_info)>;
 using GetGraphInfoFunc = std::function<std::string(const pynative::BaseOpRunInfo &op_info, const PrimitivePtr &op_prim,
                                                    const std::string &graph_info)>;
 namespace pynative {
@@ -78,6 +81,8 @@ class BACKEND_EXPORT OpCompiler {
   static OpCompiler &GetInstance();
 
   // Compile RunOpInfo into a KernelGraph.
+  OpCompilerInfoPtr Compile(const session::PyboostBackendOpRunInfoPtr &op_run_info, bool *single_op_cache_hit,
+                            const std::string &device_name, const uint32_t &device_id);
   OpCompilerInfoPtr Compile(const session::BackendOpRunInfoPtr &op_run_info, bool *single_op_cache_hit,
                             const std::string &device_name, const uint32_t &device_id);
 
@@ -90,6 +95,7 @@ class BACKEND_EXPORT OpCompiler {
   void KernelBuild(const OpCompilerInfoPtr &op_compiler_info, const DeviceContext *device_context,
                    bool is_dynamic_shape = false) const;
 
+  std::string GetSingleOpGraphInfo(const pynative::PyboostBaseOpRunInfo &op_info, const PrimitivePtr &op_prim) const;
   std::string GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_info, const PrimitivePtr &op_prim) const;
 
   // Clear anf resources before process exit.
@@ -104,12 +110,15 @@ class BACKEND_EXPORT OpCompiler {
   OpCompiler();
   ~OpCompiler() = default;
   DISABLE_COPY_AND_ASSIGN(OpCompiler);
+  KernelGraphPtr GenerateKernelGraph(const session::PyboostBackendOpRunInfoPtr &op_run_info,
+                                     const device::DeviceContext *device_context) const;
   KernelGraphPtr GenerateKernelGraph(const session::BackendOpRunInfoPtr &op_run_info,
                                      const device::DeviceContext *device_context) const;
   void AssignStreamIdForSingleOpGraph(const KernelGraphPtr &graph, uint32_t stream_id);
   // All operators shared the same session.
   session::SessionPtr session_;
   mindspore::HashMap<mindspore::GraphInfo, OpCompilerInfoPtr> op_compiler_infos_;
+  PyboostGetGraphInfoFunc pyboost_get_graph_info_func_{nullptr};
   GetGraphInfoFunc get_graph_info_func_{nullptr};
 };
 }  // namespace pynative
