@@ -90,3 +90,33 @@ def test_lccl_matmul_allreduce():
     return_code = os.system(
         "msrun --worker_num=8 --local_worker_num=8 --join=True pytest -s test_lccl_matmul_allreduce.py")
     assert return_code == 0
+
+
+@arg_mark(plat_marks=["platform_ascend910b"], level_mark="level2", card_mark="allcards", essential_mark="essential")
+def test_allgather_matmul_forward():
+    '''
+    Feature: lccl AllgatherMatmul fustion operator test.
+    Description: lccl AllgatherMatmul 8P case.
+    Expectation: success
+    '''
+    os.environ['MS_ENABLE_LCCL'] = "on"
+    os.environ['LCCL_ENABLE_FUSION'] = "on"
+    return_code = os.system("msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 --master_port=10969 "
+                    "--join=True --log_dir=./all_gather_matmul_forward --tail_worker_log=100 "
+                    "pytest -s test_lccl_allgather_matmul.py > msrun.log 2>&1")
+    assert return_code == 0
+
+
+@arg_mark(plat_marks=["platform_ascend910b"], level_mark="level2", card_mark="allcards", essential_mark="essential")
+def test_matmul_reduce_scatter_forward():
+    '''
+    Feature: lccl MatmulReduceScatter fustion operator test.
+    Description: lccl MatmulReduceScatter 8P case.
+    Expectation: success
+    '''
+    os.environ['MS_ENABLE_LCCL'] = "on"
+    os.environ['LCCL_ENABLE_FUSION'] = "on"
+    return_code = os.system("msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 --master_port=10969 "
+                    "--join=True --log_dir=./matmul_reduce_scatter_forward --tail_worker_log=100 "
+                    "pytest -s test_lccl_matmul_reduce_scatter.py > msrun.log 2>&1")
+    assert return_code == 0
