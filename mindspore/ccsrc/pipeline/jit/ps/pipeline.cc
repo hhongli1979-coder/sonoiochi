@@ -244,8 +244,8 @@ bool CheckArgValid(const py::handle &arg) {
     return std::all_of(dict_arg.begin(), dict_arg.end(), [](const auto &pair) { return CheckArgValid(pair.second); });
   }
 
-  if (tensor::IsPyObjectTensor(arg) || IsStubTensor(arg)) {
-    auto tensor = IsStubTensor(arg) ? ConvertStubTensor(arg) : tensor::ConvertPyObject2Tensor(arg);
+  if (tensor::IsTensorPy(arg) || IsStubTensor(arg)) {
+    auto tensor = IsStubTensor(arg) ? ConvertStubTensor(arg) : tensor::ConvertToTensor(arg);
     if (tensor->data_type() == kNumberTypeBool) {
       MS_LOG(INFO) << "It is not recommended to use a tensor of bool data type as network input, which may cause "
                    << "operator compilation failure. For more details, please refer to the FAQ at "
@@ -255,7 +255,7 @@ bool CheckArgValid(const py::handle &arg) {
 
   return IsStubTensor(arg) || py::isinstance<py::int_>(arg) || py::isinstance<py::float_>(arg) ||
          py::isinstance<py::none>(arg) || py::isinstance<Number>(arg) || py::isinstance<py::str>(arg) ||
-         tensor::IsPyObjectTensor(arg) || py::isinstance<CSRTensor>(arg) || py::isinstance<COOTensor>(arg);
+         tensor::IsTensorPy(arg) || py::isinstance<CSRTensor>(arg) || py::isinstance<COOTensor>(arg);
 }
 
 std::string GetCompileExceptionInfo() {
@@ -321,8 +321,8 @@ kernel::PyExecuteOutputUserDataPtr GetUserDataFromAddress(const py::object &res)
     return nullptr;
   }
 
-  if (tensor::IsPyObjectTensor(res) || IsStubTensor(res)) {
-    auto res_tensor = IsStubTensor(res) ? ConvertStubTensor(res) : tensor::ConvertPyObject2Tensor(res);
+  if (tensor::IsTensorPy(res) || IsStubTensor(res)) {
+    auto res_tensor = IsStubTensor(res) ? ConvertStubTensor(res) : tensor::ConvertToTensor(res);
     MS_EXCEPTION_IF_NULL(res_tensor);
     if (res_tensor->device_address() != nullptr) {
       auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(res_tensor->device_address());
@@ -728,8 +728,8 @@ py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple 
   for (auto arg_obj : inputs) {
     std::shared_ptr<Tensor> m_tensor = nullptr;
     bool is_tensor = false;
-    if (tensor::IsPyObjectTensor(arg_obj)) {
-      m_tensor = tensor::ConvertPyObject2Tensor(arg_obj);
+    if (tensor::IsTensorPy(arg_obj)) {
+      m_tensor = tensor::ConvertToTensor(arg_obj);
       is_tensor = true;
     } else if (IsStubTensor(arg_obj)) {
       m_tensor = ConvertStubTensor(arg_obj);
@@ -742,7 +742,7 @@ py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple 
 
     if (m_tensor != nullptr) {
       MS_LOG(DEBUG) << "Verify Tensor";
-      auto sig = tensor::ConvertPyObject2Tensor(input_signature[count]);
+      auto sig = tensor::ConvertToTensor(input_signature[count]);
       ShapeVector sig_shape = sig->shape();
       TypePtr sig_type = sig->Dtype();
 
@@ -1340,8 +1340,8 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
 
 namespace {
 void SetHookForArgAbstract(const py::object &arg, abstract::AbstractBasePtr abs) {
-  if (tensor::IsPyObjectTensor(arg)) {
-    auto tensor = tensor::ConvertPyObject2Tensor(arg);
+  if (tensor::IsTensorPy(arg)) {
+    auto tensor = tensor::ConvertToTensor(arg);
     if (tensor->has_user_data("backward_hook") && !abs->has_user_data("backward_hook")) {
       MS_LOG(DEBUG) << "set hooks for arg: " << py::str(arg) << ", abs(" << abs.get() << "): " << abs << ".";
       auto hook_map = tensor->user_data<std::map<uint64_t, py::function>>("backward_hook");
@@ -2028,9 +2028,9 @@ void GraphExecutorPy::ConvertObjectToTensors(const std::shared_ptr<compile::Mind
       // convert int64_t to tensor with shape([1])
       tensor = std::make_shared<Tensor>(kNumberTypeInt32, std::vector<int64_t>({1}));
       *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
-    } else if (tensor::IsPyObjectTensor(item.second.attr("data"))) {
+    } else if (tensor::IsTensorPy(item.second.attr("data"))) {
       // cast tensor
-      tensor = tensor::ConvertPyObject2Tensor(item.second.attr("data"));
+      tensor = tensor::ConvertToTensor(item.second.attr("data"));
     } else if (IsStubTensor(item.second.attr("data"))) {
       // cast stub_tensor
       tensor = ConvertStubTensor(item.second.attr("data"));

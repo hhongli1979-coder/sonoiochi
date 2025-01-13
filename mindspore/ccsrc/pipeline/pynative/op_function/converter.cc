@@ -674,7 +674,7 @@ bool IsTensor(const py::object &obj, bool is_optional) {
     return true;
   }
 
-  if (mindspore::tensor::IsPyObjectTensor(obj)) {
+  if (mindspore::tensor::IsTensorPy(obj)) {
     return true;
   }
 

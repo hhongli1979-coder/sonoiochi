@@ -312,7 +312,7 @@ bool CheckContainer(PyObject *obj) {
 }
 
 bool IsTensorPyObject(PyObject *obj) {
-  return py::isinstance<mindspore::tensor::MapTensor>(obj) || mindspore::tensor::IsPyObjectTensor(obj) ||
+  return py::isinstance<mindspore::tensor::MapTensor>(obj) || mindspore::tensor::IsTensorPy(obj) ||
          py::isinstance<mindspore::tensor::CSRTensor>(obj) || py::isinstance<mindspore::tensor::RowTensor>(obj) ||
          py::isinstance<mindspore::tensor::COOTensor>(obj) || py::isinstance<mindspore::tensor::TensorData>(obj);
 }

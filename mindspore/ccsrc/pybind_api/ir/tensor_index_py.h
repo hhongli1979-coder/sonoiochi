@@ -34,7 +34,7 @@ namespace py = pybind11;
 
 namespace mindspore {
 namespace tensor {
-using tensor::TensorPy;
+using tensor::TensorPybind;
 //
 // Tensor index python adapter.
 //
@@ -79,8 +79,8 @@ class Slice final {
  public:
   Slice(const py::object &start_index, const py::object &stop_index, const py::object &step_index) {
     dim_size_ = kIndexMax;
-    if (IsPyObjectTensor(step_index) || IsStubTensor(step_index)) {
-      auto step_tensor = IsStubTensor(step_index) ? ConvertStubTensor(step_index) : ConvertPyObject2Tensor(step_index);
+    if (IsTensorPy(step_index) || IsStubTensor(step_index)) {
+      auto step_tensor = IsStubTensor(step_index) ? ConvertStubTensor(step_index) : ConvertToTensor(step_index);
       MS_EXCEPTION_IF_NULL(step_tensor);
       if (step_tensor->data_type() == kMetaTypeNone) {
         step_ = 1;
@@ -194,8 +194,8 @@ class Slice final {
   }
 
   static inline bool InitByNone(const py::object &index) {
-    if (IsPyObjectTensor(index)) {
-      auto tensor_index = ConvertPyObject2Tensor(index);
+    if (IsTensorPy(index)) {
+      auto tensor_index = ConvertToTensor(index);
       MS_EXCEPTION_IF_NULL(tensor_index);
       return tensor_index->data_type() == kMetaTypeNone;
     } else if (IsStubTensor(index)) {
@@ -209,8 +209,8 @@ class Slice final {
 
   static inline int64_t NormalizeIndex(const py::object &index, int64_t step, int64_t dim_size) {
     int64_t normalized_index;
-    if (IsPyObjectTensor(index) || IsStubTensor(index)) {
-      auto tensor_index = IsStubTensor(index) ? ConvertStubTensor(index) : ConvertPyObject2Tensor(index);
+    if (IsTensorPy(index) || IsStubTensor(index)) {
+      auto tensor_index = IsStubTensor(index) ? ConvertStubTensor(index) : ConvertToTensor(index);
       MS_EXCEPTION_IF_NULL(tensor_index);
       normalized_index = NormalizeIndex(tensor_index, step, dim_size);
     } else if (py::isinstance<py::int_>(index)) {
@@ -247,7 +247,7 @@ class TensorIndex final {
       : TensorIndex(Slice(py_slice.attr("start"), py_slice.attr("stop"), py_slice.attr("step"))) {}
 
   explicit TensorIndex(TensorPtr tensor)
-      : tensorpy_(std::make_shared<TensorPython>(tensor)), type_(TensorIndexType::Tensor) {}
+      : tensorpy_(std::make_shared<TensorPy>(tensor)), type_(TensorIndexType::Tensor) {}
   explicit TensorIndex(TensorPyPtr tensorpy) : tensorpy_(std::move(tensorpy)), type_(TensorIndexType::Tensor) {}
   explicit TensorIndex(py::array py_array) : array_(std::move(py_array)), type_(TensorIndexType::Array) {}
 
@@ -267,8 +267,8 @@ class TensorIndex final {
     } else if (py::isinstance<py::float_>(py_object)) {
       this->float_ = py_object.cast<py::float_>();
       this->type_ = TensorIndexType::Float;
-    } else if (IsPyObjectTensorPy(py_object)) {
-      this->tensorpy_ = ConvertPyObject2TensorPy(py_object);
+    } else if (IsTensorPy(py_object)) {
+      this->tensorpy_ = ConvertToTensorPy(py_object);
       this->type_ = TensorIndexType::Tensor;
     } else if (py::isinstance<py::tuple>(py_object)) {
       this->tuple_ = py_object.cast<py::tuple>();
@@ -458,8 +458,8 @@ class TensorIndex final {
   }
 
   static bool CheckScalarValue(const py::handle &value) {
-    if (IsPyObjectTensor(value)) {
-      TensorPtr data = ConvertPyObject2Tensor(value);
+    if (IsTensorPy(value)) {
+      TensorPtr data = ConvertToTensor(value);
       MS_EXCEPTION_IF_NULL(data);
       auto data_shape = data->shape();
       return data_shape.empty();

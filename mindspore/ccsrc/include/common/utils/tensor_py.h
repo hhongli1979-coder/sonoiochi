@@ -31,26 +31,26 @@ namespace py = pybind11;
 
 namespace mindspore {
 namespace tensor {
-class COMMON_EXPORT TensorPython;
-using TensorPyPtr = std::shared_ptr<TensorPython>;
-using TensorPyPtrList = std::vector<std::shared_ptr<TensorPython>>;
+class COMMON_EXPORT TensorPy;
+using TensorPyPtr = std::shared_ptr<TensorPy>;
+using TensorPyPtrList = std::vector<std::shared_ptr<TensorPy>>;
 
-class COMMON_EXPORT TensorPython {
+class COMMON_EXPORT TensorPy {
  public:
-  TensorPython() = default;
-  explicit TensorPython(const TensorPython &input);
-  explicit TensorPython(const BaseTensorPtr &input);
-  explicit TensorPython(const TensorPtr &input);
-  explicit TensorPython(int64_t input, const TypePtr &data_type = nullptr);
-  explicit TensorPython(int32_t input, const TypePtr &data_type = nullptr);
-  explicit TensorPython(int16_t input, const TypePtr &data_type = nullptr);
-  explicit TensorPython(int8_t input, const TypePtr &data_type = nullptr);
-  explicit TensorPython(const std::vector<int64_t> &input, const TypePtr &data_type = nullptr);
-  explicit TensorPython(const std::vector<int32_t> &input, const TypePtr &data_type = nullptr);
-  explicit TensorPython(const std::vector<double> &input, const TypePtr &data_type = nullptr);
-  explicit TensorPython(const std::vector<float> &input, const TypePtr &data_type = nullptr);
-  TensorPython(TypeId data_type, const ShapeVector &shape);
-  ~TensorPython() = default;
+  TensorPy() = default;
+  explicit TensorPy(const TensorPy &input);
+  explicit TensorPy(const BaseTensorPtr &input);
+  explicit TensorPy(const TensorPtr &input);
+  explicit TensorPy(int64_t input, const TypePtr &data_type = nullptr);
+  explicit TensorPy(int32_t input, const TypePtr &data_type = nullptr);
+  explicit TensorPy(int16_t input, const TypePtr &data_type = nullptr);
+  explicit TensorPy(int8_t input, const TypePtr &data_type = nullptr);
+  explicit TensorPy(const std::vector<int64_t> &input, const TypePtr &data_type = nullptr);
+  explicit TensorPy(const std::vector<int32_t> &input, const TypePtr &data_type = nullptr);
+  explicit TensorPy(const std::vector<double> &input, const TypePtr &data_type = nullptr);
+  explicit TensorPy(const std::vector<float> &input, const TypePtr &data_type = nullptr);
+  TensorPy(TypeId data_type, const ShapeVector &shape);
+  ~TensorPy() = default;
 
   bool IsInitFinished();
   void SetInitFinished(bool flag);
@@ -83,7 +83,7 @@ class COMMON_EXPORT TensorPython {
   void SetShape(const ShapeVector &shape);
   bool IsPersistentData() const;
   int DataDim() const;
-  TensorPython &AssignValue(const TensorPython &tensorpy);
+  TensorPy &AssignValue(const TensorPy &tensorpy);
   bool Offload(const std::string &file_path);
   const std::string GetOffloadFilePath() const;
   void SetCastDtype(const TypePtr &dtype = nullptr);
@@ -128,10 +128,9 @@ class COMMON_EXPORT TensorPython {
   void SetFlattenTensor(const TensorPyPtr tensor);
 };
 
-COMMON_EXPORT bool IsPyObjectTensorPy(const py::handle &obj);
-COMMON_EXPORT const TensorPyPtr ConvertPyObject2TensorPy(const py::handle &obj);
-COMMON_EXPORT bool IsPyObjectTensor(const py::handle &obj);
-COMMON_EXPORT const TensorPtr ConvertPyObject2Tensor(const py::handle &obj);
+COMMON_EXPORT bool IsTensorPy(const py::handle &obj);
+COMMON_EXPORT const TensorPyPtr ConvertToTensorPy(const py::handle &obj);
+COMMON_EXPORT const TensorPtr ConvertToTensor(const py::handle &obj);
 
 }  // namespace tensor
 }  // namespace mindspore

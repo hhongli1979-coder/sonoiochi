@@ -151,8 +151,8 @@ constexpr int64_t kCompareDim = std::numeric_limits<int64_t>::max();
 
 static OptStrategy::CalcKind TensorComputable(PyObject *obj, ssize_t max_dim) {
   ShapeVector shape;
-  if (tensor::IsPyObjectTensor(obj)) {
-    auto tensorPtr = tensor::ConvertPyObject2Tensor(obj);
+  if (tensor::IsTensorPy(obj)) {
+    auto tensorPtr = tensor::ConvertToTensor(obj);
     shape = tensorPtr->shape();
   }
 
@@ -183,7 +183,7 @@ static OptStrategy::CalcKind StubTensorComputable(PyObject *obj, ssize_t max_dim
     obj = PyObject_GetAttrString(obj, "tensor");
     auto pyObj = py::cast<py::object>(obj);
     Py_DECREF(obj);
-    auto tensor_ptr = tensor::ConvertPyObject2Tensor(pyObj);
+    auto tensor_ptr = tensor::ConvertToTensor(pyObj);
     MS_EXCEPTION_IF_NULL(tensor_ptr);
     auto shape = tensor_ptr->shape();
     if (!std::any_of(shape.begin(), shape.end(), [max_dim](const int64_t dim) { return dim > max_dim; })) {

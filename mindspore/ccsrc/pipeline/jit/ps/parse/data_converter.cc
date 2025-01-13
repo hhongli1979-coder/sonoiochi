@@ -491,8 +491,8 @@ ValuePtr ConvertSlice(const py::object &obj) {
       return MakeValue(value);
     }
 
-    if (tensor::IsPyObjectTensor(py_attr)) {
-      return tensor::ConvertPyObject2Tensor(py_attr);
+    if (tensor::IsTensorPy(py_attr)) {
+      return tensor::ConvertToTensor(py_attr);
     }
 
     if (IsStubTensor(py_attr)) {
@@ -905,7 +905,7 @@ static const std::vector<DataConvertFuncPtr> &GetDataConvertFuncs() {
     // AdapterTensor needs to be processed before Tensor because it inherits from Tensor.
     std::make_shared<ByFuncDataConvertFunc>(IsStubTensor, ConvertStubTensor),
     std::make_shared<ByFuncDataConvertFunc>(IsNamedTuple, ConvertNamedTuple),
-    std::make_shared<ByFuncDataConvertFunc>(tensor::IsPyObjectTensorPy, ConvertTensorAndSyncCompiling),
+    std::make_shared<ByFuncDataConvertFunc>(tensor::IsTensorPy, ConvertTensorAndSyncCompiling),
     std::make_shared<ByAttrDataConvertFunc>(ConvertMsClass, PYTHON_MS_CLASS),
     std::make_shared<ByTypeDataConvertFunc<stub::TensorNode>>(ConvertTensorNode),
     std::make_shared<ByTypeDataConvertFunc<py::tuple>>(ConvertTuple),
@@ -1367,8 +1367,8 @@ ValuePtr ConvertTensor(const py::object &obj) {
     return PyStubNodeCast(obj);
   }
 
-  if (tensor::IsPyObjectTensor(obj)) {
-    return tensor::ConvertPyObject2Tensor(obj);
+  if (tensor::IsTensorPy(obj)) {
+    return tensor::ConvertToTensor(obj);
   }
 
   return nullptr;
@@ -1381,7 +1381,7 @@ TensorPtr ConvertTensorValue(const py::object &obj) {
     auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
     auto stub = py_stub.cast<stub::StubNodePtr>();
     if (stub == nullptr) {
-      return tensor::ConvertPyObject2Tensor(py::getattr(obj, stub::PY_ATTR_TENSOR));
+      return tensor::ConvertToTensor(py::getattr(obj, stub::PY_ATTR_TENSOR));
     }
     auto value = stub->WaitValue();
     auto tensor = value->cast<TensorPtr>();
@@ -1395,8 +1395,8 @@ TensorPtr ConvertTensorValue(const py::object &obj) {
     return tensor;
   }
 
-  if (tensor::IsPyObjectTensor(obj)) {
-    return tensor::ConvertPyObject2Tensor(obj);
+  if (tensor::IsTensorPy(obj)) {
+    return tensor::ConvertToTensor(obj);
   }
 
   return nullptr;

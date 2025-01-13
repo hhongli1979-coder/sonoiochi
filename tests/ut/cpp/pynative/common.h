@@ -51,7 +51,7 @@ class PyCommon : public testing::Test {
   }
 
   pybind11::object NewPyTensor(const tensor::BaseTensorPtr &tensor) {
-    auto tensorpy =  std::make_shared<tensor::TensorPython>(tensor);
+    auto tensorpy =  std::make_shared<tensor::TensorPy>(tensor);
     return tensor_module_.attr("Tensor")(tensorpy);
   }
 

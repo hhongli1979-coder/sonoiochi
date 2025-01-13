@@ -110,7 +110,7 @@ namespace mindspore {
 namespace tensor {
 
 // Tensor python wrapper and adapter class.
-class TensorPy {
+class TensorPybind {
  public:
   // brief Create Tensor from a numpy array object.
   //
@@ -207,7 +207,7 @@ class RowTensorPy {
   static TensorPyPtr GetValues(const RowTensorPtr &row_tensor);
 };
 
-class TensorPythonImpl {
+class TensorPyImpl {
  public:
   static TensorPtr InitTensor(const py::dict &input);
   static py::object GetInitializerFromPython(const py::dict &input);

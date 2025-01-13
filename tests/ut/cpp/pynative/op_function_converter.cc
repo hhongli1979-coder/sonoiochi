@@ -41,7 +41,7 @@ TEST_F(PyBoostConverterTest, ToTensorTest1) {
   converter.Parse(list);
 
   auto t = converter.ToTensor(list, kIndex0);
-  ASSERT_EQ(t, tensor::ConvertPyObject2Tensor(tensor_py));
+  ASSERT_EQ(t, tensor::ConvertToTensor(tensor_py));
 }
 
 /// Feature: Test Pyboost Converter.

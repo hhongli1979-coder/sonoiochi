@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace pipeline {
 tensor::TensorPtr SetFormat(const py::object &py_tensor, const std::string &format_name) {
-  auto tensor = IsStubTensor(py_tensor) ? ConvertStubTensor(py_tensor) : tensor::ConvertPyObject2Tensor(py_tensor);
+  auto tensor = IsStubTensor(py_tensor) ? ConvertStubTensor(py_tensor) : tensor::ConvertToTensor(py_tensor);
   if (format_name != kOpFormat_ND && format_name != kOpFormat_FRAC_NZ) {
     MS_LOG(ERROR) << "The format " << format_name
                   << " is not supported. The format only supports 'ND' and 'FRACTAL_NZ'";
