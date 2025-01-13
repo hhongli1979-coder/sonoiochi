@@ -192,6 +192,7 @@ static PyObject* TensorMethod##NAME##_CPyWrapper(PyObject* self, PyObject* args,
     DEFINE_TENSOR_METHOD_CPYWRAPPER(Tile) \
     DEFINE_TENSOR_METHOD_CPYWRAPPER(To) \
     DEFINE_TENSOR_METHOD_CPYWRAPPER(Topk) \
+    DEFINE_TENSOR_METHOD_CPYWRAPPER(Transpose) \
     DEFINE_TENSOR_METHOD_CPYWRAPPER(Tril) \
     DEFINE_TENSOR_METHOD_CPYWRAPPER(Triu) \
     DEFINE_TENSOR_METHOD_CPYWRAPPER(TrueDivide) \
@@ -2788,6 +2789,7 @@ static PyMethodDef Tensor_methods[] = {
     {"hooks", (PyCFunction)TensorPython_GetHooks, METH_VARARGS | METH_KEYWORDS, "get hooks."},
     {"_data_ptr", (PyCFunction)TensorPython_GetDataPtr, METH_VARARGS | METH_KEYWORDS, "get Data ptr."},
     // functions
+    {"_to", (PyCFunction)TensorMethodTo_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Copy the tensor to a specified device or data type."},
     {"abs", (PyCFunction)TensorMethodAbs_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Compute the absolute value of the tensor."},
     {"__abs__", (PyCFunction)TensorMethodAbs_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Compute the absolute value of the tensor."},
     {"absolute", (PyCFunction)TensorMethodAbs_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Compute the absolute value of the tensor."},
@@ -2797,6 +2799,8 @@ static PyMethodDef Tensor_methods[] = {
     {"arccosh", (PyCFunction)TensorMethodAcosh_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Compute the inverse hyperbolic cosine of the tensor."},
     {"add", (PyCFunction)TensorMethodAdd_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add tensors element-wise."},
     {"__add__", (PyCFunction)TensorMethodAdd_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add tensors element-wise."},
+    {"add_", (PyCFunction)TensorMethodAdd_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add tensors element-wise."},
+    {"__iadd__", (PyCFunction)TensorMethodAdd_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add tensors element-wise."},
     {"addbmm", (PyCFunction)TensorMethodAddbmm_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add batch matrix multiplication result."},
     {"addmm", (PyCFunction)TensorMethodAddmm_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add matrix multiplication result."},
     {"addmv", (PyCFunction)TensorMethodAddmv_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add matrix-vector multiplication result."},
@@ -2889,6 +2893,7 @@ static PyMethodDef Tensor_methods[] = {
     {"ne", (PyCFunction)TensorMethodNotEqual_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Check if tensors are element-wise not equal."},
     {"outer", (PyCFunction)TensorMethodOuter_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Compute the outer product of two tensors."},
     {"pow", (PyCFunction)TensorMethodPow_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Raise each element of the tensor to a power."},
+    {"__pow__", (PyCFunction)TensorMethodPow_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Raise each element of the tensor to a power."},
     {"prod", (PyCFunction)TensorMethodProd_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Compute the product of all elements of the tensor."},
     {"reciprocal", (PyCFunction)TensorMethodReciprocal_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Compute the reciprocal of the tensor."},
     {"remainder", (PyCFunction)TensorMethodRemainder_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Compute the element-wise remainder of division."},
@@ -2921,6 +2926,7 @@ static PyMethodDef Tensor_methods[] = {
     {"tile", (PyCFunction)TensorMethodTile_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Tile the tensor to a new shape."},
     {"to", (PyCFunction)TensorMethodTo_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Copy the tensor to a specified device or data type."},
     {"topk", (PyCFunction)TensorMethodTopk_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Return the top-k largest elements along a specified dimension."},
+    {"transpose", (PyCFunction)TensorMethodTranspose_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Return the top-k largest elements along a specified dimension."},
     {"tril", (PyCFunction)TensorMethodTril_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Return the lower triangular part of the tensor."},
     {"triu", (PyCFunction)TensorMethodTriu_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Return the upper triangular part of the tensor."},
     {"true_divide", (PyCFunction)TensorMethodTrueDivide_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Perform true division on the tensor."},
