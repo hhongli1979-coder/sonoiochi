@@ -1141,6 +1141,7 @@ REG_BPROP_BUILDER("InplaceDiv")
   NodePtr bc_other = nullptr;
   if (input->need_compute_grad_out()) {
     bc_input = ib->Div(dout, other);
+    bc_input = ib->Cast(bc_input, ib->GetDtype(input));
   }
 
   if (other->need_compute_grad_out()) {
@@ -1148,8 +1149,8 @@ REG_BPROP_BUILDER("InplaceDiv")
     auto div_res2 = ib->Div(div_res1, other);
     auto div_mul = ib->Emit("Muls", {dout, ib->Value<int64_t>(-1)});
     bc_other = ib->Mul(div_mul, div_res2);
+    bc_other = ib->Cast(bc_other, ib->GetDtype(other));
   }
-  std::cout << ib->GetDtype(bc_other) << std::endl;
   return {BinopGradCommon(ib, input, other, bc_input, bc_other)};
 });
 
@@ -1162,6 +1163,7 @@ REG_BPROP_BUILDER("InplaceDivs").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) 
   NodePtr bc_input = nullptr;
   if (input->need_compute_grad_out()) {
     bc_input = ib->Div(dout, other_tensor);
+    bc_input = ib->Cast(bc_input, ib->GetDtype(input));
   }
 
   return {bc_input, ib->OutZeros(other)};
