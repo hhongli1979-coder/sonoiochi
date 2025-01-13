@@ -1137,6 +1137,7 @@ REG_BPROP_BUILDER("InplaceDiv")
   auto input = ib->GetInput(kIndex0);
   auto other = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
+  std::cout << "Enter InplaceDiv Backward" << std::endl;
   NodePtr bc_input = nullptr;
   NodePtr bc_other = nullptr;
   if (input->need_compute_grad_out()) {
