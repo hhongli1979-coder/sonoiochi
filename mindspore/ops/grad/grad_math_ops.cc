@@ -1151,6 +1151,7 @@ REG_BPROP_BUILDER("InplaceDiv")
     auto div_res2 = ib->Div(div_res1, other);
     std::cout << "div_res2 type " << ib->GetDtype(div_res2) << std::endl;
     auto div_mul = ib->Emit("Muls", {dout, ib->Value<int64_t>(-1)});
+    div_mul = ib->Cast(div_mul, ib->GetDtype(other));
     std::cout << "div_mul type " << ib->GetDtype(div_mul) << std::endl;
     bc_other = ib->Mul(div_res2, div_mul);
     std::cout << "bc_other type " << ib->GetDtype(bc_other) << std::endl;
