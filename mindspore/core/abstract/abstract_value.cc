@@ -2887,12 +2887,15 @@ bool AbstractIOMonad::operator==(const AbstractBase &other) const { return other
 ValuePtr GetRefKeyValue(const AbstractBasePtr &abs) {
   auto abs_ref = abs->cast_ptr<AbstractRefTensor>();
   if (abs_ref != nullptr) {
+    printf("GetRefKeyValue in 1\n");
     return abs_ref->ref_key_value();
   }
   auto abs_map_tensor = abs->cast_ptr<AbstractMapTensor>();
   if (abs_map_tensor != nullptr) {
+    printf("GetRefKeyValue in 2\n");
     return abs_map_tensor->ref_key_value();
   }
+  printf("GetRefKeyValue in 3\n");
   return nullptr;
 }
 
