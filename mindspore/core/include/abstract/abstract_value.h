@@ -910,6 +910,17 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   /// \return A vector of elements.
   const AbstractBasePtrList &elements() const;
 
+  /// \brief Set the stored elements.
+  ///
+  /// \param[in] elements A vector of elements to set.
+  void set_elements(const AbstractBasePtrList &elements);
+
+  /// \brief Set the element at index.
+  ///
+  /// \param[in] index The index where to set.
+  /// \param[in] item The abstract to set.
+  void SetElement(std::size_t index, const AbstractBasePtr &item) { elements_[index] = item; }
+
   /// \brief Purify the elements list, and clean unused elements.
   ///
   /// \return A boolean, which indicates whether success.
@@ -1474,6 +1485,8 @@ class MS_CORE_API AbstractRefTensor final : public AbstractTensor {
   /// \return A point to the RefKey.
   ValuePtr ref_key_value() const;
 
+  void set_ref_key_value(const ValuePtr &ref_key_value) { ref_key_value_ = ref_key_value; }
+
   AbstractBasePtr Broaden() const override;
 
   virtual AbstractBasePtr Join(const std::shared_ptr<AbstractRefTensor> &other);
@@ -1767,10 +1780,13 @@ class EvalResult : public Base {
  public:
   EvalResult(const AbstractBasePtr &abs, const AttrValueMapPtr &attr)
       : abstract_(abs), attribute_(attr), has_side_effect_node_(false) {}
+  EvalResult(const AbstractBasePtr &abs, const AttrValueMapPtr &attr, const AbstractBasePtrList &joined_list)
+      : abstract_(abs), attribute_(attr), joined_abs_list_(joined_list), has_side_effect_node_(false) {}
   ~EvalResult() override = default;
   MS_DECLARE_PARENT(EvalResult, Base);
   const AbstractBasePtr &abstract() const { return abstract_; }
   const AttrValueMapPtr &attribute() const { return attribute_; }
+  const AbstractBasePtrList &joined_abs_list() const { return joined_abs_list_; }
   bool has_side_effect_node() const { return has_side_effect_node_; }
   void set_has_side_effect_node(bool has_side_effect_node) { has_side_effect_node_ = has_side_effect_node; }
 
@@ -1778,7 +1794,7 @@ class EvalResult : public Base {
   AbstractBasePtr abstract_;
   // Attribute related to PrimEvaluator;
   AttrValueMapPtr attribute_;
-
+  AbstractBasePtrList joined_abs_list_;
   bool has_side_effect_node_;
 };
 using EvalResultPtr = std::shared_ptr<EvalResult>;
@@ -1801,6 +1817,8 @@ MS_CORE_API void SynchronizeSequenceElementsUseFlagsRecursively(const AbstractSe
                                                                 const AbstractSequencePtr &rhs_sequence);
 MS_CORE_API ValuePtr GetRefKeyValue(const AbstractBasePtr &abs);
 MS_CORE_API std::string GetRefKeyFromAbstract(const AbstractBasePtr &abs);
+
+MS_CORE_API void SynchronizeSuccessiveInputs(const AbstractBasePtr &old_arg, const AbstractBasePtr &new_arg);
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_ABSTRACT_ABSTRACT_VALUE_H_
