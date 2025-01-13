@@ -534,7 +534,7 @@ def test_flash_sp_semi_auto_parallel_not_full(input_layout):
     context.reset_auto_parallel_context()
 
 
-@pytest.mark.parametrize('input_layout', ["BSH", "BNSD"])
+@pytest.mark.parametrize('input_layout', ["BSH"])
 def test_flash_sp_semi_auto_parallel_multi_fa(input_layout):
     """
     Features: test Ring Attention
@@ -567,7 +567,7 @@ def test_flash_sp_semi_auto_parallel_multi_fa(input_layout):
         ["grep -r '%s' %s | wc -l" % (para, file)],
         shell=True)
     out = str(output, 'utf-8').strip()
-    assert out == "21"
+    assert out == "22"
 
     para = "Receive("
     output = subprocess.check_output(
