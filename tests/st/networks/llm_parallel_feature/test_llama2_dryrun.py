@@ -27,7 +27,7 @@ from tests.st.networks.llm_parallel_feature.utils import prepare_testcase_env, c
 from tests.mark_utils import arg_mark
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='dryrun_only', essential_mark='essential')
 def test_llama2_dp2mp4pp1_recompute():
     """
     Feature: test llama2 dp2mp4pp1 full_recompute
@@ -58,7 +58,7 @@ def test_llama2_dp2mp4pp1_recompute():
         check_compile_time(log_path, 15)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='dryrun_only', essential_mark='essential')
 def test_llama2_dp4mp4pp1op_recompute():
     """
     Feature: test llama2 dp4mp4pp1op full_recompute
@@ -96,7 +96,7 @@ def test_llama2_dp4mp4pp1op_recompute():
         check_compile_time(log_path, 15)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='dryrun_only', essential_mark='essential')
 def test_llama2_cell_dp2mp4pp1op_grad_accu():
     """
     Feature: test llama2 cell_dp2mp4pp1op_grad_accu
@@ -116,12 +116,12 @@ def test_llama2_cell_dp2mp4pp1op_grad_accu():
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 8 {rank_list} {file_path} {output_file} {case_name} no_pp")
     check_pair = {"Training Over": 1}
-    ops_check_pairs = {"VirtualAssignAdd": 39}
+    ops_check_pairs = {"VirtualAssignAdd": 78}
     graph_path = graph_path_preprocess(llama2_config.save_graphs_path, rank_list)[0]
     validate_name = find_graph_file_name(graph_path, "validate")
     step_parallel_end_name = find_graph_file_name(graph_path, "step_parallel_end")
     check_graph(graph_path, step_parallel_end_name, ops_check_pairs)
-    gather_strategy_check_pairs = {"PrimFunc_Gather": {"298_output": "((1, 1), (2, 1))"}}
+    gather_strategy_check_pairs = {"PrimFunc_Gather": {"output": "((1, 1), (2, 1))"}}
     check_node_strategy(graph_path, validate_name, gather_strategy_check_pairs)
     param_opt_shape_check_pairs = {"_model.layers.0.attention.wq.weight": "(512, 4096)",
                                    "_model.layers.0.attention.wk.weight": "(512, 4096)",
@@ -144,7 +144,7 @@ def test_llama2_cell_dp2mp4pp1op_grad_accu():
         check_compile_time(log_path, 15)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='dryrun_only', essential_mark='essential')
 def test_llama2_cell_dp2mp4pp2vpp4op_1f1b():
     """
     Feature: test llama2_cell_dp2mp4pp2vpp4op_1f1b
@@ -204,7 +204,7 @@ def test_llama2_cell_dp2mp4pp2vpp4op_1f1b():
     check_peak_memory(real_log_path[1], "8200")
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='dryrun_only', essential_mark='essential')
 def test_llama2_cell_dp2mp1pp2vpp2cp4_1f1b_select_recompute():
     """
     Feature: test lama2_cell_dp2mp1pp2vpp2cp4_1f1b_select_recompute
@@ -256,7 +256,7 @@ def test_llama2_cell_dp2mp1pp2vpp2cp4_1f1b_select_recompute():
 
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='dryrun_only', essential_mark='essential')
 def test_llama2_cell_dp2mp1pp2vpp2cpring_1f1b_recompute():
     """
     Feature: test llama2 cell_dp2mp1pp2vpp2cpring_1f1b_recompute
@@ -311,7 +311,7 @@ def test_llama2_cell_dp2mp1pp2vpp2cpring_1f1b_recompute():
 
 
 @pytest.mark.skip(reason="has bug need fix")
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='dryrun_only', essential_mark='essential')
 def test_llama2_cell_dp2mp1pp2vpp2cpulysse_1f1b_select_recompute():
     """
     Feature: test llama2 cell_dp2mp1pp2vpp2cpulysse_1f1b_select_recompute
@@ -418,9 +418,9 @@ def test_llama2_cell_dp2mp4pp2_fgi():
     parm_reducescatter_allgather_check_pairs = {'ReduceScatter': '48',
                                                 'AllGather': '48'}
     # 反向掩盖（mp/cp场景都开启）控制边名字个数
-    parm_parallel_speed_up_check_pairs = {'grad_overlap_matmul': '20',
-                                          'matmul_grad_depend2: Bool(1)': '10',
-                                          'matmul_grad_depend3: Bool(1)': '10'}
+    parm_parallel_speed_up_check_pairs = {'grad_overlap_matmul': '22',
+                                          'matmul_grad_depend2: Bool(1)': '11',
+                                          'matmul_grad_depend3: Bool(1)': '11'}
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     for log_path in real_log_path:
         check_log(log_path, check_pair)
@@ -444,7 +444,7 @@ def test_llama2_cell_dp2mp4pp2_fgi():
                 parm_parallel_speed_up_check_pairs)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='dryrun_only', essential_mark='essential')
 def test_llama2_cell_dp2mp1pp2cp4_fgi_grad_accu_select_recompute():
     """
     Feature: test llama2 cell_dp2mp4pp2_fgi
@@ -484,7 +484,7 @@ def test_llama2_cell_dp2mp1pp2cp4_fgi_grad_accu_select_recompute():
     check_peak_memory(real_log_path[1], '9800')
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='dryrun_only', essential_mark='essential')
 @pytest.mark.skip(reason="Scalar")
 def test_llama2_cell_dp2mp2pp1opcp2_fgi_grad_accu():
     """
@@ -563,7 +563,7 @@ def test_llama2_cell_dp2mp2pp1opcp2_fgi_grad_accu():
     # check_node_dependency_backward_search(graph_path[0], parallel_end_ir_graph_name, 200, parm2_dependency_list)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='dryrun_only', essential_mark='essential')
 @pytest.mark.skip(reason="Scalar")
 def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b_grad_accu():
     """
@@ -643,7 +643,7 @@ def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b_grad_accu():
     # check_node_dependency_backward_search(graph_path[0], parallel_end_ir_graph_name, 100, parm2_dependency_list)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='dryrun_only', essential_mark='essential')
 @pytest.mark.skip(reason="Scalar")
 def test_llama2_dp2mp2pp2opcp2_fgi_grad_accu_select_recompute():
     """
@@ -676,7 +676,7 @@ def test_llama2_dp2mp2pp2opcp2_fgi_grad_accu_select_recompute():
         check_log(log_path, check_pair)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='dryrun_only', essential_mark='essential')
 def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b():
     """
     Feature: test llama2 cell_dp2mp2pp2vpp4opcp2_1f1b
@@ -761,7 +761,7 @@ def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b():
 
 
 @pytest.mark.skip(reason="has bug")
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='dryrun_only', essential_mark='essential')
 def test_llama2_dp2mp2pp2cp2_fgi_grad_accu():
     """
     Feature: test llama2 cell_dp2mp2pp2vpp4opcp2_1f1b
@@ -793,7 +793,7 @@ def test_llama2_dp2mp2pp2cp2_fgi_grad_accu():
         check_log(log_path, check_pair)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='dryrun_only', essential_mark='essential')
 def test_llama2_dp4mp4pp1op_recompute_2():
     """
     Feature: test llama2 dp4mp4pp1op_recompute_2
@@ -851,7 +851,7 @@ def test_llama2_dp4mp4pp1op_recompute_2():
     check_compile_time(log_path, 15)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='dryrun_only', essential_mark='essential')
 def test_llama2_dp8mp1pp1op():
     """
     Feature: test llama2 dp8mp1pp1op

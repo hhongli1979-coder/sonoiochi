@@ -890,6 +890,7 @@ def test_multiple_second_grad_with_same_forward():
     Expectation: Compile successfully
     """
 
+    # pylint: disable=E1102
     @jit
     def f(x):
         return ops.relu(x)
