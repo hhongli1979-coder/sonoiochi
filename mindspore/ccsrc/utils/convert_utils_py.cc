@@ -194,14 +194,24 @@ py::object COOTensorToPyData(const tensor::COOTensorPtr &coo_tensor) {
 }
 
 py::object TensorToPyData(const tensor::BaseTensorPtr &tensor, const AbstractBasePtr &abs) {
+  // MS_EXCEPTION_IF_NULL(tensor);
+  // auto scalar_obj = CheckAndConvertToScalar(tensor, abs);
+  // if (!py::isinstance<py::none>(scalar_obj)) {
+  //   return scalar_obj;
+  // }
+  // auto tensorpy = std::make_shared<tensor::TensorPython>(std::dynamic_pointer_cast<tensor::Tensor>(tensor));
+  // py::tuple v(1);
+  // v[0] = tensorpy;
+  // v[0] = SetAdaptedAttrToTensor(v[0], abs);
+  // return v[0];
   MS_EXCEPTION_IF_NULL(tensor);
   auto scalar_obj = CheckAndConvertToScalar(tensor, abs);
   if (!py::isinstance<py::none>(scalar_obj)) {
     return scalar_obj;
   }
-  auto tensorpy = std::make_shared<tensor::TensorPython>(std::dynamic_pointer_cast<tensor::Tensor>(tensor));
+
   py::tuple v(1);
-  v[0] = tensorpy;
+  v[0] = tensor;
   v[0] = SetAdaptedAttrToTensor(v[0], abs);
   return v[0];
 }
@@ -1092,7 +1102,7 @@ void ConvertPyObjectToCTensor(const py::object &input_object, std::vector<ValueP
 }
 
 py::object ConvertCTensorToPyTensor(const py::object &input_arg) {
-  if (tensor::IsPyObjectTensorPy(input_arg) || py::isinstance<tensor::BaseTensor>(input_arg)) {
+  if (tensor::IsPyObjectTensorPy(input_arg) || tensor::IsPyObjectTensor2(input_arg) || py::isinstance<tensor::BaseTensor>(input_arg)) {
     return python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_CONVERT_TO_MS_TENSOR, input_arg);
   }
   if (py::isinstance<tensor::CSRTensor>(input_arg)) {

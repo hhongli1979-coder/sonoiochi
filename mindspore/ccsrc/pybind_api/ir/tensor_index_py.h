@@ -22,7 +22,6 @@
 #include <limits>
 #include <utility>
 #include <vector>
-#include <memory>
 #include "pybind11/numpy.h"
 #include "pybind11/pytypes.h"
 #include "ir/map_tensor.h"
@@ -34,6 +33,7 @@ namespace py = pybind11;
 
 namespace mindspore {
 namespace tensor {
+
 using tensor::TensorPy;
 //
 // Tensor index python adapter.
@@ -194,7 +194,7 @@ class Slice final {
   }
 
   static inline bool InitByNone(const py::object &index) {
-    if (IsPyObjectTensor(index)) {
+     if (IsPyObjectTensor(index)) {
       auto tensor_index = ConvertPyObject2Tensor(index);
       MS_EXCEPTION_IF_NULL(tensor_index);
       return tensor_index->data_type() == kMetaTypeNone;
@@ -246,8 +246,8 @@ class TensorIndex final {
   explicit TensorIndex(const py::slice &py_slice)
       : TensorIndex(Slice(py_slice.attr("start"), py_slice.attr("stop"), py_slice.attr("step"))) {}
 
-  explicit TensorIndex(TensorPtr tensor)
-      : tensorpy_(std::make_shared<TensorPython>(tensor)), type_(TensorIndexType::Tensor) {}
+  explicit TensorIndex(TensorPtr tensor) : tensorpynew_(py::handle(TensorPythonInitFromTensor(tensor))),
+                                           type_(TensorIndexType::Tensor) {}
   explicit TensorIndex(TensorPyPtr tensorpy) : tensorpy_(std::move(tensorpy)), type_(TensorIndexType::Tensor) {}
   explicit TensorIndex(py::array py_array) : array_(std::move(py_array)), type_(TensorIndexType::Array) {}
 
@@ -258,10 +258,12 @@ class TensorIndex final {
   explicit TensorIndex(const py::float_ &float_input) : TensorIndex(float_input.cast<float>()) {}
 
   explicit TensorIndex(const py::handle &py_object) {
+    printf("handle\n");
     if (py::isinstance<py::list>(py_object)) {
       this->list_ = py_object.cast<py::list>();
       this->type_ = TensorIndexType::List;
     } else if (py::isinstance<py::int_>(py_object) && !py::isinstance<py::bool_>(py_object)) {
+      printf("int\n");
       this->integer_ = py_object.cast<py::int_>();
       this->type_ = TensorIndexType::Integer;
     } else if (py::isinstance<py::float_>(py_object)) {
@@ -271,6 +273,7 @@ class TensorIndex final {
       this->tensorpy_ = std::make_shared<TensorPython>(py_object.cast<tensor::TensorPtr>());
       this->type_ = TensorIndexType::Tensor;
     } else if (IsPyObjectTensorPy(py_object)) {
+      printf("aaaaaaa\n");
       this->tensorpy_ = ConvertPyObject2TensorPy(py_object);
       this->type_ = TensorIndexType::Tensor;
     } else if (py::isinstance<py::tuple>(py_object)) {
@@ -290,7 +293,12 @@ class TensorIndex final {
       this->boolean_ = py_object.cast<py::bool_>();
       this->type_ = TensorIndexType::Boolean;
     } else if (IsStubTensor(py_object)) {
-      this->tensorpy_ = ConvertPyObject2StubTensor(py_object);
+      printf("cccccc\n");
+      this->tensorpynew_ = ConvertPyObject2StubTensorNew(py_object);
+      this->type_ = TensorIndexType::Tensor;
+    } else if (IsPyObjectTensor2(py_object)) {
+      printf("bbbbbb\n");
+      this->tensorpynew_ = py_object;
       this->type_ = TensorIndexType::Tensor;
     }
   }
@@ -315,6 +323,8 @@ class TensorIndex final {
 
   inline const TensorPyPtr &tensor() const { return tensorpy_; }
 
+  inline const py::handle &tensorNew() const{ return tensorpynew_; }
+
   inline bool IsList() const { return type_ == TensorIndexType::List; }
 
   inline const py::list &list() const { return list_; }
@@ -335,7 +345,7 @@ class TensorIndex final {
 
   inline const TensorIndexType &type() const { return type_; }
 
-  static py::object GetItemByTensor(const ShapeVector &data_shape, const TensorPyPtr &index);
+  static py::object GetItemByTensor(const ShapeVector &data_shape, const py::handle index);
   static py::object GetItemByList(const ShapeVector &data_shape, const TensorIndex &tensor_index);
   static py::object GetItemByTuple(const ShapeVector &data_shape, const std::vector<TensorIndex> &tensor_indexes);
   static bool GetItemByTupleWithView(const ValuePtr &data_value, const ShapeVector &data_shape,
@@ -382,6 +392,7 @@ class TensorIndex final {
   float float_ = 0.0;
   Slice slice_;
   TensorPyPtr tensorpy_;
+  py::handle tensorpynew_;
   py::array array_;
   py::list list_;
   py::tuple tuple_;
@@ -495,7 +506,7 @@ class TensorIndex final {
   // This is the c++ version of convert_slice_to_tensor in
   // "mindspore/python/mindspore/ops/composite/multitype_ops/_compile_utils.py"
   // Converts slice index into array
-  static TensorIndex SliceToArray(const TensorPyPtr &index, const ShapeVector &final_shape, size_t slice_cnt,
+  static TensorIndex SliceToArrayNew(py::object index, const ShapeVector &final_shape, size_t slice_cnt,
                                   const ShapeVector &broadcast_shape, const ShapeVector &slice_shape,
                                   int64_t fancy_position);
 
@@ -535,8 +546,8 @@ class TensorIndex final {
   // This is the c++ version of _transform_indexing_tensor in
   // "mindspore/python/mindspore/ops/composite/multitype_ops/_compile_utils.py"
   //  BroadCast tensor to the required
-  static TensorIndex BroadCastTensor(const ShapeVector &broadcast_shape, const ShapeVector &final_shape,
-                                     const ShapeVector &new_shape, const TensorPyPtr &item);
+  static TensorIndex BroadCastTensorNew(const ShapeVector &broadcast_shape, const ShapeVector &final_shape,
+                                     const ShapeVector &new_shape, py::object item);                                     
   static constexpr int64_t set_item_by_one_tensor = 0;
   static constexpr int64_t set_item_by_tuple_tensor = 1;
   static constexpr int64_t set_item_by_non_tensor = 2;
@@ -590,19 +601,24 @@ class TensorIndex final {
   // This is the c++ version of get_stride_info_from_tuple in
   // "mindspore/python/mindspore/ops/composite/multitype_ops/_constexpr_utils.py"
   // Get stride info from a tuple
-  static py::tuple GenerateNonZeroIndex(const ShapeVector &data_shape, const TensorPyPtr &tensor_index,
-                                        bool check_align);
-  static std::vector<TensorPyPtr> GenerateNonZeroIndexTensorList(const ShapeVector &data_shape,
-                                                                 const TensorPyPtr &tensor_index, bool check_align);
+  static py::tuple GenerateNonZeroIndexNew(const ShapeVector &data_shape, const PyType<TensorPython>* tensor_index, bool check_align);
+  static std::vector<py::object> GenerateNonZeroIndexTensorListNew(const ShapeVector &data_shape,
+                                                               const PyType<TensorPython>* tensor_index, bool check_align);
   static std::tuple<std::vector<std::vector<int64_t>>, std::vector<int64_t>> GetStrideInfoFromTuple(
     const ShapeVector &data_shape, const std::vector<TensorIndex> &tuple_index);
-  static bool TensorGetitemByTupleParseTensorIndex(const ShapeVector &data_shape, const TensorPyPtr &tensor_index,
-                                                   std::vector<TensorPyPtr> *tuple_index_new,
-                                                   std::vector<TensorPyPtr> *tensor_indexes,
+  static bool TensorGetitemByTupleParseTensorIndex(const ShapeVector &data_shape, py::object tensor_index,
+                                                   std::vector<py::object> *tuple_index_new,
+                                                   std::vector<py::object> *tensor_indexes,
                                                    std::vector<int64_t> *tensor_positions, bool check_align);
   static std::tuple<bool, ShapeVector, std::vector<TensorIndex>> GetExpandDimsInfo(
     const ShapeVector &data_shape, const std::vector<TensorIndex> &index);
-  static py::object GenerateIndices(const std::vector<TensorPyPtr> &tuple_index_new,
+  static py::object GenerateIndices(const std::vector<py::object> &tuple_index_new,
+                                    const std::vector<int64_t> &broadcast_shape,
+                                    const std::vector<int64_t> &index_tensor_new_shape,
+                                    const std::vector<int64_t> &final_shape,
+                                    const std::vector<int64_t> &tensor_positions,
+                                    const std::vector<int64_t> &slice_shapes, int64_t fancy_position);
+  static py::object GenerateIndicesNew(const std::vector<py::object> tuple_index_new,
                                     const std::vector<int64_t> &broadcast_shape,
                                     const std::vector<int64_t> &index_tensor_new_shape,
                                     const std::vector<int64_t> &final_shape,
@@ -644,7 +660,7 @@ class TensorIndex final {
   // Converts advanced index into array
   static TensorIndex FormatIndex(const TensorIndex &idx, const ShapeVector &data_shape, size_t cur_dim,
                                  bool *need_format);
-  static bool RemoveExpandedDimsParseTensorIndex(const ShapeVector &data_shape, const TensorPyPtr &index_out,
+  static bool RemoveExpandedDimsParseTensorIndex(const ShapeVector &data_shape, const PyType<TensorPython>* index_out,
                                                  std::vector<TensorIndex> *indices_out,
                                                  std::vector<ShapeVector> *shapes, bool *has_sequence, size_t *cur_dim,
                                                  bool check_align);
@@ -667,7 +683,7 @@ class TensorIndex final {
                                              std::vector<py::object> *value_transfer_args, const ValuePtr &data_value,
                                              const TypePtr &data_type);
 
-  static py::array SetItemByTensorByBool(const ShapeVector &data_shape, const TensorPyPtr &index, int64_t data_dims,
+  static py::array SetItemByTensorByBool(const ShapeVector &data_shape, PyType<TensorPython>* &index, int64_t data_dims,
                                          std::vector<int64_t> *value_transfer_types,
                                          std::vector<py::object> *value_transfer_args,
                                          ValueTransferType *tensor_update_type);
@@ -676,6 +692,7 @@ class TensorIndex final {
   friend std::ostream &operator<<(std::ostream &stream, const std::vector<TensorIndex> &tensor_indices);
 
   static const TensorPyPtr ConvertPyObject2StubTensor(const py::handle &obj);
+  static const py::handle ConvertPyObject2StubTensorNew(const py::handle &obj);
 };
 }  // namespace tensor
 }  // namespace mindspore

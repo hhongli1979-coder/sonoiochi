@@ -316,9 +316,9 @@ class Parameter(Tensor_):
                 self.param_info.use_persistent_storage = True
                 self.param_info.origin_shape = default_input.shape
                 self.slice_num = slice_num_of_persistent_data
-                Tensor_.__init__(self, dtype=default_input.dtype, shape=tuple(data_shape))
+                Tensor_.__init__(self, default_input, shape=tuple(data_shape))
             else:
-                Tensor_.__init__(self, dtype=default_input.dtype, shape=default_input.shape)
+                Tensor_.__init__(self, default_input)
 
         elif isinstance(default_input, int):
             Tensor_.__init__(self, dtype=mstype.int64, shape=())
@@ -474,7 +474,7 @@ class Parameter(Tensor_):
         Tensor_.wait_pipeline(self)
         param_info_.obj = self
         self._param_info = param_info_
-        Tensor_.param_info.fset(self, param_info_)
+        Tensor_.param_info = param_info_
 
     @property
     def name(self):

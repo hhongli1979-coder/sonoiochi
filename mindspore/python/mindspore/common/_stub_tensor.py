@@ -203,7 +203,7 @@ def _init_stub_tensor_api():
     cpp_tensor_func = dir(Tensor_)
     for attr in need_init_func:
         func = inspect.getattr_static(Tensor, attr)
-        if attr in cpp_tensor_func and attr not in tensor_cpp_methods:
+        if attr in cpp_tensor_func:
             # for cpp tensor api, we always need to sync for real tensor first
             setattr(StubTensor, attr, _stub_method(func))
         elif attr not in no_stub_sync_cpp_api:

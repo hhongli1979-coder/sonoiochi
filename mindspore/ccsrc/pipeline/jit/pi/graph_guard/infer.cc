@@ -115,9 +115,10 @@ static py::object CreateMetaTensor(const ShapeVector &shape, const mindspore::Ty
   /**
    * NOTE: here create a lazy initialized tensor, avoid allocate data
    */
-  auto tensorpy = std::make_shared<mindspore::tensor::TensorPython>(dtype->type_id(), shape);
-  py::object pytensor = py::reinterpret_borrow<py::object>(GetMsTensorType());
-  return pytensor(py::cast(tensorpy));
+  printf("CreateMetaTensor in\n");
+  PyObject* tmp = TensorPythonInit(std::make_shared<mindspore::tensor::TensorPython>(dtype->type_id(), shape));
+  py::object tensorpyObject = py::reinterpret_borrow<py::object>(tmp);
+  return tensorpyObject;
 }
 
 static py::object CreateMetaTensor(const mindspore::abstract::ShapePtr &shape, const mindspore::TypePtr &type) {

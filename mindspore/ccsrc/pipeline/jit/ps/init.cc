@@ -176,6 +176,7 @@ void RegModule(py::module *m) {
   mindspore::tensor::RegRowTensor(m);
   mindspore::tensor::RegMapTensor(m);
   mindspore::tensor::RegTensorPy(m);
+  mindspore::tensor::RegPyTensor(m);
   RegValues(m);
   mindspore::initializer::RegRandomNormal(m);
   RegMsContext(m);
