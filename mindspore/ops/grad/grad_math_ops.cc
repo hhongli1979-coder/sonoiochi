@@ -1131,7 +1131,7 @@ REG_BPROP_BUILDER("FmodScalar").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("InplaceDiv")
-.FreeUselessValues(FreeTensorOfInplaceDivTensor)
+//.FreeUselessValues(FreeTensorOfInplaceDivTensor)
 .CloneInplaceInput(CloneInplaceInputFuncForInplaceDiv)
 .SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
