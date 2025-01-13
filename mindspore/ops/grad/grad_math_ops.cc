@@ -2608,6 +2608,30 @@ REG_BPROP_BUILDER("Erfinv").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+bool CloneInplaceInputFuncForInplaceErfinv(const PynativeCallback &cb) {
+  if (!cb.IsNotRequiresGrad(kIndex0)) {
+    return true;
+  }
+  return false;
+}
+
+REG_BPROP_BUILDER("InplaceErfinv").CloneInplaceInput(CloneInplaceInputFuncForInplaceErfinv).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto x_type = ib->GetDtype(x);
+  std::cout << pi << std::endl;
+//  double pi_def = 3.141592653589793238462643383279502884;
+  auto exp_self_erfinv_pow_2 = ib->Exp(ib->PowTensorScalar(out, ib->Value(2)));
+//  auto pow_out = ib->Pow(ib->Erfinv(x), ib->Tensor(2, x_type)); // 910A和910B一致
+//  auto exp_self_erfinv_pow_2 = ib->Exp(pow_out); // 910A和910B不一致
+//  auto exp_self_erfinv_pow_2 = ib->Exp(ib->Pow(ib->Erfinv(x), ib->Tensor(2, x_type)));
+//  auto dx = ib->Mul(ib->Mul(root_pi_over_two, exp_self_erfinv_pow_2), dout);
+  auto dx = ib->Mul(ib->Mul(ib->Tensor(sqrt(pi) / 2, x_type), exp_self_erfinv_pow_2), dout); //重点怀疑这里
+  return {dx};
+//    return {exp_self_erfinv_pow_2};
+});
+
 REG_BPROP_BUILDER("Bernoulli").FreeUselessValues_IO({}, {}).SetBody(ReturnZeros);
 
 REG_BPROP_BUILDER("BernoulliExt").FreeUselessValues_IO({i1, i2}, {}).SetBody(BODYFUNC(ib) {
