@@ -28,7 +28,7 @@ namespace kernel {
 void InplaceDivModsAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                                     const std::vector<KernelTensor *> &outputs) {
  auto other = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex1]);
- auto rounding_mode = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex2]);
+ auto rounding_mode = transform::ConvertKernelTensor<int64_t>(inputs[kIndex2]);
  GetWorkspaceForResize(inputs[kIndex0], other, rounding_mode);
 }
 
@@ -37,7 +37,7 @@ bool InplaceDivModsAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inp
                                           const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
  MS_EXCEPTION_IF_NULL(stream_ptr);
  auto other = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex1]);
- auto rounding_mode = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex2]);
+ auto rounding_mode = transform::ConvertKernelTensor<int64_t>(inputs[kIndex2]);
  RunOp(stream_ptr, workspace, inputs[kIndex0], other, rounding_mode);
  return true;
 }
