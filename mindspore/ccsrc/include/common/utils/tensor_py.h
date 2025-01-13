@@ -38,8 +38,9 @@ using TensorPyPtrList = std::vector<std::shared_ptr<TensorPy>>;
 class COMMON_EXPORT TensorPy {
  public:
   TensorPy() = default;
-  explicit TensorPy(const TensorPy &input);
+  explicit TensorPy(const TensorPyPtr &input);
   explicit TensorPy(const BaseTensorPtr &input);
+  explicit TensorPy(const TensorPy &input);
   explicit TensorPy(const TensorPtr &input);
   explicit TensorPy(int64_t input, const TypePtr &data_type = nullptr);
   explicit TensorPy(int32_t input, const TypePtr &data_type = nullptr);
@@ -129,8 +130,26 @@ class COMMON_EXPORT TensorPy {
 };
 
 COMMON_EXPORT bool IsTensorPy(const py::handle &obj);
-COMMON_EXPORT const TensorPyPtr ConvertToTensorPy(const py::handle &obj);
 COMMON_EXPORT const TensorPtr ConvertToTensor(const py::handle &obj);
+template <typename T>
+struct PyType {
+  PyObject_HEAD;
+  T value;
+};
+COMMON_EXPORT bool IsPyObjectTensorPy(const py::handle &obj);
+COMMON_EXPORT const TensorPyPtr ConvertPyObject2TensorPy(const py::handle &obj);
+COMMON_EXPORT PyType<TensorPy> *ConvertPyObject2TensorPyType(const py::object obj);
+COMMON_EXPORT const py::handle ConvertToTensorPy(const py::handle &obj);
+COMMON_EXPORT const TensorPyPtr ConvertToTensorPyOld(const py::handle &obj);
+COMMON_EXPORT bool IsPyObjectTensor(const py::handle &obj);
+COMMON_EXPORT bool IsPyObjectTensor2(const py::handle &obj);
+COMMON_EXPORT const TensorPtr ConvertPyObject2Tensor(const py::handle &obj);
+COMMON_EXPORT PyObject *TensorPyInit(TensorPyPtr tensor);
+COMMON_EXPORT PyObject *TensorPyInitFromTensor(TensorPtr tensor);
+COMMON_EXPORT PyTypeObject *getTensorPyType();
+COMMON_EXPORT void setTensorPyType(PyTypeObject *TensorPyType);
+COMMON_EXPORT PyObject *TensorPythonInit(TensorPyPtr tensor);
+COMMON_EXPORT PyObject *TensorPythonInitFromTensor(TensorPtr tensor);
 
 }  // namespace tensor
 }  // namespace mindspore

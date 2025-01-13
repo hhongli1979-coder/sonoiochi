@@ -39,15 +39,15 @@ py::dict UpdateFuncGraphHyperParams(const FuncGraphPtr &func_graph, const py::di
       py::object new_param;
 
       if (params_init.contains(param_name)) {
-        const auto &new_value = tensor::ConvertToTensorPy(params_init[param_name]);
+        const auto &new_value = params_init[param_name].cast<tensor::TensorPtr>();
         MS_EXCEPTION_IF_NULL(new_value);
-        if (new_value->GetShape() != old_value->shape() || new_value->GetDataType() != old_value->data_type()) {
+        if (new_value->shape() != old_value->shape() || new_value->data_type() != old_value->data_type()) {
           MS_EXCEPTION(ValueError)
             << "Only support update parameter by Tensor or Parameter with same shape and dtype as it. "
                "The parameter '"
             << param_name.cast<std::string>() << "' has shape " << old_value->shape() << " and dtype "
-            << TypeIdLabel(old_value->data_type()) << ", but got the update value with shape " << new_value->GetShape()
-            << " and dtype " << TypeIdLabel(new_value->GetDataType()) << ".";
+            << TypeIdLabel(old_value->data_type()) << ", but got the update value with shape " << new_value->shape()
+            << " and dtype " << TypeIdLabel(new_value->data_type()) << ".";
         }
         new_param = ParamInit(*new_value);
       } else {

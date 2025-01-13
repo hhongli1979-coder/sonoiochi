@@ -43,6 +43,11 @@ py::object add_docstr(py::object obj, py::str doc_str) {
     } else {
       throw std::invalid_argument("Cannot add docstring to non-CFunction instance method");
     }
+  } else if (Py_TYPE(obj.ptr()) == &PyMethodDescr_Type) {
+    // 这是一个方法描述符类型，不能直接添加文档字符串
+    // 你可能需要跳过或做其他处理
+    // Cpython  注册的默认会走这边 pybind会走上面  第一个与实例绑定第二个则可以不用
+    // printf("PyMethodDescr_Type %s\n", Py_TYPE(obj.ptr())->tp_name);
   } else {
     throw std::invalid_argument(std::string("Invalid type '") + Py_TYPE(obj.ptr())->tp_name + "' to add docstring");
   }

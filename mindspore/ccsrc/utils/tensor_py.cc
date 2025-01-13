@@ -18,8 +18,14 @@
 
 #include "utils/log_adapter.h"
 
+#define PRINT_LINE(msg) std::cout << "File: " << __FILE__ << ", Line: " << __LINE__ << " - " << msg << std::endl;
+
 namespace mindspore {
 namespace tensor {
+PyTypeObject *TensorPy_Type;
+
+TensorPy::TensorPy(const TensorPyPtr &input) { tensor_ = input->GetTensor(); }
+
 TensorPy::TensorPy(const BaseTensorPtr &input) { tensor_ = input; }
 
 TensorPy::TensorPy(const TensorPtr &input) { tensor_ = input; }
@@ -311,18 +317,99 @@ bool TensorPy::HasAutoGrad() const { return GetBaseTensor()->HasAutoGrad(); }
 
 bool TensorPy::NeedContiguous() const { return GetBaseTensor()->NeedContiguous(); }
 
-bool IsTensorPy(const py::handle &obj) { return py::isinstance<TensorPy>(obj); }
-
-const TensorPyPtr ConvertToTensorPy(const py::handle &obj) { return obj.cast<TensorPyPtr>(); }
+bool IsTensorPy(const py::handle &obj) {
+  PyObject *raw_ptr = obj.ptr();
+  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
+  return PyObject_IsInstance(raw_ptr, str_type);
+}
 
 const TensorPtr ConvertToTensor(const py::handle &obj) {
-  if (IsTensorPy(obj)) {
-    TensorPyPtr tensorpy = ConvertToTensorPy(obj);
-    return tensorpy->GetTensor();
+  PyObject *raw_ptr = obj.ptr();
+  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
+  // PyObject* str_obj = PyObject_Repr(raw_ptr);  // 使用 str()
+  // const char* str = PyUnicode_AsUTF8(str_obj);
+  // std::cout << "PyObject_Repr from GetTensor (str): " << str << std::endl;
+  if (PyObject_IsInstance(raw_ptr, str_type)) {
+    PRINT_LINE("test");
+    // 将 raw_ptr 转换为 C++ TensorPy 对象
+    PyType<TensorPy> *tensor = (PyType<TensorPy> *)raw_ptr;
+    TensorPtr tensor_ptr = tensor->value.GetTensor();
+    // std::cout << "Tensor after GetTensor : " << tensor_ptr->ToString() << std::endl;
+    if (tensor_ptr == nullptr) {
+      PRINT_LINE("test");
+    }
+    return tensor_ptr;
+  }
+  if (py::isinstance<Tensor>(obj)) {
+    PRINT_LINE("test");
+    return obj.cast<TensorPtr>();
   }
 
   return nullptr;
 }
 
+PyType<TensorPy> *ConvertPyObject2TensorPyType(const py::object obj) {
+  PRINT_LINE("test");
+  // 获取 Python 类型指针
+  PyType<TensorPy> *tensor_type = reinterpret_cast<PyType<TensorPy> *>(obj.ptr());
+  PRINT_LINE("test");
+  return tensor_type;
+}
+
+const TensorPyPtr ConvertToTensorPyOld(const py::handle &obj) { return obj.cast<TensorPyPtr>(); }
+
+const py::handle ConvertToTensorPy(const py::handle &obj) {
+  PRINT_LINE("test")
+  PyObject *raw_ptr = obj.ptr();
+  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
+
+  if (PyObject_IsInstance(raw_ptr, str_type)) {
+    PRINT_LINE("test");
+    return obj;
+  }
+
+  return nullptr;
+}
+
+bool IsPyObjectTensor(const py::handle &obj) {
+  PyObject *raw_ptr = obj.ptr();
+  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
+  return py::isinstance<Tensor>(obj) || PyObject_IsInstance(raw_ptr, str_type);
+}
+
+bool IsPyObjectTensor2(const py::handle &obj) {
+  PyObject *raw_ptr = obj.ptr();
+  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
+  return PyObject_IsInstance(raw_ptr, str_type);
+}
+
+const TensorPtr ConvertPyObject2Tensor(const py::handle &obj) {
+  PyObject *raw_ptr = obj.ptr();
+  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
+  // PyObject* str_obj = PyObject_Repr(raw_ptr);  // 使用 str()
+  // const char* str = PyUnicode_AsUTF8(str_obj);
+  // std::cout << "PyObject_Repr from GetTensor (str): " << str << std::endl;
+  if (PyObject_IsInstance(raw_ptr, str_type)) {
+    PRINT_LINE("test");
+    // 将 raw_ptr 转换为 C++ TensorPy 对象
+    PyType<TensorPy> *tensor = (PyType<TensorPy> *)raw_ptr;
+    TensorPtr tensor_ptr = tensor->value.GetTensor();
+    // std::cout << "Tensor after GetTensor : " << tensor_ptr->ToString() << std::endl;
+    if (tensor_ptr == nullptr) {
+      PRINT_LINE("test");
+    }
+    return tensor_ptr;
+  }
+  if (py::isinstance<Tensor>(obj)) {
+    PRINT_LINE("test");
+    return obj.cast<TensorPtr>();
+  }
+
+  return nullptr;
+}
+
+PyTypeObject *getTensorPyType() { return TensorPy_Type; }
+
+void setTensorPyType(PyTypeObject *TensorPyType) { TensorPy_Type = TensorPyType; }
 }  // namespace tensor
 }  // namespace mindspore
