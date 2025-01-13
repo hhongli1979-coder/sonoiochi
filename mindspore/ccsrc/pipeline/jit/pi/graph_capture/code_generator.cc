@@ -1022,6 +1022,7 @@ void CodeBreakGenerator::BreakAtBlock(CodeGenerator *code_gen, int untracked_bci
 }
 
 py::object GeneratePartialFunc(int top_argc, const std::vector<Graph *> &need_pack) {
+  MS_EXCEPTION_IF_CHECK_FAIL(need_pack.size() > 1, "Graphs num should > 1, but is " + std::to_string(need_pack.size()));
   py::object code;
   int argc = 0;
   int offset = top_argc;
@@ -1040,6 +1041,12 @@ py::object GeneratePartialFunc(int top_argc, const std::vector<Graph *> &need_pa
     int alive_local_size = alive_local.size();
     int stack_effect = PyCompile_OpcodeStackEffect(break_point->op(), break_point->arg());
     // alive_size -= g->GetSideEffect()->GetRequiredNodes().size();  // todo fixme
+    argc += alive_size;
+    offset -= alive_size;
+    bool is_bottom = iter == need_pack.rbegin();
+    bool is_top = (iter + 1) == need_pack.rend();
+    int activate_argc = alive_size + stack_effect;
+    int stack_count = activate_argc - alive_local_size;
 
     // make partial func call if break point is call
     if (code.ptr() != nullptr) {
@@ -1054,53 +1061,64 @@ py::object GeneratePartialFunc(int top_argc, const std::vector<Graph *> &need_pa
       std::string key = GenerateObjectKey(func);
       // MapAdd(g->GetGlobals(), key, func);  // todo check
       MapAdd(need_pack[0]->GetGlobals(), key, func);
-      oper.push_back(std::make_unique<Instr>(LOAD_GLOBAL, 0, key));
-      for (int i = 0; i < new_code->co_argcount; ++i) {
-        oper.push_back(std::make_unique<Instr>(LOAD_FAST, offset + i));
-      }
-      oper.push_back(std::make_unique<Instr>(CALL_FUNCTION, new_code->co_argcount));
+      const std::unique_ptr<Instr> &load_global = *(oper.end() - 1 - (new_code->co_argcount + 1));
+      MS_EXCEPTION_IF_CHECK_FAIL(load_global->op() == LOAD_GLOBAL,
+                                 "Instr should be LOAD_GLOBAL, but is: " + load_global->ToString());
+      load_global->set_name(key);
     }
 
-    int activate_argc = alive_size;
-    argc += activate_argc;
-    offset -= activate_argc;
-    activate_argc += stack_effect;
+    std::vector<std::unique_ptr<Instr>> res = MakeUntrackedCodeHelper(pool, break_bci + 1, activate_argc, alive_local);
 
-    int stack_off = (activate_argc - alive_local_size) - 1;  // break point return value stack offset
-    if (iter == need_pack.rbegin()) {
-      // bottom
+    if (is_top) {
+      // update the LOAD_FAST arg of alive locals, plus stack effect
+      std::for_each(res.begin() + stack_count, res.begin() + activate_argc, [stack_effect](const auto &i) {
+        MS_EXCEPTION_IF_CHECK_FAIL(i->op() == LOAD_FAST, "Instr should be LOAD_FAST, but is: " + i->ToString());
+        i->set_arg(i->arg() - stack_effect);
+      });
+      // top, stack value is break point return value, so no need load
+      int stack_back = stack_count - 1;
+      res.erase(res.begin() + stack_back);
+      res.insert(res.begin() + stack_back, std::make_move_iterator(oper.begin()), std::make_move_iterator(oper.end()));
+    } else if (is_bottom) {
       argc += stack_effect;
       offset -= stack_effect;
-    } else if ((iter + 1) != need_pack.rend()) {
-      oper.push_back(std::make_unique<Instr>(STORE_FAST, offset + stack_off));
-    }
-    auto res = MakeUntrackedCodeHelper(pool, break_bci + 1, activate_argc, alive_local);
-    if ((iter + 1) == need_pack.rend()) {
-      // top, stack value is break point return value, so no need load
-      res.erase(res.begin() + stack_off);
-      res.insert(res.begin() + stack_off, std::make_move_iterator(oper.begin()), std::make_move_iterator(oper.end()));
+    } else {
+      oper.push_back(std::make_unique<Instr>(STORE_FAST, offset + stack_count - 1));
     }
 
-    CodeGenerator::EraseUnusedInstr(&res);
-    int co_argcount = alive_size + (iter == need_pack.rbegin() ? stack_effect : 0);
-    co_argcount = iter + 1 == need_pack.rend() ? top_argc : co_argcount;
-    if (iter + 1 != need_pack.rend()) {  // not top graph
+    int co_argcount = is_top ? top_argc : activate_argc;
+    if (!is_top) {
       MS_EXCEPTION_IF_CHECK_FAIL(co.CellVarsSize() == 0, "Cell vars size should be 0");
     }
+    CodeGenerator::EraseUnusedInstr(&res);
     CodeGenerator::Code ccode = {
       co_argcount,
       0,
       std::max(co_argcount, co.LocalSize()),
       static_cast<int>(co.ptr()->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS)),
-      break_point->line(),
+      break_point->line(),  // todo check
       std::move(res),
       co.VarNames().cast<std::vector<std::string>>(),
       std::vector<std::string>(),  // cellvars
-      GetClosureNames(co.ptr()),  // freevars
+      GetClosureNames(co.ptr()),   // freevars
       std::string() + co.Name() + "_at_" + std::to_string(break_bci + 1),
       py::reinterpret_borrow<py::object>(co.ptr()->co_filename),
     };
     code = CodeGenerator::Transform(ccode);
+
+    if (is_top) {
+      continue;
+    }
+    oper.push_back(std::make_unique<Instr>(LOAD_GLOBAL, 0, ""));  // function name will be set later
+    int load_offset = offset;
+    for (int i = 0; i < stack_count; ++i) {
+      oper.push_back(std::make_unique<Instr>(LOAD_FAST, load_offset++));
+    }
+    load_offset -= (is_bottom ? 0 : stack_effect);
+    for (int i = 0; i < alive_local_size; ++i) {
+      oper.push_back(std::make_unique<Instr>(LOAD_FAST, load_offset++));
+    }
+    oper.push_back(std::make_unique<Instr>(CALL_FUNCTION, co_argcount));
   }
   if (argc != top_argc) {
     MS_LOG(INTERNAL_EXCEPTION) << "error argc except argc(" << argc << ") got top_argc(" << top_argc << ")";
