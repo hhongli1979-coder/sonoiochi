@@ -53,6 +53,7 @@ bool need_force_resize = true;
 bool use_default_batch_launch = false;
 bool reverse_launch_ = false;
 bool seq_launch_ = false;
+bool disable_comm_op_seq_ = false;
 std::vector<size_t> skip_stream_ids_;
 std::vector<size_t> skip_execution_order_for_streams_;
 std::map<size_t, size_t> skip_stream_ids_to_exe_order_;
@@ -1414,6 +1415,11 @@ void SuperKernelActor::BuildAndLinkKernelActors() {
   }
   MS_LOG(INFO) << "The parallel dispatch number: " << parallel_dispatch_num_;
 
+  const static std::string disable_comm_seq = common::GetEnv("MS_DISABLE_COMM_OP_SEQ");
+  if (!disable_comm_seq.empty()) {
+    disable_comm_op_seq_ = disable_comm_seq == "1";
+  }
+
   // SplitKernelActorsToParallelDispatch();
   batch_kernel_actors_.resize(parallel_dispatch_num_);
   size_t total_kernel_num = kernel_actors_.size();
@@ -1438,7 +1444,7 @@ void SuperKernelActor::BuildAndLinkKernelActors() {
     }
     auto &llm_manager = LLMManager::GetInstance();
     bool need_force_resize = llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name());
-    if (need_force_resize || common::AnfAlgo::IsCommunicationOp(kernel_actor->kernel_)) {
+    if (need_force_resize || (!disable_comm_op_seq_ && common::AnfAlgo::IsCommunicationOp(kernel_actor->kernel_))) {
       commu_ops_.push_back(kernel_actor.get());
     }
   }
