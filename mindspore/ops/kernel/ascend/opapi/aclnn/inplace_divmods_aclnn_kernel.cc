@@ -29,12 +29,12 @@ void InplaceDivModsAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTens
                                                     const std::vector<KernelTensor *> &outputs) {
  auto other = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex1]);
 
- auto rounding_mode = 0;
- auto rounding_mode_opt = inputs[kIndex2]->GetOptionalValueWithCheck<int64_t>();
- if (rounding_mode_opt.has_value()) {
-   rounding_mode = rounding_mode_opt.value();
- }
-
+ //auto rounding_mode = 0;
+ //auto rounding_mode_opt = inputs[kIndex2]->GetOptionalValueWithCheck<int64_t>();
+ //if (rounding_mode_opt.has_value()) {
+ //  rounding_mode = rounding_mode_opt.value();
+ //}
+ auto rounding_mode = transform::ConvertKernelTensor<int64_t>(inputs[kIndex2]);
  GetWorkspaceForResize(inputs[kIndex0], other, rounding_mode);
 }
 
@@ -44,12 +44,12 @@ bool InplaceDivModsAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inp
  MS_EXCEPTION_IF_NULL(stream_ptr);
  auto other = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex1]);
 
- auto rounding_mode = 0;
- auto rounding_mode_opt = inputs[kIndex2]->GetOptionalValueWithCheck<int64_t>();
- if (rounding_mode_opt.has_value()) {
-   rounding_mode = rounding_mode_opt.value();
- }
-
+ //auto rounding_mode = 0;
+ //auto rounding_mode_opt = inputs[kIndex2]->GetOptionalValueWithCheck<int64_t>();
+ //if (rounding_mode_opt.has_value()) {
+ //  rounding_mode = rounding_mode_opt.value();
+ //}
+ auto rounding_mode = transform::ConvertKernelTensor<int64_t>(inputs[kIndex2]);
  RunOp(stream_ptr, workspace, inputs[kIndex0], other, rounding_mode);
  return true;
 }
