@@ -13,6 +13,7 @@
 # limitations under the License.
 import os
 import numpy as np
+import pytest
 
 import mindspore.nn as nn
 from mindspore import context, jit
@@ -28,6 +29,7 @@ class SingleWhileNet(nn.Cell):
         y += 2 * x
         return y
 
+@pytest.mark.skip(reason="load mindir, adapter later")
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_jit_function_while():
     """

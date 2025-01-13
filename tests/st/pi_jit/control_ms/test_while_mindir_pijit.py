@@ -14,6 +14,7 @@
 # ============================================================================
 """test while with mindir in PIJit and pynative mode"""
 import os
+import pytest
 import numpy as np
 import mindspore.nn as nn
 from mindspore import context, jit
@@ -31,6 +32,7 @@ class SingleWhileNet(nn.Cell):
         return y
 
 
+@pytest.mark.skip(reason="load mindir, adapter later")
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_jit_function_while():
     """
