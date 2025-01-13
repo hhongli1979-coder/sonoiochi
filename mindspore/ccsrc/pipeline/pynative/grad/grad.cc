@@ -48,6 +48,7 @@
 #include "availability/silent_check/silent_check.h"
 #include "utils/log_adapter.h"
 #include "runtime/pynative/op_function/value_converter.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace pynative {
@@ -382,10 +383,10 @@ void SetCustomBpropInputs(const py::object &obj, const std::shared_ptr<autograd:
       auto weights_tuple = py::cast<py::tuple>(weights);
       context->weight_size = weights_tuple.size();
       for (size_t i = 0; i < weights_tuple.size(); ++i) {
-        if (!py::isinstance<tensor::Tensor>(weights_tuple[i])) {
+        if (!tensor::IsTensorPy(weights_tuple[i])) {
           MS_LOG(EXCEPTION) << "For cell bprop, element of internal params should be tensor type!";
         }
-        auto tensor = weights_tuple[i].cast<tensor::TensorPtr>();
+        auto tensor = tensor::ConvertToTensor(weights_tuple[i]);
         (void)context->inputs.emplace_back(tensor);
       }
     }
