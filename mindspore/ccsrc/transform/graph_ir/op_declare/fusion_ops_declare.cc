@@ -195,7 +195,9 @@ DYN_INPUT_MAP(GroupedMatmul) = {{1, DYN_INPUT_DESC(x)},
                                 {7, DYN_INPUT_DESC(antiquant_offset)}};
 INPUT_MAP(GroupedMatmul) = {{8, INPUT_DESC(group_list)}};
 INPUT_ATTR_MAP(GroupedMatmul) = {{9, ATTR_DESC(split_item, AnyTraits<int64_t>())},
-                                 {10, ATTR_DESC(group_type, AnyTraits<int64_t>())}};
+                                 {10, ATTR_DESC(group_type, AnyTraits<int64_t>())},
+                                 {11, ATTR_DESC(transpose_x, AnyTraits<bool>())},
+                                 {12, ATTR_DESC(transpose_weight, AnyTraits<bool>())}};
 ATTR_MAP(GroupedMatmul) = EMPTY_ATTR_MAP;
 DYN_OUTPUT_MAP(GroupedMatmul) = {{0, DYN_OUTPUT_DESC(y)}};
 REG_ADPT_DESC(GroupedMatmul, kNameGroupedMatmul, ADPT_DESC(GroupedMatmul))

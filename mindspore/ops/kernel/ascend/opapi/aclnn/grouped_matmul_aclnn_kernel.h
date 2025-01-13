@@ -34,6 +34,8 @@ class GroupedMatmulAscend : public AclnnKernelMod {
 
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
+  std::pair<std::vector<KernelTensor *>, bool> input_x_;
+  std::pair<std::vector<KernelTensor *>, bool> input_weight_;
 };
 }  // namespace kernel
 }  // namespace mindspore

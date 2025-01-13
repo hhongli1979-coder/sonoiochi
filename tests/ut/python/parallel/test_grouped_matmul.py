@@ -33,6 +33,9 @@ from parallel.utils.utils import ParallelValidator, compile_net
 # 8.group_list:          Tensor
 # -----------------Attr-----------------
 # split_item:            int(0/1/2/3, current only support 0/3)
+# group_type:            int(-1/0/1/2, current only support -1/0)
+# transpose_x:           bool
+# transpose_weight:      bool
 # ------------------------------
 # y:                     TensorList ((N, 4h), ) or ((bs, N, 4h), )
 
@@ -58,7 +61,8 @@ def split_w(w):
     return w_split
 
 class GroupedMatmulNetSplit0Weight(Cell):
-    def __init__(self, np_w0, np_w1, split_item=3, group_type=0, mul_stra=None, gmm_stra=None, relu_stra=None):
+    def __init__(self, np_w0, np_w1, split_item=3, group_type=0, transpose_x=False, transpose_w=False, mul_stra=None,
+                 gmm_stra=None, relu_stra=None):
         super().__init__()
         self.w = [Parameter(ms.Tensor(np_w0), "w0"), Parameter(ms.Tensor(np_w1), "w1")]
         self.b = None
@@ -68,7 +72,7 @@ class GroupedMatmulNetSplit0Weight(Cell):
         self.antiquant_offset = None
 
         self.mul = ops.Mul().shard(mul_stra)
-        self.gmm = GroupedMatmul(split_item, group_type).shard(gmm_stra)
+        self.gmm = GroupedMatmul(split_item, group_type, transpose_x, transpose_w).shard(gmm_stra)
         self.relu1 = ops.ReLU().shard(relu_stra)
         self.relu2 = ops.ReLU().shard(relu_stra)
 
@@ -124,6 +128,44 @@ def test_grouped_matmul_case0():
     assert validator.check_parameter_shape('w1', [K0, N0/mp])
 
 
+def test_grouped_matmul_case0_transpose():
+    """
+    Feature: Test grouped_matmul
+    Description: semi_auto_parallel
+    Expectation: shape is as expected.
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=4, global_rank=0)
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+    context.set_context(device_target="Ascend", mode=ms.GRAPH_MODE)
+
+    mp = 4
+    mul_stra = ((1, 1), (1, 1))
+    gmm_stra = (((1, 1),) * 2, ((mp, 1),) * 2, ((),), ((),), ((),), ((),), ((),), ())  # x,w / b 4 quant + grouplist
+    relu_stra = ((1, mp),)
+
+    M0 = 16
+    K0 = 256
+    N0 = 128
+    np_x0 = np.random.uniform(0.1, 2, size=[M0, K0]).astype(np.float16)
+    np_w0 = np.random.uniform(0.1, 1, size=[N0, K0]).astype(np.float16)
+
+    gmm_net = GroupedMatmulNetSplit0Weight(np_w0, np_w0, split_item=0, group_type=-1, transpose_w=True,
+                                           mul_stra=mul_stra, gmm_stra=gmm_stra, relu_stra=relu_stra)
+    # ms calculate
+    x0 = ms.Tensor(np_x0)
+    x1 = ms.Tensor(np_x0)
+    group_list = None
+    one0 = ms.Tensor(np.ones_like(np_x0).astype(np.float16))
+    one1 = ms.Tensor(np.ones_like(np_x0).astype(np.float16))
+
+    gmm_net.set_inputs(x0, x1, group_list, one0, one1)
+    phase = compile_net(gmm_net, x0, x1, group_list, one0, one1)
+
+    validator = ParallelValidator(gmm_net, phase)
+    assert validator.check_parameter_shape('w0', [N0/mp, K0])
+    assert validator.check_parameter_shape('w1', [N0/mp, K0])
+
+
 def test_grouped_matmul_case1():
     """
     Feature: Test grouped_matmul
@@ -162,8 +204,47 @@ def test_grouped_matmul_case1():
     assert validator.check_parameter_shape('w1', [K0/mp, N0])
 
 
+def test_grouped_matmul_case1_transpose():
+    """
+    Feature: Test grouped_matmul
+    Description: semi_auto_parallel
+    Expectation: shape is as expected.
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=4, global_rank=0)
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+    context.set_context(device_target="Ascend", mode=ms.GRAPH_MODE)
+
+    mp = 4
+    mul_stra = ((1, mp), (1, mp))
+    gmm_stra = (((1, mp),) * 2, ((1, mp),) * 2, ((),), ((),), ((),), ((),), ((),), ())  # x,w / b 4 quant grouplist
+    relu_stra = ((1, 1),)
+
+    M0 = 16
+    K0 = 256
+    N0 = 128
+    np_x0 = np.random.uniform(0.1, 2, size=[M0, K0]).astype(np.float16)
+    np_w0 = np.random.uniform(0.1, 1, size=[N0, K0]).astype(np.float16)
+
+    gmm_net = GroupedMatmulNetSplit0Weight(np_w0, np_w0, split_item=0, group_type=-1, transpose_w=True,
+                                           mul_stra=mul_stra, gmm_stra=gmm_stra, relu_stra=relu_stra)
+    # ms calculate
+    x0 = ms.Tensor(np_x0)
+    x1 = ms.Tensor(np_x0)
+    group_list = None
+    one0 = ms.Tensor(np.ones_like(np_x0).astype(np.float16))
+    one1 = ms.Tensor(np.ones_like(np_x0).astype(np.float16))
+
+    gmm_net.set_inputs(x0, x1, group_list, one0, one1)
+    phase = compile_net(gmm_net, x0, x1, group_list, one0, one1)
+
+    validator = ParallelValidator(gmm_net, phase)
+    assert validator.check_parameter_shape('w0', [N0, K0/mp])
+    assert validator.check_parameter_shape('w1', [N0, K0/mp])
+
+
 class GroupedMatmulNetSplit3WeightBias(Cell):
-    def __init__(self, np_w0, np_b0, split_item=3, group_type=0, mul_stra=None, gmm_stra=None, relu_stra=None):
+    def __init__(self, np_w0, np_b0, split_item=3, group_type=0, transpose_x=False, transpose_w=False, mul_stra=None,
+                 gmm_stra=None, relu_stra=None):
         super().__init__()
         self.w = [Parameter(ms.Tensor(np_w0), "w0")]
         self.b = [Parameter(ms.Tensor(np_b0), "b0")]
@@ -173,7 +254,7 @@ class GroupedMatmulNetSplit3WeightBias(Cell):
         self.antiquant_offset = None
 
         self.mul = ops.Mul().shard(mul_stra)
-        self.gmm = GroupedMatmul(split_item, group_type).shard(gmm_stra)
+        self.gmm = GroupedMatmul(split_item, group_type, transpose_x, transpose_w).shard(gmm_stra)
         self.relu = ops.ReLU().shard(relu_stra)
 
     def construct(self, x, group_list, one):
@@ -224,6 +305,48 @@ def test_grouped_matmul_case2():
 
     validator = ParallelValidator(gmm_net, phase)
     assert validator.check_parameter_shape('w0', [E0, K0, N0/mp])
+    assert validator.check_parameter_shape('b0', [E0, N0/mp])
+
+
+def test_grouped_matmul_case2_transpose():
+    """
+    Feature: Test grouped_matmul
+    Description: semi_auto_parallel
+    Expectation: shape is as expected.
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=4, global_rank=0)
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+    context.set_context(device_target="Ascend", mode=ms.GRAPH_MODE)
+
+    mp = 4
+    mul_stra = ((1, 1), (1, 1))
+    gmm_stra = (((1, 1),), ((1, mp, 1),), ((1, mp),), ((),), ((),), ((),), ((),), (1,))  # x, w, b, grouplist
+    relu_stra = ((1, mp),)
+
+    M0 = 32
+    K0 = 256
+    N0 = 128
+    E0 = 8
+    group_list_np = [1, 3, 10, 14, 18, 22, 24, M0]
+
+    np_x0 = np.random.uniform(0.1, 2, size=[M0, K0]).astype(np.float16)
+    np_w0 = np.random.uniform(0.1, 1, size=[E0, N0, K0]).astype(np.float16)
+    np_b0 = np.random.uniform(0.1, 1, size=[E0, N0]).astype(np.float16)
+
+    gmm_net = GroupedMatmulNetSplit3WeightBias(np_w0, np_b0, split_item=3, group_type=0, transpose_w=True,
+                                               mul_stra=mul_stra, gmm_stra=gmm_stra, relu_stra=relu_stra)
+
+    # ms calculate
+    x = ms.Tensor(np_x0)
+    group_list = ms.Tensor(group_list_np)
+    one = ms.Tensor(np.ones_like(np_x0).astype(np.float16))
+
+
+    gmm_net.set_inputs(x, group_list, one)
+    phase = compile_net(gmm_net, x, group_list, one)
+
+    validator = ParallelValidator(gmm_net, phase)
+    assert validator.check_parameter_shape('w0', [E0, N0/mp, K0])
     assert validator.check_parameter_shape('b0', [E0, N0/mp])
 
 

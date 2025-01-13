@@ -538,6 +538,24 @@ inline aclTensorList *ConvertType(const std::vector<mindspore::kernel::KernelTen
   return aclCreateTensorList(tmp.data(), tmp.size());
 }
 
+inline aclTensorList *ConvertType(const std::pair<std::vector<KernelTensor *>, bool> &tensor_list_and_trans) {
+  auto tensor_list = tensor_list_and_trans.first;
+  auto trans = tensor_list_and_trans.second;
+  if (!trans) {
+    return ConvertType(tensor_list);
+  }
+  if (tensor_list.empty()) {
+    MS_LOG(DEBUG) << "tensor list is empty!";
+  }
+  static const auto aclCreateTensorList = GET_OP_API_FUNC(aclCreateTensorList);
+  std::vector<aclTensor *> tmp;
+  std::transform(tensor_list.begin(), tensor_list.end(), std::back_inserter(tmp),
+                 [trans](mindspore::kernel::KernelTensor *tensor) {
+                   return ConvertType(std::pair<KernelTensor *, bool>(tensor, trans));
+                 });
+  return aclCreateTensorList(tmp.data(), tmp.size());
+}
+
 inline aclScalar *ConvertType(const ScalarPtr &value) {
   if (value == nullptr) {
     // for None
@@ -622,6 +640,15 @@ inline std::vector<void *> GetAddr(const std::pair<KernelTensor *, bool> &tensor
       reinterpret_cast<void *>(reinterpret_cast<uint8_t *>(tensor_pair.first->device_ptr()) + offset * type_size)};
   }
   return {tensor_pair.first->device_ptr()};
+}
+
+inline std::vector<void *> GetAddr(const std::pair<std::vector<KernelTensor *>, bool> tensor_list_pair) {
+  std::vector<void *> addr_list;
+  for (const auto &tensor : tensor_list_pair.first) {
+    MS_EXCEPTION_IF_NULL(tensor);
+    (void)addr_list.emplace_back(tensor->device_ptr());
+  }
+  return addr_list;
 }
 
 inline std::vector<void *> GetAddr(const std::vector<tensor::BaseTensorPtr> &tensor_list) {
