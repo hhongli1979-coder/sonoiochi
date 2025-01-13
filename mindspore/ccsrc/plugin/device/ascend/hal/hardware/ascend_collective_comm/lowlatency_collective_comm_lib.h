@@ -71,6 +71,9 @@ class EXPORT_WRAPPER LowlatencyCollectiveCommLib : public CollectiveCommunicatio
   int MatmulReduceScatter(const LcocPtr &lcoc_ptr, const CoCInputPkg &input_pkg, const CoCOutputPkg &output_pkg,
                           void *workspace, const aclrtStream stream);
 
+  int AllGatherMatmulReduceScatter(const LcocPtr &lcoc_ptr, const CoCInputPkg &input_pkg,
+                                   const CoCOutputPkg &output_pkg, void *workspace, const aclrtStream stream);
+
   // Return lccl communicator so that caller could pass this communicator to communication APIs.
   LcclPtr LcclCommunicator(const std::string &group_name);
 
@@ -108,6 +111,9 @@ extern "C" EXPORT_WRAPPER int MatmulAllReduce(const LcocPtr &lcoc_ptr, const CoC
 extern "C" EXPORT_WRAPPER int AllGatherMatmul(const LcocPtr &lcoc_ptr, const CoCInputPkg &input_pkg,
                                               const CoCOutputPkg &output_pkg, void *workspace,
                                               const aclrtStream stream);
+extern "C" EXPORT_WRAPPER int AllGatherMatmulReduceScatter(const LcocPtr &lcoc_ptr, const CoCInputPkg &input_pkg,
+                                                           const CoCOutputPkg &output_pkg, void *workspace,
+                                                           const aclrtStream stream);
 extern "C" EXPORT_WRAPPER int MatmulReduceScatter(const LcocPtr &lcoc_ptr, const CoCInputPkg &input_pkg,
                                                   const CoCOutputPkg &output_pkg, void *workspace,
                                                   const aclrtStream stream);
@@ -129,6 +135,8 @@ ORIGIN_METHOD(Broadcast, int, const LcclPtr &, void *, size_t, HcclDataType, int
 ORIGIN_METHOD(MatmulAllReduce, int, const LcocPtr &, const CoCInputPkg &, const CoCOutputPkg &, void *,
               const aclrtStream)
 ORIGIN_METHOD(AllGatherMatmul, int, const LcocPtr &, const CoCInputPkg &, const CoCOutputPkg &, void *,
+              const aclrtStream)
+ORIGIN_METHOD(AllGatherMatmulReduceScatter, int, const LcocPtr &, const CoCInputPkg &, const CoCOutputPkg &, void *,
               const aclrtStream)
 ORIGIN_METHOD(MatmulReduceScatter, int, const LcocPtr &, const CoCInputPkg &, const CoCOutputPkg &, void *,
               const aclrtStream)
