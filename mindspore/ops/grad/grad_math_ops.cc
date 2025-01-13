@@ -1137,7 +1137,6 @@ REG_BPROP_BUILDER("InplaceDiv")
   auto input = ib->GetInput(kIndex0);
   auto other = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  std::cout << "Enter InplaceDiv Backward" << std::endl;
   NodePtr bc_input = nullptr;
   NodePtr bc_other = nullptr;
   if (input->need_compute_grad_out()) {
@@ -1150,6 +1149,7 @@ REG_BPROP_BUILDER("InplaceDiv")
     auto div_mul = ib->Emit("Muls", {dout, ib->Value<int64_t>(-1)});
     bc_other = ib->Mul(div_mul, div_res2);
   }
+  std::cout << ib->GetDtype(bc_other) << std::endl;
   return {BinopGradCommon(ib, input, other, bc_input, bc_other)};
 });
 
