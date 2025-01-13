@@ -23,17 +23,6 @@ from tests.mark_utils import arg_mark
 
 context.set_context(mode=context.PYNATIVE_MODE)
 
-
-def fib():
-    p, q = 0, 1
-    while True:
-        yield p
-        p, q = q, p + q
-
-
-# this generator is only used to trigger graph-break
-G = fib()
-
 jit_cfg = {'compile_with_try': False}
 
 
@@ -65,7 +54,7 @@ def test_call_function_graph_break_two_layers_v1():
 
     def f2(x: Tensor):
         a = x + 1  # alive local
-        next(G)  # break
+        print('GRAPH BREAK', flush=True)  # break
         return a * 2
 
     def f1(x: Tensor):
@@ -94,7 +83,7 @@ def test_call_function_graph_break_two_layers_v2():
 
     def f2(x: Tensor):
         a = x + 1  # alive local
-        next(G)  # break
+        print('GRAPH BREAK', flush=True)  # break
         return a * 2
 
     def f1(x: Tensor):
@@ -125,7 +114,7 @@ def test_call_function_graph_break_two_layers_v3():
     def f2(x: Tensor):
         a = x + 1  # alive local
         d = {'k': 2}  # alive local, unsupported output
-        next(G)  # break
+        print('GRAPH BREAK', flush=True)  # break
         return a * d['k']
 
     def f1(x: Tensor):
@@ -156,7 +145,7 @@ def test_call_function_graph_break_two_layers_v4():
     def f2(x: Tensor):
         a = x + 1  # alive local
         d = {'k': 2}  # alive local, unsupported output
-        next(G)  # break
+        print('GRAPH BREAK', flush=True)  # break
         return a * d['k']
 
     def f1(x: Tensor):
@@ -188,7 +177,7 @@ def test_call_function_graph_break_three_layers_v1():
     def f3(x: Tensor):
         a = x + 1  # alive local
         b = x * 2  # alive local
-        next(G)  # break
+        print('GRAPH BREAK', flush=True)  # break
         return a + b
 
     def f2(x: Tensor):
@@ -225,16 +214,16 @@ def test_call_function_graph_break_three_layers_v2():
 
     def f3(x: Tensor):
         a = x + 1  # alive local
-        next(G)  # break
+        print('GRAPH BREAK', flush=True)  # break
         b = x * 2  # alive local
-        next(G)  # break
+        print('GRAPH BREAK', flush=True)  # break
         return a + b
 
     def f2(x: Tensor):
         a = x + 1  # alive local
         c = f3(x)  # break
         b = x * 2  # alive local
-        next(G)  # break
+        print('GRAPH BREAK', flush=True)  # break
         return a + b + c
 
     def f1(x: Tensor):
@@ -264,7 +253,7 @@ def test_call_function_graph_break_four_layers_v1():
     def f4(x: Tensor):
         a = x + 1  # alive local
         b = x * 2  # alive local
-        next(G)  # break
+        print('GRAPH BREAK', flush=True)  # break
         return a + b
 
     def f3(x: Tensor):
@@ -307,7 +296,7 @@ def test_call_function_graph_break_in_loop_v1():
             if i % 2 == 0:
                 x += 1
             else:
-                next(G)  # break
+                print('GRAPH BREAK', flush=True)  # break
         return x
 
     def f1(x: Tensor):
@@ -336,7 +325,7 @@ def test_call_function_graph_break_in_loop_v2():
     def f3(x, y):
         result = ops.zeros_like(x)
         for i in range(5):
-            next(G)  # graph break
+            print('GRAPH BREAK', flush=True)  # graph break
             result += x * y
         return result
 
@@ -412,11 +401,11 @@ def test_call_function_graph_break_in_loop_v4():
             temp = input_tensor * i
             result = result + ops.sin(temp)
             if i % 2 == 0:
-                next(G)  # graph break
+                print('GRAPH BREAK', flush=True)  # graph break
                 result = result * 2
             else:
                 result = result / 2
-                next(G)  # graph break
+                print('GRAPH BREAK', flush=True)  # graph break
         return result
 
     def f2(input_tensor, loop_count, factor):
@@ -462,7 +451,7 @@ def test_call_function_graph_break_in_loop_v5():
         while count < 3:
             result = ops.relu(result) + ops.mean(result)
             count += 1
-            next(G)  # graph break
+            print('GRAPH BREAK', flush=True)  # graph break
         return result
 
     def f2(input_dict: dict) -> Tensor:
@@ -790,7 +779,7 @@ def test_call_function_graph_break_in_recursion():
         if n == 0:
             return x
         x += 1
-        next(G)
+        print('GRAPH BREAK', flush=True)
         return f2(x, n - 1)
 
     def f1(x: Tensor):
@@ -817,7 +806,7 @@ def test_break_at_first_statement():
     """
 
     def f3():
-        next(G)  # break
+        print('GRAPH BREAK', flush=True)  # break
         a = Tensor([2, 4, 6])
         return a + 1
 
@@ -850,7 +839,7 @@ def test_param_is_dict_and_is_alive_local_v1():
 
     def f2(x: Tensor, d: dict):
         a = ops.add(d['a'], x)
-        next(G)  # break
+        print('GRAPH BREAK', flush=True)  # break
         b = ops.sub(d['b'], x)
         return a, b
 
@@ -883,7 +872,7 @@ def test_param_is_dict_and_is_alive_local_v2():
     def f2(x: Tensor):
         d2 = d
         a = ops.add(d2['a'], x)
-        next(G)  # break
+        print('GRAPH BREAK', flush=True)  # break
         b = ops.sub(d2['b'], x)
         return a, b
 
@@ -919,7 +908,9 @@ def test_function_output_type_unsupported_v1():
         c = a + b['value']
         c = c * 2
         c = c - a
-        return f3  # unsupported output, graph break
+        f = f3
+        print('GRAPH BREAK', flush=True)
+        return f
 
     def f1(x: Tensor, y: tuple) -> Tensor:
         z = x + y[0]
@@ -959,7 +950,7 @@ def test_function_output_type_unsupported_v2():
     def f2(a: Tensor, b: dict) -> callable:
         c = a + b['value']
         c = c * 2
-        return f3  # cannot find AnfNode of f3, graph break
+        return f3
 
     def f1(x: Tensor, y: tuple) -> Tensor:
         z = x + y[0]
