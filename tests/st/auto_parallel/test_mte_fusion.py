@@ -24,9 +24,11 @@ def test_all_gather_matmul_forward():
     Description: Test all_gather-matmul fusion in forward.
     Expectation: Run success
     '''
-    os.environ['ENABLE_LCCL'] = str(1)
-    ret = os.system("msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=10969 --join=True "
-                    "pytest -s mte_fusion.py::test_all_gather_matmul_forward")
+    os.environ['MS_ENABLE_LCCL'] = "on"
+    ret = os.system("msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 --master_port=10969 "
+                    "--join=True --log_dir=./all_gather_matmul_forward --tail_worker_log=100 "
+                    "pytest -s mte_fusion.py::test_all_gather_matmul_forward "
+                    "> ./all_gather_matmul_forward/msrun.log 2>&1")
     assert ret == 0
 
 @arg_mark(plat_marks=["platform_ascend910b"], level_mark="level0", card_mark="allcards", essential_mark="essential")
@@ -37,7 +39,9 @@ def test_matmul_reduce_scatter_forward():
     Description: Test matmul-reduce_scatter fusion in forward.
     Expectation: Run success
     '''
-    os.environ['ENABLE_LCCL'] = str(1)
-    ret = os.system("msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=10969 --join=True "
-                    "pytest -s mte_fusion.py::test_matmul_reduce_scatter_forward")
+    os.environ['MS_ENABLE_LCCL'] = "on"
+    ret = os.system("msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 --master_port=10969 "
+                    "--join=True --log_dir=./matmul_reduce_scatter_forward --tail_worker_log=100 "
+                    "pytest -s mte_fusion.py::test_matmul_reduce_scatter_forward "
+                    "> ./matmul_reduce_scatter_forward/msrun.log 2>&1")
     assert ret == 0

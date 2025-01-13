@@ -305,10 +305,9 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
                     << kMaxValue << " (exclusive).";
     return nullptr;
   }
-  if (!device::ascend::EnableLccl()) {
-    // Ensure is_trans_a is false for mc2 fusion
-    MS_CHECK_TRUE_RET(!is_trans_a, {});
-  }
+
+  auto matmul_reduce_scatter_prim = prim::kPrimMatmulReduceScatter->Clone();
+  MS_CHECK_TRUE_RET(matmul_reduce_scatter_prim, {});
 
   // add attr
   auto reduce_scatter_prim = GetCNodePrimitive(reduce_scatter_cnode);
@@ -422,11 +421,11 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
     return nullptr;
   }
 
-  auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
-  auto is_trans_b = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
+  auto trans_input = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
+  auto trans_x2 = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
   if (!device::ascend::EnableLccl()) {
-    // Ensure is_trans_a is false for mc2 fusion
-    MS_CHECK_TRUE_RET(!is_trans_a, {});
+    // Ensure trans_input is false for mc2 fusion
+    MS_CHECK_TRUE_RET(!trans_input, {});
   }
   // create op
   auto all_gather_matmul_prim = prim::kPrimAllGatherMatmul->Clone();

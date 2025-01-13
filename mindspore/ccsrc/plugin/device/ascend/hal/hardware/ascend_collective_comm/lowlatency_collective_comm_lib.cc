@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/hal/hardware/lowlatency_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/lowlatency_collective_comm_lib.h"
 
 namespace mindspore {
 namespace device {
@@ -103,7 +103,7 @@ LcocPtr LowlatencyCollectiveCommLib::CreateLcocForOp(const std::string &group_na
   auto group = std::dynamic_pointer_cast<LowlatencyCommunicationGroup>(groups_[group_name]);
   CHECK_IF_NULL(group);
 
-  LcalCommPtr lcal_comm = group->lcal_comm();
+  MsLcalCommPtr lcal_comm = group->lcal_comm();
   CHECK_IF_NULL(lcal_comm);
   LcocPtr lcoc_ptr = std::make_shared<Lcoc>(*(lcal_comm.get()));
   return lcoc_ptr;
