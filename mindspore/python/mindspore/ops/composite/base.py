@@ -24,6 +24,7 @@ import numpy as np
 import mindspore as ms
 from mindspore import context
 from mindspore.common.parameter import Parameter, ParameterTuple
+from mindspore.common.tensor import Tensor
 from mindspore.parallel._utils import _grads_divided_by_device_num_if_recomputation
 from mindspore._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, \
     TupleAdd_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_, \
@@ -612,7 +613,7 @@ class _Grad(GradOperation_):
                 run_args, res = self._pynative_forward_run(fn, grad_, weights, *args, **kwargs)
                 out = _pynative_executor.grad(fn, grad_, weights, grad_position, *run_args)
                 out = _grads_divided_by_device_num_if_recomputation(out)
-                if self.return_ids and out:
+                if self.return_ids and (isinstance(out, Tensor) or out):
                     out = _combine_with_ids(grad_position, weights, out)
                 if self.get_value:
                     return res, out

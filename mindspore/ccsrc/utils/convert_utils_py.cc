@@ -200,8 +200,11 @@ py::object TensorToPyData(const tensor::BaseTensorPtr &tensor, const AbstractBas
     return scalar_obj;
   }
   auto tensorpy = std::make_shared<tensor::TensorPy>(tensor);
+  PyObject *tmp = tensor::TensorPythonInit(tensorpy);
+  // use steal to transfer the lifetime to Python
+  py::object tensorpyObject = py::reinterpret_steal<py::object>(tmp);
   py::tuple v(1);
-  v[0] = tensorpy;
+  v[0] = tensorpyObject;
   v[0] = SetAdaptedAttrToTensor(v[0], abs);
   return v[0];
 }
@@ -778,7 +781,8 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &output, const py::tuple
       }
       tensor::TensorPtr tensor = std::dynamic_pointer_cast<tensor::Tensor>(param->default_param());
       tensor::TensorPyPtr tensorpy = std::make_shared<tensor::TensorPy>(tensor);
-      *ret_val = py::cast(tensorpy);
+      PyObject *tmp = TensorPythonInit(tensorpy);
+      *ret_val = py::reinterpret_borrow<py::object>(tmp);
     }
     *ret_val = SetAdaptedAttrToTensor(*ret_val, output->abstract());
     auto abs = output->abstract();
