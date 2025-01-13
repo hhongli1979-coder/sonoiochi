@@ -250,6 +250,10 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
     return ret;
   }
 
+  if (common::GetEnv("MS_SKIP_INTERNAL_RESIZE") == "1") {
+    return 0;
+  }
+
   // update NZ format output output_size
   for (size_t i = 0; i < nz_output_indices_.size(); ++i) {
     auto index = nz_output_indices_[i];
@@ -322,6 +326,9 @@ void InternalKernelMod::UpdateAddr(const std::vector<KernelTensor *> &inputs,
 
 bool InternalKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                                const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+  if (common::GetEnv("MS_SKIP_INTERNAL_LAUNCH") == "1") {
+    return true;
+  }
   UpdateAddr(inputs, outputs, workspace);
   internal::InternalStatus status =
     internal_op_->Launch(internal_inputs_addr_, internal_outputs_addr_, internal_wss_addr_, stream_ptr, fullname_);

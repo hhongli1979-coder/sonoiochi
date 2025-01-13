@@ -127,6 +127,9 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
 #define DEFINE_GET_WORKSPACE_FOR_RESIZE()                                                                       \
   template <typename... Args>                                                                                   \
   void GetWorkspaceForResize(const Args &... args) {                                                            \
+    if (common::GetEnv("MS_SKIP_ACLNN_RESIZE") == "1") {                                                        \
+      return;                                                                                                   \
+    }                                                                                                           \
     hash_id_ = device::ascend::AclnnHash(op_type_, args...);                                                    \
     size_t cur_workspace = 0;                                                                                   \
     auto iter = hash_map_.find(hash_id_);                                                                       \
@@ -177,6 +180,9 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
                                                                                                                 \
   template <typename... Args>                                                                                   \
   void RunOp(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const Args &... args) {            \
+    if (common::GetEnv("MS_SKIP_ACLNN_LAUNCH") == "1") {                                                        \
+      return;                                                                                                   \
+    }                                                                                                           \
     auto [executor, release_func] = GetExecutor(args...);                                                       \
     if (workspace_size_list_.empty()) {                                                                         \
       RUN_OP_API_ASYNC(op_type_, nullptr, 0, executor, stream_ptr, release_func);                               \

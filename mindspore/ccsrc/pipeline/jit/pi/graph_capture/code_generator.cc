@@ -206,27 +206,27 @@ static void SetLoadConstIndex(const std::unique_ptr<Instr> &i, const py::dict &c
   if (i->op() != LOAD_CONST) {
     return;
   }
-  PyObject *co_consts = consts.ptr();
-  PyObject *cnst = i->cnst().ptr();
-  MS_EXCEPTION_IF_CHECK_FAIL(cnst != nullptr, "LOAD_CONST instruction not set object");
+  // PyObject *co_consts = consts.ptr();
+  // PyObject *cnst = i->cnst().ptr();
+  // MS_EXCEPTION_IF_CHECK_FAIL(cnst != nullptr, "LOAD_CONST instruction not set object");
 
-  PyObject *key = _PyCode_ConstantKey(cnst);
-  if (key != nullptr) {
-    PyObject *index = PyDict_GetItem(co_consts, key);
-    Py_ssize_t arg;
-    if (index != nullptr) {
-      arg = PyLong_AsLong(index);
-    } else {
-      arg = PyDict_GET_SIZE(co_consts);
-      PyDict_SetItem(co_consts, key, py::int_(arg).ptr());
-    }
-    i->set_arg(arg);
-    Py_DECREF(key);
-    if (!PyErr_Occurred()) {
-      return;
-    }
-  }
-  throw py::error_already_set();
+  // PyObject *key = _PyCode_ConstantKey(cnst);
+  // if (key != nullptr) {
+  //   PyObject *index = PyDict_GetItem(co_consts, key);
+  //   Py_ssize_t arg;
+  //   if (index != nullptr) {
+  //     arg = PyLong_AsLong(index);
+  //   } else {
+  //     arg = PyDict_GET_SIZE(co_consts);
+  //     PyDict_SetItem(co_consts, key, py::int_(arg).ptr());
+  //   }
+  //   i->set_arg(arg);
+  //   Py_DECREF(key);
+  //   if (!PyErr_Occurred()) {
+  //     return;
+  //   }
+  // }
+  // throw py::error_already_set();
 }
 
 static py::tuple ConstsMapToTuple(const py::dict &consts) {
