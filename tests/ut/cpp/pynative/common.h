@@ -52,7 +52,9 @@ class PyCommon : public testing::Test {
 
   pybind11::object NewPyTensor(const tensor::BaseTensorPtr &tensor) {
     auto tensorpy =  std::make_shared<tensor::TensorPy>(tensor);
-    return tensor_module_.attr("Tensor")(tensorpy);
+    PyObject *tensor_py = tensor::TensorPythonInit(tensorpy);
+    py::object tensor_obj = py::reinterpret_borrow<py::object>(tensor_py);
+    return tensor_module_.attr("Tensor")(tensor_obj);
   }
 
   pybind11::object NewPyStubTensor(const stub::StubNodePtr &stub_tensor) {
