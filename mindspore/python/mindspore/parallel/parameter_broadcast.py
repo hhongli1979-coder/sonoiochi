@@ -22,7 +22,7 @@ import mindspore as ms
 from mindspore.communication import get_rank, create_group, get_group_size
 
 
-def parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
+def parameter_broadcast(net, layout, cur_rank=0, initial_rank=0, pipeline_stages=-1):
     """
     Broadcast parameter to other rank in data parallel dimension.
 
@@ -108,12 +108,18 @@ def parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
         return
     from mindspore.train._utils import get_parameter_redundancy, remove_param_redundancy
     from mindspore.nn.wrap.cell_wrapper import AllreduceGraph
-    origin_parallel_mode = ms.get_auto_parallel_context("parallel_mode")
-    if origin_parallel_mode not in ("semi_auto_parallel", "auto_parallel"):
-        return
+    origin_parallel_mode = ""
+    if pipeline_stages == -1:
+        origin_parallel_mode = ms.get_auto_parallel_context("parallel_mode")
+        if origin_parallel_mode not in ("semi_auto_parallel", "auto_parallel"):
+            return
+    else:
+        if get_group_size() <= 1:
+            return
     if cur_rank != get_rank():
         raise ValueError(f"For parameter broadcast, the cur_rank: {cur_rank} is wrong.")
-    if initial_rank % (get_group_size() / ms.get_auto_parallel_context("pipeline_stages")) != 0:
+    pp_stages = ms.get_auto_parallel_context("pipeline_stages") if pipeline_stages == -1 else pipeline_stages
+    if initial_rank % (get_group_size() / pp_stages) != 0:
         raise ValueError(f"For parameter broadcast, the initial_rank: {initial_rank} is wrong.")
     param_redundancy = get_parameter_redundancy(layout, initial_rank)
     if not param_redundancy:
@@ -148,4 +154,5 @@ def parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
             continue
         allreduce_graph = AllreduceGraph(allreduce_input, str(group))
         allreduce_graph()
-    ms.set_auto_parallel_context(parallel_mode=origin_parallel_mode)
+    if pipeline_stages == -1:
+        ms.set_auto_parallel_context(parallel_mode=origin_parallel_mode)
