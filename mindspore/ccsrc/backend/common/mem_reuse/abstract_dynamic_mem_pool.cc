@@ -397,7 +397,8 @@ uint64_t GetTimeNs() {
   int64_t system_t = std::chrono::duration_cast<std::chrono::nanoseconds>(ts.time_since_epoch()).count();
   return static_cast<uint64_t>(system_t);
 }
-// #define TEST_PERF
+
+#define TEST_PERF
 // Allocation follow steps below:
 //  1 align size
 //  2 find from current allocator, if failed transfer to 3

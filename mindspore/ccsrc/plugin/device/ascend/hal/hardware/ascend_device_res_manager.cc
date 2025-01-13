@@ -235,7 +235,7 @@ struct PerfCounter {
 
 static PerfCounter perf_counter;
 
-#define TEST_E2E
+// #define TEST_E2E
 #ifdef TEST_E2E
 uint64_t GetTimeInNs() {
   auto ts = std::chrono::system_clock::now();
