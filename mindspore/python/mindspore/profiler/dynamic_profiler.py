@@ -30,7 +30,7 @@ from mindspore.communication import get_rank
 from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
 from mindspore.profiler.parser.ascend_analysis.path_manager import PathManager
 from mindspore.profiler.profiler_interface import ProfilerInterface
-from mindspore.profiler.common.constant import ProfilerActivity, ProfilerLevel
+from mindspore.profiler.common.constant import ProfilerActivity, ProfilerLevel, AicoreMetrics
 from mindspore.profiler.common.util import no_exception_func
 
 
@@ -156,6 +156,7 @@ class DynamicProfilerArgs:
         """ get all args in DynamicProfilerArgs."""
         self._profiler_level = self._convert_profiler_level(self._profiler_level)
         self._activities = self._convert_activities(self._activities)
+        self._aicore_metrics = self._convert_aicore_metrics(self._aicore_metrics)
         not_supported_args = ['_start_step', '_stop_step', '_analyse_mode', '_is_valid']
         res = {}
         for key, value in self.__dict__.items():
@@ -203,6 +204,26 @@ class DynamicProfilerArgs:
         if activities == 2:
             return [ProfilerActivity.NPU]
         return [ProfilerActivity.CPU, ProfilerActivity.NPU]
+
+    def _convert_aicore_metrics(self, aicore_metrics: int) -> AicoreMetrics:
+        """ convert aicore_metrics to real args in Profiler."""
+        if aicore_metrics == -1:
+            return AicoreMetrics.AiCoreNone
+        if aicore_metrics == 0:
+            return AicoreMetrics.PipeUtilization
+        if aicore_metrics == 1:
+            return AicoreMetrics.ArithmeticUtilization
+        if aicore_metrics == 2:
+            return AicoreMetrics.Memory
+        if aicore_metrics == 3:
+            return AicoreMetrics.MemoryL0
+        if aicore_metrics == 4:
+            return AicoreMetrics.MemoryUB
+        if aicore_metrics == 5:
+            return AicoreMetrics.ResourceConflictRatio
+        if aicore_metrics == 6:
+            return AicoreMetrics.L2Cache
+        return AicoreMetrics.AiCoreNone
 
 
 class DynamicProfilerMonitorBase(Callback):
