@@ -22,7 +22,7 @@ from model_zoo import LeNet5
 from fake_dataset import FakeDataset
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_cpu_profiler():
     """
     Feature: CPU Profiler
@@ -55,4 +55,5 @@ def test_cpu_profiler():
         op_name_list = ["BiasAdd", "Conv2D"]
         res = profiler.op_analyse(op_name=op_name_list)
         for op_name in op_name_list:
+            print(res)
             assert op_name in res
