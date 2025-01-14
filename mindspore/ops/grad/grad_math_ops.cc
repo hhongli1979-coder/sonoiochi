@@ -1151,8 +1151,9 @@ REG_BPROP_BUILDER("InplaceDiv")
   }
 
   std::vector<NodePtr> ret = BinopGradCommon(ib, input, other, bc_input, bc_other);
+  auto input_cast = ib->Cast(ret[0], ib->GetDtype(input));
   auto other_cast = ib->Cast(ret[1], ib->GetDtype(other));
-  return {ret[0], other_cast};
+  return {input_cast, other_cast};
 });
 
 REG_BPROP_BUILDER("InplaceDivs").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
@@ -1166,6 +1167,7 @@ REG_BPROP_BUILDER("InplaceDivs").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) 
     bc_input = ib->Div(dout, other_tensor);
   }
 
+  auto input_cast = ib->Cast(bc_input, ib->GetDtype(input));
   return {bc_input, ib->OutZeros(other)};
 });
 
