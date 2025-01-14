@@ -13,3 +13,30 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef MINDSPORE_CCSRC_BACKEND_MS_BACKEND_MSBACKEND_H_
+#define MINDSPORE_CCSRC_BACKEND_MS_BACKEND_MSBACKEND_H_
+
+#include <memory>
+#include "backend/common/backend_base.h"
+
+namespace mindspore {
+namespace backend {
+namespace ms_backend {
+// The base class of all supported backend.
+class BACKEND_EXPORT MSBackend : public BackendBase {
+ public:
+  MSBackend() = default;
+  ~MSBackend() = default;
+
+  // The backend graph Build interface, the return value is the built graph id.
+  BackendGraphId Build(const FuncGraphPtr &func_graph) override { return 0; }
+
+  // The backend graph Run interface by the graph_id which are generated through the graph Build interface above.
+  RunningStatus Run(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs) { return kRunningSuccess; }
+};
+
+using MSBackendPtr = std::shared_ptr<MSBackend>;
+}  // namespace ms_backend
+}  // namespace backend
+}  // namespace mindspore
+#endif  // MINDSPORE_CCSRC_BACKEND_MS_BACKEND_MSBACKEND_H_
