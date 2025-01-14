@@ -89,7 +89,8 @@ static void MoveMicroMirrorOutCallFunc(const FuncGraphPtr &root) {
     auto micro_mirror = node->cast<CNodePtr>();
     auto param_anf_node = GetInputNodeWithFilter(micro_mirror, [&](const CNodePtr &cnode) {
       bool filter = IsPrimitiveCNode(cnode, prim::kPrimMirrorMicroStep) || IsPrimitiveCNode(cnode, prim::kPrimLoad) ||
-                    IsPrimitiveCNode(cnode, prim::kPrimDepend);
+                    IsPrimitiveCNode(cnode, prim::kPrimDepend) ||
+                    IsPrimitiveCNode(cnode, prim::kPrimMicroStepAllGather);
       return std::make_pair(filter, 1);
     });
     if (!param_anf_node->isa<Parameter>()) {

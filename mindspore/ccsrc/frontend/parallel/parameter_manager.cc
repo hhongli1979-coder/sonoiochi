@@ -445,7 +445,8 @@ void SliceParameterObj(const ParameterPtr &parameter, const TensorLayoutPtr &ten
   (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, SLICE_PARAMETER_FN_NAME, py_obj, py::str(phase), layout);
 
   // handle cloned parameter, like accu_grad and optimizer param
-  auto grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
+  auto grad_accumulation_shard =
+    ParallelContext::GetInstance()->grad_accumulation_shard() || ParallelContext::GetInstance()->zero3();
   auto cloned_py_obj = GetPyParameterObj(param_info, CLONED_OBJ);
   if (!py::isinstance<py::none>(cloned_py_obj)) {
     if (!py::isinstance<py::list>(cloned_py_obj)) {
@@ -621,7 +622,8 @@ void AutoParallelPostProcess(const FuncGraphPtr &root) {
 
 void SetClonedTensorShapeForOptimizer(const FuncGraphPtr &root) {
   MS_EXCEPTION_IF_NULL(root);
-  auto grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
+  auto grad_accumulation_shard =
+    ParallelContext::GetInstance()->grad_accumulation_shard() || ParallelContext::GetInstance()->zero3();
   auto root_params = root->parameters();
   AnfNodePtrList sub_root_params;
   for (auto &be_cloned_parameter_node : root_params) {
@@ -858,6 +860,9 @@ static std::pair<AnfNodePtr, bool> FindParameterByParameter(const AnfNodePtr &no
     return std::make_pair(nullptr, false);
   }
   auto ref_param_layout = ref_param->user_data<parallel::TensorLayout>();
+  if (ref_param_layout && ParallelContext::GetInstance()->zero3()) {
+    return std::make_pair(ref_param, false);
+  }
   if (ref_param_layout && !ref_param_layout->opt_shard_group().empty() &&
       ref_param_layout->opt_shard_mirror_group().empty() && name == ALL_REDUCE) {
     return std::make_pair(nullptr, false);
@@ -915,7 +920,8 @@ std::pair<AnfNodePtr, bool> FindParameter(const AnfNodePtr &node, const FuncGrap
   for (size_t index = 0; index < cnode->size(); ++index) {
     PrimitivePtr prim = prim_anf_node->value()->cast<PrimitivePtr>();
     MS_EXCEPTION_IF_NULL(prim);
-    if ((prim->name() == DEPEND || prim->name() == LOAD || IsInAllGatherNodeList(cnode)) && index != 1) {
+    if ((prim->name() == DEPEND || prim->name() == LOAD || prim->name() == LOAD || IsInAllGatherNodeList(cnode)) &&
+        index != 1) {
       continue;
     }
     auto res = FindParameter(cnode->input(index), func_graph);

@@ -679,6 +679,11 @@ static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_
           MS_LOG(EXCEPTION) << "Got the group size from the group " << opt_shard_mirror_group << " failed";
         }
         backward_op = CreateMirrorOps(opt_shard_mirror_group, static_cast<size_t>(group_rank_size));
+      } else if (ParallelContext::GetInstance()->zero3() &&
+                 !param_ptr->user_data<TensorLayout>()->opt_shard_group().empty()) {
+        Group local_rank_group;
+        (void)g_device_manager->CreateGroup({g_device_manager->global_rank()}, &local_rank_group);
+        backward_op = CreateMirrorOps(local_rank_group.name(), 1);
       }
     }
     // not a RefKey
