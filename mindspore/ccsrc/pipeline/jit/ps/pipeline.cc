@@ -2867,8 +2867,8 @@ void FinalizeCluster() {
 #endif
 }
 
-void SwapCache(const tensor::TensorPtr &host, const tensor::TensorPtr &device,
-               const tensor::TensorPtr &block_mapping, const bool &is_device_to_host) {
+void SwapCache(const tensor::TensorPtr &host, const tensor::TensorPtr &device, const tensor::TensorPtr &block_mapping,
+               const bool &is_device_to_host) {
   auto block_mapping_shape = block_mapping->shape();
   const size_t num_two = 2;
   if (block_mapping_shape.size() != num_two) {

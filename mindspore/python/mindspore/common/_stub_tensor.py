@@ -21,7 +21,6 @@ from mindspore.common.dtype import type_size_in_bytes
 from mindspore._c_expression import TensorNode, SequenceNode, NoneTypeNode, AnyTypeNode
 from mindspore._c_expression import TensorPython as Tensor_
 from mindspore.common.api import _convert_python_data
-from mindspore.common._tensor_cpp_method import tensor_cpp_methods
 
 
 def _stub_member(var, init):

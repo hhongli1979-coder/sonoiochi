@@ -109,6 +109,7 @@ class COMMON_EXPORT TensorPython {
   static TensorPyPtrList GetFlattenedTensors(const TensorPyPtrList &tensorpys);
   static size_t GetFusionSize(const TensorPyPtrList &flat_tensorpys);
   bool HasAutoGrad() const;
+
  private:
   TensorPtr tensor_{nullptr};
   bool init_finished_flag_{false};
@@ -132,15 +133,15 @@ struct PyType {
 };
 COMMON_EXPORT bool IsPyObjectTensorPy(const py::handle &obj);
 COMMON_EXPORT const TensorPyPtr ConvertPyObject2TensorPy(const py::handle &obj);
-COMMON_EXPORT PyType<TensorPython>* ConvertPyObject2TensorPyType(const py::object obj);
+COMMON_EXPORT PyType<TensorPython> *ConvertPyObject2TensorPyType(const py::object obj);
 COMMON_EXPORT const py::handle ConvertPyObject2TensorPyNew(const py::handle &obj);
 COMMON_EXPORT bool IsPyObjectTensor(const py::handle &obj);
 COMMON_EXPORT bool IsPyObjectTensor2(const py::handle &obj);
 COMMON_EXPORT const TensorPtr ConvertPyObject2Tensor(const py::handle &obj);
-COMMON_EXPORT PyObject* TensorPythonInit(TensorPyPtr tensor);
-COMMON_EXPORT PyObject* TensorPythonInitFromTensor(TensorPtr tensor);
-COMMON_EXPORT PyTypeObject* getTensorPyType();
-COMMON_EXPORT void setTensorPyType(PyTypeObject* TensorPyType);
+COMMON_EXPORT PyObject *TensorPythonInit(TensorPyPtr tensor);
+COMMON_EXPORT PyObject *TensorPythonInitFromTensor(TensorPtr tensor);
+COMMON_EXPORT PyTypeObject *getTensorPyType();
+COMMON_EXPORT void setTensorPyType(PyTypeObject *TensorPyType);
 
 }  // namespace tensor
 }  // namespace mindspore

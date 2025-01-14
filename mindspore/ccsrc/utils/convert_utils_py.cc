@@ -1102,7 +1102,8 @@ void ConvertPyObjectToCTensor(const py::object &input_object, std::vector<ValueP
 }
 
 py::object ConvertCTensorToPyTensor(const py::object &input_arg) {
-  if (tensor::IsPyObjectTensorPy(input_arg) || tensor::IsPyObjectTensor2(input_arg) || py::isinstance<tensor::BaseTensor>(input_arg)) {
+  if (tensor::IsPyObjectTensorPy(input_arg) || tensor::IsPyObjectTensor2(input_arg) ||
+      py::isinstance<tensor::BaseTensor>(input_arg)) {
     return python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_CONVERT_TO_MS_TENSOR, input_arg);
   }
   if (py::isinstance<tensor::CSRTensor>(input_arg)) {
