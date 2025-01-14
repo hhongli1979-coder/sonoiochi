@@ -567,17 +567,25 @@ def sync_pipeline_shared_parameters(net):
                "but got {}.".format(type(net)))
         raise TypeError(msg)
 
-    if _get_pipeline_stages() < 2:
-        return
+    if net is None or net._class_._name_!="AutoParallel":  
+        if _get_pipeline_stages() < 2:
+            return
+        layout_dict = net.parameter_layout_dict
+        if _is_in_auto_parallel_mode() and not layout_dict:
+            from mindspore.common.api import _get_parameter_layout
+            layout_dict = _get_parameter_layout()
+        parallel_mode = ms.context.get_auto_parallel_context("parallel_mode")
+        full_batch = ms.context.get_auto_parallel_context("full_batch")
+    else:
+        if net._pipeline_stage_split_num < 2:
+            return
+        layout_dict = net.parameter_layout_dict
+        if net.parallel_mode and not layout_dict:
+            from mindspore.common.api import _get_parameter_layout
+            layout_dict = _get_parameter_layout()
+        parallel_mode = net.parallel_mode
+        full_batch = net.full_batch
 
-    layout_dict = net.parameter_layout_dict
-    if _is_in_auto_parallel_mode() and not layout_dict:
-        from mindspore.common.api import _get_parameter_layout
-        layout_dict = _get_parameter_layout()
-
-    # switch to standalone mode
-    parallel_mode = ms.context.get_auto_parallel_context("parallel_mode")
-    full_batch = ms.context.get_auto_parallel_context("full_batch")
     ms.context.set_auto_parallel_context(parallel_mode="stand_alone", full_batch=False)
 
     # synchronize shared parameter
