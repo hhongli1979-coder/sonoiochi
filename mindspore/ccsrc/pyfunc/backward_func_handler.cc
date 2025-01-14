@@ -55,18 +55,6 @@ std::vector<py::object> CallBackwardFunc(const py::object &prim_name, const py::
   return result;
 }
 
-const mindspore::expander::bprop::BpropHandle *GetIRBuilder(const py::object &prim_name) {
-  if (!py::isinstance<py::str>(prim_name)) {
-    MS_LOG(EXCEPTION) << "Prim name should be string.";
-  }
-  auto prim_str = py::cast<std::string>(prim_name);
-  auto handle = mindspore::expander::bprop::BpropIRBuilderFactory::Instance().GetBuilder(prim_str);
-  if (handle == nullptr) {
-    MS_LOG(WARNING) << "Bprop IRBuilder [" << prim_str << "] is not registered in bprop expander.";
-  }
-  return handle;
-}
-
 IOUseStatus GetIOUnusedIdx(const py::object &prim_name, std::vector<size_t> *input_index,
                            std::vector<size_t> *output_index) {
   IOUseStatus ret = NULL_IDX;
