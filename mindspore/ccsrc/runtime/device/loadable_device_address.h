@@ -36,7 +36,6 @@ struct SwapEvent {
 struct LoadableMember {
   mutable SwapEvent swap_event_;
   mutable StorageInfo storage_info_{nullptr};
-  bool swappable_{false};
 };
 using LoadableMemberPtr = std::unique_ptr<LoadableMember>;
 
@@ -84,17 +83,6 @@ class BACKEND_EXPORT LoadableDeviceAddress : public DeviceAddress {
 
   virtual bool FileToDeviceDirectly(void *ptr, size_t size, const std::string &file_name, size_t stream_id) const {
     return false;
-  }
-
-  void set_swappable(bool swappable) override {
-    if (loadable_mem_ == nullptr) {
-      loadable_mem_ = std::make_unique<LoadableMember>();
-    }
-    loadable_mem_->swappable_ = swappable;
-  }
-  bool swappable() override {
-    auto swappable = loadable_mem_ == nullptr ? false : loadable_mem_->swappable_;
-    return swappable && !(status_ == DeviceAddressStatus::kInDevice && GetDevicePtr() == nullptr);
   }
 
  protected:
