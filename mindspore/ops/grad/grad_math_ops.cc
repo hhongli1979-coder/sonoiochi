@@ -1164,7 +1164,6 @@ REG_BPROP_BUILDER("InplaceDivs").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) 
   NodePtr bc_input = nullptr;
   if (input->need_compute_grad_out()) {
     bc_input = ib->Div(dout, other_tensor);
-    bc_input = ib->Cast(bc_input, ib->GetDtype(input));
   }
 
   return {bc_input, ib->OutZeros(other)};
