@@ -13233,22 +13233,11 @@ def gmm_backward(grad, x, weight, *, group_list=None):
     r"""
     the grad of gmm
     """
-    num_w = len(weight)
-
-    xt = _for_each_transpose(x)
-    wt = _for_each_transpose(weight)
-
-    dx = gmm(grad, wt, bias=None, group_list=group_list, group_type=0)
-    dw = gmm(xt, grad, bias=None, group_list=group_list, group_type=2)
-
-    dw_output = []
-    for i in range(num_w):
-        dw_i_tensor = dw[i].reshape(weight[i].shape)
-        dw_output.append(dw_i_tensor)
-
+    gradients = ops.auto_generate.gmm_backward(grad, x, weight, group_list)
+    dx = gradients[:len(x)]
+    dw = gradients[-len(weight):]
     db = []
-
-    return dx, dw_output, db
+    return dx, dw, db
 
 
 def gmm_v2(x, weight, *, bias=None, group_list=None, group_type=0, group_list_type=0):
@@ -13327,29 +13316,12 @@ def gmm_v2_backward(grad, x, weight, *, group_list=None, group_list_type=0):
     r"""
     the grad of gmm_v2
     """
-    num_w = len(weight)
-    wt = _for_each_transpose(weight)
-
-    dx = gmm_v2(grad, wt, bias=None, group_list=group_list, group_type=0, group_list_type=group_list_type)
-
-    w0 = weight[0]
-    if _is_transposed(w0):
-        grad_tensor = grad[0].contiguous()
-        gradt = _for_each_transpose([grad_tensor,])
-        dwt = gmm_v2(gradt, x, bias=None, group_list=group_list, group_type=2, group_list_type=group_list_type)
-        dw = _for_each_transpose(dwt)
-    else:
-        xt = _for_each_transpose(x)
-        dw = gmm_v2(xt, grad, bias=None, group_list=group_list, group_type=2, group_list_type=group_list_type)
-
-    dw_output = []
-    for i in range(num_w):
-        dw_i_tensor = dw[i].reshape(weight[i].shape)
-        dw_output.append(dw_i_tensor)
-
+    gradients = ops.auto_generate.gmm_v2_backward(grad, x, weight, group_list, group_list_type)
+    dx = gradients[:len(x)]
+    dw = gradients[-len(weight):]
     db = []
 
-    return dx, dw_output, db
+    return dx, dw, db
 
 
 __all__ = [
