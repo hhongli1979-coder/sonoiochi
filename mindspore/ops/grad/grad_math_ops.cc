@@ -1140,6 +1140,10 @@ REG_BPROP_BUILDER("InplaceDiv")
   NodePtr bc_input = nullptr;
   NodePtr bc_other = nullptr;
   if (input->need_compute_grad_out()) {
+    auto other_type = ib->GetDtype(other);
+    if (other_type == kNumberTypeComplex64 || other_type == kNumberTypeComplex128) {
+      other = ib->Conj(other);
+    }
     bc_input = ib->Div(dout, other);
   }
 
@@ -1147,6 +1151,12 @@ REG_BPROP_BUILDER("InplaceDiv")
     auto neg_dout = ib->Emit("Neg", {dout});
     auto div_res1 = ib->Div(input, other);
     auto div_res2 = ib->Div(div_res1, other);
+
+    auto div_res2_type = ib->GetDtype(div_res2);
+    if (div_res2_type == kNumberTypeComplex64 || div_res2_type == kNumberTypeComplex128) {
+      div_res2 = ib->Conj(div_res2);
+    }
+
     bc_other = ib->Mul(div_res2, neg_dout);
   }
 
@@ -1164,6 +1174,10 @@ REG_BPROP_BUILDER("InplaceDivs").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) 
   auto other_tensor = ib->ScalarToTensor(other);
   NodePtr bc_input = nullptr;
   if (input->need_compute_grad_out()) {
+    auto other_type = ib->GetDtype(other_tensor);
+    if (other_type == kNumberTypeComplex64 || other_type == kNumberTypeComplex128) {
+      other_tensor = ib->Conj(other_tensor);
+    }
     bc_input = ib->Div(dout, other_tensor);
   }
 
