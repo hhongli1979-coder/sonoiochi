@@ -1441,7 +1441,6 @@ static PyObject *TensorPython_get_device(PyObject *self, void *) {
   PyType<TensorPython> *obj = reinterpret_cast<PyType<TensorPython> *>(self);
   std::string deviceString = obj->value.GetDevice();
   return PyUnicode_FromString(deviceString.c_str());
-  ;
 }
 
 static PyObject *TensorPython_get_ParentTensor(PyObject *self, void *) {
@@ -1680,7 +1679,7 @@ PyObject *TensorPy_pynew(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
   if (self != nullptr) {
     // self->tensor = nullptr; // 初始化智能指针为 nullptr
   }
-  return (PyObject *)self;
+  return reinterpret_cast<PyObject *>self;
 }
 
 static int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
@@ -1949,7 +1948,6 @@ static PyObject *TensorPython_init_tensor(PyObject *self, PyObject *args) {
 
   // 将 TensorPython 转换为 PyObject*
   return py::cast(tensor).release().ptr();
-  ;
 }
 
 static PyObject *TensorIndex_setitem_index_info(PyObject *self, PyObject *args) {
@@ -2242,7 +2240,7 @@ static PyObject *TensorPython_assign_value(PyObject *self, PyObject *args) {
   } else if (py::isinstance<mindspore::tensor::BaseTensor>(py_tensor) ||
              py::isinstance<Tensor>(py_tensor)) {  // 检查是否为 Tensor 类型
     // 如果 py_tensor 是 Tensor 类型
-    Tensor *tensor_data = (Tensor *)py_tensor;
+    Tensor *tensor_data = reinterpret_cast<Tensor *>py_tensor;
     tensor->value.AssignValue(*tensor_data);
   } else {
     PyType<TensorPython> *tensorpy = (PyType<TensorPython> *)(py_tensor);
@@ -2666,7 +2664,6 @@ static PyObject *TensorPython_GetFusionSize(PyObject *self, PyObject *args, PyOb
   // 调用 C++ 的 FlattenTensors 方法
   size_t out = Tensor::GetFusionSize(tensorpys);
   return PyLong_FromSize_t(out);
-  ;
 }
 
 static PyObject *TensorPython_GetNewItem(PyObject *self, PyObject *args, PyObject *kwargs) {
@@ -3172,7 +3169,7 @@ void RegPyTensor(py::module *m) {
   }
 
   // 设置元类
-  if (PyObject_SetAttrString((PyObject *)TensorPyType, "__metaclass__", ABCMeta) < 0) {
+  if (PyObject_SetAttrString(reinterpret_cast<PyObject *>TensorPyType, "__metaclass__", ABCMeta) < 0) {
     PyErr_Print();
     return;
   }

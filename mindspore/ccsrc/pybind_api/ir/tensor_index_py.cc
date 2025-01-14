@@ -1148,6 +1148,12 @@ py::object GenerateIndicesFromTupleResult(py::array output_index) {
   return py::reinterpret_borrow<py::object>(tmp);
 }
 
+py::object GenerateIndicesFromTupleResultByVec(std::vector<int64_t> slice_ele_list_index) {
+  PyObject *tmp = TensorPythonInit(std::make_shared<TensorPython>(slice_ele_list_index));
+  py::object tensor_index = py::reinterpret_borrow<py::object>(tmp);
+  return tensor_index;
+}
+
 py::object TensorIndex::GenerateIndicesFromTuple(const ShapeVector &data_shape,
                                                  const std::vector<TensorIndex> &tuple_index, int64_t py_fancy_position,
                                                  bool *by_pass, ShapeVector *output_index_shape,
@@ -1210,9 +1216,7 @@ py::object TensorIndex::GenerateIndicesFromTuple(const ShapeVector &data_shape,
       }
       std::vector<int64_t> slice_ele_list_index = SliceToVector(start, stop, step);
       (void)slice_shapes.emplace_back(SizeToLong(slice_ele_list_index.size()));
-      PyObject *tmp = TensorPythonInit(std::make_shared<TensorPython>(slice_ele_list_index));
-      py::object tensor_index = py::reinterpret_borrow<py::object>(tmp);
-      (void)tuple_index_new.emplace_back(tensor_index);
+      (void)tuple_index_new.emplace_back(GenerateIndicesFromTupleResultByVec(slice_ele_list_index));
     }
   }
   std::tuple<ShapeVector, ShapeVector, ShapeVector, int64_t> index_info = GenerateIndexInfoFromTupleOfMixedTensors(
@@ -1541,7 +1545,7 @@ py::object TensorIndex::SetitemBySliceWithTensor(const ShapeVector &data_shape, 
                         py::make_tuple(static_cast<int>(tensor_update_type)), py::make_tuple(py::none()));
 }
 
-py::array TensorIndex::SetItemByTensorByBool(const ShapeVector &data_shape, PyType<TensorPython> *&index,
+py::array TensorIndex::SetItemByTensorByBool(const ShapeVector &data_shape, const PyType<TensorPython> *&index,
                                              int64_t data_dims, std::vector<int64_t> *value_transfer_types,
                                              std::vector<py::object> *value_transfer_args,
                                              ValueTransferType *tensor_update_type) {
@@ -2273,7 +2277,7 @@ py::object TensorIndex::SetItemByTensor(const ShapeVector &data_shape, bool is_p
   std::vector<py::object> value_transfer_args;
   const py::handle obj = tensor_index.tensorNew();
   PyObject *raw_ptr = obj.ptr();
-  PyType<TensorPython> *index = (PyType<TensorPython> *)raw_ptr;
+  const PyType<TensorPython> *index = (PyType<TensorPython> *)raw_ptr;
   int64_t data_dims = SizeToLong(data_shape.size());
   MS_EXCEPTION_IF_NULL(index);
   bool format_index_tensor = false;
