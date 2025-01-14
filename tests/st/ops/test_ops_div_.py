@@ -8,7 +8,6 @@ import mindspore as ms
 from mindspore import Tensor
 from mindspore import context
 from mindspore import ops
-import math
 from tests.st.ops.ops_binary_cases import ops_binary_cases, OpsBinaryCase
 
 class Net1(nn.Cell):
@@ -56,7 +55,7 @@ def ops_div_binary_case1(input_binary_data=None, output_binary_data=None):
             for i3 in range(output[1].shape[2]):
                 for i4 in range(output[1].shape[3]):
                     for i5 in range(output[1].shape[4]):
-                        if math.abs(output[1][i1][i2][i3][i4][i5] - output_binary_data[1][i1][i2][i3][i4][i5]) > 1e-3:
+                        if abs(output[1][i1][i2][i3][i4][i5] - output_binary_data[1][i1][i2][i3][i4][i5]) > 1e-3:
                             print(output[1][i1][i2][i3][i4][i5])
                             print(output_binary_data[1][i1][i2][i3][i4][i5])
                             print("--------------------------------------")
