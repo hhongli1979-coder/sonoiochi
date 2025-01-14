@@ -675,7 +675,9 @@ static void ApplyParallelOptOnParam(const FuncGraphManagerPtr &manager, const An
       (split_stage_num <= 1 || !ParameterRequireGrad(parameter) || !root->has_flag(kTraining))) {
     return;
   }
-
+  if (!parameter->isa<Parameter>()) {
+    return;
+  }
   // set all gather type
   int64_t grad_accumulation_step = ParallelContext::GetInstance()->grad_accumulation_step();
   std::string op_name = ALL_GATHER;
@@ -684,7 +686,24 @@ static void ApplyParallelOptOnParam(const FuncGraphManagerPtr &manager, const An
       op_name = MICRO_STEP_ALL_GATHER;
     }
   }
-
+  auto param_info = parameter->cast<ParameterPtr>()->param_info();
+  auto cell_reuse = MsContext::GetInstance()->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
+  if (cell_reuse && param_info->parallel_optimizer() && param_info->parallel_optimizer_comm_recompute()) {
+    auto param_users = GetOutputNodesWithFilter(parameter, [&](const AnfNodePtr &anode) {
+      return IsPrimitiveCNode(anode, prim::kPrimCast) || IsPrimitiveCNode(anode, prim::kPrimDepend) ||
+             IsPrimitiveCNode(anode, prim::kPrimLoad);
+    });
+    for (const auto& param_user : param_users) {
+      if (!param_user.first->isa<CNode>() || !IsValueNode<FuncGraph>(param_user.first->cast<CNodePtr>()->input(0))) {
+        continue;
+      }
+      auto fg = GetValueNode<FuncGraphPtr>(param_user.first->cast<CNodePtr>()->input(0));
+      auto fg_param = fg->parameters()[param_user.second - 1];
+      auto new_param_sub_set = manager->node_users()[fg_param];
+      InsertParallelOpt(manager, new_param_sub_set, root, fg_param, opt_shard_group, op_name);
+    }
+    return;
+  }
   // insert all gather
   InsertParallelOpt(manager, param_sub_set, root, parameter, opt_shard_group, op_name);
 }
