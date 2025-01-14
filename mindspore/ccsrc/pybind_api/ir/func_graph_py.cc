@@ -18,6 +18,7 @@
 #include "ir/func_graph.h"
 
 #include "include/common/pybind_api/api_register.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 py::dict UpdateFuncGraphHyperParams(const FuncGraphPtr &func_graph, const py::dict &params_init) {
@@ -38,7 +39,8 @@ py::dict UpdateFuncGraphHyperParams(const FuncGraphPtr &func_graph, const py::di
       py::object new_param;
 
       if (params_init.contains(param_name)) {
-        const auto &new_value = params_init[param_name].cast<tensor::TensorPtr>();
+        printf("UpdateFuncGraphHyperParams in\n");
+        const auto &new_value = tensor::ConvertPyObject2Tensor(params_init[param_name]);
         MS_EXCEPTION_IF_NULL(new_value);
         if (new_value->shape() != old_value->shape() || new_value->data_type() != old_value->data_type()) {
           MS_EXCEPTION(ValueError)
@@ -50,10 +52,10 @@ py::dict UpdateFuncGraphHyperParams(const FuncGraphPtr &func_graph, const py::di
         }
         new_param = ParamInit(*new_value);
       } else {
-        new_param = ParamInit(*old_value);
+        new_param = ParamInit(std::make_shared<tensor::TensorPython>(old_value));
       }
       py::setattr(new_param, "param_info", ParamInfoInit(old_value->param_info()));
-      param_node->set_default_param(new_param.cast<tensor::TensorPtr>());
+      param_node->set_default_param(tensor::ConvertPyObject2Tensor(new_param));
       hyper_params[param_name] = new_param;
     }
   }

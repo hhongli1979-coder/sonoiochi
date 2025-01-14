@@ -38,6 +38,7 @@
 #include "frontend/parallel/strategy.h"
 #include "include/common/visible.h"
 #include "include/fork_utils.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 // namespace to support pipeline structures definition

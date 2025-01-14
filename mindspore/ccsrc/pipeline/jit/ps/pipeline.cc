@@ -122,6 +122,7 @@
 #include "pybind_api/ir/py_execute_py.h"   // Only include one-time in the whole project.
 #include "pybind_api/ir/tensor_register/auto_generate/tensor_func_utils.h"
 #include "include/common/utils/compile_cache_context.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition
@@ -243,8 +244,8 @@ bool CheckArgValid(const py::handle &arg) {
     return std::all_of(dict_arg.begin(), dict_arg.end(), [](const auto &pair) { return CheckArgValid(pair.second); });
   }
 
-  if (py::isinstance<Tensor>(arg) || IsStubTensor(arg)) {
-    auto tensor = IsStubTensor(arg) ? ConvertStubTensor(arg) : py::cast<TensorPtr>(arg);
+  if (tensor::IsPyObjectTensor(arg) || IsStubTensor(arg)) {
+    auto tensor = IsStubTensor(arg) ? ConvertStubTensor(arg) : tensor::ConvertPyObject2Tensor(arg);
     if (tensor->data_type() == kNumberTypeBool) {
       MS_LOG(INFO) << "It is not recommended to use a tensor of bool data type as network input, which may cause "
                    << "operator compilation failure. For more details, please refer to the FAQ at "
@@ -254,7 +255,7 @@ bool CheckArgValid(const py::handle &arg) {
 
   return IsStubTensor(arg) || py::isinstance<py::int_>(arg) || py::isinstance<py::float_>(arg) ||
          py::isinstance<py::none>(arg) || py::isinstance<Number>(arg) || py::isinstance<py::str>(arg) ||
-         py::isinstance<Tensor>(arg) || py::isinstance<CSRTensor>(arg) || py::isinstance<COOTensor>(arg);
+         tensor::IsPyObjectTensor(arg) || py::isinstance<CSRTensor>(arg) || py::isinstance<COOTensor>(arg);
 }
 
 std::string GetCompileExceptionInfo() {
@@ -320,8 +321,8 @@ kernel::PyExecuteOutputUserDataPtr GetUserDataFromAddress(const py::object &res)
     return nullptr;
   }
 
-  if (py::isinstance<tensor::Tensor>(res) || IsStubTensor(res)) {
-    auto res_tensor = IsStubTensor(res) ? ConvertStubTensor(res) : res.cast<tensor::TensorPtr>();
+  if (tensor::IsPyObjectTensor(res) || IsStubTensor(res)) {
+    auto res_tensor = IsStubTensor(res) ? ConvertStubTensor(res) : tensor::ConvertPyObject2Tensor(res);
     MS_EXCEPTION_IF_NULL(res_tensor);
     if (res_tensor->device_address() != nullptr) {
       auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(res_tensor->device_address());
@@ -727,8 +728,8 @@ py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple 
   for (auto arg_obj : inputs) {
     std::shared_ptr<Tensor> m_tensor = nullptr;
     bool is_tensor = false;
-    if (py::isinstance<Tensor>(arg_obj)) {
-      m_tensor = arg_obj.cast<std::shared_ptr<Tensor>>();
+    if (tensor::IsPyObjectTensor(arg_obj)) {
+      m_tensor = tensor::ConvertPyObject2Tensor(arg_obj);
       is_tensor = true;
     } else if (IsStubTensor(arg_obj)) {
       m_tensor = ConvertStubTensor(arg_obj);
@@ -741,7 +742,9 @@ py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple 
 
     if (m_tensor != nullptr) {
       MS_LOG(DEBUG) << "Verify Tensor";
-      auto sig = input_signature[count].cast<std::shared_ptr<MetaTensor>>();
+      auto sig = py::isinstance<MetaTensor>(input_signature[count])
+                   ? input_signature[count].cast<std::shared_ptr<MetaTensor>>()
+                   : tensor::ConvertPyObject2Tensor(input_signature[count]);
       ShapeVector sig_shape = sig->shape();
       TypePtr sig_type = sig->Dtype();
 
@@ -1339,8 +1342,8 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
 
 namespace {
 void SetHookForArgAbstract(const py::object &arg, abstract::AbstractBasePtr abs) {
-  if (py::isinstance<Tensor>(arg)) {
-    auto tensor = arg.cast<std::shared_ptr<Tensor>>();
+  if (tensor::IsPyObjectTensor(arg)) {
+    auto tensor = tensor::ConvertPyObject2Tensor(arg);
     if (tensor->has_user_data("backward_hook") && !abs->has_user_data("backward_hook")) {
       MS_LOG(DEBUG) << "set hooks for arg: " << py::str(arg) << ", abs(" << abs.get() << "): " << abs << ".";
       auto hook_map = tensor->user_data<std::map<uint64_t, py::function>>("backward_hook");
@@ -1436,7 +1439,8 @@ void GraphExecutorPy::ConvertSymbolicShape(const py::tuple &args, AbstractBasePt
       has_dyn_shape = true;
     }
     constexpr char symbolic_shape_attr[] = "symbolic_shape";
-    if (!py::hasattr(args[i], symbolic_shape_attr)) {
+    if (!py::hasattr(args[i], symbolic_shape_attr) ||
+        !py::isinstance<py::list>(py::getattr(args[i], symbolic_shape_attr))) {
       if (is_parallel && digital_shape->isa<abstract::TensorShape>()) {
         info_list.resize(digital_shape->GetShapeVector().size());
       }
@@ -2026,9 +2030,9 @@ void GraphExecutorPy::ConvertObjectToTensors(const std::shared_ptr<compile::Mind
       // convert int64_t to tensor with shape([1])
       tensor = std::make_shared<Tensor>(kNumberTypeInt32, std::vector<int64_t>({1}));
       *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
-    } else if (py::isinstance<Tensor>(item.second.attr("data"))) {
+    } else if (tensor::IsPyObjectTensor(item.second.attr("data"))) {
       // cast tensor
-      tensor = py::cast<std::shared_ptr<Tensor>>(item.second.attr("data"));
+      tensor = tensor::ConvertPyObject2Tensor(item.second.attr("data"));
     } else if (IsStubTensor(item.second.attr("data"))) {
       // cast stub_tensor
       tensor = ConvertStubTensor(item.second.attr("data"));

@@ -21,6 +21,7 @@
 #include "plugin/device/ascend/hal/device/mbuf_receive_manager.h"
 #include "pybind11/pybind11.h"
 #include "utils/log_adapter.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace py = pybind11;
 
@@ -54,6 +55,7 @@ void SummaryReceiveData(const ScopeAclTdtDataset &dataset, const string &channel
       continue;
     }
     auto tensor_ptr = std::get<mindspore::tensor::TensorPtr>(data_elem);
+    // auto tensor_py = std::make_shared<tensor::TensorPython>(tensor_ptr);
     py::list summary_list = py::list();
     py::dict summary_value_dict;
     summary_value_dict["name"] = summary_name;
