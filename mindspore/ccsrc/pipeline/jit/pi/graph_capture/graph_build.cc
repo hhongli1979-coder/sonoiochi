@@ -2790,20 +2790,20 @@ FuncGraphPtr GraphBuilder::BuildSubFuncGraph(const GraphBuilderPtr &subgraph_bui
   if (!succ) {
     return nullptr;
   }
-  const FuncGraphPtr &sub_graph = subgraph_builder->FGBuilder()->graph();
-  if (sub_graph == nullptr) {
+  const FuncGraphPtr &subgraph = subgraph_builder->FGBuilder()->graph();
+  if (subgraph == nullptr) {
     MS_LOG(INFO) << "Subgraph's func graph is NULL";
     return nullptr;
   }
-  const AbstractWrapperPtr &res = FGBuilder()->AddNode(sub_graph, args);
+  const AbstractWrapperPtr &res = FGBuilder()->AddNode(subgraph, args);
   if (res == nullptr) {
-    MS_LOG(INFO) << "Add fg node failed: " << sub_graph->ToString();
+    MS_LOG(INFO) << "Add fg node failed: " << subgraph->ToString();
     return nullptr;
   }
   MS_LOG(INFO) << "Add fg node success: " << res->ToString();
 
   succ = HandleSubGraphOutput(res, subgraph_builder, call_node);
-  return succ ? sub_graph : nullptr;
+  return succ ? subgraph : nullptr;
 }
 
 bool GraphBuilder::HandleSubGraphOutput(const AbstractWrapperPtr &output, const GraphBuilderPtr &subgraph_builder,

@@ -189,6 +189,7 @@ void GraphAnalyzer::Analyze() {
 
   CollectClosureSideEffect();
   //  OptimizeSideEffectRecord();  // fixme
+  graph_->GetSideEffect()->Optimize({});  // todo
 
   auto origin_stop_bci = graph_->GetStopTraceBci();
   // assume all values is captured to func_graph
