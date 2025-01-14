@@ -1679,7 +1679,7 @@ PyObject *TensorPy_pynew(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
   if (self != nullptr) {
     // self->tensor = nullptr; // 初始化智能指针为 nullptr
   }
-  return reinterpret_cast<PyObject *>self;
+  return reinterpret_cast<PyObject *>(self);
 }
 
 static int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
@@ -2240,7 +2240,7 @@ static PyObject *TensorPython_assign_value(PyObject *self, PyObject *args) {
   } else if (py::isinstance<mindspore::tensor::BaseTensor>(py_tensor) ||
              py::isinstance<Tensor>(py_tensor)) {  // 检查是否为 Tensor 类型
     // 如果 py_tensor 是 Tensor 类型
-    Tensor *tensor_data = reinterpret_cast<Tensor *>py_tensor;
+    Tensor *tensor_data = reinterpret_cast<Tensor *>(py_tensor);
     tensor->value.AssignValue(*tensor_data);
   } else {
     PyType<TensorPython> *tensorpy = (PyType<TensorPython> *)(py_tensor);
@@ -3169,7 +3169,7 @@ void RegPyTensor(py::module *m) {
   }
 
   // 设置元类
-  if (PyObject_SetAttrString(reinterpret_cast<PyObject *>TensorPyType, "__metaclass__", ABCMeta) < 0) {
+  if (PyObject_SetAttrString(reinterpret_cast<PyObject *>(TensorPyType), "__metaclass__", ABCMeta) < 0) {
     PyErr_Print();
     return;
   }
