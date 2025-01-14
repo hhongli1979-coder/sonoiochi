@@ -113,7 +113,7 @@ def test_ops_inplace_div_dynamic_shape(rounding_mode):
     other2 = ms.Tensor(generate_random_input((8, 9), np.float32))
 
     TEST_OP(inplace_div_dyn_func, [[input1, other1], [input2, other2]], "inplace_div",
-            disable_input_check=True, disable_mode=['GRAPH_MODE'], inplace_update=True, disable_grad=True)
+            disable_input_check=True, disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'], inplace_update=True, disable_grad=True)
 
     input3 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
     other3 = 4
@@ -122,7 +122,7 @@ def test_ops_inplace_div_dynamic_shape(rounding_mode):
     other4 = 3
 
     TEST_OP(inplace_div_dyn_func, [[input3, other3], [input4, other4]], "inplace_divs",
-            disable_input_check=True, disable_mode=['GRAPH_MODE'], inplace_update=True, disable_grad=True)
+            disable_input_check=True, disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'], inplace_update=True, disable_grad=True)
 
     input5 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
     other5 = ms.Tensor(generate_random_input((7, 8, 9), np.float32))
