@@ -25,6 +25,16 @@
 
 namespace mindspore {
 namespace kernel {
+inline void InternalSplitString(const std::string &str, char delim, std::set<std::string> *output_list) {
+  std::stringstream ss(str);
+  std::string item;
+  while (std::getline(ss, item, delim)) {
+    if (!item.empty()) {
+      output_list->emplace(item);
+    }
+  }
+}
+
 bool InternalKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   internal_to_ms_input_indices_mapper_.clear();
   internal_to_ms_output_indices_mapper_.clear();
@@ -253,6 +263,17 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
   if (common::GetEnv("MS_SKIP_INTERNAL_RESIZE") == "1") {
     return 0;
   }
+
+  std::set<std::string> internal_skip_resize_list;
+  auto env = common::GetEnv("MS_INTERNAL_SKIP_RESIZE_LIST");
+  if (!env.empty()) {
+    InternalSplitString(env, ',', &internal_skip_resize_list);
+  }
+  if (internal_skip_resize_list.find(kernel_name_) != internal_skip_resize_list.end()) {
+    MS_LOG(DEBUG) << "Internal skip resize " << kernel_name_;
+    return 0;
+  }
+  MS_LOG(DEBUG) << "Internal not skip resize " << kernel_name_;
 
   // update NZ format output output_size
   for (size_t i = 0; i < nz_output_indices_.size(); ++i) {
