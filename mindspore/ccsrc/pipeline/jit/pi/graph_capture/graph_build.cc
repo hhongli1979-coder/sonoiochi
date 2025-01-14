@@ -2708,14 +2708,9 @@ StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, cons
     return StopTraceReason::kStopTraceFunc_ArgHandle_Unsupported;
   }
   call_node->SetSubGraph(sg->GetGraph());
+  call_node->set_sub_graph_args(HandleInputArgs(args));
   auto reason = sg->TraceRun();
   MS_LOG(INFO) << "new subgraph->TraceRun end: " << py::str(func);
-
-  sg->GetGraph()->set_graph_builder(sg);
-  sg->GetGraph()->set_func_graph_args(HandleInputArgs(args));
-  if (root_ == this) {
-    graph_->set_graph_builder(shared_from_this());
-  }
 
   sg->CollectSideEffectOutputs();
   auto sub_ret = sg->GetGraph()->GetRetVal();
@@ -2735,7 +2730,7 @@ StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, cons
   } else {
     sg->FGBuilder()->SetGraphName(GetFuncGraphName(func, sg));
 
-    const FuncGraphPtr &sub_graph = BuildSubFuncGraph(sg, args, call_node);
+    const FuncGraphPtr &sub_graph = BuildSubFuncGraph(sg, call_node->sub_graph_args(), call_node);
     if (sub_graph == nullptr) {
       //      sg->RollbackSideEffectRecords();
       return StopTraceReason::kTrace_Fail;
@@ -2790,7 +2785,7 @@ void GraphBuilder::RollbackSideEffectRecords() {
 }
 
 FuncGraphPtr GraphBuilder::BuildSubFuncGraph(const GraphBuilderPtr &subgraph_builder,
-                                             const std::vector<ValueNode *> &args, CallNode *call_node) {
+                                             const std::vector<AbstractWrapperPtr> &args, CallNode *call_node) {
   bool succ = subgraph_builder->FGAddOutput();
   if (!succ) {
     return nullptr;
@@ -2800,7 +2795,7 @@ FuncGraphPtr GraphBuilder::BuildSubFuncGraph(const GraphBuilderPtr &subgraph_bui
     MS_LOG(INFO) << "Subgraph's func graph is NULL";
     return nullptr;
   }
-  const AbstractWrapperPtr &res = FGBuilder()->AddNode(sub_graph, HandleInputArgs(args));
+  const AbstractWrapperPtr &res = FGBuilder()->AddNode(sub_graph, args);
   if (res == nullptr) {
     MS_LOG(INFO) << "Add fg node failed: " << sub_graph->ToString();
     return nullptr;

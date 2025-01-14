@@ -46,7 +46,7 @@ const std::vector<std::string> kAstFunctionList = {
 
 bool CheckSupportCreateInstance(CallNode *call_node);
 ValueNode *GetSelfFromMethod(ValueNode *method);
-class GraphBuilder : public std::enable_shared_from_this<GraphBuilder> {
+class GraphBuilder {
  public:
   static const char *ID___self__;
   static const char *ID___globals__;
@@ -374,8 +374,8 @@ class GraphBuilder : public std::enable_shared_from_this<GraphBuilder> {
   void CollectSideEffectOutputs();
   // Roll back the side effect nodes generated in current graph (and all its subgraphs).
   void RollbackSideEffectRecords();
-  FuncGraphPtr BuildSubFuncGraph(const GraphBuilderPtr &subgraph_builder, const std::vector<ValueNode *> &args,
-                                 CallNode *call_node);
+  FuncGraphPtr BuildSubFuncGraph(const GraphBuilderPtr &subgraph_builder,
+                                 const std::vector<AbstractWrapperPtr> &args, CallNode *call_node);
   bool FGAddOutput();
   bool FGAddSideEffectOutput();
   bool HandleSubGraphOutput(const AbstractWrapperPtr &output, const GraphBuilderPtr &subgraph_builder,

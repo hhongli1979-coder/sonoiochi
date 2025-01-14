@@ -201,6 +201,8 @@ class CallNode : public ValueNode {
 
   Graph *GetSubGraph() const { return sub_graph_; }
   void SetSubGraph(Graph *n);
+  const std::vector<AbstractWrapperPtr> &sub_graph_args() const { return sub_graph_args_; }
+  void set_sub_graph_args(const std::vector<AbstractWrapperPtr> &sub_graph_args) { sub_graph_args_ = sub_graph_args; }
   std::string ToString() const override;
   void SetInlineReason(InlineReason r) { reason_ = r; }
   InlineReason GetInlineReason() { return reason_; }
@@ -223,6 +225,7 @@ class CallNode : public ValueNode {
  private:
   // sub-graph if traced function
   Graph *sub_graph_;
+  std::vector<AbstractWrapperPtr> sub_graph_args_{};
 
   InlineReason reason_ = InlineReason::kInlineUnknown;
 

@@ -641,9 +641,9 @@ void GraphAnalyzer::CollectCapturedAndInterpret() {
   interpret.insert(interpret.begin(), prepare.begin(), prepare.end());
 
   if (!graphs_list_.empty()) {
-    alive_locals_ = graphs_list_.front()->GetAliveLocals();
+    alive_locals_ = graphs_list_.front()->break_info().alive_locals_;
     for (Graph *graph : graphs_list_) {
-      const std::vector<ValueNode *> &alive_nodes = graph->GetAliveNodes();
+      const std::vector<ValueNode *> &alive_nodes = graph->break_info().alive_nodes_;
       std::copy(alive_nodes.begin(), alive_nodes.end(), std::back_inserter(GetCaptureInfo().interpret_.outputs));
     }
     auto &side_effect_nodes = graph_->GetSideEffect()->GetRequiredNodes();
@@ -707,13 +707,13 @@ static CallNode *FindBreakAtCall(Graph *graph) {
 
 static bool TryAddSubGraphOutput(const std::vector<ValueNode *> &subgraph_outputs, CallNode *call_node,
                                  Graph *parent_graph, Graph *sub_graph) {
-  const FuncGraphBuilderPtr &sub_fg_builder = sub_graph->graph_builder()->FGBuilder();
+  const FuncGraphBuilderPtr &sub_fg_builder = sub_graph->func_graph_builder();
   if (sub_fg_builder->graph() == nullptr) {
     MS_LOG(INFO) << "Failed to build sub-graph: " << sub_graph->GetCodeName();
     return false;
   }
-  auto fg_builder = parent_graph->graph_builder()->FGBuilder();
-  const AbstractWrapperPtr res = fg_builder->AddNode(sub_fg_builder->graph(), sub_graph->func_graph_args());
+  const FuncGraphBuilderPtr &fg_builder = parent_graph->func_graph_builder();
+  const AbstractWrapperPtr &res = fg_builder->AddNode(sub_fg_builder->graph(), call_node->sub_graph_args());
 
   if (res == nullptr) {
     MS_LOG(INFO) << "Failed to add sub-graph node to parent-graph";
@@ -855,9 +855,7 @@ std::string GetFileName(const ValueNode *node) { return Utils::GetPyName(node->G
 bool GraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::vector<ValueNode *> &alive_nodes,
                                                    std::vector<ValueNode *> *sub_graph_outputs) {
   bool finish = true;
-  auto mind_graph_builder = sub_graph->graph_builder();
-  MS_EXCEPTION_IF_NULL(mind_graph_builder);
-  auto func_graph_builder = mind_graph_builder->FGBuilder();
+  auto func_graph_builder = sub_graph->func_graph_builder();
   MS_EXCEPTION_IF_NULL(func_graph_builder);
   func_graph_builder->ClearOutputNodes();
 

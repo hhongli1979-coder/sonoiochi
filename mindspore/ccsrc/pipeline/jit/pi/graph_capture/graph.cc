@@ -34,9 +34,7 @@ Graph::Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf)
       conf_(conf),
       guard_(nullptr),
       prune_branch_count_(0),
-      func_graph_builder_(nullptr),
-      graph_builder_(),
-      func_graph_args_() {
+      func_graph_builder_(nullptr) {
   break_info_.bci_ = -1;
   break_info_.reason_ = StopTraceReason::kNonStopTrace;
   if (!co) {
@@ -230,7 +228,7 @@ bool Graph::IsBreakAtLoop() const {
  */
 bool Graph::ShouldNeverCompile() const {
   if (this->IsBreakAtLoop() && !this->RestoreLoopStatus()) {
-    MS_LOG(DEBUG) << "Is break at loop, should never compile";
+    MS_LOG(DEBUG) << "Break at loop, should never compile";
     return true;
   }
 
