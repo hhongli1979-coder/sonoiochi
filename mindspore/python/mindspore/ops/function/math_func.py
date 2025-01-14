@@ -209,6 +209,7 @@ lgamma_ = P.Lgamma()
 linspace_ = P.LinSpace()
 log1p_ = P.Log1p()
 log_ = P.Log()
+log2_ = P.Log2()
 log_matrix_determinant_ = P.LogMatrixDeterminant()
 logical_and_ = P.LogicalAnd()
 logical_not_ = P.LogicalNot()
@@ -9773,11 +9774,7 @@ def log2(input):
         >>> print(output)
         [1. 2. 3.]
     """
-    x_dtype = dtype_(input)
-    denominator = log_(_make_tensor(2, x_dtype))
-    frac_log = log_(input)
-    output = frac_log / denominator
-    return output
+    return log2_(input)
 
 
 def arrange(x):

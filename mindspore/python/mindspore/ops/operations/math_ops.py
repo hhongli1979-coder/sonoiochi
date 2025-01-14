@@ -32,7 +32,7 @@ from mindspore._c_expression import Tensor as Tensor_
 from ..auto_generate import (Add, Addcdiv, Addcmul, ReduceMean, ReduceSum, ReduceAll, ReduceAny,
                              ReduceMax, ReduceMin, ReduceProd, Betainc, Neg, MatMul, BatchMatMul,
                              Mul, Square, Rsqrt, Sqrt, Reciprocal, Pow, Exp, Cdist,
-                             Logit, ReduceStd, Expm1, Log, Log1p, Erf, Erfc,
+                             Logit, ReduceStd, Expm1, Log, Log1p, Log2, Erf, Erfc,
                              Minimum, RealDiv, FloorDiv, Floor, FloorMod, Ceil,
                              Acosh, Cosh, Asinh, Sinc, Sinh, Equal, NotEqual,
                              Greater, GreaterEqual, Gcd, LogicalNot, LogicalAnd, LogicalOr,
