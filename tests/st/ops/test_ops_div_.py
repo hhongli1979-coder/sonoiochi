@@ -51,8 +51,16 @@ def ops_div_binary_case1(input_binary_data=None, output_binary_data=None):
     input1 = Tensor(input_binary_data[0])
     input2 = Tensor(input_binary_data[1])
     output = inplace_div_backward_func(input1, input2)
-    print(output[1].shape)
-    print(output_binary_data[1].shape)
+    for i1 in range(output[1].shape[0]):
+        for i2 in range(output[1].shape[1]):
+            for i3 in range(output[1].shape[2]):
+                for i4 in range(output[1].shape[3]):
+                    for i5 in range(output[1].shape[4]):
+                        if math.abs(output[1][i1][i2][i3][i4][i5] - output_binary_data[1][i1][i2][i3][i4][i5]) > 1e-3:
+                            print(output[1][i1][i2][i3][i4][i5])
+                            print(output_binary_data[1][i1][i2][i3][i4][i5])
+                            print("--------------------------------------")
+
     assert np.allclose(output[0].asnumpy(), output_binary_data[0], 1e-04, 1e-04)
     assert np.allclose(output[1].asnumpy(), output_binary_data[1], 1e-03, 1e-03)
 
