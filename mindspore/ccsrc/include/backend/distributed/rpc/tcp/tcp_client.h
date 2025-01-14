@@ -84,6 +84,7 @@ class BACKEND_EXPORT TCPClient : public RPCClientBase {
 
   // The timeout(second) window for receiving message from other nodes.
   uint32_t receive_timeout_;
+  std::string dst_url_;
 
   DISABLE_COPY_AND_ASSIGN(TCPClient);
 };

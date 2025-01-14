@@ -82,6 +82,7 @@ class TCPComm {
   int GetServerFd() const;
 
   const std::string &GetClientSrcIP(const std::string &dst_url) { return dst_url_to_src_ip_[dst_url]; }
+  Connection *GetConnByDstIP(const std::string &dst_url) { return dst_url_to_conn_[dst_url]; }
 
   /**
    * @description: Returns the allocating callback.
@@ -142,6 +143,7 @@ class TCPComm {
 
   // The map from dst_url to src_ip which this tcp client uses.
   std::map<std::string, std::string> dst_url_to_src_ip_;
+  std::map<std::string, Connection *> dst_url_to_conn_;
 };
 }  // namespace rpc
 }  // namespace distributed

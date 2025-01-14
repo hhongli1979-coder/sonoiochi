@@ -120,6 +120,12 @@ def get_args():
              "default. Support tail the specified worker log (e.g. --tail_log=0 tail the worker 0 log to console)."
     )
     parser.add_argument(
+        "--sim_thread_num_per_worker",
+        default=-1,
+        type=int,
+        help="Thread to launch for simulation worker. Each thread for each worker."
+    )
+    parser.add_argument(
         "task_script",
         type=str,
         help="The full path to the script that will be launched in distributed manner, followed "

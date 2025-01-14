@@ -127,6 +127,10 @@ MessageBase *TCPClient::ReceiveSync(std::unique_ptr<MessageBase> &&msg, uint32_t
 
   std::unique_lock<std::mutex> lock(mutex_);
   received_message_ = nullptr;
+  std::string destination = msg->to.Url();
+  std::string source = tcp_comm_->GetConnByDstIP(destination)->source;
+  MS_VLOG(VL_DISTRIBUTED_TRACE) << "Start send and receive data to " << destination << "from " << source;
+  msg->from = AID(source);
   bool retval = tcp_comm_->Send(msg.release(), nullptr, true);
   if (retval) {
     bool res =
@@ -135,6 +139,7 @@ MessageBase *TCPClient::ReceiveSync(std::unique_ptr<MessageBase> &&msg, uint32_t
       // Clear the address of received message before returning this address to the caller, because the next
       // `ReceiveSync` call will block on the received message's condition variable.
       MessageBase *message = received_message_;
+      MS_VLOG(VL_DISTRIBUTED_TRACE) << "End send and receive data to " << destination << "from " << source;
       return message;
     } else {
       MS_LOG(WARNING) << "Failed to receive message.";

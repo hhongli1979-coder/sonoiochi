@@ -334,6 +334,7 @@ MessageBase *const MetaServerNode::ProcessUnregister(MessageBase *const message)
 MessageBase *const MetaServerNode::ProcessHeartbeat(MessageBase *const message) {
   MS_ERROR_IF_NULL_W_RET_VAL(message, rpc::NULL_MSG);
   HeartbeatMessage heartbeat;
+  MS_VLOG(VL_DISTRIBUTED_TRACE) << "Receive heartbeat message from " << message->from.Name();
   const std::string &body = message->Body();
   (void)heartbeat.ParseFromArray(body.c_str(), SizeToInt(body.length()));
 

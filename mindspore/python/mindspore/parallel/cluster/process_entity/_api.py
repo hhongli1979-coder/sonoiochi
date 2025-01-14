@@ -198,6 +198,12 @@ class _ProcessManager:
             finally:
                 os.umask(origin_mask)
 
+        # Whether launching threads to simulate workers.
+        self.thread_sim = True if args.sim_thread_num_per_worker != -1 else False
+        if self.thread_sim:
+            os.environ["MS_LOCAL_WORKER_NUM"] = str(self.local_worker_num)
+            os.environ["MS_ENABLE_THREAD_NUM"] = str(args.sim_thread_num_per_worker)
+
     def run(self):
         """
         Runs the process manager.
