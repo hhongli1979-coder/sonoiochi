@@ -43,26 +43,15 @@ def inplace_div_dyn_func(input, other):
 def inplace_div_rounding_mode_dyn_func(input, other, rounding_mode):
     return Net2()(input, other, rounding_mode)
 
-@ops_binary_cases(OpsBinaryCase(input_info=[((5, 5, 4, 5, 27), np.float32), ((5, 5, 1, 5, 27), np.float16)],
-                                output_info=[((5, 5, 4, 5, 27), np.float32), ((5, 5, 1, 5, 27), np.float16)],
+@ops_binary_cases(OpsBinaryCase(input_info=[((6, 64, 88, 160), np.float32), ((6, 64, 88, 160), np.float32)],
+                                output_info=[((6, 64, 88, 160), np.float32), ((6, 64, 88, 160), np.float32)],
                                 extra_info='SD5B'), binary_data_path='/home/opsdev/chencheng/mindspore-tests-benchmark1/mindspore-tests-benchmark')
 def ops_div_binary_case1(input_binary_data=None, output_binary_data=None):
     input1 = Tensor(input_binary_data[0])
     input2 = Tensor(input_binary_data[1])
     output = inplace_div_backward_func(input1, input2)
-    output1_numpy = output[1].asnumpy()
-    for i1 in range(output[1].shape[0]):
-        for i2 in range(output[1].shape[1]):
-            for i3 in range(output[1].shape[2]):
-                for i4 in range(output[1].shape[3]):
-                    for i5 in range(output[1].shape[4]):
-                        if abs(output1_numpy[i1][i2][i3][i4][i5] - output_binary_data[1][i1][i2][i3][i4][i5]) != 0:
-                            print(output1_numpy[i1][i2][i3][i4][i5])
-                            print(output_binary_data[1][i1][i2][i3][i4][i5])
-                            print("--------------------------------------")
-
     assert np.allclose(output[0].asnumpy(), output_binary_data[0], 1e-04, 1e-04)
-    assert np.allclose(output[1].asnumpy(), output_binary_data[1], 1e-03, 1e-03)
+    assert np.allclose(output[1].asnumpy(), output_binary_data[1], 1e-04, 1e-04)
 
 @ops_binary_cases(OpsBinaryCase(input_info=[((6, 64, 88, 160), np.float32)],
                                 output_info=[((6, 64, 88, 160), np.float32)],
