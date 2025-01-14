@@ -1181,13 +1181,11 @@ REG_BPROP_BUILDER("InplaceDivMod")
   NodePtr bc_input = nullptr;
   NodePtr bc_other = nullptr;
   if (input->need_compute_grad_out()) {
-    bc_input = ib->OutZeros(dout);
-    bc_input = ib->Cast(bc_input, ib->GetDtype(input));
+    bc_input = ib->ZerosLikeExt(dout, ib->Value(static_cast<int64_t>(ib->GetDtypeId(input))));
   }
 
   if (other->need_compute_grad_out()) {
-    bc_other = ib->OutZeros(dout);
-    bc_other = ib->Cast(bc_other, ib->GetDtype(other));
+    bc_other = ib->ZerosLikeExt(dout, ib->Value(static_cast<int64_t>(ib->GetDtypeId(other))));
   }
 
   std::vector<NodePtr> ret = BinopGradCommon(ib, input, other, bc_input, bc_other);
