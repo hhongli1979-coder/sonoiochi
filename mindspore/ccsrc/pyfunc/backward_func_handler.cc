@@ -54,4 +54,47 @@ std::vector<py::object> CallBackwardFunc(const py::object &prim_name, const py::
   }
   return result;
 }
+
+const mindspore::expander::bprop::BpropHandle *GetIRBuilder(const py::object &prim_name) {
+  if (!py::isinstance<py::str>(prim_name)) {
+    MS_LOG(EXCEPTION) << "Prim name should be string.";
+  }
+  auto prim_str = py::cast<std::string>(prim_name);
+  auto handle = mindspore::expander::bprop::BpropIRBuilderFactory::Instance().GetBuilder(prim_str);
+  if (handle == nullptr) {
+    MS_LOG(WARNING) << "Bprop IRBuilder [" << prim_str << "] is not registered in bprop expander.";
+  }
+  return handle;
+}
+
+IOUseStatus GetIOUnusedIdx(const py::object &prim_name, std::vector<size_t> *input_index,
+                           std::vector<size_t> *output_index) {
+  IOUseStatus ret = NULL_IDX;
+  if (!py::isinstance<py::str>(prim_name)) {
+    MS_LOG(EXCEPTION) << "Prim name should be string.";
+  }
+  auto prim_str = py::cast<std::string>(prim_name);
+  auto handle = mindspore::expander::bprop::BpropIRBuilderFactory::Instance().GetBuilder(prim_str);
+  if (handle == nullptr) {
+    MS_LOG(WARNING) << "Bprop IRBuilder [" << prim_str << "] is not registered in bprop expander.";
+    return ret;
+  }
+  // input
+  if (!handle->unused_inputs.empty()) {
+    std::vector<size_t> tmp(handle->unused_inputs.size());
+    std::copy(handle->unused_inputs.begin(), handle->unused_inputs.end(), tmp.begin());
+    *input_index = tmp;
+    ret = INPUT_IDX;
+  }
+  if (handle->obj_unused_inputs_.empty() || handle->obj_unused_inputs_[0] != UINT32_MAX) {
+    *input_index = handle->obj_unused_inputs_;
+    ret = INPUT_IDX;
+  }
+  // output
+  if (handle->obj_unused_outputs_.empty() || handle->obj_unused_outputs_[0] != UINT32_MAX) {
+    *output_index = handle->obj_unused_outputs_;
+    ret = ret == INPUT_IDX ? IO_IDX : OUTPUT_IDX;
+  }
+  return ret;
+}
 }  // namespace mindspore::pyfunc

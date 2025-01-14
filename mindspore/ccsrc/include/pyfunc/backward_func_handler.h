@@ -23,8 +23,11 @@
 #include "pybind11/pybind11.h"
 namespace py = pybind11;
 namespace mindspore::pyfunc {
+typedef enum { NULL_IDX = 0, INPUT_IDX, OUTPUT_IDX, IO_IDX } IOUseStatus;
 MS_API std::vector<py::object> CallBackwardFunc(const py::object &prim_name, const py::list &inputs,
                                                 const py::object &out, const py::object &dout,
                                                 const std::vector<size_t> &gradient_indexes);
+MS_API IOUseStatus GetIOUnusedIdx(const py::object &prim_name, std::vector<size_t> *input_index,
+                                  std::vector<size_t> *output_index);
 }  // namespace mindspore::pyfunc
 #endif  // MINDSPORE_CCSRC_INCLUDE_BACKWARD_FUNC_HANDLER_H_
