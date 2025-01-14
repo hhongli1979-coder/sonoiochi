@@ -28,7 +28,7 @@
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 #include "runtime/pipeline/pipeline.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "backend/common/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace device {

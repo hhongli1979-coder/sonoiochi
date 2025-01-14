@@ -25,7 +25,7 @@
 #include <functional>
 #include "include/backend/visible.h"
 #include "runtime/hardware/device_context.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "backend/common/runtime_conf/runtime_conf.h"
 #include "runtime/pynative/lazy_fusion_flags.h"
 
 namespace mindspore {

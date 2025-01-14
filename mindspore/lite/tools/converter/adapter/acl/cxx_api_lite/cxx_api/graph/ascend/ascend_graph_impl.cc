@@ -76,7 +76,7 @@ Status AscendGraphImpl::InitEnv() {
     return kMCDeviceError;
   }
 
-  backend_ = std::make_shared<compile::MindRTBackend>(kMsConvert, kAscendDevice, device_id_);
+  backend_ = std::make_shared<ms_backend::MindRTBackend>(kMsConvert, kAscendDevice, device_id_);
   if (backend_ == nullptr) {
     MS_LOG(ERROR) << "DeviceContext create failed!, please make sure target device:" << kAscendDevice
                   << " is available.";

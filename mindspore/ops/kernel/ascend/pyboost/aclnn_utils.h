@@ -27,7 +27,7 @@
 #include <memory>
 #include "runtime/device/device_address_utils.h"
 #include "runtime/pipeline/pipeline.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "backend/common/runtime_conf/runtime_conf.h"
 #include "transform/acl_ir/op_api_exec.h"
 #include "transform/acl_ir/op_api_convert.h"
 

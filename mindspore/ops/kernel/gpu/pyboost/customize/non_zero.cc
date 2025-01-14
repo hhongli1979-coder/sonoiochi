@@ -22,7 +22,7 @@
 #include "kernel/common/pyboost/op_runner.h"
 #include "kernel/common/pyboost/customize/op_common.h"
 #include "runtime/pipeline/pipeline.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "backend/common/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace kernel {

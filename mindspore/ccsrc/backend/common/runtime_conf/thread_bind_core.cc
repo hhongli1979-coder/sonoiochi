@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "runtime/runtime_conf/thread_bind_core.h"
+#include "backend/common/runtime_conf/thread_bind_core.h"
 
 #ifdef __linux__
 #define BIND_CORE

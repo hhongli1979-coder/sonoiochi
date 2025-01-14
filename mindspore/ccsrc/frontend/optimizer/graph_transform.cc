@@ -19,6 +19,7 @@
 #include <algorithm>
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "ir/graph_utils.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 /* namespace to support opt */
