@@ -1201,8 +1201,7 @@ REG_BPROP_BUILDER("InplaceDivMods").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(i
 
   NodePtr bc_input = nullptr;
   if (input->need_compute_grad_out()) {
-    bc_input = ib->OutZeros(dout);
-    bc_input = ib->Cast(bc_input, ib->GetDtype(input));
+    bc_input = ib->ZerosLikeExt(dout, ib->Value(static_cast<int64_t>(ib->GetDtypeId(input))));
   }
 
   return {bc_input, ib->OutZeros(other), ib->OutZeros(rounding_mode)};
