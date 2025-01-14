@@ -365,6 +365,7 @@ class TensorIndex final {
   static py::object SetItemByNumberWithView(const ShapeVector &data_shape, const TypePtr &data_type, bool is_parameter,
                                             const TensorIndex &tensor_index, const TensorIndexType &py_value_type,
                                             const ValuePtr &data_value);
+  static py::object SetItemByTensorResult(py::array np_index);
   static py::object SetItemByTensor(const ShapeVector &data_shape, bool is_parameter, const TensorIndex &tensor_index,
                                     const TensorIndexType &py_value_type);
 
@@ -670,6 +671,7 @@ class TensorIndex final {
     const std::vector<TensorIndex> &indices, const ShapeVector &data_shape, const ShapeVector &value_shape,
     std::vector<int64_t> *value_transfer_type, std::vector<py::object> *value_transfer_args, int64_t *idx_advanced,
     bool *by_pass, std::vector<size_t> *format_index, std::vector<int64_t> *format_dim);
+  static py::object TensorIndex::GenerateIndicesFromTupleResult(py::array output_index);
   static py::object GenerateIndicesFromTuple(const ShapeVector &data_shape, const std::vector<TensorIndex> &tuple_index,
                                              int64_t py_fancy_position, bool *by_pass, ShapeVector *output_index_shape,
                                              py::object *data_transfer_arg);
