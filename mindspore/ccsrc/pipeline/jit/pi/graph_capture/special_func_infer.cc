@@ -1020,9 +1020,9 @@ bool InferMappingGet(CallNode *call_node, GraphBuilder *unused = nullptr) {
 }
 
 static void TensorAssignValue(CallNode *call_node, GraphBuilder *parent, ValueNode *old_value, ValueNode *new_value,
-                              SideEffect::Type type, const char *name) {
+                              SideEffect::Type type, const char *name, bool need_copy = true) {
   auto old_node = old_value;
-  auto new_node = parent->MakeTensorCopy(new_value);
+  auto new_node = need_copy ? parent->MakeTensorCopy(new_value) : new_value;
 
   call_node->SetSubGraph(nullptr);
   call_node->SetVobj(new_node->GetVobj());
@@ -1030,7 +1030,9 @@ static void TensorAssignValue(CallNode *call_node, GraphBuilder *parent, ValueNo
   // update frame status and record side-effect
   bool is_referenced = false;
   parent->ReplaceAll(old_node, new_node, &is_referenced);
-  parent->ReplaceAll(call_node, new_node, &is_referenced);
+  if (call_node != new_node) {
+    parent->ReplaceAll(call_node, new_node, &is_referenced);
+  }
   is_referenced = IsReferencedVariable(old_value);
   MS_LOG(INFO) << "check the node is referenced: " << is_referenced << " [" << old_value->ToString();
   if (!is_referenced) {
@@ -1087,7 +1089,7 @@ bool InferTensorSetItem(CallNode *call_node, GraphBuilder *parent) {
     return false;
   }
 
-  TensorAssignValue(call_node, parent, self, call_node, SideEffect::kBuiltinMethod, "__setitem__");
+  TensorAssignValue(call_node, parent, self, call_node, SideEffect::kBuiltinMethod, "__setitem__", false);
 
   call_node->SetInlineReason(InlineReason::kInlineFuncSpecialize);
   return true;
