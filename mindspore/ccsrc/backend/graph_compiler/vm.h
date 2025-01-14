@@ -31,6 +31,7 @@
 #include "utils/hash_map.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "pybind11/pybind11.h"
+#include "backend/common/backend_base.h"
 
 #include "ir/anf.h"
 #include "base/base_ref.h"

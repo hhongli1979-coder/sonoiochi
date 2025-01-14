@@ -19,6 +19,7 @@
 #include <utility>
 #include <set>
 #include <queue>
+#include <vector>
 #include "frontend/operator/composite/do_signature.h"
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
 #include "pipeline/jit/ps/action.h"
@@ -27,6 +28,7 @@
 #include "pipeline/jit/pi/pi_jit_config.h"
 #include "mindspore/ops/op_def/arithmetic_ops.h"
 #include "mindspore/ops/op_def/structure_ops.h"
+#include "mindspore/ops/op_def/framework_op_name.h"
 #include "pipeline/jit/pi/graph_guard/infer.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "ir/tensor.h"
@@ -680,7 +682,7 @@ AbstractBasePtr FuncGraphBuilder::GetAbstractOf(const AnfNodePtr &node) {
 }
 
 AbstractBasePtr FuncGraphBuilder::DoInferAndCheck(const ValuePtr &callable_value,
-                                                  const vector<AbstractBasePtr> &input_abs_list) {
+                                                  const std::vector<AbstractBasePtr> &input_abs_list) {
   auto abs = EvalValue(callable_value, input_abs_list);
   if (abs == nullptr) {
     MS_LOG(DEBUG) << "Eval failed for value: " << callable_value->ToString();

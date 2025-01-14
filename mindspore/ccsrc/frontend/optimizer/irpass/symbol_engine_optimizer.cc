@@ -24,6 +24,8 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "ops/op_def.h"
+#include "ir/core_ops_primitive.h"
+#include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "symbolic_shape/symbol.h"
 #include "symbolic_shape/utils.h"

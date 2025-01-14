@@ -112,8 +112,10 @@ set(BACKEND_SUB_COMP
         backend/common/somas
         backend/common/graph_kernel
         backend/common/expander
+        backend/common/runtime_conf
         backend/graph_compiler
         backend/operator
+        backend/ms_backend
         runtime/collective
         runtime/device
         runtime/graph_scheduler
@@ -121,7 +123,6 @@ set(BACKEND_SUB_COMP
         runtime/pynative
         runtime/pipeline
         runtime/data_queue
-        runtime/runtime_conf
         plugin/device/cpu/hal/device
         plugin/device/cpu/hal/hardware
         plugin/device/cpu/hal/profiler
@@ -140,6 +141,7 @@ foreach(_comp ${BACKEND_SUB_COMP})
     endif()
 endforeach()
 
+list(APPEND BACKEND_SUB_OBJECTS_SRC "backend/common/backend_base.cc")
 list(APPEND BACKEND_SUB_OBJECTS_SRC ${OPS_HOST_OBJECTS})
 set_property(SOURCE ${BACKEND_SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
 add_library(mindspore_backend SHARED ${BACKEND_SUB_OBJECTS_SRC})

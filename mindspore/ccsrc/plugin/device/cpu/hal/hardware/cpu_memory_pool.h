@@ -22,7 +22,7 @@
 #include <string>
 
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "backend/common/runtime_conf/runtime_conf.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
 

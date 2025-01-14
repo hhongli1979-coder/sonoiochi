@@ -24,7 +24,7 @@
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "include/backend/visible.h"
-#include "runtime/runtime_conf/thread_bind_core.h"
+#include "backend/common/runtime_conf/thread_bind_core.h"
 
 namespace mindspore {
 namespace runtime {

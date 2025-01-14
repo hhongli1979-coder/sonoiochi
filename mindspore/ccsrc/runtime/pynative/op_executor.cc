@@ -18,7 +18,7 @@
 #include "pybind_api/gil_scoped_long_running.h"
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/pynative/lazy_fusion_kernel.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "backend/common/runtime_conf/runtime_conf.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 
 namespace mindspore::runtime {

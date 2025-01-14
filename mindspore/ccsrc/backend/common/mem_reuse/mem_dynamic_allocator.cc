@@ -33,7 +33,7 @@
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
 #include "runtime/pipeline/pipeline.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "backend/common/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace device {

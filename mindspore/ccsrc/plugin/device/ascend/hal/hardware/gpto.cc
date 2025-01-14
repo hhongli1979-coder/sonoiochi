@@ -44,7 +44,7 @@
 #include "include/common/utils/utils.h"
 #include "include/common/debug/common.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "backend/common/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace gpto {

@@ -17,7 +17,7 @@
 #include "pipeline/pynative/grad/ir/dynamic_shape.h"
 #include <algorithm>
 #include "pipeline/pynative/pynative_utils.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "backend/common/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace pynative {

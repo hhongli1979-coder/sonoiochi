@@ -19,7 +19,7 @@
 #include <utility>
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "mindspore/ops/kernel/common/pyboost/customize/identity.h"
-#include "mindspore/ccsrc/runtime/runtime_conf/runtime_conf.h"
+#include "mindspore/ccsrc/backend/common/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace kernel {

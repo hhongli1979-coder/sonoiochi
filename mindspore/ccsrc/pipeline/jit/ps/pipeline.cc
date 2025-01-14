@@ -1982,14 +1982,14 @@ FuncGraphPtr GraphExecutorPy::BuildGraph(const py::dict &init_params, const std:
   }
   auto backend = compile::CreateBackend();
   MS_EXCEPTION_IF_NULL(backend);
-  const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
+  const auto &mindrt_backend = std::dynamic_pointer_cast<ms_backend::MindRTBackend>(backend);
   MS_EXCEPTION_IF_NULL(mindrt_backend);
   std::map<std::string, std::shared_ptr<Tensor>> init_tensors{};
   ConvertObjectToTensors(mindrt_backend, init_params, &init_tensors, info_.at(phase)->func_graph);
   return mindrt_backend->BuildDFGraph(info_.at(phase)->func_graph, init_tensors);
 }
 
-void GraphExecutorPy::ConvertObjectToTensors(const std::shared_ptr<compile::MindRTBackend> &backend,
+void GraphExecutorPy::ConvertObjectToTensors(const std::shared_ptr<ms_backend::MindRTBackend> &backend,
                                              const py::dict &dict,
                                              std::map<std::string, std::shared_ptr<Tensor>> *const tensors,
                                              const FuncGraphPtr &anf_graph) const {
@@ -2086,7 +2086,7 @@ py::bytes GraphExecutorPy::GetRandomStatus(const std::string &phase) const {
   MS_EXCEPTION_IF_NULL(iter->second->resource);
   auto &resource = iter->second->resource;
   auto backend = resource->GetBackend();
-  const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
+  const auto &mindrt_backend = std::dynamic_pointer_cast<ms_backend::MindRTBackend>(backend);
   MS_EXCEPTION_IF_NULL(mindrt_backend);
   auto actor_info = resource->GetResult(kActorInfo).cast<compile::ActorInfo>();
   auto random_status = mindrt_backend->GetRandomStatus(actor_info);
@@ -2216,7 +2216,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
     }
 #endif
 
-    const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
+    const auto &mindrt_backend = std::dynamic_pointer_cast<ms_backend::MindRTBackend>(backend);
     MS_EXCEPTION_IF_NULL(mindrt_backend);
     SetRunMode(func_graph, mindrt_backend.get());
     auto &actor_info = mindrt_backend->CompileGraphs(func_graph);
@@ -2345,7 +2345,7 @@ void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::strin
   }
   auto backend = compile::CreateBackend();
   MS_EXCEPTION_IF_NULL(backend);
-  const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
+  const auto &mindrt_backend = std::dynamic_pointer_cast<ms_backend::MindRTBackend>(backend);
   MS_EXCEPTION_IF_NULL(mindrt_backend);
   FuncGraphPtr func_graph = info_[phase]->func_graph;
   MS_EXCEPTION_IF_NULL(func_graph);

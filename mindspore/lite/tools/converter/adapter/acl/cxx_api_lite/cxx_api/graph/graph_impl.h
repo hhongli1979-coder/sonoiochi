@@ -160,7 +160,7 @@ class GraphCell::GraphImpl {
   std::shared_ptr<Graph> graph_;
   std::shared_ptr<Context> graph_context_;
 
-  std::shared_ptr<compile::MindRTBackend> backend_;
+  std::shared_ptr<ms_backend::MindRTBackend> backend_;
   std::string actor_info_;
   std::weak_ptr<KernelGraph> kernel_graph_;
   std::weak_ptr<FuncGraph> func_graph_;

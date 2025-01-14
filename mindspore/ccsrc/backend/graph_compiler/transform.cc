@@ -32,6 +32,8 @@
 #include "ir/graph_utils.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
+#include "backend/common/backend_base.h"
+#include "backend/ms_backend/ms_backend.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/ps_context.h"
 #endif
@@ -581,7 +583,7 @@ BackendPtr CreateBackend() {
     BackendPtr backend = nullptr;
     // Create MindRTBackend or MsBackend according to whether mindrt is used.
     if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
-      backend = std::make_shared<MindRTBackend>(name, target, device_id);
+      backend = std::make_shared<ms_backend::MindRTBackend>(name, target, device_id);
     } else {
       backend = std::make_shared<MsBackend>(name, target, device_id);
     }
