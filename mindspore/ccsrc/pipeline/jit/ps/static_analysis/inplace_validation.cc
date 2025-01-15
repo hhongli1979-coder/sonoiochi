@@ -364,12 +364,15 @@ void DoArgsReplaceForInplaceOp(const FuncGraphPtr &k_fg) {
   // ==> primal_cnode: {kPrimInplace, args0, args1, ..., umonad}
   // To:
   // ==> new_load_cnode = Load(args0, umonad)
-  // ==> new_umoad_cnode = UpdateState(new_load_cnode, umonad)
+  // ==> new_tensormove_cnode = TensorMove(new_load_cnode)
+  // ==> new_umonad_cnode = UpdateState(new_tensormove_cnode, umonad)
   // ==> primal_cnode: {kPrimInplace, args0, args1, ..., new_umoad_cnode}
   auto new_load_cnode =
     k_fg->NewCNodeInOrder({NewValueNode(prim::kPrimLoad), orignal_inplace_param, orignal_umoand_param});
+  auto tensormove_prim = std::make_shared<Primitive>(kTensorMoveOpName);
+  auto new_tensormove_cnode = k_fg->NewCNodeInOrder({NewValueNode(tensormove_prim), new_load_cnode});
   auto new_umoad_cnode =
-    k_fg->NewCNodeInOrder({NewValueNode(prim::kPrimUpdateState), orignal_umoand_param, new_load_cnode});
+    k_fg->NewCNodeInOrder({NewValueNode(prim::kPrimUpdateState), orignal_umoand_param, new_tensormove_cnode});
   k_fg->AddNode(new_load_cnode);
   k_fg->AddNode(new_umoad_cnode);
   primal_cnode->set_input(params_size, new_umoad_cnode);
@@ -387,7 +390,7 @@ void DoArgsReplaceForInplaceOp(const FuncGraphPtr &k_fg) {
     auto cnode_inputs = bprop_cnode->inputs();
     for (size_t i = 0; i < cnode_inputs.size(); ++i) {
       if (cnode_inputs[i] == orignal_inplace_param) {
-        bprop_cnode->set_input(i, new_load_cnode);
+        bprop_cnode->set_input(i, new_tensormove_cnode);
       }
     }
   }
