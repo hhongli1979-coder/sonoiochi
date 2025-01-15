@@ -32,11 +32,11 @@ void GroupedMatmulV4FuncImpl::FetchGroupInfo(const PrimitivePtr &primitive, cons
   for (size_t i = 0; i < kIndex12; i++) {
     const auto &tensors = input_infos[i];
     if (tensors->IsNone()) {
-      dyn_input_sizes.push_back(0);
+      (void)dyn_input_sizes.push_back(0);
       continue;
     }
     if (i == idxes_.group_list) {
-      dyn_input_sizes.push_back(1);
+      (void)dyn_input_sizes.push_back(1);
       continue;
     }
     if (MS_UNLIKELY(tensors->IsDynamicSequence())) {
@@ -44,8 +44,8 @@ void GroupedMatmulV4FuncImpl::FetchGroupInfo(const PrimitivePtr &primitive, cons
         << "For '" << primitive->name()
         << "', all inputs which is list[tensor] should not be dynamic sequence, which is not supported.";
     }
-    auto elements = tensors->GetSequenceElements();
-    dyn_input_sizes.push_back(SizeToLong(elements.size()));
+    const auto &elements = tensors->GetSequenceElements();
+    (void)dyn_input_sizes.push_back(SizeToLong(elements.size()));
   }
   primitive->set_attr("group_info", MakeValue(dyn_input_sizes));  // len of tuple input
 }
