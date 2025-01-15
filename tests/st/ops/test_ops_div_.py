@@ -49,7 +49,7 @@ def inplace_div_rounding_mode_dyn_func(input, other, rounding_mode):
                                 extra_info='SD5B'), binary_data_path='/home/opsdev/chencheng/mindspore-tests-benchmark1/mindspore-tests-benchmark')
 def ops_div_binary_case1(input_binary_data=None, output_binary_data=None):
     compile_config.DUMP_IR_CONFIG = "DISABLE_BACKEND#ENABLE_PASS_IR#LINE_LEVEL1"
-    context.set_context(saves_graphs=True, save_graphs_path='/home/opsdev/chencheng/mindspore_div_backward/mindspore/save_graphs/')
+    context.set_context(save_graphs=True, save_graphs_path='/home/opsdev/chencheng/mindspore_div_backward/mindspore/save_graphs/')
     input1 = Tensor(input_binary_data[0])
     input2 = Tensor(input_binary_data[1])
     output = inplace_div_backward_func(input1, input2)
