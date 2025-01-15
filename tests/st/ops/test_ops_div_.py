@@ -93,9 +93,9 @@ def test_inplace_div_backward(mode):
     """
     context.set_context(mode=mode)
     ops_div_binary_case1()
-    #ops_div_binary_case2()
-    #ops_div_binary_case3()
-    #ops_div_binary_case4()
+    ops_div_binary_case2()
+    ops_div_binary_case3()
+    ops_div_binary_case4()
 
 
 @arg_mark(plat_marks=['platform_ascend910b'],
