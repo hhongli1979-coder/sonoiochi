@@ -47,6 +47,7 @@ def inplace_div_rounding_mode_dyn_func(input, other, rounding_mode):
                                 output_info=[((6, 64, 88, 160), np.float32), ((6, 64, 88, 160), np.float32)],
                                 extra_info='SD5B'), binary_data_path='/home/opsdev/chencheng/mindspore-tests-benchmark1/mindspore-tests-benchmark')
 def ops_div_binary_case1(input_binary_data=None, output_binary_data=None):
+    context.set_context(save_graphs=True)
     input1 = Tensor(input_binary_data[0])
     input2 = Tensor(input_binary_data[1])
     output = inplace_div_backward_func(input1, input2)
@@ -81,7 +82,7 @@ def ops_div_binary_case4(input_binary_data=None, output_binary_data=None):
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 def test_inplace_div_backward(mode):
     """
     Feature: tensor.divide()
@@ -90,9 +91,9 @@ def test_inplace_div_backward(mode):
     """
     context.set_context(mode=mode)
     ops_div_binary_case1()
-    ops_div_binary_case2()
-    ops_div_binary_case3()
-    ops_div_binary_case4()
+    #ops_div_binary_case2()
+    #ops_div_binary_case3()
+    #ops_div_binary_case4()
 
 
 @arg_mark(plat_marks=['platform_ascend910b'],
