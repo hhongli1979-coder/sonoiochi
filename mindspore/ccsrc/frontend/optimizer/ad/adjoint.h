@@ -35,9 +35,21 @@ class Adjoint {
   void UpdateK(const AnfNodePtr &new_k);
   void RegisterKUser(const CNodePtr &user, size_t index);
   AnfNodePtr dout();
-  void AccumulateDout(const AnfNodePtr &dout_factor);
+  AnfNodePtr dout_mask() { return dout_mask_; };
+  AnfNodePtr dout_mask_hole() { return dout_mask_hole_; };
+  void CalculateRealMask(const AnfNodePtr &dout_mask, bool has_inplace_node);
+  void AccumulateDout(const AnfNodePtr &dout_factor, bool has_inplace_node = false);
   void RegisterDoutUser(const CNodePtr &user, size_t index);
   void CallDoutHole();
+  void RegisterDoutMaskUser(const CNodePtr &user, size_t index);
+  void CallDoutMaskHole();
+  FuncGraphPtr caller() { return caller_; };
+  bool side_effect_bprop_app_propagate() { return side_effect_bprop_app_propagate_; };
+  void set_side_effect_bprop_app_propagate(bool side_effect_bprop_app_propagate) {
+    side_effect_bprop_app_propagate_ = side_effect_bprop_app_propagate;
+  }
+  CNodePtr k_app() { return k_app_; };
+  void set_k_app(const CNodePtr &k_app) { k_app_ = k_app; };
 
  private:
   AnfNodePtr primal_;
@@ -48,6 +60,12 @@ class Adjoint {
   AnfNodePtr dout_;
   AnfNodePtr dout_hole_;
   std::vector<std::pair<CNodePtr, size_t>> dout_user_;
+  AnfNodePtr dout_mask_;
+  AnfNodePtr dout_mask_hole_;
+  std::vector<std::pair<CNodePtr, size_t>> dout_mask_user_;
+  bool has_inplace_node_{false};
+  bool side_effect_bprop_app_propagate_{false};
+  CNodePtr k_app_;
 };
 
 using AdjointPtr = std::shared_ptr<Adjoint>;

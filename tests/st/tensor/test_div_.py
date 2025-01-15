@@ -2,9 +2,9 @@ import numpy as np
 import pytest
 from tests.mark_utils import arg_mark
 import mindspore.common.dtype as mstype
+import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
-from mindspore import context
 
 
 class NetNone(nn.Cell):
@@ -24,19 +24,25 @@ class NetTrunc(nn.Cell):
         x.div_(other, rounding_mode="trunc")
         return x
 
+def set_mode(mode):
+    if mode == "GRAPH_MODE":
+        ms.context.set_context(mode=ms.GRAPH_MODE,
+                               jit_config={"jit_level": "O0"})
+    else:
+        ms.context.set_context(mode=ms.PYNATIVE_MODE)
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE])
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 def test_divide_none_tensor(mode):
     """
     Feature: tensor.divide()
     Description: Verify the result of tensor.divide
     Expectation: success
     """
-    context.set_context(mode=mode)
+    set_mode(mode)
     net = NetNone()
     x = Tensor(np.array([1.0, 5.0, 7.5]), mstype.float32)
     y = Tensor(np.array([4.0, 2.0, 3.0]), mstype.float32)
@@ -48,14 +54,14 @@ def test_divide_none_tensor(mode):
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE])
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 def test_divide_none_scalar(mode):
     """
     Feature: tensor.divide()
     Description: Verify the result of tensor.divide
     Expectation: success
     """
-    context.set_context(mode=mode)
+    set_mode(mode)
     net = NetNone()
     x = Tensor(np.array([1.0, 5.0, 7.5]), mstype.float32)
     y = 4.0
@@ -67,14 +73,14 @@ def test_divide_none_scalar(mode):
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE])
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 def test_divide_floor(mode):
     """
     Feature: tensor.divide()
     Description: Verify the result of tensor.divide
     Expectation: success
     """
-    context.set_context(mode=mode)
+    set_mode(mode)
     net = NetFloor()
     x = Tensor(np.array([1.0, 5.0, 9.5]), mstype.float32)
     y = Tensor(np.array([4.0, 2.0, 3.0]), mstype.float32)
@@ -87,14 +93,14 @@ def test_divide_floor(mode):
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE])
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 def test_divide_trunc(mode):
     """
     Feature: tensor.divide()
     Description: Verify the result of tensor.divide
     Expectation: success
     """
-    context.set_context(mode=mode)
+    set_mode(mode)
     net = NetTrunc()
     x = Tensor(np.array([1.0, 5.0, 9.5]), mstype.float32)
     y = Tensor(np.array([4.0, 2.0, 3.0]), mstype.float32)

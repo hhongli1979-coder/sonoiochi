@@ -22,13 +22,37 @@
 #include <utility>
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/core/include/ir/core_ops_primitive.h"
+#include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "frontend/optimizer/utils.h"
 #include "utils/trace_base.h"
+#include "ops/op_def.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore {
 namespace pipeline {
 namespace {
 static std::map<FuncGraphPtr, bool> check_flag;
+
+int64_t GetNeedCopyIndex(const std::string &op_name) {
+  mindspore::ops::OpDefPtr op_def = mindspore::ops::GetOpDef(op_name);
+  if (op_def == nullptr) {
+    return -1;
+  }
+  int64_t input_index = -1;
+  for (size_t i = 0; i < op_def->returns_.size(); ++i) {
+    if (op_def->returns_[i].inplace_input_index_ == -1) {
+      continue;
+    }
+    if (input_index != -1) {
+      MS_LOG(EXCEPTION)
+        << "Cannot apply copy operation during backpropagation for inplace ops with two different inplace args: "
+        << op_name;
+    }
+    input_index = op_def->returns_[i].inplace_input_index_;
+  }
+  return input_index;
+}
+
 bool IsInplaceOps(const AnfNodePtr &node) {
   if (!node->isa<CNode>()) {
     return false;
@@ -39,6 +63,17 @@ bool IsInplaceOps(const AnfNodePtr &node) {
     return prim->inplace_prim();
   }
   return false;
+}
+
+bool IsNeedCopyInplaceOps(const AnfNodePtr &node) {
+  if (!IsInplaceOps(node)) {
+    return false;
+  }
+  const auto &primal = GetCNodePrimitive(node);
+  MS_EXCEPTION_IF_NULL(primal);
+  const expander::bprop::BpropHandle *handle =
+    expander::bprop::BpropIRBuilderFactory::Instance().GetBuilder(primal->name());
+  return handle != nullptr && handle->clone_inplace_input_func != nullptr;
 }
 
 bool CheckRequiresGradRefkeysInInplaceOps(const std::string &ref_key_str,
@@ -67,7 +102,7 @@ void CheckInplaceOpValidate(const FuncGraphPtr &func_graph, const std::vector<st
     auto ref_key = abs_ref->ref_key_value()->cast<StringImmPtr>();
     MS_EXCEPTION_IF_NULL(ref_key);
     const std::string &ref_key_str = ref_key->value();
-    if (CheckRequiresGradRefkeysInInplaceOps(ref_key_str, requires_grad_refkeys)) {
+    if (CheckRequiresGradRefkeysInInplaceOps(ref_key_str, requires_grad_refkeys) && !IsNeedCopyInplaceOps(node)) {
       MS_LOG(EXCEPTION) << "A leaf Variable that requires grad is being used in an in-place operation.";
     }
   }
@@ -215,7 +250,7 @@ std::map<AnfNodePtr, int64_t> InitNodeVersion(const std::vector<AnfNodePtr> &nod
 
 void CheckAndRaiseException(const std::vector<int64_t> &inputs_version, const AnfNodePtr &node) {
   for (size_t index = 0; index < inputs_version.size() - 1; ++index) {
-    if (inputs_version[index] != inputs_version[index + 1]) {
+    if (inputs_version[index] != inputs_version[index + 1] && !IsNeedCopyInplaceOps(node)) {
       MS_LOG(EXCEPTION)
         << "One of the variables needed for gradient computation has been modified by an inplace operation."
         << trace::GetDebugInfoStr(node->debug_info());
@@ -303,6 +338,65 @@ void CheckInplaceValidationInGrad(const FuncGraphPtr &func_graph) {
   }
 }
 
+void DoArgsReplaceForInplaceOp(const FuncGraphPtr &k_fg) {
+  MS_EXCEPTION_IF_NULL(k_fg);
+  const auto &fprop_output = k_fg->output();
+  MS_EXCEPTION_IF_NULL(fprop_output);
+  if (!IsPrimitiveCNode(fprop_output, prim::kPrimMakeTuple)) {
+    MS_LOG(EXCEPTION) << "Fprop output has invalid output: " << fprop_output->DebugString();
+  }
+  // k_fg: fprop(inputs) ==> return {primal_cnode, bprop}
+  const auto &fprop_output_inputs = fprop_output->cast<CNodePtr>()->inputs();
+  auto primal_cnode = fprop_output_inputs[1]->cast<CNodePtr>();
+  const auto &prim = GetCNodePrimitive(primal_cnode);
+  MS_EXCEPTION_IF_NULL(prim);
+
+  const auto &params = k_fg->parameters();
+  size_t params_size = params.size();
+  MS_EXCEPTION_IF_ZERO("InplaceOp's param size", params_size);
+  int64_t need_replace_index = GetNeedCopyIndex(prim->name());
+  if (need_replace_index == -1 || need_replace_index >= SizeToInt(params_size)) {
+    MS_LOG(EXCEPTION) << "No need do copy operation for prim: " << primal_cnode->DebugString();
+  }
+  auto orignal_inplace_param = params[need_replace_index];
+  auto orignal_umoand_param = params[params_size - 1];
+  // Change From
+  // ==> primal_cnode: {kPrimInplace, args0, args1, ..., umonad}
+  // To:
+  // ==> new_load_cnode = Load(args0, umonad)
+  // ==> new_tensormove_cnode = TensorMove(new_load_cnode)
+  // ==> new_umonad_cnode = UpdateState(new_tensormove_cnode, umonad)
+  // ==> primal_cnode: {kPrimInplace, args0, args1, ..., new_umoad_cnode}
+  auto new_load_cnode =
+    k_fg->NewCNodeInOrder({NewValueNode(prim::kPrimLoad), orignal_inplace_param, orignal_umoand_param});
+  auto tensormove_prim = std::make_shared<Primitive>(kTensorMoveOpName);
+  auto new_tensormove_cnode = k_fg->NewCNodeInOrder({NewValueNode(tensormove_prim), new_load_cnode});
+  auto new_umoad_cnode =
+    k_fg->NewCNodeInOrder({NewValueNode(prim::kPrimUpdateState), orignal_umoand_param, new_tensormove_cnode});
+  k_fg->AddNode(new_load_cnode);
+  k_fg->AddNode(new_tensormove_cnode);
+  k_fg->AddNode(new_umoad_cnode);
+  primal_cnode->set_input(params_size, new_umoad_cnode);
+  auto bprop = fprop_output_inputs.back();
+  const auto &bprop_fg = GetValueNode<FuncGraphPtr>(bprop);
+  MS_EXCEPTION_IF_NULL(bprop_fg);
+  for (auto &bprop_node : TopoSort(bprop_fg->return_node(), SuccDeeperSimple)) {
+    if (!bprop_node->isa<CNode>()) {
+      continue;
+    }
+    auto bprop_cnode = bprop_node->cast<CNodePtr>();
+    if (bprop_cnode == new_load_cnode || bprop_cnode == primal_cnode) {
+      continue;
+    }
+    auto cnode_inputs = bprop_cnode->inputs();
+    for (size_t i = 0; i < cnode_inputs.size(); ++i) {
+      if (cnode_inputs[i] == orignal_inplace_param) {
+        bprop_cnode->set_input(i, new_tensormove_cnode);
+      }
+    }
+  }
+}
+
 bool ExistInplaceOps(const FuncGraphPtr &func) {
   MS_EXCEPTION_IF_NULL(func);
   const auto &all_nodes = TopoSort(func->return_node(), SuccDeeperSimple);
@@ -331,11 +425,38 @@ bool InplaceValidationAfterExpand(const FuncGraphPtr &root) {
       auto func = node->func_graph();
       if (func != nullptr && ExistInplaceOps(func)) {
         MS_LOG(DEBUG) << "Check the inplace validation of func_graph in grad: " << func->ToString();
-        CheckInplaceValidationInGrad(func);
+        static const bool enable_view_op = (common::GetEnv("MS_DEV_JIT_ENABLE_VIEW_OP") == "1");
+        if (!enable_view_op) {
+          CheckInplaceValidationInGrad(func);
+        }
       }
     }
   }
   check_flag.clear();
+  return false;
+}
+
+bool InplaceArgsReplace(const FuncGraphPtr &root) {
+  MS_EXCEPTION_IF_NULL(root);
+  for (auto &node : TopoSort(root->return_node(), SuccDeeperSimple)) {
+    // Check fprop graph for each prim
+    const auto &k_fg = GetValueNode<FuncGraphPtr>(node);
+    if (k_fg == nullptr) {
+      continue;
+    }
+    // Find primal cnode for this fprop
+    const auto &primal_cnode_iter = k_fg->transforms().find("primal_cnode");
+    if (primal_cnode_iter == k_fg->transforms().end()) {
+      continue;
+    }
+    // Filter control flow graph and unsupported prim
+    const auto &primal_cnode = primal_cnode_iter->second.primal_cnode();
+    MS_EXCEPTION_IF_NULL(primal_cnode);
+    if (IsNeedCopyInplaceOps(primal_cnode)) {
+      MS_LOG(DEBUG) << "Do args replace for cnode: " << primal_cnode->DebugString();
+      DoArgsReplaceForInplaceOp(k_fg);
+    }
+  }
   return false;
 }
 }  // namespace pipeline

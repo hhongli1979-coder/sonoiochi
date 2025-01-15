@@ -18,6 +18,7 @@
 
 #include "ir/anf.h"
 #include "frontend/optimizer/ad/dfunctor.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore {
 namespace ad {
@@ -35,6 +36,8 @@ Adjoint::Adjoint(const AnfNodePtr &primal, const AnfNodePtr &k, const FuncGraphP
   }
 
   dout_hole_ = caller_->NewCNodeInFront({NewValueNode(prim::GetPythonOps("zeros_like")), k_});
+  dout_mask_hole_ = caller_->NewCNodeInFront(
+    {NewValueNode(prim::kPrimOnesLikeExt), k_, NewValueNode(MakeValue<int64_t>(kBool->type_id()))});
   RegisterKUser(dout_hole_->cast<CNodePtr>(), 1);
 }
 
@@ -67,12 +70,31 @@ void Adjoint::RegisterDoutUser(const CNodePtr &user, size_t index) {
   dout_user_.emplace_back(std::make_pair(user, index));
 }
 
-void Adjoint::AccumulateDout(const AnfNodePtr &dout_factor) {
+void Adjoint::RegisterDoutMaskUser(const CNodePtr &user, size_t index) {
+  dout_mask_user_.emplace_back(std::make_pair(user, index));
+}
+
+void Adjoint::CalculateRealMask(const AnfNodePtr &dout_mask, bool has_inplace_node) {
+  if (dout_mask_ == nullptr && has_inplace_node) {
+    dout_mask_ = dout_mask;
+    return;
+  }
+  if (dout_mask != nullptr && has_inplace_node) {
+    MS_LOG(DEBUG) << "Calculate real dout mask while there is more than one mask.";
+    dout_mask_ = caller_->NewCNodeInOrder({NewValueNode(prim::kPrimLogicalOr), dout_mask, dout_mask_});
+  }
+}
+
+void Adjoint::AccumulateDout(const AnfNodePtr &dout_factor, bool has_inplace_node) {
   if (dout_ != nullptr) {
     MS_LOG(DEBUG) << "Update dout " << dout_->ToString() << " with dout_factor " << dout_factor->ToString();
     ScopeGuard scope_guard(std::make_shared<Scope>("Gradients/" + primal()->scope()->name()));
-    auto add = prim::GetPythonOps("hyper_add");
-    dout_ = caller_->NewCNodeInOrder({NewValueNode(add), dout_, dout_factor});
+    if (dout_mask_ == nullptr || !has_inplace_node) {
+      auto add = prim::GetPythonOps("hyper_add");
+      dout_ = caller_->NewCNodeInOrder({NewValueNode(add), dout_, dout_factor});
+      return;
+    }
+    dout_ = caller_->NewCNodeInOrder({NewValueNode(prim::kPrimSelect), dout_mask_, dout_factor, dout_});
     return;
   }
   dout_ = dout_factor;
@@ -90,6 +112,22 @@ void Adjoint::CallDoutHole() {
       }
       user.first->set_input(user.second, dout_);
     }
+  }
+}
+
+void Adjoint::CallDoutMaskHole() {
+  if (dout_mask_ == nullptr) {
+    return;
+  }
+  for (auto &user : dout_mask_user_) {
+    MS_LOG(DEBUG) << "Update dout_mask user " << user.first->ToString() << " " << user.second
+                  << " input with dout_mask " << dout_mask_->ToString();
+    if (user.first->input(user.second) != dout_mask_hole_) {
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, user.first)
+        << "Update dout_mask user " << user.first->ToString() << " " << user.second << " input with dout_mask "
+        << dout_mask_->ToString() << ", user relation is set wrongly";
+    }
+    user.first->set_input(user.second, dout_mask_);
   }
 }
 }  // namespace ad

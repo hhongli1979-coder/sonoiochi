@@ -364,6 +364,9 @@ bool InplaceValidationWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr 
 bool InplaceValidationAfterExpandWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   return InplaceValidationAfterExpand(root);
 }
+
+bool InplaceArgsReplaceWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) { return InplaceArgsReplace(root); }
+
 bool ReAutoMonadWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) { return ReAutoMonad(root); }
 REGISTER_OPT_PASS_FUNC(ReAutoMonadWrapper)
 bool parallel_mode() {
@@ -573,6 +576,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
      {"before_grad", before_grad},
      {"inplace_validation", opt::OptPassConfig(InplaceValidationWrapper)},
      {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
+     {"inplace_args_replace", opt::OptPassConfig(InplaceArgsReplaceWrapper)},
      {"inplace_validation_after_expand", opt::OptPassConfig(InplaceValidationAfterExpandWrapper)},
      {"flash_sp_send_recv_attached", opt::OptPassConfig(parallel::FlashSPSendRecvNodeAttach)},
      {"receive_attached", opt::OptPassConfig(parallel::IsolatedNodeAttach)},
