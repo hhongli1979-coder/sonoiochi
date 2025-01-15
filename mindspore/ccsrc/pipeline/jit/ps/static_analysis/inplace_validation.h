@@ -27,6 +27,7 @@ namespace mindspore::pipeline {
 bool InplaceValidation(const FuncGraphPtr &func_graph);
 // Check the validation of inplace operation in grad after expand.
 bool InplaceValidationAfterExpand(const FuncGraphPtr &func_graph);
+bool InplaceArgsReplace(const FuncGraphPtr &func_graph);
 }  // namespace mindspore::pipeline
 
 #endif  // MINDSPORE_CCSRC_PIPELINE_JIT_INPLACE_VALIDATION_H_
