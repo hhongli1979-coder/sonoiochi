@@ -1142,9 +1142,11 @@ REG_BPROP_BUILDER("InplaceDiv")
   if (input->need_compute_grad_out()) {
     auto other_type = ib->GetDtypeId(other);
     if (other_type == kNumberTypeComplex64 || other_type == kNumberTypeComplex128) {
-      other = ib->Conj(other);
+      auto other_conj = ib->Conj(other);
+      bc_input = ib->Div(dout, other_conj);
+    } else {
+      bc_input = ib->Div(dout, other);
     }
-    bc_input = ib->Div(dout, other);
   }
 
   if (other->need_compute_grad_out()) {
