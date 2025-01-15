@@ -538,7 +538,6 @@ std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids,
     return result;
   }
   // alive locals must be original node
-  result.insert(result.end(), side_effect_->GetRequiredNodes().begin(), side_effect_->GetRequiredNodes().end());
   for (auto &node : result) {
     auto new_node = this->GetSideEffect()->GetSource(node);
     if (new_node->GetOpcode() == LOAD_ATTR) {  // transform the alive attribute source
@@ -547,6 +546,7 @@ std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids,
     }
     node = new_node;
   }
+  result.insert(result.end(), side_effect_->GetRequiredNodes().begin(), side_effect_->GetRequiredNodes().end());
   return result;
 }
 
