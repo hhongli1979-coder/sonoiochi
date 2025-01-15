@@ -374,6 +374,7 @@ void DoArgsReplaceForInplaceOp(const FuncGraphPtr &k_fg) {
   auto new_umoad_cnode =
     k_fg->NewCNodeInOrder({NewValueNode(prim::kPrimUpdateState), orignal_umoand_param, new_tensormove_cnode});
   k_fg->AddNode(new_load_cnode);
+  k_fg->AddNode(new_tensormove_cnode);
   k_fg->AddNode(new_umoad_cnode);
   primal_cnode->set_input(params_size, new_umoad_cnode);
   auto bprop = fprop_output_inputs.back();
