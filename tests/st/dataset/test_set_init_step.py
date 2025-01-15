@@ -223,7 +223,7 @@ class TestBreakpointTraining:
 
 
 if __name__ == '__main__':
-    test_breakpoint_training = TestBreakpointTraining()
+    #test_breakpoint_training = TestBreakpointTraining()
     test_breakpoint_training.test_set_init_step_cpu(mode=context.GRAPH_MODE, sink_mode=True)
     test_breakpoint_training.test_set_init_step_device(mode=context.GRAPH_MODE, sink_mode_and_size=(True, -1))
     test_breakpoint_training.test_set_init_step_at_intermediate_step_cpu(mode=context.GRAPH_MODE, sink_mode=True)
