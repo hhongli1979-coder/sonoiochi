@@ -17,7 +17,7 @@
 #include "kernel/ascend/pyboost/customize/conv_transpose2d.h"
 #include <memory>
 #include "ir/scalar.h"
-#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "kernel/common/pyboost/auto_generate/convolution.h"
 #include "kernel/common/pyboost/auto_generate/expand_dims.h"
 #include "kernel/common/pyboost/auto_generate/squeeze.h"
