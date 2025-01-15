@@ -53,8 +53,8 @@ def ops_div_binary_case1(input_binary_data=None, output_binary_data=None):
     input1 = Tensor(input_binary_data[0])
     input2 = Tensor(input_binary_data[1])
     output = inplace_div_backward_func(input1, input2)
-    assert np.allclose(output[0].asnumpy(), output_binary_data[0], 1e-04, 1e-04)
-    assert np.allclose(output[1].asnumpy(), output_binary_data[1], 1e-04, 1e-04)
+    assert np.allclose(output[0].asnumpy(), output_binary_data[0], 0, 0)
+    assert np.allclose(output[1].asnumpy(), output_binary_data[1], 0, 0)
 
 @ops_binary_cases(OpsBinaryCase(input_info=[((6, 64, 88, 160), np.float32)],
                                 output_info=[((6, 64, 88, 160), np.float32)],
