@@ -44,8 +44,8 @@ def inplace_div_dyn_func(input, other):
 def inplace_div_rounding_mode_dyn_func(input, other, rounding_mode):
     return Net2()(input, other, rounding_mode)
 
-@ops_binary_cases(OpsBinaryCase(input_info=[((1, 4), np.float32), ((1, 4), np.float32)],
-                                output_info=[((1, 4), np.float32), ((1, 4), np.float32)],
+@ops_binary_cases(OpsBinaryCase(input_info=[((6, 64, 88, 160), np.float32), ((6, 64, 88, 160), np.float32)],
+                                output_info=[((6, 64, 88, 160), np.float32), ((6, 64, 88, 160), np.float32)],
                                 extra_info='SD5B'), binary_data_path='/home/opsdev/chencheng/mindspore-tests-benchmark1/mindspore-tests-benchmark')
 def ops_div_binary_case1(input_binary_data=None, output_binary_data=None):
     compile_config.DUMP_IR_CONFIG = "DISABLE_BACKEND#ENABLE_PASS_IR#LINE_LEVEL1"
@@ -84,7 +84,7 @@ def ops_div_binary_case4(input_binary_data=None, output_binary_data=None):
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 def test_inplace_div_backward(mode):
     """
     Feature: tensor.divide()
