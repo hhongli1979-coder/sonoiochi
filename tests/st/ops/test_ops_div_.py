@@ -34,7 +34,7 @@ def inplace_div_backward_func(input, other):
 
 def inplace_div_rounding_mode_backward_func(input, other, rounding_mode):
     grad = ops.GradOperation(get_all=True)
-    return grad(Net2())(input, other, rounding_mode=rounding_mode)
+    return grad(Net2())(input, other, rounding_mode)
 
 @test_utils.run_with_cell
 def inplace_div_dyn_func(input, other):
