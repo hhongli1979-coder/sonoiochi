@@ -1035,7 +1035,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             self.init_data()
         return Tensor_.asnumpy(self)
 
-    def numpy(self, *, force=False):
+    def numpy(self):
         """
         Alias for :func:`mindspore.Tensor.asnumpy`.
         """
@@ -1615,6 +1615,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def reverse(self, axis):
         """
         For details, please refer to :func:`mindspore.ops.flip`.
+        The `axis` parameter in `Tensor.reverse` is equivalent to the `dims` parameter in :func:`mindspore.ops.flip`.
         """
         return tensor_operator_registry.get('flip')(self, axis)
 
@@ -1754,6 +1755,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def permute(self, *axis):
         """
+        Tensor.permute supports unpacking the `axis` argument automatically when it is passed as an indefinite number of
+        positional arguments, which has a slight difference from the input parameter of :func:`mindspore.ops.permute`.
         For details, please refer to :func:`mindspore.ops.permute`.
         """
         perm = validator.check_transpose_axis(axis, self.ndim)
@@ -3724,6 +3727,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def expand(self, size):
         r"""
         For details, please refer to :func:`mindspore.ops.broadcast_to`.
+        The parameter `size` of the current interface is the same as the parameter `shape` of the reference interface.
         """
         if isinstance(size, Tensor):
             size = tensor_operator_registry.get('tensortotuple')()(size)
@@ -3751,6 +3755,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def index_add(self, dim, index, source, *, alpha=1):
         r"""
         For details, please refer to :func:`mindspore.ops.index_add`.
+        The corresponding relationships between the parameters of `Tensor.index_add` and :func:`mindspore.ops.index_add`
+        are as follows: `dim` -> `axis`, `index` -> `indices`, `source * alpha` -> `y`.
         """
         check_is_number(alpha, (int, float))
         source = tensor_operator_registry.get('__mul__')(source, alpha)
