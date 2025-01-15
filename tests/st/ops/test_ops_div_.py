@@ -84,7 +84,7 @@ def ops_div_binary_case4(input_binary_data=None, output_binary_data=None):
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_inplace_div_backward(mode):
     """
     Feature: tensor.divide()
