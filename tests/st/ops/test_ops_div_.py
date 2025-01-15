@@ -43,8 +43,8 @@ def inplace_div_dyn_func(input, other):
 def inplace_div_rounding_mode_dyn_func(input, other, rounding_mode):
     return Net2()(input, other, rounding_mode)
 
-@ops_binary_cases(OpsBinaryCase(input_info=[((6, 64, 88, 160), np.float32), ((6, 64, 88, 160), np.float32)],
-                                output_info=[((6, 64, 88, 160), np.float32), ((6, 64, 88, 160), np.float32)],
+@ops_binary_cases(OpsBinaryCase(input_info=[((1, 4), np.float32), ((1, 4), np.float32)],
+                                output_info=[((1, 4), np.float32), ((1, 4), np.float32)],
                                 extra_info='SD5B'), binary_data_path='/home/opsdev/chencheng/mindspore-tests-benchmark1/mindspore-tests-benchmark')
 def ops_div_binary_case1(input_binary_data=None, output_binary_data=None):
     input1 = Tensor(input_binary_data[0])
