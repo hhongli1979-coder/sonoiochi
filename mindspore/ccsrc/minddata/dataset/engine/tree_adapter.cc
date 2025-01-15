@@ -57,6 +57,7 @@
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #endif
 
 namespace mindspore {
@@ -581,8 +582,10 @@ void TreeAdapter::SubprocessExit(int exit_code) {
   // If the main process has exited, the independent dataset process does not need to release the device.
   auto ms_context = MsContext::GetInstance();
   if (ms_context != nullptr) {
-    device::DeviceContextKey device_context_key = {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET),
-                                                   ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)};
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+    auto device_type = device_manager_conf_ptr->device_type();
+    device::DeviceContextKey device_context_key = {device_type, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)};
     auto device_context = device::DeviceContextManager::GetInstance().GetDeviceContext(device_context_key.device_name_);
 
     // destroy the device context when independent dataset exit

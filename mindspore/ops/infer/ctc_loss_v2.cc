@@ -43,6 +43,7 @@
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -114,9 +115,9 @@ abstract::TupleShapePtr CTCLossV2InferShape(const PrimitivePtr &primitive,
   int64_t S = targets_shape[kIndex1];
 
   int64_t padded_S = (S == abstract::Shape::kShapeDimAny) ? abstract::Shape::kShapeDimAny : (kMulti * S + 1);
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
     padded_S = (padded_S + kAlignSize - 1) / kAlignSize * kAlignSize;
   }
   abstract::ShapePtr neg_log_shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{N});

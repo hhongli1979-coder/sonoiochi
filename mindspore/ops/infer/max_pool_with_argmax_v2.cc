@@ -24,6 +24,7 @@
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -96,10 +97,10 @@ TuplePtr MaxPoolWithArgmaxV2InferType(const PrimitivePtr &prim, const std::vecto
                                          kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input", input_args[0]->GetType(), valid_types, prim->name());
   auto output_dtype = input_args[0]->GetType();
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   TypePtr argmax_dtype;
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
     (void)CheckAndConvertUtils::CheckTensorTypeValid("input", input_args[0]->GetType(), {kFloat16}, prim->name());
     auto number_type = GetValue<int64_t>(prim->GetAttr(kArgmaxType));
     if (number_type != kAiCoreNumTypeInt64) {
@@ -171,9 +172,9 @@ abstract::TupleShapePtr MaxPoolWithArgmaxV2InferShape(const PrimitivePtr &prim,
       << ", " << pads[kAttrW] << ") and kernel_size(" << kernel_size[kAttrH] << ", " << kernel_size[kAttrW] << ").";
   }
 
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice &&
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend &&
       std::any_of(dilation.begin(), dilation.end(), [](const int64_t &value) { return value != 1; })) {
     MS_EXCEPTION(ValueError) << "While running in Ascend, the attribute of `dilation` of '" << prim->name()
                              << "' is required to be all one, but got (" << dilation[kAttrH] << ", " << dilation[kAttrW]

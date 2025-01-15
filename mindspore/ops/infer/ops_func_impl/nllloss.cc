@@ -28,6 +28,7 @@
 #include "utils/shape_utils.h"
 #include "ops_utils/op_constants.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -64,10 +65,12 @@ ShapeArray NLLLossFuncImpl::InferShape(const PrimitivePtr &primitive, const Infe
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   auto jit_level = context_ptr->GetJitLevel();
   auto execution_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
-  if (device_target == kGPUDevice || device_target == kCPUDevice ||
+  if (device_type == DeviceTargetType::kGPU || device_type == DeviceTargetType::kCPU ||
       (execution_mode == kGraphMode && jit_level == "O2")) {
     auto logits_shape = input_infos[kInputIndex0]->GetShape();
     auto weight_shape = input_infos[kInputIndex2]->GetShape();

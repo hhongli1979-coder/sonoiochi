@@ -37,6 +37,7 @@
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -55,10 +56,10 @@ abstract::ShapePtr InvInferShape(const PrimitivePtr &primitive, const std::vecto
 
 TypePtr InvInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto x_dtype = input_args[0]->GetType();
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
-  bool is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  bool is_gpu = (device_manager_conf_ptr->device_type() == DeviceTargetType::kGPU);
+  bool is_cpu = (device_manager_conf_ptr->device_type() == DeviceTargetType::kCPU);
   std::set<TypePtr> valid_types{};
   if (is_gpu || is_cpu) {
     valid_types = common_valid_types_with_complex_and_bool;

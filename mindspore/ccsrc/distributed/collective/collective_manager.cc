@@ -164,10 +164,12 @@ bool CollectiveManager::Initialize() {
   }
 
   need_host_collective_ = common::UseHostCollective();
-  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   // need_host_collective_ means using rank_table to initialize collective communication, which is only supported by
   // Ascend. On other types of devices, exception should be thrown.
-  if (device_type != kAscendDevice && !need_host_collective_) {
+  if (device_type != DeviceTargetType::kAscend && !need_host_collective_) {
     MS_LOG(EXCEPTION) << kDetailedFailureReason;
   }
 
@@ -259,10 +261,12 @@ bool CollectiveManager::InitializeDummyCommLib() {
                   << ". Real rank size: 1.";
 
   static auto use_simu = UseSimulationApi();
-  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   // If this is Ascend backend and uses host collective(OpenMPI or Dynamic Cluster/msrun), initialize dummy ascend
   // collective lib.
-  if (!use_simu && device_type == kAscendDevice) {
+  if (!use_simu && device_type == DeviceTargetType::kAscend) {
     MS_LOG(WARNING) << "Initialize dummy Ascend collective communication lib.";
     RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(), "Failed to initialize dummy device communication library on Ascend.");
 
@@ -280,8 +284,10 @@ bool CollectiveManager::InitializeDummyCommLib() {
 }
 
 bool CollectiveManager::FinalizeDummyCommLib() {
-  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (need_host_collective_ && device_type == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
+  if (need_host_collective_ && device_type == DeviceTargetType::kAscend) {
     MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
     if (!device_comm_lib_instance_->Finalize()) {
       MS_LOG(WARNING) << "Failed to finalize dummy device communication library.";
@@ -521,7 +527,7 @@ uint32_t CollectiveManager::local_rank_id() const { return local_rank_id_; }
 uint32_t CollectiveManager::local_rank_size() const { return local_rank_size_; }
 
 bool CollectiveManager::InitHostCommlib() {
-  device::DeviceContextKey host_key = {"CPU", 0};
+  device::DeviceContextKey host_key = {DeviceTargetType::kCPU, 0};
   host_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(host_ctx_);
   MS_EXCEPTION_IF_NULL(host_ctx_->device_res_manager_);
@@ -560,11 +566,13 @@ bool CollectiveManager::InitHostCommlib() {
 }
 
 bool CollectiveManager::InitDeviceCommLib() {
-  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   uint32_t device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   // If library on device side is not supported, replace it with host library.
   if (!device_lib_supported_) {
-    device_type = kCPUDevice;
+    device_type = DeviceTargetType::kCPU;
   }
   device::DeviceContextKey device_key = {device_type, device_id};
   device_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
@@ -671,10 +679,12 @@ bool CollectiveManager::CreateSimulationGroup(const std::string &group_name, con
     "Failed to create dummy communication group " + group_name);
 
   static auto use_simu = UseSimulationApi();
-  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   // If this is Ascend backend and uses host collective(OpenMPI or Dynamic Cluster/msrun), initialize real HCCL
   // communicator through dummy Ascend collective communication lib.
-  if (!use_simu && device_type == kAscendDevice) {
+  if (!use_simu && device_type == DeviceTargetType::kAscend) {
     MS_LOG(WARNING) << "Create Ascend communication group with group name: " << group_name
                     << ", group ranks: " << group_ranks
                     << ". Real HCCL communicator will be initialized with group size 1.";
@@ -698,8 +708,10 @@ bool CollectiveManager::CreateSimulationGroup(const std::string &group_name, con
 int64_t CollectiveManager::GetCommunicatorInitTimeout() {
   // The default timeout is 600 seconds.
   int64_t default_comm_init_timeout = 600;
-  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_type == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
+  if (device_type == DeviceTargetType::kAscend) {
     std::string str_comm_init_timeout = common::GetEnv("HCCL_CONNECT_TIMEOUT");
     MS_LOG(INFO) << "HCCL_CONNECT_TIMEOUT is " << str_comm_init_timeout << " seconds.";
 
@@ -724,8 +736,10 @@ bool CollectiveManager::CreateDeviceCommunicator(const std::string &group_name, 
   MS_LOG(INFO) << "Create device communicator for " << group_name;
 
   // When this is ascend platform, set buffersize for HCCL communicator.
-  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_type == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
+  if (device_type == DeviceTargetType::kAscend) {
     SetCommBuffSize(group_name, buffsize);
   }
 
@@ -805,7 +819,9 @@ bool CollectiveManager::IsAsyncInitGlobalComm() {
   bool use_rank_table = !common::GetEnv("RANK_TABLE_FILE").empty();
   bool simulation = !common::GetEnv(kSimulationLevel).empty();
   bool use_mpi = common::UseMPI();
-  bool is_ascend = (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  bool is_ascend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
   bool result = (async_conf && is_graph && !use_rank_table && !simulation && !use_mpi && is_ascend);
   MS_LOG(INFO) << "Async initialize global comm: " << result << ". async_conf: " << async_conf
                << ", is_graph: " << is_graph << ", use_rank_table: " << use_rank_table << ", simulation: " << simulation

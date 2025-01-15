@@ -46,6 +46,7 @@
 #include "utils/trace_base.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore::session {
 using abstract::AbstractTensor;
@@ -1817,7 +1818,7 @@ std::string AnfRuntimeAlgorithm::FetchDeviceTarget(const AnfNodePtr &node, const
   }
 
   if (!node->isa<CNode>()) {
-    return device::GetDeviceNameByType(graph->device_target());
+    return GetDeviceNameByType(graph->device_target());
   }
 
   // Only the CPU support kernel backoff.
@@ -1831,7 +1832,7 @@ std::string AnfRuntimeAlgorithm::FetchDeviceTarget(const AnfNodePtr &node, const
     return common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrPrimitiveTarget);
   }
 
-  return device::GetDeviceNameByType(graph->device_target());
+  return GetDeviceNameByType(graph->device_target());
 }
 
 void AnfRuntimeAlgorithm::SetParameterDeviceTarget(const KernelGraphPtr graph) {

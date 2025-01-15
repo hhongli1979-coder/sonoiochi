@@ -21,6 +21,7 @@
 #include "ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -56,7 +57,9 @@ TypePtr InnerCommReduceScatterFuncImpl::InferType(const PrimitivePtr &primitive,
   const std::set<TypePtr> default_valid_types = {kInt8, kInt32, kFloat16, kFloat32, kBFloat16, kComplex64};
   const std::set<TypePtr> gpu_valid_types = {kBool,   kInt8,    kInt32,   kUInt32, kInt64,
                                              kUInt64, kFloat16, kFloat32, kFloat64};
-  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() != DeviceTargetType::kAscend) {
     (void)CheckAndConvertUtils::CheckTensorTypeValid("input", type, gpu_valid_types, primitive->name());
   } else {
     (void)CheckAndConvertUtils::CheckTensorTypeValid("input", type, default_valid_types, primitive->name());

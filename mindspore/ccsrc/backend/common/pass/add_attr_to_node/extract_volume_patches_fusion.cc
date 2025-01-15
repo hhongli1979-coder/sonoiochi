@@ -16,6 +16,7 @@
 #include "backend/common/pass/add_attr_to_node/add_attr_to_node_register.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "mindspore/ops/op_def/array_ops.h"
 
 namespace mindspore {
@@ -71,10 +72,10 @@ const AnfNodePtr ExtractVolumePatchesFormatTranspose(const FuncGraphPtr &graph, 
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
 
-  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice ||
+  if (device_manager_conf_ptr->device_type() != DeviceTargetType::kAscend ||
       common::AnfAlgo::HasNodeAttr("format", cnode)) {
     return cnode;
   }

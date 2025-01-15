@@ -56,8 +56,10 @@
 #include "frontend/parallel/parallel_node_check.h"
 #include "utils/hash_map.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "utils/symbolic.h"
 #include "utils/trace_base.h"
+#include "utils/device_manager_conf.h"
 #include "symbolic_shape/int_symbol.h"
 #include "runtime/runtime_conf/runtime_conf.h"
 
@@ -2204,19 +2206,19 @@ ShapeVector ToFullShape(const ShapeVector &input_shape, size_t index) {
 CommInfo GetCommInfo() {
   int64_t device_num = ParallelContext::GetInstance()->device_num();
   int64_t global_rank = ParallelContext::GetInstance()->global_rank();
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   std::string world_group;
   std::string communication_backend;
-  if (backend == kAscendDevice || backend == kDavinciDevice) {
+  if (device_type == DeviceTargetType::kAscend) {
     world_group = HCCL_WORLD_GROUP;
     communication_backend = HCCL_BACKEND;
-  } else if (backend == kGPUDevice) {
+  } else if (device_type == DeviceTargetType::kGPU) {
     world_group = NCCL_WORLD_GROUP;
     communication_backend = NCCL_BACKEND;
   } else {
-    MS_LOG(EXCEPTION) << "Invalid communication backend: " << backend
+    MS_LOG(EXCEPTION) << "Invalid communication backend: " << device_type
                       << " for semi_auto_parallel/auto_parallel mode,"
                          " currently only support Ascend/GPU backend.";
   }

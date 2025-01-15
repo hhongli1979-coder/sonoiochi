@@ -43,6 +43,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/shape_utils.h"
+#include "utils/device_manager_conf.h"
 #include "ops_utils/op_constants.h"
 
 namespace mindspore {
@@ -97,10 +98,10 @@ abstract::ShapePtr MatrixTriangularSolveInferShape(const PrimitivePtr &primitive
                                << ". Inner-most 2 demision of input matrix must be square";
     }
   }
-
-  const auto &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   std::vector<int64_t> output_shape;
-  if (device_target == kGPUDevice) {
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kGPU) {
     if (matrix_shape.size() > kIndex2 && rhs_shape.size() > kIndex2) {
       std::vector<int64_t> matrix_batch_dims(matrix_shape.begin(), matrix_shape.end() - kIndex2);
       std::vector<int64_t> rhs_batch_dims(rhs_shape.begin(), rhs_shape.end() - kIndex2);

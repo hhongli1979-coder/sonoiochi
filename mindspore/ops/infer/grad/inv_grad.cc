@@ -37,6 +37,7 @@
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -67,10 +68,10 @@ TypePtr InvGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
     MS_EXCEPTION(TypeError) << "For '" << prim_name << "', input must be a Tensor, but got: " << x_type->ToString()
                             << ".";
   }
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
-  bool is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  bool is_gpu = (device_manager_conf_ptr->device_type() == DeviceTargetType::kGPU);
+  bool is_cpu = (device_manager_conf_ptr->device_type() == DeviceTargetType::kCPU);
   std::set<TypePtr> valid_types{};
   if (is_gpu || is_cpu) {
     valid_types = {kInt8, kInt32, kInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};

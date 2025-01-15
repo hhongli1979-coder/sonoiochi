@@ -23,13 +23,14 @@
 #include "op_def/op_name.h"
 #include "infer/ops_func_impl/prelu.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore::ops {
 bool IsAscend() {
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  return context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice;
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  return device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend;
 }
 
 BaseShapePtr PReLUFuncImpl::InferShape(const PrimitivePtr &primitive,

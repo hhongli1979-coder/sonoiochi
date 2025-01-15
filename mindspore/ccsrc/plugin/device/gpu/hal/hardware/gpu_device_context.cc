@@ -79,6 +79,7 @@
 #include "include/backend/debug/profiler/profiling.h"
 #include "runtime/device/tensor_array.h"
 #include "runtime/runtime_conf/runtime_conf.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace device {

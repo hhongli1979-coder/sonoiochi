@@ -19,6 +19,7 @@
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "ops_utils/op_constants.h"
 
 namespace mindspore {
@@ -48,9 +49,9 @@ BaseShapePtr CumSumFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtr CumSumFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   auto prim_name = primitive->name();
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  bool is_ascend = (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend);
   std::set<TypePtr> valid_x_types;
   if (is_ascend) {
     valid_x_types = {kInt8, kUInt8, kInt32, kFloat16, kFloat32, kFloat64};

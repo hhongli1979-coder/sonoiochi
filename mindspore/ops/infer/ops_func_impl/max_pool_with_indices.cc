@@ -23,6 +23,7 @@
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -33,14 +34,14 @@ TypePtr MaxPoolWithIndicesFuncImpl::InferType(const PrimitivePtr &primitive,
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input", input_args[kIndex0]->GetType(), valid_types,
                                                    primitive->name());
   auto output_dtype = input_args[kIndex0]->GetType();
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
   TypePtr argmax_dtype;
   auto number_type = input_args[kIndex6]->GetValue();
   auto number_type_opt = GetScalarValue<int64_t>(number_type);
   MS_CHECK_VALUE(number_type_opt.has_value(), primitive->name() + " error: argmax dtype should be valid.");
   auto target_type = TypeIdToType(static_cast<TypeId>(number_type_opt.value()));
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
     (void)CheckAndConvertUtils::CheckTensorTypeValid("input", input_args[kIndex0]->GetType(), {kFloat32},
                                                      primitive->name());
     if (target_type != kInt64) {
@@ -225,10 +226,10 @@ int32_t MaxPoolWithIndicesFuncImpl::CheckValidation(const PrimitivePtr &primitiv
           << ", " << kernel_size_array[kAttrW] << ").";
       }
 
-      auto context = MsContext::GetInstance();
-      MS_EXCEPTION_IF_NULL(context);
+      auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+      MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
       const auto &dilation_vector = dilation_array.ToVector();
-      if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice &&
+      if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend &&
           std::any_of(dilation_vector.begin(), dilation_vector.end(),
                       [](const int64_t &value) { return value != 1; })) {
         MS_EXCEPTION(ValueError) << "While running in Ascend, the attribute of `dilation` of '" << primitive->name()

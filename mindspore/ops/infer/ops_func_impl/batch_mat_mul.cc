@@ -28,6 +28,7 @@
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore {
@@ -93,10 +94,10 @@ void CheckBatchMatmulInputWhetherCanBeBroadcast(const std::string &name, const S
   }
 
   // todo: delete after broadcast shape is supported on cpu/gpu
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target == kGPUDevice || device_target == kCPUDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
+  if (device_type == DeviceTargetType::kGPU || device_type == DeviceTargetType::kCPU) {
     if (x_batch.size() != y_batch.size()) {
       MS_EXCEPTION(ValueError) << "For " << name << ", inputs shape cannot be broadcast on CPU/GPU, with x shape "
                                << x_shape << ", y shape " << y_shape;
@@ -183,11 +184,11 @@ TypePtr BatchMatMulFuncImpl::InferType(const PrimitivePtr &prim, const std::vect
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
   TypePtr x_type = input_args[0]->GetType();
 
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   if ((x_type->type_id() == TypeId::kNumberTypeInt8 || x_type->ToString() == "Tensor[Int8]") &&
-      device_target == kAscendDevice) {
+      device_type == DeviceTargetType::kAscend) {
     x_type = std::make_shared<TensorType>(kInt32);
   }
   if (prim->HasAttr("cast_type")) {
@@ -227,10 +228,10 @@ TypePtrList BatchMatMulFuncImpl::InferType(const PrimitivePtr &primitive, const 
                             << "', the type of 'x2' should be same as 'x1', but got 'x1' with type Tensor["
                             << x_type->ToString() << "] and 'x2' with type Tensor[" << y_type->ToString() << "].";
   }
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (x_type->type_id() == TypeId::kNumberTypeInt8 && device_target == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
+  if (x_type->type_id() == TypeId::kNumberTypeInt8 && device_type == DeviceTargetType::kAscend) {
     ret_type = kInt32;
   }
   return {ret_type};

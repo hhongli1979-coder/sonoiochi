@@ -24,6 +24,7 @@
 #include "utils/hash_set.h"
 #include "utils/ms_context.h"
 #include "utils/log_adapter.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace parallel {
@@ -216,9 +217,11 @@ Status IsFeasibleDeiveList(const RankList &rank_list) {
 Status DeviceManager::CheckDeviceList(const RankList &rank_list) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto backend = device_manager_conf_ptr->device_type();
   auto soc_version = ms_context->ascend_soc_version();
-  if (backend == kAscendDevice && (soc_version.empty() || soc_version == kAscendVersion910)) {
+  if (backend == DeviceTargetType::kAscend && (soc_version.empty() || soc_version == kAscendVersion910)) {
     return IsFeasibleDeiveList(rank_list);
   }
   return SUCCESS;

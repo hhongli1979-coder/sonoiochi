@@ -21,6 +21,7 @@
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "utils/llm_manager.h"
 
 namespace mindspore {
@@ -192,9 +193,11 @@ void AddCopyDataCallBack(const std::vector<TensorDataPtr> &tensor_data_in_callba
   device::CallbackFunc callback_func = [tensor_data_in_callback, device_tensor_in_callback]() {
     // Clear buffer automatically.
   };
-  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  device::DeviceContextKey device_key = {device_name, device_id};
+  device::DeviceContextKey device_key = {device_type, device_id};
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->device_res_manager_->BindDeviceToCurrentThread(false);

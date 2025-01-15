@@ -29,6 +29,7 @@
 #include "runtime/hardware/device_context.h"
 #include "include/backend/visible.h"
 #include "include/common/pybind_api/api_register.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace plugin_loader {
@@ -88,9 +89,9 @@ class BACKEND_EXPORT DeviceContextManager {
   // The string converted from DeviceContextKey -> DeviceContextPtr.
   std::map<std::string, DeviceContextPtr> device_contexts_;
   // The name of device -> vector of DeviceContextPtr.
-  std::map<std::string, DeviceContextPtr> backend_to_device_context_;
+  std::map<DeviceTargetType, DeviceContextPtr> backend_to_device_context_;
   // The name of device -> DeviceContextCreator.
-  std::map<std::string, DeviceContextCreator> device_context_creators_;
+  std::map<DeviceTargetType, DeviceContextCreator> device_context_creators_;
   // record error message of dlopen, print when create device_context failed.
   std::stringstream dlopen_error_msg_;
 

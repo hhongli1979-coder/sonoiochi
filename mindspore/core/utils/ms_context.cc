@@ -24,6 +24,7 @@
 #include "utils/ms_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/phase.h"
+#include "utils/device_manager_conf.h"
 
 #if defined(_WIN32) || defined(_WIN64)
 #include <windows.h>
@@ -65,6 +66,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   InitDigitalTypeDefaultValue();
   MsContext::SetDeviceId();
   string_params_[MS_CTX_DEVICE_TARGET - MS_CTX_TYPE_STRING_BEGIN] = target;
+  DeviceManagerConf::GetInstance()->SetDeviceType(target);
   set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, target == kAscendDevice || target == kDavinciDevice);
 
   backend_policy_ = kPolicyMap[policy];
@@ -116,8 +118,10 @@ void MsContext::Refresh() {
 }
 
 void MsContext::RefreshExecutionMode() {
-  const std::string &target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (target == kAscendDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
+  if (device_type == DeviceTargetType::kAscend) {
     if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
       set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
     } else if (IsKByKExecutorMode()) {
@@ -131,13 +135,16 @@ void MsContext::RefreshMemoryOffload() {
   if (!enable_mem_offload) {
     return;
   }
-  const std::string &target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (target == kCPUDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
+  if (device_type == DeviceTargetType::kCPU) {
     MS_LOG(WARNING) << "Memory offload is not available on CPU device.";
     set_param(MS_CTX_ENABLE_MEM_OFFLOAD, false);
     return;
   }
-  if (target == kAscendDevice && get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode && !IsKByKExecutorMode()) {
+  if (device_type == DeviceTargetType::kAscend && get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode &&
+      !IsKByKExecutorMode()) {
     MS_LOG(WARNING) << "Run graph mode with kernel by kernel because memory offload is ON.";
     set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
     return;
@@ -307,6 +314,7 @@ void MsContext::SetDeviceTargetFromInner(const std::string &device_target) {
     int_params_[MS_CTX_MEMORY_OPTIMIZE_LEVEL - MS_CTX_TYPE_INT_BEGIN] = kOptimizeO0;
   }
   string_params_[MS_CTX_DEVICE_TARGET - MS_CTX_TYPE_STRING_BEGIN] = device_target;
+  DeviceManagerConf::GetInstance()->SetDeviceType(device_target);
 }
 
 void MsContext::SetDeviceTargetFromUser(const std::string &device_target) {
@@ -424,8 +432,10 @@ void MsContext::ChildAfterFork() {
     static_cast<size_t>(MsCtxParam::NUM_BOOL_PARAMS + MsCtxParam::NUM_UINT32_PARAMS + MsCtxParam::NUM_INT_PARAMS +
                         MsCtxParam::NUM_FLOAT_PARAMS + MsCtxParam::NUM_STRING_PARAMS),
     false);
-  std::string device_target_ = get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target_ != kCPUDevice) {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
+  if (device_type != DeviceTargetType::kCPU) {
     // set device_target to 'CPU' as default.
     MS_LOG(INFO) << "Process " << getpid() << " config changed: 'device_target' is reset to 'CPU'.";
     SetDeviceTargetFromUser("CPU");
@@ -500,12 +510,14 @@ std::string MsContext::GetJitLevel() const {
   }
 
   auto global_jit_level = get_param<std::string>(MS_CTX_JIT_LEVEL);
-  auto device_target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
   auto mode = get_param<int>(MS_CTX_EXECUTION_MODE);
   if (jit_level.empty()) {
     if (!global_jit_level.empty()) {
       jit_level = global_jit_level;
-    } else if (device_target == kAscendDevice && mode == kGraphMode) {
+    } else if (device_type == DeviceTargetType::kAscend && mode == kGraphMode) {
       jit_level = ascend_soc_version() == kAscendVersion910 ? kAttrJitLevelO2 : kAttrJitLevelO0;
     } else {
       jit_level = kAttrJitLevelO0;

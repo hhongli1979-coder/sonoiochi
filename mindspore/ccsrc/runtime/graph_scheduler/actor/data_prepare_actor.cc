@@ -29,6 +29,7 @@
 #include "async/async.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
+#include "utils/device_manager_conf.h"
 #include "utils/phase.h"
 #include "utils/llm_manager.h"
 #include "include/common/utils/convert_utils.h"
@@ -1204,7 +1205,7 @@ void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_nod
       continue;
     }
     MS_EXCEPTION_IF_NULL(another_device_tensor);
-    auto another_device_name = device::GetDeviceNameByType(another_device_tensor->GetDeviceType());
+    auto another_device_name = GetDeviceNameByType(another_device_tensor->GetDeviceType());
     const auto &another_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {another_device_name, device_context->device_context_key().device_id_});
     MS_EXCEPTION_IF_NULL(another_device_context);

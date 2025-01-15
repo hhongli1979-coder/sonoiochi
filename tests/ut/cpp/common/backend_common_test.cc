@@ -24,6 +24,7 @@
 #include "backend/graph_compiler/transform.h"
 #include "common/device_common_test.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "utils/log_adapter.h"
 #include "frontend/operator/ops.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -130,7 +131,7 @@ std::shared_ptr<session::KernelGraph> BackendCommon::Compile(const FuncGraphPtr 
   AnfNodePtrList inputs;
   AnfNodePtrList outputs;
   std::tie(fg, inputs, outputs) = compile::TransformSegmentToAnfGraph(segment->nodes_);
-  runtime::test::DeviceContextKey device_context_key{kDefaultDeviceName, 0};
+  runtime::test::DeviceContextKey device_context_key{DeviceTargetType::kCPU, 0};
   auto device_context = std::make_shared<runtime::test::TestDeviceContext>(device_context_key);
 
   auto compiler = std::make_shared<compile::GraphCompiler>();

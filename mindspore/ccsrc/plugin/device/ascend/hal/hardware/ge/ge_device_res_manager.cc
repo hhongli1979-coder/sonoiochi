@@ -24,6 +24,7 @@
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "plugin/device/ascend/hal/device/ascend_device_synchronizer.h"
 #include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace device {

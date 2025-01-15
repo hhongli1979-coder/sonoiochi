@@ -43,6 +43,7 @@
 #endif
 #include "runtime/pipeline/pipeline.h"
 #include "kernel/common/pyboost/auto_generate/contiguous.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 using tensor::TensorPtr;
@@ -826,10 +827,10 @@ void DeviceAddressUtils::UpdateDeviceAddress(const session::AnfWithOutIndex &cur
       MS_LOG(INFO) << "Device target is not consistent: ref origin device address " << origin_node_output_addr
                    << "kernel is " << origin_pair.first->fullname_with_scope() << ", index is "
                    << std::to_string(origin_pair.second) << ", device target is "
-                   << device::GetDeviceNameByType(origin_node_output_addr->GetDeviceType()) << "; cur device address "
+                   << GetDeviceNameByType(origin_node_output_addr->GetDeviceType()) << "; cur device address "
                    << cur_node_output_addr << "kernel is " << cur_pair.first->fullname_with_scope() << ", index is "
                    << std::to_string(cur_pair.second) << ", device target is "
-                   << device::GetDeviceNameByType(cur_node_output_addr->GetDeviceType());
+                   << GetDeviceNameByType(cur_node_output_addr->GetDeviceType());
       return;
     }
     MS_LOG(INFO) << "Update device address: ref origin device address:" << origin_node_output_addr << "kernel is "

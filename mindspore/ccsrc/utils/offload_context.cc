@@ -21,6 +21,7 @@
 
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "include/common/utils/utils.h"
 namespace mindspore {
 namespace {
@@ -79,10 +80,10 @@ void OffloadContext::set_enable_aio(bool enable_aio) { enable_aio_ = enable_aio;
 
 bool OffloadContext::enable_aio() {
   if (enable_aio_) {
-    auto context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context);
-    const std::string &target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    if (target == kAscendDevice && enable_pinned_mem()) {
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+    auto device_type = device_manager_conf_ptr->device_type();
+    if (device_type == DeviceTargetType::kAscend && enable_pinned_mem()) {
       MS_LOG(INFO) << "On ascend devices, enable aio and enable pinned mem cannot be turned on at the same time.";
       enable_aio_ = false;
     }

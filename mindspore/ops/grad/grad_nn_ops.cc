@@ -31,6 +31,7 @@
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "mindapi/base/types.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
 
@@ -458,13 +459,13 @@ REG_FUNCTOR("ShapeCalc_ExtractImagePatches", ExtractImagePatchesShapeCalc);
 void FreeTensorsOfMul(const PynativeCallback &cb);
 
 void FreeTensorsOfLSTM(const PynativeCallback &cb) {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  auto device = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device == "CPU") {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  auto device_type = device_manager_conf_ptr->device_type();
+  if (device_type == DeviceTargetType::kCPU) {
     cb.FreeOutputDeviceAddress({i4});
     MS_LOG(DEBUG) << "Clear CPU device address for outputs[4] of " << cb.opname();
-  } else if (device == "GPU") {
+  } else if (device_type == DeviceTargetType::kGPU) {
     cb.FreeOutputDeviceAddress({i1, i2});
     MS_LOG(DEBUG) << "Clear GPU device address for outputs[1] and outputs[2] of " << cb.opname();
   }
@@ -3749,9 +3750,9 @@ REG_BPROP_BUILDER("PadV3").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
   if (mode == "constant") {
     MS_EXCEPTION_IF_NULL(paddings);
     auto pad_value = GetIntList(paddings);
-    auto context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context);
-    if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+    if (device_manager_conf_ptr->device_type() == DeviceTargetType::kAscend) {
       (void)CheckAndConvertUtils::CheckPositiveVector("paddings", pad_value, "PadV3Grad");
       auto x = ib->GetInput(kIndex0);
       auto x_shape = ib->GetShape(x);

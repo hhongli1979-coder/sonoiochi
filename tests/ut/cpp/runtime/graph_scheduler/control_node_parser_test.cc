@@ -19,6 +19,7 @@
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/comparison_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 namespace mindspore {
 namespace runtime {
 using namespace test;
@@ -176,7 +177,7 @@ TEST_F(ControlNodeParserTest, Parse) {
   manager->AddFuncGraph(func_graph);
 
   auto parser = std::make_shared<ControlNodeParser>();
-  DeviceContextKey device_context_key{"CPU", 0};
+  DeviceContextKey device_context_key{DeviceTargetType::kCPU, 0};
   auto device_context = std::make_shared<TestDeviceContext>(device_context_key);
   std::vector<DeviceContext *> device_contexts(kernel_graphs.size(), device_context.get());
 

@@ -24,6 +24,7 @@
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace ops {
@@ -84,10 +85,10 @@ abstract::ShapePtr MatrixBandPartInferShape(const PrimitivePtr &primitive,
   (void)CheckAndConvertUtils::CheckInteger("rank of 'upper'", SizeToLong(upper_shape.size()), kEqual, batch_rank,
                                            prim_name);
 
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
-  bool is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  bool is_gpu = (device_manager_conf_ptr->device_type() == DeviceTargetType::kGPU);
+  bool is_cpu = (device_manager_conf_ptr->device_type() == DeviceTargetType::kCPU);
   // Ascend will use the batch_rank to implement vmap feature.
   if (!is_gpu && !is_cpu) {
     return std::make_shared<abstract::Shape>(x_shape);

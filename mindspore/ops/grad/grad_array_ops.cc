@@ -28,6 +28,7 @@
 #include "ir/functor.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
 #include "op_def/op_enum.h"
 
@@ -2913,8 +2914,9 @@ REG_BPROP_BUILDER("ExtractVolumePatches").SetUnusedInputs({i0, i1}).SetBody(BODY
 });
 
 REG_BPROP_BUILDER("AffineGrid").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
-  auto device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target == "GPU") {
+  auto device_manager_conf_ptr = DeviceManagerConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(device_manager_conf_ptr);
+  if (device_manager_conf_ptr->device_type() == DeviceTargetType::kGPU) {
     auto align_corners = GetValue<bool>(ib->GetAttr("align_corners"));
     auto output_size = GetIntList(ib->GetInput(kIndex1));
     auto dout = ib->GetInput(kIndex3);
