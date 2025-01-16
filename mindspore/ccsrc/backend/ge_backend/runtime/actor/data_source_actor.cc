@@ -290,7 +290,7 @@ void HostQueueDataSourceActor::ReleaseData() {
       MS_EXCEPTION_IF_NULL(new_kernel_tensor);
       new_kernel_tensor->set_device_ptr(nullptr);
 
-      auto new_address = device_context->device_res_manager_->CreateDeviceAddress(new_kernel_tensor);
+      auto new_address = new_kernel_tensor->device_address().get();
       MS_EXCEPTION_IF_NULL(new_address);
       MS_LOG(DEBUG) << "Create device tensor:" << new_address << " type:" << new_address->type_id()
                     << ", kernel tensor addr:" << new_kernel_tensor.get();
