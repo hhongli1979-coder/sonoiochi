@@ -20,6 +20,7 @@
 #include <string>
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/device/ascend/hal/device/ascend_device_synchronizer.h"
 #include "external/ge/ge_allocator.h"
 
 namespace mindspore {
@@ -30,8 +31,14 @@ class GeHostAddress : public cpu::CPUDeviceAddress {
   GeHostAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
                 uint32_t device_id)
       : CPUDeviceAddress(ptr, size, format, type_id, device_name, device_id) {}
-  explicit GeHostAddress(const KernelTensorPtr &kernel_tensor) : CPUDeviceAddress(kernel_tensor) {}
+  explicit GeHostAddress() : CPUDeviceAddress() {}
   DeviceType GetDeviceType() const override { return DeviceType::kAscend; }
+  DeviceSynchronizerPtr NewDeviceSynchronizer() override { return std::make_shared<AscendDeviceSynchronizer>(); }
+  DeviceAddressPtr CloneDeviceAddress() override {
+    auto clone_device_address = std::make_shared<GeHostAddress>();
+    DeviceAddress::CloneDeviceAddress(clone_device_address);
+    return clone_device_address;
+  }
 };
 
 class GeDeviceResManager {
@@ -48,6 +55,9 @@ class GeDeviceResManager {
   void FreeMemory(DeviceAddress *const &address) const;
   void FreeMemory(void *ptr) const;
   DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const;
+  // DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
+  //                                      TypeId type_id, const std::string &device_name, uint32_t device_id,
+  //                                      uint32_t stream_id) const;
 
   size_t GetMaxUsedMemorySize() const;
   bool BindDeviceToCurrentThread(bool force_bind) const;

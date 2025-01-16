@@ -153,10 +153,9 @@ bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint3
   }
 
   if (swap_manager_ != nullptr) {
-    const auto kernel_tensor = address->kernel_tensor();
-    const auto &hete_info = kernel_tensor == nullptr ? nullptr : kernel_tensor->heterogeneous_info();
+    const auto &hete_info = address->heterogeneous_info();
     if (hete_info != nullptr) {
-      if (hete_info->need_alloc_hete_res_ == kernel::NeedAllocateHeteRes::NeedHostMem) {
+      if (hete_info->need_alloc_hete_res_ == NeedAllocateHeteRes::NeedHostMem) {
         if (hete_info->host_ptr_ != nullptr) {
           MS_LOG(ERROR) << "Memory leak detected!";
           return false;
@@ -166,7 +165,7 @@ bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint3
         address->set_from_mem_pool(true);
         return true;
       }
-      if (hete_info->need_alloc_hete_res_ == kernel::NeedAllocateHeteRes::NeedDiskFile) {
+      if (hete_info->need_alloc_hete_res_ == NeedAllocateHeteRes::NeedDiskFile) {
         if (!hete_info->file_name_.empty()) {
           MS_LOG(ERROR) << "Memory leak detected!";
           return false;
@@ -230,8 +229,7 @@ size_t AscendDeviceResManager::GetMaxUsedMemorySize() const {
 void AscendDeviceResManager::FreeMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
   if (swap_manager_ != nullptr) {
-    const auto &hete_info =
-      address->kernel_tensor() == nullptr ? nullptr : address->kernel_tensor()->heterogeneous_info();
+    const auto &hete_info = address->heterogeneous_info();
     if (hete_info != nullptr) {
       if (hete_info->host_ptr_ != nullptr) {
         swap_manager_->FreeHostMemory(hete_info->host_ptr_);
@@ -363,23 +361,16 @@ std::vector<void *> AscendDeviceResManager::AllocateContinuousMemory(const std::
   return mem_manager_->MallocContinuousMemFromMemPool(aligned_size_list, stream_id);
 }
 
-DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
-  MS_EXCEPTION_IF_NULL(kernel_tensor);
+DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress() const {
   if (!is_use_cpu_memory_) {
-    if (kernel_tensor->device_name().empty()) {
-      kernel_tensor->set_device_name(device_context_->device_context_key().device_name_);
-      kernel_tensor->set_device_id(device_context_->device_context_key().device_id_);
-    }
-    auto device_address = std::make_shared<AscendDeviceAddress>(kernel_tensor);
-    device_address->set_device_synchronizer(std::make_shared<AscendDeviceSynchronizer>());
+    auto device_address = std::make_shared<AscendDeviceAddress>();
+    device_address->set_device_name(device_context_->device_context_key().device_name_);
+    device_address->set_device_id(device_context_->device_context_key().device_id_);
     return device_address;
   } else {
-    if (kernel_tensor->device_name().empty()) {
-      kernel_tensor->set_device_name(kCPUDevice);
-      kernel_tensor->set_device_id(0);
-    }
-    auto device_address = std::make_shared<cpu::CPUDeviceAddress>(kernel_tensor);
-    device_address->set_device_synchronizer(std::make_shared<cpu::CPUDeviceSynchronizer>());
+    auto device_address = std::make_shared<cpu::CPUDeviceAddress>();
+    device_address->set_device_name(kCPUDevice);
+    device_address->set_device_id(0);
     return device_address;
   }
 }
@@ -387,13 +378,32 @@ DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(const KernelTensorP
 DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                              const Format &format, TypeId type_id,
                                                              const std::string &device_name, uint32_t device_id,
-                                                             uint32_t stream_id) const {
+                                                             uint32_t stream_id, const UserDataPtr &) const {
+  auto real_device_name = device_name;
+  auto real_device_id = device_id;
+
   if (!is_use_cpu_memory_) {
-    return std::make_shared<AscendDeviceAddress>(ptr, size, shape_vector, format, type_id, device_name, device_id,
-                                                 stream_id);
+    if (device_name.empty()) {
+      real_device_name = device_context_->device_context_key().device_name_;
+      real_device_id = device_context_->device_context_key().device_id_;
+      MS_LOG(DEBUG) << "Create Device address with real device name: " << real_device_name
+                    << ", real device id: " << real_device_id;
+    }
+    auto device_address = std::make_shared<AscendDeviceAddress>(ptr, size, shape_vector, format, type_id,
+                                                                real_device_name, real_device_id, stream_id);
+    return device_address;
   } else {
-    return std::make_shared<cpu::CPUDeviceAddress>(ptr, size, shape_vector, format, type_id, kCPUDevice, device_id,
-                                                   stream_id);
+    auto real_device_name = device_name;
+    auto real_device_id = device_id;
+    if (device_name.empty()) {
+      real_device_name = kCPUDevice;
+      real_device_id = 0;
+      MS_LOG(DEBUG) << "Create Device address with real device name: " << real_device_name
+                    << ", real device id: " << real_device_id;
+    }
+    auto device_address = std::make_shared<cpu::CPUDeviceAddress>(ptr, size, shape_vector, format, type_id, kCPUDevice,
+                                                                  real_device_id, stream_id);
+    return device_address;
   }
 }
 

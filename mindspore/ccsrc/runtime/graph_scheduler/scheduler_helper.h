@@ -27,9 +27,12 @@
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "runtime/graph_scheduler/actor/actor_set.h"
+#include "runtime/hardware/device_context.h"
 
 namespace mindspore {
 namespace runtime {
+using AnfWithOutIndex = std::pair<AnfNodePtr, size_t>;
+
 class SchedulerHelper {
  public:
   // Convert the actors vector by the actor set.
@@ -38,7 +41,7 @@ class SchedulerHelper {
   // Judge the input node whether need the control arrow.
   static bool HasMonadControl(const AnfNodePtr &anf_node, const KernelGraphPtr &graph);
 
-  static void AddDeviceTensorStore(const AnfNodePtr &anf_node, const DeviceTensorPtr &device_tensor);
+  static void AddDeviceTensorStore(const AnfNodePtr &anf_node, const KernelTensorPtr &kernel_tensor);
 
   static void AddMonadDeviceTensorStore(AbstractActor *const to_actor, const CNodePtr &kernel,
                                         const KernelGraphPtr &graph);
@@ -118,6 +121,13 @@ class SchedulerHelper {
     const KernelActorPtr &kernel_actor, bool is_send_node);
 
   static size_t fusion_actor_index_;
+
+  // Create output kernel tensor for node using node's shape, type and value,
+  // and set device information to kernel tensor.
+  static KernelTensorPtr CreateOutputKernelTensorWithDeviceInfo(
+    const AnfWithOutIndex &node_with_index, void *const device_ptr, size_t size, const string &format, TypeId dtype_id,
+    const ShapeVector &host_shape, const std::string &device_name, uint32_t device_id,
+    const UserDataPtr &user_data = nullptr, uint32_t stream_id = 0);
 };
 }  // namespace runtime
 }  // namespace mindspore
