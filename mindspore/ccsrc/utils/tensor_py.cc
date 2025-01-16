@@ -340,10 +340,6 @@ const TensorPtr ConvertToTensor(const py::handle &obj) {
     }
     return tensor_ptr;
   }
-  if (py::isinstance<Tensor>(obj)) {
-    PRINT_LINE("test");
-    return obj.cast<TensorPtr>();
-  }
 
   return nullptr;
 }
@@ -381,31 +377,6 @@ bool IsPyObjectTensor2(const py::handle &obj) {
   PyObject *raw_ptr = obj.ptr();
   PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
   return PyObject_IsInstance(raw_ptr, str_type);
-}
-
-const TensorPtr ConvertPyObject2Tensor(const py::handle &obj) {
-  PyObject *raw_ptr = obj.ptr();
-  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
-  // PyObject* str_obj = PyObject_Repr(raw_ptr);  // 使用 str()
-  // const char* str = PyUnicode_AsUTF8(str_obj);
-  // std::cout << "PyObject_Repr from GetTensor (str): " << str << std::endl;
-  if (PyObject_IsInstance(raw_ptr, str_type)) {
-    PRINT_LINE("test");
-    // 将 raw_ptr 转换为 C++ TensorPy 对象
-    PyType<TensorPy> *tensor = (PyType<TensorPy> *)raw_ptr;
-    TensorPtr tensor_ptr = tensor->value.GetTensor();
-    // std::cout << "Tensor after GetTensor : " << tensor_ptr->ToString() << std::endl;
-    if (tensor_ptr == nullptr) {
-      PRINT_LINE("test");
-    }
-    return tensor_ptr;
-  }
-  if (py::isinstance<Tensor>(obj)) {
-    PRINT_LINE("test");
-    return obj.cast<TensorPtr>();
-  }
-
-  return nullptr;
 }
 
 PyTypeObject *getTensorPyType() { return TensorPy_Type; }
