@@ -1815,8 +1815,6 @@ static int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
   // PRINT_LINE("test");
   // new (&self->value) TensorPy(p);
   PyType<TensorPy> *self = reinterpret_cast<PyType<TensorPy> *>(obj);
-  py::args va = py::reinterpret_borrow<py::args>(args);
-  py::kwargs kw = py::kwargs(py::reinterpret_borrow<py::kwargs>(kwargs));
   struct TensorInitialization {
     PyObject *input_data_;
     PyObject *dtype_;
@@ -1828,7 +1826,7 @@ static int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
   static const char *kws[] = {"input_data", "dtype", "shape", "init", "const_arg", "device", nullptr};
   constexpr const char fmt[] = "|OOOOOO:Tensor";
   TensorInitialization argsT = {Py_None, Py_None, Py_None, Py_None, Py_False, Py_None};
-  if (!PyArg_ParseTupleAndKeywords(va.ptr(), kw.ptr(), fmt, const_cast<char **>(kws), &argsT.input_data_, &argsT.dtype_,
+  if (!PyArg_ParseTupleAndKeywords(args.ptr(), kwargs.ptr(), fmt, const_cast<char **>(kws), &argsT.input_data_, &argsT.dtype_,
                                    &argsT.shape_, &argsT.init_, &argsT.const_arg_, &argsT.device_)) {
     MS_EXCEPTION(TypeError) << "Not support tensor input parameter type!!!";
   }
@@ -1837,7 +1835,13 @@ static int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
     py::cast<py::object>(py::handle(argsT.shape_)), py::cast<py::object>(py::handle(argsT.init_)),
     py::cast<py::object>(py::handle(argsT.const_arg_)), py::cast<py::object>(py::handle(argsT.device_)));
   try {
-    new (&self->value) TensorPy(*TensorPyImpl::InitTensorPy(p));
+    TensorPtr tensor = InitTensor(input);
+    new (&self->value) TensorPy(tensor);
+    self->value.SetInitializer(GetInitializerFromPython(input));
+    self->value.SetConstArg(GetConstArgFromPython(input));
+    self->value.SetDevice(GetDeviceFromPython(input));
+    self->value.SetSymbolicShape(GetSymbolicShapeFromPython(input));
+    self->value.SetInitFinished(true);    
   } catch (const pybind11::error_already_set &e) {
     // 捕获 C++ 异常并在 Python 层抛出
     PyErr_SetString(PyExc_TypeError, e.what());
@@ -2475,7 +2479,7 @@ static PyObject *RegisterTensorBackwardHook(PyObject *self, PyObject *args) {
   }
 
   // 将 tensor_obj 转换为 C++ Tensor 对象
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)tensor_obj;
 
   // 将 hook_func 转换为 py::function 对象
   py::function hook = py::cast<py::function>(hook_func);
@@ -2813,7 +2817,7 @@ static PyMethodDef Tensor_methods[] = {
   {"stride", (PyCFunction)TensorPython_get_stride, METH_NOARGS, "Get the stride of the tensor."},
   {"storage_offset", (PyCFunction)TensorPython_get_storage_offset, METH_NOARGS,
    "Get the storage offset of the tensor."},
-  {"register_hook", (PyCFunction)RegisterTensorBackwardHook, METH_VARARGS, "Register a backward hook for a tensor."},
+  {"register_hook", (PyCFunction)RegisterTensorBackwardHook, METH_STATIC | METH_VARARGS, "Register a backward hook for a tensor."},
   {"remove_hook", (PyCFunction)RemoveTensorBackwardHook, METH_VARARGS,
    "Remove a backward hook for a tensor using its handle ID."},
   {"__str__", (PyCFunction)TensorPython_ToString, METH_NOARGS, "Return a string representation of the tensor."},
@@ -3115,8 +3119,6 @@ static PyMethodDef Tensor_methods[] = {
 };
 
 PyObject *TensorPythonInit(TensorPyPtr tensor) {
-  static std::mutex tensor_mutex;
-  std::lock_guard<std::mutex> guard(tensor_mutex);
   if (tensorModule == nullptr) {
     tensorModule = PyImport_ImportModule("mindspore.common.tensor");
   }
