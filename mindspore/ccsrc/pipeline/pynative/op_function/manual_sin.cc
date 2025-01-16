@@ -31,16 +31,20 @@
 #include "pipeline/pynative/op_function/manual_sin.h"
 
 namespace mindspore::pynative {
-py::object ME_EXPORT Pyboost_Manual_Sin_Base(const PrimitivePtr &prim, const py::list &args) {
+py::object ME_EXPORT Pyboost_Manual_Sin_Base(const py::list &args) {
 #ifndef ENABLE_TEST
   MS_LOG(DEBUG) << "Run Pyboost_Sin start";
-  auto op_run_info = PyNativeAlgo::PyBoost::Init(prim, args);
+  auto op_run_info = PyNativeAlgo::PyBoost::Init(prim::kPrimSin, args);
   op_run_info->signatures = ops::gSin.signatures_;
   static Converter converter(&ops::gSin);
   converter.Parse(args);
   auto input_variant = converter.ToTensorPy(args, kIndex0);
-  auto output = std::make_shared<tensor::TensorPy>();
-  auto promise = output->MakePromiseFuturePair();
+
+  PyObject *obj = tensor::TensorPythonInitFromTensor(nullptr);
+  MS_EXCEPTION_IF_NULL(obj);
+  auto output_tensor = (tensor::PyType<tensor::TensorPy> *)obj;
+  MS_EXCEPTION_IF_NULL(output_tensor);
+  auto promise = output_tensor->value.MakePromiseFuturePair();
 
   {
     GilReleaseWithCheck release_gil;
@@ -80,7 +84,7 @@ py::object ME_EXPORT Pyboost_Manual_Sin_Base(const PrimitivePtr &prim, const py:
     );
     MS_LOG(DEBUG) << "Run Pyboost_Sin end";
   }
-  return py::cast(output);
+  return py::reinterpret_steal<py::object>(obj);
 #else
   return PyNativeAlgo::PyBoost::RunPyFunction(prim, args);
 #endif

@@ -156,7 +156,7 @@ void Converter::Parse(const py::list &python_args) {
 }
 
 tensor::TensorPyPtr ConvertTensorPy(const py::object &obj) {
-  if (py::isinstance<tensor::TensorPython>((obj))) {
+  if (py::isinstance<tensor::TensorPy>((obj))) {
     return obj.cast<tensor::TensorPyPtr>();
   }
   return nullptr;

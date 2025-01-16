@@ -101,9 +101,9 @@ const TensorPtr TensorPy::GetTensor() const {
   return tensor;
 }
 
-const BaseTensorPtr TensorPy::GetBaseTensor() const {
+const BaseTensorPtr &TensorPy::GetBaseTensor() const {
   if (tensor_ == nullptr) {
-    tensor_ = future_.get();
+    const_cast<BaseTensorPtr &>(tensor_) = (const_cast<std::future<BaseTensorPtr> &>(future_)).get();
   }
   return tensor_;
 }

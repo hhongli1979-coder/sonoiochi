@@ -25,6 +25,7 @@
 #include "kernel/functions/auto_grad_guard.h"
 #include "mindspore/ops/kernel/functions/base.h"
 #include "mindspore/ops/kernel/common/pyboost/auto_generate/custom_ext.h"
+#include "pipeline/pynative/op_function/manual_sin.h"
 
 namespace mindspore::pynative {
 py::object ME_EXPORT PyboostCustomExtBase(const PrimitivePtr &prim, const py::list &args) {
@@ -126,5 +127,6 @@ void RegisterCustomizeFunction(py::module *m) {
     .def(py::init<>())
     .def("__call__", &CustomExtPrimAdapter::Call, "Call CustomExt op.");
   m->def("pyboost_custom_ext", &mindspore::pynative::Pyboost_CustomExt, "Encrypt the data.");
+  m->def("pyboost_manual_sin", &mindspore::pynative::Pyboost_Manual_Sin_Base, "Sin");
 }
 }  // namespace mindspore::pynative

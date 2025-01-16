@@ -10,6 +10,6 @@
 
 namespace py = pybind11;
 namespace mindspore::pynative {
-py::object ME_EXPORT Pyboost_Manual_Sin_Base(const PrimitivePtr &prim, const py::list &args);
+py::object ME_EXPORT Pyboost_Manual_Sin_Base(const py::list &args);
 }// namespace mindspore::pynative
 #endif //MINDSPORE_MINDSPORE_CCSRC_PIPELINE_PYNATIVE_OP_FUNCTION_MANUAL_SIN_CC_H_

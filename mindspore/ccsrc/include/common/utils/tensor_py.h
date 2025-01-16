@@ -79,7 +79,7 @@ class COMMON_EXPORT TensorPy {
   const std::string GetDevice() const;
   void SetDevice(const std::string &dev);
   const TensorPtr GetTensor() const;
-  const BaseTensorPtr &GetBaseTensor();
+  const BaseTensorPtr &GetBaseTensor() const;
   const py::object GetParentTensor();
   void SetParentTensor(const py::object &parent);
   const py::object GetIndexOfParent();
