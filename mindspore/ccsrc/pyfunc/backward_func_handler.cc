@@ -68,7 +68,7 @@ IOUseStatus GetIOUnusedIdx(const std::string &prim_name, std::vector<size_t> *in
     std::vector<size_t> tmp(handle->unused_inputs.size());
     std::copy(handle->unused_inputs.begin(), handle->unused_inputs.end(), tmp.begin());
     *input_index = tmp;
-    ret = INPUT_IDX;
+    ret = DEPRECATED_IO_IDX;
   }
   if (handle->obj_unused_inputs_.empty() || handle->obj_unused_inputs_[0] != UINT32_MAX) {
     *input_index = handle->obj_unused_inputs_;
