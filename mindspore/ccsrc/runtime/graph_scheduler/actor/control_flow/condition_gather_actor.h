@@ -39,15 +39,15 @@ class ConditionGatherActor : public KernelActor {
                        const KernelTransformType &type = KernelTransformType::kConditionGatherActor);
   ~ConditionGatherActor() override;
   // Receive the branch name from condition switch actor.
-  void RunBranchName(const std::string &branch_name, OpContext<DeviceTensor> *const context);
+  void RunBranchName(const std::string &branch_name, OpContext<KernelTensor> *const context);
 
  protected:
   void Init() override;
-  void FetchInput(OpContext<DeviceTensor> *const context);
-  void Run(OpContext<DeviceTensor> *const context) override;
+  void FetchInput(OpContext<KernelTensor> *const context);
+  void Run(OpContext<KernelTensor> *const context) override;
 
  private:
-  void FetchParameterInput(size_t start_index, OpContext<DeviceTensor> *const context);
+  void FetchParameterInput(size_t start_index, OpContext<KernelTensor> *const context);
 
   friend class InlineControlFlowScheduler;
   // Output num of each branch.

@@ -39,7 +39,7 @@
 namespace mindspore {
 namespace device {
 namespace gpu {
-void GPUDeviceAddress::DeviceSynchronizerInit() { set_device_synchronizer(std::make_shared<GPUDeviceSynchronizer>()); }
+DeviceSynchronizerPtr GPUDeviceAddress::NewDeviceSynchronizer() { return std::make_shared<GPUDeviceSynchronizer>(); }
 
 void GPUDeviceAddress::SetDevicePtrDeleter() {
   if (address_common_ == nullptr || address_common_->pointer_ref_count_ == nullptr) {
@@ -163,7 +163,7 @@ bool SyncUserDataToDevice(const UserDataPtr &user_data, const void *host_ptr, si
 
 bool GPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId, const void *host_ptr,
                                         const std::string &format) const {
-  if (kernel_tensor() != nullptr && user_data() != nullptr && user_data()->has(kUserDataType)) {
+  if (user_data() != nullptr && user_data()->has(kUserDataType)) {
     return SyncUserDataToDevice(user_data(), host_ptr, size);
   }
 
@@ -192,11 +192,12 @@ bool GPUDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) con
   MS_EXCEPTION_IF_NULL(src_gpu_device);
   MS_LOG(DEBUG) << "Sync gpu device address from:" << src_device_addr << " to:" << this;
   src_gpu_device->MoveToDevice(false);
+  // SyncHostToDevice and SyncDeviceToDevice do not need shape vector, so use ShapeVector{}.
   if (src_gpu_device->mem_offloaded()) {
-    return SyncHostToDevice(src_gpu_device->host_shape(), src_gpu_device->GetSize(), src_gpu_device->type_id(),
+    return SyncHostToDevice(ShapeVector(), src_gpu_device->GetSize(), src_gpu_device->type_id(),
                             src_gpu_device->GetOffloadPtr(), src_gpu_device->format());
   } else {
-    return SyncDeviceToDevice(src_gpu_device->host_shape(), src_gpu_device->GetSize(), src_gpu_device->type_id(),
+    return SyncDeviceToDevice(ShapeVector(), src_gpu_device->GetSize(), src_gpu_device->type_id(),
                               src_gpu_device->GetPtr(), src_gpu_device->format());
   }
 }
@@ -214,7 +215,7 @@ bool GPUDeviceAddress::SyncDeviceToDevice(const ShapeVector &shape, size_t size,
 bool GPUDeviceAddress::AsyncDeviceToDevice(const DeviceAddress *src_device_addr) const {
   MS_EXCEPTION_IF_NULL(src_device_addr);
   MS_LOG(DEBUG) << "Async gpu device address from:" << src_device_addr << " to:" << this;
-  return AsyncDeviceToDevice(src_device_addr->host_shape(), src_device_addr->GetSize(), src_device_addr->type_id(),
+  return AsyncDeviceToDevice(ShapeVector(), src_device_addr->GetSize(), src_device_addr->type_id(),
                              src_device_addr->GetPtr(), src_device_addr->format());
 }
 
@@ -434,6 +435,12 @@ bool GPUDeviceAddress::CopyHostToDevice(void *dst, const void *src, const size_t
 
 bool GPUDeviceAddress::CopyDeviceToHost(void *dst, const void *src, const size_t &size) const {
   return GPUDeviceManager::GetInstance().CopyDeviceMemToHost(dst, const_cast<void *>(src), size);
+}
+
+DeviceAddressPtr GPUDeviceAddress::CloneDeviceAddress() {
+  auto clone_device_address = std::make_shared<GPUDeviceAddress>();
+  DeviceAddress::CloneDeviceAddress(clone_device_address);
+  return clone_device_address;
 }
 
 /*

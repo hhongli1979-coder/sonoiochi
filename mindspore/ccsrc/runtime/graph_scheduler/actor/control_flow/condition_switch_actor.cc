@@ -35,7 +35,7 @@ void ConditionSwitchActor::Init() {
     MS_LOG(EXCEPTION) << "The device contexts number is wrong.";
   }
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
-  input_device_tensors_.resize(common::AnfAlgo::GetInputTensorNum(kernel_));
+  input_kernel_tensors_.resize(common::AnfAlgo::GetInputTensorNum(kernel_));
 
   InitOutputData();
   output_data_by_output_index_.resize(AnfAlgo::GetOutputTensorNum(kernel_));
@@ -61,7 +61,7 @@ void ConditionSwitchActor::Init() {
                 << " output control branch index:" << output_control_branch_indexes_;
 }
 
-void ConditionSwitchActor::SendOutput(OpContext<DeviceTensor> *const context, size_t index) {
+void ConditionSwitchActor::SendOutput(OpContext<KernelTensor> *const context, size_t index) {
   MS_EXCEPTION_IF_NULL(gather_aid_);
   MS_LOG(DEBUG) << "condition actor run for index:" << index << " branch name:" << branch_names_[index]
                 << " for actor:" << GetAID();
@@ -102,7 +102,7 @@ void ConditionSwitchActor::SendOutput(OpContext<DeviceTensor> *const context, si
   }
 }
 
-void ConditionSwitchActor::Run(OpContext<DeviceTensor> *const context) {
+void ConditionSwitchActor::Run(OpContext<KernelTensor> *const context) {
   try {
     if (!WaitRuntimePipelineFinish(context)) {
       MS_LOG(INFO) << "Run failed and early stop.";
@@ -111,9 +111,9 @@ void ConditionSwitchActor::Run(OpContext<DeviceTensor> *const context) {
     MS_LOG(INFO) << "Sync stream in the condition switch.";
     ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name());
     FetchInput(context);
-    MS_EXCEPTION_IF_NULL(input_device_tensors_[0]);
-    MS_EXCEPTION_IF_NULL(input_device_tensors_[0]->kernel_tensor());
-    bool index = input_device_tensors_[0]->kernel_tensor()->GetValueWithCheck<bool>();
+    MS_EXCEPTION_IF_NULL(input_kernel_tensors_[0]);
+    MS_EXCEPTION_IF_NULL(input_kernel_tensors_[0]->device_address());
+    bool index = input_kernel_tensors_[0]->GetValueWithCheck<bool>();
     if (common::IsDryRun()) {
       index = true;
     }
@@ -141,49 +141,49 @@ void ConditionSwitchActor::Run(OpContext<DeviceTensor> *const context) {
 
 void ConditionSwitchActor::CollectMemoryFreeList(size_t index) {
   memory_free_list_.clear();
-  memory_free_list_.insert(memory_free_list_.end(), input_device_tensors_.begin(), input_device_tensors_.end());
-  memory_free_list_.insert(memory_free_list_.end(), input_device_tensors_.begin() + 1, input_device_tensors_.end());
+  memory_free_list_.insert(memory_free_list_.end(), input_kernel_tensors_.begin(), input_kernel_tensors_.end());
+  memory_free_list_.insert(memory_free_list_.end(), input_kernel_tensors_.begin() + 1, input_kernel_tensors_.end());
   for (size_t i = 0; i < branch_origin_ref_count_.size(); ++i) {
     if (i == index) {
       continue;
     }
-    if (branch_origin_ref_count_[i].size() + 1 != input_device_tensors_.size()) {
+    if (branch_origin_ref_count_[i].size() + 1 != input_kernel_tensors_.size()) {
       MS_LOG(EXCEPTION) << "Invalid origin ref count size:" << branch_origin_ref_count_[i]
-                        << " and input size:" << input_device_tensors_.size() << " for actor:" << GetAID();
+                        << " and input size:" << input_kernel_tensors_.size() << " for actor:" << GetAID();
     }
     MS_LOG(DEBUG) << "Free memory for branch:" << i << " for actor:" << GetAID();
     for (size_t j = 0; j < branch_origin_ref_count_[i].size(); ++j) {
-      std::fill_n(back_inserter(memory_free_list_), branch_origin_ref_count_[i][j], input_device_tensors_[j + 1]);
+      std::fill_n(back_inserter(memory_free_list_), branch_origin_ref_count_[i][j], input_kernel_tensors_[j + 1]);
     }
   }
 }
 
-void ConditionSwitchActor::FetchParameterInput(OpContext<DeviceTensor> *const context) {
+void ConditionSwitchActor::FetchParameterInput(OpContext<KernelTensor> *const context) {
   // Fetch parameter input tensor from graph parameter store.
   if (!enable_input_optimize_) {
     return;
   }
 
   for (auto &parameter_index : parameter_indexs_) {
-    auto device_tensor = FetchParameter(parameter_index.second, context, device_contexts_[0], GetAID());
-    if (device_tensor == nullptr) {
+    auto kernel_tensor = FetchParameter(parameter_index.second, context, device_contexts_[0], GetAID());
+    if (kernel_tensor == nullptr) {
       std::string error_info =
         GetAID().Name() + " get graph parameter store failed: " + parameter_index.second.first.first->DebugString() +
         ", device type:" + std::to_string(static_cast<int>(device_contexts_[0]->GetDeviceType()));
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
 
-    if (parameter_index.first >= input_device_tensors_.size()) {
+    if (parameter_index.first >= input_kernel_tensors_.size()) {
       std::string error_info = "The input index is out of range, need:" + std::to_string(parameter_index.first) +
-                               " current:" + std::to_string(input_device_tensors_.size()) +
+                               " current:" + std::to_string(input_kernel_tensors_.size()) +
                                " for actor:" + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
-    input_device_tensors_[parameter_index.first] = device_tensor;
+    input_kernel_tensors_[parameter_index.first] = kernel_tensor;
   }
 }
 
-void ConditionSwitchActor::FetchInput(OpContext<DeviceTensor> *const context) {
+void ConditionSwitchActor::FetchInput(OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
 
   // Fetch input device tensor from input data.
@@ -191,51 +191,51 @@ void ConditionSwitchActor::FetchInput(OpContext<DeviceTensor> *const context) {
   if (data_iter != input_op_datas_.end()) {
     for (auto &input_data : data_iter->second) {
       MS_EXCEPTION_IF_NULL(input_data);
-      if (IntToSize(input_data->index_) >= input_device_tensors_.size()) {
+      if (IntToSize(input_data->index_) >= input_kernel_tensors_.size()) {
         std::string error_info = "Invalid input index, need:" + std::to_string(input_data->index_) +
-                                 " current:" + std::to_string(input_device_tensors_.size()) +
+                                 " current:" + std::to_string(input_kernel_tensors_.size()) +
                                  " for actor:" + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
       }
       MS_EXCEPTION_IF_NULL(input_data->data_);
-      input_device_tensors_[IntToSize(input_data->index_)] = input_data->data_;
+      input_kernel_tensors_[IntToSize(input_data->index_)] = input_data->data_;
     }
   }
 
   // Fetch input device tensor from device tensor store.
   for (auto &device_tensor_store_key : device_tensor_store_keys_) {
     MS_EXCEPTION_IF_NULL(device_tensor_store_key.second);
-    auto device_tensor = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second.get(),
+    auto kernel_tensor = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second.get(),
                                                                 device_contexts_[0]->GetDeviceType());
-    if (device_tensor == nullptr) {
+    if (kernel_tensor == nullptr) {
       std::string error_info =
         GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->DebugString() +
         ", device type:" + std::to_string(static_cast<int>(device_contexts_[0]->GetDeviceType()));
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
 
-    if (device_tensor_store_key.first >= input_device_tensors_.size()) {
+    if (device_tensor_store_key.first >= input_kernel_tensors_.size()) {
       std::string error_info =
         "The input index is out of range, need:" + std::to_string(device_tensor_store_key.first) +
-        " current:" + std::to_string(input_device_tensors_.size()) + " for actor:" + GetAID().Name();
+        " current:" + std::to_string(input_kernel_tensors_.size()) + " for actor:" + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
-    MS_EXCEPTION_IF_NULL(device_tensor);
-    input_device_tensors_[device_tensor_store_key.first] = device_tensor.get();
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    input_kernel_tensors_[device_tensor_store_key.first] = kernel_tensor;
   }
 
   FetchParameterInput(context);
 
-  if (output_data_by_output_index_.size() + 1 != input_device_tensors_.size()) {
+  if (output_data_by_output_index_.size() + 1 != input_kernel_tensors_.size()) {
     MS_LOG(EXCEPTION) << "Invalid output size:" << output_data_by_output_index_.size()
-                      << " and input device tensor size:" << input_device_tensors_.size() << " for actor:" << GetAID();
+                      << " and input device tensor size:" << input_kernel_tensors_.size() << " for actor:" << GetAID();
   }
 
   for (size_t i = 0; i < output_data_by_output_index_.size(); ++i) {
     if (output_data_by_output_index_[i].empty()) {
       continue;
     }
-    const auto &data = input_device_tensors_[i + 1];
+    const auto &data = input_kernel_tensors_[i + 1];
     MS_EXCEPTION_IF_NULL(data);
     for (auto &output_data : output_data_by_output_index_[i]) {
       MS_EXCEPTION_IF_NULL(output_data);
