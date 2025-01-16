@@ -54,9 +54,9 @@ using ControlArrowPtr = std::shared_ptr<ControlArrow>;
 // OpActor data.
 template <typename T>
 struct OpData {
-  OpData(const AID &op_id, T *data, int index) : op_id_(op_id), data_(data), index_(index) {}
+  OpData(const AID &op_id, const std::shared_ptr<T> &data, int index) : op_id_(op_id), data_(data), index_(index) {}
   AID op_id_;
-  T *data_;
+  std::shared_ptr<T> data_;
   int index_;
 };
 
