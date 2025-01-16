@@ -27,10 +27,17 @@
 #include "pipeline/pynative/pynative_utils.h"
 #include "op_def/auto_generate/gen_ops_def.h"
 #include "pybind_api/ops/direct_ops.h"
+#include "kernel/common/pyboost/op_runner.h"
 
 namespace mindspore::kernel::pyboost {
 
 py::object Empty(const py::list &args) {
+  kernel::pyboost::PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([]() {
+    // wait for event
+    runtime::Pipeline::Get().launch_stage()->Wait();
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddNestedTask, "PyNative", "hzk_empty", "");
+  }));
+
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp, "Empty", false,
                                      true);
   static const TypePtr type = std::make_shared<TensorType>();
