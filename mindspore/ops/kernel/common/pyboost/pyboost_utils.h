@@ -47,10 +47,10 @@ class BACKEND_EXPORT PyBoostUtils {
 
   static DeviceSyncPtr ContiguousByDeviceAddress(const DeviceSyncPtr &device_sync);
 
-  // Create device address
-  static device::DeviceAddressPtrList CreateWorkSpaceDeviceAddress(const KernelModPtr &kernel_mod,
-                                                                   const device::DeviceContext *device_context,
-                                                                   const std::string &op_name);
+  // Create kernel tensors
+  static std::vector<kernel::KernelTensor *> CreateWorkSpaceKernelTensors(const KernelModPtr &kernel_mod,
+                                                                          const device::DeviceContext *device_context,
+                                                                          const std::string &op_name);
 
   // Create output tensors
   static void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::BaseTensorPtr> *outputs);
@@ -147,7 +147,7 @@ class BACKEND_EXPORT PyBoostUtils {
         device_context->device_context_key().device_id_);
       kernel_tensor->set_stream_id(stream_id);
       (void)kernel_tensor_list->emplace_back(kernel_tensor.get());
-      auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+      auto device_address = kernel_tensor->device_address();
       (void)device_address_list->emplace_back(device_address);
     }
   }
@@ -164,13 +164,15 @@ class BACKEND_EXPORT PyBoostUtils {
                               std::vector<kernel::KernelTensor *> *kernel_tensor_list,
                               device::DeviceAddressPtrList *device_address_list, const T &val) {
     // Value ptr alloc device address and malloc mem here
-    auto device_address =
-      runtime::DeviceAddressUtils::CreateInputAddress(device_context, stream_id, input_abs, index, val);
+    auto kernel_tensor =
+      runtime::DeviceAddressUtils::CreateInputKernelTensor(device_context, stream_id, input_abs, index, val);
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    auto device_address = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_address);
     MS_EXCEPTION_IF_NULL(device_address_list);
     MS_EXCEPTION_IF_NULL(kernel_tensor_list);
     (void)device_address_list->emplace_back(device_address);
-    (void)kernel_tensor_list->emplace_back(device_address->kernel_tensor().get());
+    (void)kernel_tensor_list->emplace_back(kernel_tensor.get());
   }
 
   // Create output tensor device address without kernel tensor
@@ -185,10 +187,6 @@ class BACKEND_EXPORT PyBoostUtils {
                                        runtime::ProfilerRecorder::kNoName, false);
     runtime::DeviceAddressUtils::MallocForOutputs(device_context, outputs);
   }
-
-  // Create workspace device address with kernel tensor
-  static std::vector<kernel::KernelTensor *> GetKernelTensorFromAddress(
-    const device::DeviceAddressPtrList &input_device_address);
 
   // Check kernel mod is reg
   static bool IsKernelModRegistered(const std::string &device_name, const std::string &op_name);

@@ -247,6 +247,11 @@ void InitCommGroup(const FuncGraphPtr &root_graph) {
   // twice.
   instance->Clear();
 }
+
+void TransformGraphToActorDAG(const GraphCompilerInfo &graph_compiler_info) {
+  const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
+  runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+}
 }  // namespace
 
 bool GetTensorFromForwardOutputParameter(const AnfNodePtr &input_node, std::vector<tensor::TensorPtr> *input_tensors) {
@@ -1954,9 +1959,12 @@ bool IsTupleOutputOfAnyType(const abstract::AbstractBasePtr &abstract, const ten
     return false;
   }
   auto device_tensor = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  return device_tensor != nullptr && device_tensor->user_data() == nullptr &&
-         device_tensor->kernel_tensor() != nullptr && device_tensor->kernel_tensor()->GetShape() != nullptr &&
-         device_tensor->kernel_tensor()->GetShape()->isa<abstract::SequenceShape>();
+  if (device_tensor == nullptr) {
+    return false;
+  }
+  auto kernel_tensor = runtime::DeviceAddressUtils::CreateKernelTensor(device_tensor, tensor.get());
+  return kernel_tensor != nullptr && kernel_tensor->user_data() == nullptr && kernel_tensor->GetShape() != nullptr &&
+         kernel_tensor->GetShape()->isa<abstract::SequenceShape>();
 }
 }  // namespace
 
@@ -1980,9 +1988,12 @@ BaseRef MindRTBackendBase::ConstructOutputByAbstract(const abstract::AbstractBas
       VectorRef outputs;
       auto device_tensor =
         std::dynamic_pointer_cast<device::DeviceAddress>(output_tensors[*output_position]->device_address());
+      auto kernel_tensor =
+        runtime::DeviceAddressUtils::CreateKernelTensor(device_tensor, output_tensors[*output_position].get());
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
       ConstructOutputByTupleTensor(output_tensors[*output_position],
-                                   device_tensor->kernel_tensor()->GetShape()->cast<abstract::SequenceShapePtr>(),
-                                   &outputs, tuple_tensors);
+                                   kernel_tensor->GetShape()->cast<abstract::SequenceShapePtr>(), &outputs,
+                                   tuple_tensors);
       (*output_position)++;
       std::vector<ValuePtr> values;
 
@@ -2054,7 +2065,8 @@ void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_te
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
-  const auto &output_kernel_tensor = device_tensor->kernel_tensor();
+  const auto &output_kernel_tensor =
+    runtime::DeviceAddressUtils::CreateKernelTensor(device_tensor, output_tensor.get());
   MS_EXCEPTION_IF_NULL(output_kernel_tensor);
   TypePtr output_type = output_kernel_tensor->GetType();
   MS_EXCEPTION_IF_NULL(output_type);
@@ -2082,7 +2094,8 @@ void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_te
     kernel_tensor->SetType(element_types[i]);
     kernel_tensor->SetShape((*tensor_shape)[i]);
     kernel_tensor->set_stream_id(device_tensor->stream_id());
-    auto split_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+    auto split_device_tensor = kernel_tensor->device_address();
+    MS_EXCEPTION_IF_NULL(split_device_tensor);
     MS_LOG(DEBUG) << "Create device tensor:" << split_device_tensor << " type:" << device_tensor->type_id();
     // Copy data from origin tensor to the split tensor.
     device::DynamicMemAllocatorDebugInfo::SetDebugInfo("Split tuple outputs", device::AllocatorType::kOther);

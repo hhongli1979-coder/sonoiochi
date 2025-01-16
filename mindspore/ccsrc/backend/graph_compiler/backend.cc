@@ -380,9 +380,7 @@ void CreateKernelTensor(const std::vector<std::vector<tensor::TensorPtr>> &input
       if (tensor != nullptr && tensor->device_address() != nullptr) {
         auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
         MS_EXCEPTION_IF_NULL(device_address);
-        if (device_address->kernel_tensor() == nullptr) {
-          runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor.get());
-        }
+        runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor.get());
       }
     }
   }

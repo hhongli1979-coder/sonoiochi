@@ -351,7 +351,9 @@ void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
         tensor->set_sync_status(kNoNeedSync);
         continue;
       }
-      auto device_address = AnfAlgo::GetMutableOutputAddr(pk_node, 0);
+      auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(pk_node, 0, true);
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
+      auto device_address = kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(device_address);
       bool need_sync = CheckIfNeedSync(tensor, device_address, pk_node);
       if (need_sync) {

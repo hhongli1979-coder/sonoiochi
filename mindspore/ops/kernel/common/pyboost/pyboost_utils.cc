@@ -299,14 +299,6 @@ void PyBoostUtils::DispatchRun(const std::shared_ptr<runtime::PyBoostDeviceTask>
   }
 }
 
-std::vector<kernel::KernelTensor *> PyBoostUtils::GetKernelTensorFromAddress(
-  const device::DeviceAddressPtrList &input_device_address) {
-  std::vector<kernel::KernelTensor *> input_kernel_tensors;
-  std::transform(input_device_address.begin(), input_device_address.end(), std::back_inserter(input_kernel_tensors),
-                 [](const auto &item) { return item->kernel_tensor().get(); });
-  return input_kernel_tensors;
-}
-
 void PyBoostUtils::GetKernelTensor(const DeviceContext *device_context, size_t stream_id,
                                    const abstract::AbstractBasePtr &input_abs, size_t index,
                                    std::vector<kernel::KernelTensor *> *kernel_tensor_list,
@@ -318,7 +310,7 @@ void PyBoostUtils::GetKernelTensor(const DeviceContext *device_context, size_t s
   const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
   (void)device_address_list->emplace_back(device_address);
-  const auto &kernel_tensor = device_address->kernel_tensor();
+  auto kernel_tensor = std::make_shared<KernelTensor>(device_address);
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   (void)kernel_tensor_list->emplace_back(kernel_tensor.get());
 }
@@ -334,27 +326,25 @@ void PyBoostUtils::GetKernelTensor(const DeviceContext *device_context, size_t s
   }
 }
 
-device::DeviceAddressPtrList PyBoostUtils::CreateWorkSpaceDeviceAddress(const KernelModPtr &kernel_mod,
-                                                                        const device::DeviceContext *device_context,
-                                                                        const std::string &op_name) {
+std::vector<kernel::KernelTensor *> PyBoostUtils::CreateWorkSpaceKernelTensors(
+  const KernelModPtr &kernel_mod, const device::DeviceContext *device_context, const std::string &op_name) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   MS_EXCEPTION_IF_NULL(kernel_mod);
 
   const auto &workspace_sizes = kernel_mod->GetWorkspaceSizeList();
-  device::DeviceAddressPtrList workspaces_address;
+  std::vector<kernel::KernelTensor *> workspaces_kernel_tensors;
   for (const auto workspace_size : workspace_sizes) {
     auto kernel_tensor = std::make_shared<KernelTensor>(
       nullptr, workspace_size, Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
-    auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
-    MS_LOG(DEBUG) << "Create workspace for op: " << op_name << " addr: " << device_address;
-    MS_EXCEPTION_IF_NULL(device_address);
-    (void)workspaces_address.emplace_back(device_address);
+    (void)workspaces_kernel_tensors.emplace_back(kernel_tensor.get());
   }
 
   for (size_t i = 0; i < workspace_sizes.size(); ++i) {
-    auto device_address = workspaces_address[i];
+    auto kernel_tensor = workspaces_kernel_tensors[i];
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    auto device_address = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kWorkSpace,
                                                    device_address->GetSize(), device_address.get());
@@ -362,10 +352,9 @@ device::DeviceAddressPtrList PyBoostUtils::CreateWorkSpaceDeviceAddress(const Ke
         !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
     }
-    MS_LOG(DEBUG) << "workspace[" << i << "]:" << device_address->kernel_tensor()->device_ptr()
-                  << " size:" << device_address->kernel_tensor()->size();
+    MS_LOG(DEBUG) << "workspace[" << i << "]:" << device_address->GetPtr() << " size:" << device_address->size();
   }
-  return workspaces_address;
+  return workspaces_kernel_tensors;
 }
 
 PyboostKernelExtraFuncFactory &PyboostKernelExtraFuncFactory::GetInstance() {
@@ -385,10 +374,9 @@ void PyBoostUtils::LaunchKernel(const PrimitivePtr &primitive, const DeviceConte
   if (kernel_mod->Resize(input_address_info.first, output_address_info.first) == kernel::KRET_RESIZE_FAILED) {
     MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#CPU kernel op [" << real_name << "] resize failed.";
   }
-  // Get workspace address
-  const auto &workspace_device_address =
-    PyBoostUtils::CreateWorkSpaceDeviceAddress(kernel_mod, device_context, primitive->name());
-  const auto &workspace_kernel_tensors = PyBoostUtils::GetKernelTensorFromAddress(workspace_device_address);
+  // Get workspace kernel tensors
+  const auto &workspace_kernel_tensors =
+    PyBoostUtils::CreateWorkSpaceKernelTensors(kernel_mod, device_context, primitive->name());
 
   const auto &device_name = device_context->device_context_key().device_name_;
   void *stream_ptr = device_context->device_res_manager_->GetStream(stream_id);
