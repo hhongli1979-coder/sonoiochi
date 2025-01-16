@@ -30,6 +30,7 @@
 #include "utils/log_adapter.h"
 #include "op_def/framework_ops.h"
 #include "pybind_api/gil_scoped_long_running.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 
 // TODO total_enable batch launch (zong kai guan)
 // TODO enable batch launch (for this actor set)
@@ -1436,6 +1437,79 @@ void SuperKernelActor::BuildAndLinkKernelActors() {
         std::vector<KernelActorPtr>(begin_iter + i * kernel_num_per_dispatcher, kernel_actors_.end());
     }
     MS_LOG(INFO) << "The slice[" << i << "] kernel num: " << batch_kernel_actors_[i].size();
+  }
+
+  // Change communication group for comm ops.
+  std::vector<std::vector<KernelActorPtr>> batch_comm_kernel_actors(batch_kernel_actors_.size());
+  HashSet<std::string> group_set;
+
+  for (size_t i = 0; i < batch_kernel_actors_.size(); i++) {
+    auto &kernel_actors = batch_kernel_actors_[i];
+    for (auto &kernel_actor : kernel_actors) {
+      if (!kernel_actor) {
+        continue;
+      }
+      if (!common::AnfAlgo::IsCommunicationOp(kernel_actor->kernel_)) {
+        continue;
+      }
+
+      batch_comm_kernel_actors[i].emplace_back(kernel_actor);
+      if (common::AnfAlgo::HasNodeAttr(kAttrGroup, kernel_actor->kernel_)) {
+        auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(kernel_actor->kernel_, kAttrGroup);
+        group_set.insert(group_name);
+      } else {
+        MS_LOG(EXCEPTION) << "Can not get communication group for kernel: "
+                          << kernel_actor->kernel_->fullname_with_scope();
+      }
+    }
+  }
+
+  if (group_set.size() > 1) {
+    MS_LOG(WARNING) << "Communication ops parallel dispatch doesn't support multi communication group now, disable "
+                       "parallel dispatch for communication ops.";
+    disable_comm_op_seq_ = false;
+  } else {
+    std::string old_group_name = "";
+    std::vector<uint32_t> group_ranks = {};
+    if (group_set.size() == 1) {
+      old_group_name = *group_set.begin();
+      group_ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(old_group_name);
+      MS_LOG(INFO) << "Old group name: " << old_group_name << ", group ranks: " << group_ranks;
+    }
+
+    for (size_t i = 0; i < batch_comm_kernel_actors.size(); i++) {
+      auto &comm_kernel_actors = batch_comm_kernel_actors[i];
+      if (comm_kernel_actors.empty()) {
+        continue;
+      }
+      // 1. New communication group.
+      const std::string new_group_name = std::string("parallel_dispatch_group_") + std::to_string(i);
+      distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(new_group_name, group_ranks);
+      distributed::collective::CollectiveManager::instance()->InitCommunicationGroup(new_group_name);
+
+      // 2. Repalce old communication group and re-init kernel mod for communication ops.
+      for (auto &kernel_actor : comm_kernel_actors) {
+        auto &kernel = kernel_actor->kernel_;
+        MS_EXCEPTION_IF_NULL(kernel_actor);
+        common::AnfAlgo::SetNodeAttr(kAttrGroup, MakeValue<std::string>(new_group_name), kernel);
+
+        std::vector<KernelTensor *> input_kernel_tensors = AnfAlgo::GetOrCreateAllInputKernelTensors(kernel);
+        std::vector<KernelTensor *> output_kernel_tensors = AnfAlgo::GetOrCreateAllOutputKernelTensors(kernel);
+        MS_LOG(INFO) << "Begin init kernel: " << kernel->fullname_with_scope();
+        if (!kernel_actor->kernel_mod_->Init(common::AnfAlgo::GetCNodePrimitive(kernel), input_kernel_tensors,
+                                             output_kernel_tensors)) {
+          MS_LOG_WITH_NODE(EXCEPTION, kernel)
+            << "#dmsg#Kernel build failed:#dmsg#Initialize kernel op[" << kernel->fullname_with_scope() << "] failed.";
+        }
+        MS_LOG(INFO) << "End init kernel: " << kernel->fullname_with_scope();
+
+        if (kernel::CheckResizeCondition(kernel)) {
+          MS_LOG(INFO) << "Begin Resize kernel: " << kernel->fullname_with_scope();
+          kernel_actor->kernel_mod_->Resize(input_kernel_tensors, output_kernel_tensors);
+          MS_LOG(INFO) << "End Resize kernel: " << kernel->fullname_with_scope();
+        }
+      }
+    }
   }
 
   for (auto &kernel_actor : kernel_actors_) {
