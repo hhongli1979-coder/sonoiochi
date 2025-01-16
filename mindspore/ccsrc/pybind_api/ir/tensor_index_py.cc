@@ -1257,7 +1257,7 @@ py::object TensorIndex::ReSetitemByTensor(const std::vector<TensorIndex> &new_tu
 }
 
 py::object SetitemByTupleWithTensorResult(py::object output_index) {
-  TensorPyPtr tensorpy = std::make_shared<TensorPy>(ConvertPyObject2Tensor(output_index));
+  TensorPyPtr tensorpy = std::make_shared<TensorPy>(ConvertToTensor(output_index));
   PRINT_LINE2("test");
   PyObject *tmp = TensorPythonInit(tensorpy);
   py::object tensorpyObject = py::reinterpret_borrow<py::object>(tmp);
