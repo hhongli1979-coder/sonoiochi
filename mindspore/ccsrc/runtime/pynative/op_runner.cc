@@ -941,7 +941,13 @@ void DynamicOpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_ru
     if (no_simu &&
         !device_context->GetKernelExecutor(true)->LaunchKernel(kernel, input_kernel_tensors, workspace_kernel_tensors,
                                                                output_kernel_tensors, kernel_mod, stream)) {
-      MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << kernel->fullname_with_scope();
+      if (UCEException::GetInstance().enable_uce()) {
+        if (UCEException::GetInstance().get_force_stop_flag()) {
+          MS_LOG(EXCEPTION) << "ForceStopError occurs when execute. name:" << kernel->fullname_with_scope();
+        }
+      } else {
+        MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << kernel->fullname_with_scope();
+      }
     }
 
     if (is_need_infer) {

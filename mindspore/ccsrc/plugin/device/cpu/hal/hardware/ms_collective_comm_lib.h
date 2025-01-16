@@ -77,6 +77,8 @@ class MsCollectiveCommLib : public CollectiveCommunicationLib {
     return true;
   }
 
+  void ClearUniqueID(const std::string &group_name) const override;
+
  private:
   MsCollectiveCommLib();
   ~MsCollectiveCommLib() override = default;

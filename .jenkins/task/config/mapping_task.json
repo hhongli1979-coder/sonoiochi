@@ -361,20 +361,10 @@
       "mindspore/ops/api_def",
       "mindspore/ops/grad",
       "mindspore/ops/infer",
-<<<<<<< HEAD
       "mindspore/ops/cmake",
       "mindspore/ops/CMakeLists.txt",
       "mindspore/ops/kernel/CMakeLists.txt",
       "mindspore/ops/kernel/ascend",
-=======
-      "mindspore/ops/kernel/ascend/aicpu/aicpu_ops/cpu_kernel/ms_kernel",
-      "mindspore/ops/kernel/ascend/aicpu/aicpu_ops/cpu_kernel/utils",
-      "mindspore/ops/kernel/ascend/aicpu/aicpu_ops/customize/op_proto",
-      "mindspore/ops/kernel/ascend/ascendc/op_host",
-      "mindspore/ops/kernel/ascend/opapi",
-      "mindspore/ops/kernel/ascend/pyboost",
-      "mindspore/ops/kernel/ascend/availability",
->>>>>>> a2354bfda98 (support dynamic graph silent check v3)
       "mindspore/ops/kernel/common/pyboost",
       "mindspore/ops/kernel/functions",
       "mindspore/ops/kernel/cpu",

@@ -116,6 +116,12 @@ def get_args():
              "(e.g. --tail_log=0 tail the worker 0 log to console)."
     )
     parser.add_argument(
+        "--enable_recovery",
+        default=0,
+        type=int,
+        help="specifies whether training recovery and worker process re-registration is enabled."
+    )
+    parser.add_argument(
         "task_script",
         type=str,
         help="The full path to the script that will be launched in distributed manner, followed "
