@@ -25,6 +25,7 @@
 #include <vector>
 #include <unordered_set>
 #include "utils/hash_map.h"
+#include "utils/device_manager_conf.h"
 #include "ir/anf.h"
 #include "backend/common/session/session_basic.h"
 #include "runtime/hardware/device_context.h"
@@ -81,7 +82,7 @@ runtime::KernelMapPosition FetchOriginOutputOrder(const AnfNodePtr &root_output)
 
 class BACKEND_EXPORT MindRTBackendBase : public Backend {
  public:
-  MindRTBackendBase(const std::string &backend_name, const std::string &device_name, uint32_t device_id);
+  MindRTBackendBase(const std::string &backend_name, const DeviceTargetType device_type, uint32_t device_id);
   ~MindRTBackendBase() override = default;
 
   // The parameter root_graph is a root graph, and the root graph maybe contain multiple sub graphs, It will traverse
@@ -104,7 +105,7 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
   std::string GetRandomStatus(const ActorInfo &actor_info);
 
   // Get the device target.
-  std::string GetDeviceTarget() { return device_name_; }
+  std::string GetDeviceType() { return device_type_; }
 
   virtual void WaitTaskFinish() const {}
   virtual void RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
@@ -179,7 +180,7 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
   AnfNodePtr output_node_;
   GraphPartitionPtr graph_partition_;
   std::shared_ptr<GraphCompiler> graph_compiler_;
-  std::string device_name_;
+  DeviceTargetType device_type_;
   uint32_t device_id_;
   int ms_execution_mode_{kGraphMode};
   bool has_pre_build_comm_{false};

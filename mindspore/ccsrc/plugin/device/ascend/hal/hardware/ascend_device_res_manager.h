@@ -25,6 +25,7 @@
 #include "ir/tensor.h"
 #include "runtime/hardware/device_context.h"
 #include "utils/ms_context.h"
+#include "utils/device_manager_conf.h"
 #include "include/backend/mem_reuse/dynamic_mem_pool.h"
 #include "include/transform/graph_ir/types.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ccool_collective_comm_lib.h"
@@ -61,7 +62,7 @@ class AscendDeviceResManager : public DeviceResManager {
 
   DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const override;
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
-                                       TypeId type_id, const std::string &device_name, uint32_t device_id,
+                                       TypeId type_id, const DeviceTargetType device_type, uint32_t device_id,
                                        uint32_t stream_id) const override;
 
   void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,

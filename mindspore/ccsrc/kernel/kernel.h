@@ -40,6 +40,7 @@
 #include "ops/base_operator.h"
 #include "nlohmann/json.hpp"
 #include "utils/log_adapter.h"
+#include "utils/device_manager_conf.h"
 #include "mindspore/ops/op_def/op_name.h"
 #include "kernel/format_utils.h"
 
@@ -323,13 +324,13 @@ struct AddressCommon {
   AddressCommon(void *device_ptr, size_t size)
       : pointer_ref_count_(std::make_shared<PointerRefCount>(device_ptr)), size_(size) {}
   AddressCommon(void *device_ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId dtype_id,
-                const std::string &device_name, uint32_t device_id, uint32_t stream_id = 0)
+                const DeviceTargetType device_type, uint32_t device_id, uint32_t stream_id = 0)
       : pointer_ref_count_(std::make_shared<PointerRefCount>(device_ptr)),
         stream_id_(stream_id),
         size_(size),
         format_(format),
         dtype_id_(dtype_id),
-        device_name_(device_name),
+        device_type_(device_type),
         device_id_(device_id),
         shape_vector_(shape_vector) {}
   AddressCommon(const AddressCommon &other) {
@@ -343,7 +344,7 @@ struct AddressCommon {
     format_ = other.format_;
     dtype_id_ = other.dtype_id_;
     device_id_ = other.device_id_;
-    device_name_ = other.device_name_;
+    device_type_ = other.device_type_;
     dtype_id_ = other.dtype_id_;
     shape_vector_ = other.shape_vector_;
     managed_by_somas_ = other.managed_by_somas_;
@@ -353,7 +354,7 @@ struct AddressCommon {
   std::string PrintInfo() const {
     std::ostringstream ofs;
     ofs << "size:" << size_ << " format:" << format_ << " dtype:" << dtype_id_ << " device id:" << device_id_
-        << " device name:" << device_name_ << " shape vector:{";
+        << " device name:" << device_type_ << " shape vector:{";
     std::for_each(shape_vector_.begin(), shape_vector_.end(), [&ofs](ShapeValueDType axis) { ofs << axis << " "; });
     ofs << "} point ref count:";
     if (pointer_ref_count_ == nullptr) {
@@ -372,7 +373,7 @@ struct AddressCommon {
   // The data enum type id of the KernelTensor.
   TypeId dtype_id_{kTypeUnknown};
   // The device target name, such as "GPU","Ascend".
-  std::string device_name_;
+  DeviceTargetType device_type_;
   // Represents the device card id associated with the KernelTensor.
   uint32_t device_id_{0};
   // The origin flatten shape vector for Tensor/Scalar/Tuple/List.
@@ -419,12 +420,12 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 
   // Constructor of KernelTensor by device info.
   KernelTensor(void *device_ptr, size_t size, Format format, TypeId dtype_id, const ShapeVector &host_shape,
-               const string &device_name, uint32_t device_id, const UserDataPtr &user_data = nullptr);
+               const DeviceTargetType device_type, uint32_t device_id, const UserDataPtr &user_data = nullptr);
 
   // Constructor of KernelTensor by shape, type, value and device info.
   KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value, void *device_ptr,
                size_t size, const std::string &format, TypeId dtype_id, const ShapeVector &host_shape,
-               const string &device_name, uint32_t device_id, const UserDataPtr &user_data = nullptr);
+               const DeviceTargetType device_type, uint32_t device_id, const UserDataPtr &user_data = nullptr);
 
   // Constructor of KernelTensor by shape, type, value and device info.
   KernelTensor(const AddressCommonPtr &address_common, const abstract::BaseShapePtr &shape, const TypePtr &type,
@@ -639,10 +640,10 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   void set_size(size_t size) { address_common_->size_ = size; }
 
   // Get device target name, such "GPU","Ascend".
-  const std::string &device_name() const { return address_common_->device_name_; }
+  const DeviceTargetType device_type() const { return address_common_->device_type_; }
 
   // Set device target name, such "GPU","Ascend".
-  void set_device_name(const std::string &device_name) { address_common_->device_name_ = device_name; }
+  void set_device_name(const DeviceTargetType device_type) { address_common_->device_type_ = device_type; }
 
   // Get device id.
   uint32_t device_id() const { return address_common_->device_id_; }

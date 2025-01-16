@@ -351,9 +351,9 @@ runtime::KernelMapPosition FetchOriginOutputOrder(const AnfNodePtr &node) {
   return outputs_order;
 }
 
-MindRTBackendBase::MindRTBackendBase(const std::string &backend_name, const std::string &device_name,
+MindRTBackendBase::MindRTBackendBase(const std::string &backend_name, const DeviceTargetType device_type,
                                      uint32_t device_id)
-    : Backend(backend_name), device_name_(device_name), device_id_(device_id) {
+    : Backend(backend_name), device_type_(device_type), device_id_(device_id) {
   root_graph_ = nullptr;
   auto ms_context = MsContext::GetInstance();
   const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
@@ -363,7 +363,7 @@ MindRTBackendBase::MindRTBackendBase(const std::string &backend_name, const std:
   graph_compiler_ = std::make_shared<GraphCompiler>();
 
   const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
   MS_EXCEPTION_IF_NULL(device_context);
   uint64_t start_time = profiler::GetClockSyscnt();
   device_context->Initialize();
