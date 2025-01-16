@@ -1181,6 +1181,12 @@ bool AscendDeviceAddress::CopyDeviceToHostWithoutSyncStream(void *dst, size_t ds
   return (ret != ACL_ERROR_NONE);
 }
 
+DeviceAddressPtr AscendDeviceAddress::CloneDeviceAddress() {
+  auto clone_address_common = std::make_shared<AddressCommon>(address_common_);
+  auto clone_device_address = std::make_shared<AscendDeviceAddress>(clone_address_common);
+  return clone_device_address;
+}
+
 #ifdef ENABLE_DEBUGGER
 /*
  * Feature group: Dump, Online debugger.

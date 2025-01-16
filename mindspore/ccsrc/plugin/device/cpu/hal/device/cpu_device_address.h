@@ -28,7 +28,7 @@ namespace device {
 namespace cpu {
 class BACKEND_EXPORT CPUDeviceAddress : public DeviceAddress {
  public:
-  explicit CPUDeviceAddress(const KernelTensorPtr &kernel_tensor) : DeviceAddress(kernel_tensor) {
+  explicit CPUDeviceAddress() : DeviceAddress() {
     SetDevicePtrDeleter();
   }
 
@@ -58,6 +58,7 @@ class BACKEND_EXPORT CPUDeviceAddress : public DeviceAddress {
 
   ~CPUDeviceAddress() override = default;
   void DeviceSynchronizerInit() override;
+  DeviceAddressPtr CloneDeviceAddress() override;
 
   bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const override;
   bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
@@ -73,7 +74,7 @@ class BACKEND_EXPORT CPUDeviceAddress : public DeviceAddress {
   bool DumpMemToFile(const std::string &filepath, const std::string &host_fmt, const ShapeVector &host_shape,
                      TypeId host_type, bool trans_flag) const override;
   void ClearDeviceMemory() override;
-  void ClearUserData() override;
+  void ClearUserData(const UserDataPtr &user_data) override;
 
   // Set a device pointer destructor to kernel tensor, used to release resource reclaiming of the device pointer
   // automatically when DeviceAddress destructed.

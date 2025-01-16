@@ -94,17 +94,17 @@ void CPUDeviceAddress::ClearDeviceMemory() {
   }
 }
 
-void CPUDeviceAddress::ClearUserData() {
-  if (user_data() == nullptr) {
+void CPUDeviceAddress::ClearUserData(const UserDataPtr &user_data) {
+  if (user_data == nullptr) {
     return;
   }
-  auto user_data_type = user_data()->get<UserDataType>(kUserDataType);
+  auto user_data_type = user_data->get<UserDataType>(kUserDataType);
   if (user_data_type == nullptr) {
     return;
   }
   if (*user_data_type == UserDataType::kUserTypeHashTable) {
-    auto key_type = user_data()->get<TypeId>(kHashTableKeyType);
-    auto value_type = user_data()->get<TypeId>(kHashTableValueType);
+    auto key_type = user_data->get<TypeId>(kHashTableKeyType);
+    auto value_type = user_data->get<TypeId>(kHashTableValueType);
     MS_EXCEPTION_IF_NULL(key_type);
     MS_EXCEPTION_IF_NULL(value_type);
     const auto &iter = cpu_hash_table_funcs.find({*key_type, *value_type});
@@ -297,6 +297,12 @@ bool CPUDeviceAddress::SyncDeviceToDevice(const ShapeVector &, size_t size, Type
     return false;
   }
   return true;
+}
+
+DeviceAddressPtr CPUDeviceAddress::CloneDeviceAddress() {
+  auto clone_address_common = std::make_shared<AddressCommon>(address_common_);
+  auto clone_device_address = std::make_shared<CPUDeviceAddress>(clone_address_common);
+  return clone_device_address;
 }
 }  // namespace cpu
 }  // namespace device
