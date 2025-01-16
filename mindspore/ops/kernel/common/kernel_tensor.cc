@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2025 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,16 +14,26 @@
  * limitations under the License.
  */
 
-#include "common/kernel_tensor.h"
-#include "common/format_utils.h"
-#include "common/utils/utils.h"
-#include "common/kernel_callback.h"
-#include "ops_utils/op_constants.h"
-#include "utils/ms_context.h"
-#include "mindspore/ccsrc/include/common/utils/convert_utils.h"
+#include "kernel/kernel.h"
 
-namespace mindspore::kernel {
+#include <algorithm>
+#include <numeric>
+#include <set>
+
+#include "kernel/format_utils.h"
+#include "kernel/common_utils.h"
+#include "utils/ms_context.h"
+#include "include/backend/device_synchronizer_utils.h"
+#include "runtime/hardware/device_context_manager.h"
+
+namespace mindspore {
+namespace kernel {
+constexpr int64_t kInvalidShape = -2;
+
 namespace {
+using ShapeTransposeFunc = std::function<void(const ShapeVector *, ShapeVector *)>;
+using DeviceContextManager = device::DeviceContextManager;
+
 void TransposeDefaultShape(const ShapeVector *host_shape_vector, ShapeVector *device_shape_vector) {
   MS_EXCEPTION_IF_NULL(host_shape_vector);
   MS_EXCEPTION_IF_NULL(device_shape_vector);
@@ -53,28 +63,6 @@ void TransposeNHWCShape(const ShapeVector *host_shape_vector, ShapeVector *devic
   device_shape_vector->at(kIndex2) = host_shape_vector->at(kIndex3);
   device_shape_vector->at(kIndex3) = host_shape_vector->at(kIndex1);
 }
-
-ShapeVector GetShapeVectorByBaseShape(const abstract::BaseShapePtr &base_shape) {
-  MS_EXCEPTION_IF_NULL(base_shape);
-  if (base_shape->isa<abstract::NoShape>()) {
-    return {};
-  } else if (base_shape->isa<abstract::Shape>()) {
-    return base_shape->cast<abstract::ShapePtr>()->shape();
-  } else if (base_shape->isa<abstract::DynamicSequenceShape>()) {
-    return {-1};
-  } else if (base_shape->isa<abstract::SequenceShape>()) {
-    const auto &sequence_shape = base_shape->cast<abstract::SequenceShapePtr>();
-    MS_EXCEPTION_IF_NULL(sequence_shape);
-    if (sequence_shape->size() == 0) {
-      return {0};
-    }
-    ShapeVector shape_vector = {SizeToLong(sequence_shape->size())};
-    const auto &sub_shape_vector = GetShapeVectorByBaseShape(sequence_shape->shape()[0]);
-    shape_vector.insert(shape_vector.end(), sub_shape_vector.begin(), sub_shape_vector.end());
-    return shape_vector;
-  }
-  MS_LOG(EXCEPTION) << "Invalid shape:" << base_shape->ToString();
-}
 }  // namespace
 
 KernelHostInfo::KernelHostInfo(const KernelHostInfo &other) {
@@ -102,11 +90,16 @@ KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &t
 }
 
 KernelTensor::KernelTensor(void *device_ptr, size_t size, Format format, TypeId dtype_id, const ShapeVector &host_shape,
-                           const string &device_name, uint32_t device_id, const UserDataPtr &user_data)
-    : host_shape_(host_shape),
-      user_data_(user_data),
-      address_common_(
-        std::make_shared<AddressCommon>(device_ptr, size, host_shape, format, dtype_id, device_name, device_id)) {
+                           const string &device_name, uint32_t device_id, const UserDataPtr &user_data) {
+  auto device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  device_address_ = device_context->device_res_manager_->CreateDeviceAddress(
+    device_ptr, size, host_shape, format, dtype_id, device_name, device_id, 0, user_data);
+  address_common_ = device_address_->address_common();
+  device_address_->set_user_data(user_data);
+  device_address_->set_host_shape(host_shape);
+  set_device_synchronizer(device_address_->NewDeviceSynchronizer());
   if (dtype_id == kTypeUnknown) {
     SetType(TypeIdToType(dtype_id));
   } else {
@@ -117,25 +110,55 @@ KernelTensor::KernelTensor(void *device_ptr, size_t size, Format format, TypeId 
 KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value,
                            void *device_ptr, size_t size, const std::string &format, TypeId dtype_id,
                            const ShapeVector &host_shape, const string &device_name, uint32_t device_id,
-                           const UserDataPtr &user_data)
-    : KernelTensor(shape, type, value) {
-  address_common_->pointer_ref_count_->set_ptr(device_ptr);
-  address_common_->size_ = size;
-  address_common_->format_ = GetFormatFromStrToEnum(format);
-  address_common_->dtype_id_ = dtype_id;
-  address_common_->device_name_ = device_name;
-  address_common_->device_id_ = device_id;
-  host_shape_ = host_shape;
-  user_data_ = user_data;
+                           const UserDataPtr &user_data) {
+  auto device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  device_address_ = device_context->device_res_manager_->CreateDeviceAddress(
+    device_ptr, size, host_shape, kernel::GetFormatFromStrToEnum(format), dtype_id, device_name, device_id, 0,
+    user_data);
+  address_common_ = device_address_->address_common();
+  device_address_->set_user_data(user_data);
+  device_address_->set_host_shape(host_shape);
+  set_device_synchronizer(device_address_->NewDeviceSynchronizer());
+
+  host_info_ = std::make_unique<KernelHostInfo>();
+  if (type) {
+    SetType(type);
+  }
+  if (shape) {
+    // Note: for performance, the function `SetShape` uses host_info_->type_id_, so need to SetType first.
+    SetShape(shape);
+  }
+  if (value) {
+    SetValue(value);
+  }
 }
 
-KernelTensor::KernelTensor(const AddressCommonPtr &address_common, const abstract::BaseShapePtr &shape,
+KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstract::BaseShapePtr &shape,
                            const TypePtr &type, const ValuePtr &value, const ShapeVector &host_shape,
-                           const UserDataPtr &user_data)
-    : KernelTensor(shape, type, value) {
-  address_common_ = address_common;
-  host_shape_ = host_shape;
-  user_data_ = user_data;
+                           const UserDataPtr &user_data) {
+  if (device_address != nullptr) {
+    device_address_ = device_address;
+    address_common_ = device_address_->address_common();
+    device_address_->set_user_data(user_data);
+    device_address_->set_host_shape(host_shape);
+    set_device_synchronizer(device_address_->NewDeviceSynchronizer());
+  } else {
+    address_common_ = std::make_shared<AddressCommon>();
+  }
+
+  host_info_ = std::make_unique<KernelHostInfo>();
+  if (type) {
+    SetType(type);
+  }
+  if (shape) {
+    // Note: for performance, the function `SetShape` uses host_info_->type_id_, so need to SetType first.
+    SetShape(shape);
+  }
+  if (value) {
+    SetValue(value);
+  }
 }
 
 KernelTensor::KernelTensor(const KernelTensor &other) {
@@ -153,11 +176,16 @@ KernelTensor::KernelTensor(const KernelTensor &other) {
 
   // Copy device info.
   task_id_on_stream_ = other.task_id_on_stream_;
-  address_common_ = std::make_shared<AddressCommon>(*other.address_common_);
-  device_synchronizer_ = other.device_synchronizer_;
-  host_shape_ = other.host_shape_;
-  user_data_ = other.user_data_;
-  hete_info_ = other.hete_info_;
+  if (other.device_address_ != nullptr) {
+    device_address_ = other.device_address_->CloneDeviceAddress();
+    address_common_ = device_address_->address_common();
+    device_synchronizer_ = other.device_synchronizer_;
+    device_address_->set_user_data(other.user_data());
+    device_address_->set_heterogeneous_info(other.heterogeneous_info());
+    device_address_->set_host_shape(other.host_shape());
+  } else {
+    address_common_ = std::make_shared<AddressCommon>(*other.address_common_);
+  }
 }
 
 inline void KernelTensor::CheckHostInfoValid() {
@@ -165,6 +193,29 @@ inline void KernelTensor::CheckHostInfoValid() {
     host_info_ = std::make_unique<KernelHostInfo>();
   }
 }
+namespace {
+ShapeVector GetShapeVectorByBaseShape(const abstract::BaseShapePtr &base_shape) {
+  MS_EXCEPTION_IF_NULL(base_shape);
+  if (base_shape->isa<abstract::NoShape>()) {
+    return {};
+  } else if (base_shape->isa<abstract::Shape>()) {
+    return base_shape->cast<abstract::ShapePtr>()->shape();
+  } else if (base_shape->isa<abstract::DynamicSequenceShape>()) {
+    return {-1};
+  } else if (base_shape->isa<abstract::SequenceShape>()) {
+    const auto &sequence_shape = base_shape->cast<abstract::SequenceShapePtr>();
+    MS_EXCEPTION_IF_NULL(sequence_shape);
+    if (sequence_shape->size() == 0) {
+      return {0};
+    }
+    ShapeVector shape_vector = {SizeToLong(sequence_shape->size())};
+    const auto &sub_shape_vector = GetShapeVectorByBaseShape(sequence_shape->shape()[0]);
+    shape_vector.insert(shape_vector.end(), sub_shape_vector.begin(), sub_shape_vector.end());
+    return shape_vector;
+  }
+  MS_LOG(EXCEPTION) << "Invalid shape:" << base_shape->ToString();
+}
+}  // namespace
 
 void KernelTensor::SetHostInfo(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value) {
   CheckHostInfoValid();
@@ -321,7 +372,6 @@ void KernelTensor::SetShapeVector(ShapeVector &&shape_vector) {
                     << TypeIdLabel(host_info_->type_id_);
 }
 
-using ShapeTransposeFunc = std::function<void(const ShapeVector *, ShapeVector *)>;
 const ShapeVector &KernelTensor::TransposeToDeviceShape() const {
   MS_EXCEPTION_IF_NULL(host_info_);
   if (host_info_->type_id_ != kObjectTypeTensorType) {
@@ -520,20 +570,16 @@ bool KernelTensor::SyncDataFromDeviceToHost() const {
   // Note: must release lock when wait async resize or launch kernel finish, because the kernels' resize and launch
   // tasks which are waited maybe use this kernel's GetValue and try lock this mutex to avoid deadlock.
   host_info_->value_mutex_.unlock();
-  constexpr char kWaitAsyncResizeAndLaunchFinishCallback[] = "WaitAsyncResizeAndLaunchFinish";
-  static const auto wait_resize_and_launch_finish =
-    KernelCallback::GetInstance().GetCallback<void>(kWaitAsyncResizeAndLaunchFinishCallback);
-  if (wait_resize_and_launch_finish) {
-    wait_resize_and_launch_finish();
-  }
+  WaitAsyncResizeAndLaunchFinish();
   host_info_->value_mutex_.lock();
 
-  if (hete_info_ != nullptr && hete_info_->host_ptr_ != nullptr) {
+  if (device_address_ != nullptr && device_address_->heterogeneous_info() != nullptr &&
+      device_address_->heterogeneous_info()->host_ptr_ != nullptr) {
     if (!host_info_->kernel_tensor_value_) {
-      host_info_->kernel_tensor_value_ =
-        std::make_shared<KernelTensorValue>(hete_info_->host_ptr_, address_common_->size_, type_);
+      host_info_->kernel_tensor_value_ = std::make_shared<KernelTensorValue>(
+        device_address_->heterogeneous_info()->host_ptr_, address_common_->size_, type_);
     } else {
-      host_info_->kernel_tensor_value_->SetDataPtr(hete_info_->host_ptr_);
+      host_info_->kernel_tensor_value_->SetDataPtr(device_address_->heterogeneous_info()->host_ptr_);
       host_info_->kernel_tensor_value_->Resize(address_common_->size_);
     }
     return true;
@@ -575,7 +621,7 @@ bool KernelTensor::SyncDataFromDeviceToHost() const {
   MS_EXCEPTION_IF_NULL(device_synchronizer_);
   if (!device_synchronizer_->SyncDeviceToHost(
         host_ptr, device_ptr, address_common_->size_, address_common_->device_name_, address_common_->device_id_,
-        address_common_->format_, address_common_->shape_vector_, address_common_->stream_id_, user_data_)) {
+        address_common_->format_, address_common_->shape_vector_, address_common_->stream_id_, user_data())) {
     MS_LOG(EXCEPTION) << "Sync data from device to host side failed";
   }
   return true;
@@ -638,4 +684,66 @@ ShapeVector KernelTensor::GetMaxShape() const {
 
   return shape_->cast<abstract::ShapePtr>()->max_shape();
 }
-}  // namespace mindspore::kernel
+
+int KernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  auto ret = KRET_OK;
+  workspace_size_list_.clear();
+  output_size_list_.clear();
+
+  for (size_t idx = 0; idx < outputs.size(); idx++) {
+    auto &output = outputs[idx];
+    size_t tensor_size = 0;
+    MS_EXCEPTION_IF_NULL(output);
+    size_t type_size = UnitSizeInBytes(output->dtype_id());
+    if (type_size == 0) {
+      MS_LOG(INFO) << "The type size is 0, type: " << TypeIdToType(output->dtype_id())->ToString();
+    }
+
+    const auto &shape = output->GetShapeVector();
+    if (!IsValidShape(shape)) {
+      MS_LOG(WARNING) << "Invalid shape:" << mindspore::ToString(shape) << ", kernel name:" << kernel_name();
+      // Note:
+      // If output shape is unknown, the op is a compute-depended op, and the output_size_list_ can be set by default
+      // size: type_size.
+      tensor_size = type_size;
+      ret = KRET_UNKNOWN_OUT_SHAPE;
+    } else {
+      if (shape.empty()) {
+        tensor_size = type_size;
+      } else {
+        auto cur_out_shape_num = SizeOf(shape);
+        tensor_size = cur_out_shape_num * type_size;
+        if (type_size != 0 && tensor_size / type_size != cur_out_shape_num) {
+          MS_EXCEPTION(ValueError) << "For " << kernel_name_ << ", the shape of outputs[" << output_size_list_.size()
+                                   << "]: " << shape
+                                   << " is too big, mindspore cannot apply for such a large amount of memory.";
+        }
+      }
+    }
+    (void)output_size_list_.emplace_back(tensor_size);
+  }
+  return static_cast<int>(ret);
+}
+
+std::vector<std::vector<int64_t>> GetShapes(const std::vector<KernelTensor *> &tensors) {
+  std::vector<std::vector<int64_t>> shapes(tensors.size());
+  for (size_t idx = 0; idx < shapes.size(); idx++) {
+    shapes[idx] = tensors[idx]->GetShapeVector();
+  }
+  return shapes;
+}
+
+void ConvertLaunchInfoToAddr(const KernelLaunchInfo &launch_info, KernelLaunchAddr *mem_info) {
+  (mem_info->inputs_).clear();
+  (mem_info->outputs_).clear();
+  (mem_info->workspaces_).clear();
+  std::transform((launch_info.inputs_).begin(), (launch_info.inputs_).end(), std::back_inserter(mem_info->inputs_),
+                 [](const auto &input) { return std::make_shared<Address>(input->device_ptr(), input->size()); });
+  std::transform(
+    (launch_info.workspaces_).begin(), (launch_info.workspaces_).end(), std::back_inserter(mem_info->workspaces_),
+    [](const auto &workspace) { return std::make_shared<Address>(workspace->device_ptr(), workspace->size()); });
+  std::transform((launch_info.outputs_).begin(), (launch_info.outputs_).end(), std::back_inserter(mem_info->outputs_),
+                 [](const auto &output) { return std::make_shared<Address>(output->device_ptr(), output->size()); });
+}
+}  // namespace kernel
+}  // namespace mindspore

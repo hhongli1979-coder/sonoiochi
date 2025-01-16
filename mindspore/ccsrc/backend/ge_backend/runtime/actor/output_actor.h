@@ -28,6 +28,7 @@
 #include "backend/ge_backend/runtime/device_tensor_store.h"
 #include "backend/ge_backend/runtime/actor/actor_common.h"
 #include "backend/ge_backend/runtime/actor/abstract_actor.h"
+#include "runtime/hardware/device_context.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/stub_tensor.h"
@@ -36,6 +37,7 @@
 namespace mindspore {
 namespace ge_backend {
 namespace runtime {
+using mindspore::device::DeviceContext;
 using mindspore::session::KernelWithIndex;
 using mindspore::tensor::TensorPtr;
 
@@ -52,15 +54,16 @@ class OutputActor : public AbstractActor {
         current_outputs_num_(0) {
     outputs_.resize(outputs_num);
     output_nodes_.resize(outputs_num);
-    output_device_tensors_.resize(outputs_num);
+    output_kernel_tensors_.resize(outputs_num);
+    device_contexts_.resize(outputs_num);
   }
   ~OutputActor() override = default;
 
   // The output actor collects loop count when receive the input control of loop count actor.
-  void RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) override;
+  void RunOpControl(AID *const input_control, OpContext<KernelTensor> *const context) override;
 
   // The output actor collects output result when receive the data of actor.
-  void RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) override;
+  void RunOpData(OpData<KernelTensor> *const input_data, OpContext<KernelTensor> *const context) override;
 
   // The graph output need be set new device address every step or loop, to avoid that the device address
   // context of tensor be rewritten in the next step or next loop.
@@ -86,7 +89,7 @@ class OutputActor : public AbstractActor {
   friend class ControlNodeScheduler;
 
   TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index, size_t output_position,
-                               OpContext<DeviceTensor> *const context);
+                               OpContext<KernelTensor> *const context);
 
   // The output device memory will be taken over by tensor in the last loop, otherwise needs to free the memory.
   // 1.Avoid the memory leak when memory used by dynamic ref count in the control flow scene.
@@ -105,7 +108,7 @@ class OutputActor : public AbstractActor {
   std::vector<KernelWithIndex> summary_nodes_;
   std::vector<TensorPtr> outputs_;
   std::vector<KernelWithIndex> output_nodes_;
-  std::vector<DeviceTensor *> output_device_tensors_;
+  std::vector<KernelTensorPtr> output_kernel_tensors_;
   size_t outputs_num_;
   size_t current_outputs_num_;
 

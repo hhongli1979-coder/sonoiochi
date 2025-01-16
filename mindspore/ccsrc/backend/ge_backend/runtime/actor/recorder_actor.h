@@ -22,12 +22,14 @@
 #include <vector>
 #include "backend/ge_backend/runtime/actor/actor_common.h"
 #include "backend/ge_backend/runtime/device_tensor_store.h"
-#include "debug/profiler/profiling.h"
-#include "common/kernel.h"
+#include "runtime/hardware/device_context.h"
+#include "include/backend/debug/profiler/profiling.h"
+#include "kernel/kernel.h"
 
 namespace mindspore {
 namespace ge_backend {
 namespace runtime {
+using mindspore::device::DeviceContext;
 using mindspore::kernel::KernelLaunchAddr;
 using mindspore::kernel::KernelTensor;
 
@@ -38,12 +40,12 @@ class RecorderActor : public ActorBase {
   ~RecorderActor() override = default;
 
   // The memory recorder of each node.
-  void RecordInfo(const std::string op_name, const KernelLaunchAddr *launch_info,
-                  OpContext<DeviceTensor> *const op_context);
+  void RecordInfo(const std::string op_name, const KernelLaunchAddr *launch_info, const DeviceContext *device_context,
+                  OpContext<KernelTensor> *const op_context);
 
   // Clear memory recorder at the step end.
   // Record fp_start and iter_end op name and timestamp at the step end. (GPU)
-  void RecordOnStepEnd(OpContext<DeviceTensor> *const op_context);
+  void RecordOnStepEnd(OpContext<KernelTensor> *const op_context);
 };
 }  // namespace runtime
 }  // namespace ge_backend

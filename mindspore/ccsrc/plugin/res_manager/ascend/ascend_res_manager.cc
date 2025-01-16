@@ -25,6 +25,9 @@
 #include <algorithm>
 #include <numeric>
 
+#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
+#include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_manager.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.h"
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
@@ -36,9 +39,11 @@
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "utils/file_utils.h"
-#include "utils/distributed_meta.h"
 #include "graph/def_types.h"
+#include "runtime/device/move_to.h"
+#include "runtime/device/tensor_array.h"
 #include "acl/acl_rt.h"
+#include "include/backend/distributed/cluster/cluster_context.h"
 #include "plugin/res_manager/ascend/collective/ccool_collective_comm_lib.h"
 #include "plugin/res_manager/ascend/collective/multi_ascend_collective_comm_lib.h"
 #include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
@@ -47,24 +52,12 @@
 #include "plugin/res_manager/ascend/collective/lowlatency_collective_comm_lib.h"
 #endif
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
-#include "pybind_api/gil_scoped_long_running.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
-#include "common/kernel_callback.h"
-#include "runtime/device/res_manager/tensor_array.h"
-#include "plugin/res_manager/ascend/hal_manager/ascend_err_manager.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
 namespace {
-std::string GetCommName(const std::string &group) {
-  if (!common::GetEnv(kSimulationLevel).empty()) {
-    return DummyAscendCollectiveCommLib::GetInstance().CommName(group);
-  }
-  return AscendCollectiveCommLib::GetInstance().CommName(group);
-}
-REGISTER_KERNEL_CALLBACK(GetCommName);
-
 typedef HcclResult (*HcclSetConfigFunc)(HcclConfig, HcclConfigValue);
 std::mutex set_opt_mutex;
 std::string GetAscendPath() {
@@ -101,7 +94,7 @@ void *GetAclFunc(const std::string &lib_path, const std::string &func_name) {
   return func;
 }
 
-Format GetFormat(const tensor::BaseTensorPtr &tensor) {
+Format GetFormat(const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   auto format = Format::DEFAULT_FORMAT;
   if (tensor->device_address() != nullptr) {
@@ -119,31 +112,14 @@ Format GetFormat(const tensor::BaseTensorPtr &tensor) {
   }
   return format;
 }
-
-void AclrtLaunchCallback(void *user_data) {
-  CallbackFunc *callback_func = reinterpret_cast<CallbackFunc *>(user_data);
-  (*callback_func)();
-  delete callback_func;
-}
 }  // namespace
 
 void AscendResManager::Initialize() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   if (initialized_) {
-    AscendHalManager::GetInstance().SetContextForce(device_id);
     return;
   }
-
-  // init error_manager
-  if (!ErrorManagerAdapter::Init()) {
-    MS_LOG(WARNING) << "Init ErrorManager failed.";
-  }
-
-  // init device
-  AscendHalManager::GetInstance().InitDevice(device_id);
-  AscendStreamMng::GetInstance().CreateDefaultStream();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
 
   if (!(IS_VLOG_ON(VL_RUNTIME_FRAMEWORK_MEMORY_ALLOCATE_CHECK))) {
     mem_manager_ = std::make_shared<AscendMemoryManager>();
@@ -158,28 +134,15 @@ void AscendResManager::Initialize() {
 }
 
 void AscendResManager::Destroy() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   if (!initialized_) {
-    AscendHalManager::GetInstance().SetContextForce(device_id);
     return;
   }
-
   (void)DestroyAllEvents();
-
   // Release memory.
   if (mem_manager_ != nullptr) {
     mem_manager_->Finalize();
     mem_manager_ = nullptr;
   }
-  AscendStreamMng::GetInstance().DestroyAllRtEvents();
-  if (!AscendStreamMng::GetInstance().DestroyAllStreams()) {
-    MS_LOG(EXCEPTION) << "Fail to destroy all streams when reset device.";
-  }
-  (void)ErrorManagerAdapter::Finalize();
-
-  AscendHalManager::GetInstance().ResetDevice(device_id);
 
   initialized_ = false;
 }
@@ -206,10 +169,10 @@ bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
     stream_id = address->stream_id();
   }
 
-  const auto &hete_info =
-    address->kernel_tensor() == nullptr ? nullptr : address->kernel_tensor()->heterogeneous_info();
+  const auto &hete_info = address->heterogeneous_info();
+
   if (hete_info != nullptr) {
-    address->IncreaseNewRefCount();
+    address->set_new_ref_count(SIZE_MAX);
     return AllocateForHete(address, hete_info);
   }
   device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
@@ -229,10 +192,10 @@ bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
 }
 
 bool AscendResManager::AllocateForHete(mindspore::device::DeviceAddress *const &address,
-                                       mindspore::kernel::HeterogeneousInfoPtr hete_info) const {
+                                       HeterogeneousInfoPtr hete_info) const {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(hete_info);
-  if (hete_info->need_alloc_hete_res_ == kernel::NeedAllocateHeteRes::NeedHostMem) {
+  if (hete_info->need_alloc_hete_res_ == NeedAllocateHeteRes::NeedHostMem) {
     if (hete_info->host_ptr_ != nullptr) {
       MS_LOG(ERROR) << "Memory leak detected!";
       return false;
@@ -241,7 +204,7 @@ bool AscendResManager::AllocateForHete(mindspore::device::DeviceAddress *const &
     hete_info->host_ptr_ = host_ptr;
     address->set_from_mem_pool(true);
   }
-  if (hete_info->need_alloc_hete_res_ == kernel::NeedAllocateHeteRes::NeedDiskFile) {
+  if (hete_info->need_alloc_hete_res_ == NeedAllocateHeteRes::NeedDiskFile) {
     if (!hete_info->file_name_.empty()) {
       MS_LOG(ERROR) << "Memory leak detected!";
       return false;
@@ -279,7 +242,7 @@ size_t AscendResManager::GetMaxUsedMemorySize() const {
   return mem_manager_->GetMaxUsedMemorySize();
 }
 
-void AscendResManager::FreeForHete(mindspore::kernel::HeterogeneousInfoPtr hete_info) const {
+void AscendResManager::FreeForHete(HeterogeneousInfoPtr hete_info) const {
   MS_EXCEPTION_IF_NULL(hete_info);
   if (hete_info->host_ptr_ != nullptr) {
     swap_manager_->FreeHostMemory(hete_info->host_ptr_);
@@ -293,8 +256,7 @@ void AscendResManager::FreeForHete(mindspore::kernel::HeterogeneousInfoPtr hete_
 
 void AscendResManager::FreeMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
-  const auto &hete_info =
-    address->kernel_tensor() == nullptr ? nullptr : address->kernel_tensor()->heterogeneous_info();
+  const auto &hete_info = address->heterogeneous_info();
   if (hete_info != nullptr) {
     FreeForHete(hete_info);
   }
@@ -414,27 +376,49 @@ std::vector<void *> AscendResManager::AllocateContinuousMemory(const std::vector
   return mem_manager_->MallocContinuousMemFromMemPool(aligned_size_list, stream_id);
 }
 
-DeviceAddressPtr AscendResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
-  MS_EXCEPTION_IF_NULL(kernel_tensor);
-  if (kernel_tensor->device_name().empty()) {
+DeviceAddressPtr AscendResManager::CreateDeviceAddress() const {
+  if (!is_use_cpu_memory_) {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
-    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    auto device_type = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    kernel_tensor->set_device_name(device_type);
-    kernel_tensor->set_device_id(device_id);
+    auto device_address = std::make_shared<AscendDeviceAddress>();
+    device_address->set_device_name(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
+    device_address->set_device_id(ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
+    return device_address;
+  } else {
+    auto device_address = std::make_shared<cpu::CPUDeviceAddress>();
+    device_address->set_device_name(kCPUDevice);
+    device_address->set_device_id(0);
+    return device_address;
   }
-  auto device_address = std::make_shared<AscendDeviceAddress>(kernel_tensor);
-  device_address->set_device_synchronizer(std::make_shared<AscendDeviceSynchronizer>());
-  return device_address;
 }
 
 DeviceAddressPtr AscendResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                        const Format &format, TypeId type_id,
                                                        const std::string &device_name, uint32_t device_id,
-                                                       uint32_t stream_id) const {
-  return std::make_shared<AscendDeviceAddress>(ptr, size, shape_vector, format, type_id, device_name, device_id,
-                                               stream_id);
+                                                       uint32_t stream_id, const UserDataPtr &) const {
+  auto real_device_name = device_name;
+  auto real_device_id = device_id;
+  if (!is_use_cpu_memory_) {
+    if (device_name.empty()) {
+      auto ms_context = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(ms_context);
+      real_device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+      real_device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+      MS_LOG(DEBUG) << "Create device address with real device name: " << real_device_name
+                    << ", real device id: " << real_device_id;
+    }
+    return std::make_shared<AscendDeviceAddress>(ptr, size, shape_vector, format, type_id, device_name, device_id,
+                                                 stream_id);
+  } else {
+    if (device_name.empty()) {
+      real_device_id = 0;
+      real_device_name = kCPUDevice;
+      MS_LOG(DEBUG) << "Create device address with real device name: " << real_device_name
+                    << ", real device id: " << real_device_id;
+    }
+    return std::make_shared<cpu::CPUDeviceAddress>(ptr, size, shape_vector, format, type_id, kCPUDevice, device_id,
+                                                   stream_id);
+  }
 }
 
 bool AscendResManager::LoadCollectiveCommLib() {
@@ -443,7 +427,7 @@ bool AscendResManager::LoadCollectiveCommLib() {
     collective_comm_lib_ = &DummyAscendCollectiveCommLib::GetInstance();
     return true;
   }
-  if (DistributedMeta::GetInstance()->enable_cross_cluster()) {
+  if (distributed::cluster::ClusterContext::instance()->enable_cross_cluster()) {
     collective_comm_lib_ = &CcoolCollectiveCommLib::GetInstance();
     MS_EXCEPTION_IF_NULL(collective_comm_lib_);
     MS_LOG(INFO) << "Loading CCOOL collective library successfully.";
@@ -456,23 +440,6 @@ bool AscendResManager::LoadCollectiveCommLib() {
   return true;
 }
 
-void AscendResManager::SetAclDeterministic() const {
-  std::lock_guard<std::mutex> lock(set_opt_mutex);
-  if (UseSimulationApi()) {
-    return;
-  }
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  bool is_deterministic = ms_context->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON" ? true : false;
-  MS_LOG(INFO) << "Set acl deterministic value: " << (is_deterministic ? "1" : "0");
-  GilReleaseWithCheck gil_release;
-  auto ret = CALL_ASCEND_API(aclSetCompileopt, aclCompileOpt::ACL_OP_DETERMINISTIC, is_deterministic ? "1" : "0");
-  if (ret != ACL_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Acl set deterministic mode failed! mode is " << is_deterministic << " and error flag is "
-                      << ret;
-  }
-}
-
 void AscendResManager::SetDeterministic() const {
   std::lock_guard<std::mutex> lock(set_opt_mutex);
   if (UseSimulationApi()) {
@@ -482,8 +449,14 @@ void AscendResManager::SetDeterministic() const {
   MS_EXCEPTION_IF_NULL(ms_context);
   bool is_deterministic = ms_context->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON" ? true : false;
   MS_LOG(INFO) << "Set kernel deterministic value: " << (is_deterministic ? "1" : "0");
+  // Set acl
+  auto ret = CALL_ASCEND_API(aclSetCompileopt, aclCompileOpt::ACL_OP_DETERMINISTIC, is_deterministic ? "1" : "0");
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Acl set deterministic mode failed! mode is " << is_deterministic << " and error flag is "
+                      << ret;
+  }
   // Set acl sys
-  auto ret = CALL_ASCEND_API(aclrtCtxSetSysParamOpt, aclSysParamOpt::ACL_OPT_DETERMINISTIC, is_deterministic ? 1 : 0);
+  ret = CALL_ASCEND_API(aclrtCtxSetSysParamOpt, aclSysParamOpt::ACL_OPT_DETERMINISTIC, is_deterministic ? 1 : 0);
   if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Acl sys set deterministic mode failed! mode is " << is_deterministic << " and error flag is "
                       << ret;
@@ -508,22 +481,14 @@ bool AscendResManager::BindDeviceToCurrentThread(bool force_bind) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-
-  static thread_local std::once_flag is_set;
-  std::call_once(is_set, [this, device_id]() {
-    auto ret = CALL_ASCEND_API(aclrtSetDevice, static_cast<int32_t>(device_id));
-    if (ret != ACL_ERROR_NONE) {
-      MS_LOG(EXCEPTION) << "Device " << device_id << " call aclrtSetDevice failed, ret:" << static_cast<int>(ret);
-    }
-    SetDeterministic();
-  });
-
   if (force_bind) {
     AscendHalManager::GetInstance().SetContextForce(device_id);
   } else {
     AscendHalManager::GetInstance().SetContext(device_id);
   }
 
+  static thread_local std::once_flag is_set;
+  std::call_once(is_set, [this]() { SetDeterministic(); });
   return true;
 }
 
@@ -623,8 +588,8 @@ size_t AscendResManager::DefaultStream() const {
   return AscendStreamMng::GetInstance().default_stream_id();
 }
 
-std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDeviceMemoryForTensorList(
-  const std::vector<tensor::BaseTensorPtr> &tensor_list, bool enable_mem_align) {
+std::pair<vector<size_t>, vector<size_t>> AscendResManager::AllocDeviceMemoryForTensorList(
+  const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
   MS_LOG(INFO) << "Start AllocDeviceMemoryForTensorList";
   MS_EXCEPTION_IF_NULL(mem_manager_);
   std::vector<size_t> before_padding_sizes = GetUniqueTensorListSize(tensor_list);
@@ -634,7 +599,7 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
     auto total_align_size = device::MemoryManager::GetCommonAlignSize(total_size);
     auto device_ptr = mem_manager_->MallocMemFromMemPool(total_align_size, false, false, stream_id);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "PyNative", total_align_size, device_ptr,
-                                                   memory::mem_pool::MemType::kContinuousMemory);
+                                                   device::tracker::MemType::kContinuousMemory);
     if (!device_ptr) {
       MS_LOG(EXCEPTION) << "Alloc device memory failed!";
     }
@@ -709,7 +674,7 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
     }
     tensor->set_device_address(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "PyNative", before_padding_sizes[i], ptr,
-                                                   memory::mem_pool::MemType::kContinuousMemory);
+                                                   device::tracker::MemType::kContinuousMemory);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", device_address->device_name(), ptr,
                                                    tensor->data_type(), tensor->shape(), tensor->storage_info());
   }
@@ -743,9 +708,10 @@ int AscendResManager::ResetParams(const std::vector<tensor::TensorPtr> &params) 
   return 0;
 }
 
-tensor::BaseTensorPtr AscendResManager::GetSliceByTensorListIndexHandle(
-  const std::vector<tensor::BaseTensorPtr> &tensor_list, const std::vector<size_t> &before_padding_size,
-  const std::vector<size_t> &after_padding_size, size_t start, size_t end) {
+TensorPtr AscendResManager::GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
+                                                            const std::vector<size_t> &before_padding_size,
+                                                            const std::vector<size_t> &after_padding_size, size_t start,
+                                                            size_t end) {
   if (start >= tensor_list.size() || end > tensor_list.size()) {
     MS_EXCEPTION(ValueError) << "start:" << start << ", end:" << end << ", but tensor_list size:" << tensor_list.size();
   }
@@ -768,7 +734,7 @@ tensor::BaseTensorPtr AscendResManager::GetSliceByTensorListIndexHandle(
   return tensor;
 }
 
-TensorPtr AscendResManager::GetSliceByPaddingShapeHandle(const tensor::BaseTensorPtr &first_tensor, size_t start,
+TensorPtr AscendResManager::GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start,
                                                          size_t end) {
   auto type_id = first_tensor->data_type();
   auto type_size = UnitSizeInBytes(type_id);
@@ -823,37 +789,9 @@ DeviceEventPtr AscendResManager::CreateEventWithFlag(bool enable_timing, bool bl
   return event;
 }
 
-bool AscendResManager::DestroyEvent(const DeviceEventPtr &event) {
-  MS_EXCEPTION_IF_NULL(event);
-  if (!event->DestroyEvent()) {
-    MS_LOG(ERROR) << "Destroy Event failed.";
-    return false;
-  }
-  std::lock_guard<std::mutex> lock(device_events_mutex_);
-  const auto &iter = std::find(device_events_.begin(), device_events_.end(), event);
-  if (iter == device_events_.end()) {
-    MS_LOG(ERROR) << "Can't find specified device event.";
-    return false;
-  }
-  (void)device_events_.erase(iter);
-  return true;
-}
-
-bool AscendResManager::DestroyAllEvents() {
-  DeviceEventPtrList device_events_inner;
-  {
-    std::lock_guard<std::mutex> lock(device_events_mutex_);
-    device_events_inner = device_events_;
-    device_events_.clear();
-  }
-  (void)std::for_each(device_events_inner.begin(), device_events_inner.end(), [this](const auto &event) {
-    MS_EXCEPTION_IF_NULL(event);
-    if (!event->DestroyEvent()) {
-      MS_LOG(ERROR) << "Destroy Event failed.";
-    }
-  });
-  device_events_.clear();
-  return true;
+void AscendResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor,
+                              const std::string &to, bool blocking, bool *return_self) {
+  device::MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
 }
 
 bool AscendResManager::GetMemUceInfo(int32_t device_id) {
@@ -921,65 +859,18 @@ void AscendResManager::StopDevice(int32_t device_id) {
 }
 
 void *AscendResManager::GetCopyDataStream() const {
-  auto copy_out_data_stream = AscendStreamMng::GetInstance().GetCopyOutStream();
-  if (copy_out_data_stream == nullptr) {
+  auto copy_data_stream = AscendStreamMng::GetInstance().GetCopyStream();
+  if (copy_data_stream == nullptr) {
     size_t copy_stream_id;
     AscendStreamMng::GetInstance().CreateStream(&copy_stream_id);
     MS_LOG(INFO) << "Create ascend copy data stream, stream id: " << copy_stream_id;
-    copy_out_data_stream = AscendStreamMng::GetInstance().GetStream(copy_stream_id);
-    AscendStreamMng::GetInstance().SetCopyOutStream(copy_out_data_stream);
+    copy_data_stream = AscendStreamMng::GetInstance().GetStream(copy_stream_id);
+    AscendStreamMng::GetInstance().SetCopyStream(copy_data_stream);
   }
-  return copy_out_data_stream;
+  return copy_data_stream;
 }
 
-bool AscendResManager::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
-                                   const std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses,
-                                   const DeviceEventPtr &input_event) {
-  return mem_manager_->RecordEvent(task_id_on_stream, user_stream_id, memory_stream_addresses, input_event);
-}
-
-bool AscendResManager::WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) {
-  return mem_manager_->WaitEvent(task_id_on_stream, user_stream_id, memory_stream_id);
-}
-
-bool AscendResManager::WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id) {
-  return mem_manager_->WaitEvent(task_id_on_stream, user_stream_id);
-}
-
-bool AscendResManager::SyncAllEvents() { return mem_manager_->SyncAllEvents(); }
-
-bool AscendResManager::LaunchCallback(std::function<void(void)> callback_func, size_t stream_id, bool is_block) const {
-  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
-  if (stream == nullptr) {
-    stream = AscendStreamMng::GetInstance().default_stream();
-  }
-  MS_EXCEPTION_IF_NULL(stream);
-  auto block_type =
-    is_block ? aclrtCallbackBlockType::ACL_CALLBACK_BLOCK : aclrtCallbackBlockType::ACL_CALLBACK_NO_BLOCK;
-  auto callback_func_ptr = new CallbackFunc(callback_func);
-  aclError ret = CALL_ASCEND_API(aclrtLaunchCallback, AclrtLaunchCallback, callback_func_ptr, block_type, stream);
-  MS_LOG(DEBUG) << "Launch callback for stream_id : " << stream_id << ", ret : " << ret << ".";
-  if (ret) {
-    delete callback_func_ptr;
-    MS_LOG(ERROR) << "Launch callback for stream_id : " << stream_id << " failed, ret : " << ret << ".";
-    if (SyncStream(stream_id)) {
-      callback_func();
-      return true;
-    }
-
-    // ResetStreamAndCtx
-    AscendStreamMng::GetInstance().DestroyAllStreams();
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    AscendHalManager::GetInstance().ResetContext(device_id);
-    AscendStreamMng::GetInstance().CreateDefaultStream();
-    return false;
-  }
-  return true;
-}
-
-MS_REGISTER_HAL_RES_MANAGER(kAscendDevice, DeviceType::kAscend, AscendResManager);
+MS_REGISTER_HAL_RES_MANAGER(kAscendDevice, DeviceTargetType::kAscend, AscendResManager);
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

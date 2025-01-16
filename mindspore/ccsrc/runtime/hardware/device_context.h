@@ -24,9 +24,9 @@
 #include <unordered_map>
 #include <utility>
 #include <unordered_set>
-#include "common/device_type.h"
-#include "common/device_address.h"
-#include "runtime/device/res_manager/swap_manager.h"
+#include "include/backend/device_type.h"
+#include "include/backend/device_address.h"
+#include "runtime/device/gsm/swap_manager.h"
 #include "runtime/collective/collective_communication_lib.h"
 #include "runtime/collective/collective_comm_lib_loader.h"
 #include "include/backend/kernel_graph.h"
@@ -34,7 +34,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "runtime/hardware/deprecated_interface.h"
 #include "runtime/device/auto_mem_offload.h"
-#include "runtime/device/res_manager/memory_manager.h"
+#include "runtime/device/memory_manager.h"
 #include "include/backend/optimizer/graph_optimizer.h"
 #include "runtime/pipeline/task/task.h"
 #include "ir/device_event.h"
@@ -150,11 +150,9 @@ class DeviceContext {
     return initialized_;
   }
 
-  const std::string &DeviceName() const { return device_context_key_.device_name_; }
-
   DeviceContextKey device_context_key_;
   std::unique_ptr<DeviceResManager> device_res_manager_;
-  std::shared_ptr<GraphExecutor> graph_executor_;
+  std::unique_ptr<GraphExecutor> graph_executor_;
 
  protected:
 #ifdef __APPLE__
@@ -184,8 +182,6 @@ class BACKEND_EXPORT DeviceResManager {
 
   // Set the deterministic mode.
   virtual void SetDeterministic() {}
-
-  virtual void SetAclDeterministic() {}
 
   // Destroy device resource manager and release device resource.
   virtual void Destroy() {}
@@ -258,14 +254,17 @@ class BACKEND_EXPORT DeviceResManager {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
-  // Create concrete device address according different device type using KernelTensor.
-  virtual DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
+  virtual void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
+                      bool blocking, bool *return_self) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
+  virtual DeviceAddressPtr CreateDeviceAddress() const { MS_LOG(EXCEPTION) << "Unimplemented interface."; }
+
   virtual DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                const Format &format, TypeId type_id, const std::string &device_name,
-                                               uint32_t device_id, uint32_t stream_id) const {
+                                               uint32_t device_id, uint32_t stream_id,
+                                               const UserDataPtr &user_data = nullptr) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
@@ -369,25 +368,22 @@ class BACKEND_EXPORT DeviceResManager {
 
   virtual std::shared_ptr<MemoryManager> mem_manager() const { return mem_manager_; }
 
-  virtual std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
-    const std::vector<tensor::BaseTensorPtr> &tensor_list, bool enable_mem_align) {
+  virtual std::pair<vector<size_t>, vector<size_t>> AllocDeviceMemoryForTensorList(
+    const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
-  virtual tensor::BaseTensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::BaseTensorPtr> &tensor_list,
-                                                                const std::vector<size_t> &before_padding_size,
-                                                                const std::vector<size_t> &after_padding_size,
-                                                                size_t start, size_t end) {
+  virtual tensor::TensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
+                                                            const std::vector<size_t> &before_padding_size,
+                                                            const std::vector<size_t> &after_padding_size, size_t start,
+                                                            size_t end) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
-  virtual tensor::TensorPtr GetSliceByPaddingShapeHandle(const tensor::BaseTensorPtr &first_tensor, size_t start,
+  virtual tensor::TensorPtr GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start,
                                                          size_t end) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
   virtual bool GetMemUceInfo(int32_t device_id) { return false; }
-  virtual std::vector<uint64_t> GetOptimizerTimestamps() {
-    MS_LOG(EXCEPTION) << "Get optimizer timestamps not support.";
-  }
   virtual void UceMemRepair(int32_t device_id) { MS_LOG(EXCEPTION) << "Uce repair device is not supported."; }
   virtual void StopDevice(int32_t device_id) { MS_LOG(EXCEPTION) << "Uce stop device is not supported."; }
   virtual std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() { return {}; };
@@ -439,6 +435,7 @@ class GraphExecutor {
   virtual void AllocGEInputOutputMemory(const KernelGraphPtr &graph) const { return; }
   virtual void AllocInputMemory(const DeviceAddressPtr &input_address) const { return; }
   virtual void AllocGEFixMemory() const { return; }
+  virtual void RunCheckpointGraph(const KernelGraphPtr &graph) { return; }
   virtual void AllocGERefreshableFeatureMemory(const KernelGraphPtr &graph) { return; }
   virtual void FreeGERefreshableFeatureMemory(const KernelGraphPtr &graph) { return; }
   virtual FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph,
@@ -495,7 +492,11 @@ class BACKEND_EXPORT KernelExecutor {
                             KernelMod *kernel_mod, void *stream) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
-
+  // Launch callback.
+  virtual bool LaunchCallback(std::function<void(void)> callback_func, size_t stream_id, bool is_block = false) const {
+    callback_func();
+    return true;
+  };
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   virtual void UnifyMindIR(const KernelGraphPtr &graph) const;
   virtual void AddMindIRPass(const KernelGraphPtr &graph) const {}
@@ -561,7 +562,7 @@ class DeviceInterface<T, Args...> : public DeviceInterface<Args...> {
     } else if constexpr (std::is_base_of_v<GraphExecutor, T>) {
       DeviceInterface::CheckUnset(reinterpret_cast<void *>(DeviceContext::graph_executor_.get()),
                                   "GraphExecutor has been registered!");
-      DeviceContext::graph_executor_ = std::make_shared<T>();
+      DeviceContext::graph_executor_ = std::make_unique<T>();
       DeviceContext::graph_executor_->SetDeviceContext(this);
     } else if constexpr (std::is_base_of_v<KernelExecutor, T>) {
       DeviceInterface::CheckUnset(reinterpret_cast<void *>(DeviceContext::GetKernelExecutor(false).get()),

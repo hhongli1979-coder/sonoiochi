@@ -24,12 +24,17 @@
 #include <unordered_map>
 
 #include "include/backend/mem_reuse/dynamic_mem_pool.h"
+#include "include/backend/mem_reuse/mem_pool_util.h"
+#include "mindspore/ccsrc/include/common/utils/anfalgo.h"
+#include "mindspore/ccsrc/include/backend/anf_runtime_algorithm.h"
+#include "mindspore/ccsrc/include/backend/distributed/collective/collective_manager.h"
+#include "mindspore/ops/op_def/framework_op_name.h"
 #include "ir/dtype.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/distributed_meta.h"
 #include "include/common/debug/common.h"
-#include "common/device_type.h"
+#include "include/backend/device_type.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "include/common/utils/utils.h"
 #include "utils/file_utils.h"
@@ -39,6 +44,32 @@ namespace device {
 namespace tracker {
 constexpr int64_t kIllegalStartTimeStamp = -1L;
 namespace {
+
+AllocatorType GetAllocatorType(MemType mem_type) {
+  static std::map<MemType, device::AllocatorType> mem_allocator_type_map = {
+    {MemType::kWeight, AllocatorType::kWeight},
+    {MemType::kConstantValue, AllocatorType::kConstantValue},
+    {MemType::kKernel, AllocatorType::kConstantValue},
+    {MemType::kGraphOutput, AllocatorType::kGraphOutput},
+    {MemType::kSomas, AllocatorType::kConstantValue},
+    {MemType::kSomasOutput, AllocatorType::kKernelOutput},
+    {MemType::kGeConst, AllocatorType::kConstantValue},
+    {MemType::kGeFixed, AllocatorType::kOther},
+    {MemType::kBatchMemory, AllocatorType::kConstantValue},
+    {MemType::kContinuousMemory, AllocatorType::kConstantValue},
+    {MemType::kPyNativeInput, AllocatorType::kConstantValue},
+    {MemType::kPyNativeOutput, AllocatorType::kKernelOutput},
+    {MemType::kWorkSpace, AllocatorType::kWorkspace},
+    {MemType::kOther, AllocatorType::kOther}};
+
+  auto iter = mem_allocator_type_map.find(mem_type);
+  if (iter == mem_allocator_type_map.end()) {
+    MS_LOG(WARNING) << "Not found mem_type:" << mem_type << " in mem_allocator_type_map.";
+    return AllocatorType::kOther;
+  }
+  return iter->second;
+}
+
 bool IsPyNative() {
   static bool is_pynative = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
   // PythonStack is no need in graph mode.
@@ -204,6 +235,7 @@ void MultiStreamDependency::WaitEvent(size_t stream_id, const std::string &event
 
 void GraphTracker::Dump(const std::string &graph_path) {
   MS_LOG(WARNING) << "Dump graph to file: " << graph_path;
+  ChangeFileMode(graph_path, S_IWUSR | S_IRUSR);
   std::ofstream graph_file(graph_path);
   InitStreamSize();
   // dump operators
@@ -294,6 +326,82 @@ TrackerOperatorPtr GraphTracker::GetOperator(TaskInfoPtr task_info) {
   return iter->second;
 }
 
+void GraphTracker::AddNodeToGraphTracker(const CNodePtr cnode, const std::string &actor_name,
+                                         const std::string &file_name, size_t line_num) {
+  auto type = common::AnfAlgo::GetCNodeName(cnode);
+  auto stream_id = std::to_string(AnfAlgo::GetStreamId(cnode));
+  if (type == kStreamSendOpName || type == kStreamRecvOpName) {
+    auto node_name = type == kStreamSendOpName ? "RecordEvent" : "WaitEvent";
+    std::string event_id;
+    if (common::AnfAlgo::HasNodeAttr(kAttrEventId, cnode)) {
+      event_id = std::to_string(common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrEventId));
+    } else {
+      MS_LOG(EXCEPTION) << "StreamSend or StreamRecv ops does not have attribute kAttrEventId, file_name: " << file_name
+                        << ", line_num: " << line_num;
+    }
+    tracker::MemTrackerManager::GetInstance().AddTask(node_name, node_name, "", true, file_name, line_num);
+    tracker::MemTrackerManager::GetInstance().UpdateTask(
+      node_name, {{device::tracker::kStreamId, stream_id}, {device::tracker::kEvent, event_id}});
+  } else {
+    tracker::MemTrackerManager::GetInstance().AddTask(actor_name, cnode->fullname_with_scope(),
+                                                      cnode->func_graph()->ToString(), true, file_name, line_num);
+    tracker::MemTrackerManager::GetInstance().UpdateTask(actor_name, {{device::tracker::kStreamId, stream_id}});
+
+    if (!(common::AnfAlgo::IsCommunicationOp(cnode) && common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode))) {
+      return;
+    }
+
+    auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
+    std::vector<uint32_t> comm_ranks;
+    if (group_name == "hccl_world_group") {
+      uint32_t rank_size = 1;
+#if !defined(BUILD_LITE)
+      rank_size = distributed::collective::CollectiveManager::instance()->global_rank_size();
+#endif
+      comm_ranks.resize(rank_size);
+      std::iota(comm_ranks.begin(), comm_ranks.end(), 0);
+    } else {
+#if !defined(BUILD_LITE)
+      comm_ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(group_name);
+#else
+      comm_ranks = {0};
+#endif
+    }
+    std::string comm_ranks_str = std::accumulate(
+      comm_ranks.begin(), comm_ranks.end(), std::string(),
+      [](const std::string &a, uint32_t b) { return a.empty() ? std::to_string(b) : a + " " + std::to_string(b); });
+    std::unordered_map<std::string, std::string> attrs = {{device::tracker::kGroup, group_name},
+                                                          {device::tracker::kCommRank, comm_ranks_str}};
+
+    auto get_rank = [&](const std::string &attr_name) -> uint32_t {
+      uint32_t rank_value = std::numeric_limits<uint32_t>::max();
+      if (common::AnfAlgo::HasNodeAttr(attr_name, cnode)) {
+        int64_t rank_attr = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, attr_name);
+        if (rank_attr >= 0 && static_cast<size_t>(rank_attr) < comm_ranks.size()) {
+          rank_value = comm_ranks[static_cast<size_t>(rank_attr)];
+        } else {
+          MS_LOG(EXCEPTION) << "Invalid rank_attr value: " << rank_attr << ", or out of range for comm_ranks with size "
+                            << comm_ranks.size() << ", file_name: " << file_name << ", line_num: " << line_num;
+        }
+      }
+      return rank_value;
+    };
+    auto src_rank = get_rank(kSrcRank);
+    if (src_rank != std::numeric_limits<uint32_t>::max()) {
+      attrs[kSrcRank] = std::to_string(src_rank);
+    }
+    auto dst_rank = get_rank(kDstRank);
+    if (dst_rank != std::numeric_limits<uint32_t>::max()) {
+      attrs[kDstRank] = std::to_string(dst_rank);
+    }
+    auto root_rank = get_rank(kRootRank);
+    if (root_rank != std::numeric_limits<uint32_t>::max()) {
+      attrs[kRootRank] = std::to_string(root_rank);
+    }
+    tracker::MemTrackerManager::GetInstance().UpdateTask(actor_name, attrs);
+  }
+  return;
+}
 }  // namespace graph
 
 std::tuple<std::string, std::string, std::string> MemoryTrackerEnabled::GetPath(size_t rank_id) {
@@ -460,7 +568,8 @@ void MemoryTrackerEnabled::MarkTensorAsOutput(const std::string &task_name, cons
 }
 
 MemInfoPtr MemoryTrackerEnabled::NewMemInfo(const std::string &task_name, MemType type, size_t size,
-                                            const void *kernel_tensor, const std::string &file_name, size_t line_num) {
+                                            KernelTensorObjPtr kernel_tensor, const std::string &file_name,
+                                            size_t line_num) {
   auto mem_info = std::make_shared<MemInfo>();
   MS_EXCEPTION_IF_NULL(mem_info);
   mem_info->type = type;
@@ -476,7 +585,7 @@ MemInfoPtr MemoryTrackerEnabled::NewMemInfo(const std::string &task_name, MemTyp
   }
 
   const auto &node_name = iter->second->node_name;
-  DynamicMemAllocatorDebugInfo::SetDebugInfo(node_name, type);
+  DynamicMemAllocatorDebugInfo::SetDebugInfo(node_name, GetAllocatorType(type));
 
   mem_info->producer_task = iter->second;
   mem_info_list_.push_back(mem_info);
@@ -484,8 +593,14 @@ MemInfoPtr MemoryTrackerEnabled::NewMemInfo(const std::string &task_name, MemTyp
 }
 
 void MemoryTrackerEnabled::AddMemInfoForKernelTensor(const std::string &task_name, MemType type, size_t size,
-                                                     const void *kernel_tensor, const std::string &file_name,
+                                                     KernelTensor *kernel_tensor, const std::string &file_name,
                                                      size_t line_num) {
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  if (kernel_tensor->GetDeviceType() == DeviceType::kCPU) {
+    return;
+  }
+  std::lock_guard<std::mutex> lock(mutex_);
+
   auto mem_info = NewMemInfo(task_name, type, size, kernel_tensor, file_name, line_num);
   if (mem_info != nullptr) {
     kernel_tensor_mem_map[kernel_tensor] = mem_info;
@@ -500,20 +615,8 @@ void MemoryTrackerEnabled::AddMemInfo(const std::string &task_name, MemType type
   }
   std::lock_guard<std::mutex> lock(mutex_);
 
-  if (device_address->kernel_tensor() == nullptr) {
-    auto mem_info = NewMemInfo(task_name, type, size, nullptr, file_name, line_num);
-    device_address_mem_map[device_address] = mem_info;
-  } else {
-    AddMemInfoForKernelTensor(task_name, type, size, device_address->kernel_tensor().get(), file_name, line_num);
-  }
-  if (MS_UNLIKELY(enable_memory_debug_info_)) {
-    auto &&iter = task_map_.find(task_name);
-    if (iter != task_map_.end()) {
-      device::DynamicMemAllocatorDebugInfo::SetDebugInfo(iter->second->node_name, type);
-    } else {
-      MS_LOG(INFO) << "Find task : " << task_name << " failed.";
-    }
-  }
+  auto mem_info = NewMemInfo(task_name, type, size, nullptr, file_name, line_num);
+  device_address_mem_map[device_address] = mem_info;
 }
 
 void MemoryTrackerEnabled::AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr,
@@ -554,24 +657,44 @@ void MemoryTrackerEnabled::BindDevicePtr(DeviceAddress *device_address, DeviceMe
     return;
   }
   MemInfoPtr mem_info{nullptr};
-  if (device_address->kernel_tensor() == nullptr) {
-    auto iter = device_address_mem_map.find(device_address);
-    if (iter == device_address_mem_map.end()) {
-      MS_LOG(ERROR) << "MemoryTracker BindDevicePtr failed, device_address:" << device_address << " not found, "
-                    << file_name << ":" << line_num;
-      return;
-    }
-    mem_info = iter->second;
-  } else {
-    auto iter = kernel_tensor_mem_map.find(device_address->kernel_tensor().get());
-    if (iter == kernel_tensor_mem_map.end()) {
-      MS_LOG(WARNING) << "MemoryTracker BindDevicePtr failed, device_address : " << device_address
-                      << ", kernel_tensor:" << device_address->kernel_tensor().get() << " not found, " << file_name
-                      << ":" << line_num;
-      return;
-    }
-    mem_info = iter->second;
+  auto iter = device_address_mem_map.find(device_address);
+  if (iter == device_address_mem_map.end()) {
+    MS_LOG(ERROR) << "MemoryTracker BindDevicePtr failed, device_address:" << device_address << " not found, "
+                  << file_name << ":" << line_num;
+    return;
   }
+  mem_info = iter->second;
+
+  auto mem_block_iter = FindMemBlock(device_ptr, file_name, line_num);
+  if (mem_block_iter == device_mem_block_map.end()) {
+    MS_LOG(ERROR) << "MemoryTracker BindDevicePtr failed, device_addr:" << device_ptr << " not found, " << file_name
+                  << ":" << line_num;
+    return;
+  }
+  mem_info->mem_block = mem_block_iter->second;
+  mem_info->mem_block->is_bind = true;
+  mem_info->mem_block->mem_info = mem_info;
+}
+
+void MemoryTrackerEnabled::BindDevicePtr(KernelTensor *kernel_tensor, DeviceMemPtr device_ptr,
+                                         const std::string &file_name, size_t line_num) {
+  if (kernel_tensor == nullptr) {
+    return;
+  }
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (kernel_tensor->GetDeviceType() == DeviceType::kCPU) {
+    return;
+  }
+  MemInfoPtr mem_info{nullptr};
+
+  auto iter = kernel_tensor_mem_map.find(kernel_tensor);
+  if (iter == kernel_tensor_mem_map.end()) {
+    MS_LOG(WARNING) << "MemoryTracker BindDevicePtr failed, kernel_tensor:" << kernel_tensor << " not found, "
+                    << file_name << ":" << line_num;
+    return;
+  }
+  mem_info = iter->second;
+
   auto mem_block_iter = FindMemBlock(device_ptr, file_name, line_num);
   if (mem_block_iter == device_mem_block_map.end()) {
     MS_LOG(ERROR) << "MemoryTracker BindDevicePtr failed, device_addr:" << device_ptr << " not found, " << file_name
@@ -711,7 +834,7 @@ const std::vector<std::pair<std::string, std::function<void(const MemBlockInfoPt
    [](const MemBlockInfoPtr &mem_block, std::ofstream &oss) {
      auto mem_info = mem_block->mem_info.lock();
      if (mem_info) {
-       oss << MemTypeToStr(mem_info->type);
+       oss << MemTypeToStr.at(mem_info->type);
      }
    }},
   {"producer_task",
@@ -894,9 +1017,17 @@ void MemoryTrackerEnabled::UpdateProfilingPos() {
 
 void MemoryTrackerEnabled::DumpProfilingMemInfo(size_t rank_id, const std::string &path, const std::string &file_name) {
   std::lock_guard<std::mutex> lock(mutex_);
-  std::string csv_path = memory::mem_pool::GeneratePath(rank_id, file_name, "csv");
+
+  auto csv_path = path + "/" + file_name + "_" + std::to_string(rank_id) + ".csv";
+  auto csv_path_opt = Common::CreatePrefixPath(csv_path);
+  if (!csv_path_opt.has_value()) {
+    MS_LOG(ERROR) << "Get realpath failed, csv_path:" << csv_path;
+    return;
+  }
+
   MS_LOG(INFO) << "MemoryTracker DumpProfilingMemInfo start, last_profiling_pos:" << last_profiling_pos_;
-  std::ofstream block_file(csv_path);
+  ChangeFileMode(csv_path_opt.value(), S_IWUSR | S_IRUSR);
+  std::ofstream block_file(csv_path_opt.value());
   auto old_file_flags = block_file.flags();
   auto old_precision = block_file.precision();
   block_file.unsetf(std::ios_base::floatfield);
@@ -932,39 +1063,13 @@ void MemoryTrackerEnabled::DumpProfilingMemInfo(size_t rank_id, const std::strin
   block_file.flags(old_file_flags);
   block_file.precision(old_precision);
   block_file.close();
+  ChangeFileMode(csv_path_opt.value(), S_IWUSR | S_IRUSR);
 
   // record the last time stamp
   last_profiling_pos_ = mem_block_list_.size();
   MS_LOG(INFO) << "MemoryTracker DumpProfilingMemInfo end, last_profiling_pos:" << last_profiling_pos_;
 }
 
-void MemoryTrackerDisabled::AddTask(const std::string &task_name, const std::string &node_name,
-                                    const std::string &graph_name, const std::string &file_name, size_t line_num) {
-  return AddTask(task_name, node_name, graph_name, false, file_name, line_num);
-}
-
-void MemoryTrackerDisabled::AddTask(const std::string &task_name, const std::string &node_name,
-                                    const std::string &graph_name, const bool to_graph, const std::string &file_name,
-                                    size_t line_num) {
-  if (MS_UNLIKELY(enable_memory_debug_info_)) {
-    if (task_map_.count(task_name) == 0) {
-      (void)task_map_.emplace(task_name, node_name);
-    }
-  }
-}
-
-void MemoryTrackerDisabled::AddMemInfo(const std::string &task_name, MemType type, size_t size,
-                                       DeviceAddress *device_address, const std::string &file_name,
-                                       const size_t line_num) {
-  if (MS_UNLIKELY(enable_memory_debug_info_)) {
-    auto &&iter = task_map_.find(task_name);
-    if (iter == task_map_.end()) {
-      MS_LOG(INFO) << "Find task : " << task_name << " failed.";
-    } else {
-      DynamicMemAllocatorDebugInfo::SetDebugInfo(iter->second, type);
-    }
-  }
-}
 }  // namespace tracker
 }  // namespace device
 }  // namespace mindspore

@@ -224,9 +224,7 @@ void CreateKernelTensor(const std::vector<std::vector<tensor::TensorPtr>> &input
       if (tensor != nullptr && tensor->device_address() != nullptr) {
         auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
         MS_EXCEPTION_IF_NULL(device_address);
-        if (device_address->kernel_tensor() == nullptr) {
-          runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor.get());
-        }
+        runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor.get());
       }
     }
   }
@@ -340,7 +338,6 @@ runtime::ActorSet *MSBackend::RealCompileGraphBeforeRunActor(BackendGraphId grap
     MS_LOG(INFO) << "Actor Multithreading is turned off!";
   }
   runtime::GraphScheduler::GetInstance().Schedule(actor_set);
-  runtime::GraphScheduler::GetInstance().RemoveNodeAddr(graph_compiler_info);
 
   for (size_t i = 0; i < graphs.size(); ++i) {
     pynative::GraphAdapter::ClearForwardOutputValueNodeDeviceAddress(graphs[i], device_contexts[i]);

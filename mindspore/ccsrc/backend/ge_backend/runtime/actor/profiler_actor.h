@@ -23,10 +23,12 @@
 #include <string>
 #include "backend/ge_backend/runtime/actor/actor_common.h"
 #include "backend/ge_backend/runtime/device_tensor_store.h"
+#include "runtime/hardware/device_context.h"
 
 namespace mindspore {
 namespace ge_backend {
 namespace runtime {
+using mindspore::device::DeviceContext;
 using mindspore::kernel::KernelLaunchAddr;
 
 // The debug actor is used to debug and dump kernel info, it gets the kernel real time execution info in the device, so
@@ -36,17 +38,18 @@ class ProfilerActor : public ActorBase {
   ProfilerActor() : ActorBase("GEProfilerActor") {}
   ~ProfilerActor() override = default;
 
-  void AscendStepStart(const std::vector<KernelGraphPtr> &graphs);
+  void AscendStepStart(const std::vector<KernelGraphPtr> &graphs, std::vector<DeviceContext *> device_contexts);
 
   void AscendStepEnd();
 
   // The debug on step begin.
   void ProfilerOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
                            const std::vector<AnfNodePtr> &origin_parameters_order,
-                           OpContext<DeviceTensor> *const op_context, const AID *from_aid);
+                           std::vector<DeviceContext *> device_contexts, OpContext<KernelTensor> *const op_context,
+                           const AID *from_aid);
 
   // The debug on step end.
-  void ProfilerOnStepEnd(OpContext<DeviceTensor> *const op_context, const AID *from_aid, int total_running_count_);
+  void ProfilerOnStepEnd(OpContext<KernelTensor> *const op_context, const AID *from_aid, int total_running_count_);
   static inline uint64_t current_step{1};
 
  private:
@@ -57,6 +60,7 @@ class ProfilerActor : public ActorBase {
   int is_dataset_sink = 0;
 
   bool profile_started_ = false;
+  DeviceContext *device_ctx_ = nullptr;
 
   // Support multi-thread.
   std::mutex debug_mutex_;
