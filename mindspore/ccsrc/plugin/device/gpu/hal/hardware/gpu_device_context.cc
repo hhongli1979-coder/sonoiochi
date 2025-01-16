@@ -174,6 +174,10 @@ bool GPUDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t
   return gpu_res_manager_->AllocateMemory(address, stream_id);
 }
 
+bool GPUDeviceResManager::AllocateMemory(KernelTensor *const &kernel_tensor, uint32_t stream_id) const {
+  return gpu_res_manager_->AllocateMemory(kernel_tensor, stream_id);
+}
+
 std::vector<void *> GPUDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list,
                                                                   uint32_t stream_id) const {
   return gpu_res_manager_->AllocateContinuousMemory(size_list, stream_id);
@@ -224,16 +228,16 @@ GPUDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
 void GPUDeviceResManager::ResetMaxMemoryReserved() { gpu_res_manager_->ResetMaxMemoryReserved(); }
 void GPUDeviceResManager::ResetMaxMemoryAllocated() { gpu_res_manager_->ResetMaxMemoryAllocated(); }
 
-DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
-  return gpu_res_manager_->CreateDeviceAddress(kernel_tensor);
+DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress() const {
+  return gpu_res_manager_->CreateDeviceAddress();
 }
 
 DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                           const Format &format, TypeId type_id,
                                                           const std::string &device_name, uint32_t device_id,
-                                                          uint32_t stream_id) const {
+                                                          uint32_t stream_id, const UserDataPtr &user_data) const {
   return gpu_res_manager_->CreateDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id,
-                                               stream_id);
+                                               stream_id, user_data);
 }
 
 void GPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
@@ -942,8 +946,10 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
       nullptr, kMaxDim * sizeof(int64_t), Format::DEFAULT_FORMAT, kNumberTypeInt64, ShapeVector(),
       device_context_->device_context_key().device_name_, device_context_->device_context_key().device_id_);
 
-    shape_dev_addr = device_context_->device_res_manager_->CreateDeviceAddress(shape_kernel_tensor);
-    strides_dev_addr = device_context_->device_res_manager_->CreateDeviceAddress(strides_kernel_tensor);
+    shape_dev_addr = shape_kernel_tensor->device_address();
+    MS_EXCEPTION_IF_NULL(shape_dev_addr);
+    strides_dev_addr = strides_kernel_tensor->device_address();
+    MS_EXCEPTION_IF_NULL(strides_dev_addr);
 
     MallocMemoryAndCopyValue(shape_dev_addr, device_context_, input_storage_info->shape);
     MallocMemoryAndCopyValue(strides_dev_addr, device_context_, input_storage_info->strides);
