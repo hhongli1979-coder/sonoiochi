@@ -34,10 +34,10 @@ void GraphParameterStore::InsertDeviceTensorIntoCallback(const DeviceTensorPtr &
 }
 
 void GraphParameterStore::ResetPrepareState() {
-  for (size_t i = 0; i < parameter_device_tensors_.size(); ++i) {
-    auto &device_tensors = parameter_device_tensors_[i];
-    for (size_t j = 0; j < device_tensors.size(); ++j) {
-      device_tensors[j].second.second = false;
+  for (size_t i = 0; i < parameter_kernel_tensors_.size(); ++i) {
+    auto &kernel_tensors = parameter_kernel_tensors_[i];
+    for (size_t j = 0; j < kernel_tensors.size(); ++j) {
+      kernel_tensors[j].second.second = false;
     }
   }
   tensor_data_in_callback_.reserve(buffer_size_);
@@ -47,32 +47,34 @@ void GraphParameterStore::ResetPrepareState() {
 void GraphParameterStore::ResetAddrRefCount(size_t outer_index, size_t inner_index, DeviceTensorType value_type) {
   CheckIndexValid(outer_index, inner_index);
   std::unique_lock<std::shared_mutex> lock(param_mutex_);
-  auto &device_tensor_with_info = parameter_device_tensors_[outer_index][inner_index];
-  auto &device_tensor = device_tensor_with_info.first;
+  auto &kernel_tensor_with_info = parameter_kernel_tensors_[outer_index][inner_index];
+  auto &device_tensor = kernel_tensor_with_info.first->device_address();
   if (device_tensor != nullptr && device_tensor->GetDeviceType() == value_type) {
-    auto user_cnt = device_tensor_with_info.second.first;
+    auto user_cnt = kernel_tensor_with_info.second.first;
     device_tensor->set_original_ref_count(user_cnt);
     device_tensor->ResetRefCount();
     return;
   }
 
-  auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
-  auto &heter_device_tensor = heter_device_tensor_with_info.first;
+  auto &heter_kernel_tensor_with_info = heter_kernel_tensors_[outer_index][inner_index];
+  auto &heter_device_tensor = heter_kernel_tensor_with_info.first->device_address();
   if (heter_device_tensor != nullptr && heter_device_tensor->GetDeviceType() == value_type) {
-    auto user_cnt = heter_device_tensor_with_info.second;
+    auto user_cnt = heter_kernel_tensor_with_info.second;
     heter_device_tensor->set_original_ref_count(user_cnt);
     heter_device_tensor->ResetRefCount();
   }
 }
 
-DeviceTensorPtr GraphParameterStore::FetchMutableAddr(size_t outer_index, size_t inner_index,
-                                                      DeviceTensorType value_type) {
+KernelTensorPtr GraphParameterStore::FetchWithFreshRefMap(size_t outer_index, size_t inner_index,
+                                                          DeviceTensorType value_type) {
   CheckIndexValid(outer_index, inner_index);
   std::shared_lock<std::shared_mutex> lock(param_mutex_);
-  const auto &device_tensor_with_info = parameter_device_tensors_[outer_index][inner_index];
-  const auto &device_tensor = device_tensor_with_info.first;
-  const auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
-  const auto &heter_device_tensor = heter_device_tensor_with_info.first;
+  const auto &kernel_tensor_with_info = parameter_kernel_tensors_[outer_index][inner_index];
+  const auto &kernel_tensor = kernel_tensor_with_info.first;
+  const auto &device_tensor = kernel_tensor->device_address();
+  const auto &heter_kernel_tensor_with_info = heter_kernel_tensors_[outer_index][inner_index];
+  const auto &heter_kernel_tensor = heter_kernel_tensor_with_info.first;
+  const auto &heter_device_tensor = heter_kernel_tensor->device_address();
   // Record non weight parameter ref map.
   if (device_tensor != nullptr && heter_device_tensor != nullptr) {
     const auto &iter = index_to_front_node_.find(outer_index);
@@ -82,85 +84,76 @@ DeviceTensorPtr GraphParameterStore::FetchMutableAddr(size_t outer_index, size_t
     }
   }
 
-  if (device_tensor != nullptr && device_tensor->GetDeviceType() == value_type) {
-    return device_tensor;
+  if (kernel_tensor != nullptr && kernel_tensor->GetDeviceType() == value_type) {
+    return kernel_tensor;
   }
 
-  if (heter_device_tensor != nullptr && heter_device_tensor->GetDeviceType() == value_type) {
-    return heter_device_tensor;
+  if (heter_kernel_tensor != nullptr && heter_kernel_tensor->GetDeviceType() == value_type) {
+    return heter_kernel_tensor;
   }
 
-  // The parameter and actor input is heterogeneous, kernel actor will use copy input device tensor.
-  if (heter_device_tensor == nullptr && device_tensor != nullptr) {
-    return device_tensor;
-  }
-  return nullptr;
-}
-
-DeviceTensor *GraphParameterStore::Fetch(size_t outer_index, size_t inner_index, DeviceTensorType value_type) {
-  CheckIndexValid(outer_index, inner_index);
-  std::shared_lock<std::shared_mutex> lock(param_mutex_);
-  const auto &device_tensor_with_info = parameter_device_tensors_[outer_index][inner_index];
-  const auto &device_tensor = device_tensor_with_info.first;
-  if (device_tensor != nullptr && device_tensor->GetDeviceType() == value_type) {
-    return device_tensor.get();
-  }
-
-  const auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
-  const auto &heter_device_tensor = heter_device_tensor_with_info.first;
-  if (heter_device_tensor != nullptr && heter_device_tensor->GetDeviceType() == value_type) {
-    return heter_device_tensor.get();
-  }
-
-  // The parameter and actor input is heterogeneous, kernel actor will use copy input device tensor.
-  if (heter_device_tensor == nullptr && device_tensor != nullptr) {
-    return device_tensor.get();
+  // The parameter and actor input is heterogeneous, kernel actor will use copy input kernel tensor.
+  if (heter_kernel_tensor == nullptr && kernel_tensor != nullptr) {
+    return kernel_tensor;
   }
   return nullptr;
 }
 
-std::vector<DeviceTensorPtr> GraphParameterStore::FetchMutableAddr(size_t outer_index, size_t inner_index) {
+KernelTensorPtr GraphParameterStore::Fetch(size_t outer_index, size_t inner_index, DeviceTensorType value_type) {
   CheckIndexValid(outer_index, inner_index);
   std::shared_lock<std::shared_mutex> lock(param_mutex_);
-  std::vector<DeviceTensorPtr> input_list;
-  const auto &device_tensor_with_info = parameter_device_tensors_[outer_index][inner_index];
-  const auto &device_tensor = device_tensor_with_info.first;
-  if (device_tensor != nullptr) {
-    input_list.push_back(device_tensor);
+  const auto &kernel_tensor_with_info = parameter_kernel_tensors_[outer_index][inner_index];
+  const auto &kernel_tensor = kernel_tensor_with_info.first;
+  if (kernel_tensor != nullptr && kernel_tensor->GetDeviceType() == value_type) {
+    return kernel_tensor;
   }
 
-  const auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
-  const auto &heter_device_tensor = heter_device_tensor_with_info.first;
-  if (heter_device_tensor != nullptr) {
-    input_list.push_back(heter_device_tensor);
+  const auto &heter_kernel_tensor_with_info = heter_kernel_tensors_[outer_index][inner_index];
+  const auto &heter_kernel_tensor = heter_kernel_tensor_with_info.first;
+  if (heter_kernel_tensor != nullptr && heter_kernel_tensor->GetDeviceType() == value_type) {
+    return heter_kernel_tensor;
+  }
+
+  // The parameter and actor input is heterogeneous, kernel actor will use copy input kernel tensor.
+  if (heter_kernel_tensor == nullptr && kernel_tensor != nullptr) {
+    return kernel_tensor;
+  }
+  return nullptr;
+}
+
+std::vector<KernelTensorPtr> GraphParameterStore::Fetch(size_t outer_index, size_t inner_index) {
+  CheckIndexValid(outer_index, inner_index);
+  std::shared_lock<std::shared_mutex> lock(param_mutex_);
+  std::vector<KernelTensorPtr> input_list;
+  const auto &kernel_tensor_with_info = parameter_kernel_tensors_[outer_index][inner_index];
+  const auto &kernel_tensor = kernel_tensor_with_info.first;
+  if (kernel_tensor != nullptr) {
+    input_list.push_back(kernel_tensor);
+  }
+
+  const auto &heter_kernel_tensor_with_info = heter_kernel_tensors_[outer_index][inner_index];
+  const auto &heter_kernel_tensor = heter_kernel_tensor_with_info.first;
+  if (heter_kernel_tensor != nullptr) {
+    input_list.push_back(heter_kernel_tensor);
   }
   return input_list;
 }
 
-std::vector<DeviceTensor *> GraphParameterStore::Fetch(size_t outer_index, size_t inner_index) {
-  const auto &device_tensors = FetchMutableAddr(outer_index, inner_index);
-  std::vector<DeviceTensor *> input_list;
-  std::transform(device_tensors.begin(), device_tensors.end(), std::back_inserter(input_list),
-                 [](const auto &device_tensor) { return device_tensor.get(); });
-
-  return input_list;
-}
-
-void GraphParameterStore::Push(size_t outer_index, size_t inner_index, const DeviceTensorPtr &value,
+void GraphParameterStore::Push(size_t outer_index, size_t inner_index, const KernelTensorPtr &value,
                                DeviceTensorType value_type, size_t cnt) {
   auto is_heter = CheckDeviceTensorHeter(outer_index, inner_index, value_type);
   std::unique_lock<std::shared_mutex> lock(param_mutex_);
   if (!is_heter) {
-    auto &device_tensor_with_info = parameter_device_tensors_[outer_index][inner_index];
-    device_tensor_with_info.first = value;
-    device_tensor_with_info.second.first = cnt;
+    auto &kernel_tensor_with_info = parameter_kernel_tensors_[outer_index][inner_index];
+    kernel_tensor_with_info.first = value;
+    kernel_tensor_with_info.second.first = cnt;
     RefreshRefDeviceTensor({{outer_index, inner_index}, value_type});
     return;
   }
 
-  auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
-  heter_device_tensor_with_info.first = value;
-  heter_device_tensor_with_info.second = cnt;
+  auto &heter_kernel_tensor_with_info = heter_kernel_tensors_[outer_index][inner_index];
+  heter_kernel_tensor_with_info.first = value;
+  heter_kernel_tensor_with_info.second = cnt;
   RefreshRefDeviceTensor({{outer_index, inner_index}, value_type});
 }
 
@@ -214,30 +207,24 @@ void GraphParameterStore::ReleaseData() {
   for (auto index : non_weight_ref_max_inputs_) {
     CheckIndexValid(index.first, index.second);
     std::pair<size_t, size_t> position{index.first, index.second};
-    auto &device_tensor_with_info = parameter_device_tensors_[index.first][index.second];
-    auto &device_tensor = device_tensor_with_info.first;
+    auto &kernel_tensor_with_info = parameter_kernel_tensors_[index.first][index.second];
+    auto &kernel_tensor = kernel_tensor_with_info.first;
+    auto &device_tensor = kernel_tensor->device_address();
     if (device_tensor != nullptr && device_tensor->original_ref_count() == SIZE_MAX &&
         !device_tensor->is_ptr_persisted()) {
-      MS_LOG(DEBUG) << "Set store device tensor: " << device_tensor.get() << " null, outer idx: " << index.first
+      MS_LOG(DEBUG) << "Set store device tensor: " << device_tensor.get() << " ptr null, outer idx: " << index.first
                     << ", inner idx: " << index.second;
-      auto kernel_tensor = device_tensor->kernel_tensor();
-      MS_EXCEPTION_IF_NULL(kernel_tensor);
-      release_data_info_[{position, device_tensor->GetDeviceType()}] = {kernel_tensor->GetType(),
-                                                                        device_tensor->GetNodeIndex()};
-      device_tensor_with_info.first = nullptr;
+      device_tensor->set_pointer_ref_count(nullptr);
     }
 
-    auto &heter_device_tensor_with_info = heter_device_tensors_[index.first][index.second];
-    auto &heter_device_tensor = heter_device_tensor_with_info.first;
+    auto &heter_kernel_tensor_with_info = heter_kernel_tensors_[index.first][index.second];
+    auto &heter_kernel_tensor = heter_kernel_tensor_with_info.first;
+    auto &heter_device_tensor = heter_kernel_tensor->device_address();
     if (heter_device_tensor != nullptr && heter_device_tensor->original_ref_count() == SIZE_MAX &&
         !heter_device_tensor->is_ptr_persisted()) {
       MS_LOG(DEBUG) << "Set store heter device tensor: " << heter_device_tensor.get()
-                    << " null, outer idx: " << index.first << ", inner idx: " << index.second;
-      auto heter_kernel_tensor = heter_device_tensor->kernel_tensor();
-      MS_EXCEPTION_IF_NULL(heter_kernel_tensor);
-      release_data_info_[{position, heter_device_tensor->GetDeviceType()}] = {heter_kernel_tensor->GetType(),
-                                                                              heter_device_tensor->GetNodeIndex()};
-      heter_device_tensor_with_info.first = nullptr;
+                    << " ptr null, outer idx: " << index.first << ", inner idx: " << index.second;
+      heter_device_tensor->set_pointer_ref_count(nullptr);
     }
   }
 
@@ -268,16 +255,6 @@ void GraphParameterStore::InsertRefDeviceTensors(const DeviceTensorPosition &key
   ref_device_tensors_[key].insert(value);
 }
 
-std::pair<TypePtr, KernelWithIndex> GraphParameterStore::GetReleasePositionInfo(
-  const std::pair<size_t, size_t> &position, DeviceTensorType type) {
-  const auto &iter = release_data_info_.find({position, type});
-  if (iter == release_data_info_.end()) {
-    MS_LOG(EXCEPTION) << "Can not find type in store, where outer index: " << position.first
-                      << ", inner index: " << position.second << ", type: " << type;
-  }
-  return iter->second;
-}
-
 void GraphParameterStore::RefreshRefDeviceTensor(const DeviceTensorPosition &key) {
   const auto &iter = ref_device_tensors_.find(key);
   if (iter == ref_device_tensors_.end()) {
@@ -287,15 +264,15 @@ void GraphParameterStore::RefreshRefDeviceTensor(const DeviceTensorPosition &key
   const auto &ref_input_device_type = key.second;
   DeviceTensorPtr ref_input_device_tensor = nullptr;
   CheckIndexValid(ref_input_index.first, ref_input_index.second);
-  const auto &device_tensor_with_info = parameter_device_tensors_[ref_input_index.first][ref_input_index.second];
-  const auto &device_tensor = device_tensor_with_info.first;
-  const auto &heter_device_tensor_with_info = heter_device_tensors_[ref_input_index.first][ref_input_index.second];
-  const auto &heter_device_tensor = heter_device_tensor_with_info.first;
-  if (device_tensor != nullptr && device_tensor->GetDeviceType() == ref_input_device_type) {
-    ref_input_device_tensor = device_tensor;
+  const auto &kernel_tensor_with_info = parameter_kernel_tensors_[ref_input_index.first][ref_input_index.second];
+  const auto &kernel_tensor = kernel_tensor_with_info.first;
+  const auto &heter_kernel_tensor_with_info = heter_kernel_tensors_[ref_input_index.first][ref_input_index.second];
+  const auto &heter_kernel_tensor = heter_kernel_tensor_with_info.first;
+  if (kernel_tensor != nullptr && kernel_tensor->GetDeviceType() == ref_input_device_type) {
+    ref_input_device_tensor = kernel_tensor->device_address();
   }
-  if (heter_device_tensor != nullptr && heter_device_tensor->GetDeviceType() == ref_input_device_type) {
-    ref_input_device_tensor = heter_device_tensor;
+  if (heter_kernel_tensor != nullptr && heter_kernel_tensor->GetDeviceType() == ref_input_device_type) {
+    ref_input_device_tensor = heter_kernel_tensor->device_address();
   }
   MS_EXCEPTION_IF_NULL(ref_input_device_tensor);
   for (const auto &ref_output_device_tensor : iter->second) {

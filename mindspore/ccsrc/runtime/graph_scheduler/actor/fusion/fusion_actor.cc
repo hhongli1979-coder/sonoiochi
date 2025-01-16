@@ -18,7 +18,7 @@
 
 namespace mindspore {
 namespace runtime {
-void FusionActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) {
+void FusionActor::RunOpData(OpData<KernelTensor> *const input_data, OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(input_data);
   MS_EXCEPTION_IF_NULL(context);
   if (IntToSize(input_data->index_) >= real_input_data_.size()) {
@@ -36,7 +36,7 @@ void FusionActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
   real_input_data.first->RunOpData(input_data, context);
 }
 
-void FusionActor::RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) {
+void FusionActor::RunOpControl(AID *const input_control, OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(input_control);
   MS_EXCEPTION_IF_NULL(context);
   MS_LOG(DEBUG) << "Actor(" << GetAID().Name() << ") receive the input op control: " << input_control->Name();
