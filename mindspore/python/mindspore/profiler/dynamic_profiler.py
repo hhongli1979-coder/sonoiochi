@@ -51,7 +51,7 @@ class DynamicProfilerArgs:
     """
     Data class for dynamic profile config.
     """
-    FMT = "iiiiii????"
+    FMT = "iiiiii?????"
     SIZE = struct.calcsize(FMT)
 
     def __init__(self,
@@ -61,6 +61,7 @@ class DynamicProfilerArgs:
                  profiler_level: int = 0,
                  analyse_mode: int = -1,
                  activities: int = 0,
+                 profile_memory: bool = False,
                  parallel_strategy: bool = False,
                  with_stack: bool = False,
                  data_simplification: bool = True,
@@ -72,6 +73,7 @@ class DynamicProfilerArgs:
         self._profiler_level = profiler_level
         self._analyse_mode = analyse_mode
         self._activities = activities
+        self._profile_memory = profile_memory
         self._parallel_strategy = parallel_strategy
         self._with_stack = with_stack
         self._data_simplification = data_simplification
@@ -103,6 +105,14 @@ class DynamicProfilerArgs:
         if not isinstance(self._activities, int):
             logger.warning("activities should be int type, activities will be reset to 0.")
             self._activities = 0
+
+        if not isinstance(self._profile_memory, bool):
+            logger.warning("profile_memory should be bool type, profile_memory will be reset to False.")
+            self._profile_memory = False
+
+        if not isinstance(self._parallel_strategy, bool):
+            logger.warning("parallel_strategy should be bool type, parallel_strategy will be reset to False.")
+            self._parallel_strategy = False
 
         if not isinstance(self._with_stack, bool):
             logger.warning("with_stack should be bool type, with_stack will be reset to False.")
@@ -224,6 +234,7 @@ class DynamicProfilerArgs:
         if aicore_metrics == 6:
             return AicoreMetrics.L2Cache
         return AicoreMetrics.AiCoreNone
+
 
 class DynamicProfilerMonitorBase(Callback):
     """
