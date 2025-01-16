@@ -6,7 +6,6 @@ mindspore.mint.nn.functional.avg_pool3d
     在输入Tensor上应用3d平均池化，输入Tensor可以看作是由一系列3d平面组成的。
 
     一般地，输入的shape为 :math:`(N, C, D_{in}, H_{in}, W_{in})` ，输出 :math:`(D_{in}, H_{in}, W_{in})` 维度的区域平均值。给定 `kernel_size` 为 :math:`(kD, kH, kW)` 和 `stride` ，运算如下：
-    
 
     .. math::
         \text{output}(N_i, C_j, d, h, w) = \frac{1}{kD * kH * kW} \sum_{l=0}^{kD-1} \sum_{m=0}^{kH-1} \sum_{n=0}^{kW-1}
