@@ -693,6 +693,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         - `Saving and Loading the Model - Saving and Loading the Model Weight
           <https://mindspore.cn/tutorials/en/master/beginner/save_load.html#saving-and-loading-the-model-weight>`_
     """
+    start_save_time = time.time()
     ckpt_file_name = _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name, format)
     integrated_save = Validator.check_bool(integrated_save)
     async_save = _check_async_save(async_save)
@@ -727,6 +728,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
 
     data_list = OrderedDict()
     data_list_np = OrderedDict()
+    asnumpy_time = 0
     with _ckpt_mutex:
         for param in save_obj:
             if param["name"] == "random_op":
@@ -779,7 +781,9 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     data_list[key].append(dims)
                     tensor_type = str(param["data"].dtype)
                     data_list[key].append(tensor_type)
+                    start_time = time.time()
                     data = param["data"] if async_save != "process" else param["data"].asnumpy()
+                    asnumpy_time += time.time() - start_time
                     data_list[key].append(data)
 
     if os.getenv("AITURBO") == "1":
@@ -818,7 +822,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
             thr.start()
     else:
         _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, crc_check, format)
-
+    print("asnumpy time is ", asnumpy_time)
+    print("total save time is", time.time() - start_save_time)
     logger.info("Saving checkpoint process is finished.")
 
 

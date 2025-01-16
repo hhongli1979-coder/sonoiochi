@@ -15,6 +15,8 @@
  */
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include <memory>
+#include <chrono>
+#include <iostream>
 #include <vector>
 #include <unordered_map>
 #include <utility>
@@ -164,6 +166,7 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceWithTensorData(void *dst, const 
 
 void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind,
                                      const tensor::TensorDataPtr &tensor_data) const {
+  auto start_data_sync = std::chrono::high_resolution_clock::now();
   if (size == 0) {
     return;
   }
@@ -173,6 +176,10 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
   if (src == nullptr) {
     MS_LOG(EXCEPTION) << "src ptr is null, please check the address is set correctly.";
   }
+  auto end_data_sync = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double> elapsed_data_sync = end_data_sync - start_data_sync;
+  std::cout << "SyncMemory start time: " << elapsed_data_sync.count() << " seconds" << std::endl;
+  start_data_sync = std::chrono::high_resolution_clock::now();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -180,15 +187,25 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
   MS_EXCEPTION_IF_NULL(runtime_instance);
   runtime_instance->SetContext();
-
+  end_data_sync = std::chrono::high_resolution_clock::now();
+  elapsed_data_sync = end_data_sync - start_data_sync;
+  std::cout << "runtime_instance->SetContext time: " << elapsed_data_sync.count() << " seconds" << std::endl;
   // Only apply asynchronous copy in Pynative && ACL_MEMCPY_HOST_TO_DEVICE mode
   if (execution_mode != kPynativeMode || kind != ACL_MEMCPY_HOST_TO_DEVICE) {
+    start_data_sync = std::chrono::high_resolution_clock::now();
     auto ret = runtime_instance->SyncStream();
+    end_data_sync = std::chrono::high_resolution_clock::now();
+    elapsed_data_sync = end_data_sync - start_data_sync;
+    std::cout << "runtime_instance->SyncStream time: " << elapsed_data_sync.count() << " seconds" << std::endl;
     if (!ret) {
       MS_LOG(EXCEPTION) << "Sync stream error!";
     }
     if (!common::IsDryRun()) {
+      start_data_sync = std::chrono::high_resolution_clock::now();
       auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
+      end_data_sync = std::chrono::high_resolution_clock::now();
+      elapsed_data_sync = end_data_sync - start_data_sync;
+      std::cout << "aclrtMemcpy time: " << elapsed_data_sync.count() << " seconds" << std::endl;
       if (ret_rt_memcpy != ACL_ERROR_NONE) {
         MS_EXCEPTION(DeviceProcessError) << "aclrtMemcpy failed";
       }
@@ -196,13 +213,25 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
   } else {
     if (tensor_data == nullptr) {
       // tensor_data is nullptr. Need to copy host first, then dispatch callbacks.
+      start_data_sync = std::chrono::high_resolution_clock::now();
       SyncHostMemoryToDeviceWithCopySrc(dst, src, size, kind, runtime_instance);
+      end_data_sync = std::chrono::high_resolution_clock::now();
+      elapsed_data_sync = end_data_sync - start_data_sync;
+      std::cout << "SyncHostMemoryToDeviceWithCopySrc time: " << elapsed_data_sync.count() << " seconds" << std::endl;
       return;
     }
     if (tensor_data->is_from_numpy()) {
+      start_data_sync = std::chrono::high_resolution_clock::now();
       SyncHostMemoryToDeviceForTensorFromNumpy(dst, src, size, kind, runtime_instance);
+      end_data_sync = std::chrono::high_resolution_clock::now();
+      elapsed_data_sync = end_data_sync - start_data_sync;
+      std::cout << "SyncHostMemoryToDeviceForTensorFromNumpy time: " << elapsed_data_sync.count() << " seconds" << std::endl;
     } else {
+      start_data_sync = std::chrono::high_resolution_clock::now();
       SyncHostMemoryToDeviceWithTensorData(dst, src, size, kind, tensor_data, runtime_instance);
+      end_data_sync = std::chrono::high_resolution_clock::now();
+      elapsed_data_sync = end_data_sync - start_data_sync;
+      std::cout << "SyncHostMemoryToDeviceWithTensorData time: " << elapsed_data_sync.count() << " seconds" << std::endl;
     }
   }
 }
@@ -400,13 +429,22 @@ bool AscendDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) co
 
 bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size, mindspore::TypeId type,
                                            void *host_ptr) const {
+  auto start_data_sync = std::chrono::high_resolution_clock::now();
   MS_LOG(DEBUG) << "SyncDeviceToHost, Device(format:" << format() << ", type_id:" << TypeIdLabel(type_id())
                 << ", size:" << GetSize() << "), Host(type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
   if (type_id() > kMonadTypeBegin && type_id() < kMonadTypeEnd) {
     return true;
   }
   BindDevice();
+  auto end_data_sync = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double> elapsed_data_sync = end_data_sync - start_data_sync;
+  std::cout << "bind device time: " << elapsed_data_sync.count() << " seconds" << std::endl;
+  start_data_sync = std::chrono::high_resolution_clock::now();
   SyncStream();
+  end_data_sync = std::chrono::high_resolution_clock::now();
+  elapsed_data_sync = end_data_sync - start_data_sync;
+  std::cout << "SyncStream time: " << elapsed_data_sync.count() << " seconds" << std::endl;
+  start_data_sync = std::chrono::high_resolution_clock::now();
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
@@ -415,24 +453,47 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
   if (host_shape.empty()) {
     (void)host_shape.emplace_back(1);
   }
+  end_data_sync = std::chrono::high_resolution_clock::now();
+  elapsed_data_sync = end_data_sync - start_data_sync;
+  std::cout << "host_shape time: " << elapsed_data_sync.count() << " seconds" << std::endl;
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   if (basic_format.find(format()) != basic_format.end()) {
     if (type_id() == type) {
+      start_data_sync = std::chrono::high_resolution_clock::now();
       CopyDeviceToHost(host_ptr, size);
       sync_ok = true;
+      end_data_sync = std::chrono::high_resolution_clock::now();
+      elapsed_data_sync = end_data_sync - start_data_sync;
+      std::cout << "CopyDeviceToHost type_id() == type time: " << elapsed_data_sync.count() << " seconds" << std::endl;
     } else if (type_id() == kNumberTypeFloat32 && type == kNumberTypeFloat64) {
       if (mem_offloaded()) {
+        start_data_sync = std::chrono::high_resolution_clock::now();
         FloatToDouble(host_ptr, loadable_mem_->offload_ptr_, GetSize() / sizeof(float));
         sync_ok = true;
+        end_data_sync = std::chrono::high_resolution_clock::now();
+        elapsed_data_sync = end_data_sync - start_data_sync;
+        std::cout << "FloatToDouble time: " << elapsed_data_sync.count() << " seconds" << std::endl;
       } else {
+        start_data_sync = std::chrono::high_resolution_clock::now();
         sync_ok = SyncDeviceToHostAndFloatToFloat64(host_ptr, size, GetDevicePtr(), GetSize());
+        end_data_sync = std::chrono::high_resolution_clock::now();
+        elapsed_data_sync = end_data_sync - start_data_sync;
+        std::cout << "SyncDeviceToHostAndFloatToFloat64 time: " << elapsed_data_sync.count() << " seconds" << std::endl;
       }
     } else {
+      start_data_sync = std::chrono::high_resolution_clock::now();
       auto shape_size = abstract::ShapeSize(host_shape);
       auto host = std::vector<uint8_t>(GetSize());
       CopyDeviceToHost(host.data(), GetSize());
+      end_data_sync = std::chrono::high_resolution_clock::now();
+      elapsed_data_sync = end_data_sync - start_data_sync;
+      std::cout << "CopyDeviceToHost host.data() time: " << elapsed_data_sync.count() << " seconds" << std::endl;
+      start_data_sync = std::chrono::high_resolution_clock::now();
       const trans::TypeIdArgs type_args{host.data(), shape_size, type_id(), type, GetSize()};
       sync_ok = trans::TransDataType(type_args, host_ptr);
+      end_data_sync = std::chrono::high_resolution_clock::now();
+      elapsed_data_sync = end_data_sync - start_data_sync;
+      std::cout << "TransDataType time: " << elapsed_data_sync.count() << " seconds" << std::endl;
       if (!sync_ok) {
         MS_LOG(ERROR) << "Trans data type failed.";
         return false;
@@ -440,7 +501,11 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
     }
   } else {
     if (IsOpNeedTransFormat(format())) {
+      start_data_sync = std::chrono::high_resolution_clock::now();
       sync_ok = SyncDeviceToHostAndConvertFormat(shape, size, type, host_ptr);
+      end_data_sync = std::chrono::high_resolution_clock::now();
+      elapsed_data_sync = end_data_sync - start_data_sync;
+      std::cout << "SyncDeviceToHostAndConvertFormat time: " << elapsed_data_sync.count() << " seconds" << std::endl;
     } else {
       MS_LOG(INFO) << "Can not find format transfer function for :" << format();
     }
@@ -934,8 +999,13 @@ void AscendDeviceAddress::ClearDeviceMemory() {
 
 void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
   MS_EXCEPTION_IF_NULL(dst);
+  auto start_data_sync = std::chrono::high_resolution_clock::now();
   const auto hete_info = kernel_tensor_ == nullptr ? nullptr : kernel_tensor_->heterogeneous_info();
+  auto end_data_sync = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double> elapsed_data_sync = end_data_sync - start_data_sync;
+  std::cout << "hete_info time: " << elapsed_data_sync.count() << " seconds" << std::endl;
   if (hete_info != nullptr) {
+    start_data_sync = std::chrono::high_resolution_clock::now();
     if (hete_info->host_ptr_ == nullptr) {
       if (!hete_info->file_name_.empty()) {
         MS_LOG(EXCEPTION) << "Copy from file to host is not supported yet.";
@@ -944,9 +1014,16 @@ void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
       }
     }
     SyncMemory(dst, hete_info->host_ptr_, size, ACL_MEMCPY_HOST_TO_HOST);
+    end_data_sync = std::chrono::high_resolution_clock::now();
+    elapsed_data_sync = end_data_sync - start_data_sync;
+    std::cout << "SyncMemory time: " << elapsed_data_sync.count() << " seconds" << std::endl;
   } else {
+    start_data_sync = std::chrono::high_resolution_clock::now();
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
     SyncMemory(dst, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST);
+    end_data_sync = std::chrono::high_resolution_clock::now();
+    elapsed_data_sync = end_data_sync - start_data_sync;
+    std::cout << "SyncMemory2 time: " << elapsed_data_sync.count() << " seconds" << std::endl;
   }
 }
 
