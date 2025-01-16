@@ -38,19 +38,19 @@ namespace runtime {
 using distributed::collective::CollectiveManager;
 using distributed::recovery::RecoveryContext;
 
-void LoopCountActor::Run(OpContext<DeviceTensor> *const context) {
+void LoopCountActor::Run(OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   // Need wait MemoryManagerActor running finished to avoid the illegal memory timing problem before
   // LoopCountActor exits, because other processors which are not in actor also will process device tensor.
   ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::Wait, context, GetAID());
 }
 
-void LoopCountActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
+void LoopCountActor::OnMemoryAllocFinish(OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   IncreaseLoopCount(context);
 }
 
-void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
+void LoopCountActor::IncreaseLoopCount(OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
 
   total_running_count_++;
@@ -103,19 +103,19 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
   PostRun(context);
 }
 
-void LoopCountActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
+void LoopCountActor::SendDebugReq(OpContext<KernelTensor> *const context) {
   ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugOnStepEnd, context, &GetAID(), total_running_count_,
                             sink_size_);
   OnDebugFinish(context);
 }
 
-void LoopCountActor::SendProfilerReq(OpContext<DeviceTensor> *const context) {
+void LoopCountActor::SendProfilerReq(OpContext<KernelTensor> *const context) {
   ActorDispatcher::SendSync(*profiler_aid_, &ProfilerActor::ProfilerOnStepEnd, context, &GetAID(),
                             total_running_count_);
   OnDebugFinish(context);
 }
 
-void LoopCountActor::SendOutput(OpContext<DeviceTensor> *const context) {
+void LoopCountActor::SendOutput(OpContext<KernelTensor> *const context) {
   // Send recorder info.
   if (recorder_aid_ != nullptr) {
     ActorDispatcher::Send(*recorder_aid_, &RecorderActor::RecordOnStepEnd, context);
