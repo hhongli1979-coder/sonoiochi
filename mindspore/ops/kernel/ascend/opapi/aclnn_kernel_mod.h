@@ -133,6 +133,7 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
   template <typename... Args>                                                                                   \
   void GetWorkspaceForResize(const Args &...args) {                                                             \
     if (common::GetEnv("MS_SKIP_ACLNN_RESIZE") == "1") {                                                        \
+      MS_LOG(ERROR) << "Aclnn skip resize " << kernel_name_;                                                    \
       return;                                                                                                   \
     }                                                                                                           \
 <<<<<<< HEAD
@@ -200,6 +201,7 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
   template <typename... Args>                                                                                   \
   void RunOp(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const Args &...args) {             \
     if (common::GetEnv("MS_SKIP_ACLNN_LAUNCH") == "1") {                                                        \
+      MS_LOG(ERROR) << "Aclnn skip launch " << kernel_name_;                                                    \
       return;                                                                                                   \
     }                                                                                                           \
     auto [executor, release_func] = GetExecutor(args...);                                                       \

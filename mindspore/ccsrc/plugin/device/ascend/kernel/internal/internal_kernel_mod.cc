@@ -261,6 +261,7 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
   }
 
   if (common::GetEnv("MS_SKIP_INTERNAL_RESIZE") == "1") {
+    MS_LOG(DEBUG) << "Internal skip resize " << kernel_name_;
     return 0;
   }
 
@@ -348,6 +349,7 @@ void InternalKernelMod::UpdateAddr(const std::vector<KernelTensor *> &inputs,
 bool InternalKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                                const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   if (common::GetEnv("MS_SKIP_INTERNAL_LAUNCH") == "1") {
+    MS_LOG(DEBUG) << "Internal skip launch " << kernel_name_;
     return true;
   }
   UpdateAddr(inputs, outputs, workspace);
