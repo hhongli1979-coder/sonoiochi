@@ -1,0 +1,8 @@
+view:
+  op_yaml: view_op.yaml
+  py_method: tensor_view
+  Ascend: py_method
+  CPU: py_method
+  GPU: py_method
+  interface: tensor
+  varargs: shape
