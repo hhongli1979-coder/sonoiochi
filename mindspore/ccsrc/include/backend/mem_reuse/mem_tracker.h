@@ -273,8 +273,6 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
   std::vector<MemBlockInfoPtr> mem_block_list_;
   // actor name -> task info
   std::map<std::string, TaskInfoPtr> task_map_;
-  // kernel tensor -> mem info
-  std::map<KernelTensorPtr, MemInfoPtr> kernel_tensor_mem_map;
   // device address -> mem info
   std::map<DeviceAddress *, MemInfoPtr> device_address_mem_map;
   // device addr -> mem block info
