@@ -819,6 +819,10 @@ std::pair<bool, std::vector<ValueNode *>> GraphAnalyzer::AnalyzeRecursive(Graph 
       auto fname = Utils::GetPyName(call_node->GetGraph()->GetCodeObj()->co_filename);
       MS_LOG(INFO) << "Found graph break at calling sub-graph: " << call_node->ToString() << ", file: \"" << fname
                    << ":" << call_node->GetLineNo() << "\"";
+      if (!graph->Config().GetBoolConfig(GraphJitConfig::kSubgraphBreakOpt)) {
+        MS_LOG(INFO) << "Subgraph break optimization is disabled";
+        return {true, graph_outputs};
+      }
       Graph *sub_graph = call_node->GetSubGraph();
 
       auto [has_graph, sub_graph_outputs] = AnalyzeRecursive(sub_graph, false);
