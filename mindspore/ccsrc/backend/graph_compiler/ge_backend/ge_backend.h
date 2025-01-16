@@ -70,8 +70,7 @@ class BACKEND_EXPORT GEBackend {
                         const device::DeviceContext *device_contextF);
   bool Copy(const mindspore::device::DeviceAddress *dst_device_tensor,
             const mindspore::device::DeviceAddress *src_device_tensor);
-  void UpdateInputsShapeAndSize(const ParameterPtr &input_node,
-                                const mindspore::device::DeviceAddressPtr &device_tensor,
+  void UpdateInputsShapeAndSize(const ParameterPtr &input_node, const kernel::KernelTensorPtr &kernel_tensor,
                                 const tensor::TensorPtr &input_tensor, const device::DeviceContext *device_context);
 
   // for acl dump

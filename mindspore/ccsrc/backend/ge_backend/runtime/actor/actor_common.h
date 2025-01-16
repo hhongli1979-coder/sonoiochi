@@ -51,6 +51,7 @@ using DeviceTensorPtr = std::shared_ptr<DeviceTensor>;
 using mindspore::device::DeviceContext;
 using mindspore::device::KernelInfo;
 using mindspore::runtime::DeviceAddressUtils;
+using KernelTensor = kernel::KernelTensor;
 using CompileFunc = std::function<KernelGraphPtr(
   const GraphSegmentPtr &, const std::pair<AnfNodePtrList, AnfNodePtrList> &, const DeviceContext *, device::RunMode)>;
 
@@ -238,7 +239,7 @@ class ActorDispatcher {
   static bool is_memory_free_sync_;
 };
 
-bool IsRunningFailed(const OpContext<DeviceTensor> *context);
+bool IsRunningFailed(const OpContext<KernelTensor> *context);
 
 // Host parameters are parameters of root funcgraph, in control flow, only the parameters of the root funcgraph are
 // in the host data source.
@@ -292,7 +293,7 @@ std::string GetActorIdByKernel(const AnfNodePtr &node);
 std::string GenerateActorIdByKernel(const AnfNodePtr &node);
 
 // GetThe repeat device tensor index.
-mindspore::HashMap<size_t, size_t> GetRepeatDeviceAddressIndexPair(const std::vector<DeviceTensor *> &device_tensors);
+mindspore::HashMap<size_t, size_t> GetRepeatDeviceAddressIndexPair(const std::vector<KernelTensorPtr> &kernel_tensors);
 
 // Check a graph is from inference phase.
 bool IsInferPhase(const std::string &phase);
