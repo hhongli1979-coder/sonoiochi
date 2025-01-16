@@ -1826,7 +1826,7 @@ static int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
   static const char *kws[] = {"input_data", "dtype", "shape", "init", "const_arg", "device", nullptr};
   constexpr const char fmt[] = "|OOOOOO:Tensor";
   TensorInitialization argsT = {Py_None, Py_None, Py_None, Py_None, Py_False, Py_None};
-  if (!PyArg_ParseTupleAndKeywords(args.ptr(), kwargs.ptr(), fmt, const_cast<char **>(kws), &argsT.input_data_, &argsT.dtype_,
+  if (!PyArg_ParseTupleAndKeywords(args, kwargs, fmt, const_cast<char **>(kws), &argsT.input_data_, &argsT.dtype_,
                                    &argsT.shape_, &argsT.init_, &argsT.const_arg_, &argsT.device_)) {
     MS_EXCEPTION(TypeError) << "Not support tensor input parameter type!!!";
   }
@@ -1835,12 +1835,12 @@ static int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
     py::cast<py::object>(py::handle(argsT.shape_)), py::cast<py::object>(py::handle(argsT.init_)),
     py::cast<py::object>(py::handle(argsT.const_arg_)), py::cast<py::object>(py::handle(argsT.device_)));
   try {
-    TensorPtr tensor = InitTensor(input);
-    new (&self->value) TensorPy(tensor);
-    self->value.SetInitializer(GetInitializerFromPython(input));
-    self->value.SetConstArg(GetConstArgFromPython(input));
-    self->value.SetDevice(GetDeviceFromPython(input));
-    self->value.SetSymbolicShape(GetSymbolicShapeFromPython(input));
+    TensorPtr tensor = TensorPyImpl::InitTensor(p);
+    new (&self->value) TensorPy(p);
+    self->value.SetInitializer(TensorPyImpl::GetInitializerFromPython(p));
+    self->value.SetConstArg(TensorPyImpl::GetConstArgFromPython(p));
+    self->value.SetDevice(TensorPyImpl::GetDeviceFromPython(p));
+    self->value.SetSymbolicShape(TensorPyImpl::GetSymbolicShapeFromPython(p));
     self->value.SetInitFinished(true);    
   } catch (const pybind11::error_already_set &e) {
     // 捕获 C++ 异常并在 Python 层抛出
