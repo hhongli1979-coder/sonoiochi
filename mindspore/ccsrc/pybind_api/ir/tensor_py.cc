@@ -1836,7 +1836,7 @@ static int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
     py::cast<py::object>(py::handle(argsT.const_arg_)), py::cast<py::object>(py::handle(argsT.device_)));
   try {
     TensorPtr tensor = TensorPyImpl::InitTensor(p);
-    new (&self->value) TensorPy(p);
+    new (&self->value) TensorPy(tensor);
     self->value.SetInitializer(TensorPyImpl::GetInitializerFromPython(p));
     self->value.SetConstArg(TensorPyImpl::GetConstArgFromPython(p));
     self->value.SetDevice(TensorPyImpl::GetDeviceFromPython(p));
