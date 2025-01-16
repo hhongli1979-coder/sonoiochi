@@ -416,7 +416,7 @@ class DistributedGradReducer(Cell):
         self.map_ = C.Map()
         self.mean = mean
         if mean is None:
-            self.mean = auto_parallel_context().get_gradients_mean()
+            self.mean = True
         if degree is None:
             self.degree = get_group_size()
         else:
