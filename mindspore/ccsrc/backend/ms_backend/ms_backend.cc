@@ -15,3 +15,5 @@
  */
 
 #include "backend/ms_backend/ms_backend.h"
+
+MS_REGISTER_BACKEND(kMSBackendName, MSBackend)

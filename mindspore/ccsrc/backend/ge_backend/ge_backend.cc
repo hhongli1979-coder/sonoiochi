@@ -15,3 +15,5 @@
  */
 
 #include "backend/ge_backend/ge_backend.h"
+
+MS_REGISTER_BACKEND(kGEBackendName, GEBackend)
