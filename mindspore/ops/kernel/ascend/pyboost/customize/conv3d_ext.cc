@@ -17,7 +17,7 @@
 #include <algorithm>
 #include "kernel/ascend/pyboost/customize/conv3d_ext.h"
 #include "kernel/common/pyboost/op_register.h"
-#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "kernel/common/pyboost/auto_generate/convolution.h"
 #include "kernel/common/pyboost/auto_generate/reshape.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
