@@ -155,21 +155,33 @@ void Converter::Parse(const py::list &python_args) {
   }
 }
 
-tensor::TensorPyPtr ConvertTensorPy(const py::object &obj) {
-  if (py::isinstance<tensor::TensorPy>((obj))) {
-    return obj.cast<tensor::TensorPyPtr>();
+tensor::FutureTensorPtr ConvertFutureTensor(const py::object &obj) {
+  if (tensor::IsTensorPy(obj)) {
+    auto tensor = (tensor::PyType<tensor::TensorPy> *)obj.ptr();
+    MS_EXCEPTION_IF_NULL(tensor);
+    return tensor->value.GetFutureTensor();
   }
   return nullptr;
 }
 
-std::variant<tensor::TensorPyPtr, ValuePtr> Converter::ToTensorPy(const py::list &python_args, size_t i) {
+std::variant<tensor::FutureTensorPtr, BaseTensorPtr> Converter::ToTensorPy(const py::list &python_args, size_t i) {
   const auto &op_arg = op_def_->args_[i];
   const py::object &obj = (python_args)[i];
   source_type_[i] = OP_DTYPE::DT_BEGIN;
-  auto tensor_py = ConvertTensorPy(obj);
-  if (tensor_py != nullptr) {
-    tensor_py->GetBaseTensor()->set_need_pipeline_sync(true);
-    return tensor_py;
+
+  if (tensor::IsTensorPy(obj)) {
+    auto tensor = (tensor::PyType<tensor::TensorPy> *)obj.ptr();
+    MS_EXCEPTION_IF_NULL(tensor);
+    auto future_tensor = tensor->value.GetFutureTensor();
+    if (future_tensor == nullptr) {
+      // The TensorPy is from python
+      auto base_tensor = tensor->value.GetBaseTensor();
+      base_tensor->set_need_pipeline_sync(true);
+      return base_tensor;
+    } else {
+      // The TensorPy is output of op.
+      return future_tensor;
+    }
   }
 
   if (!op_arg.cast_dtype_.empty()) {

@@ -102,9 +102,11 @@ const TensorPtr TensorPy::GetTensor() const {
 }
 
 const BaseTensorPtr &TensorPy::GetBaseTensor() const {
-  if (tensor_ == nullptr) {
-    const_cast<BaseTensorPtr &>(tensor_) = (const_cast<std::future<BaseTensorPtr> &>(future_)).get();
+  if (tensor_ != nullptr) {
+    return tensor_;
   }
+  MS_EXCEPTION_IF_NULL(future_tensor_);
+  const_cast<BaseTensorPtr &>(tensor_) = future_tensor_->GetValue();
   return tensor_;
 }
 

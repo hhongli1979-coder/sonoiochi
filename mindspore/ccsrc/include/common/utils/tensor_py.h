@@ -49,6 +49,31 @@ class TensorPromise {
   std::unique_ptr<std::promise<BaseTensorPtr>> promise_;
 };
 
+class FutureTensor {
+ public:
+  FutureTensor() = default;
+  ~FutureTensor() = default;
+
+  TensorPromise MakePromiseFuturePair() {
+    auto promise = std::make_unique<std::promise<BaseTensorPtr>>();
+    future_ = promise->get_future();
+    return {std::move(promise)};
+  }
+
+  BaseTensorPtr GetValue() {
+    std::unique_lock<std::mutex> lock(mutex_);
+    if (value_ != nullptr) {
+      return value_;
+    }
+    return future_.get();
+  }
+
+ private:
+  BaseTensorPtr value_ = nullptr;
+  std::future<BaseTensorPtr> future_;
+  std::mutex mutex_;
+};
+using FutureTensorPtr = std::shared_ptr<FutureTensor>;
 
 class COMMON_EXPORT TensorPy {
  public:
@@ -128,9 +153,12 @@ class COMMON_EXPORT TensorPy {
   bool NeedContiguous() const;
 
   TensorPromise MakePromiseFuturePair() {
-    auto promise = std::make_unique<std::promise<BaseTensorPtr>>();
-    future_ = promise->get_future();
-    return TensorPromise(std::move(promise));
+    future_tensor_ = std::make_shared<FutureTensor>();
+    return future_tensor_->MakePromiseFuturePair();
+  }
+
+  const FutureTensorPtr &GetFutureTensor() const {
+    return future_tensor_;
   }
 
  private:
@@ -144,8 +172,8 @@ class COMMON_EXPORT TensorPy {
   py::object symbolic_shape_;
   std::string device_;
   BaseTensorPtr tensor_{nullptr};
+  FutureTensorPtr future_tensor_{nullptr};
   TensorPyPtr flatten_tensor_{nullptr};
-  std::future<BaseTensorPtr> future_;
 
   const TensorPyPtr GetFlattenTensor();
   void SetFlattenTensor(const TensorPyPtr tensor);
@@ -153,7 +181,7 @@ class COMMON_EXPORT TensorPy {
 
 COMMON_EXPORT bool IsTensorPy(const py::handle &obj);
 COMMON_EXPORT const TensorPtr ConvertToTensor(const py::handle &obj);
-template <typename T>
+template<typename T>
 struct PyType {
   PyObject_HEAD;
   T value;
