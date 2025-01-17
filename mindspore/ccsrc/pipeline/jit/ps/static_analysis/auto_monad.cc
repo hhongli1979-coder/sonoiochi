@@ -1475,6 +1475,10 @@ class AutoMonadConverter {
     auto fg = cnode->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
     auto manager = fg->manager();
+    if (manager == nullptr) {
+      MS_LOG(ERROR) << "cnode: " << cnode->DebugString();
+      return false;
+    }
     MS_EXCEPTION_IF_NULL(manager);
     const auto &node_users = manager->node_users();
     auto found = node_users.find(cnode);
