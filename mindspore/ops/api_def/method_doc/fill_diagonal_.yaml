@@ -10,7 +10,7 @@ fill_diagonal_:
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        fill_value (float): The value to fill the diagonal of `self`.
+        fill_value (number): The value to fill the diagonal of `self`.
         wrap (bool, optional): Controls whether the diagonal elements continue onto the
             remaining rows in case of a tall matrix(A matrix has more rows than columns).
             Examples blow demonstrates how it works on a tall matrix if `wrap` is set to ``True`` .
