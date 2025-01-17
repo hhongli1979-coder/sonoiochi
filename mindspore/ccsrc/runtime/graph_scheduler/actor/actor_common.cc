@@ -724,13 +724,13 @@ void MemoryTraceManager::AddKernelMemoryTraceBlock(const KernelMemoryTraceBlockP
   (*kernel_memory_trace_blocks_)[device_context].emplace_back(block);
 }
 
-const std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>>
-  &MemoryTraceManager::GetMergeBlocks() {
+const std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>> &
+MemoryTraceManager::GetMergeBlocks() {
   return merged_memory_trace_blocks_;
 }
 
-const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>>
-  &MemoryTraceManager::GetAllKernelBlocksnfo() {
+const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>> &
+MemoryTraceManager::GetAllKernelBlocksnfo() {
   return kernel_to_block_;
 }
 
@@ -878,9 +878,6 @@ TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const K
   }
 
   auto tensor = flatten_tensors[input_tensor_index];
-  // The tensor needs to be converted to contiguous before being given to the actors.
-  // After the view feature is supported in the graph mode, the following code will be deleted.
-  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
   runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
 
   return tensor;
