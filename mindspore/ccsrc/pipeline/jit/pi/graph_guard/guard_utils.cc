@@ -2587,6 +2587,8 @@ class TypeGuard : public GuardItem {
     } else {
       refType_ = Py_TYPE(obj->GetObject());
     }
+    tp_name_ = refType_->tp_name;
+    is_tensor_ = tp_name_ == "Tensor" || tp_name_ == "StubTensor";
     if (obj->GetRelaxCount() > 0) {
       check_count_ = 0;
     } else {
@@ -2630,6 +2632,11 @@ class TypeGuard : public GuardItem {
       tp = Py_TYPE(obj);
     }
     if (tp != refType_) {
+      if (is_tensor_) {
+        std::string name = tp->tp_name;
+        MS_LOG(WARNING) << "Expect type: " << tp_name_ << ", but actual type: " << name;
+        return name == "Tensor" || name == "StubTensor";
+      }
       return false;
     } else {
       return true;
@@ -2673,6 +2680,8 @@ class TypeGuard : public GuardItem {
   PyTypeObject *refType_;
   int check_count_;
   bool is_const_;
+  std::string tp_name_;
+  bool is_tensor_{false};
 };
 
 class IdGuard : public GuardItem {
