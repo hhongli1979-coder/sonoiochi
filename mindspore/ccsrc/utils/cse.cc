@@ -88,6 +88,10 @@ BasePtr AbsOf(const AnfNodePtr &node, bool ignore_fg_abs_tracking_id) {
   return node_abs;
 }
 
+static inline std::string AbsToString(const AbstractBasePtr &abs) {
+  return abs ? abs->ToString() : "NULL";
+}
+
 bool CSE::BuildOrderGroupForOneGraph(const FuncGraphPtr &fg) {
   MS_EXCEPTION_IF_NULL(fg);
   std::vector<std::size_t> order_group;
@@ -104,6 +108,7 @@ bool CSE::BuildOrderGroupForOneGraph(const FuncGraphPtr &fg) {
       MS_LOG(DEBUG) << "Add hidden func graph:" << node->func_graph()->ToString();
       (void)hidden_side_effect_func_graphs_.insert(node->func_graph());
     }
+    // todo skip AbstractRefTensor
     std::size_t h = 0;
     if (node->isa<ValueNode>()) {
       auto prim = GetValueNode<PrimitivePtr>(node);
@@ -165,7 +170,8 @@ void CSE::DoReplace(const FuncGraphManagerPtr &manager) {
       continue;
     }
     // We don't merge primitive cnodes with random effect.
-    MS_LOG(DEBUG) << "CSE replace, node:" << node->DebugString() << ", main:" << main->DebugString();
+    MS_LOG(WARNING) << "CSE replace, node:" << node->DebugString() << ", main:" << main->DebugString();
+    MS_LOG(WARNING) << "CSE replace abs, node abs:" << AbsToString(node->abstract()) << ", main abs:" << AbsToString(main->abstract());
     tr.Replace(node, main);
   }
   tr.Commit();
@@ -333,7 +339,8 @@ bool CSE::CalReplaceNodes(const std::vector<std::size_t> &order_group,
           if (CheckReplace(node, main)) {
             changes = true;
             UpdateDebugInfoAndDumpFlag(main, node);
-            MS_LOG(DEBUG) << "Add replicated_nodes_, node:" << node->DebugString() << ", main:" << main->DebugString();
+            MS_LOG(WARNING) << "Add replicated_nodes_, node:" << node->DebugString() << ", main:" << main->DebugString();
+            MS_LOG(WARNING) << "Add replicated_nodes_ abs, node abs:" << AbsToString(node->abstract()) << ", main abs:" << AbsToString(main->abstract());
             AddReplicatedNode(node, main);
             (void)clear_set.insert(i);
           }
