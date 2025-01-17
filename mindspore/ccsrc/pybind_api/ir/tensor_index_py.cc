@@ -898,7 +898,7 @@ py::object TensorIndex::GenerateIndicesFromTupleOfTensor(const ShapeVector &data
   }
   (void)std::transform(tuple_index_vector.begin(), tuple_index_vector.end(), std::back_inserter(tensor_index_shape),
                        [](const py::handle &x) {
-                         PyObject *raw_ptr = index_tensor.ptr();
+                         PyObject *raw_ptr = x.ptr();
                          PyType<TensorPy> *tensor_idx = (PyType<TensorPy> *)raw_ptr;
                          return tensor_idx->value.GetShape();
                        });
@@ -1644,7 +1644,6 @@ static void JudgeTupleIndexDim(int64_t data_dim, const std::vector<TensorIndex> 
   int64_t index_dims = 0;
   for (const TensorIndex &index : new_tuple_indexes) {
     if (index.IsTensor() && index.tensorNew() != nullptr) {
-      TensorPyPtr indices_tensor = std::make_shared<TensorPy>(tensor);
       PyObject *tmp = index.tensorNew().ptr();
       const PyType<TensorPy> *tensor_idx = (PyType<TensorPy> *)tmp;
       if (tensor_idx->value.GetDataType() == kNumberTypeBool) {
