@@ -65,7 +65,8 @@ class FutureTensor {
     if (value_ != nullptr) {
       return value_;
     }
-    return future_.get();
+    value_ = future_.get();
+    return value_;
   }
 
  private:

@@ -57,13 +57,12 @@ py::object ME_EXPORT Pyboost_Manual_Sin_Base(const py::list &args) {
               kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);
 
               BaseTensorPtr input_tensor;
-              auto tensor_py = std::get<tensor::FutureTensorPtr>(input_variant);
-              if (tensor_py != nullptr) {
-                input_tensor = tensor_py->GetValue();
+              if (input_variant.future_tensor != nullptr) {
+                input_tensor = input_variant.future_tensor->GetValue();
               } else {
-                input_tensor = std::get<BaseTensorPtr>(input_variant);
+                input_tensor = input_variant.base_tensor;
               }
-              
+
               // Do mixed precision and implicit cast
               static const std::vector<std::vector<size_t>> same_type_table{};
               auto [cast_input_tensor] = PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<0>(op_run_info, same_type_table, input_tensor);

@@ -164,10 +164,12 @@ tensor::FutureTensorPtr ConvertFutureTensor(const py::object &obj) {
   return nullptr;
 }
 
-std::variant<tensor::FutureTensorPtr, BaseTensorPtr> Converter::ToTensorPy(const py::list &python_args, size_t i) {
+TensorVariant Converter::ToTensorPy(const py::list &python_args, size_t i) {
   const auto &op_arg = op_def_->args_[i];
   const py::object &obj = (python_args)[i];
   source_type_[i] = OP_DTYPE::DT_BEGIN;
+
+  TensorVariant variant;
 
   if (tensor::IsTensorPy(obj)) {
     auto tensor = (tensor::PyType<tensor::TensorPy> *)obj.ptr();
@@ -177,17 +179,20 @@ std::variant<tensor::FutureTensorPtr, BaseTensorPtr> Converter::ToTensorPy(const
       // The TensorPy is from python
       auto base_tensor = tensor->value.GetBaseTensor();
       base_tensor->set_need_pipeline_sync(true);
-      return base_tensor;
+      variant.base_tensor = base_tensor;
+      return variant;
     } else {
       // The TensorPy is output of op.
-      return future_tensor;
+      variant.future_tensor = future_tensor;
+      return variant;
     }
   }
 
   if (!op_arg.cast_dtype_.empty()) {
     auto convert = ConvertByCastDtype(obj, op_arg, i);
     if (convert != nullptr && convert->isa<tensor::BaseTensor>()) {
-      return convert->cast<tensor::BaseTensorPtr>();
+      variant.base_tensor = convert->cast<tensor::BaseTensorPtr>();
+      return variant;
     }
   }
 

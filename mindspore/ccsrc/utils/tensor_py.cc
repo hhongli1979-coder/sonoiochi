@@ -95,9 +95,11 @@ const std::string TensorPy::GetDevice() const { return device_; }
 void TensorPy::SetDevice(const std::string &dev) { device_ = dev; }
 
 const TensorPtr TensorPy::GetTensor() const {
-  MS_EXCEPTION_IF_NULL(tensor_);
-  TensorPtr tensor = std::dynamic_pointer_cast<Tensor>(tensor_);
-  MS_EXCEPTION_IF_NULL(tensor);
+  auto base_tensor = GetBaseTensor();
+  auto tensor = std::dynamic_pointer_cast<Tensor>(base_tensor);
+  if (tensor == nullptr) {
+    return std::make_shared<Tensor>(*base_tensor);
+  }
   return tensor;
 }
 
