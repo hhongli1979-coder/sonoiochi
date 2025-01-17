@@ -20,6 +20,9 @@
 #include <sstream>
 #include "thread/threadpool.h"
 #include "thread/core_affinity.h"
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
+#include "include/common/utils/signal_util.h"
+#endif
 
 namespace mindspore {
 std::mutex ThreadPool::create_thread_pool_muntex_;
@@ -117,6 +120,15 @@ void Worker::InitWorkerMask(const std::vector<int> &core_list, const size_t work
 }
 
 void Worker::Run() {
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
+  // cppcheck-suppress unreadVariable
+  SignalGuard sig([](int, siginfo_t *, void *) {
+    int this_pid = getpid();
+    THREAD_INFO("Process %ld receive KeyboardInterrupt signal.", this_pid);
+    (void)kill(this_pid, SIGTERM);
+  });
+#endif
+
   if (!core_list_.empty()) {
     SetAffinity();
   }
