@@ -32,11 +32,18 @@
 namespace mindspore::kernel::pyboost {
 
 py::object Empty(const py::list &args) {
-  kernel::pyboost::PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([]() {
-    // wait for event
-    runtime::Pipeline::Get().launch_stage()->Wait();
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddNestedTask, "PyNative", "hzk_empty", "");
-  }));
+  auto f = [] () {
+    static bool enable_trace_mem = device::tracker::MemTrackerManager::GetInstance().IsEnabled();
+    if (MS_LIKELY(!enable_trace_mem)) {
+      return;
+    }
+    PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([primitive = primitive_]() {
+      // wait for event
+      runtime::Pipeline::Get().launch_stage()->Wait();
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddNestedTask, "PyNative", "hzk_empty", "");
+    }));
+  };
+  f();
 
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp, "Empty", false,
                                      true);
