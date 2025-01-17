@@ -1,7 +1,7 @@
 mindspore.mint.randn
 ====================
 
-.. py:function:: mindspore.mint.randn(*size, generator=None, dtype=None)
+.. py:function:: mindspore.mint.randn(*size, *, generator=None, dtype=None)
 
     返回一个Tensor，shape和dtype由输入决定，其元素为服从标准正态分布的数字。
 

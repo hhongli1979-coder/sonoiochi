@@ -1169,8 +1169,6 @@ def rand(*size, dtype=None, seed=None):
 
     Args:
         size (Union[int, tuple(int), list(int)]): Shape of the new tensor, e.g. :math:`(2, 3)` or :math:`2`.
-
-    Keyword Args:
         dtype (:class:`mindspore.dtype`, optional): Designated tensor dtype, it must be float type. If None,
             `mindspore.float32` will be applied. Default: ``None`` .
         seed (int, optional): Random seed, must be greater or equal to 0. Default: ``None`` , and ``0`` will be used.
@@ -1259,7 +1257,7 @@ def rand_like(input, seed=None, *, dtype=None):
 
 
 @_function_forbid_reuse
-def rand_ext(*size, generator=None, dtype=None):
+def rand_ext(*size, *, generator=None, dtype=None):
     r"""
     Returns a new tensor that fills numbers from the uniform distribution over an interval :math:`[0, 1)`
     based on the given shape and dtype.
@@ -1330,7 +1328,7 @@ def rand_like_ext(input, *, dtype=None):
 
 
 @_function_forbid_reuse
-def randn_ext(*size, generator=None, dtype=None):
+def randn_ext(*size, *, generator=None, dtype=None):
     r"""
     Returns a new tensor filled with numbers from the normal distribution over an interval :math:`[0, 1)`
     based on the given shape and dtype.
@@ -1560,8 +1558,6 @@ def randn(*size, dtype=None, seed=None):
 
     Args:
         size (Union[int, tuple(int), list(int)]): Shape of the new tensor, e.g., :math:`(2, 3)` or :math:`2`.
-
-    Keyword Args:
         dtype (:class:`mindspore.dtype`, optional): Designated tensor dtype, it must be float type. If None,
             `mindspore.float32` will be used. Default: ``None`` .
         seed (int, optional): Random seed, must be greater or equal to 0. Default: ``None`` , and 0 will be used.

@@ -4256,8 +4256,6 @@ def meshgrid_ext(*tensors, indexing='ij'):
         tensors (Union(tuple[Tensor], list[Tensor])): In GRAPH_MODE, a tuple of N 1-D Tensor objects and
             the length of input should be greater than 1. In PYNATIVE_MODE, a tuple of N 0-D or 1-D Tensor objects
             and the length of input should be greater than 0. The data type is Number.
-
-    Keyword Args:
         indexing (str, optional): Cartesian ('xy', default) or
             matrix ('ij') indexing of output. Valid options: xy' or ``'ij'``. In the 2-D case with
             inputs of length `M` and `N`, for ``'xy'`` indexing, the shape of outputs is :math:`(N, M)`
@@ -4341,8 +4339,6 @@ def meshgrid(*inputs, indexing='xy'):
         inputs (Union(tuple[Tensor], list[Tensor])): In GRAPH_MODE, a tuple of N 1-D Tensor objects and
             the length of input should be greater than 1. In PYNATIVE_MODE, a tuple of N 0-D or 1-D Tensor objects
             and the length of input should be greater than 0. The data type is Number.
-
-    Keyword Args:
         indexing (str, optional): Cartesian ('xy', default) or
             matrix ('ij') indexing of output. Valid options: xy' or ``'ij'``. In the 2-D case with
             inputs of length `M` and `N`, the outputs are of shape :math:`(N, M)`
