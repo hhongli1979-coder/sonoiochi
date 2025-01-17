@@ -1626,6 +1626,14 @@ class Dataset:
             ...     break
             <class 'list'>
         """
+        do_copy_value = os.getenv("DO_COPY")
+        if do_copy_value is not None and do_copy_value.lower() == "false":
+            do_copy = False
+            logger.warning("The value of [do_copy] is: {}".format(do_copy))
+        else:
+            do_copy = True
+            logger.warning("The value of [do_copy] is: {}".format(do_copy))
+
         if output_numpy is None:
             output_numpy = False
 
@@ -1665,6 +1673,14 @@ class Dataset:
             ...     break
             <class 'dict'>
         """
+        do_copy_value = os.getenv("DO_COPY")
+        if do_copy_value is not None and do_copy_value.lower() == "false":
+            do_copy = False
+            logger.warning("The value of [do_copy] is: {}".format(do_copy))
+        else:
+            do_copy = True
+            logger.warning("The value of [do_copy] is: {}".format(do_copy))
+
         if output_numpy is None:
             output_numpy = False
 
