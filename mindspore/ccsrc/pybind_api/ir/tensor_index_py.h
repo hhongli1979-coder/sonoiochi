@@ -268,9 +268,6 @@ class TensorIndex final {
     } else if (py::isinstance<py::float_>(py_object)) {
       this->float_ = py_object.cast<py::float_>();
       this->type_ = TensorIndexType::Float;
-    } else if (IsTensorPy(py_object)) {
-      this->tensorpy_ = ConvertToTensorPyOld(py_object);
-      this->type_ = TensorIndexType::Tensor;
     } else if (py::isinstance<py::tuple>(py_object)) {
       this->tuple_ = py_object.cast<py::tuple>();
       this->type_ = TensorIndexType::Tuple;
@@ -291,7 +288,7 @@ class TensorIndex final {
       printf("cccccc\n");
       this->tensorpynew_ = ConvertPyObject2StubTensorNew(py_object);
       this->type_ = TensorIndexType::Tensor;
-    } else if (IsPyObjectTensor2(py_object)) {
+    } else if (IsTensorPy(py_object)) {
       printf("bbbbbb\n");
       this->tensorpynew_ = py_object;
       this->type_ = TensorIndexType::Tensor;
@@ -681,7 +678,7 @@ class TensorIndex final {
                                              std::vector<py::object> *value_transfer_args, const ValuePtr &data_value,
                                              const TypePtr &data_type);
 
-  static py::array SetItemByTensorByBool(const ShapeVector &data_shape, const PyType<TensorPy> *&index,
+  static py::array SetItemByTensorByBool(const ShapeVector &data_shape, const PyType<TensorPy> *index,
                                          int64_t data_dims, std::vector<int64_t> *value_transfer_types,
                                          std::vector<py::object> *value_transfer_args,
                                          ValueTransferType *tensor_update_type);
