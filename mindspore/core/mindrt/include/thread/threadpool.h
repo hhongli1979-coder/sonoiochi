@@ -38,6 +38,7 @@
 #endif
 #include "mindapi/base/macros.h"
 #include "thread/hqueue.h"
+#include "utils/signal_util.h"
 
 #define USE_HQUEUE
 namespace mindspore {

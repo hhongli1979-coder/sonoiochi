@@ -21,7 +21,7 @@
 #include <set>
 #include "mindspore/ops/op_def/ascend_op_name.h"
 #include "mindspore/ops/op_def/other_ops.h"
-#include "include/common/utils/signal_util.h"
+#include "utils/signal_util.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "utils/ms_context.h"
 #include "plugin/device/ascend/device_context_conf/op_debug_conf.h"

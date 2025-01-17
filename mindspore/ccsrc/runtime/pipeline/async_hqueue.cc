@@ -17,7 +17,7 @@
 #include "runtime/pipeline/async_hqueue.h"
 
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
-#include "include/common/utils/signal_util.h"
+#include "utils/signal_util.h"
 #endif
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"

@@ -27,6 +27,15 @@ size_t ActorThreadPool::actor_queue_size_ = kMaxHqueueSize;
 void ActorWorker::CreateThread() { thread_ = std::make_unique<std::thread>(&ActorWorker::RunWithSpin, this); }
 
 void ActorWorker::RunWithSpin() {
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
+  // cppcheck-suppress unreadVariable
+  SignalGuard sig([](int, siginfo_t *, void *) {
+    int this_pid = getpid();
+    THREAD_INFO("Process %ld receive KeyboardInterrupt signal.", this_pid);
+    (void)kill(this_pid, SIGTERM);
+  });
+#endif
+
   if (!core_list_.empty()) {
     SetAffinity();
   }

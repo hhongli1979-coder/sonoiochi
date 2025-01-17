@@ -26,6 +26,7 @@
 #include "thread/core_affinity.h"
 #include "actor/actor.h"
 #include "thread/hqueue.h"
+#include "utils/signal_util.h"
 #ifndef USE_HQUEUE
 #define USE_HQUEUE
 #endif
