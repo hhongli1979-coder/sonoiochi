@@ -18,8 +18,6 @@
 
 #include "utils/log_adapter.h"
 
-#define PRINT_LINE(msg) std::cout << "File: " << __FILE__ << ", Line: " << __LINE__ << " - " << msg << std::endl;
-
 namespace mindspore {
 namespace tensor {
 PyTypeObject *TensorPy_Type;
@@ -330,13 +328,11 @@ const TensorPtr ConvertToTensor(const py::handle &obj) {
   // const char* str = PyUnicode_AsUTF8(str_obj);
   // std::cout << "PyObject_Repr from GetTensor (str): " << str << std::endl;
   if (PyObject_IsInstance(raw_ptr, str_type)) {
-    PRINT_LINE("test");
     // 将 raw_ptr 转换为 C++ TensorPy 对象
     PyType<TensorPy> *tensor = (PyType<TensorPy> *)raw_ptr;
     TensorPtr tensor_ptr = tensor->value.GetTensor();
     // std::cout << "Tensor after GetTensor : " << tensor_ptr->ToString() << std::endl;
     if (tensor_ptr == nullptr) {
-      PRINT_LINE("test");
     }
     return tensor_ptr;
   }
@@ -345,22 +341,19 @@ const TensorPtr ConvertToTensor(const py::handle &obj) {
 }
 
 PyType<TensorPy> *ConvertPyObject2TensorPyType(const py::object obj) {
-  PRINT_LINE("test");
   // 获取 Python 类型指针
   PyType<TensorPy> *tensor_type = reinterpret_cast<PyType<TensorPy> *>(obj.ptr());
-  PRINT_LINE("test");
+
   return tensor_type;
 }
 
 const TensorPyPtr ConvertToTensorPyOld(const py::handle &obj) { return obj.cast<TensorPyPtr>(); }
 
 const py::handle ConvertToTensorPy(const py::handle &obj) {
-  PRINT_LINE("test")
   PyObject *raw_ptr = obj.ptr();
   PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
 
   if (PyObject_IsInstance(raw_ptr, str_type)) {
-    PRINT_LINE("test");
     return obj;
   }
 
