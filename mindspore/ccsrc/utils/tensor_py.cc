@@ -334,6 +334,32 @@ PyObject *TensorPyUtils::MakeEmptyTensor() {
   return tensor::TensorPythonInitFromTensor(nullptr);
 }
 
+PyObject *TensorPyUtils::MakeTuple(Py_ssize_t size) {
+  PyObject *tuple = PyTuple_New(size);
+  for (Py_ssize_t i = 0; i < size; ++i) {
+    PyTuple_SET_ITEM(tuple, i, MakeEmptyTensor());
+  }
+  return tuple;
+}
+
+std::vector<TensorPromise> TensorPyUtils::GetPromises(PyObject *tuple, Py_ssize_t size) {
+  std::vector<TensorPromise> promises;
+  for (Py_ssize_t i = 0; i < size; ++i) {
+    PyObject *tensor = PyTuple_GetItem(tuple, i);
+    promises.emplace_back(GetPromise(tensor));
+  }
+  return promises;
+}
+
+PyObject *TensorPyUtils::MakeTuple(const std::vector<BaseTensorPtr> &tensors) {
+  auto size = static_cast<Py_ssize_t>(tensors.size());
+  PyObject *tuple = PyTuple_New(size);
+  for (Py_ssize_t i = 0; i < size; ++i) {
+    PyTuple_SET_ITEM(tuple, i, TensorPythonInitFromTensor(tensors[i]));
+  }
+  return tuple;
+}
+
 bool IsTensorPy(const py::handle &obj) {
   PyObject *raw_ptr = obj.ptr();
   PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
@@ -391,7 +417,7 @@ bool IsPyObjectTensor2(const py::handle &obj) {
   return PyObject_IsInstance(raw_ptr, str_type);
 }
 
-PyObject *TensorPythonInit(TensorPyPtr tensor) {
+PyObject *TensorPythonInit(const TensorPyPtr &tensor) {
   if (tensorModule == nullptr) {
     tensorModule = PyImport_ImportModule("mindspore.common.tensor");
   }
@@ -417,7 +443,7 @@ PyObject *TensorPythonInit(TensorPyPtr tensor) {
   return reinterpret_cast<PyObject *>(result);
 }
 
-PyObject *TensorPythonInitFromTensor(TensorPtr tensor) {
+PyObject *TensorPythonInitFromTensor(const BaseTensorPtr &tensor) {
   std::cout << "Type Name: " << TensorPy_Type->tp_name << std::endl;
   std::cout << "Basic Size: " << TensorPy_Type->tp_basicsize << std::endl;
   if (tensorModule == nullptr) {

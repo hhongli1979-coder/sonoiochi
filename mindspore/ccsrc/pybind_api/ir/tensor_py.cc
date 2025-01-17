@@ -37,12 +37,7 @@
 #include "utils/ordered_set.h"
 #include "pybind_api/ir/tensor_register/tensor_func_reg.h"
 
-<<<<<<< HEAD
-=======
-#define PRINT_LINE(msg) //std::cout << "File: " << __FILE__ << ", Line: " << __LINE__ << " - " << msg << std::endl;
 
-static PyObject *tensorModule{nullptr};
->>>>>>> 614963fd35a (Opt)
 void printPyObject(PyObject *obj) {
   if (obj == nullptr) {
     std::cout << "Null PyObject" << std::endl;

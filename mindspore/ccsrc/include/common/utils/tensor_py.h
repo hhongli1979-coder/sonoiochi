@@ -40,6 +40,7 @@ class TensorPromise {
  public:
   TensorPromise(std::unique_ptr<std::promise<BaseTensorPtr>> promise) : promise_(std::move(promise)) {}
   TensorPromise(TensorPromise &tp) : promise_(std::move(tp.promise_)) {}
+  TensorPromise(TensorPromise &&tp) : promise_(std::move(tp.promise_)) {}
 
   void SetValue(const BaseTensorPtr &tensor) {
     promise_->set_value(tensor);
@@ -184,6 +185,11 @@ class COMMON_EXPORT TensorPyUtils {
  public:
   static TensorPromise GetPromise(PyObject *object);
   static PyObject *MakeEmptyTensor();
+
+  static PyObject *MakeTuple(Py_ssize_t size);
+  static std::vector<TensorPromise> GetPromises(PyObject *tuple, Py_ssize_t size);
+
+  static PyObject *MakeTuple(const std::vector<BaseTensorPtr> &tensors);
 };
 
 COMMON_EXPORT bool IsTensorPy(const py::handle &obj);
@@ -203,8 +209,8 @@ COMMON_EXPORT bool IsPyObjectTensor2(const py::handle &obj);
 COMMON_EXPORT PyObject *TensorPyInit(TensorPyPtr tensor);
 COMMON_EXPORT PyTypeObject *getTensorPyType();
 COMMON_EXPORT void setTensorPyType(PyTypeObject *TensorPyType);
-COMMON_EXPORT PyObject *TensorPythonInit(TensorPyPtr tensor);
-COMMON_EXPORT PyObject *TensorPythonInitFromTensor(TensorPtr tensor);
+COMMON_EXPORT PyObject *TensorPythonInit(const TensorPyPtr &tensor);
+COMMON_EXPORT PyObject *TensorPythonInitFromTensor(const BaseTensorPtr &tensor);
 
 }  // namespace tensor
 }  // namespace mindspore
