@@ -9,7 +9,7 @@ mindspore.Tensor.fill_diagonal\_
         这是一个实验性API，后续可能修改或删除。
 
     参数：
-        - **fill_value** (float) - 对角线的填充值。
+        - **fill_value** (number) - 对角线的填充值。
         - **wrap** (bool, 可选) - 控制对角线的元素是否继续在剩余的行上填充，如果 `self` 是高矩阵的话（矩阵的行比列多）。默认值：``False``。
 
     返回：
