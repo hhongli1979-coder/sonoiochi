@@ -205,12 +205,6 @@ bool CollectiveManager::Initialize() {
                              "Failed to create group " + group_name);
     PROF_END(CreateGlobalCommunicationGroup);
   }
-  MS_LOG(INFO) << "Start initializing hccl watchdog on device side...";
-  RETURN_IF_FALSE_WITH_LOG(
-    device_comm_lib_instance_->InitializeWatchDog(global_rank_id_, global_rank_size_, local_rank_id_),
-    "Failed to hccl watchdog on device side.");
-  MS_LOG(INFO) << "hccl watchdog on device side is successfully initialized.";
-
   MS_LOG(INFO) << "End initializing collective communication for backend: " << device_type;
   inited_ = true;
   finalized_ = false;
@@ -403,6 +397,10 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
 
   PROF_END(distributed_create_group);
   MS_LOG(WARNING) << "End initialize communication group on the device side: " << group_name;
+  MS_LOG(INFO) << "Start initializing hccl watchdog on device side for group:" << group_name;
+  RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->InitializeWatchDog(group_name),
+                           "Failed to hccl watchdog on device side.");
+  MS_LOG(INFO) << "hccl watchdog on device side is successfully initialized.";
   return ret;
 }
 

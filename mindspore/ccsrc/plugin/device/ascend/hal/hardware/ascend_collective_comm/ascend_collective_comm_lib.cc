@@ -165,8 +165,7 @@ bool AscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_r
   return true;
 }
 
-bool AscendCollectiveCommLib::InitializeWatchDog(uint32_t global_rank_id, uint32_t global_rank_size,
-                                                 uint32_t local_rank_id) {
+bool AscendCollectiveCommLib::InitializeWatchDog(const std::string &group_name) {
   if (!initialized_) {
     MS_LOG(INFO) << "Ascend collective comm lib has not initialized, skip watch dog thread";
     return true;
@@ -177,22 +176,12 @@ bool AscendCollectiveCommLib::InitializeWatchDog(uint32_t global_rank_id, uint32
     MS_LOG(INFO) << "No need watch dog if not set context or used MS_SIMULATION_LEVEL";
     return true;
   }
-  auto hcoms = GetAllCommunicationGroup();
+  auto hcom = GetHcomByGroup(group_name);
   HcclWatchDogManager::GetInstance().AddHandler(
-    std::make_unique<HcclWatchDogHandler>(global_rank_id, local_rank_id, global_rank_size, hcoms));
-  (void)HcclWatchDogManager::GetInstance().InitHandler();
+    std::make_unique<HcclWatchDogHandler>(global_rank_id_, global_rank_size_, group_name, hcom));
+  auto handle_size = HcclWatchDogManager::GetInstance().HandleSize();
+  (void)HcclWatchDogManager::GetInstance().InitHandler(handle_size);
   return true;
-}
-
-std::map<std::string, HcclComm> AscendCollectiveCommLib::GetAllCommunicationGroup() {
-  std::map<std::string, HcclComm> hcoms;
-  for (const auto &group : groups_) {
-    auto group_name = group.first;
-    auto d_group = std::dynamic_pointer_cast<AscendCommunicationGroup>(group.second);
-    MS_EXCEPTION_IF_NULL(d_group);
-    hcoms[group_name] = d_group->hccl_communicator();
-  }
-  return hcoms;
 }
 
 bool AscendCollectiveCommLib::DestroyHcclComm() {
