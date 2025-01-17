@@ -412,10 +412,6 @@ PyObject *TensorPythonInitFromTensor(TensorPtr tensor) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
     return nullptr;
   }
-  if (tensor == nullptr) {
-    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
-    return nullptr;
-  }
 
   new (&result->value) TensorPy(tensor);
 

@@ -46,11 +46,7 @@ void PyBoostFrontendTask::Run() {
 }
 
 void PyBoostFrontendTask::SetException(const std::exception_ptr &e) {
-  if (op_run_info_ == nullptr) {
-    return;
-  }
-  MS_EXCEPTION_IF_NULL(op_run_info_->stub_output);
-  op_run_info_->stub_output->SetException(e);
+
 }
 
 void PassthroughFrontendTask::Run() {
