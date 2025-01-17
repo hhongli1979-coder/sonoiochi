@@ -87,7 +87,7 @@ bool CheckSequenceElementSame(const py::sequence &obj) {
 bool CheckSequenceElementSameTensor(const py::sequence &obj) {
   // Check from second element, the type of first element is determined by T.
   for (size_t i = 1; i < py::len(obj); ++i) {
-    if (!IsTensorPy(obj[i])) {
+    if (!tensor::IsTensorPy(obj[i])) {
       return false;
     }
   }
