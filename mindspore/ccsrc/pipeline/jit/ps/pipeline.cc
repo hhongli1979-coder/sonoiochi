@@ -2044,7 +2044,7 @@ void GraphExecutorPy::ConvertObjectToTensors(const std::shared_ptr<compile::Mind
 }
 
 void GraphExecutorPy::UpdataParamNodeDefaultInput(
-  const std::string &phase, const std::unordered_map<std::string, tensor::TensorPtr> &params_value) {
+  const std::string &phase, const std::unordered_map<std::string, tensor::TensorPy> &params_value) {
   FuncGraphPtr func_graph = info_[phase]->resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(DEBUG) << "UpdataParamNodeDefaultInput for func graph(" << func_graph->ToString() << ") phase(" << phase
@@ -2056,7 +2056,8 @@ void GraphExecutorPy::UpdataParamNodeDefaultInput(
     MS_EXCEPTION_IF_NULL(param_cast);
     auto iter = params_value.find(param_cast->name());
     if (iter != params_value.end()) {
-      param_cast->set_default_param(iter->second);
+      auto value_ptr = iter->second.GetBaseTensor();
+      param_cast->set_default_param(value_ptr);
     }
   }
 }
@@ -2865,9 +2866,9 @@ void FinalizeCluster() {
 #endif
 }
 
-void SwapCache(const tensor::TensorPtr &host, const tensor::TensorPtr &device, const tensor::TensorPtr &block_mapping,
+void SwapCache(const tensor::TensorPy &host, const tensor::TensorPy &device, const tensor::TensorPy &block_mapping,
                const bool &is_device_to_host) {
-  auto block_mapping_shape = block_mapping->shape();
+  auto block_mapping_shape = block_mapping.GetShape();
   const size_t num_two = 2;
   if (block_mapping_shape.size() != num_two) {
     MS_LOG_EXCEPTION << "The shape size of Cache input mapping tensor should be 2, but got: "
@@ -2878,19 +2879,19 @@ void SwapCache(const tensor::TensorPtr &host, const tensor::TensorPtr &device, c
                      << block_mapping_shape[0];
   }
 
-  auto in_shape = device->shape();
-  auto type_byte = GetTypeByte(TypeIdToType(host->data_type()));
+  auto in_shape = device.GetShape();
+  auto type_byte = GetTypeByte(TypeIdToType(host.GetDataType()));
   size_t block_size_in_bytes = LongToSize(
     std::accumulate(in_shape.begin() + kIndex1, in_shape.end(), SizeToLong(type_byte), std::multiplies<int64_t>()));
 
-  uint8_t *host_ptr = reinterpret_cast<uint8_t *>(host->data_c());
+  uint8_t *host_ptr = reinterpret_cast<uint8_t *>(host.GetTensorDataObject());
   MS_EXCEPTION_IF_NULL(host_ptr);
-  auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(device->device_address());
+  auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(device.GetDeviceAddress());
   MS_EXCEPTION_IF_NULL(device_addr);
   uint8_t *device_ptr = reinterpret_cast<uint8_t *>(const_cast<void *>(device_addr->GetPtr()));
   MS_EXCEPTION_IF_NULL(device_ptr);
 
-  auto block_mapping_data = reinterpret_cast<int64_t *>(block_mapping->data_c());
+  auto block_mapping_data = reinterpret_cast<int64_t *>(block_mapping.GetTensorDataObject());
   for (size_t i = 0; i < LongToSize(block_mapping_shape[0]); i++) {
     int64_t src_block_num = block_mapping_data[num_two * i];
     int64_t dst_block_num = block_mapping_data[num_two * i + kIndex1];
