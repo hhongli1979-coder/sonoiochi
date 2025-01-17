@@ -2892,22 +2892,6 @@ ValuePtr GetRefKeyValue(const AbstractBasePtr &abs) {
   return nullptr;
 }
 
-std::string GetRefKeyFromAbstract(const AbstractBasePtr &abs) {
-  auto abs_ref = abs->cast<abstract::AbstractRefPtr>();
-  if (abs_ref == nullptr) {
-    return "";
-  }
-  MS_EXCEPTION_IF_NULL(abs_ref->ref_key_value());
-  if (abs_ref->ref_key_value()->isa<StringImm>()) {
-    auto ref_key = abs_ref->ref_key_value()->cast<StringImmPtr>();
-    return ref_key->value();
-  }
-  if (abs_ref->ref_key_value()->isa<ValueAny>()) {
-    return kValueAny->ToString();
-  }
-  return "";
-}
-
 void SynchronizeSuccessiveInputs(const AbstractBasePtr &old_arg, const AbstractBasePtr &new_arg) {
   // Update inputs inplace abstract.
   if (old_arg != nullptr && old_arg->inplace_abstract() != nullptr && new_arg != nullptr) {
