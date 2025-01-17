@@ -1744,20 +1744,32 @@ static PyObject *TensorPython_asnumpy(PyObject *self, PyObject *args) {
 // 定义的 Python 函数实现
 static PyObject *TensorPython_data_sync(PyObject *self, PyObject *args) {
   // 将 self 转换为 PyType<TensorPy>*
-  PyType<TensorPy> *py_tensor = (PyType<TensorPy> *)self;
+  PyType<TensorPy> *py_tensor;
+  bool need_wait;
+  if (self != NULL) {
+    py_tensor = (PyType<TensorPy> *)self;
 
-  // 获取 C++ 对象
-  TensorPy &tensor = py_tensor->value;
+    // 获取 C++ 对象
+    TensorPy &tensor = py_tensor->value;
 
-  // 解析 Python 传入的参数（expecting one bool argument: need_wait）
-  int need_wait = 0;                               // int 代表布尔值（0/1）
-  if (!PyArg_ParseTuple(args, "p", &need_wait)) {  // "p" 代表解析布尔类型
-    return NULL;                                   // 参数解析失败，返回 NULL
+    // 解析 Python 传入的参数（expecting one bool argument: need_wait）
+    if (!PyArg_ParseTuple(args, "p", &need_wait)) {  // "p" 代表解析布尔类型
+      return NULL;                                   // 参数解析失败，返回 NULL
+    }
+
+    // 调用 C++ 中的 DataSync 方法
+    tensor.DataSync(need_wait);
+  } else {
+    PyObject *oriTensor;
+    // 解析 Python 传入的参数（expecting one bool argument: need_wait）
+    if (!PyArg_ParseTuple(args, "Op", &oriTensor, &need_wait)) {  // "p" 代表解析布尔类型
+      return NULL;                                                // 参数解析失败，返回 NULL
+    }
+    py_tensor = (PyType<TensorPy> *)oriTensor;
+    TensorPy &tensor = py_tensor->value;
+    // 调用 C++ 中的 DataSync 方法
+    tensor.DataSync(need_wait);
   }
-
-  // 调用 C++ 中的 DataSync 方法
-  tensor.DataSync(need_wait);
-
   // 返回 None，表示无返回值
   Py_RETURN_NONE;
 }
@@ -2485,7 +2497,8 @@ static PyObject *TensorPython_GetFusionSize(PyObject *self, PyObject *args, PyOb
 static PyObject *TensorPython_GetNewItem(PyObject *self, PyObject *args, PyObject *kwargs) {
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   auto tensorTmp = tensor->value.GetTensor().get();
-  return TensorPybind::Item(*tensorTmp).release().ptr();
+  py::object result = TensorPybind::Item(*tensorTmp);
+  return result.release().ptr();
 }
 
 static PyObject *TensorPython_HasAutoGrad(PyObject *self, PyObject *args, PyObject *kwargs) {
@@ -2507,6 +2520,13 @@ static PyObject *TensorPython_GetDataPtr(PyObject *self, PyObject *args, PyObjec
   auto tensorTmp = tensor->value.GetTensor().get();
   PyObject *dataPtr = reinterpret_cast<PyObject *>(TensorPybind::DataPtr(*tensorTmp));
   return dataPtr;
+}
+
+static PyObject *TensorPython_NeedContiguous(PyObject *self, PyObject *args, PyObject *kwargs) {
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  bool result = tensor->value.NeedContiguous();
+  // 返回结果，Python 中的 bool 类型
+  return PyBool_FromLong(result);
 }
 
 static PyObject *TensorPython_getstate(PyObject *self) {
@@ -2795,6 +2815,7 @@ static PyMethodDef Tensor_methods[] = {
   {"_has_auto_grad", (PyCFunction)TensorPython_HasAutoGrad, METH_VARARGS | METH_KEYWORDS, "HasAutoGrad."},
   {"hooks", (PyCFunction)TensorPython_GetHooks, METH_VARARGS | METH_KEYWORDS, "get hooks."},
   {"_data_ptr", (PyCFunction)TensorPython_GetDataPtr, METH_VARARGS | METH_KEYWORDS, "get Data ptr."},
+  {"_need_contiguous", (PyCFunction)TensorPython_NeedContiguous, METH_VARARGS | METH_KEYWORDS, "need Contiguous."},
   // functions
   {"_to", (PyCFunction)TensorMethodTo_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
    "Copy the tensor to a specified device or data type."},
