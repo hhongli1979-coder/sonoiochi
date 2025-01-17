@@ -52,6 +52,8 @@ std::vector<BaseTensorPtr> GetNewTensor(const std::shared_ptr<OpRunner> &op, con
       MS_EXCEPTION(TypeError)
         << "For 'InplaceIndexPut', tensors used as indices must be long, int, uint8, or bool tensors";
     }
+    // For aclnnIndexPutImpl op, the indices element dtype supports bool and uint8, so there is no need to convert to
+    // int64 by nonzero conversion.
     if (type_id == kNumberTypeBool || type_id == kNumberTypeUInt8) {
       auto shape = tensor->shape();
       auto rank = SizeToLong(shape.size());
