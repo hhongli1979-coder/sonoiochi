@@ -17,7 +17,7 @@
 #define MINDSPORE_CCSRC_BACKEND_GE_BACKEND_GEBACKEND_H_
 
 #include <memory>
-#include "backend/common/backend_base.h"
+#include "backend/backend_manager/backend_manager.h"
 
 namespace mindspore {
 namespace backend {

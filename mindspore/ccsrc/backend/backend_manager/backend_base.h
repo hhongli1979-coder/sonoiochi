@@ -13,24 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_COMMON_BACKENDBASE_H_
-#define MINDSPORE_CCSRC_BACKEND_COMMON_BACKENDBASE_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_BACKENDMANAGER_BACKENDBASE_H_
+#define MINDSPORE_CCSRC_BACKEND_BACKENDMANAGER_BACKENDBASE_H_
 
 #include <memory>
-#include "include/base/base.h"
-#include "include/base/base_ref.h"
+#include "mindspore/core/include/base/base.h"
+#include "mindspore/core/include/base/base_ref.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {
 namespace backend {
 using BackendGraphId = uint32_t;
-
-// The backend type enum, please add a new enumeration definition before kInvalidBackend when adding a new backend.
-enum BackendType {
-  kMSBackend = 0,
-  kGEBackend,
-  kInvalidBackend,
-};
 
 // The return value enum of BackendBase::Run.
 enum RunningStatus {
@@ -51,4 +44,4 @@ class BACKEND_EXPORT BackendBase {
 using BackendBasePtr = std::shared_ptr<BackendBase>;
 }  // namespace backend
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_COMMON_BACKENDBASE_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_BACKENDMANAGER_BACKENDBASE_H_
