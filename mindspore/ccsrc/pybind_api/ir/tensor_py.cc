@@ -1314,38 +1314,6 @@ void RegTensorPy(const py::module *m) {
 }
 
 // add for tensorpy
-// Getter for 'init_flag'
-static PyObject *TensorPython_get_virtual_flag(PyObject *self, void *closure) {
-  // 将 self 转换为 TensorPy 对象
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-
-  // 调用 C++ 的 is_init() 方法
-  bool is_init = obj->value.IsVirtual();  // 假设 IsInitFinished() 是对应的 getter 方法
-
-  // 将结果转换为 Python 的布尔值
-  if (is_init) {
-    Py_RETURN_TRUE;
-  } else {
-    Py_RETURN_FALSE;
-  }
-}
-
-// Setter for 'init_flag'
-static int TensorPython_set_virtual_flag(PyObject *self, PyObject *value, void *closure) {
-  // 将 self 转换为 TensorPy 对象
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  // 检查传入的值是否为布尔值
-  if (!PyBool_Check(value)) {
-    PyErr_SetString(PyExc_TypeError, "The init_flag attribute value must be a boolean");
-    return -1;  // 错误返回
-  }
-
-  // 调用 C++ 的 set_init_flag() 方法
-  obj->value.SetVirtualFlag(value == Py_True);  // 假设 SetInitFlag(bool) 是对应的 setter 方法
-
-  return 0;  // 成功返回
-}
-
 static PyObject *TensorPython_get_shape(PyObject *self, void *) {
   // 将 self 转换为 TensorPy 对象
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
@@ -1388,17 +1356,6 @@ static PyObject *TensorPython_get_InitFinish(PyObject *self, void *) {
   // 将 self 转换为 TensorPy 对象
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
   return PyBool_FromLong(obj->value.IsInitFinished() ? 1 : 0);
-}
-
-static PyObject *TensorPython_get_tensor(PyObject *self, void *) {
-  // 将 self 转换为 TensorPy 对象
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  TensorPtr tensor = obj->value.GetTensor();
-  // 确保 tensor 是有效的
-  if (!tensor) {
-    Py_RETURN_NONE;  // 或者返回一个适当的错误
-  }
-  return py::cast(tensor).release().ptr();
 }
 
 static PyObject *TensorPython_get_ConstArg(PyObject *self, void *) {
@@ -1601,29 +1558,88 @@ static int TensorPython_set_VirtualFlag(PyObject *self, PyObject *value, void *)
 static PyGetSetDef PyTensorPython_getseters[] = {
   {"param_info", (getter)TensorPython_get_paramInfo, (setter)TensorPython_set_paramInfo, "paramInfo of the tensor",
    nullptr},
-  {"init_finished", (getter)TensorPython_get_InitFinish, nullptr, "init_finished", NULL},
-  {"tensor", (getter)TensorPython_get_tensor, nullptr, "tensor ptr", NULL},
-  {"const_arg", (getter)TensorPython_get_ConstArg, (setter)TensorPython_set_ConstArg, "const_arg", NULL},
-  {"init", (getter)TensorPython_get_init, (setter)TensorPython_set_init, "init", NULL},
-  {"device", (getter)TensorPython_get_device, (setter)TensorPython_set_device, "device", NULL},
-  {"parent_tensor_", (getter)TensorPython_get_ParentTensor, (setter)TensorPython_set_ParentTensor, "ParentTensor",
-   NULL},
+  {"init_finished", (getter)TensorPython_get_InitFinish, nullptr,
+   "Indicates whether the Tensor initialization is finished.", NULL},
+  {"const_arg", (getter)TensorPython_get_ConstArg, (setter)TensorPython_set_ConstArg,
+   "Whether the tensor is a constant when it is used for the argument of a network.", NULL},
+  {"init", (getter)TensorPython_get_init, (setter)TensorPython_set_init, "The information of init data.", NULL},
+  {"device", (getter)TensorPython_get_device, (setter)TensorPython_set_device,
+   "This parameter is reserved and does not need to be configured.", NULL},
+  {"parent_tensor_", (getter)TensorPython_get_ParentTensor, (setter)TensorPython_set_ParentTensor,
+   "If current Tensor is an index value of another Tensor, set to another Tensor.", NULL},
   {"index_of_parent_", (getter)TensorPython_get_IndexOfParent, (setter)TensorPython_set_IndexOfParent,
-   "index_of_parent_", NULL},
-  {"virtual_flag_", (getter)TensorPython_get_virtual_flag, (setter)TensorPython_set_virtual_flag, "Initialization flag",
+   "index_of_parent_ will set to the index.", NULL},
+  {"adapter_flag", (getter)TensorPython_get_adapter_flag, (setter)TensorPython_set_adapter_flag, "Get the adapter flag",
    NULL},
-  {"adapter_flag", (getter)TensorPython_get_adapter_flag, (setter)TensorPython_set_adapter_flag, "Adapter flag", NULL},
-  {"init_flag", (getter)TensorPython_get_init_flag, (setter)TensorPython_set_init_flag, "Initialization flag", NULL},
-  {"_dtype", (getter)TensorPython_get_dtype, (setter)TensorPython_set_dtypeObj, "Data type of the tensor", NULL},
-  {"dtype", (getter)TensorPython_get_dtype, nullptr, "Data type of the tensor", NULL},
+  {"init_flag", (getter)TensorPython_get_init_flag, (setter)TensorPython_set_init_flag, "Get the initialization flag",
+   NULL},
+  {"_dtype", (getter)TensorPython_get_dtype, (setter)TensorPython_set_dtypeObj, R"mydelimiter(
+                             Get the tensor's data type.
+
+                             Returns:
+                                 type, the data type of tensor.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 1), np.int32))
+                                 >>> data.dtype
+                                 Int32
+                             )mydelimiter",
+   NULL},
+  {"dtype", (getter)TensorPython_get_dtype, nullptr, "Get the MetaTensor's dtype.", NULL},
   {"_shape", (getter)TensorPython_get_shape, (setter)TensorPython_set_shape, "Shape of the tensor", NULL},
-  {"shape", (getter)TensorPython_getShape, nullptr, "Shape of the tensor", NULL},
-  {"_size", (getter)TensorPython_get_size, nullptr, "Size of the tensor", nullptr},
-  {"_itemsize", (getter)TensorPython_get_itemsize, nullptr, "Length of one element in bytes", nullptr},
-  {"_nbytes", (getter)TensorPython_get_nbytes, nullptr, "Total number of bytes taken by the tensor", nullptr},
-  {"_strides", (getter)TensorPython_get_strides, nullptr, "Strides of the tensor", nullptr},
-  {"virtual_flag", (getter)TensorPython_get_Virtual, (setter)TensorPython_set_VirtualFlag, "virtual_flag", NULL},
-  {"symbolic_shape", (getter)TensorPython_get_SymbolicShape, nullptr, "symbolic_shape", NULL},
+  {"shape", (getter)TensorPython_getShape, nullptr, "Get the MetaTensor's shape.", NULL},
+  {"_size", (getter)TensorPython_get_size, nullptr, R"mydelimiter(
+                             Get tensor's data size.
+
+                             Returns:
+                                 size_t, the size of tensor.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> data.size
+                                 6
+                             )mydelimiter",
+   nullptr},
+  {"_itemsize", (getter)TensorPython_get_itemsize, nullptr, R"mydelimiter(
+                             Get the tensor's length of one element in bytes.
+
+                             Returns:
+                                 itemsize, length of one element in bytes.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 1), np.int32))
+                                 >>> data.itemsize
+                                 4
+                             )mydelimiter",
+   nullptr},
+  {"_nbytes", (getter)TensorPython_get_nbytes, nullptr, R"mydelimiter(
+                             Get the tensor's total number of bytes.
+
+                             Returns:
+                                 nbytes, total number of bytes taken by the tensor.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 1), np.int32))
+                                 >>> data.nbytes
+                                 4
+                             )mydelimiter",
+   nullptr},
+  {"_strides", (getter)TensorPython_get_strides, nullptr, R"mydelimiter(
+                             Get the tensor's tuple of bytes to step in each dimension
+                             when traversing an array.
+
+                             Returns:
+                                 tuple[int], the strides of the tensor.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 1), np.int32))
+                                 >>> data.strides
+                                 (4, 4)
+                             )mydelimiter",
+   nullptr},
+  {"virtual_flag", (getter)TensorPython_get_Virtual, (setter)TensorPython_set_VirtualFlag, "Get the _virtual flag.",
+   NULL},
+  {"symbolic_shape", (getter)TensorPython_get_SymbolicShape, nullptr, "Get the symbolic shape.", NULL},
   {NULL}  // Sentinel
 };
 
@@ -1789,30 +1805,6 @@ static PyObject *TensorPython_from_numpy(PyObject *self, PyObject *args) {
   Py_INCREF(result);
   // 返回封装好的 PyObject*
   return reinterpret_cast<PyObject *>(result);
-}
-
-static PyObject *TensorPython_init_tensor(PyObject *self, PyObject *args) {
-  PyObject *input_dict;
-
-  // 解析参数
-  if (!PyArg_ParseTuple(args, "O", &input_dict)) {
-    return nullptr;  // 参数解析失败，返回 nullptr
-  }
-
-  // 检查是否为字典
-  if (!PyDict_Check(input_dict)) {
-    PyErr_SetString(PyExc_TypeError, "Expected a dictionary.");
-    return nullptr;
-  }
-
-  // 转换 PyObject* 为 pybind11::dict
-  py::dict input = py::cast<py::dict>(input_dict);
-
-  // 调用 TensorPy::InitTensorPython
-  std::shared_ptr<TensorPy> tensor = TensorPyImpl::InitTensorPy(input);
-
-  // 将 TensorPy 转换为 PyObject*
-  return py::cast(tensor).release().ptr();
 }
 
 static PyObject *TensorIndex_setitem_index_info(PyObject *self, PyObject *args) {
@@ -2557,33 +2549,206 @@ static PyObject *TensorPython_setstate(PyObject *self, PyObject *state) {
 // 定义方法表
 static PyMethodDef Tensor_methods[] = {
   {"set_param_info", (PyCFunction)TensorPython_set_paramInfo_, METH_STATIC | METH_VARARGS, "set param info"},
-  {"asnumpy", (PyCFunction)TensorPython_asnumpy, METH_STATIC | METH_VARARGS, "Convert to NumPy array"},
+  {"asnumpy", (PyCFunction)TensorPython_asnumpy, METH_STATIC | METH_VARARGS, R"mydelimiter(
+                             Convert tensor to numpy.ndarray.
+
+                             Returns:
+                                 numpy.ndarray.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> array = data.asnumpy()
+                                 >>> array
+                                 array([[1., 1., 1.],
+                                        [1., 1., 1.]])
+                             )mydelimiter"},
   {"data_sync", (PyCFunction)TensorPython_data_sync, METH_VARARGS, "Synchronize data with optional wait"},
   {"__repr__", (PyCFunction)TensorPython_repr, METH_NOARGS, "Return the string representation of the tensor."},
-  {"from_numpy", TensorPython_from_numpy, METH_STATIC | METH_VARARGS, "Create a Tensor from a NumPy array."},
-  {"init_tensor", TensorPython_init_tensor, METH_VARARGS, "Initialize a TensorPy from a dictionary."},
+  {"from_numpy", TensorPython_from_numpy, METH_STATIC | METH_VARARGS, R"mydelimiter(
+                             Creates a Tensor from a numpy.ndarray without copy.
+
+                             Arg:
+                                 array (numpy.ndarray): The input ndarray.
+
+                             Returns:
+                                 Tensor, tensor with shared data to input ndarray.
+
+                             Examples:
+                                 >>> a = np.ones((2, 3))
+                                 >>> t = mindspore.Tensor.from_numpy(a)
+                             )mydelimiter"},
   {"setitem_index_info", TensorIndex_setitem_index_info, METH_STATIC | METH_VARARGS, "Set item index information."},
   {"getitem_index_info", TensorIndex_getitem_index_info, METH_STATIC | METH_VARARGS, "Get item index information."},
   {"_is_flattened", TensorIndex_is_flattened, METH_STATIC | METH_VARARGS, "Index is flattened."},
   // 静态以及不需要入参python侧可以直接调用不用实例化
   {"_is_test_stub", TensorPython_check_stub, METH_STATIC | METH_NOARGS, "Check if this is a test stub."},
   {"persistent_data_from_numpy", TensorPy_make_persistent_data_tensor, METH_VARARGS,
-   "Create a persistent data tensor from a NumPy array."},
-  {"get_bytes", TensorPython_get_bytes, METH_VARARGS, "Get the bytes representation of the tensor."},
+   R"mydelimiter(
+                             Creates a Tensor from a numpy.ndarray without copy.
+                             Use persistent data tensor.
+
+                             Arg:
+                                 array (numpy.ndarray): The input ndarray.
+                                 slice_num (int): The slice num of persistent data tensor.
+
+                             Returns:
+                                 Tensor, tensor with shared data to input ndarray.
+
+                             Examples:
+                                 >>> a = np.ones((2, 3))
+                                 >>> t = mindspore.Tensor.persistent_data_from_numpy(a, 1)
+                             )mydelimiter"},
+  {"get_bytes", TensorPython_get_bytes, METH_VARARGS, R"mydelimiter(
+                             Get raw data of tensor with type of bytes.
+
+                             Returns:
+                                 Bytes of tensor.
+
+                             Examples:
+                                 >>> import mindspore as ms
+                                 >>> from mindspore import Tensor
+                                 >>> x = ms.Tensor([1, 2, 3], ms.int16)
+                                 >>> print(x.get_bytes())
+                                 b'\x01\x00\x02\x00\x03\x00'
+                             )mydelimiter"},
   {"convert_bytes_to_tensor", TensorPy_convert_bytes_to_tensor, METH_STATIC | METH_VARARGS,
-   "Convert bytes to a Tensor."},
-  {"_flush_from_cache", TensorPython_flush_from_cache, METH_NOARGS, "Flush data from cache."},
-  {"is_persistent_data", TensorPython_is_persistent_data, METH_NOARGS, "Check if the data is persistent."},
+   R"mydelimiter(
+                             Convert raw data to tensor.
+
+                             Returns:
+                                 Tensor.
+
+                             Examples:
+                                 >>> import mindspore as ms
+                                 >>> from mindspore import Tensor
+                                 >>> x = Tensor([1, 2, 3], ms.int16)
+                                 >>> out = Tensor.convert_bytes_to_tensor(x.get_bytes(), x.shape, x.dtype)
+                                 >>> print(x.asnumpy())
+                                 [1 2 3]
+                             )mydelimiter"},
+  {"_flush_from_cache", TensorPython_flush_from_cache, METH_NOARGS, R"mydelimiter(
+                             Flush Cache data to Host if tensor is cache enable.
+
+                             Returns:
+                                 None.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> data._flush_from_cache()
+                             )mydelimiter"},
+  {"is_persistent_data", TensorPython_is_persistent_data, METH_NOARGS, R"mydelimiter(
+                             Check if tensor have persistent data.
+
+                             Returns:
+                                 Bool.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> data.is_persistent_data()
+                             )mydelimiter"},
   {"asnumpy_of_slice_persistent_data", TensorPython_asnumpy_of_slice_persistent_data, METH_VARARGS,
-   "Convert the specified slice of persistent data to a NumPy array."},
-  {"is_init", TensorPython_is_init, METH_NOARGS, "Check if the TensorPy instance is initialized."},
-  {"set_init_flag", TensorPython_set_initFlag, METH_VARARGS, "Set the initialization flag for the TensorPy instance."},
-  {"dim", TensorPython_data_dim, METH_VARARGS, "Get the data dimension of the TensorPy instance."},
-  {"assign_value_cpp", TensorPython_assign_value, METH_VARARGS, "Assign the value from another TensorPy instance."},
-  {"set_dtype", TensorPython_set_dtype, METH_VARARGS, "Set the data type of the TensorPy instance."},
-  {"offload", TensorPython_offload, METH_VARARGS, "Offload tensor data to the specified file."},
-  {"offload_file_path", TensorPython_get_offload_file_path, METH_NOARGS, "Get the offload file path."},
-  {"move_to", TensorPython_move_to, METH_VARARGS, "Move the tensor to the specified location."},
+   R"mydelimiter(
+                             Convert tensor to numpy.ndarray of a slice.
+
+                             Returns:
+                                 numpy.ndarray.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2000000000, 256)))
+                                 >>> data.asnumpy_of_slice_persistent_data(0, 1)
+                             )mydelimiter"},
+  {"is_init", TensorPython_is_init, METH_NOARGS, R"mydelimiter(
+                             Get tensor init_flag.
+
+                             Returns:
+                                 bool, whether the tensor init.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> data.is_init()
+                                 False
+                             )mydelimiter"},
+  {"set_init_flag", TensorPython_set_initFlag, METH_VARARGS, R"mydelimiter(
+                             Set tensor init_flag.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> data.set_init_flag(True)
+                             )mydelimiter"},
+  {"dim", TensorPython_data_dim, METH_VARARGS, R"mydelimiter(
+                             Get tensor's data dimension.
+
+                             Returns:
+                                 int, the dimension of tensor.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> data.dim()
+                                 2
+                             )mydelimiter"},
+  {"assign_value_cpp", TensorPython_assign_value, METH_VARARGS, R"mydelimiter(
+                             Assign another tensor value to this.
+
+                             Arg:
+                                 value (:class:`mindspore.tensor`): The value tensor.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
+                                 >>> data2 = mindspore.Tensor(np.ones((2, 2), np.float32))
+                                 >>> data.assign_value(data2)
+                                 >>> data.shape
+                                 (2, 2)
+                             )mydelimiter"},
+  {"set_dtype", TensorPython_set_dtype, METH_VARARGS, R"mydelimiter(
+                              Set the tensor's data type.
+
+                              Arg:
+                                  dtype (:class:`mindspore.dtype`): The type of output tensor.
+
+                              Examples:
+                                  >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
+                                  >>> data.set_dtype(mindspore.int32)
+                                  mindspore.int32
+                              )mydelimiter"},
+  {"offload", TensorPython_offload, METH_VARARGS, R"mydelimiter(
+                              Offload tensor data to file.
+
+                              Arg:
+                                  str : file path to save tensor data.
+                              Returns:
+                                  bool, whether the tensor offload success.
+                              Examples:
+                                  >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
+                                  >>> data.offload('./test.data')
+                                  True
+                              )mydelimiter"},
+  {"offload_file_path", TensorPython_get_offload_file_path, METH_NOARGS, R"mydelimiter(
+                              Offload file path for tensor.
+
+                              Returns:
+                                 str, offload file path for tensor.
+                              Examples:
+                                  >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
+                                  >>> ret = data.offload('./test.data')
+                                  >>> ret = (data.offload_file_path() != '')
+                                  True
+                              )mydelimiter"},
+  {"move_to", TensorPython_move_to, METH_VARARGS, R"mydelimiter(
+                               Copy tensor between host and device asynchronously if blocking=False,
+                               otherwise synchronously. if the arg `to`=`CPU`, means D2H copy;
+                               if the arg `to`=`GPU` or `to`=`ASCEND`, means H2D copy.
+
+                               Args:
+                                   str: A string, "CPU" or "ASCEND" or "GPU".
+                                   bool: A bool type value, Default: ``True`` .
+
+                               Returns:
+                                      Tensor, with the same type and shape as the "self".
+
+                              Examples:
+                                  >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
+                                  >>> ret = data.move_to("CPU")
+                              )mydelimiter"},
   {"_set_user_data", TensorPy_set_user_data, METH_VARARGS, "Set user data for a tensor."},
   {"_get_user_data", TensorPy_get_user_data, METH_VARARGS, "Get user data for a tensor."},
   {"set_cast_dtype", (PyCFunction)TensorPython_set_cast_dtype, METH_VARARGS | METH_KEYWORDS,
@@ -2614,7 +2779,19 @@ static PyMethodDef Tensor_methods[] = {
   {"_get_fusion_size", (PyCFunction)TensorPython_GetFusionSize, METH_VARARGS | METH_KEYWORDS,
    "Flatten the input tensors."},
   // new 0103
-  {"_item", (PyCFunction)TensorPython_GetNewItem, METH_VARARGS | METH_KEYWORDS, "get item tensors."},
+  {"_item", (PyCFunction)TensorPython_GetNewItem, METH_VARARGS | METH_KEYWORDS, R"mydelimiter(
+                            Return the value of this tensor as standard Python number.
+                            This only works for tensors with one element.
+
+                            Returns:
+                                A scalar, type is defined by the dtype of the Tensor.
+
+                            Examples:
+                                # index is None:
+                                >>> t = mindspore.Tensor([1])
+                                >>> t.item()
+                                1
+                            )mydelimiter"},
   {"_has_auto_grad", (PyCFunction)TensorPython_HasAutoGrad, METH_VARARGS | METH_KEYWORDS, "HasAutoGrad."},
   {"hooks", (PyCFunction)TensorPython_GetHooks, METH_VARARGS | METH_KEYWORDS, "get hooks."},
   {"_data_ptr", (PyCFunction)TensorPython_GetDataPtr, METH_VARARGS | METH_KEYWORDS, "get Data ptr."},
