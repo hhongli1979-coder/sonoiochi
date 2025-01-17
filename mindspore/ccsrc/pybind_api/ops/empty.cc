@@ -37,7 +37,7 @@ py::object Empty(const py::list &args) {
     if (MS_LIKELY(!enable_trace_mem)) {
       return;
     }
-    PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([primitive = primitive_]() {
+    PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([]() {
       // wait for event
       runtime::Pipeline::Get().launch_stage()->Wait();
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddNestedTask, "PyNative", "hzk_empty", "");
