@@ -180,6 +180,12 @@ class COMMON_EXPORT TensorPy {
   void SetFlattenTensor(const TensorPyPtr tensor);
 };
 
+class COMMON_EXPORT TensorPyUtils {
+ public:
+  static TensorPromise GetPromise(PyObject *object);
+  static PyObject *MakeEmptyTensor();
+};
+
 COMMON_EXPORT bool IsTensorPy(const py::handle &obj);
 COMMON_EXPORT const TensorPtr ConvertToTensor(const py::handle &obj);
 template<typename T>

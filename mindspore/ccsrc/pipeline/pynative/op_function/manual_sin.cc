@@ -38,13 +38,13 @@ py::object ME_EXPORT Pyboost_Manual_Sin_Base(const py::list &args) {
   op_run_info->signatures = ops::gSin.signatures_;
   static Converter converter(&ops::gSin);
   converter.Parse(args);
+
+  // input
   auto input_variant = converter.ToTensorPy(args, kIndex0);
 
-  PyObject *obj = tensor::TensorPythonInitFromTensor(nullptr);
-  MS_EXCEPTION_IF_NULL(obj);
-  auto output_tensor = (tensor::PyType<tensor::TensorPy> *)obj;
-  MS_EXCEPTION_IF_NULL(output_tensor);
-  auto promise = output_tensor->value.MakePromiseFuturePair();
+  // output
+  PyObject *output = tensor::TensorPyUtils::MakeEmptyTensor();
+  auto promise = tensor::TensorPyUtils::GetPromise(output);
 
   {
     GilReleaseWithCheck release_gil;
@@ -77,6 +77,7 @@ py::object ME_EXPORT Pyboost_Manual_Sin_Base(const py::list &args) {
               auto outputs = kernel::pyboost::sin(cast_input_tensor);
               auto op = kernel::pyboost::OpRunStatus::Get().GetLastOp();
 
+              // update output
               const_cast<tensor::TensorPromise &>(tp).SetValue(outputs);
               // Data sync in mix mode(Graph and PyNative)
               PyNativeAlgo::PyBoost::DataSyncForGraph(op);
@@ -89,7 +90,7 @@ py::object ME_EXPORT Pyboost_Manual_Sin_Base(const py::list &args) {
     );
     MS_LOG(DEBUG) << "Run Pyboost_Sin end";
   }
-  return py::reinterpret_steal<py::object>(obj);
+  return py::reinterpret_steal<py::object>(output);
 #else
   return PyNativeAlgo::PyBoost::RunPyFunction(prim, args);
 #endif

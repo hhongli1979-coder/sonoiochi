@@ -323,6 +323,17 @@ bool TensorPy::HasAutoGrad() const { return GetBaseTensor()->HasAutoGrad(); }
 
 bool TensorPy::NeedContiguous() const { return GetBaseTensor()->NeedContiguous(); }
 
+TensorPromise TensorPyUtils::GetPromise(PyObject *object) {
+  MS_EXCEPTION_IF_NULL(object);
+  auto output_tensor = (tensor::PyType<tensor::TensorPy> *)object;
+  MS_EXCEPTION_IF_NULL(output_tensor);
+  return output_tensor->value.MakePromiseFuturePair();
+}
+
+PyObject *TensorPyUtils::MakeEmptyTensor() {
+  return tensor::TensorPythonInitFromTensor(nullptr);
+}
+
 bool IsTensorPy(const py::handle &obj) {
   PyObject *raw_ptr = obj.ptr();
   PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
@@ -409,7 +420,16 @@ PyObject *TensorPythonInit(TensorPyPtr tensor) {
 PyObject *TensorPythonInitFromTensor(TensorPtr tensor) {
   std::cout << "Type Name: " << TensorPy_Type->tp_name << std::endl;
   std::cout << "Basic Size: " << TensorPy_Type->tp_basicsize << std::endl;
-  PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPy_Type->tp_alloc(TensorPy_Type, 0);
+  if (tensorModule == nullptr) {
+    tensorModule = PyImport_ImportModule("mindspore.common.tensor");
+  }
+  static PyObject *tensorPythonClass = PyObject_GetAttrString(tensorModule, "Tensor");
+  PyObject *obj = ((PyTypeObject *)tensorPythonClass)->tp_alloc((PyTypeObject *)tensorPythonClass, 0);
+  if (obj == nullptr) {
+    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    return nullptr;
+  }
+  auto result = (PyType<TensorPy> *)obj;
   if (result == nullptr) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
     return nullptr;
