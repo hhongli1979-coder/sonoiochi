@@ -1622,7 +1622,7 @@ py::object TensorIndex::GetItemByList(const ShapeVector &data_shape, const Tenso
       TensorPtr tensor = TensorPybind::MakeTensor(int_index_list_);
       TensorPyPtr tensorpy = std::make_shared<TensorPy>(tensor);
 
-      return py::make_tuple(py::cast(TensorPythonInit(tensorpy)),
+      return py::make_tuple(py::cast<py::object>(TensorPythonInit(tensorpy)),
                             py::make_tuple(static_cast<int>(ValueTransferType::kGather)), py::make_tuple(py::none()));
     }
 
@@ -1868,7 +1868,7 @@ py::object TensorIndex::GetItemByNumber(const ShapeVector &data_shape, int64_t i
   if (!TensorIndex::is_ascend_) {
     TensorPtr tensor = std::make_shared<Tensor>(transformed_number);
     TensorPyPtr tensorpy = std::make_shared<TensorPy>(tensor);
-    return py::make_tuple(py::cast(TensorPythonInit(tensorpy)),
+    return py::make_tuple(py::cast<py::object>(TensorPythonInit(tensorpy)),
                           py::make_tuple(static_cast<int>(ValueTransferType::kGather)), py::make_tuple(py::none()));
   }
   std::vector<int64_t> begin_strides = {transformed_number};

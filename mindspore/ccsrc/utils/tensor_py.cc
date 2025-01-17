@@ -20,6 +20,8 @@
 
 namespace mindspore {
 namespace tensor {
+static PyObject *tensorModule{nullptr};
+
 PyTypeObject *TensorPy_Type;
 
 TensorPy::TensorPy(const TensorPyPtr &input) { tensor_ = input->GetTensor(); }
@@ -370,6 +372,54 @@ bool IsPyObjectTensor2(const py::handle &obj) {
   PyObject *raw_ptr = obj.ptr();
   PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
   return PyObject_IsInstance(raw_ptr, str_type);
+}
+
+PyObject *TensorPythonInit(TensorPyPtr tensor) {
+  if (tensorModule == nullptr) {
+    tensorModule = PyImport_ImportModule("mindspore.common.tensor");
+  }
+  PyObject *tensorPythonClass = PyObject_GetAttrString(tensorModule, "Tensor");
+  PyObject *obj = ((PyTypeObject *)tensorPythonClass)->tp_alloc((PyTypeObject *)tensorPythonClass, 0);
+  if (obj == nullptr) {
+    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    return nullptr;
+  }
+  auto result = (PyType<TensorPy> *)obj;
+  // 将 shared_ptr 中的对象解引用并赋值给 result->value
+  if (tensor == nullptr) {
+    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    return nullptr;
+  }
+
+  new (&result->value) TensorPy(tensor);
+
+  // 增加对象的引用计数，确保 Python 不会立即销毁它
+  Py_INCREF(result);
+  // 返回封装好的 PyObject*
+
+  return reinterpret_cast<PyObject *>(result);
+}
+
+PyObject *TensorPythonInitFromTensor(TensorPtr tensor) {
+  std::cout << "Type Name: " << TensorPy_Type->tp_name << std::endl;
+  std::cout << "Basic Size: " << TensorPy_Type->tp_basicsize << std::endl;
+  PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPy_Type->tp_alloc(TensorPy_Type, 0);
+  if (result == nullptr) {
+    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    return nullptr;
+  }
+  if (tensor == nullptr) {
+    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    return nullptr;
+  }
+
+  new (&result->value) TensorPy(tensor);
+
+  // 增加对象的引用计数，确保 Python 不会立即销毁它
+  Py_INCREF(result);
+  // 返回封装好的 PyObject*
+
+  return reinterpret_cast<PyObject *>(result);
 }
 
 PyTypeObject *getTensorPyType() { return TensorPy_Type; }

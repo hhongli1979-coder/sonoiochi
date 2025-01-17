@@ -37,7 +37,6 @@
 #include "utils/ordered_set.h"
 #include "pybind_api/ir/tensor_register/tensor_func_reg.h"
 
-static PyObject *tensorModule{nullptr};
 void printPyObject(PyObject *obj) {
   if (obj == nullptr) {
     std::cout << "Null PyObject" << std::endl;
@@ -3094,55 +3093,6 @@ static PyMethodDef Tensor_methods[] = {
    "Return elements of the tensor based on a condition."},
   {NULL, NULL, 0, NULL}  // 哨兵，表示方法表结束
 };
-
-PyObject *TensorPythonInit(TensorPyPtr tensor) {
-  if (tensorModule == nullptr) {
-    tensorModule = PyImport_ImportModule("mindspore.common.tensor");
-  }
-  PyObject *tensorPythonClass = PyObject_GetAttrString(tensorModule, "Tensor");
-  PyObject *obj = ((PyTypeObject *)tensorPythonClass)->tp_alloc((PyTypeObject *)tensorPythonClass, 0);
-  if (obj == nullptr) {
-    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
-    return nullptr;
-  }
-  auto result = (PyType<TensorPy> *)obj;
-  // 将 shared_ptr 中的对象解引用并赋值给 result->value
-  if (tensor == nullptr) {
-    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
-    return nullptr;
-  }
-
-  new (&result->value) TensorPy(tensor);
-
-  // 增加对象的引用计数，确保 Python 不会立即销毁它
-  Py_INCREF(result);
-  // 返回封装好的 PyObject*
-
-  return reinterpret_cast<PyObject *>(result);
-}
-
-PyObject *TensorPythonInitFromTensor(TensorPtr tensor) {
-  TensorPyType = getTensorPyType();
-  std::cout << "Type Name: " << TensorPyType->tp_name << std::endl;
-  std::cout << "Basic Size: " << TensorPyType->tp_basicsize << std::endl;
-  PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
-  if (result == nullptr) {
-    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
-    return nullptr;
-  }
-  if (tensor == nullptr) {
-    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
-    return nullptr;
-  }
-
-  new (&result->value) TensorPy(tensor);
-
-  // 增加对象的引用计数，确保 Python 不会立即销毁它
-  Py_INCREF(result);
-  // 返回封装好的 PyObject*
-
-  return reinterpret_cast<PyObject *>(result);
-}
 
 void RegPyTensor(py::module *m) {
   // RegTensorPy(m);

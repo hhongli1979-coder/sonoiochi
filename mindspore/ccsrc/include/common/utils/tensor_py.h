@@ -144,7 +144,6 @@ COMMON_EXPORT const TensorPyPtr ConvertToTensorPyOld(const py::handle &obj);
 COMMON_EXPORT bool IsPyObjectTensor(const py::handle &obj);
 COMMON_EXPORT bool IsPyObjectTensor2(const py::handle &obj);
 COMMON_EXPORT PyObject *TensorPyInit(TensorPyPtr tensor);
-COMMON_EXPORT PyObject *TensorPyInitFromTensor(TensorPtr tensor);
 COMMON_EXPORT PyTypeObject *getTensorPyType();
 COMMON_EXPORT void setTensorPyType(PyTypeObject *TensorPyType);
 COMMON_EXPORT PyObject *TensorPythonInit(TensorPyPtr tensor);
