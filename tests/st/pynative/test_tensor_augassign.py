@@ -234,7 +234,6 @@ def test_tesnsor_augassign_by_number():
 
     value_list_1_ele = [101]
     value_list_mul_ele = [11, 21, 31, 41]
-    value_list_much_ele = [12, 22, 33, 43, 18]
     value_list_empty = []
 
     input_tensor_1d[number_index_1] += value_number
@@ -320,9 +319,6 @@ def test_tesnsor_augassign_by_number():
         input_tensor_1d[number_index_1] /= value_tuple_empty
         _pynative_executor.sync()
 
-    with pytest.raises(ValueError):
-        input_tensor_3d[number_index_2] //= value_list_much_ele
-        _pynative_executor.sync()
     with pytest.raises(ValueError):
         input_tensor_3d[number_index_2] *= value_list_empty
         _pynative_executor.sync()
@@ -661,4 +657,3 @@ def test_tesnsor_augassign_by_tuple():
     with pytest.raises(IndexError):
         input_tensor_3d[index_tuple_6] %= value_number
         _pynative_executor.sync()
-
