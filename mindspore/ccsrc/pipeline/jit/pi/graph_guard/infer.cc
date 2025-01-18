@@ -824,7 +824,8 @@ bool IsStubTensorType<true>(PyTypeObject *tp) {
 }
 template <>
 bool IsTensorType<true>(PyTypeObject *tp) {
-  return IsPybindType<mindspore::tensor::MetaTensor, true>(tp) || tp == mindspore::tensor::getTensorPyType();
+  PyTypeObject *tar = mindspore::tensor::getTensorPyType();
+  return IsPybindType<mindspore::tensor::MetaTensor, true>(tp) || tp == tar || PyType_IsSubtype(tp, tar);
 }
 template <>
 bool IsCellType<true>(PyTypeObject *tp) {
