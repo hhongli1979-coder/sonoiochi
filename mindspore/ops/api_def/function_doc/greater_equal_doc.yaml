@@ -41,8 +41,12 @@ greater_equal:
         >>> import mindspore
         >>> import numpy as np
         >>> from mindspore import Tensor, mint
-        >>> x = Tensor(np.array([1, 2, 3]), mindspore.int32)
-        >>> y = Tensor(np.array([1, 1, 4]), mindspore.int32)
-        >>> output = mint.ge(x, y)
+        >>> input = Tensor(np.array([1, 2, 3]), mindspore.int32)
+        >>> other = Tensor(np.array([1, 1, 4]), mindspore.int32)
+        >>> output = mint.greater_equal(input, other)
         >>> print(output)
         [True True False]
+        >>> y = 2.1
+        >>> output = mint.greater_equal(input, other)
+        >>> print(output)
+        [False False True]
