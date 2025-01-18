@@ -15,8 +15,7 @@
 import pytest
 import numpy as np
 import mindspore as ms
-from mindspore import Tensor
-from mindspore.mint import ge
+from mindspore import Tensor, mint
 
 import tests.st.utils.test_utils as test_utils
 from tests.mark_utils import arg_mark
@@ -29,13 +28,15 @@ def generate_random_input(shape, dtype):
 
 @test_utils.run_with_cell
 def ge_forward_func(x, other):
-    return ge(x, other)
+    return mint.ge(x, other)
 
 
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0', card_mark='onecard', essential_mark='essential')
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_ops_equal_normal(context_mode):
+def test_ops_ge_normal(context_mode):
     """
     Feature: pyboost function.
     Description: test function ge forward.
@@ -55,8 +56,10 @@ def test_ops_equal_normal(context_mode):
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
-          level_mark='level0', card_mark='onecard', essential_mark='unessential')
-def test_ops_equal_forward_dynamic_shape():
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_ops_ge_forward_dynamic_shape():
     """
     Feature: pyboost function.
     Description: test function ge forward with dynamic shape.
