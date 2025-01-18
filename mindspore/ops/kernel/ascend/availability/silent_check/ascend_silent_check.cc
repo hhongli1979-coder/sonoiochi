@@ -48,7 +48,7 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "mindapi/base/types.h"
-#include "transform/graph_ir/op_adapter_map.h"
+#include "plugin/res_manager/ascend/op_adapter/op_adapter_map.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
@@ -418,7 +418,7 @@ void DynamicSilentChecker::DoSilentCheck(const std::string &op_name, const std::
     return;
   }
   // receive op just provide a buffer to store data, so no need to check the data in buffer
-  if (op_name == transform::kNameReceive) {
+  if (op_name == device::ascend::kNameReceive) {
     return;
   }
   auto state_key = op_name + comm_group;
