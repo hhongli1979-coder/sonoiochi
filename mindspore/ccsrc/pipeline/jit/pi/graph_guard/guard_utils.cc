@@ -1996,7 +1996,7 @@ class EqGuard : public GuardItem {
     }
     auto item = (MetaTensorData &)(*dp_);
     if (item.IsDynamicShape()) {
-      return py::cast(item.MakeTensor()).inc_ref().ptr();
+      return item.MakeTensor();
     } else {
       return nullptr;
     }
