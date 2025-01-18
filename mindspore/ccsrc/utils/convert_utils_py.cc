@@ -642,7 +642,9 @@ py::object VectorToPyData(const Any &value) {
     py::tuple tensor_tuple(outputs.size());
     for (std::size_t i = 0; i < outputs.size(); ++i) {
       auto tensorpy = std::make_shared<tensor::TensorPy>(outputs[i]);
-      tensor_tuple[i] = *tensorpy;
+      PyObject *tmp = tensor::TensorPythonInit(tensorpy);
+      py::object tensorpyObject = py::reinterpret_borrow<py::object>(tmp);
+      tensor_tuple[i] = tensorpyObject;
     }
     ret = tensor_tuple;
   } else {
