@@ -785,16 +785,18 @@ def tensor_maxdim(input, dim, keepdim=False):
     return values, indices
 
 
-def deprecated_tensor_max(input, axis=None, keepdims=False, *, initial=None, where=True, return_indices=False):
+def deprecated_tensor_max(input, dim=None, keepdim=False, *, initial=None, where=True, return_indices=True):
     r"""
     For details, please refer to :func:`mindspore.ops.max`.
     """
-    if isinstance(axis, (list, tuple)):
+    if isinstance(dim, (list, tuple)):
         reduce_max = P.ReduceMax
         maximum = F.maximum
-        return utils.reduce_(input, reduce_max(keepdims), cmp_fn=maximum, axis=axis, keepdims=keepdims,
+        return utils.reduce_(input, reduce_max(keepdim), cmp_fn=maximum, axis=dim, keepdims=keepdim,
                              initial=initial, where=where)
-    values, indices = max_func(input, axis, keepdims, initial=initial, where=where)
+    if isinstance(dim, Tensor):
+        return F.maximum(input, dim)
+    values, indices = max_func(input, dim, keepdim, initial=initial, where=where)
     if not return_indices:
         return values
     return values, indices
@@ -825,16 +827,18 @@ def tensor_mindim(input, dim, keepdim=False):
     return values, indices
 
 
-def deprecated_tensor_min(input, axis=None, keepdims=False, *, initial=None, where=True, return_indices=False):
+def deprecated_tensor_min(input, dim=None, keepdim=False, *, initial=None, where=True, return_indices=True):
     r"""
     For details, please refer to :func:`mindspore.ops.min`.
     """
-    if isinstance(axis, (list, tuple)):
+    if isinstance(dim, (list, tuple)):
         reduce_min = P.ReduceMin
         minimum = F.minimum
-        return utils.reduce_(input, reduce_min(keepdims), cmp_fn=minimum, axis=axis, keepdims=keepdims,
+        return utils.reduce_(input, reduce_min(keepdim), cmp_fn=minimum, axis=dim, keepdims=keepdim,
                              initial=initial, where=where)
-    values, indices = min_func(input, axis, keepdims, initial=initial, where=where)
+    if isinstance(dim, Tensor):
+        return F.minimum(input, dim)
+    values, indices = min_func(input, dim, keepdim, initial=initial, where=where)
     if not return_indices:
         return values
     return values, indices

@@ -64,4 +64,4 @@ min:
     .. function:: min(input, other) -> Tensor
         :noindex:
 
-    For details, please refer to :func:`mindspore.mint.minimum`.
+    For details, please refer to :func:`mindspore.ops.minimum`.

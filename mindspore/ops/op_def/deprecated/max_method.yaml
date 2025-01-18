@@ -3,11 +3,11 @@ max:
   args:
     input:
       dtype: tensor
-    axis:
+    dim:
       dtype: int
-      type_cast: list[int], tuple[int]
+      type_cast: list[int], tuple[int], tensor
       default: None
-    keepdims:
+    keepdim:
       dtype: bool
       default: False
     initial:
@@ -19,7 +19,7 @@ max:
       default: True
     return_indices:
       dtype: bool
-      default: False
+      default: True
   returns:
     value:
       dtype: tensor

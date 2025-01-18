@@ -1115,18 +1115,18 @@ def copy_(self, src, non_blocking=False):
     return inplace_copy_op(self, src)
 
 
-def max(input, axis=None, keepdims=False, *, initial=None,  # pylint: disable=redefined-builtin
-        where=True, return_indices=False):  # pylint: disable=redefined-outer-name
+def max(input, dim=None, keepdim=False, *, initial=None,  # pylint: disable=redefined-builtin
+        where=True, return_indices=True):  # pylint: disable=redefined-outer-name
     """
-    Returns the maximum of a tensor or maximum along an axis.
+    Returns the maximum of a tensor or maximum along an dim.
 
     Args:
         x (Tensor): Input Tensor.
-        axis (None or int or tuple of ints, optional): defaults to None. Axis or
+        dim (None or int or tuple of ints, optional): defaults to None. Axis or
             axes along which to operate. By default, flattened input is used. If
             this is a tuple of ints, the maximum is selected over multiple axes,
-            instead of a single axis or all the axes as before.
-        keepdims (bool, optional): defaults to False.
+            instead of a single dim or all the axes as before.
+        keepdim (bool, optional): defaults to False.
             If this is set to True, the axes which are reduced are left in the
             result as dimensions with size one. With this option, the result will
             broadcast correctly against the input array.
@@ -1139,12 +1139,12 @@ def max(input, axis=None, keepdims=False, *, initial=None,  # pylint: disable=re
             A boolean array which is broadcasted to match the dimensions of array,
             and selects elements to include in the reduction. If non-default value
             is passed, initial must also be provided.
-        return_indices (bool, optional): Whether to return the index of the minimum value. Default: False.
-                If `axis` is a list or tuple of ints, it must be False.
+        return_indices (bool, optional): Whether to return the index of the minimum value. Default: True.
+                If `dim` is a list or tuple of ints, it must be False.
 
     Returns:
-        Tensor or scalar, maximum of input tensor. If `axis` is None, the result is a scalar
-        value. If `axis` is given, the result is an array of dimension ``a.ndim - 1``.
+        Tensor or scalar, maximum of input tensor. If `dim` is None, the result is a scalar
+        value. If `dim` is given, the result is an array of dimension ``a.ndim - 1``.
 
     Raises:
         TypeError: if the input is not a tensor.
@@ -1161,27 +1161,27 @@ def max(input, axis=None, keepdims=False, *, initial=None,  # pylint: disable=re
         >>> print(output)
         3.0
     """
-    if isinstance(axis, (list, tuple)):
-        return compile_utils.reduce_(input, P.ReduceMax(keepdims), cmp_fn=F.maximum,
-                                     axis=axis, keepdims=keepdims, initial=initial, where=where)
-    values, indices = F.max(input, axis, keepdims, initial=initial, where=where)
+    if isinstance(dim, (list, tuple)):
+        return compile_utils.reduce_(input, P.ReduceMax(keepdim), cmp_fn=F.maximum,
+                                     axis=dim, keepdims=keepdim, initial=initial, where=where)
+    values, indices = F.max(input, dim, keepdim, initial=initial, where=where)
     if not return_indices:
         return values
     return values, indices
 
 
-def min(input, axis=None, keepdims=False, *, initial=None,  # pylint: disable=redefined-builtin
-        where=True, return_indices=False):  # pylint: disable=redefined-outer-name
+def min(input, dim=None, keepdim=False, *, initial=None,  # pylint: disable=redefined-builtin
+        where=True, return_indices=True):  # pylint: disable=redefined-outer-name
     """
-    Returns the minimum of a tensor or minimum along an axis.
+    Returns the minimum of a tensor or minimum along an dim.
 
     Args:
         a (Tensor): Input data.
-        axis (None or int or tuple of ints, optional): defaults to None. Axis or
+        dim (None or int or tuple of ints, optional): defaults to None. Axis or
             axes along which to operate. By default, flattened input is used. If
             this is a tuple of ints, the minimum is selected over multiple axes,
-            instead of a single axis or all the axes as before.
-        keepdims (bool, optional): defaults to False.
+            instead of a single dim or all the axes as before.
+        keepdim (bool, optional): defaults to False.
             If this is set to True, the axes which are reduced are left in the
             result as dimensions with size one. With this option, the result will
             broadcast correctly against the input array.
@@ -1195,11 +1195,11 @@ def min(input, axis=None, keepdims=False, *, initial=None,  # pylint: disable=re
             and selects elements to include in the reduction. If non-default value
             is passed, initial must also be provided.
         return_indices (bool, optional): Whether to return the index of the minimum value. Default: False.
-                If `axis` is a list or tuple of ints, it must be False.
+                If `dim` is a list or tuple of ints, it must be False.
 
     Returns:
-        Tensor or scalar, minimum of `a`. If axis is None, the result is a scalar
-        value. If `axis` is given, the result is an array of dimension ``a.ndim - 1``.
+        Tensor or scalar, minimum of `a`. If dim is None, the result is a scalar
+        value. If `dim` is given, the result is an array of dimension ``a.ndim - 1``.
 
     Raises:
         TypeError: if the input is not a tensor.
@@ -1216,10 +1216,10 @@ def min(input, axis=None, keepdims=False, *, initial=None,  # pylint: disable=re
         >>> print(output)
         0.0
     """
-    if isinstance(axis, (list, tuple)):
-        return compile_utils.reduce_(input, P.ReduceMin(keepdims), cmp_fn=F.minimum,
-                                     axis=axis, keepdims=keepdims, initial=initial, where=where)
-    values, indices = F.min(input, axis, keepdims, initial=initial, where=where)
+    if isinstance(dim, (list, tuple)):
+        return compile_utils.reduce_(input, P.ReduceMin(keepdim), cmp_fn=F.minimum,
+                                     axis=dim, keepdims=keepdim, initial=initial, where=where)
+    values, indices = F.min(input, dim, keepdim, initial=initial, where=where)
     if not return_indices:
         return values
     return values, indices

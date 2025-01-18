@@ -56,21 +56,26 @@ min:
         >>> output, index = x.min(0, keepdim=True)
         >>> print(output, index)
         [0.0] [0]
+  
+    .. method:: Tensor.min(other) -> Tensor
+        :noindex:
+
+    For details, please refer to :func:`mindspore.ops.minimum`.
     
-    .. method:: Tensor.min(axis=None, keepdims=False, *, initial=None, where=True, return_indices=False) -> Tensor|number.Number
+    .. method:: Tensor.min(dim=None, keepdim=False, *, initial=None, where=True, return_indices=True) -> Tensor|number.Number
         :noindex:
     
-    Return the minimum of a tensor or minimum along an axis.
+    Return the minimum of a tensor or minimum along an dim.
     
     Note:
-        When `axis` is ``None``, `keepdims` and subsequent parameters have no effect.
+        When `dim` is ``None``, `keepdim` and subsequent parameters have no effect.
         At the same time, the index is fixed to return 0.
     
     Args:
-        axis (Union[None, int, list, tuple of ints], optional): An axis or axes along which to operate. By default,
-            flattened input is used. If `axis` is a tuple of ints, the minimum is selected over multiple axes,
-            instead of a single axis or all the axes as before. Default: ``None`` .
-        keepdims (bool, optional): If ``True`` , the axes which are reduced are left in the result as dimensions with
+        dim (Union[None, int, list, tuple of ints], optional): An dim or axes along which to operate. By default,
+            flattened input is used. If `dim` is a tuple of ints, the minimum is selected over multiple axes,
+            instead of a single dim or all the axes as before. Default: ``None`` .
+        keepdim (bool, optional): If ``True`` , the axes which are reduced are left in the result as dimensions with
             size one. With this option, the result will broadcast correctly against the input array. Default: ``False`` .
     
     Keyword Args:
@@ -79,20 +84,20 @@ min:
         where (Tensor[bool], optional): A boolean tensor which is broadcasted to match the dimensions of array,
             and selects elements to include in the reduction. If non-default value is passed, initial must also
             be provided. Default: ``True`` .
-        return_indices (bool, optional): Whether to return the index of the minimum value. Default: ``False`` .
-            If `axis` is a list or tuple of ints, it must be ``False`` .
+        return_indices (bool, optional): Whether to return the index of the minimum value. Default: ``True`` .
+            If `dim` is a list or tuple of ints, it must be ``False`` .
     
     Returns:
-        Tensor or scalar, minimum of self tensor. If `axis` is ``None`` , the result is a scalar
-        value. If `axis` is given, the result is a tensor of dimension ``self.ndim - 1``.
+        Tensor or scalar, minimum of self tensor. If `dim` is ``None`` , the result is a scalar
+        value. If `dim` is given, the result is a tensor of dimension ``self.ndim - 1``.
     
     Raises:
         TypeError: If arguments have types not specified above.
     
     See also:
-        - :func:`mindspore.Tensor.argmin`: Return the indices of the minimum values along an axis.
-        - :func:`mindspore.Tensor.argmax`: Return the indices of the maximum values along an axis.
-        - :func:`mindspore.Tensor.max`: Return the minimum of a tensor or minimum along an axis.
+        - :func:`mindspore.Tensor.argmin`: Return the indices of the minimum values along an dim.
+        - :func:`mindspore.Tensor.argmax`: Return the indices of the maximum values along an dim.
+        - :func:`mindspore.Tensor.max`: Return the minimum of a tensor or minimum along an dim.
     
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -104,16 +109,16 @@ min:
         >>> output = Tensor.min(a)
         >>> print(output)
         0.0
-        >>> output = Tensor.min(a, axis=0)
+        >>> output = Tensor.min(a, dim=0)
         >>> print(output)
         [0. 1.]
-        >>> output = Tensor.min(a, axis=0, initial=9, where=Tensor([False]))
+        >>> output = Tensor.min(a, dim=0, initial=9, where=Tensor([False]))
         >>> print(output)
         [9. 9.]
-        >>> output = Tensor.min(a, axis=0, initial=9, where=Tensor([False, True]))
+        >>> output = Tensor.min(a, dim=0, initial=9, where=Tensor([False, True]))
         >>> print(output)
         [9. 1.]
-        >>> value, indices = Tensor.min(a, axis=0, return_indices=True)
+        >>> value, indices = Tensor.min(a, dim=0, return_indices=True)
         >>> print(value)
         [0. 1.]
         >>> print(indices)

@@ -35,4 +35,4 @@ mindspore.mint.min
     .. py:function:: mindspore.mint.min(input, other)
         :noindex:
 
-    详情请参考 :func:`mindspore.mint.minimum`。
+    详情请参考 :func:`mindspore.ops.minimum`。

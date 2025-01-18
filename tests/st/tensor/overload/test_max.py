@@ -57,11 +57,9 @@ def test_tensor_max(mode):
     assert np.allclose(output_x.asnumpy(), expect_x.asnumpy())
 
     # test 3: using kv args
-    output_x, indices = net(axis=0, return_indices=True)
+    output_x = net(dim=0, return_indices=False)
     expect_x = Tensor(np.array([2, 3]), ms.float32)
-    expect_indices = Tensor(np.array([1, 1]), ms.int32)
     assert np.allclose(output_x.asnumpy(), expect_x.asnumpy())
-    assert np.allclose(indices.asnumpy(), expect_indices.asnumpy())
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
@@ -87,3 +85,25 @@ def test_tensor_max_dim(mode):
         output, index = net(dim, keepdim)
         assert np.allclose(output.asnumpy(), np.array([2.0, 3.0]))
         assert np.allclose(index.asnumpy(), np.array([1, 1]))
+
+
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend',
+                      'platform_ascend910b'],
+          level_mark='level1',
+          card_mark='onecard',
+          essential_mark='unessential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_tensor_minimum(mode):
+    """
+    Feature: Functional
+    Description: Test functional feature with Tensor.min.
+    Expectation: success
+    """
+    ms.set_context(mode=mode, jit_config={"jit_level": "O0"})
+    x = ms.Tensor(np.array([1.0, 5.0, 3.0]), ms.float32)
+    net = Net(x)
+
+    other = ms.Tensor(np.array([4.0, 2.0, 6.0]), ms.float32)
+    output_x = net(other)
+    expect_x = ms.Tensor(np.array([1, 2, 3]), ms.float32)
+    assert np.allclose(output_x.asnumpy(), expect_x.asnumpy())

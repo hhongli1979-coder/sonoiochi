@@ -18,7 +18,7 @@ min:
     Ascend: pyboost
     CPU: pyboost
     GPU: pyboost
-    interface: function
+    interface: tensor, function
 
   - op_yaml: deprecated/min_method.yaml
     py_method: deprecated_tensor_min # callback to python function "def deprecated_tensor_min"

@@ -64,4 +64,4 @@ max:
     .. function:: max(input, other) -> Tensor
         :noindex:
 
-    For details, please refer to :func:`mindspore.mint.maximum`.
+    For details, please refer to :func:`mindspore.ops.maximum`.

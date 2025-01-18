@@ -132,7 +132,7 @@ def test_method_max():
         return x.max()
 
     x = ms.Tensor([1, 2, 3, 4, 5])
-    assert func(x).asnumpy() == ms.Tensor(5).asnumpy()
+    assert func(x)[0].asnumpy() == ms.Tensor(5).asnumpy()
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -144,10 +144,10 @@ def test_method_max_keyword():
     """
     @ms.jit
     def func(x):
-        return x.max(keepdims=False)
+        return x.max(dim=None, keepdim=False)
 
     x = ms.Tensor([1, 2, 3, 4, 5])
-    assert func(x).asnumpy() == ms.Tensor(5).asnumpy()
+    assert func(x)[0].asnumpy() == ms.Tensor(5).asnumpy()
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
