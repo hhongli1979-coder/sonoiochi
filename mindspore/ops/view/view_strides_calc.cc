@@ -143,9 +143,7 @@ TensorStorageInfoPtrList ViewCalc(const PrimitivePtr &prim, const std::vector<Va
   MS_EXCEPTION_IF_NULL(input_tensor);
 
   auto shape = GetValue<std::vector<int64_t>>(inputs[kInputIndex1]);
-  if (shape.empty()) {
-    MS_EXCEPTION(ValueError) << "For primitive[" << prim->name() << "], input shape cannot be empty.";
-  }
+
   if (std::any_of(shape.begin(), shape.end(), [](const int &shape_i) { return shape_i < -1; })) {
     MS_EXCEPTION(ValueError) << "For primitive[" << prim->name()
                              << "], the component of shape can't be less than -1, but got " << shape;
