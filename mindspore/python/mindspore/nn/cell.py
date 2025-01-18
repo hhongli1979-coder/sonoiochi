@@ -176,8 +176,8 @@ class Cell(Cell_):
         cells_compile_cache[id(self)] = self.compile_cache
         self.parameter_broadcast_done = False
         self._id = 1
-        self.exist_names = set("")
-        self.exist_objs = set()
+        self._exist_objs = None
+        self._exist_param_names = None
         self._recompute_cell = None
         self.mixed_precision_type = None
         self.sig = inspect.signature(self.construct)
@@ -249,6 +249,18 @@ class Cell(Cell_):
     @property
     def cell_init_args(self):
         return self._cell_init_args
+
+    @property
+    def exist_param_names(self):
+        if self._exist_param_names is None:
+            self._exist_param_names = dict()
+        return self._exist_param_names
+
+    @property
+    def exist_objs(self):
+        if self._exist_objs is None:
+            self._exist_objs = set()
+        return self._exist_objs
 
     @property
     def param_prefix(self):
@@ -1107,26 +1119,49 @@ class Cell(Cell_):
             self._add_attr(key, value)
         self._attr_synced = True
 
-    def _set_attr_for_parameter(self, name, value):
-        """Set attr for parameter."""
-        cells = self.__dict__.get('_cells')
-        params = self.__dict__.get('_params')
-        if params is None:
-            raise AttributeError("For 'Cell', can not assign params before Cell.__init__() is called.")
-        if name in self.__dict__:
-            if self.__dict__[name] is not None:
-                raise TypeError(f"For 'Cell', the {name} should not be Parameter.")
-            del self.__dict__[name]
-        if cells and name in cells:
-            raise TypeError(f"For 'Cell', the {name} must be Cell, but got Parameter.")
-        self.insert_param_to_cell(name, value)
+    def _set_attr_for_param_or_param_tuple(self, name, value):
+        """Set attr for param and tensor."""
+        if isinstance(value, Parameter):
+            if name in self.__dict__:
+                del self.__dict__[name]
+            self.insert_param_to_cell(name, value)
+        elif isinstance(value, ParameterTuple):
+            remove_duplicates = set("")
+            for item in value:
+                if item in self.exist_objs:
+                    # If there are multiple identical objects, their names only check once.
+                    continue
+                self.exist_objs.add(item)
+                if item.name == PARAMETER_NAME_DEFAULT:
+                    logger.warning("For 'Cell', the parameter definition is deprecated.\n"
+                                   "Please set a unique name for the parameter in ParameterTuple '{}'.".format(value))
+                    item.name = item.name + "$" + str(self._id)
+                    self._id += 1
+                #  check duplicate parameter in the cell
+                if item.name in self.exist_param_names and self.exist_param_names[item.name] != name:
+                    raise ValueError(f"The value {value} , its name '{item.name}' already exists. "
+                                     "Please set a unique name for the parameter.")
+                #  check duplicate parameter in the parameter tuple
+                if item.name in remove_duplicates:
+                    raise ValueError(f"The value {value} , its name '{item.name}' already exists. "
+                                     "Please set a unique name for the parameter.")
+                self.insert_param_to_cell(item.name, item, check_name_contain_dot=False)
+                remove_duplicates.add(item.name)
+                self.exist_param_names[item.name] = name
+
+            if context._get_mode() == context.PYNATIVE_MODE:
+                if name in self.__dict__:
+                    del self.__dict__[name]
+                params = self.__dict__.get('_params')
+                if name in params:
+                    del params[name]
+                params_list = self.__dict__.get('_params_list')
+                params_list[name] = value
+            else:
+                object.__setattr__(self, name, value)
 
     def _set_attr_for_parameter_tuple(self, name, value):
         """Set attr for parameter in ParameterTuple."""
-        params = self.__dict__.get('_params')
-        params_list = self.__dict__.get('_params_list')
-        if params is None:
-            raise AttributeError("For 'Cell', can not assign params before Cell.__init__() is called.")
         exist_names = set("")
         exist_objs = set()
         for item in value:
@@ -1148,14 +1183,17 @@ class Cell(Cell_):
         if context._get_mode() == context.PYNATIVE_MODE:
             if name in self.__dict__:
                 del self.__dict__[name]
-            if name in params:
-                del params[name]
+            if hasattr(self, name):
+                raise TypeError(f"Attribute {name} already exists in the network."
+                                f"Cannot insert ParameterTuple with the same name.")
+            params_list = self.__dict__.get('_params_list')
             params_list[name] = value
         else:
             object.__setattr__(self, name, value)
 
     def _set_attr_for_parameter_in_list_or_tuple(self, name, value):
         """Set attr for parameter in list or tuple."""
+        remove_duplicates = set("")
         for item in value:
             if item in self.exist_objs:
                 # If there are multiple identical objects, their names only check once.
@@ -1164,25 +1202,25 @@ class Cell(Cell_):
             if item.name == PARAMETER_NAME_DEFAULT:
                 item.name = item.name + "$" + str(self._id)
                 self._id += 1
-            if item.name in self.exist_names:
-                raise ValueError("The value {} , its name '{}' already exists. "
-                                 "Please set a unique name for the parameter.".format(value, item.name))
-            self.exist_names.add(item.name)
+            #  check duplicate parameter in the cell
+            if item.name in self.exist_param_names and self.exist_param_names[item.name] != name:
+                raise ValueError(f"The value {value} , its name '{item.name}' already exists. "
+                                 "Please set a unique name for the parameter.")
+            #  check duplicate parameter in the list or tuple
+            if item.name in remove_duplicates:
+                raise ValueError(f"The value {value} , its name '{item.name}' already exists. "
+                                 "Please set a unique name for the parameter.")
+            remove_duplicates.add(item.name)
+            self.exist_param_names[item.name] = name
         object.__setattr__(self, name, value)
 
     def _set_attr_for_cell(self, name, value):
         """Set attr for cell."""
-        cells = self.__dict__.get('_cells')
-        params = self.__dict__.get('_params')
-        if cells is None:
-            raise AttributeError("For 'Cell', can not assign cells before Cell.__init__() is called.")
         if name in self.__dict__:
             del self.__dict__[name]
-        if params and name in params:
-            raise TypeError(f"For 'Cell', the {name} must be Parameter, but got Cell.")
         if self._auto_prefix:
             value.update_parameters_name(name + '.')
-        cells[name] = value
+        self.insert_child_to_cell(name, value)
         if hasattr(self, '_cell_init_args'):
             self.cell_init_args += str({name: value})
 
@@ -1195,35 +1233,42 @@ class Cell(Cell_):
         else:
             self.insert_param_to_cell(name, None)
 
-    def __setattr__(self, name, value):
-        cells = self.__dict__.get('_cells')
+    def _set_attr_for_object(self, name, value):
+        """Set attr for py object."""
         params = self.__dict__.get('_params')
-        buffers = self.__dict__.get('buffers')
-        if isinstance(value, Parameter):
-            self._set_attr_for_parameter(name, value)
-        elif isinstance(value, ParameterTuple):
-            self._set_attr_for_parameter_tuple(name, value)
-        elif isinstance(value, (list, tuple)) and value and _check_param_list_tuple(value):
+        if params is not None and name in params:
+            if value is not None:
+                if isinstance(value, Tensor):
+                    params[name].set_data(value)
+                    return
+                raise TypeError(
+                    f"Parameter '{name}' already exists in network, "
+                    f"can not assign this type: '{type(value)}' as a parameter.")
+            params[name] = None
+            return
+        cells = self.__dict__.get('_cells')
+        if cells is not None and name in cells:
+            if value is not None:
+                raise TypeError(
+                    f"Sub cell '{name}' already exists in network, "
+                    f"can not assign this type: '{type(value)}' as a cell.")
+            cells[name] = None
+            return
+        object.__setattr__(self, name, value)
+
+    def __setattr__(self, name, value):
+        if isinstance(value, (Parameter, ParameterTuple)):
+            self._set_attr_for_param_or_param_tuple(name, value)
+        elif _is_parameter_list_or_tuple(value):
             self._set_attr_for_parameter_in_list_or_tuple(name, value)
         elif isinstance(value, Cell):
             self._set_attr_for_cell(name, value)
-        elif params and name in params:
-            self._set_attr_for_params(name, value)
-        elif cells and name in cells:
-            if value is not None:
-                raise TypeError(f"For 'Cell', the type of {name} must be cell, but got {type(value).__name__}.")
-            self._cells[name] = None
-        elif buffers and name in buffers:
-            if value is not None:
-                raise TypeError(f"For 'Cell', the type of {name} must be cell, but got {type(value).__name__}.")
-            self.register_buffer(name, value)
-        else:
-            if isinstance(value, Primitive):
-                value.set_prim_instance_name(name)
-                self._primitives[name] = value
+        elif isinstance(value, Primitive):
+            value.set_prim_instance_name(name)
+            self._primitives[name] = value
             object.__setattr__(self, name, value)
-        if name not in Cell.IGNORE_LIST:
-            self._attr_synced = False
+        else:
+            self._set_attr_for_object(name, value)
 
     def _get_name(self):
         return self.__class__.__name__
@@ -1505,8 +1550,8 @@ class Cell(Cell_):
         if '_params' not in self.__dict__:
             raise AttributeError(f"For 'insert_param_to_cell', please call Cell.__init__() firstly.")
         if hasattr(self, param_name) and param_name not in self._params:
-            raise KeyError(f"For 'insert_param_to_cell', the {param_name} parameter already exists in the network."
-                           f"Cannot insert another parameter with the same name.")
+            raise KeyError(f"For 'insert_param_to_cell', attribute {param_name} already exists in the network."
+                           f"Cannot insert parameter with the same name.")
         if not isinstance(param, Parameter) and param is not None:
             raise TypeError(f"For 'insert_param_to_cell', the argument 'param' must be 'Parameter' if not None, "
                             f"but got {type(param)}.")
@@ -1571,7 +1616,7 @@ class Cell(Cell_):
             raise KeyError(f"For 'insert_child_to_cell', the parameter 'child_name' can not be None and "
                            "can not contain '.' ")
         if hasattr(self, child_name) and child_name not in self._cells:
-            raise KeyError(f"For 'insert_child_to_cell', the {child_name} child cell already exists in the network."
+            raise KeyError(f"For 'insert_child_to_cell', attribute {child_name} already exists in the network."
                            f"Cannot insert another child cell with the same name.")
         if not isinstance(child_cell, Cell) and child_cell is not None:
             raise TypeError(f"For 'insert_child_to_cell', the argument 'child_cell' must be 'Cell' if not None, "
@@ -3164,16 +3209,18 @@ class GraphCell(Cell):
         return self.compile_and_run(*args, **kwargs)
 
 
-def _check_param_list_tuple(value):
+def _is_parameter_list_or_tuple(value):
     """
     Check the type of input in list or tuple is Parameter.
     :param value: list or tuple.
     :return: The types of all inputs are parameter.
     """
-    for item in value:
-        if not isinstance(item, Parameter):
-            return False
-    return True
+    if isinstance(value, (list, tuple)) and value:
+        for item in value:
+            if not isinstance(item, Parameter):
+                return False
+        return True
+    return False
 
 
 def _addindent(s_, numSpaces):
