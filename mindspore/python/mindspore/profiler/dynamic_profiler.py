@@ -656,6 +656,9 @@ if sys.version_info >= (3, 8):
                 - activities (int, optional) - Sets the devices for performance data collection, where 0 represents
                   CPU+NPU, 1 represents CPU, and 2 represents NPU. The default value is 0, indicating the collection
                   of CPU+NPU performance data.
+                - profile_memory (bool, optional) - Set whether to collect memory performance data, true indicates that
+                  memory performance data is collected, false indicates that memory performance data is not collected.
+                  The default value is false, indicating that memory performance data is not collected.
                 - analyse_mode (int, optional) - Sets the mode for online analysis, corresponding to the analyse_mode
                   parameter of the mindspore.Profiler.analyse interface, where 0 represents "sync" and 1 represents
                   "async". The default value is -1, indicating that online analysis is not used.
