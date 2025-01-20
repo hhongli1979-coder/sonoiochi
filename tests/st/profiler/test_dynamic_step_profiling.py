@@ -102,7 +102,7 @@ def test_dynamic_step_profiler():
         profiler_step_2_5_path = os.path.join(tmpdir, f"rank{rank_id}_start2_stop5")
         profiler_step_6_7_path = os.path.join(tmpdir, f"rank{rank_id}_start6_stop7")
 
-        # Check trace_view.json
+        # 1. Check trace_view.json
         trace_view_step_2_5_path = glob.glob(f"{profiler_step_2_5_path}/*_ascend_ms/"
                                              f"ASCEND_PROFILER_OUTPUT/trace_view.json")[0]
         trace_view_step_6_7_path = glob.glob(f"{profiler_step_6_7_path}/*_ascend_ms/"
@@ -128,7 +128,7 @@ def test_dynamic_step_profiler():
              "*Add*"],
             fuzzy_match=True
         )
-        # Check kernel_details.csv
+        # 2. Check kernel_details.csv
         kernel_details_step_2_5_path = glob.glob(f"{profiler_step_2_5_path}/*_ascend_ms/"
                                                  f"ASCEND_PROFILER_OUTPUT/kernel_details.csv")[0]
         kernel_details_step_6_7_path = glob.glob(f"{profiler_step_6_7_path}/*_ascend_ms/"
@@ -141,3 +141,11 @@ def test_dynamic_step_profiler():
                                     fuzzy_match=False
                                     )
         FileChecker.check_csv_items(kernel_details_step_6_7_path, {"Name": ["*BiasAdd*", "*MatMul"]})
+        # 3. Check step_trace_time.csv file
+        step_trace_time_2_5_path = glob.glob(f"{profiler_step_2_5_path}/*_ascend_ms/"
+                                             f"ASCEND_PROFILER_OUTPUT/step_trace_time.json")[0]
+        step_trace_time_6_7_path = glob.glob(f"{profiler_step_6_7_path}/*_ascend_ms/"
+                                             f"ASCEND_PROFILER_OUTPUT/step_trace_time.json")[0]
+        FileChecker.check_csv_items(step_trace_time_2_5_path, {"Step": ["1", "2", "3", "4"]},
+                                    fuzzy_match=False)
+        FileChecker.check_csv_items(step_trace_time_6_7_path, {"Step": ["1", "2"]}, fuzzy_match=False)
