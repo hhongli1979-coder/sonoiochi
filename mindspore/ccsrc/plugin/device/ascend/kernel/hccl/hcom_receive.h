@@ -31,9 +31,10 @@ namespace kernel {
 class HcomReceiveKernel : public HcclKernel {
  public:
   HcomReceiveKernel() = default;
-  ~HcomReceiveKernel() override;
+  ~HcomReceiveKernel();
 
   /* Inherit from kernelmod */
+  bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
@@ -48,12 +49,13 @@ class HcomReceiveKernel : public HcclKernel {
   std::vector<int64_t> recv_shape_;
   bool has_received_msg_ = false;
   bool is_dynamic_shape_ = false;
-  bool get_shape_attr_flag_ = false;
   std::unique_ptr<mindspore::distributed::rpc::RPCServerBase> server_ = nullptr;
-  MessageBase *HandleMessage(MessageBase *const msg);
-  int ReceiveShapeForDynamic();
   std::mutex mtx_;
   std::condition_variable cv_;
+  MessageBase *HandleMessage(MessageBase *const msg);
+  int ReceiveShapeForDynamic();
+  bool ReceiveDynamicShapeByDevice();
+  void ProcessDynamicShape();
 };
 
 MS_HCCL_REG_KERNEL(Receive, HcomReceiveKernel);

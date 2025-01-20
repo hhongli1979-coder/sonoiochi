@@ -37,6 +37,7 @@ namespace mindspore {
 namespace kernel {
 using CollectiveCommunicationLib = mindspore::device::CollectiveCommunicationLib;
 using CollectiveCommLibLoader = mindspore::device::CollectiveCommLibLoader;
+constexpr size_t kP2PDynamicShapeBuffSize = 512;
 class HcclKernel : public KernelMod {
  public:
   // =========================================New interface==========================================================
@@ -61,6 +62,7 @@ class HcclKernel : public KernelMod {
   virtual void CalLoopSize();
   bool CalcTypeShapeAndCount(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
   void LoadHcclLibrary();
+  void PrepareDeviceResForDynamicP2P();
   std::vector<std::vector<int64_t>> hccl_kernel_input_shape_list_;
   std::vector<std::vector<int64_t>> hccl_kernel_output_shape_list_;
   std::vector<HcclDataType> hccl_data_type_list_;
@@ -85,6 +87,11 @@ class HcclKernel : public KernelMod {
   LcclPtr lccl_ptr_{nullptr};
   LcocPtr lcoc_ptr_{nullptr};
 #endif
+
+  // HBM buffer, hccl communicator and stream for dynamic shape p2p shape communication.
+  HcclComm ds_comm_ = nullptr;
+  aclrtStream ds_stream_ = nullptr;
+  void *data_shape_device_ptr_ = nullptr;
 };
 
 using HcclKernelCreater = std::function<std::shared_ptr<HcclKernel>()>;

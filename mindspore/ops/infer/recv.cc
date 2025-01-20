@@ -65,7 +65,7 @@ class ReceiveInfer : public abstract::OpInferBase {
     auto type = InferType(primitive, input_args);
     auto shape_v = GetValue<std::vector<int64_t>>(primitive->GetAttr("shape"));
     auto shape = std::make_shared<abstract::TensorShape>(ShapeVector(shape_v));
-    return abstract::MakeAbstract(shape, type);
+    return abstract::MakeAbstractTensor(shape, type);
   }
 };
 REGISTER_PRIMITIVE_OP_INFER_IMPL(Receive, prim::kPrimReceive, ReceiveInfer, false);

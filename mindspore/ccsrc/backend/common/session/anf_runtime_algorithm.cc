@@ -1853,7 +1853,8 @@ void AnfRuntimeAlgorithm::SetParameterDeviceTarget(const KernelGraphPtr graph) {
     std::string device_target_affinity = graph_device_target;
     for (const auto &user_node : iter->second) {
       if (!AnfUtils::IsRealCNodeKernel(user_node.first)) {
-        continue;
+        device_target_affinity = graph_device_target;
+        break;
       }
       device_target_affinity = FetchDeviceTarget(user_node.first, graph.get());
       // If there is node with the same device target as the graph, then select the device target of graph affinity.

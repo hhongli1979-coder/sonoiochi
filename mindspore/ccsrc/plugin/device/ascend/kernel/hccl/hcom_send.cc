@@ -19,14 +19,16 @@
 #include <string>
 #include <utility>
 
-#include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "include/backend/distributed/rpc/tcp/tcp_client.h"
 #include "distributed/cluster/actor_route_table_proxy.h"
 #include "include/backend/distributed/cluster/cluster_context.h"
-#include "include/common/utils/parallel_context.h"
 #include "proto/topology.pb.h"
-#include "runtime/graph_scheduler/actor/rpc/rpc_actor.h"
+#include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
+#include "include/common/utils/parallel_context.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
+#include "include/backend/distributed/collective/collective_manager.h"
+#include "transform/symbol/symbol_utils.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
 namespace kernel {
@@ -40,6 +42,48 @@ HcomSendKernel::~HcomSendKernel() {
       MS_LOG(ERROR) << "Failed to disconnect and finalize for rpc client";
     }
     client_ = nullptr;
+  }
+}
+
+bool HcomSendKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  if (!HcclKernel::Init(inputs, outputs)) {
+    return false;
+  }
+  ProcessDynamicShape();
+  return true;
+}
+
+void HcomSendKernel::ProcessDynamicShape() {
+  MS_EXCEPTION_IF_NULL(primitive_);
+  auto value = primitive_->GetAttr("shape");
+  MS_EXCEPTION_IF_NULL(value);
+
+  if (!value->isa<ValueSequence>()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "The shape is not value sequence: " << value->ToString();
+  }
+
+  std::vector<ValuePtr> vals = value->cast<ValueSequencePtr>()->value();
+  if (vals.empty()) {
+    return;
+  }
+
+  if (vals[0]->isa<Int32Imm>()) {
+    auto shape_v = GetValue<std::vector<int32_t>>(value);
+    is_dynamic_shape_ = (std::count(shape_v.cbegin(), shape_v.cend(), DYNAMIC_SHAPE) > 0);
+  } else if (vals[0]->isa<Int64Imm>()) {
+    auto shape_v = GetValue<std::vector<int64_t>>(value);
+    is_dynamic_shape_ = (std::count(shape_v.cbegin(), shape_v.cend(), DYNAMIC_SHAPE) > 0);
+  } else {
+    MS_LOG(INTERNAL_EXCEPTION) << "The value of shape is not int32 or int64: " << value->ToString();
+  }
+  if (is_dynamic_shape_ && common::GetEnv(kSimulationLevel).empty() &&
+      common::GetConfigValue(common::kRuntimeConf, common::kDynamicP2PUseHost) == "false") {
+    PrepareDeviceResForDynamicP2P();
+    // Send mock data to create link at operator compilation phase.
+    std::vector<int64_t> mock_shape = {kIndex1};
+    if (!SendDynamicShapeByDevice(mock_shape)) {
+      MS_LOG(EXCEPTION) << "Failed to create link for dynamic shape P2P in compilation phase.";
+    }
   }
 }
 
@@ -118,6 +162,33 @@ int HcomSendKernel::SendShapeForDynamic() {
   return KRET_OK;
 }
 
+bool HcomSendKernel::SendDynamicShapeByDevice(std::vector<int64_t> &data_shape) {
+  // We reserve 512 bytes for the shape.
+  if (data_shape.size() * sizeof(size_t) > kP2PDynamicShapeBuffSize) {
+    MS_LOG(EXCEPTION) << "The shape of HCCL send is " << data_shape
+                      << ", total size is greater than reserved 512 bytes.";
+  }
+
+  // Add shape rank to shape vector so that the peer could deserialize the shape value.
+  data_shape.insert(data_shape.begin(), data_shape.size());
+  auto ret = aclrtMemcpyAsync(data_shape_device_ptr_, data_shape.size() * sizeof(size_t), data_shape.data(),
+                              data_shape.size() * sizeof(size_t), ACL_MEMCPY_HOST_TO_DEVICE, ds_stream_);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Copy dynamic shape for HcclSend failed. ret:" << ret;
+  }
+
+  auto hccl_result =
+    hccl::HcclAdapter::GetInstance().HcclSend(data_shape_device_ptr_, kP2PDynamicShapeBuffSize / sizeof(size_t),
+                                              HCCL_DATA_TYPE_INT64, dest_rank_, ds_stream_, ds_comm_);
+  if (hccl_result != HCCL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "HcomSend dynamic shape failed, ret:" << hccl_result;
+  }
+  if (!device::ascend::AscendStreamMng::GetInstance().SyncStream(ds_stream_)) {
+    MS_LOG(EXCEPTION) << "Sync stream error for dynamic shape Send to dst rank:" << dest_rank_;
+  }
+  return true;
+}
+
 int HcomSendKernel::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   if (!CalcTypeShapeAndCount(inputs, outputs)) {
     return KRET_RESIZE_FAILED;
@@ -135,36 +206,16 @@ int HcomSendKernel::Resize(const std::vector<KernelTensor *> &inputs, const std:
   }
 
   // if dynamic shape, send the shape
-  if (!get_shape_attr_flag_) {
-    MS_EXCEPTION_IF_NULL(primitive_);
-    auto value = primitive_->GetAttr("shape");
-    MS_EXCEPTION_IF_NULL(value);
-
-    if (!value->isa<ValueSequence>()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "The shape is not value sequence: " << value->ToString();
-    }
-
-    std::vector<ValuePtr> vals = value->cast<ValueSequencePtr>()->value();
-    if (vals.empty()) {
-      return KRET_OK;
-    }
-
-    if (vals[0]->isa<Int32Imm>()) {
-      auto shape_v = GetValue<std::vector<int32_t>>(value);
-      is_dynamic_shape_ = (std::count(shape_v.cbegin(), shape_v.cend(), DYNAMIC_SHAPE) > 0);
-    } else if (vals[0]->isa<Int64Imm>()) {
-      auto shape_v = GetValue<std::vector<int64_t>>(value);
-      is_dynamic_shape_ = (std::count(shape_v.cbegin(), shape_v.cend(), DYNAMIC_SHAPE) > 0);
+  if (is_dynamic_shape_) {
+    if (common::GetConfigValue(common::kRuntimeConf, common::kDynamicP2PUseHost) == "false") {
+      if (!SendDynamicShapeByDevice(hccl_kernel_output_shape_list_[0])) {
+        MS_LOG(EXCEPTION) << "Failed to HcclSend dynamic shape.";
+      }
     } else {
-      MS_LOG(INTERNAL_EXCEPTION) << "The value of shape is not int32 or int64: " << value->ToString();
+      SendShapeForDynamic();
     }
-    get_shape_attr_flag_ = true;
   }
 
-  if (!is_dynamic_shape_) {
-    return KRET_OK;
-  }
-  SendShapeForDynamic();
   return KRET_OK;
 }
 
@@ -176,6 +227,7 @@ bool HcomSendKernel::Launch(const std::vector<KernelTensor *> &inputs, const std
                   << hccl_data_type_list_.size() << ").";
     return false;
   }
+
   MS_EXCEPTION_IF_NULL(inputs[0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
   auto hccl_result = hccl::HcclAdapter::GetInstance().HcclSend(inputs[0]->device_ptr(), hccl_count_,
