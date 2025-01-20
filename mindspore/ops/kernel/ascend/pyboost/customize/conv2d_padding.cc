@@ -22,7 +22,6 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
-#include "kernel/common/pyboost/auto_generate/reshape.h"
 #include "kernel/common/pyboost/auto_generate/convolution.h"
 
 namespace mindspore {
@@ -94,15 +93,13 @@ tensor::BaseTensorPtr Conv2DPaddingAscendCustomize(const std::shared_ptr<OpRunne
   auto input_shape = input_tensor->shape();
   auto is_batchify = Conv2DBatchify(input_shape, 2, "conv2d");
   BaseTensorPtr input_tensor_new = input_tensor;
-  BaseTensorPtr expand_input_x_imm = input_tensor;
   if (!is_batchify) {
-    std::vector<ValuePtr> expand_input_shape;
-    expand_input_shape.insert(expand_input_shape.begin(), std::make_shared<Int64Imm>(1));
+    std::vector<int64_t> expand_input_shape;
+    expand_input_shape.insert(expand_input_shape.begin(), 1);
     std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(expand_input_shape),
-                   [](int64_t e) { return std::make_shared<Int64Imm>(e); });
-    auto reshape_op = CREATE_PYBOOST_OP(Reshape, op->device_context()->device_context_key_.device_name_);
-    expand_input_x_imm = reshape_op->Call(input_tensor, std::make_shared<ValueTuple>(expand_input_shape));
-    input_tensor_new = expand_input_x_imm;
+                   [](int64_t e) { return e; });
+    input_tensor_new = std::make_shared<BaseTensor>(*input_tensor);
+    input_tensor_new->set_shape(ShapeVector{expand_input_shape});
   }
   std::vector<int64_t> pad_vector = {0, 0};
   if (padding_enum_imm == PadMode::SAME) {
@@ -111,7 +108,7 @@ tensor::BaseTensorPtr Conv2DPaddingAscendCustomize(const std::shared_ptr<OpRunne
     auto weight_sizes = weight_tensor->shape();
     auto input_sizes = input_tensor->shape();
     if (!is_batchify) {
-      input_sizes = expand_input_x_imm->shape();
+      input_sizes = input_tensor_new->shape();
     }
     std::vector<int64_t> padding_l;
     std::vector<int64_t> padding_r;
@@ -139,7 +136,7 @@ tensor::BaseTensorPtr Conv2DPaddingAscendCustomize(const std::shared_ptr<OpRunne
       if (is_batchify) {
         input_tensor_new = constant_pad_nd_op->Call(input_tensor, std::make_shared<ValueTuple>(pad_nd), zero);
       } else {
-        input_tensor_new = constant_pad_nd_op->Call(expand_input_x_imm, std::make_shared<ValueTuple>(pad_nd), zero);
+        input_tensor_new = constant_pad_nd_op->Call(input_tensor_new, std::make_shared<ValueTuple>(pad_nd), zero);
       }
 
       pad_vector = padding_l;
@@ -172,13 +169,13 @@ tensor::BaseTensorPtr Conv2DPaddingAscendCustomize(const std::shared_ptr<OpRunne
     auto output_imm = convolution_op->Call(input_tensor_new, weight_tensor, bias_tensor, stride, pad_ptr, dilation,
                                            transposed_imm_ptr, output_padding_vector_2d_imm_ptr, group);
     auto output_imm_shape = output_imm->shape();
-    std::vector<ValuePtr> squeeze_output_shape;
+    std::vector<int64_t> squeeze_output_shape;
     for (int64_t i = 1; i < SizeToLong(output_imm_shape.size()); i++) {
-      squeeze_output_shape.emplace_back(std::make_shared<Int64Imm>(output_imm_shape[i]));
+      squeeze_output_shape.emplace_back(output_imm_shape[i]);
     }
-    auto reshape_op2 = CREATE_PYBOOST_OP(Reshape, op->device_context()->device_context_key_.device_name_);
-    auto squeeze_output_tensor = reshape_op2->Call(output_imm, std::make_shared<ValueTuple>(squeeze_output_shape));
-    op->set_outputs(reshape_op2->outputs());
+    auto squeeze_output_tensor = std::make_shared<BaseTensor>(*output_imm);
+    squeeze_output_tensor->set_shape(ShapeVector{squeeze_output_shape});
+    op->set_outputs({squeeze_output_tensor});
     return squeeze_output_tensor;
   }
 }
