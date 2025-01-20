@@ -10,3 +10,6 @@ log_matrix_determinant:
             dtype: tensor
     function:
         disable: True
+    dispatch:
+        enable: True
+        Ascend: LogMatrixDeterminantAscend

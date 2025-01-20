@@ -421,6 +421,9 @@ from mindspore.ops.auto_generate import logaddexp_ext as logaddexp
 # 557
 from mindspore.ops.auto_generate import logsumexp_ext as logsumexp
 
+# 579
+from mindspore.ops.function.math_func import slogdet
+
 # 582
 from mindspore.ops.function.math_func import std_mean_ext as std_mean
 
@@ -2628,6 +2631,9 @@ __all__ = [
 
     # 557
     'logsumexp',
+
+    # 579
+    'slogdet',
 
     # 582
     'std_mean',
