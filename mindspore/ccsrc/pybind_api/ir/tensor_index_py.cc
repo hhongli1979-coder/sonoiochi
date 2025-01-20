@@ -394,8 +394,8 @@ TensorIndex TensorIndex::SliceToArray(const TensorIndex &tensor_index, const Sha
 }
 
 TensorIndex TensorIndex::SliceToArray(py::object index, const ShapeVector &final_shape, size_t slice_cnt,
-                                         const ShapeVector &broadcast_shape, const ShapeVector &slice_shape,
-                                         int64_t fancy_position) {
+                                      const ShapeVector &broadcast_shape, const ShapeVector &slice_shape,
+                                      int64_t fancy_position) {
   ShapeVector shape = ComputeSliceShape(slice_shape, broadcast_shape.size(), slice_cnt, fancy_position);
 
   PyType<TensorPy> *tmpPyType = ConvertPyObject2TensorPyType(index);
@@ -723,23 +723,6 @@ py::object TensorGetitemByTupleResult(py::array new_index) {
   return tensorPytypeResult;
 }
 
-void TensorGetitemByTupleSlice(const TensorIndex &index, int64_t dim_size, std::vector<int64_t> &slice_shapes,
-                               std::vector<py::object> tuple_index_new) {
-  Slice slice_info = Slice(index.slice(), dim_size);
-  int64_t start = slice_info.start();
-  int64_t stop = slice_info.stop();
-  int64_t step = slice_info.step();
-
-  std::vector<int64_t> slice_ele_list_index;
-  for (int64_t j = start; j < stop; j += step) {
-    (void)slice_ele_list_index.emplace_back(j);
-  }
-  (void)slice_shapes.emplace_back(SizeToLong(slice_ele_list_index.size()));
-  PyObject *tmp = TensorPythonInit(std::make_shared<TensorPy>(slice_ele_list_index));
-  py::object tensorPytypeNew = py::reinterpret_borrow<py::object>(tmp);
-  (void)tuple_index_new.emplace_back(tensorPytypeNew);
-}
-
 py::object TensorIndex::TensorGetitemByTuple(const ShapeVector &data_shape, const std::vector<TensorIndex> &tuple_index,
                                              std::vector<int64_t> *data_transfer_types,
                                              std::vector<py::object> *data_transfer_args) {
@@ -790,7 +773,19 @@ py::object TensorIndex::TensorGetitemByTuple(const ShapeVector &data_shape, cons
         empty_mask_tensor = true;
       }
     } else if (index.IsSlice()) {
-      TensorGetitemByTupleSlice(index, dim_size, slice_shapes, tuple_index_new);
+      Slice slice_info = Slice(index.slice(), dim_size);
+      int64_t start = slice_info.start();
+      int64_t stop = slice_info.stop();
+      int64_t step = slice_info.step();
+
+      std::vector<int64_t> slice_ele_list_index;
+      for (int64_t j = start; j < stop; j += step) {
+        (void)slice_ele_list_index.emplace_back(j);
+      }
+      (void)slice_shapes.emplace_back(SizeToLong(slice_ele_list_index.size()));
+      PyObject *tmp = TensorPythonInit(std::make_shared<TensorPy>(slice_ele_list_index));
+      py::object tensorPytypeNew = py::reinterpret_borrow<py::object>(tmp);
+      (void)tuple_index_new.emplace_back(tensorPytypeNew);
     }
   }
   tuple_index_len = tuple_index.size();
@@ -1087,8 +1082,8 @@ std::pair<std::vector<TensorIndex>, ShapeVector> TensorIndex::RemoveExpandedDims
       idx_tensor = static_cast<int64_t>(i);
       if (index_out.IsTensor()) {
         const py::handle obj = index_out.tensorNew();
-        if (!RemoveExpandedDimsParseTensorIndex(data_shape, obj, &indices_out, &shapes, &has_sequence,
-                                                &cur_dim, false)) {
+        if (!RemoveExpandedDimsParseTensorIndex(data_shape, obj, &indices_out, &shapes, &has_sequence, &cur_dim,
+                                                false)) {
           *by_pass = true;
           *idx_advanced = 0;
 
@@ -2177,7 +2172,7 @@ py::object TensorIndex::SetItemByNumber(const ShapeVector &data_shape, const Typ
     is_parameter ? ValueTransferType::kScatterNdUpdate : ValueTransferType::kTensorScatterUpdate;
   TensorPyPtr tensorpy = std::make_shared<TensorPy>(new_index);
   PyObject *tmp = TensorPythonInit(tensorpy);
-  py::object tensorpyObject = py::reinterpret_borrow<py::object>(tmp);  
+  py::object tensorpyObject = py::reinterpret_borrow<py::object>(tmp);
   return py::make_tuple(tensorpyObject, VectorToPyTuple<int64_t>(value_transfer_types),
                         VectorToPyTuple<py::object>(value_transfer_args),
                         py::make_tuple(static_cast<int>(data_transfer_type)), py::make_tuple(py::none()));
