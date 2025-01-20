@@ -88,11 +88,11 @@ void printPyObject(PyObject *obj) {
       }                                                                                                \
     } catch (const std::runtime_error &e) {                                                            \
       std::exception_ptr p = std::current_exception();                                                 \
-      if (const py::index_error *derived1 = dynamic_cast<const py::index_error *>(&e)) {               \
+      if (dynamic_cast<const py::index_error *>(&e)) {               \
         PyErr_SetString(PyExc_IndexError, e.what());                                                   \
-      } else if (const py::value_error *derived2 = dynamic_cast<const py::value_error *>(&e)) {        \
+      } else if (dynamic_cast<const py::value_error *>(&e)) {        \
         PyErr_SetString(PyExc_ValueError, e.what());                                                   \
-      } else if (const py::type_error *derived3 = dynamic_cast<const py::type_error *>(&e)) {          \
+      } else if (dynamic_cast<const py::type_error *>(&e)) {          \
         PyErr_SetString(PyExc_TypeError, e.what());                                                    \
       } else {                                                                                         \
         MS_LOG(ERROR) << "wrong pybind11 runtime_error type.";                                         \
@@ -2405,11 +2405,11 @@ static PyObject *TensorPython_GetItem(PyObject *self, PyObject *args) {
     }
   } catch (const std::runtime_error &e) {
     std::exception_ptr p = std::current_exception();
-    if (const py::index_error *derived1 = dynamic_cast<const py::index_error *>(&e)) {
+    if (dynamic_cast<const py::index_error *>(&e)) {
       PyErr_SetString(PyExc_IndexError, e.what());  // 内建异常类型
-    } else if (const py::value_error *derived2 = dynamic_cast<const py::value_error *>(&e)) {
+    } else if (dynamic_cast<const py::value_error *>(&e)) {
       PyErr_SetString(PyExc_ValueError, e.what());  // 内建异常类型
-    } else if (const py::type_error *derived3 = dynamic_cast<const py::type_error *>(&e)) {
+    } else if (dynamic_cast<const py::type_error *>(&e)) {
       PyErr_SetString(PyExc_TypeError, e.what());  // 内建异常类型
     } else {
       MS_LOG(ERROR) << "wrong pybind11 runtime_error type.";
@@ -2450,11 +2450,11 @@ static PyObject *TensorPython_SetItem(PyObject *self, PyObject *args) {
     }
   } catch (const std::runtime_error &e) {
     std::exception_ptr p = std::current_exception();
-    if (const py::index_error *derived1 = dynamic_cast<const py::index_error *>(&e)) {
+    if (dynamic_cast<const py::index_error *>(&e)) {
       PyErr_SetString(PyExc_IndexError, e.what());  // 内建异常类型
-    } else if (const py::value_error *derived2 = dynamic_cast<const py::value_error *>(&e)) {
+    } else if (dynamic_cast<const py::value_error *>(&e)) {
       PyErr_SetString(PyExc_ValueError, e.what());  // 内建异常类型
-    } else if (const py::type_error *derived3 = dynamic_cast<const py::type_error *>(&e)) {
+    } else if (dynamic_cast<const py::type_error *>(&e)) {
       PyErr_SetString(PyExc_TypeError, e.what());  // 内建异常类型
     } else {
       MS_LOG(ERROR) << "wrong pybind11 runtime_error type.";
@@ -2572,11 +2572,11 @@ static PyObject *TensorPython_GetNewItem(PyObject *self, PyObject *args, PyObjec
     }
   } catch (const std::runtime_error &e) {
     std::exception_ptr p = std::current_exception();
-    if (const py::index_error *derived1 = dynamic_cast<const py::index_error *>(&e)) {
+    if (dynamic_cast<const py::index_error *>(&e)) {
       PyErr_SetString(PyExc_IndexError, e.what());  // 内建异常类型
-    } else if (const py::value_error *derived2 = dynamic_cast<const py::value_error *>(&e)) {
+    } else if (dynamic_cast<const py::value_error *>(&e)) {
       PyErr_SetString(PyExc_ValueError, e.what());  // 内建异常类型
-    } else if (const py::type_error *derived3 = dynamic_cast<const py::type_error *>(&e)) {
+    } else if (dynamic_cast<const py::type_error *>(&e)) {
       PyErr_SetString(PyExc_TypeError, e.what());  // 内建异常类型
     } else {
       MS_LOG(ERROR) << "wrong pybind11 runtime_error type.";
