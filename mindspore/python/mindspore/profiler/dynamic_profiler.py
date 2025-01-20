@@ -51,7 +51,7 @@ class DynamicProfilerArgs:
     """
     Data class for dynamic profile config.
     """
-    FMT = "iiiiii????"
+    FMT = "iiiiii?????"
     SIZE = struct.calcsize(FMT)
 
     def __init__(self,
@@ -61,6 +61,7 @@ class DynamicProfilerArgs:
                  profiler_level: int = 0,
                  analyse_mode: int = -1,
                  activities: int = 0,
+                 profile_memory: bool = False,
                  parallel_strategy: bool = False,
                  with_stack: bool = False,
                  data_simplification: bool = True,
@@ -72,6 +73,7 @@ class DynamicProfilerArgs:
         self._profiler_level = profiler_level
         self._analyse_mode = analyse_mode
         self._activities = activities
+        self._profile_memory = profile_memory
         self._parallel_strategy = parallel_strategy
         self._with_stack = with_stack
         self._data_simplification = data_simplification
@@ -103,6 +105,14 @@ class DynamicProfilerArgs:
         if not isinstance(self._activities, int):
             logger.warning("activities should be int type, activities will be reset to 0.")
             self._activities = 0
+
+        if not isinstance(self._profile_memory, bool):
+            logger.warning("profile_memory should be bool type, profile_memory will be reset to False.")
+            self._profile_memory = False
+
+        if not isinstance(self._parallel_strategy, bool):
+            logger.warning("parallel_strategy should be bool type, parallel_strategy will be reset to False.")
+            self._parallel_strategy = False
 
         if not isinstance(self._with_stack, bool):
             logger.warning("with_stack should be bool type, with_stack will be reset to False.")
@@ -224,6 +234,7 @@ class DynamicProfilerArgs:
         if aicore_metrics == 6:
             return AicoreMetrics.L2Cache
         return AicoreMetrics.AiCoreNone
+
 
 class DynamicProfilerMonitorBase(Callback):
     """
@@ -392,16 +403,16 @@ class DynamicProfilerMonitorBase(Callback):
             ...      cfg_json = {
             ...          "start_step": 2,
             ...          "stop_step": 5,
-            ...          "aicore_metrics": -1,
-            ...          "profiler_level": 0,
-            ...          "activities": 0,
-            ...          "analyse_mode": -1,
-            ...          "parallel_strategy": False,
-            ...          "with_stack": False,
-            ...          "data_simplification": True,
+            ...          "aicore_metrics": 1,
+            ...          "profiler_level": -1,
+            ...          "profile_framework": 1,
+            ...          "analyse_mode": 0,
+            ...          "with_stack": True,
+            ...          "parallel_strategy": True,
+            ...          "data_simplification": False,
             ...          }
-            ...      context.set_context(mode=mindspore.PYNATIVE_MODE)
-            ...      mindspore.set_device("Ascend")
+            ...      context.set_context(mode=mindspore.PYNATIVE_MODE, device_target="Ascend")
+            ...      context.set_context(mode=mindspore.PYNATIVE_MODE, device_target="Ascend")
             ...      cfg_path = os.path.join("./cfg_path", "profiler_config.json")
             ...      # set cfg file
             ...      with open(cfg_path, 'w') as f:
@@ -636,15 +647,18 @@ if sys.version_info >= (3, 8):
                   equal to start_step. The default value is -1, indicating that data collection will not start during
                   the entire training process.
                 - aicore_metrics (int, optional) - The range of values corresponds to the Profiler. The default value -1
-                  indicates that AI Core utilization is not collected, and 0 indicates PipeUtilization, 1 indicates
-                  ArithmeticUtilization, 2 stands for Memory, 3 stands for MemoryL0, 4 stands for MemoryUB, 5 indicates
-                  ResourceConflictRatio, 6 indicates L2Cache.
+                  indicates that AI Core utilization is not collected, and 0 indicates PipeUtilization. 1 indicates
+                  ArithmeticUtilization. 2 stands for Memory; 3 stands for MemoryL0; 4 stands for MemoryUB; 5 indicates
+                  ResourceConflictRatio. 6 indicates L2Cache.
                 - profiler_level (int, optional) - Sets the level of performance data collection, where 0 represents
                   ProfilerLevel.Level0, 1 represents ProfilerLevel.Level1, and 2 represents ProfilerLevel.Level2. The
                   default value is 0, indicating the ProfilerLevel.Level0 collection level.
                 - activities (int, optional) - Sets the devices for performance data collection, where 0 represents
                   CPU+NPU, 1 represents CPU, and 2 represents NPU. The default value is 0, indicating the collection
                   of CPU+NPU performance data.
+                - profile_memory (bool, optional) - Set whether to collect memory performance data, true indicates that
+                  memory performance data is collected, false indicates that memory performance data is not collected.
+                  The default value is false, indicating that memory performance data is not collected.
                 - analyse_mode (int, optional) - Sets the mode for online analysis, corresponding to the analyse_mode
                   parameter of the mindspore.Profiler.analyse interface, where 0 represents "sync" and 1 represents
                   "async". The default value is -1, indicating that online analysis is not used.

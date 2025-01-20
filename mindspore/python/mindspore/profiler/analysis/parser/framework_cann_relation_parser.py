@@ -20,6 +20,9 @@ from mindspore.profiler.analysis.parser.timeline_assembly_factory.ascend_timelin
     AscendTimelineAssembler
 )
 from mindspore.profiler.common.log import ProfilerLogger
+from mindspore.profiler.analysis.parser.timeline_assembly_factory.trace_view_container import TraceViewContainer
+from mindspore.profiler.common.constant import ProfilerStepNameConstant
+from mindspore.profiler.common.constant import TimelineLayerName
 
 
 class FrameworkCannRelationParser(BaseParser):
@@ -43,3 +46,20 @@ class FrameworkCannRelationParser(BaseParser):
             "trace_view_container": trace_view_container,
         })
         return data
+
+    @classmethod
+    def generate_step_id_dict_by_trace_container(cls, trace_container: TraceViewContainer):
+        """
+        Generate the step id to time dict.
+        """
+        # Retrieve all events from the trace container for the Mindspore timeline layer
+        events = trace_container.get_pool_by_name(TimelineLayerName.MINDSPORE.value).get_all_events()
+
+        # Filter events that contain "ProfilerStep" and create a dictionary mapping (start_ts, end_ts) to step ID
+        step_id_to_time_dict = {}
+        for event in events:
+            event_name = event.name
+            if ProfilerStepNameConstant.PROFILER_STEP in event_name:
+                step_id_to_time_dict[event.name.split("#")[-1]] = (event.ts, event.dur + event.ts)
+
+        return step_id_to_time_dict

@@ -34,6 +34,7 @@ from mindspore.profiler.analysis.parser.timeline_event.timeline_event_pool impor
 from mindspore.profiler.analysis.parser.timeline_assembly_factory.trace_view_container import (
     TraceViewContainer,
 )
+from mindspore.profiler.analysis.parser.framework_cann_relation_parser import FrameworkCannRelationParser
 from mindspore.profiler.common.log import ProfilerLogger
 
 
@@ -82,7 +83,7 @@ class AscendStepTraceTimeViewer(BaseViewer):
         self._ascend_ms_dir = kwargs.get("ascend_ms_dir")
         ProfilerLogger.init(self._ascend_ms_dir)
         self._logger = ProfilerLogger.get_instance()
-        self.step_trace_time_data = {}
+        self.step_trace_time_data_list = []
         self.trace_container: TraceViewContainer = None
         self.hccl_pool: TimelineEventPool = None
         self.overlap_pool: TimelineEventPool = None
@@ -122,7 +123,8 @@ class AscendStepTraceTimeViewer(BaseViewer):
         Write step trace time data to csv file
         """
         self._logger.info("Write step trace time data start")
-        data = [[str(self.step_trace_time_data.get(header, "")) for header in self.STEP_TRACE_TIME_HEADERS]]
+        data = [[str(item.get(header, "")) for header in self.STEP_TRACE_TIME_HEADERS]
+                for item in self.step_trace_time_data_list]
         FileManager.create_csv_file(
             self._save_path,
             data,
@@ -214,27 +216,60 @@ class AscendStepTraceTimeViewer(BaseViewer):
         """
         Calculate step trace time data
         """
-        self.step_trace_time_data[StepTraceTimeHeaders.STEP.value] = "0"
-        self.step_trace_time_data[StepTraceTimeHeaders.COMPUTING.value] = np.sum(self.computing_np["dur"])
-        self.step_trace_time_data[StepTraceTimeHeaders.COMMUNICATION.value] = np.sum(self.communication_np["dur"])
-        self.step_trace_time_data[StepTraceTimeHeaders.COMMUNICATION_NOT_OVERLAPPED.value] = np.sum(
-            self.communication_not_overlapped_np["dur"]
-        )
-        self.step_trace_time_data[StepTraceTimeHeaders.OVERLAPPED.value] = (
-            self.step_trace_time_data[StepTraceTimeHeaders.COMMUNICATION.value]
-            - self.step_trace_time_data[StepTraceTimeHeaders.COMMUNICATION_NOT_OVERLAPPED.value]
-        )
-        self.step_trace_time_data[StepTraceTimeHeaders.FREE.value] = np.sum(self.free_np["dur"])
-        (
-            self.step_trace_time_data[StepTraceTimeHeaders.STAGE.value],
-            self.step_trace_time_data[StepTraceTimeHeaders.BUBBLE.value],
-        ) = self._calculate_stage_bubble()
+        step_id_to_time_dict = self._init_step_dict()
+        self.generate_step_trace_time_data(step_id_to_time_dict)
 
-        self.step_trace_time_data[StepTraceTimeHeaders.COMMUNICATION_NOT_OVERLAPPED_EXCLUDE_RECEIVE.value] = (
-            self.step_trace_time_data[StepTraceTimeHeaders.COMMUNICATION_NOT_OVERLAPPED.value]
-            - self.step_trace_time_data[StepTraceTimeHeaders.BUBBLE.value]
+    def _init_step_dict(self):
+        """
+        Init step list.
+        """
+        step_id_to_time_dict = (
+            FrameworkCannRelationParser.generate_step_id_dict_by_trace_container(self.trace_container)
+            or {0: (Decimal('0'), Decimal('Infinity'))}
         )
-        self.step_trace_time_data[StepTraceTimeHeaders.PREPARING.value] = "0"
+        return step_id_to_time_dict
+
+    def generate_step_trace_time_data(self, step_id_to_time_dict):
+        """
+        Generate step trace time data
+        """
+        for step_id, (start_time, end_time) in step_id_to_time_dict.items():
+            # step id、computing time、communication time、communication not overlapped time、free time
+            step_trace_time_data = {StepTraceTimeHeaders.STEP.value: step_id,
+                                    StepTraceTimeHeaders.COMPUTING.value: self._calculate_by_step(self.computing_np,
+                                                                                                  start_time,
+                                                                                                  end_time),
+                                    StepTraceTimeHeaders.COMMUNICATION.value: self._calculate_by_step(
+                                        self.communication_np, start_time, end_time),
+                                    StepTraceTimeHeaders.COMMUNICATION_NOT_OVERLAPPED.value: self._calculate_by_step(
+                                        self.communication_not_overlapped_np, start_time, end_time),
+                                    StepTraceTimeHeaders.FREE.value: self._calculate_by_step(
+                                        self.free_np, start_time, end_time)}
+            # overlapped time
+            step_trace_time_data[StepTraceTimeHeaders.OVERLAPPED.value] = (
+                step_trace_time_data[StepTraceTimeHeaders.COMMUNICATION.value]
+                - step_trace_time_data[StepTraceTimeHeaders.COMMUNICATION_NOT_OVERLAPPED.value]
+            )
+            # stage time && bubble time
+            (
+                step_trace_time_data[StepTraceTimeHeaders.STAGE.value],
+                step_trace_time_data[StepTraceTimeHeaders.BUBBLE.value],
+            ) = self._calculate_stage_bubble()
+            # communication not overlapped time exclude receive
+            step_trace_time_data[StepTraceTimeHeaders.COMMUNICATION_NOT_OVERLAPPED_EXCLUDE_RECEIVE.value] = (
+                step_trace_time_data[StepTraceTimeHeaders.COMMUNICATION_NOT_OVERLAPPED.value]
+                - step_trace_time_data[StepTraceTimeHeaders.BUBBLE.value]
+            )
+            step_trace_time_data[StepTraceTimeHeaders.PREPARING.value] = "0"
+            self.step_trace_time_data_list.append(step_trace_time_data)
+
+    def _calculate_by_step(self, times: np.ndarray, ts: Decimal, es: Decimal):
+        """
+        Calculate time by step
+        """
+        sum_dir = sum(time['dur'] for time in times if ts <= time['ts'] <= es)
+
+        return sum_dir
 
     def _calculate_stage_bubble(self) -> Tuple[Decimal, Decimal]:
         """
