@@ -862,9 +862,7 @@ void ForwardExecutor::Sync() {
     device::DeviceContextManager::GetInstance().SyncAllStreams();
   } catch (const std::exception &ex) {
     std::string error_msg(ex.what());
-    auto iter1 = error_msg.find("UCEError");
-    auto iter2 = error_msg.find("ForceStopError");
-    if ((iter1 != std::string::npos) || (iter2 != std::string::npos)) {
+    if (error_msg.find("UCEError") != std::string::npos || error_msg.find("ForceStopError") != std::string::npos) {
       runtime::OpExecutor::GetInstance().Reset();
     }
     MS_LOG(EXCEPTION) << "SyncAllStreams failed: exception: " << error_msg;

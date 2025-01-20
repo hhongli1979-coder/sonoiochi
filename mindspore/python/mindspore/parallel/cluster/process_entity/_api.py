@@ -18,6 +18,7 @@ import re
 import sys
 import subprocess
 import socket
+import time
 import mindspore.log as logger
 from ._utils import _generate_cmd_args_list, _generate_cmd_args_list_with_core, _generate_url, \
     _is_local_ip, _convert_addr_to_ip, _send_scale_num, _get_local_ip
@@ -47,7 +48,8 @@ class _Node:
 
         """
         os.environ["MS_WORKER_NUM"] = str(self.worker_num)
-        # If simulation level is set, environment variables for dynamic networking will not be set and scheduler will not be started.
+        # If simulation level is set, environment variables for dynamic networking will not be set,
+        # and scheduler will not be started.
         if not self.is_simulation:
             os.environ["MS_SCHED_HOST"] = self.sched_host
             os.environ["MS_SCHED_PORT"] = str(self.sched_port)
@@ -411,6 +413,7 @@ class _ProcessManager:
     def kill_workers(self, pids):
         """
         Kill worker process according to pids. Worker process with pid within pids list will be killed.
+
         Args:
             pids(list): a list of worker process pid. When local_ranks pids -1, kill all worker process.
         """
@@ -424,6 +427,7 @@ class _ProcessManager:
     def monitor_rank_status(self, local_ranks):
         """
         Monitor the status of workers whose rank is within local_ranks list.
+
         Args:
             local_ranks(list): a list of local worker ranks. When local_ranks contains -1,
                 monitor all workers' status.
@@ -440,10 +444,11 @@ class _ProcessManager:
     def monitor_single_rank(self, rank_id):
         """
         Monitor the status of a single worker with rank_id
+
         Args:
             rank_id: worker process's local rank, which is also device_id.
         """
-        if 0 <= rank_id < self.local_worker_num:
+        if rank_id >= 0 and rank_id < self.local_worker_num:
             global_rank_id = rank_id
             if self.node_rank >= 0:
                 global_rank_id = self.node_rank * self.local_worker_num + rank_id
@@ -454,7 +459,7 @@ class _ProcessManager:
                     p_status = 666
                 return {"pid": p.pid, "status": p_status, "global_rank": global_rank_id}
             except KeyError:
-                logger.info(f"Process rank {rank_id} has not been initialized.")
+                logger.info(f"Process rank {rank_id} has not been initalized.")
                 return {"pid": None, "status": 200, "global_rank": global_rank_id}
         else:
             logger.warning(f"Invalid rank id!")
@@ -463,6 +468,7 @@ class _ProcessManager:
     def start_all_workers(self):
         """
         Start all worker processes after killing all workers.
+
         Args:
             NA.
         """

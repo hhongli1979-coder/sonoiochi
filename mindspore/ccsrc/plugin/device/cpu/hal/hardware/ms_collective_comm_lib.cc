@@ -184,7 +184,6 @@ bool MsCollectiveCommLib::BroadcastUniqueID(const std::string &group_name, size_
 
 void MsCollectiveCommLib::ClearUniqueID(const std::string &group_name) const {
   CHECK_IF_NULL(cgn_);
-
   // clear unique id after broadcast success.
   std::string node_role_prefix = cgn_->role() + "_";
   std::string group_info_key = node_role_prefix + kGroupInfoPrefix + group_name;
