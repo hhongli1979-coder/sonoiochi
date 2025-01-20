@@ -1,0 +1,15 @@
+#operator cell_backward_hook
+cell_backward_hook:
+  args:
+    input:
+      dtype: tuple[tensor]
+      type_cast: list[tensor]
+  returns:
+    output:
+      dtype: tuple[tensor]
+  view: True
+  dispatch:
+    enable: True
+    Ascend: CellBackwardHookAscend
+    CPU: CellBackwardHookCPU
+    GPU: CellBackwardHookGPU
