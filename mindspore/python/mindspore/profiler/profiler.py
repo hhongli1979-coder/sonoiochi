@@ -749,7 +749,7 @@ class Profile:
             self,
             activities: list = None,
             with_stack: bool = False,
-            profile_memory: bool = None,
+            profile_memory: bool = False,
             data_process: bool = False,
             parallel_strategy: bool = False,
             start_profile: bool = True,
