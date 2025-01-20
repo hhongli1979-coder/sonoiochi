@@ -129,7 +129,9 @@ bool ThreadBindCore::parse_thread_bind_core_policy(const std::string &thread_nam
 }
 
 void ThreadBindCore::bind_thread_core(const std::string &thread_name) {
+  MS_LOG(WARNING) << "lzylog 1";
 #if defined(BIND_CORE)
+  MS_LOG(WARNING) << "lzylog 2";
   if (!is_enable_thread_bind_core_) {
     return;
   }
@@ -140,6 +142,7 @@ void ThreadBindCore::bind_thread_core(const std::string &thread_name) {
   }
 
   int device_id = get_device_id();
+  MS_LOG(WARNING) << "lzylog 3";
   bool res = parse_thread_bind_core_policy(thread_name, device_id);
   if (!res) {
     return;
@@ -147,6 +150,7 @@ void ThreadBindCore::bind_thread_core(const std::string &thread_name) {
 
   auto it = thread_bind_core_policy_.find(thread_name);
   auto &thread_bind_cpu_vec = it->second;
+  MS_LOG(WARNING) << "lzylog 4: " << thread_bind_cpu_vec;
   cpu_set_t cpuset;
   CPU_ZERO(&cpuset);
 
