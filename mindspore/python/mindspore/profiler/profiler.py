@@ -31,6 +31,7 @@ from mindspore.profiler.common.path_manager import PathManager
 from mindspore.profiler.common.file_manager import FileManager
 from mindspore.profiler.common.profiler_path_manager import ProfilerPathManager
 from mindspore.profiler.schedule import Schedule
+from mindspore.profiler.common.util import no_exception_func
 
 
 def tensor_board_trace_handler():
@@ -746,7 +747,6 @@ class Profile:
 
     def __init__(
             self,
-            output_path: str = None,
             activities: list = None,
             with_stack: bool = False,
             profile_memory: bool = None,
@@ -760,7 +760,6 @@ class Profile:
             on_trace_ready: Optional[Callable[..., Any]] = None,
             experimental_config: Optional[_ExperimentalConfig] = None,
     ):
-        self._output_path = output_path
         self._activities = activities
         self._with_stack = with_stack
         self._profile_memory = profile_memory
@@ -774,7 +773,6 @@ class Profile:
         self._on_trace_ready = on_trace_ready
         self._experimental_config = experimental_config
         self._profiler = Profiler(
-            output_path=self._output_path,
             profiler_level=self._experimental_config.profiler_level,
             activities=self._activities,
             aicore_metrics=self._experimental_config.aicore_metrics,
@@ -793,6 +791,18 @@ class Profile:
             on_trace_ready=self._on_trace_ready,
         )
 
+    @no_exception_func()
+    def __enter__(self):
+        self._profiler.__enter__()
+
+    @no_exception_func()
+    def __exit__(self, exe_type, exe_val, exc_tb):
+        self._profiler.__exit__(exe_type, exe_val, exc_tb)
+
+    @no_exception_func()
+    def __del__(self):
+        self._profiler.__del__()
+
     def start(self) -> None:
         """
         Turn on Profiler data collection. Profiler can be turned on by condition.
@@ -802,139 +812,8 @@ class Profile:
             RuntimeError: If the `start_profile` parameter is not set or is set to ``True``.
 
         Examples:
-            >>> from mindspore.train import Callback
-            >>> from mindspore import profile
-            >>> class StopAtStep(Callback):
-            ...     def __init__(self, start_step, stop_step):
-            ...         super(StopAtStep, self).__init__()
-            ...         self.start_step = start_step
-            ...         self.stop_step = stop_step
-            ...         self.profiler = profile(start_profile=False)
-            ...
-            ...     def step_begin(self, run_context):
-            ...         cb_params = run_context.original_args()
-            ...         step_num = cb_params.cur_step_num
-            ...         if step_num == self.start_step:
-            ...             self.profiler.start()
-            ...
-            ...     def step_end(self, run_context):
-            ...         cb_params = run_context.original_args()
-            ...         step_num = cb_params.cur_step_num
-            ...         if step_num == self.stop_step:
-            ...             self.profiler.stop()
-            ...
-            ...     def end(self, run_context):
-            ...         self.profiler.analyse()
-        """
-        self._profiler.start()
-
-    def stop(self) -> None:
-        """
-        Turn off Profiler data collection. Profiler can be turned off by condition.
-
-        Raises:
-            RuntimeError: If the profiler has not started, this function is disabled.
-
-        Examples:
-            >>> from mindspore.train import Callback
-            >>> from mindspore import profile
-            >>> class StopAtEpoch(Callback):
-            ...     def __init__(self, start_epoch, stop_epoch):
-            ...         super(StopAtEpoch, self).__init__()
-            ...         self.start_epoch = start_epoch
-            ...         self.stop_epoch = stop_epoch
-            ...         self.profiler = profile(start_profile=False)
-            ...
-            ...     def epoch_begin(self, run_context):
-            ...         cb_params = run_context.original_args()
-            ...         epoch_num = cb_params.cur_epoch_num
-            ...         if epoch_num == self.start_epoch:
-            ...             self.profiler.start()
-            ...
-            ...     def epoch_end(self, run_context):
-            ...         cb_params = run_context.original_args()
-            ...         epoch_num = cb_params.cur_epoch_num
-            ...         if epoch_num == self.stop_epoch:
-            ...             self.profiler.stop()
-            ...
-            ...     def end(self, run_context):
-            ...         self.profiler.analyse()
-        """
-        self._profiler.stop()
-
-    def analyse(self, offline_path=None, pretty=False, step_list=None, mode="sync") -> None:
-        """
-        Collect and analyze training performance data, support calls during and after training. The example shows above.
-
-        Args:
-            offline_path (Union[str, None], optional): The data path which need to be analyzed with offline mode.
-                Offline mode isused in abnormal exit scenario. This parameter should be set to ``None``
-                for online mode. Default: ``None``.
-            pretty (bool, optional): Whether to pretty json files. Default: ``False``.
-            step_list (list, optional): A list of steps that need to be analyzed, the steps must be
-                consecutive integers. Default: ``None``. By default, all steps will be analyzed.
-            mode (str, optional): Analysis mode, it must be one of ["sync", "async"]. Default: ``sync``.
-
-                - sync: analyse data in current process, it will block the current process.
-                - async: analyse data in subprocess, it will not block the current process. Since the parsing process
-                  will take up extra CPU resources, please enable this mode according to the actual resource situation.
-
-        Examples:
-            >>> from mindspore.train import Callback
-            >>> from mindspore import profile
-            >>> class StopAtStep(Callback):
-            ...     def __init__(self, start_step=1, stop_step=5):
-            ...         super(StopAtStep, self).__init__()
-            ...         self.start_step = start_step
-            ...         self.stop_step = stop_step
-            ...         self.profiler = profile(start_profile=False)
-            ...
-            ...     def step_begin(self, run_context):
-            ...         cb_params = run_context.original_args()
-            ...         step_num = cb_params.cur_step_num
-            ...         if step_num == self.start_step:
-            ...             self.profiler.start()
-            ...
-            ...     def step_end(self, run_context):
-            ...         cb_params = run_context.original_args()
-            ...         step_num = cb_params.cur_step_num
-            ...         if step_num == self.stop_step:
-            ...             self.profiler.stop()
-            ...
-            ...     def end(self, run_context):
-            ...         self.profiler.analyse(step_list=[2,3,4], mode="sync")
-        """
-        self._profiler.analyse(offline_path, pretty, step_list, mode)
-
-    def offline_analyse(self, path: str, pretty=False, step_list=None, data_simplification=True) -> None:
-        """
-        Analyze training performance data offline, which is invoked after performance data collection is completed.
-
-        Args:
-            path (str): The profiling data path which need to be analyzed offline.
-                There needs to be a profiler directory in this path.
-            pretty (bool, optional): Whether to pretty json files. Default: ``False``.
-            step_list (list, optional): A list of steps that need to be analyzed, the steps must be
-                consecutive integers. Default: ``None``. By default, all steps will be analyzed.
-            data_simplification (bool, optional): Whether to enable data simplification. Default: ``True``.
-
-        Examples:
-            >>> from mindspore import profile
-            >>> profile.offline_analyse("./profiling_path")
-        """
-        self._profiler.offline_analyse(path, pretty, step_list, data_simplification)
-
-    def step(self) -> None:
-        """
-        Used for Ascend, distinguish step collection and parsing performance data through schedule and on_trace_ready.
-
-        Raises:
-            RuntimeError: If the `start_profile` parameter is not set or the Profiler is not started.
-            RuntimeError: If the `schedule` parameter is not set.
-
-        Examples:
             >>> import numpy as np
-            >>> import mindspore as ms
+            >>> import mindspore
             >>> import mindspore.dataset as ds
             >>> from mindspore import context, nn
             >>> from mindspore.profiler import ProfilerLevel, ProfilerActivity, AicoreMetrics
@@ -955,11 +834,112 @@ class Profile:
             ...     optimizer = nn.Momentum(test_net.trainable_params(), 1, 0.9)
             ...     loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
             ...     data = ds.GeneratorDataset(generator_net(), ["data", "label"])
-            ...     model = ms.train.Model(test_net, loss, optimizer)
+            ...     model = mindspore.train.Model(test_net, loss, optimizer)
             ...     model.train(1, data)
             >>>
             >>> if __name__ == '__main__':
-            ...     context.set_context(mode=ms.PYNATIVE_MODE, device_target="Ascend")
+            ...     context.set_context(mode=mindspore.PYNATIVE_MODE, device_target="Ascend")
+            ...
+            ...     net = Net()
+            ...     experimental_config = mindspore.profiler._ExperimentalConfig(
+            ...                            profiler_level=ProfilerLevel.Level0,
+            ...                            aic_metrics=AicoreMetrics.AiCoreNone,
+            ...                            l2_cache=False,
+            ...                            mstx=False,
+            ...                            data_simplification=False)
+            ...     with mindspore.profiler.profile(
+            ...                   activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
+            ...                   experimental_config=experimental_config) as prof:
+            ...         train(net)
+        """
+        self._profiler.start()
+
+    def stop(self) -> None:
+        """
+        Turn off Profiler data collection. Profiler can be turned off by condition.
+
+        Raises:
+            RuntimeError: If the profiler has not started, this function is disabled.
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> import mindspore.dataset as ds
+            >>> from mindspore import context, nn
+            >>> from mindspore.profiler import ProfilerLevel, ProfilerActivity, AicoreMetrics
+            >>>
+            >>> class Net(nn.Cell):
+            ...     def __init__(self):
+            ...         super(Net, self).__init__()
+            ...         self.fc = nn.Dense(2, 2)
+            ...
+            ...     def construct(self, x):
+            ...         return self.fc(x)
+            >>>
+            >>> def generator_net():
+            ...     for _ in range(2):
+            ...         yield np.ones([2, 2]).astype(np.float32), np.ones([2]).astype(np.int32)
+            >>>
+            >>> def train(test_net):
+            ...     optimizer = nn.Momentum(test_net.trainable_params(), 1, 0.9)
+            ...     loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
+            ...     data = ds.GeneratorDataset(generator_net(), ["data", "label"])
+            ...     model = mindspore.train.Model(test_net, loss, optimizer)
+            ...     model.train(1, data)
+            >>>
+            >>> if __name__ == '__main__':
+            ...     context.set_context(mode=mindspore.PYNATIVE_MODE, device_target="Ascend")
+            ...
+            ...     net = Net()
+            ...     experimental_config = mindspore.profiler._ExperimentalConfig(
+            ...                            profiler_level=ProfilerLevel.Level0,
+            ...                            aic_metrics=AicoreMetrics.AiCoreNone,
+            ...                            l2_cache=False,
+            ...                            mstx=False,
+            ...                            data_simplification=False)
+            ...     with mindspore.profiler.profile(
+            ...                   activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
+            ...                   experimental_config=experimental_config) as prof:
+            ...         train(net)
+        """
+        self._profiler.stop()
+
+    def step(self) -> None:
+        """
+        Used for Ascend, distinguish step collection and parsing performance data through schedule and on_trace_ready.
+
+        Raises:
+            RuntimeError: If the `start_profile` parameter is not set or the Profiler is not started.
+            RuntimeError: If the `schedule` parameter is not set.
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> import mindspore.dataset as ds
+            >>> from mindspore import context, nn
+            >>> from mindspore.profiler import ProfilerLevel, ProfilerActivity, AicoreMetrics
+            >>>
+            >>> class Net(nn.Cell):
+            ...     def __init__(self):
+            ...         super(Net, self).__init__()
+            ...         self.fc = nn.Dense(2, 2)
+            ...
+            ...     def construct(self, x):
+            ...         return self.fc(x)
+            >>>
+            >>> def generator_net():
+            ...     for _ in range(2):
+            ...         yield np.ones([2, 2]).astype(np.float32), np.ones([2]).astype(np.int32)
+            >>>
+            >>> def train(test_net):
+            ...     optimizer = nn.Momentum(test_net.trainable_params(), 1, 0.9)
+            ...     loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
+            ...     data = ds.GeneratorDataset(generator_net(), ["data", "label"])
+            ...     model = mindspore.train.Model(test_net, loss, optimizer)
+            ...     model.train(1, data)
+            >>>
+            >>> if __name__ == '__main__':
+            ...     context.set_context(mode=mindspore.PYNATIVE_MODE, device_target="Ascend")
             ...
             ...     net = Net()
             ...     STEP_NUM = 15
@@ -980,84 +960,3 @@ class Profile:
             ...             prof.step()
         """
         self._profiler.step()
-
-    def op_analyse(self, op_name, device_id=None):
-        """
-        Profiler users can use this interface to obtain operator performance data.
-
-        Args:
-            op_name (str or list): The primitive operator name to query.
-            device_id (int, optional): ID of the target device. This parameter is optional during network training or
-                inference, and users can use device_id parameter to specify which card operator performance data to
-                parse. If this interface is used for offline data parsing, the default value is ``None`` .
-
-        Raises:
-            TypeError: If the `op_name` parameter type is incorrect.
-            TypeError: If the `device_id` parameter type is incorrect.
-            RuntimeError: If MindSpore runs on Ascend, this interface cannot be used.
-
-        Supported Platforms:
-            ``GPU`` ``CPU``
-
-        Examples:
-            >>> from mindspore import profile
-            >>> from mindspore import nn
-            >>> from mindspore import Model
-            >>> # Profiler init.
-            >>> profiler = profile()
-            >>> # Train Model or eval Model, taking LeNet5 as an example.
-            >>> # Refer to https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
-            >>> net = LeNet5()
-            >>> optimizer = nn.Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
-            >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
-            >>> # Create the dataset taking MNIST as an example.
-            >>> # Refer to https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/mnist.py
-            >>> dataloader = create_dataset()
-            >>> model = Model(net, loss, optimizer)
-            >>> model.train(5, dataloader, dataset_sink_mode=False)
-            >>>
-            >>> # Profiler end
-            >>> profiler.analyse()
-            >>>
-            >>> profiler.op_analyse(op_name=["BiasAdd", "Conv2D"])
-        """
-        return self._profiler.op_analyse(op_name, device_id)
-
-    def add_metadata_json(self, key: str, value: str):
-        """
-        Report custom metadata key-value pair data with the value as a JSON string data.
-
-        Args:
-            key (str): The key to the metadata.
-            value (str): The json str format value to the metadata.
-
-        Examples:
-            >>> import json
-            >>> from mindspore import profile
-            >>> # Profiler init.
-            >>> profiler = profile()
-            >>> # Call Profiler add_metadata_json
-            >>> profiler.add_metadata_json("test_key", json.dumps({"key1": 1, "key2": 2}))
-            >>> # Profiler end, metadata will be saved in profiler_metadata.json
-            >>> profiler.analyse()
-        """
-        self._profiler.add_metadata_json(key, value)
-
-    def add_metadata(self, key: str, value: str):
-        """
-        Report custom metadata key-value pair data.
-
-        Args:
-            key (str): The key to the metadata.
-            value (str): The value to the metadata.
-
-        Examples:
-            >>> from mindspore import profile
-            >>> # Profiler init.
-            >>> profiler = profile()
-            >>> # Call Profiler add_metadata
-            >>> profiler.add_metadata("test_key", "test_value")
-            >>> # Profiler end
-            >>> profiler.analyse()
-        """
-        self._profiler.add_metadata(key, value)
