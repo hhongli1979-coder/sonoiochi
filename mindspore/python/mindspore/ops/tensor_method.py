@@ -15,6 +15,7 @@
 """Tensor method for overload."""
 
 from mindspore import _checkparam as validator
+from mindspore import log as logger
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.composite.multitype_ops import _compile_utils as utils
@@ -436,6 +437,10 @@ from .._checkparam import check_axis_in_range
 from ..ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ..ops.composite.multitype_ops import _compile_utils as compile_utils
 ########################################functions########################################
+def place_holder_empty(size, *, dtype=None, device=None):
+    logger.error(
+        "This is a place holder function for empty should not be called. Please check the implementation")
+
 unique_dim_ = UniqueDim()
 unique2_ = Unique2()
 tuple_slice = validator.tuple_slice

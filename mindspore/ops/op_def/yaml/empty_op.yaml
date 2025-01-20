@@ -3,7 +3,7 @@ empty:
     args:
         size:
             dtype: tuple[int]
-            type_cast: int, list[int]
+            type_cast: list[int]
         dtype:
             dtype: TypeId
             default: None

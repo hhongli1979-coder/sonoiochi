@@ -65,13 +65,12 @@ from mindspore.ops._utils.utils import ms_arrange
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
     broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, view_as, type_as, \
-    expand_as, unstack_ext_op, full_like_op, \
+    expand_as, unstack_ext_op, full_like_op, empty_op\
     index_fill_scalar, index_fill_tensor
 from mindspore.ops.auto_generate import take, tensor_scatter_elements as tensor_scatter_elements_ext
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op, aminmax_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim, tril_ext_impl
-from mindspore._c_expression import pyboost_empty
 from mindspore._c_expression import pyboost_empty_like
 from mindspore._c_expression import pyboost_new_empty
 from mindspore.common._stub_tensor import _convert_stub
@@ -569,8 +568,9 @@ def empty(size, *, dtype=None, device=None):
         [[0. 0. 0.]
          [0. 0. 0.]]
     """
-
-    return _convert_stub(pyboost_empty([size, dtype, device]))
+    if isinstance(size, int):
+        return empty_op((size,), dtype, device)
+    return empty_op(size, dtype, device)
 
 def empty_like(input, *, dtype=None, device=None):
     r"""

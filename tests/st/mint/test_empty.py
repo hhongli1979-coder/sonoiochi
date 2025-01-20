@@ -85,6 +85,20 @@ def empty_forward_func_dyn_test(input_size, dtype=None):
     y = mint.empty(input_size, dtype=dtype)
     return y.shape
 
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_empty_normal5():
+    """
+    Feature: Ops.
+    Description: test empty.
+    Expectation: expect correct result.
+    """
+    ms.context.set_context(mode=ms.PYNATIVE_MODE)
+    dtype = mstype.float32
+
+    y = mint.empty((1, 2, 3))
+    np.testing.assert_equal(y.shape, (1, 2, 3))
+    np.testing.assert_equal(y.dtype, dtype)
+
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_empty_dynamic_shape():
     """
