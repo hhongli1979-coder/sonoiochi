@@ -51,6 +51,7 @@ from mindspore.ops.auto_generate import abs
 
 # 5 add
 from mindspore.ops.auto_generate import add_ext, add
+
 # 6 all
 from mindspore.ops.auto_generate import all
 # 7 allclose
@@ -364,6 +365,7 @@ from mindspore.ops.function.math_func import median
 # 156
 
 # 157
+from mindspore._c_expression import pyboost_empty
 
 # 158
 
@@ -417,6 +419,8 @@ from mindspore.ops.function.math_func import addmv
 # 1028
 from mindspore.ops.function.math_func import var_ext
 
+# 1029 exp_
+from mindspore.ops.auto_generate.gen_ops_prim import inplace_exp_op
 
 ########################################functions########################################
 def place_holder():
@@ -516,7 +520,6 @@ def tensor_argsort(input, dim=-1, descending=False):
 def deprecated_tensor_argsort(input, axis=-1, descending=False):
     return argsort(input, axis, descending)
 
-
 # 13 atan2
 def tensor_atan2(input, other):
     return atan2(input, other)
@@ -592,6 +595,12 @@ def tensor_cumsum(input, dim, *, dtype=None):
 def tensor_div(input, value, *, rounding_mode=None):
     return div(input, value, rounding_mode=rounding_mode)
 
+def tensor_div_deal_sequence(input, other, *, rounding_mode=None):
+    if isinstance(input, (tuple, list)):
+        input = sequence_to_tensor(input, F.dtype(other))
+    if isinstance(other, (tuple, list)):
+        other = sequence_to_tensor(other, F.dtype(input))
+    return div(input, other, rounding_mode=rounding_mode)
 
 # 28 divide
 
@@ -1418,6 +1427,9 @@ def tensor_median_dim(input, dim=-1, keepdim=False):
 # 156
 
 # 157
+def tensor_empty(*size, dtype=None, device=None):
+    return pyboost_empty(size, dtype, device)
+
 
 # 158
 
@@ -1629,3 +1641,8 @@ def matmul_reduce_scatter(
     For details, please refer to :func:`mindspore.ops.matmul_reduce_scatter`.
     """
     raise NotImplementedError('matmul_reduce_scatter only supports Ascend.')
+
+
+# 1029
+def tensor_exp_(input):
+    return inplace_exp_op(input)
