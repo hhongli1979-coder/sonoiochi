@@ -1725,7 +1725,7 @@ static PyObject *TensorPython_asnumpy(PyObject *self, PyObject *args) {
     py_tensor = (PyType<TensorPy> *)oriTensor;
     TensorPy &tensorPy = py_tensor->value;
     // 调用 TensorPy 的 SyncAsNumpy 方法，返回 pybind11::array
-    TensorPtr tensor = tensorPy.GetTensor();
+    auto tensor = tensorPy.GetTensor().get();
     np_array = TensorPybind::SyncAsNumpy(*tensor);  // 假设 SyncAsNumpy 返回 pybind11::array
     return np_array.release().ptr();                // 使用 ptr() 获取 PyObject* 指针
   }
@@ -1733,7 +1733,7 @@ static PyObject *TensorPython_asnumpy(PyObject *self, PyObject *args) {
   py_tensor = (PyType<TensorPy> *)self;
   TensorPy &tensorPy = py_tensor->value;
   // 调用 TensorPy 的 SyncAsNumpy 方法，返回 pybind11::array
-  TensorPtr tensor = tensorPy.GetTensor();
+  auto tensor = tensorPy.GetTensor().get();
   np_array = TensorPybind::SyncAsNumpy(*tensor);  // 假设 SyncAsNumpy 返回 pybind11::array
   // 使用 ptr() 获取底层 PyObject* 指针并返回
 

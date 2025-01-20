@@ -499,7 +499,7 @@ class TensorIndex final {
   // This is the c++ version of convert_slice_to_tensor in
   // "mindspore/python/mindspore/ops/composite/multitype_ops/_compile_utils.py"
   // Converts slice index into array
-  static TensorIndex SliceToArrayNew(py::object index, const ShapeVector &final_shape, size_t slice_cnt,
+  static TensorIndex SliceToArray(py::object index, const ShapeVector &final_shape, size_t slice_cnt,
                                      const ShapeVector &broadcast_shape, const ShapeVector &slice_shape,
                                      int64_t fancy_position);
 
@@ -655,7 +655,7 @@ class TensorIndex final {
   // Converts advanced index into array
   static TensorIndex FormatIndex(const TensorIndex &idx, const ShapeVector &data_shape, size_t cur_dim,
                                  bool *need_format);
-  static bool RemoveExpandedDimsParseTensorIndex(const ShapeVector &data_shape, const PyType<TensorPy> *index_out,
+  static bool RemoveExpandedDimsParseTensorIndex(const ShapeVector &data_shape, py::handle obj,
                                                  std::vector<TensorIndex> *indices_out,
                                                  std::vector<ShapeVector> *shapes, bool *has_sequence, size_t *cur_dim,
                                                  bool check_align);

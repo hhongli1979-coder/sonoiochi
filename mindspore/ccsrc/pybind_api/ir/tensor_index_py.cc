@@ -393,13 +393,13 @@ TensorIndex TensorIndex::SliceToArray(const TensorIndex &tensor_index, const Sha
   return TensorIndex(TensorIndex::np_module_.attr("stack")(broadcast_mesh, -1));
 }
 
-TensorIndex TensorIndex::SliceToArrayNew(py::object index, const ShapeVector &final_shape, size_t slice_cnt,
+TensorIndex TensorIndex::SliceToArray(py::object index, const ShapeVector &final_shape, size_t slice_cnt,
                                          const ShapeVector &broadcast_shape, const ShapeVector &slice_shape,
                                          int64_t fancy_position) {
   ShapeVector shape = ComputeSliceShape(slice_shape, broadcast_shape.size(), slice_cnt, fancy_position);
 
   PyType<TensorPy> *tmpPyType = ConvertPyObject2TensorPyType(index);
-  TensorPtr tensor = tmpPyType->value.GetTensor();
+  auto tensor = tmpPyType->value.GetTensor().get();
   py::array array = TensorPybind::SyncAsNumpy(*tensor);
   array = TensorIndex::np_module_.attr("ndarray").attr("astype")(array, TensorIndex::np_module_.attr("int32"));
   array = TensorIndex::np_module_.attr("reshape")(array, py::cast(shape));
@@ -414,7 +414,7 @@ py::object TensorIndex::BroadCastTo(const ShapeVector &broadcast_shape, const py
 TensorIndex TensorIndex::BroadCastTensor(const ShapeVector &broadcast_shape, const ShapeVector &final_shape,
                                          const ShapeVector &new_shape, py::object item) {
   PyType<TensorPy> *tmpPyType = ConvertPyObject2TensorPyType(item);
-  TensorPtr tensor = tmpPyType->value.GetTensor();
+  auto tensor = tmpPyType->value.GetTensor().get();
   py::array py_item = TensorPybind::SyncAsNumpy(*tensor);
   py_item = TensorIndex::np_module_.attr("ndarray").attr("astype")(py_item, TensorIndex::np_module_.attr("int32"));
   py_item = BroadCastTo(broadcast_shape, py_item);
@@ -477,7 +477,7 @@ static bool CheckLargeTensor(const ShapeVector &data_shape) {
 py::tuple TensorIndex::GenerateNonZeroIndexNew(const ShapeVector &data_shape, const PyType<TensorPy> *tensor_index,
                                                bool check_align) {
   if (!check_align) {
-    TensorPtr tensor = tensor_index->value.GetTensor();
+    auto tensor = tensor_index->value.GetTensor().get();
     py::array index_array = TensorPybind::SyncAsNumpy(*tensor);
     return TensorIndex::np_module_.attr("nonzero")(index_array);
   }
@@ -496,7 +496,7 @@ py::tuple TensorIndex::GenerateNonZeroIndexNew(const ShapeVector &data_shape, co
     }
   }
 
-  TensorPtr tensor = tensor_index->value.GetTensor();
+  auto tensor = tensor_index->value.GetTensor().get();
   py::array index_array = TensorPybind::SyncAsNumpy(*tensor);
   try {
     // 调用 TensorIndex 的 SetItemIndexInfo 方法
@@ -681,7 +681,7 @@ py::object TensorIndex::GenerateIndices(const std::vector<py::object> &tuple_ind
       final_index_tensors[i] = transform_tensor.array();
     } else {
       TensorIndex slice_index_tensor =
-        SliceToArrayNew(tuple_index_new[i], final_shape, slice_cnt, broadcast_shape, slice_shapes, fancy_position);
+        SliceToArray(tuple_index_new[i], final_shape, slice_cnt, broadcast_shape, slice_shapes, fancy_position);
 
       final_index_tensors[i] = slice_index_tensor.array();
       slice_cnt += 1;
@@ -706,7 +706,7 @@ py::object TensorIndex::GenerateIndicesNew(const std::vector<py::object> tuple_i
       final_index_tensors[i] = transform_tensor.array();
     } else {
       TensorIndex slice_index_tensor =
-        SliceToArrayNew(tuple_index_new[i], final_shape, slice_cnt, broadcast_shape, slice_shapes, fancy_position);
+        SliceToArray(tuple_index_new[i], final_shape, slice_cnt, broadcast_shape, slice_shapes, fancy_position);
 
       final_index_tensors[i] = slice_index_tensor.array();
       slice_cnt += 1;
@@ -922,7 +922,7 @@ py::object TensorIndex::GenerateIndicesFromTupleOfTensor(const ShapeVector &data
                          const py::handle obj = index.tensorNew();
                          PyObject *raw_ptr = obj.ptr();
                          PyType<TensorPy> *tensor_idx = (PyType<TensorPy> *)raw_ptr;
-                         TensorPtr tensor = tensor_idx->value.GetTensor();
+                         auto tensor = tensor_idx->value.GetTensor().get();
                          return TensorIndex::np_module_.attr("broadcast_to")(
                            CastToInt(TensorPybind::SyncAsNumpy(*tensor)), broadcast_shape);
                        });
@@ -977,7 +977,7 @@ TensorIndex TensorIndex::FormatIndex(const TensorIndex &idx, const ShapeVector &
       *need_format = true;
       return idx;
     }
-    TensorPtr tensor = tensor_idx->value.GetTensor();
+    auto tensor = tensor_idx->value.GetTensor().get();
     py::array new_idx = TensorPybind::SyncAsNumpy(*tensor);
     if (tensor_idx->value.DataDim() == 0) {
       auto new_int_idx = new_idx.cast<int64_t>();
@@ -999,11 +999,13 @@ TensorIndex TensorIndex::FormatIndex(const TensorIndex &idx, const ShapeVector &
   return idx;
 }
 
-bool TensorIndex::RemoveExpandedDimsParseTensorIndex(const ShapeVector &data_shape, const PyType<TensorPy> *index_out,
+bool TensorIndex::RemoveExpandedDimsParseTensorIndex(const ShapeVector &data_shape, py::handle obj,
                                                      std::vector<TensorIndex> *indices_out,
                                                      std::vector<ShapeVector> *shapes, bool *has_sequence,
                                                      size_t *cur_dim, bool check_align) {
   // Parse tensor_index
+  PyObject *raw_ptr = obj.ptr();
+  PyType<TensorPy> *index_out = (PyType<TensorPy> *)raw_ptr;
   MS_EXCEPTION_IF_NULL(index_out);
   if (index_out->value.GetDataType() == kNumberTypeBool) {
     std::vector<py::object> nonzero_indices_tensors =
@@ -1033,7 +1035,7 @@ bool TensorIndex::RemoveExpandedDimsParseTensorIndex(const ShapeVector &data_sha
     if (index_out->value.DataDim() > 0) {
       *has_sequence = true;
     }
-    indices_out->emplace_back(index_out);
+    indices_out->emplace_back(obj);
     shapes->emplace_back(index_out->value.GetShape());
     *cur_dim += 1;
   }
@@ -1085,9 +1087,7 @@ std::pair<std::vector<TensorIndex>, ShapeVector> TensorIndex::RemoveExpandedDims
       idx_tensor = static_cast<int64_t>(i);
       if (index_out.IsTensor()) {
         const py::handle obj = index_out.tensorNew();
-        PyObject *raw_ptr = obj.ptr();
-        PyType<TensorPy> *index_out_tensor = (PyType<TensorPy> *)raw_ptr;
-        if (!RemoveExpandedDimsParseTensorIndex(data_shape, index_out_tensor, &indices_out, &shapes, &has_sequence,
+        if (!RemoveExpandedDimsParseTensorIndex(data_shape, obj, &indices_out, &shapes, &has_sequence,
                                                 &cur_dim, false)) {
           *by_pass = true;
           *idx_advanced = 0;
@@ -1538,7 +1538,7 @@ py::array TensorIndex::SetItemByTensorByBool(const ShapeVector &data_shape, cons
                                              std::vector<py::object> *value_transfer_args,
                                              ValueTransferType *tensor_update_type) {
   ShapeVector index_shape = GeneratePaddingShape(index->value.GetShape(), data_dims);
-  TensorPtr tensor = index->value.GetTensor();
+  auto tensor = index->value.GetTensor().get();
   py::array np_index = TensorPybind::SyncAsNumpy(*tensor);
   py::array output_np_index = TensorIndex::np_module_.attr("broadcast_to")(
     TensorIndex::np_module_.attr("reshape")(np_index, VectorToPyTuple(index_shape)), VectorToPyTuple(data_shape));
@@ -2274,7 +2274,7 @@ py::object TensorIndex::SetItemByTensor(const ShapeVector &data_shape, bool is_p
       }
     } else {
       ShapeVector index_shape = index->value.GetShape();
-      TensorPtr tensor = index->value.GetTensor();
+      auto tensor = index->value.GetTensor().get();
       np_index = TensorPybind::SyncAsNumpy(*tensor);
       if (index_shape.empty()) {
         np_index = TensorIndex::np_module_.attr("expand_dims")(np_index, -1);
@@ -2317,7 +2317,7 @@ py::object TensorIndex::SetItemByTensor(const ShapeVector &data_shape, bool is_p
     (void)value_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kHandleSequenceValue));
     (void)value_transfer_args.emplace_back(py::make_tuple(py::int_(set_item_by_one_tensor), obj));
     if (CheckTypeIsInstance<TypeId>(index->value.GetDataType(), kIntTypes)) {
-      TensorPtr tensor = index->value.GetTensor();
+      auto tensor = index->value.GetTensor().get();
       np_index = TensorPybind::SyncAsNumpy(*tensor);
       np_index = CastToInt(TensorIndex::np_module_.attr("expand_dims")(np_index, -1));
       tensor_update_type = ValueTransferType::kTensorScatterUpdate;
