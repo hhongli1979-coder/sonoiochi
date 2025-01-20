@@ -60,6 +60,15 @@ class BACKEND_EXPORT BackendManager {
   // which are generated through the graph Build interface above.
   RunningStatus Run(BackendType backend_type, BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs);
 
+  // convert mindir to ir_format
+  void ConvertIR(const FuncGraphPtr &anf_graph,
+                 const std::map<std::string, std::shared_ptr<tensor::Tensor>> &init_tensors, IRFormat ir_format,
+                 const std::string &backend_name = "");
+
+  // export graph to ir_format. If is_save_to_file=True, save as file; if False, return as string
+  string ExportIR(const FuncGraphPtr &anf_graph, const std::string &file_name, bool is_save_to_file, IRFormat ir_format,
+                  const std::string &backend_name = "");
+
   // Clear the members.
   void Clear();
 

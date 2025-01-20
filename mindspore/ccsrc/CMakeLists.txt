@@ -115,6 +115,7 @@ set(BACKEND_SUB_COMP
         backend/ms_backend
         backend/graph_compiler
         backend/operator
+        backend/ge_backend
         runtime/collective
         runtime/device
         runtime/graph_scheduler
@@ -141,6 +142,7 @@ foreach(_comp ${BACKEND_SUB_COMP})
     endif()
 endforeach()
 
+
 list(APPEND BACKEND_SUB_OBJECTS_SRC ${OPS_HOST_OBJECTS})
 set_property(SOURCE ${BACKEND_SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
 add_library(mindspore_backend SHARED ${BACKEND_SUB_OBJECTS_SRC})
@@ -152,6 +154,7 @@ endif()
 target_link_libraries(mindspore_backend PRIVATE mindspore_core mindspore_ops
         mindspore_common mindspore_backend_manager proto_input)
 target_link_libraries(mindspore_backend PRIVATE securec)
+
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set_target_properties(mindspore_backend PROPERTIES MACOSX_RPATH ON)
@@ -261,6 +264,8 @@ if(ENABLE_CPU)
 endif()
 
 add_subdirectory(backend/backend_manager)
+# add_subdirectory(backend/ge_backend)
+
 if(ENABLE_MINDDATA)
     add_subdirectory(minddata/mindrecord)
     add_subdirectory(minddata/dataset)

@@ -103,7 +103,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   compile::VmEvalFuncPtr GetVmEvalFunc(const std::string &phase, const std::string &kind = kOutput);
   bool HasCompiled(const std::string &phase) const;
 
-  FuncGraphPtr BuildGraph(const py::dict &init_params, const std::string &phase) const;
+  void BuildGraph(const py::dict &init_params, const std::string &phase) const;
   void ExportGraph(const std::string &file_name, const std::string &phase, const py::object encrypt = py::none(),
                    char *key = nullptr);
   py::dict GetParams(const std::string &phase);
@@ -173,7 +173,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
                     bool use_vm);
   py::object RunInner(const py::tuple &args, const py::object &phase);
   void ClearRunArgumentsResource(size_t input_arg_size, VectorRef *arg_list);
-  void ConvertObjectToTensors(const std::shared_ptr<compile::MindRTBackend> &backend, const py::dict &dict,
+  void ConvertObjectToTensors(const py::dict &dict,
                               std::map<std::string, std::shared_ptr<tensor::Tensor>> *const tensors,
                               const FuncGraphPtr &anf_graph) const;
 
