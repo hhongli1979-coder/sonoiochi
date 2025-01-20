@@ -178,6 +178,11 @@ bool AscendCollectiveCommLib::InitializeWatchDog(uint32_t global_rank_id, uint32
   return true;
 }
 
+void AscendCollectiveCommLib::TerminateWatchdog() {
+  MS_LOG(WARNING) << "TerminateWatchdog";
+  HcclWatchDogManager::GetInstance().DestoryHandler();
+}
+
 std::map<std::string, HcclComm> AscendCollectiveCommLib::GetAllCommunicationGroup() {
   std::map<std::string, HcclComm> hcoms;
   for (const auto &group : groups_) {

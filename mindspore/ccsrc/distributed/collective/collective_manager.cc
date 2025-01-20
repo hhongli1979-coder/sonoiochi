@@ -218,6 +218,29 @@ bool CollectiveManager::Initialize() {
   return true;
 }
 
+void CollectiveManager::TerminateWatchdog() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG)) {
+    MS_LOG(WARNING) << "TerminateWatchdog on device side...";
+    device_comm_lib_instance_->TerminateWatchdog();
+    MS_LOG(WARNING) << "TerminateWatchdog on device side ok...";
+  }
+}
+
+void CollectiveManager::RestartWatchdog() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (!context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG)) {
+    return;
+  }
+  MS_LOG(WARNING) << "Restart initializing hccl watchdog on device side...";
+  if (!device_comm_lib_instance_->InitializeWatchDog(global_rank_id_, global_rank_size_, local_rank_id_)) {
+    MS_LOG(EXCEPTION) << "Failed to hccl watchdog on device side";
+  }
+  MS_LOG(WARNING) << "Restart initializing hccl watchdog on device side ok.";
+}
+
 bool CollectiveManager::InitializeDummyCommLib() {
   dummy_comm_lib_instance_ = std::make_shared<device::DummyCollectiveCommunicationLib>();
   comm_lib_instance_ = dummy_comm_lib_instance_.get();
@@ -319,6 +342,9 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   if (std::find(group_ranks.begin(), group_ranks.end(), global_rank_id_) == group_ranks.end()) {
     MS_LOG(WARNING) << "This rank: " << global_rank_id_ << " is not in the group ranks: " << group_ranks
                     << ". This may cause some exception when initializing the group.";
+  }
+  if (group_map_.count(group_name) == 0) {
+    (void)group_infos_.emplace_back(std::make_pair(group_name, group_ranks));
   }
   group_map_[group_name] = group_ranks;
 

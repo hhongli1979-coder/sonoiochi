@@ -279,7 +279,7 @@ void AscendDeviceAddress::SyncStream() const {
   MS_EXCEPTION_IF_NULL(runtime_instance);
   auto ret = runtime_instance->SyncStream();
   if (!ret) {
-    MS_LOG(WARNING) << ">>>uce flag: " << UCEException::GetInstance().get_uce_flag()
+    MS_LOG(WARNING) << "Uce flag: " << UCEException::GetInstance().get_uce_flag()
                     << ", force stop flag: " << UCEException::GetInstance().get_force_stop_flag();
     if (UCEException::GetInstance().get_uce_flag()) {
       MS_LOG(EXCEPTION) << "UCEError occurs when execute.";

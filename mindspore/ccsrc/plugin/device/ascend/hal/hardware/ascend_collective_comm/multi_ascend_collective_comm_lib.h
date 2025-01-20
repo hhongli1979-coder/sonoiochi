@@ -83,6 +83,7 @@ class EXPORT_WRAPPER MultiAscendCollectiveCommLib : public CollectiveCommunicati
   std::unordered_set<std::string> GetDvmCommEnabledGroups();
 
   bool ResumeHcclComm() override;
+  void TerminateWatchdog() override;
 
  private:
   CollectiveCommunicationLib *ascend_collective_comm_lib_;

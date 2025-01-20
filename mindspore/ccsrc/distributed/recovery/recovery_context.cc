@@ -144,6 +144,11 @@ void RecoveryContext::Initialize() {
   initialized_ = true;
 }
 
+void RecoveryContext::SetIsRebootNode(bool is_reboot) {
+  MS_LOG(WARNING) << "Set is reboot node flag: " << is_reboot;
+  UCEException::GetInstance().set_reboot_node(is_reboot);
+}
+
 void RecoveryContext::ObtainGlobalLatestCkptInfo() {
   // 1. Obtain the step corresponding to the local latest checkpoint.
   ObtainLocalLatestCkptInfo();

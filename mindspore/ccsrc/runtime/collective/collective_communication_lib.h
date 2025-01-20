@@ -60,6 +60,7 @@ class CollectiveCommunicationLib {
                                   uint32_t local_rank_id = UINT32_MAX) {
     return true;
   }
+  virtual void TerminateWatchdog() {}
 
   // Finalize collecitve communication library.
   virtual bool Finalize();

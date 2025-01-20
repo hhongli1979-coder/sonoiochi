@@ -26,6 +26,7 @@ from mindspore import log as logger
 from mindspore.train.serialization import _get_cur_rank_dp
 from mindspore._c_expression import _repair_device, _stop_device, _tft_sem_post
 from mindspore._c_expression import _rebuild_world_group, _rebuild_sub_group, _finalize_comm
+from mindspore._c_expression import _close_watchdog, _restart_watchdog
 from mindspore._c_expression import clean_tdt_channel
 from mindspore._c_expression import send_recv
 from mindspore._c_expression import CollectiveManager
@@ -33,6 +34,7 @@ from mindspore._c_expression import _get_uce_process_strategy, _get_uce_mem_info
 from mindspore._c_expression import Tensor as Tensor_
 import mindspore
 import mindspore.common.dtype as mstype
+from mindspore.parallel._recovery_context import _set_recovery_context
 
 
 def _get_ckpt_dir(step, ckpt_save_path, is_tmp_file):
@@ -97,11 +99,6 @@ def _tft_exit_cb(ctx):
 def _tft_repair_callback(step, need_rebuild, error_ranks, repair_info, args, cb_ctx):
     """ Callback used for TFT repair function."""
     logger.warning("Enter _tft_repair_callback repair type: {}".format(repair_info["repair_type"]))
-    tft_env = os.getenv("MS_ENABLE_TFT", "")
-    if "ARF:1" in tft_env:
-        # TODO()
-        logger.warning(f"ARF skip repair and send data, may cause precision problem !")
-        return
     if (repair_info["repair_type"] in (cb_ctx.tft.RepairType.RT_UCE_HIGHLEVEL.value,
                                        cb_ctx.tft.RepairType.RT_UCE_LOWLEVEL.value)):
         logger.warning("Enter _tft_repair_callback uce REPARI_DEVICE device_id : {}".format(cb_ctx.device_id))
@@ -109,13 +106,19 @@ def _tft_repair_callback(step, need_rebuild, error_ranks, repair_info, args, cb_
 
     if (repair_info["repair_type"] in (cb_ctx.tft.RepairType.RT_UCE_HIGHLEVEL.value,
                                        cb_ctx.tft.RepairType.RT_SEND.value,
-                                       cb_ctx.tft.RepairType.RT_REVC_REPAIR.value)):
+                                       cb_ctx.tft.RepairType.RT_RECV_REPAIR.value)):
         logger.warning("Enter _tft_repair_callback SEND_RECV repair type:{}, src_rank:{}, dst_rank: {}".format(
             repair_info["repair_type"], repair_info["src"], repair_info["dst"]))
         cb_params = args
-        src_rank = repair_info["src"][0]
-        dst_rank = repair_info["dst"][0]
-        send_recv(cb_params.network.trainable_params(), src_rank, dst_rank)
+        if repair_info["repair_type"] == cb_ctx.tft.RepairType.RT_SEND.value:
+            for i in range(len(repair_info["src"])):
+                src_rank = repair_info["src"][i]
+                dst_rank = repair_info["dst"][i]
+                send_recv(cb_params.train_network.trainable_params(), src_rank, dst_rank)
+        else:
+            src_rank = repair_info["src"][0]
+            dst_rank = repair_info["dst"][0]
+            send_recv(cb_params.train_network.trainable_params(), src_rank, dst_rank)
     logger.warning("Finish _tft_repair_callback")
 
 
@@ -143,7 +146,10 @@ def _tft_clean_callback(is_uce_error, args, ctx):
 def _tft_stop_callback(args, cb_ctx):
     """ Callback used for TFT stop function."""
     logger.warning("Enter _tft_stop_callback device_id: {}".format(cb_ctx.device_id))
-    _finalize_comm()
+    # close watchdog before destroy hccl comm
+    if "ARF:1" in cb_ctx.tft_env:
+        _close_watchdog()
+        _finalize_comm()
     _stop_device(cb_ctx.device_id)
     if not cb_ctx._is_params_consistent():  # pylint: disable=W0212
         raise RuntimeError("Can't stop device, because training parameters are left in inconsistent state!")
@@ -151,16 +157,14 @@ def _tft_stop_callback(args, cb_ctx):
 
 
 def _tft_rebuild_sub_groups(fault_ranks, args, ctx):
-    """callback for rebuild hccl group"""
-    logger.warning(f"Enter _tft_rebuild_sub_groups, device id: {ctx.device_id}")
+    logger.warning("Enter _tft_rebuild_sub_groups, device id: ".format(ctx.device_id))
     _rebuild_world_group()
     _rebuild_sub_group()
+    _restart_watchdog()
     logger.warning("Enter _tft_rebuild_sub_groups ok ")
 
 
 class TftInit:
-    """tft init class"""
-
     def __init__(self):
         super(TftInit, self).__init__()
         self._controller_ip = None
@@ -181,10 +185,11 @@ class TftInit:
 
     def _mindx_stub(self):
         """stub func for mindx"""
-        from mindio_ttp.controller_ttp import tft_register_mindx_callback
-        from mindio_ttp.controller_ttp import tft_notify_controller_stop_train
-        from mindio_ttp.controller_ttp import tft_notify_controller_on_global_rank
-        from mindio_ttp.controller_ttp import tft_notify_controller_change_strategy
+        from mindio_ttp.controller_ttp import (tft_register_mindx_callback, tft_notify_controller_dump,
+                                               tft_notify_controller_stop_train,
+                                               tft_notify_controller_on_global_rank,
+                                               tft_notify_controller_change_strategy,
+                                               tft_init_controller, tft_start_controller)
 
         def report_fault_ranks_func(error_rank_dict):
             tft_notify_controller_stop_train(error_rank_dict)
@@ -231,9 +236,7 @@ class TftInit:
         world_size = int(os.getenv("MS_WORKER_NUM"))  # from msrun
         cur_rank = int(os.getenv("MS_NODE_ID"))  # from msrun
         enable_local_copy = False
-        enable_arf = False
-        if "ARF:1" in tft_env:
-            enable_arf = True
+        enable_arf = True if "ARF:1" in tft_env else False
         enable_tls = False
         tls_key_dir = ""
         enable_mind_x = os.getenv("MINDX_TASK_ID")
@@ -262,6 +265,10 @@ class TftInit:
         if self.tft.tft_is_reboot_node():
             logger.warning("tft report reboot init finish ")
             tft.tft_report_error(tft.ReportState.RS_INIT_FINISH.value)
+            _set_recovery_context(is_reboot_node=True)
+            ret = tft.tft_wait_next_action()
+            if ret != tft.Action.RETRY.value:
+                raise RuntimeError(f"Arf init failed!")
 
 
 tft_handler = TftInit()
@@ -378,7 +385,6 @@ class TFTRegister(Callback):
     def __init__(self, ckpt_save_path):
         super(TFTRegister, self).__init__()
         self.tft = tft_handler.get_tft()
-        self.tft_register()
         self.global_step = 0
         self.has_init_replica = False
         self.cb_params = None
@@ -387,6 +393,8 @@ class TFTRegister(Callback):
         self.assign = mindspore.ops.Assign()
         self.g_one = Parameter(Tensor([1], dtype=mstype.int32))
         self.s1 = mindspore.hal.Stream()
+        self.tft_env = os.getenv("MS_ENABLE_TFT", "")
+        self.tft_register()
 
     def _is_params_consistent(self):
         for key, param in self.cb_params.train_network.parameters_and_names():
@@ -421,6 +429,7 @@ class TFTRegister(Callback):
         self.tft.tft_set_optimizer_replica(cur_rank, replica_info)
 
     def tft_register(self):
+        """register callback functions"""
         self.tft.tft_register_save_ckpt_handler(_save_checkpoint_on_failure, self)
         self.tft.tft_register_rename_handler(_rename_save_result, self)
         self.tft.tft_register_exit_handler(_tft_exit_cb, self)
