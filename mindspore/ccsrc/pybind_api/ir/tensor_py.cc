@@ -2664,7 +2664,7 @@ static PyObject *TensorPython_getstate(PyObject *self, PyObject *args) {
   return result.release().ptr();
 }
 
-static PyObject *TensorPython_setstate(PyObject *self, PyObject *) {
+static PyObject *TensorPython_setstate(PyObject *self, PyObject *args) {
   PyObject *state;
   PyObject *tensor;
   if (!PyArg_ParseTuple(args, "OO", &tensor, &state)) {
@@ -2676,8 +2676,8 @@ static PyObject *TensorPython_setstate(PyObject *self, PyObject *) {
   }
   py::tuple t = py::reinterpret_borrow<py::tuple>(state);
   py::dict p;
-  param["input_data"] = t[0].cast<py::array>();
-  TensorPyPtr tensorPy = TensorPyImpl::InitTensorPy(param);
+  p["input_data"] = t[0].cast<py::array>();
+  TensorPyPtr tensorPy = TensorPyImpl::InitTensorPy(p);
   PyType<TensorPy> *resultTensor = (PyType<TensorPy> *)tensor;
   if (resultTensor == nullptr) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
