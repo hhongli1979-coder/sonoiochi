@@ -54,7 +54,12 @@ TEST_F(TestHcclWatchDogHandler, initialize1) {
 TEST_F(TestHcclWatchDogHandler, initialize2) {
   uint32_t global_rank_id = 0;
   HcclComm hcom_;
-  auto handler = std::make_shared<HcclWatchDogHandler>(global_rank_id, " ", hcom_);
+  uint32_t device_id = 0;
+  std::string group_name = "test_group";
+  std::vector<uint32_t> group_ranks = {0, 1, 2, 3, 4, 5, 6, 7};
+  auto handler = std::make_unique<HcclWatchDogHandler>(global_rank_id, device_id, group_name, hcom_, group_ranks);
+  EXPECT_EQ(handler->GetGroupName(), group_name);
+  EXPECT_EQ(handler->rank_id(), global_rank_id);
   EXPECT_EQ(handler->Initialize(), true);
 }
 
@@ -70,10 +75,13 @@ TEST_F(TestHcclWatchDogManager, InitializeWithoutHandle) {
 /// Expectation: None
 TEST_F(TestHcclWatchDogManager, InitializeWithHandle) {
   uint32_t global_rank_id = 0;
-  uint32_t global_rank_size = 8;
   HcclComm hcom_;
+  uint32_t device_id = 0;
+  std::string group_name = "test_group";
+  std::vector<uint32_t> group_ranks = {0, 1, 2, 3, 4, 5, 6, 7};
   HcclWatchDogManager::GetInstance().AddHandler(
-    std::make_unique<HcclWatchDogHandler>(global_rank_id, " ", hcom_));
+    std::make_unique<HcclWatchDogHandler>(global_rank_id, device_id, group_name, hcom_, group_ranks));
+  EXPECT_EQ(HcclWatchDogManager::GetInstance().HandleSize(), 1);
   EXPECT_EQ(HcclWatchDogManager::GetInstance().InitHandler(0), false);
 }
 
@@ -90,9 +98,14 @@ TEST_F(TestHcclWatchDogManager, DestroyWithoutHandle) {
 TEST_F(TestHcclWatchDogManager, DestroyWithHandle) {
   uint32_t global_rank_id = 0;
   HcclComm hcom_;
+  uint32_t device_id = 0;
+  std::string group_name = "test_group";
+  std::vector<uint32_t> group_ranks = {0, 1, 2, 3, 4, 5, 6, 7};
   HcclWatchDogManager::GetInstance().AddHandler(
-    std::make_unique<HcclWatchDogHandler>(global_rank_id, " ", hcom_));
+    std::make_unique<HcclWatchDogHandler>(global_rank_id, device_id, group_name, hcom_, group_ranks));
+  EXPECT_EQ(HcclWatchDogManager::GetInstance().HandleSize(), 1);
   EXPECT_NO_THROW(HcclWatchDogManager::GetInstance().DestoryHandler());
+  EXPECT_EQ(HcclWatchDogManager::GetInstance().HandleSize(), 0);
 }
 }  // namespace ascend
 }  // namespace device
