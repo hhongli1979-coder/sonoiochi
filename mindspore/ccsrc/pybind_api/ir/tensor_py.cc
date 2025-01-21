@@ -2641,8 +2641,17 @@ static PyObject *TensorPython_NeedContiguous(PyObject *self, PyObject *args, PyO
   return PyBool_FromLong(result);
 }
 
-static PyObject *TensorPython_getstate(PyObject *self) {
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+static PyObject *TensorPython_getstate(PyObject *self, PyObject *args) {
+  PyObject *state;
+  if (self != nullptr) {
+    state = self;
+  } else {
+    if (!PyArg_ParseTuple(args, "O", &state)) {
+      return nullptr;  // 参数解析失败
+    }
+  }
+
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)state;
 
   // 假设 SyncAsNumpy() 返回一个 numpy 数组对象
   auto tensorTmp = tensor->value.GetTensor().get();
@@ -2655,27 +2664,36 @@ static PyObject *TensorPython_getstate(PyObject *self) {
   return result.release().ptr();
 }
 
-static PyObject *TensorPython_setstate(PyObject *self, PyObject *state) {
+static PyObject *TensorPython_setstate(PyObject *self, PyObject *) {
+  PyObject *state;
+  PyObject *tensor;
+  if (!PyArg_ParseTuple(args, "OO", &tensor, &state)) {
+    return nullptr;  // 参数解析失败
+  }
   if (!PyTuple_Check(state) || PyTuple_Size(state) != 1) {
     PyErr_SetString(PyExc_RuntimeError, "Invalid state!");
     return nullptr;
   }
   py::tuple t = py::reinterpret_borrow<py::tuple>(state);
-  py::dict param;
+  py::dict p;
   param["input_data"] = t[0].cast<py::array>();
   TensorPyPtr tensorPy = TensorPyImpl::InitTensorPy(param);
-  PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
-  if (result == nullptr) {
+  PyType<TensorPy> *resultTensor = (PyType<TensorPy> *)tensor;
+  if (resultTensor == nullptr) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
     return nullptr;
   }
-
-  // 将 shared_ptr 中的对象解引用并赋值给 result->value
-  new (&result->value) TensorPy(tensorPy);
+  TensorPtr tensorP = TensorPyImpl::InitTensor(p);
+  new (&resultTensor->value) TensorPy(tensorP);
+  resultTensor->value.SetInitializer(TensorPyImpl::GetInitializerFromPython(p));
+  resultTensor->value.SetConstArg(TensorPyImpl::GetConstArgFromPython(p));
+  resultTensor->value.SetDevice(TensorPyImpl::GetDeviceFromPython(p));
+  resultTensor->value.SetSymbolicShape(TensorPyImpl::GetSymbolicShapeFromPython(p));
+  resultTensor->value.SetInitFinished(true);
   // 增加对象的引用计数，确保 Python 不会立即销毁它
-  Py_INCREF(result);
+  Py_INCREF(resultTensor);
   // 返回封装好的 PyObject*
-  return reinterpret_cast<PyObject *>(result);
+  return reinterpret_cast<PyObject *>(resultTensor);
 }
 
 // 定义方法表
