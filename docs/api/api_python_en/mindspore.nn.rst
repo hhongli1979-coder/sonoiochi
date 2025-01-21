@@ -292,7 +292,6 @@ Optimizer
     mindspore.nn.Adagrad
     mindspore.nn.Adam
     mindspore.nn.AdaMax
-    mindspore.nn.AdamOffload
     mindspore.nn.AdamWeightDecay
     mindspore.nn.AdaSumByDeltaWeightWrapCell
     mindspore.nn.AdaSumByGradWrapCell
@@ -307,7 +306,6 @@ Optimizer
     mindspore.nn.RMSProp
     mindspore.nn.Rprop
     mindspore.nn.SGD
-    mindspore.nn.thor
 
 Dynamic Learning Rate
 ---------------------
@@ -401,3 +399,4 @@ Tools
     mindspore.nn.Flatten
     mindspore.nn.Identity
     mindspore.nn.Unflatten
+    mindspore.nn.utils.no_init_parameters

@@ -31,7 +31,7 @@ void DistCommIsendAscendCustomize(const std::shared_ptr<OpRunner> &op, const Bas
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, input_tensor);
 
   op->set_outputs({input_tensor});
-  op->CreateOutputSimpleInfoForView();
+  op->CreateOutputSimpleInfo();
 
   auto run_func = [op, input_tensor, dst, group]() {
     auto device_context = op->device_context();
@@ -58,12 +58,7 @@ void DistCommIsendAscendCustomize(const std::shared_ptr<OpRunner> &op, const Bas
     };
     CommonCommAscendFunc(op, input_tensor, group, launch_func, post_func);
   };
-
-  if (runtime::OpExecutor::NeedSync()) {
-    run_func();
-  } else {
-    runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(std::make_shared<runtime::PassthroughDeviceTask>(run_func));
-  }
+  CommonCommRunTask(run_func);
 }
 
 }  // namespace pyboost

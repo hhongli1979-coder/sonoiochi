@@ -193,9 +193,11 @@ AbstractBasePtr ConvertTensorToRef(const AbstractBasePtr &abs) {
   }
   auto tensor_abs = dyn_cast<abstract::AbstractTensor>(abs);
   MS_EXCEPTION_IF_NULL(tensor_abs);
+  auto ref_abs = std::make_shared<abstract::AbstractRefTensor>(tensor_abs, std::make_shared<RefKey>("None"));
   std::stringstream ss;
-  ss << tensor_abs.get();
-  return std::make_shared<abstract::AbstractRefTensor>(tensor_abs, std::make_shared<RefKey>(ss.str()));
+  ss << ref_abs.get();
+  ref_abs->set_ref_key_value(std::make_shared<RefKey>(ss.str()));
+  return ref_abs;
 }
 
 AbstractBasePtr AddRefKeyForArgs(const AbstractBasePtr &output_abs, const AbstractBasePtrList &input_args,
@@ -242,10 +244,9 @@ AbstractBasePtr AddRefKeyForArgs(const AbstractBasePtr &output_abs, const Abstra
       }
     }
     std::copy(output_args.begin() + inplace_indexes.size(), output_args.end(), std::back_inserter(output_list));
-    if (output_abs->isa<AbstractTuple>()) {
-      return std::make_shared<abstract::AbstractTuple>(output_list);
-    }
-    return std::make_shared<abstract::AbstractList>(output_list);
+    auto output_sequence_abs = dyn_cast_ptr<AbstractSequence>(output_abs);
+    MS_EXCEPTION_IF_NULL(output_sequence_abs);
+    output_sequence_abs->set_elements(output_list);
   }
   return output_abs;
 }
@@ -1400,24 +1401,43 @@ AbstractBasePtr UpdateViewOpsAbstract(const AbstractBasePtr &res, const Abstract
       (void)output_list.emplace_back(new_ele_abs);
       ele->set_inplace_abstract(new_ele_abs);
     }
-    new_res = std::make_shared<abstract::AbstractTuple>(output_list);
+    auto output_sequence_abs = dyn_cast_ptr<AbstractSequence>(res);
+    MS_EXCEPTION_IF_NULL(output_sequence_abs);
+    output_sequence_abs->set_elements(output_list);
+    new_res = res;
   }
   MS_LOG(DEBUG) << "The new abstract of view operation is:" << new_res->ToString();
   return new_res;
 }
 
-AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrList &args) {
-  if (op_def_ != nullptr) {
-    MS_LOG(DEBUG) << "prim_func_: " << prim_func_->ToString();
-    const auto &rw_write_indexes = rw_write_input_indexes();
-    const auto &inplace_indexes = inplace_input_indexes();
-    if (op_def_->func_impl_.GeneralInferRegistered()) {
-      auto res = ops::DoGeneralInfer(prim_func_, args, frontend_func_impl_);
-      if (graph_view_prim()) {
+AbstractBasePtr PrimitiveFunctionEvaluator::ProcessViewInplaceAbstract(const AbstractBasePtrList &args,
+                                                                       const AbstractBasePtr &res) {
+  if (graph_view_prim()) {
+    static const bool close_view_op = (common::GetEnv("MS_DEV_JIT_ENABLE_VIEW_OP") == "0");
+    if (close_view_op) {
+      prim_func_->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(false));
+    } else {
+      auto ge_mode = MsContext::GetInstance()->GetJitLevel() == kAttrJitLevelO2;
+      if (ge_mode) {
+        prim_func_->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(false));
+        MS_LOG(WARNING) << "The view feature is not currently supported in GE mode.";
+      } else {
         MS_LOG(DEBUG) << "View prim infer.";
         return UpdateViewOpsAbstract(res, args);
       }
-      return inplace_prim() ? AddRefKeyForArgs(res, args, rw_write_indexes, inplace_indexes) : res;
+    }
+  }
+  const auto &rw_write_indexes = rw_write_input_indexes();
+  const auto &inplace_indexes = inplace_input_indexes();
+  return inplace_prim() ? AddRefKeyForArgs(res, args, rw_write_indexes, inplace_indexes) : res;
+}
+
+AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrList &args) {
+  if (op_def_ != nullptr) {
+    MS_LOG(DEBUG) << "prim_func_: " << prim_func_->ToString();
+    if (op_def_->func_impl_.GeneralInferRegistered()) {
+      auto res = ops::DoGeneralInfer(prim_func_, args, frontend_func_impl_);
+      return ProcessViewInplaceAbstract(args, res);
     } else {
       (void)op_def_->func_impl_.CheckValidation(prim_func_, args);
       if (frontend_func_impl_ != nullptr) {
@@ -1429,11 +1449,7 @@ AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrL
       auto type = op_def_->func_impl_.InferType(prim_func_, args);
       auto shape = op_def_->func_impl_.InferShape(prim_func_, args);
       auto res = MakeAbstract(shape, type);
-      if (graph_view_prim()) {
-        MS_LOG(DEBUG) << "View prim infer.";
-        return UpdateViewOpsAbstract(res, args);
-      }
-      return inplace_prim() ? AddRefKeyForArgs(res, args, rw_write_indexes, inplace_indexes) : res;
+      return ProcessViewInplaceAbstract(args, res);
     }
   }
   MS_LOG(INTERNAL_EXCEPTION) << "Find infer function failed, primitive: " << prim_func_->ToString();
@@ -2264,7 +2280,7 @@ EvalResultPtr GetEvaluatedValueForAttrOrMethodNotInMap(const AnalysisEnginePtr &
   const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
   if (!allow_fallback_runtime) {
     MS_EXCEPTION(AttributeError) << "In JIT strict mode, cannot get attributes " << item_name << " or the "
-                                 << data_type->ToString() << " object has no attribute: " << item_name
+                                 << data_type->ToString() << " object has no attribute: '" << item_name
                                  << "'. You can use os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2' "
                                  << "to enable the JIT lax mode to support the current syntax.\n\n"
                                  << trace::GetDebugInfoStr(out_conf->node()->debug_info());
@@ -2732,6 +2748,24 @@ void AddLabelsToPrimitiveFunction(const PrimitivePtr &prim_func) {
 }
 }  // namespace
 
+bool IsMonad(const AnfNodePtr &input) {
+  return HasAbstractMonad(input) || (IsPrimitiveCNode(input, prim::kPrimUpdateState) || IsValueNode<Monad>(input));
+}
+
+void GetKeywordArgsMap(const AbstractBasePtr &input_abs, const std::vector<ops::OpInputArg> &op_args,
+                       const AnfNodePtr &input, const FuncGraphPtr &graph, std::map<std::string, AnfNodePtr> *key_map) {
+  auto input_kwarg_abs = input_abs->cast<AbstractKeywordArgPtr>();
+  const auto &key = input_kwarg_abs->get_key();
+  bool is_key_valid = std::any_of(op_args.begin(), op_args.end(),
+                                  [&key](const ops::OpInputArg &op_arg) { return key == op_arg.arg_name_; });
+  if (is_key_valid) {
+    const auto &kwarg_value = graph->NewCNode({NewValueNode(prim::kPrimExtractKeywordArg), NewValueNode(key), input});
+    (*key_map)[key] = kwarg_value;
+  } else {
+    MS_LOG(EXCEPTION) << "Got an unexpected keyword argument '" << key << "'.";
+  }
+}
+
 AnfNodePtrList GeneratePrimitiveDefaultArgs(const std::string &op_name, const std::vector<AnfNodePtr> &args_list,
                                             const std::vector<ops::OpInputArg> &op_args,
                                             const std::function<AbstractBasePtr(const AnfNodePtr &)> &eval_func,
@@ -2741,29 +2775,19 @@ AnfNodePtrList GeneratePrimitiveDefaultArgs(const std::string &op_name, const st
   std::map<std::string, AnfNodePtr> key_map;
   for (size_t idx = 0; idx < args_list.size(); ++idx) {
     auto input = args_list[idx];
-    if (HasAbstractMonad(input) || (IsPrimitiveCNode(input, prim::kPrimUpdateState) || IsValueNode<UMonad>(input) ||
-                                    IsValueNode<IOMonad>(input))) {
+    if (IsMonad(input)) {
+      --args_size;
       continue;
     }
     auto input_abs = eval_func(input);
     if (input_abs->isa<AbstractKeywordArg>()) {
-      auto input_kwarg_abs = input_abs->cast<AbstractKeywordArgPtr>();
-      const auto &key = input_kwarg_abs->get_key();
-      bool is_key_valid = std::any_of(op_args.begin(), op_args.end(),
-                                      [&key](const ops::OpInputArg &op_arg) { return key == op_arg.arg_name_; });
-      if (is_key_valid) {
-        const auto &kwarg_value =
-          graph->NewCNode({NewValueNode(prim::kPrimExtractKeywordArg), NewValueNode(key), input});
-        key_map[key] = kwarg_value;
-        --args_size;
-      } else {
-        MS_LOG(EXCEPTION) << "Got an unexpected keyword argument '" << key << "'.";
-      }
+      GetKeywordArgsMap(input_abs, op_args, input, graph, &key_map);
     } else {
       (void)nodes.emplace_back(input);
       continue;
     }
   }
+  args_size -= key_map.size();
   if (args_size < op_args.size()) {
     for (size_t i = args_size; i < op_args.size(); ++i) {
       auto arg_name = op_args[i].arg_name_;
@@ -3155,8 +3179,11 @@ EvalResultPtr PrimInstanceEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
 
 EvalResultPtr FunctionalEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
                                             const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
+  MS_EXCEPTION_IF_NULL(out_conf);
+  MS_EXCEPTION_IF_NULL(out_conf->node());
   auto cnode = out_conf->node()->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
+  ScopeGuard scope_guard(cnode->scope());
   TraceGuard trace_guard(MakeTraceInfo<TraceResolve>(cnode->debug_info()));
   auto func_graph = cnode->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -4227,6 +4254,7 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
       // Only support the Scalar parameters type. Bypass class type by offset with 1.
       auto arg = args_abs_list[i + 1];
       MS_EXCEPTION_IF_NULL(arg);
+
       auto param_value = arg->BuildValue();
       MS_EXCEPTION_IF_NULL(param_value);
       if (param_value->ContainsValueAny() && !arg->isa<AbstractFunction>()) {
@@ -4238,7 +4266,7 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
                                 << "', all arguments are required to be constants, but input " << i
                                 << " is a variable, which is " << arg->ToString() << ".";
       }
-      py::object param = ValueToPyData(param_value);
+      py::object param = ValueToPyData(param_value, arg);
       (*params)[i] = param;
     }
     return false;

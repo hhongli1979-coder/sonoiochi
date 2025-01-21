@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -85,6 +85,12 @@ CNodePtr CreateTransposeNode(const FuncGraphPtr &graph, const AnfNodePtr &input_
   auto transpose_perm_node = CreateTuple(transpose_perm);
   std::vector<AnfNodePtr> transpose_inputs = {NewValueNode(prim::kPrimTranspose->Clone()), input_node,
                                               transpose_perm_node};
+  static const bool close_view_op = (common::GetEnv("MS_DEV_JIT_ENABLE_VIEW_OP") == "0");
+  if (!close_view_op) {
+    auto monad_input = NewValueNode(kUMonad);
+    monad_input->set_abstract(kUMonad->ToAbstract());
+    (void)transpose_inputs.emplace_back(monad_input);
+  }
   auto transpose_node = graph->NewCNode(transpose_inputs);
   transpose_node->set_scope(input_node->scope());
   return transpose_node;

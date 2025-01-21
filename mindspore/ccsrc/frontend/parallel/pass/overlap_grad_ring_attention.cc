@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -76,6 +76,14 @@ struct FaGradCompareMethod {
 namespace mindspore {
 namespace parallel {
 namespace {
+constexpr int kRingStep2 = 2;
+
+struct FAGradInputInfo {
+  AnfNodePtr attn_out;
+  AnfNodePtr max;
+  AnfNodePtr sum;
+  AnfNodePtr dout;
+};
 
 std::string GetPreviousStr(std::string origin_str) {
   size_t underscore_pos = origin_str.find('_');
@@ -171,19 +179,28 @@ void FindFAGradInputNode(const CNodePtr &node, std::map<int64_t, AnfNodePtr> *at
       dout_map->insert({flash_index, node});
     }
 
-    if (node->HasPrimalAttr(RING_ATTENTION_UPDATE_MAX)) {
-      auto flash_index = GetValue<int>(node->GetPrimalAttr(RING_ATTENTION_UPDATE_MAX));
-      softmax_max_map->insert({flash_index, node});
+    if (common::AnfAlgo::HasNodeAttr(RING_ATTENTION_UPDATE_MAX, node) && !node->HasPrimalAttr("forward_unique_id")) {
+      auto flash_index = common::AnfAlgo::GetNodeAttr<int>(node, RING_ATTENTION_UPDATE_MAX);
+      if (softmax_max_map->count(flash_index) != 0 && !node->HasAttr("duplicated")) {
+        return;
+      }
+      (*softmax_max_map)[flash_index] = node;
     }
 
-    if (node->HasPrimalAttr(RING_ATTENTION_UPDATE_SUM)) {
-      auto flash_index = GetValue<int>(node->GetPrimalAttr(RING_ATTENTION_UPDATE_SUM));
-      softmax_sum_map->insert({flash_index, node});
+    if (common::AnfAlgo::HasNodeAttr(RING_ATTENTION_UPDATE_SUM, node) && !node->HasPrimalAttr("forward_unique_id")) {
+      auto flash_index = common::AnfAlgo::GetNodeAttr<int>(node, RING_ATTENTION_UPDATE_SUM);
+      if (softmax_sum_map->count(flash_index) != 0 && !node->HasAttr("duplicated")) {
+        return;
+      }
+      (*softmax_sum_map)[flash_index] = node;
     }
 
-    if (node->HasPrimalAttr(RING_ATTENTION_UPDATE_ATTN)) {
-      auto flash_index = GetValue<int>(node->GetPrimalAttr(RING_ATTENTION_UPDATE_ATTN));
-      attention_out_map->insert({flash_index, node});
+    if (common::AnfAlgo::HasNodeAttr(RING_ATTENTION_UPDATE_ATTN, node) && !node->HasPrimalAttr("forward_unique_id")) {
+      auto flash_index = common::AnfAlgo::GetNodeAttr<int>(node, RING_ATTENTION_UPDATE_ATTN);
+      if (attention_out_map->count(flash_index) != 0 && !node->HasAttr("duplicated")) {
+        return;
+      }
+      (*attention_out_map)[flash_index] = node;
     }
   }
 }
@@ -196,7 +213,10 @@ void FindTargetNode(std::vector<AnfNodePtr> *origin_nodes_topological, std::map<
                     std::map<int64_t, AnfNodePtr> *softmax_sum_map, std::map<int64_t, AnfNodePtr> *dout_map) {
   auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
   for (auto &anf_node : *origin_nodes_topological) {
-    CNodePtr node = anf_node->cast<CNodePtr>();
+    if (!anf_node->isa<CNode>()) {
+      continue;
+    }
+    auto node = anf_node->cast<CNodePtr>();
     if (node != nullptr && node->HasPrimalAttr(FLASH_LOSS_NODE) && pipeline_stages <= 1) {
       (*loss_node) = node;
     }
@@ -225,10 +245,12 @@ void FindTargetNode(std::vector<AnfNodePtr> *origin_nodes_topological, std::map<
       (*grad_recv_map).insert({flash_index, node});
     }
 
-    if (IsPrimitiveCNode(node, prim::kPrimReceive) && node->HasPrimalAttr(RING_ATTENTION_INDEX)) {
-      auto flash_index = GetValue<std::string>(node->GetPrimalAttr(RING_ATTENTION_INDEX));
+    if (IsPrimitiveCNode(node, prim::kPrimReceive) && common::AnfAlgo::HasNodeAttr(RING_ATTENTION_INDEX, node)) {
+      auto flash_index = common::AnfAlgo::GetNodeAttr<std::string>(node, RING_ATTENTION_INDEX);
       if (node->HasPrimalAttr("forward_unique_id")) {
         (*grad_send_map).insert({flash_index, node});
+      } else if (node->HasAttr("duplicated")) {
+        (*kv_recv_map).insert({flash_index + "duplicated", node});
       } else {
         (*kv_recv_map).insert({flash_index, node});
       }
@@ -277,7 +299,7 @@ void DynFindTargetNode(std::vector<AnfNodePtr> *origin_nodes_topological,
 }
 
 CNodePtr NewSendNode(const AnfNodePtr &send_data, int64_t tag, int64_t dest_rank, const Shape &send_shape,
-                     TypeId type_id, const std::string &group_name) {
+                     TypeId type_id, const std::string &group_name, const RankList &rank_list) {
   MS_EXCEPTION_IF_NULL(send_data);
   Attr attr_tag = std::make_pair(parallel::SR_TAG, MakeValue((tag)));
   Attr attr_rank = std::make_pair(parallel::DEST_RANK, MakeValue(dest_rank));
@@ -294,6 +316,11 @@ CNodePtr NewSendNode(const AnfNodePtr &send_data, int64_t tag, int64_t dest_rank
   common::AnfAlgo::SetNodeAttr(parallel::GROUP_BACK, MakeValue(group_name), send_node);
   common::AnfAlgo::SetNodeAttr(parallel::SHAPE, MakeValue(send_shape), send_node);
   common::AnfAlgo::SetNodeAttr(parallel::DTYPE, TypeIdToType(type_id), send_node);
+  auto long_rank_list = parallel::g_device_manager->FindRankListByHashName(group_name);
+  vector<uint32_t> group_rank_ids;
+  std::transform(long_rank_list.begin(), long_rank_list.end(), std::inserter(group_rank_ids, group_rank_ids.begin()),
+                 [](int64_t e) -> uint32_t { return static_cast<uint32_t>(e); });
+  common::AnfAlgo::SetNodeAttr(kAttrGroupRankIds, MakeValue(group_rank_ids), send_node);
 
   std::vector<TypeId> dtypes = {common::AnfAlgo::GetOutputInferDataType(send_data, 0)};
   auto shape = common::AnfAlgo::GetOutputInferShape(send_data, 0);
@@ -306,7 +333,7 @@ CNodePtr NewSendNode(const AnfNodePtr &send_data, int64_t tag, int64_t dest_rank
 }
 
 CNodePtr NewReceiveNode(const AnfNodePtr &parameter, int64_t tag, int64_t src_rank, const Shape &recv_shape,
-                        TypeId type_id, const std::string &group_name) {
+                        TypeId type_id, const std::string &group_name, const RankList &rank_list) {
   MS_EXCEPTION_IF_NULL(parameter);
   Attr attr_tag = std::make_pair(parallel::SR_TAG, MakeValue((tag)));
   Attr attr_rank = std::make_pair(parallel::SRC_RANK, MakeValue(src_rank));
@@ -326,6 +353,11 @@ CNodePtr NewReceiveNode(const AnfNodePtr &parameter, int64_t tag, int64_t src_ra
   common::AnfAlgo::SetNodeAttr(parallel::SHAPE, MakeValue(recv_shape), recv_node);
   common::AnfAlgo::SetNodeAttr(parallel::DTYPE, TypeIdToType(type_id), recv_node);
   common::AnfAlgo::SetNodeAttr("flash_tag", MakeValue("True"), recv_node);
+  auto long_rank_list = parallel::g_device_manager->FindRankListByHashName(group_name);
+  vector<uint32_t> group_rank_ids;
+  std::transform(long_rank_list.begin(), long_rank_list.end(), std::inserter(group_rank_ids, group_rank_ids.begin()),
+                 [](int64_t e) -> uint32_t { return static_cast<uint32_t>(e); });
+  common::AnfAlgo::SetNodeAttr(kAttrGroupRankIds, MakeValue(group_rank_ids), recv_node);
 
   common::AnfAlgo::SetOutputInferTypeAndShape({type_id}, {recv_shape}, recv_node.get());
   recv_node->set_scope(parameter->scope());
@@ -479,40 +511,6 @@ std::shared_ptr<OperatorInfo> GetAttentionInfo(const std::map<std::string, AnfNo
   return operator_info;
 }
 
-void ChangeFAGradInput(std::map<std::string, AnfNodePtr, FaGradCompareMethod> *grad_fa_map, const FuncGraphPtr &graph,
-                       std::map<int64_t, AnfNodePtr> *attention_out_map, std::map<int64_t, AnfNodePtr> *softmax_max_map,
-                       std::map<int64_t, AnfNodePtr> *softmax_sum_map, std::map<int64_t, AnfNodePtr> *dout_map) {
-  auto manager = graph->manager();
-  for (auto it = (*grad_fa_map).rbegin(); it != (*grad_fa_map).rend(); ++it) {
-    auto cur_grad_fa_node = it->second->cast<CNodePtr>();
-    size_t underscore_pos = (it->first).find('_');
-    if (underscore_pos == std::string::npos) {
-      MS_LOG(ERROR) << "Flash_Index ERROR";
-    }
-
-    std::string first_number_str = (it->first).substr(0, underscore_pos);
-    int first_number = std::stoi(first_number_str);
-    auto dout_node = dout_map->find(first_number)->second;
-    auto softmax_max_node = softmax_max_map->find(first_number)->second;
-    auto softmax_sum_node = softmax_sum_map->find(first_number)->second;
-    auto attention_out_node = attention_out_map->find(first_number)->second;
-    MS_EXCEPTION_IF_NULL(dout_node);
-    MS_EXCEPTION_IF_NULL(softmax_max_node);
-    MS_EXCEPTION_IF_NULL(softmax_sum_node);
-    MS_EXCEPTION_IF_NULL(attention_out_node);
-    manager->SetEdge(cur_grad_fa_node, ops::FASGradInputIndex::kFASGradInputDyIndex + kIndex1,
-                     dout_node->cast<CNodePtr>()->input(kIndex2));
-    manager->SetEdge(cur_grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxMaxIndex + kIndex1,
-                     softmax_max_node);
-    manager->SetEdge(cur_grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxSumIndex + kIndex1,
-                     softmax_sum_node);
-    manager->SetEdge(cur_grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxOutIndex + kIndex1,
-                     cur_grad_fa_node->input(kIndex7));
-    manager->SetEdge(cur_grad_fa_node, ops::FASGradInputIndex::kFASGradInputAttentionInIndex + kIndex1,
-                     attention_out_node);
-  }
-}
-
 void WaitForAllInputs(CNodePtr *later_node, CNodePtr *fromer_node, const FuncGraphPtr &graph) {
   auto manager = graph->manager();
   auto later_node_input = (*later_node)->input(1);
@@ -540,20 +538,23 @@ void GradFirstStepCommKV(const std::string &cur_str, std::map<std::string, AnfNo
   auto sp_num = GetValue<int64_t>((*grad_fa_node)->GetPrimalAttr("sp_num"));
   auto first_str = GetFirstStr(cur_str, sp_num);
   auto fwd_last_fa_node = (*fa_map).at(first_str)->cast<CNodePtr>();
+  auto operator_info = fwd_last_fa_node->user_data<parallel::OperatorInfo>();
+  auto fa_info = std::dynamic_pointer_cast<FlashAttentionScoreInfo>(operator_info);
+  auto rank_list = fa_info->GetSPRankList();
   auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
   if (pipeline_stages <= 1) {
     dout = CreateDepend(dout, fwd_last_fa_node, fwd_last_fa_node);
   }
   if (pos % kIndex2 == kIndex0) {
     send_node = NewSendNode(CreateDepend(kv_concat, dout, kv_concat), 0, send_rank_id, neigh_shape, output_type_id,
-                            g_device_manager->world_group());
-    recv_node =
-      NewReceiveNode(send_node, 0, recv_rank_id, neigh_shape, output_type_id, g_device_manager->world_group());
+                            g_device_manager->world_group(), rank_list);
+    recv_node = NewReceiveNode(send_node, 0, recv_rank_id, neigh_shape, output_type_id, g_device_manager->world_group(),
+                               rank_list);
   } else {
     recv_node = NewReceiveNode(CreateDepend(kv_concat, dout, kv_concat), 0, recv_rank_id, neigh_shape, output_type_id,
-                               g_device_manager->world_group());
+                               g_device_manager->world_group(), rank_list);
     send_node = NewSendNode(CreateDepend(kv_concat, recv_node, kv_concat), 0, send_rank_id, neigh_shape, output_type_id,
-                            g_device_manager->world_group());
+                            g_device_manager->world_group(), rank_list);
   }
   common::AnfAlgo::SetNodeAttr(RING_ATTENTION_INDEX, MakeValue<std::string>(cur_str + "grad"), send_node);
   common::AnfAlgo::SetNodeAttr(RING_ATTENTION_INDEX, MakeValue<std::string>(cur_str + "grad"), recv_node);
@@ -567,7 +568,7 @@ void GradFirstStepCommKV(const std::string &cur_str, std::map<std::string, AnfNo
 }
 
 void GetCommInfo(int64_t *send_rank_id, int64_t *recv_rank_id, std::shared_ptr<OperatorInfo> *operator_info,
-                 int64_t *pos) {
+                 int64_t *pos, RankList *rank_list) {
   auto flash_score_info_ptr = std::dynamic_pointer_cast<FlashAttentionScoreInfo>((*operator_info));
 
   auto rankList = flash_score_info_ptr->GetSPRankList();
@@ -585,13 +586,15 @@ void GetCommInfo(int64_t *send_rank_id, int64_t *recv_rank_id, std::shared_ptr<O
   }
   (*recv_rank_id) = rankList[((*pos) + 1) % rankList.size()];
   (*send_rank_id) = rankList[((*pos) + rankList.size() - 1) % rankList.size()];
+  *rank_list = rankList;
 }
 
 void CreateCommForRAGrad(const FuncGraphPtr &graph, const CNodePtr &pre_grad_recv_kv_node,
                          const CNodePtr &pre_grad_send_kv_node, const CNodePtr &last_fa_grad, const CNodePtr &loss_node,
                          int64_t pos, int64_t send_rank_id, int64_t recv_rank_id, const Shape &neigh_shape,
-                         TypeId output_type_id, CNodePtr *grad_fa_node, CNodePtr *grad_recv_node,
-                         CNodePtr *grad_send_node, AnfNodePtr *send_node, AnfNodePtr *recv_node) {
+                         TypeId output_type_id, const RankList &rank_list, CNodePtr *grad_fa_node,
+                         CNodePtr *grad_recv_node, CNodePtr *grad_send_node, AnfNodePtr *send_node,
+                         AnfNodePtr *recv_node) {
   auto manager = graph->manager();
   auto split_input = CreateDepend(pre_grad_recv_kv_node, last_fa_grad, *grad_send_node);
   auto kv_split = NewSplitNode(split_input, kIndex0, kIndex2);
@@ -602,9 +605,9 @@ void CreateCommForRAGrad(const FuncGraphPtr &graph, const CNodePtr &pre_grad_rec
   if (pos % kIndex2 == 0) {
     auto kv_concat = CreateDepend(split_input, *grad_recv_node, *grad_send_node);
     *send_node = NewSendNode(CreateDepend(kv_concat, pre_grad_recv_kv_node, *grad_send_node), 0, send_rank_id,
-                             neigh_shape, output_type_id, g_device_manager->world_group());
-    *recv_node =
-      NewReceiveNode(*send_node, 0, recv_rank_id, neigh_shape, output_type_id, g_device_manager->world_group());
+                             neigh_shape, output_type_id, g_device_manager->world_group(), rank_list);
+    *recv_node = NewReceiveNode(*send_node, 0, recv_rank_id, neigh_shape, output_type_id,
+                                g_device_manager->world_group(), rank_list);
     auto grad_send_input = (*grad_send_node)->input(1);
     grad_send_input = CreateDepend(grad_send_input, pre_grad_recv_kv_node, *grad_send_node);
     grad_send_input = CreateDepend(grad_send_input, loss_node, *grad_send_node);
@@ -627,9 +630,9 @@ void CreateCommForRAGrad(const FuncGraphPtr &graph, const CNodePtr &pre_grad_rec
   } else {
     auto kv_concat = CreateDepend(split_input, *grad_send_node, *grad_send_node);
     *recv_node = NewReceiveNode(CreateDepend(kv_concat, pre_grad_send_kv_node, kv_split), 0, recv_rank_id, neigh_shape,
-                                output_type_id, g_device_manager->world_group());
+                                output_type_id, g_device_manager->world_group(), rank_list);
     *send_node = NewSendNode(CreateDepend(kv_concat, *recv_node, kv_split), 0, send_rank_id, neigh_shape,
-                             output_type_id, g_device_manager->world_group());
+                             output_type_id, g_device_manager->world_group(), rank_list);
     auto grad_recv_input = (*grad_recv_node)->input(1);
     grad_recv_input = CreateDepend(grad_recv_input, pre_grad_send_kv_node, *grad_recv_node);
     grad_recv_input = CreateDepend(grad_recv_input, loss_node, *grad_recv_node);
@@ -780,9 +783,58 @@ void CreateParameterWhenLazyInline(const FuncGraphPtr &fwd_graph, const FuncGrap
         outputs->emplace_back(new_parameter);
       }
       auto new_call_cnode = call_cnode->func_graph()->NewCNode(call_inputs);
+      MS_EXCEPTION_IF_NULL(new_call_cnode);
+      new_call_cnode->set_scope(call_cnode->scope());
+      new_call_cnode->set_abstract(call_cnode->abstract()->Clone());
       (void)manager->Replace(call_cnode, new_call_cnode);
       sub_func_graph->set_parameters(new_user_graph_parameters);
     }
+  }
+}
+
+void ChangeFAGradInput(std::map<std::string, AnfNodePtr, FaGradCompareMethod> *grad_fa_map, const FuncGraphPtr &graph,
+                       std::map<int64_t, AnfNodePtr> *attention_out_map, std::map<int64_t, AnfNodePtr> *softmax_max_map,
+                       std::map<int64_t, AnfNodePtr> *softmax_sum_map, std::map<int64_t, AnfNodePtr> *dout_map) {
+  auto manager = graph->manager();
+  for (auto it = (*grad_fa_map).rbegin(); it != (*grad_fa_map).rend(); ++it) {
+    auto cur_grad_fa_node = it->second->cast<CNodePtr>();
+    size_t underscore_pos = (it->first).find('_');
+    std::string first_number_str = (it->first).substr(0, underscore_pos);
+    int first_number = std::stoi(first_number_str);
+
+    auto dout_node = dout_map->find(first_number)->second;
+    auto softmax_max_node = softmax_max_map->find(first_number)->second;
+    auto softmax_sum_node = softmax_sum_map->find(first_number)->second;
+    auto attention_out_node = attention_out_map->find(first_number)->second;
+    MS_EXCEPTION_IF_NULL(dout_node);
+    MS_EXCEPTION_IF_NULL(softmax_max_node);
+    MS_EXCEPTION_IF_NULL(softmax_sum_node);
+    MS_EXCEPTION_IF_NULL(attention_out_node);
+
+    auto fwd_graph = softmax_max_node->func_graph();
+    auto bck_graph = cur_grad_fa_node->func_graph();
+    if (fwd_graph != bck_graph) {
+      vector<AnfNodePtr> inputs = {softmax_max_node, softmax_sum_node, attention_out_node};
+      vector<AnfNodePtr> outputs;
+      CreateParameterWhenLazyInline(fwd_graph, bck_graph, inputs, &outputs);
+      if (outputs.size() != inputs.size()) {
+        MS_LOG(EXCEPTION) << "The output size is not equal to input size when enable ring attention.";
+      }
+      softmax_max_node = outputs[kIndex0];
+      softmax_sum_node = outputs[kIndex1];
+      attention_out_node = outputs[kIndex2];
+    }
+
+    manager->SetEdge(cur_grad_fa_node, ops::FASGradInputIndex::kFASGradInputDyIndex + kIndex1,
+                     dout_node->cast<CNodePtr>()->input(kIndex2));
+    manager->SetEdge(cur_grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxMaxIndex + kIndex1,
+                     softmax_max_node);
+    manager->SetEdge(cur_grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxSumIndex + kIndex1,
+                     softmax_sum_node);
+    manager->SetEdge(cur_grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxOutIndex + kIndex1,
+                     cur_grad_fa_node->input(kIndex7));
+    manager->SetEdge(cur_grad_fa_node, ops::FASGradInputIndex::kFASGradInputAttentionInIndex + kIndex1,
+                     attention_out_node);
   }
 }
 
@@ -796,53 +848,58 @@ void PrepareFAGradInput(const FuncGraphPtr &graph,
   AnfNodePtr cur_attn_out;
   AnfNodePtr cur_dout;
   AnfNodePtr cur_max;
+  FAGradInputInfo full_info;
+  FAGradInputInfo half_info;
   AnfNodePtr cur_sum;
   int64_t step = 0;
+  int64_t last_fa_index = -1;
   for (auto it = grad_fa_map.rbegin(); it != grad_fa_map.rend(); ++it, ++step) {
-    string fa_index = it->first;
-    size_t underscore_pos = fa_index.find('_');
-    std::string first_number_str = fa_index.substr(0, underscore_pos);
-    int first_number = std::stoi(first_number_str);
-    auto dout_node = dout_map.find(first_number)->second;
-    MS_EXCEPTION_IF_NULL(dout_node);
-    dout_node = dout_node->cast<CNodePtr>()->input(kIndex2);
-    auto filter_func = [&](const CNodePtr &cnode) {
-      bool filter = IsPrimitiveCNode(cnode, prim::kPrimSplit) || IsPrimitiveCNode(cnode, prim::kPrimTupleGetItem) ||
-                    IsPrimitiveCNode(cnode, prim::kPrimDepend);
-      return std::make_pair(filter, 1);
-    };
-    auto full_dout_node = GetInputNodeWithFilter(dout_node, filter_func);
-    auto softmax_max_node = softmax_max_map.find(first_number)->second;
-    MS_EXCEPTION_IF_NULL(softmax_max_node);
-    auto softmax_sum_node = softmax_sum_map.find(first_number)->second;
-    MS_EXCEPTION_IF_NULL(softmax_sum_node);
-    auto attention_out_node = attention_out_map.find(first_number)->second;
-    MS_EXCEPTION_IF_NULL(attention_out_node);
+    size_t underscore_pos = it->first.find('_');
+    std::string str_fa_index = it->first.substr(0, underscore_pos);
+    int fa_index = std::stoi(str_fa_index);
+    if (fa_index != last_fa_index) {
+      auto dout_node = dout_map.find(fa_index)->second;
+      MS_EXCEPTION_IF_NULL(dout_node);
+      dout_node = dout_node->cast<CNodePtr>()->input(kIndex2);
+      auto filter_func = [&](const CNodePtr &cnode) {
+        bool filter = IsPrimitiveCNode(cnode, prim::kPrimSplit) || IsPrimitiveCNode(cnode, prim::kPrimTupleGetItem) ||
+                      IsPrimitiveCNode(cnode, prim::kPrimDepend);
+        return std::make_pair(filter, 1);
+      };
+      full_info.dout = GetInputNodeWithFilter(dout_node, filter_func);
+      MS_EXCEPTION_IF_NULL(full_info.dout);
+      full_info.max = softmax_max_map.find(fa_index)->second;
+      MS_EXCEPTION_IF_NULL(full_info.max);
+      full_info.sum = softmax_sum_map.find(fa_index)->second;
+      MS_EXCEPTION_IF_NULL(full_info.sum);
+      full_info.attn_out = attention_out_map.find(fa_index)->second;
+      MS_EXCEPTION_IF_NULL(full_info.attn_out);
+
+      auto split_max = NewSplitNode(full_info.max, kDim2, kIndex2);
+      half_info.max = NewTupleGetItemNode(split_max, kIndex1);
+      auto split_sum = NewSplitNode(full_info.sum, kDim2, kIndex2);
+      half_info.sum = NewTupleGetItemNode(split_sum, kIndex1);
+      auto axis = input_layout == ops::FASInputLayoutMode::BSH ? kDim1 : kDim2;
+      auto split_attn = NewSplitNode(full_info.attn_out, axis, kIndex2);
+      half_info.attn_out = NewTupleGetItemNode(split_attn, kIndex1);
+      auto split_dout = NewSplitNode(full_info.dout, axis, kIndex2);
+      half_info.dout = NewTupleGetItemNode(split_dout, kIndex1);
+      last_fa_index = fa_index;
+    }
 
     auto grad_fa_node = it->second->cast<CNodePtr>();
     auto sp_num = GetValue<int64_t>(grad_fa_node->GetPrimalAttr("sp_num"));
     step = step % sp_num;
-    if (step >= sp_num - rank - 1) {
-      cur_attn_out = attention_out_node;
-      cur_dout = full_dout_node;
-      cur_max = softmax_max_node;
-      cur_sum = softmax_sum_node;
-    } else {
-      auto split_max = NewSplitNode(softmax_max_node, kDim2, kIndex2);
-      cur_max = NewTupleGetItemNode(split_max, kIndex1);
-      auto split_sum = NewSplitNode(softmax_sum_node, kDim2, kIndex2);
-      cur_sum = NewTupleGetItemNode(split_sum, kIndex1);
-      auto axis = input_layout == ops::FASInputLayoutMode::BSH ? kDim1 : kDim2;
-      auto split_attn = NewSplitNode(attention_out_node, axis, kIndex2);
-      cur_attn_out = NewTupleGetItemNode(split_attn, kIndex1);
-      cur_dout = dout_node;
-    }
-
+    bool full_q = step >= sp_num - rank - 1;
+    cur_attn_out = full_q ? full_info.attn_out : half_info.attn_out;
+    cur_dout = full_q ? full_info.dout : half_info.dout;
+    cur_max = full_q ? full_info.max : half_info.max;
+    cur_sum = full_q ? full_info.sum : half_info.sum;
     MS_EXCEPTION_IF_NULL(cur_attn_out);
     MS_EXCEPTION_IF_NULL(cur_dout);
     MS_EXCEPTION_IF_NULL(cur_max);
     MS_EXCEPTION_IF_NULL(cur_sum);
-    auto fwd_graph = softmax_max_node->func_graph();
+    auto fwd_graph = cur_sum->func_graph();
     auto bck_graph = grad_fa_node->func_graph();
     if (fwd_graph != bck_graph) {
       vector<AnfNodePtr> outputs;
@@ -881,6 +938,7 @@ void AdjustCommDepForCPGrad(const FuncGraphPtr &graph, const CNodePtr &pre_recv_
     auto grad_fa_input = (*grad_fa_node)->input(1);
     grad_fa_input = CreateDepend(grad_fa_input, pre_fa_grad, *grad_fa_node);
     grad_fa_input = CreateDepend(grad_fa_input, *dkv_recv_node, *grad_fa_node);
+    grad_fa_input = CreateDepend(grad_fa_input, pre_recv_kv_dkv_node, *grad_fa_node);
     manager->SetEdge(*grad_fa_node, 1, grad_fa_input);
 
     manager->Replace(*grad_fa_node, CreateDepend(*grad_fa_node, *dkv_recv_node, *grad_fa_node));
@@ -900,6 +958,7 @@ void AdjustCommDepForCPGrad(const FuncGraphPtr &graph, const CNodePtr &pre_recv_
     auto grad_fa_input = (*grad_fa_node)->input(1);
     grad_fa_input = CreateDepend(grad_fa_input, pre_fa_grad, *grad_fa_node);
     grad_fa_input = CreateDepend(grad_fa_input, *dkv_send_node, *grad_fa_node);
+    grad_fa_input = CreateDepend(grad_fa_input, pre_send_kv_dkv_node, *grad_fa_node);
     manager->SetEdge(*grad_fa_node, 1, grad_fa_input);
 
     manager->Replace(*grad_fa_node, CreateDepend(*grad_fa_node, *dkv_send_node, *grad_fa_node));
@@ -915,7 +974,8 @@ void CreateCommForFirstStep(const FuncGraphPtr &graph, const std::map<std::strin
   int64_t pos = 0;
   int64_t recv_rank_id = 0;
   int64_t send_rank_id = 0;
-  GetCommInfo(&send_rank_id, &recv_rank_id, &operator_info, &pos);
+  RankList rank_list;
+  GetCommInfo(&send_rank_id, &recv_rank_id, &operator_info, &pos, &rank_list);
   auto kv_shape = operator_info->inputs_tensor_info()[kIndex1].tensor_layout().base_slice_shape().array();
   auto neigh_shape = kv_shape;
   if (neigh_shape[kIndex0] != -1) {
@@ -927,6 +987,10 @@ void CreateCommForFirstStep(const FuncGraphPtr &graph, const std::map<std::strin
   auto sp_num = GetValue<int64_t>((*grad_fa_node)->GetPrimalAttr("sp_num"));
   auto first_str = GetFirstStr(fa_index, sp_num - 1);  // last send/recv node in fwd graph
   auto kv_concat = kv_recv_map.at(first_str);
+  auto duplicated_index = first_str + "duplicated";
+  if (kv_recv_map.count(duplicated_index) != 0) {
+    kv_concat = kv_recv_map.at(duplicated_index);
+  }
   MS_EXCEPTION_IF_NULL(kv_concat);
   AnfNodePtr recv_kv;
   auto fwd_graph = kv_concat->func_graph();
@@ -940,19 +1004,20 @@ void CreateCommForFirstStep(const FuncGraphPtr &graph, const std::map<std::strin
   }
   MS_EXCEPTION_IF_NULL(recv_kv);
   recv_kv = CreateDepend(recv_kv, dout, *grad_fa_node);
-  if (pos % kIndex2 == kIndex0) {
-    *kv_send_node = NewSendNode(recv_kv, 0, send_rank_id, neigh_shape, output_type_id, g_device_manager->world_group());
-    *kv_recv_node =
-      NewReceiveNode(*kv_send_node, 0, recv_rank_id, neigh_shape, output_type_id, g_device_manager->world_group());
+  if (pos % kIndex2 == 1) {
+    *kv_send_node =
+      NewSendNode(recv_kv, 0, send_rank_id, neigh_shape, output_type_id, g_device_manager->world_group(), rank_list);
+    *kv_recv_node = NewReceiveNode(*kv_send_node, 0, recv_rank_id, neigh_shape, output_type_id,
+                                   g_device_manager->world_group(), rank_list);
 
     auto grad_fa_node_input = (*grad_fa_node)->input(1);
     grad_fa_node_input = CreateDepend(grad_fa_node_input, *kv_recv_node, *grad_fa_node);
     manager->SetEdge(*grad_fa_node, 1, grad_fa_node_input);
   } else {
     *kv_recv_node =
-      NewReceiveNode(recv_kv, 0, recv_rank_id, neigh_shape, output_type_id, g_device_manager->world_group());
+      NewReceiveNode(recv_kv, 0, recv_rank_id, neigh_shape, output_type_id, g_device_manager->world_group(), rank_list);
     *kv_send_node = NewSendNode(CreateDepend(recv_kv, *kv_recv_node, *kv_recv_node), 0, send_rank_id, neigh_shape,
-                                output_type_id, g_device_manager->world_group());
+                                output_type_id, g_device_manager->world_group(), rank_list);
 
     auto grad_fa_node_input = (*grad_fa_node)->input(1);
     grad_fa_node_input = CreateDepend(grad_fa_node_input, *kv_send_node, *grad_fa_node);
@@ -974,7 +1039,8 @@ void CreateCommForCPGrad(const FuncGraphPtr &graph, const std::map<std::string, 
   int64_t pos = 0;
   int64_t recv_rank_id = 0;
   int64_t send_rank_id = 0;
-  GetCommInfo(&send_rank_id, &recv_rank_id, &operator_info, &pos);
+  RankList rank_list;
+  GetCommInfo(&send_rank_id, &recv_rank_id, &operator_info, &pos, &rank_list);
   auto sp_num = GetValue<int64_t>((*grad_fa_node)->GetPrimalAttr("sp_num"));
 
   auto split_input = CreateDepend(pre_send_kv_dkv_node, pre_fa_grad, pre_send_kv_dkv_node);
@@ -1054,8 +1120,9 @@ void ReplaceDqAdd(const FuncGraphPtr &graph,
     }
     int second_number = GetSecondNumber(GetValue<std::string>(grad_fa_node->GetPrimalAttr(RING_ATTENTION_INDEX)));
     if (second_number < sp_num - 1) {
-      if (second_number == sp_num - 2) {
-        tmp_node = NewAddNode(make_tuple_node->input(second_number + 1), make_tuple_node->input(second_number + 2));
+      if (second_number == sp_num - kRingStep2) {
+        tmp_node =
+          NewAddNode(make_tuple_node->input(second_number + 1), make_tuple_node->input(second_number + kRingStep2));
       } else {
         tmp_node = NewAddNode(make_tuple_node->input(second_number + 1), tmp_node);
       }
@@ -1091,7 +1158,8 @@ bool OverlapGradRingAttentionCP(
   int64_t pos;
   int64_t recv_rank_id;
   int64_t send_rank_id;
-  GetCommInfo(&send_rank_id, &recv_rank_id, &operator_info, &pos);
+  RankList rank_list;
+  GetCommInfo(&send_rank_id, &recv_rank_id, &operator_info, &pos, &rank_list);
   PrepareFAGradInput(graph, grad_fa_map, attention_out_map, softmax_max_map, softmax_sum_map, dout_map, pos,
                      input_layout);
 
@@ -1115,11 +1183,10 @@ bool OverlapGradRingAttentionCP(
     if (grad_send_map.count(it->first) != 0) {
       dkv_send_node = grad_send_map.at(it->first)->cast<CNodePtr>();
     }
-    auto new_str = GetPreviousStr(it->first);
-    if (grad_fa_map.count(new_str) != 0) {
-      pre_fa_grad = grad_fa_map.at(new_str)->cast<CNodePtr>();
-    }
     if (step == 0) {
+      pre_fa_grad = nullptr;
+      pre_recv_kv_dkv_node = nullptr;
+      pre_send_kv_dkv_node = nullptr;
       CreateCommForFirstStep(graph, fa_map, kv_recv_map, it->first, &grad_fa_node, &kv_send_node, &kv_recv_node);
       pre_recv_kv_dkv_node = kv_send_node;
       pre_send_kv_dkv_node = kv_recv_node;
@@ -1129,6 +1196,7 @@ bool OverlapGradRingAttentionCP(
       pre_recv_kv_dkv_node = dkv_recv_node;
       pre_send_kv_dkv_node = dkv_send_node;
     }
+    pre_fa_grad = grad_fa_node;
   }
   return true;
 }
@@ -1157,7 +1225,8 @@ bool StaticOverlapGradRingAttention(const FuncGraphPtr &graph) {
 
   auto operator_info = GetAttentionInfo(fa_map);
   int64_t pos, recv_rank_id, send_rank_id;
-  GetCommInfo(&send_rank_id, &recv_rank_id, &operator_info, &pos);
+  RankList rank_list;
+  GetCommInfo(&send_rank_id, &recv_rank_id, &operator_info, &pos, &rank_list);
   std::map<std::string, AnfNodePtr> grad_send_kv_map, grad_recv_kv_map;
 
   auto kv_shape = operator_info->inputs_tensor_info()[kIndex1].tensor_layout().base_slice_shape().array();
@@ -1192,8 +1261,8 @@ bool StaticOverlapGradRingAttention(const FuncGraphPtr &graph) {
     AnfNodePtr send_node;
     AnfNodePtr recv_node;
     CreateCommForRAGrad(graph, pre_grad_recv_kv_node, pre_grad_send_kv_node, pre_fa_grad, loss_node, pos, send_rank_id,
-                        recv_rank_id, neigh_shape, output_type_id, &grad_fa_node, &grad_recv_node, &grad_send_node,
-                        &send_node, &recv_node);
+                        recv_rank_id, neigh_shape, output_type_id, rank_list, &grad_fa_node, &grad_recv_node,
+                        &grad_send_node, &send_node, &recv_node);
     common::AnfAlgo::SetNodeAttr(RING_ATTENTION_INDEX, MakeValue<std::string>(it->first + "grad"), send_node);
     common::AnfAlgo::SetNodeAttr(RING_ATTENTION_INDEX, MakeValue<std::string>(it->first + "grad"), recv_node);
     if (!IsFwdBeginningNode(it->first)) {

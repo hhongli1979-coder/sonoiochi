@@ -78,6 +78,7 @@ class COMMON_EXPORT Emitter {
   virtual NodePtr Exp(const NodePtr &x);
   NodePtr Log(const NodePtr &x);
   virtual NodePtr Transpose(const NodePtr &node, const NodePtr &perm);
+  virtual NodePtr Transpose(const NodePtr &node, int64_t dim0, int64_t dim1);
   NodePtr Transpose(const NodePtr &node, const ShapeVector &perm) { return Transpose(node, Value(perm)); }
   virtual NodePtr Tile(const NodePtr &node, const NodePtr &dims);
   NodePtr Tile(const NodePtr &node, const ShapeVector &dims) { return Tile(node, Value(dims)); }
@@ -796,11 +797,11 @@ class COMMON_EXPORT Emitter {
   virtual NodePtr SortExt(const NodePtr &input, const NodePtr &dim, const NodePtr &descending, const NodePtr &stable) {
     return Emit("SortExt", {input, dim, descending, stable});
   }
-  virtual NodePtr SplitTensor(const NodePtr &input_x, const NodePtr &split_int, const NodePtr &axis) {
-    return Emit("SplitTensor", {input_x, split_int, axis});
+  virtual NodePtr SplitTensor(const NodePtr &input, const NodePtr &split_size, const NodePtr &dim) {
+    return Emit("SplitTensor", {input, split_size, dim});
   }
-  virtual NodePtr SplitWithSize(const NodePtr &input_x, const NodePtr &split_sections, const NodePtr &axis) {
-    return Emit("SplitWithSize", {input_x, split_sections, axis});
+  virtual NodePtr SplitWithSize(const NodePtr &input, const NodePtr &split_size, const NodePtr &dim) {
+    return Emit("SplitWithSize", {input, split_size, dim});
   }
   virtual NodePtr Sqrt(const NodePtr &x) { return Emit("Sqrt", {x}); }
   virtual NodePtr Square(const NodePtr &input) { return Emit("Square", {input}); }
@@ -882,6 +883,7 @@ class COMMON_EXPORT Emitter {
   virtual NodePtr ZerosLikeExt(const NodePtr &input, const NodePtr &dtype) {
     return Emit("ZerosLikeExt", {input, dtype});
   }
+  virtual NodePtr Divs(const NodePtr &input, const NodePtr &other) { return Emit("Divs", {input, other}); }
   virtual NodePtr Zeros(const NodePtr &size, const NodePtr &dtype) { return Emit("Zeros", {size, dtype}); }
   virtual NodePtr DynamicQuantExt(const NodePtr &x, const NodePtr &smooth_scales) {
     return Emit("DynamicQuantExt", {x, smooth_scales});

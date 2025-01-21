@@ -12,8 +12,8 @@ mindspore.mint.nn.functional.smooth_l1_loss
     .. math::
         L_{i} =
         \begin{cases}
-        \frac{0.5 (x_i - y_i)^{2}}{\beta}, & \text{if } |x_i - y_i| < \beta \\
-        |x_i - y_i| - 0.5 * \beta, & \text{otherwise. }
+        \frac{0.5 (x_i - y_i)^{2}}{\text{beta}}, & \text{if } |x_i - y_i| < \text{beta} \\
+        |x_i - y_i| - 0.5 * \text{beta}, & \text{otherwise. }
         \end{cases}
 
     当 `reduction` 不是设定为 `none` 时，计算如下：
@@ -55,5 +55,5 @@ mindspore.mint.nn.functional.smooth_l1_loss
         - **RuntimeError** - `input` 或 `target` 的数据类型不是float16，float32和bfloat16中的任一者。
         - **ValueError** - `input` 与 `target` 的shape不同。
         - **ValueError** - `reduction` 不是 ``'none'`` ， ``'mean'`` 和 ``'sum'`` 中的任一者。
-        - **RuntimeError** - `beta` 不是float，bool或int。
+        - **TypeError** - `beta` 不是float，bool或int。
         - **RuntimeError** - `beta` 小于0。

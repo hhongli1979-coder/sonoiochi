@@ -50,8 +50,14 @@ py::object EmptyLike(const py::list &args) {
       std::string device_name;
       if (device.has_value()) {
         device_name = device.value()->value();
+        if (device_name == "cpu") {
+          device_name = "CPU";
+        } else if (device_name == "npu") {
+          device_name = "Ascend";
+        }
         if (device_name != "CPU" && device_name != "Ascend") {
-          MS_LOG(EXCEPTION) << "Only support ['CPU', 'Ascend'] for device, but get '" << device_name << "'";
+          MS_LOG(EXCEPTION) << "Only support ['CPU', 'Ascend', 'npu', 'cpu'] for device, but get '" << device_name
+                            << "'";
         }
         MS_LOG(DEBUG) << "Using input device_name: " << device_name;
       } else {

@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -219,7 +219,6 @@ bool ForwardHasDynamicShape(const FuncGraphPtr &root) {
   MS_EXCEPTION_IF_NULL(ret);
   auto all_nodes = TopoSort(ret, SuccDeeperSimple);
   auto graph_set = FindForwardGraphByRootNodes(all_nodes);
-
   if (graph_set.empty()) {
     MS_LOG(INFO) << "Can not find the forward graph, so find the ops in root graph";
     auto fgs = root->manager()->func_graphs();

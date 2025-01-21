@@ -22,6 +22,8 @@
 #include <tuple>
 #include <utility>
 #include <unordered_set>
+#include "plugin/device/gpu/device_context_conf/op_precision_conf.h"
+#include "plugin/device/gpu/device_context_conf/op_tuning_conf.h"
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
 #include "plugin/device/gpu/hal/device/gpu_kernel_build.h"
 #include "plugin/device/gpu/hal/device/gpu_device_address.h"
@@ -76,6 +78,8 @@
 #include "include/common/utils/parallel_context.h"
 #include "include/backend/debug/profiler/profiling.h"
 #include "runtime/device/tensor_array.h"
+#include "runtime/runtime_conf/runtime_conf.h"
+#include "kernel/gpu/arrays/contiguous_gpu_kernel.h"
 
 namespace mindspore {
 namespace device {
@@ -533,7 +537,7 @@ void GPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   // somas
-  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
+  if (runtime::RuntimeConf::GetInstance()->mem_optimize_level() != kOptimizeO0) {
     auto somas = std::make_shared<GPUSomas>();
     bool ret = somas->Assign(kernel_graph);
     if (ret) {
@@ -1047,10 +1051,8 @@ bool GPUKernelExecutor::DoLaunchKernel(const CNodePtr &kernel, const std::vector
   PROFILER_START(start_time);
   auto ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
   // Sync running.
-  auto ms_context = MsContext::GetInstance();
-  static bool sync_stream = common::IsEnableRuntimeConfig(common::kRuntimeSynchronize);
-  if ((sync_stream || ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) &&
-      !res_manager_->SyncAllStreams()) {
+  bool sync_stream = runtime::RuntimeConf::GetInstance()->launch_blocking();
+  if (sync_stream && !res_manager_->SyncAllStreams()) {
     return false;
   }
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
@@ -1194,7 +1196,7 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if ((ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) &&
-      ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) && !res_manager_->SyncAllStreams()) {
+      runtime::RuntimeConf::GetInstance()->launch_blocking() && !res_manager_->SyncAllStreams()) {
     return false;
   }
 
@@ -1202,6 +1204,98 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
                                                          output_addr_list);
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch, "Contiguous",
                false);
+
+  return true;
+}
+
+namespace {
+constexpr size_t kMaxDim = 9;
+void MallocMemoryForDeviceAddress(device::DeviceAddress *device_address, const device::DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(device_address);
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "Graph", "Contiguous", "");
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "Graph", device::tracker::MemType::kContinuousMemory,
+                                                 device_address->GetSize(), device_address);
+  if (device_address->GetPtr() == nullptr) {
+    if (!device_context->device_res_manager_->AllocateMemory(device_address)) {
+      MS_LOG(EXCEPTION) << "Allocate device memory failed!";
+    }
+  }
+}
+
+void MallocMemoryAndCopyValue(const device::DeviceAddressPtr &device_address,
+                              const device::DeviceContext *device_context, std::vector<int64_t> vec) {
+  MS_EXCEPTION_IF_NULL(device_address);
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "Graph", "Contiguous", "");
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "Graph", device::tracker::MemType::kWorkSpace,
+                                                 device_address->GetSize(), device_address.get());
+  if (device_address->GetPtr() == nullptr) {
+    if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+      MS_LOG(EXCEPTION) << "Allocate device memory failed!";
+    }
+  }
+
+  std::reverse(vec.begin(), vec.end());
+  vec.resize(kMaxDim, 0);
+  if (!device_address->SyncHostToDevice(ShapeVector(), device_address->GetSize(), kNumberTypeInt64, vec.data(),
+                                        kOpFormat_DEFAULT)) {
+    MS_LOG(EXCEPTION) << "SyncHostToDevice failed, vec:" << vec;
+  }
+}
+}  // namespace
+
+bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_type,
+                                          const std::vector<device::DeviceAddress *> &input_addr_list,
+                                          const std::vector<device::DeviceAddress *> &output_addr_list,
+                                          const size_t &stream_id) const {
+  if (task_type != runtime::KernelTaskType::kCONTIGUOUS_TASK) {
+    MS_LOG(EXCEPTION) << "KernelTask not supported, task_type:" << task_type;
+  }
+  MS_LOG(DEBUG) << "Start gpu contiguous task.";
+
+  const auto &input_address = input_addr_list[0];
+  const auto &output_address = output_addr_list[0];
+  const auto &input_storage_info = input_address->GetTensorStorageInfo();
+  auto stream = device_context_->device_res_manager_->GetStream(stream_id);
+  MS_EXCEPTION_IF_NULL(stream);
+
+  MS_LOG(DEBUG) << "Input_storage_info:" << (input_storage_info == nullptr ? "" : input_storage_info->ToString())
+                << ", input_address size:" << input_address->GetSize()
+                << ", output_address size:" << output_address->GetSize();
+  MallocMemoryForDeviceAddress(input_address, device_context_);
+  MallocMemoryForDeviceAddress(output_address, device_context_);
+
+  // Ensure address life cycle
+  device::DeviceAddressPtr shape_dev_addr = nullptr;
+  device::DeviceAddressPtr strides_dev_addr = nullptr;
+
+  kernel::KernelTensorPtr shape_addr = nullptr;
+  kernel::KernelTensorPtr strides_addr = nullptr;
+
+  if (!input_storage_info->is_contiguous) {
+    // No need shape_addr and strides_addr, when tensor is contiguous
+    auto shape_kernel_tensor = std::make_shared<KernelTensor>(
+      nullptr, kMaxDim * sizeof(int64_t), Format::DEFAULT_FORMAT, kNumberTypeInt64, ShapeVector(),
+      device_context_->device_context_key().device_name_, device_context_->device_context_key().device_id_);
+
+    auto strides_kernel_tensor = std::make_shared<KernelTensor>(
+      nullptr, kMaxDim * sizeof(int64_t), Format::DEFAULT_FORMAT, kNumberTypeInt64, ShapeVector(),
+      device_context_->device_context_key().device_name_, device_context_->device_context_key().device_id_);
+
+    shape_dev_addr = device_context_->device_res_manager_->CreateDeviceAddress(shape_kernel_tensor);
+    strides_dev_addr = device_context_->device_res_manager_->CreateDeviceAddress(strides_kernel_tensor);
+
+    MallocMemoryAndCopyValue(shape_dev_addr, device_context_, input_storage_info->shape);
+    MallocMemoryAndCopyValue(strides_dev_addr, device_context_, input_storage_info->strides);
+  }
+
+  kernel::ContiguousGpuKernel contiguous_kernel;
+  auto ret = contiguous_kernel.LaunchContiguous(input_address->type_id(), input_address, input_storage_info,
+                                                output_address->type_id(), output_address, shape_dev_addr,
+                                                strides_dev_addr, stream);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "LaunchContiguous failed";
+  }
+  MS_LOG(DEBUG) << "End gpu contiguous task.";
 
   return true;
 }
@@ -1318,6 +1412,9 @@ void PybindGPUStatelessFunc(py::module *m) {
   (void)m->def("gpu_get_device_properties", &GPUDeviceContext::GetDeviceProperties,
                "Get GPU device properties of specified device id.");
   (void)m->def("gpu_get_arch_list", &GPUDeviceContext::GetArchList, "Get GPU arch list of this MindSpore package.");
+
+  RegGPUOpPrecisionConf(m);
+  RegGPUOpTuningConf(m);
 }
 REGISTER_DEV_STATELESS_FUNC_CB(kGPUDevice, PybindGPUStatelessFunc);
 }  // namespace gpu

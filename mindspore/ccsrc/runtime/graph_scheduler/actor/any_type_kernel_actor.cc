@@ -260,8 +260,10 @@ std::string GenerateIDForGraph(const std::vector<DeviceTensor *> &device_tensors
     } else if (abstract->isa<abstract::AbstractTensor>()) {
       id = id + "Tensor_";
     }
-    device_tensor->kernel_tensor()->SetType(abstract->BuildType());
-    device_tensor->kernel_tensor()->SetShape(abstract->BuildShape());
+    if (abstract->isa<abstract::AbstractSequence>()) {
+      device_tensor->kernel_tensor()->SetType(abstract->BuildType());
+      device_tensor->kernel_tensor()->SetShape(abstract->BuildShape());
+    }
     get_shape_and_type_string(device_tensor->host_shape(), device_tensor->type_id());
   }
   return id;
@@ -433,6 +435,7 @@ void AnyTypeKernelActor::RunForGraphInput(OpContext<DeviceTensor> *const context
       AnfNodePtrList inputs{};
       AnfNodePtrList outputs{return_node->cast<CNodePtr>()->input(1)};
       auto io_nodes = std::make_pair(inputs, outputs);
+      device_contexts()[0]->device_res_manager_->BindDeviceToCurrentThread(false);
       auto new_graph =
         compile_func_(BuildSegmentByGraph(graph()), io_nodes, device_contexts()[0], device::RunMode::kKernelMode);
       MS_EXCEPTION_IF_NULL(new_graph);

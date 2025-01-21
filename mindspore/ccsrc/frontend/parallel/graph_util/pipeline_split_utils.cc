@@ -57,6 +57,15 @@ std::string TagForSendRecDepend(const AnfNodePtr &prior_node, const AnfNodePtr &
   }
   return std::string(SEND_REC_DEPEND);
 }
+
+bool UpdateStateUseOnly(const AnfNodePtr &node, const NodeUsersMap &node_user_map) {
+  auto node_users_iter = node_user_map.find(node);
+  if (node_users_iter == node_user_map.end()) {
+    return false;
+  }
+  return std::all_of(node_users_iter->second.begin(), node_users_iter->second.end(),
+                     [](const auto &pair) { return IsPrimitiveCNode(pair.first, prim::kPrimUpdateState); });
+}
 }  // namespace
 
 bool IsFirstStage() {
@@ -421,7 +430,8 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
   bool enable_parallel_optimizer = ParallelContext::GetInstance()->enable_parallel_optimizer();
   bool grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
   auto is_pp_interleave = ParallelContext::GetInstance()->pipeline_interleave();
-  if (!is_pp_interleave && IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
+  if (!is_pp_interleave &&
+      (IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) && !UpdateStateUseOnly(cnode, node_user_map))) {
     return;
   }
   if (IsPrimitiveCNode(cnode, prim::kPrimDepend) && enable_parallel_optimizer &&
@@ -707,18 +717,19 @@ bool CompFunc(const AnfNodePtr &node1, const AnfNodePtr &node2) {
 }
 
 void InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_node, const FuncGraphManagerPtr &manager,
-                  const FuncGraphPtr &root, const std::string &attr_tag) {
+                  const FuncGraphPtr &root, const std::string &attr_tag, const size_t post_node_input_index) {
   MS_EXCEPTION_IF_NULL(prior_node);
   MS_EXCEPTION_IF_NULL(post_node);
   auto post_cnode = post_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(post_cnode);
-  std::vector<AnfNodePtr> depend_input = {NewValueNode(prim::kPrimDepend), post_cnode->input(1), prior_node};
+  std::vector<AnfNodePtr> depend_input = {NewValueNode(prim::kPrimDepend), post_cnode->input(post_node_input_index),
+                                          prior_node};
   auto depend_node = root->NewCNode(depend_input);
-  depend_node->set_abstract(post_cnode->input(1)->abstract());
+  depend_node->set_abstract(post_cnode->input(post_node_input_index)->abstract());
   if (!attr_tag.empty()) {
     depend_node->AddAttr(attr_tag, MakeValue<bool>(true));
   }
-  manager->SetEdge(post_node, 1, depend_node);
+  manager->SetEdge(post_node, post_node_input_index, depend_node);
 }
 
 void ReorderForForward(const std::vector<AnfNodePtr> &forward_start, const std::vector<AnfNodePtr> &forward_end,

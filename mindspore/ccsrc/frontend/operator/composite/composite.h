@@ -133,6 +133,16 @@ class Tail : public MetaFuncGraph {
 };
 using TailPtr = std::shared_ptr<Tail>;
 
+class PrintGradient : public MetaFuncGraph {
+ public:
+  explicit PrintGradient(const std::string &name) : MetaFuncGraph(name) {}
+  ~PrintGradient() override = default;
+  MS_DECLARE_PARENT(PrintGradient, MetaFuncGraph)
+  FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) override;
+  friend bool operator==(const PrintGradient &lhs, const PrintGradient &rhs) { return lhs.name_ == rhs.name_; }
+};
+using PrintGradientPtr = std::shared_ptr<PrintGradient>;
+
 class MakeTupleGradient : public MetaFuncGraph {
  public:
   explicit MakeTupleGradient(const std::string &name) : MetaFuncGraph(name) {}
@@ -192,8 +202,7 @@ class GradOperation : public MetaFuncGraph {
   MS_DECLARE_PARENT(GradOperation, MetaFuncGraph)
 
   FuncGraphPtr GetGrad(const AnfNodePtr &j, const AnfNodePtr &weights, const AnfNodePtr &position,
-                       const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad,
-                       bool is_weights_none) const;
+                       const FuncGraphPtr &forward_graph, bool is_weights_none) const;
 
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) override;
 
@@ -210,9 +219,11 @@ class GradOperation : public MetaFuncGraph {
 
  private:
   void GradByParameter(const FuncGraphPtr &k_child, const AnfNodePtr &f_app, const AnfNodePtr &bprop,
-                       const AnfNodePtr &weights, const AnfNodePtr &position, bool enable_tuple_grad,
+                       const AnfNodePtr &weights, const AnfNodePtr &position, const FuncGraphPtr &forward_graph,
                        bool is_weights_none) const;
   CNodePtr SetNodeByParameter(const CNodePtr &grad, const FuncGraphPtr &fg) const;
+  CNodePtr AddBackwardCallbackToFuncGraph(const FuncGraphPtr &k_child, const FuncGraphPtr &forward_graph,
+                                          const CNodePtr &fv_bprop) const;
   AbstractBasePtr weight_value_;
 };
 using GradOperationPtr = std::shared_ptr<GradOperation>;

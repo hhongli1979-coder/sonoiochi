@@ -23,6 +23,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <map>
 
 #include "utils/hash_map.h"
 #include "pipeline/jit/ps/static_analysis/evaluator.h"
@@ -62,6 +63,7 @@ class PrimitiveFunctionEvaluator final : public TrivialPrimEvaluator {
 
  private:
   AbstractBasePtr CheckAndInfer(const AbstractBasePtrList &args);
+  AbstractBasePtr ProcessViewInplaceAbstract(const AbstractBasePtrList &args, const AbstractBasePtr &res);
   void CheckArgsSizeAndType(const AbstractBasePtrList &args);
   PrimitivePtr prim_func_;
   mindspore::ops::OpDefPtr op_def_{nullptr};
@@ -375,6 +377,11 @@ AnfNodePtrList GeneratePrimitiveDefaultArgs(const std::string &op_name, const st
                                             const std::vector<ops::OpInputArg> &op_args,
                                             const std::function<AbstractBasePtr(const AnfNodePtr &)> &eval_func,
                                             const FuncGraphPtr &graph);
+
+bool IsMonad(const AnfNodePtr &input);
+
+void GetKeywordArgsMap(const AbstractBasePtr &input_abs, const std::vector<ops::OpInputArg> &op_args,
+                       const AnfNodePtr &input, const FuncGraphPtr &graph, std::map<std::string, AnfNodePtr> *key_map);
 
 // Process the primitive's arguments (such as dtype auto-cast, add argument with default-value...),
 // then generate the primitive CNode and add it to graph.

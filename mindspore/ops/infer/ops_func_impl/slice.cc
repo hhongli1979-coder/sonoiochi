@@ -22,7 +22,7 @@
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "infer/ops_func_impl/slice.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
@@ -73,7 +73,8 @@ BaseShapePtr SliceFuncImpl::InferShape(const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) const {
   auto prim_name = primitive->name();
   constexpr size_t kSliceInputNum = 3;
-  MS_EXCEPTION_IF_CHECK_FAIL(input_args.size() == kSliceInputNum, "Slice inputs num error");
+  MS_EXCEPTION_IF_CHECK_FAIL((input_args.size() == kSliceInputNum || input_args.size() == kSliceInputNum + 1),
+                             "Slice inputs num error");
   auto input_x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShape());
   auto input_x_shape = input_x_shape_map[kShape];
   auto input_begin = input_args[kInputIndex1];

@@ -23,6 +23,7 @@
 #include "plugin/device/ascend/hal/device/ascend_gmem_adapter.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace device {
@@ -105,11 +106,11 @@ void AscendStreamMng::CreateStream(size_t *stream_id, int32_t priority) {
 }
 
 void AscendStreamMng::RegCallback(aclrtStream stream) {
+  if (GetStreamId(stream) != 0) {
+    return;
+  }
   MS_LOG(INFO) << "Register callback thread, stream : " << stream << ".";
   (void)callback_cached_streams_.emplace_back(stream);
-  if (callback_cached_streams_.size() > 1 && !is_enable_callback_) {
-    is_enable_callback_ = true;
-  }
   if (!is_enable_callback_) {
     return;
   }
@@ -137,6 +138,9 @@ void AscendStreamMng::RegCallback(aclrtStream stream) {
 }
 
 void AscendStreamMng::UnRegCallback(aclrtStream stream) {
+  if (GetStreamId(stream) != 0) {
+    return;
+  }
   MS_LOG(INFO) << "Unregister callback thread, stream : " << stream << ".";
   if (!is_enable_callback_) {
     return;
@@ -271,6 +275,7 @@ bool AscendStreamMng::SyncStream(aclrtStream stream) const {
   MS_LOG(DEBUG) << "Sync stream: " << stream;
   auto RET = ACL_ERROR_NONE;
   try {
+    GilReleaseWithCheck gil_release;
     RET = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream, -1);
     if (RET != ACL_ERROR_NONE && RET != ACL_ERROR_RT_AICORE_OVER_FLOW) {  // o for switch stream
       MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error.";

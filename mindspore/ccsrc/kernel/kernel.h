@@ -26,6 +26,7 @@
 #include <variant>
 #include <vector>
 #include <algorithm>
+#include <functional>
 #include "abstract/dshape.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "include/api/format.h"
@@ -192,6 +193,9 @@ class PointerRefCount {
   // Set pointer resource destructor.
   void set_deleter(const Deleter &deleter) { deleter_ = deleter; }
 
+  bool is_ptr_persisted() const { return is_ptr_persisted_; }
+  void set_is_ptr_persisted(bool is_ptr_persisted) { is_ptr_persisted_ = is_ptr_persisted; }
+
  private:
   void *ptr_{nullptr};
 
@@ -209,6 +213,11 @@ class PointerRefCount {
 
   // The pointer resource destructor.
   Deleter deleter_;
+
+  // The device address of the node that owns the device address cannot be updated and replaced.
+  // Application scenario: set to true when the hardware execution mode requires that ptr cannot be changed during
+  // execution.
+  bool is_ptr_persisted_{false};
 };
 using PointerRefCountPtr = std::shared_ptr<PointerRefCount>;
 
@@ -699,6 +708,12 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 
   const TensorStorageInfoPtr tensor_storage_info() const { return address_common_->tensor_storage_info_; }
   void set_tensor_storage_info(const TensorStorageInfoPtr &storage_info) {
+    if (storage_info) {
+      auto ori_shape = storage_info->ori_shape;
+      auto type_size = GetTypeByte(TypeIdToType(dtype_id()));
+      storage_info->ori_size =
+        std::accumulate(ori_shape.begin(), ori_shape.end(), type_size, std::multiplies<size_t>());
+    }
     address_common_->tensor_storage_info_ = storage_info;
   }
 

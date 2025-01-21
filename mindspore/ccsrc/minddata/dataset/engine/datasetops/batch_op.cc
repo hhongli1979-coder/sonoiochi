@@ -109,6 +109,9 @@ Status BatchOp::operator()() {
         }
       }
     }
+    // There should be no leftover samples when using batch sampler
+    CHECK_FAIL_RETURN_UNEXPECTED(cur_batch_size != -1 || table->empty(),
+                                 "Batch size cannot be -1 without using batch sampler.");
     // Reminder logic, execute only when there is a remainder (table is non empty) and don't drop
     if (!drop_ && !table->empty()) {
       RETURN_IF_NOT_OK(worker_in_queues_[NextWorkerID()]->EmplaceBack(
@@ -208,15 +211,15 @@ Status CopyTensorToBatch(const std::shared_ptr<Tensor> &element_tensor, std::sha
                          size_t index) {
   RETURN_UNEXPECTED_IF_NULL(batched_tensor);
   // ConvertRowsToTensor has confirmed that the shape of element_tensor matches the expected shape of batch_tensor
-  auto element_size = element_tensor->SizeInBytes();
+  auto element_size = static_cast<size_t>(element_tensor->SizeInBytes());
+  auto src = reinterpret_cast<const void *>(element_tensor->GetBuffer());
   auto dest = reinterpret_cast<void *>((*batched_tensor)->GetMutableBuffer() + index * element_size);
   if (element_size < SECUREC_MEM_MAX_LEN) {
-    errno_t copy_status = memcpy_s(dest, (*batched_tensor)->SizeInBytes() - index * element_size,
-                                   element_tensor->GetBuffer(), element_size);
+    errno_t copy_status = memcpy_s(dest, element_size, src, element_size);
     CHECK_FAIL_RETURN_UNEXPECTED(copy_status == EOK,
                                  "Failed to copy tensor to batch, got error_t: " + std::to_string(copy_status));
   } else {
-    void *ptr = std::memcpy(dest, element_tensor->GetBuffer(), element_size);
+    void *ptr = std::memcpy(dest, src, element_size);
     CHECK_FAIL_RETURN_UNEXPECTED(ptr == dest, "Failed to copy tensor to batch.");
   }
   return Status::OK();
@@ -997,6 +1000,15 @@ Status BatchOp::Launch() {
     python_multiprocessing_runtime_->launch(id());
   }
   return DatasetOp::Launch();
+}
+
+Status BatchOp::Terminate() {
+  // Terminate Python multiprocessing. This will stop the MP pooa.
+  if (python_multiprocessing_runtime_) {
+    MS_LOG(INFO) << "Terminate Python Multiprocessing for BatchOp:" << id();
+    python_multiprocessing_runtime_->terminate();
+  }
+  return Status::OK();
 }
 
 std::vector<int32_t> BatchOp::GetMPWorkerPIDs() const {

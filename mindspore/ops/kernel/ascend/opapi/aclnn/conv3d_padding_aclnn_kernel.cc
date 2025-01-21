@@ -30,6 +30,13 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+void ExpandParamIfNeeded(std::vector<int64_t> *const param, size_t expect_dim) {
+  if (param->size() == kIndex1) {
+    param->insert(param->end(), expect_dim - kIndex1, param->at(kIndex0));
+  }
+}
+}  // namespace
 
 std::vector<int64_t> Conv3DPaddingAscend::GetOriginStrides(const std::vector<int64_t> &shape) {
   if (shape.empty()) {
@@ -45,10 +52,22 @@ std::vector<int64_t> Conv3DPaddingAscend::GetOriginStrides(const std::vector<int
   return ret;
 }
 
-TensorStorageInfoPtr Conv3DPaddingAscend::CreateTensorStorageInfoPtr(const std::vector<int64_t> &shape) {
+TensorStorageInfoPtr Conv3DPaddingAscend::CreateTensorStorageInfoPtr(
+  const std::vector<int64_t> &new_shape, const TensorStorageInfoPtr &old_tensor_storage_info) {
+  if (old_tensor_storage_info != nullptr) {
+    const auto &shape = old_tensor_storage_info->shape;
+    const auto &strides = old_tensor_storage_info->strides;
+    // create new tensor info
+    auto new_strides(strides);
+    new_strides.insert(new_strides.begin(), shape[0] * strides[0]);
+    return std::make_shared<TensorStorageInfo>(
+      new_shape, new_strides, old_tensor_storage_info->storage_offset, old_tensor_storage_info->ori_shape,
+      old_tensor_storage_info->ori_strides, old_tensor_storage_info->is_contiguous, old_tensor_storage_info->ori_size);
+  }
+
   size_t offset = 0;
-  const std::vector<int64_t> expand_shape_ori = shape;
-  const std::vector<int64_t> expand_shape_new = shape;
+  const std::vector<int64_t> expand_shape_ori = new_shape;
+  const std::vector<int64_t> expand_shape_new = new_shape;
   auto expand_stride_ori = GetOriginStrides(expand_shape_ori);
   auto expand_stride_new = expand_stride_ori;
   return std::make_shared<TensorStorageInfo>(expand_shape_new, expand_stride_new, offset, expand_shape_ori,
@@ -56,9 +75,10 @@ TensorStorageInfoPtr Conv3DPaddingAscend::CreateTensorStorageInfoPtr(const std::
 }
 
 template <typename T>
-void Conv3DPaddingAscend::SetTensorStorageInfo(T kernel_tensor, const ShapeVector &shape) {
-  kernel_tensor->SetShapeVector(shape);
-  TensorStorageInfoPtr tensor_storage_info = CreateTensorStorageInfoPtr(shape);
+void Conv3DPaddingAscend::SetTensorStorageInfo(T kernel_tensor, const ShapeVector &new_shape) {
+  const auto &old_storage_info = kernel_tensor->tensor_storage_info();
+  TensorStorageInfoPtr tensor_storage_info = CreateTensorStorageInfoPtr(new_shape, old_storage_info);
+  kernel_tensor->SetShapeVector(new_shape);
   kernel_tensor->set_tensor_storage_info(tensor_storage_info);
 }
 
@@ -101,10 +121,13 @@ void Conv3DPaddingAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &in
                                            const std::vector<KernelTensor *> &outputs) {
   ClearOpsWorkSpaceList();
   expand_indices_.clear();
-
+  const auto &weight_shape = inputs[kIndex1]->GetShapeVector();
+  auto spatial_len = weight_shape.size() - kIndex2;
   stride_ = transform::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex3]);
+  ExpandParamIfNeeded(&stride_, spatial_len);
   padding_ = transform::ConvertKernelTensor<int64_t>(inputs[kIndex4]);
   dilation_ = transform::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex5]);
+  ExpandParamIfNeeded(&dilation_, spatial_len);
   groups_ = transform::ConvertKernelTensor<int64_t>(inputs[kIndex6]);
   auto input_sizes = inputs[kIndex0]->GetShape()->GetShapeVector();
   auto output_sizes = outputs[kIndex0]->GetShape()->GetShapeVector();
@@ -127,7 +150,6 @@ void Conv3DPaddingAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &in
     std::vector<int64_t> padding_l;
     std::vector<int64_t> padding_r;
     bool symmetric_padding = CalcPaddingMode(padding_l, padding_r, input_sizes, weight_sizes, stride_, dilation_);
-
     if (symmetric_padding) {
       MS_LOG(INFO) << "Conv3DPaddingAscend: symmetric padding.";
       pad_vector_ = padding_l;

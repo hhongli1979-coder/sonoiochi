@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -106,7 +106,8 @@ struct LayoutInfo {
 };
 
 std::vector<CNodePtr> FindFWFlashAttentionScore(const FuncGraphManagerPtr &manager,
-                                                const std::vector<AnfNodePtr> &origin_nodes_topological) {
+                                                const std::vector<AnfNodePtr> &origin_nodes_topological,
+                                                bool *fine_grained_interleave) {
   std::vector<CNodePtr> result;
   auto parallel_mode = ParallelContext::GetInstance()->parallel_mode();
   if (parallel_mode != kSemiAutoParallel) {
@@ -116,6 +117,10 @@ std::vector<CNodePtr> FindFWFlashAttentionScore(const FuncGraphManagerPtr &manag
     auto node = origin_nodes_topological[i];
     if (IsPrimitiveCNode(node, prim::kPrimFlashAttentionScore)) {
       result.push_back(node->cast<CNodePtr>());
+    }
+    if (IsPrimitiveCNode(node, prim::kPrimConcat) &&
+        GetCNodePrimitive(node)->HasAttr(kAttrFineGrainedInterleavedBlockIndex)) {
+      *fine_grained_interleave = true;
     }
   }
   return result;
@@ -1001,7 +1006,9 @@ void UpdateAttentionOutput(CNodePtr *history_max, CNodePtr *history_sum, CNodePt
                            int64_t fa_b, int64_t fa_s1, int64_t fa_n1, int64_t fa_h1, int64_t input_layout,
                            int fa_index, int index, TypeId output_type_id, bool is_last_update = false,
                            bool need_split = false) {
-  CNodePtr split_max_0, split_sum_0, split_attn_0;
+  CNodePtr split_max_0;
+  CNodePtr split_sum_0;
+  CNodePtr split_attn_0;
   if (need_split) {
     auto split_max = NewSplitNode(*history_max, kDim2, kIndex2);
     *history_max = NewTupleGetItemNode(split_max, kIndex1);
@@ -1069,8 +1076,8 @@ void UpdateAttentionOutput(CNodePtr *history_max, CNodePtr *history_sum, CNodePt
                                *acc_attention);
   if (is_last_update) {
     weighted_attention->AddPrimalAttr(RING_ATTENTION_UPDATE_MUL, MakeValue<int>(fa_index));
-    (*history_max)->AddPrimalAttr(RING_ATTENTION_UPDATE_MAX, MakeValue<int>(fa_index));
-    (*history_sum)->AddPrimalAttr(RING_ATTENTION_UPDATE_SUM, MakeValue<int>(fa_index));
+    common::AnfAlgo::SetNodeAttr(RING_ATTENTION_UPDATE_MAX, MakeValue<int>(fa_index), *history_max);
+    common::AnfAlgo::SetNodeAttr(RING_ATTENTION_UPDATE_SUM, MakeValue<int>(fa_index), *history_sum);
   }
 }
 
@@ -2156,7 +2163,7 @@ CNodePtr DynCreateReplaceRingAttentionGraphByAllToAllv(const FuncGraphManagerPtr
   return attention_results;
 }
 
-void CreateCommNodeForRA(const AnfNodePtr &query_node, const AnfNodePtr &value_node, const CNodePtr &last_fa_node,
+void CreateCommNodeForRA(AnfNodePtr *query_node, const AnfNodePtr &value_node, const CNodePtr &last_fa_node,
                          const CNodePtr &last_send_node, const CNodePtr &last_recv_node, int64_t pos,
                          int64_t send_rank_id, int64_t recv_rank_id, int fa_index, TypeId output_type_id, size_t step,
                          const Shape &kv_shape, AnfNodePtr *key_node, CNodePtr *send_node, CNodePtr *recv_node) {
@@ -2168,19 +2175,21 @@ void CreateCommNodeForRA(const AnfNodePtr &query_node, const AnfNodePtr &value_n
     neigh_shape[kIndex0] = neigh_shape[kIndex0] * kIndex2;
   }
   if (pos % kIndex2 == kIndex0) {
-    kv_concat_tuple = CreateDepends(kv_concat_tuple, {query_node, last_fa_node, last_send_node, last_recv_node});
+    kv_concat_tuple = CreateDepends(kv_concat_tuple, {last_fa_node, last_recv_node});
     *send_node =
       NewSendNode(kv_concat_tuple, 0, send_rank_id, neigh_shape, output_type_id, g_device_manager->world_group());
     *recv_node =
       NewReceiveNode(*send_node, 0, recv_rank_id, neigh_shape, output_type_id, g_device_manager->world_group());
-    *key_node = CreateDepends(*key_node, {kv_concat_tuple, *recv_node});
+    *query_node = CreateDepends(*query_node, {*recv_node});
+    *query_node = CreateDepends(*query_node, {last_fa_node, last_recv_node});
   } else {
-    auto depend_node = CreateDepends(query_node, {kv_concat_tuple, last_fa_node, last_send_node, last_recv_node});
+    auto depend_node = CreateDepends(kv_concat_tuple, {last_fa_node, last_send_node});
     *recv_node =
       NewReceiveNode(depend_node, 0, recv_rank_id, neigh_shape, output_type_id, g_device_manager->world_group());
     *send_node = NewSendNode(CreateDepend(kv_concat_tuple, *recv_node), 0, send_rank_id, neigh_shape, output_type_id,
                              g_device_manager->world_group());
-    *key_node = CreateDepends(*key_node, {kv_concat_tuple, *send_node});
+    *query_node = CreateDepends(*query_node, {*send_node});
+    *query_node = CreateDepends(*query_node, {last_fa_node, last_send_node});
   }
   (*send_node)->AddPrimalAttr(RING_ATTENTION_INDEX, MakeValue<std::string>(GetFlashIndexString(fa_index, step)));
   (*recv_node)->AddPrimalAttr(RING_ATTENTION_INDEX, MakeValue<std::string>(GetFlashIndexString(fa_index, step)));
@@ -2245,11 +2254,9 @@ CNodePtr CreateReplaceRingAttentionGraphBySendRecv(const FuncGraphManagerPtr &ma
     }
 
     if (i != sp_num - kIndex1) {
-      CreateCommNodeForRA(query_node, value_node, last_fa_node, last_send_node, last_recv_node, pos, send_rank_id,
+      CreateCommNodeForRA(&query_node, value_node, last_fa_node, last_send_node, last_recv_node, pos, send_rank_id,
                           recv_rank_id, fa_index, output_type_id, i, kv_shape, &key_node, &send_node, &recv_node);
     }
-
-    key_node = CreateDepends(key_node, {last_fa_node, last_send_node, last_recv_node});
 
     SetFAInputs(query_node, key_node, value_node, attn_node, operator_info, eod_masks, sp_num, i, pos,
                 Shape{fa_s1, fa_s2}, &fa_inputs, &first_actual_mask, &full_mask);
@@ -2278,7 +2285,7 @@ CNodePtr CreateReplaceRingAttentionGraphBySendRecv(const FuncGraphManagerPtr &ma
   acc_attention = CreateDepends(acc_attention, {last_send_node, last_recv_node});
   softmax_out = NewTupleGetItemNode(local_fa_node, kIndex2);
   std::vector<AnfNodePtr> output_tuple = {history_max, history_sum, softmax_out, acc_attention};
-  acc_attention->AddPrimalAttr(RING_ATTENTION_UPDATE_ATTN, MakeValue<int>(fa_index));
+  common::AnfAlgo::SetNodeAttr(RING_ATTENTION_UPDATE_ATTN, MakeValue<int>(fa_index), acc_attention);
   auto attention_results = NewMakeTupleNode(output_tuple);
   return attention_results;
 }
@@ -2340,7 +2347,7 @@ CNodePtr DynCreateReplaceRingAttentionGraphBySendRecv(const FuncGraphManagerPtr 
     }
 
     if (i != sp_num - kIndex1) {
-      CreateCommNodeForRA(query_node, value_node, last_fa_node, last_send_node, last_recv_node, pos, send_rank_id,
+      CreateCommNodeForRA(&query_node, value_node, last_fa_node, last_send_node, last_recv_node, pos, send_rank_id,
                           recv_rank_id, fa_index, output_type_id, i, kv_shape, &key_node, &send_node, &recv_node);
     }
 
@@ -2529,7 +2536,9 @@ CNodePtr CreateReplaceRingAttentionCP(const FuncGraphManagerPtr &manager,
   auto pos = GetPosInSpDevice(flash_score_info_ptr, static_cast<int>(rank_id));
   CNodePtr local_fa_node;
   CNodePtr last_fa_node;
-  CNodePtr history_max, history_sum, acc_attention;
+  CNodePtr history_max;
+  CNodePtr history_sum;
+  CNodePtr acc_attention;
   CNodePtr last_send_node;
   CNodePtr last_recv_node;
   CNodePtr send_node;
@@ -2574,7 +2583,7 @@ CNodePtr CreateReplaceRingAttentionCP(const FuncGraphManagerPtr &manager,
     }
   }
   auto softmax_out = NewTupleGetItemNode(local_fa_node, kIndex2);
-  acc_attention->AddPrimalAttr(RING_ATTENTION_UPDATE_ATTN, MakeValue<int>(fa_index));
+  common::AnfAlgo::SetNodeAttr(RING_ATTENTION_UPDATE_ATTN, MakeValue<int>(fa_index), acc_attention);
   std::vector<AnfNodePtr> output_tuple = {history_max, history_sum, softmax_out, acc_attention};
   auto attention_results = NewMakeTupleNode(output_tuple);
   return attention_results;
@@ -2603,6 +2612,9 @@ void CreateAndReplaceRingAttentionFAScore(const FuncGraphManagerPtr &manager,
   CNodePtr cnode;
   bool has_dyn_shape = IsDynamicShape(fa_score_node);
   if (enable_ra_context_parallel) {
+    if (has_dyn_shape) {
+      MS_LOG(EXCEPTION) << "Ring attention cp don't support dynamic shape currently.";
+    }
     cnode = CreateReplaceRingAttentionCP(manager, origin_nodes_topological, fa_score_node, fsp_info, i);
   } else if (use_send_recv) {
     if (!has_dyn_shape) {
@@ -2662,7 +2674,9 @@ bool SetFlashSP(const FuncGraphPtr &func_graph) {
   auto ret = func_graph->get_return();
   auto origin_nodes_topological = DeepScopedGraphSearch(ret);
 
-  std::vector<CNodePtr> fa_score_nodes = FindFWFlashAttentionScore(manager, origin_nodes_topological);
+  bool fine_grained_interleave = false;
+  std::vector<CNodePtr> fa_score_nodes =
+    FindFWFlashAttentionScore(manager, origin_nodes_topological, &fine_grained_interleave);
   bool is_changed = false;
 
   for (size_t i = 0; i < fa_score_nodes.size(); ++i) {
@@ -2674,6 +2688,9 @@ bool SetFlashSP(const FuncGraphPtr &func_graph) {
         (!fa_score_node_prim->HasAttr(parallel::ENABLE_FLASH_SP) ||
          !GetValue<bool>((fa_score_node_prim->GetAttr(parallel::ENABLE_FLASH_SP))))) {
       continue;
+    }
+    if (fine_grained_interleave) {
+      MS_LOG(EXCEPTION) << "RingAttention is not supported when fine_grained_interleave is enable.";
     }
     auto fsp_info = FSPInfo(fa_score_node);
     if (!CheckUserSettings(func_graph, &fsp_info)) {

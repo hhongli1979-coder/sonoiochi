@@ -284,7 +284,7 @@ AbstractBasePtr AbstractScalar::Broaden() const {
   }
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR)) {
+  if (context->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) || common::GetCompileConfig("GRAD_FOR_SCALAR") == "1") {
     return AbstractBase::Broaden();
   }
   auto type_id = GetTypeTrack()->type_id();
@@ -1306,6 +1306,8 @@ bool AbstractSequence::operator==(const AbstractBase &other) const {
 
 const AbstractBasePtrList &AbstractSequence::elements() const { return elements_; }
 
+void AbstractSequence::set_elements(const AbstractBasePtrList &elements) { elements_ = elements; }
+
 const std::shared_ptr<AnfNodeWeakPtrList> &AbstractSequence::sequence_nodes() const { return sequence_nodes_; }
 
 void AbstractSequence::set_sequence_nodes(const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes) {
@@ -1861,6 +1863,8 @@ TypePtr AbstractAny::BuildType() const {
   TypePtr element_type = element_->BuildType();
   return std::make_shared<AnyType>(element_type);
 }
+
+AbstractNegligible::AbstractNegligible() : AbstractTensor(kFloat64, std::make_shared<Shape>(ShapeVector({1}))) {}
 
 AbstractBasePtr AbstractNegligible::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
@@ -2899,6 +2903,26 @@ std::string GetRefKeyFromAbstract(const AbstractBasePtr &abs) {
     return "";
   }
   return ref_key->value();
+}
+
+void SynchronizeSuccessiveInputs(const AbstractBasePtr &old_arg, const AbstractBasePtr &new_arg) {
+  // Update inputs inplace abstract.
+  if (old_arg != nullptr && old_arg->inplace_abstract() != nullptr && new_arg != nullptr) {
+    new_arg->set_inplace_abstract(old_arg->inplace_abstract());
+  }
+  // Update sequence nodes info, if matched.
+  static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
+  if (enable_eliminate_unused_element) {
+    auto new_sequence = dyn_cast<AbstractSequence>(new_arg);
+    auto old_sequence = dyn_cast<AbstractSequence>(old_arg);
+    if (old_sequence != nullptr && new_sequence != nullptr) {
+      MS_LOG(DEBUG) << "Before synchronize sequence nodes use flags, old_sequence: " << old_sequence->ToString()
+                    << ", new_sequence: " << new_sequence->ToString();
+      SynchronizeSequenceElementsUseFlagsRecursively(old_sequence, new_sequence);
+      MS_LOG(DEBUG) << "After synchronize sequence nodes use flags, old_sequence: " << old_sequence->ToString()
+                    << ", new_sequence: " << new_sequence->ToString();
+    }
+  }
 }
 }  // namespace abstract
 }  // namespace mindspore
