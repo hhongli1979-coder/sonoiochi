@@ -49,6 +49,7 @@ class EXPORT_WRAPPER AscendCollectiveCommLib : public CollectiveCommunicationLib
   bool InitializeWatchDog(uint32_t global_rank_id, uint32_t global_rank_size, uint32_t local_rank_id) override;
 
   bool InitializeHccl();
+  void TerminateWatchdog() override;
 
   bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks,
                                 uint32_t local_group_rank, uint32_t local_group_size) override;
