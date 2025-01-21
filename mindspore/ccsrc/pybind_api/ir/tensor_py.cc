@@ -2919,8 +2919,8 @@ static PyMethodDef Tensor_methods[] = {
   {"set_device_address", TensorPython_set_device_address, METH_VARARGS, "Set the device address for the tensor."},
   {"__getitem__", (PyCFunction)TensorPython_GetItem, METH_VARARGS, "Get item from TensorPy"},
   {"__setitem__", (PyCFunction)TensorPython_SetItem, METH_VARARGS, "Set item to TensorPy"},
-  {"__getstate__", (PyCFunction)TensorPython_getstate, METH_NOARGS, "Get the state of the TensorPy object"},
-  {"__setstate__", (PyCFunction)TensorPython_setstate, METH_VARARGS, "Set the state of the TensorPy object"},
+  {"__getstate__", (PyCFunction)TensorPython_getstate, METH_STATIC | METH_VARARGS, "Get the state of the TensorPy object"},
+  {"__setstate__", (PyCFunction)TensorPython_setstate, METH_STATIC | METH_VARARGS, "Set the state of the TensorPy object"},
   // todo
   {"_get_flattened_tensors", (PyCFunction)TensorPython_GetFlattenTensors, METH_VARARGS | METH_KEYWORDS,
    "Flatten the input tensors."},
