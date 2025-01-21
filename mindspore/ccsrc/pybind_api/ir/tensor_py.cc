@@ -61,7 +61,7 @@ int checkPyObject(PyObject *obj) {
   static PyObject *TensorMethod##NAME##_CPyWrapper(PyObject *self, PyObject *args, PyObject *kwargs) { \
     std::cout << "Calling method: TensorMethod" #NAME "_CPyWrapper" << std::endl;                      \
     if (checkPyObject(self) == -1) {                                                                   \
-      PyErr_SetString(PyExc_ValueError, e.what());                                                     \
+      PyErr_SetNone(PyExc_ValueError);                                                     \
       return NULL;                                                                                     \
     }                                                                                                  \
     py::dict empty_dict;                                                                               \
