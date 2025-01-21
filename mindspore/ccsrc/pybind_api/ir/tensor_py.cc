@@ -54,6 +54,7 @@ int checkPyObject(PyObject *obj) {
   if (str_repr == nullptr) {
     return -1;
   }
+  return 0;
 }
 
 // 用于为每个方法生成CPython包装函数
