@@ -17,11 +17,11 @@
 #ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_INPLACE_DIVMODS_H_
 #define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_INPLACE_DIVMODS_H_
 
-#include "infer/ops_func_impl/inplace_binary_op.h"
+#include "infer/ops_func_impl/inplace_base.h"
 
 namespace mindspore {
 namespace ops {
-class OPS_API InplaceDivModsFuncImpl : public InplaceBinaryFuncImpl {};
+class OPS_API InplaceDivModsFuncImpl final: public InplaceBaseFuncImpl {};
 }  // namespace ops
 }  // namespace mindspore
 
