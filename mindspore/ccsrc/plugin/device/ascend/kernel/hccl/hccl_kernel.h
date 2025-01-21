@@ -55,6 +55,7 @@ class HcclKernel : public KernelMod {
 
   void SetIsGraphMode(bool is_graph_mode) { is_graph_mode_ = is_graph_mode; }
   void SetPrimitive(const PrimitivePtr &prim) { primitive_ = prim; }
+  const std::string &GetGroupName() const { return group_; }
 
   bool NeedReGetHcom(const std::string &group, const std::string &inner_name);
 
