@@ -429,6 +429,7 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("get_full_batch", &ParallelContext::full_batch, "Get whether load full batch on each device.")
     .def("get_full_batch_is_set", &ParallelContext::full_batch_is_set, "Get whether attr full_batch is set.")
     .def("set_dataset_strategy", &ParallelContext::set_dataset_strategy, "Set dataset sharding strategy.")
+    .def("set_dataset_layout", &ParallelContext::set_dataset_layout, "Set dataset sharding layout.")
     .def("get_dataset_strategy", &ParallelContext::dataset_strategy, "Get dataset sharding strategy.")
     .def("set_stra_file_only_trainable_params", &ParallelContext::set_stra_file_only_trainable_params,
          "Set strategy ckpt only save trainable params.")

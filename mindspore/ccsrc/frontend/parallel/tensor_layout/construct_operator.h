@@ -69,6 +69,7 @@ class ConstructOperator {
   int64_t virtual_rank_ = -1;
   bool check_group() { return virtual_rank_ < 0; }
   Status CreateGroupByDim(size_t axis, std::vector<Group> *group);
+  Status InferDevListByDim(size_t axis, std::vector<Device> *dev_list);
 };
 }  // namespace parallel
 }  // namespace mindspore
