@@ -48,8 +48,8 @@ ShapeArray InnerInplaceIndexPutFuncImpl::InferShape(const PrimitivePtr &primitiv
       auto elements = indices->GetSequenceElements();
       for (size_t i = 0; i < elements.size(); i++) {
         const auto &element_type = elements[i]->GetType();
-        // If the element type of the index is bool or uint8, this alarm is not required.
-        if (element_type == kNumberTypeBool || element_type == kNumberTypeUInt8) {
+        // If the element type of the index is bool, this alarm is not required.
+        if (element_type == kNumberTypeBool) {
           return {input_infos[kIndex0]->GetShape()};
         }
       }
@@ -59,8 +59,8 @@ ShapeArray InnerInplaceIndexPutFuncImpl::InferShape(const PrimitivePtr &primitiv
   } else {
     for (size_t i = 1; i < input_infos.size() - 1; i++) {
       const auto &element_type = input_infos[i]->GetType();
-      // If the element type of the index is bool or uint8, this alarm is not required.
-      if (element_type == kNumberTypeBool || element_type == kNumberTypeUInt8) {
+      // If the element type of the index is bool, this alarm is not required.
+      if (element_type == kNumberTypeBool) {
         return {input_infos[kIndex0]->GetShape()};
       }
     }
@@ -77,7 +77,7 @@ ShapeArray InnerInplaceIndexPutFuncImpl::InferShape(const PrimitivePtr &primitiv
   auto value_shape = value->GetShape();
   if (!IsDynamic(value_shape) && !IsDynamic(output_shape)) {
     MS_CHECK_VALUE(IsExpandableTo(value_shape, output_shape),
-                   "For 'InplaceIndexPut', shape mismatch: value tensor of shape [" + ShapeVectorToString(value_shape) +
+                   "For 'InnerInplaceIndexPut', shape mismatch: value tensor of shape [" + ShapeVectorToString(value_shape) +
                      "] cannot be broadcast to indexing result of shape [" + ShapeVectorToString(output_shape) + "].");
   }
   return {input_infos[kIndex0]->GetShape()};
@@ -103,7 +103,7 @@ ShapeVector InnerInplaceIndexPutFuncImpl::CheckAndCalOutputShapeInTupleCase(cons
                                                                             const ShapeArray &indices_shapes) const {
   // 1. Get the expanded index shape.
   if (x_shape.size() < indices_shapes.size()) {
-    MS_EXCEPTION(ValueError) << "For 'Index', too many indices for tensor of dimension " << x_shape.size() << " (got "
+    MS_EXCEPTION(ValueError) << "For 'InnerInplaceIndexPut', too many indices for tensor of dimension " << x_shape.size() << " (got "
                              << indices_shapes.size() << ")";
   }
   auto expand_index_shapes = ExpandIndexShape(indices_shapes);
@@ -149,7 +149,7 @@ ShapeVector InnerInplaceIndexPutFuncImpl::CheckAndCalOutputShapeInTupleCase(cons
   // 4. If the input tensor has shape 0 but the index tensor does not, report error.
   if (std::find(indexed_sizes.begin(), indexed_sizes.end(), 0) != indexed_sizes.end() &&
       std::find(replacement_shape.begin(), replacement_shape.end(), 0) == replacement_shape.end()) {
-    MS_EXCEPTION(ValueError) << "For 'Index', if the input tensor of dimension with size 0"
+    MS_EXCEPTION(ValueError) << "For 'InnerInplaceIndexPut', if the input tensor of dimension with size 0"
                              << ", the index tensor should same"
                              << ", but index is out of bounds for dimension with size 0";
   }
@@ -219,7 +219,7 @@ ShapeArray InnerInplaceIndexPutFuncImpl::ExpandIndexShape(const ShapeArray &to_e
       tmp_shape = elem_shape;
       first = false;
     } else {
-      tmp_shape = CalBroadCastShape(tmp_shape, elem_shape, "InnerIndex", "indices_x", "indices_y");
+      tmp_shape = CalBroadCastShape(tmp_shape, elem_shape, "InnerInplaceIndexPut", "indices_x", "indices_y");
     }
     if (IsDynamicRank(tmp_shape)) {
       return {{abstract::TensorShape::kShapeRankAny}};
