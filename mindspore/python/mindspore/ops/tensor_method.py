@@ -36,6 +36,7 @@ from mindspore import Tensor
 from mindspore.common import dtype as mstype
 # 4 common import
 from mindspore.common import COOTensor
+
 # 5 common import
 from mindspore.ops.function.nn_func import gelu
 # 6 common import
@@ -424,6 +425,9 @@ from mindspore.ops.function.math_func import addmm
 # 547 isposinf
 from mindspore.ops.auto_generate import isposinf_ext
 
+# 846
+from mindspore.ops.function.math_func import count_nonzero
+
 # 880
 from mindspore.ops.auto_generate import lerp, lerp_scalar
 
@@ -436,6 +440,8 @@ from mindspore.ops.function.math_func import var_ext
 from .._checkparam import check_axis_in_range
 from ..ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ..ops.composite.multitype_ops import _compile_utils as compile_utils
+
+
 ########################################functions########################################
 unique_dim_ = UniqueDim()
 unique2_ = Unique2()
@@ -1539,6 +1545,19 @@ def deprecated_tensor_take(x, indices, axis=None, mode='clip'):
 
     res = F.gather_d(a, axis, indices)
     return res.reshape(shape_out)
+
+
+# 846
+def deprecated_tensor_count_nonzero(input,
+                                    axis=(),
+                                    keep_dims=False,
+                                    dtype=None):
+    if dtype is None:
+        return count_nonzero(input,
+                             axis=axis,
+                             keep_dims=keep_dims,
+                             dtype=mstype.int32)
+    return count_nonzero(input, axis=axis, keep_dims=keep_dims, dtype=dtype)
 
 
 def tensor_clone(input):

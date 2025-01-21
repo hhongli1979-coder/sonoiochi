@@ -388,4 +388,7 @@ deprecated_tensor_method_map = {
 
     # 732
     "take": "deprecated_tensor_take",
+    # 846
+    "count_nonzero": "deprecated_tensor_count_nonzero",
+
 }
