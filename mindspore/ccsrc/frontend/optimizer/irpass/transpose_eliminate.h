@@ -32,11 +32,13 @@ namespace opt {
 namespace irpass {
 // check if node is value tuple and ascends one by one from zero. e.g., (0, 1, 2, 3)
 // {PrimTranspose, X, AscendingNums}
+// {PrimTranspose, X, AscendingNums, umonad}
 class TransposeSameIOEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
     AnfVisitor::Match(prim::kPrimTranspose, {IsNode, IsVNode})(node);
+    AnfVisitor::Match(prim::kPrimTranspose, {IsNode, IsVNode, IsVNode})(node);
 
     // check pattern match
     if (tuple_ == nullptr) {
@@ -65,7 +67,7 @@ class TransposeSameIOEliminater : public AnfVisitor {
   void Visit(const AnfNodePtr &node) override {
     if (x_ == nullptr) {
       x_ = node;
-    } else {
+    } else if (tuple_ == nullptr) {
       tuple_ = node;
     }
   }

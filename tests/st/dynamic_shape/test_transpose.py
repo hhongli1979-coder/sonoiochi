@@ -13,6 +13,10 @@
 # limitations under the License.
 # ============================================================================
 
+import os
+import re
+import shutil
+import subprocess
 import numpy as np
 import pytest
 from mindspore import ops
@@ -98,3 +102,33 @@ def test_transpose_vmap(mode):
                          [[7, 19]],
                          [[11, 23]]]]]).astype(np.float32)
     assert (out.asnumpy() == expect).all()
+
+
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
+def test_transpose_vmap_graph(mode):
+    """
+    Feature: test eliminate transpose with umonad.
+    Description: test eliminate transpose with umonad.
+    Expectation: expect correct result.
+    """
+    dir_path = './IR_transpose'
+    ms.context.set_context(mode=mode, save_graphs=1, save_graphs_path=dir_path)
+    in_axes = -1
+    x = ms.Tensor(np.arange(24).reshape(2, 3, 1, 2, 2).astype(np.float32))
+    nest_vmap = ops.vmap(ops.vmap(transpose_forward_func, in_axes=in_axes, out_axes=0), in_axes=in_axes, out_axes=0)
+    out = nest_vmap(x)
+    file = os.path.join(dir_path, "*validate*.ir")
+    output = subprocess.check_output(
+        ["grep -o 'PrimFunc_Transpose(.*) ' %s" % file],
+        shell=True)
+    out = str(output, 'utf-8').strip()
+    for line in out.split('\n'):
+        numbers = re.findall(r"I64\((\d+)\)", line)
+        numbers = list(map(int, numbers))
+        is_ascending = all(numbers[i] < numbers[i + 1] for i in range(len(numbers) - 1))
+        assert not is_ascending
+    if os.path.exists(dir_path):
+        shutil.rmtree(dir_path)
+    ms.context.set_context(save_graphs=0)
