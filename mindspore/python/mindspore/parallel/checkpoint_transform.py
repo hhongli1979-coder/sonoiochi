@@ -1,4 +1,4 @@
-# Copyright 2023 Huawei Technologies Co., Ltd
+# Copyright 2023-2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@ from collections import defaultdict
 import numpy as np
 import mindspore as ms
 from mindspore.common import dtype as mstype
+from mindspore import context
 from mindspore.parallel._utils import _is_in_auto_parallel_mode, _get_pipeline_stages
 from mindspore.parallel._parallel_serialization import _rank_list_for_transform_parallel_checkpoint, \
     _transform_parallel_checkpoint, _get_device_num_from_strategy, _make_dir, \
@@ -29,6 +30,10 @@ from mindspore.parallel._parallel_serialization import _rank_list_for_transform_
     _merge_protobuf_strategy, _merge_json_strategy, _extract_src_dst_layout_map_by_src
 from mindspore.parallel.transform_safetensors import _transform_safetensors, _collect_safetensor_files
 from mindspore._c_expression import AutoParallelContext
+from mindspore.communication import get_rank, get_group_size
+from mindspore.parallel._parallel_serialization import _build_searched_strategy, _convert_to_list
+from mindspore.parallel._auto_parallel_context import _get_auto_parallel_context_func_map, \
+    _set_auto_parallel_context_func_map
 
 __all__ = ["merge_pipeline_strategys", "rank_list_for_transform", "transform_checkpoint_by_rank",
            "transform_checkpoints", "sync_pipeline_shared_parameters", "load_segmented_checkpoints"]
@@ -691,3 +696,147 @@ def set_op_strategy_config(mode="SAVE", path=""):
         AutoParallelContext.get_instance().set_ops_strategy_json_config(mode, path, "all")
     else:
         raise KeyError("Type must be 'SAVE' or 'LOAD'")
+
+
+class TransformParametersD2D:
+    """
+    Transform parameter from source network's layout to destination network's layout. All the parameters will do
+    transformation from device to device.
+
+    Args:
+         src_network (Cell): The network provides the source parameters.
+         dst_network (Cell): The parameters in destination network will be assigned by source network
+            after transformation.
+        src_strategy_path (str): The path of source merged strategy end with ckpt.
+        dst_strategy_path (str): The path of destination merged strategy end with ckpt.
+        match_func (function): Check whether two input parameters are matched. It takes source param and dest param
+            as input and return boolean. Default value is None, which means that the parameters name must equal.
+            Default: None
+
+    Raises:
+        TypeError: The output of `match_func` is not a boolean.
+        ValueError: `src_network` and `dst_network` does not have matched parameter.
+        ValueError: `src_strategy_path` or `dst_strategy_path` is None.
+    """
+
+    def __init__(self, src_network, dst_network, src_strategy_path, dst_strategy_path, match_func=None):
+        from mindspore.parallel._cell_wrapper import _ReshardParameters, _ReshardParametersPP, _ParameterInfo, \
+            _AllReduceCell
+        if src_strategy_path is not None:
+            src_strategy = _build_searched_strategy(src_strategy_path)
+            src_stra_info = _convert_to_list(src_strategy, get_rank())
+        else:
+            raise ValueError("The src_strategy_path should not be None.")
+        if dst_strategy_path is not None:
+            dst_strategy = _build_searched_strategy(dst_strategy_path)
+            dst_stra_info = _convert_to_list(dst_strategy, get_rank())
+        else:
+            raise ValueError("The dst_strategy_path should not be None.")
+
+        # 获取src和dst的pp stage个数
+        src_pp_stages = max(stra_info[6][0] for stra_info in src_stra_info.values()) + 1
+        dst_pp_stages = max(stra_info[6][0] for stra_info in dst_stra_info.values()) + 1
+
+        # 将存在strategy里面的param给存到dict中，不存在strategy.ckpt中的param不做倒换
+        src_net_param_dict = {}
+        for name, param in src_network.parameters_and_names():
+            if name in src_stra_info.keys():
+                src_net_param_dict[name] = param
+        dst_net_param_dict = {}
+        for name, param in dst_network.parameters_and_names():
+            if name in dst_stra_info.keys():
+                dst_net_param_dict[name] = param
+
+        # 获取src和dst的param的交集
+        src_param_name_intersection = []
+        dst_param_name_intersection = []
+        for src_name in src_net_param_dict.keys():
+            for dst_name in dst_net_param_dict.keys():
+                # 如果有match_func则通过match_func来判断两个网络中的param是否匹配
+                if match_func is not None:
+                    match_flag = match_func(src_name, dst_name)
+                    if not isinstance(match_flag, bool):
+                        raise TypeError("The return value of match_func should be bool.")
+                    if match_flag:
+                        src_param_info = _ParameterInfo(src_name, src_net_param_dict[src_name], src_stra_info[src_name],
+                                                        dst_stra_info[dst_name], src_pp_stages, dst_pp_stages)
+                        dst_param_info = _ParameterInfo(dst_name, dst_net_param_dict[dst_name], src_stra_info[src_name],
+                                                        dst_stra_info[dst_name], src_pp_stages, dst_pp_stages)
+                        src_param_name_intersection.append(src_param_info)
+                        dst_param_name_intersection.append(dst_param_info)
+                        break
+                # 如果match_func为None，则需要src_name和dst_name完全匹配
+                else:
+                    if src_name == dst_name:
+                        src_param_info = _ParameterInfo(src_name, src_net_param_dict[src_name], src_stra_info[src_name],
+                                                        dst_stra_info[dst_name], src_pp_stages, dst_pp_stages)
+                        dst_param_info = _ParameterInfo(dst_name, dst_net_param_dict[dst_name], src_stra_info[src_name],
+                                                        dst_stra_info[dst_name], src_pp_stages, dst_pp_stages)
+                        src_param_name_intersection.append(src_param_info)
+                        dst_param_name_intersection.append(dst_param_info)
+                        break
+        if not src_param_name_intersection or not dst_param_name_intersection:
+            raise ValueError("The intersection of src_network and dst_network is empty.")
+        if len(src_param_name_intersection) != len(dst_param_name_intersection):
+            raise ValueError("The length of src_param_name_intersection and dst_param_name_intersection is not equal.")
+
+        self.pp_trans = False
+        # 如果src_pp_stages小于等于dst_pp_stages，则dst的各src的各pp stage上的参数可以直接倒换到dst对应的卡上
+        # rank0 01 11           01
+        # rank1 02 12           02
+        #  pp1   ------>  pp2
+        # rank2 03 13           11
+        # rank3 04 14           12
+        if src_pp_stages <= dst_pp_stages:
+            self._reshard_parameters = _ReshardParameters(src_param_name_intersection, dst_param_name_intersection)
+        # 如果src_pp_stages大于dst_pp_stages，则需要通过AllReduce把对应卡的权重给通信过来才能倒换
+        # 需要把src rank0的01给通信到src的rank2上，让rank2持有param0的数据。同理rank1的02给通信到rank3上
+        # rank0 01           01 11
+        # rank1 02           02 12
+        # pp2 ------->  pp1
+        # rank2 11           03 13
+        # rank3 12           04 14
+        else:
+            self.pp_trans = True
+            self._reshard_parameters_pp = _ReshardParametersPP(src_param_name_intersection, dst_param_name_intersection)
+            self.dataset_layout = self._reshard_parameters_pp.dataset_layout
+            self.all_reduce_cell = _AllReduceCell(src_param_name_intersection)
+        self._auto_paralell_context_value_map = {}
+        self._pipeline_config = {}
+
+    def transform(self):
+        self._get_auto_parallel_context()
+        if self.pp_trans:
+            output_param_list = self.all_reduce_cell()
+            context.set_auto_parallel_context(device_num=get_group_size(),
+                                              parallel_mode="semi_auto_parallel",
+                                              dataset_strategy=self.dataset_layout)
+            self._reshard_parameters_pp(*output_param_list)
+        else:
+            context.set_auto_parallel_context(device_num=get_group_size(),
+                                              parallel_mode="semi_auto_parallel")
+            self._reshard_parameters()
+        self._set_auto_parallel_context()
+
+    def _get_auto_parallel_context(self):
+        from mindspore.context import reset_auto_parallel_context
+        for key, value in _get_auto_parallel_context_func_map.items():
+            if key == "pipeline_interleave":
+                self._pipeline_config[key] = value()
+            elif key == "pipeline_scheduler":
+                self._pipeline_config[key] = value()
+            else:
+                self._auto_paralell_context_value_map[key] = value()
+        # reset auto parallel context to prevent context influence transform
+        reset_auto_parallel_context()
+
+    def _set_auto_parallel_context(self):
+        # set the same auto parallel context after transform
+        from mindspore.context import reset_auto_parallel_context
+        reset_auto_parallel_context()
+        for key, value in self._auto_paralell_context_value_map.items():
+            # list is empty or full_batch_is_set is not needed to set
+            if (isinstance(value, list) and not len(value)) or (key == "full_batch_is_set"):
+                continue
+            _set_auto_parallel_context_func_map[key](value)
+        _set_auto_parallel_context_func_map["pipeline_config"](self._pipeline_config)
