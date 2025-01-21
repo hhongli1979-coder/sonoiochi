@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,25 +14,25 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_INPLACE_BINARY_H_
-#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_INPLACE_BINARY_H_
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_INNER_UNIQUE_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_INNER_UNIQUE_H_
 
-#include <set>
+#include <memory>
 #include <vector>
+#include "mindapi/base/types.h"
 #include "ops/ops_func_impl/op_func_impl.h"
-#include "ops/base_operator.h"
-#include "mindspore/ops/op_def/op_name.h"
 
 namespace mindspore {
 namespace ops {
-class OPS_API InplaceBinaryFuncImpl : public OpFuncImpl {
+class OPS_API InnerUniqueFuncImpl final : public OpFuncImpl {
  public:
-  // GeneralInfer
   ShapeArray InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
-  std::vector<TypeId> InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
-  bool GeneralInferRegistered() const override { return true; };
+
+  TypeIdList InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
+
+  bool GeneralInferRegistered() const override { return true; }
 };
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_INPLACE_BINARY_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_INNER_UNIQUE_H_
