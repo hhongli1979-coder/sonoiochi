@@ -152,13 +152,6 @@ class FuncGraphBuilder {
   /// \return Return the corresponding primitive of function of the func.
   static py::object ConvertFunction(const py::object &obj);
 
-  /// \brief Check if the python object can be converted to a cnode directly.
-  ///
-  /// \param[in] obj A python object.
-  ///
-  /// \return Return true if the python object can be converted to a cnode directly.
-  static bool CheckCallable(const py::object &obj);
-
   /// \brief Check if the python object is a function which can be constantly folded.
   ///
   /// \param[in] obj A python object.
