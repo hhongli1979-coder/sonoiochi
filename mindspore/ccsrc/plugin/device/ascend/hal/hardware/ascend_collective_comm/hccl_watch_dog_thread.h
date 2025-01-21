@@ -26,10 +26,34 @@
 #include <utility>
 #include <thread>
 #include "hccl/hccl.h"
+#include "plugin/device/ascend/hal/device/ascend_event.h"
+#include "plugin/device/ascend/kernel/hccl/hccl_kernel.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
+class HcclWorkEvent {
+ public:
+  HcclWorkEvent(const std::string &op_name, const std::string &group_name, void *stream);
+  HcclWorkEvent& operator=(const HcclWorkEvent &other);
+  ~HcclWorkEvent();
+  bool CheckAndSetEndStatus();
+  bool CheckAndSetStartStatus();
+  void RecordStartEvent() { start_event_.RecordEvent(); }
+  void RecordEndEvent() { end_event_.RecordEvent(); }
+  void SetSeq(uint64_t seq) { seq_ = seq; }
+  const std::string &GetPgId() const { return pg_id_; }
+  const nlohmann::json ToJson(const std::vector<uint32_t> &comm_ids, uint32_t global_rank_size) const;
+ private:
+  uint64_t seq_;
+  std::string op_type_;
+  std::string pg_id_;
+  std::string status_;
+  AscendEvent start_event_;
+  AscendEvent end_event_;
+  size_t start_time_;
+};
+
 class HcclWatchDogHandler {
  public:
   HcclWatchDogHandler(uint32_t global_rank_id, const std::string &group_name, HcclComm hcom);
@@ -37,6 +61,8 @@ class HcclWatchDogHandler {
   bool Initialize();
   void Terminate();
   uint32_t rank_id() const { return rank_id_; }
+  const std::string &GetGroupName() const { return group_name_; }
+  void AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event);
 
  private:
   void WatchDogProcess();
@@ -44,6 +70,14 @@ class HcclWatchDogHandler {
   void HandleException();
   void DestroyHcclComm();
   void DoProcess();
+  static const uint32_t GetStatusSaveInterval();
+  static const std::string& GetStatusSavePath();
+  static bool IsMaster();
+  static size_t GetCurrentTime();
+  bool CheckHcclEvents();
+  void UpdateHcclStatus();
+  bool RecordHcclStatus();
+  
   uint32_t rank_id_;
   std::string group_name_;
   HcclComm hcom_;
@@ -51,6 +85,20 @@ class HcclWatchDogHandler {
   std::mutex mutex_;
   std::exception_ptr exception_{nullptr};
   std::atomic<bool> terminate_{false};
+  uint32_t global_rank_size_;
+  HcclWorkEvent current_event_;
+  // Mutex for current event list
+  std::mutex event_list_mutex_;
+  // Event list for current collective comm
+  std::list<std::unique_ptr<HcclWorkEvent>> event_list_;
+  // This is a global status map, used to record all current status in all collective comms.
+  // The key is the group name, value is the status json
+  static std::map<std::string, nlohmann::json> status_map_;
+  // Mutex for global status map
+  static std::mutex status_map_mutex_;
+  // The comm ids for current collective comm
+  std::vector<uint32_t> comm_ids_;
+  std::atomic<uint32_t> seq_{1};
 };
 
 class HcclWatchDogManager {
@@ -66,8 +114,9 @@ class HcclWatchDogManager {
   void AddHandler(std::unique_ptr<HcclWatchDogHandler> handler) { (void)handles_.emplace_back(std::move(handler)); }
   uint32_t HandleSize() { return handles_.size(); }
   bool InitHandler(uint32_t idx);
-
-  void DestoryHandler() {
+  const HcclWorkEvent* GetHcclWorkEvent(const CNodePtr &kernel, KernelMod *kernel_mod, void *stream);
+  static bool CheckStatusSaveEnable();
+  static void DestoryHandler() {
     std::unique_lock<std::mutex> lock(handle_mutex_);
     if (handles_.empty()) {
       return;
