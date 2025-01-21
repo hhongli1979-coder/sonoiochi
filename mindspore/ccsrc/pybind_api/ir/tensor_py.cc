@@ -37,24 +37,22 @@
 #include "utils/ordered_set.h"
 #include "pybind_api/ir/tensor_register/tensor_func_reg.h"
 
-void printPyObject(PyObject *obj) {
+int checkPyObject(PyObject *obj) {
   if (obj == nullptr) {
     std::cout << "Null PyObject" << std::endl;
-    return;
+    return -1;
   }
 
-  // 获取并打印对象类型
-  PyTypeObject *type = Py_TYPE(obj);
-  std::cout << "Object type: " << type->tp_name << std::endl;
+  PyObject *type = reinterpret_cast<PyObject *>(mindspore::tensor::getTensorPyType());  // 对应 Python 的 str 类型
+
+  if (!PyObject_IsInstance(obj, type)) {
+    return -1;
+  }
 
   // 获取并打印对象的字符串表示
   PyObject *str_repr = PyObject_Str(obj);
-  if (str_repr != nullptr) {
-    const char *repr = PyUnicode_AsUTF8(str_repr);  // 转换为 UTF-8 编码的字符串
-    std::cout << "Object repr: " << repr << std::endl;
-    Py_XDECREF(str_repr);  // 释放引用
-  } else {
-    std::cout << "Failed to get object repr." << std::endl;
+  if (str_repr == nullptr) {
+    return -1;
   }
 }
 
@@ -62,7 +60,10 @@ void printPyObject(PyObject *obj) {
 #define DEFINE_TENSOR_METHOD_CPYWRAPPER(NAME)                                                          \
   static PyObject *TensorMethod##NAME##_CPyWrapper(PyObject *self, PyObject *args, PyObject *kwargs) { \
     std::cout << "Calling method: TensorMethod" #NAME "_CPyWrapper" << std::endl;                      \
-    printPyObject(self);                                                                               \
+    if (checkPyObject(self) == -1) {                                                                   \
+      PyErr_SetString(PyExc_ValueError, e.what());                                                     \
+      return NULL;                                                                                     \
+    }                                                                                                  \
     py::dict empty_dict;                                                                               \
     py::kwargs py_kwargs(empty_dict);                                                                  \
     if (kwargs != NULL) {                                                                              \
@@ -88,11 +89,11 @@ void printPyObject(PyObject *obj) {
       }                                                                                                \
     } catch (const std::runtime_error &e) {                                                            \
       std::exception_ptr p = std::current_exception();                                                 \
-      if (dynamic_cast<const py::index_error *>(&e)) {               \
+      if (dynamic_cast<const py::index_error *>(&e)) {                                                 \
         PyErr_SetString(PyExc_IndexError, e.what());                                                   \
-      } else if (dynamic_cast<const py::value_error *>(&e)) {        \
+      } else if (dynamic_cast<const py::value_error *>(&e)) {                                          \
         PyErr_SetString(PyExc_ValueError, e.what());                                                   \
-      } else if (dynamic_cast<const py::type_error *>(&e)) {          \
+      } else if (dynamic_cast<const py::type_error *>(&e)) {                                           \
         PyErr_SetString(PyExc_TypeError, e.what());                                                    \
       } else {                                                                                         \
         MS_LOG(ERROR) << "wrong pybind11 runtime_error type.";                                         \
@@ -1752,8 +1753,34 @@ static PyObject *TensorPython_asnumpy(PyObject *self, PyObject *args) {
     TensorPy &tensorPy = py_tensor->value;
     // 调用 TensorPy 的 SyncAsNumpy 方法，返回 pybind11::array
     auto tensor = tensorPy.GetTensor().get();
-    np_array = TensorPybind::SyncAsNumpy(*tensor);  // 假设 SyncAsNumpy 返回 pybind11::array
-    return np_array.release().ptr();                // 使用 ptr() 获取 PyObject* 指针
+    try {
+      np_array = TensorPybind::SyncAsNumpy(*tensor);  // 假设 SyncAsNumpy 返回 pybind11::array
+    } catch (const pybind11::error_already_set &e) {
+      py::object exc_type = e.type();
+      // 捕获 C++ 异常并在 Python 层抛出
+      PyErr_SetString(PyExc_RuntimeError, e.what());
+      if (exc_type.is(py::module::import("builtins").attr("IndexError"))) {
+        PyErr_SetString(PyExc_IndexError, e.what());  // 内建异常类型
+      } else if (exc_type.is(py::module::import("builtins").attr("ValueError"))) {
+        PyErr_SetString(PyExc_ValueError, e.what());  // 内建异常类型
+      } else if (exc_type.is(py::module::import("builtins").attr("TypeError"))) {
+        PyErr_SetString(PyExc_TypeError, e.what());  // 内建异常类型
+      } else {
+        MS_LOG(ERROR) << "wrong pybind11 type.";
+      }
+    } catch (const std::runtime_error &e) {
+      std::exception_ptr p = std::current_exception();
+      if (dynamic_cast<const py::index_error *>(&e)) {
+        PyErr_SetString(PyExc_IndexError, e.what());  // 内建异常类型
+      } else if (dynamic_cast<const py::value_error *>(&e)) {
+        PyErr_SetString(PyExc_ValueError, e.what());  // 内建异常类型
+      } else if (dynamic_cast<const py::type_error *>(&e)) {
+        PyErr_SetString(PyExc_TypeError, e.what());  // 内建异常类型
+      } else {
+        MS_LOG(ERROR) << "wrong pybind11 runtime_error type.";
+      }
+    }
+    return np_array.release().ptr();  // 使用 ptr() 获取 PyObject* 指针
   }
   // 将 PyObject* 转换为 PyType<TensorPy>*
   py_tensor = (PyType<TensorPy> *)self;
