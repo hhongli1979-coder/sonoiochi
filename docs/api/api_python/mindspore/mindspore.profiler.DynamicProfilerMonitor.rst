@@ -13,6 +13,7 @@ mindspore.profiler.DynamicProfilerMonitor
           - aicore_metrics (int, 可选) - 设置采集AI Core指标数据，取值范围与Profiler一一对应。默认值-1，表示不采集AI Core指标，0代表PipeUtilization；1代表ArithmeticUtilization；2代表Memory；3代表MemoryL0；4代表MemoryUB；5代表ResourceConflictRatio；6代表L2Cache。
           - profiler_level (int, 可选) - 设置采集性能数据级别，0代表ProfilerLevel.Level0，1代表ProfilerLevel.Level1，2代表ProfilerLevel.Level2。默认值0，表示ProfilerLevel.Level0的采集级别。
           - activities (int, 可选) - 设置采集性能数据的设备，0代表CPU+NPU，1代表CPU，2代表NPU。默认值0，表示采集CPU+NPU的性能数据。
+          - profile_memory (bool, 可选) - 设置是否采集内存性能数据，true代表采集，false代表不采集。默认值false，表示不采集内存性能数据。
           - analyse_mode (int, 可选) - 设置在线解析的模式，对应mindspore.Profiler.analyse接口的analyse_mode参数，0代表"sync"，1代表"async"。默认值-1，表示不使用在线解析。
           - parallel_strategy (bool, 可选) - 设置是否采集并行策略性能数据，true代表采集，false代表不采集。默认值false，表示不采集并行策略性能数据。
           - with_stack (bool, 可选) - 设置是否采集调用栈信息，true代表采集，false代表不采集。默认值false，表示不采集调用栈。
