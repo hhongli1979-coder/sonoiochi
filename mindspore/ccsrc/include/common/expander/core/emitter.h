@@ -777,6 +777,7 @@ class COMMON_EXPORT Emitter {
   virtual NodePtr Sigmoid(const NodePtr &input) { return Emit("Sigmoid", {input}); }
   virtual NodePtr Sign(const NodePtr &input) { return Emit("Sign", {input}); }
   virtual NodePtr SiLUGrad(const NodePtr &dout, const NodePtr &x) { return Emit("SiLUGrad", {dout, x}); }
+  virtual NodePtr SiLUGradExt(const NodePtr &dout, const NodePtr &x) { return Emit("SiLUGradExt", {dout, x, is_result}); }
   virtual NodePtr SiLU(const NodePtr &input) { return Emit("SiLU", {input}); }
   virtual NodePtr Sin(const NodePtr &input) { return Emit("Sin", {input}); }
   virtual NodePtr SliceExt(const NodePtr &input, const NodePtr &dim, const NodePtr &start, const NodePtr &end,

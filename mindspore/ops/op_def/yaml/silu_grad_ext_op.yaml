@@ -1,0 +1,15 @@
+#operator silu_grad_ext
+silu_grad_ext:
+  args:
+    dout:
+      dtype: tensor
+    x:
+      dtype: tensor
+  returns:
+    dx:
+      dtype: tensor
+  function:
+    disable: True
+  dispatch:
+    enable: True
+    Ascend: SiLUGradExtAscend
