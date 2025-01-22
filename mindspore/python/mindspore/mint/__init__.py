@@ -2603,6 +2603,9 @@ __all__ = [
     # 739
     'hstack',
 
+    # 768
+    'softsign',
+
     # 826
     'floor_divide',
 
