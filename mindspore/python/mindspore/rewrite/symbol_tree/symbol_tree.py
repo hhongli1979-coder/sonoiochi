@@ -1516,12 +1516,8 @@ class SymbolTree(Observer, Observable, NodeManager):
             return False, False
         # eval ast_node and get result
         logger.debug(f"Eval ast node: {astunparse.unparse(ast_node)}")
-        ast_expr = ast.Expression(ast_node)
-        ast_expr = ast.fix_missing_locations(ast_expr)
         try:
-            # eval with ast make this operation free of instruction injection
-            # pylint: disable=eval-used
-            result = eval(compile(ast_expr, "eval_ast_result", "eval"), {**globals(), **module.__dict__}, locals())
+            result = ast.literal_eval(ast_node)
         except Exception as e: # pylint: disable=broad-except
             logger.debug(f"Cannot get result of ast_node by eval, err:{e}")
             return False, False

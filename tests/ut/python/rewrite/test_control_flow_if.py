@@ -191,14 +191,14 @@ def test_flatten_if_control_flow():
     assert codes.count("x = self.abs(x)") == 1
     assert codes.count("x = self.relu(x)") == 1
     assert codes.count("x = self.abs1(x)") == 1
-    assert codes.count("x = self.relu1(x)") == 0
+    assert codes.count("x = self.relu1(x)") == 1
     assert codes.count("x = self.abs2(x)") == 1
-    assert codes.count("x = self.relu2(x)") == 0
+    assert codes.count("x = self.relu2(x)") == 1
     assert codes.count("x = self.abs3(x)") == 1
-    assert codes.count("x = self.relu3(x)") == 0
-    assert codes.count("x = self.abs4(x)") == 0
+    assert codes.count("x = self.relu3(x)") == 1
+    assert codes.count("x = self.abs4(x)") == 1
     assert codes.count("x = self.relu4(x)") == 1
-    assert codes.count("x = self.abs5(x)") == 0
+    assert codes.count("x = self.abs5(x)") == 1
 
 
 class IfNet(nn.Cell):
