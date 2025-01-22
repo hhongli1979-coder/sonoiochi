@@ -389,6 +389,11 @@ static void SetInputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &in_
   }
 }
 
+static void SetOutputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &in_strategy, const int64_t device_num) {
+
+}
+
+
 static void SetParameterLayout(const FuncGraphPtr &root) {
   FuncGraphManagerPtr manager = root->manager();
   auto root_parameters = root->parameters();
@@ -482,6 +487,7 @@ static bool SetStrategyForShard(const FuncGraphPtr &root, const std::vector<AnfN
       auto cnode = node->cast<CNodePtr>();
       auto vnode = cnode->input(kShardFnIndex)->cast<ValueNodePtr>();
       auto in_strategy = cnode->input(kShardInStrategyIndex);
+      auto out_strategy = cnode->input(kShardInStrategyIndex);
       ScopeGuard scope_guard(vnode->scope());
       auto func_graph = GetValueNode<FuncGraphPtr>(vnode);
       MS_EXCEPTION_IF_NULL(func_graph);
@@ -499,6 +505,7 @@ static bool SetStrategyForShard(const FuncGraphPtr &root, const std::vector<AnfN
         return set_success;
       }
       SetInputLayout(func_graph, in_strategy, device_num);
+      SetOutputLayout(func_graph, out_strategy, device_num);
       func_graph->set_flag(kSharded, true);
       set_success = true;
     }
