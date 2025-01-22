@@ -127,6 +127,7 @@ void AscendKernelRuntime::SetContext() {
   if (rt_context_ == nullptr) {
     return;
   }
+  MS_LOG(WARNING) << "thread_local_rt_context: " << thread_local_rt_context << " rt_context_: " << rt_context_;
   if (thread_local_rt_context == rt_context_) {
     return;
   }
@@ -141,6 +142,7 @@ void AscendKernelRuntime::SetContextForce() {
   if (rt_context_ == nullptr) {
     return;
   }
+  MS_LOG(WARNING) << " rt_context_: " << rt_context_;
   auto ret = CALL_ASCEND_API(aclrtSetCurrentContext, rt_context_);
   if (ret != ACL_ERROR_NONE) {
     MS_EXCEPTION(DeviceProcessError) << "Call aclrtSetCurrentContext, ret[" << ret << "]";
@@ -171,6 +173,7 @@ void AscendKernelRuntime::ResetStreamAndCtx() {
   rt_context_ = nullptr;
   // 2 re-create stream and ct
   auto ret = CALL_ASCEND_API(aclrtCreateContext, &rt_context_, device_id_);
+  MS_LOG(WARNING) << "ResetStreamAndCtx() rt_context_: " << rt_context_;
   if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Call aclrtCreateContext failed, ret: " << ret;
   }
