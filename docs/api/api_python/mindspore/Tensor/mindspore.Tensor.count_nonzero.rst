@@ -15,7 +15,7 @@ mindspore.Tensor.count_nonzero
         Tensor，指定的轴上非零元素数量。
 
     异常：
-        - **TypeError** - `dim` 类型不是int，tuple(int)，list(int)或None。
+        - **TypeError** - `dim` 类型不是int、tuple(int)、list(int)或None。
         - **ValueError** - `dim` 取值不在 :math:`[-self.ndim, self.ndim)` 范围。
     
     .. py:method:: Tensor.count_nonzero(axis=(), keep_dims=False, dtype=None)
@@ -29,8 +29,8 @@ mindspore.Tensor.count_nonzero
         - **dtype** (Union[Number, mindspore.bool\_]，可选) - 输出Tensor的数据类型。默认值： ``None`` 。
 
     返回：
-        Tensor， `axis` 指定的轴上非零元素数量。 数据类型由 `dtype` 指定。
+        Tensor， `axis` 指定的轴上非零元素数量。数据类型由 `dtype` 指定。
 
     异常：
         - **TypeError** - `axis` 不是int、tuple或者list。
-        - **ValueError** - 如果 `aixs` 中的任何值不在 :math:`[-self.ndim, self.ndim)` 范围内。
+        - **ValueError** - 如果 `axis` 中的任何值不在 :math:`[-self.ndim, self.ndim)` 范围内。
