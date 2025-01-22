@@ -276,6 +276,7 @@ BLAS和LAPACK运算
     mindspore.mint.repeat_interleave
     mindspore.mint.searchsorted
     mindspore.mint.tril
+    mindspore.mint.moe_token_unpermute
 
 mindspore.mint.nn
 ------------------

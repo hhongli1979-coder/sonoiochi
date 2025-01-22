@@ -57,7 +57,7 @@ from mindspore.ops.functional_overload import xlogy
 from mindspore.ops.auto_generate import cumsum_ext as cumsum
 # 6
 from mindspore.ops.auto_generate import stack_ext as stack
-
+from mindspore.ops.auto_generate import moe_token_unpermute
 # 7
 from mindspore.ops.function.array_func import unsqueeze
 # 8
@@ -2182,6 +2182,7 @@ __all__ = [
     'cumsum',
     # 6
     'stack',
+    'moe_token_unpermute',
     # 7
     'zeros',
     # 8
