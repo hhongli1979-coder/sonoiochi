@@ -147,15 +147,23 @@ class NPUProfilerAnalysis:
     """
 
     @classmethod
-    def online_analyse(cls):
+    def online_analyse(cls, dir_name: str = None, worker_name: str = None,
+                       analyse_flag: bool = True, async_mode: bool = False):
         """
         Online analysis for NPU
         """
-        cls._pre_analyse_online()
-        if ProfilerContext().mode == AnalysisMode.SYNC_MODE.value:
-            cls._run_tasks(**ProfilerContext().to_dict())
-        elif ProfilerContext().mode == AnalysisMode.ASYNC_MODE.value:
-            MultiProcessPool().add_async_job(cls._run_tasks, **ProfilerContext().to_dict())
+        if not isinstance(analyse_flag, bool):
+            logger.warning("analyse_flag is not bool, set by default.")
+            analyse_flag = True
+        if not isinstance(async_mode, bool):
+            logger.warning("async_mode is not bool, set by default.")
+            async_mode = False
+        if analyse_flag:
+            cls._pre_analyse_online()
+            if async_mode == AnalysisMode.SYNC_MODE.value:
+                cls._run_tasks(**ProfilerContext().to_dict())
+            elif async_mode == AnalysisMode.ASYNC_MODE.value:
+                MultiProcessPool().add_async_job(cls._run_tasks, **ProfilerContext().to_dict())
 
     @classmethod
     def offline_analyse(

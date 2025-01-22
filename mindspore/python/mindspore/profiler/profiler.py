@@ -34,7 +34,8 @@ from mindspore.profiler.schedule import Schedule
 from mindspore.profiler.common.util import no_exception_func
 
 
-def tensor_board_trace_handler():
+def tensor_board_trace_handler(dir_name: str = None, worker_name: str = None,
+                               analyse_flag: bool = True, async_mode: bool = False):
     """
     For each step in dynamic graph mode, call this method for online analyse.
 
@@ -78,7 +79,7 @@ def tensor_board_trace_handler():
     """
 
     try:
-        NPUProfilerAnalysis.online_analyse()
+        NPUProfilerAnalysis.online_analyse(dir_name, worker_name, analyse_flag, async_mode)
         if ProfilerContext().data_simplification:
             ProfilerPathManager().simplify_data()
     except Exception as e:  # pylint: disable=W0703
