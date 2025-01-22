@@ -33,6 +33,7 @@
 #include "plugin/device/ascend/kernel/internal/internal_kernel_build.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/dummy_ascend_collective_comm_lib.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore::transform {
 namespace {
@@ -202,6 +203,7 @@ uint8_t AclUtil::KeepOriginDType() {
 }
 
 void AclUtil::SetDeterministic() {
+  GilReleaseWithCheck gil_release;
   std::lock_guard<std::mutex> lock(set_opt_mutex);
   if (UseSimulationApi()) {
     return;

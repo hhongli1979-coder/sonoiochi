@@ -567,6 +567,7 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
                                    const std::map<string, string> & /* compile_options */) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "ge graph executor compile graph " << graph->ToString();
+  device_context_->GeInitialize();
   std::map<std::string, ShapeVector> origin_shape;
   const auto &tensor_order_map = GetDefaultParams(graph, &origin_shape);
   (void)BuildGraph(graph, tensor_order_map);
@@ -1097,6 +1098,7 @@ bool GeGraphExecutor::RunGraphRefModeInnner(const FuncGraphPtr &graph, const std
   {
     // Release GIL before calling into (potentially long-running) C++ code
     GilReleaseWithCheck gil_release;
+    (void)ge_res_manager_->BindDeviceToCurrentThread(true);
     transform::Status ret =
       transform::RunGraphWithStreamAsync(graph_runner, run_options, stream, ge_inputs, ge_outputs);
     if (ret != transform::Status::SUCCESS) {
@@ -1568,10 +1570,7 @@ void GeGraphExecutor::RunInitGraph(const std::string &graph_name) {
   }
 }
 
-void GeGraphExecutor::Initialize() {
-  if (initialized_) {
-    return;
-  }
+void GeGraphExecutor::InitializeGe() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
 
@@ -1583,10 +1582,6 @@ void GeGraphExecutor::Initialize() {
     ms_context->increase_param<uint32_t>(MS_CTX_GE_REF);
     return;
   }
-
-  ge_res_manager_ = std::make_shared<GeDeviceResManager>();
-  ge_res_manager_->Initialize();
-
   std::map<std::string, std::string> ge_options;
   GetGeOptions(&ge_options);
   SetPassthroughGeOptions(true, &ge_options);
@@ -1597,7 +1592,6 @@ void GeGraphExecutor::Initialize() {
       MS_LOG(EXCEPTION) << "Initialize GE failed!";
     }
   }
-
   CreateSessionAndGraphRunner();
   auto graph_runner = transform::GetGraphRunner();
   MS_EXCEPTION_IF_NULL(graph_runner);
@@ -1613,6 +1607,16 @@ void GeGraphExecutor::Initialize() {
 
   ms_context->increase_param<uint32_t>(MS_CTX_GE_REF);
   MS_LOG(INFO) << "Init ge successful, ge reference = " << ms_context->get_param<uint32_t>(MS_CTX_GE_REF) << ".";
+}
+
+void GeGraphExecutor::Initialize() {
+  if (initialized_) {
+    return;
+  }
+
+  ge_res_manager_ = std::make_shared<GeDeviceResManager>();
+  ge_res_manager_->Initialize();
+
   initialized_ = true;
   return;
 }
@@ -1626,6 +1630,7 @@ void GeGraphExecutor::CreateSessionAndGraphRunner() const {
     GetGeSessionOptions(&options);
     SetPassthroughGeOptions(false, &options);
     sess = transform::NewSession(options);
+    (void)ge_res_manager_->BindDeviceToCurrentThread(true);
     transform::SetGeSession(sess);
   }
 

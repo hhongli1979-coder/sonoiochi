@@ -415,7 +415,7 @@ bool AscendDeviceResManager::BindDeviceToCurrentThread(bool force_bind) const {
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Device " << device_id << " call aclrtSetDevice failed, ret:" << static_cast<int>(ret);
     }
-    transform::AclUtil::SetDeterministic();
+    // transform::AclUtil::SetDeterministic();
   });
 
   if (runtime_instance_ != nullptr) {
