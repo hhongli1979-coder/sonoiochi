@@ -342,7 +342,7 @@ bool SpecialPatternInTransformer(const TensorLayout &from_layout, const TensorLa
     return false;
   }
   // Reshape (bs, d1*d2, d3) -> (bs, d1, d2, d3) and only shard on 1,2 axis.
-  if (from_tensor_shape.array().size() != SIZE_THREE && to_tensor_shape.array().size() != SIZE_FOUR) {
+  if (from_tensor_shape.array().size() != SIZE_THREE || to_tensor_shape.array().size() != SIZE_FOUR) {
     return false;
   }
   bool is_same_batch_dim = from_tensor_shape.GetDimByIdx(0) == to_tensor_shape.GetDimByIdx(0);
@@ -420,7 +420,8 @@ Status ReshapeInfo::ComputeReplaceOp() {
       this->CreateReshapeTensorRedistribution(!is_generating_costs_, true);
     tensor_redistribution->SetPreAndNextCNode(reshape_input, this->cnode_);
     Shape output_tensor_shape = this->output_layout_.tensor_shape().array();
-
+    Shape input_tensor_shape = inputs_shape_[0];
+    bool is_input_dynamic_shape = std::count(input_tensor_shape.begin(), input_tensor_shape.end(), -1) > 0;
     bool is_multi_dynamic_reshape = std::count(output_tensor_shape.begin(), output_tensor_shape.end(), -1) > 1;
     if (tensor_redistribution->Init(input_layout_, output_layout_, dev_list, is_multi_dynamic_reshape) == FAILED) {
       if (is_generating_costs_) {
@@ -458,7 +459,8 @@ Status ReshapeInfo::ComputeReplaceOp() {
       tensor_redistribution->set_original_reshape_shape(nullptr);
       redistribution_oplist_ptr = tensor_redistribution->InferTensorRedistributionOperatorList();
     }
-    if (!is_generating_costs_ && !is_multi_dynamic_reshape && !tensor_redistribution->IsAssembledStaticShape()) {
+    if (!is_generating_costs_ && !is_multi_dynamic_reshape && !tensor_redistribution->IsAssembledStaticShape()
+        && !is_input_dynamic_shape) {
       redistribution_oplist_ptr = TensorTransform::GetInstance()->OptimizeTensorRedistributionOperatorList(
         redistribution_oplist_ptr, tensor_redistribution->input_shape());
     }
