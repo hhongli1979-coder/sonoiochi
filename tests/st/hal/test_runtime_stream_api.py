@@ -295,3 +295,136 @@ def test_runtime_stream_wait_event():
 
     with torch_npu.npu.stream(s1):
         s1.wait_event(ev)
+
+
+@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level1',
+          card_mark='onecard', essential_mark='essential')
+def test_hal_event_args():
+    """
+    Feature: runtime event api.
+    Description: Test runtime.event args.
+    Expectation: runtime.event performs as expected.
+    """
+    set_device()
+    context.set_context(mode=context.PYNATIVE_MODE)
+    ev1 = ms.runtime.Event()
+    ev2 = ms.runtime.Event(enable_timing=True, blocking=True)
+
+    ev1 = torch_npu.npu.Event()
+    ev2 = torch_npu.npu.Event(enable_timing=True, blocking=True)
+
+
+@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level1',
+          card_mark='onecard', essential_mark='essential')
+def test_hal_event_record():
+    """
+    Feature: runtime event api.
+    Description: Test runtime.event args.
+    Expectation: runtime.event performs as expected.
+    """
+    set_device()
+    context.set_context(mode=context.PYNATIVE_MODE)
+    ev1 = ms.runtime.Event()
+    ev1.record()
+
+    ev1 = torch_npu.npu.Event()
+    ev1.record()
+
+
+@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level1',
+          card_mark='onecard', essential_mark='essential')
+def test_hal_event_sync():
+    """
+    Feature: runtime event api.
+    Description: Test runtime.event args.
+    Expectation: runtime.event performs as expected.
+    """
+    set_device()
+    context.set_context(mode=context.PYNATIVE_MODE)
+
+    def func(ev1, ev2):
+        ev1.record()
+        ev2.record()
+        ev1.synchronize()
+        ev2.synchronize()
+
+    ev1 = ms.runtime.Event()
+    ev2 = ms.runtime.Event(enable_timing=True, blocking=True)
+    func(ev1, ev2)
+
+    ev1 = torch_npu.npu.Event()
+    ev2 = torch_npu.npu.Event(enable_timing=True, blocking=True)
+    func(ev1, ev2)
+
+
+@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level1',
+          card_mark='onecard', essential_mark='essential')
+def test_hal_event_query():
+    """
+    Feature: runtime event api.
+    Description: Test runtime.event args.
+    Expectation: runtime.event performs as expected.
+    """
+    set_device()
+    context.set_context(mode=context.PYNATIVE_MODE)
+    ev1 = ms.runtime.Event()
+    ev1.record()
+    ev1.query()
+
+    ev1 = torch_npu.npu.Event()
+    ev1.record()
+    ev1.query()
+
+
+@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level1',
+          card_mark='onecard', essential_mark='essential')
+def test_hal_event_elapsed_time():
+    """
+    Feature: runtime event api.
+    Description: Test runtime.event.elapsed_time.
+    Expectation: runtime.event.elapsed_time performs as expected.
+    """
+    set_device()
+    context.set_context(mode=context.PYNATIVE_MODE)
+
+    start = ms.runtime.Event(enable_timing=True)
+    end = ms.runtime.Event(enable_timing=True)
+    start.record()
+    end.record()
+    start.synchronize()
+    end.synchronize()
+    elapsed_time = start.elapsed_time(end)
+
+    start = torch_npu.npu.Event(enable_timing=True)
+    end = torch_npu.npu.Event(enable_timing=True)
+    start.record()
+    end.record()
+    start.synchronize()
+    end.synchronize()
+    elapsed_time = start.elapsed_time(end)
+
+
+@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level0',
+          card_mark='onecard', essential_mark='essential')
+def test_hal_event_wait():
+    """
+    Feature: runtime event api.
+    Description: Test runtime.event.wait.
+    Expectation: runtime.device.wait as expected.
+    """
+    set_device()
+    context.set_context(mode=context.PYNATIVE_MODE)
+
+    s1 = ms.runtime.Stream()
+    ev1 = ms.runtime.Event()
+    ev1.record()
+
+    with ms.runtime.StreamCtx(s1):
+        ev1.wait()
+
+    s1 = torch_npu.npu.Stream()
+    ev1 = torch_npu.npu.Event()
+    ev1.record()
+
+    with torch_npu.npu.stream(s1):
+        ev1.wait()
