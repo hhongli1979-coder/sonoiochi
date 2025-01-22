@@ -60,8 +60,8 @@ count_nonzero:
             Default: ``None`` .
 
     Returns:
-          Tensor, number of nonzero element across axis specified by `axis`.
-          The data type is specified by `dtype`.
+        Tensor, number of nonzero element across axis specified by `axis`.
+        The data type is specified by `dtype`.
 
     Raises:
         TypeError: If `axis` is not int, tuple or list.
