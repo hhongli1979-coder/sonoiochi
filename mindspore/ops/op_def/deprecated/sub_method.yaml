@@ -3,10 +3,10 @@ sub:
   args:
     input:
       dtype: tensor
-      type_cast: number, list[any], tuple[any]
+      type_cast: number
     y:
       dtype: tensor
-      type_cast: any
+      type_cast: number
   returns:
     outputs:
       dtype: tensor
