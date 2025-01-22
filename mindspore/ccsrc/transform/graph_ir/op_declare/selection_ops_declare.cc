@@ -65,7 +65,7 @@ REG_ADPT_DESC(Tile, kNameTile, ADPT_DESC(Tile))
 REG_ADPT_DESC(TileD, kNameTileD, ADPT_DESC(Tile))
 
 INPUT_MAP(Slice) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(offsets)}, {3, INPUT_DESC(size)}};
-ATTR_MAP(Slice) = EMPTY_ATTR_MAP;
+ATTR_MAP(Slice) = {{"_stream_label", ATTR_DESC(_stream_label, AnyTraits<std::string>())}};
 OUTPUT_MAP(Slice) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Slice, kNameSlice, ADPT_DESC(Slice))
 
@@ -104,7 +104,8 @@ REG_ADPT_DESC(OneHotD, prim::kPrimOneHotD->name(), ADPT_DESC(OneHot))
 // GatherV2
 INPUT_MAP(GatherV2) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(axis)}};
 INPUT_ATTR_MAP(GatherV2) = {{kIndex4, ATTR_DESC(batch_dims, AnyTraits<int64_t>())}};
-ATTR_MAP(GatherV2) = {{"negative_index_support", ATTR_DESC(negative_index_support, AnyTraits<bool>())}};
+ATTR_MAP(GatherV2) = {{"negative_index_support", ATTR_DESC(negative_index_support, AnyTraits<bool>())},
+                      {"_stream_label", ATTR_DESC(_stream_label, AnyTraits<std::string>())}};
 OUTPUT_MAP(GatherV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Gather, prim::kPrimGather->name(), ADPT_DESC(GatherV2))
 REG_ADPT_DESC(GatherV2D, kNameGatherV2D, ADPT_DESC(GatherV2))
@@ -197,7 +198,8 @@ ATTR_MAP(StridedSliceV2) = {{"begin_mask", ATTR_DESC(begin_mask, AnyTraits<int64
                             {"end_mask", ATTR_DESC(end_mask, AnyTraits<int64_t>())},
                             {"ellipsis_mask", ATTR_DESC(ellipsis_mask, AnyTraits<int64_t>())},
                             {"new_axis_mask", ATTR_DESC(new_axis_mask, AnyTraits<int64_t>())},
-                            {"shrink_axis_mask", ATTR_DESC(shrink_axis_mask, AnyTraits<int64_t>())}};
+                            {"shrink_axis_mask", ATTR_DESC(shrink_axis_mask, AnyTraits<int64_t>())},
+                            {"_stream_label", ATTR_DESC(_stream_label, AnyTraits<std::string>())}};
 OUTPUT_MAP(StridedSliceV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(StridedSliceV2, kNameStridedSliceV2, ADPT_DESC(StridedSliceV2))
 

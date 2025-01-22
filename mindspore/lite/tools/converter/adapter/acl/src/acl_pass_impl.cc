@@ -106,6 +106,7 @@ constexpr auto kAdjustResizeDimsPass = "AdjustResizeDimsPass";
 constexpr auto kCustomOpFlashAttentionFusionForCustom = "FlashAttentionFusionForCustom";
 constexpr auto kFlashAttentionTikPass = "FlashAttentionTikPass";
 constexpr auto kCustomOpInsertVariableNodePass = "InsertVariableNodePass";
+constexpr auto kAddStreamLabelPass = "AddStreamLabelPass";
 constexpr auto kCustomOpFlashAttentionFusion = "FlashAttentionFusion";
 constexpr auto kCustomOpGroupNormSiluFusion = "GroupNormSiluFusion";
 constexpr auto kCustomOpGeGluV2Fusion = "GeGluV2Fusion";
@@ -237,7 +238,6 @@ STATUS PreProcForOnnx(const FuncGraphPtr &func_graph, bool offline) {
     MS_LOG(ERROR) << "Insert variable node failed!";
     return lite::RET_ERROR;
   }
-
   return lite::RET_OK;
 }
 }  // namespace
@@ -1244,7 +1244,6 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Pre proc graph failed.";
     return false;
   }
-
   auto ffn_full_quant_transform = lite::quant::FFNFullQuant(func_graph, param_);
   if (ffn_full_quant_transform.Transform() != RET_OK) {
     MS_LOG(ERROR) << "Do FFNFullQuantTransform failed.";
@@ -1265,6 +1264,11 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
   if (DeparseGraph(func_graph, manager) != lite::RET_OK) {
     MS_LOG(ERROR) << "Deparse graph failed.";
     return false;
+  }
+
+  if (!lite::RunOptimizerPass(func_graph, {kAddStreamLabelPass})) {
+    MS_LOG(ERROR) << "add stream label pass failed!";
+    return lite::RET_ERROR;
   }
 
   if (param_->provider == "ge") {

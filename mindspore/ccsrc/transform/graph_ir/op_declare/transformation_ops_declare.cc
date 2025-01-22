@@ -64,7 +64,7 @@ REG_ADPT_DESC(TransDataRNN, prim::kPrimTransDataRNN->name(), ADPT_DESC(TransData
 
 // Transpose
 INPUT_MAP(Transpose) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(perm)}};
-ATTR_MAP(Transpose) = EMPTY_ATTR_MAP;
+ATTR_MAP(Transpose) = {{"_stream_label", ATTR_DESC(_stream_label, AnyTraits<std::string>())}};
 // Do not set Transpose operator output descriptor
 OUTPUT_MAP(Transpose) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Transpose, prim::kPrimTranspose->name(), ADPT_DESC(Transpose))
