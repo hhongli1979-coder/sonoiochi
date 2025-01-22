@@ -13,12 +13,44 @@
 # limitations under the License.
 # ============================================================================
 import mindspore.context as context
-from mindspore import Tensor, ops, grad, jit
 import mindspore as ms
-import numpy as np
 from tests.mark_utils import arg_mark
 from tests.device_utils import set_device
 import torch_npu
+import psutil
+import time
+
+kDeviceMem = "device_mem"
+kHostMem = "host_mem"
+kTime = "time"
+
+
+def mark_ms_resource():
+    device_mem = ms.runtime.memory_allocated()
+    process = psutil.Process()
+    memory_info = process.memory_info()
+    host_mem = memory_info.rss
+    return {kDeviceMem: device_mem, kHostMem: host_mem, kTime: time.time()}
+
+
+def mark_torch_resource():
+    device_mem = torch_npu.npu.memory_allocated()
+    process = psutil.Process()
+    memory_info = process.memory_info()
+    host_mem = memory_info.rss
+    return {kDeviceMem: device_mem, kHostMem: host_mem, kTime: time.time()}
+
+
+def cost_resource(start_resource, end_resource):
+    cost_device_mem = end_resource[kDeviceMem] - start_resource[kDeviceMem]
+    cost_host_mem = end_resource[kHostMem] - start_resource[kHostMem]
+    cost_time = end_resource[kTime] - start_resource[kTime]
+    return {kDeviceMem: cost_device_mem, kHostMem: cost_host_mem, kTime: cost_time}
+
+
+def bind_to_cpu():
+    p = psutil.Process()
+    p.cpu_affinity([0, 1])
 
 
 @arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level1',
@@ -29,12 +61,31 @@ def test_runtime_current_stream():
     Description: Test runtime.set_cur_stream api.
     Expectation: runtime.set_cur_stream api performs as expected.
     """
+
+    bind_to_cpu()
     set_device()
     context.set_context(mode=context.PYNATIVE_MODE)
 
-    cur_stream = ms.runtime.current_stream()
+    # warm up
+    for i in range(10):
+        cur_stream = ms.runtime.current_stream()
 
-    cur_stream = torch_npu.npu.current_stream()
+    start_resource = mark_ms_resource()
+    for i in range(1000):
+        cur_stream = ms.runtime.current_stream()
+    end_resource = mark_ms_resource()
+    ms_cost = cost_resource(start_resource, end_resource)
+    print("mindspore:", ms_cost)
+
+    # warn up
+    for i in range(10):
+        cur_stream = torch_npu.npu.current_stream()
+    start_resource = mark_torch_resource()
+    for i in range(1000):
+        cur_stream = torch_npu.npu.current_stream()
+    end_resource = mark_torch_resource()
+    torch_cost = cost_resource(start_resource, end_resource)
+    print("torch:", torch_cost)
 
 
 @arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level1',
@@ -244,7 +295,3 @@ def test_runtime_stream_wait_event():
 
     with torch_npu.npu.stream(s1):
         s1.wait_event(ev)
-
-
-
-
