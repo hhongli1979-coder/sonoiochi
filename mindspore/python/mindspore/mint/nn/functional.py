@@ -277,6 +277,9 @@ from mindspore.ops.function.nn_func import kl_div_ext as kl_div
 # 556
 from mindspore.ops.function.nn_func import logsigmoid_ext as logsigmoid
 
+# 768
+from mindspore.ops.auto_generate import softsign_ext as softsign
+
 from mindspore.ops.auto_generate import adaptive_avg_pool1d
 
 from mindspore.ops.functional import adaptive_avg_pool2d_ext as adaptive_avg_pool2d
@@ -1343,6 +1346,9 @@ __all__ = [
 
     #556
     'logsigmoid',
+
+    # 768
+    'softsign',
 
     # 257
     'adaptive_max_pool1d',
