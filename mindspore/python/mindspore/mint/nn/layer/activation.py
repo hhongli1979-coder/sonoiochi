@@ -295,6 +295,52 @@ class GLU(Cell):
         return mint.nn.functional.glu(input, self.dim)
 
 
+class Softsign(Cell):
+    r"""
+    SoftSign activation function.
+
+    The function is shown as follows:
+
+    .. math::
+        \text{SoftSign}(x) = \frac{x}{1 + |x|}
+
+    Softsign Activation Function Graph:
+
+    .. image:: ../images/Softsign.png
+        :align: center
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Inputs:
+        input (Tensor): The input of Softsign. Supported dtypes:
+
+    Outputs:
+        Tensor, has the same shape as `input`. The dtype of output is float32 when dtype of `input` is in
+        [bool, int8, uint8, int16, int32, int64]. Otherwise output has the same dtype as `input`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.array([0, -1, 2, 30, -30]), mindspore.float32)
+        >>> net = mint.nn.Softsign()
+        >>> output = net(x)
+        >>> print(output)
+        [ 0.        -0.5         0.6666667  0.9677419 -0.9677419]
+    """
+
+    def __init__(self):
+        """Initialize Softsign."""
+        super(Softsign, self).__init__()
+
+    def construct(self, input):
+        return mint.nn.functional.softsign(input)
+
+
 class Tanh(Cell):
     r"""
     Applies the Tanh function element-wise, returns a new tensor with the hyperbolic tangent of the elements of input.
@@ -406,6 +452,7 @@ __all__ = [
     'SiLU',
     'ELU',
     'GLU',
+    'Softsign',
     'Tanh',
     'Threshold',
 ]

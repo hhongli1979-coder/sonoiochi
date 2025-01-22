@@ -286,6 +286,9 @@ from mindspore.mint.nn.layer.normalization import BatchNorm2d
 # 676
 from mindspore.mint.nn.layer.normalization import BatchNorm3d
 
+# 768
+from mindspore.mint.nn.layer.activation import Softsign
+
 from mindspore.mint.nn.layer.pooling import AdaptiveMaxPool1d
 
 from mindspore.mint.nn.layer.pooling import AdaptiveAvgPool1d
@@ -1478,4 +1481,6 @@ __all__ = [
     'BatchNorm3d',
     'UpsamplingNearest2d',
     'UpsamplingBilinear2d',
+    # 768
+    'Softsign',
 ]
