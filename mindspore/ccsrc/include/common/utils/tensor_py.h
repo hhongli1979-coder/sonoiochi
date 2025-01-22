@@ -55,10 +55,10 @@ class FutureTensor {
   FutureTensor() = default;
   ~FutureTensor() = default;
 
-  TensorPromise MakePromiseFuturePair() {
-    auto promise = std::make_unique<std::promise<BaseTensorPtr>>();
-    future_ = promise->get_future();
-    return {std::move(promise)};
+  std::promise<BaseTensorPtr> MakePromiseFuturePair() {
+    auto promise = std::promise<BaseTensorPtr>();
+    future_ = promise.get_future();
+    return promise;
   }
 
   BaseTensorPtr GetValue() {
@@ -154,7 +154,7 @@ class COMMON_EXPORT TensorPy {
   bool HasAutoGrad() const;
   bool NeedContiguous() const;
 
-  TensorPromise MakePromiseFuturePair() {
+  std::promise<BaseTensorPtr> MakePromiseFuturePair() {
     future_tensor_ = std::make_shared<FutureTensor>();
     return future_tensor_->MakePromiseFuturePair();
   }
@@ -183,11 +183,11 @@ class COMMON_EXPORT TensorPy {
 
 class COMMON_EXPORT TensorPyUtils {
  public:
-  static TensorPromise GetPromise(PyObject *object);
+  static std::promise<BaseTensorPtr> GetPromise(PyObject *object);
   static PyObject *MakeEmptyTensor();
 
   static PyObject *MakeTuple(Py_ssize_t size);
-  static std::vector<TensorPromise> GetPromises(PyObject *tuple, Py_ssize_t size);
+  static std::vector<std::promise<BaseTensorPtr>> GetPromises(PyObject *tuple, Py_ssize_t size);
 
   static PyObject *MakeTuple(const std::vector<BaseTensorPtr> &tensors);
 };

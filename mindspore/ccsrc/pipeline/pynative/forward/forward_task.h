@@ -43,19 +43,20 @@ class FrontendTask : public runtime::AsyncTask {
 
 class PyBoostFrontendTask : public runtime::AsyncTask {
  public:
-  PyBoostFrontendTask(std::function<void(const FrontendOpRunInfoPtr &op_run_info,
-                                         const tensor::TensorPromise &tensor_prmise)> run_func,
-                      FrontendOpRunInfoPtr op_run_info, tensor::TensorPromise tensor_promise)
+  PyBoostFrontendTask(std::function<void(const FrontendOpRunInfoPtr &,
+                                         const std::vector<std::promise<tensor::BaseTensorPtr>> &)> run_func,
+                      FrontendOpRunInfoPtr op_run_info, std::vector<std::promise<tensor::BaseTensorPtr>> tensor_promises)
       : AsyncTask(runtime::kFrontendTask), run_func_(std::move(run_func)), op_run_info_(std::move(op_run_info)),
-        tensor_promise_(tensor_promise) {}
+        tensor_promises_(std::move(tensor_promises)) {}
   ~PyBoostFrontendTask() override = default;
   void Run() override;
   void SetException(const std::exception_ptr &e) override;
 
  private:
-  std::function<void(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPromise &tensor_prmise)> run_func_;
+  std::function<void(const FrontendOpRunInfoPtr &, const std::vector<std::promise<tensor::BaseTensorPtr>> &)>
+      run_func_;
   FrontendOpRunInfoPtr op_run_info_;
-  tensor::TensorPromise tensor_promise_;
+  std::vector<std::promise<tensor::BaseTensorPtr>> tensor_promises_;
 };
 
 class PassthroughFrontendTask : public runtime::AsyncTask {

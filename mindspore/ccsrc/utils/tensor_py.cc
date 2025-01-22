@@ -323,7 +323,7 @@ bool TensorPy::HasAutoGrad() const { return GetBaseTensor()->HasAutoGrad(); }
 
 bool TensorPy::NeedContiguous() const { return GetBaseTensor()->NeedContiguous(); }
 
-TensorPromise TensorPyUtils::GetPromise(PyObject *object) {
+std::promise<BaseTensorPtr> TensorPyUtils::GetPromise(PyObject *object) {
   MS_EXCEPTION_IF_NULL(object);
   auto output_tensor = (tensor::PyType<tensor::TensorPy> *)object;
   MS_EXCEPTION_IF_NULL(output_tensor);
@@ -342,8 +342,8 @@ PyObject *TensorPyUtils::MakeTuple(Py_ssize_t size) {
   return tuple;
 }
 
-std::vector<TensorPromise> TensorPyUtils::GetPromises(PyObject *tuple, Py_ssize_t size) {
-  std::vector<TensorPromise> promises;
+std::vector<std::promise<BaseTensorPtr>> TensorPyUtils::GetPromises(PyObject *tuple, Py_ssize_t size) {
+  std::vector<std::promise<BaseTensorPtr>> promises;
   for (Py_ssize_t i = 0; i < size; ++i) {
     PyObject *tensor = PyTuple_GetItem(tuple, i);
     promises.emplace_back(GetPromise(tensor));

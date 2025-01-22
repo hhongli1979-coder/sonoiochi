@@ -44,14 +44,19 @@ py::object ME_EXPORT Pyboost_Manual_Sin_Base(const py::list &args) {
 
   // output
   PyObject *output = tensor::TensorPyUtils::MakeEmptyTensor();
+
   auto promise = tensor::TensorPyUtils::GetPromise(output);
+
+  std::vector<std::promise<tensor::BaseTensorPtr>> promises;
+  promises.emplace_back(std::move(promise));
 
   {
     GilReleaseWithCheck release_gil;
     op_run_info->source_type = converter.source_type();
     DispatchOp(
         std::make_shared<PyBoostFrontendTask>(
-            [input_variant](const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPromise &tp) {
+            [input_variant](const FrontendOpRunInfoPtr &op_run_info,
+                const std::vector<std::promise<tensor::BaseTensorPtr>> &tps) {
               MS_LOG(DEBUG) << "Run frontend task Pyboost_Sin start";
               auto old_stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
               kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);
@@ -78,14 +83,14 @@ py::object ME_EXPORT Pyboost_Manual_Sin_Base(const py::list &args) {
               auto op = kernel::pyboost::OpRunStatus::Get().GetLastOp();
 
               // update output
-              const_cast<tensor::TensorPromise &>(tp).SetValue(outputs);
+
               // Data sync in mix mode(Graph and PyNative)
               PyNativeAlgo::PyBoost::DataSyncForGraph(op);
               kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
 
               MS_LOG(DEBUG) << "Run frontend task Pyboost_Sin end";
             },
-            op_run_info, promise
+            op_run_info, std::move(promises)
         )
     );
     MS_LOG(DEBUG) << "Run Pyboost_Sin end";

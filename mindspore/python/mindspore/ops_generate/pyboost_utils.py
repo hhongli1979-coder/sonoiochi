@@ -85,7 +85,7 @@ def get_convert_type_str(dtype: str, optional):
         'list[float]': 'ToFloatList<py::list>',
         'list[bool]': 'ToBoolList<py::list>',
         'list[tensor]': 'ToTensorList<py::list>',
-        'tensor': 'ToTensor',
+        'tensor': 'ToTensorPy',
         'str': 'ToString',
         'type': 'ToDtype',
     }

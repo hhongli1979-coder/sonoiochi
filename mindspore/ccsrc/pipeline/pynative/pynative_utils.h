@@ -29,6 +29,7 @@
 #include "kernel/common/pyboost/op_register.h"
 #include "pipeline/pynative/forward/forward_task.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
+#include "pipeline/pynative/op_function/converter.h"
 
 namespace mindspore {
 namespace pynative {
@@ -59,6 +60,7 @@ struct Common {
   static void StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info);
   static tensor::BaseTensorPtr StubNodeToTensor(const ValuePtr &value);
   static tensor::BaseTensorPtr ConvertStubNodeToTensor(const ValuePtr &v, bool need_contiguous, bool requires_grad);
+  static tensor::BaseTensorPtr ConvertInputTensor(const TensorVariant &v, bool need_contiguous, bool requires_grad);
   static std::optional<tensor::BaseTensorPtr> ConvertStubNodeToTensor(const std::optional<ValuePtr> &v,
                                                                       bool need_contiguous, bool requires_grad);
   static ValueTuplePtr ConvertStubNodeToValueTuple(const ValueListPtr &v, bool need_contiguous, bool requires_grad);
@@ -174,6 +176,8 @@ struct PyBoost {
   static void SetAnyValueForAbstract(const kernel::pyboost::OpPtr &op);
   static void UpdateStubOutput(const kernel::pyboost::OpPtr &op, const stub::StubNodePtr &stub_output,
                                const AbstractBasePtr &abstract, const ValuePtr &real_out);
+  static void UpdateTensorPyOutput(const std::vector<std::promise<BaseTensorPtr>> &promises, const BaseTensorPtr &output);
+  static void UpdateTensorPyOutput(const std::vector<std::promise<BaseTensorPtr>> &promises, const std::vector<BaseTensorPtr> &output);
   static PrimitivePtr ConvertPrimitive(const py::object &obj);
   static py::object RunPyFunction(const PrimitivePtr &prim, const py::list &args);
   template <typename T>
