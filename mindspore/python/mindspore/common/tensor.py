@@ -406,9 +406,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def __rmul__(self, other):
         return self.__mul__(other)
 
-    def __imul__(self, other):
-        return self.__mul__(other)
-
     def __matmul__(self, other):
         return tensor_operator_registry.get('__matmul__')(self, other)
 
@@ -2038,7 +2035,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def scatter_add_(self, dim, index, src):
         """
-        Add all elements in `src` to the index specified by `index` to `self` along dimension specified by `dim`.
+        Add all elements in `src` to the index specified by `index` to `self` along dimension specified by `dim`,
+        `scatter_add` is an in-place operation.
+        The ranks of `self`, `index` and `src` must be greater or equal to 1.
 
         For a 3-D tensor, the operation updates `self` as follows:
 
@@ -2785,7 +2784,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def uniform(self, from_=0., to=1., generator=None):
         r"""
-        Generates random numbers in the half-open interval [from\_, to).
+        Generates random numbers that follows a uniform distribution within the half-open interval :math:`[from\_, to)`.
+
+        .. math::
+            P(x)= \frac{1}{to - from\_}
 
         Args:
             from\_ (number): The lower bound of the interval.
@@ -3814,7 +3816,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
             >>> index = Tensor(np.array([0, 2]), mindspore.int32)
             >>> y = Tensor(np.array([[0.5, 1.0], [1.0, 1.5], [2.0, 2.5]]), mindspore.float32)
-            >>> output = x.index_add_(1, index, y, 1)
+            >>> output = x.index_add_(1, index, y, alpha=1)
             >>> print(output)
             [[ 1.5  2.   4. ]
              [ 5.   5.   7.5]
@@ -4108,7 +4110,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def masked_scatter(self, mask, x):
         r"""
-        Returns a Tensor. Updates the value in the "self Tensor" with the `tensor` value according to the mask.
+        Updates the value in the "self Tensor" with the `tensor` value according to the mask, and returns a Tensor.
         The shape of `mask` and the "self Tensor" must be the same or `mask` is broadcastable.
 
         .. warning::

@@ -261,10 +261,10 @@ class Conv2d(_Conv):
         RuntimeError: On Ascend, due to the limitation of the L1 cache size of different NPU chip, if input size or
             kernel size is too large, it may trigger an error.
         TypeError: If `in_channels`, `out_channels` or `groups` is not an int.
-        TypeError: If `kernel_size`, `stride`, `padding` or `dilation` is neither an int not a tuple.
+        TypeError: If `kernel_size`, `stride` or `dilation` is neither an int not a tuple.
         ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
         ValueError: If `padding` is less than 0.
-        ValueError: If `padding` is `same` , but `stride` is not equal 1.
+        ValueError: If `padding` is `same` , `stride` is not equal to 1.
         ValueError: The input parameters do not satisfy the convolution output formula.
         ValueError: The KernelSize cannot exceed the size of the input feature map.
         ValueError: The value of padding cannot cause the calculation area to exceed the input size.
@@ -355,11 +355,13 @@ class Conv3d(_Conv):
     kernel in the :math:`k`-th channel, and :math:`{X}(N_i, k)` represents the slice of the :math:`k`-th input
     channel in the :math:`i`-th batch of the input feature map.
 
-    The shape of the convolutional kernel is given by :math:`(\text{kernel_size[0]},\text{kernel_size[1]})`,
-    where :math:`\text{kernel_size[0]}`
-    and :math:`\text{kernel_size[1]}` are the height and width of the kernel, respectively.
+    The shape of the convolutional kernel is given by
+    :math:`(\text{kernel_size[0]},\text{kernel_size[1]},\text{kernel_size[2]})`,
+    where :math:`\text{kernel_size[0]}`, :math:`\text{kernel_size[1]}`
+    and :math:`\text{kernel_size[2]}` are the depth, height and width of the kernel, respectively.
     If we consider the input and output channels as well as the `groups` parameter, the complete kernel shape
-    will be :math:`(C_{out}, C_{in} / \text{groups}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
+    will be
+    :math:`(C_{out}, C_{in} / \text{groups}, \text{kernel_size[0]}, \text{kernel_size[1]}, \text{kernel_size[2]})`,
     where `groups` is the number of groups dividing `x`'s input channel when applying groups convolution.
 
     For more details about convolution layer, please refer to `Gradient Based Learning Applied to Document Recognition
@@ -402,16 +404,17 @@ class Conv3d(_Conv):
         groups (int, optional): Splits filter into groups, `in_channels` and `out_channels` must be
             divisible by `groups`. If the groups is equal to `in_channels` and `out_channels`. Default: ``1`` .
         bias (bool, optional): Whether the Conv3d layer has a bias parameter. Default: ``True`` .
-        dtype (mindspore.dtype): Dtype of Parameters. Default: mstype.float32 .
+        dtype (mindspore.dtype, optional): Dtype of Parameters. Default: ``mstype.float32`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})` \
-          or :math:`(N, H_{in}, D_{in}, W_{in}, C_{in})`.
+          or :math:`(C_{in}, D_{in}, H_{in}, W_{in})`.
 
     Outputs:
-        Tensor of shape :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
+        Tensor of shape :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`
+        or :math:`(C_{out}, D_{out}, H_{out}, W_{out})`.
 
-        padding is ``'same'``:
+        padding is ``"same"``:
 
         .. math::
             \begin{array}{ll} \\
@@ -420,7 +423,7 @@ class Conv3d(_Conv):
                 W_{out} = \left \lceil{\frac{W_{in}}{\text{stride[2]}}} \right \rceil \\
             \end{array}
 
-        padding is ``'valid'``:
+        padding is ``"valid"``:
 
         .. math::
             \begin{array}{ll} \\

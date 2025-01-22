@@ -15,6 +15,8 @@ mindspore.mint.nn.functional.conv3d
     其中， :math:`bias` 为输出偏置，:math:`ccor` 为 `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_ 操作， 
     :math:`weight` 为卷积核的值， :math:`X` 为输入的特征图。
 
+    以下是索引的含义：
+
     - :math:`i` 对应batch数，其范围为 :math:`[0, N-1]` ，其中 :math:`N` 为输入batch。
 
     - :math:`j` 对应输出通道，其范围为 :math:`[0, C_{out}-1]` ，其中 :math:`C_{out}` 为输出通道数，该值也等于卷积核的个数。
@@ -80,8 +82,8 @@ mindspore.mint.nn.functional.conv3d
         - **groups** (int，可选) - 将 `input` 拆分的组数。默认值： ``1`` 。
 
     返回：
-        Tensor，dtype与 `input` 相同，shape为:math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`
-            或:math:`(C_{out}, D_{out}, H_{out}, W_{out})` 。
+        Tensor，dtype与 `input` 相同，shape为 :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`
+        或 :math:`(C_{out}, D_{out}, H_{out}, W_{out})` 。
 
     异常：
         - **TypeError** -  `stride` 、 `padding` 或 `dilation` 既不是int也不是tuple。
