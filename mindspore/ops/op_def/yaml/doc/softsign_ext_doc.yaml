@@ -1,0 +1,40 @@
+softsign_ext:
+    description: |
+        SoftSign activation function.
+
+        The function is shown as follows:
+
+        .. math::
+            \text{SoftSign}(x) = \frac{x}{1 + |x|}
+
+        Softsign Activation Function Graph:
+
+        .. image:: ../images/Softsign.png
+            :align: center
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        Args:
+            input (Tensor): The input of Softsign. Supported dtypes: 
+
+                - Ascend: bool, float16, float32, float64, uint8, int8, int16, int32, int64.
+
+        Returns:
+            Tensor, has the same shape as `input`. The dtype of output is float32 when dtype of `input` is in [bool, int8, uint8, int16, int32, int64]. Otherwise output has the same dtype as `input`.
+
+        Raises:
+            TypeError: If `input` is not a Tensor.
+            TypeError: If dtype of `input` is not in the list of supported types.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> from mindspore import Tensor, ops
+            >>> x = Tensor(np.array([0, -1, 2, 30, -30]), mindspore.float32)
+            >>> output = ops.nn.functional.softsign(x)
+            >>> print(output)
+            [ 0.        -0.5         0.6666667  0.9677419 -0.9677419]
