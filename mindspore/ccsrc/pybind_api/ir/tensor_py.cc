@@ -50,8 +50,7 @@ int checkPyObject(PyObject *obj) {
   }
 
   // 获取并打印对象的字符串表示
-  PyObject *str_repr = PyObject_Str(obj);
-  if (str_repr == nullptr) {
+  if (PyObject_Str(obj) == nullptr) {
     return -1;
   }
   return 0;
