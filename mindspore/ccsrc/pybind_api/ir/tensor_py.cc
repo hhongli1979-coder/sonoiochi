@@ -22,6 +22,7 @@
 #include <map>
 
 #include "pybind11/complex.h"
+#include "Python.h"
 
 #include "include/common/pybind_api/api_register.h"
 #include "abstract/abstract_value.h"
