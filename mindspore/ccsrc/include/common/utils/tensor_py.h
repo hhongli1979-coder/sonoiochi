@@ -133,7 +133,7 @@ COMMON_EXPORT bool IsTensorPy(const py::handle &obj);
 COMMON_EXPORT const TensorPtr ConvertToTensor(const py::handle &obj);
 template <typename T>
 struct PyType {
-  PyObject_HEAD;
+  PyObject_HEAD
   T value;
 };
 COMMON_EXPORT bool IsPyObjectTensorPy(const py::handle &obj);
