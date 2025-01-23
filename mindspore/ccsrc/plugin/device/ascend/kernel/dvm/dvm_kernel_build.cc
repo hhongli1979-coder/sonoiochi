@@ -27,7 +27,10 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 #include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"  // collective communication operations
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/dvm_collective_comm_lib.h"
 
 namespace mindspore {
 namespace kernel {
@@ -46,6 +49,7 @@ enum OpType {
   OP_REDUCE,
   OP_SLICE,
   OP_MATMUL,
+  OP_COMM,
 };
 
 ShapeVector GetAxisList(const AnfNodePtr &axis_input) {
@@ -113,6 +117,7 @@ static std::unordered_map<std::string, std::pair<OpType, int>> op_type_map = {
   {"StridedSlice", {OP_SLICE, 1}},
   {ops::kNameMatMul, {OP_MATMUL, 0}},
   {ops::kNameBatchMatMul, {OP_MATMUL, 0}},
+  {"AllReduce", {OP_COMM, 0}},
 };
 
 TypeId GetValueNodeType(const AnfNodePtr &node) {
@@ -173,9 +178,6 @@ class OpBuilder {
     MS_EXCEPTION_IF_NULL(prim);
     auto prim_name = prim->name();
     auto op_type = op_type_map.find(prim_name);
-    if (op_type == op_type_map.end()) {
-      MS_LOG(EXCEPTION) << "unsupported fused op: " << prim_name;
-    }
     switch (op_type->second.first) {
       case OP_CAST: {
         auto dst_dtype = AnfAlgo::GetOutputDeviceDataType(node, 0);
@@ -261,6 +263,10 @@ class OpBuilder {
         HandlerMatMulOp(node, prim, prim_name);
         break;
       }
+      case OP_COMM: {
+        HandlerCollectiveCommOp(node);
+        break;
+      }
       default:
         MS_LOG(EXCEPTION) << op_type->second << " is unsupported op type.";
         break;
@@ -341,6 +347,16 @@ class OpBuilder {
       auto op = kernel_->Copy(GetInput(input, start_ref, size_ref));
       EmitOp(node, op);
     }
+  }
+
+  void HandlerCollectiveCommOp(const CNodePtr &node) {
+    MS_LOG(WARNING) << "====== HandlerCollectiveCommOp Start";
+    auto prim = GetCNodePrimitive(node);
+    auto group_name = GetValue<std::string>(prim->GetAttr(kAttrGroup));
+    auto comm_ptr = device::ascend::DvmCollectiveCommLib::GetInstance().GetCommunicator(group_name);
+    auto op = kernel_->AllReduce(GetInput(node->input(kIndex1)), comm_ptr.get());
+    EmitOp(node, op);
+    MS_LOG(WARNING) << "====== HandlerCollectiveCommOp End";
   }
 
   void HandlerMatMulOp(const CNodePtr &node, const PrimitivePtr &prim, const std::string &prim_name) {
