@@ -16,7 +16,6 @@
 
 #include "pybind_api/ir/tensor_index_py.h"
 #include <pybind11/stl.h>
-#include "Python.h"
 #include <memory>
 #include <string>
 #include <algorithm>
