@@ -115,7 +115,6 @@ set(BACKEND_SUB_COMP
         backend/ms_backend
         backend/graph_compiler
         backend/operator
-        backend/ge_backend
         runtime/collective
         runtime/device
         runtime/graph_scheduler
@@ -264,7 +263,7 @@ if(ENABLE_CPU)
 endif()
 
 add_subdirectory(backend/backend_manager)
-# add_subdirectory(backend/ge_backend)
+add_subdirectory(backend/ge_backend)
 
 if(ENABLE_MINDDATA)
     add_subdirectory(minddata/mindrecord)

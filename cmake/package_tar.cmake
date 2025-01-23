@@ -29,6 +29,12 @@ install(
 
 if(ENABLE_D)
     install(
+        TARGETS mindspore_ge_backend
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore
+        NAMELINK_SKIP
+    )
+    install(
         TARGETS mindspore_ascend
         DESTINATION ${INSTALL_PLUGIN_DIR}
         COMPONENT mindspore
