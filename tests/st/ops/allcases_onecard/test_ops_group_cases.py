@@ -58,6 +58,7 @@ from tests.st.mint import (
     test_nn_linear,
     test_nn_AvgPool3d,
     test_nn_kldivloss,
+    test_triangular_solve,
 )
 from tests.st.tensor import (
     test_ravel,
@@ -86,6 +87,7 @@ ops_group_cases_registry_level0 = [
     [test_mint_max_pool2d.test_ops_max_pool2d_forward_without_return_indices, ("ascend910b",), 4,
      ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_mint_nansum.test_mint_nansum, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
+    [test_triangular_solve.test_triangular_solve, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_moeffn.test_ffn_forward_net, ("ascend910b",), 16, None],
     [test_moeffn.test_ffn_forward_mode, ("ascend910b",), 16, (('GE', 'KBK', 'pynative'),)],
     [test_nn_conv2d.test_nn_conv2d_default, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
