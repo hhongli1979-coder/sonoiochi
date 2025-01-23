@@ -1381,14 +1381,15 @@ static int TensorPython_set_shape(PyObject *self, PyObject *value, void *) {
 static PyObject *TensorPython_get_InitFinish(PyObject *self, void *) {
   // 将 self 转换为 TensorPy 对象
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  int result = PyBool_FromLong(obj->value.IsInitFinished() ? 1 : 0);
-  return result;
+  int result = obj->value.IsInitFinished() ? 1 : 0;
+  return PyBool_FromLong(result);
 }
 
 static PyObject *TensorPython_get_ConstArg(PyObject *self, void *) {
   // 将 self 转换为 TensorPy 对象
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  return py::bool_(obj->value.IsConstArg()).release().ptr();
+  bool result = obj->value.IsConstArg();
+  return py::bool_(result).release().ptr();
 }
 
 static PyObject *TensorPython_get_init(PyObject *self, void *) {
