@@ -27,6 +27,9 @@ namespace pyboost {
 tensor::BaseTensorPtr TypeAsAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                             const BaseTensorPtr &other_tensor) {
   MS_LOG(DEBUG) << "Call type_as start";
+  if (input_tensor.value()->Dtype()->type_id() == other_tensor.value()->Dtype()->type_id()) {
+    return input_tensor;
+  }
   OpRunner::InferOpOutput(op, input_tensor, other_tensor);
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
