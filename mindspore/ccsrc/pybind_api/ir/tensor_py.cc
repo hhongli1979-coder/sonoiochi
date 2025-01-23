@@ -37,6 +37,16 @@
 #include "utils/ordered_set.h"
 #include "pybind_api/ir/tensor_register/tensor_func_reg.h"
 
+namespace mindspore {
+namespace pynative::autograd {
+struct RegisterHook {
+  uint64_t static RegisterTensorBackwardHook(const tensor::Tensor &tensor, const py::function &hook);
+  static void RemoveTensorBackwardHook(uint64_t id);
+  static py::list GetHooks(const tensor::Tensor &tensor);
+};
+}  // namespace pynative::autograd
+namespace tensor {
+namespace {
 int checkPyObject(PyObject *obj) {
   if (obj == nullptr) {
     std::cout << "Null PyObject" << std::endl;
@@ -61,7 +71,7 @@ int checkPyObject(PyObject *obj) {
   static PyObject *TensorMethod##NAME##_CPyWrapper(PyObject *self, PyObject *args, PyObject *kwargs) { \
     std::cout << "Calling method: TensorMethod" #NAME "_CPyWrapper" << std::endl;                      \
     if (checkPyObject(self) == -1) {                                                                   \
-      PyErr_SetNone(PyExc_ValueError);                                                     \
+      PyErr_SetNone(PyExc_ValueError);                                                                 \
       return NULL;                                                                                     \
     }                                                                                                  \
     py::dict empty_dict;                                                                               \
@@ -230,17 +240,7 @@ int checkPyObject(PyObject *obj) {
   DEFINE_TENSOR_METHOD_CPYWRAPPER(ViewAs)           \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Where)
 
-namespace mindspore {
-namespace pynative::autograd {
-struct RegisterHook {
-  uint64_t static RegisterTensorBackwardHook(const tensor::Tensor &tensor, const py::function &hook);
-  static void RemoveTensorBackwardHook(uint64_t id);
-  static py::list GetHooks(const tensor::Tensor &tensor);
-};
-}  // namespace pynative::autograd
-namespace tensor {
-namespace {
-DEFINE_TENSOR_METHODS_CPYWRAPPERS();
+DEFINE_TENSOR_METHODS_CPYWRAPPERS()
 // PyTypeObject *TensorPyType = getTensorPyType();
 PyTypeObject *TensorPyType = getTensorPyType();
 struct PyObjDeleter {
