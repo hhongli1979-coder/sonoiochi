@@ -33,6 +33,11 @@ constexpr size_t kInputScaleIdx = 3;
 constexpr size_t kInputOffsetIdx = 4;
 constexpr size_t kInputAntiquantScaleIdx = 5;
 constexpr size_t kInputAntiquantOffsetIdx = 6;
+
+// param idx
+constexpr size_t kInputParamGroupList = 0;
+constexpr size_t kInputParamSplitItem = 1;
+constexpr size_t kInputParamGroupType = 2;
 }  // namespace
 void GroupedMatmulAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                            const std::vector<KernelTensor *> &outputs) {
@@ -62,14 +67,14 @@ void GroupedMatmulAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &in
                          inputs.begin() + dyn_input_idx[kInputAntiquantScaleIdx]);
   antiquant_offset.assign(inputs.begin() + dyn_input_idx[kInputAntiquantScaleIdx],
                           inputs.begin() + dyn_input_idx[kInputAntiquantOffsetIdx]);
-  auto group_list_tensor = *(inputs.end() - kIndex3);
+  auto group_list_tensor = *(inputs.begin() + dyn_input_idx[kInputAntiquantOffsetIdx] + kInputParamGroupList);
   MS_EXCEPTION_IF_NULL(group_list_tensor);
 
-  auto split_item_tensor = *(inputs.end() - kIndex2);
+  auto split_item_tensor = *(inputs.begin() + dyn_input_idx[kInputAntiquantOffsetIdx] + kInputParamSplitItem);
   MS_EXCEPTION_IF_NULL(split_item_tensor);
   int64_t split_item = split_item_tensor->GetValueWithCheck<int64_t>();
 
-  auto group_type_tensor = *(inputs.end() - kIndex1);
+  auto group_type_tensor = *(inputs.begin() + dyn_input_idx[kInputAntiquantOffsetIdx] + kInputParamGroupType);
   MS_EXCEPTION_IF_NULL(group_type_tensor);
   int64_t group_type = group_type_tensor->GetValueWithCheck<int64_t>();
 
@@ -108,14 +113,14 @@ bool GroupedMatmulAscend::Launch(const std::vector<KernelTensor *> &inputs,
                          inputs.begin() + dyn_input_idx[kInputAntiquantScaleIdx]);
   antiquant_offset.assign(inputs.begin() + dyn_input_idx[kInputAntiquantScaleIdx],
                           inputs.begin() + dyn_input_idx[kInputAntiquantOffsetIdx]);
-  auto group_list_tensor = *(inputs.end() - kIndex3);
+  auto group_list_tensor = *(inputs.begin() + dyn_input_idx[kInputAntiquantOffsetIdx] + kInputParamGroupList);
   MS_EXCEPTION_IF_NULL(group_list_tensor);
 
-  auto split_item_tensor = *(inputs.end() - kIndex2);
+  auto split_item_tensor = *(inputs.begin() + dyn_input_idx[kInputAntiquantOffsetIdx] + kInputParamSplitItem);
   MS_EXCEPTION_IF_NULL(split_item_tensor);
   int64_t split_item = split_item_tensor->GetValueWithCheck<int64_t>();
 
-  auto group_type_tensor = *(inputs.end() - kIndex1);
+  auto group_type_tensor = *(inputs.begin() + dyn_input_idx[kInputAntiquantOffsetIdx] + kInputParamGroupType);
   MS_EXCEPTION_IF_NULL(group_type_tensor);
   int64_t group_type = group_type_tensor->GetValueWithCheck<int64_t>();
 
