@@ -1040,8 +1040,8 @@ class MetaTensorData : public ItemData {
     return false;
   }
 
-  mindspore::tensor::TensorPyPtr MakeTensor() {
-    return std::make_shared<mindspore::tensor::TensorPy>(data_type_->type_id(), shape_);
+  PyObject* MakeTensor() {
+    return TensorPythonInit(std::make_shared<mindspore::tensor::TensorPy>(data_type_->type_id(), shape_));
   }
 
   bool IsDynamicShape() const {
@@ -1996,7 +1996,7 @@ class EqGuard : public GuardItem {
     }
     auto item = (MetaTensorData &)(*dp_);
     if (item.IsDynamicShape()) {
-      return py::cast(item.MakeTensor()).inc_ref().ptr();
+      return item.MakeTensor();
     } else {
       return nullptr;
     }

@@ -47,6 +47,208 @@ struct RegisterHook {
 }  // namespace pynative::autograd
 namespace tensor {
 namespace {
+// int checkPyObject(PyObject *obj) {
+//   if (obj == nullptr) {
+//     std::cout << "Null PyObject" << std::endl;
+//     return -1;
+//   }
+
+//   PyObject *type = reinterpret_cast<PyObject *>(mindspore::tensor::getTensorPyType());  // 对应 Python 的 str 类型
+
+//   if (!PyObject_IsInstance(obj, type)) {
+//     return -1;
+//   }
+
+//   // 获取并打印对象的字符串表示
+//   if (PyObject_Str(obj) == nullptr) {
+//     return -1;
+//   }
+//   return 0;
+// }
+
+// // 用于为每个方法生成CPython包装函数
+// #define DEFINE_TENSOR_METHOD_CPYWRAPPER(NAME)                                                          \
+//   static PyObject *TensorMethod##NAME##_CPyWrapper(PyObject *self, PyObject *args, PyObject *kwargs) { \
+//     std::cout << "Calling method: TensorMethod" #NAME "_CPyWrapper" << std::endl;                      \
+//     if (checkPyObject(self) == -1) {                                                                   \
+//       PyErr_SetNone(PyExc_ValueError);                                                                 \
+//       return NULL;                                                                                     \
+//     }                                                                                                  \
+//     py::dict empty_dict;                                                                               \
+//     py::kwargs py_kwargs(empty_dict);                                                                  \
+//     if (kwargs != NULL) {                                                                              \
+//       py_kwargs = py::reinterpret_borrow<py::kwargs>(kwargs);                                          \
+//     }                                                                                                  \
+//     py::object py_self = py::reinterpret_borrow<py::object>(self);                                     \
+//     py::args py_args = py::reinterpret_borrow<py::args>(args);                                         \
+//     std::cout << "Calling method: TensorMethod" #NAME "_CPyWrapper in" << std::endl;                   \
+//     py::object result;                                                                                 \
+//     try {                                                                                              \
+//       result = TensorMethod##NAME(py_self, py_args, py_kwargs);                                        \
+//     } catch (const pybind11::error_already_set &e) {                                                   \
+//       py::object exc_type = e.type();                                                                  \
+//       PyErr_SetString(PyExc_RuntimeError, e.what());                                                   \
+//       if (exc_type.is(py::module::import("builtins").attr("IndexError"))) {                            \
+//         PyErr_SetString(PyExc_IndexError, e.what());                                                   \
+//       } else if (exc_type.is(py::module::import("builtins").attr("ValueError"))) {                     \
+//         PyErr_SetString(PyExc_ValueError, e.what());                                                   \
+//       } else if (exc_type.is(py::module::import("builtins").attr("TypeError"))) {                      \
+//         PyErr_SetString(PyExc_TypeError, e.what());                                                    \
+//       } else {                                                                                         \
+//         MS_LOG(ERROR) << "wrong pybind11 type.";                                                       \
+//       }                                                                                                \
+//     } catch (const std::runtime_error &e) {                                                            \
+//       std::exception_ptr p = std::current_exception();                                                 \
+//       if (dynamic_cast<const py::index_error *>(&e)) {                                                 \
+//         PyErr_SetString(PyExc_IndexError, e.what());                                                   \
+//       } else if (dynamic_cast<const py::value_error *>(&e)) {                                          \
+//         PyErr_SetString(PyExc_ValueError, e.what());                                                   \
+//       } else if (dynamic_cast<const py::type_error *>(&e)) {                                           \
+//         PyErr_SetString(PyExc_TypeError, e.what());                                                    \
+//       } else {                                                                                         \
+//         MS_LOG(ERROR) << "wrong pybind11 runtime_error type.";                                         \
+//       }                                                                                                \
+//     }                                                                                                  \
+//     std::cout << "Calling method: TensorMethod" #NAME "_CPyWrapper out" << std::endl;                  \
+//     return result.release().ptr();                                                                     \
+//   }
+
+// #define DEFINE_TENSOR_METHODS_CPYWRAPPERS()         \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Abs)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Acos)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Acosh)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Add)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Addbmm)           \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Addmm)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Addmv)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(All)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Allclose)         \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Any)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Argmax)           \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Argmin)           \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Argsort)          \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Asin)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Asinh)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Atan)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Atan2)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Atanh)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Bincount)         \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(BitwiseNot)       \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Ceil)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Chunk)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Clamp)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Clone)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Cos)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Cosh)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Cumsum)           \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Div_)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Dot)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Eq)               \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Erf)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Erfc)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Exp)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(ExpandAs)         \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Expm1)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Fill_)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Flatten)          \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Floor)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Fmod)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Frac)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Gather)           \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Gcd)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Greater)          \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(GreaterEqual)     \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Hardshrink)       \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Histc)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(IndexSelect)      \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Inverse)          \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Isclose)          \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Isfinite)         \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Isinf)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Isneginf)         \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Lerp)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Less)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(LessEqual)        \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Log)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Log10)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Log1p)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Log2)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(LogicalAnd)       \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(LogicalNot)       \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(LogicalOr)        \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(MaskedFill)       \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(MaskedFill_)      \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(MaskedSelect)     \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Matmul)           \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Max)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Maximum)          \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Mean)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Median)           \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Min)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Minimum)          \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Mm)               \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Mul)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(NanToNum)         \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Nansum)           \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Narrow)           \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Neg)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(NewOnes)          \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(NewZeros)         \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(NotEqual)         \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Outer)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Pow)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Prod)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Reciprocal)       \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Remainder)        \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(RepeatInterleave) \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Reshape)          \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Round)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Rsqrt)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Scatter)          \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Scatter_)         \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(ScatterAdd)       \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Select)           \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Sigmoid)          \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Sin)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Sinc)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Sinh)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Sort)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Split)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Sqrt)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Square)           \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Std)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Sub)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Sub_)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Subtract)         \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Sum)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(T)                \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Tan)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Tanh)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Tile)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(To)               \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Topk)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Transpose)        \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Tril)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Triu)             \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(TrueDivide)       \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Trunc)            \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(TypeAs)           \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Unbind)           \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Unique)           \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Unsqueeze)        \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Var)              \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(ViewAs)           \
+//   DEFINE_TENSOR_METHOD_CPYWRAPPER(Where)
+
+// DEFINE_TENSOR_METHODS_CPYWRAPPERS()
+// PyTypeObject *TensorPyType = getTensorPyType();
+PyTypeObject *TensorPyType = getTensorPyType();
+struct PyObjDeleter {
+  void operator()(PyObject *object) const { Py_DECREF(object); }
+};
+using PyObjectPtr = std::unique_ptr<PyObject, PyObjDeleter>;
+PyObjectPtr SafePtr1(PyObject *object) { return PyObjectPtr(object); }
+
 struct TensorToNumpyRegister {
   TensorToNumpyRegister() { python_adapter::PyAdapterCallback::SetTensorToNumpyHandler(tensor::TensorPybind::AsNumpy); }
 } callback_register;
@@ -1135,6 +1337,1941 @@ void RegTensorPy(const py::module *m) {
   RegTensorPyProperty(&tensorpyClass);
   RegTensorPyFunction(&tensorpyClass);
   RegTensorFunc(&tensorpyClass);
+}
+
+// add for tensorpy
+static PyObject *TensorPython_get_shape(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  py::tuple shape_tuple = obj->value.GetPyTupleShape();
+  return shape_tuple.release().ptr();  // 将返回值转换为 PyObject*
+}
+
+static PyObject *TensorPython_getShape(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  ShapeVector shape_tuple = obj->value.GetShape();
+  return py::cast(shape_tuple).release().ptr();  // 将返回值转换为 PyObject*
+}
+
+static int TensorPython_set_shape(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  if (!PyTuple_Check(value)) {
+    PyErr_SetString(PyExc_TypeError, "The _shape property must be a tuple.");
+    return -1;
+  }
+
+  std::vector<int64_t> shape;  // set_shape  需要用int64_t
+  Py_ssize_t size = PyTuple_Size(value);
+  for (Py_ssize_t i = 0; i < size; ++i) {
+    PyObject *item = PyTuple_GetItem(value, i);
+    if (!PyLong_Check(item)) {
+      PyErr_SetString(PyExc_TypeError, "All items in the _shape tuple must be integers.");
+      return -1;
+    }
+    shape.push_back(static_cast<int>(PyLong_AsLong(item)));
+  }
+
+  obj->value.GetTensor()->set_shape(shape);
+  return 0;
+}
+
+static PyObject *TensorPython_get_InitFinish(PyObject *inputSelf, PyObject *args) {
+  int result2;
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(inputSelf);
+  result2 = obj->value.IsInitFinished() ? 1 : 0;
+  return PyBool_FromLong(result2);
+}
+
+static PyObject *TensorPython_get_ConstArg(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  bool result = obj->value.IsConstArg();
+  return py::bool_(result).release().ptr();
+}
+
+static PyObject *TensorPython_get_init(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  py::object init_obj = obj->value.GetInitializer();  // 保证我们获得的对象是 py::object 的有效引用
+  return init_obj.release().ptr();                    // 使用 release() 来避免意外的引用计数问题
+}
+
+static PyObject *TensorPython_get_device(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  std::string deviceString = obj->value.GetDevice();
+  return PyUnicode_FromString(deviceString.c_str());
+}
+
+static PyObject *TensorPython_get_ParentTensor(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  py::object parentTensor_obj = obj->value.GetParentTensor();
+  return parentTensor_obj.release().ptr();
+}
+
+static PyObject *TensorPython_get_IndexOfParent(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  py::object indexOfParent_obj = obj->value.GetIndexOfParent();
+  return indexOfParent_obj.release().ptr();
+}
+
+static PyObject *TensorPython_get_init_flag(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  return PyBool_FromLong(obj->value.GetTensor()->is_init() ? 1 : 0);
+}
+
+static PyObject *TensorPython_get_adapter_flag(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  return PyBool_FromLong(obj->value.GetTensor()->is_adapter() ? 1 : 0);
+}
+
+static PyObject *TensorPython_get_dtype(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  TypePtr type_ptr = obj->value.GetTensor()->Dtype();
+  return py::cast(type_ptr).release().ptr();
+}
+
+static PyObject *TensorPython_get_size(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  size_t size = obj->value.GetTensor()->DataSize();
+  return PyLong_FromSize_t(size);
+}
+
+static PyObject *TensorPython_get_itemsize(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  size_t itemsize = obj->value.GetTensor()->data().itemsize();
+  return PyLong_FromSize_t(itemsize);
+}
+
+static PyObject *TensorPython_get_nbytes(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  size_t nbytes = obj->value.GetTensor()->data().nbytes();  // 调用 data().nbytes()
+  return PyLong_FromSize_t(nbytes);
+}
+
+static PyObject *TensorPython_get_strides(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  auto py_strides = TensorPybind::GetPyTupleStrides(*(obj->value.GetTensor()));  // 获取 strides
+  return py_strides.release().ptr();                                             // 释放给 Python
+}
+
+static PyObject *TensorPython_get_paramInfo(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+
+  return py::cast(obj->value.GetParamInfo()).release().ptr();
+}
+
+static PyObject *TensorPython_get_Virtual(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  return py::bool_(obj->value.IsVirtual()).release().ptr();
+}
+
+static PyObject *TensorPython_get_SymbolicShape(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  py::object symbolicShape = obj->value.GetSymbolicShape();
+  return symbolicShape.release().ptr();
+}
+
+// 设置器
+static int TensorPython_set_ConstArg(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  if (!PyBool_Check(value)) {
+    PyErr_SetString(PyExc_TypeError, "The init_flag property value must be a boolean.");
+    return -1;
+  }
+  obj->value.SetConstArg(value == Py_True);
+  return 0;
+}
+
+static int TensorPython_set_init(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  py::object initializer_object = py::reinterpret_borrow<py::object>(value);
+  obj->value.SetInitializer(initializer_object);
+  return 0;
+}
+
+static int TensorPython_set_device(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  const char *deviceString = PyUnicode_AsUTF8(value);
+  obj->value.SetDevice(std::string(deviceString));
+  return 0;
+}
+
+static int TensorPython_set_ParentTensor(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  obj->value.SetParentTensor(py::reinterpret_borrow<py::object>(value));
+  return 0;
+}
+
+static int TensorPython_set_IndexOfParent(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  obj->value.SetIndexOfParent(py::reinterpret_borrow<py::object>(value));
+  return 0;
+}
+
+static int TensorPython_set_init_flag(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  if (!PyBool_Check(value)) {
+    PyErr_SetString(PyExc_TypeError, "The init_flag property value must be a boolean.");
+    return -1;
+  }
+  obj->value.GetTensor()->set_init_flag(value == Py_True);
+  return 0;
+}
+
+static int TensorPython_set_adapter_flag(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  if (!PyBool_Check(value)) {
+    PyErr_SetString(PyExc_TypeError, "The adapter_flag property value must be a boolean.");
+    return -1;
+  }
+  obj->value.GetTensor()->set_adapter_flag(value == Py_True);
+  return 0;
+}
+
+static int TensorPython_set_paramInfo(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+
+  // 将 value 强制转换为 ParamInfoPtr
+  ParamInfoPtr paramInfo_object = py::cast<ParamInfoPtr>(value);
+  obj->value.SetParamInfo(paramInfo_object);
+  return 0;
+}
+
+static int TensorPython_set_dtypeObj(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+
+  // 将 value 强制转换为 ParamInfoPtr
+  TypePtr dtype_object = py::cast<TypePtr>(value);
+  obj->value.SetDtype(dtype_object);
+  return 0;
+}
+
+static int TensorPython_set_VirtualFlag(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  if (!PyBool_Check(value)) {
+    PyErr_SetString(PyExc_TypeError, "The init_flag property value must be a boolean.");
+    return -1;
+  }
+  obj->value.SetVirtualFlag(value == Py_True);
+  return 0;
+}
+
+// 定义属性
+static PyGetSetDef PyTensorPython_getseters[] = {
+  {"param_info", (getter)TensorPython_get_paramInfo, (setter)TensorPython_set_paramInfo, "paramInfo of the tensor",
+   nullptr},
+  {"init_finished", (getter)TensorPython_get_InitFinish, nullptr,
+   "Indicates whether the Tensor initialization is finished.", NULL},
+  {"const_arg", (getter)TensorPython_get_ConstArg, (setter)TensorPython_set_ConstArg,
+   "Whether the tensor is a constant when it is used for the argument of a network.", NULL},
+  {"init", (getter)TensorPython_get_init, (setter)TensorPython_set_init, "The information of init data.", NULL},
+  {"device", (getter)TensorPython_get_device, (setter)TensorPython_set_device,
+   "This parameter is reserved and does not need to be configured.", NULL},
+  {"parent_tensor_", (getter)TensorPython_get_ParentTensor, (setter)TensorPython_set_ParentTensor,
+   "If current Tensor is an index value of another Tensor, set to another Tensor.", NULL},
+  {"index_of_parent_", (getter)TensorPython_get_IndexOfParent, (setter)TensorPython_set_IndexOfParent,
+   "index_of_parent_ will set to the index.", NULL},
+  {"adapter_flag", (getter)TensorPython_get_adapter_flag, (setter)TensorPython_set_adapter_flag, "Get the adapter flag",
+   NULL},
+  {"init_flag", (getter)TensorPython_get_init_flag, (setter)TensorPython_set_init_flag, "Get the initialization flag",
+   NULL},
+  {"_dtype", (getter)TensorPython_get_dtype, (setter)TensorPython_set_dtypeObj, R"mydelimiter(
+                             Get the tensor's data type.
+
+                             Returns:
+                                 type, the data type of tensor.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 1), np.int32))
+                                 >>> data.dtype
+                                 Int32
+                             )mydelimiter",
+   NULL},
+  {"dtype", (getter)TensorPython_get_dtype, nullptr, "Get the MetaTensor's dtype.", NULL},
+  {"_shape", (getter)TensorPython_get_shape, (setter)TensorPython_set_shape, "Shape of the tensor", NULL},
+  {"shape", (getter)TensorPython_getShape, nullptr, "Get the MetaTensor's shape.", NULL},
+  {"_size", (getter)TensorPython_get_size, nullptr, R"mydelimiter(
+                             Get tensor's data size.
+
+                             Returns:
+                                 size_t, the size of tensor.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> data.size
+                                 6
+                             )mydelimiter",
+   nullptr},
+  {"_itemsize", (getter)TensorPython_get_itemsize, nullptr, R"mydelimiter(
+                             Get the tensor's length of one element in bytes.
+
+                             Returns:
+                                 itemsize, length of one element in bytes.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 1), np.int32))
+                                 >>> data.itemsize
+                                 4
+                             )mydelimiter",
+   nullptr},
+  {"_nbytes", (getter)TensorPython_get_nbytes, nullptr, R"mydelimiter(
+                             Get the tensor's total number of bytes.
+
+                             Returns:
+                                 nbytes, total number of bytes taken by the tensor.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 1), np.int32))
+                                 >>> data.nbytes
+                                 4
+                             )mydelimiter",
+   nullptr},
+  {"_strides", (getter)TensorPython_get_strides, nullptr, R"mydelimiter(
+                             Get the tensor's tuple of bytes to step in each dimension
+                             when traversing an array.
+
+                             Returns:
+                                 tuple[int], the strides of the tensor.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 1), np.int32))
+                                 >>> data.strides
+                                 (4, 4)
+                             )mydelimiter",
+   nullptr},
+  {"virtual_flag", (getter)TensorPython_get_Virtual, (setter)TensorPython_set_VirtualFlag, "Get the _virtual flag.",
+   NULL},
+  {"symbolic_shape", (getter)TensorPython_get_SymbolicShape, nullptr, "Get the symbolic shape.", NULL},
+  {NULL}  // Sentinel
+};
+
+PyObject *TensorPy_pynew(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
+  PyType<TensorPy> *self;
+
+  // 分配内存
+  self = (PyType<TensorPy> *)type->tp_alloc(type, 0);
+  if (self != nullptr) {
+    // self->tensor = nullptr; // 初始化智能指针为 nullptr
+  }
+  return reinterpret_cast<PyObject *>(self);
+}
+
+static int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
+  PyType<TensorPy> *self = reinterpret_cast<PyType<TensorPy> *>(obj);
+  // parameter 场景拦截
+  if (self->value.IsInitFinished()) {
+    return 0;
+  }
+  struct TensorInitialization {
+    PyObject *input_data_;
+    PyObject *dtype_;
+    PyObject *shape_;
+    PyObject *init_;
+    PyObject *const_arg_;
+    PyObject *device_;
+  };
+  static const char *kws[] = {"input_data", "dtype", "shape", "init", "const_arg", "device", nullptr};
+  constexpr const char fmt[] = "|OOOOOO:Tensor";
+  TensorInitialization argsT = {Py_None, Py_None, Py_None, Py_None, Py_False, Py_None};
+  if (!PyArg_ParseTupleAndKeywords(args, kwargs, fmt, const_cast<char **>(kws), &argsT.input_data_, &argsT.dtype_,
+                                   &argsT.shape_, &argsT.init_, &argsT.const_arg_, &argsT.device_)) {
+    MS_EXCEPTION(TypeError) << "Not support tensor input parameter type!!!";
+  }
+  auto p = TensorPyImpl::GetPythonTensor().attr("_init")(
+    py::cast<py::object>(py::handle(argsT.input_data_)), py::cast<py::object>(py::handle(argsT.dtype_)),
+    py::cast<py::object>(py::handle(argsT.shape_)), py::cast<py::object>(py::handle(argsT.init_)),
+    py::cast<py::object>(py::handle(argsT.const_arg_)), py::cast<py::object>(py::handle(argsT.device_)));
+  try {
+    TensorPtr tensor = TensorPyImpl::InitTensor(p);
+    new (&self->value) TensorPy(tensor);
+    self->value.SetInitializer(TensorPyImpl::GetInitializerFromPython(p));
+    self->value.SetConstArg(TensorPyImpl::GetConstArgFromPython(p));
+    self->value.SetDevice(TensorPyImpl::GetDeviceFromPython(p));
+    self->value.SetSymbolicShape(TensorPyImpl::GetSymbolicShapeFromPython(p));
+    self->value.SetInitFinished(true);
+  } catch (const pybind11::error_already_set &e) {
+    // 捕获 C++ 异常并在 Python 层抛出
+    PyErr_SetString(PyExc_TypeError, e.what());
+
+    // 此时必须返回 NULL 来告知 Python 发生了错误
+    return -1;
+  }
+
+  return 0;
+}
+
+static PyObject *TensorPython_set_paramInfo_(PyObject *, PyObject *args) {
+  PyObject *self;
+  PyObject *value;
+  // 解析参数
+  if (!PyArg_ParseTuple(args, "OO", &self, &value)) {
+    return nullptr;  // 参数解析失败，返回 nullptr
+  }
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+
+  // 将 value 强制转换为 ParamInfoPtr
+  ParamInfoPtr paramInfo_object = py::cast<ParamInfoPtr>(value);
+  obj->value.SetParamInfo(paramInfo_object);
+  Py_RETURN_NONE;
+}
+
+// 绑定的 asnumpy 方法
+static PyObject *TensorPython_asnumpy(PyObject *self, PyObject *args) {
+  PyType<TensorPy> *py_tensor;
+  pybind11::array np_array;
+  if (self == NULL) {
+    PyObject *oriTensor;
+    if (!PyArg_ParseTuple(args, "O", &oriTensor)) {
+      return nullptr;  // 参数解析失败，返回 nullptr
+    }
+    py_tensor = (PyType<TensorPy> *)oriTensor;
+    TensorPy &tensorPy = py_tensor->value;
+    // 调用 TensorPy 的 SyncAsNumpy 方法，返回 pybind11::array
+    auto tensor = tensorPy.GetTensor().get();
+    try {
+      np_array = TensorPybind::SyncAsNumpy(*tensor);  // 假设 SyncAsNumpy 返回 pybind11::array
+    } catch (const pybind11::error_already_set &e) {
+      py::object exc_type = e.type();
+      // 捕获 C++ 异常并在 Python 层抛出
+      PyErr_SetString(PyExc_RuntimeError, e.what());
+      if (exc_type.is(py::module::import("builtins").attr("IndexError"))) {
+        PyErr_SetString(PyExc_IndexError, e.what());  // 内建异常类型
+      } else if (exc_type.is(py::module::import("builtins").attr("ValueError"))) {
+        PyErr_SetString(PyExc_ValueError, e.what());  // 内建异常类型
+      } else if (exc_type.is(py::module::import("builtins").attr("TypeError"))) {
+        PyErr_SetString(PyExc_TypeError, e.what());  // 内建异常类型
+      } else {
+        MS_LOG(ERROR) << "wrong pybind11 type.";
+      }
+    } catch (const std::runtime_error &e) {
+      std::exception_ptr p = std::current_exception();
+      if (dynamic_cast<const py::index_error *>(&e)) {
+        PyErr_SetString(PyExc_IndexError, e.what());  // 内建异常类型
+      } else if (dynamic_cast<const py::value_error *>(&e)) {
+        PyErr_SetString(PyExc_ValueError, e.what());  // 内建异常类型
+      } else if (dynamic_cast<const py::type_error *>(&e)) {
+        PyErr_SetString(PyExc_TypeError, e.what());  // 内建异常类型
+      } else {
+        MS_LOG(ERROR) << "wrong pybind11 runtime_error type.";
+      }
+    }
+    return np_array.release().ptr();  // 使用 ptr() 获取 PyObject* 指针
+  }
+  // 将 PyObject* 转换为 PyType<TensorPy>*
+  py_tensor = (PyType<TensorPy> *)self;
+  TensorPy &tensorPy = py_tensor->value;
+  // 调用 TensorPy 的 SyncAsNumpy 方法，返回 pybind11::array
+  auto tensor = tensorPy.GetTensor().get();
+  np_array = TensorPybind::SyncAsNumpy(*tensor);  // 假设 SyncAsNumpy 返回 pybind11::array
+  // 使用 ptr() 获取底层 PyObject* 指针并返回
+
+  return np_array.release().ptr();  // 使用 ptr() 获取 PyObject* 指针
+}
+
+// 定义的 Python 函数实现
+static PyObject *TensorPython_data_sync(PyObject *self, PyObject *args) {
+  // 将 self 转换为 PyType<TensorPy>*
+  PyType<TensorPy> *py_tensor;
+  bool need_wait;
+  if (self != NULL) {
+    py_tensor = (PyType<TensorPy> *)self;
+
+    // 获取 C++ 对象
+    TensorPy &tensor = py_tensor->value;
+
+    // 解析 Python 传入的参数（expecting one bool argument: need_wait）
+    if (!PyArg_ParseTuple(args, "p", &need_wait)) {  // "p" 代表解析布尔类型
+      return NULL;                                   // 参数解析失败，返回 NULL
+    }
+
+    // 调用 C++ 中的 DataSync 方法
+    tensor.DataSync(need_wait);
+  } else {
+    PyObject *oriTensor;
+    // 解析 Python 传入的参数（expecting one bool argument: need_wait）
+    if (!PyArg_ParseTuple(args, "Op", &oriTensor, &need_wait)) {  // "p" 代表解析布尔类型
+      return NULL;                                                // 参数解析失败，返回 NULL
+    }
+    py_tensor = (PyType<TensorPy> *)oriTensor;
+    TensorPy &tensor = py_tensor->value;
+    // 调用 C++ 中的 DataSync 方法
+    tensor.DataSync(need_wait);
+  }
+  // 返回 None，表示无返回值
+  Py_RETURN_NONE;
+}
+
+// `tensor_repr` 方法实现
+static PyObject *TensorPython_repr(PyObject *self, PyObject *args) {
+  // 将 PyObject* 转换为 PyType<TensorPy>*
+  PyType<TensorPy> *py_tensor = (PyType<TensorPy> *)self;
+
+  // 获取字符串表示
+  std::string repr = py_tensor->value.ToStringRepr();
+
+  // 返回 Python 字符串
+  return PyUnicode_FromString(repr.c_str());
+}
+
+static PyObject *TensorPython_from_numpy(PyObject *self, PyObject *args) {
+  PyObject *numpy_array;
+  // 解析参数
+  if (!PyArg_ParseTuple(args, "O", &numpy_array)) {
+    return nullptr;  // 参数解析失败，返回 nullptr
+  }
+
+  // 检查是否为 NumPy 数组
+  if (!py::isinstance<py::array>(numpy_array)) {
+    PyErr_SetString(PyExc_TypeError, "Expected a NumPy array.");
+    return nullptr;
+  }
+
+  // 转换 PyObject* 为 pybind11::array
+  py::array input = py::cast<py::array>(numpy_array);
+
+  // 调用 TensorPy::MakeTensorOfNumpy
+  TensorPyPtr tensor = TensorPyImpl::MakeTensorOfNumpy(input);
+  // 创建一个新的 PyType<TensorPy> 对象
+  PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
+  if (result == nullptr) {
+    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    return nullptr;
+  }
+
+  // 将 shared_ptr 中的对象解引用并赋值给 result->value
+  new (&result->value) TensorPy(tensor);
+  // 增加对象的引用计数，确保 Python 不会立即销毁它
+  Py_INCREF(result);
+  // 返回封装好的 PyObject*
+  return reinterpret_cast<PyObject *>(result);
+}
+
+static PyObject *TensorIndex_setitem_index_info(PyObject *self, PyObject *args) {
+  PyObject *py_data;
+  PyObject *py_index;
+  PyObject *py_value;
+  int is_ascend = 1;
+
+  // 解析参数
+  if (!PyArg_ParseTuple(args, "OOO|i", &py_data, &py_index, &py_value, &is_ascend)) {
+    return nullptr;  // 参数解析失败，返回 nullptr
+  }
+  // 将 PyObject* 转换为 pybind11::object
+  pybind11::object data = pybind11::reinterpret_borrow<pybind11::object>(py_data);
+  pybind11::object index = pybind11::reinterpret_borrow<pybind11::object>(py_index);
+  pybind11::object value = pybind11::reinterpret_borrow<pybind11::object>(py_value);
+  pybind11::bool_ ascend = static_cast<bool>(is_ascend);
+  py::object result;
+  try {
+    // 调用 TensorIndex 的 SetItemIndexInfo 方法
+
+    result = TensorIndex::SetItemIndexInfo(data, index, value, ascend);
+
+  } catch (const pybind11::error_already_set &e) {
+    // 捕获 C++ 异常并在 Python 层抛出
+    PyErr_SetString(PyExc_IndexError, e.what());
+
+    // 此时必须返回 NULL 来告知 Python 发生了错误
+    return NULL;
+  }
+
+  return result.release().ptr();  // 返回结果并释放引用
+}
+
+void print_pyobject_repr(PyObject *obj) {
+  PyObject *repr = PyObject_Repr(obj);       // 调用 repr()
+  const char *str = PyUnicode_AsUTF8(repr);  // 转换为 C 字符串
+  printf("PyObject repr: %s\n", str);
+  Py_DECREF(repr);  // 记得减少引用计数
+}
+
+static PyObject *TensorIndex_getitem_index_info(PyObject *self, PyObject *args) {
+  PyObject *py_data;
+  PyObject *py_index;
+  int is_ascend = 1;
+  print_pyobject_repr(args);
+  // 解析参数
+  if (!PyArg_ParseTuple(args, "OO|i", &py_data, &py_index, &is_ascend)) {
+    return nullptr;  // 参数解析失败，返回 nullptr
+  }
+  // 将 PyObject* 转换为 pybind11::object
+  py::object data = py::reinterpret_borrow<py::object>(py_data);
+  py::object index = py::reinterpret_borrow<py::object>(py_index);
+  py::bool_ ascend = static_cast<bool>(is_ascend);
+
+  // 调用 TensorIndex 的 GetItemIndexInfo 方法
+  py::object result;
+
+  try {
+    result = TensorIndex::GetItemIndexInfo(data, index, ascend);
+  } catch (const pybind11::error_already_set &e) {
+    // 捕获 C++ 异常并在 Python 层抛出
+    PyErr_SetString(PyExc_IndexError, e.what());
+
+    // 此时必须返回 NULL 来告知 Python 发生了错误
+    return NULL;
+  }
+
+  // 新增的判断：如果 result 为空，则返回 Py_None
+  if (result.is_none()) {
+    Py_INCREF(Py_None);  // 增加引用计数
+    return Py_None;      // 返回空值
+  }
+
+  return result.release().ptr();  // 返回结果并释放引用
+}
+
+// 包装函数，将 TensorPy::IsFlattened 暴露给 Python
+static PyObject *TensorIndex_is_flattened(PyObject *self, PyObject *args) {
+  PyObject *tensor_list;  // 这是从 Python 传来的参数（TensorPython对象列表）
+
+  // 从 Python 中解析传入的参数，期望是一个列表
+  if (!PyArg_ParseTuple(args, "O", &tensor_list)) {
+    PyErr_SetString(PyExc_TypeError, "Expected a list of TensorPy objects.");
+    return NULL;
+  }
+
+  // 确保传入的是一个列表
+  if (!PyList_Check(tensor_list)) {
+    PyErr_SetString(PyExc_TypeError, "Argument must be a list.");
+    return NULL;
+  }
+  TensorPtrList tensors;
+  for (Py_ssize_t i = 0; i < PyList_Size(tensor_list); i++) {
+    PyObject *item = PyList_GetItem(tensor_list, i);
+    PyType<TensorPy> *tensor_py_type = reinterpret_cast<PyType<TensorPy> *>(item);
+    tensors.emplace_back(tensor_py_type->value.GetTensor());
+  }
+
+  // 调用 C++ 的 IsFlattened 函数
+  bool result = Tensor::IsFlattened(tensors);
+
+  // 将结果转换为 Python 的 bool 并返回
+  if (result) {
+    Py_RETURN_TRUE;
+  } else {
+    Py_RETURN_FALSE;
+  }
+}
+
+static PyObject *TensorPython_check_stub(PyObject *self, PyObject *args) {
+  bool result = Tensor::CheckStub();
+  return result ? Py_True : Py_False;
+}
+
+static PyObject *TensorPy_make_persistent_data_tensor(PyObject *self, PyObject *args) {
+  PyObject *py_input;
+  PyObject *py_slice_num;
+
+  // 从参数解析 numpy array 和 slice_num
+  if (!PyArg_ParseTuple(args, "OO", &py_input, &py_slice_num)) {
+    return nullptr;  // 如果参数解析失败，返回 nullptr
+  }
+
+  // 将 PyObject 转换为 pybind11::array 和 pybind11::int_ 类型
+  py::array input = py::reinterpret_borrow<py::array>(py_input);
+  py::int_ slice_num = py::reinterpret_borrow<py::int_>(py_slice_num);
+
+  // 调用 C++ 方法 MakePersistentDataTensorOfNumpy
+  TensorPtr tensor = TensorPybind::MakePersistentDataTensorOfNumpy(input, slice_num);
+
+  // 将返回的 TensorPtr 转换为 PyObject*
+  return py::cast(tensor).release().ptr();  // 将 TensorPtr 转换为 Python 对象并返回
+}
+
+static PyObject *TensorPython_get_bytes(PyObject *self, PyObject *args) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  auto tensor = obj->value.GetTensor().get();
+  py::bytes bytes = TensorPybind::GetBytes(*tensor);
+  // 将返回的 py::bytes 转换为 PyObject*
+  return bytes.release().ptr();  // 返回 PyObject*
+}
+
+static PyObject *TensorPy_convert_bytes_to_tensor(PyObject *self, PyObject *args) {
+  // 输入参数
+  PyObject *bytes_obj;     // py::bytes 对象
+  PyObject *dims_obj;      // py::tuple 对象
+  PyObject *type_ptr_obj;  // TypePtr 对象
+  // 解析 Python 参数
+  if (!PyArg_ParseTuple(args, "OOO", &bytes_obj, &dims_obj, &type_ptr_obj)) {
+    return nullptr;  // 参数解析失败
+  }
+
+  // 将 PyObject* 转换为 py::bytes 和 py::tuple
+  py::bytes bytes = py::reinterpret_borrow<py::bytes>(bytes_obj);
+  py::tuple dims = py::reinterpret_borrow<py::tuple>(dims_obj);
+
+  // todo  获取 TypePtr
+  TypePtr type_ptr = py::cast<TypePtr>(py::handle(type_ptr_obj));
+
+  // 调用 C++ 方法  todo 这个地方要不要封装一层pyhead
+  TensorPyPtr tensor = TensorPyImpl::ConvertBytesToTensor(bytes, dims, type_ptr);
+
+  // 创建一个新的 PyType<TensorPy> 对象
+  PyType<TensorPy> *py_tensor = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
+  if (py_tensor == nullptr) {
+    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    return nullptr;
+  }
+
+  // 将 shared_ptr 中的对象解引用并赋值给 py_tensor->value
+  new (&py_tensor->value) TensorPy(tensor);
+  // 返回封装好的 PyObject*
+  return reinterpret_cast<PyObject *>(py_tensor);
+}
+
+static PyObject *TensorPython_flush_from_cache(PyObject *self, PyObject *args) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+
+  // 调用 C++ 方法
+  auto tensor = obj->value.GetTensor().get();
+  TensorPybind::FlushFromCache(*tensor);
+
+  Py_RETURN_NONE;  // 返回 None
+}
+
+static PyObject *TensorPython_is_persistent_data(PyObject *self, PyObject *args) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+
+  // 调用 C++ 方法
+  bool result = obj->value.IsPersistentData();
+
+  // 返回结果，转换为 Python 布尔值
+  return result ? Py_True : Py_False;
+}
+
+static PyObject *TensorPython_asnumpy_of_slice_persistent_data(PyObject *self, PyObject *args) {
+  int32_t param_key;
+  int slice_index;
+
+  // 解析输入参数
+  if (!PyArg_ParseTuple(args, "ii", &param_key, &slice_index)) {
+    return nullptr;  // 参数解析失败
+  }
+
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
+
+  // 调用 C++ 方法
+  auto tensorTmp = tensor->value.GetTensor().get();
+  py::array np_array = TensorPybind::AsNumpyOfSlice(*tensorTmp, param_key, slice_index);
+
+  // 返回 numpy array 的指针
+  return np_array.release().ptr();  // 使用 release() 获取 PyObject* 指针
+}
+
+static PyObject *TensorPython_is_init(PyObject *self, PyObject *args) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
+
+  // 调用 C++ 方法
+  bool result = tensor->value.IsInit();
+
+  // 返回结果，Python 中的 bool 类型
+  return PyBool_FromLong(result);
+}
+
+static PyObject *TensorPython_set_initFlag(PyObject *self, PyObject *args) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
+
+  // 接收输入参数
+  int flag;
+  if (!PyArg_ParseTuple(args, "i", &flag)) {
+    return nullptr;  // 参数解析失败，抛出异常
+  }
+
+  // 调用 C++ 方法
+  tensor->value.SetInitFlag(static_cast<bool>(flag));
+
+  Py_RETURN_NONE;  // 返回 None
+}
+
+static PyObject *TensorPython_data_dim(PyObject *self, PyObject *args) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
+
+  // 调用 C++ 方法
+  int dim = tensor->value.DataDim();
+
+  return PyLong_FromLong(dim);  // 将返回值转换为 Python 整数
+}
+
+static PyObject *TensorPython_assign_value(PyObject *self, PyObject *args) {
+  PyObject *py_tensor;
+  if (!PyArg_ParseTuple(args, "O", &py_tensor)) {
+    return nullptr;  // 参数解析失败
+  }
+
+  // 将 py_tensor 转换为 TensorPy 对象
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  if (PyObject_TypeCheck(py_tensor, TensorPyType)) {
+    PyType<TensorPy> *tensorpy = (PyType<TensorPy> *)(py_tensor);
+
+    // 调用 C++ 方法
+    tensor->value.AssignValue(tensorpy->value);
+  } else if (py::isinstance<mindspore::tensor::BaseTensor>(py_tensor) ||
+             py::isinstance<Tensor>(py_tensor)) {  // 检查是否为 Tensor 类型
+    // 如果 py_tensor 是 Tensor 类型
+    Tensor *tensor_data = reinterpret_cast<Tensor *>(py_tensor);
+    tensor->value.GetTensor()->AssignValue(*tensor_data);
+  } else {
+    PyType<TensorPy> *tensorpy = (PyType<TensorPy> *)(py_tensor);
+
+    // 调用 C++ 方法
+    tensor->value.AssignValue(tensorpy->value);
+  }
+  // 这样做以支持链式调用
+  Py_INCREF(self);
+  return self;
+}
+
+static PyObject *TensorPython_set_dtype(PyObject *self, PyObject *args) {
+  PyObject *py_type;  // 接收参数
+
+  if (!PyArg_ParseTuple(args, "O", &py_type)) {
+    return nullptr;  // 参数解析失败
+  }
+
+  // 将 py_type 转换为 TypePtr
+  TypePtr type_ptr = py::cast<TypePtr>(py::handle(py_type));
+
+  // 调用 C++ 方法
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  TypePtr result = tensor->value.SetDtype(type_ptr);
+
+  // 返回类型指针（需要将其转换为 PyObject*）
+  return py::cast(result).release().ptr();
+}
+
+static PyObject *TensorPython_offload(PyObject *self, PyObject *args) {
+  const char *file_path;  // 接收文件路径参数
+
+  // 解析参数
+  if (!PyArg_ParseTuple(args, "s", &file_path)) {
+    return nullptr;  // 参数解析失败
+  }
+
+  // 调用 C++ 方法
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  bool success = tensor->value.Offload(file_path);
+
+  // 返回操作结果
+  return PyBool_FromLong(success);  // 返回 true 或 false
+}
+
+static PyObject *TensorPython_get_offload_file_path(PyObject *self, PyObject *args) {
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+
+  // 调用 C++ 方法
+  const std::string &file_path = tensor->value.GetOffloadFilePath();
+
+  // 将 std::string 转换为 PyObject
+  return PyUnicode_FromString(file_path.c_str());
+}
+
+static PyObject *TensorPython_move_to(PyObject *self, PyObject *args) {
+  const char *to;
+  int blocking;
+
+  // 解析 Python 参数
+  if (!PyArg_ParseTuple(args, "si", &to, &blocking)) {
+    return nullptr;  // 解析失败，返回 null
+  }
+
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+
+  // 调用 C++ 方法
+  auto tensorTmp = tensor->value.GetTensor().get();
+  TensorPtr result = TensorPybind::MoveTo(*tensorTmp, std::string(to), blocking);
+
+  // 转换结果为 PyObject
+  // 假设返回的是 TensorPy*，你可能需要根据实际返回类型进行调整
+  return py::cast(result).release().ptr();
+}
+
+static PyObject *TensorPy_set_user_data(PyObject *self, PyObject *args) {
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  const char *key;
+  PyObject *value_obj;
+
+  // 解析 Python 参数
+  if (!PyArg_ParseTuple(args, "sO", &key, &value_obj)) {
+    return nullptr;  // 解析失败，返回 null
+  }
+
+  // 调用 C++ 方法
+  TensorPybind::SetUserData(*(tensor->value.GetTensor().get()), py::str(key),
+                            py::reinterpret_borrow<py::object>(value_obj));
+
+  Py_RETURN_NONE;  // 成功返回 None
+}
+
+static PyObject *TensorPy_get_user_data(PyObject *self, PyObject *args) {
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  const char *key;
+
+  // 解析 Python 参数
+  if (!PyArg_ParseTuple(args, "s", &key)) {
+    return nullptr;  // 解析失败，返回 null
+  }
+
+  // 调用 C++ 方法
+  py::object result = TensorPybind::GetUserData(*(tensor->value.GetTensor().get()), py::str(key));
+
+  // 返回 Python 对象
+  return result.release().ptr();  // 使用 release() 获取 PyObject* 指针并返回
+}
+
+static PyObject *TensorPython_set_cast_dtype(PyObject *self, PyObject *args, PyObject *kwargs) {
+  PyObject *dtype_obj = nullptr;  // 默认值为 nullptr
+
+  // 解析 Python 参数
+  if (!PyArg_ParseTuple(args, "|O", &dtype_obj)) {
+    return nullptr;  // 参数解析失败
+  }
+
+  // 将 tensor_obj 转换为 C++ Tensor 对象
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+
+  TypePtr dtype = nullptr;
+  if (dtype_obj != nullptr) {
+    // 将 dtype_obj 转换为 C++ TypePtr 对象
+
+    dtype = py::cast<TypePtr>(py::handle(dtype_obj));
+  }
+  tensor->value.SetCastDtype(dtype);
+  Py_RETURN_NONE;  // 返回 None
+}
+
+static PyObject *TensorPython_execute_lazy_task(PyObject *self, PyObject *args) {
+  // 将 self 转换为 C++ TensorPy 对象
+  PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
+  // 调用 C++ 方法
+  tensor->value.ExecuteLazyTask();
+
+  Py_RETURN_NONE;  // 返回 None
+}
+
+static PyObject *TensorPython_is_contiguous(PyObject *self, PyObject *args) {
+  // 将 self 转换为 C++ TensorPy 对象
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+
+  // 调用 C++ 方法
+  bool result = tensor->value.IsContiguous();
+
+  // 返回结果
+  return PyBool_FromLong(result);  // 转换为 Python 布尔值
+}
+
+static PyObject *TensorPython_get_stride(PyObject *self, PyObject *args) {
+  // 将 self 转换为 C++ TensorPy 对象
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+
+  // 调用 C++ 方法
+  std::vector<int64_t> stride = tensor->value.GetStride();
+
+  // 将 std::vector 转换为 Python 列表
+  PyObject *py_stride = PyList_New(stride.size());
+  for (size_t i = 0; i < stride.size(); ++i) {
+    PyList_SetItem(py_stride, i, PyLong_FromLongLong(stride[i]));
+  }
+
+  return py_stride;  // 返回 Python 列表
+}
+
+static PyObject *TensorPython_get_storage_offset(PyObject *self, PyObject *args) {
+  // 将 self 转换为 C++ TensorPy 对象
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+
+  // 调用 C++ 方法
+  int64_t offset = tensor->value.GetStorageOffset();
+
+  // 返回偏移量作为 Python 整数
+  return PyLong_FromLongLong(offset);
+}
+
+static PyObject *RegisterTensorBackwardHook(PyObject *self, PyObject *args) {
+  PyObject *tensor_obj;
+  PyObject *hook_func;
+
+  // 解析传入参数
+  if (!PyArg_ParseTuple(args, "OO", &tensor_obj, &hook_func)) {
+    return nullptr;  // 参数解析失败
+  }
+
+  // 将 tensor_obj 转换为 C++ Tensor 对象
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)tensor_obj;
+
+  // 将 hook_func 转换为 py::function 对象
+  py::function hook = py::cast<py::function>(hook_func);
+
+  // 调用 C++ 方法
+  uint64_t hook_id =
+    pynative::autograd::RegisterHook::RegisterTensorBackwardHook(*(tensor->value.GetTensor().get()), hook);
+
+  // 返回钩子 ID
+  return PyLong_FromUnsignedLongLong(hook_id);
+}
+
+static PyObject *RemoveTensorBackwardHook(PyObject *self, PyObject *args) {
+  uint64_t handle_id;
+
+  // 解析传入参数
+  if (!PyArg_ParseTuple(args, "K", &handle_id)) {
+    return nullptr;  // 参数解析失败
+  }
+
+  // 调用 C++ 方法
+  pynative::autograd::RegisterHook::RemoveTensorBackwardHook(handle_id);
+
+  Py_RETURN_NONE;  // 成功无返回值
+}
+
+static PyObject *TensorPython_ToString(PyObject *self, PyObject *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+
+  // 调用 C++ ToString 方法
+  std::string result = tensor->value.ToString();
+
+  // 返回 Python 字符串
+  return PyUnicode_FromString(result.c_str());
+}
+
+static PyObject *TensorPython_SetOffload(PyObject *self, PyObject *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+
+  // 调用 C++ SetOffload 方法
+  auto tensorTmp = tensor->value.GetTensor().get();
+  TensorPybind::Offload(*tensorTmp);
+
+  Py_RETURN_NONE;  // 无返回值时返回 None
+}
+
+static PyObject *TensorPython_set_device_address(PyObject *self, PyObject *args) {
+  // 解析参数
+  uintptr_t addr;
+  PyObject *shape_obj;
+  PyObject *type_ptr_obj;
+
+  if (!PyArg_ParseTuple(args, "kO!O!", &addr, &PyList_Type, &shape_obj, &PyCapsule_Type, &type_ptr_obj)) {
+    return nullptr;  // 解析失败，返回 None
+  }
+
+  // 将 shape_obj 转换为 ShapeVector
+  ShapeVector shape;
+  for (Py_ssize_t i = 0; i < PyList_Size(shape_obj); ++i) {
+    PyObject *item = PyList_GetItem(shape_obj, i);
+    shape.push_back(PyLong_AsLong(item));
+  }
+
+  // 将 type_ptr_obj 转换为 TypePtr
+  TypePtr type_ptr = py::cast<TypePtr>(py::handle(type_ptr_obj));
+
+  // 获取 TensorPy 实例
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+
+  // 调用 SetDeviceAddress 方法
+  auto tensorTmp = tensor->value.GetTensor().get();
+  TensorPybind::SetDeviceAddress(*tensorTmp, addr, shape, type_ptr);
+
+  Py_RETURN_NONE;  // 返回 None
+}
+
+static PyObject *TensorPython_GetItem(PyObject *self, PyObject *args) {
+  PyObject *py_index = NULL;
+  if (!PyArg_ParseTuple(args, "O", &py_index)) {
+    return NULL;  // 参数解析失败
+  }
+  py::object result;
+  try {
+    result = TensorPybind::TensorGetItem(py::reinterpret_borrow<py::object>(self),
+                                         py::reinterpret_borrow<py::object>(py_index));
+  } catch (const pybind11::error_already_set &e) {
+    py::object exc_type = e.type();
+    // 捕获 C++ 异常并在 Python 层抛出
+    PyErr_SetString(PyExc_RuntimeError, e.what());
+    if (exc_type.is(py::module::import("builtins").attr("IndexError"))) {
+      PyErr_SetString(PyExc_IndexError, e.what());  // 内建异常类型
+    } else if (exc_type.is(py::module::import("builtins").attr("ValueError"))) {
+      PyErr_SetString(PyExc_ValueError, e.what());  // 内建异常类型
+    } else if (exc_type.is(py::module::import("builtins").attr("TypeError"))) {
+      PyErr_SetString(PyExc_TypeError, e.what());  // 内建异常类型
+    } else {
+      MS_LOG(ERROR) << "wrong pybind11 type.";
+    }
+  } catch (const std::runtime_error &e) {
+    std::exception_ptr p = std::current_exception();
+    if (dynamic_cast<const py::index_error *>(&e)) {
+      PyErr_SetString(PyExc_IndexError, e.what());  // 内建异常类型
+    } else if (dynamic_cast<const py::value_error *>(&e)) {
+      PyErr_SetString(PyExc_ValueError, e.what());  // 内建异常类型
+    } else if (dynamic_cast<const py::type_error *>(&e)) {
+      PyErr_SetString(PyExc_TypeError, e.what());  // 内建异常类型
+    } else {
+      MS_LOG(ERROR) << "wrong pybind11 runtime_error type.";
+    }
+  }
+
+  // 否则返回正常的 PyObject*
+  return result.release().ptr();
+}
+
+static PyObject *TensorPython_SetItem(PyObject *self, PyObject *args) {
+  PyObject *py_index = NULL, *py_value = NULL;
+
+  // 解析args，期望传入两个参数，分别是索引和要设置的值
+  if (!PyArg_ParseTuple(args, "|OO", &py_index, &py_value)) {
+    return NULL;  // 参数解析失败
+  }
+
+  // 执行你封装的TensorSetItem函数逻辑
+  py::object self_obj = py::reinterpret_borrow<py::object>(self);
+  py::object py_index_obj = py::reinterpret_borrow<py::object>(py_index);
+  py::object py_value_obj = py::reinterpret_borrow<py::object>(py_value);
+  py::object result;
+  try {
+    result = TensorPybind::TensorSetItem(self_obj, py_index_obj, py_value_obj);
+  } catch (const pybind11::error_already_set &e) {
+    py::object exc_type = e.type();
+    // 捕获 C++ 异常并在 Python 层抛出
+    PyErr_SetString(PyExc_RuntimeError, e.what());
+    if (exc_type.is(py::module::import("builtins").attr("IndexError"))) {
+      PyErr_SetString(PyExc_IndexError, e.what());  // 内建异常类型
+    } else if (exc_type.is(py::module::import("builtins").attr("ValueError"))) {
+      PyErr_SetString(PyExc_ValueError, e.what());  // 内建异常类型
+    } else if (exc_type.is(py::module::import("builtins").attr("TypeError"))) {
+      PyErr_SetString(PyExc_TypeError, e.what());  // 内建异常类型
+    } else {
+      MS_LOG(ERROR) << "wrong pybind11 type.";
+    }
+  } catch (const std::runtime_error &e) {
+    std::exception_ptr p = std::current_exception();
+    if (dynamic_cast<const py::index_error *>(&e)) {
+      PyErr_SetString(PyExc_IndexError, e.what());  // 内建异常类型
+    } else if (dynamic_cast<const py::value_error *>(&e)) {
+      PyErr_SetString(PyExc_ValueError, e.what());  // 内建异常类型
+    } else if (dynamic_cast<const py::type_error *>(&e)) {
+      PyErr_SetString(PyExc_TypeError, e.what());  // 内建异常类型
+    } else {
+      MS_LOG(ERROR) << "wrong pybind11 runtime_error type.";
+    }
+  }
+
+  // 检查返回值是否为 None，如果是，则返回 NULL
+  if (result.is(py::none())) {
+    return NULL;  // 返回 NULL 表示没有结果
+  }
+
+  // 否则返回正常的 PyObject*
+  return result.release().ptr();
+}
+
+// 定义 FlattenTensors 函数，接受 Python 列表参数
+static PyObject *TensorPython_GetFlattenTensors(PyObject *self, PyObject *args, PyObject *kwargs) {
+  // 解析参数
+  PyObject *py_tensor_list;
+
+  if (!PyArg_ParseTuple(args, "O", &py_tensor_list)) {
+    return nullptr;  // 参数解析失败
+  }
+
+  TensorPtrList tensorpys;
+  Py_ssize_t len = PyList_Size(py_tensor_list);
+  for (Py_ssize_t i = 0; i < len; ++i) {
+    PyObject *item = PyList_GetItem(py_tensor_list, i);
+    PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
+    tensorpys.push_back(tensor->value.GetTensor());
+  }
+
+  // 调用 C++ 的 FlattenTensors 方法
+  TensorPtrList out = Tensor::GetFlattenedTensors(tensorpys);
+  // 将结果转为 Python list 并返回
+  for (size_t i = 0; i < out.size(); ++i) {
+    PyObject *item = PyList_GetItem(py_tensor_list, i);
+    PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
+    new (&tensor->value) TensorPy(tensorpys[i]);
+  }
+
+  return py_tensor_list;
+}
+
+// 定义 FlattenTensors 函数，接受 Python 列表参数
+static PyObject *TensorPython_FlattenTensors(PyObject *self, PyObject *args, PyObject *kwargs) {
+  // 解析参数
+  PyObject *py_tensor_list;
+  size_t fusion_size = 0;
+
+  if (!PyArg_ParseTuple(args, "O|k", &py_tensor_list, &fusion_size)) {
+    return nullptr;  // 参数解析失败
+  }
+
+  TensorPtrList tensorpys;
+  Py_ssize_t len = PyList_Size(py_tensor_list);
+  for (Py_ssize_t i = 0; i < len; ++i) {
+    PyObject *item = PyList_GetItem(py_tensor_list, i);
+    PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
+    tensorpys.push_back(tensor->value.GetTensor());
+  }
+
+  // 调用 C++ 的 FlattenTensors 方法
+  TensorPtrList out = Tensor::FlattenTensors(tensorpys, fusion_size);
+  // 将结果转为 Python list 并返回
+  for (size_t i = 0; i < out.size(); ++i) {
+    PyObject *item = PyList_GetItem(py_tensor_list, i);
+    PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
+    new (&tensor->value) TensorPy(tensorpys[i]);
+  }
+
+  return py_tensor_list;
+}
+
+// 定义 FlattenTensors 函数，接受 Python 列表参数
+static PyObject *TensorPython_GetFusionSize(PyObject *self, PyObject *args, PyObject *kwargs) {
+  // 解析参数
+  PyObject *py_tensor_list;
+
+  if (!PyArg_ParseTuple(args, "O", &py_tensor_list)) {
+    return nullptr;  // 参数解析失败
+  }
+
+  TensorPtrList tensorpys;
+  Py_ssize_t len = PyList_Size(py_tensor_list);
+  for (Py_ssize_t i = 0; i < len; ++i) {
+    PyObject *item = PyList_GetItem(py_tensor_list, i);
+    PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
+    tensorpys.push_back(tensor->value.GetTensor());
+  }
+
+  // 调用 C++ 的 FlattenTensors 方法
+  size_t out = Tensor::GetFusionSize(tensorpys);
+  return PyLong_FromSize_t(out);
+}
+
+static PyObject *TensorPython_GetNewItem(PyObject *self, PyObject *args, PyObject *kwargs) {
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  auto tensorTmp = tensor->value.GetTensor().get();
+  py::object result;
+  try {
+    result = TensorPybind::Item(*tensorTmp);
+  } catch (const pybind11::error_already_set &e) {
+    py::object exc_type = e.type();
+    // 捕获 C++ 异常并在 Python 层抛出
+    PyErr_SetString(PyExc_RuntimeError, e.what());
+    if (exc_type.is(py::module::import("builtins").attr("IndexError"))) {
+      PyErr_SetString(PyExc_IndexError, e.what());  // 内建异常类型
+    } else if (exc_type.is(py::module::import("builtins").attr("ValueError"))) {
+      PyErr_SetString(PyExc_ValueError, e.what());  // 内建异常类型
+    } else if (exc_type.is(py::module::import("builtins").attr("TypeError"))) {
+      PyErr_SetString(PyExc_TypeError, e.what());  // 内建异常类型
+    } else {
+      MS_LOG(ERROR) << "wrong pybind11 type.";
+    }
+  } catch (const std::runtime_error &e) {
+    std::exception_ptr p = std::current_exception();
+    if (dynamic_cast<const py::index_error *>(&e)) {
+      PyErr_SetString(PyExc_IndexError, e.what());  // 内建异常类型
+    } else if (dynamic_cast<const py::value_error *>(&e)) {
+      PyErr_SetString(PyExc_ValueError, e.what());  // 内建异常类型
+    } else if (dynamic_cast<const py::type_error *>(&e)) {
+      PyErr_SetString(PyExc_TypeError, e.what());  // 内建异常类型
+    } else {
+      MS_LOG(ERROR) << "wrong pybind11 runtime_error type.";
+    }
+  }
+  return result.release().ptr();
+}
+
+static PyObject *TensorPython_HasAutoGrad(PyObject *self, PyObject *args, PyObject *kwargs) {
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  bool result = tensor->value.HasAutoGrad();
+  // 返回结果，Python 中的 bool 类型
+  return PyBool_FromLong(result);
+}
+
+static PyObject *TensorPython_GetHooks(PyObject *self, PyObject *args, PyObject *kwargs) {
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  auto tensorTmp = tensor->value.GetTensor().get();
+  py::list result = pynative::autograd::RegisterHook::GetHooks(*tensorTmp);
+  return result.release().ptr();
+}
+
+static PyObject *TensorPython_GetDataPtr(PyObject *self, PyObject *args, PyObject *kwargs) {
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  auto tensorTmp = tensor->value.GetTensor().get();
+  PyObject *dataPtr = reinterpret_cast<PyObject *>(TensorPybind::DataPtr(*tensorTmp));
+  return dataPtr;
+}
+
+static PyObject *TensorPython_NeedContiguous(PyObject *self, PyObject *args, PyObject *kwargs) {
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  bool result = tensor->value.NeedContiguous();
+  // 返回结果，Python 中的 bool 类型
+  return PyBool_FromLong(result);
+}
+
+static PyObject *TensorPython_getstate(PyObject *self, PyObject *args) {
+  PyObject *state;
+  if (self != nullptr) {
+    state = self;
+  } else {
+    if (!PyArg_ParseTuple(args, "O", &state)) {
+      return nullptr;  // 参数解析失败
+    }
+  }
+
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)state;
+
+  // 假设 SyncAsNumpy() 返回一个 numpy 数组对象
+  auto tensorTmp = tensor->value.GetTensor().get();
+  py::array numpy_array = TensorPybind::SyncAsNumpy(*tensorTmp);
+
+  if (numpy_array == NULL) {
+    return NULL;  // 如果无法获取 NumPy 数组，则返回 NULL，表明序列化失败
+  }
+  py::tuple result = py::make_tuple(numpy_array);
+  return result.release().ptr();
+}
+
+static PyObject *TensorPython_setstate(PyObject *self, PyObject *args) {
+  PyObject *state;
+  PyObject *tensor;
+  if (!PyArg_ParseTuple(args, "OO", &tensor, &state)) {
+    return nullptr;  // 参数解析失败
+  }
+  if (!PyTuple_Check(state) || PyTuple_Size(state) != 1) {
+    PyErr_SetString(PyExc_RuntimeError, "Invalid state!");
+    return nullptr;
+  }
+  py::tuple t = py::reinterpret_borrow<py::tuple>(state);
+  py::dict p;
+  p["input_data"] = t[0].cast<py::array>();
+  TensorPyPtr tensorPy = TensorPyImpl::InitTensorPy(p);
+  PyType<TensorPy> *resultTensor = (PyType<TensorPy> *)tensor;
+  if (resultTensor == nullptr) {
+    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    return nullptr;
+  }
+  TensorPtr tensorP = TensorPyImpl::InitTensor(p);
+  new (&resultTensor->value) TensorPy(tensorP);
+  resultTensor->value.SetInitializer(TensorPyImpl::GetInitializerFromPython(p));
+  resultTensor->value.SetConstArg(TensorPyImpl::GetConstArgFromPython(p));
+  resultTensor->value.SetDevice(TensorPyImpl::GetDeviceFromPython(p));
+  resultTensor->value.SetSymbolicShape(TensorPyImpl::GetSymbolicShapeFromPython(p));
+  resultTensor->value.SetInitFinished(true);
+  // 增加对象的引用计数，确保 Python 不会立即销毁它
+  Py_INCREF(resultTensor);
+  // 返回封装好的 PyObject*
+  return reinterpret_cast<PyObject *>(resultTensor);
+}
+
+// 定义方法表
+static PyMethodDef Tensor_methods[] = {
+  {"set_param_info", (PyCFunction)TensorPython_set_paramInfo_, METH_STATIC | METH_VARARGS, "set param info"},
+  {"asnumpy", (PyCFunction)TensorPython_asnumpy, METH_STATIC | METH_VARARGS, R"mydelimiter(
+                             Convert tensor to numpy.ndarray.
+
+                             Returns:
+                                 numpy.ndarray.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> array = data.asnumpy()
+                                 >>> array
+                                 array([[1., 1., 1.],
+                                        [1., 1., 1.]])
+                             )mydelimiter"},
+  {"data_sync", (PyCFunction)TensorPython_data_sync, METH_VARARGS, "Synchronize data with optional wait"},
+  {"__repr__", (PyCFunction)TensorPython_repr, METH_NOARGS, "Return the string representation of the tensor."},
+  {"from_numpy", TensorPython_from_numpy, METH_STATIC | METH_VARARGS, R"mydelimiter(
+                             Creates a Tensor from a numpy.ndarray without copy.
+
+                             Arg:
+                                 array (numpy.ndarray): The input ndarray.
+
+                             Returns:
+                                 Tensor, tensor with shared data to input ndarray.
+
+                             Examples:
+                                 >>> a = np.ones((2, 3))
+                                 >>> t = mindspore.Tensor.from_numpy(a)
+                             )mydelimiter"},
+  {"setitem_index_info", TensorIndex_setitem_index_info, METH_STATIC | METH_VARARGS, "Set item index information."},
+  {"getitem_index_info", TensorIndex_getitem_index_info, METH_STATIC | METH_VARARGS, "Get item index information."},
+  {"_is_flattened", TensorIndex_is_flattened, METH_STATIC | METH_VARARGS, "Index is flattened."},
+  // 静态以及不需要入参python侧可以直接调用不用实例化
+  {"_is_test_stub", TensorPython_check_stub, METH_STATIC | METH_NOARGS, "Check if this is a test stub."},
+  {"persistent_data_from_numpy", TensorPy_make_persistent_data_tensor, METH_VARARGS,
+   R"mydelimiter(
+                             Creates a Tensor from a numpy.ndarray without copy.
+                             Use persistent data tensor.
+
+                             Arg:
+                                 array (numpy.ndarray): The input ndarray.
+                                 slice_num (int): The slice num of persistent data tensor.
+
+                             Returns:
+                                 Tensor, tensor with shared data to input ndarray.
+
+                             Examples:
+                                 >>> a = np.ones((2, 3))
+                                 >>> t = mindspore.Tensor.persistent_data_from_numpy(a, 1)
+                             )mydelimiter"},
+  {"get_bytes", TensorPython_get_bytes, METH_VARARGS, R"mydelimiter(
+                             Get raw data of tensor with type of bytes.
+
+                             Returns:
+                                 Bytes of tensor.
+
+                             Examples:
+                                 >>> import mindspore as ms
+                                 >>> from mindspore import Tensor
+                                 >>> x = ms.Tensor([1, 2, 3], ms.int16)
+                                 >>> print(x.get_bytes())
+                                 b'\x01\x00\x02\x00\x03\x00'
+                             )mydelimiter"},
+  {"convert_bytes_to_tensor", TensorPy_convert_bytes_to_tensor, METH_STATIC | METH_VARARGS,
+   R"mydelimiter(
+                             Convert raw data to tensor.
+
+                             Returns:
+                                 Tensor.
+
+                             Examples:
+                                 >>> import mindspore as ms
+                                 >>> from mindspore import Tensor
+                                 >>> x = Tensor([1, 2, 3], ms.int16)
+                                 >>> out = Tensor.convert_bytes_to_tensor(x.get_bytes(), x.shape, x.dtype)
+                                 >>> print(x.asnumpy())
+                                 [1 2 3]
+                             )mydelimiter"},
+  {"_flush_from_cache", TensorPython_flush_from_cache, METH_NOARGS, R"mydelimiter(
+                             Flush Cache data to Host if tensor is cache enable.
+
+                             Returns:
+                                 None.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> data._flush_from_cache()
+                             )mydelimiter"},
+  {"is_persistent_data", TensorPython_is_persistent_data, METH_NOARGS, R"mydelimiter(
+                             Check if tensor have persistent data.
+
+                             Returns:
+                                 Bool.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> data.is_persistent_data()
+                             )mydelimiter"},
+  {"asnumpy_of_slice_persistent_data", TensorPython_asnumpy_of_slice_persistent_data, METH_VARARGS,
+   R"mydelimiter(
+                             Convert tensor to numpy.ndarray of a slice.
+
+                             Returns:
+                                 numpy.ndarray.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2000000000, 256)))
+                                 >>> data.asnumpy_of_slice_persistent_data(0, 1)
+                             )mydelimiter"},
+  {"is_init", TensorPython_is_init, METH_NOARGS, R"mydelimiter(
+                             Get tensor init_flag.
+
+                             Returns:
+                                 bool, whether the tensor init.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> data.is_init()
+                                 False
+                             )mydelimiter"},
+  {"set_init_flag", TensorPython_set_initFlag, METH_VARARGS, R"mydelimiter(
+                             Set tensor init_flag.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> data.set_init_flag(True)
+                             )mydelimiter"},
+  {"dim", TensorPython_data_dim, METH_VARARGS, R"mydelimiter(
+                             Get tensor's data dimension.
+
+                             Returns:
+                                 int, the dimension of tensor.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> data.dim()
+                                 2
+                             )mydelimiter"},
+  {"assign_value_cpp", TensorPython_assign_value, METH_VARARGS, R"mydelimiter(
+                             Assign another tensor value to this.
+
+                             Arg:
+                                 value (:class:`mindspore.tensor`): The value tensor.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
+                                 >>> data2 = mindspore.Tensor(np.ones((2, 2), np.float32))
+                                 >>> data.assign_value(data2)
+                                 >>> data.shape
+                                 (2, 2)
+                             )mydelimiter"},
+  {"set_dtype", TensorPython_set_dtype, METH_VARARGS, R"mydelimiter(
+                              Set the tensor's data type.
+
+                              Arg:
+                                  dtype (:class:`mindspore.dtype`): The type of output tensor.
+
+                              Examples:
+                                  >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
+                                  >>> data.set_dtype(mindspore.int32)
+                                  mindspore.int32
+                              )mydelimiter"},
+  {"offload", TensorPython_offload, METH_VARARGS, R"mydelimiter(
+                              Offload tensor data to file.
+
+                              Arg:
+                                  str : file path to save tensor data.
+                              Returns:
+                                  bool, whether the tensor offload success.
+                              Examples:
+                                  >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
+                                  >>> data.offload('./test.data')
+                                  True
+                              )mydelimiter"},
+  {"offload_file_path", TensorPython_get_offload_file_path, METH_NOARGS, R"mydelimiter(
+                              Offload file path for tensor.
+
+                              Returns:
+                                 str, offload file path for tensor.
+                              Examples:
+                                  >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
+                                  >>> ret = data.offload('./test.data')
+                                  >>> ret = (data.offload_file_path() != '')
+                                  True
+                              )mydelimiter"},
+  {"move_to", TensorPython_move_to, METH_VARARGS, R"mydelimiter(
+                               Copy tensor between host and device asynchronously if blocking=False,
+                               otherwise synchronously. if the arg `to`=`CPU`, means D2H copy;
+                               if the arg `to`=`GPU` or `to`=`ASCEND`, means H2D copy.
+
+                               Args:
+                                   str: A string, "CPU" or "ASCEND" or "GPU".
+                                   bool: A bool type value, Default: ``True`` .
+
+                               Returns:
+                                      Tensor, with the same type and shape as the "self".
+
+                              Examples:
+                                  >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
+                                  >>> ret = data.move_to("CPU")
+                              )mydelimiter"},
+  {"_set_user_data", TensorPy_set_user_data, METH_VARARGS, "Set user data for a tensor."},
+  {"_get_user_data", TensorPy_get_user_data, METH_VARARGS, "Get user data for a tensor."},
+  {"set_cast_dtype", (PyCFunction)TensorPython_set_cast_dtype, METH_VARARGS | METH_KEYWORDS,
+   "Set the casting data type for the tensor."},
+  {"wait_pipeline", (PyCFunction)TensorPython_execute_lazy_task, METH_NOARGS,
+   "Execute pending tasks in the tensor pipeline."},
+  {"is_contiguous", (PyCFunction)TensorPython_is_contiguous, METH_NOARGS,
+   "Check if the tensor is contiguous in memory."},
+  {"stride", (PyCFunction)TensorPython_get_stride, METH_NOARGS, "Get the stride of the tensor."},
+  {"storage_offset", (PyCFunction)TensorPython_get_storage_offset, METH_NOARGS,
+   "Get the storage offset of the tensor."},
+  {"register_hook", (PyCFunction)RegisterTensorBackwardHook, METH_STATIC | METH_VARARGS,
+   "Register a backward hook for a tensor."},
+  {"remove_hook", (PyCFunction)RemoveTensorBackwardHook, METH_STATIC | METH_VARARGS,
+   "Remove a backward hook for a tensor using its handle ID."},
+  {"__str__", (PyCFunction)TensorPython_ToString, METH_NOARGS, "Return a string representation of the tensor."},
+  {"_offload", (PyCFunction)TensorPython_SetOffload, METH_NOARGS, "Set offload for the tensor."},
+  {"set_device_address", TensorPython_set_device_address, METH_VARARGS, "Set the device address for the tensor."},
+  {"__getitem__", (PyCFunction)TensorPython_GetItem, METH_VARARGS, "Get item from TensorPy"},
+  {"__setitem__", (PyCFunction)TensorPython_SetItem, METH_VARARGS, "Set item to TensorPy"},
+  {"__getstate__", (PyCFunction)TensorPython_getstate, METH_STATIC | METH_VARARGS, "Get the state of the TensorPy object"},
+  {"__setstate__", (PyCFunction)TensorPython_setstate, METH_STATIC | METH_VARARGS, "Set the state of the TensorPy object"},
+  // todo
+  {"_get_flattened_tensors", (PyCFunction)TensorPython_GetFlattenTensors, METH_VARARGS | METH_KEYWORDS,
+   "Flatten the input tensors."},
+  {"_flatten_tensors", (PyCFunction)TensorPython_FlattenTensors, METH_VARARGS | METH_KEYWORDS,
+   "Flatten the input tensors."},
+  {"_get_fusion_size", (PyCFunction)TensorPython_GetFusionSize, METH_VARARGS | METH_KEYWORDS,
+   "Flatten the input tensors."},
+  // new 0103
+  {"_item", (PyCFunction)TensorPython_GetNewItem, METH_VARARGS | METH_KEYWORDS, R"mydelimiter(
+                            Return the value of this tensor as standard Python number.
+                            This only works for tensors with one element.
+
+                            Returns:
+                                A scalar, type is defined by the dtype of the Tensor.
+
+                            Examples:
+                                # index is None:
+                                >>> t = mindspore.Tensor([1])
+                                >>> t.item()
+                                1
+                            )mydelimiter"},
+  {"_has_auto_grad", (PyCFunction)TensorPython_HasAutoGrad, METH_VARARGS | METH_KEYWORDS, "HasAutoGrad."},
+  {"hooks", (PyCFunction)TensorPython_GetHooks, METH_VARARGS | METH_KEYWORDS, "get hooks."},
+  {"_data_ptr", (PyCFunction)TensorPython_GetDataPtr, METH_VARARGS | METH_KEYWORDS, "get Data ptr."},
+  {"_need_contiguous", (PyCFunction)TensorPython_NeedContiguous, METH_VARARGS | METH_KEYWORDS, "need Contiguous."},
+  // functions
+  // {"_to", (PyCFunction)TensorMethodTo_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Copy the tensor to a specified device or data type."},
+  // {"abs", (PyCFunction)TensorMethodAbs_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the absolute value of the tensor."},
+  // {"__abs__", (PyCFunction)TensorMethodAbs_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the absolute value of the tensor."},
+  // {"absolute", (PyCFunction)TensorMethodAbs_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the absolute value of the tensor."},
+  // {"acos", (PyCFunction)TensorMethodAcos_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the inverse cosine of the tensor."},
+  // {"arccos", (PyCFunction)TensorMethodAcos_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the inverse cosine of the tensor."},
+  // {"acosh", (PyCFunction)TensorMethodAcosh_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the inverse hyperbolic cosine of the tensor."},
+  // {"arccosh", (PyCFunction)TensorMethodAcosh_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the inverse hyperbolic cosine of the tensor."},
+  // {"add", (PyCFunction)TensorMethodAdd_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add tensors element-wise."},
+  // {"__add__", (PyCFunction)TensorMethodAdd_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add tensors element-wise."},
+  // {"add_", (PyCFunction)TensorMethodAdd_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add tensors element-wise."},
+  // {"__iadd__", (PyCFunction)TensorMethodAdd_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add tensors element-wise."},
+  // {"addbmm", (PyCFunction)TensorMethodAddbmm_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Add batch matrix multiplication result."},
+  // {"addmm", (PyCFunction)TensorMethodAddmm_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Add matrix multiplication result."},
+  // {"addmv", (PyCFunction)TensorMethodAddmv_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Add matrix-vector multiplication result."},
+  // {"all", (PyCFunction)TensorMethodAll_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if all elements of the tensor are True."},
+  // {"allclose", (PyCFunction)TensorMethodAllclose_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if all elements are close to a given value."},
+  // {"any", (PyCFunction)TensorMethodAny_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if any element of the tensor is True."},
+  // {"argmax", (PyCFunction)TensorMethodArgmax_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Find the index of the maximum value in the tensor."},
+  // {"argmin", (PyCFunction)TensorMethodArgmin_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Find the index of the minimum value in the tensor."},
+  // {"argsort", (PyCFunction)TensorMethodArgsort_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Sort the elements of the tensor and return the indices."},
+  // {"asin", (PyCFunction)TensorMethodAsin_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the inverse sine of the tensor."},
+  // {"arcsin", (PyCFunction)TensorMethodAsin_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the inverse sine of the tensor."},
+  // {"asinh", (PyCFunction)TensorMethodAsinh_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the inverse hyperbolic sine of the tensor."},
+  // {"arcsinh", (PyCFunction)TensorMethodAsinh_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the inverse hyperbolic sine of the tensor."},
+  // {"atan", (PyCFunction)TensorMethodAtan_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the inverse tangent of the tensor."},
+  // {"arctan", (PyCFunction)TensorMethodAtan_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the inverse tangent of the tensor."},
+  // {"atan2", (PyCFunction)TensorMethodAtan2_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the inverse tangent of two tensors."},
+  // {"arctan2", (PyCFunction)TensorMethodAtan2_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the inverse tangent of two tensors."},
+  // {"atanh", (PyCFunction)TensorMethodAtanh_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the inverse hyperbolic tangent of the tensor."},
+  // {"arctanh", (PyCFunction)TensorMethodAtanh_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the inverse hyperbolic tangent of the tensor."},
+  // {"bincount", (PyCFunction)TensorMethodBincount_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Count the number of occurrences of each value."},
+  // {"bitwise_not", (PyCFunction)TensorMethodBitwiseNot_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Perform bitwise NOT on the tensor."},
+  // {"ceil", (PyCFunction)TensorMethodCeil_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Round the tensor elements to the next integer."},
+  // {"chunk", (PyCFunction)TensorMethodChunk_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Split the tensor into chunks."},
+  // {"clamp", (PyCFunction)TensorMethodClamp_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Clamp the values of the tensor."},
+  // {"clip", (PyCFunction)TensorMethodClamp_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Clamp the values of the tensor."},
+  // {"clone", (PyCFunction)TensorMethodClone_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Create a copy of the tensor."},
+  // {"cos", (PyCFunction)TensorMethodCos_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Compute the cosine of the tensor."},
+  // {"cosh", (PyCFunction)TensorMethodCosh_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the hyperbolic cosine of the tensor."},
+  // {"cumsum", (PyCFunction)TensorMethodCumsum_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the cumulative sum of the tensor."},
+  // {"div", (PyCFunction)TensorMethodDiv__CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Divide tensors element-wise."},
+  // {"divide", (PyCFunction)TensorMethodDiv__CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Divide tensors element-wise."},
+  // {"div_", (PyCFunction)TensorMethodDiv__CPyWrapper, METH_VARARGS | METH_KEYWORDS, "In-place division of tensors."},
+  // {"dot", (PyCFunction)TensorMethodDot_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the dot product of two tensors."},
+  // {"eq", (PyCFunction)TensorMethodEq_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if tensors are element-wise equal."},
+  // {"erf", (PyCFunction)TensorMethodErf_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the error function of the tensor."},
+  // {"erfc", (PyCFunction)TensorMethodErfc_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the complementary error function of the tensor."},
+  // {"exp", (PyCFunction)TensorMethodExp_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the exponential of the tensor."},
+  // {"expand_as", (PyCFunction)TensorMethodExpandAs_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Expand the tensor to match the shape of another tensor."},
+  // {"expm1", (PyCFunction)TensorMethodExpm1_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute `exp(x) - 1` for each element."},
+  // {"fill_", (PyCFunction)TensorMethodFill__CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Fill the tensor with a specified value."},
+  // {"flatten", (PyCFunction)TensorMethodFlatten_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Flatten the tensor into one dimension."},
+  // {"floor", (PyCFunction)TensorMethodFloor_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Round the tensor elements to the nearest integer less than or equal to them."},
+  // {"fmod", (PyCFunction)TensorMethodFmod_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the element-wise modulus of the tensor."},
+  // {"frac", (PyCFunction)TensorMethodFrac_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the fractional part of each element."},
+  // {"gather", (PyCFunction)TensorMethodGather_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Gather values from the tensor based on indices."},
+  // {"gcd", (PyCFunction)TensorMethodGcd_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the greatest common divisor of the tensor."},
+  // {"greater", (PyCFunction)TensorMethodGreater_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if tensor elements are greater than a specified value."},
+  // {"gt", (PyCFunction)TensorMethodGreater_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if tensor elements are greater than a specified value."},
+  // {"greater_equal", (PyCFunction)TensorMethodGreaterEqual_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if tensor elements are greater than or equal to a specified value."},
+  // {"hardshrink", (PyCFunction)TensorMethodHardshrink_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Apply the hard shrinkage operator to the tensor."},
+  // {"histc", (PyCFunction)TensorMethodHistc_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the histogram of the tensor."},
+  // {"index_select", (PyCFunction)TensorMethodIndexSelect_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Select specific indices from the tensor."},
+  // {"inverse", (PyCFunction)TensorMethodInverse_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the inverse of the tensor."},
+  // {"isclose", (PyCFunction)TensorMethodIsclose_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if tensor elements are close to a given value."},
+  // {"isfinite", (PyCFunction)TensorMethodIsfinite_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if tensor elements are finite."},
+  // {"isinf", (PyCFunction)TensorMethodIsinf_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if tensor elements are infinite."},
+  // {"isneginf", (PyCFunction)TensorMethodIsneginf_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if tensor elements are negative infinity."},
+  // {"lerp", (PyCFunction)TensorMethodLerp_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Perform linear interpolation on the tensor."},
+  // {"less", (PyCFunction)TensorMethodLess_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if tensor elements are less than a specified value."},
+  // {"lt", (PyCFunction)TensorMethodLess_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if tensor elements are less than a specified value."},
+  // {"less_equal", (PyCFunction)TensorMethodLessEqual_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if tensor elements are less than or equal to a specified value."},
+  // {"le", (PyCFunction)TensorMethodLessEqual_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if tensor elements are less than or equal to a specified value."},
+  // {"log", (PyCFunction)TensorMethodLog_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the natural logarithm of the tensor."},
+  // {"log10", (PyCFunction)TensorMethodLog10_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the base-10 logarithm of the tensor."},
+  // {"log1p", (PyCFunction)TensorMethodLog1p_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the natural logarithm of `1 + tensor`."},
+  // {"log2", (PyCFunction)TensorMethodLog2_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the base-2 logarithm of the tensor."},
+  // {"logical_and", (PyCFunction)TensorMethodLogicalAnd_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Perform logical AND on the tensor."},
+  // {"logical_not", (PyCFunction)TensorMethodLogicalNot_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Perform logical NOT on the tensor."},
+  // {"logical_or", (PyCFunction)TensorMethodLogicalOr_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Perform logical OR on the tensor."},
+  // {"masked_fill", (PyCFunction)TensorMethodMaskedFill_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Fill elements of the tensor with a specified value where the mask is True."},
+  // {"masked_fill_", (PyCFunction)TensorMethodMaskedFill__CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "In-place operation: Fill elements of the tensor with a specified value where the mask is True."},
+  // {"masked_select", (PyCFunction)TensorMethodMaskedSelect_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Select elements from the tensor where the mask is True."},
+  // {"matmul", (PyCFunction)TensorMethodMatmul_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Matrix multiplication of tensors."},
+  // {"max", (PyCFunction)TensorMethodMax_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the maximum value of the tensor."},
+  // {"maximum", (PyCFunction)TensorMethodMaximum_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the element-wise maximum of the tensor."},
+  // {"mean", (PyCFunction)TensorMethodMean_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Compute the mean of the tensor."},
+  // {"median", (PyCFunction)TensorMethodMedian_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the median of the tensor."},
+  // {"min", (PyCFunction)TensorMethodMin_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the minimum value of the tensor."},
+  // {"minimum", (PyCFunction)TensorMethodMinimum_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the element-wise minimum of the tensor."},
+  // {"mm", (PyCFunction)TensorMethodMm_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Matrix multiplication of tensors."},
+  // {"mul", (PyCFunction)TensorMethodMul_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Multiply tensors element-wise."},
+  // {"nan_to_num", (PyCFunction)TensorMethodNanToNum_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Replace NaN values with a specified number."},
+  // {"nansum", (PyCFunction)TensorMethodNansum_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the sum of elements, treating NaNs as zero."},
+  // {"narrow", (PyCFunction)TensorMethodNarrow_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Narrow the tensor to a sub-region."},
+  // {"neg", (PyCFunction)TensorMethodNeg_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Negate the tensor."},
+  // {"negative", (PyCFunction)TensorMethodNeg_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Negate the tensor."},
+  // {"new_ones", (PyCFunction)TensorMethodNewOnes_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Create a new tensor filled with ones."},
+  // {"new_zeros", (PyCFunction)TensorMethodNewZeros_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Create a new tensor filled with zeros."},
+  // {"not_equal", (PyCFunction)TensorMethodNotEqual_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if tensors are element-wise not equal."},
+  // {"ne", (PyCFunction)TensorMethodNotEqual_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Check if tensors are element-wise not equal."},
+  // {"outer", (PyCFunction)TensorMethodOuter_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the outer product of two tensors."},
+  // {"pow", (PyCFunction)TensorMethodPow_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Raise each element of the tensor to a power."},
+  // {"__pow__", (PyCFunction)TensorMethodPow_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Raise each element of the tensor to a power."},
+  // {"prod", (PyCFunction)TensorMethodProd_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the product of all elements of the tensor."},
+  // {"reciprocal", (PyCFunction)TensorMethodReciprocal_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the reciprocal of the tensor."},
+  // {"remainder", (PyCFunction)TensorMethodRemainder_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the element-wise remainder of division."},
+  // {"repeat_interleave", (PyCFunction)TensorMethodRepeatInterleave_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Repeat tensor elements along a specified dimension."},
+  // {"reshape", (PyCFunction)TensorMethodReshape_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Reshape the tensor to a new shape."},
+  // {"round", (PyCFunction)TensorMethodRound_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Round tensor elements to the nearest integer."},
+  // {"rsqrt", (PyCFunction)TensorMethodRsqrt_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the reciprocal of the square root of the tensor."},
+  // {"scatter", (PyCFunction)TensorMethodScatter_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Scatter values into a tensor at specified indices."},
+  // {"scatter_", (PyCFunction)TensorMethodScatter__CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "In-place scatter values into a tensor at specified indices."},
+  // {"scatter_add", (PyCFunction)TensorMethodScatterAdd_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "In-place add values into a tensor at specified indices."},
+  // {"select", (PyCFunction)TensorMethodSelect_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Select a specific index from the tensor along a dimension."},
+  // {"sigmoid", (PyCFunction)TensorMethodSigmoid_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the sigmoid of the tensor."},
+  // {"sin", (PyCFunction)TensorMethodSin_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the sine of each element in the tensor."},
+  // {"sinc", (PyCFunction)TensorMethodSinc_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the sinc function of the tensor."},
+  // {"sinh", (PyCFunction)TensorMethodSinh_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the hyperbolic sine of the tensor."},
+  // {"sort", (PyCFunction)TensorMethodSort_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Sort the tensor along a specified dimension."},
+  // {"split", (PyCFunction)TensorMethodSplit_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Split the tensor into multiple sub-tensors."},
+  // {"sqrt", (PyCFunction)TensorMethodSqrt_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the square root of each element in the tensor."},
+  // {"square", (PyCFunction)TensorMethodSquare_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Square each element in the tensor."},
+  // {"std", (PyCFunction)TensorMethodStd_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the standard deviation of the tensor."},
+  // {"sub", (PyCFunction)TensorMethodSub_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Subtract tensors element-wise."},
+  // {"__isub__", (PyCFunction)TensorMethodSub_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "In-place subtraction of tensors."},
+  // {"__sub__", (PyCFunction)TensorMethodSub_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Subtract tensors element-wise."},
+  // {"sub_", (PyCFunction)TensorMethodSub__CPyWrapper, METH_VARARGS | METH_KEYWORDS, "In-place subtraction of tensors."},
+  // {"subtract", (PyCFunction)TensorMethodSubtract_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Subtract tensors element-wise."},
+  // {"sum", (PyCFunction)TensorMethodSum_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the sum of all elements in the tensor."},
+  // {"t", (PyCFunction)TensorMethodT_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Transpose the tensor."},
+  // {"tan", (PyCFunction)TensorMethodTan_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the tangent of each element in the tensor."},
+  // {"tanh", (PyCFunction)TensorMethodTanh_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the hyperbolic tangent of the tensor."},
+  // {"tile", (PyCFunction)TensorMethodTile_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Tile the tensor to a new shape."},
+  // {"to", (PyCFunction)TensorMethodTo_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Copy the tensor to a specified device or data type."},
+  // {"topk", (PyCFunction)TensorMethodTopk_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Return the top-k largest elements along a specified dimension."},
+  // {"transpose", (PyCFunction)TensorMethodTranspose_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Return the top-k largest elements along a specified dimension."},
+  // {"tril", (PyCFunction)TensorMethodTril_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Return the lower triangular part of the tensor."},
+  // {"triu", (PyCFunction)TensorMethodTriu_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Return the upper triangular part of the tensor."},
+  // {"true_divide", (PyCFunction)TensorMethodTrueDivide_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Perform true division on the tensor."},
+  // {"trunc", (PyCFunction)TensorMethodTrunc_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Compute the truncated values of the tensor."},
+  // {"type_as", (PyCFunction)TensorMethodTypeAs_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Cast the tensor to the same type as another tensor."},
+  // {"unbind", (PyCFunction)TensorMethodUnbind_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Unbind a tensor along a specified dimension."},
+  // {"unique", (PyCFunction)TensorMethodUnique_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Return the unique elements of the tensor."},
+  // {"unsqueeze", (PyCFunction)TensorMethodUnsqueeze_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Add a dimension of size one at a specified position."},
+  // {"var", (PyCFunction)TensorMethodVar_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Compute the variance of the tensor."},
+  // {"view_as", (PyCFunction)TensorMethodViewAs_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Reshape the tensor to match the shape of another tensor."},
+  // {"where", (PyCFunction)TensorMethodWhere_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+  //  "Return elements of the tensor based on a condition."},
+  {NULL, NULL, 0, NULL}  // 哨兵，表示方法表结束
+};
+
+void RegPyTensor(py::module *m) {
+  // RegTensorPy(m);
+  PyHeapTypeObject *heap_type = reinterpret_cast<PyHeapTypeObject *>(PyType_Type.tp_alloc(&PyType_Type, 0));
+  if (!heap_type) {
+    MS_LOG(ERROR) << "heap_type is null";
+    return;
+  }
+
+  static const char *type_name = "mindspore._c_expression.TensorPy";
+  PyObjectPtr name = SafePtr1(PyUnicode_FromString(type_name));
+  PyObjectPtr qualname = SafePtr1(PyUnicode_FromString(type_name));
+
+  heap_type->ht_name = name.release();
+  heap_type->ht_qualname = qualname.release();
+  TensorPyType = &heap_type->ht_type;
+  TensorPyType->tp_name = type_name;
+  TensorPyType->tp_basicsize = sizeof(PyType<TensorPy>);
+  TensorPyType->tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE | Py_TPFLAGS_HEAPTYPE;
+  TensorPyType->tp_new = TensorPy_pynew;
+  TensorPyType->tp_init = TensorPy_pyinit;
+  TensorPyType->tp_methods = Tensor_methods;
+  TensorPyType->tp_getset = PyTensorPython_getseters;
+  TensorPyType->tp_doc = PyDoc_STR("MsTensor objects!!!");
+  if (PyType_Ready(TensorPyType) < 0) {
+    MS_LOG(ERROR) << "TensorPyType ready < 0";
+    return;
+  }
+  // 获取 abc.ABCMeta
+  PyObject *abc_meta = PyImport_ImportModule("abc");
+  if (abc_meta == nullptr) {
+    PyErr_Print();
+    return;
+  }
+  PyObject *ABCMeta = PyObject_GetAttrString(abc_meta, "ABCMeta");
+  if (ABCMeta == nullptr) {
+    PyErr_Print();
+    return;
+  }
+
+  // 设置元类
+  if (PyObject_SetAttrString(reinterpret_cast<PyObject *>(TensorPyType), "__metaclass__", ABCMeta) < 0) {
+    PyErr_Print();
+    return;
+  }
+  setTensorPyType(TensorPyType);
+  TensorPyType = getTensorPyType();
+  m->add_object("TensorPy", reinterpret_cast<PyObject *>(TensorPyType));
 }
 
 void RegMetaTensor(const py::module *m) {
