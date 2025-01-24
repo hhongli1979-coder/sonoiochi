@@ -26,7 +26,7 @@ namespace mindspore {
 namespace kernel {
 class InternalKernelInfoSwish : public InternalKernelInfo {
  public:
-  InternalKernelInfoSwish() : InternalKernelInfo(std::move("Swish")) {}
+  InternalKernelInfoSwish() : InternalKernelInfo(std::move("SiLU")) {}
   ~InternalKernelInfoSwish() = default;
 
   void Call(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList input_values) override;
