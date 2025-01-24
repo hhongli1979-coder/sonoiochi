@@ -186,7 +186,7 @@ def main(args):
         delete_auto_gen_files(work_path)
 
     # merge ops yaml
-    (doc_yaml_path, ops_yaml_path, deprecated_ops_yaml_path, ops_api_yaml_path,
+    (doc_yaml_path, ops_yaml_path, deprecated_ops_yaml_path, func_ops_yaml_path, ops_api_yaml_path,
      tensor_method_doc_yaml_path, mint_func_doc_yaml_path) = merge_ops_yaml(work_path)
 
     # make auto_generate dir
@@ -200,11 +200,13 @@ def main(args):
     ops_yaml_dict = safe_load_yaml(ops_yaml_path)
     doc_yaml_dict = safe_load_yaml(doc_yaml_path)
     deprecated_ops_yaml_dict = safe_load_yaml(deprecated_ops_yaml_path)
+    func_ops_yaml_dict = safe_load_yaml(func_ops_yaml_path)
     ops_api_yaml_dict = safe_load_yaml(ops_api_yaml_path)
     tensor_method_doc_yaml_dict = safe_load_yaml(tensor_method_doc_yaml_path)
     mint_function_doc_yaml_dict = safe_load_yaml(mint_func_doc_yaml_path)
 
     op_protos = load_op_protos_from_ops_yaml(ops_yaml_dict)
+    op_protos += load_op_protos_from_ops_yaml(func_ops_yaml_dict, True)
     deprecated_op_protos = load_deprecated_op_protos_from_ops_yaml(deprecated_ops_yaml_dict)
     tensor_method_protos, mint_func_protos, alias_api_mapping \
         = load_api_protos_from_yaml(ops_api_yaml_dict, op_protos, deprecated_op_protos)
@@ -281,10 +283,11 @@ def get_auto_gen_path_from_gitignore(work_path):
     return auto_gen_code_file
 
 
-def load_op_protos_from_ops_yaml(ops_yaml_data):
+def load_op_protos_from_ops_yaml(ops_yaml_data, func_op=False):
     op_protos = []
     for operator_name, operator_data in ops_yaml_data.items():
         op_proto = OpProto.load_from_yaml(operator_name, operator_data)
+        op_proto.func_op = func_op
         op_protos.append(op_proto)
     return op_protos
 
@@ -294,6 +297,7 @@ def load_deprecated_op_protos_from_ops_yaml(ops_yaml_data):
     for operator_name, operator_data in ops_yaml_data.items():
         op_proto = OpProto.load_from_yaml(operator_name, operator_data)
         op_proto.op_name = 'deprecated_' + operator_name
+        op_proto.func_op = True
         op_protos.append(op_proto)
     return op_protos
 
@@ -313,6 +317,10 @@ def merge_ops_yaml(work_path):
     infer_ops_yaml_dir_path = os.path.join(ops_yaml_dir_path, "infer")
     merge_files(ops_yaml_dir_path, ops_yaml_path, '*op.yaml')
     merge_files_append(infer_ops_yaml_dir_path, ops_yaml_path, '*op.yaml')
+
+    func_ops_yaml_dir_path = os.path.join(work_path, K.MS_OP_DEF_FUNC_OP_YAML_PATH)
+    func_ops_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'func_ops.yaml')
+    merge_files(func_ops_yaml_dir_path, func_ops_yaml_path, '*op.yaml')
 
     doc_yaml_dir_path = os.path.join(ops_yaml_dir_path, "doc")
     doc_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'ops_doc.yaml')
@@ -334,7 +342,7 @@ def merge_ops_yaml(work_path):
     mint_func_doc_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'mint_func_doc.yaml')
     merge_files(mint_func_doc_yaml_dir_path, mint_func_doc_yaml_path, '*doc.yaml')
 
-    return (doc_yaml_path, ops_yaml_path, deprecated_ops_yaml_path,
+    return (doc_yaml_path, ops_yaml_path, deprecated_ops_yaml_path, func_ops_yaml_path,
             ops_api_yaml_path, tensor_method_doc_yaml_path, mint_func_doc_yaml_path)
 
 
