@@ -18,9 +18,11 @@ from __future__ import absolute_import
 
 import numbers
 import math
+import os
 
 from functools import reduce
 import numpy as np
+from mindspore import log as logger
 from mindspore.common.seed import get_seed, _get_graph_seed
 from mindspore.common import dtype as mstype
 from mindspore.common.tensor import Tensor
@@ -69,6 +71,7 @@ class Initializer:
 
 def _register(*aliases):
     """Return the alias register."""
+
     def alias_reg(cls):
         name = cls.__name__
         name = name.lower()
@@ -86,6 +89,7 @@ def _register(*aliases):
 
 def _assignment(arr, num):
     """Assign the value of `num` to `arr`."""
+
     if arr.shape == ():
         arr = arr.reshape(1)
         arr[:] = num
@@ -106,36 +110,60 @@ def _numpy_seed():
 def _init_random_normal_inplace(mean, sigma, arr):
     if sigma < 0:
         raise ValueError("sigma < 0")
+    if os.getenv('MS_DEV_PARAM_FAKE_INIT'):
+        logger.warning(f"skip random init")
+        return
+    logger.warning("use _init_random_normal_inplace")
     _random_normal(_numpy_seed(), arr, mean, sigma)
 
 
 def _init_random_normal(mean, sigma, shape):
+    logger.warning("use _init_random_normal")
     if sigma < 0:
         raise ValueError("sigma < 0")
+    if os.getenv('MS_DEV_PARAM_FAKE_INIT'):
+        logger.warning(f"skip random init")
+        return
     data = np.ndarray(shape=shape, dtype=np.float32)
     _random_normal(_numpy_seed(), data, mean, sigma)
     return data
 
 
 def _init_random_uniform_inplace(a, b, arr):
+    logger.warning("use _init_random_uniform_inplace")
+    if os.getenv('MS_DEV_PARAM_FAKE_INIT'):
+        logger.warning(f"skip random init")
+        return
     _random_uniform(_numpy_seed(), arr, a, b)
 
 
 def _init_random_uniform(a, b, shape):
+    logger.warning("use _init_random_uniform")
+    if os.getenv('MS_DEV_PARAM_FAKE_INIT'):
+        logger.warning(f"skip random init")
+        return
     data = np.ndarray(shape=shape, dtype=np.float32)
     _random_uniform(_numpy_seed(), data, a, b)
     return data
 
 
 def _init_truncated_normal_inplace(a, b, mean, sigma, arr):
+    logger.warning("use _init_truncated_normal_inplace")
     if sigma < 0:
         raise ValueError("sigma < 0")
+    if os.getenv('MS_DEV_PARAM_FAKE_INIT'):
+        logger.warning(f"skip random init")
+        return
     _truncated_normal(_numpy_seed(), arr, a, b, mean, sigma)
 
 
 def _init_truncated_normal(a, b, mean, sigma, shape):
+    logger.warning("use _init_truncated_normal")
     if sigma < 0:
         raise ValueError("sigma < 0")
+    if os.getenv('MS_DEV_PARAM_FAKE_INIT'):
+        logger.warning(f"skip random init")
+        return
     data = np.ndarray(shape=shape, dtype=np.float32)
     _truncated_normal(_numpy_seed(), data, a, b, mean, sigma)
     return data
@@ -172,7 +200,12 @@ class One(Initializer):
     """
 
     def _initialize(self, arr):
+        logger.warning(f"before One._initialize: shape={arr.shape}, skip np.fill(1)")
+        if os.getenv('MS_DEV_SKIP_ONES_INIT'):
+            logger.warning(f"skip ones init")
+            return data
         arr.fill(1)
+        logger.warning(f"after One._initialize")
 
 
 def _calculate_fan_in_and_fan_out(shape):
@@ -306,11 +339,13 @@ class XavierNormal(Initializer):
         >>> w1 = Parameter(initializer(XavierNormal(), [1, 2, 3], mindspore.float32))
         >>> w2 = Parameter(initializer('xavier_normal', [1, 2, 3], mindspore.float32))
     """
+
     def __init__(self, gain=1):
         super().__init__(gain=gain)
         self.gain = gain
 
     def _initialize(self, arr):
+        logger.warning(f"before XavierNormal._initialize: shape={arr.shape}")
         fan_in, fan_out = _calculate_fan_in_and_fan_out(arr.shape)
 
         std = self.gain * math.sqrt(2.0 / float(fan_in + fan_out))
@@ -319,6 +354,7 @@ class XavierNormal(Initializer):
         else:
             data = _init_random_normal(0, std, arr.shape)
             _assignment(arr, data)
+        logger.warning(f"after XavierNormal._initialize")
 
 
 @_register('xavier_uniform')
@@ -353,6 +389,7 @@ class XavierUniform(Initializer):
         self.gain = gain
 
     def _initialize(self, arr):
+        logger.warning(f"before XavierUniform._initialize: shape={arr.shape}")
         n_in, n_out = _calculate_fan_in_and_fan_out(arr.shape)
         boundary = self.gain * math.sqrt(6.0 / (n_in + n_out))
         if isinstance(arr, np.ndarray) and arr.dtype == np.float32:
@@ -360,6 +397,7 @@ class XavierUniform(Initializer):
         else:
             data = _init_random_uniform(-boundary, boundary, arr.shape)
             _assignment(arr, data)
+        logger.warning(f"after XavierUniform._initialize")
 
 
 @_register('he_uniform')
@@ -403,6 +441,7 @@ class HeUniform(Initializer):
         self.nonlinearity = nonlinearity
 
     def _initialize(self, arr):
+        logger.warning(f"before HeUniform._initialize: shape={arr.shape}")
         fan = _calculate_correct_fan(arr.shape, self.mode)
         gain = _calculate_gain(self.nonlinearity, self.negative_slope)
         std = gain / math.sqrt(fan)
@@ -412,6 +451,7 @@ class HeUniform(Initializer):
         else:
             data = _init_random_uniform(-boundary, boundary, arr.shape)
             _assignment(arr, data)
+        logger.warning(f"after HeUniform._initialize")
 
 
 @_register('he_normal')
@@ -453,6 +493,7 @@ class HeNormal(Initializer):
         self.nonlinearity = nonlinearity
 
     def _initialize(self, arr):
+        logger.warning(f"before HeNormal._initialize: shape={arr.shape}")
         fan = _calculate_correct_fan(arr.shape, self.mode)
         gain = _calculate_gain(self.nonlinearity, self.negative_slope)
         std = gain / math.sqrt(fan)
@@ -461,6 +502,7 @@ class HeNormal(Initializer):
         else:
             data = _init_random_normal(0, std, arr.shape)
             _assignment(arr, data)
+        logger.warning(f"after HeNormal._initialize")
 
 
 class Constant(Initializer):
@@ -483,7 +525,9 @@ class Constant(Initializer):
         self.value = value
 
     def _initialize(self, arr):
+        logger.warning(f"before Constant._initialize: shape={arr.shape}, skip np.fill const")
         arr.fill(self.value)
+        logger.warning(f"after Constant._initialize")
 
 
 @_register()
@@ -506,8 +550,13 @@ class Identity(Initializer):
         if len(arr.shape) != 2:
             raise ValueError('For Identity initializer, the dimension of the initialized tensor should be 2, '
                              'but got {}.'.format(len(arr.shape)))
+        logger.warning(f"before Identity._initialize: shape={arr.shape}")
         value = np.eye(arr.shape[0], arr.shape[1])
-        _assignment(arr, value)
+        logger.warning(f"before _assignment")
+        if not os.getenv('MS_DEV_SKIP_PARAM_ASSIGNMENT'):
+            _assignment(arr, value)
+        logger.warning(f"after _assignment")
+        logger.warning(f"after Identity._initialize")
 
 
 @_register()
@@ -539,6 +588,7 @@ class Sparse(Initializer):
         if len(arr.shape) != 2:
             raise ValueError('For Sparse initializer, the dimension of the initialized tensor should be 2, '
                              'but got {}.'.format(len(arr.shape)))
+        logger.warning(f"before Sparse._initialize: shape={arr.shape}")
         rows, cols = arr.shape
         zero_num = int(np.ceil(self.sparsity * rows))
         data = _init_random_normal(0, self.sigma, arr.shape)
@@ -546,6 +596,7 @@ class Sparse(Initializer):
             row_idx = np.random.permutation(list(range(rows)))[: zero_num]
             data[row_idx, col_idx] = 0.
         _assignment(arr, data)
+        logger.warning(f"after Sparse._initialize")
 
 
 @_register()
@@ -575,6 +626,7 @@ class Dirac(Initializer):
         self.groups = groups
 
     def _initialize(self, arr):
+        logger.warning(f"before Dirac._initialize: shape={arr.shape}")
         dimension = len(arr.shape)
         data = np.zeros(arr.shape)
         if dimension not in [3, 4, 5]:
@@ -598,7 +650,11 @@ class Dirac(Initializer):
                     data[group * out_channel_per_group + dim, dim, shapes[2] // 2, shapes[3] // 2] = 1
                 else:
                     data[group * out_channel_per_group + dim, dim, shapes[2] // 2, shapes[3] // 2, shapes[4] // 2] = 1
-        _assignment(arr, data)
+        logger.warning(f"before _assignment")
+        if not os.getenv('MS_DEV_SKIP_PARAM_ASSIGNMENT'):
+            _assignment(arr, data)
+        logger.warning(f"after _assignment")
+        logger.warning(f"after Dirac._initialize")
 
 
 @_register()
@@ -630,11 +686,11 @@ class Orthogonal(Initializer):
         if len(arr.shape) < 2:
             raise ValueError('For Orthogonal initializer, the dimension of the initialized tensor should'
                              ' be no less than 2, but got {}.'.format(len(arr.shape)))
+        logger.warning(f"before Orthogonal._initialize: shape={arr.shape}")
         rows = arr.shape[0]
 
         cols = np.prod(arr.shape) // rows
         data = _init_random_normal(0, 1, (rows, cols))
-
         if rows < cols:
             data = data.T
 
@@ -646,7 +702,11 @@ class Orthogonal(Initializer):
         if rows < cols:
             q = q.T
         q = q * self.gain
-        _assignment(arr, q.reshape(arr.shape))
+        logger.warning(f"before _assignment")
+        if not os.getenv('MS_DEV_SKIP_PARAM_ASSIGNMENT'):
+            _assignment(arr, q.reshape(arr.shape))
+        logger.warning(f"after _assignment")
+        logger.warning(f"after Orthogonal._initialize")
 
 
 @_register()
@@ -701,6 +761,7 @@ class VarianceScaling(Initializer):
         self.distribution = distribution
 
     def _initialize(self, arr):
+        logger.warning(f"before VarianceScaling._initialize: shape={arr.shape}")
         scale = self.scale
         fan_in, fan_out = _calculate_fan_in_and_fan_out(arr.shape)
         if self.mode == 'fan_in':
@@ -720,6 +781,7 @@ class VarianceScaling(Initializer):
             limit = np.sqrt(3.0 * scale)
             data = _init_random_uniform(-limit, limit, arr.shape)
         _assignment(arr, data)
+        logger.warning(f"after VarianceScaling._initialize")
 
 
 @_register()
@@ -745,11 +807,13 @@ class Uniform(Initializer):
         self.scale = scale
 
     def _initialize(self, arr):
+        logger.warning(f"before Uniform._initialize: shape={arr.shape}")
         if isinstance(arr, np.ndarray) and arr.dtype == np.float32:
             _init_random_uniform_inplace(-self.scale, self.scale, arr)
         else:
             tmp = _init_random_uniform(-self.scale, self.scale, arr.shape)
             _assignment(arr, tmp)
+        logger.warning(f"after Uniform._initialize")
 
 
 @_register()
@@ -779,11 +843,13 @@ class Normal(Initializer):
         self.mean = mean
 
     def _initialize(self, arr):
+        logger.warning(f"before Normal._initialize: shape={arr.shape}")
         if isinstance(arr, np.ndarray) and arr.dtype == np.float32:
             _init_random_normal_inplace(self.mean, self.sigma, arr)
         else:
             data = _init_random_normal(self.mean, self.sigma, arr.shape)
             _assignment(arr, data)
+        logger.warning(f"after Normal._initialize")
 
 
 @_register()
@@ -813,11 +879,13 @@ class TruncatedNormal(Initializer):
         self.b = b
 
     def _initialize(self, arr):
+        logger.warning(f"before TruncatedNormal._initialize: shape={arr.shape}")
         if isinstance(arr, np.ndarray) and arr.dtype == np.float32:
             _init_truncated_normal_inplace(self.a, self.b, self.mean, self.sigma, arr)
         else:
             tmp = _init_truncated_normal(self.a, self.b, self.mean, self.sigma, arr.shape)
             _assignment(arr, tmp)
+        logger.warning(f"after TruncatedNormal._initialize")
 
 
 def initializer(init, shape=None, dtype=mstype.float32):
