@@ -128,6 +128,7 @@ class CollectiveOpsImpl {
   std::shared_ptr<ps::core::ServerNode> server_node_;
   uint32_t rank_id_;
   uint32_t server_num_;
+  size_t comm_op_timeout_;
 
   // The mutex to ensure that collective communication is threadsafe.
   std::mutex mtx_;
