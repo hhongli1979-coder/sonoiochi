@@ -1378,10 +1378,11 @@ static int TensorPython_set_shape(PyObject *self, PyObject *value, void *) {
 }
 
 // 获取器
-static PyObject *TensorPython_get_InitFinish(PyObject *self, void *) {
+static PyObject *TensorPython_get_InitFinish(PyObject *inputSelf, void *) {
   // 将 self 转换为 TensorPy 对象
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  int result = obj->value.IsInitFinished() ? 1 : 0;
+  int result;
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(inputSelf);
+  result = obj->value.IsInitFinished() ? 1 : 0;
   return PyBool_FromLong(result);
 }
 
