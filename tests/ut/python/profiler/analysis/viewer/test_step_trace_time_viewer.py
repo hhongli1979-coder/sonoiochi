@@ -16,11 +16,13 @@
 import unittest
 
 import numpy as np
+from unittest import mock
 from decimal import Decimal
 
 from mindspore.profiler.analysis.viewer.ascend_step_trace_time_viewer import AscendStepTraceTimeViewer
 
 
+# pylint: disable=protected-access
 class TestAscendStepTraceTimeViewer(unittest.TestCase):
     def setUp(self):
         self.viewer = AscendStepTraceTimeViewer(
@@ -30,55 +32,68 @@ class TestAscendStepTraceTimeViewer(unittest.TestCase):
         )
 
         self.times = np.array([
-            (0.0, 10.0),
-            (10.0, 20.0),
-            (30.0, 20.0),
-            (50.0, 5.0)
+            (5.0, 5.0),
+            (10.0, 10.0),
+            (30.0, 10.0),
+            (45.0, 5.0)
         ], dtype=[('ts', Decimal), ('dur', Decimal)])
 
         self.step_id_to_time_dict = {
-            0: (Decimal('0'), Decimal('20')),
+            0: (Decimal('2'), Decimal('20')),
             1: (Decimal('20'), Decimal('40')),
             2: (Decimal('40'), Decimal('50'))
         }
-
+        self.viewer.trace_container = mock.MagicMock()
         self.viewer.computing_np = self.times
         self.viewer.communication_np = self.times
         self.viewer.communication_not_overlapped_np = self.times
         self.viewer.free_np = self.times
 
-    def test_calculate_by_step(self):
+    def test_calculate_event_total_time_by_step_should_return_total_time_when_input_correct_data(self):
         ts = Decimal('0')
         es = Decimal('20')
-        result = self.viewer.calculate_by_step(self.times, ts, es)
-        self.assertEqual(result, Decimal('30'))
+        result = self.viewer._calculate_event_total_time_by_step(self.times, ts, es)
+        self.assertEqual(result, Decimal('15.0'))
 
         ts = Decimal('20')
         es = Decimal('40')
-        result = self.viewer.calculate_by_step(self.times, ts, es)
-        self.assertEqual(result, Decimal('20'))
+        result = self.viewer._calculate_event_total_time_by_step(self.times, ts, es)
+        self.assertEqual(result, Decimal('10.0'))
 
         ts = Decimal('40')
         es = Decimal('50')
-        result = self.viewer.calculate_by_step(self.times, ts, es)
-        self.assertEqual(result, Decimal('5'))
+        result = self.viewer._calculate_event_total_time_by_step(self.times, ts, es)
+        self.assertEqual(result, Decimal('5.0'))
+
+    def test_calculate_event_total_time_by_step_should_return_first_time_when_input_correct_data(self):
+        ts = Decimal('2')
+        result = self.viewer._calculate_event_first_time_by_step(self.times, ts)
+        self.assertEqual(result, Decimal('5.0'))
+
+        ts = Decimal('20')
+        result = self.viewer._calculate_event_first_time_by_step(self.times, ts)
+        self.assertEqual(result, Decimal('30.0'))
+
+        ts = Decimal('40')
+        result = self.viewer._calculate_event_first_time_by_step(self.times, ts)
+        self.assertEqual(result, Decimal('45.0'))
 
     def test_generate_step_trace_time_data(self):
         self.viewer.generate_step_trace_time_data(self.step_id_to_time_dict)
 
         expected_data = [
-            {"Step": 0, "Computing": Decimal('30.0'), "Communication": Decimal('30.0'),
-             "Communication(Not Overlapped)": Decimal('30.0'), "Free": Decimal('30.0'),
+            {"Step": 0, "Computing": Decimal('15.0'), "Communication": Decimal('15.0'),
+             "Communication(Not Overlapped)": Decimal('15.0'), "Free": Decimal('15.0'),
              "Overlapped": Decimal('0.0'), "Stage": Decimal('0'), "Bubble": Decimal('0'),
-             "Communication(Not Overlapped and Exclude Receive)": Decimal('30.0'), "Preparing": "0"},
-            {"Step": 1, "Computing": Decimal('20.0'), "Communication": Decimal('20.0'),
-             "Communication(Not Overlapped)": Decimal('20.0'), "Free": Decimal('20.0'),
+             "Communication(Not Overlapped and Exclude Receive)": Decimal('15.0'), "Preparing": Decimal('3.0')},
+            {"Step": 1, "Computing": Decimal('10.0'), "Communication": Decimal('10.0'),
+             "Communication(Not Overlapped)": Decimal('10.0'), "Free": Decimal('10.0'),
              "Overlapped": Decimal('0.0'), "Stage": Decimal('0'), "Bubble": Decimal('0'),
-             "Communication(Not Overlapped and Exclude Receive)": Decimal('20.0'), "Preparing": "0"},
+             "Communication(Not Overlapped and Exclude Receive)": Decimal('10.0'), "Preparing": Decimal('10.0')},
             {"Step": 2, "Computing": Decimal('5.0'), "Communication": Decimal('5.0'),
              "Communication(Not Overlapped)": Decimal('5.0'), "Free": Decimal('5.0'),
              "Overlapped": Decimal('0.0'), "Stage": Decimal('0'), "Bubble": Decimal('0'),
-             "Communication(Not Overlapped and Exclude Receive)": Decimal('5.0'), "Preparing": "0"}
+             "Communication(Not Overlapped and Exclude Receive)": Decimal('5.0'), "Preparing": Decimal('5.0')}
         ]
 
         self.assertEqual(self.viewer.step_trace_time_data_list, expected_data)
