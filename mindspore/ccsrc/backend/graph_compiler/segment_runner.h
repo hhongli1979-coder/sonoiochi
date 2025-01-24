@@ -42,7 +42,8 @@ struct LinConvertResult {
 
 using LinkFuncType = std::function<LinConvertResult(const GraphSegmentPtr &, const std::string &)>;
 extern LinkFuncType MsVmConvert;
-BACKEND_EXPORT std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGraph(const AnfNodePtrList &lst);
+BACKEND_EXPORT std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGraph(
+  const AnfNodePtrList &lst);
 }  // namespace compile
 }  // namespace mindspore
 

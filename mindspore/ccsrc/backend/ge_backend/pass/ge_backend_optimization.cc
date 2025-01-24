@@ -70,13 +70,10 @@
 #include "plugin/device/ascend/optimizer/ir_fission/ascend_convert_tuple_input_to_dynamic_input.h"
 #include "plugin/device/ascend/optimizer/ge/process_call_inline.h"
 #include "plugin/device/ascend/optimizer/ir_fission/seed_adapter.h"
-#include "plugin/device/ascend/optimizer/ge/hcom/insert_tensor_move_for_hccl_op_ge.h"
 #include "backend/common/pass/insert_tensor_move_for_communication.h"
 #include "plugin/device/ascend/optimizer/ge/process_partial_inline.h"
 #include "plugin/device/ascend/optimizer/ge/expander_fallback.h"
 #include "plugin/device/ascend/optimizer/ge/convert_pad_v3_paddings.h"
-#include "plugin/device/ascend/optimizer/ge/resize_bilinear_add_attr.h"
-#include "backend/common/pass/custom_defined_depend.h"
 
 namespace mindspore {
 namespace backend {

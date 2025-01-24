@@ -1733,8 +1733,8 @@ BackendGraphId GEBackend::CompileSubGraph(const FuncGraphPtr &func_graph) {
   // compile graph
   auto manager = func_graph->manager();
   CompileGraph(func_graph);
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
+  auto mscontext = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(mscontext);
   MS_EXCEPTION_IF_NULL(manager);
   const auto &sub_graphs = manager->func_graphs_used_total(func_graph);
   std::vector<FuncGraphPtr> cand_graph(sub_graphs.begin(), sub_graphs.end());
@@ -1743,7 +1743,7 @@ BackendGraphId GEBackend::CompileSubGraph(const FuncGraphPtr &func_graph) {
   for (const auto &sub_graph : cand_graph) {
     MS_EXCEPTION_IF_NULL(sub_graph);
     bool skip_inline_graph =
-      (sub_graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE) && context->CellReuseLevel() == CellReuseLevel::kLazyInline) ||
+      (sub_graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE) && mscontext->CellReuseLevel() == CellReuseLevel::kLazyInline) ||
       sub_graph->has_flag(kFlagSwitchInline);
     if (sub_graph != func_graph && sub_graph != nullptr && !sub_graph->has_flag(kFlagJitCallGraph) &&
         !skip_inline_graph) {
@@ -1957,15 +1957,15 @@ void GEBackend::RunSubGraph(BackendGraphId graph_id, const VectorRef &inputs, Ve
   mindspore::ge_backend::runtime::GraphScheduler::GetInstance().Run(actor_set, input_tensors, inputs);
 
   {
-    uint64_t start_time = 0;
-    PROFILER_START(start_time);
+    uint64_t start_time2 = 0;
+    PROFILER_START(start_time2);
     MS_EXCEPTION_IF_NULL(graph_compiler_);
     graph_compiler_->Summary(graph_compiler_info.graphs_);
     ConstructOutputs(actor_set, outputs, graph_compiler_info.root_graph_);
     actor_set->output_actor_->FreeSummaryNodeMem();
     mindspore::ge_backend::runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
-    PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kOutputProcess, actor_set->name_,
-                 false);
+    PROFILER_END(start_time2, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kOutputProcess,
+                 actor_set->name_, false);
   }
   // Close abstract_lock for dynamic_shape
   AnfUtils::CloseAbstractLock();
