@@ -518,6 +518,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"outer", std::string("outer")},                                    // outer()
        {"softmax", std::string("softmax")},                                // softmax()
        {"index_add_", std::string("index_add_")},                          // index_add_()
+       {"index_add", std::string("index_add")},                            // index_add()
      }},
     {kObjectTypeRowTensorType,
      {
