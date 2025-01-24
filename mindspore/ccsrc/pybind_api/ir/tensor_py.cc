@@ -1378,7 +1378,7 @@ static int TensorPython_set_shape(PyObject *self, PyObject *value, void *) {
 }
 
 // 获取器
-static PyObject *TensorPython_get_InitFinish(PyObject *inputSelf, void *) {
+static PyObject *TensorPython_get_InitFinish(PyObject *inputSelf, void *args) {
   // 将 self 转换为 TensorPy 对象
   int result;
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(inputSelf);
