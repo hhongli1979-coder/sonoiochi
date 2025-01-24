@@ -190,13 +190,8 @@ def _detach_input(input_arg):
     :param input_arg:
     :return: detach output
     """
-    if isinstance(input_arg, Tensor):
+    if isinstance(input_arg, (Tensor, list, tuple)):
         return ops.stop_gradient(input_arg)
-    if isinstance(input_arg, (list, tuple)):
-        detach_inputs = []
-        for arg in input_arg:
-            detach_inputs.append(_detach_input(arg))
-        return detach_inputs if isinstance(input_arg, list) else tuple(detach_inputs)
     if isinstance(input_arg, dict):
         detach_inputs = {}
         for key, val in input_arg.items():
