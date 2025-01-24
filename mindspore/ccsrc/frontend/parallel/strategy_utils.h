@@ -27,6 +27,7 @@ class StrategyUtils {
  public:
   static bool CheckExtractInformation(const CNodePtr &cnode);
   static void SetVirtualDatasetStrategy(const CNodePtr &node);
+  static void SetVirtualDatasetLayout(const CNodePtr &node);
   static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &prim, const OperatorInfoPtr &op_info);
 };
 }  // namespace parallel

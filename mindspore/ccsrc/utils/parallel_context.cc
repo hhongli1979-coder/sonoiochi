@@ -156,6 +156,15 @@ void ParallelContext::set_dataset_strategy(const std::vector<std::vector<int64_t
   dataset_strategy_ = dataset_strategy;
 }
 
+void ParallelContext::set_dataset_layout(
+  const std::vector<std::vector<int64_t>> &dataset_strategy_devmat,
+  const std::vector<std::vector<std::vector<int64_t>>> &dataset_strategy_tensormap,
+  const std::vector<std::vector<std::string>> &dataset_strategy_alias_name) {
+  dataset_strategy_devmat_ = dataset_strategy_devmat;
+  dataset_strategy_tensormap_ = dataset_strategy_tensormap;
+  dataset_strategy_alias_name_ = dataset_strategy_alias_name;
+}
+
 void ParallelContext::set_grad_accumulation_step(int64_t grad_accumulation_step) {
   grad_accumulation_step_ = grad_accumulation_step;
 }
