@@ -57,7 +57,7 @@ init_default_options()
   export ARM_SIMD="off"
   export DEVICE_VERSION=""
   export DEVICE=""
-  export ENABLE_HIDDEN="on"
+  export ENABLE_HIDDEN="off"
   export TENSORRT_HOME=""
   export USER_ENABLE_DUMP_IR=false
   export USER_ENABLE_DEBUGGER=false
