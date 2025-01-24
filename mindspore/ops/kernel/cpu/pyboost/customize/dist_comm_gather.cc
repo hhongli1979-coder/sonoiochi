@@ -79,9 +79,14 @@ void DistCommGatherCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseT
         auto gather_addr = (gather_address_info.first)[r]->device_ptr();
         auto output_addr = out_addr[0]->device_ptr();
         auto offset = static_cast<size_t>(r * data_size);
-        auto mem_ret = memcpy_s(reinterpret_cast<char *>(gather_addr), data_size,
+        auto mem_ret = memcpy(reinterpret_cast<char *>(gather_addr),
                                 reinterpret_cast<char *>(output_addr) + offset, data_size);
         if (mem_ret != EOK) {
+          MS_LOG(ERROR) << "[LINX] data_size is " << data_size;
+          MS_LOG(ERROR) << "[LINX] gather_addr is " << gather_addr;
+          MS_LOG(ERROR) << "[LINX] output_addr is " << output_addr;
+          MS_LOG(ERROR) << "[LINX] offset is " << offset;
+          MS_LOG(ERROR) << "[LINX] mem_ret is " << mem_ret;
           MS_LOG(EXCEPTION) << "memcpy_s failed.";
         }
       }
