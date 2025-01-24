@@ -23,7 +23,7 @@ from mindspore.common import dtype as mstype
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
-        self.mm = ops.BatchMatMul(transpose_a=True)
+        self.bamm = ops.BatchMatMul(transpose_a=True)
         self.cast = ops.Cast()
 
     def construct(self, x, y):
