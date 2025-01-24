@@ -42,6 +42,7 @@ std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> RmsNormAscendCustomize(
     // Malloc for output tensors
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
     MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
+    MS_LOG(ERROR) << "==================is contiguous?: " << x_tensor->is_contiguous();
     LAUNCH_ACLNN(aclnnRmsNorm, device_context, op->stream_id(), x_tensor, gamma_tensor, epsilon_imm, outputs[0],
                  outputs[1]);
     MS_LOG(DEBUG) << op->primitive()->name() << " Call end";
