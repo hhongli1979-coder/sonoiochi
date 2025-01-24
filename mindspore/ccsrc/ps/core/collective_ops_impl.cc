@@ -27,6 +27,7 @@ const char kCollectivePhaseRing[] = "ring";
 const char kCollectivePhaseGather[] = "gather";
 const char kCollectivePhaseReduce[] = "reduce";
 const char kCollectivePhaseBroadcast[] = "broadcast";
+const char kEnvCommOpTimeOut[] = "MS_NODE_TIMEOUT";
 }  // namespace
 
 void CollectiveOpsImpl::Initialize(const std::shared_ptr<ps::core::ServerNode> &server_node) {
@@ -34,6 +35,10 @@ void CollectiveOpsImpl::Initialize(const std::shared_ptr<ps::core::ServerNode> &
   server_node_ = server_node;
   rank_id_ = server_node_->rank_id();
   server_num_ = server_node->server_num();
+  std::string env_op_timeout = common::GetEnv(kEnvCommOpTimeOut);
+  int comm_op_timeout = env_op_timeout.empty() ? kCollectiveCommTimeout : std::stoi(env_op_timeout);
+  comm_op_timeout_ = (comm_op_timeout < 0) ? UINT64_MAX : comm_op_timeout;
+  MS_LOG(INFO) << "cpu op timeout after exception is " << comm_op_timeout_ << " seconds.";
   return;
 }
 
