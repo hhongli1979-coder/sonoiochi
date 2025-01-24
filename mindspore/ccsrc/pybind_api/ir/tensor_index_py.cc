@@ -499,15 +499,10 @@ py::tuple TensorIndex::GenerateNonZeroIndexNew(const ShapeVector &data_shape, co
   auto tensor = tensor_index->value.GetTensor().get();
   py::array index_array = TensorPybind::SyncAsNumpy(*tensor);
   try {
-    // 调用 TensorIndex 的 SetItemIndexInfo 方法
-
     py::tuple result = TensorIndex::np_module_.attr("nonzero")(index_array);
     return result;
   } catch (const pybind11::error_already_set &e) {
-    // 捕获 C++ 异常并在 Python 层抛出
     PyErr_SetString(PyExc_IndexError, e.what());
-
-    // 此时必须返回 NULL 来告知 Python 发生了错误
   }
   return py::make_tuple(py::none());
 }
@@ -1924,31 +1919,11 @@ py::object TensorIndex::GetItemByNumberWithView(const ValuePtr &data_value, cons
                         py::make_tuple(slice_output));
 }
 
-void printShapeVector(const ShapeVector &data_shape) {
-  std::cout << "Shape: [";
-  for (size_t i = 0; i < data_shape.size(); ++i) {
-    std::cout << data_shape[i];
-    if (i != data_shape.size() - 1) {
-      std::cout << ", ";  // 在元素之间添加逗号和空格
-    }
-  }
-  std::cout << "]" << std::endl;
-}
-
-void printVector(const std::vector<int64_t> &vec) {
-  std::ostringstream oss;
-  for (const auto &value : vec) {
-    oss << value << " ";
-  }
-  std::cout << oss.str() << std::endl;  // 打印向量内容
-}
-
 py::object TensorIndex::GetItemBySlice(const ValuePtr &data_value, const ShapeVector &data_shape,
                                        const TensorIndex &py_index) {
   MS_LOG(INFO) << "(View) In branch get item by slice, data_shape: " << data_shape << " tensor_indexes: " << py_index;
   constexpr int min_data_dim = 1;
   constexpr int max_data_dim = 8;
-  printShapeVector(data_shape);
   size_t data_dim = data_shape.size();
   JudgeDataDim(SizeToLong(data_dim), min_data_dim, max_data_dim);
   if (data_shape.empty()) {
@@ -1962,14 +1937,6 @@ py::object TensorIndex::GetItemBySlice(const ValuePtr &data_value, const ShapeVe
     begin_info[0] = slice_info.start();
     end_info[0] = slice_info.stop();
     step_info[0] = slice_info.step();
-    // 打印向量内容
-    std::cout << "begin_info: ";
-    printVector(begin_info);
-    std::cout << "end_info: ";
-    printVector(end_info);
-    std::cout << "step_info: ";
-    printVector(step_info);
-
     return py::make_tuple(py::none(), py::make_tuple(static_cast<int>(ValueTransferType::kStrideSlice)),
                           py::make_tuple(py::make_tuple(VectorToPyTuple(begin_info), VectorToPyTuple(end_info),
                                                         VectorToPyTuple(step_info))));
