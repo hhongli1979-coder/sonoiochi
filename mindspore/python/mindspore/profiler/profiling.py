@@ -1419,11 +1419,12 @@ class Profiler:
 
     def _ascend_graph_communicate_analyse(self, source_path, ascend_profiler_output_path):
         """Analyse communicate info"""
-        if not self._profile_communication:
-            return
-
         try:
             logger.info("Profiling: analyzing the communicate and communicate_matrix profiler info.")
+            analyze_path = os.path.realpath(os.path.join(source_path, os.path.pardir, 'analyze'))
+
+            if not os.path.exists(analyze_path):
+                return
 
             communication_file_path = os.path.join(ascend_profiler_output_path, f'communication.json')
             communication_file_path = validate_and_normalize_path(communication_file_path)
@@ -1432,7 +1433,6 @@ class Profiler:
                                                           f"communication_matrix.json")
             communication_matrix_file_path = validate_and_normalize_path(communication_matrix_file_path)
 
-            analyze_path = os.path.realpath(os.path.join(source_path, os.path.pardir, 'analyze'))
             communicate_analyser = AscendCommunicationGenerator(analyze_path)
             communicate_analyser.parse()
             communicate_analyser.write(communication_file_path, communication_matrix_file_path)
