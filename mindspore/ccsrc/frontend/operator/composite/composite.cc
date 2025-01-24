@@ -1164,10 +1164,9 @@ FuncGraphPtr GradOperation::GetGrad(const AnfNodePtr &j, const AnfNodePtr &weigh
 CNodePtr GradOperation::SetNodeByParameter(const CNodePtr &grad, const FuncGraphPtr &fg) const {
   CNodePtr fv_bprop;
   if (!weight_value_->isa<AbstractTuple>()) {
-    auto weight_ref = dyn_cast<abstract::AbstractRefTensor>(weight_value_);
-    if (weight_ref != nullptr) {
-      auto weight_key = weight_ref->ref_key_value()->cast<RefKeyPtr>();
-      auto param_name = weight_key->value();
+    auto weight_ref_key = abstract::GetRefKeyForParameter(weight_value_);
+    if (weight_ref_key.has_value()) {
+      auto param_name = weight_ref_key.value();
       fv_bprop = fg->NewCNodeInOrder({NewValueNode(kPrimMakeTuple), NewValueNode(param_name), grad});
     } else {
       MS_LOG(INTERNAL_EXCEPTION) << "Abstract of parameter should be AbstractRefTensor, but got "
@@ -1179,10 +1178,9 @@ CNodePtr GradOperation::SetNodeByParameter(const CNodePtr &grad, const FuncGraph
     const AbstractBasePtrList &elements = weight_tuple->elements();
     params.push_back(NewValueNode(prim::kPrimMakeTuple));
     for (size_t i = 0; i < weight_tuple->size(); i++) {
-      auto weight_ref = dyn_cast<abstract::AbstractRefTensor>(elements[i]);
-      if (weight_ref != nullptr) {
-        auto weight_key = weight_ref->ref_key_value()->cast<RefKeyPtr>();
-        auto param_name = weight_key->value();
+      auto weight_ref_key = abstract::GetRefKeyForParameter(elements[i]);
+      if (weight_ref_key.has_value()) {
+        auto param_name = weight_ref_key.value();
         auto grad_value =
           fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), grad, NewValueNode(static_cast<int64_t>(i))});
         fv_bprop = fg->NewCNodeInOrder({NewValueNode(kPrimMakeTuple), NewValueNode(param_name), grad_value});
@@ -1204,14 +1202,12 @@ BackwardCallbackInputs CollectBackwardCallbackInputs(const FuncGraphPtr &k_child
                                                      const CNodePtr &fv_bprop) {
   BackwardCallbackInputs backward_cb_inputs;
   auto add_backward_cb_inputs_node = [&](const abstract::AbstractBasePtr &weight, size_t idx) {
-    auto weight_ref = dyn_cast<abstract::AbstractRefTensor>(weight);
-    if (weight_ref == nullptr) {
+    auto weight_ref_key = abstract::GetRefKeyForParameter(weight);
+    if (!weight_ref_key.has_value()) {
       MS_LOG(INTERNAL_EXCEPTION) << "Invalid type of weight: " << weight->ToString();
       return;
     }
-
-    auto weight_key = weight_ref->ref_key_value()->cast<RefKeyPtr>();
-    const auto &param_name = weight_key->value();
+    auto weight_ref = dyn_cast<abstract::AbstractRefTensor>(weight);
     if (!weight_ref->has_user_data(parse::REF_TENSOR_BACKWARD_HOOK)) {
       MS_LOG(DEBUG) << param_name << " has no backward callback. weight(" << weight_ref << "), idx(" << idx << ").";
       return;
@@ -1264,12 +1260,11 @@ CNodePtr MakeBackwardFgOutputTuple(const FuncGraphPtr &k_child, const CallBackwa
                                    const AbstractBasePtr &weight_value, const CNodePtr &fv_bprop) {
   AnfNodePtrList inputs;
   auto add_getitem_nodes = [&](const abstract::AbstractBasePtr &weight, const size_t idx) {
-    auto weight_ref = dyn_cast<abstract::AbstractRefTensor>(weight);
-    if (weight_ref == nullptr) {
+    auto weight_ref_key = abstract::GetRefKeyForParameter(weight);
+    if (!weight_ref_key.has_value()) {
       MS_LOG(INTERNAL_EXCEPTION) << "Invalid type of weight: " << weight->ToString();
     }
-    auto weight_key = weight_ref->ref_key_value()->cast<RefKeyPtr>();
-    const auto &param_name = weight_key->value();
+    const auto &param_name = weight_ref_key.value();
 
     AnfNodePtr getitem = nullptr;
     auto iter = call_backward_cb_map.find(param_name);

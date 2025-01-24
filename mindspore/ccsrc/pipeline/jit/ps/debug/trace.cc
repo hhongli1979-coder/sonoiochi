@@ -228,7 +228,8 @@ std::string GetNodeTypeOrigin(const AnfNodePtr &nd) {
     if (abstract->isa<abstract::AbstractTensor>()) {
       tensor_value = abstract->BuildValue();
     }
-    if (auto ref_tensor = abstract->cast_ptr<abstract::AbstractRefTensor>(); ref_tensor != nullptr) {
+    if (auto ref_tensor = abstract->cast_ptr<abstract::AbstractRefTensor>();
+        ref_tensor != nullptr && ref_tensor->is_parameter()) {
       ref_key = dyn_cast<StringImm>(ref_tensor->ref_key_value());
     } else if (auto map_tensor = abstract->cast_ptr<abstract::AbstractMapTensor>(); map_tensor != nullptr) {
       ref_key = dyn_cast<StringImm>(map_tensor->ref_key_value());

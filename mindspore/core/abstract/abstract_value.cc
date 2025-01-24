@@ -2887,7 +2887,7 @@ bool AbstractIOMonad::operator==(const AbstractBase &other) const { return other
 
 ValuePtr GetRefKeyValue(const AbstractBasePtr &abs) {
   auto abs_ref = abs->cast_ptr<AbstractRefTensor>();
-  if (abs_ref != nullptr) {
+  if (abs_ref != nullptr && abs_ref->is_parameter()) {
     return abs_ref->ref_key_value();
   }
   auto abs_map_tensor = abs->cast_ptr<AbstractMapTensor>();

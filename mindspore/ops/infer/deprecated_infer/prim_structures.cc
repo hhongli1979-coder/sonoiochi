@@ -446,14 +446,6 @@ AbstractBasePtr InferImplMutable(const AnalysisEnginePtr &, const PrimitivePtr &
 }
 
 namespace {
-std::string GetRefKey(const AbstractRefPtr &ref_tensor) {
-  const auto &ref_key_value = ref_tensor->ref_key_value();
-  MS_EXCEPTION_IF_NULL(ref_key_value);
-  auto ref_key = ref_key_value->cast_ptr<RefKey>();
-  MS_EXCEPTION_IF_NULL(ref_key);
-  return ref_key->value();
-}
-
 void GetGradAbstract(const AbstractBasePtr &grads_abs, const std::string &para_name, int64_t position,
                      AbstractBasePtr *ret) {
   auto grad_abs_tuple = grads_abs->cast_ptr<AbstractTuple>();
@@ -507,8 +499,8 @@ AbstractBasePtr InferImplGetGrad(const AnalysisEnginePtr &, const PrimitivePtr &
                               << build_value->ToString();
     }
     position = GetValue<int64_t>(build_value);
-  } else if (hash_id_abs->isa<AbstractRefTensor>()) {
-    para_name = GetRefKey(hash_id_abs->cast<AbstractRefPtr>());
+  } else if (auto ref_key = abstract::GetRefKeyForParameter(hash_id_abs); ref_key.has_value()) {
+    para_name = ref_key.value();
   } else {
     MS_EXCEPTION(TypeError) << "For " << op_name << ", the `x` should be an integer or a Parameter, but got "
                             << hash_id_abs->ToString();

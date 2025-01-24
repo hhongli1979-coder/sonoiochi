@@ -90,11 +90,11 @@ ValuePtr MaybeMakeEmptyTensor(const AbstractBasePtr &abs) {
     TypePtr tensor_type_ptr = abs_tensor->element()->BuildType();
     ShapeVector tensor_shape = abs_tensor->shape()->shape();
     auto tensor = std::make_shared<tensor::Tensor>(tensor_type_ptr->type_id(), tensor_shape);
-    if (abs->isa<abstract::AbstractRefTensor>()) {
-      auto abs_ref_tensor = abs->cast<abstract::AbstractRefPtr>();
+    auto param_ref_key = abstract::GetRefKeyForParameter(abs);
+    if (param_ref_key.has_value()) {
       // We only need the parameter name, it was used to find the python Parameter object later
       auto param_info = std::make_shared<ParamInfo>();
-      param_info->set_name(abs_ref_tensor->ref_key_value()->ToString());
+      param_info->set_name(param_ref_key.value());
       tensor->set_param_info(param_info);
     }
     return tensor;
