@@ -30,7 +30,7 @@ namespace ad {
 namespace {
 FuncGraphPtr PartialEliminateOptPass(const pipeline::ResourcePtr &resource, const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(resource);
-
+  MS_LOG(DEBUG) << "1234567890...";
   opt::irpass::OptimizeIRPassLib irpass;
   opt::OptPassConfig partial_eliminate_opt_ = opt::OptPassConfig(
     {irpass.partial_eliminate_, irpass.switch_partial_eliminater_, irpass.switch_layer_partial_eliminater_});

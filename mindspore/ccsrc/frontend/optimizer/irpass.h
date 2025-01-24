@@ -255,12 +255,44 @@ inline bool IsCNodeGraph(const AnfNodePtr &node) {
 }
 
 // Check if CNode Input 0 is CNode
-inline bool IsCNodeDup(const AnfNodePtr &node) {
+/*inline bool IsCNodeDup(const AnfNodePtr &node) {
   if (node == nullptr || !node->isa<CNode>()) {
     return false;
   }
 
   auto inp0 = node->cast<CNodePtr>()->input(0);
+  return (inp0 != nullptr) && inp0->isa<CNode>();
+}*/
+
+// Check if CNode Input 0 is CNode
+inline bool IsCNodeDup(const AnfNodePtr &node) {
+  MS_LOG(DEBUG) << ">>>00000";
+  if (node == nullptr) {
+    MS_LOG(DEBUG) << ">>>11111";
+  } else {
+    if (!node->isa<CNode>()) {
+      MS_LOG(DEBUG) << ">>>22222" << node->DebugString();
+    } else {
+      MS_LOG(DEBUG) << ">>>88888" << node->DebugString();
+    }
+  }
+  if (node == nullptr || !node->isa<CNode>()) {
+    MS_LOG(DEBUG) << ">>>55555";
+    return false;
+  }
+
+  auto inp0 = node->cast<CNodePtr>()->input(0);
+  if (inp0 != nullptr) {
+    MS_LOG(DEBUG) << ">>>33333" << inp0->DebugString();
+    if (inp0->isa<CNode>()) {
+      MS_LOG(DEBUG) << ">>>44444" << inp0->DebugString();
+    } else {
+      MS_LOG(DEBUG) << ">>>77777" << inp0->DebugString();
+    }
+  } else {
+    MS_LOG(DEBUG) << ">>>66666";
+  }
+
   return (inp0 != nullptr) && inp0->isa<CNode>();
 }
 

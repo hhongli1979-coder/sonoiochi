@@ -1782,7 +1782,9 @@ void GraphScheduler::ProcessContinuousMemoryInfo(const ActorSetPtr &actor_set,
           graph_compiler_info.exist_flatten_concat_ = true;
         }
         if (!common::AnfAlgo::IsCommunicationOp(kernel) ||
-            common::AnfAlgo::GetCNodeName(kernel) == kMatMulAllReduceOpName) {
+            common::AnfAlgo::GetCNodeName(kernel) == kMatMulAllReduceOpName || 
+            common::AnfAlgo::GetCNodeName(kernel) == "AlltoAllV" || 
+            common::AnfAlgo::GetCNodeName(kernel) == "AllToAllv") {
           continue;
         }
         auto key =

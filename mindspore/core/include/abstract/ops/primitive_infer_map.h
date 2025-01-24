@@ -111,13 +111,13 @@ class RegisterStandardPrimitiveEvalHelper {
   ops::OpPrimCRegisterHelper primc_gen_##name(#name, GetDefaultPrimC##name);
 
 #define REGISTER_PRIMITIVE_OP_INFER_IMPL(name, primitive, OP_INFER_ClASS, is_impl_infer_value)                \
-  const auto helper_op_infer_##name = abstract::RegisterStandardPrimitiveEvalHelper(                          \
+  static auto helper_op_infer_##name = abstract::RegisterStandardPrimitiveEvalHelper(                          \
     abstract::GetPrimitiveInferMapPtr(), primitive, std::make_shared<OP_INFER_ClASS>(), is_impl_infer_value); \
   std::shared_ptr<ops::PrimitiveC> GetDefaultPrimC##name() {                                                  \
     name out;                                                                                                 \
     return std::dynamic_pointer_cast<ops::PrimitiveC>(out.impl());                                            \
   }                                                                                                           \
-  ops::OpPrimCRegisterHelper primc_gen_##name(#name, GetDefaultPrimC##name)
+  ops::OpPrimCRegisterHelper primc_gen_##name(#name, GetDefaultPrimC##name);
 
 MS_CORE_API std::optional<BaseShapePtr> InferShapeByFuncImpl(const PrimitivePtr &primitive,
                                                              const AbstractBasePtrList &input_args,
@@ -132,6 +132,6 @@ MS_CORE_API std::optional<ValuePtr> InferValueByFuncImpl(const PrimitivePtr &pri
 
 MS_CORE_API std::optional<AbstractBasePtr> TryInferAbstract(const PrimitivePtr &primitive,
                                                             const AbstractBasePtrList &input_args);
-}  // namespace abstract
+};  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_ABSTRACT_PRIMITIVE_INFER_MAP_H_
