@@ -176,10 +176,17 @@ def _to_full_shape_layout(shapes, dataset_strategy):
         tensormap = layout_dict["tensor_map"]
         new_shape = []
         for i, item in enumerate(shape):
-            shard_value_list = [devmat[len(devmat) - value - 1] for value in tensormap[i] if value != -1]
-            shard_value = int(np.prod(np.array(shard_value_list)))
+            correspond_tensor_map = tensormap[i]
+            shard_size = 1
+            if isinstance(correspond_tensor_map, tuple):
+                for value in correspond_tensor_map:
+                    if value != -1:
+                        shard_size *= len(devmat) - value - 1
+            else:
+                if correspond_tensor_map != -1:
+                    shard_size *= correspond_tensor_map
             if item > 0:
-                new_shape += (item * shard_value,)  # static shape
+                new_shape += (item * shard_size,)  # static shape
             else:
                 new_shape += (item,)  # dynamic shape
         new_shapes.append(new_shape)

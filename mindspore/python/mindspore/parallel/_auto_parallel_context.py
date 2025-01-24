@@ -101,6 +101,7 @@ class _AutoParallelContext:
     def __init__(self):
         self._context_handle = AutoParallelContext.get_instance()
         self._dataset_strategy_using_str = True
+        self._dataset_layout = None
 
     def check_context_handle(self):
         """
@@ -569,6 +570,7 @@ class _AutoParallelContext:
         dataset_devmat = []
         dataset_tensormap = []
         dataset_alias_name = []
+        self._dataset_layout = dataset_strategy
         for ele in dataset_strategy:
             if not isinstance(ele, Layout):
                 raise TypeError(f"All the dataset_strategy elements should be Layout, but got {type(ele)}")
@@ -589,6 +591,8 @@ class _AutoParallelContext:
 
     def get_dataset_strategy(self):
         """Get dataset sharding strategy."""
+        if self._dataset_layout is not None:
+            return self._dataset_layout
         self.check_context_handle()
         if self._dataset_strategy_using_str:
             if self._context_handle.get_full_batch():
