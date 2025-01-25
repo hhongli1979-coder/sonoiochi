@@ -307,6 +307,53 @@ void AclStreamAssign::AddBoundarySendRecvKernel(const NotNull<KernelGraphPtr> &k
   SetForSwitchInline(kernel_graph, send_node, recv_node, pre_cnode, next_cnode);
 }
 
+void AclStreamAssign::AddDelayedSendRecvKernel(const NotNull<mindspore::KernelGraphPtr> &kernel_graph,
+                                               const CNodePtr &kernel, size_t exec_idx,
+                                               uint32_t record_stream_id, std::vector<CNodePtr> *exec_order,
+                                               std::map<size_t, std::set<size_t>> *no_event_streams,
+                                               mindspore::HashMap<size_t, std::vector<CNodePtr>> *delayed_recv_nodes) {
+  if (IsPrimitiveCNode(kernel, prim::kPrimMoveTo) && common::AnfAlgo::GetMoveToDstStr(kernel) == kToCpu) {
+    // Get pre_fetch size.
+    uint64_t pre_fetch = 0;
+    const auto &prim = GetCNodePrimitive(kernel);
+    const auto &attr_iter = prim->attrs().find(kAttrBackwardPrefetch);
+    if (attr_iter != prim->attrs().end()) {
+      const auto &pre_fetch_value = attr_iter->second;
+      if (pre_fetch_value->isa<UInt64Imm>()) {
+        pre_fetch = GetValue<uint64_t>(pre_fetch_value);
+      }
+    }
+    // Create send and recv kernels.
+    auto &resource_manager = AscendStreamMng::GetInstance();
+    uint32_t event_id = resource_manager.ApplyNewEvent();
+    auto event = resource_manager.ApplyRtEvent();
+    auto event_generate_id = ++event_generate_id_;
+    auto send_node = CreateSendApplyKernel(kernel_graph, event_id, record_stream_id, event_generate_id);
+    common::AnfAlgo::SetNodeAttr(kAttrRecordEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), send_node);
+    auto recv_node = CreateRecvApplyKernel(kernel_graph, event_id, record_stream_id, kDefaultStreamIndex, event_generate_id);
+    common::AnfAlgo::SetNodeAttr(kAttrWaitEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), recv_node);
+    exec_order->push_back(send_node);
+
+    auto node_before_recv_index = exec_idx + pre_fetch >= exec_order->size() ? exec_order->size() - 1 : exec_idx + pre_fetch;
+    while (node_before_recv_index < exec_order->size() - 1) {
+      const auto &node_before_recv = (*exec_order)[node_before_recv_index];
+      if (AnfAlgo::GetStreamId(node_before_recv) == kDefaultStreamIndex) {
+        break;
+      }
+      node_before_recv_index += 1;
+    }
+    (*delayed_recv_nodes)[node_before_recv_index].emplace_back(recv_node);
+    MS_LOG(DEBUG) << "Add send and recv for MoveTo, send: " << exec_idx << ", recv: " << node_before_recv_index;
+  }
+  const auto &iter = delayed_recv_nodes->find(exec_idx);
+  if (iter != delayed_recv_nodes->end()) {
+    for (const auto &recv_node : iter->second) {
+      exec_order->push_back(recv_node);
+    }
+    (*no_event_streams)[kDefaultStreamIndex].erase(record_stream_id);
+  }
+}
+
 void AclStreamAssign::ProcessSideEffect(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr kernel,
                                         size_t process_stream_id, const CNodePtr last_kernel,
                                         std::vector<AnfNodePtr> *real_inputs,
@@ -362,6 +409,7 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   std::map<AnfNodePtr, std::set<size_t>> side_effect_map;
   std::map<size_t, std::set<size_t>> no_event_streams;  // wait_stream -> record_stream
   auto exec_kernels = kernel_graph->execution_order();
+  mindspore::HashMap<size_t, std::vector<CNodePtr>> delayed_recv_nodes;
   std::vector<CNodePtr> new_exec_orders;
 
   std::set<size_t> streams_set;
@@ -376,6 +424,7 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
     AddBoundarySendRecvKernel(kernel_graph, kDefaultStreamIndex, stream, &new_exec_orders, &no_event_streams);
   }
   CNodePtr last_kernel = nullptr;
+  size_t cur_idx = 0;
   for (auto &kernel : exec_kernels) {
     auto before_iter = recv_before_node.find(kernel);
     if (before_iter != recv_before_node.end()) {
@@ -413,11 +462,14 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
                                 &no_event_streams, last_kernel, kernel);
     }
     new_exec_orders.push_back(kernel);
+    AddDelayedSendRecvKernel(kernel_graph, kernel, cur_idx, process_stream_id, &new_exec_orders, &no_event_streams,
+                             &delayed_recv_nodes);
     last_kernel = kernel;
     auto after_iter = send_after_node.find(kernel);
     if (after_iter != send_after_node.end()) {
       (void)std::copy(after_iter->second.begin(), after_iter->second.end(), std::back_inserter(new_exec_orders));
     }
+    cur_idx += 1;
   }
   auto graph_output = kernel_graph->output();
   auto graph_output_iter = recv_before_node.find(graph_output);
