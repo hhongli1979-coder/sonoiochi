@@ -42,7 +42,7 @@ from ..auto_generate import (CeLU, Flatten, LogSoftmax, LogSoftmaxExt, GLU, ReLU
                              UpsampleNearest3D, UpsampleTrilinear3D,
                              SoftMarginLoss, UpsampleBilinear2D, UpsampleLinear1D,
                              BinaryCrossEntropy, BCEWithLogitsLoss, SoftShrink, AdaptiveMaxPool2D,
-                             SmoothL1Loss)
+                             SmoothL1Loss, Pdist)
 from .manually_defined import BatchNorm
 
 
@@ -8574,47 +8574,6 @@ class DeformableOffsets(Primitive):
         if self.modulated is not True:
             raise ValueError(f"For '{self.name}', The modulated must be set to True.")
         self.add_prim_attr('modulated', self.modulated)
-
-
-class Pdist(Primitive):
-    r"""
-    Computes the p-norm distance between each pair of row vectors in the input.
-
-    Refer to :func:`mindspore.ops.pdist` for more details.
-
-    Note:
-        The pdist operator involves exponentiation, the inf/nan calculation result may be generated
-        when the float16 input is used. The float32 input is recommended.
-
-    Args:
-        p (float, optional): The order of norm distance, :math:`p∈[0, ∞)`. Default: ``2.0`` .
-
-    Inputs:
-        - **x** (Tensor) - Input tensor. Supported dtypes: float16, float32 or float64.
-
-    Outputs:
-        Tensor, has the same dtype as `x`.
-
-    Supported Platforms:
-        ``GPU`` ``CPU``
-
-    Examples:
-        >>> from mindspore import Tensor, ops
-        >>> import numpy as np
-        >>> x = Tensor(np.array([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]).astype(np.float32))
-        >>> op = ops.Pdist(p=2.0)
-        >>> y = op(x)
-        >>> print(y)
-        [1.4142135 2.828427  1.4142135]
-    """
-
-    @prim_attr_register
-    def __init__(self, p=2.0):
-        """Initialize Pdist"""
-        validator.check_value_type("p", p, [float], self.name)
-        if p < 0:
-            raise ValueError('Pdist p must be a non-negative value, but got `{}`.'.format(p))
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
 class SparseApplyAdagradDA(Primitive):

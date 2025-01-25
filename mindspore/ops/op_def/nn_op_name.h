@@ -122,7 +122,6 @@ constexpr auto kMatrixExpOpName = "MatrixExp";
 constexpr auto kNthElementOpName = "NthElement";
 constexpr auto kOneHotOpName = "OneHot";
 constexpr auto kOneHotDOpName = "OneHotD";
-constexpr auto kPdistGradOpName = "PdistGrad";
 constexpr auto kQuantileOpName = "Quantile";
 constexpr auto kROIAlignGradOpName = "ROIAlignGrad";
 constexpr auto kSigmoidCrossEntropyWithLogitsV2OpName = "SigmoidCrossEntropyWithLogitsV2";

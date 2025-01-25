@@ -33,7 +33,7 @@ bool PDistGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const st
     return false;
   }
   kernel_func_ = func_list_[index].second;
-  p_ = GetValue<float>(primitive_->GetAttr(ops::kP));
+  p_ = inputs[kIndex1]->GetValueWithCheck<float>();
   input_type_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).dtype);
   return true;
 }
@@ -70,8 +70,8 @@ template <typename T>
 bool PDistGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &workspace,
                                      const std::vector<KernelTensor *> &outputs) {
-  T *input = GetDeviceAddress<T>(inputs, 0);
-  T *output = GetDeviceAddress<T>(outputs, 0);
+  T *input = GetDeviceAddress<T>(inputs, kIndex0);
+  T *output = GetDeviceAddress<T>(outputs, kIndex0);
   auto status = CalPDist(x_size_, y_size_, input, output, p_, matrix_row_, matrix_col_, device_id_,
                          reinterpret_cast<cudaStream_t>(cuda_stream_));
   CHECK_CUDA_STATUS(status, kernel_name_);
@@ -79,9 +79,15 @@ bool PDistGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
 }
 
 std::vector<std::pair<KernelAttr, PDistGpuKernelMod::PDistFunc>> PDistGpuKernelMod::func_list_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+  {KernelAttr()
+    .AddInputAttr(kNumberTypeFloat32)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
+    .AddOutputAttr(kNumberTypeFloat32),
    &PDistGpuKernelMod::LaunchKernel<float>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+  {KernelAttr()
+    .AddInputAttr(kNumberTypeFloat64)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
+    .AddOutputAttr(kNumberTypeFloat64),
    &PDistGpuKernelMod::LaunchKernel<double>}};
 
 std::vector<KernelAttr> PDistGpuKernelMod::GetOpSupport() {
