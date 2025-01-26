@@ -505,8 +505,8 @@ static PyObject *TensorPython_asnumpy(PyObject *self, PyObject *args) {
     py_tensor = (PyType<TensorPy> *)self;
   }
   TensorPy &tensorPy = py_tensor->value;
-  auto tensor = tensorPy.GetTensor();
   try {
+    auto tensor = tensorPy.GetTensor();
     np_array = TensorPybind::SyncAsNumpy(*tensor);
   } catch (py::error_already_set &e) {
     e.restore();
@@ -817,7 +817,7 @@ static PyObject *TensorPy_set_user_data(PyObject *self, PyObject *args) {
     return nullptr;
   }
   Py_INCREF(value_obj);
-  TensorPybind::SetUserData(*(tensor->value.GetTensor()), py::str(key), py::reinterpret_borrow<py::object>(value_obj));
+  TensorPybind::SetUserData(tensor->value.GetBaseTensor(), py::str(key), py::reinterpret_borrow<py::object>(value_obj));
   Py_RETURN_NONE;
 }
 
@@ -827,7 +827,7 @@ static PyObject *TensorPy_get_user_data(PyObject *self, PyObject *args) {
   if (!PyArg_ParseTuple(args, "s", &key)) {
     return nullptr;
   }
-  py::object result = TensorPybind::GetUserData(*(tensor->value.GetTensor()), py::str(key));
+  py::object result = TensorPybind::GetUserData(tensor->value.GetBaseTensor(), py::str(key));
   return result.release().ptr();
 }
 
@@ -882,7 +882,7 @@ static PyObject *RegisterTensorBackwardHook(PyObject *self, PyObject *args) {
   }
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)tensor_obj;
   py::function hook = py::cast<py::function>(hook_func);
-  uint64_t hook_id = pynative::HookAdapter::RegisterTensorBackwardHook(*(tensor->value.GetTensor()), hook);
+  uint64_t hook_id = pynative::HookAdapter::RegisterTensorBackwardHook(tensor->value.GetBaseTensor(), hook);
   return PyLong_FromUnsignedLongLong(hook_id);
 }
 
@@ -903,12 +903,12 @@ static PyObject *TensorPython_ToString(PyObject *self, PyObject *) {
 
 static PyObject *TensorPython_SetOffload(PyObject *self, PyObject *args) {
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  auto tensorTmp = tensor->value.GetTensor();
+  auto tensorTmp = tensor->value.GetBaseTensor();
   bool release;
   if (!PyArg_ParseTuple(args, "p", &release)) {
     return NULL;
   }
-  TensorPybind::Offload(*tensorTmp, release);
+  TensorPybind::Offload(tensorTmp, release);
   Py_RETURN_NONE;
 }
 
@@ -927,8 +927,8 @@ static PyObject *TensorPython_set_device_address(PyObject *self, PyObject *args)
   }
   TypePtr type_ptr = py::cast<TypePtr>(py::handle(type_ptr_obj));
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  auto tensorTmp = tensor->value.GetTensor();
-  TensorPybind::SetDeviceAddress(*tensorTmp, addr, shape, type_ptr);
+  auto tensorTmp = tensor->value.GetBaseTensor();
+  TensorPybind::SetDeviceAddress(tensorTmp, addr, shape, type_ptr);
 
   Py_RETURN_NONE;
 }
@@ -1100,10 +1100,10 @@ static PyObject *TensorPython_GetFusionSize(PyObject *self, PyObject *args, PyOb
 
 static PyObject *TensorPython_GetNewItem(PyObject *self, PyObject *args, PyObject *kwargs) {
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  auto tensorTmp = tensor->value.GetTensor();
+  auto tensorTmp = tensor->value.GetBaseTensor();
   py::object result;
   try {
-    result = TensorPybind::Item(*tensorTmp);
+    result = TensorPybind::Item(tensorTmp);
   } catch (py::error_already_set &e) {
     e.restore();
     return NULL;
@@ -1124,8 +1124,8 @@ static PyObject *TensorPython_GetNewItem(PyObject *self, PyObject *args, PyObjec
 
 static PyObject *TensorPython_ToList(PyObject *self, PyObject *args) {
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  auto tensorTmp = tensor->value.GetTensor();
-  py::object result = TensorPybind::ToList(*tensorTmp);
+  auto tensorTmp = tensor->value.GetBaseTensor();
+  py::object result = TensorPybind::ToList(tensorTmp);
   return result.release().ptr();
 }
 
@@ -1137,8 +1137,8 @@ static PyObject *TensorPython_HasAutoGrad(PyObject *self, PyObject *args, PyObje
 
 static PyObject *TensorPython_GetHooks(PyObject *self, PyObject *args, PyObject *kwargs) {
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  auto tensorTmp = tensor->value.GetTensor();
-  py::list result = pynative::HookAdapter::GetHooks(*tensorTmp);
+  auto tensorTmp = tensor->value.GetBaseTensor();
+  py::list result = pynative::HookAdapter::GetHooks(tensorTmp);
   return result.release().ptr();
 }
 
@@ -1148,8 +1148,8 @@ static PyObject *TensorPython_GetDataPtr(PyObject *self, PyObject *args, PyObjec
     return nullptr;
   }
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)tensor_obj;
-  auto tensorTmp = tensor->value.GetTensor();
-  uintptr_t dataPtr = TensorPybind::DataPtr(*tensorTmp);
+  auto tensorTmp = tensor->value.GetBaseTensor();
+  uintptr_t dataPtr = TensorPybind::DataPtr(tensorTmp);
   PyObject *dataPtrResult = PyLong_FromVoidPtr(reinterpret_cast<void *>(dataPtr));
   return dataPtrResult;
 }
@@ -1477,9 +1477,11 @@ static PyMethodDef Tensor_methods[] = {
 
 static void TensorPy_pydealloc(PyObject *obj) {
   PyType<TensorPy> *self = reinterpret_cast<PyType<TensorPy> *>(obj);
-  // add for pyinit error
-  if (self->value.GetBaseTensor() != NULL) {
+  // Init tensor failed and don't need to exec ~TensorPy.
+  if (self->value.IsInitFinished()) {
     self->value.~TensorPy();
+  } else {
+    MS_LOG(WARNING) << "The tensor has not complete initialization and no need to execute destructor.";
   }
   // release Python self
   Py_TYPE(obj)->tp_free(obj);

@@ -57,7 +57,7 @@ py::object ConvertToPyTensorOrParameter(const py::object &cpp_tensor) {
   if (cpp_tensor.ptr() == nullptr || !tensor::IsTensorPy(cpp_tensor)) {
     return py::object();
   }
-  auto tensor = tensor::ConvertToTensor(cpp_tensor);
+  auto tensor = tensor::ConvertToBaseTensor(cpp_tensor);
   if (tensor->is_parameter()) {
     return cpp_tensor;
   }
