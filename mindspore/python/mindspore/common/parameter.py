@@ -36,13 +36,11 @@ from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
 from mindspore import _checkparam as Validator
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
-from mindspore._c_expression import Tensor as Tensor_
 from mindspore.parallel._tensor import _get_slice_index
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _clone_hash_table, \
-                                           _is_ps_mode
+    _is_ps_mode
 from mindspore.parallel._ps_context import _reinsert_hash_table_size, _insert_accumu_init_info, _cache_enable
-from mindspore.common._decorator import deprecated
 from mindspore.communication._comm_helper import _is_initialized
 from mindspore.communication import get_group_size
 import mindspore.common._monad as monad
@@ -57,9 +55,12 @@ _GLOBAL_PARAMETER_KEY = -1
 
 # Global variable to mark the hook of parameter is updated
 _parameter_hook_updated = True
+
+
 def set_parameter_hook_updated(value):
     global _parameter_hook_updated
     _parameter_hook_updated = value
+
 
 def parameter_hook_updated():
     global _parameter_hook_updated
@@ -149,7 +150,7 @@ def _offload_if_config(data):
     data.offload(offload_file_path)
 
 
-class Parameter(Tensor_):
+class Parameter(Tensor):
     """
     `Parameter` is a `Tensor` subclass, when they are assigned as Cell attributes they are automatically added to
     the list of its parameters, and will appear, e.g. in `cell.get_parameters()` iterator.
@@ -306,7 +307,7 @@ class Parameter(Tensor_):
         self.slice_num = 1
         if -1 in self.shape:
             raise ValueError(f"All shape elements of the Parameter must be positive. But got None.")
-        if isinstance(default_input, (Tensor_, Tensor)):
+        if isinstance(default_input, Tensor):
             # At embedding cache scenes, we need limit the size of memory for parameter.
             # And save out range data to persistent storage to support TB-Level size parameter.
             slice_num_of_persistent_data = get_slice_num(default_input.dtype, default_input.shape)
@@ -317,16 +318,16 @@ class Parameter(Tensor_):
                 self.param_info.use_persistent_storage = True
                 self.param_info.origin_shape = default_input.shape
                 self.slice_num = slice_num_of_persistent_data
-                Tensor_.__init__(self, default_input.dtype, tuple(data_shape))
+                Tensor.__init__(self, default_input.dtype, tuple(data_shape))
             else:
-                Tensor_.__init__(self, default_input.dtype, default_input.shape)
+                Tensor.__init__(self, default_input.dtype, default_input.shape)
 
         elif isinstance(default_input, int):
-            Tensor_.__init__(self, mstype.int64, ())
+            Tensor.__init__(self, mstype.int64, ())
         elif isinstance(default_input, float):
-            Tensor_.__init__(self, mstype.float32, ())
+            Tensor.__init__(self, mstype.float32, ())
         elif isinstance(default_input, (np.ndarray, list)):
-            Tensor_.__init__(self, default_input)
+            Tensor.__init__(self, default_input)
         else:
             raise TypeError(f"The type of the argument 'default_input' must be in ['Tensor', 'int', 'float',"
                             f" 'numpy.ndarray', 'list']. But got type {type(default_input)}.")
@@ -439,16 +440,6 @@ class Parameter(Tensor_):
         """
         return self.clone(init='same')
 
-    @deprecated("1.8", "set_param_fl")
-    def set_param_fl(self, push_to_server=False, pull_from_server=False, requires_aggr=True):
-        if push_to_server:
-            self.push_weight_to_server = True
-        if pull_from_server:
-            self.pull_weight_from_server = True
-        if not requires_aggr:
-            self.requires_aggr = False
-            self.param_info.requires_aggr = False
-
     @property
     def inited_param(self):
         """
@@ -467,15 +458,15 @@ class Parameter(Tensor_):
 
     @property
     def param_info(self):
-        Tensor_.wait_pipeline(self)
+        Tensor.wait_pipeline(self)
         return self._param_info
 
     @param_info.setter
     def param_info(self, param_info_):
-        Tensor_.wait_pipeline(self)
+        Tensor.wait_pipeline(self)
         param_info_.obj = self
         self._param_info = param_info_
-        Tensor_.param_info.fset(self, param_info_)
+        Tensor.param_info.fset(self, param_info_)
 
     @property
     def name(self):
@@ -796,7 +787,7 @@ class Parameter(Tensor_):
     def requires_grad(self, value=True):
         if not isinstance(value, bool):
             raise TypeError("The argument `requires_grad` must be bool type")
-        Tensor_.wait_pipeline(self)
+        Tensor.wait_pipeline(self)
         self.param_info.requires_grad = value
 
     @property
@@ -867,10 +858,10 @@ class Parameter(Tensor_):
     @staticmethod
     def _from_tensor(tensor, *args, **kwargs):
         """Create a `Parameter` that data is shared from a `Tensor`."""
-        if not isinstance(tensor, Tensor_):
+        if not isinstance(tensor, Tensor):
             raise TypeError(f"The type of input must be Tensor, but got {type(tensor)}.")
-        param = Tensor_.__new__(Parameter)
-        Tensor_.__init__(param, tensor)
+        param = Tensor.__new__(Parameter)
+        Tensor.__init__(param, tensor)
         param.init = None
         param.init_mode = None
         param.has_init = False
@@ -944,7 +935,6 @@ class Parameter(Tensor_):
             init_data_args += (slice_index, layout[2], layout[5])
         return init_data_args
 
-
     def init_data(self, layout=None, set_sliced=False):
         """
         Initialize the parameter's data.
@@ -1007,17 +997,6 @@ class Parameter(Tensor_):
         obj.sliced = set_sliced
         _offload_if_config(obj)
         return obj
-
-    def register_hook(self, hook_fn):
-        """
-        For details, please refer to :func:`mindspore.Tensor.register_hook`.
-        """
-        handle = Tensor.register_hook(self, hook_fn)
-        set_parameter_hook_updated(True)
-        return handle
-
-    def _remove_hook(self):
-        set_parameter_hook_updated(True)
 
 
 class ParameterTuple(tuple):
