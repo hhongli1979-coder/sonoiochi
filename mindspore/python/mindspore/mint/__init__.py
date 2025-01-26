@@ -209,7 +209,7 @@ from mindspore.ops.function.math_func import pow_ext as pow
 # 78
 from mindspore.ops.function import arange_ext as arange
 # 79
-
+from mindspore.ops.function.array_func import range_ext as range
 # 80
 from mindspore.ops.functional_overload import div
 # 81
@@ -2341,7 +2341,7 @@ __all__ = [
     'arange',
 
     # 79
-
+    'range',
     # 80
 
     # 81
