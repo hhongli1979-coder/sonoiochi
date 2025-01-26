@@ -42,6 +42,9 @@ constexpr char kRunTimeThread[] = "runtime";
 constexpr char kDataThread[] = "minddata";
 static const std::vector<std::string> kPynativeThreadName = {"frontend_queue", "backend_queue", "launch_queue",
                                                              "bprop_queue"};
+static const std::vector<std::string> kBatchLaunchThreadName = {"rt_batch_launch_0", "rt_batch_launch_1",
+                                                                "rt_batch_launch_2", "rt_batch_launch_3"};
+
 }  // namespace
 
 int get_device_id() {
@@ -107,7 +110,11 @@ bool ThreadBindCore::parse_thread_bind_core_policy(const std::string &thread_nam
 
     thread_bind_core_policy_[kMainThread] = {available_core[0]};
     thread_bind_core_policy_[kRunTimeThread] = std::vector<int>(available_core.begin() + 1, available_core.begin() + 6);
-    thread_bind_core_policy_[kDataThread] = std::vector<int>(available_core.begin() + 6, available_core.end());
+    MS_LOG(WARNING) << "lzylog run into parse auto bind.";
+    for (size_t i = 0; i < kBatchLaunchThreadName.size(); i++) {
+      thread_bind_core_policy_[kBatchLaunchThreadName[i]] = {available_core[6 + i]};
+    }
+    thread_bind_core_policy_[kDataThread] = std::vector<int>(available_core.begin() + 10, available_core.end());
     for (size_t i = 0; i < kPynativeThreadName.size(); i++) {
       thread_bind_core_policy_[kPynativeThreadName[i]] = {
         std::vector<int>(available_core.begin() + 1, available_core.begin() + 5)[i]};
@@ -119,7 +126,18 @@ bool ThreadBindCore::parse_thread_bind_core_policy(const std::string &thread_nam
       return false;
     }
     thread_bind_core_policy_[kMainThread] = process_bind_core_policy_[device_id][kMainThread];
-    thread_bind_core_policy_[kRunTimeThread] = process_bind_core_policy_[device_id][kRunTimeThread];
+    auto runtime_core_list = process_bind_core_policy_[device_id][kRunTimeThread];
+    if (runtime_core_list.size() < 9) {
+      MS_LOG(EXCEPTION) << "The runtime core number is: " << runtime_core_list.size()
+                        << ", list: " << runtime_core_list;
+    }
+    thread_bind_core_policy_[kRunTimeThread] =
+      std::vector<int>(runtime_core_list.begin(), runtime_core_list.begin() + 5);
+    // thread_bind_core_policy_[kRunTimeThread] = ;
+    for (size_t i = 0; i < kBatchLaunchThreadName.size(); i++) {
+      thread_bind_core_policy_[kBatchLaunchThreadName[i]] = {runtime_core_list[5 + i]};
+    }
+
     thread_bind_core_policy_[kDataThread] = process_bind_core_policy_[device_id][kDataThread];
     for (size_t i = 0; i < kPynativeThreadName.size(); i++) {
       thread_bind_core_policy_[kPynativeThreadName[i]] = {process_bind_core_policy_[device_id][kPynativeThread][i]};
@@ -129,9 +147,7 @@ bool ThreadBindCore::parse_thread_bind_core_policy(const std::string &thread_nam
 }
 
 void ThreadBindCore::bind_thread_core(const std::string &thread_name) {
-  MS_LOG(WARNING) << "lzylog 1";
 #if defined(BIND_CORE)
-  MS_LOG(WARNING) << "lzylog 2";
   if (!is_enable_thread_bind_core_) {
     return;
   }
@@ -142,15 +158,16 @@ void ThreadBindCore::bind_thread_core(const std::string &thread_name) {
   }
 
   int device_id = get_device_id();
-  MS_LOG(WARNING) << "lzylog 3";
   bool res = parse_thread_bind_core_policy(thread_name, device_id);
   if (!res) {
     return;
   }
 
+  for (auto &item : thread_bind_core_policy_) {
+    MS_LOG(WARNING) << "lzylog dump bind core, for thread_num: " << item.first << ", core: " << item.second;
+  }
   auto it = thread_bind_core_policy_.find(thread_name);
   auto &thread_bind_cpu_vec = it->second;
-  MS_LOG(WARNING) << "lzylog 4: " << thread_bind_cpu_vec;
   cpu_set_t cpuset;
   CPU_ZERO(&cpuset);
 

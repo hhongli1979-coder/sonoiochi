@@ -308,9 +308,10 @@ def _assign_cpu_to_module(device_to_cpu_map):
     for device, cpu_list in device_to_cpu_map.items():
         thread_to_cpu_map = {}
         thread_to_cpu_map["main"] = [cpu_list[0]]
-        thread_to_cpu_map["runtime"] = cpu_list[1:6]
+        # thread_to_cpu_map["runtime"] = cpu_list[1:6]
+        thread_to_cpu_map["runtime"] = cpu_list[1:10]
         thread_to_cpu_map["pynative"] = cpu_list[1:5]
-        thread_to_cpu_map["minddata"] = cpu_list[6:]
+        thread_to_cpu_map["minddata"] = cpu_list[10:]
         module_bind_core_policy[device] = thread_to_cpu_map
     return module_bind_core_policy
 
