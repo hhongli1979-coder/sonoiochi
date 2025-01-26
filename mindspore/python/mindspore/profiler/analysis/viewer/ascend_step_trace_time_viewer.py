@@ -250,7 +250,7 @@ class AscendStepTraceTimeViewer(BaseViewer):
             (
                 step_trace_time_data[StepTraceTimeHeaders.STAGE.value],
                 step_trace_time_data[StepTraceTimeHeaders.BUBBLE.value],
-            ) = self._calculate_stage_bubble()
+            ) = self._calculate_stage_bubble(start_time, end_time)
             # communication not overlapped time exclude receive
             step_trace_time_data[StepTraceTimeHeaders.COMMUNICATION_NOT_OVERLAPPED_EXCLUDE_RECEIVE.value] = (
                 step_trace_time_data[StepTraceTimeHeaders.COMMUNICATION_NOT_OVERLAPPED.value]
@@ -271,7 +271,7 @@ class AscendStepTraceTimeViewer(BaseViewer):
 
         return Decimal(str(filtered_times['dur'].sum()))
 
-    def _calculate_stage_bubble(self) -> Tuple[Decimal, Decimal]:
+    def _calculate_stage_bubble(self, ts: Decimal, es: Decimal) -> Tuple[Decimal, Decimal]:
         """
         Calculate stage and bubble time
         """
@@ -279,13 +279,20 @@ class AscendStepTraceTimeViewer(BaseViewer):
             logger.info("HCCL events is empty, skip calculate stage and bubble")
             return Decimal(0), Decimal(0)
 
-        total_hccl_time = self.hccl_events_np["ts"][-1] - self.hccl_events_np["ts"][0]
+        mask = (self.hccl_events_np["ts"] >= ts) & (self.hccl_events_np["ts"] <= es)
+        filtered_hccl_events_np = self.hccl_events_np[mask]
+
+        if not filtered_hccl_events_np:
+            logger.info("No HCCL events in the given time range, skip calculate stage and bubble")
+            return Decimal(0), Decimal(0)
+
+        total_hccl_time = filtered_hccl_events_np["ts"][-1] - filtered_hccl_events_np["ts"][0]
         bubble_time = np.sum(
-            self.hccl_events_np["dur"][
+            filtered_hccl_events_np["dur"][
                 np.array(
                     [
                         self._is_send_recv_op(name)
-                        for name in self.hccl_events_np["name"]
+                        for name in filtered_hccl_events_np["name"]
                     ]
                 )
             ]
