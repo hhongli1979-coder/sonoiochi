@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2024 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -61,7 +61,9 @@ EvalResultPtr GetEvalResult(const AnfNodeConfigPtr &conf) {
 void SyncInplaceAbstract(const AbstractBasePtr &source_abs, const AbstractBasePtr &target_abs) {
   // Sync for tensor.
   if (source_abs->inplace_abstract() != nullptr) {
-    target_abs->set_inplace_abstract(source_abs->inplace_abstract());
+    if (!target_abs->isa<abstract::AbstractRefTensor>()) {
+      target_abs->set_inplace_abstract(source_abs->inplace_abstract());
+    }
     return;
   }
   // Sync for sequence.
