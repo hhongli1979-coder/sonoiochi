@@ -326,7 +326,8 @@ def get_object_key(obj):
     logger.debug("obj_key: %s, obj_id: %s", obj_key, obj_id)
 
     # Method has same id of different instance
-    if isinstance(obj, (types.MethodType, types.BuiltinMethodType)):
+    if isinstance(obj, types.MethodType) or \
+        (isinstance(obj, types.BuiltinMethodType) and obj.__qualname__.split('.')[0] == Tensor.__name__):
         method_instance = obj.__self__
         instance_id = "%s_ID%d" % (str(method_instance.__class__.__name__), id(method_instance))
         if isinstance(method_instance, (tuple, list, dict)):
@@ -401,7 +402,7 @@ def get_obj_type(obj):
         obj_type = RESOLVE_TYPE_NUMPY_FLOAT_NUMBER
     elif _is_numpy_bool_number(obj):
         obj_type = RESOLVE_TYPE_NUMPY_BOOL_NUMBER
-    elif isinstance(obj, types.BuiltinMethodType):
+    elif isinstance(obj, types.BuiltinMethodType) and obj.__qualname__.split('.')[0] == Tensor.__name__:
         obj_type = RESOLVE_TYPE_BUILTIN_METHOD
     else:
         obj_type = RESOLVE_TYPE_INVALID
