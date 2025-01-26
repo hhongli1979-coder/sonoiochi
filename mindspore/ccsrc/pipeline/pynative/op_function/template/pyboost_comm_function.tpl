@@ -33,9 +33,6 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
             auto old_stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
             kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);
 
-            // stub tensor to tensor.
-            ${convert_stub}
-
             // Create op
             auto op = CREATE_PYBOOST_OP(${op_name}, target);
             op->set_comm_handle(comm_handle);

@@ -35,14 +35,14 @@ struct RegisterHook {
   /// \brief Register a backward hook
   ///
   /// \ void
-  static uint64_t RegisterTensorBackwardHook(const tensor::Tensor &tensor, const py::function &hook);
+  static uint64_t RegisterTensorBackwardHook(const tensor::BaseTensorPtr &tensor, const py::function &hook);
 
   /// \brief Remove a backward hook
   ///
   /// \ void
   static void RemoveTensorBackwardHookOfGraph(uint64_t tensor_id, uint64_t handle_id);
   static void RemoveTensorBackwardHook(uint64_t handle_id);
-  static py::list GetHooks(const tensor::Tensor &tensor);
+  static py::list GetHooks(const tensor::BaseTensorPtr &tensor);
 
   /// \brief Update weight meta
   ///

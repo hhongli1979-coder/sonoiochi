@@ -131,10 +131,10 @@ class COMMON_EXPORT TensorPy {
 
 COMMON_EXPORT bool IsTensorPy(const py::handle &obj);
 COMMON_EXPORT const TensorPtr ConvertToTensor(const py::handle &obj);
+COMMON_EXPORT BaseTensorPtr ConvertToBaseTensor(const py::handle &obj);
 template <typename T>
 struct PyType {
-  PyObject_HEAD
-  T value;
+  PyObject_HEAD T value;
 };
 COMMON_EXPORT bool IsPyObjectTensorPy(const py::handle &obj);
 COMMON_EXPORT const TensorPyPtr ConvertPyObject2TensorPy(const py::handle &obj);
@@ -148,6 +148,23 @@ COMMON_EXPORT PyTypeObject *getTensorPyType();
 COMMON_EXPORT void setTensorPyType(PyTypeObject *TensorPyType);
 COMMON_EXPORT PyObject *TensorPythonInit(TensorPyPtr tensor);
 COMMON_EXPORT PyObject *TensorPythonInitFromTensor(TensorPtr tensor);
+COMMON_EXPORT PyObject *PackTensor(const BaseTensorPtr &tensor);
+COMMON_EXPORT PyObject *Wrap(const BaseTensorPtr &tensor);
+COMMON_EXPORT PyObject *Wrap(const std::vector<BaseTensorPtr> &tensors);
+template <typename... Args>
+COMMON_EXPORT PyObject *Wrap(const std::tuple<Args...> &tuple) {
+  constexpr size_t size = std::tuple_size<std::tuple<Args...>>::value;
+  PyObject *output = PyTuple_New(size);
+  std::apply(
+    [&output](const auto &... args) {
+      size_t index = 0;
+      ((PyTuple_SET_ITEM(output, index++, Wrap(args))), ...);
+    },
+    tuple);
+  return output;
+}
+
+COMMON_EXPORT PyObject *Wrap(const ValuePtr &value);
 
 }  // namespace tensor
 }  // namespace mindspore

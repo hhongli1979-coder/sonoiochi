@@ -16,7 +16,10 @@
 
 #include "include/common/utils/tensor_py.h"
 
+#include "ir/value.h"
+#include "tupleobject.h"
 #include "utils/log_adapter.h"
+#include "include/common/utils/convert_utils_py.h"
 
 namespace mindspore {
 namespace tensor {
@@ -24,7 +27,7 @@ static PyObject *tensorModule{nullptr};
 
 PyTypeObject *TensorPy_Type;
 
-TensorPy::TensorPy(const TensorPyPtr &input) { tensor_ = input->GetTensor(); }
+TensorPy::TensorPy(const TensorPyPtr &input) { tensor_ = input->GetBaseTensor(); }
 
 TensorPy::TensorPy(const BaseTensorPtr &input) { tensor_ = input; }
 
@@ -97,7 +100,12 @@ void TensorPy::SetDevice(const std::string &dev) { device_ = dev; }
 const TensorPtr TensorPy::GetTensor() const {
   MS_EXCEPTION_IF_NULL(tensor_);
   TensorPtr tensor = std::dynamic_pointer_cast<Tensor>(tensor_);
-  MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor == nullptr) {
+    MS_LOG(WARNING) << "BaseTensor cannot convert to Tensor";
+    auto new_tensor = std::make_shared<Tensor>(*tensor_);
+    const_cast<BaseTensorPtr &>(tensor_) = new_tensor;
+    return new_tensor;
+  }
   return tensor;
 }
 
@@ -194,7 +202,8 @@ bool TensorPy::IsPersistentData() const { return GetTensor()->is_persistent_data
 int TensorPy::DataDim() const { return GetBaseTensor()->DataDim(); }
 
 TensorPy &TensorPy::AssignValue(const TensorPy &tensorpy) {
-  auto tensor = tensorpy.GetTensor().get();
+  // todo: assign value for base tensor.
+  auto tensor = tensorpy.GetTensor();
   GetTensor()->AssignValue(*tensor);
   return *this;
 }
@@ -342,6 +351,18 @@ const TensorPtr ConvertToTensor(const py::handle &obj) {
   return nullptr;
 }
 
+BaseTensorPtr ConvertToBaseTensor(const py::handle &obj) {
+  PyObject *raw_ptr = obj.ptr();
+  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);
+  if (PyObject_IsInstance(raw_ptr, str_type)) {
+    PyType<TensorPy> *tensor = (PyType<TensorPy> *)raw_ptr;
+    auto tensor_ptr = tensor->value.GetBaseTensor();
+    MS_EXCEPTION_IF_NULL(tensor_ptr);
+    return tensor_ptr;
+  }
+  return nullptr;
+}
+
 PyType<TensorPy> *ConvertPyObject2TensorPyType(const py::object obj) {
   // 获取 Python 类型指针
   PyType<TensorPy> *tensor_type = reinterpret_cast<PyType<TensorPy> *>(obj.ptr());
@@ -420,6 +441,54 @@ PyObject *TensorPythonInitFromTensor(TensorPtr tensor) {
   // 返回封装好的 PyObject*
 
   return reinterpret_cast<PyObject *>(result);
+}
+
+PyObject *PackTensor(const BaseTensorPtr &tensor) {
+  if (tensorModule == nullptr) {
+    tensorModule = PyImport_ImportModule("mindspore.common.tensor");
+  }
+  PyObject *tensorPythonClass = PyObject_GetAttrString(tensorModule, "Tensor");
+  PyObject *obj = ((PyTypeObject *)tensorPythonClass)->tp_alloc((PyTypeObject *)tensorPythonClass, 0);
+  if (obj == nullptr) {
+    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    return nullptr;
+  }
+  auto result = (PyType<TensorPy> *)obj;
+  if (tensor == nullptr) {
+    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    return nullptr;
+  }
+
+  new (&result->value) TensorPy(tensor);
+  return reinterpret_cast<PyObject *>(result);
+}
+
+PyObject *Wrap(const BaseTensorPtr &tensor) { return PackTensor(tensor); }
+
+PyObject *Wrap(const std::vector<BaseTensorPtr> &tensors) {
+  PyObject *output = PyTuple_New(static_cast<Py_ssize_t>(tensors.size()));
+  for (size_t i = 0; i < tensors.size(); ++i) {
+    PyTuple_SET_ITEM(output, i, Wrap(tensors[i]));
+  }
+  return output;
+}
+
+PyObject *Wrap(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<tensor::BaseTensor>()) {
+    return Wrap(value->cast<tensor::BaseTensorPtr>());
+  } else if (value->isa<ValueSequeue>()) {
+    auto sequeue = value->cast<ValueSequencePtr>();
+    const auto &values = sequeue->value();
+    size_t size = values.size();
+    PyObject *output = PyTuple_New(static_cast<Py_ssize_t>(size));
+    for (size_t i = 0; i < size; ++i) {
+      PyTuple_SET_ITEM(output, i, Wrap(values[i]));
+    }
+    return output;
+  } else {
+    return ValueToPyData(value).release().ptr();
+  }
 }
 
 PyTypeObject *getTensorPyType() { return TensorPy_Type; }

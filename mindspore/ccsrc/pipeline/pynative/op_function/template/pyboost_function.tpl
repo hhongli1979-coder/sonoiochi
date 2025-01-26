@@ -7,52 +7,36 @@ py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list 
     converter.Parse(args);
     ${parser_body}
 
-    static auto top_type = PredictOutType(op_run_info);
-    auto node = stub::MakeTopNode(top_type);
-    {
-      GilReleaseWithCheck release_gil;
-      op_run_info->stub_output = node.second;
-      op_run_info->source_type = converter.source_type();
-      DispatchOp(
-        std::make_shared<FrontendTask>(
-          [${op_args}, prim](const FrontendOpRunInfoPtr &op_run_info) {
-            MS_LOG(DEBUG) << "Run frontend task ${func_name} start";
-            auto old_stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
-            kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);
+    op_run_info->source_type = converter.source_type();
 
-            // stub tensor to tensor.
-            ${convert_stub}
+    // TODO: Not support multi-thread yet.
+  {
+    GilReleaseWithCheck no_gil;
+    runtime::Pipeline::Get().frontend_stage()->Wait();
+  }
 
-            // Do mixed precision and implicit cast
-            static const std::vector<std::vector<size_t>> same_type_table{${same_type}};
-            auto [${cast_args}] = PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<${type_num}>(op_run_info, same_type_table, ${call_args});
+    auto old_stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
+    kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);
 
-            kernel::pyboost::OpRunStatus::Get().set_run_info(
-                kernel::pyboost::OpStatus(op_run_info->async_status.disable_mix_precision,
-                                          op_run_info->async_status.is_jit_compiling,
-                                          op_run_info->async_status.custom_bprop_cell_count,
-                                          op_run_info->base_op_run_info.device_target));
-            kernel::pyboost::RequireGradGuard require_grad_guard(op_run_info->requires_grad);
+    // Do mixed precision and implicit cast
+    static const std::vector<std::vector<size_t>> same_type_table{${same_type}};
+    auto [${cast_args}] = PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<${type_num}>(op_run_info, same_type_table, ${call_args});
 
-            auto outputs = kernel::pyboost::${operator_name}(${cast_args});
-            auto op = kernel::pyboost::OpRunStatus::Get().GetLastOp();
+    kernel::pyboost::OpRunStatus::Get().set_run_info(
+        kernel::pyboost::OpStatus(op_run_info->async_status.disable_mix_precision,
+                                  op_run_info->async_status.is_jit_compiling,
+                                  op_run_info->async_status.custom_bprop_cell_count,
+                                  op_run_info->base_op_run_info.device_target));
+    kernel::pyboost::RequireGradGuard require_grad_guard(op_run_info->requires_grad);
 
-            // Tensor/tuple<Tensor> to ValuePtr
-            auto real_out = PyNativeAlgo::PyBoost::${is_multi}OutputToValue(outputs);
-            // Set output value to python
-            PyNativeAlgo::PyBoost::UpdateStubOutput(op, op_run_info->stub_output, op->output_abs(), real_out);
-            // Data sync in mix mode(Graph and PyNative)
-            PyNativeAlgo::PyBoost::DataSyncForGraph(op);
-            kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
+    auto outputs = kernel::pyboost::${operator_name}(${cast_args});
+    auto op = kernel::pyboost::OpRunStatus::Get().GetLastOp();
+    // Data sync in mix mode(Graph and PyNative)
+    PyNativeAlgo::PyBoost::DataSyncForGraph(op);
+    kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
 
-            MS_LOG(DEBUG) << "Run frontend task ${func_name} end";
-          },
-          op_run_info
-        )
-      );
-      MS_LOG(DEBUG) << "Run ${func_name} end";
-    }
-    return node.first;
+    MS_LOG(DEBUG) << "Run ${func_name} end";
+    return py::reinterpret_steal<py::object>(tensor::Wrap(outputs));
   #else
     return PyNativeAlgo::PyBoost::RunPyFunction(prim, args);
   #endif
