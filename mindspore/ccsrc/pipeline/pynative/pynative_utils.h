@@ -23,6 +23,7 @@
 #include <utility>
 #include <algorithm>
 #include <tuple>
+#include "include/common/utils/tensor_py.h"
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "kernel/common/pyboost/op_runner.h"
@@ -59,6 +60,7 @@ struct Common {
   static void StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info);
   static tensor::BaseTensorPtr StubNodeToTensor(const ValuePtr &value);
   static tensor::BaseTensorPtr ConvertStubNodeToTensor(const ValuePtr &v, bool need_contiguous, bool requires_grad);
+  static tensor::BaseTensorPtr UnwrapFutureTensor(const tensor::FutureTensorBasePtr &future);
   static std::optional<tensor::BaseTensorPtr> ConvertStubNodeToTensor(const std::optional<ValuePtr> &v,
                                                                       bool need_contiguous, bool requires_grad);
   static ValueTuplePtr ConvertStubNodeToValueTuple(const ValueListPtr &v, bool need_contiguous, bool requires_grad);

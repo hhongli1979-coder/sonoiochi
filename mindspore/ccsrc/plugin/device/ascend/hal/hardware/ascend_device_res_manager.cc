@@ -54,7 +54,7 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 namespace {
-Format GetFormat(const tensor::TensorPtr &tensor) {
+Format GetFormat(const tensor::BaseTensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   auto format = Format::DEFAULT_FORMAT;
   if (tensor->device_address() != nullptr) {
@@ -552,7 +552,7 @@ size_t AscendDeviceResManager::DefaultStream() const {
 }
 
 std::pair<vector<size_t>, vector<size_t>> AscendDeviceResManager::AllocDeviceMemoryForTensorList(
-  const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
+  const std::vector<tensor::BaseTensorPtr> &tensor_list, bool enable_mem_align) {
   MS_LOG(INFO) << "Start AllocDeviceMemoryForTensorList";
   MS_EXCEPTION_IF_NULL(mem_manager_);
   std::vector<size_t> before_padding_sizes = GetUniqueTensorListSize(tensor_list);
@@ -644,10 +644,9 @@ std::pair<vector<size_t>, vector<size_t>> AscendDeviceResManager::AllocDeviceMem
   return std::make_pair(before_padding_sizes, after_padding_sizes);
 }
 
-TensorPtr AscendDeviceResManager::GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
-                                                                  const std::vector<size_t> &before_padding_size,
-                                                                  const std::vector<size_t> &after_padding_size,
-                                                                  size_t start, size_t end) {
+tensor::BaseTensorPtr AscendDeviceResManager::GetSliceByTensorListIndexHandle(
+  const std::vector<tensor::BaseTensorPtr> &tensor_list, const std::vector<size_t> &before_padding_size,
+  const std::vector<size_t> &after_padding_size, size_t start, size_t end) {
   if (start >= tensor_list.size() || end > tensor_list.size()) {
     MS_EXCEPTION(ValueError) << "start:" << start << ", end:" << end << ", but tensor_list size:" << tensor_list.size();
   }
@@ -670,7 +669,7 @@ TensorPtr AscendDeviceResManager::GetSliceByTensorListIndexHandle(const std::vec
   return tensor;
 }
 
-TensorPtr AscendDeviceResManager::GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start,
+TensorPtr AscendDeviceResManager::GetSliceByPaddingShapeHandle(const tensor::BaseTensorPtr &first_tensor, size_t start,
                                                                size_t end) {
   auto type_id = first_tensor->data_type();
   auto type_size = UnitSizeInBytes(type_id);

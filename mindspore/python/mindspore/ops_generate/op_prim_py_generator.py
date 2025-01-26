@@ -318,7 +318,7 @@ class OpPrimPyGenerator(BaseGenerator):
         is_pyboost = op_proto.op_dispatch and op_proto.op_dispatch.enable
         if is_pyboost:
             pyboost_func_name = pyboost_utils.get_pyboost_name(op_proto.op_name)
-            call_method_body_str += f"""return _convert_stub({pyboost_func_name}(self, [{call_args_list_str}]))"""
+            call_method_body_str += f"""return {pyboost_func_name}(self, [{call_args_list_str}])"""
         else:
             call_method_body_str += f"""return super().__call__({call_args_list_str})\n"""
         return call_method_body_str

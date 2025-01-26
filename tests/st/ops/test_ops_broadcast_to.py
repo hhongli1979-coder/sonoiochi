@@ -24,6 +24,9 @@ from mindspore.common.api import _pynative_executor
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
 
+from mindspore import context
+context.set_context(pynative_synchronize=True)
+
 
 @test_utils.run_with_cell
 def broadcast_to_forward_func(x, shape):

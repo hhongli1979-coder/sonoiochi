@@ -733,6 +733,10 @@ std::optional<tensor::BaseTensorPtr> Common::ConvertStubNodeToTensor(const std::
   return std::make_optional(ConvertStubNodeToTensor(v.value(), need_contiguous, requires_grad));
 }
 
+tensor::BaseTensorPtr Common::UnwrapFutureTensor(const tensor::FutureTensorBasePtr &future) {
+  return future->GetValue();
+}
+
 ValueTuplePtr Common::ConvertStubNodeToValueTuple(const ValueListPtr &v, bool need_contiguous, bool requires_grad) {
   if (utils::isa<ValueSequence>(v)) {
     const auto &value_seq = utils::cast<ValueSequencePtr>(v);
@@ -1056,7 +1060,7 @@ void Common::ClearRes() { kGradAbstractConverter.clear(); }
 
 std::string PyParser::GetIdByPyObj(const py::object &obj) {
   if (tensor::IsTensorPy(obj)) {
-    return tensor::ConvertToTensor(obj)->id();
+    return tensor::ConvertToBaseTensor(obj)->id();
   }
   if (IsStubTensor(obj)) {
     return ConvertStubTensor(obj)->id();

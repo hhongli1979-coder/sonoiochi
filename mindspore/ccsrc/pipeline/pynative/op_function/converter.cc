@@ -176,12 +176,92 @@ ValuePtr Converter::ToTensor(const py::list &python_args, size_t i) {
   return nullptr;
 }
 
+tensor::BaseTensorPtr TensorContiguous(const tensor::BaseTensorPtr &tensor, bool requires_grad) {
+  if (tensor->storage_info() == nullptr) {
+    return tensor;
+  }
+
+  auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  MS_EXCEPTION_IF_NULL(device_address);
+  const auto &device_target = device_address->device_name();
+  if (device_target == kAscendDevice) {
+    return tensor;
+  }
+
+  return PyNativeAlgo::Common::ConvertToContiguousTensor(tensor, requires_grad);
+}
+
+tensor::BaseTensorPtr Converter::ToTensorPtr(const py::list &python_args, size_t i, bool requires_grad) {
+  const auto &op_arg = op_def_->args_[i];
+  const py::object &obj = (python_args)[i];
+  source_type_[i] = OP_DTYPE::DT_BEGIN;
+  auto base_tensor = parse::ConvertBaseTensor(obj);
+  if (base_tensor != nullptr) {
+    base_tensor->set_need_pipeline_sync(true);
+    return TensorContiguous(base_tensor, requires_grad);
+  }
+  if (!op_arg.cast_dtype_.empty()) {
+    auto convert = ConvertByCastDtype(obj, op_arg, i);
+    if (convert != nullptr && convert->isa<tensor::BaseTensor>()) {
+      return TensorContiguous(convert->cast<tensor::BaseTensorPtr>(), requires_grad);
+    }
+  }
+
+  PyNativeAlgo::PyParser::PrintTypeCastError(op_def_, python_args, i);
+  return nullptr;
+}
+
+tensor::FutureTensorBasePtr Converter::ToFutureTensor(const py::list &python_args, size_t i) {
+  const auto &op_arg = op_def_->args_[i];
+  const py::object &obj = (python_args)[i];
+  source_type_[i] = OP_DTYPE::DT_BEGIN;
+
+  // Normal Tensor/TensorPy
+  auto future_tensor = tensor::ConvertToFutureTensor(obj);
+  if (future_tensor != nullptr) {
+    return future_tensor;
+  }
+
+  // StubTensor
+  if (IsStubTensor(obj)) {
+    auto value = PyStubNodeCast(obj);
+    if (value->isa<stub::StubNode>()) {
+      auto stub = value->cast<stub::StubNodePtr>();
+      // rm stub tensor latter.
+      value = stub->WaitValue();
+    }
+    if (!value->isa<BaseTensor>()) {
+      MS_LOG(EXCEPTION) << "Value " << value->ToString() << " is not a base tensor.";
+    }
+    return std::make_shared<tensor::FutureTensorBase>(value->cast<BaseTensorPtr>());
+  }
+
+  if (!op_arg.cast_dtype_.empty()) {
+    auto convert = ConvertByCastDtype(obj, op_arg, i);
+    if (convert != nullptr && convert->isa<tensor::BaseTensor>()) {
+      return std::make_shared<tensor::FutureTensorBase>(convert->cast<tensor::BaseTensorPtr>());
+    }
+  }
+
+  PyNativeAlgo::PyParser::PrintTypeCastError(op_def_, python_args, i);
+  return nullptr;
+}
+
 std::optional<ValuePtr> Converter::ToTensorOptional(const py::list &python_args, size_t i) {
   const py::object &obj = (python_args)[i];
   if (py::isinstance<py::none>(obj)) {
     return std::nullopt;
   }
   return std::make_optional(ToTensor(python_args, i));
+}
+
+std::optional<tensor::BaseTensorPtr> Converter::ToTensorPtrOptional(const py::list &python_args, size_t i,
+                                                                    bool requires_grad) {
+  const py::object &obj = (python_args)[i];
+  if (py::isinstance<py::none>(obj)) {
+    return std::nullopt;
+  }
+  return std::make_optional(ToTensorPtr(python_args, i, requires_grad));
 }
 
 template <typename T>

@@ -25,6 +25,7 @@
 #include "include/common/pybind_api/api_register.h"
 #include "include/common/utils/primfunc_utils.h"
 #include "ops/op_def.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace pynative {
@@ -146,7 +147,11 @@ class Converter {
   explicit Converter(ops::OpDef *op_def);
   void Parse(const py::list &python_args);
   ValuePtr ToTensor(const py::list &python_args, size_t i);
+  tensor::FutureTensorBasePtr ToFutureTensor(const py::list &python_args, size_t i);
+  // TODO: support ToTensorPtrList!
+  tensor::BaseTensorPtr ToTensorPtr(const py::list &python_args, size_t i, bool requires_grad);
   std::optional<ValuePtr> ToTensorOptional(const py::list &python_args, size_t i);
+  std::optional<tensor::BaseTensorPtr> ToTensorPtrOptional(const py::list &python_args, size_t i, bool requires_grad);
   template <typename T>
   ValueTuplePtr ToTensorList(const py::list &python_args, size_t i);
   template <typename T>

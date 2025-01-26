@@ -41,6 +41,7 @@ using mindspore::profiler::ProfilerManager;
 #include "runtime/runtime_conf/runtime_conf.h"
 #include "pipeline/pynative/grad/grad_utils.h"
 #include "kernel/functions/auto_grad_reg.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace pynative {
@@ -820,7 +821,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
   MS_EXCEPTION_IF_NULL(op_run_info->op_grad_info->op_prim);
   py::list vm_op_inputs = py::list(op_run_info->input_size);
   for (size_t i = 0; i < op_run_info->input_size; ++i) {
-    vm_op_inputs[i] = PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->op_grad_info->input_value[i]);
+    vm_op_inputs[i] = py::reinterpret_steal<py::object>(tensor::Wrap(op_run_info->op_grad_info->input_value[i]));
   }
   if (!utils::isa<PrimitivePy>(op_run_info->op_grad_info->op_prim)) {
     MS_LOG(EXCEPTION) << "Not a PrimitivePy, " << op_run_info->op_grad_info->op_prim->ToString();
@@ -854,6 +855,7 @@ bool ForwardExecutor::CellNotSetMixedPrecision(const FrontendOpRunInfoPtr &op_ru
 void ForwardExecutor::ExecuteLazyTask() const {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kWaitPipeline);
   runtime::Pipeline::Get().WaitAll();
+  MsException::Instance().CheckException();
 }
 
 std::string ForwardExecutor::GetCurrentDeviceTarget(const PrimitivePtr &op_prim) const {
