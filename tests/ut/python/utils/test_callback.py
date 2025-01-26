@@ -30,7 +30,7 @@ from mindspore.common.tensor import Tensor
 from mindspore.nn import TrainOneStepCell, WithLossCell
 from mindspore.nn.optim import Momentum
 from mindspore.train import ModelCheckpoint, RunContext, LossMonitor, Callback, CheckpointConfig, \
-    LambdaCallback, History, TFTRegister, OnRequestExit
+    LambdaCallback, History, TrainFaultTolerance, OnRequestExit
 from mindspore.train.callback import _InternalCallbackParam, _CallbackManager, _checkpoint_cb_for_save_op, _set_cur_net
 from mindspore.train.callback._checkpoint import _chg_ckpt_file_name_if_same_exist
 
@@ -643,7 +643,7 @@ def test_mindio_ttp_adapter():
     with mock.patch("mindspore.hal.Stream", return_value={"test": 1}):
         # case1: not set MS_ENABLE_TFT, raise ERROR
         with pytest.raises(ValueError):
-            mindio_cb = TFTRegister(
+            mindio_cb = TrainFaultTolerance(
                 ctrl_rank_id=0,
                 ctrl_ip="192.168.0.1",
                 ctrl_port=8080,
@@ -652,7 +652,7 @@ def test_mindio_ttp_adapter():
         os.environ["MS_ENABLE_TFT"] = '{TFT:1,UCE:1}'
         # case2: not in Ascend GE, raise ERROR
         with pytest.raises(ValueError):
-            mindio_cb = TFTRegister(
+            mindio_cb = TrainFaultTolerance(
                 ctrl_rank_id=0,
                 ctrl_ip="192.168.0.1",
                 ctrl_port=8080,
@@ -661,7 +661,7 @@ def test_mindio_ttp_adapter():
         context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
         #case 3: not have TFT package, raise ERROR
         with pytest.raises(ModuleNotFoundError):
-            mindio_cb = TFTRegister(
+            mindio_cb = TrainFaultTolerance(
                 ctrl_rank_id=0,
                 ctrl_ip="192.168.0.1",
                 ctrl_port=8080,
@@ -673,8 +673,8 @@ def test_mindio_ttp_adapter():
             def new_init_tft(cls):
                 pass
 
-            with mock.patch.object(TFTRegister, "_init_tft", new=new_init_tft):
-                mindio_cb = TFTRegister(
+            with mock.patch.object(TrainFaultTolerance, "_init_tft", new=new_init_tft):
+                mindio_cb = TrainFaultTolerance(
                     ctrl_rank_id=0,
                     ctrl_ip="192.168.0.1",
                     ctrl_port=8080,

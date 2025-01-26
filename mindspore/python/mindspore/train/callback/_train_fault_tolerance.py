@@ -19,7 +19,7 @@ from mindspore.train.serialization import save_checkpoint
 from mindspore.parallel._utils import _get_device_num
 from mindspore import _checkparam as Validator
 from mindspore.train.callback._callback import Callback
-from mindspore import context
+from mindspore import context, ops
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 from mindspore.communication import get_rank, get_group_size
@@ -31,8 +31,10 @@ from mindspore._c_expression import send_recv, reset_params
 from mindspore._c_expression import CollectiveManager
 from mindspore._c_expression import _get_uce_process_strategy, _get_uce_mem_info
 from mindspore._c_expression import Tensor as Tensor_
+from mindspore.ops.operations.manually_defined._inner import TensorReport
 import mindspore
 import mindspore.common.dtype as mstype
+
 
 def _get_ckpt_dir(step, ckpt_save_path, is_tmp_file):
     """ Common func to generate ckpt dir name."""
@@ -45,23 +47,36 @@ def _save_checkpoint_on_failure(step, save_info, args, cb_ctx):
     logger.info("Enter _save_checkpoint_on_failure function")
     if not cb_ctx._is_params_consistent():    # pylint: disable=W0212
         raise RuntimeError("Can't save parameters, because they are left in inconsistent state!")
-
-    ckpt_save_path = cb_ctx.ckpt_save_path
     cb_params = args
-    cur_rank = get_rank()
-    cur_step_num = cb_params.cur_step_num
-    cur_epoch_num = cb_params.cur_epoch_num
-    batch_num = cb_params.batch_num
-    if cur_step_num > step:
-        cur_epoch_num = (step - 1) // batch_num + 1
-    step_num_in_epoch = int((step - 1) % batch_num + 1)
-
+    # we record the current step and epoch num in on_train_step_end, so we can just reset it here
+    cb_params.cur_step_num = cb_ctx.cur_step_num
+    cb_params.cur_epoch_num = cb_ctx.cur_epoch_num
     append_dict = {}
-    append_dict["epoch_num"] = cur_epoch_num
-    append_dict["step_num"] = step
-    append_dict["cur_rank"] = cur_rank
-    append_dict["batch_num"] = batch_num
     append_dict["__exception_save__"] = True
+    '''
+    cb_ctx.global_step is updated by on_train_step_end, if has been updated, it means save current step,
+    otherwise save last step.
+    '''
+    if step != cb_ctx.global_step:
+        raise ValueError("Global step is not equal to TFT step, save failed!")
+
+    # if user has provided a custom save callback, use it
+    if cb_ctx.save_cb:
+        cb_ctx.save_cb(cb_params, append_dict)
+        logger.info("Finish _save_checkpoint_on_failure function")
+        return
+
+    # if user has not provided a custom save callback, use default save logic
+    ckpt_save_path = cb_ctx.ckpt_save_path
+    if ckpt_save_path is None:
+        raise ValueError("tft save callback: ckpt_save_path is not set!")
+    cur_rank = get_rank()
+    step_num_in_epoch = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
+    cur_epoch_num = cb_params.cur_epoch_num
+    append_dict["epoch_num"] = cur_epoch_num
+    append_dict["step_num"] = cb_params.cur_step_num
+    append_dict["cur_rank"] = cur_rank
+    append_dict["batch_num"] = cb_params.batch_num
 
     append_dict["global_step"] = Parameter([cb_ctx.global_step])
     outputs = cb_params.net_outputs
@@ -79,6 +94,9 @@ def _save_checkpoint_on_failure(step, save_info, args, cb_ctx):
 def _rename_save_result(step, cb_ctx):
     """ Callback used for TFT rename function after ckpt save callback was finished and successful."""
     logger.info("Enter _rename_save_result function")
+    if cb_ctx.save_cb:
+        logger.info("User's save callback is provided, skip rename")
+        return
     tmp_dir = _get_ckpt_dir(step, cb_ctx.ckpt_save_path, True)
     fin_dir = _get_ckpt_dir(step, cb_ctx.ckpt_save_path, False)
 
@@ -142,7 +160,7 @@ def _tft_stop_callback(args, cb_ctx):
     logger.info("Finish _tft_stop_callback")
 
 
-class TFTRegister(Callback):
+class TrainFaultTolerance(Callback):
     """
     This callback is used to enable the TFT feature
     `MindIO TFT <https://www.hiascend.com/document/detail/zh/mindx-dl/60rc2/mindio/mindiottp/mindiottp001.html>`_.
@@ -181,7 +199,7 @@ class TFTRegister(Callback):
         >>> from mindspore import nn, ops, Parameter, train
         >>> from mindspore.communication import init, get_rank
         >>> from mindspore.common.initializer import initializer, HeUniform
-        >>> from mindspore.train import Model, TFTRegister
+        >>> from mindspore.train import Model, TrainFaultTolerance
         >>> from mindspore import dataset as ds
         >>> ms.set_context(mode=ms.GRAPH_MODE, jit_level='O2')
         >>> ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.SEMI_AUTO_PARALLEL, pipeline_stages=2)
@@ -255,22 +273,14 @@ class TFTRegister(Callback):
         >>> net_with_loss = nn.PipelineCell(nn.WithLossCell(net, loss_fn), 4)
         >>> net_with_loss.set_train()
         >>> model = Model(net_with_loss, optimizer=optimizer_wrapper)
-        >>> tft_cb = TFTRegister(0, "192.168.0.1", 2000, "./tft_checkpoint/")
+        >>> tft_cb = TrainFaultTolerance(0, "192.168.0.1", 2000, "./tft_checkpoint/")
         >>> loss_cb = train.LossMonitor(1)
         >>> model.train(1, dataset, callbacks=[tft_cb, loss_cb])
     """
 
-    def __init__(self, ctrl_rank_id, ctrl_ip, ctrl_port, ckpt_save_path):
-        super(TFTRegister, self).__init__()
-
-        tft_env = os.getenv("MS_ENABLE_TFT", "")
-        if ("TTP:1" not in tft_env) and ("UCE:1" not in tft_env):
-            raise ValueError("MindIO TFT regitster need custom switch on[MS_ENABLE_TFT='{TTP:1,UCE:1}']!")
-        mode = context.get_context("mode")
-        device_target = context.get_context("device_target")
-        if device_target != "Ascend" or mode != context.GRAPH_MODE:
-            raise ValueError("MindIO adataper only support on Ascend device with GRAPH Mode!")
-
+    def __init__(self, ctrl_rank_id, ctrl_ip, ctrl_port, ckpt_save_path=None, **kwargs):
+        self._check_enable_tft()
+        super(TrainFaultTolerance, self).__init__()
         # let it raise errors if not install mindio_tft package
         from mindio_ttp import framework_ttp as tft
         self.tft = tft
@@ -288,6 +298,10 @@ class TFTRegister(Callback):
         self.assign = mindspore.ops.Assign()
         self.g_one = Parameter(Tensor([1], dtype=mstype.int32))
         self.s1 = mindspore.hal.Stream()
+        self.save_cb = kwargs.get("ckpt_save_fn", None)
+        self.cur_step_num = 0
+        self.cur_epoch_num = 0
+
         _tft_sem_enable()
 
     def _is_params_consistent(self):
@@ -321,6 +335,34 @@ class TFTRegister(Callback):
             }
         ]
         self.tft.tft_set_optimizer_replica(cur_rank, replica_info)
+
+    @classmethod
+    def _check_enable_tft(cls):
+        tft_env = os.getenv("MS_ENABLE_TFT", "")
+        if ("TTP:1" not in tft_env) and ("UCE:1" not in tft_env):
+            raise ValueError("Train Fault Tolerance feature need switch on[MS_ENABLE_TFT='{TFT:1,UCE:1}']")
+        mode = context.get_context("mode")
+        device_target = context.get_context("device_target")
+        if device_target != "Ascend" or mode != context.GRAPH_MODE:
+            raise ValueError("Train Fault Tolerance feature only support on Ascend device with graph mode.")
+
+    @classmethod
+    def get_optimizer_wrapper(cls, origin_opt_cls):
+        class TFTOptSubCls(origin_opt_cls):
+            def __init__(self, *args, **kwargs):
+                cls._check_enable_tft()
+                super(TFTOptSubCls, self).__init__(*args, **kwargs)
+                self.report = TensorReport()
+                self.depend = ops.Depend()
+                self.allreduce_sum = ops.AllReduce()
+                self.tft_g_one_flag = Parameter(Tensor([1], dtype=mstype.int32))
+            def construct(self, gradients, **kwargs):
+                tft_g_one_flag = self.depend(self.tft_g_one_flag, gradients)
+                self.tft_g_one_flag = self.allreduce_sum(tft_g_one_flag)
+                grads = self.depend(gradients, self.report("tft_report", self.tft_g_one_flag))
+                opt_ret = super(TFTOptSubCls, self).construct(grads, **kwargs)
+                return opt_ret
+        return TFTOptSubCls
 
     def _init_tft(self):
         """ Init Mindio TFT, used internal. """
@@ -371,6 +413,8 @@ class TFTRegister(Callback):
             self._set_tft_optimizer_replica(run_context)
         cb_params = run_context.original_args()
         logger.info("START Set optimizer finish step status to TFT. step: {}".format(cb_params.cur_step_num))
+        self.cur_step_num = cb_params.cur_step_num
+        self.cur_epoch_num = cb_params.cur_epoch_num
         if cb_params.optimizer is not None:
             self.global_step = int(cb_params.optimizer.global_step.data)
             self.assign(cb_params.optimizer.tft_g_one_flag, self.g_one)
