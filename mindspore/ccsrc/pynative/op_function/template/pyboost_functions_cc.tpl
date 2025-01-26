@@ -19,6 +19,7 @@
 #include "pynative/grad/grad_utils.h"
 #include "pynative/pynative_utils.h"
 #include "pynative/op_function/converter.h"
+#include "include/common/utils/tensor_py.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "pynative/predict_out_type_map.h"
 #include "pynative/forward/forward_task.h"
@@ -29,6 +30,7 @@
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_grad_guard.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
+#include "include/common/utils/tensor_utils.h"
 ${include_op_header}
 
 namespace mindspore::pynative {

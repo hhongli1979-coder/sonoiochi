@@ -49,6 +49,13 @@ bool IsMsClassObject(const py::object &obj) {
 bool IsMetaFuncGraphObject(const py::object &obj) { return py::isinstance<MetaFuncGraph>(obj); }
 }  // namespace
 void SyncStubTensor(const py::handle &obj) {
+  if (tensor::IsTensorPy(obj)) {
+    auto tensor = tensor::ConvertToBaseTensor(obj);
+    MS_EXCEPTION_IF_NULL(tensor);
+    tensor->data_sync();
+    return;
+  }
+
   if (!IsStubTensor(obj)) {
     return;
   }
