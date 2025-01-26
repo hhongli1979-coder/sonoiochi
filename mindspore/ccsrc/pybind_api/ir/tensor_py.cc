@@ -139,6 +139,7 @@ int checkPyObject(PyObject *obj) {
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Cos)              \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Cosh)             \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Cumsum)           \
+  DEFINE_TENSOR_METHOD_CPYWRAPPER(Div)              \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Div_)             \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Dot)              \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Eq)               \
@@ -2803,8 +2804,8 @@ static PyMethodDef Tensor_methods[] = {
    "Compute the hyperbolic cosine of the tensor."},
   {"cumsum", (PyCFunction)TensorMethodCumsum_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
    "Compute the cumulative sum of the tensor."},
-  {"div", (PyCFunction)TensorMethodDiv__CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Divide tensors element-wise."},
-  {"divide", (PyCFunction)TensorMethodDiv__CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Divide tensors element-wise."},
+  {"div", (PyCFunction)TensorMethodDiv_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Divide tensors element-wise."},
+  {"divide", (PyCFunction)TensorMethodDiv_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Divide tensors element-wise."},
   {"div_", (PyCFunction)TensorMethodDiv__CPyWrapper, METH_VARARGS | METH_KEYWORDS, "In-place division of tensors."},
   {"dot", (PyCFunction)TensorMethodDot_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
    "Compute the dot product of two tensors."},
