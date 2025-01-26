@@ -17,7 +17,7 @@ import os
 import re
 from decimal import Decimal
 from enum import Enum
-from typing import List, Any, Tuple
+from typing import List, Any, Tuple, Optional
 
 import numpy as np
 
@@ -230,11 +230,11 @@ class AscendStepTraceTimeViewer(BaseViewer):
         """
         for step_id, (start_time, end_time) in step_id_to_time_dict.items():
             # step id、computing time、communication time、communication not overlapped time、free time
-            computing_time = self.calculate_by_step(self.computing_np, start_time, end_time)
-            communication_time = self.calculate_by_step(self.communication_np, start_time, end_time)
-            communication_not_over_lapped_time = self.calculate_by_step(self.communication_not_overlapped_np,
-                                                                        start_time, end_time)
-            free_time = self.calculate_by_step(self.free_np, start_time, end_time)
+            computing_time = self._calculate_event_total_time_by_step(self.computing_np, start_time, end_time)
+            communication_time = self._calculate_event_total_time_by_step(self.communication_np, start_time, end_time)
+            communication_not_over_lapped_time = self._calculate_event_total_time_by_step(
+                self.communication_not_overlapped_np, start_time, end_time)
+            free_time = self._calculate_event_total_time_by_step(self.free_np, start_time, end_time)
             step_trace_time_data = {StepTraceTimeHeaders.STEP.value: step_id,
                                     StepTraceTimeHeaders.COMPUTING.value: computing_time,
                                     StepTraceTimeHeaders.COMMUNICATION.value: communication_time,
@@ -256,12 +256,14 @@ class AscendStepTraceTimeViewer(BaseViewer):
                 step_trace_time_data[StepTraceTimeHeaders.COMMUNICATION_NOT_OVERLAPPED.value]
                 - step_trace_time_data[StepTraceTimeHeaders.BUBBLE.value]
             )
-            step_trace_time_data[StepTraceTimeHeaders.PREPARING.value] = "0"
+            step_trace_time_data[StepTraceTimeHeaders.PREPARING.value] = self._calculate_prepare_time_by_step(
+                self.computing_np, self.communication_np, start_time, step_id
+            )
             self.step_trace_time_data_list.append(step_trace_time_data)
 
-    def calculate_by_step(self, times: np.ndarray, ts: Decimal, es: Decimal):
+    def _calculate_event_total_time_by_step(self, times: np.ndarray, ts: Decimal, es: Decimal) -> Decimal:
         """
-        Calculate time by step.
+        Calculate event total time by step.
         """
 
         ts_values = times['ts']
@@ -269,7 +271,46 @@ class AscendStepTraceTimeViewer(BaseViewer):
         mask = (ts_values >= ts) & (ts_values <= es)
         filtered_times = times[mask]
 
-        return Decimal(str(filtered_times['dur'].sum()))
+        return Decimal(str(filtered_times['dur'].sum())).quantize(Decimal('0.000'))
+
+    def _calculate_event_first_time_by_step(self, times: np.ndarray, ts: Decimal) -> Optional[Decimal]:
+        """
+        Calculate event first time by step.
+        """
+
+        idx = np.searchsorted(times['ts'], ts)
+
+        if idx >= len(times):
+            return None
+
+        return Decimal(str(times['ts'][idx])).quantize(Decimal('0.000'))
+
+    def _calculate_prepare_time_by_step(self, computing_np: np.ndarray, communication_np: np.ndarray,
+                                        ts: Decimal, step_id: int) -> Decimal:
+        """
+        calculate prepare time
+        """
+        step_computing_first_time = self._calculate_event_first_time_by_step(computing_np, ts)
+        step_communication_first_time = self._calculate_event_first_time_by_step(communication_np, ts)
+
+        if step_computing_first_time and step_communication_first_time:
+            step_first_device_task_time = min(step_computing_first_time, step_communication_first_time)
+        else:
+            step_first_device_task_time = step_computing_first_time or step_communication_first_time
+
+        if step_first_device_task_time:
+            if ts == Decimal("0"):  # When Profiler.step() is not used
+                fmk_api_events = self.trace_container.get_pool_by_name(
+                    TimelineLayerName.MINDSPORE.value
+                ).get_complete_events()
+                step_host_start_time = min(event.ts for event in fmk_api_events)
+            else:
+                step_host_start_time = ts
+            step_prepare_time = step_first_device_task_time - step_host_start_time
+            return step_prepare_time.quantize(Decimal('0.000'))
+
+        logger.warning(f"Failed to find device task in step {step_id}, set prepare time to 0")
+        return Decimal('0.000')
 
     def _calculate_stage_bubble(self) -> Tuple[Decimal, Decimal]:
         """
