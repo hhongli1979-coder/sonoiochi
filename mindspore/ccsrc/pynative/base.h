@@ -173,6 +173,30 @@ struct FrontendOpRunInfo {
 };
 using FrontendOpRunInfoPtr = std::shared_ptr<FrontendOpRunInfo>;
 
+struct PyboostOpRunInfo {
+  std::vector<Signature> signatures{};
+  std::vector<ops::OP_DTYPE> source_type{};
+  std::vector<ValuePtr> input_value{};
+
+  PrimitivePtr op_prim{nullptr};
+  ValuePtr out_value{nullptr};
+  TypePtr mix_precision_type{nullptr};
+  ValueSimpleInfoPtr output_value_simple_info{nullptr};
+  stub::StubNodePtr stub_output{nullptr};
+  AsyncStatus async_status;
+
+  std::string op_name;
+  std::string device_target = "Unknown";
+  size_t stream_id{kDefaultStreamIndex};
+  size_t input_size = 0;
+
+  OperatorType operator_type{OperatorType::kDefault};
+  int mix_type{0};
+  bool use_dynamic_shape_process = false;
+  bool requires_grad = false;
+};
+using PyboostOpRunInfoPtr = std::shared_ptr<PyboostOpRunInfo>;
+
 struct InputArgsInfo {
   InputArgsInfo() = default;
   ~InputArgsInfo() = default;

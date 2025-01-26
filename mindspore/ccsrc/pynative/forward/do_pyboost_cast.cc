@@ -23,7 +23,7 @@
 
 namespace mindspore {
 namespace pynative {
-ValuePtr PyBoostCastOperation::DoAutoCast(const FrontendOpRunInfoPtr &op_run_info,
+ValuePtr PyBoostCastOperation::DoAutoCast(const PyboostOpRunInfoPtr &op_run_info,
                                           const std::pair<TypeId, bool> &dst_type, size_t index,
                                           const ValuePtr &v) const {
   MS_EXCEPTION_IF_NULL(v);
@@ -38,7 +38,7 @@ ValuePtr PyBoostCastOperation::DoAutoCast(const FrontendOpRunInfoPtr &op_run_inf
   return DoAutoCast(op_run_info, dst_type, index, v->cast<tensor::BaseTensorPtr>());
 }
 
-tensor::BaseTensorPtr PyBoostCastOperation::DoAutoCast(const FrontendOpRunInfoPtr &op_run_info,
+tensor::BaseTensorPtr PyBoostCastOperation::DoAutoCast(const PyboostOpRunInfoPtr &op_run_info,
                                                        const std::pair<TypeId, bool> &dst_type, size_t index,
                                                        const tensor::BaseTensorPtr &t) const {
   if (op_run_info->source_type[index] != ops::OP_DTYPE::DT_BEGIN) {
@@ -75,7 +75,7 @@ tensor::BaseTensorPtr PyBoostCastOperation::DoAutoCast(const FrontendOpRunInfoPt
   return real_output->cast<tensor::BaseTensorPtr>();
 }
 
-ValuePtr PyBoostCastOperation::SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v,
+ValuePtr PyBoostCastOperation::SetTensorMixPrecisionCast(const PyboostOpRunInfoPtr &op_run_info, const ValuePtr &v,
                                                          size_t index) const {
   MS_EXCEPTION_IF_NULL(v);
   if (v->isa<tensor::BaseTensor>()) {
@@ -84,7 +84,7 @@ ValuePtr PyBoostCastOperation::SetTensorMixPrecisionCast(const FrontendOpRunInfo
   return v;
 }
 
-tensor::BaseTensorPtr PyBoostCastOperation::SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info,
+tensor::BaseTensorPtr PyBoostCastOperation::SetTensorMixPrecisionCast(const PyboostOpRunInfoPtr &op_run_info,
                                                                       const tensor::BaseTensorPtr &t,
                                                                       size_t index) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
@@ -102,8 +102,8 @@ tensor::BaseTensorPtr PyBoostCastOperation::SetTensorMixPrecisionCast(const Fron
   auto source_dtype = t->Dtype();
   if (source_dtype != nullptr && (IsSubType(source_dtype, kFloat) || IsSubType(source_dtype, kBFloat)) &&
       *source_dtype != *dst_dtype) {
-    MS_LOG(DEBUG) << "MixPrecision cast for " << op_run_info->base_op_run_info.op_name << " " << index
-                  << "th input, and to type " << dst_dtype->ToString();
+    MS_LOG(DEBUG) << "MixPrecision cast for " << op_run_info->op_name << " " << index << "th input, and to type "
+                  << dst_dtype->ToString();
     auto cast_t = DoAutoCast(op_run_info, std::make_pair(dst_dtype->type_id(), true), index, t);
     return cast_t;
   }
@@ -111,7 +111,7 @@ tensor::BaseTensorPtr PyBoostCastOperation::SetTensorMixPrecisionCast(const Fron
 }
 
 std::optional<tensor::BaseTensorPtr> PyBoostCastOperation::SetTensorMixPrecisionCast(
-  const FrontendOpRunInfoPtr &op_run_info, const std::optional<tensor::BaseTensorPtr> &t, size_t index) const {
+  const PyboostOpRunInfoPtr &op_run_info, const std::optional<tensor::BaseTensorPtr> &t, size_t index) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
   if (!t.has_value()) {
     return std::nullopt;
@@ -119,17 +119,41 @@ std::optional<tensor::BaseTensorPtr> PyBoostCastOperation::SetTensorMixPrecision
   return std::make_optional(SetTensorMixPrecisionCast(op_run_info, t.value(), index));
 }
 
-ValueTuplePtr PyBoostCastOperation::SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info,
+ValueTuplePtr PyBoostCastOperation::SetTensorMixPrecisionCast(const PyboostOpRunInfoPtr &op_run_info,
                                                               const ValueTuplePtr &v_tuple, size_t index) const {
   return std::make_shared<ValueTuple>(SetSeqMixPrecisionCast(op_run_info, v_tuple, index));
 }
 
-ValueListPtr PyBoostCastOperation::SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info,
+ValueListPtr PyBoostCastOperation::SetTensorMixPrecisionCast(const ValueListPtr &v_list, size_t index) const {
+  return std::make_shared<ValueList>(SetSeqMixPrecisionCast(v_list, index));
+}
+ValueListPtr PyBoostCastOperation::SetTensorMixPrecisionCast(const PyboostOpRunInfoPtr &op_run_info,
                                                              const ValueListPtr &v_list, size_t index) const {
   return std::make_shared<ValueList>(SetSeqMixPrecisionCast(op_run_info, v_list, index));
 }
 
-ValuePtrList PyBoostCastOperation::SetSeqMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info,
+ValuePtrList PyBoostCastOperation::SetSeqMixPrecisionCast(const ValueSequencePtr &v_seq, size_t index) const {
+  // MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_EXCEPTION_IF_NULL(v_seq);
+  size_t tuple_size = v_seq->size();
+  const auto &value_tuple = v_seq->value();
+  ValuePtrList result(tuple_size, nullptr);
+  for (size_t i = 0; i < tuple_size; i++) {
+    if (value_tuple[i]->isa<tensor::MetaTensor>()) {
+      MS_LOG(DEBUG) << "Call cast for " << i << "th input";
+      result[i] = SetTensorMixPrecisionCast(value_tuple[i], index);
+    } else if (value_tuple[i]->isa<ValueTuple>()) {
+      result[i] = SetTensorMixPrecisionCast(value_tuple[i]->cast<ValueTuplePtr>(), index);
+    } else if (value_tuple[i]->isa<ValueList>()) {
+      result[i] = SetTensorMixPrecisionCast(value_tuple[i]->cast<ValueListPtr>(), index);
+    } else {
+      result[i] = value_tuple[i];
+    }
+  }
+  return result;
+}
+
+ValuePtrList PyBoostCastOperation::SetSeqMixPrecisionCast(const PyboostOpRunInfoPtr &op_run_info,
                                                           const ValueSequencePtr &v_seq, size_t index) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(v_seq);

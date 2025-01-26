@@ -165,7 +165,8 @@ struct DataConvert {
 };
 
 struct PyBoost {
-  static FrontendOpRunInfoPtr Init(const PrimitivePtr &prim);
+  static PyboostOpRunInfoPtr Init_Pyboost(const PrimitivePtr &prim, const py::list &args);
+  static FrontendOpRunInfoPtr Init(const PrimitivePtr &prim, const py::list &args);
   static void DoGrad(const kernel::pyboost::OpPtr &op, const OpGradInfoPtr &grad_info, const AsyncStatus &async_status);
   static void SetAnyValueForAbstract(const kernel::pyboost::OpPtr &op);
   static void UpdateStubOutput(const kernel::pyboost::OpPtr &op, const stub::StubNodePtr &stub_output,
@@ -193,11 +194,11 @@ struct PyBoost {
   }
 
   template <size_t N, typename... T>
-  static auto SetPyBoostCastForInputs(const FrontendOpRunInfoPtr &op_run_info,
+  static auto SetPyBoostCastForInputs(const PyboostOpRunInfoPtr &op_run_info,
                                       const std::vector<std::vector<size_t>> &same_type_table, T... t) {
     MS_EXCEPTION_IF_NULL(op_run_info);
     op_run_info->input_size = sizeof...(t);
-    if (op_run_info->op_grad_info->op_prim->name() == kCast) {
+    if (op_run_info->op_prim->name() == kCast) {
       return std::make_tuple(t...);
     }
     const auto &pyboost_cast_operation = Common::GetPyNativeExecutor()->forward_executor()->pyboost_cast_operation();
@@ -207,6 +208,7 @@ struct PyBoost {
     }
     return ret;
   }
+
   static void DataSyncForGraph(const kernel::pyboost::OpPtr &op);
   static void MarkPyBoostInputs(const OpGradInfoPtr &op_grad_info, const TopCellInfoPtr &top_cell);
   static void BumpVersionAsync(const tensor::BaseTensorPtr &tensor);
@@ -218,6 +220,7 @@ struct PyBoost {
                          [](const BaseTensorPtr &value) -> ValuePtr { return value; });
     return std::make_shared<ValueTuple>(output_values);
   }
+
   template <typename... Args>
   static ValuePtr MultiOutputToValue(const std::tuple<Args...> &outputs) {
     std::vector<ValuePtr> output_values = TupleToVector(outputs);

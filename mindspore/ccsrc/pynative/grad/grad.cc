@@ -2284,7 +2284,6 @@ void GradExecutor::SaveOutputNodeMap(const std::string &obj_id, const OpGradInfo
   }
   top_cell()->SetNodeMapInGraphInfoMap(obj_id, cnode);
 }
-
 void GradExecutor::DoOpGrad(const OpGradInfoPtr &grad_info) const {
   top_cell()->GetOpInfo(grad_info, grad_info->op_prim->name(), false);
   auto pre_top_cell = PyNativeAlgo::Common::FindPreTopcell(this, grad_info, grad_info->op_info, grad_info->out_value);

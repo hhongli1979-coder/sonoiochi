@@ -38,7 +38,7 @@ class PyBoostCastOperation : public CastBaseOperation {
   ~PyBoostCastOperation() = default;
 
   template <typename... InputArgs, std::size_t... Index>
-  auto SetTensorMixPrecisionCastHelper(const FrontendOpRunInfoPtr &op_run_info, std::index_sequence<Index...>,
+  auto SetTensorMixPrecisionCastHelper(const PyboostOpRunInfoPtr &op_run_info, std::index_sequence<Index...>,
                                        const InputArgs &... input_args) {
     if (op_run_info->mix_type == kAutoPromote) {
       auto [args_type_id, args_has_tensor] =
@@ -47,14 +47,13 @@ class PyBoostCastOperation : public CastBaseOperation {
       if (promote_type_id != kTypeUnknown) {
         op_run_info->mix_precision_type = TypeIdToType(promote_type_id);
       }
-      MS_LOG(DEBUG) << "Set op " << op_run_info->base_op_run_info.op_name << " promote type "
-                    << TypeIdToString(promote_type_id);
+      MS_LOG(DEBUG) << "Set op " << op_run_info->op_name << " promote type " << TypeIdToString(promote_type_id);
     }
     return std::make_tuple(SetTensorMixPrecisionCast(op_run_info, input_args, Index)...);
   }
 
   template <typename... InputArgs>
-  auto DoMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info, const InputArgs &... input_args) {
+  auto DoMixPrecisionCast(const PyboostOpRunInfoPtr &op_run_info, const InputArgs &... input_args) {
     // Mixed precision conversion tensors which has cast dtype
     if (op_run_info->async_status.disable_mix_precision) {
       return std::make_tuple(input_args...);
@@ -64,14 +63,21 @@ class PyBoostCastOperation : public CastBaseOperation {
   }
 
   template <typename T>
-  T SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info, const T &t, size_t index) const {
+  T SetTensorMixPrecisionCast(const T &t, size_t index) const {
+    MS_EXCEPTION_IF_NULL(t);
+    MS_LOG(DEBUG) << "Get input type " << typeid(t).name();
+    return t;
+  }
+
+  template <typename T>
+  T SetTensorMixPrecisionCast(const PyboostOpRunInfoPtr &op_run_info, const T &t, size_t index) const {
     MS_EXCEPTION_IF_NULL(t);
     MS_LOG(DEBUG) << "Get input type " << typeid(t).name();
     return t;
   }
 
   template <typename Item>
-  void GetTypeIdInfo(const FrontendOpRunInfoPtr &op_run_info, std::vector<TypeId> *args_type_id,
+  void GetTypeIdInfo(const PyboostOpRunInfoPtr &op_run_info, std::vector<TypeId> *args_type_id,
                      std::vector<bool> *args_has_tensor, size_t i, const Item &v) {
     MS_EXCEPTION_IF_NULL(v);
     MS_LOG(DEBUG) << "Get type info of " << v->ToString();
@@ -117,32 +123,32 @@ class PyBoostCastOperation : public CastBaseOperation {
   }
 
   template <typename Item>
-  void GetTypeIdInfo(const FrontendOpRunInfoPtr &op_run_info, std::vector<TypeId> *args_type_id,
+  void GetTypeIdInfo(const PyboostOpRunInfoPtr &op_run_info, std::vector<TypeId> *args_type_id,
                      std::vector<bool> *args_has_tensor, size_t i, const std::optional<Item> &t) {
     args_type_id->push_back(kTypeUnknown);
     args_has_tensor->push_back(false);
   }
 
   template <typename TupleInput, size_t... Index>
-  std::pair<std::vector<TypeId>, std::vector<bool>> GetTypeInfo(const FrontendOpRunInfoPtr &op_run_info,
+  std::pair<std::vector<TypeId>, std::vector<bool>> GetTypeInfo(const PyboostOpRunInfoPtr &op_run_info,
                                                                 const TupleInput &tuple_input,
                                                                 std::index_sequence<Index...>) {
     std::vector<TypeId> args_type_id;
     std::vector<bool> args_has_tensor;
+
     args_type_id.reserve(op_run_info->input_size);
     args_has_tensor.reserve(op_run_info->input_size);
-
     (GetTypeIdInfo(op_run_info, &args_type_id, &args_has_tensor, Index, std::get<Index>(tuple_input)), ...);
     return {args_type_id, args_has_tensor};
   }
 
   // Implicit transform
   template <size_t N, typename... InputArgs>
-  auto DoImplicitCast(const FrontendOpRunInfoPtr &op_run_info, const std::vector<std::vector<size_t>> &same_type_table,
+  auto DoImplicitCast(const PyboostOpRunInfoPtr &op_run_info, const std::vector<std::vector<size_t>> &same_type_table,
                       const std::tuple<InputArgs...> &input_args) {
     MS_EXCEPTION_IF_NULL(op_run_info);
     MS_LOG(DEBUG) << "Get signature " << same_type_table;
-    const auto &it = implicit_cast_map_.find(op_run_info->base_op_run_info.op_name);
+    const auto &it = implicit_cast_map_.find(op_run_info->op_name);
     if (it == implicit_cast_map_.end()) {
       std::vector<SignatureEnumDType> dtypes;
       // Get current inputs signatures
@@ -153,12 +159,12 @@ class PyBoostCastOperation : public CastBaseOperation {
       }
       if (!has_dtype_sig) {
         PrimSignature sig_value{has_dtype_sig, {}};
-        implicit_cast_map_[op_run_info->base_op_run_info.op_name] = sig_value;
-        MS_LOG(DEBUG) << "Op " << op_run_info->base_op_run_info.op_name << " has no signature";
+        implicit_cast_map_[op_run_info->op_name] = sig_value;
+        MS_LOG(DEBUG) << "Op " << op_run_info->op_name << " has no signature";
         return input_args;
       }
       PrimSignature sig_value{has_dtype_sig, dtypes};
-      implicit_cast_map_[op_run_info->base_op_run_info.op_name] = sig_value;
+      implicit_cast_map_[op_run_info->op_name] = sig_value;
 
       auto [args_type_id, args_has_tensor] =
         GetTypeInfo(op_run_info, input_args, std::make_index_sequence<sizeof...(InputArgs)>{});
@@ -167,10 +173,10 @@ class PyBoostCastOperation : public CastBaseOperation {
                              std::make_index_sequence<sizeof...(InputArgs)>{});
     } else {
       if (!it->second.has_dtype_sig) {
-        MS_LOG(DEBUG) << op_run_info->base_op_run_info.op_name << " have no dtype sig";
+        MS_LOG(DEBUG) << op_run_info->op_name << " have no dtype sig";
         return input_args;
       }
-      MS_LOG(DEBUG) << "Do signature for " << op_run_info->base_op_run_info.op_name << " with cache";
+      MS_LOG(DEBUG) << "Do signature for " << op_run_info->op_name << " with cache";
       auto [args_type_id, args_has_tensor] =
         GetTypeInfo(op_run_info, input_args, std::make_index_sequence<sizeof...(InputArgs)>{});
       auto dst_type = GetSignatureTypeMap(it->second.dtypes, args_type_id, args_has_tensor);
@@ -181,7 +187,7 @@ class PyBoostCastOperation : public CastBaseOperation {
 
  private:
   template <typename TupleInput, size_t... N>
-  auto SetImplicitCast(const FrontendOpRunInfoPtr &op_run_info,
+  auto SetImplicitCast(const PyboostOpRunInfoPtr &op_run_info,
                        const std::map<SignatureEnumDType, std::pair<TypeId, bool>> &dst_type,
                        const std::vector<SignatureEnumDType> &dtypes, const TupleInput &input_args,
                        std::index_sequence<N...>) const {
@@ -190,7 +196,7 @@ class PyBoostCastOperation : public CastBaseOperation {
   }
 
   template <typename Item>
-  Item DoSignatureCast(const FrontendOpRunInfoPtr &op_run_info,
+  Item DoSignatureCast(const PyboostOpRunInfoPtr &op_run_info,
                        const std::map<SignatureEnumDType, std::pair<TypeId, bool>> &dst_type,
                        const std::vector<SignatureEnumDType> &dtypes, size_t index, const Item &t) const {
     // No need to implicit cast if no dtype.
@@ -218,7 +224,7 @@ class PyBoostCastOperation : public CastBaseOperation {
     }
     if (signature[index].rw == SignatureEnumRW::kRWWrite && arg_type_id != kTypeUnknown && !is_same_type) {
       MS_EXCEPTION(TypeError) << prim::ErrorMessageForConvertRefDtype(
-        op_run_info->op_grad_info->op_prim, TypeIdToString(arg_type_id), TypeIdToString(it->second.first), index);
+        op_run_info->op_prim, TypeIdToString(arg_type_id), TypeIdToString(it->second.first), index);
     }
     if (is_same_type) {
       MS_LOG(DEBUG) << "Get same dtype";
@@ -227,19 +233,19 @@ class PyBoostCastOperation : public CastBaseOperation {
 
     if (IsValueTypeInvalid(t)) {
       std::string type_str = t->type() == nullptr ? "None, value is \"" + t->ToString() + "\"" : t->type()->ToString();
-      MS_EXCEPTION(TypeError) << "For '" << op_run_info->op_grad_info->op_prim->name() << "', the " << (index + 1)
-                              << "th input " << signature[index].name << " can not be implicitly converted. "
+      MS_EXCEPTION(TypeError) << "For '" << op_run_info->op_prim->name() << "', the " << (index + 1) << "th input "
+                              << signature[index].name << " can not be implicitly converted. "
                               << "Its type is " << type_str << ". Only support Tensor or Scalar.";
     }
-    MS_LOG(DEBUG) << "Implicit cast for " << op_run_info->base_op_run_info.op_name << " " << index
-                  << "th input, from type " << (t->type() == nullptr ? t->ToString() : t->type()->ToString())
-                  << " to type " << TypeIdToType(it->second.first)->ToString();
+    MS_LOG(DEBUG) << "Implicit cast for " << op_run_info->op_name << " " << index << "th input, from type "
+                  << (t->type() == nullptr ? t->ToString() : t->type()->ToString()) << " to type "
+                  << TypeIdToType(it->second.first)->ToString();
     // Has tensor input
     return DoAutoCast(op_run_info, it->second, index, t);
   }
 
   template <typename Item>
-  std::optional<Item> DoSignatureCast(const FrontendOpRunInfoPtr &op_run_info,
+  std::optional<Item> DoSignatureCast(const PyboostOpRunInfoPtr &op_run_info,
                                       const std::map<SignatureEnumDType, std::pair<TypeId, bool>> &dst_type,
                                       const std::vector<SignatureEnumDType> &dtypes, size_t index,
                                       const std::optional<Item> &t) const {
@@ -258,7 +264,7 @@ class PyBoostCastOperation : public CastBaseOperation {
 
   //  template <class Item, class = typename std::enable_if<std::is_same<Item, tensor::Tensor>::value, Item>::type>
   template <class Item>
-  Item DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, const std::pair<TypeId, bool> &dst_type, size_t index,
+  Item DoAutoCast(const PyboostOpRunInfoPtr &op_run_info, const std::pair<TypeId, bool> &dst_type, size_t index,
                   const Item &t) const {
     MS_EXCEPTION_IF_NULL(t);
     MS_LOG(DEBUG) << "Get input type " << typeid(t).name();
@@ -268,21 +274,32 @@ class PyBoostCastOperation : public CastBaseOperation {
     return ret;
   }
 
-  ValuePtr DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, const std::pair<TypeId, bool> &dst_type, size_t index,
+  ValuePtr DoAutoCast(const PyboostOpRunInfoPtr &op_run_info, const std::pair<TypeId, bool> &dst_type, size_t index,
                       const ValuePtr &v) const;
-  tensor::BaseTensorPtr DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, const std::pair<TypeId, bool> &dst_type,
+
+  tensor::BaseTensorPtr DoAutoCast(const PyboostOpRunInfoPtr &op_run_info, const std::pair<TypeId, bool> &dst_type,
                                    size_t index, const tensor::BaseTensorPtr &t) const;
-  ValuePtr SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v, size_t index) const;
-  tensor::BaseTensorPtr SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info,
+
+  ValuePtr SetTensorMixPrecisionCast(const PyboostOpRunInfoPtr &op_run_info, const ValuePtr &v, size_t index) const;
+
+  tensor::BaseTensorPtr SetTensorMixPrecisionCast(const PyboostOpRunInfoPtr &op_run_info,
                                                   const tensor::BaseTensorPtr &t, size_t index) const;
-  std::optional<tensor::BaseTensorPtr> SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info,
+
+  std::optional<tensor::BaseTensorPtr> SetTensorMixPrecisionCast(const PyboostOpRunInfoPtr &op_run_info,
                                                                  const std::optional<tensor::BaseTensorPtr> &t,
                                                                  size_t index) const;
-  ValueTuplePtr SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info, const ValueTuplePtr &v_tuple,
+
+  ValueTuplePtr SetTensorMixPrecisionCast(const PyboostOpRunInfoPtr &op_run_info, const ValueTuplePtr &v_tuple,
                                           size_t index) const;
-  ValueListPtr SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info, const ValueListPtr &v_list,
+
+  ValueListPtr SetTensorMixPrecisionCast(const ValueListPtr &v_list, size_t index) const;
+
+  ValueListPtr SetTensorMixPrecisionCast(const PyboostOpRunInfoPtr &op_run_info, const ValueListPtr &v_list,
                                          size_t index) const;
-  ValuePtrList SetSeqMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &v_seq,
+
+  ValuePtrList SetSeqMixPrecisionCast(const ValueSequencePtr &v_seq, size_t index) const;
+
+  ValuePtrList SetSeqMixPrecisionCast(const PyboostOpRunInfoPtr &op_run_info, const ValueSequencePtr &v_seq,
                                       size_t index) const;
 };
 using PyBoostCastOperationPtr = std::shared_ptr<PyBoostCastOperation>;
