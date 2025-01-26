@@ -15,13 +15,17 @@
 """
 Introduction of MindRecord.
 
-MindRecord is a module to implement reading, writing, searching and
-converting for MindSpore format dataset. Users could use the FileWriter
-API to generate MindRecord data and use the MindDataset API to load
-MindRecord data. Users could also convert other format datasets to
-mindrecord data through corresponding sub-module. You can also
-configure encryption, decryption, and integrity check to ensure
-the security of MindRecord datasets.
+MindRecord module provides data reading, writing, searching and converting for MindSpore format dataset.
+Users could generate mindRecord files by `FileWriter` API and use
+`MindDataset API <https://www.mindspore.cn/docs/en/master/api_python/dataset/mindspore.dataset.MindDataset.html>`_
+to read them.
+
+.. image:: data_conversion_concept_en.png
+
+Users could convert any dataset to mindrecord format through the following methods, refer to
+`Converting Dataset to MindRecord <https://www.mindspore.cn/docs/en/master/model_train/dataset/record.html>`_ .
+
+Users could also configure encryption, decryption, and integrity check to ensure the security of MindRecord datasets.
 """
 
 from .filewriter import FileWriter
