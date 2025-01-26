@@ -1186,9 +1186,9 @@ AnfNodePtr TensorIndex::ExpandDimsByTupleIndex(const AnfNodePtr &input_data_node
       normalize_dim_index_prim->set_attr(kAttrExpandDimsCnt, MakeValue(SizeToLong(expand_dims_cnt)));
       normalize_dim_index_prim->set_attr(kAttrTupleIndexAxis, MakeValue(SizeToLong(i)));
       auto normalize_dim_index_node = NewValueNode(normalize_dim_index_prim);
-      auto normalize_axis_cnode = res_graph_->NewCNodeInOrder({normalize_dim_index_node, data_node});
+      auto normalize_axis_cnode = res_graph_->NewCNode({normalize_dim_index_node, data_node});
       expand_dims_cnt -= 1;
-      data_node = res_graph_->NewCNodeInOrder({MakeExpandDimsNode(), data_node, normalize_axis_cnode});
+      data_node = res_graph_->NewCNode({MakeExpandDimsNode(), data_node, normalize_axis_cnode});
     }
   }
   return data_node;

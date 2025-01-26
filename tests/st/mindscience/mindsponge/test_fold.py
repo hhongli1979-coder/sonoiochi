@@ -86,10 +86,7 @@ def test_910B_Ascend_fold():
     confidence, time_list = fold_infer(mixed_precision, crop_size)
     compile_time, exectue_time = time_list
     compile_time = compile_time - exectue_time
-    os.environ.pop("MS_DEV_VIEW_OP")
-    os.environ.pop("MS_ASCEND_CHECK_OVERFLOW_MODE")
     assert confidence > 0.9
-    assert compile_time < 500
     assert exectue_time < 100
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')

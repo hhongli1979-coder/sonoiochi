@@ -649,11 +649,30 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
     MS_EXCEPTION_IF_NULL(eval_result->abstract());
     MS_LOG(DEBUG) << "[" << this << "/" << evaluator_name
                   << "] cache hit. result: " << eval_result->abstract()->ToString() << ", args: " << args_abs_list;
+    // Update inputs sequence nodes info, if matched in cache.
+    static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
+    if (enable_eliminate_unused_element) {
+      for (size_t i = 0; i < args_abs_list.size(); ++i) {
+        auto new_sequence = dyn_cast<AbstractSequence>(args_abs_list[i]);
+        auto old_sequence = dyn_cast<AbstractSequence>(iter->first[i]);
+        if (old_sequence != nullptr && new_sequence != nullptr) {
+          MS_LOG(DEBUG) << "Before synchronize sequence nodes use flags for NodeConfig: "
+                        << (out_conf ? out_conf->ToString() : "NULL") << "old_sequence: " << old_sequence->ToString()
+                        << ", new_sequence: " << new_sequence->ToString();
+          SynchronizeSequenceElementsUseFlagsRecursively(old_sequence, new_sequence);
+          MS_LOG(DEBUG) << "After synchronize sequence nodes use flags for NodeConfig: "
+                        << (out_conf ? out_conf->ToString() : "NULL") << ", old_sequence: " << old_sequence->ToString()
+                        << ", new_sequence: " << new_sequence->ToString();
+        }
+      }
+    }
     for (size_t i = 0; i < args_abs_list.size(); ++i) {
+      // Update inputs inplace abstract.
       const auto &old_arg = iter->first[i];
       const auto &new_arg = args_abs_list[i];
-      // Update inputs abstract, if matched in cache.
-      SynchronizeSuccessiveInputs(old_arg, new_arg);
+      if (old_arg != nullptr && old_arg->inplace_abstract() != nullptr && new_arg != nullptr) {
+        new_arg->set_inplace_abstract(old_arg->inplace_abstract());
+      }
     }
   }
   return eval_result;
@@ -983,8 +1002,10 @@ AbstractBasePtr GetPhysicalViewAbs(const AbstractBasePtr &logical_view_abs, cons
         MS_LOG(EXCEPTION) << "The axis in vmap's 'out_axes' should be a None or a scalar of type Int64Imm, but got a "
                           << sub_out_axes->ToString() << ".";
       });
-    logical_view_abs_sequence->set_elements(physical_view_abs_list);
-    return logical_view_abs;
+    if (logical_view_abs->isa<AbstractList>()) {
+      return std::make_shared<AbstractList>(physical_view_abs_list);
+    }
+    return std::make_shared<AbstractTuple>(physical_view_abs_list);
   }
 
   // for the single output case, outputs: A, and out_axes: 1 or (1,).

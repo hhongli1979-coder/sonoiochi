@@ -244,9 +244,10 @@ AbstractBasePtr AddRefKeyForArgs(const AbstractBasePtr &output_abs, const Abstra
       }
     }
     std::copy(output_args.begin() + inplace_indexes.size(), output_args.end(), std::back_inserter(output_list));
-    auto output_sequence_abs = dyn_cast_ptr<AbstractSequence>(output_abs);
-    MS_EXCEPTION_IF_NULL(output_sequence_abs);
-    output_sequence_abs->set_elements(output_list);
+    if (output_abs->isa<AbstractTuple>()) {
+      return std::make_shared<abstract::AbstractTuple>(output_list);
+    }
+    return std::make_shared<abstract::AbstractList>(output_list);
   }
   return output_abs;
 }
@@ -1401,10 +1402,7 @@ AbstractBasePtr UpdateViewOpsAbstract(const AbstractBasePtr &res, const Abstract
       (void)output_list.emplace_back(new_ele_abs);
       ele->set_inplace_abstract(new_ele_abs);
     }
-    auto output_sequence_abs = dyn_cast_ptr<AbstractSequence>(res);
-    MS_EXCEPTION_IF_NULL(output_sequence_abs);
-    output_sequence_abs->set_elements(output_list);
-    new_res = res;
+    new_res = std::make_shared<abstract::AbstractTuple>(output_list);
   }
   MS_LOG(DEBUG) << "The new abstract of view operation is:" << new_res->ToString();
   return new_res;
@@ -1413,10 +1411,8 @@ AbstractBasePtr UpdateViewOpsAbstract(const AbstractBasePtr &res, const Abstract
 AbstractBasePtr PrimitiveFunctionEvaluator::ProcessViewInplaceAbstract(const AbstractBasePtrList &args,
                                                                        const AbstractBasePtr &res) {
   if (graph_view_prim()) {
-    static const bool close_view_op = (common::GetEnv("MS_DEV_JIT_ENABLE_VIEW_OP") == "0");
-    if (close_view_op) {
-      prim_func_->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(false));
-    } else {
+    static const bool enable_view_op = (common::GetEnv("MS_DEV_JIT_ENABLE_VIEW_OP") == "1");
+    if (enable_view_op) {
       auto ge_mode = MsContext::GetInstance()->GetJitLevel() == kAttrJitLevelO2;
       if (ge_mode) {
         prim_func_->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(false));
@@ -1425,6 +1421,8 @@ AbstractBasePtr PrimitiveFunctionEvaluator::ProcessViewInplaceAbstract(const Abs
         MS_LOG(DEBUG) << "View prim infer.";
         return UpdateViewOpsAbstract(res, args);
       }
+    } else {
+      prim_func_->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(false));
     }
   }
   const auto &rw_write_indexes = rw_write_input_indexes();

@@ -103,53 +103,8 @@ bool StopGradientForUpdateState(const CNodePtr &cnode) {
   if (!cnode->IsApply(prim::kPrimUpdateState)) {
     return false;
   }
-  static const bool close_view_op = (common::GetEnv("MS_DEV_JIT_ENABLE_VIEW_OP") == "0");
-  return close_view_op;
-}
-
-bool IsUpdateStateUseOnlyTuple(const FuncGraphManagerPtr &manager, const AnfNodePtr &node) {
-  if (!IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
-    return false;
-  }
-  MS_EXCEPTION_IF_NULL(manager);
-  const auto &node_user_map = manager->node_users();
-  auto node_users_iter = node_user_map.find(node);
-  if (node_users_iter == node_user_map.end()) {
-    return false;
-  }
-  return std::all_of(node_users_iter->second.begin(), node_users_iter->second.end(),
-                     [](const auto &pair) { return IsPrimitiveCNode(pair.first, prim::kPrimUpdateState); });
-}
-
-bool IsBackPropagateFromUpdateState(const FuncGraphManagerPtr &manager, const CNodePtr &cnode) {
-  return IsPrimitiveCNode(cnode, prim::kPrimUpdateState) || IsUpdateStateUseOnlyTuple(manager, cnode);
-}
-
-bool IsTensorAbstract(const AbstractBasePtr &abs) {
-  return abs->IsSameTypeId(abstract::AbstractTensor::kTypeId) ||
-         abs->IsSameTypeId(abstract::AbstractRefTensor::kTypeId);
-}
-
-bool ShouldBackPropagateFromUpdateState(const CNodePtr &cnode, size_t input_idx) {
-  // update_state(u, x) or update_state(u, make_tuple(x, ...))
-  if (input_idx == 0) {
-    return true;
-  }
-  auto input = cnode->input(input_idx);
-  MS_EXCEPTION_IF_NULL(input);
-  auto input_abs = input->abstract();
-  if (input_abs == nullptr) {
-    return true;
-  }
-  // Check the second input of UpdateState.
-  if (IsPrimitiveCNode(cnode, prim::kPrimUpdateState)) {
-    if (input_idx == 1) {
-      return true;
-    }
-    return input_abs->isa<abstract::AbstractTuple>() || IsTensorAbstract(input_abs);
-  }
-  // Check the inputs of MakeTuple.
-  return IsTensorAbstract(input_abs);
+  static const bool enable_view_op = (common::GetEnv("MS_DEV_JIT_ENABLE_VIEW_OP") == "1");
+  return !enable_view_op;
 }
 }  // namespace
 
