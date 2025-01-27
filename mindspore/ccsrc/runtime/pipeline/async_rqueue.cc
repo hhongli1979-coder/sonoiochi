@@ -231,6 +231,9 @@ void AsyncRQueue::ChildAfterFork() {
   MS_LOG(DEBUG) << "AsyncQueue " << name_ << " reinitialize after fork done.";
 }
 
-void AsyncRQueue::SetSpin(bool spin) { tasks_queue_.set_spin(spin); }
+void AsyncRQueue::SetSpin(bool spin) {
+  MS_LOG(WARNING) << "lzylog set spin to : " << spin << " for thread: " << name_;
+  tasks_queue_.set_spin(spin);
+}
 }  // namespace runtime
 }  // namespace mindspore

@@ -60,7 +60,7 @@ std::vector<size_t> skip_execution_order_for_streams_;
 std::map<size_t, size_t> skip_stream_ids_to_exe_order_;
 
 std::vector<KernelActor *> commu_ops_;
-std::map<KernelActor *, std::array<DeviceEventPtr, 2>> commu_op_events_;
+HashMap<KernelActor *, std::array<DeviceEventPtr, 2>> commu_op_events_;
 
 inline void UpdateShape(const AnfNodePtr &input_node, const DeviceTensorPtr &node_device_tensor,
                         DeviceTensor *input_device_tensor, const KernelTransformType &type) {
@@ -883,6 +883,7 @@ void SuperKernelActor::DispatchBatchKernels(size_t index) {
 
     auto commu_iter = commu_op_events_.find(kernel_actor.get());
     if (commu_iter != commu_op_events_.end()) {
+      ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "RecordWaitEvent");
       std::array<DeviceEventPtr, 2> &event_array = commu_iter->second;
       auto &record_event = event_array[0];
       auto &wait_event = event_array[1];
@@ -980,7 +981,6 @@ void SuperKernelActor::ParallelDispatchKernels() {
     events_[i]->WaitEvent(streams_[i].first);
   }
   for (size_t i = 0; i < parallel_dispatch_num_; i++) {
-    // size_t i = IntToSize(j);
     const auto &queue = queues_[i];
     queue->Push(std::make_shared<RunGraphTask>([this, i]() { DispatchBatchKernels(i); }, nullptr));
     if (seq_launch_) {
@@ -1027,15 +1027,17 @@ void SuperKernelActor::ParallelDispatchKernels() {
   }
 
   events_.back()->WaitEvent(0);
-
-  for (auto &e : events_) {  // lzylog
-    e->WaitEvent();
-  }
-
-  for (auto &item : commu_op_events_) {
-    for (auto &e : item.second) {
-      MS_EXCEPTION_IF_NULL(e);
+  {
+    ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPostLaunch, "FinalWaitEvent");
+    for (auto &e : events_) {  // lzylog
       e->WaitEvent();
+    }
+
+    for (auto &item : commu_op_events_) {
+      for (auto &e : item.second) {
+        // MS_EXCEPTION_IF_NULL(e);
+        e->WaitEvent();
+      }
     }
   }
 }
