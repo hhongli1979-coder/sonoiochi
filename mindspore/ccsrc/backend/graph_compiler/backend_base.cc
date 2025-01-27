@@ -1777,8 +1777,8 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kBackendGraphRunInner,
                                      actor_info, true);
 
-  auto &bind_core_manager = runtime::ThreadBindCore::GetInstance();
-  bind_core_manager.bind_thread_core(kMainThread);
+  // auto &bind_core_manager = runtime::ThreadBindCore::GetInstance();
+  // bind_core_manager.bind_thread_core(kMainThread);
 
   MS_EXCEPTION_IF_NULL(root_graph_);
   if (IsGraphOutputValueNodeOrParameter(root_graph_->output(), args, outputs)) {

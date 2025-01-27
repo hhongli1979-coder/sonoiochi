@@ -245,7 +245,7 @@ void SuperKernelActor::Init() {
       auto queue = std::make_unique<AsyncRQueue>(std::string("rt_batch_launch_") + std::to_string(i),
                                                  runtime::kThreadWaitLevel::kLevelDevice);
       MS_EXCEPTION_IF_NULL(queue);
-      queue->SetSpin(false);
+      queue->SetSpin(true);
       queues_.push_back(std::move(queue));
     }
 

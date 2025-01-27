@@ -232,7 +232,7 @@ void AsyncRQueue::ChildAfterFork() {
 }
 
 void AsyncRQueue::SetSpin(bool spin) {
-  MS_LOG(WARNING) << "lzylog set spin to : " << spin << " for thread: " << name_;
+  MS_LOG(INFO) << "lzylog set spin to : " << spin << " for thread: " << name_;
   tasks_queue_.set_spin(spin);
 }
 }  // namespace runtime
