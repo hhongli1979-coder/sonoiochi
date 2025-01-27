@@ -69,7 +69,7 @@ int checkPyObject(PyObject *obj) {
   static PyObject *TensorMethod##NAME##_CPyWrapper(PyObject *self, PyObject *args, PyObject *kwargs) { \
     std::cout << "Calling method: TensorMethod" #NAME "_CPyWrapper" << std::endl;                      \
     if (checkPyObject(self) == -1) {                                                                   \
-      PyErr_SetNone(PyExc_ValueError);                                                     \
+      PyErr_SetNone(PyExc_ValueError);                                                                 \
       return NULL;                                                                                     \
     }                                                                                                  \
     py::dict empty_dict;                                                                               \
@@ -1372,7 +1372,7 @@ static int TensorPython_set_shape(PyObject *self, PyObject *value, void *) {
     shape.push_back(static_cast<int>(PyLong_AsLong(item)));
   }
 
-  obj->value.GetTensor()->set_shape(shape);
+  obj->value.GetBaseTensor()->set_shape(shape);
   return 0;
 }
 
@@ -1432,28 +1432,28 @@ static PyObject *TensorPython_get_adapter_flag(PyObject *self, void *) {
 static PyObject *TensorPython_get_dtype(PyObject *self, void *) {
   // 将 self 转换为 TensorPy 对象
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  TypePtr type_ptr = obj->value.GetTensor()->Dtype();
+  TypePtr type_ptr = obj->value.GetBaseTensor()->Dtype();
   return py::cast(type_ptr).release().ptr();
 }
 
 static PyObject *TensorPython_get_size(PyObject *self, void *) {
   // 将 self 转换为 TensorPy 对象
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  size_t size = obj->value.GetTensor()->DataSize();
+  size_t size = obj->value.GetBaseTensor()->DataSize();
   return PyLong_FromSize_t(size);
 }
 
 static PyObject *TensorPython_get_itemsize(PyObject *self, void *) {
   // 将 self 转换为 TensorPy 对象
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  size_t itemsize = obj->value.GetTensor()->data().itemsize();
+  size_t itemsize = obj->value.GetBaseTensor()->data().itemsize();
   return PyLong_FromSize_t(itemsize);
 }
 
 static PyObject *TensorPython_get_nbytes(PyObject *self, void *) {
   // 将 self 转换为 TensorPy 对象
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  size_t nbytes = obj->value.GetTensor()->data().nbytes();  // 调用 data().nbytes()
+  size_t nbytes = obj->value.GetBaseTensor()->data().nbytes();  // 调用 data().nbytes()
   return PyLong_FromSize_t(nbytes);
 }
 
@@ -2053,8 +2053,7 @@ static PyObject *TensorPython_assign_value(PyObject *self, PyObject *args) {
   if (PyObject_TypeCheck(py_tensor, TensorPyType)) {
     PyType<TensorPy> *tensorpy = (PyType<TensorPy> *)(py_tensor);
     tensor->value.AssignValue(tensorpy->value);
-  } else if (py::isinstance<mindspore::tensor::BaseTensor>(py_tensor) ||
-             py::isinstance<Tensor>(py_tensor)) {
+  } else if (py::isinstance<mindspore::tensor::BaseTensor>(py_tensor) || py::isinstance<Tensor>(py_tensor)) {
     Tensor *tensor_data = reinterpret_cast<Tensor *>(py_tensor);
     tensor->value.GetTensor()->AssignValue(*tensor_data);
   } else {
@@ -2703,8 +2702,10 @@ static PyMethodDef Tensor_methods[] = {
   {"set_device_address", TensorPython_set_device_address, METH_VARARGS, "Set the device address for the tensor."},
   {"__getitem__", (PyCFunction)TensorPython_GetItem, METH_VARARGS, "Get item from TensorPy"},
   {"__setitem__", (PyCFunction)TensorPython_SetItem, METH_VARARGS, "Set item to TensorPy"},
-  {"__getstate__", (PyCFunction)TensorPython_getstate, METH_STATIC | METH_VARARGS, "Get the state of the TensorPy object"},
-  {"__setstate__", (PyCFunction)TensorPython_setstate, METH_STATIC | METH_VARARGS, "Set the state of the TensorPy object"},
+  {"__getstate__", (PyCFunction)TensorPython_getstate, METH_STATIC | METH_VARARGS,
+   "Get the state of the TensorPy object"},
+  {"__setstate__", (PyCFunction)TensorPython_setstate, METH_STATIC | METH_VARARGS,
+   "Set the state of the TensorPy object"},
   // todo
   {"_get_flattened_tensors", (PyCFunction)TensorPython_GetFlattenTensors, METH_VARARGS | METH_KEYWORDS,
    "Flatten the input tensors."},
@@ -3006,8 +3007,7 @@ static PyMethodDef Tensor_methods[] = {
    "Reshape the tensor to match the shape of another tensor."},
   {"where", (PyCFunction)TensorMethodWhere_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
    "Return elements of the tensor based on a condition."},
-  {NULL, NULL, 0, NULL}
-};
+  {NULL, NULL, 0, NULL}};
 
 void RegPyTensor(py::module *m) {
   // RegTensorPy(m);
@@ -3083,13 +3083,16 @@ TensorPyPtr CSRTensorPy::GetValues(const CSRTensorPtr &csr_tensor) {
 void RegCSRTensor(const py::module *m) {
   // Define python CSRTensor class.
   (void)py::class_<CSRTensor, std::shared_ptr<CSRTensor>>(*m, "CSRTensor")
-    .def(py::init([](const TensorPyPtr &indptr, const TensorPyPtr &indices, const TensorPyPtr &values,
-                     const py::tuple &shape) {
-           return std::make_shared<CSRTensor>(indptr->GetTensor(), indices->GetTensor(), values->GetTensor(),
-                                              GetShapeFromTuple(shape));
-         }),
+    .def(py::init(
+           [](const py::object &indptr, const py::object &indices, const py::object &values, const py::tuple &shape) {
+             return std::make_shared<CSRTensor>(ConvertToTensor(indptr), ConvertToTensor(indices),
+                                                ConvertToTensor(values), GetShapeFromTuple(shape));
+           }),
          py::arg("indptr"), py::arg("indices"), py::arg("values"), py::arg("shape"))
-    .def(py::init([](const CSRTensor &csr_tensor) { return std::make_shared<CSRTensor>(csr_tensor); }),
+    .def(py::init([](const py::object &csr_tensor) {
+           auto csr_tensor_ = csr_tensor.cast<CSRTensorPtr>().get();
+           return std::make_shared<CSRTensor>(*csr_tensor_);
+         }),
          py::arg("input"))
     .def_property_readonly("_shape", CSRTensorPy::GetPyTupleShape)
     .def_property_readonly("_dtype", &CSRTensor::Dtype)
@@ -3113,11 +3116,15 @@ TensorPyPtr COOTensorPy::GetValues(const COOTensorPtr &coo_tensor) {
 void RegCOOTensor(const py::module *m) {
   // Define python COOTensor class.
   (void)py::class_<COOTensor, std::shared_ptr<COOTensor>>(*m, "COOTensor")
-    .def(py::init([](const TensorPyPtr &indices, const TensorPyPtr &values, const py::tuple &shape) {
-           return std::make_shared<COOTensor>(indices->GetTensor(), values->GetTensor(), GetShapeFromTuple(shape));
+    .def(py::init([](const py::object &indices, const py::object &values, const py::tuple &shape) {
+           return std::make_shared<COOTensor>(ConvertToTensor(indices), ConvertToTensor(values),
+                                              GetShapeFromTuple(shape));
          }),
          py::arg("indices"), py::arg("values"), py::arg("shape"))
-    .def(py::init([](const COOTensor &coo_tensor) { return std::make_shared<COOTensor>(coo_tensor); }),
+    .def(py::init([](const py::object &coo_tensor) {
+           auto coo_tensor_ = coo_tensor.cast<COOTensorPtr>().get();
+           return std::make_shared<COOTensor>(*coo_tensor_);
+         }),
          py::arg("input"))
     .def_property_readonly("_shape", COOTensorPy::GetPyTupleShape)
     .def_property_readonly("_dtype", &COOTensor::Dtype)
@@ -3140,11 +3147,15 @@ TensorPyPtr RowTensorPy::GetValues(const RowTensorPtr &row_tensor) {
 void RegRowTensor(const py::module *m) {
   // Define python RowTensor class.
   (void)py::class_<RowTensor, std::shared_ptr<RowTensor>>(*m, "RowTensor")
-    .def(py::init([](const TensorPyPtr &indices, const TensorPyPtr &values, const py::tuple &shape) {
-           return std::make_shared<RowTensor>(indices->GetTensor(), values->GetTensor(), GetShapeFromTuple(shape));
+    .def(py::init([](const py::object &indices, const py::object &values, const py::tuple &shape) {
+           return std::make_shared<RowTensor>(ConvertToTensor(indices), ConvertToTensor(values),
+                                              GetShapeFromTuple(shape));
          }),
          py::arg("indices"), py::arg("values"), py::arg("shape"))
-    .def(py::init([](const RowTensor &row_tensor) { return std::make_shared<RowTensor>(row_tensor); }),
+    .def(py::init([](const py::object &row_tensor) {
+           auto row_tensor_ = row_tensor.cast<RowTensorPtr>().get();
+           return std::make_shared<RowTensor>(*row_tensor_);
+         }),
          py::arg("input"))
     .def_property_readonly("_shape", RowTensorPy::GetPyTupleShape)
     .def_property_readonly("_dtype", &RowTensor::Dtype)
