@@ -22,6 +22,7 @@
 #include <memory>
 
 #include "frontend/optimizer/irpass.h"
+#include "frontend/operator/composite/composite.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -203,7 +204,8 @@ class AddNZeroFilter : public AnfVisitor {
   bool IsReshapeZeros(const AnfNodePtr &node) {
     if (IsPrimitiveCNode(node, prim::kPrimReshape)) {
       auto cnode = node->cast<CNodePtr>();
-      if (IsPrimitiveCNode(cnode->input(1), prim::kPrimZerosLike)) {
+      if (IsPrimitiveCNode(cnode->input(1), prim::kPrimZerosLike) ||
+          GetValueNode<prim::ZerosLikePtr>(cnode->input(1)) != nullptr) {
         return true;
       }
     }
@@ -221,7 +223,8 @@ class AddNZeroFilter : public AnfVisitor {
     // {kPrimMakeTuple, X1, X2, ...}
     filtered_Xs_.push_back(NewValueNode(prim::kPrimMakeTuple));
     for (auto &x : Xs_) {
-      if (!IsPrimitiveCNode(x, prim::kPrimZerosLike) && !IsReshapeZeros(x)) {
+      if (!(IsPrimitiveCNode(x, prim::kPrimZerosLike) || GetValueNode<prim::ZerosLikePtr>(x) != nullptr) &&
+          !IsReshapeZeros(x)) {
         filtered_Xs_.push_back(x);
       } else {
         has_zero_like_ = true;
