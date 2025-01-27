@@ -80,6 +80,8 @@ const BaseRef MatmulElemFusion::DefinePattern() const {
 
 const AnfNodePtr MatmulElemFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                            const EquivPtr &equiv) const {
+  MS_LOG(INFO) << "MatmulElemFusion start";
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (!ms_context->IsEnableInferBoost()) {
@@ -151,6 +153,7 @@ const AnfNodePtr MatmulElemFusion::Process(const FuncGraphPtr &func_graph, const
   if (node->abstract() != nullptr) {
     matmul_elemwise_cnode->set_abstract(elemwise_node->abstract()->Clone());
   }
+  MS_LOG(INFO) << "MatmulElemFusion success";
 
   return matmul_elemwise_cnode;
 }

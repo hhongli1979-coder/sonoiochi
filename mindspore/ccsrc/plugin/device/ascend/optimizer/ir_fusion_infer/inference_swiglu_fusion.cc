@@ -98,6 +98,8 @@ const BaseRef InferenceSwiGLUFusion::DefinePattern() const {
 
 const AnfNodePtr InferenceSwiGLUFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                 const EquivPtr &equiv) const {
+  MS_LOG(ERROR) << "InferenceSwiGLUFusion start";
+
   if (func_graph == nullptr || node == nullptr || equiv == nullptr) {
     return nullptr;
   }
@@ -126,6 +128,8 @@ const AnfNodePtr InferenceSwiGLUFusion::Process(const FuncGraphPtr &func_graph, 
     MS_LOG(DEBUG) << "create swiglu node failed.";
     return nullptr;
   }
+  MS_LOG(ERROR) << "InferenceSwiGLUFusion success";
+
   return cnode;
 }
 

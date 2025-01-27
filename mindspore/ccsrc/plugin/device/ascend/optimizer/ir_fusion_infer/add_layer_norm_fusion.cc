@@ -71,6 +71,8 @@ std::vector<std::string> SplitString(const std::string &str, char delim) {
 
 const AnfNodePtr AddLayernormFusionBase::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
                                                  const EquivPtr &equiv) const {
+  MS_LOG(ERROR) << "AddLayernormFusionBase start";
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (!ms_context->IsEnableInferBoost()) {
@@ -171,6 +173,7 @@ const AnfNodePtr AddLayernormFusionBase::Process(const FuncGraphPtr &graph, cons
   AnfAlgo::SetSelectKernelBuildInfo(build_info, add_result.get());
 
   (void)manager->Replace(tensor_add, add_result);
+  MS_LOG(ERROR) << "AddLayernormFusionBase success";
 
   return add_layernorm;
 }

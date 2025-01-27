@@ -73,6 +73,8 @@ const BaseRef QbmmAllReduceAddFusion::DefinePattern() const {
 
 const AnfNodePtr QbmmAllReduceAddFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                  const EquivPtr &equiv) const {
+  MS_LOG(ERROR) << "QbmmAllReduceAddFusion start";
+
   constexpr auto kQbmmAllReduceAddName = "QbmmAllReduceAdd";
   if (func_graph == nullptr || node == nullptr || equiv == nullptr || !PassEnable(kQbmmAllReduceAddName)) {
     return nullptr;
@@ -84,6 +86,8 @@ const AnfNodePtr QbmmAllReduceAddFusion::Process(const FuncGraphPtr &func_graph,
   }
   CheckValid();
   auto cnode = CreateQbmmAllReduceAddNode(func_graph, node, equiv);
+  MS_LOG(ERROR) << "QbmmAllReduceAddFusion success";
+
   return cnode;
 }
 

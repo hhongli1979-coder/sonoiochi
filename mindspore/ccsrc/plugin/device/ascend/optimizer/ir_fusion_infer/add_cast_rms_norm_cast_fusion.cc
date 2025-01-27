@@ -53,6 +53,8 @@ const AnfNodePtr AddCastRmsNormCastFusion::Process(const FuncGraphPtr &graph, co
   }
 
   const std::string fusion_op_name = "AddRmsNorm";
+  MS_LOG(ERROR) << fusion_op_name << " start";
+
   auto &enable_op_list = ms_context->ms_internal_enable_custom_kernel_list();
   bool enable_add_rmsnorm =
     (std::find(enable_op_list.begin(), enable_op_list.end(), fusion_op_name) != enable_op_list.end());
@@ -144,6 +146,7 @@ const AnfNodePtr AddCastRmsNormCastFusion::Process(const FuncGraphPtr &graph, co
 
   FuncGraphManagerPtr manager = graph->manager();
   (void)manager->Replace(tensor_add, add_result);
+  MS_LOG(ERROR) << fusion_op_name << " start";
 
   return cast_result;
 }

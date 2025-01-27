@@ -40,6 +40,7 @@ const BaseRef AddRmsNormFusion::DefinePattern() const {
 
 const AnfNodePtr AddRmsNormFusion::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
                                            const EquivPtr &equiv) const {
+  MS_LOG(ERROR) << "AddRmsNormFusion start";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (!ms_context->IsEnableInferBoost()) {
@@ -109,6 +110,7 @@ const AnfNodePtr AddRmsNormFusion::Process(const FuncGraphPtr &graph, const AnfN
   AnfAlgo::SetSelectKernelBuildInfo(build_info, add_result.get());
 
   (void)manager->Replace(tensor_add, add_result);
+  MS_LOG(ERROR) << "AddRmsNormFusion success";
 
   return add_rms_norm;
 }
