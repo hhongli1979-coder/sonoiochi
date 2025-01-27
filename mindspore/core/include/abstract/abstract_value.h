@@ -64,7 +64,7 @@ class MS_CORE_API AbstractBase : public Base {
 
   /// \brief Overloads operator '=' for Named.
   ///
-  /// \param[in] other An an abstract.
+  /// \param[in] other an abstract.
   /// \return An abstract set with the same type, value and shape as abstract_base.
   AbstractBase &operator=(const AbstractBase &other);
 
