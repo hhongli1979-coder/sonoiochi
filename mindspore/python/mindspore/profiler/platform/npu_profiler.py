@@ -147,8 +147,7 @@ class NPUProfilerAnalysis:
     """
 
     @classmethod
-    def online_analyse(cls, dir_name: str = None, worker_name: str = None,
-                       async_mode: bool = False):
+    def online_analyse(cls, async_mode: bool = False):
         """
         Online analysis for NPU
         """

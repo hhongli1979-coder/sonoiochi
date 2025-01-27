@@ -72,25 +72,26 @@ def tensor_board_trace_handler(dir_name: str = None, worker_name: str = None,
         ...     STEP_NUM = 15
         ...
         ...     with Profiler(schedule=schedule(wait=1, warmup=1, active=2, repeat=1, skip_first=2),
-        ...                   on_trace_ready=tensor_board_trace_handler) as prof:
+        ...                   on_trace_ready=tensor_board_trace_handler("./ms_data")) as prof:
         ...         for i in range(STEP_NUM):
         ...             train(net)
         ...             prof.step()
     """
+    ProfilerPathManager.init(worker_name, dir_name)
+    if not isinstance(analyse_flag, bool):
+        logger.warning("analyse_flag is not bool, set by default.")
+        analyse_flag = True
+    if not isinstance(async_mode, bool):
+        logger.warning("async_mode is not bool, set by default.")
+        async_mode = False
 
-    try:
-        if not isinstance(analyse_flag, bool):
-            logger.warning("analyse_flag is not bool, set by default.")
-            analyse_flag = True
-        if not isinstance(async_mode, bool):
-            logger.warning("async_mode is not bool, set by default.")
-            async_mode = False
+    def handler_fn() -> None:
         if analyse_flag:
-            NPUProfilerAnalysis.online_analyse(dir_name, worker_name, async_mode)
-        if ProfilerContext().data_simplification:
-            ProfilerPathManager().simplify_data()
-    except Exception as e:  # pylint: disable=W0703
-        logger.error("Call tensorboard_trace_handler failed. Exception: %s", str(e))
+            NPUProfilerAnalysis.online_analyse(async_mode=async_mode)
+            if ProfilerContext().data_simplification:
+                ProfilerPathManager().simplify_data()
+
+    return handler_fn
 
 
 class Profiler:
