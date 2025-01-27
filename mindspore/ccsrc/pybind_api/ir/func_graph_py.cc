@@ -36,10 +36,10 @@ py::dict UpdateFuncGraphHyperParams(const FuncGraphPtr &func_graph, const py::di
       const py::object &ParamInfoInit = mod.attr(kParamInfoName);
       const auto &old_value = param_node->default_param()->cast<tensor::TensorPtr>();
       MS_EXCEPTION_IF_NULL(old_value);
-      py::object new_param;
 
+      py::object new_param;
       if (params_init.contains(param_name)) {
-        const auto &new_value = params_init[param_name].cast<tensor::TensorPtr>();
+        const auto &new_value = tensor::ConvertToTensor(params_init[param_name]);
         MS_EXCEPTION_IF_NULL(new_value);
         if (new_value->shape() != old_value->shape() || new_value->data_type() != old_value->data_type()) {
           MS_EXCEPTION(ValueError)
@@ -49,9 +49,11 @@ py::dict UpdateFuncGraphHyperParams(const FuncGraphPtr &func_graph, const py::di
             << TypeIdLabel(old_value->data_type()) << ", but got the update value with shape " << new_value->shape()
             << " and dtype " << TypeIdLabel(new_value->data_type()) << ".";
         }
-        new_param = ParamInit(*new_value);
+        new_param = ParamInit(params_init[param_name]);
       } else {
-        new_param = ParamInit(*old_value);
+        PyObject *obj = tensor::TensorPythonInit(std::make_shared<tensor::TensorPy>(old_value));
+        py::object py_obj = py::reinterpret_borrow<py::object>(obj);
+        new_param = ParamInit(py_obj);
       }
       py::setattr(new_param, "param_info", ParamInfoInit(old_value->param_info()));
       param_node->set_default_param(tensor::ConvertToTensor(new_param));
