@@ -408,6 +408,30 @@ static bool IsAccuGradObj(const py::object &py_obj) {
   return false;
 }
 
+void SetLayoutForParamInfo(const ParameterPtr &parameter, const TensorLayoutPtr &tensor_layout) {
+  auto param_info = parameter->param_info();
+  if (param_info == nullptr) {
+    MS_LOG(DEBUG) << "parameter: " << parameter->DebugString() << " doesn't have param_info.";
+    return;
+  }
+  if (tensor_layout == nullptr) {
+    MS_LOG(WARNING) << "Parameter: " << parameter->DebugString() << " doesn't have layout information and will not be initialized.";
+    return;
+  }
+  const auto &device_arrangement = tensor_layout->device_arrangement().array();
+  param_info->set_device_matrix(device_arrangement);
+  const auto &tensor_map = tensor_layout->tensor_map().array();
+  param_info->set_tensor_map(tensor_map);
+  auto slice_shape = tensor_layout->base_slice_shape().array();
+  std::string opt_shard_group = tensor_layout->opt_shard_group();
+  param_info->set_opt_shard_group(opt_shard_group);
+  if (!opt_shard_group.empty()) {
+    slice_shape = tensor_layout->opt_shard_slice_shape();
+  }
+  param_info->set_slice_shape(slice_shape);
+  param_info->set_parallel_need_init(true);
+}
+
 void SliceParameterObj(const ParameterPtr &parameter, const TensorLayoutPtr &tensor_layout) {
   auto param_info = parameter->param_info();
   if (param_info == nullptr) {
@@ -593,9 +617,6 @@ void AutoParallelPostProcess(const FuncGraphPtr &root) {
   auto parameters = root->parameters();
   auto enable_param_init_prof = common::GetEnv("MS_DEV_PARAM_INIT_PROF_COLLECT");
   for (auto &param : parameters) {
-    if (ParameterIsCloned(param)) {
-      continue;
-    }
     auto layout = param->user_data<TensorLayout>();
     auto param_ptr = param->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(param_ptr);
@@ -612,6 +633,7 @@ void AutoParallelPostProcess(const FuncGraphPtr &root) {
       MS_LOG(WARNING) << "Slice start: " << param_ptr->name() << ", full_shape: " << full_shape
                       << ", slice_shape: " << slice_shape;
     }
+    SetLayoutForParamInfo(param_ptr, layout);
     SliceParameterObj(param_ptr, layout);
     if (layout != nullptr && !enable_param_init_prof.empty()) {
       MS_LOG(WARNING) << "Slice finish: " << param_ptr->name();

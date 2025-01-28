@@ -634,7 +634,11 @@ class Parameter(Tensor_):
             >>> x = Parameter(Tensor(np.array([1, 2], dtype=np.float32)), name="param")
             >>> y = x.clone()
         """
+        origin_init = None
+        if self.init_mode is not None:
+            origin_init = self.init_mode
         x = copy(self)
+        self.init_mode = origin_init
         param_info_clone = self.param_info.clone()
         info = self.param_info
         if hasattr(info, "cloned_obj"):
