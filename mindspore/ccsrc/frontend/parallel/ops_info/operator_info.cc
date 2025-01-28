@@ -893,8 +893,15 @@ int32_t AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_n
   int32_t fusion_type = param_info->comm_fusion();
   attrs[FUSION] = MakeValue<int64_t>(fusion_type);
   (void)prim->SetAttrs(attrs);
-  bool parallel_optimizer_comm_recompute = param_info->parallel_optimizer_comm_recompute();
   std::string instance_name = prim->instance_name();
+  bool parallel_optimizer_comm_recompute = param_info->parallel_optimizer_comm_recompute();
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  auto stages = parallel_context->pipeline_stage_split_num();
+  if (parallel_optimizer_comm_recompute && stages > 1) {
+    parallel_optimizer_comm_recompute = false;
+    MS_LOG(WARNING) << "Currently, the communication operator allgathers introduced by optimizer shard "
+                       "are not support recomputation in pipeline parallel.";
+  }
   if (instance_name == PARALLEL_OPTIMIZER_ALLGATHER_NOT_COMPUTE && parallel_optimizer_comm_recompute &&
       prim->name() == ALL_GATHER) {
     prim->set_attr(RECOMPUTE, MakeValue(true));
