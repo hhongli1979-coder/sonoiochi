@@ -36,6 +36,7 @@ class GraphJitConfig {
     kPrintTraceback,
     kPrintBB,
     kPrintCFG,
+    kPrintBytecode,
     kInterpretCapturedCode,
     kCompileWithoutCapture,
     kCompileWithTry,

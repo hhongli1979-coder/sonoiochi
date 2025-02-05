@@ -1886,7 +1886,7 @@ bool GraphBuilder::DoByteCode(const Instr &instr) {
     MS_LOG(WARNING) << "ByteCode " << Opcode(instr.op()).name() << " is not supported yet.";
     return false;
   }
-  MS_LOG(DEBUG) << "Do bytecode " << instr.ToString();
+  MS_LOG(INFO) << "Do bytecode " << instr.ToString();
   bool infer_succ = false;
   {
     TraceGuard trace_guard(GetLocation(instr));
@@ -3944,6 +3944,11 @@ bool GraphBuilder::TraceRunControl(const Instr &instr) {
 }
 
 StopTraceReason GraphBuilder::TraceRun() {
+  if (graph_->Config().GetBoolConfig(GraphJitConfig::kPrintBytecode)) {
+    auto code = reinterpret_cast<PyObject *>(graph_->GetCodeObj());
+    PY_PRINTF("*** Print bytecode of function [%A] ***", code);
+    Utils::DisFuncObject(code);
+  }
   current_block_ = graph_->GetCFG()->GetFirstBB();
   cur_bci_ = 0;
   const auto &instrs = graph_->GetCFG()->instr_pool();
