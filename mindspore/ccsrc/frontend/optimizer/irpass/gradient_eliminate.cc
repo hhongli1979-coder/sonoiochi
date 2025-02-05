@@ -17,7 +17,7 @@
 #include <algorithm>
 
 #include "frontend/optimizer/irpass/gradient_eliminate.h"
-#include "pipeline/pynative/pynative_execute.h"
+#include "pynative/pynative_execute.h"
 #include "ir/func_graph_cloner.h"
 
 namespace mindspore {

@@ -17,7 +17,7 @@
 #include <algorithm>
 #include <vector>
 #include "include/common/expander/core/node.h"
-#include "pipeline/pynative/pynative_utils.h"
+#include "pynative/pynative_utils.h"
 
 namespace mindspore {
 namespace pijit {

@@ -21,7 +21,7 @@
 #include "utils/ms_context.h"
 #include "include/common/pybind_api/api_register.h"
 #include "runtime/device/multi_stream_controller.h"
-#include "pipeline/pynative/pynative_utils.h"
+#include "pynative/pynative_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 
 namespace mindspore {

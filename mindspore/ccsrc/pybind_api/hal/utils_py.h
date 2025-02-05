@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_PYBIND_API_HAL_UTILS_PY_H
 #include <vector>
 #include "ir/tensor.h"
-#include "pipeline/pynative/base.h"
+#include "pynative/base.h"
 #include "runtime/hardware/device_context.h"
 
 namespace mindspore {

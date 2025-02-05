@@ -23,7 +23,7 @@
 #include <utility>
 #include "ir/anf.h"
 #include "ir/tensor.h"
-#include "pipeline/pynative/base.h"
+#include "pynative/base.h"
 
 namespace mindspore {
 namespace ad {

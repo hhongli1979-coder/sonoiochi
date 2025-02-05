@@ -41,7 +41,6 @@ set(SUB_COMP
         frontend/expander
         pipeline/jit/ps
         pipeline/jit/pi
-        pipeline/pynative
         pipeline/llm_boost
         pybind_api
         )
@@ -222,16 +221,16 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     if(NOT MSVC)
         target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore mindspore_ops_grad
                 -Wl,--no-whole-archive mindspore_core
-                mindspore_ops mindspore_common mindspore_backend mindspore_pyboost)
+                mindspore_ops mindspore_common mindspore_backend mindspore_pyboost mindspore_pynative)
     else()
         target_link_libraries(_c_expression PRIVATE mindspore_core mindspore_ops
-                mindspore_common mindspore_backend mindspore mindspore_ops_grad mindspore_pyboost)
+                mindspore_common mindspore_backend mindspore mindspore_ops_grad mindspore_pyboost mindspore_pynative)
         target_link_options(_c_expression PRIVATE "/WHOLEARCHIVE:mindspore_ops_grad.lib")
     endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::eigen mindspore::json)
     target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore mindspore_ops_grad proto_input -Wl,-noall_load
-        mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_pyboost)
+        mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_pyboost mindspore_pynative)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 else()
     if(ENABLE_CPU AND NOT WIN32)
@@ -239,7 +238,7 @@ else()
     endif()
     target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore mindspore_ops_grad
             proto_input -Wl,--no-whole-archive mindspore_core mindspore_ops mindspore_common mindspore_backend
-            mindspore_pyboost)
+            mindspore_pyboost mindspore_pynative)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 endif()
 
@@ -261,6 +260,7 @@ if(ENABLE_CPU)
 endif()
 
 add_subdirectory(pyboost)
+add_subdirectory(pynative)
 
 if(ENABLE_MINDDATA)
     add_subdirectory(minddata/mindrecord)

@@ -21,7 +21,7 @@
 #include <memory>
 #include <utility>
 #include <algorithm>
-#include "pipeline/pynative/pynative_utils.h"
+#include "pynative/pynative_utils.h"
 #include "include/common/utils/primitive_utils.h"
 #include "pipeline/jit/ps/pass.h"
 #include "ir/func_graph_cloner.h"

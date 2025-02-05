@@ -20,7 +20,7 @@
 #include <memory>
 #include <string>
 #include "pipeline/jit/pi/auto_grad/backward_function.h"
-#include "pipeline/pynative/grad/function/func_builder.h"
+#include "pynative/grad/function/func_builder.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {

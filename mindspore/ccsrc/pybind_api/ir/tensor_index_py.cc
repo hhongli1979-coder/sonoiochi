@@ -26,7 +26,7 @@
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "utils/hash_set.h"
 #include "utils/log_adapter.h"
-#include "pipeline/pynative/pynative_execute.h"
+#include "pynative/pynative_execute.h"
 #include "mindspore/ops/op_def/array_ops.h"
 
 namespace mindspore::tensor {

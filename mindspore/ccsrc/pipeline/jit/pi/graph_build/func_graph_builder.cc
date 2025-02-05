@@ -32,7 +32,7 @@
 #include "ir/tensor.h"
 #include "ir/anf.h"
 #include "frontend/operator/composite/unpack_call.h"
-#include "pipeline/pynative/op_function/auto_generate/functional_map.h"
+#include "pynative/op_function/auto_generate/functional_map.h"
 
 namespace mindspore {
 namespace {

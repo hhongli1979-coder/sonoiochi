@@ -27,7 +27,7 @@
 #include "ir/map_tensor.h"
 #include "pybind_api/ir/tensor_py.h"
 #include "include/common/utils/convert_utils_py.h"
-#include "pipeline/pynative/base.h"
+#include "pynative/base.h"
 
 namespace py = pybind11;
 
