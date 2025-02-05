@@ -234,7 +234,7 @@ class AscendStepTraceTimeViewer(BaseViewer):
             communication_time = self._calculate_event_total_time_by_step(self.communication_np, start_time, end_time)
             communication_not_over_lapped_time = self._calculate_event_total_time_by_step(
                 self.communication_not_overlapped_np, start_time, end_time)
-            free_time = self._calculate_event_total_time_by_step(self.free_np, start_time, end_time)
+            free_time = self._calculate_free_event_total_time_by_step(self.free_np, start_time, end_time)
             step_trace_time_data = {StepTraceTimeHeaders.STEP.value: step_id,
                                     StepTraceTimeHeaders.COMPUTING.value: computing_time,
                                     StepTraceTimeHeaders.COMMUNICATION.value: communication_time,
@@ -272,6 +272,23 @@ class AscendStepTraceTimeViewer(BaseViewer):
         filtered_times = times[mask]
 
         return Decimal(str(filtered_times['dur'].sum())).quantize(Decimal('0.000'))
+
+    def _calculate_free_event_total_time_by_step(self, times: np.ndarray, ts: Decimal, es: Decimal) -> Decimal:
+        """
+        Calculate free event total time by step, with clipping of events that exceed the time range.
+        """
+        start_times = times['ts']
+        durations = times['dur']
+        end_times = start_times + durations
+
+        # Clip start times to ts and end times to es
+        clipped_start_times = np.maximum(start_times, ts)
+        clipped_end_times = np.minimum(end_times, es)
+
+        # Calculate the clipped durations
+        clipped_durations = np.maximum(clipped_end_times - clipped_start_times, Decimal('0.000'))
+
+        return Decimal(sum(clipped_durations)).quantize(Decimal('0.000'))
 
     def _calculate_event_first_time_by_step(self, times: np.ndarray, ts: Decimal) -> Optional[Decimal]:
         """
@@ -323,7 +340,7 @@ class AscendStepTraceTimeViewer(BaseViewer):
         mask = (self.hccl_events_np["ts"] >= ts) & (self.hccl_events_np["ts"] <= es)
         filtered_hccl_events_np = self.hccl_events_np[mask]
 
-        if not filtered_hccl_events_np:
+        if filtered_hccl_events_np.size == 0:
             logger.info("No HCCL events in the given time range, skip calculate stage and bubble")
             return Decimal(0), Decimal(0)
 

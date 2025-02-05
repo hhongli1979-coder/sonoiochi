@@ -32,11 +32,11 @@ class TestAscendStepTraceTimeViewer(unittest.TestCase):
         )
 
         self.times = np.array([
-            (5.0, 5.0),
-            (10.0, 10.0),
-            (30.0, 10.0),
-            (45.0, 5.0)
-        ], dtype=[('ts', Decimal), ('dur', Decimal)])
+            (Decimal(5.0), Decimal(5.0)),
+            (Decimal(10.0), Decimal(10.0)),
+            (Decimal(30.0), Decimal(10.0)),
+            (Decimal(45.0), Decimal(5.0))
+        ], dtype=[('ts', object), ('dur', object)])
 
         self.step_id_to_time_dict = {
             0: (Decimal('2'), Decimal('20')),
@@ -64,6 +64,22 @@ class TestAscendStepTraceTimeViewer(unittest.TestCase):
         es = Decimal('50')
         result = self.viewer._calculate_event_total_time_by_step(self.times, ts, es)
         self.assertEqual(result, Decimal('5.0'))
+
+    def test_calculate_free_event_total_time_by_step_should_return_total_time_when_input_correct_data(self):
+        ts = Decimal('6')
+        es = Decimal('12')
+        result = self.viewer._calculate_free_event_total_time_by_step(self.times, ts, es)
+        self.assertEqual(result, Decimal('6.0'))
+
+        ts = Decimal('32')
+        es = Decimal('42')
+        result = self.viewer._calculate_free_event_total_time_by_step(self.times, ts, es)
+        self.assertEqual(result, Decimal('8.0'))
+
+        ts = Decimal('46')
+        es = Decimal('52')
+        result = self.viewer._calculate_free_event_total_time_by_step(self.times, ts, es)
+        self.assertEqual(result, Decimal('4.0'))
 
     def test_calculate_event_total_time_by_step_should_return_first_time_when_input_correct_data(self):
         ts = Decimal('2')
