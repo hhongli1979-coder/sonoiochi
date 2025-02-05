@@ -46,29 +46,29 @@ void GraphAnalyzer::OptimizeSideEffectRecord() const {
   graph_->GetSideEffect()->Optimize({alive.begin(), alive.begin() + size});
 }
 
-//void GraphAnalyzer::ResetSideEffectRecord() const {
-//  // side-effect rollback, adapter later
-//  // sub-graph side-effect rollback, adapter later
-//  int break_bci = graph_->GetStopTraceBci();
-//  if (break_bci == -1 || graph_->GetSideEffect()->IsEmpty()) {
-//    return;
-//  }
-//  const auto &side_effect_nodes = graph_->GetSideEffect()->nodes();
-//  for (const auto &pair : side_effect_nodes) {
-//    Graph *g = pair.first->GetGraph();
-//    if (g != nullptr && g != graph_) {
-//      MS_LOG(ERROR) << "function " << PyCodeWrapper(g->GetCodeObj()).Name()
-//                    << " has side-effect but not implement side-effect rollback";
-//      return;
-//    }
-//  }
+// void GraphAnalyzer::ResetSideEffectRecord() const {
+//   // side-effect rollback, adapter later
+//   // sub-graph side-effect rollback, adapter later
+//   int break_bci = graph_->GetStopTraceBci();
+//   if (break_bci == -1 || graph_->GetSideEffect()->IsEmpty()) {
+//     return;
+//   }
+//   const auto &side_effect_nodes = graph_->GetSideEffect()->nodes();
+//   for (const auto &pair : side_effect_nodes) {
+//     Graph *g = pair.first->GetGraph();
+//     if (g != nullptr && g != graph_) {
+//       MS_LOG(ERROR) << "function " << PyCodeWrapper(g->GetCodeObj()).Name()
+//                     << " has side-effect but not implement side-effect rollback";
+//       return;
+//     }
+//   }
 //
-//  // if break point is changed, rollback graph nodes(only reset break bci) and side-effect record
-//  const auto &nodes = graph_->GetTracedNodes();
-//  auto iter = std::find_if(nodes.begin(), nodes.end(), [&break_bci](ValueNode *i) { return i->bci() > break_bci; });
-//  graph_->GetSideEffect()->ResetRecord({nodes.begin(), iter});
-//  OptimizeSideEffectRecord();  // after reset record, rollback side-effect record status
-//}
+//   // if break point is changed, rollback graph nodes(only reset break bci) and side-effect record
+//   const auto &nodes = graph_->GetTracedNodes();
+//   auto iter = std::find_if(nodes.begin(), nodes.end(), [&break_bci](ValueNode *i) { return i->bci() > break_bci; });
+//   graph_->GetSideEffect()->ResetRecord({nodes.begin(), iter});
+//   OptimizeSideEffectRecord();  // after reset record, rollback side-effect record status
+// }
 
 std::vector<ValueNode *> GraphAnalyzer::GetAliveLocals(Graph *g) {
   int bci = g->GetStopTraceBci();
@@ -766,6 +766,11 @@ std::pair<bool, std::vector<ValueNode *>> GraphAnalyzer::AnalyzeRecursive(Graph 
     if (graph->ShouldNeverCompile() || graph->GetStopTraceBci() == -1) {
       return {false, {}};
     }
+    Instr *break_point = graph->GetCFG()->instr_pool()[graph->GetStopTraceBci()].get();
+    if (break_point->op() == FOR_ITER) {
+      MS_LOG(INFO) << "Is break at FOR_ITER, do not inline it: " << graph << " " << graph->GetCodeName();
+      return {false, {}};
+    }
     PyCodeWrapper co(graph->GetCodeObj());
     if (co.CellVarsSize() > 0) {
       MS_LOG(INFO) << "Subgraph has cellvar, do not inline it: " << graph << " " << graph->GetCodeName();
@@ -858,7 +863,7 @@ std::string GetFileName(const ValueNode *node) { return Utils::GetPyName(node->G
 }  // namespace
 
 bool GraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::vector<ValueNode *> &alive_nodes,
-                                                   std::vector<ValueNode *> *sub_graph_outputs) {
+                                               std::vector<ValueNode *> *sub_graph_outputs) {
   bool finish = true;
   auto func_graph_builder = sub_graph->func_graph_builder();
   MS_EXCEPTION_IF_NULL(func_graph_builder);

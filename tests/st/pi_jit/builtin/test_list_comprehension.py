@@ -897,7 +897,6 @@ def test_list_comprehension_with_enumerate_2():
     assert_executed_by_graph_mode(fn)
 
 
-@pytest.mark.skip
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_list_comprehension_with_enumerate_3():
     """
@@ -1049,7 +1048,6 @@ def test_list_comprehension_with_variable_input_and_condition_3():
     assert_has_graph_break(fn, break_count=1)
 
 
-@pytest.mark.skip
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_list_comprehension_with_iterator_input():
     """
@@ -1073,7 +1071,6 @@ def test_list_comprehension_with_iterator_input():
     assert_has_graph_break(fn, break_count=1)
 
 
-@pytest.mark.skip
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_list_comprehension_with_iterator_input_2():
     """
