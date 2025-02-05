@@ -38,7 +38,8 @@
 #endif
 #include "debug/summary/summary.h"
 #include "include/common/utils/callbacks.h"
-#include "backend/ge_backend/pass/ge_backend_optimization.h"
+#include "backend/ge_backend/ge_backend_optimization.h"
+#include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/distributed/collective/collect_hccl_init_info.h"
@@ -162,7 +163,7 @@ BackendGraphId GEBackend::Build(const FuncGraphPtr &func_graph) {
 
   UnifyMindIR(root_graph);
   if (common::AnfAlgo::IsDynamicShapeFuncGraph(root_graph)) {
-    opt::GEDynamicUnifyMindIR(root_graph);
+    mindspore::opt::GEDynamicUnifyMindIR(root_graph);
   }
 
   // Register a summary callback function, which is called in the final stages of summary.

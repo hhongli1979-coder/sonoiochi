@@ -39,7 +39,7 @@
 #include "include/common/utils/compile_cache_context.h"
 #include "utils/file_utils.h"
 #include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
-#include "backend/ge_backend/pass/ge_backend_optimization.h"
+#include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_base_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
@@ -129,7 +129,7 @@ bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
     if (GetRunMode(func_graph) == RunMode::kKernelMode) {
       return true;
     }
-    backend::ge_backend::opt::GEDynamicUnifyMindIR(func_graph);
+    opt::GEDynamicUnifyMindIR(func_graph);
     bool all_support = true;
     auto mng = func_graph->manager();
     MS_EXCEPTION_IF_NULL(mng);
