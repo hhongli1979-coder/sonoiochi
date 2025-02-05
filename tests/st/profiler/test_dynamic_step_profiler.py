@@ -203,7 +203,7 @@ def test_dynamic_step_single_active_py_native_profiler():
                             l2_cache=True,
                             output_path=tmpdir,
                             schedule=schedule,
-                            on_trace_ready=prof.tensor_board_trace_handler)
+                            on_trace_ready=prof.tensorboard_trace_handler)
         for _ in range(step_num):
             train_net(net)
             profiler.step()
@@ -269,7 +269,7 @@ def _dynamic_step_train_profiler(tmpdir, net, step_num, schedule, context_mode, 
                   l2_cache=True,
                   output_path=tmpdir,
                   schedule=schedule,
-                  on_trace_ready=prof.tensor_board_trace_handler) as profiler:
+                  on_trace_ready=prof.tensorboard_trace_handler) as profiler:
         for _ in range(step_num):
             train(net)
             profiler.step()

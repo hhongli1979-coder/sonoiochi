@@ -34,8 +34,8 @@ from mindspore.profiler.schedule import Schedule
 from mindspore.profiler.common.util import no_exception_func
 
 
-def tensor_board_trace_handler(dir_name: str = None, worker_name: str = None,
-                               analyse_flag: bool = True, async_mode: bool = False):
+def tensorboard_trace_handler(dir_name: str = None, worker_name: str = None,
+                              analyse_flag: bool = True, async_mode: bool = False):
     """
     For each step in dynamic graph mode, call this method for online analyse.
 
@@ -961,7 +961,7 @@ class Profile:
             ...     with mindspore.profiler.profile(
             ...                   schedule=mindspore.profiler.schedule(wait=1, warmup=1, active=2, repeat=1,
             ...                            skip_first=2),
-            ...                   on_trace_ready=mindspore.profiler.tensor_board_trace_handler,
+            ...                   on_trace_ready=mindspore.profiler.tensorboard_trace_handler,
             ...                   activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
             ...                   experimental_config=experimental_config) as prof:
             ...         for i in range(STEP_NUM):
