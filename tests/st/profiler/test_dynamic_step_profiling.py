@@ -149,3 +149,11 @@ def test_dynamic_step_profiler():
                                             f"ASCEND_PROFILER_OUTPUT/operator_memory.csv")[0]
         FileChecker.check_csv_items(operate_memory_2_5_path, {"Name": ["Unknown"]})
         FileChecker.check_csv_items(operate_memory_6_7_path, {"Name": ["Unknown"]})
+        # Check step_trace_time.csv file
+        step_trace_time_2_5_path = glob.glob(f"{profiler_step_2_5_path}/*_ascend_ms/"
+                                             f"ASCEND_PROFILER_OUTPUT/step_trace_time.json")[0]
+        step_trace_time_6_7_path = glob.glob(f"{profiler_step_6_7_path}/*_ascend_ms/"
+                                             f"ASCEND_PROFILER_OUTPUT/step_trace_time.json")[0]
+        FileChecker.check_csv_items(step_trace_time_2_5_path, {"Step": ["1", "2", "3", "4"]},
+                                    fuzzy_match=False)
+        FileChecker.check_csv_items(step_trace_time_6_7_path, {"Step": ["1", "2"]}, fuzzy_match=False)
