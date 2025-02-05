@@ -192,6 +192,7 @@ bool AscendDeviceResManager::AllocateForHete(mindspore::device::DeviceAddress *c
     hete_info->file_name_ = file_name;
     return true;
   }
+  return true;
 }
 
 void *AscendDeviceResManager::AllocateMemory(size_t size, uint32_t stream_id) const {
