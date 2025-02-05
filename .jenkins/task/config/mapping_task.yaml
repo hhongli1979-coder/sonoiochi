@@ -40,6 +40,7 @@ MS_CLOUD:
     tests/st
 MS_CLOUD_CPU:
     mindspore/ccsrc/plugin/device/cpu
+    mindspore/ccsrc/plugin/res_manager/cpu
     mindspore/ccsrc/profiler/device/cpu
     tests/st/ops/cpu
 MS_CLOUD_GPU:
