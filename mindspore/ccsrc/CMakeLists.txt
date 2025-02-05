@@ -116,6 +116,7 @@ set(BACKEND_SUB_COMP
         backend/graph_compiler
         backend/operator
         backend/ge_backend
+        memory/mem_pool
         runtime/collective
         runtime/device
         runtime/graph_scheduler
