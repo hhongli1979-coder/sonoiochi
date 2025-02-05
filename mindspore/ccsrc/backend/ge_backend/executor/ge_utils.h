@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_GE_UTILS_H_
-#define MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_GE_UTILS_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_UTILS_H_
+#define MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_UTILS_H_
 
 #include <map>
 #include <string>
@@ -22,10 +22,11 @@
 #include <unordered_set>
 #include "backend/ge_backend/graph_ir/types.h"
 #include "plugin/res_manager/ascend/op_adapter/op_adapter_base.h"
+#include "acl/acl_rt.h"
 
 namespace mindspore {
-namespace device {
-namespace ascend {
+namespace backend {
+namespace ge_backend {
 using mindspore::backend::ge_backend::OptionMap;
 
 std::string GetGraphName(const FuncGraphPtr &graph);
@@ -39,7 +40,7 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const backend::ge_backend::Tensor
                 bool export_air);
 bool AddFakeGraph(const FuncGraphPtr &anf_graph);
 bool IsGeTrain();
-
+void SavePrevStepWeight(const std::vector<AnfNodePtr> &weights, aclrtStream stream);
 class InferNeedUpdateParaNames {
  public:
   std::unordered_set<std::string> &GetInferParameterNames() { return infer_need_update_para_names; }
@@ -47,7 +48,7 @@ class InferNeedUpdateParaNames {
  private:
   std::unordered_set<std::string> infer_need_update_para_names;
 };
-}  // namespace ascend
-}  // namespace device
+}  // namespace ge_backend
+}  // namespace backend
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_GE_UTILS_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_UTILS_H_

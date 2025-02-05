@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/hal/hardware/ge/ge_graph_executor.h"
+#include "backend/ge_backend/executor/ge_graph_executor.h"
 #include <tuple>
 #include <functional>
 #include <algorithm>
@@ -31,9 +31,8 @@
 #include "include/backend/kernel_graph.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/device/device_address_utils.h"
-#include "plugin/device/ascend/hal/common/ascend_utils.h"
-#include "plugin/device/ascend/hal/hardware/ge/ge_memory_allocator.h"
-#include "plugin/device/ascend/hal/hardware/ge/ge_utils.h"
+#include "backend/ge_backend/executor/ge_memory_allocator.h"
+#include "backend/ge_backend/executor/ge_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -48,8 +47,8 @@
 #include "plugin/device/ascend/hal/hardware/ge_graph_optimization.h"
 
 namespace mindspore {
-namespace device {
-namespace ascend {
+namespace backend {
+namespace ge_backend {
 namespace {
 const std::set<std::string> kIgnoreGEShapeOps = {kSoftMarginLossOpName};
 
@@ -275,7 +274,7 @@ void ClearForwardOutputAddress(const KernelGraphPtr &graph, const DeviceContext 
 
 void UpdateFMTracker(size_t feature_memory_size, const std::string &graph_name) {
   device::tracker::CALL_MEMORY_TRACKER(AllocMemBlock, 0, feature_memory_size, "Ascend",
-                                       AscendMemAdapter::GetInstance()->GetActualPeakMemory(), 0, 0, 0);
+                                       device::ascend::AscendMemAdapter::GetInstance()->GetActualPeakMemory(), 0, 0, 0);
   device::tracker::CALL_MEMORY_TRACKER(FreeMemBlock, 0, 0, 0);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "RunGeGraph", "RunGeGraph", graph_name);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "RunGeGraph", feature_memory_size, 0,
@@ -367,7 +366,7 @@ void SetOutput(GeDeviceResManagerPtr res_manager, GeTensor *ge_output, const Anf
     }
     output_addr->set_from_mem_pool(true);
     output_addr->set_ptr(mem);
-    auto *ascend_addr = dynamic_cast<AscendDeviceAddress *>(output_addr.get());
+    auto *ascend_addr = dynamic_cast<device::ascend::AscendDeviceAddress *>(output_addr.get());
     MS_EXCEPTION_IF_NULL(ascend_addr);
     ascend_addr->SyncHostToDevice(size, ge_data);
   }
@@ -403,7 +402,7 @@ void SetDynamicOutputs(const std::vector<KernelWithIndex> &graph_outputs, std::v
 }
 
 void SetDynamicOutputsForKernel(const std::vector<GeTensor> &ge_outputs,
-                                const std::vector<KernelTensor *> &kernel_outputs, const AnfNodeWeakPtr &node,
+                                const std::vector<kernel::KernelTensor *> &kernel_outputs, const AnfNodeWeakPtr &node,
                                 GeDeviceResManagerPtr res_manager) {
   size_t index_ge = 0;
   for (size_t index_kernel = 0; index_kernel < kernel_outputs.size(); ++index_kernel) {
@@ -426,7 +425,7 @@ void SetDynamicOutputsForKernel(const std::vector<GeTensor> &ge_outputs,
 }
 
 void UpdateTracker(const std::string &task_name, const std::string &node_name, const std::string &graph_str,
-                   device::tracker::MemType mem_type, DeviceAddress *device_tensor) {
+                   device::tracker::MemType mem_type, device::DeviceAddress *device_tensor) {
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, task_name, node_name, graph_str);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, task_name, mem_type, device_tensor->GetSize(),
                                                  device_tensor);
@@ -467,7 +466,7 @@ void GeGraphExecutor::BuildInputDataGeTensor(const KernelGraphPtr &kernel_graph)
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(INFO) << "Start BuildInputDataGeTensor, kernel graph: " << kernel_graph->ToString();
   std::vector<GeTensor> ge_inputs;
-  std::vector<DeviceAddress *> device_addrs;
+  std::vector<device::DeviceAddress *> device_addrs;
   std::vector<std::pair<AnfNodeWeakPtr, size_t>> need_update_input;
   std::vector<AnfNodeWeakPtr> ge_input_nodes;
   auto ge_input_list = kernel_graph->user_data<backend::ge_backend::GEInputList>();
@@ -512,7 +511,7 @@ void GeGraphExecutor::BuildOutputDataGeTensor(const KernelGraphPtr &kernel_graph
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(INFO) << "Start BuildOutputDataGeTensor, kernel graph: " << kernel_graph->ToString();
   std::vector<GeTensor> ge_outputs;
-  std::vector<DeviceAddress *> device_addrs;
+  std::vector<device::DeviceAddress *> device_addrs;
   std::vector<std::pair<AnfNodeWeakPtr, size_t>> graph_outputs;
   auto outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
   for (const auto &output : outputs) {
@@ -612,7 +611,7 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
   }
   GEMemoryAllocator::ProcessGraphDeviceAddress(graph, device_context_, ge_res_manager_);
 
-  graph->set_run_mode(RunMode::kGraphMode);
+  graph->set_run_mode(device::RunMode::kGraphMode);
   graph->set_memory_managed_by_ge(true);
   if (ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE) {
     graph->set_is_loop_count_sink(true);
@@ -674,7 +673,7 @@ void GeGraphExecutor::FreeGERefreshableFeatureMemory(const KernelGraphPtr &graph
   graph_refreshable_feature_mem_[graph] = nullptr;
 }
 
-void GeGraphExecutor::AllocInputMemory(const DeviceAddressPtr &input_address) const {
+void GeGraphExecutor::AllocInputMemory(const device::DeviceAddressPtr &input_address) const {
   MS_EXCEPTION_IF_NULL(input_address);
   if (input_address->GetPtr() != nullptr) {
     MS_LOG(INFO) << "The device_address " << input_address << " memory has been alloc.";
@@ -695,7 +694,7 @@ void GeGraphExecutor::AllocGEInputOutputMemory(const KernelGraphPtr &graph) cons
   MS_LOG(INFO) << "Start Alloc GE input and output Memory";
 
   // input
-  std::vector<DeviceAddress *> input_datas;
+  std::vector<device::DeviceAddress *> input_datas;
   std::vector<std::pair<AnfNodeWeakPtr, size_t>> need_update_input;
   auto in_iter = input_datas_.find(graph.get());
   if (in_iter != input_datas_.end()) {
@@ -727,7 +726,7 @@ void GeGraphExecutor::AllocGEInputOutputMemory(const KernelGraphPtr &graph) cons
   }
 
   // output
-  std::vector<DeviceAddress *> output_datas;
+  std::vector<device::DeviceAddress *> output_datas;
   std::vector<std::pair<AnfNodeWeakPtr, size_t>> graph_outputs;
   auto out_iter = output_datas_.find(graph.get());
   if (out_iter != output_datas_.end()) {
@@ -777,7 +776,7 @@ void GeGraphExecutor::FreeInputOutputMemory(const KernelGraphPtr &graph) const {
   MS_LOG(INFO) << "Start Free GE input and output Memory";
 
   // input, free memory not weight
-  std::vector<DeviceAddress *> input_datas;
+  std::vector<device::DeviceAddress *> input_datas;
   std::vector<std::pair<AnfNodeWeakPtr, size_t>> need_update_input;
   auto in_iter = input_datas_.find(graph.get());
   if (in_iter != input_datas_.end()) {
@@ -801,7 +800,7 @@ void GeGraphExecutor::FreeInputOutputMemory(const KernelGraphPtr &graph) const {
   }
 
   // output, free memory not persist(same address as input weight)
-  std::vector<DeviceAddress *> output_datas;
+  std::vector<device::DeviceAddress *> output_datas;
   std::vector<std::pair<AnfNodeWeakPtr, size_t>> graph_outputs;
   auto out_iter = output_datas_.find(graph.get());
   if (out_iter != output_datas_.end()) {
@@ -824,8 +823,8 @@ void GeGraphExecutor::FreeInputOutputMemory(const KernelGraphPtr &graph) const {
   }
 }
 
-DeviceAddressPtr GeGraphExecutor::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor,
-                                                      bool is_need_alloc_mem) const {
+device::DeviceAddressPtr GeGraphExecutor::CreateDeviceAddress(const kernel::KernelTensorPtr &kernel_tensor,
+                                                              bool is_need_alloc_mem) const {
   auto address = ge_res_manager_->CreateDeviceAddress(kernel_tensor);
   if (is_need_alloc_mem) {
     ge_res_manager_->AllocateMemory(address.get(), kDefaultStreamIndex);
@@ -1001,7 +1000,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     SetDynamicShapeAttr(kg);
     GEMemoryAllocator::AllocInputHostMemory(kg, device_context_);
     GEMemoryAllocator::AllocOutputHostMemory(kg, device_context_);
-    kg->set_run_mode(RunMode::kGraphMode);
+    kg->set_run_mode(device::RunMode::kGraphMode);
     if (ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE) {
       kg->set_is_loop_count_sink(true);
     }
@@ -1030,7 +1029,7 @@ size_t GeGraphExecutor::GetGraphFeatureMemory(const FuncGraphPtr &graph) const {
     auto max_static_memory_size = ge_res_manager_->GetMaxUsedMemorySize();
     auto feature_memory_size = ge_message_manager_.GetFeatureMemory(graph_name);
     auto total_memory_size = max_static_memory_size + feature_memory_size;
-    AscendMemAdapter::GetInstance()->UpdateActualPeakMemory(total_memory_size);
+    device::ascend::AscendMemAdapter::GetInstance()->UpdateActualPeakMemory(total_memory_size);
     UpdateFMTracker(feature_memory_size, graph_name);
     return feature_memory_size;
   }
@@ -1077,8 +1076,9 @@ bool GeGraphExecutor::RunGraphRefModeInnner(const FuncGraphPtr &graph, const std
     auto feature_memory_size = ge_message_manager_.GetFeatureMemory(graph_name);
     if (feature_memory_size != 0) {
       size_t total_memory_size = max_static_memory_size + feature_memory_size;
-      size_t max_hbm_memory_size = static_cast<size_t>(AscendMemAdapter::GetInstance()->GetMsUsedHbmSize());
-      AscendMemAdapter::GetInstance()->UpdateActualPeakMemory(total_memory_size);
+      size_t max_hbm_memory_size =
+        static_cast<size_t>(device::ascend::AscendMemAdapter::GetInstance()->GetMsUsedHbmSize());
+      device::ascend::AscendMemAdapter::GetInstance()->UpdateActualPeakMemory(total_memory_size);
       UpdateFMTracker(feature_memory_size, graph_name);
       if (common::IsNeedMemoryStatistic()) {
         MS_LOG(WARNING) << "Now Memory Status, graph: " << graph_name
@@ -1131,8 +1131,8 @@ bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vect
 }
 
 bool GeGraphExecutor::RunGraphRefModeForKernel(const KernelGraphPtr &graph, const AnfNodeWeakPtr &node,
-                                               const std::vector<KernelTensor *> &inputs,
-                                               const std::vector<KernelTensor *> &outputs, void *stream) {
+                                               const std::vector<kernel::KernelTensor *> &inputs,
+                                               const std::vector<kernel::KernelTensor *> &outputs, void *stream) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(stream);
   auto graph_name = GetGraphName(graph);
@@ -1151,7 +1151,7 @@ bool GeGraphExecutor::RunGraphRefModeForKernel(const KernelGraphPtr &graph, cons
   return true;
 }
 
-std::vector<GeTensor> GeGraphExecutor::CreateInputGeTensorList(const std::vector<KernelTensor *> &tensors,
+std::vector<GeTensor> GeGraphExecutor::CreateInputGeTensorList(const std::vector<kernel::KernelTensor *> &tensors,
                                                                const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   std::vector<GeTensor> ge_inputs;
@@ -1207,7 +1207,7 @@ std::vector<GeTensor> GeGraphExecutor::CreateInputGeTensorList(const std::vector
   return ge_inputs;
 }
 
-std::vector<GeTensor> GeGraphExecutor::CreateOutputGeTensorList(const std::vector<KernelTensor *> &tensors,
+std::vector<GeTensor> GeGraphExecutor::CreateOutputGeTensorList(const std::vector<kernel::KernelTensor *> &tensors,
                                                                 const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   std::vector<GeTensor> ge_outputs;
@@ -1522,7 +1522,8 @@ std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(const KernelGraphP
         << "Output " << output_node->fullname_with_scope() << ", index: " << index
         << " address is nullptr, kernel graph: " << kernel_graph->ToString()
         << ", addr memory size: " << output_device_addr->GetSize()
-        << "\n Maybe memory is not enough, memory statistics:" << AscendMemAdapter::GetInstance()->DevMemStatistics();
+        << "\n Maybe memory is not enough, memory statistics:"
+        << device::ascend::AscendMemAdapter::GetInstance()->DevMemStatistics();
     }
     MS_LOG(INFO) << "[ZeroCopy] For Graph " << kernel_graph->ToString() << ", update output "
                  << output_node->DebugString() << " out_idx " << index << " address to "
@@ -1707,6 +1708,6 @@ bool GeGraphExecutor::FinalizeGe() {
 std::unordered_set<std::string> GeGraphExecutor::GetInferParameterNames() {
   return Singleton<InferNeedUpdateParaNames>::Instance().GetInferParameterNames();
 }
-}  // namespace ascend
-}  // namespace device
+}  // namespace ge_backend
+}  // namespace backend
 }  // namespace mindspore

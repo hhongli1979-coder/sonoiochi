@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/ascend/hal/hardware/ge/ge_memory_allocator.h"
+#include "backend/ge_backend/executor/ge_memory_allocator.h"
 #include <tuple>
 #include <functional>
 #include <algorithm>
@@ -30,7 +30,7 @@
 #include "include/backend/kernel_graph.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/device/device_address_utils.h"
-#include "plugin/device/ascend/hal/hardware/ge/ge_memory_manager.h"
+#include "backend/ge_backend/executor/ge_memory_manager.h"
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_synchronizer.h"
 #include "include/backend/debug/profiler/profiling.h"
@@ -39,8 +39,8 @@
 #include "ops/array_ops.h"
 
 namespace mindspore {
-namespace device {
-namespace ascend {
+namespace backend {
+namespace ge_backend {
 namespace {
 constexpr size_t kNeedRecycleOutput = 5;
 
@@ -116,8 +116,9 @@ void SetKernelInfo(const AnfNodePtr &node) {
   kernel_info->set_select_kernel_build_info(build_info);
 }
 
-DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_graph, const KernelWithIndex &output_with_index,
-                                           size_t need_alloc_output_cnt, GeDeviceResManagerPtr res_manager) {
+device::DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_graph,
+                                                   const KernelWithIndex &output_with_index,
+                                                   size_t need_alloc_output_cnt, GeDeviceResManagerPtr res_manager) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto output_node = output_with_index.first;
   MS_EXCEPTION_IF_NULL(output_node);
@@ -152,7 +153,7 @@ DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_graph, c
 
   const auto kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
     {output_node, real_index}, mem, tensor_size, kOpFormat_DEFAULT, output_type_id, {}, kAscendDevice, device_id);
-  auto output_device_addr = std::make_shared<AscendDeviceAddress>(kernel_tensor);
+  auto output_device_addr = std::make_shared<device::ascend::AscendDeviceAddress>(kernel_tensor);
   if (ref_map.find(output_with_index) != ref_map.end()) {
     auto input_with_index = ref_map[output_with_index];
     auto input_device_address = AnfAlgo::GetMutableOutputAddr(input_with_index.first, input_with_index.second, false);
@@ -165,7 +166,7 @@ DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_graph, c
     output_device_addr->IncreaseOriginalRefCount();
     output_device_addr->ResetRefCount();
   }
-  output_device_addr->set_device_synchronizer(std::make_shared<AscendDeviceSynchronizer>());
+  output_device_addr->set_device_synchronizer(std::make_shared<device::ascend::AscendDeviceSynchronizer>());
   output_device_addr->set_is_ptr_persisted(true);
   if (IsMemoryPoolRecycle() && need_alloc_output_cnt <= kNeedRecycleOutput) {
     MS_LOG(INFO) << "Set Memory Pool Recycle, graph: " << kernel_graph->ToString()
@@ -424,7 +425,7 @@ void GEMemoryAllocator::AllocOutputHostMemory(const KernelGraphPtr &kernel_graph
 }
 
 void GEMemoryAllocator::AllocUnuseInput(const KernelGraphPtr &kernel_graph, const AnfNodePtr &input_node,
-                                        DeviceAddress *output_addr, GeDeviceResManagerPtr res_manager) {
+                                        device::DeviceAddress *output_addr, GeDeviceResManagerPtr res_manager) {
   std::vector<size_t> shape = Convert2SizeT(common::AnfAlgo::GetOutputInferShape(input_node, 0));
   size_t type_size = GetTypeByte(TypeIdToType(common::AnfAlgo::GetOutputInferDataType(input_node, 0)));
   size_t memory_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>{});
@@ -442,7 +443,7 @@ void GEMemoryAllocator::AllocUnuseInput(const KernelGraphPtr &kernel_graph, cons
                 device::tracker::MemType::kOther);
 }
 
-void GEMemoryAllocator::AllocUnuseInput(const KernelGraphPtr &kernel_graph, KernelTensor *tensor,
+void GEMemoryAllocator::AllocUnuseInput(const KernelGraphPtr &kernel_graph, kernel::KernelTensor *tensor,
                                         GeDeviceResManagerPtr res_manager) {
   MS_EXCEPTION_IF_NULL(res_manager);
   MS_EXCEPTION_IF_NULL(tensor);
@@ -475,6 +476,6 @@ void GEMemoryAllocator::AllocGraphMemory(const backend::ge_backend::RunOptions &
                                              summary.const_memory_size, summary.is_refreshable, stream_id);
   }
 }
-}  // namespace ascend
-}  // namespace device
+}  // namespace ge_backend
+}  // namespace backend
 }  // namespace mindspore

@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/hal/hardware/ge/ge_summary.h"
+#include "backend/ge_backend/executor/ge_summary.h"
 #include <vector>
 #include <string>
 #include "plugin/res_manager/ascend/op_adapter/op_adapter_base.h"
 
 namespace mindspore {
-namespace device {
-namespace ascend {
+namespace backend {
+namespace ge_backend {
 GraphSummary::GraphSummary(const ::ge::CompiledGraphSummaryPtr &graph_summary) {
   MS_EXCEPTION_IF_NULL(graph_summary);
   is_static = graph_summary->IsStatic();
@@ -132,6 +132,6 @@ std::string GraphSummary::TransGeDtypeToString(const backend::ge_backend::GeData
   }
   return dtype_str;
 }
-}  // namespace ascend
-}  // namespace device
+}  // namespace ge_backend
+}  // namespace backend
 }  // namespace mindspore

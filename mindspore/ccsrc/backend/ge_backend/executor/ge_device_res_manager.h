@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_GE_DEVICE_RES_MANAGER_H_
-#define MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_GE_DEVICE_RES_MANAGER_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_DEVICE_RES_MANAGER_H_
+#define MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_DEVICE_RES_MANAGER_H_
 
 #include <memory>
 #include <string>
@@ -23,15 +23,15 @@
 #include "external/ge/ge_allocator.h"
 
 namespace mindspore {
-namespace device {
-namespace ascend {
-class GeHostAddress : public cpu::CPUDeviceAddress {
+namespace backend {
+namespace ge_backend {
+class GeHostAddress : public device::cpu::CPUDeviceAddress {
  public:
   GeHostAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
                 uint32_t device_id)
       : CPUDeviceAddress(ptr, size, format, type_id, device_name, device_id) {}
-  explicit GeHostAddress(const KernelTensorPtr &kernel_tensor) : CPUDeviceAddress(kernel_tensor) {}
-  DeviceType GetDeviceType() const override { return DeviceType::kAscend; }
+  explicit GeHostAddress(const kernel::KernelTensorPtr &kernel_tensor) : CPUDeviceAddress(kernel_tensor) {}
+  device::DeviceType GetDeviceType() const override { return device::DeviceType::kAscend; }
 };
 
 class GeDeviceResManager {
@@ -41,13 +41,13 @@ class GeDeviceResManager {
 
   void Initialize();
   void Destroy();
-  bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const;
+  bool AllocateMemory(device::DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const;
   void *AllocateMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const;
   void *AllocateStaticMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const;
   void *AllocateWorkSpaceMemory(size_t size) const;
-  void FreeMemory(DeviceAddress *const &address) const;
+  void FreeMemory(device::DeviceAddress *const &address) const;
   void FreeMemory(void *ptr) const;
-  DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const;
+  device::DeviceAddressPtr CreateDeviceAddress(const kernel::KernelTensorPtr &kernel_tensor) const;
 
   size_t GetMaxUsedMemorySize() const;
   bool BindDeviceToCurrentThread(bool force_bind) const;
@@ -59,8 +59,8 @@ class GeDeviceResManager {
 
  private:
   bool initialized_ = false;
-  KernelRuntime *runtime_instance_ = nullptr;
-  std::shared_ptr<MemoryManager> mem_manager_{nullptr};
+  device::KernelRuntime *runtime_instance_ = nullptr;
+  std::shared_ptr<device::MemoryManager> mem_manager_{nullptr};
   bool is_use_cpu_memory_ = false;
 };
 using GeDeviceResManagerPtr = std::shared_ptr<GeDeviceResManager>;
@@ -78,7 +78,7 @@ class GeAllocator : public ::ge::Allocator {
  private:
   GeDeviceResManager *res_manager_{nullptr};
 };
-}  // namespace ascend
-}  // namespace device
+}  // namespace ge_backend
+}  // namespace backend
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_GE_DEVICE_RES_MANAGER_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_DEVICE_RES_MANAGER_H_

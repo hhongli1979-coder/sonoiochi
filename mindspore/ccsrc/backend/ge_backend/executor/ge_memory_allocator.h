@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_MEMORY_ALLOCATOR_H_
-#define MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_MEMORY_ALLOCATOR_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_MEMORY_ALLOCATOR_H_
+#define MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_MEMORY_ALLOCATOR_H_
 
 #include <memory>
 #include <string>
@@ -22,12 +22,12 @@
 #include "include/backend/kernel_graph.h"
 #include "backend/ge_backend/graph_ir/types.h"
 #include "runtime/hardware/device_context.h"
-#include "plugin/device/ascend/hal/hardware/ge/ge_device_res_manager.h"
-#include "plugin/device/ascend/hal/hardware/ge/ge_summary.h"
+#include "backend/ge_backend/executor/ge_device_res_manager.h"
+#include "backend/ge_backend/executor/ge_summary.h"
 
 namespace mindspore {
-namespace device {
-namespace ascend {
+namespace backend {
+namespace ge_backend {
 class GEMemoryAllocator {
  public:
   static void ProcessGraphDeviceAddress(const KernelGraphPtr &kernel_graph, DeviceContext *device_context,
@@ -37,12 +37,12 @@ class GEMemoryAllocator {
   static void AllocGraphMemory(const backend::ge_backend::RunOptions &options, const KernelGraphPtr &graph,
                                const GraphSummary &summary, size_t stream_id, GeDeviceResManagerPtr res_manager);
   static void AllocUnuseInput(const KernelGraphPtr &kernel_graph, const AnfNodePtr &input_node,
-                              DeviceAddress *output_addr, GeDeviceResManagerPtr res_manager);
-  static void AllocUnuseInput(const KernelGraphPtr &kernel_graph, KernelTensor *tensor,
+                              device::DeviceAddress *output_addr, GeDeviceResManagerPtr res_manager);
+  static void AllocUnuseInput(const KernelGraphPtr &kernel_graph, kernel::KernelTensor *tensor,
                               GeDeviceResManagerPtr res_manager);
 };
-}  // namespace ascend
-}  // namespace device
+}  // namespace ge_backend
+}  // namespace backend
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_MEMORY_ALLOCATOR_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_MEMORY_ALLOCATOR_H_

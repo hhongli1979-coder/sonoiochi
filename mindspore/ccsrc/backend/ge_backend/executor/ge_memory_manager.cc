@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/hal/hardware/ge/ge_memory_manager.h"
+#include "backend/ge_backend/executor/ge_memory_manager.h"
 #include <algorithm>
 #include "include/backend/mem_reuse/mem_tracker.h"
 
 namespace mindspore {
-namespace device {
-namespace ascend {
+namespace backend {
+namespace ge_backend {
 GEMemoryManager &GEMemoryManager::Instance() {
   static GEMemoryManager instance{};
   return instance;
@@ -109,6 +109,6 @@ void GEMemoryManager::Clear() {
   stream_id_to_graphs_.clear();
   stream_id_to_fix_memory_.clear();
 }
-}  // namespace ascend
-}  // namespace device
+}  // namespace ge_backend
+}  // namespace backend
 }  // namespace mindspore
