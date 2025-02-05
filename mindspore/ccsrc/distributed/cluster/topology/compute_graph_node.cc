@@ -167,10 +167,13 @@ bool ComputeGraphNode::Register() {
   MS_EXCEPTION_IF_NULL(hb_client_);
   MS_EXCEPTION_IF_NULL(tcp_client_);
   const auto &server_url = meta_server_addr_.GetUrl();
+  client_ip_ = hb_client_->GetClientIPByDstUrl(server_url);
+  client_port_ = hb_client_->GetClientPortByDstUrl(server_url);
   MS_LOG(INFO) << "Start connecting heartbeat client.";
   if (!hb_client_->IsConnected(server_url)) {
     if (!hb_client_->Connect(server_url, kNoRetry)) {
-      MS_LOG(WARNING) << "Failed to connect to the meta server node url: " << server_url;
+      MS_LOG(WARNING) << "Failed to connect to the meta server node url: " << server_url
+                      << " from compute graph node url: " << client_ip_ << ":" << client_port_;
       return false;
     }
   }
@@ -197,7 +200,6 @@ bool ComputeGraphNode::Register() {
   reg_msg.set_host_name(std::string(host_name));
 
   // Set client ip address.
-  client_ip_ = hb_client_->GetClientIPByDstUrl(server_url);
   reg_msg.set_host_ip(client_ip_);
 
   std::string content = reg_msg.SerializeAsString();
@@ -360,7 +362,7 @@ bool ComputeGraphNode::ReconnectWithTimeoutWindow(const std::function<bool(void)
     success = func();
     if (!success) {
       // Retry to reconnect to the meta server.
-      MS_LOG(WARNING) << error;
+      MS_LOG(INFO) << error;
       SleepBasedOnScale(kExecuteInterval);
       (void)Reconnect();
     }
