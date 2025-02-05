@@ -18,6 +18,7 @@
 
 #include "ir/anf.h"
 #include "frontend/optimizer/ad/dfunctor.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore {
 namespace ad {
@@ -67,12 +68,17 @@ void Adjoint::RegisterDoutUser(const CNodePtr &user, size_t index) {
   dout_user_.emplace_back(std::make_pair(user, index));
 }
 
-void Adjoint::AccumulateDout(const AnfNodePtr &dout_factor) {
+void Adjoint::AccumulateDout(const AnfNodePtr &dout_factor, bool has_inplace_node) {
   if (dout_ != nullptr) {
     MS_LOG(DEBUG) << "Update dout " << dout_->ToString() << " with dout_factor " << dout_factor->ToString();
     ScopeGuard scope_guard(std::make_shared<Scope>("Gradients/" + primal()->scope()->name()));
-    auto add = prim::GetPythonOps("hyper_add");
-    dout_ = caller_->NewCNodeInOrder({NewValueNode(add), dout_, dout_factor});
+    if (dout_mask_ == nullptr || !has_inplace_node) {
+      auto add = prim::GetPythonOps("hyper_add");
+      dout_ = caller_->NewCNodeInOrder({NewValueNode(add), dout_, dout_factor});
+      return;
+    }
+    auto dout_tmp = caller_->NewCNodeInOrder({NewValueNode(prim::kPrimMul), dout_factor, dout_});
+    dout_ = caller_->NewCNodeInOrder({NewValueNode(prim::kPrimSelect), dout_mask_, dout_tmp, dout_});
     return;
   }
   dout_ = dout_factor;

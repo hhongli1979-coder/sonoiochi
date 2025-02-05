@@ -78,8 +78,10 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   void MapFreeMorphism();
   void BackPropagateFv(const AnfNodePtr &fv, const AnfNodePtr &din);
   void BackPropagateSwitchLayer(const CNodePtr &cnode_morph, const CNodePtr &env);
-  void BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app, const AdjointPtr &node_adjoint,
-                     bool side_effect_bprop_app_propagate = false);
+  void BackPropagate(const CNodePtr &cnode_morph, const AdjointPtr &node_adjoint);
+  // Get dout_mask for view_ops when do BackPropagate.
+  CNodePtr CalDoutMaskForViewOps(const CNodePtr &cnode_morph, const CNodePtr &din_first,
+                                 const AdjointPtr &node_adjoint);
   AnfNodePtr AttachFvDoutToTape(const AnfNodePtr &grad_fv);
   AnfNodePtr AttachIndirectFvDoutToTape(const AnfNodePtr &grad_fv);
   // Map CNode/Index of Primitive to K.
@@ -97,6 +99,9 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   // Broadcast stop flags.
   void BroadCastStopFlag();
   bool AllReferencesStopped(const CNodePtr &node);
+  // Broadcast inplace flags.
+  void BroadCastInplaceFlag();
+  bool HasInplaceInput(const CNodePtr &node);
   // Update k hole with adjoint_definition, only applied in recursive case.
   void UpdateAdjoint(const AdjointPtr &adjoint_definition);
   void CallDoutHoleOnTape() const;
@@ -130,6 +135,7 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   // Cut off stopped objects in category D.
   bool need_cut_;
   bool is_top_;
+  bool has_inplace_node_;
   static mindspore::HashMap<FuncGraphPtr, std::shared_ptr<DFunctor>> func_graph_to_functor_;
   static mindspore::HashMap<AnfNodePtr, AdjointPtr> anfnode_to_adjoin_definition_;
 };
