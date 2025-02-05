@@ -549,10 +549,9 @@ void GeGraphExecutor::BuildOutputDataGeTensor(const KernelGraphPtr &kernel_graph
 bool GeGraphExecutor::BuildGraph(const KernelGraphPtr &graph, const transform::TensorOrderMap &tensor_order_map) {
   auto &compile_cache_context = CompileCacheContext::GetInstance();
   auto use_compile_cache = compile_cache_context.UseCompileCache();
-  auto init_compile_cache = compile_cache_context.init_compile_cache();
   auto name = GetGraphName(graph);
   bool has_cache = CacheFileExists(name);
-  if (use_compile_cache && init_compile_cache && has_cache) {
+  if (use_compile_cache && has_cache) {
     MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
     if (!BuildFakeGraph(graph)) {
       return false;
