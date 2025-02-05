@@ -392,7 +392,7 @@ static AnfNodePtr ConvertMakeListPrimitiveCNode(const CNodePtr &cnode, const Pri
   return nullptr;
 }
 
-static constexpr size_t kMaxSeqRecursiveDepth = 6;
+static constexpr size_t kMaxSeqRecursiveDepth = 20;
 static ValuePtr ConvertValueSequenceToValueTuple(const ValuePtr &value, size_t depth, bool *need_convert) {
   MS_CHECK_TRUE_RET(need_convert != nullptr, nullptr);
   MS_CHECK_TRUE_RET(value != nullptr, nullptr);
