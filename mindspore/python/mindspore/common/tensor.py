@@ -4081,7 +4081,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def triangular_solve(self, A, upper=True, transpose=False, unitriangular=False):
         r"""
-        For details, please refer to :func:`mindspore.ops.triangular_solve`.
+        For details, please refer to :func:`mindspore.mint.triangular_solve`.
         """
         return tensor_operator_registry.get('triangular_solve')(self, A, upper, transpose, unitriangular)
 
