@@ -40,6 +40,7 @@
 #include "mindspore/ops/op_def/math_op_name.h"
 #include "mindspore/core/include/ops/infer_info/infer_info.h"
 #include "mindspore/core/include/abstract/dshape.h"
+#include "mindspore/core/include/ir/dtype.h"
 #include "ops/infer_info/infer_info.h"
 
 namespace mindspore::ops {
@@ -279,27 +280,6 @@ static inline TypeId PromoteType(TypeId a, TypeId b, const std::string &op_name)
 }
 
 static inline TypePtr PromoteType(TypePtr a, TypePtr b, const std::string &op_name) {
-  const auto f32 = kNumberTypeFloat32;
-  const auto f16 = kNumberTypeFloat16;
-  const auto f64 = kNumberTypeFloat64;
-  const auto bf16 = kNumberTypeBFloat16;
-  const auto s8 = kNumberTypeInt8;
-  const auto u8 = kNumberTypeUInt8;
-  const auto s16 = kNumberTypeInt16;
-  const auto u16 = kNumberTypeUInt16;
-  const auto s32 = kNumberTypeInt32;
-  const auto u32 = kNumberTypeUInt32;
-  const auto s64 = kNumberTypeInt64;
-  const auto u64 = kNumberTypeUInt64;
-  const auto b1 = kNumberTypeBool;
-  const auto c64 = kNumberTypeComplex64;
-  const auto c128 = kNumberTypeComplex128;
-
-  static std::unordered_map<TypeId, TypePtr> typeid_typeptr = {
-    {f32, kFloat32}, {f16, kFloat16}, {f64, kFloat64}, {bf16, kBFloat16}, {s8, kInt8},
-    {u8, kUInt8},    {s16, kInt16},   {u16, kUInt16},  {s32, kInt32},     {u32, kUInt32},
-    {s64, kInt64},   {u64, kUInt64},  {b1, kBool},     {c64, kComplex64}, {c128, kComplex128}};
-
   TypeId a_type_id;
   if (a->isa<TensorType>()) {
     auto a_tensor_type = a->cast<TensorTypePtr>();
@@ -321,10 +301,8 @@ static inline TypePtr PromoteType(TypePtr a, TypePtr b, const std::string &op_na
   } else {
     b_type_id = b->type_id();
   }
-
   auto return_type_id = PromoteType(a_type_id, b_type_id, op_name);
-
-  return typeid_typeptr[return_type_id];
+  return TypeIdToType(return_type_id);
 }
 
 // map used for pass to identify and replace the op by aclnnview
