@@ -72,7 +72,7 @@ void SyncInplaceAbstract(const AbstractBasePtr &source_abs, const AbstractBasePt
     SyncInplaceAbstract(source_abs, depend_input_abs);
   }
   if (source_abs->inplace_abstract() != nullptr) {
-    if (!(source_abs->GetShape()->IsDynamic())) {
+    if (!(source_abs->GetShape()->IsDynamic()) && !target_abs->isa<abstract::AbstractNegligible>()) {
       target_abs->set_inplace_abstract(source_abs->inplace_abstract());
     }
     return;
