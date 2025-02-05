@@ -146,6 +146,7 @@ int checkPyObject(PyObject *obj) {
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Erf)              \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Erfc)             \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Exp)              \
+  DEFINE_TENSOR_METHOD_CPYWRAPPER(Exp_)             \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(ExpandAs)         \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Expm1)            \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Fill_)            \
@@ -187,6 +188,7 @@ int checkPyObject(PyObject *obj) {
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Minimum)          \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Mm)               \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Mul)              \
+  DEFINE_TENSOR_METHOD_CPYWRAPPER(Mul_)             \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(NanToNum)         \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Nansum)           \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Narrow)           \
@@ -2818,6 +2820,8 @@ static PyMethodDef Tensor_methods[] = {
    "Compute the complementary error function of the tensor."},
   {"exp", (PyCFunction)TensorMethodExp_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
    "Compute the exponential of the tensor."},
+  {"exp_", (PyCFunction)TensorMethodExp_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
+   "Compute the exponential of the tensor."},   
   {"expand_as", (PyCFunction)TensorMethodExpandAs_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
    "Expand the tensor to match the shape of another tensor."},
   {"expm1", (PyCFunction)TensorMethodExpm1_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
@@ -2903,6 +2907,7 @@ static PyMethodDef Tensor_methods[] = {
    "Compute the element-wise minimum of the tensor."},
   {"mm", (PyCFunction)TensorMethodMm_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Matrix multiplication of tensors."},
   {"mul", (PyCFunction)TensorMethodMul_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Multiply tensors element-wise."},
+  {"mul_", (PyCFunction)TensorMethodMul_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Multiply tensors element-wise."},
   {"nan_to_num", (PyCFunction)TensorMethodNanToNum_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
    "Replace NaN values with a specified number."},
   {"nansum", (PyCFunction)TensorMethodNansum_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
