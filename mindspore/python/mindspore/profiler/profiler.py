@@ -73,7 +73,7 @@ def tensorboard_trace_handler(dir_name: str = None, worker_name: str = None,
         ...
         ...     with Profiler(schedule=schedule(wait=1, warmup=1, active=2, repeat=1, skip_first=2),
         ...                   on_trace_ready=tensor_board_trace_handler("./ms_data")) as prof:
-        ...         for i in range(STEP_NUM):
+        ...         for _ in range(STEP_NUM):
         ...             train(net)
         ...             prof.step()
     """
@@ -485,7 +485,7 @@ class Profiler:
             ...
             ...     with Profiler(schedule=schedule(wait=1, warmup=1, active=2, repeat=1, skip_first=2),
             ...                   on_trace_ready=tensor_board_trace_handler) as prof:
-            ...         for i in range(STEP_NUM):
+            ...         for _ in range(STEP_NUM):
             ...             train(net)
             ...             prof.step()
         """
@@ -964,7 +964,7 @@ class Profile:
             ...                   on_trace_ready=mindspore.profiler.tensorboard_trace_handler,
             ...                   activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
             ...                   experimental_config=experimental_config) as prof:
-            ...         for i in range(STEP_NUM):
+            ...         for _ in range(STEP_NUM):
             ...             train(net)
             ...             prof.step()
         """
