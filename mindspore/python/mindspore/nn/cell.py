@@ -619,6 +619,7 @@ class Cell(Cell_):
         all_prims = self._get_prims_recursively()
         for prim in all_prims:
             prim.offload(mode=mode, backward_prefetch=backward_prefetch)
+        self.add_flags_recursive(offload=mode, backward_prefetch=backward_prefetch)
 
     def shard(self, in_strategy, out_strategy=None, parameter_plan=None, device="Ascend", level=0):
         """
