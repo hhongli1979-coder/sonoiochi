@@ -89,8 +89,6 @@ ValuePtr ConvertPyObjToValue(const py::handle &handle) {
 
     PyRecursionScope rec_check(obj);
     SyncStubTensor(handle);
-    // NOTE: py::function::check_ alias PyCallable_Check. Python class is callable
-    // identify the function if need parse by ast
     if (py::isinstance<Cell>(handle) || PyCFunction_Check(handle.ptr()) || IsPyCapsuleTensorOverloadMethod(obj)) {
       return std::make_shared<parse::InterpretedObject>(obj);
     }
