@@ -3041,6 +3041,16 @@ void RegPyTensor(py::module *m) {
     MS_LOG(ERROR) << "TensorPyType ready < 0";
     return;
   }
+  // set __module__
+  PyObject *module_name = PyUnicode_FromString("mindspore._c_expression");
+  if (module_name == NULL) {
+    return;
+  }
+  if (PyObject_SetAttrString((PyObject *)TensorPyType, "__module__", module_name) < 0) {
+    Py_DECREF(module_name);
+    return;
+  }
+  Py_DECREF(module_name);
   PyObject *abc_meta = PyImport_ImportModule("abc");
   if (abc_meta == nullptr) {
     PyErr_Print();
