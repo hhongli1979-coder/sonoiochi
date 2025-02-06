@@ -701,11 +701,6 @@ bool GraphBuilder::DoCellAccess(const Instr &instr) {
   } else if (opcode == LOAD_DEREF) {
     MS_EXCEPTION_IF_NULL(frame_.Closure(oparg)->GetValue());
     push(frame_.Closure(oparg)->GetValue());
-    //    auto aobj = frame_.Closure(oparg)->GetValue()->GetVobj();
-    //    MS_EXCEPTION_IF_NULL(aobj);
-    //    node = NewValueNode(aobj, opcode, oparg);
-    //    node->SetLineNo(instr.line());
-    //    push(node);
   } else if (opcode == STORE_DEREF) {
     if (IsFreeVar(graph_->GetCodeObj(), oparg) && !IsTopGraph()) {
       // The side-effect of free-variable STORE_DEREF in subgraph will be supported later.
@@ -1907,9 +1902,8 @@ bool GraphBuilder::DoByteCode(const Instr &instr) {
     return false;
   }
   if (!infer_succ) {
-    auto fname = Utils::GetPyName(graph_->GetCodeObj()->co_filename);
-    MS_LOG(WARNING) << "Function " << graph_->GetCodeName() << " break graph at: " << instr.ToString() << ", file \""
-                    << fname << ":" << instr.line() << "\"";
+    MS_LOG(INFO) << "Function '" << graph_->GetCodeName() << "' break graph at: " << instr.ToString() << ", file \""
+                 << pijit::GetFileName(graph_->GetCodeObj()) << ":" << instr.line() << "\"";
     return false;
   }
 
@@ -2005,7 +1999,6 @@ GraphBuilder::GraphBuilder(const PyFrameWrapper &f)
   int first_line = co_wrapper.FirstLine();
   auto fg_builder = std::make_shared<FuncGraphBuilder>(true);
   fg_builder->SetGraphName(std::string() + name + "_" + std::to_string(first_line));
-  co_name_ = name;
 
   graph_->set_func_graph_builder(fg_builder);
   this->FGAddTopInputs();
@@ -2708,7 +2701,7 @@ StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, cons
     return StopTraceReason::kStopTraceFunc_ArgHandle_Unsupported;
   }
   call_node->SetSubGraph(sg->GetGraph());
-  call_node->set_sub_graph_args(HandleInputArgs(args));
+  call_node->set_subgraph_args(HandleInputArgs(args));
   auto reason = sg->TraceRun();
   MS_LOG(INFO) << "new subgraph->TraceRun end: " << py::str(func);
 
@@ -2716,7 +2709,6 @@ StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, cons
   auto sub_ret = sg->GetGraph()->GetRetVal();
   if (sub_ret == nullptr || !sub_ret->has_abstract_wrapper()) {
     MS_LOG(INFO) << "Failed to build subgraph for call node " << call_node->ToString();
-    // sg->RollbackSideEffectRecords();
   } else if (sg->side_effect_outputs_.empty() && sub_ret->abstract_wrapper()->IsConstant() &&
              !CheckBuildSubGraph(sub_ret->GetVobj()->GetPyObject())) {
     // If there are side effect outputs, we need to build sub-graph and add these nodes as graph outputs.
@@ -2730,9 +2722,8 @@ StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, cons
   } else {
     sg->FGBuilder()->SetGraphName(GetFuncGraphName(func, sg));
 
-    const FuncGraphPtr &sub_graph = BuildSubFuncGraph(sg, call_node->sub_graph_args(), call_node);
+    const FuncGraphPtr &sub_graph = BuildSubFuncGraph(sg, call_node->subgraph_args(), call_node);
     if (sub_graph == nullptr) {
-      //      sg->RollbackSideEffectRecords();
       return StopTraceReason::kTrace_Fail;
     }
     auto callable_obj = GetPyObject(call_node->input(0));
@@ -2750,38 +2741,6 @@ void GraphBuilder::CollectSideEffectOutputs() {
   const auto &side_effect_nodes = graph_->GetSideEffect()->GetRequiredNodes();
   std::copy_if(side_effect_nodes.begin(), side_effect_nodes.end(), std::back_inserter(side_effect_outputs_),
                [this](ValueNode *node) { return node->GetGraph() == graph_; });
-}
-
-namespace {
-void CollectAllSubGraphs(Graph *cur_graph, std::unordered_set<Graph *> *graphs) {
-  for (auto node : cur_graph->GetTracedNodes()) {
-    if (node->GetType() == ValueNode::Call) {
-      auto call_node = static_cast<CallNode *>(node);
-      if (call_node->GetSubGraph() != nullptr) {
-        graphs->insert(call_node->GetSubGraph());
-        CollectAllSubGraphs(call_node->GetSubGraph(), graphs);
-      }
-    }
-  }
-}
-}  // namespace
-
-void GraphBuilder::RollbackSideEffectRecords() {
-  if (side_effect_outputs_.empty()) {
-    return;
-  }
-  std::unordered_set<Graph *> graphs{graph_};
-  CollectAllSubGraphs(graph_, &graphs);
-
-  std::set<ValueNode *> new_side_effect_nodes;
-  for (const auto &pair : graph_->GetSideEffect()->nodes()) {
-    ValueNode *node = pair.first;
-    // Exclude the side-effect nodes generated in current graph (and all its subgraphs).
-    if (graphs.find(node->GetGraph()) == graphs.end()) {
-      new_side_effect_nodes.insert(node);
-    }
-  }
-  graph_->GetSideEffect()->ResetRecord(new_side_effect_nodes);
 }
 
 FuncGraphPtr GraphBuilder::BuildSubFuncGraph(const GraphBuilderPtr &subgraph_builder,
@@ -3097,8 +3056,7 @@ bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *c
       cell_node->AddCellOper(n);
       cell_node->SetValue(arg_node);
       Py_XSETREF(PyCell_GET(cell), cell_contents);
-      MS_LOG(DEBUG) << "cell2arg: cell[" << i << "] -> arg[" << arg_index
-                    << "]: " << (arg_node != nullptr ? arg_node->ToString() : "NULL");
+      MS_LOG(DEBUG) << "cell2arg: cell[" << i << "] -> arg[" << arg_index << "]: " << ToString(arg_node);
       // cell variable is eliminate
       // call_node->AddParam(n);
     }
@@ -3273,10 +3231,10 @@ void GraphBuilder::ResolveClosure(const py::object &func_info, CallNode *call_no
         MS_EXCEPTION_IF_NULL(cell_contents_node->GetVobj()->GetPyObject().ptr());
         freevar->SetValue(cell_contents_node);
         freevar->set_abstract_wrapper(tmp->abstract_wrapper());
-        MS_LOG(DEBUG) << "Closure[" << (ncells + i) << "] cell_contents: " << cell_contents_node->ToString();
+        MS_LOG(DEBUG) << "Closure[" << (ncells + i) << "] cell_contents: " << ToString(cell_contents_node);
       }
       frame->SetClosure(ncells + i, freevar);
-      MS_LOG(DEBUG) << "Set closure[" << (ncells + i) << "]: " << freevar->ToString();
+      MS_LOG(DEBUG) << "Set closure[" << (ncells + i) << "]: " << ToString(freevar);
     }
   }
 }
@@ -3339,7 +3297,7 @@ StopTraceReason GraphBuilder::HandleCall(int depth) {
   PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(callable_info.ptr()));
   PyObject *globals = PyFunction_GET_GLOBALS(callable_info.ptr());
   auto subgraph = std::make_shared<GraphBuilder>(this->root_ ? this->root_ : this, this, co, globals);
-  this->sub_graph = subgraph;
+  this->sub_graph_ = subgraph;
 
   // frame build
   FrameStates *frame = &(subgraph->frame_);
@@ -4535,7 +4493,7 @@ std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>> GraphBuilder::BuildFor
     DoCall({CALL_FUNCTION, arg_size});
   }
   pop();
-  auto forward_graph_builder = sub_graph;
+  auto forward_graph_builder = sub_graph_;
   if (forward_graph_builder == nullptr) {
     MS_LOG(INFO) << "Failed to get function graph builder for forward graph.";
     return std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>>(nullptr, bind_helper);
@@ -4815,7 +4773,7 @@ py::object GraphBuilder::ResolveGradCall(CallNode *call_node, StopTraceReason *s
   if (!HandleRegisterHook(forward_fg)) {
     *stop_reason = StopTraceReason::kStopTraceTensorHook;
   }
-  HandleGradForwardSideEffect(forward_fg, ret, sub_graph, call_node);
+  HandleGradForwardSideEffect(forward_fg, ret, sub_graph_, call_node);
   return py::object();
 }
 

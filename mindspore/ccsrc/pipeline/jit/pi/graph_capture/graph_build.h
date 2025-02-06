@@ -328,8 +328,8 @@ class GraphBuilder {
    */
   bool Symbolic(ValueNode *node);
 
- protected:
-  GraphBuilderPtr sub_graph = nullptr;
+ private:
+  GraphBuilderPtr sub_graph_ = nullptr;
   GraphBuilder *root_;
   GraphBuilder *parent_;
   Graph *graph_;
@@ -352,8 +352,6 @@ class GraphBuilder {
   ValueNode *DoMixedPrecisionAttrAccess(const Instr &instr, ValueNode *node, ValueNode *attr);
   bool ResolveNoGrad(CallNode *call_node, StopTraceReason *stop_reason);
 
-  std::string co_name_;
-
   void FGAddTopInputsWithExpander();
   void FGAddTopInputs();
   bool FGAddInputs(const std::vector<ValueNode *> &args);
@@ -372,8 +370,6 @@ class GraphBuilder {
 
   // Collect side effect nodes that need to be returned from current graph.
   void CollectSideEffectOutputs();
-  // Roll back the side effect nodes generated in current graph (and all its subgraphs).
-  void RollbackSideEffectRecords();
   FuncGraphPtr BuildSubFuncGraph(const GraphBuilderPtr &subgraph_builder,
                                  const std::vector<AbstractWrapperPtr> &args, CallNode *call_node);
   bool FGAddOutput();

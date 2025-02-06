@@ -241,6 +241,7 @@ std::vector<ValueNode *> SideEffect::GetKeepAlive(ValueNode *node) const {
 
 void SideEffect::ResetRecord(const std::set<ValueNode *> &nodes_set) {
   if (nodes_set.empty()) {
+    MS_LOG(DEBUG) << "Clear all side-effect nodes";
     keep_alive_.clear();
     nodes_.clear();
     data_->ClearCache();

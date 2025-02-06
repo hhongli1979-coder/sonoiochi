@@ -533,7 +533,6 @@ void CollectAllSubGraphs(const Graph *root, int bci, std::unordered_set<const Gr
       auto call_node = static_cast<CallNode *>(node);
       if (call_node->GetSubGraph() != nullptr) {
         auto sub_graph = call_node->GetSubGraph();
-        MS_LOG(DEBUG) << "Find subgraph " << sub_graph << " " << sub_graph->GetCodeName();
         graphs->insert(sub_graph);
         CollectAllSubGraphs(sub_graph, sub_graph->GetStopTraceBci(), graphs);
       }

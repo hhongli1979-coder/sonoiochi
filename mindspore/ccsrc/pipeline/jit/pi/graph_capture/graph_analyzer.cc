@@ -714,7 +714,7 @@ static bool TryAddSubGraphOutput(const std::vector<ValueNode *> &subgraph_output
     return false;
   }
   const FuncGraphBuilderPtr &fg_builder = parent_graph->func_graph_builder();
-  const AbstractWrapperPtr &res = fg_builder->AddNode(sub_fg_builder->graph(), call_node->sub_graph_args());
+  const AbstractWrapperPtr &res = fg_builder->AddNode(sub_fg_builder->graph(), call_node->subgraph_args());
 
   if (res == nullptr) {
     MS_LOG(INFO) << "Failed to add sub-graph node to parent-graph";

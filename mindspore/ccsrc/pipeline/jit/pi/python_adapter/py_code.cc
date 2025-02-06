@@ -30,7 +30,7 @@ PyCodeWrapper::PyCodeWrapper(const py::handle &ptr) : ptr_(reinterpret_cast<PyCo
 }
 
 const char *PyCodeWrapper::Name() const { return PyUnicode_AsUTF8(ptr_->co_name); }
-const char *PyCodeWrapper::FileName() const { return PyUnicode_AsUTF8(ptr_->co_filename); }
+const char *PyCodeWrapper::FileName() const { return GetFileName(ptr_); }
 int PyCodeWrapper::FirstLine() const { return ptr_->co_firstlineno; }
 int PyCodeWrapper::LocalSize() const { return ptr_->co_nlocals; }
 
@@ -172,6 +172,8 @@ py::object PyCodeWrapper::DeepCopy() {
 #endif
   throw py::error_already_set();
 }
+
+const char *GetFileName(const PyCodeObject *code) { return PyUnicode_AsUTF8(code->co_filename); }
 
 }  // namespace pijit
 }  // namespace mindspore
