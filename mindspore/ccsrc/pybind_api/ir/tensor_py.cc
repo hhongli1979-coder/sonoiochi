@@ -1356,9 +1356,13 @@ static PyObject *TensorPython_getShape(PyObject *self, void *) {
   return py::cast(shape_tuple).release().ptr();  // 将返回值转换为 PyObject*
 }
 
-static int TensorPython_set_shape(PyObject *self, PyObject *value, void *) {
+static int TensorPython_set_shape(PyObject *self, PyObject *args, void *) {
   // 将 self 转换为 TensorPy 对象
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  PyObject *value;
+  if (!PyArg_ParseTuple(args, "O", &value)) {
+    return -1;
+  }  
   if (!PyTuple_Check(value)) {
     PyErr_SetString(PyExc_TypeError, "The _shape property must be a tuple.");
     return -1;
