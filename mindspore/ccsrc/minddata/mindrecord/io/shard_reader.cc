@@ -109,10 +109,34 @@ Status ShardReader::Init(const std::vector<std::string> &file_paths, bool load_d
     num_rows_ += std::get<get_index>(rg);
   }
 
-  if (num_rows_ > SLOW_LOAD_THRESHOLD) {
+  // get the env MS_MINDRECORD_SHUFFLE_THRESHOLD
+  int64_t mindrecord_shuffle_threshold = 0;
+  std::string env_mindrecord_shuffle_threshold = common::GetEnv("MS_MINDRECORD_SHUFFLE_THRESHOLD");
+  if (env_mindrecord_shuffle_threshold.length() != 0) {
+    transform(env_mindrecord_shuffle_threshold.begin(), env_mindrecord_shuffle_threshold.end(),
+              env_mindrecord_shuffle_threshold.begin(), ::tolower);
+    char *p_end = nullptr;
+    mindrecord_shuffle_threshold = strtoll(env_mindrecord_shuffle_threshold.c_str(), &p_end, 10);
+    int32_t length = std::to_string(mindrecord_shuffle_threshold).length();
+    CHECK_FAIL_RETURN_UNEXPECTED_MR(
+      length == env_mindrecord_shuffle_threshold.length(),
+      "Convert env MS_MINDRECORD_SHUFFLE_THRESHOLD=" + env_mindrecord_shuffle_threshold + " to integer failed.");
+    CHECK_FAIL_RETURN_UNEXPECTED_MR(mindrecord_shuffle_threshold > 0,
+                                    "Invalid env MS_MINDRECORD_SHUFFLE_THRESHOLD=" + env_mindrecord_shuffle_threshold +
+                                      ", it must be positive integer.");
+    MS_LOG(INFO) << "Got env MS_MINDRECORD_SHUFFLE_THRESHOLD=" << std::to_string(mindrecord_shuffle_threshold);
+  }
+
+  // update the threshold
+  int64_t shuffle_threshold = SLOW_LOAD_THRESHOLD;
+  if (mindrecord_shuffle_threshold > 0) {
+    shuffle_threshold = mindrecord_shuffle_threshold;
+  }
+
+  if (num_rows_ > shuffle_threshold) {
     load_mode_ = LoadMode::kSlow;
     tasks_.load_mode_ = LoadMode::kSlow;
-    MS_LOG(INFO) << "The number of samples is larger than " << SLOW_LOAD_THRESHOLD
+    MS_LOG(INFO) << "The number of samples is larger than " << std::to_string(shuffle_threshold)
                  << ", enable slow load mode. If you want to speed up data loading, "
                  << "it is recommended that you save multiple samples into one record when creating MindRecord files,"
                  << " so that you can enable fast loading mode, and don't forget to adjust your batch size "
