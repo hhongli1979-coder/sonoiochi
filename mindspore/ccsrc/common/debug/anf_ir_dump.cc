@@ -1764,6 +1764,10 @@ void AnfExporter::ExportFuncGraph(const std::string &filename, const FuncGraphPt
   is_top_graph_ = true;
   while (!func_graph_set_.empty()) {
     FuncGraphPtr fg = *func_graph_set_.cbegin();
+    if (fg != nullptr && fg->manager() == nullptr) {
+      std::cout << "Failed to export func_graph: " << func_graph->ToString() << " for " << filename << ". The manager of "
+                << fg->ToString() << " is nullptr";
+    }
     ExportOneFuncGraph(fg, tagged_cnodes_map, oss, total_para, &para_map);
     oss << "\n\n";
     (void)func_graph_set_.erase(fg);
