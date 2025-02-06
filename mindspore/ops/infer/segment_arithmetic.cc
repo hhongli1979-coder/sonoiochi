@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -53,6 +53,9 @@ namespace ops {
 namespace {
 template <typename T>
 void CheckSegmentIDDataMean(const std::vector<T> &segment_ids_data) {
+  if (segment_ids_data.empty()) {
+    return;
+  }
   if (segment_ids_data[0] < 0) {
     MS_EXCEPTION(ValueError) << "For 'SegmentMean', the values of segment_ids must be nonnegative. but got "
                              << segment_ids_data[0] << ".";
