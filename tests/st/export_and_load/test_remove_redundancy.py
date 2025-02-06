@@ -326,3 +326,21 @@ def test_no_init_parameters_without_load_param(mode):
     assert ret == 0
     for i in range(8):
         shutil.rmtree(f"device{i}_no_init_parameters")
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards', essential_mark='essential')
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE])
+def test_remove_redundancy_1_1_tensor_merge(mode):
+    '''
+    Feature: remove_redundancy save ckpt and load ckpt.
+    Description: Saving and loading checkpoints with redundancy elimination.
+    Expectation: success.
+    '''
+    for i in range(8):
+        os.mkdir(f"device{i}_redundancy11_merge")
+    set_port()
+    ret = os.system("msrun --worker_num=8 --local_worker_num=8 --join=True " \
+                    "pytest -s remove_redundancy.py::test_remove_redundancy_save_True_load_True_tensor_merge")
+    assert ret == 0
+    for i in range(8):
+        shutil.rmtree(f"device{i}_redundancy11_merge")
