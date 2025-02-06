@@ -207,6 +207,19 @@ AnfNodePtrList ProcessParam(const FuncGraphPtr &source_fg, const abstract::Abstr
   return param_list;
 }
 
+ValuePtr PyObjToValue(const py::object &obj, bool stub = false) {
+  ValuePtr converted_ret;
+  if (stub) {
+    converted_ret = parse::data_converter::PyDataToStubNode(obj);
+  } else {
+    converted_ret = parse::data_converter::PyDataToValue(obj);
+  }
+  if (converted_ret == nullptr) {
+    MS_LOG(EXCEPTION) << "Attribute convert error with type: " << ConvertPyObjToString(obj);
+  }
+  return converted_ret;
+}
+
 // Helper function to handle forward result
 py::object HandleForwardResult(const BaseRef &forward_result, const FuncGraphPtr &forward_fg,
                                const AbstractBasePtr &origin_forward_output_abs,
@@ -238,7 +251,7 @@ py::object HandleForwardResult(const BaseRef &forward_result, const FuncGraphPtr
     }
     std::transform(ret_tuple.begin() + 1, ret_tuple.end(), std::back_inserter(grad_param->added_args),
                    [](const auto &element) {
-                     return pynative::PyNativeAlgo::DataConvert::PyObjToValue(py::cast<py::object>(element));
+                     return PyObjToValue(py::cast<py::object>(element));
                    });
     return ret_tuple[kIndex0];
   }
@@ -293,7 +306,7 @@ std::pair<bool, FuncGraphPtr> GetBpropGraphWithParamalization(const pynative::Gr
     py::object py_forward_result =
       HandleForwardResult(forward_result, forward_fg, origin_forward_output_abs, grad_param, need_reuse_forward_node);
     MS_LOG(DEBUG) << "Run forward graph get result: " << py::str(py_forward_result);
-    forward_output_value = pynative::PyNativeAlgo::DataConvert::PyObjToValue(py_forward_result);
+    forward_output_value = PyObjToValue(py_forward_result);
     grad_param->op_grad_info->out_value = forward_output_value;
   }
 
