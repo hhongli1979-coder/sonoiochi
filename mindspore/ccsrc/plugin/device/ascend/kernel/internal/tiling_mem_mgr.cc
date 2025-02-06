@@ -32,7 +32,19 @@ namespace kernel {
 size_t TilingMemPool::GetAlignedSize(size_t size) { return (size + block_size_ - 1) & ~(block_size_ - 1); }
 
 TilingMemPool::TilingMemPool(size_t block_size, size_t block_num) : block_size_(block_size), block_num_(block_num) {
-  total_size_ = block_size * block_num;
+  auto block_num_env = std::getenv("MS_DEV_INTERNAL_MEMPOOL_BLOCK_NUM");
+  if (block_num_env != nullptr) {
+    auto block_num_from_env = std::stoi(block_num_env);
+    if (block_num_from_env < 0) {
+      TMP_LOG(EXCEPTION) << "The value of MS_DEV_INTERNAL_MEMPOOL_BLOCK_NUM must be greater or equal than 0, but got: "
+                         << block_num_from_env;
+    }
+
+    total_size_ = block_size * block_num_from_env;
+  } else {
+    total_size_ = block_size * block_num;
+  }
+  TMP_LOG(DEBUG) << "Set total_size of mem pool to " << total_size_;
   mem_slots_.emplace_back(Slot{0, total_size_});
   head_ = 0;
   tail_ = 1;
@@ -84,7 +96,7 @@ void TilingMemPool::Rearrange() {
 void *TilingMemPool::Malloc(size_t size) {
   auto aligned_size = GetAlignedSize(size);
 
-  if (mem_base_ptr_ == nullptr) {
+  if (mem_base_ptr_ == nullptr && total_size_ != 0) {
     mem_base_ptr_ = static_cast<int8_t *>(MallocInner(total_size_));
     TMP_LOG(INFO) << "Malloc base ptr: " << static_cast<const void *>(mem_base_ptr_) << ", size: " << total_size_;
     MS_EXCEPTION_IF_NULL(mem_base_ptr_);
@@ -138,7 +150,7 @@ void *TilingMemPool::Malloc(size_t size) {
 }
 
 void TilingMemPool::Free(void *addr, size_t size) {
-  if (addr == nullptr || mem_base_ptr_ == nullptr || total_size_ == 0) {
+  if (addr == nullptr) {
     return;
   }
   if (IsOneOffMem(addr)) {
