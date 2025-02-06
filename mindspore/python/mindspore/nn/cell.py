@@ -135,8 +135,8 @@ class Cell(Cell_):
         cells_compile_cache[id(self)] = self.compile_cache
         self.parameter_broadcast_done = False
         self._id = 1
-        self._exist_names = None
         self._exist_objs = None
+        self._exist_param_names = None
         self._recompute_cell = None
         self.mixed_precision_type = None
         self.sig = inspect.signature(self.construct)
@@ -210,28 +210,16 @@ class Cell(Cell_):
         return self._cell_init_args
 
     @property
-    def exist_names(self):
-        if self._exist_names is None:
-            self._exist_names = set("")
-        return self._exist_names
-
-    @exist_names.setter
-    def exist_names(self, value):
-        if not isinstance(value, set):
-            raise TypeError(f"For 'Cell', the property 'exist_names' must be set type, but got type {type(value)}.")
-        object.__setattr__(self, "exist_names", value)
+    def exist_param_names(self):
+        if self._exist_param_names is None:
+            self._exist_param_names = dict()
+        return self._exist_param_names
 
     @property
     def exist_objs(self):
         if self._exist_objs is None:
             self._exist_objs = set()
         return self._exist_objs
-
-    @exist_objs.setter
-    def exist_objs(self, value):
-        if not isinstance(value, set):
-            raise TypeError(f"For 'Cell', the property 'exist_objs' must be set type, but got type {type(value)}.")
-        object.__setattr__(self, "exist_objs", value)
 
     @property
     def param_prefix(self):
@@ -857,23 +845,28 @@ class Cell(Cell_):
                 del self.__dict__[name]
             self.insert_param_to_cell(name, value)
         elif isinstance(value, ParameterTuple):
-            exist_names = set("")
-            exist_objs = set()
+            remove_duplicates = set("")
             for item in value:
-                if item in exist_objs:
+                if item in self.exist_objs:
                     # If there are multiple identical objects, their names only check once.
                     continue
-                exist_objs.add(item)
+                self.exist_objs.add(item)
                 if item.name == PARAMETER_NAME_DEFAULT:
                     logger.warning("For 'Cell', the parameter definition is deprecated.\n"
                                    "Please set a unique name for the parameter in ParameterTuple '{}'.".format(value))
                     item.name = item.name + "$" + str(self._id)
                     self._id += 1
-                self.insert_param_to_cell(item.name, item, check_name_contain_dot=False)
-                if item.name in exist_names:
+                #  check duplicate parameter in the cell
+                if item.name in self.exist_param_names and self.exist_param_names[item.name] != name:
                     raise ValueError(f"The value {value} , its name '{item.name}' already exists. "
                                      "Please set a unique name for the parameter.")
-                exist_names.add(item.name)
+                #  check duplicate parameter in the parameter tuple
+                if item.name in remove_duplicates:
+                    raise ValueError(f"The value {value} , its name '{item.name}' already exists. "
+                                     "Please set a unique name for the parameter.")
+                self.insert_param_to_cell(item.name, item, check_name_contain_dot=False)
+                remove_duplicates.add(item.name)
+                self.exist_param_names[item.name] = name
 
             if context._get_mode() == context.PYNATIVE_MODE:
                 if name in self.__dict__:
@@ -919,6 +912,7 @@ class Cell(Cell_):
 
     def _set_attr_for_parameter_in_list_or_tuple(self, name, value):
         """Set attr for parameter in list or tuple."""
+        remove_duplicates = set("")
         for item in value:
             if item in self.exist_objs:
                 # If there are multiple identical objects, their names only check once.
@@ -927,10 +921,16 @@ class Cell(Cell_):
             if item.name == PARAMETER_NAME_DEFAULT:
                 item.name = item.name + "$" + str(self._id)
                 self._id += 1
-            if item.name in self.exist_names:
-                raise ValueError("The value {} , its name '{}' already exists. "
-                                 "Please set a unique name for the parameter.".format(value, item.name))
-            self.exist_names.add(item.name)
+            #  check duplicate parameter in the cell
+            if item.name in self.exist_param_names and self.exist_param_names[item.name] != name:
+                raise ValueError(f"The value {value} , its name '{item.name}' already exists. "
+                                 "Please set a unique name for the parameter.")
+            #  check duplicate parameter in the list or tuple
+            if item.name in remove_duplicates:
+                raise ValueError(f"The value {value} , its name '{item.name}' already exists. "
+                                 "Please set a unique name for the parameter.")
+            remove_duplicates.add(item.name)
+            self.exist_param_names[item.name] = name
         object.__setattr__(self, name, value)
 
     def _set_attr_for_cell(self, name, value):
