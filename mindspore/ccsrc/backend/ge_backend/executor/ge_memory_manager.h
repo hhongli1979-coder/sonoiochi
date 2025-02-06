@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_MEMORY_MANAGER_H_
-#define MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_MEMORY_MANAGER_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_MEMORY_MANAGER_H_
+#define MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_MEMORY_MANAGER_H_
 
 #include <memory>
 #include <string>
@@ -23,8 +23,8 @@
 #include "backend/ge_backend/graph_ir/types.h"
 
 namespace mindspore {
-namespace device {
-namespace ascend {
+namespace backend {
+namespace ge_backend {
 struct FixedMemory {
   size_t memory_size = 0;
   bool has_alloc = false;
@@ -64,8 +64,8 @@ class GEMemoryManager {
   std::map<size_t, std::set<std::string>> stream_id_to_graphs_;
   std::map<size_t, FixedMemoryPtr> stream_id_to_fix_memory_;
 };
-}  // namespace ascend
-}  // namespace device
+}  // namespace ge_backend
+}  // namespace backend
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_MEMORY_MANAGER_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_MEMORY_MANAGER_H_

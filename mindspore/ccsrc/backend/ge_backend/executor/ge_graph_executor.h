@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_GRAPH_EXECUTOR_H_
-#define MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_GRAPH_EXECUTOR_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_GRAPH_EXECUTOR_H_
+#define MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_GRAPH_EXECUTOR_H_
 #include <vector>
 #include <memory>
 #include <string>
@@ -25,22 +25,22 @@
 #include "runtime/hardware/device_context.h"
 #include "utils/ms_context.h"
 #include "backend/ge_backend/graph_ir/types.h"
-#include "plugin/device/ascend/hal/hardware/ge/ge_device_res_manager.h"
-#include "plugin/device/ascend/hal/hardware/ge/ge_summary.h"
-#include "plugin/device/ascend/hal/hardware/ge/ge_memory_manager.h"
+#include "backend/ge_backend/executor/ge_device_res_manager.h"
+#include "backend/ge_backend/executor/ge_summary.h"
+#include "backend/ge_backend/executor/ge_memory_manager.h"
 
 namespace mindspore {
-namespace device {
-namespace ascend {
+namespace backend {
+namespace ge_backend {
 struct GeInputData {
   std::vector<GeTensor> ge_inputs;
-  std::vector<DeviceAddress *> device_addrs;
+  std::vector<device::DeviceAddress *> device_addrs;
   std::vector<std::pair<AnfNodeWeakPtr, size_t>> need_update_input;
 };
 
 struct GeOutputData {
   std::vector<GeTensor> ge_outputs;
-  std::vector<DeviceAddress *> device_addrs;
+  std::vector<device::DeviceAddress *> device_addrs;
   std::vector<std::pair<AnfNodeWeakPtr, size_t>> graph_outputs;
 };
 
@@ -84,7 +84,7 @@ class GeMessageManager {
   HashMap<std::string, GraphSummary> summarys;
 };
 
-class GeGraphExecutor : public GraphExecutor {
+class BACKEND_EXPORT GeGraphExecutor : public device::GraphExecutor {
  public:
   ~GeGraphExecutor() override = default;
   void Initialize() override;
@@ -107,8 +107,8 @@ class GeGraphExecutor : public GraphExecutor {
   size_t GetGraphWorkSpaceMemory(const KernelGraphPtr &graph) const;
   bool CompileGraphForKernel(const KernelGraphPtr &graph);
   bool RunGraphRefModeForKernel(const KernelGraphPtr &graph, const AnfNodeWeakPtr &node,
-                                const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs,
-                                void *stream);
+                                const std::vector<kernel::KernelTensor *> &inputs,
+                                const std::vector<kernel::KernelTensor *> &outputs, void *stream);
   void AllocGEFixMemory() const;
   void InitGEFixMemory(const KernelGraphPtr &graph, size_t stream_id) const;
   void FreeGeTensorMemory() {
@@ -121,8 +121,9 @@ class GeGraphExecutor : public GraphExecutor {
   void AllocGERefreshableFeatureMemory(const KernelGraphPtr &graph);
   void FreeGERefreshableFeatureMemory(const KernelGraphPtr &graph);
   void FreeInputOutputMemory(const KernelGraphPtr &graph) const;
-  DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor, bool is_need_alloc_mem) const;
-  void AllocInputMemory(const DeviceAddressPtr &input_address) const;
+  device::DeviceAddressPtr CreateDeviceAddress(const kernel::KernelTensorPtr &kernel_tensor,
+                                               bool is_need_alloc_mem) const;
+  void AllocInputMemory(const device::DeviceAddressPtr &input_address) const;
 
   void RunCheckpointGraph(const KernelGraphPtr &graph) override;
 
@@ -148,9 +149,9 @@ class GeGraphExecutor : public GraphExecutor {
   std::vector<GeTensor> GenerateInputGeTensor(const KernelGraphPtr &kernel_graph) const;
   std::vector<GeTensor> GenerateOutputGeTensor(const KernelGraphPtr &kernel_graph) const;
   // for GEGraphOp Run
-  std::vector<GeTensor> CreateInputGeTensorList(const std::vector<KernelTensor *> &tensorsz,
+  std::vector<GeTensor> CreateInputGeTensorList(const std::vector<kernel::KernelTensor *> &tensorsz,
                                                 const KernelGraphPtr &graph);
-  std::vector<GeTensor> CreateOutputGeTensorList(const std::vector<KernelTensor *> &tensorsz,
+  std::vector<GeTensor> CreateOutputGeTensorList(const std::vector<kernel::KernelTensor *> &tensorsz,
                                                  const KernelGraphPtr &graph);
   void RunInitGraph(const std::string &graph_name);
   void AddRefCorrespondPairs(const KernelGraphPtr &graph, const std::vector<std::pair<uint32_t, uint32_t>> &io_indexes);
@@ -170,8 +171,8 @@ class GeGraphExecutor : public GraphExecutor {
   std::map<KernelGraphPtr, void *> graph_refreshable_feature_mem_;
   std::shared_ptr<GeDeviceResManager> ge_res_manager_;
 };
-}  // namespace ascend
-}  // namespace device
+}  // namespace ge_backend
+}  // namespace backend
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_GRAPH_EXECUTOR_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_GRAPH_EXECUTOR_H_

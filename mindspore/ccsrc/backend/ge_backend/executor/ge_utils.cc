@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/hal/hardware/ge/ge_utils.h"
+#include "backend/ge_backend/executor/ge_utils.h"
 
 #include <map>
 #include <memory>
@@ -33,11 +33,12 @@
 #include "plugin/res_manager/ascend/device_context_conf/op_tuning_conf.h"
 #include "utils/file_utils.h"
 #include "utils/ms_context.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
+#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 
 namespace mindspore {
-namespace device {
-namespace ascend {
-
+namespace backend {
+namespace ge_backend {
 namespace {
 constexpr char kGeDumpMode[3][7] = {"all", "input", "output"};
 constexpr uint32_t kDumpModeAicoreOverflow = 1;
@@ -424,7 +425,7 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const backend::ge_backend::Tensor
     return false;
   }
 
-  if (OpTuningConf::GetInstance()->EnableAoeOnline()) {
+  if (device::ascend::OpTuningConf::GetInstance()->EnableAoeOnline()) {
     need_aoe = true;
   }
   auto graph_name = GetGraphName(anf_graph);
@@ -531,6 +532,33 @@ void GetGeOptions(std::map<std::string, std::string> *ge_options) {
   (*ge_options)[::ge::DETERMINISTIC] = ms_context_ptr->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON" ? "1" : "0";
   MS_LOG(INFO) << "Set ge::DETERMINISTIC to " << (*ge_options)[::ge::DETERMINISTIC];
 }
-}  // namespace ascend
-}  // namespace device
+
+void SavePrevStepWeight(const std::vector<AnfNodePtr> &weights, aclrtStream stream) {
+  for (const auto &node : weights) {
+    if (!node->isa<Parameter>()) {
+      continue;
+    }
+    auto param = node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param);
+    if (common::AnfAlgo::IsParameterWeight(param)) {
+      auto tensor = param->default_param()->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(tensor);
+      auto out_addr = AnfAlgo::GetMutableOutputAddr(param, 0, false);
+      if (out_addr == nullptr || out_addr->GetPtr() == nullptr || IsOneOfHWSpecialFormat(out_addr->format())) {
+        // skip async copy if addr is nullptr.
+        // special format need convert to default format at host, so skip async copy if format is a special format.
+        continue;
+      }
+      auto size = tensor->Size();
+      auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, tensor->data_c(), size, out_addr->GetMutablePtr(), size,
+                                 ACL_MEMCPY_DEVICE_TO_HOST, stream);
+      if (ret != ACL_ERROR_NONE) {
+        MS_LOG_WITH_NODE(EXCEPTION, param) << "Call aclrtMemcpyAsync failed, param: " << param->DebugString();
+      }
+      tensor->set_copy_done_flag(true);
+    }
+  }
+}
+}  // namespace ge_backend
+}  // namespace backend
 }  // namespace mindspore

@@ -115,7 +115,6 @@ set(BACKEND_SUB_COMP
         backend/ms_backend
         backend/graph_compiler
         backend/operator
-        backend/ge_backend
         memory/mem_pool
         runtime/collective
         runtime/device
@@ -244,8 +243,14 @@ else()
     target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore mindspore_ops_grad
             proto_input -Wl,--no-whole-archive mindspore_core mindspore_ops mindspore_common mindspore_backend
             mindspore_backend_manager)
+
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 endif()
+
+if(ENABLE_D OR ENABLE_ACL)
+    target_link_libraries(_c_expression PRIVATE -Wl,--no-whole-archive mindspore_ge_backend)
+endif()
+
 
 target_link_libraries(_c_expression PRIVATE mindspore::glog)
 set_target_properties(_c_expression PROPERTIES INSTALL_RPATH ${ORIGIN_PATH}/lib:${ORIGIN_PATH}/lib/plugin)
@@ -265,7 +270,7 @@ if(ENABLE_CPU)
 endif()
 
 add_subdirectory(backend/backend_manager)
-# add_subdirectory(backend/ge_backend)
+add_subdirectory(backend/ge_backend)
 
 if(ENABLE_MINDDATA)
     add_subdirectory(minddata/mindrecord)

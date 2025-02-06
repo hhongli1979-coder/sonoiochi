@@ -29,8 +29,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_SUMMARY_H_
-#define MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_SUMMARY_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_SUMMARY_H_
+#define MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_SUMMARY_H_
 
 #include <tuple>
 #include <functional>
@@ -42,8 +42,8 @@
 #include "ge/ge_graph_compile_summary.h"
 
 namespace mindspore {
-namespace device {
-namespace ascend {
+namespace backend {
+namespace ge_backend {
 struct GraphSummary {
   size_t const_memory_size = 0;
   size_t fixed_memory_size = 0;
@@ -64,8 +64,8 @@ struct GraphSummary {
  private:
   std::string TransGeDtypeToString(const backend::ge_backend::GeDataType dtype) const;
 };
-}  // namespace ascend
-}  // namespace device
+}  // namespace ge_backend
+}  // namespace backend
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_SUMMARY_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_GE_BACKEND_EXECUTOR_GE_SUMMARY_H_

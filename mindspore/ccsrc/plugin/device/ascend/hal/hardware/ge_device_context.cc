@@ -289,7 +289,7 @@ void GeDeviceContext::Destroy() {
   if (graph_executor_ == nullptr) {
     return;
   }
-  dynamic_cast<GeGraphExecutor *>(graph_executor_.get())->Finalize();
+  dynamic_cast<backend::ge_backend::GeGraphExecutor *>(graph_executor_.get())->Finalize();
   if (device_res_manager_ == nullptr) {
     return;
   }
