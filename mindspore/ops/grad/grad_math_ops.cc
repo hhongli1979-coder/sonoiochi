@@ -13,17 +13,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <algorithm>
+#include <cstddef>
 #include <unordered_set>
+#include <vector>
+#include <cmath>
 
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "frontend/expander/bprop/common_utils.h"
+#include "include/common/expander/core/node.h"
 #include "include/common/utils/utils.h"
 #include "ir/functor.h"
-#include "mindspore/ops/op_def/math_ops.h"
-#include "utils/ms_context.h"
+#include "op_def/op_enum.h"
+#include "op_def/math_ops.h"
 #include "ops_utils/op_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
-#include "mindspore/ops/op_def/op_enum.h"
+#include "abstract/dshape.h"
+#include "utils/ms_context.h"
 
 namespace mindspore::expander::bprop {
 NodePtrList AddnGradFunc(BpropBuilder *ib) {
@@ -38,6 +43,23 @@ NodePtrList AddnGradFunc(BpropBuilder *ib) {
     return {ib->MakeList(result)};
   }
   return {ib->MakeTuple(result)};
+}
+
+bool CloneInplaceInputFuncForInplaceDiv(const PynativeCallback &cb) {
+  if (!cb.IsNotRequiresGrad(kIndex1)) {
+    return true;
+  }
+  return false;
+}
+
+bool CheckCloneForInplaceSub(const PynativeCallback &cb) { return !cb.IsNotRequiresGrad(kIndex0); }
+
+void FreeTensorOfInplaceDivTensor(const PynativeCallback &cb) {
+  auto &inputs = *cb.GetInputs();
+  if (inputs[kIndex1]->isa<tensor::BaseTensor>() && cb.IsNotRequiresGrad(kIndex1)) {
+    cb.FreeDeviceAddress(&inputs[0]);
+    MS_LOG(DEBUG) << "Clear device address for inputs[0] of" << cb.opname();
+  }
 }
 
 NodePtrList IgammaBpropExpanderDyn(BpropBuilder *ib) {
@@ -694,6 +716,113 @@ void FreeTensorsOfDiv(const PynativeCallback &cb) {
   }
 }
 
+size_t FetchNumOfSequenceTensor(const NodePtr &input, const std::string &op_name, const std::string &arg_name) {
+  auto abs = input->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
+  auto base_shape = abs->GetShape();
+  MS_EXCEPTION_IF_NULL(base_shape);
+  auto is_dyn_seq = base_shape->isa<abstract::DynamicSequenceShape>();
+  if (is_dyn_seq) {
+    MS_LOG(EXCEPTION) << "For " << op_name << "'s backward, the tensor num in '" << arg_name
+                      << "' should not be dynamic, which is not supported.";
+  }
+  auto sequence_shape = base_shape->cast<abstract::TupleShapePtr>();
+  MS_EXCEPTION_IF_NULL(sequence_shape);
+  auto num = sequence_shape->size();
+  return num;
+}
+
+void CheckValueOfInt64Scalar(const NodePtr &node, const std::string &op_name, const std::string &arg_name,
+                             int64_t expect_value) {
+  auto value_opt = mindspore::GetScalarValue<int64_t>(node->BuildValue());
+  if (!value_opt.has_value()) {
+    MS_LOG(EXCEPTION) << "For " << op_name << "'s backward, '" << arg_name << "' should be const.";
+  }
+  auto real_value = value_opt.value();
+  if (real_value != expect_value) {
+    MS_LOG(EXCEPTION) << "For " << op_name << "'s backward, '" << arg_name << "' only support " << expect_value
+                      << ", but got " << real_value;
+  }
+}
+
+inline std::pair<size_t, size_t> GroupedMatmulBackwardParamsCheck(const NodePtr &x, const NodePtr &weight,
+                                                                  const NodePtr &split_item, const NodePtr &scale,
+                                                                  const NodePtr &offset, const NodePtr &antiquant_scale,
+                                                                  const NodePtr &antiquant_offset,
+                                                                  const NodePtr &group_type) {
+  const std::string op_name = "GroupedMatmul";
+  auto num_x = FetchNumOfSequenceTensor(x, op_name, "x");
+  auto num_w = FetchNumOfSequenceTensor(weight, op_name, "weight");
+
+  CheckValueOfInt64Scalar(split_item, op_name, "split_item", SizeToLong(kIndex3));
+  CheckValueOfInt64Scalar(group_type, op_name, "group_type", SizeToLong(kIndex0));
+
+  auto is_none_func = [](const NodePtr &node) {
+    auto type = node->abstract()->BuildType();
+    return type->isa<TypeNone>();
+  };
+  std::vector<NodePtr> none_args{scale, offset, antiquant_scale, antiquant_offset};
+  if (!std::all_of(none_args.begin(), none_args.end(), is_none_func)) {
+    MS_LOG(EXCEPTION) << "For GroupedMatmul's backward, scale, offset, antiquant_scale and antiquant_offset "
+                         "should all be None.";
+  }
+
+  return std::make_pair(num_x, num_w);
+}
+
+inline NodePtr ForEachTransposeLastTwoDim(BpropBuilder *ib, const NodePtr &node, size_t num) {
+  std::vector<NodePtr> new_tensors;
+  for (size_t i = 0; i < num; ++i) {
+    auto tensor_i = ib->TupleGetItem(node, i);
+    auto tensor_i_t = ib->Transpose(tensor_i, -1, -2);
+    new_tensors.push_back(tensor_i_t);
+  }
+  return ib->MakeTuple(new_tensors);
+}
+
+inline NodePtr ForEachOutZeros(BpropBuilder *ib, const NodePtr &node) {
+  auto abs = node->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
+  auto base_shape = abs->GetShape();
+  MS_EXCEPTION_IF_NULL(base_shape);
+  auto is_dyn_seq = base_shape->isa<abstract::DynamicSequenceShape>();
+  if (is_dyn_seq) {
+    MS_LOG(EXCEPTION) << "The tensor num of tuple[tensor] should not be dynamic, which is not supported.";
+  }
+  auto sequence_shape = base_shape->cast<abstract::SequenceShapePtr>();
+  MS_EXCEPTION_IF_NULL(sequence_shape);
+  auto num = sequence_shape->size();
+  std::vector<NodePtr> new_nodes;
+  for (size_t i = 0; i < num; ++i) {
+    auto tensor_i = ib->TupleGetItem(node, i);
+    new_nodes.push_back(ib->OutZeros(tensor_i));
+  }
+  auto zeros_node = ib->MakeTuple(new_nodes);
+  return zeros_node;
+}
+
+bool CloneInplaceInputFuncForInplaceMul(const PynativeCallback &cb) {
+  if (!cb.IsNotRequiresGrad(kIndex1)) {
+    return true;
+  }
+  return false;
+}
+
+void FreeTensorsOfInplaceMul(const PynativeCallback &cb) {
+  cb.FreeOutputDeviceAddress();
+  // For operators like Mul, the dx ONLY rely on y, and dy ONLY rely on x.
+  // so if y is a valuenode, the dy is useless, we can free x in ahead.
+  auto &inputs = *cb.GetInputs();
+  if (cb.IsNotRequiresGrad(kIndex0) && inputs[kIndex1]->isa<tensor::BaseTensor>()) {
+    cb.FreeDeviceAddress(&inputs[kIndex1]);
+    MS_LOG(DEBUG) << "Clear device address for inputs[1] of " << cb.opname();
+  }
+  if (cb.IsNotRequiresGrad(kIndex1) && inputs[kIndex0]->isa<tensor::BaseTensor>()) {
+    cb.FreeDeviceAddress(&inputs[kIndex0]);
+    MS_LOG(DEBUG) << "Clear device address for inputs[0] of " << cb.opname();
+  }
+}
+
 REG_BPROP_BUILDERS_BEGIN(GradMathOps)
 REG_BPROP_BUILDER("MatMul").FreeUselessValues(FreeTensorsOfMul).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
@@ -920,6 +1049,77 @@ REG_BPROP_BUILDER("Mm").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {dx, dw};
 });
 
+REG_BPROP_BUILDER("GroupedMatmul").SetUnusedInputs({i2, i10}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto weight = ib->GetInput(kIndex1);
+  auto bias = ib->GetInput(kIndex2);
+  auto group_list = ib->GetInput(kIndex7);
+  auto group_type = ib->GetInput(kIndex9);
+
+  auto scale = ib->GetInput(kIndex3);
+  auto offset = ib->GetInput(kIndex4);
+  auto antiquant_scale = ib->GetInput(kIndex5);
+  auto antiquant_offset = ib->GetInput(kIndex6);
+
+  auto split_item = ib->GetInput(kIndex8);
+  auto dout = ib->GetInput(kIndex11);
+  auto [num_x, num_w] = GroupedMatmulBackwardParamsCheck(x, weight, split_item, scale, offset, antiquant_scale,
+                                                         antiquant_offset, group_type);
+
+  auto xt = ForEachTransposeLastTwoDim(ib, x, num_x);
+  auto wt = ForEachTransposeLastTwoDim(ib, weight, num_w);
+
+  auto none_node = ib->EmitValue(mindspore::kNone);
+
+  NodePtr dx{nullptr};
+  if (x->need_compute_grad_out()) {
+    dx = ib->Emit("GroupedMatmul", {dout, wt, none_node, scale, offset, antiquant_scale, antiquant_offset, group_list,
+                                    split_item, ib->Value<int64_t>(0)});
+  } else {
+    dx = ForEachOutZeros(ib, x);
+  }
+
+  NodePtr dw{nullptr};
+  if (weight->need_compute_grad_out()) {
+    auto dw_tmp = ib->Emit("GroupedMatmul", {xt, dout, none_node, scale, offset, antiquant_scale, antiquant_offset,
+                                             group_list, split_item, ib->Value<int64_t>(2)});
+    std::vector<NodePtr> dw_nodes;
+    for (size_t i = 0; i < num_w; i++) {
+      auto weight_i = ib->TupleGetItem(weight, i);
+      auto dw_tmp_i = ib->TupleGetItem(dw_tmp, i);
+      dw_nodes.push_back(ib->Reshape(dw_tmp_i, ib->Shape(weight_i)));
+    }
+    dw = ib->MakeTuple(dw_nodes);
+  } else {
+    dw = ForEachOutZeros(ib, weight);
+  }
+
+  auto bias_abs = bias->abstract();
+  MS_EXCEPTION_IF_NULL(bias_abs);
+  auto bias_type = bias_abs->BuildType();
+  auto is_bias_none = bias_type->isa<TypeNone>();
+  if (bias->need_compute_grad_out() && !is_bias_none) {
+    MS_LOG(EXCEPTION) << "For GroupedMatmul's backward, bias was expected to be None, but got " << bias_abs->ToString();
+  }
+  NodePtr dbias{nullptr};
+  if (is_bias_none) {
+    dbias = ib->OutZeros(bias);
+  } else {
+    dbias = ForEachOutZeros(ib, bias);
+  }
+
+  return {dx,
+          dw,
+          dbias,
+          ib->OutZeros(scale),
+          ib->OutZeros(offset),
+          ib->OutZeros(antiquant_scale),
+          ib->OutZeros(antiquant_offset),
+          ib->OutZeros(group_list),
+          ib->OutZeros(split_item),
+          ib->OutZeros(group_type)};
+});
+
 REG_BPROP_BUILDER("Add").FreeUselessValues_IO({}, {}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
@@ -990,9 +1190,6 @@ REG_BPROP_BUILDER("InplaceAddExt").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUN
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
   auto alpha = ib->GetInput(kIndex2);
-  auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
-  auto y_dtype = ib->GetDtype(y);
-
   auto dout = ib->GetInput(kIndex4);
   NodePtr dy = nullptr;
   NodePtr dx = nullptr;
@@ -1007,18 +1204,38 @@ REG_BPROP_BUILDER("InplaceAddExt").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUN
       auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
       dy = ib->Mul(dy, alpha_tensor);
     } else if (alpha_opt.value() != 1) {
-      if (ib->GetDtypeId(x) == kNumberTypeFloat16) {
-        auto alpha_tensor = ib->ScalarToTensor(alpha);
-        dy = ib->Mul(dy, alpha_tensor);
-      } else {
-        auto alpha_tensor = ib->Tensor(alpha_opt.value(), ib->GetDtype(x));
-        dy = ib->Mul(dy, alpha_tensor);
-      }
+      auto alpha_tensor = ib->Tensor(alpha_opt.value(), ib->GetDtype(x));
+      dy = ib->Mul(dy, alpha_tensor);
     }
   }
 
   std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, dx, dy);
-  return {ret[0], ret[1], ib->OutZeros(alpha)};
+  return {ret[0], ib->Cast(ret[1], ib->GetDtype(y)), ib->OutZeros(alpha)};
+});
+
+REG_BPROP_BUILDER("InplaceMul")
+  .FreeUselessValues(FreeTensorsOfInplaceMul)
+  .CloneInplaceInput(CloneInplaceInputFuncForInplaceMul)
+  .SetBody(BODYFUNC(ib) {
+    auto x = ib->GetInput(kIndex0);
+    auto y = ib->GetInput(kIndex1);
+    auto dout = ib->GetInput(kIndex3);
+    NodePtr bc_dx = nullptr;
+    NodePtr bc_dy = nullptr;
+    if (x->need_compute_grad_out()) {
+      bc_dx = ib->Mul(y, dout);
+    }
+    if (y->need_compute_grad_out()) {
+      bc_dy = ib->Mul(x, dout);
+    }
+    return BinopGradCommon(ib, x, y, bc_dx, bc_dy);
+  });
+
+REG_BPROP_BUILDER("InplaceMuls").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+  auto y = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Emit("Muls", {dout, y});
+  return {dx, ib->OutZeros(y)};
 });
 
 REG_BPROP_BUILDER("SubExt").FreeUselessValues_IO({i0, i1}, {}).SetBody(BODYFUNC(ib) {
@@ -1100,6 +1317,60 @@ REG_BPROP_BUILDER("Sub").FreeUselessValues_IO({i0, i1}, {}).SetBody(BODYFUNC(ib)
   return BinopGradCommon(ib, x, y, dx, dy);
 });
 
+REG_BPROP_BUILDER("InplaceSubExt")
+  .CloneInplaceInput(CheckCloneForInplaceSub)
+  .SetUnusedInputs({i0, i1, i3})
+  .SetBody(BODYFUNC(ib) {
+    auto input = ib->GetInput(kIndex0);
+    auto other = ib->GetInput(kIndex1);
+    auto alpha = ib->GetInput(kIndex2);
+    auto dout = ib->GetInput(kIndex4);
+    NodePtr input_bc = nullptr;
+    NodePtr other_bc = nullptr;
+
+    if (input->need_compute_grad_out()) {
+      input_bc = dout;
+    }
+
+    if (other->need_compute_grad_out()) {
+      auto alpha_opt = GetAlpha(alpha);
+      if (!alpha_opt.has_value()) {
+        other_bc = ib->Neg(dout);
+        auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(input));
+        other_bc = ib->Mul(other_bc, alpha_tensor);
+      } else {
+        auto tolerance = 1e-9;
+        auto alpha_dtype = ib->GetDtypeId(alpha);
+        if ((alpha_dtype == kNumberTypeInt64 && alpha_opt.value() == 1) ||
+            (alpha_dtype == kNumberTypeFloat32 && fabs(alpha_opt.value() - 1) < tolerance)) {
+          other_bc = ib->Neg(dout);
+        } else {
+          other_bc = ib->Neg(dout);
+          other_bc = ib->Emit("Muls", {other_bc, alpha});
+        }
+      }
+    }
+
+    std::vector<NodePtr> ret = BinopGradCommon(ib, input, other, input_bc, other_bc);
+    auto input_cast = ib->Cast(ret[0], ib->GetDtype(input));
+    auto other_cast = ib->Cast(ret[1], ib->GetDtype(other));
+    return {input_cast, other_cast, ib->OutZeros(alpha)};
+  });
+
+REG_BPROP_BUILDER("InplaceSubScalar")
+  .CloneInplaceInput(CheckCloneForInplaceSub)
+  .SetUnusedInputs({i0, i3})
+  .SetBody(BODYFUNC(ib) {
+    auto input = ib->GetInput(kIndex0);
+    auto other = ib->GetInput(kIndex1);
+    auto alpha = ib->GetInput(kIndex2);
+    auto dout = ib->GetInput(kIndex4);
+    NodePtr input_bc = nullptr;
+
+    input_bc = ib->Cast(dout, ib->GetDtype(input));
+    return {input_bc, ib->OutZeros(other), ib->OutZeros(alpha)};
+  });
+
 REG_BPROP_BUILDER("FmodTensor").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto other = ib->GetInput(kIndex1);
@@ -1113,6 +1384,93 @@ REG_BPROP_BUILDER("FmodScalar").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   auto other = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
   return {dout, ib->OutZeros(other)};
+});
+
+REG_BPROP_BUILDER("InplaceDiv")
+  .FreeUselessValues(FreeTensorOfInplaceDivTensor)
+  .CloneInplaceInput(CloneInplaceInputFuncForInplaceDiv)
+  .SetBody(BODYFUNC(ib) {
+    auto input = ib->GetInput(kIndex0);
+    auto other = ib->GetInput(kIndex1);
+    auto dout = ib->GetInput(kIndex3);
+    NodePtr bc_input = nullptr;
+    NodePtr bc_other = nullptr;
+    if (input->need_compute_grad_out()) {
+      auto other_type = ib->GetDtypeId(other);
+      if (other_type == kNumberTypeComplex64 || other_type == kNumberTypeComplex128) {
+        auto other_conj = ib->Conj(other);
+        bc_input = ib->Div(dout, other_conj);
+      } else {
+        bc_input = ib->Div(dout, other);
+      }
+    }
+
+    if (other->need_compute_grad_out()) {
+      auto neg_dout = ib->Emit("Neg", {dout});
+      auto div_res1 = ib->Div(input, other);
+      auto div_res2 = ib->Div(div_res1, other);
+
+      auto div_res2_type = ib->GetDtypeId(div_res2);
+      if (div_res2_type == kNumberTypeComplex64 || div_res2_type == kNumberTypeComplex128) {
+        div_res2 = ib->Conj(div_res2);
+      }
+
+      bc_other = ib->Mul(div_res2, neg_dout);
+    }
+
+    std::vector<NodePtr> ret = BinopGradCommon(ib, input, other, bc_input, bc_other);
+    auto input_cast = ib->Cast(ret[0], ib->GetDtype(input));
+    auto other_cast = ib->Cast(ret[1], ib->GetDtype(other));
+    return {input_cast, other_cast};
+  });
+
+REG_BPROP_BUILDER("InplaceDivs").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto other = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+
+  NodePtr bc_input = nullptr;
+  auto other_type = ib->GetDtypeId(other);
+  if (other_type == kNumberTypeComplex64 || other_type == kNumberTypeComplex128) {
+    other = ib->Conj(other);
+  }
+  bc_input = ib->Emit("Divs", {dout, other});
+
+  auto input_cast = ib->Cast(bc_input, ib->GetDtype(input));
+  return {bc_input, ib->OutZeros(other)};
+});
+
+REG_BPROP_BUILDER("InplaceDivMod").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto other = ib->GetInput(kIndex1);
+  auto rounding_mode = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+
+  NodePtr bc_input = nullptr;
+  NodePtr bc_other = nullptr;
+  if (input->need_compute_grad_out()) {
+    bc_input = ib->ZerosLikeExt(dout, ib->Value(static_cast<int64_t>(ib->GetDtypeId(input))));
+  }
+
+  if (other->need_compute_grad_out()) {
+    bc_other = ib->ZerosLikeExt(dout, ib->Value(static_cast<int64_t>(ib->GetDtypeId(other))));
+  }
+
+  std::vector<NodePtr> ret = BinopGradCommon(ib, input, other, bc_input, bc_other);
+  ret.emplace_back(ib->OutZeros(rounding_mode));
+  return ret;
+});
+
+REG_BPROP_BUILDER("InplaceDivMods").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto other = ib->GetInput(kIndex1);
+  auto rounding_mode = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+
+  NodePtr bc_input = nullptr;
+  bc_input = ib->ZerosLikeExt(dout, ib->Value(static_cast<int64_t>(ib->GetDtypeId(input))));
+
+  return {bc_input, ib->OutZeros(other), ib->OutZeros(rounding_mode)};
 });
 
 REG_BPROP_BUILDER("Div").FreeUselessValues(FreeTensorsOfDiv).SetBody(BODYFUNC(ib) {
@@ -1136,12 +1494,18 @@ REG_BPROP_BUILDER("Div").FreeUselessValues(FreeTensorsOfDiv).SetBody(BODYFUNC(ib
   return result;
 });
 
+REG_BPROP_BUILDER("Divs").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+  auto other = ib->GetInput(kIndex1);
+  auto grad = ib->GetInput(kIndex3);
+  auto dinput = ib->Divs(grad, other);
+  return {dinput, ib->OutZeros(other)};
+});
+
 REG_BPROP_BUILDER("DivMod").FreeUselessValues_I({i0}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
   auto rounding_mode = ib->GetInput(kIndex2);
 
-  auto mode_value_ptr = rounding_mode->BuildValue();
   auto mode_type = rounding_mode->abstract()->BuildType();
   MS_EXCEPTION_IF_NULL(mode_type);
 
@@ -1166,6 +1530,25 @@ REG_BPROP_BUILDER("DivMod").FreeUselessValues_I({i0}).SetBody(BODYFUNC(ib) {
   } else {
     return {ib->OutZeros(x), ib->OutZeros(y), ib->OutZeros(rounding_mode)};
   }
+});
+
+REG_BPROP_BUILDER("DivMods").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto other = ib->GetInput(kIndex1);
+  auto rounding_mode = ib->GetInput(kIndex2);
+  auto grad = ib->GetInput(kIndex4);
+
+  auto mode_type = rounding_mode->abstract()->BuildType();
+  MS_EXCEPTION_IF_NULL(mode_type);
+
+  NodePtr dinput{nullptr};
+  if (mode_type->isa<TypeNone>()) {
+    dinput = ib->Divs(grad, other);
+  } else {
+    dinput = ib->ZerosLikeExt(grad, ib->Value(static_cast<int64_t>(ib->GetDtypeId(input))));
+  }
+
+  return {dinput, ib->OutZeros(other), ib->OutZeros(rounding_mode)};
 });
 
 REG_BPROP_BUILDER("BitwiseAnd").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
@@ -1628,6 +2011,18 @@ REG_BPROP_BUILDER("Exp").FreeUselessValues_I({i0}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+REG_BPROP_BUILDER("InplaceExp").FreeUselessValues_I({i0}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto g = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  TypeId exp_type = ib->GetDtypeId(g);
+  if (exp_type == kNumberTypeComplex64 || exp_type == kNumberTypeComplex128) {
+    g = ib->Conj(g);
+  }
+  auto dx = ib->Mul(dout, g);
+  return {dx};
+});
+
 REG_BPROP_BUILDER("Expm1").FreeUselessValues_I({}).SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
@@ -1960,7 +2355,7 @@ REG_BPROP_BUILDER("InplaceIndexPut").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(
   return {dx, ib->MakeTuple(indices_res), values_grad, ib->OutZeros(accumulate)};
 });
 
-REG_BPROP_BUILDER("IndexSelect").SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("IndexSelect").FreeUselessValues_IO({i0}, {}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto axis = ib->GetInput(kIndex1);
   auto index = ib->GetInput(kIndex2);
@@ -2350,8 +2745,7 @@ REG_BPROP_BUILDER("RsqrtGrad").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
 REG_BPROP_BUILDER("Reciprocal").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
-  auto dx = ib->Emit("ReciprocalGrad", {out, dout});
-  return {dx};
+  return {-dout * (out * out)};
 });
 
 REG_BPROP_BUILDER("Log").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {

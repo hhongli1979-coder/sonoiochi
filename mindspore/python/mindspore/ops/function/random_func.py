@@ -342,7 +342,7 @@ def uniform_(input, from_=0, to=1, *, generator=None):
         >>> x = ops.ones((4, 2))
         >>> generator = mindspore.Generator()
         >>> generator.manual_seed(100)
-        >>> result = ops.function.random_func.uniform_(x, 1., 2., generator)
+        >>> result = ops.function.random_func.uniform_(x, 1., 2., generator=generator)
         >>> print(result.shape)
         (4, 2)
     """
@@ -1451,13 +1451,15 @@ def randint_ext(*args, generator=None, dtype=None):
     args = list(args)
     if len(args) == 2:
         args = [0] + args
-    args.extend([seed, offset])
+    args += [seed, offset]
     return randint_(*args, dtype=dtype)
 
 
 @_function_forbid_reuse
-def randint_like_ext(input, low, high, *, dtype=None):
+def randint_like_ext(*args, dtype=None):
     r"""
+    randint_like(input, low=0, high, *, dtype=None) -> Tensor
+
     Returns a new tensor filled with integer numbers from the uniform distribution over an interval :math:`[low, high)`
     based on the given dtype and shape of the input tensor.
 
@@ -1466,7 +1468,7 @@ def randint_like_ext(input, low, high, *, dtype=None):
 
     Args:
         input (Tensor): Input Tensor to specify the output shape and its default dtype.
-        low (int): the lower bound of the generated random number
+        low (int, optional): the lower bound of the generated random number. Default: ``0``.
         high (int): the upper bound of the generated random number
 
     Keyword Args:
@@ -1494,7 +1496,11 @@ def randint_like_ext(input, low, high, *, dtype=None):
     """
     seed, offset = default_generator._step(  # pylint: disable=protected-access
         generator_step_)
-    return randint_like_(input, low, high, seed, offset, dtype)
+    args = list(args)
+    if len(args) == 2:
+        args = [args[0], 0, args[1]]
+    args += [seed, offset]
+    return randint_like_(*args, dtype=dtype)
 
 
 @_function_forbid_reuse
@@ -1875,7 +1881,8 @@ def multinomial(input, num_samples, replacement=True, seed=None):
 
     The polynomial distribution is a probability distribution that generalizes the binomial distribution formula to
     multiple states. In the polynomial distribution, each event has a fixed probability, and the sum of these
-    probabilities is 1. The purpose of the `mindspore.ops.multinomial` interface is to perform `num_samples` sampling
+    probabilities is 1. The purpose of the :func:`mindspore.ops.multinomial` interface
+    is to perform `num_samples` sampling
     on the input `input`, and the output tensor is the index of the input tensor for each sampling.
     The values in `input` represent the probability of selecting the corresponding index for each sampling.
 
@@ -2002,7 +2009,8 @@ def multinomial_ext(input, num_samples, replacement=False, *, generator=None):
 
     The polynomial distribution is a probability distribution that generalizes the binomial distribution formula to
     multiple states. In the polynomial distribution, each event has a fixed probability, and the sum of these
-    probabilities is 1. The purpose of the `mindspore.mint.multinomial` interface is to perform `num_samples` sampling
+    probabilities is 1. The purpose of the :func:`mindspore.mint.multinomial` interface
+    is to perform `num_samples` sampling
     on the input `input`, and the output tensor is the index of the input tensor for each sampling.
     The values in `input` represent the probability of selecting the corresponding index for each sampling.
 

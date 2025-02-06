@@ -27,6 +27,8 @@
 #include <chrono>
 #include <algorithm>
 #include <cctype>
+#include <set>
+#include <sstream>
 #include "mindapi/base/macros.h"
 namespace mindspore {
 class MSLogTime {
@@ -97,6 +99,7 @@ const char kRuntimeClusterThreadNum[] = "cluster_thread_num";
 const char kRuntimeThreadLoadCache[] = "multi_thread_load_cache";
 const char kRuntimeAsyncInitComm[] = "async_init_comm";
 const char kRuntimeInputOptimize[] = "input_optimize";
+const char kRuntimeCommInitLcclOnly[] = "comm_init_lccl_only";
 // Runtime debug config.
 const char kRuntimeMemoryTrack[] = "memory_track";
 const char kRuntimeMemoryStat[] = "memory_statistics";
@@ -104,6 +107,7 @@ const char kRuntimeCompileStat[] = "compile_statistics";
 const char kRuntimePerformanceStat[] = "performance_statistics";
 const char kRuntimePerformanceStatTopNum[] = "performance_statistics_top_num";
 const char kRuntimeAclnnCacheQueueLength[] = "aclnn_cache_queue_length";
+const char kRuntimeAclnnCache[] = "aclnn_cache";
 const char kRuntimePreBuildCommKernel[] = "pre_build_comm_kernel";
 const char kSingleQuote = '\'';
 const char kDoubleQuote = '"';
@@ -120,7 +124,6 @@ MS_CORE_API std::string GetAllocConfigValue(const std::string &alloc_config);
 MS_CORE_API bool IsEnableAllocConfig(const std::string &alloc_config);
 MS_CORE_API bool IsDisableAllocConfig(const std::string &alloc_config);
 MS_CORE_API bool IsEnableAclnnViewOp(const std::string &op);
-MS_CORE_API std::string GetCacheCapaticy();
 
 static inline std::string GetEnv(const std::string &envvar, const std::string &default_value = "") {
   const char *value = std::getenv(envvar.c_str());
@@ -272,6 +275,16 @@ inline bool IsDryRun() {
   static const auto launch_skipped = GetEnv(kLaunchSkippedEnv);
   static const bool skip_launch = (launch_skipped == "all" || launch_skipped == "ALL" || IsCompileSimulation());
   return skip_launch;
+}
+
+inline void SplitString(const std::string &str, char delim, std::set<std::string> *output_list) {
+  std::stringstream ss(str);
+  std::string item;
+  while (std::getline(ss, item, delim)) {
+    if (!item.empty()) {
+      output_list->emplace(item);
+    }
+  }
 }
 }  // namespace common
 }  // namespace mindspore

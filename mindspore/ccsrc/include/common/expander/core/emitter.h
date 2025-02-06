@@ -78,6 +78,7 @@ class COMMON_EXPORT Emitter {
   virtual NodePtr Exp(const NodePtr &x);
   NodePtr Log(const NodePtr &x);
   virtual NodePtr Transpose(const NodePtr &node, const NodePtr &perm);
+  virtual NodePtr Transpose(const NodePtr &node, int64_t dim0, int64_t dim1);
   NodePtr Transpose(const NodePtr &node, const ShapeVector &perm) { return Transpose(node, Value(perm)); }
   virtual NodePtr Tile(const NodePtr &node, const NodePtr &dims);
   NodePtr Tile(const NodePtr &node, const ShapeVector &dims) { return Tile(node, Value(dims)); }
@@ -882,6 +883,7 @@ class COMMON_EXPORT Emitter {
   virtual NodePtr ZerosLikeExt(const NodePtr &input, const NodePtr &dtype) {
     return Emit("ZerosLikeExt", {input, dtype});
   }
+  virtual NodePtr Divs(const NodePtr &input, const NodePtr &other) { return Emit("Divs", {input, other}); }
   virtual NodePtr Zeros(const NodePtr &size, const NodePtr &dtype) { return Emit("Zeros", {size, dtype}); }
   virtual NodePtr DynamicQuantExt(const NodePtr &x, const NodePtr &smooth_scales) {
     return Emit("DynamicQuantExt", {x, smooth_scales});

@@ -28,7 +28,7 @@
 #include "op_def/auto_generate/gen_ops_def.h"
 #include "pybind_api/ops/direct_ops.h"
 
-namespace mindspore::kernel::pyboost {
+namespace mindspore::pynative {
 
 py::object EmptyLike(const py::list &args) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp, "EmptyLike",
@@ -50,8 +50,14 @@ py::object EmptyLike(const py::list &args) {
       std::string device_name;
       if (device.has_value()) {
         device_name = device.value()->value();
+        if (device_name == "cpu") {
+          device_name = "CPU";
+        } else if (device_name == "npu") {
+          device_name = "Ascend";
+        }
         if (device_name != "CPU" && device_name != "Ascend") {
-          MS_LOG(EXCEPTION) << "Only support ['CPU', 'Ascend'] for device, but get '" << device_name << "'";
+          MS_LOG(EXCEPTION) << "Only support ['CPU', 'Ascend', 'npu', 'cpu'] for device, but get '" << device_name
+                            << "'";
         }
         MS_LOG(DEBUG) << "Using input device_name: " << device_name;
       } else {
@@ -105,4 +111,4 @@ py::object EmptyLike(const py::list &args) {
 
   return stub_out.first;
 }
-}  // namespace mindspore::kernel::pyboost
+}  // namespace mindspore::pynative

@@ -118,8 +118,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     Tensor is a data structure that stores an n-dimensional array.
 
     Note:
-        If `init` interface is used to initialize `Tensor`, the `Tensor.init_data` API needs to be called to load the
-        actual data to `Tensor`.
+        - If `init` interface is used to initialize `Tensor`, the `Tensor.init_data` API needs to be called to load the
+          actual data to `Tensor`.
+        - All modes of CPU and GPU, and Atlas training series with `graph mode (mode=mindspore.GRAPH_MODE)
+          <https://www.mindspore.cn/docs/en/master/model_train/program_form/static_graph.html>`_  do not supported
+          in-place operations yet.
 
     Warning:
           To convert dtype of a `Tensor`, it is recommended to use `Tensor.astype()` rather than
@@ -404,9 +407,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         return tensor_operator_registry.get('__mul__')(self, other)
 
     def __rmul__(self, other):
-        return self.__mul__(other)
-
-    def __imul__(self, other):
         return self.__mul__(other)
 
     def __matmul__(self, other):
@@ -801,7 +801,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def ndimension(self):
         r"""
-        Alias for :func:`mindspore.Tensor.ndim`.
+        Alias for :attr:`mindspore.Tensor.ndim`.
         """
         return len(self._shape)
 
@@ -1035,7 +1035,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             self.init_data()
         return Tensor_.asnumpy(self)
 
-    def numpy(self, *, force=False):
+    def numpy(self):
         """
         Alias for :func:`mindspore.Tensor.asnumpy`.
         """
@@ -1282,14 +1282,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def addmm_(self, mat1, mat2, *, beta=1, alpha=1):
         r"""
-        For details, please refer to :func:`mindspore.ops.addmm`.
-
-        .. note::
-            The output results are directly updated in the Tensor.
+        In-place version of :func:`mindspore.Tensor.addmm`.
 
         .. warning::
             This is an experimental API that is subject to change or deletion.
-
         """
         return tensor_operator_registry.get('addmm_')(self, mat1, mat2, beta=beta, alpha=alpha)
 
@@ -1460,29 +1456,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def floor_(self):
         r"""
-        Rounds a tensor down to the closest integer element-wise.
-
-        .. math::
-            out_i = \lfloor input_i \rfloor
+        In-place version of :func:`mindspore.Tensor.floor`.
 
         .. warning::
-
             This is an experimental API that is subject to change or deletion.
-
-        Returns:
-            Return a tensor with the same shape of input.
-
-        Supported Platforms:
-            ``Ascend``
-
-        Examples:
-            >>> import numpy as np
-            >>> import mindspore
-            >>> from mindspore import Tensor
-            >>> x = Tensor(np.array([1.1, 2.5, -1.5], mindspore.float32)
-            >>> x.floor_()
-            >>> print(x)
-            [1. 2. -2.]
         """
         return tensor_operator_registry.get('floor_')(self)
 
@@ -1510,7 +1487,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def approximate_equal(self, other, tolerance=1e-5):
         r"""
-        For details, please refer to :func:`mindspore.ops.approximate_equal`.
+        For details, please refer to :func:`mindspore.ops.approximate_equal`,
+        The parameter `other` of current interface is the same as the parameter `y` of the reference interface.
         """
         validator.check_isinstance("x", self, Tensor)
         validator.check_isinstance("y", other, Tensor)
@@ -1614,6 +1592,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def reverse(self, axis):
         """
         For details, please refer to :func:`mindspore.ops.flip`.
+        The `axis` parameter in `Tensor.reverse` is equivalent to the `dims` parameter in :func:`mindspore.ops.flip`.
         """
         return tensor_operator_registry.get('flip')(self, axis)
 
@@ -1753,6 +1732,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def permute(self, *axis):
         """
+        Tensor.permute supports unpacking the `axis` argument automatically when it is passed as an indefinite number of
+        positional arguments, which has a slight difference from the input parameter of :func:`mindspore.ops.permute`.
         For details, please refer to :func:`mindspore.ops.permute`.
         """
         perm = validator.check_transpose_axis(axis, self.ndim)
@@ -1778,7 +1759,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def fmin(self, other):
         r"""
-        For details, please refer to :func:`mindspore.ops.fmin`.
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         return tensor_operator_registry.get('fmin')(self, other)
 
@@ -2034,7 +2015,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def scatter_add_(self, dim, index, src):
         """
-        Add all elements in `src` to the index specified by `index` to `self` along dimension specified by `dim`.
+        Add all elements in `src` to the index specified by `index` to `self` along dimension specified by `dim`,
+        `scatter_add` is an in-place operation.
+        The ranks of `self`, `index` and `src` must be greater or equal to 1.
 
         For a 3-D tensor, the operation updates `self` as follows:
 
@@ -2271,60 +2254,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def clamp_(self, min=None, max=None):
         r"""
-        Clamps tensor values between the specified minimum value and maximum value.
-
-        Limits the value of :math:`input` to a range, whose lower limit is `min` and upper limit is `max` .
+        In-place version of :func:`mindspore.Tensor.clamp`.
 
         .. warning::
-
             This is an experimental API that is subject to change or deletion.
-
-        .. math::
-
-            out_i= \left\{
-            \begin{array}{align}
-                max & \text{ if } input_i\ge max \\
-                input_i & \text{ if } min \lt input_i \lt max \\
-                min & \text{ if } input_i \le min \\
-            \end{array}\right.
-
-        Note:
-            - `min` and `max` cannot be None at the same time;
-            - When `min` is None and `max` is not None, the elements in Tensor larger than `max` will become `max`;
-            - When `min` is not None and `max` is None, the elements in Tensor smaller than `min` will become `min`;
-            - If `min` is greater than `max`, the value of all elements in Tensor will be set to `max`;
-            - The data type of `input`, `min` and `max` should support implicit type conversion and cannot be bool type.
-
-        Args:
-            input (Tensor): Input data, which type is Tensor. Tensors of arbitrary dimensions are supported.
-            min (Union(Tensor, float, int), optional): The minimum value. Default: ``None`` .
-            max (Union(Tensor, float, int), optional): The maximum value. Default: ``None`` .
-
-        Returns:
-            Tensor, a clipped Tensor.
-            The data type and shape are the same as input.
-
-        Raises:
-            ValueError: If both `min` and `max` are None.
-            TypeError: If the type of `input` is not in Tensor.
-            TypeError: If the type of `min` is not in None, Tensor, float or int.
-            TypeError: If the type of `max` is not in None, Tensor, float or int.
-
-        Supported Platforms:
-            ``Ascend``
-
-        Examples:
-            >>> # case 1: the data type of input is Tensor
-            >>> import mindspore
-            >>> from mindspore import Tensor, ops
-            >>> import numpy as np
-            >>> min_value = Tensor(5, mindspore.float32)
-            >>> max_value = Tensor(20, mindspore.float32)
-            >>> input = Tensor(np.array([[1., 25., 5., 7.], [4., 11., 6., 21.]]), mindspore.float32)
-            >>> input.clamp_(min_value, max_value)
-            >>> print(input)
-            [[ 5. 20.  5.  7.]
-            [ 5. 11.  6. 20.]]
         """
         return tensor_operator_registry.get('clamp_')(self, min, max)
 
@@ -2488,7 +2421,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def det(self):
         r"""
-        For details, please refer to :func:`mindspore.ops.det`.
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         return tensor_operator_registry.get('det')(self)
 
@@ -2524,14 +2457,14 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def lgamma(self):
         r"""
-        For details, please refer to :func:`mindspore.ops.lgamma`.
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         return tensor_operator_registry.get('lgamma')(self)
 
     def diagonal(self, offset=0, axis1=0, axis2=1):
         """
-        For details, please refer to :func:`mindspore.ops.diagonal`,
-        the parameter `axis1` of the current interface is the same as the parameter `dim1` of the reference interface,
+        For details, please refer to :func:`mindspore.ops.diagonal`.
+        The parameter `axis1` of the current interface is the same as the parameter `dim1` of the reference interface,
         the parameter `axis2` of the current interface is the same as the parameter `dim2` of the reference interface.
         """
         return tensor_operator_registry.get('diagonal')(self, offset, axis1, axis2)
@@ -2783,7 +2716,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def uniform(self, from_=0., to=1., generator=None):
         r"""
-        Generates random numbers in the half-open interval [from\_, to).
+        Generates random numbers that follows a uniform distribution within the half-open interval :math:`[from\_, to)`.
+
+        .. math::
+            P(x)= \frac{1}{to - from\_}
 
         Args:
             from\_ (number): The lower bound of the interval.
@@ -2849,7 +2785,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> x = mindspore.ops.ones((4, 2))
             >>> generator = mindspore.Generator()
             >>> generator.manual_seed(100)
-            >>> output = x.uniform_(1., 2., generator)
+            >>> output = x.uniform_(1., 2., generator=generator)
             >>> print(output.shape)
             (4, 2)
         """
@@ -3025,7 +2961,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> a = Tensor([[2, 3, 4], [1, 2, 3]])
             >>> from_ = 0
             >>> to = 5
-            >>> print(a.random_(low, high).shape)
+            >>> print(a.random_(from_, to).shape)
             (2, 3)
         """
         return tensor_operator_registry.get('random_')(self, from_=from_, to=to, generator=generator)
@@ -3050,7 +2986,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Return the positions of all non-zero values.
 
         Note:
-           The rank of `self` should be greater than or equal to 1.
+           The rank of `self`.
+
+           - Ascend: its rank can be equal to 0 except O2 mode.
+           - CPU/GPU: its rank should be greater than or eaqual to 1.
 
         Keyword Args:
             as_tuple (bool, optional): Whether the output is tuple.
@@ -3068,7 +3007,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Raises:
             TypeError: If `self` is not Tensor.
             TypeError: If `as_tuple` is not bool.
-            ValueError: If dim of `self` equals to 0.
+            RuntimeError: On GPU or CPU or Ascend O2 mode, if dim of `input` equals to 0.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -3645,7 +3584,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def cholesky_inverse(self, upper=False):
         r"""
-        For details, please refer to :func:`mindspore.ops.cholesky_inverse`.
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         return tensor_operator_registry.get('cholesky_inverse')(self, upper=upper)
 
@@ -3722,6 +3661,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def expand(self, size):
         r"""
         For details, please refer to :func:`mindspore.ops.broadcast_to`.
+        The parameter `size` of the current interface is the same as the parameter `shape` of the reference interface.
         """
         if isinstance(size, Tensor):
             size = tensor_operator_registry.get('tensortotuple')()(size)
@@ -3749,6 +3689,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def index_add(self, dim, index, source, *, alpha=1):
         r"""
         For details, please refer to :func:`mindspore.ops.index_add`.
+        The corresponding relationships between the parameters of `Tensor.index_add` and :func:`mindspore.ops.index_add`
+        are as follows: `dim` -> `axis`, `index` -> `indices`, `source * alpha` -> `y`.
         """
         check_is_number(alpha, (int, float))
         source = tensor_operator_registry.get('__mul__')(source, alpha)
@@ -3806,7 +3748,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
             >>> index = Tensor(np.array([0, 2]), mindspore.int32)
             >>> y = Tensor(np.array([[0.5, 1.0], [1.0, 1.5], [2.0, 2.5]]), mindspore.float32)
-            >>> output = x.index_add_(1, index, y, 1)
+            >>> output = x.index_add_(1, index, y, alpha=1)
             >>> print(output)
             [[ 1.5  2.   4. ]
              [ 5.   5.   7.5]
@@ -3891,7 +3833,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def lstsq(self, A):
         r"""
-        For details, please refer to :func:`mindspore.ops.lstsq`.
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         return tensor_operator_registry.get('lstsq')(self, A)
 
@@ -3949,11 +3891,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def matrix_power(self, n):
         r"""
-        For details, please refer to :func:`mindspore.ops.matrix_power`.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
-
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         return tensor_operator_registry.get('matrix_power')(self, n)
 
@@ -3983,8 +3921,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> x = Tensor(np.array([2, 2]))
             >>> output = x.zero_()
             >>> print(output)
-            [[0. 0.]
-             [0. 0.]]
+            [0 0]
         """
         return tensor_operator_registry.get('zero_')(self)
 
@@ -4005,7 +3942,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                 the tensor will have the same dtype as `self`. Default ``None``.
             device (string, optional): The specified device of the output tensor. Support ``CPU`` and ``Ascend``. If
                 `device = None`, the tensor will have the same device as `self` and if the device of `self` is not
-                defined, the value set by `mindspore.set_device` will be used. Default ``None``.
+                defined, the value set by :func:`mindspore.set_device` will be used. Default ``None``.
 
         Returns:
             Tensor, the shape, dtype and device is defined above but with uninitialized data (May be a random value).
@@ -4057,13 +3994,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def quantile(self, q, axis=None, keepdims=False):
         r"""
-        For details, please refer to :func:`mindspore.ops.quantile`.
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         return tensor_operator_registry.get('quantile')(self, q, axis, keepdims)
 
     def nanquantile(self, q, axis=None, keepdims=False):
         """
-        For details, please refer to :func:`mindspore.ops.nanquantile`.
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         return tensor_operator_registry.get('nanquantile')(self, q, axis, keepdims)
 
@@ -4090,7 +4027,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def qr(self, some=True):
         r"""
-        For details, please refer to :func:`mindspore.ops.qr`.
+        This interface is deprecated from version 2.4 and will be removed in a future version.
         """
         validator.check_value_type('some', some, bool, 'Tensor.qr')
         return tensor_operator_registry.get('qr')(self, 'reduced' if some else 'complete')
@@ -4104,7 +4041,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def masked_scatter(self, mask, x):
         r"""
-        Returns a Tensor. Updates the value in the "self Tensor" with the `tensor` value according to the mask.
+        Updates the value in the "self Tensor" with the `tensor` value according to the mask, and returns a Tensor.
         The shape of `mask` and the "self Tensor" must be the same or `mask` is broadcastable.
 
         .. warning::
@@ -4144,35 +4081,39 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def index_put(self, indices, values, accumulate=False):
         r"""
-        Returns a Tensor. According to the index number of `indices` ,
-        replace the value corresponding to the "self Tensor" with the value in `values`.
+        Based on the indices in `indices`, replace the corresponding elements in Tensor `self`
+        with the values in `values`. Outplace version of  :func:`mindspore.Tensor.index_put_` 。
+
+        .. warning::
+            The behavior is unpredictable in the following scenario:
+
+            - If `accumulate` is `False` and `indices` contains duplicate elements.
 
         Args:
-            indices (tuple[Tensor], list[Tensor]): the indices of type int32 or int64, used to index into the "self
-                Tensor". The rank of tensors in indices should be 1-D, size of indices should <= "self Tensor".rank
+            indices (tuple[Tensor], list[Tensor]): the indices of type int32 or int64, used to index into the `self`.
+                The rank of tensors in indices should be 1-D, size of indices should <= `self.rank`
                 and the tensors in indices should be broadcastable.
-            values (Tensor): 1-D Tensor of the same type as "self Tensor". if size == 1 will be broadcast
-            accumulate (bool): If `accumulate` is True, the elements in values are added to "self Tensor",
-                else the elements in `values` replace the corresponding element in the "self Tensor".
+            values (Tensor): 1-D Tensor with the same type as `self`. `values` should be broadcastable with size 1.
+            accumulate (bool, optional): If `accumulate` is `True`, the elements in `values` will be added to `self`,
+                otherwise the elements in `values` will replace the corresponding elements in the `self`.
                 Default: ``False``.
 
         Returns:
             Tensor, with the same type and shape as the "self Tensor".
 
         Raises:
-            TypeError: If the dtype of the "self Tensor" is not equal to the dtype of `values`.
+            TypeError: If the dtype of the `self` is not equal to the dtype of `values`.
             TypeError: If the dtype of `indices` is not tuple[Tensor], list[Tensor].
             TypeError: If the dtype of tensors in `indices` are not int32 or int64.
             TypeError: If the dtype of tensors in `indices` are inconsistent.
             TypeError: If the dtype of `accumulate` is not bool.
             ValueError: If rank(`values`) is not 1-D.
             ValueError: If size(`values`) is not 1 or max size of the tensors in `indices` when
-                rank("self Tensor") == size(`indices`).
-            ValueError: If size(`values`) is not 1 or "self Tensor".shape[-1] when
-                rank("self Tensor") > size(`indices`).
+                rank(`self`) == size(`indices`).
+            ValueError: If size(`values`) is not 1 or `self`.shape[-1] when rank(`self`) > size(`indices`).
             ValueError: If the rank of tensors in `indices` is not 1-D.
             ValueError: If the tensors in `indices` is not be broadcastable.
-            ValueError: If size(`indices`) > rank("self Tensor").
+            ValueError: If size(`indices`) > rank(`self`).
 
         Supported Platforms:
             ``Ascend`` ``CPU``
@@ -4196,41 +4137,41 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def index_put_(self, indices, values, accumulate=False):
         r"""
-        Returns a Tensor. According to the index number of `indices` ,
-        replace the value corresponding to the "self Tensor" with the value in `values`.
+        Based on the indices in `indices`, replace the corresponding elements in Tensor `self` with the values
+        in `values`. The expression `Tensor.index_put_(indices, values)` is equivalent to `tensor[indices] = values`.
+        Update and return `self`.
+
+        .. warning::
+            The behavior is unpredictable in the following scenario:
+
+            - If `accumulate` is `False` and `indices` contains duplicate elements.
 
         Args:
             indices (tuple[Tensor], list[Tensor]): the indices of type is bool, uint8, int32 or int64,
-                used to index into the "self Tensor". The rank of tensors in indices should be 1-D,
-                size of indices should <=  the rank of "self Tensor" and the tensors in indices should be broadcastable.
-                When tensor type is bool and uint8, the shape will be the match as the input dimension in turn.
-                For example, the first tensor of `indices` is a bool, shape (1, 2),
-                `input` shape (1, 2, 3), and then (1, 2) matches the shape of `input` (1, 2) at index 0, 1.
-            values (Tensor): 1-D Tensor of the same type as "self Tensor". If size == 1, it will be broadcastable.
-            accumulate (bool, optional): If `accumulate` is True, the elements in values are added to "self Tensor",
-                else the elements in `values` replace the corresponding element in the "self Tensor".
+                used to index into the `self`. The size of indices should <=  the rank of `self`
+                and the tensors in indices should be broadcastable.
+            values (Tensor): Tensor with the same type as `self`. If size == 1, it will be broadcastable.
+            accumulate (bool, optional): If `accumulate` is `True`, the elements in `values` will be added to `self`,
+                otherwise the elements in `values` will replace the corresponding elements in the `self`.
                 Default: ``False``.
 
         Returns:
-            Tensor, with the same type and shape as the "self Tensor".
+            Tensor `self`.
 
         Raises:
-            TypeError: If the dtype of the "self Tensor" is not equal to the dtype of `values`.
+            TypeError: If the dtype of the `self` is not equal to the dtype of `values`.
             TypeError: If the dtype of `indices` is not tuple[Tensor], list[Tensor].
             TypeError: If the dtype of tensors in `indices` are not bool, uint8, int32 or int64.
             TypeError: If the dtypes of tensors in `indices` are inconsistent.
             TypeError: If the dtype of `accumulate` is not bool.
-            ValueError: If rank(`values`) is not 1-D.
             ValueError: If size(`values`) is not 1 or max size of the tensors in `indices` when
-                rank("self Tensor") == size(`indices`).
-            ValueError: If size(`values`) is not 1 or "self Tensor".shape[-1] when
-                rank("self Tensor") > size(`indices`).
-            ValueError: If the rank of tensors in `indices` is not 1-D.
+                rank(`self`) == size(`indices`).
+            ValueError: If size(`values`) is not 1 or `self`.shape[-1] when rank(`self`) > size(`indices`).
             ValueError: If the tensors in `indices` is not be broadcastable.
-            ValueError: If size(`indices`) > rank("self Tensor").
+            ValueError: If size(`indices`) > rank(`self`).
 
         Supported Platforms:
-            ``Ascend`` ``CPU``
+            ``Ascend``
 
         Examples:
             >>> import numpy as np
@@ -4240,8 +4181,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> values = Tensor(np.array([3]).astype(np.int32))
             >>> indices = [Tensor(np.array([0, 1, 1]).astype(np.int32)), Tensor(np.array([1, 2, 1]).astype(np.int32))]
             >>> accumulate = True
-            >>> output = x.index_put_(indices, values, accumulate)
-            >>> print(output)
+            >>> x.index_put_(indices, values, accumulate)
+            >>> print(x)
             [[1 5 3]
              [4 8 9]]
         """

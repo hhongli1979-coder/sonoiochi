@@ -529,13 +529,12 @@ def where(condition, input, other):
 
 def reverse(x, axis):
     """
-    :func:`mindspore.ops.reverse` will be deprecated in the future.
-    Please use :func:`mindspore.ops.flip` instead.
+    This interface will be deprecated in the future, and use :func:`mindspore.ops.flip` instead.
     """
     return flip(x, axis)
 
 
-def empty(size, *, dtype=None, device=None):
+def empty(*size, dtype=None, device=None):
     r"""
     Creates a tensor with uninitialized data, whose shape, dtype and device are described by the argument `size`,
     `dtype` and `device` respectively.
@@ -551,7 +550,7 @@ def empty(size, *, dtype=None, device=None):
         dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor. If `dtype` is ``None`` ,
             `mindspore.float32` will be used. Default: ``None`` .
         device (string, optional): The specified device of the output tensor. Support ``CPU`` and ``Ascend``. If
-            `device = None`, the value set by `mindspore.set_device` will be used. Default ``None``.
+            `device = None`, the value set by :func:`mindspore.set_device` will be used. Default ``None``.
 
     Returns:
         Tensor, whose dtype and size are defined by input.
@@ -589,7 +588,7 @@ def empty_like(input, *, dtype=None, device=None):
             tensor will have the same dtype as input `input`. Default ``None``.
         device (string, optional): The specified device of the output tensor. Support ``CPU`` and ``Ascend``. If
             `device = None`, the tensor will have the same device as input `input` and if the device of the input
-            tensor is not defined, the value set by `mindspore.set_device` will be used. Default ``None``.
+            tensor is not defined, the value set by :func:`mindspore.set_device` will be used. Default ``None``.
 
     Returns:
         Tensor, has the same shape, type and device as `input` but with uninitialized data (May be a random value).
@@ -912,7 +911,8 @@ def full_ext(size, fill_value, *, dtype=None):  # pylint: disable=redefined-oute
             Tensor, or a 1-D Tensor with only one element.
 
     Keyword Args:
-        dtype (mindspore.dtype): The specified type of output tensor. `bool_` and `number` are supported, for details,
+        dtype (mindspore.dtype, optional): The specified type of output tensor.
+            `bool_` and `number` are supported, for details,
             please refer to :class:`mindspore.dtype` . Default: ``None`` .
 
     Returns:
@@ -1447,7 +1447,7 @@ def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, di
     when `return_inverse=True`, also return a tensor containing the index of each value of input
     tensor corresponding to the output unique tensor.
     when `return_counts=True`, also return a tensor containing the number of occurrences for each
-    unique value or tensor
+    unique value or tensor.
 
     Args:
         input (Tensor): The input tensor.
@@ -2222,8 +2222,8 @@ def squeeze(input, axis=None):
     If `axis` is specified, it will remove the dimensions of size 1 in the given `axis`.
     For example, if the dimension is not specified :math:`axis=None`, input shape is (A, 1, B, C, 1, D),
     then the shape of the output Tensor is (A, B, C, D). If the dimension is specified, the squeeze operation
-    is only performed in the specified dimension. If input shape is (A, 1, B), input Tensor will be changed
-    to (A, B) when :math:`axis=1`, but when :math:`axis=0` or :math:`axis=2`, an error will occur.
+    is only performed in the specified dimension. If input shape is (A, 1, B), when :math:`axis=0` or :math:`axis=2`,
+    the input tensor is not changed, while when :math:`axis=1`, the input tensor shape is changed to (A, B).
 
     Note:
         - Please note that in dynamic graph mode, the output Tensor will share data with the input Tensor,
@@ -3183,7 +3183,7 @@ def sort_ext(input, *, dim=-1, descending=False, stable=False):
         TypeError: If `descending` is not a bool.
         TypeError: If `input` not in float16, float32, uint8, int8, int16, int32, int64, bfloat16
         TypeError: If `stable` is not a bool.
-        ValueError: If `dim` is not in range of [-len(input_x.shape), len(input_x.shape)).
+        ValueError: If `dim` is not in range of [-len(input.shape), len(input.shape)).
 
     Supported Platforms:
         ``Ascend``
@@ -5276,30 +5276,30 @@ def split(tensor, split_size_or_sections, axis=0):
     return tuple(res)
 
 
-def split_ext(tensor, split_size_or_sections, axis=0):
+def split_ext(tensor, split_size, dim=0):
     """
-    Splits the Tensor into chunks along the given axis.
+    Splits the Tensor into chunks along the given dim.
 
     Args:
         tensor (Tensor): A Tensor to be divided.
-        split_size_or_sections (Union[int, tuple(int), list(int)]):
-            If `split_size_or_sections` is an int type, `tensor` will be split into equally sized chunks,
-            each chunk with size `split_size_or_sections`. Last chunk will be smaller than `split_size_or_sections`
-            if `tensor.shape[axis]` is not divisible by `split_size_or_sections`.
-            If `split_size_or_sections` is a list type, then `tensor` will be split into len(split_size_or_sections)
-            chunks with sizes `split_size_or_sections` along the given `axis`.
-        axis (int): The axis along which to split. Default: ``0`` .
+        split_size (Union[int, tuple(int), list(int)]):
+            If `split_size` is an int type, `tensor` will be split into equally sized chunks,
+            each chunk with size `split_size`. Last chunk will be smaller than `split_size`
+            if `tensor.shape[dim]` is not divisible by `split_size`.
+            If `split_size` is a list type, then `tensor` will be split into len(split_size)
+            chunks with sizes `split_size` along the given `dim`.
+        dim (int): The dim along which to split. Default: ``0`` .
 
     Returns:
         A tuple of sub-tensors.
 
     Raises:
         TypeError: If argument `tensor` is not Tensor.
-        TypeError: If argument `axis` is not int.
-        ValueError: If argument `axis` is out of range of :[-tensor.ndim, tensor.ndim).
-        TypeError: If each element in `split_size_or_sections` is not integer.
-        TypeError: If argument `split_size_or_sections` is not int, tuple(int) or list(int).
-        ValueError: The sum of `split_size_or_sections` is not equal to x.shape[axis].
+        TypeError: If argument `dim` is not int.
+        ValueError: If argument `dim` is out of range of :[-tensor.ndim, tensor.ndim).
+        TypeError: If each element in `split_size` is not integer.
+        TypeError: If argument `split_size` is not int, tuple(int) or list(int).
+        ValueError: The sum of `split_size` is not equal to x.shape[dim].
 
     Supported Platforms:
         ``Ascend``
@@ -5314,13 +5314,13 @@ def split_ext(tensor, split_size_or_sections, axis=0):
          Tensor(shape=[3], dtype=Float32, value= [ 3.00000000e+00,  4.00000000e+00,  5.00000000e+00]),
          Tensor(shape=[3], dtype=Float32, value= [ 6.00000000e+00,  7.00000000e+00,  8.00000000e+00]))
     """
-    if isinstance(split_size_or_sections, int):
-        res = split_tensor(tensor, split_size_or_sections, axis)
-    elif isinstance(split_size_or_sections, (list, tuple)):
-        res = split_with_size(tensor, split_size_or_sections, axis)
+    if isinstance(split_size, int):
+        res = split_tensor(tensor, split_size, dim)
+    elif isinstance(split_size, (list, tuple)):
+        res = split_with_size(tensor, split_size, dim)
     else:
-        raise TypeError(f"Type of Argument `split_size_or_sections` should be integer, tuple(int) or list(int), "
-                        f"but got {type(split_size_or_sections)}")
+        raise TypeError(f"Type of Argument `split_size` should be integer, tuple(int) or list(int), "
+                        f"but got {type(split_size)}")
     return res
 
 
@@ -6168,8 +6168,7 @@ def topk(input, k, dim=None, largest=True, sorted=True):
 
 def expand(input_x, size):
     r"""
-    :func:`mindspore.ops.expand` will be deprecated in the future.
-    Please use :func:`mindspore.ops.broadcast_to` instead.
+    This interface will be deprecated in the future, and use :func:`mindspore.ops.broadcast_to` instead.
     """
     expand_op = _get_cache_prim(Expand)()
     return expand_op(input_x, size)
@@ -6570,7 +6569,10 @@ def nonzero(input, *, as_tuple=False):
     Return the positions of all non-zero values.
 
     Args:
-        input (Tensor): The input Tensor, its rank should be greater than or equal to 1.
+        input (Tensor): The input Tensor.
+
+            - Ascend: its rank can be equal to 0 except O2 mode.
+            - CPU/GPU: its rank should be greater than or eaqual to 1.
 
     Keyword Args:
         as_tuple (bool, optional): Whether the output is tuple.
@@ -6588,7 +6590,7 @@ def nonzero(input, *, as_tuple=False):
     Raises:
         TypeError: If `input` is not Tensor.
         TypeError: If `as_tuple` is not bool.
-        ValueError: If dim of `input` equals to 0.
+        RuntimeError: On GPU or CPU or Ascend O2 mode, if dim of `input` equals to 0.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6619,6 +6621,9 @@ def nonzero(input, *, as_tuple=False):
         >>> print(output)
         (Tensor(shape=[3], dtype=Int64, value=[0, 2, 4]), )
     """
+    if not isinstance(as_tuple, bool):
+        raise TypeError(
+            f"For array function 'nonzero', 'as_tuple' must be bool, but got {type(as_tuple)}.")
     if as_tuple:
         return non_zero_ext_(input)
     return non_zero_(input)

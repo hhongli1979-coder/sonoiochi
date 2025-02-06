@@ -32,14 +32,14 @@ from mindspore.ops.function.array_func import full_ext as full
 from mindspore.ops.function.array_func import zeros_like_ext as zeros_like
 from mindspore.ops.function.array_func import unique_ext as unique
 from mindspore.ops.function.array_func import chunk_ext as chunk
-from mindspore.ops.function.array_func import empty
+from mindspore.ops.functional_overload import empty
 from mindspore.ops.function.array_func import empty_like
 from mindspore.ops.function.math_func import isclose
 from mindspore.ops.auto_generate import abs
 from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import full_like_ext as full_like
 # 1
-from mindspore.ops.function.math_func import divide, div
+from mindspore.ops.function.math_func import divide
 from mindspore.ops.auto_generate import topk_ext as topk
 from mindspore.ops.function.math_func import roll
 # 2
@@ -212,7 +212,7 @@ from mindspore.ops.function import arange_ext as arange
 # 79
 
 # 80
-
+from mindspore.ops.functional_overload import div
 # 81
 from mindspore.ops.auto_generate import index_select_ext as index_select
 # 82
@@ -1806,7 +1806,7 @@ def split(tensor, split_size_or_sections, dim=0):
     Raises:
         TypeError: If argument `tensor` is not Tensor.
         TypeError: If argument `dim` is not int.
-        ValueError: If argument `dim` is out of range of :[-tensor.ndim, tensor.ndim).
+        ValueError: If argument `dim` is out of range of [-tensor.ndim, tensor.ndim).
         TypeError: If each element in `split_size_or_sections` is not integer.
         TypeError: If argument `split_size_or_sections` is not int, tuple(int) or list(int).
         ValueError: The sum of `split_size_or_sections` is not equal to tensor.shape[dim].
@@ -1861,14 +1861,14 @@ def sqrt(input):
 
 def squeeze(input, dim):
     r"""
-    Return the Tensor after deleting the dimension of size 1 in the specified `axis`.
+    Return the Tensor after deleting the dimension of size 1 in the specified `dim`.
 
     If :math:`dim=()`, it will remove all the dimensions of size 1.
     If `dim` is specified, it will remove the dimensions of size 1 in the given `dim`.
     For example, if the dimension is not specified :math:`dim=()`, input shape is (A, 1, B, C, 1, D),
     then the shape of the output Tensor is (A, B, C, D). If the dimension is specified, the squeeze operation
-    is only performed in the specified dimension. If input shape is (A, 1, B), input Tensor will be changed
-    to (A, B) when :math:`dim=1`, but when :math:`dim=0` or :math:`dim=2`, an error will occur.
+    is only performed in the specified dimension. If input shape is (A, 1, B), when :math:`dim=0` or :math:`dim=2`,
+    the input tensor is not changed, while when :math:`dim=1`, the input tensor shape is changed to (A, B).
 
     Note:
         - Please note that in dynamic graph mode, the output Tensor will share data with the input Tensor,
@@ -1934,7 +1934,7 @@ def sub(input, other, *, alpha=1):
             `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
 
     Keyword Args:
-        alpha (number.Number): A scaling factor applied to `other`, default ``1``.
+        alpha (number.Number, optional): A scaling factor applied to `other`, default ``1``.
 
     Returns:
         Tensor with a shape that is the same as the broadcasted shape of the input `input` and `other`,

@@ -15,6 +15,8 @@ mindspore.mint.nn.functional.conv3d
     其中， :math:`bias` 为输出偏置，:math:`ccor` 为 `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_ 操作， 
     :math:`weight` 为卷积核的值， :math:`X` 为输入的特征图。
 
+    以下是索引的含义：
+
     - :math:`i` 对应batch数，其范围为 :math:`[0, N-1]` ，其中 :math:`N` 为输入batch。
 
     - :math:`j` 对应输出通道，其范围为 :math:`[0, C_{out}-1]` ，其中 :math:`C_{out}` 为输出通道数，该值也等于卷积核的个数。
@@ -53,11 +55,10 @@ mindspore.mint.nn.functional.conv3d
     - :math:`(D_{in}+PadFront+PadBack - ((kd-1)*DilationD+1)) \% StrideD <= PadBack` 。
     - :math:`(H_{in}+PadUp+PadDown - ((kh-1)*Dilationh+1)) \% StrideH <= PadDown` 。
     - :math:`stride_d <= kernel_d` 。
-    - :math:`PadUp < kh` 且 :math:`PadDown < kh` 。当 `padding` = ``'valid'`` 时， PadUp 和 PadDown 取值是0。 当 ``padding``= ``'same'`` 时， 对于high维度的PadUp能通过
+    - :math:`PadUp < kh` 且 :math:`PadDown < kh` 。当 `padding` = ``'valid'`` 时， PadUp 和 PadDown 取值是0。 当 `padding` = ``'same'`` 时， 对于high维度的PadUp能通过
       :math:`floor(((H_{out}-1) * strideH + (kh - 1) * DilationH + 1 - H_{in}) / 2)` 计算得到。
       用类似的方法能计算得到关于depth和width维度的padding值。且depth和width维度也有相同的约束条件。
     - :math:`((kh - 1) * DilationH - PadUp)` 取值区间为[0, 255]。深度和宽度维度具有相同的约束。
-    - :math:`groups == 1 \quad \text{or} \quad groups == C_{in}`。
     - 如果 `padding` 为 ``'same'``， `stride` 必须为 1。
 
     .. warning::
@@ -75,13 +76,14 @@ mindspore.mint.nn.functional.conv3d
           - ``"valid"``：采用丢弃的方式。输出的可能最大高度和宽度将在没有填充的情况下返回。多余的像素将被丢弃。
           
           如果 `padding` 是一个整数，则top、bottom、left和right的padding是相同的，等于padding。
-          如果 `padding` 是一个包含3个整数的元组/列表，则head、tail、top、bottom、left和right的填充分别等于pad[0]、pad[0]、pad[1]、pad[2]和pad[2]。默认值： `0` 。
+          如果 `padding` 是一个包含3个整数的元组/列表，则head、tail、top、bottom、left和right的填充分别等于pad[0]、pad[0]、pad[1]、pad[1]、pad[2]和pad[2]。默认值： `0` 。
 
         - **dilation** (Union[int, tuple[int]]，可选) - 控制内核点之间的空间。默认值： ``1`` 。
         - **groups** (int，可选) - 将 `input` 拆分的组数。默认值： ``1`` 。
 
     返回：
-        Tensor。
+        Tensor，dtype与 `input` 相同，shape为 :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`
+        或 :math:`(C_{out}, D_{out}, H_{out}, W_{out})` 。
 
     异常：
         - **TypeError** -  `stride` 、 `padding` 或 `dilation` 既不是int也不是tuple。
