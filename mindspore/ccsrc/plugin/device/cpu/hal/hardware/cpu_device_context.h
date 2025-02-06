@@ -24,6 +24,7 @@
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/memory_manager.h"
+#include "runtime/device/res_manager/hal_res_base.h"
 
 namespace mindspore {
 namespace device {
@@ -64,6 +65,9 @@ class CPUDeviceResManager : public DeviceResManager {
   void FreeMemory(void *ptr) const override;
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const override;
+
+ private:
+  HalResBase *cpu_res_manager_;
 };
 
 class CPUKernelExecutor : public KernelExecutor {
