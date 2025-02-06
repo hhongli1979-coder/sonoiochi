@@ -35,6 +35,7 @@ from ops_name_h_generator import OpsNameHGenerator
 from functional_map_cpp_generator import FunctionalMapCppGenerator
 from add_tensor_docs_generator import AddTensorDocsGenerator
 from functional_overload_py_generator import FunctionalOverloadPyGenerator
+from tensor_py_cc_generator import TensorPyCppGenerator
 
 from op_proto import OpProto
 from op_api_proto import load_api_protos_from_yaml
@@ -177,6 +178,9 @@ def gen_functional_overload_py(work_path, mint_func_protos, function_doc_data, a
     generator = FunctionalOverloadPyGenerator()
     generator.generate(work_path, mint_func_protos, function_doc_data, alias_api_mapping)
 
+def gen_tensor_py_cc(work_path, tensor_method_protos, alias_api_mapping):
+    generator = TensorPyCppGenerator()
+    generator.generate(work_path, tensor_method_protos, alias_api_mapping)
 
 def main(args):
     current_path = os.path.dirname(os.path.realpath(__file__))
@@ -218,7 +222,7 @@ def main(args):
     # generate create prim instance helper file
     generate_create_instance_helper_file(work_path, op_protos_with_deprecated)
     # generate pyboost code
-    gen_pyboost_code(work_path, op_protos, doc_yaml_dict, tensor_method_protos, mint_func_protos, alias_api_mapping)
+    gen_pyboost_code(work_path, op_protos, doc_yaml_dict, mint_func_protos, alias_api_mapping)
     # generate aclnn kernelmod register
     generate_aclnn_reg_file(work_path, op_protos)
     # generate tensor_py func code
@@ -229,7 +233,8 @@ def main(args):
     gen_tensor_docs_code(work_path, tensor_method_doc_yaml_dict)
     # generate functional_overload.py which init pybind mint APIs from cpp
     gen_functional_overload_py(work_path, mint_func_protos, mint_function_doc_yaml_dict, alias_api_mapping)
-
+    # generate tensor_py.cc
+    gen_tensor_py_cc(work_path, tensor_method_protos, alias_api_mapping)
 
 def delete_auto_gen_files(work_path):
     """

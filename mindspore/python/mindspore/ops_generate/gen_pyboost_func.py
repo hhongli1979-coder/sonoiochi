@@ -38,12 +38,12 @@ from auto_grad_reg_cc_generator import AutoGradRegHeaderGenerator
 from functions_cc_generator import FunctionsGenerator, FunctionsHeaderGenerator
 
 
-def gen_pyboost_code(work_path, op_protos, doc_yaml_data, tensor_method_protos, mint_func_protos, alias_func_mapping):
+def gen_pyboost_code(work_path, op_protos, doc_yaml_data, mint_func_protos, alias_func_mapping):
     """ gen_pyboost_code """
     call_pyboost_inner_prim_generator(work_path, op_protos)
     call_pyboost_functions_py_generator(work_path, op_protos, doc_yaml_data)
     call_pyboost_functions_h_generator(work_path, op_protos)
-    call_pyboost_functions_cpp_generator(work_path, op_protos, tensor_method_protos)
+    call_pyboost_functions_cpp_generator(work_path, op_protos)
     call_pyboost_overload_functions_cpp_generator(work_path, op_protos, mint_func_protos, alias_func_mapping)
     call_pyboost_grad_functions_cpp_generator(work_path, op_protos)
     call_pyboost_native_grad_functions_generator(work_path, op_protos)
@@ -94,9 +94,9 @@ def call_pyboost_functions_h_generator(work_path, op_protos):
     generator.generate(work_path, op_protos)
 
 
-def call_pyboost_functions_cpp_generator(work_path, op_protos, tensor_method_protos):
+def call_pyboost_functions_cpp_generator(work_path, op_protos):
     generator = PyboostFunctionsGenerator()
-    generator.generate(work_path, op_protos, tensor_method_protos)
+    generator.generate(work_path, op_protos)
 
 
 def call_pyboost_overload_functions_cpp_generator(work_path, op_protos, mint_func_protos, alias_func_mapping):

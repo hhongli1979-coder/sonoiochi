@@ -509,3 +509,6 @@ FUNCTIONS_H_TEMPLATE = Template.load_from_file(
 
 DO_GRAD_FUNCTION_BODY_TEMPLATE = Template.load_from_file(
     os.path.join(WORK_PATH, './mindspore/ccsrc/pipeline/pynative/op_function/template/do_grad_function.tpl'))
+
+TENSOR_PY_CC_TEMPLATE = Template.load_from_file(
+    os.path.join(WORK_PATH, 'mindspore/ccsrc/pybind_api/ir/template/tensor_py.tpl'))
