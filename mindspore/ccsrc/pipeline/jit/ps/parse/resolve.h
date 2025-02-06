@@ -204,6 +204,9 @@ AnfNodePtr ResolveInterpretedObjectOfSetAttr(const AnfNodePtr &target_node, cons
                                              const AnfNodePtr &value_node);
 
 AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object &obj);
+bool IsParameterObject(const py::object &obj);
+bool ContainsParameter(const py::object &obj);
+
 // Check if node is cnode with getitem.
 bool IsGetItemCNode(const AnfNodePtr &node);
 
