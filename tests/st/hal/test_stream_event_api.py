@@ -82,6 +82,21 @@ class TestStreamApi():
     def test_default_stream(self):
         self.framework("default_stream", self.ms_default_stream, self.torch_default_stream)
 
+    def test_comm_stream(self):
+        start_max_device_mem = ms.runtime.max_memory_allocated()
+        stream = ms.runtime.communication_stream()
+        end_max_device_mem = ms.runtime.max_memory_allocated()
+        ms_cost_device_mem = end_max_device_mem - start_max_device_mem
+
+        # profiler = Profiler(output_path="./" + test_name, profile_framework="all")
+        start_time = time.time()
+        for i in range(1000):
+            stream = ms.runtime.communication_stream()
+        end_time = time.time()
+        ms_cost_time = end_time - start_time
+        print("Test [communication stream ] result:")
+        print("[MS] max device memory: {}, cost time:{}".format(ms_cost_device_mem, ms_cost_time), flush=True)
+
     def ms_sync(self):
         ms.runtime.synchronize()
 
