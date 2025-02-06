@@ -26,12 +26,12 @@
 #include "ir/dtype.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
+#include "utils/distributed_meta.h"
 #include "include/common/debug/common.h"
 #include "include/common/utils/comm_manager.h"
 #include "include/backend/device_type.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "include/common/utils/utils.h"
-#include "include/backend/distributed/collective/collective_manager.h"
 #include "utils/file_utils.h"
 
 namespace mindspore {
@@ -42,9 +42,7 @@ namespace {
 std::string GetRankID() {
   uint32_t rank_id = 0;
 #if !defined(BUILD_LITE)
-  if (distributed::collective::CollectiveManager::instance()->initialized()) {
-    rank_id = CommManager::GetInstance().GetRank();
-  }
+  rank_id = DistributedMeta::GetInstance()->global_rank_id();
 #endif
   return std::to_string(rank_id);
 }

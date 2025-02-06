@@ -22,7 +22,6 @@
 
 #include <set>
 
-#include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "plugin/device/ascend/hal/device/ascend_vmm_adapter.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
@@ -30,6 +29,7 @@
 #include "plugin/device/cpu/hal/profiler/cpu_profiling.h"
 #endif
 #include "utils/log_adapter.h"
+#include "utils/distributed_meta.h"
 
 namespace mindspore {
 namespace device {
@@ -83,7 +83,7 @@ static uint64_t GetPid() {
 int32_t GetDeviceId() {
   int32_t device_id = 0;
 #if !defined(BUILD_LITE)
-  device_id = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id());
+  device_id = static_cast<int32_t>(DistributedMeta::GetInstance()->local_rank_id());
 #endif
   return device_id;
 }
