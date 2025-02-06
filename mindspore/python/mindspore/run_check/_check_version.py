@@ -335,13 +335,6 @@ class AscendEnvChecker(EnvChecker):
         supported_version = self.version
         attention_warning = False
         try:
-            from te import version as tever
-            v = '.'.join(tever.version.split('.')[0:2])
-            if v not in supported_version:
-                attention_warning = True
-                logger.warning(f"MindSpore version {mindspore_version} and \"te\" wheel package version {v} does not "
-                               "match. For details, refer to the installation guidelines: "
-                               "https://www.mindspore.cn/install")
             from hccl import sys_version as hccl_version
             v = '.'.join(hccl_version.__sys_version__.split('.')[0:2])
             if v not in supported_version:
