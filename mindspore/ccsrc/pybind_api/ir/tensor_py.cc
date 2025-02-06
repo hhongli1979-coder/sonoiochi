@@ -116,6 +116,7 @@ int checkPyObject(PyObject *obj) {
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Acos)             \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Acosh)            \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Add)              \
+  DEFINE_TENSOR_METHOD_CPYWRAPPER(Add_)             \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Addbmm)           \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Addmm)            \
   DEFINE_TENSOR_METHOD_CPYWRAPPER(Addmv)            \
@@ -2752,8 +2753,8 @@ static PyMethodDef Tensor_methods[] = {
    "Compute the inverse hyperbolic cosine of the tensor."},
   {"add", (PyCFunction)TensorMethodAdd_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add tensors element-wise."},
   {"__add__", (PyCFunction)TensorMethodAdd_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add tensors element-wise."},
-  {"add_", (PyCFunction)TensorMethodAdd_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add tensors element-wise."},
-  {"__iadd__", (PyCFunction)TensorMethodAdd_CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add tensors element-wise."},
+  {"add_", (PyCFunction)TensorMethodAdd__CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add tensors element-wise."},
+  {"__iadd__", (PyCFunction)TensorMethodAdd__CPyWrapper, METH_VARARGS | METH_KEYWORDS, "Add tensors element-wise."},
   {"addbmm", (PyCFunction)TensorMethodAddbmm_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
    "Add batch matrix multiplication result."},
   {"addmm", (PyCFunction)TensorMethodAddmm_CPyWrapper, METH_VARARGS | METH_KEYWORDS,
