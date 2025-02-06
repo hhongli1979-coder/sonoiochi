@@ -1356,28 +1356,29 @@ static PyObject *TensorPython_getShape(PyObject *self, void *) {
   return py::cast(shape_tuple).release().ptr();  // 将返回值转换为 PyObject*
 }
 
-static int TensorPython_set_shape(PyObject *self, PyObject *args, void *) {
+static int TensorPython_set_shape(PyObject *self, PyObject *list_obj, void *) {
   // 将 self 转换为 TensorPy 对象
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  PyObject *value;
-  if (!PyArg_ParseTuple(args, "O", &value)) {
-    return -1;
-  }  
-  if (!PyTuple_Check(value)) {
-    PyErr_SetString(PyExc_TypeError, "The _shape property must be a tuple.");
-    return -1;
-  }
-
-  std::vector<int64_t> shape;  // set_shape  需要用int64_t
-  Py_ssize_t size = PyTuple_Size(value);
-  for (Py_ssize_t i = 0; i < size; ++i) {
-    PyObject *item = PyTuple_GetItem(value, i);
-    if (!PyLong_Check(item)) {
-      PyErr_SetString(PyExc_TypeError, "All items in the _shape tuple must be integers.");
-      return -1;
+    if (!PyList_Check(list_obj)) {
+        PyErr_SetString(PyExc_TypeError, "Expected a Python list.");
+        return -1;
     }
-    shape.push_back(static_cast<int>(PyLong_AsLong(item)));
-  }
+
+    Py_ssize_t list_size = PyList_Size(list_obj);
+    for (Py_ssize_t i = 0; i < list_size; ++i) {
+        PyObject* item = PyList_GetItem(list_obj, i);
+        if (!PyLong_Check(item)) {
+            PyErr_SetString(PyExc_TypeError, "List items must be integers.");
+            shape.clear();
+            return -1;
+        }
+        int64_t value = PyLong_AsLongLong(item);
+        if (value == -1 && PyErr_Occurred()) {
+            shape.clear();
+            return -1;
+        }
+        shape.push_back(value);
+    }
 
   obj->value.GetBaseTensor()->set_shape(shape);
   return 0;
