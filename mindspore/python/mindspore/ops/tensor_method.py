@@ -1724,3 +1724,6 @@ def tensor_floor_div_scalar(input, other):
 # 1030
 def tensor_log_(input):
     return inplace_log_op(input)
+
+def tensor_new_full(input, size, fill_value, *, dtype=None):
+    raise NotImplementedError("new_full method support Ascend only")
