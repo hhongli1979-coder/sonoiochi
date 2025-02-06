@@ -60,7 +60,13 @@ TypePtr PagedAttentionFuncImpl::InferType(const PrimitivePtr &primitive,
   }
   auto output_dtype = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, op_name);
 
-  //  check antiquant scale and offset's dtype when they are NOT None
+  // check conflicts between mask_mode and attn_mask: attn_mask should be None when mask_mode is not 'MASK_DEFAULT'
+  auto mask_mode = GetScalarValue<int64_t>(input_args[kPagedAttentionInputMaskModeIndex]->GetValue());
+  if (enable_infer_boost && !IsOptionalInputNone(input_args[kPagedAttentionInputAttnMaskIndex]) && mask_mode != 0) {
+    MS_LOG(EXCEPTION) << "It is invalid when mask_mode is not 'MASK_DEFAULT' and  attn_mask is not None";
+  }
+
+  // check antiquant scale and offset's dtype when they are NOT None
   if (enable_infer_boost && !IsOptionalInputNone(input_args[kPagedAttentionInputAntiquantScaleIndex]) &&
       !IsOptionalInputNone(input_args[kPagedAttentionInputAntiquantOffsetIndex])) {
     bool valid_flag = false;
