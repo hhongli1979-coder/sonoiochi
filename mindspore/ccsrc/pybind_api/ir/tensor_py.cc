@@ -1974,7 +1974,18 @@ static PyObject *TensorPy_make_persistent_data_tensor(PyObject *self, PyObject *
   py::array input = py::reinterpret_borrow<py::array>(py_input);
   py::int_ slice_num = py::reinterpret_borrow<py::int_>(py_slice_num);
   TensorPtr tensor = TensorPybind::MakePersistentDataTensorOfNumpy(input, slice_num);
-  return py::cast(tensor).release().ptr();
+  PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
+  if (result == nullptr) {
+    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    return nullptr;
+  }
+
+  // 将 shared_ptr 中的对象解引用并赋值给 result->value
+  new (&result->value) TensorPy(tensor);
+  // 增加对象的引用计数,确保 Python 不会立即销毁它
+  Py_INCREF(result);
+  // 返回封装好的 PyObject*
+  return reinterpret_cast<PyObject *>(result);
 }
 
 static PyObject *TensorPython_get_bytes(PyObject *self, PyObject *args) {
