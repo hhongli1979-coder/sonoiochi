@@ -86,6 +86,7 @@ std::unique_ptr<T[]> NewData(const U *input, size_t size) {
   }
 
   auto data = std::make_unique<T[]>(size);
+  std::fill_n(data.get(), size, T(0));
   if constexpr (!std::is_same<T, U>::value &&
                 (std::is_same<T, float16>::value || std::is_same<U, float16>::value ||
                  std::is_same<T, bfloat16>::value || std::is_same<U, bfloat16>::value ||

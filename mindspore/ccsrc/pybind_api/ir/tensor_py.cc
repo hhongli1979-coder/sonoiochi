@@ -17,6 +17,8 @@
 #include "pybind_api/ir/tensor_py.h"
 
 #include <utility>
+#include <chrono>
+#include <iostream>
 #include <complex>
 #include "pybind11/complex.h"
 
@@ -625,13 +627,54 @@ py::object TensorPy::Item(const Tensor &tensor) {
   return py::none();
 }
 
+//py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
+//  auto start = std::chrono::high_resolution_clock::now();
+//  runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kAsnumpy);
+//  // Asnumpy should be a read-only operation and should not modify the original Tensor.
+//  if (tensor.need_pipeline_sync()) {
+//    runtime::Pipeline::Get().WaitAll();
+//  }
+//  Tensor tensor_for_copy(tensor);
+//  {
+//    py::gil_scoped_release gil_release;
+//
+//    // BFloat16 may not be supported in numpy.
+//    std::string numpy_version = np_dtypes::GetNumpyVersion();
+//    std::string minimum_numpy_version = np_dtypes::GetMinimumSupportedNumpyVersion();
+//    if (tensor.data_type() == kNumberTypeBFloat16 && !np_dtypes::NumpyVersionValid(numpy_version)) {
+//      MS_EXCEPTION(TypeError) << "For asnumpy, the numpy bfloat16 data type is supported in Numpy versions "
+//                              << minimum_numpy_version << " to " << minimum_numpy_version[0] << ".x.x, but got "
+//                              << numpy_version << ", please upgrade numpy version.";
+//    }
+//    auto end = std::chrono::high_resolution_clock::now();
+//    std::chrono::duration<double> elapsed = end - start;
+//    std::cout << "gil_release time: " << elapsed.count() << " seconds" << std::endl;
+//    start = std::chrono::high_resolution_clock::now();
+//    // To be deleted
+//    if (!tensor.get_copy_done_flag()) {
+//      tensor_for_copy.data_sync();
+//    }
+//    end = std::chrono::high_resolution_clock::now();
+//    elapsed = end - start;
+//    std::cout << "tensor data sync time: " << elapsed.count() << " seconds" << std::endl;
+//    start = std::chrono::high_resolution_clock::now();
+//    const_cast<Tensor &>(tensor).set_copy_done_flag(false);
+//
+//    // To be deleted
+//    // Release device address of graph output tensor.
+//    if (tensor.need_release_device_mem()) {
+//      const_cast<Tensor &>(tensor).set_device_address(nullptr);
+//    }
+//    end = std::chrono::high_resolution_clock::now();
+//    elapsed = end - start;
+//    std::cout << "need_release_device_mem time: " << elapsed.count() << " seconds" << std::endl;
+//  }
+//  return AsNumpy(tensor_for_copy);
+//}
+
 py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
+  auto start = std::chrono::high_resolution_clock::now();
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kAsnumpy);
-  // Asnumpy should be a read-only operation and should not modify the original Tensor.
-  if (tensor.need_pipeline_sync()) {
-    runtime::Pipeline::Get().WaitAll();
-  }
-  Tensor tensor_for_copy(tensor);
   {
     py::gil_scoped_release gil_release;
 
@@ -643,11 +686,27 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
                               << minimum_numpy_version << " to " << minimum_numpy_version[0] << ".x.x, but got "
                               << numpy_version << ", please upgrade numpy version.";
     }
-
+    auto end = std::chrono::high_resolution_clock::now();
+    std::chrono::duration<double> elapsed = end - start;
+    std::cout << "gil_release time: " << elapsed.count() << " seconds" << std::endl;
     // To be deleted
-    if (!tensor.get_copy_done_flag()) {
-      tensor_for_copy.data_sync();
+    if (tensor.get_copy_done_flag()) {
+      start = std::chrono::high_resolution_clock::now();
+      const_cast<Tensor &>(tensor).set_copy_done_flag(false);
+      if (tensor.need_release_device_mem()){
+        const_cast<Tensor &>(tensor).set_device_address(nullptr);
+      }
+      end = std::chrono::high_resolution_clock::now();
+      elapsed = end - start;
+      std::cout << "tensor get_copy_done_flag time: " << elapsed.count() << " seconds" << std::endl;
+      return AsNumpy(tensor);
     }
+    start = std::chrono::high_resolution_clock::now();
+    tensor.data_sync();
+    end = std::chrono::high_resolution_clock::now();
+    elapsed = end - start;
+    std::cout << "tensor data sync time: " << elapsed.count() << " seconds" << std::endl;
+    start = std::chrono::high_resolution_clock::now();
     const_cast<Tensor &>(tensor).set_copy_done_flag(false);
 
     // To be deleted
@@ -655,14 +714,18 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
     if (tensor.need_release_device_mem()) {
       const_cast<Tensor &>(tensor).set_device_address(nullptr);
     }
+    end = std::chrono::high_resolution_clock::now();
+    elapsed = end - start;
+    std::cout << "need_release_device_mem time: " << elapsed.count() << " seconds" << std::endl;
   }
-  return AsNumpy(tensor_for_copy);
+  return AsNumpy(tensor);
 }
 
 py::array TensorPy::AsNumpy(const Tensor &tensor) {
   // Use TensorData as the owner to prevent use-after-free problem.
   // We can NOT use Tensor as the owner since its TensorData may change
   // by other operations such as AssignValue().
+  auto start = std::chrono::high_resolution_clock::now();
   py::gil_scoped_acquire acquire;
   py::object owner = py::cast(tensor.data_ptr());
   auto data_numpy = dynamic_cast<const TensorDataNumpy *>(&tensor.data());
@@ -675,6 +738,9 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
   py::dtype np_dtype = (tensor.data_type() == kNumberTypeBFloat16)
                          ? py::detail::npy_format_descriptor<bfloat16>::dtype()
                          : py::dtype(info);
+  auto end = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double> elapsed = end - start;
+  std::cout << "asnumpy time: " << elapsed.count() << " seconds" << std::endl;
   return py::array(np_dtype, info.shape, info.strides, info.ptr, owner);
 }
 
