@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <vector>
 #include "include/common/expander/core/node.h"
+#include "include/common/pynative/common_utils.h"
 #include "pynative/pynative_utils.h"
 
 namespace mindspore {
@@ -55,7 +56,7 @@ ValuePtrList NativeBackwardFunc::Run(const ValuePtrList &inputs, const ValuePtr 
                          }
                          return node->Value();
                        });
-  return PostProcess(pynative::PyNativeAlgo::DataConvert::FlattenTensorSeqInValueSeq(cal_grads_values));
+  return PostProcess(pynative::CommonUtils::FlattenTensorSeqInValueSeq(cal_grads_values));
 }
 
 ValuePtrList NativeBackwardFunc::PostProcess(const ValuePtrList &gradient_value) {

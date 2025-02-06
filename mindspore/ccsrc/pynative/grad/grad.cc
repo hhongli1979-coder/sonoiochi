@@ -37,6 +37,7 @@
 #include "pipeline/jit/ps/debug/trace.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "include/common/pynative/common_utils.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "frontend/optimizer/environ_conversion.h"
 #include "pipeline/jit/ps/pass.h"
@@ -158,7 +159,7 @@ ValuePtr ConvertOutputValueToTensor(const ValuePtr &v, bool dict_convert_to_tupl
     return PyNativeAlgo::DataConvert::ConvertValueDictToValueTuple(v);
   }
   MS_LOG(DEBUG) << "Output is " << v->ToString() << ", abstract "
-                << PyNativeAlgo::Common::SetAbstractValueToAnyValue(v->ToAbstract());
+                << CommonUtils::SetAbstractValueToAnyValue(v->ToAbstract());
   return v;
 }
 
@@ -172,7 +173,7 @@ FuncGraphPtr BpropGraphFinalOpt(const FuncGraphPtr &bprop_graph, bool has_contro
   manager->AddFuncGraph(bprop_graph);
   FuncGraphPtr after_opt_bg = nullptr;
   after_opt_bg = pipeline::FinalBpropGraphPass(resource, has_control_flow);
-  PyNativeAlgo::Common::DumpGraphIR("after_final_opt.ir", after_opt_bg);
+  CommonUtils::DumpGraphIR("after_final_opt.ir", after_opt_bg);
   return after_opt_bg;
 }
 
@@ -443,14 +444,14 @@ FrontendOpRunInfoPtr CustomContext2OpRunInfo(const autograd::CustomContext &cont
   op_run_info->input_size = context.inputs.size();
   op_run_info->real_out = context.output;
   op_run_info->base_op_run_info.abstract =
-    PyNativeAlgo::Common::SetAbstractValueToAnyValue(context.output->ToAbstract());
+    CommonUtils::SetAbstractValueToAnyValue(context.output->ToAbstract());
   op_run_info->op_grad_info->input_value_grad_type.resize(op_run_info->input_size);
   op_run_info->op_grad_info->out_value = context.output;
   op_run_info->op_grad_info->out_abs = op_run_info->base_op_run_info.abstract;
   for (size_t i = 0; i < op_run_info->input_size; ++i) {
     const auto &value = context.inputs[i];
     (void)op_run_info->op_grad_info->input_abs.emplace_back(
-      PyNativeAlgo::Common::SetAbstractValueToAnyValue(value->ToAbstract()));
+      CommonUtils::SetAbstractValueToAnyValue(value->ToAbstract()));
   }
   op_run_info->op_grad_info->input_value_grad_type = context.input_value_grad_type;
   return op_run_info;
@@ -570,7 +571,7 @@ void GradExecutor::HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_
   AbstractBasePtrList abs_list;
   for (size_t i = 0; i < input_args_info->input_size; ++i) {
     const auto &v = input_value[i];
-    auto param_i_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(v->ToAbstract());
+    auto param_i_abs = CommonUtils::SetAbstractValueToAnyValue(v->ToAbstract());
     if (!top_cell()->is_bprop_need_get_forward_graph()) {
       (void)PyNativeAlgo::AutoGradUtil::SetValueGradInfo(v, InputType::kInput);
       (void)input_param_values.emplace_back(v);
@@ -945,7 +946,7 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
     auto op_grad_info = std::make_shared<OpGradInfo>();
     op_grad_info->input_value = {input_args_info->out_value};
     op_grad_info->input_abs = {
-      PyNativeAlgo::Common::SetAbstractValueToAnyValue(input_args_info->out_value->ToAbstract())};
+      CommonUtils::SetAbstractValueToAnyValue(input_args_info->out_value->ToAbstract())};
     op_grad_info->op_index = top_cell_->op_index();
     dynamic_shape()->CheckNodeDynamic(top_cell_, op_grad_info);
   }
@@ -955,7 +956,7 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
     auto output_node =
       GetInput(input_args_info->out_value, PyNativeAlgo::Common::GetIdByValue(input_args_info->out_value));
     curr_g()->set_output(output_node);
-    PyNativeAlgo::Common::DumpGraphIR("fg.ir", curr_g());
+    CommonUtils::DumpGraphIR("fg.ir", curr_g());
     MS_LOG(DEBUG) << "Save forward graph";
   }
 
@@ -1316,16 +1317,16 @@ void GradExecutor::GetGradGraph(const autograd::GradAttr &grad_attr, const std::
     (void)opt::EnvironConversion(resource);
   }
   if (top_input_args_info_->sens_type == SensType::kDict) {
-    PyNativeAlgo::Common::ProcessDictParam(bprop_graph, top_input_args_info_->input_size);
+    CommonUtils::ProcessDictParam(bprop_graph, top_input_args_info_->input_size);
   } else if (top_input_args_info_->sens_type == SensType::kTuple) {
-    PyNativeAlgo::Common::ProcessTupleParam(bprop_graph, top_input_args_info_->input_size);
+    CommonUtils::ProcessTupleParam(bprop_graph, top_input_args_info_->input_size);
   }
   if (top_cell()->jit_out_has_dict()) {
     MS_LOG(DEBUG) << "Jit out is dict, need convert make dict to pyexecute";
     (void)mindspore::opt::RewriterAfterOptA(resource->func_graph(), resource);
   }
   top_cell()->SaveForwardOutputTensorInfoInBpropGraph(resource->func_graph());
-  PyNativeAlgo::Common::DumpGraphIR("launch_bprop_graph.ir", bprop_graph);
+  CommonUtils::DumpGraphIR("launch_bprop_graph.ir", bprop_graph);
   resource->SetBackendAsync([]() { return compile::CreateBackend(); });
   MS_LOG(DEBUG) << "Start task emit action";
   (void)TaskEmitAction(resource);
@@ -1441,7 +1442,7 @@ void GradExecutor::UpdateParamAbsByArgs(const std::vector<ValuePtr> &input_args,
     if (param_node->has_default()) {
       MS_EXCEPTION_IF_NULL(param_node->abstract());
     } else {
-      const auto &input_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(input_args[index]->ToAbstract());
+      const auto &input_abs = CommonUtils::SetAbstractValueToAnyValue(input_args[index]->ToAbstract());
       if (param_node->abstract() != nullptr) {
         CheckParamShapeAndType(param_node, param_node->abstract(), input_abs);
       } else {
@@ -1718,7 +1719,7 @@ void GradExecutor::MakeNestedCnode(bool has_custom_bprop, const std::vector<Valu
   }
 
   MS_EXCEPTION_IF_NULL(first_grad_fg);
-  PyNativeAlgo::Common::DumpGraphIR("first_grad_fg.ir", first_grad_fg);
+  CommonUtils::DumpGraphIR("first_grad_fg.ir", first_grad_fg);
   ValuePtrList weights_args;
   const std::string cur_top_cell_id = top_cell()->obj_id_with_grad_order();
   bool use_dynamic_shape_process = top_cell()->use_dynamic_shape_process() || top_cell()->vm_compile();
@@ -2036,7 +2037,7 @@ AnfNodePtr GradExecutor::GetParamInput(const ValuePtr &v, const std::string &id)
       weight_param->debug_info()->set_name(param_name);
     }
     weight_param->set_default_param(tensor);
-    weight_param->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(tensor->ToAbstract()));
+    weight_param->set_abstract(CommonUtils::SetAbstractValueToAnyValue(tensor->ToAbstract()));
     top_cell()->SetParamNodeMapInGraphInfoMap(id, weight_param, true);
     return weight_param;
   }
@@ -2078,7 +2079,7 @@ AnfNodePtr GradExecutor::GetValueSequenceInput(const ValuePtr &v) const {
     (void)input_args.emplace_back(v_arg);
     const std::string &id = PyNativeAlgo::Common::GetIdByValue(v_arg);
     (void)inputs.emplace_back(GetInput(v_arg, id));
-    (void)abs_list.emplace_back(PyNativeAlgo::Common::SetAbstractValueToAnyValue(v_arg->ToAbstract()));
+    (void)abs_list.emplace_back(CommonUtils::SetAbstractValueToAnyValue(v_arg->ToAbstract()));
     (void)GetValueSequenceInput(v_arg);
   }
   // Create make tuple node and record to graph info map.
@@ -2285,7 +2286,7 @@ void GradExecutor::RecordForwardGraph(const OpGradInfoPtr &grad_info) const {
     const auto &cnode = ConstructForwardGraph(grad_info, input_value_id);
     MS_EXCEPTION_IF_NULL(cnode);
     // By simple infer, abstract is nullptr
-    cnode->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(grad_info->out_value->ToAbstract()));
+    cnode->set_abstract(CommonUtils::SetAbstractValueToAnyValue(grad_info->out_value->ToAbstract()));
 
     SaveOutputNodeMap(out_value_id, grad_info, cnode, input_value_id);
   }

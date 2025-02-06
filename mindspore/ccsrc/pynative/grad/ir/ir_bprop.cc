@@ -21,6 +21,7 @@
 #include "pynative/pynative_utils.h"
 #include "pynative/grad/grad_utils.h"
 #include "include/common/utils/primitive_utils.h"
+#include "include/common/pynative/common_utils.h"
 #include "pipeline/jit/ps/pass.h"
 #include "ir/func_graph_cloner.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
@@ -602,7 +603,7 @@ void IrBprop::UpdateNextEdgeForDict(const IrFunctionNodePtr &fn, const AnfNodePt
     auto sub_value = value_dict[i];
     auto key_item = PyNativeAlgo::Common::CreateValueNodeByValue(sub_value.first, abs_dict->elements()[i].first);
     CNodePtr new_din = ad_param_->tape_->FuncGraph::NewCNode({NewValueNode(prim::kPrimDictGetItem), din, key_item});
-    new_din->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(abs_dict->elements()[i].second));
+    new_din->set_abstract(CommonUtils::SetAbstractValueToAnyValue(abs_dict->elements()[i].second));
     if (din == fn->fake_dout()) {
       // The new_din's index input is fn->fake_dout()
       LazyAddUser(fn->fake_dout(), new_din, 1);
@@ -644,7 +645,7 @@ void IrBprop::UpdateNextEdge(const IrFunctionNodePtr &fn, const AnfNodePtr &din,
       auto sub_value = value_seq[i];
       CNodePtr new_din = ad_param_->tape_->FuncGraph::NewCNode(
         {NewValueNode(prim::kPrimTupleGetItem), din, NewValueNode(SizeToLong(i))});
-      new_din->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(abs_seq->elements()[i]));
+      new_din->set_abstract(CommonUtils::SetAbstractValueToAnyValue(abs_seq->elements()[i]));
       if (din == fn->fake_dout()) {
         // The new_din's index input is fn->fake_dout()
         LazyAddUser(fn->fake_dout(), new_din, 1);
@@ -654,10 +655,10 @@ void IrBprop::UpdateNextEdge(const IrFunctionNodePtr &fn, const AnfNodePtr &din,
     }
   } else if (input_arg->isa<tensor::COOTensor>()) {
     auto input_tensor = input_arg->cast<tensor::COOTensorPtr>()->GetIndices();
-    UpdateNextEdge(fn, din, input_tensor, PyNativeAlgo::Common::SetAbstractValueToAnyValue(input_tensor->ToAbstract()));
+    UpdateNextEdge(fn, din, input_tensor, CommonUtils::SetAbstractValueToAnyValue(input_tensor->ToAbstract()));
   } else if (input_arg->isa<tensor::CSRTensor>()) {
     auto input_tensor = input_arg->cast<tensor::CSRTensorPtr>()->GetIndices();
-    UpdateNextEdge(fn, din, input_tensor, PyNativeAlgo::Common::SetAbstractValueToAnyValue(input_tensor->ToAbstract()));
+    UpdateNextEdge(fn, din, input_tensor, CommonUtils::SetAbstractValueToAnyValue(input_tensor->ToAbstract()));
   } else if (input_arg->isa<ValueDictionary>()) {
     UpdateNextEdgeForDict(fn, din, input_arg, abs);
   } else {

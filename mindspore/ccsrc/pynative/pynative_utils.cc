@@ -30,6 +30,7 @@
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/primfunc_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "include/common/pynative/common_utils.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "include/common/utils/stub_tensor.h"
 #include "frontend/expander/bprop/bprop.h"
@@ -238,25 +239,6 @@ tensor::BaseTensorPtr GetContiguousTensor(const tensor::BaseTensorPtr &input_ten
 }
 }  // namespace
 
-AbstractBasePtr Common::SetAbstractValueToAnyValue(const AbstractBasePtr &abs) {
-  MS_EXCEPTION_IF_NULL(abs);
-  if (abs->isa<abstract::AbstractTensor>()) {
-    abs->set_value(kValueAny);
-  } else if (abs->isa<abstract::AbstractTuple>() || abs->isa<abstract::AbstractList>()) {
-    const auto &abs_seq = abs->cast<abstract::AbstractSequencePtr>();
-    for (const auto &elem : abs_seq->elements()) {
-      (void)SetAbstractValueToAnyValue(elem);
-    }
-  } else if (abs->isa<abstract::AbstractDictionary>()) {
-    const auto &abs_dic = abs->cast<abstract::AbstractDictionaryPtr>();
-    for (const auto &elem : abs_dic->elements()) {
-      (void)SetAbstractValueToAnyValue(elem.first);
-      (void)SetAbstractValueToAnyValue(elem.second);
-    }
-  }
-  return abs;
-}
-
 AnfNodePtr Common::ConvertValueSequenceToMakeTuple(const ValueNodePtr &node, const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(node);
   const auto &v = node->value();
@@ -274,7 +256,7 @@ AnfNodePtr Common::ConvertValueSequenceToMakeTuple(const ValueNodePtr &node, con
   for (const auto &value : value_sequence->value()) {
     MS_EXCEPTION_IF_NULL(value);
     auto value_node = NewValueNode(value);
-    auto abs = Common::SetAbstractValueToAnyValue(value->ToAbstract());
+    auto abs = CommonUtils::SetAbstractValueToAnyValue(value->ToAbstract());
     value_node->set_abstract(abs);
     auto tuple_node = ConvertValueSequenceToMakeTuple(value_node, func_graph);
     (void)inputs.emplace_back(tuple_node);
@@ -356,7 +338,7 @@ std::string Common::GetCellId(const std::string &obj_id, const std::vector<std::
       fn(cache_abs);
     } else {
       MS_EXCEPTION_IF_NULL(input_arg_value_vec[i]);
-      fn(SetAbstractValueToAnyValue(input_arg_value_vec[i]->ToAbstract()));
+      fn(CommonUtils::SetAbstractValueToAnyValue(input_arg_value_vec[i]->ToAbstract()));
     }
   }
   return cell_id;
@@ -493,16 +475,6 @@ const std::shared_ptr<PyNativeExecutor> &Common::GetPyNativeExecutor() {
   return executor;
 }
 
-void Common::DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph) {
-#ifdef ENABLE_DUMP_IR
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->CanDump(kIntroductory)) {
-    DumpIR(filename, graph);
-  }
-#endif
-}
-
 TypeId Common::GetTypeFromAbstract(const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
   if (abs->isa<abstract::AbstractSequence>()) {
@@ -604,7 +576,7 @@ void Common::ReplaceCNodeWithValueNode(const FuncGraphPtr &bprop_graph) {
   }
   tr.Commit();
   bprop_graph->ClearUsedForwardNodes();
-  DumpGraphIR("replace_cnode_with_valuenode.ir", bprop_graph);
+  CommonUtils::DumpGraphIR("replace_cnode_with_valuenode.ir", bprop_graph);
 }
 
 ValuePtr Common::StubNodeToValue(const ValuePtr &v) {
@@ -799,7 +771,7 @@ ValueNodePtr Common::CreateValueNodeByValue(const ValuePtr &v, const abstract::A
   MS_EXCEPTION_IF_NULL(v);
   auto v_node = NewValueNode(v);
   if (abs == nullptr) {
-    v_node->set_abstract(SetAbstractValueToAnyValue(v->ToAbstract()));
+    v_node->set_abstract(CommonUtils::SetAbstractValueToAnyValue(v->ToAbstract()));
   } else {
     v_node->set_abstract(abs);
   }
@@ -918,80 +890,6 @@ void Common::SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info
     MS_LOG(DEBUG) << "Set graph weight parameter " << param->DebugString() << ". Its default value is "
                   << tensor_value->ToString() << ". Its name is: " << param->name();
   }
-}
-
-void Common::ProcessTupleParam(const FuncGraphPtr &bprop_graph, size_t position) {
-  auto bprop_params = bprop_graph->parameters();
-  auto target_param = bprop_params[position];
-  MS_EXCEPTION_IF_NULL(target_param);
-  const auto &target_abstract = target_param->abstract();
-  MS_EXCEPTION_IF_NULL(target_abstract);
-  if (!target_abstract->isa<abstract::AbstractSequence>()) {
-    MS_LOG(EXCEPTION) << "Get wrong param " << target_abstract->ToString();
-  }
-  const auto &abs_seq = target_abstract->cast<abstract::AbstractSequencePtr>();
-  if (abs_seq->dynamic_len() && abs_seq->dynamic_len_element_abs() != nullptr) {
-    return;
-  }
-  MS_LOG(DEBUG) << "Process tuple param " << target_abstract->ToString();
-  auto it = std::find(bprop_params.begin(), bprop_params.end(), target_param);
-  it = bprop_params.erase(it);
-  AnfNodePtrList make_tuple{NewValueNode(prim::kPrimMakeTuple)};
-  AnfNodePtrList new_param;
-  PlantTupleParam(bprop_graph, abs_seq, &make_tuple, &new_param);
-  (void)bprop_params.insert(it, new_param.begin(), new_param.end());
-  bprop_graph->set_parameters(bprop_params);
-  auto make_tuple_param = bprop_graph->NewCNode(make_tuple);
-  AbstractBasePtrList cur_abstract_elements;
-  (void)std::transform(make_tuple.begin() + 1, make_tuple.end(), std::back_inserter(cur_abstract_elements),
-                       [](const auto &e) { return e->abstract(); });
-  AbstractBasePtr cur_abstract = std::make_shared<abstract::AbstractTuple>(cur_abstract_elements);
-  make_tuple_param->set_abstract(cur_abstract);
-  auto manager = bprop_graph->manager();
-  if (manager == nullptr) {
-    manager = MakeManager({bprop_graph}, false);
-  }
-  MS_EXCEPTION_IF_NULL(manager);
-  auto tr = manager->Transact();
-  (void)tr.Replace(target_param, make_tuple_param);
-  tr.Commit();
-}
-
-void Common::ProcessDictParam(const FuncGraphPtr &bprop_graph, size_t position) {
-  auto bprop_params = bprop_graph->parameters();
-  auto target_param = bprop_params[position];
-  MS_EXCEPTION_IF_NULL(target_param);
-  const auto &target_abstract = target_param->abstract();
-  MS_EXCEPTION_IF_NULL(target_abstract);
-  if (!target_abstract->isa<abstract::AbstractDictionary>()) {
-    MS_LOG(EXCEPTION) << "Get wrong param " << target_abstract->ToString();
-  }
-  MS_LOG(DEBUG) << "Process Dict param " << target_abstract->ToString();
-  auto it = std::find(bprop_params.begin(), bprop_params.end(), target_param);
-  it = bprop_params.erase(it);
-  const auto &abs_dict = target_abstract->cast<abstract::AbstractDictionaryPtr>();
-  abstract::AbstractBasePtrList local_key_abs_inputs;
-  abstract::AbstractBasePtrList local_value_abs_inputs;
-  for (size_t i = 0; i < abs_dict->size(); ++i) {
-    (void)local_key_abs_inputs.emplace_back(abs_dict->elements()[i].first);
-    (void)local_value_abs_inputs.emplace_back(abs_dict->elements()[i].second);
-  }
-  auto key_param = bprop_graph->add_parameter();
-  key_param->set_abstract(std::make_shared<abstract::AbstractTuple>(local_key_abs_inputs));
-  auto value_param = bprop_graph->add_parameter();
-  value_param->set_abstract(std::make_shared<abstract::AbstractTuple>(local_value_abs_inputs));
-  auto key_it = bprop_params.insert(it, value_param);
-  (void)bprop_params.insert(key_it, key_param);
-  bprop_graph->set_parameters(bprop_params);
-  auto dict_node = bprop_graph->NewCNode({NewValueNode(prim::kPrimMakeDict), key_param, value_param});
-  dict_node->set_abstract(abs_dict);
-  auto manager = bprop_graph->manager();
-  if (manager == nullptr) {
-    manager = MakeManager({bprop_graph}, false);
-  }
-  auto tr = manager->Transact();
-  (void)tr.Replace(target_param, dict_node);
-  tr.Commit();
 }
 
 void Common::FreeFuncGraphForwardNodes(const FuncGraphPtr &func_graph) {
@@ -1330,58 +1228,17 @@ ValuePtr DataConvert::PyObjToValue(const py::object &obj, bool stub) {
   return converted_ret;
 }
 
-void DataConvert::FlattenValueSeqArg(const ValuePtr &v, bool is_only_flatten_tensor_seq, bool is_filter_tensor,
-                                     std::vector<ValuePtr> *flatten_v) {
-  MS_EXCEPTION_IF_NULL(v);
-  MS_EXCEPTION_IF_NULL(flatten_v);
-  MS_LOG(DEBUG) << "Get is only flatten tensor seq " << is_only_flatten_tensor_seq;
-  if (v->isa<tensor::BaseTensor>()) {
-    (void)flatten_v->emplace_back(v);
-  } else if (v->isa<ValueSequence>()) {
-    const auto &v_vec = v->cast<ValueSequencePtr>()->value();
-    if (v_vec.empty() && !is_filter_tensor) {
-      MS_LOG(DEBUG) << "Get empty tuple value";
-      (void)flatten_v->emplace_back(v);
-      MS_LOG(DEBUG) << "Get empty value sequence";
-      return;
-    }
-    if (is_only_flatten_tensor_seq && !v_vec.front()->isa<tensor::BaseTensor>()) {
-      (void)flatten_v->emplace_back(v);
-    } else {
-      for (const auto &elem : v_vec) {
-        FlattenValueSeqArg(elem, is_only_flatten_tensor_seq, is_filter_tensor, flatten_v);
-      }
-    }
-  } else if (v->isa<ValueDictionary>()) {
-    auto dic_v = v->cast<ValueDictionaryPtr>();
-    for (const auto &elem : dic_v->value()) {
-      FlattenValueSeqArg(elem.second, is_only_flatten_tensor_seq, is_filter_tensor, flatten_v);
-    }
-  } else if (!is_filter_tensor) {
-    MS_LOG(DEBUG) << "Get not tensor value: " << v->ToString();
-    (void)flatten_v->emplace_back(v);
-  }
-}
-
 ValuePtrList DataConvert::FlattenOnlyTensor(const ValuePtr &v) {
   MS_EXCEPTION_IF_NULL(v);
   ValuePtrList outputs;
-  FlattenValueSeqArg(v, false, true, &outputs);
+  CommonUtils::FlattenValueSeqArg(v, false, true, &outputs);
   return outputs;
 }
 
 ValuePtrList DataConvert::FlattenTensorSeqInValue(const ValuePtr &v) {
   MS_EXCEPTION_IF_NULL(v);
   ValuePtrList outputs;
-  FlattenValueSeqArg(v, true, false, &outputs);
-  return outputs;
-}
-
-ValuePtrList DataConvert::FlattenTensorSeqInValueSeq(const ValuePtrList &v, bool only_flatten_tensor) {
-  ValuePtrList outputs;
-  for (const auto &item : v) {
-    FlattenValueSeqArg(item, only_flatten_tensor, false, &outputs);
-  }
+  CommonUtils::FlattenValueSeqArg(v, true, false, &outputs);
   return outputs;
 }
 
@@ -1402,7 +1259,7 @@ void DataConvert::FlattenArgs(const std::vector<ValuePtr> &v_vec, std::vector<Va
       (void)flatten_v->emplace_back(v_vec[input_size]);
     } else if (v_vec[input_size]->isa<ValueSequence>()) {
       MS_LOG(DEBUG) << "Get value tuple size " << v_vec[input_size]->cast<ValueSequencePtr>()->size();
-      FlattenValueSeqArg(v_vec[input_size], false, false, flatten_v);
+      CommonUtils::FlattenValueSeqArg(v_vec[input_size], false, false, flatten_v);
     }
   }
 }
@@ -1554,9 +1411,9 @@ py::object PyBoost::RunPyFunction(const PrimitivePtr &prim, const py::list &args
 void PyBoost::SetAnyValueForAbstract(const kernel::pyboost::OpPtr &op) {
   const auto &input_abs = op->input_abs();
   for (const auto &abs : input_abs) {
-    Common::SetAbstractValueToAnyValue(abs);
+    CommonUtils::SetAbstractValueToAnyValue(abs);
   }
-  Common::SetAbstractValueToAnyValue(op->output_abs());
+  CommonUtils::SetAbstractValueToAnyValue(op->output_abs());
 }
 
 void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const OpGradInfoPtr &grad_info,

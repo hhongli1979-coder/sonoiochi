@@ -23,6 +23,7 @@
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "ops_utils/op_utils.h"
 #include "include/backend/optimizer/helper.h"
+#include "include/common/pynative/common_utils.h"
 
 namespace mindspore {
 namespace pynative {
@@ -111,12 +112,12 @@ class SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR {
     auto depth_node = func_builder_->NewFuncNode(MakeValue<int64_t>(depth_), nullptr, InputType::kConstant);
     depth_node->set_abstract(depth_node->Value()->ToAbstract());
     auto value_on_node = func_builder_->NewFuncNode(value_on, nullptr, InputType::kConstant);
-    value_on_node->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(value_on_node->Value()->ToAbstract()));
+    value_on_node->set_abstract(CommonUtils::SetAbstractValueToAnyValue(value_on_node->Value()->ToAbstract()));
     auto value_off_node = func_builder_->NewFuncNode(value_off, nullptr, InputType::kConstant);
     value_off_node->set_abstract(value_off_node->Value()->ToAbstract());
     auto value_axis_node = func_builder_->NewFuncNode(value_axis, nullptr, InputType::kConstant);
     value_axis_node->set_abstract(
-      PyNativeAlgo::Common::SetAbstractValueToAnyValue(value_axis_node->Value()->ToAbstract()));
+      CommonUtils::SetAbstractValueToAnyValue(value_axis_node->Value()->ToAbstract()));
     NodePtrList one_hot_inputs{reshape_node, depth_node, value_on_node, value_off_node, value_axis_node};
     return func_builder_->EmitOp(one_hot_primitive, one_hot_inputs);
   }
@@ -176,7 +177,7 @@ class SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR {
     auto y_value = static_cast<float>(batch_size_);
     auto y = std::make_shared<tensor::Tensor>(y_value, kFloat32);
     auto y_node = func_builder_->NewFuncNode(y, nullptr, InputType::kConstant);
-    y_node->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(y_node->Value()->ToAbstract()));
+    y_node->set_abstract(CommonUtils::SetAbstractValueToAnyValue(y_node->Value()->ToAbstract()));
     std::vector<std::string> input_names = {"x", "y"};
     std::vector<std::string> output_names = {"output"};
     auto real_div_primitive = func_builder_->NewPrimitive(

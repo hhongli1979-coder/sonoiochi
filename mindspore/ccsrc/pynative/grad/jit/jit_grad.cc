@@ -27,6 +27,7 @@
 #include "pipeline/jit/ps/pipeline.h"
 #include "ir/func_graph_cloner.h"
 #include "frontend/expander/bprop/bprop.h"
+#include "include/common/pynative/common_utils.h"
 
 namespace mindspore {
 namespace pynative {
@@ -292,7 +293,7 @@ void Jit::GradJitInner(const FrontendOpRunInfoPtr &op_run_info, const GradExecut
 
   // Step 2: Flatten output value for replacement
   ValuePtrList flatten_actual_output_list;
-  PyNativeAlgo::DataConvert::FlattenValueSeqArg(op_run_info->real_out, false, true, &flatten_actual_output_list);
+  CommonUtils::FlattenValueSeqArg(op_run_info->real_out, false, true, &flatten_actual_output_list);
   auto flatten_replace_value = std::make_shared<ValueTuple>(flatten_actual_output_list);
   auto pre_top_cell = PyNativeAlgo::Common::FindPreTopcell(grad_executor, op_run_info->op_grad_info,
                                                            op_run_info->op_grad_info->op_info, flatten_replace_value);
@@ -324,7 +325,7 @@ void Jit::UpdateAddCnodeFoward(const OpGradInfoPtr &op_grad_info, const GradExec
   bool added_v_is_empty = true;
   if (added_out_v != nullptr) {
     ValuePtrList total_output_tensors;
-    PyNativeAlgo::DataConvert::FlattenValueSeqArg(added_out_v, false, true, &total_output_tensors);
+    CommonUtils::FlattenValueSeqArg(added_out_v, false, true, &total_output_tensors);
     flatten_v = std::make_shared<ValueTuple>(total_output_tensors);
     added_v_is_empty = total_output_tensors.empty();
     ReplaceAddedCnodeActualOutput(added_node, total_output_tensors);
@@ -406,7 +407,7 @@ GradParamPtr Jit::CreateJitGradParam(const FrontendOpRunInfoPtr &op_run_info, co
   }
   if (jit_forward_graph->output()->abstract()->isa<abstract::AbstractAny>()) {
     op_run_info->op_grad_info->out_abs =
-      PyNativeAlgo::Common::SetAbstractValueToAnyValue(op_run_info->op_grad_info->out_value->ToAbstract());
+      CommonUtils::SetAbstractValueToAnyValue(op_run_info->op_grad_info->out_value->ToAbstract());
   } else {
     op_run_info->op_grad_info->out_abs = jit_forward_graph->output()->abstract();
   }
@@ -558,7 +559,7 @@ void Jit::GradJitInner(const FrontendOpRunInfoPtr &op_run_info, const GradExecut
   op_run_info->real_out = grad_param->op_grad_info->out_value;
   // Step 2: Flatten output value
   ValuePtrList flatten_actual_output_list;
-  PyNativeAlgo::DataConvert::FlattenValueSeqArg(op_run_info->real_out, false, true, &flatten_actual_output_list);
+  CommonUtils::FlattenValueSeqArg(op_run_info->real_out, false, true, &flatten_actual_output_list);
   auto flatten_replace_value = std::make_shared<ValueTuple>(flatten_actual_output_list);
   auto pre_top_cell = PyNativeAlgo::Common::FindPreTopcell(grad_executor, op_run_info->op_grad_info,
                                                            op_run_info->op_grad_info->op_info, flatten_replace_value);
@@ -609,7 +610,7 @@ bool Jit::GetJitGradGraph(const pipeline::ResourcePtr &resource) {
   jit_compile_info_[graph_phase_] = JitCompileInfo();
   jit_compile_info_[graph_phase_].is_control_flow_ = is_control_flow;
   jit_compile_info_[graph_phase_].is_dynamic_shape_ = IsGraphDynamic(jit_forward_graph);
-  PyNativeAlgo::Common::DumpGraphIR("jit_modify_before_forward_graph.ir", jit_forward_graph);
+  CommonUtils::DumpGraphIR("jit_modify_before_forward_graph.ir", jit_forward_graph);
   if (enable_valuenode_replace) {
     // Append reused forward cnode in forward graph‘s output
     ModifyOutputNode(jit_forward_graph);
@@ -658,7 +659,7 @@ py::object Jit::GradJit(const py::args &args) {
   // Get compiled forward graph and generate op_run_info
   FuncGraphPtr jit_forward_graph = executor->GetFuncGraph(graph_phase_);
   MS_EXCEPTION_IF_NULL(jit_forward_graph);
-  PyNativeAlgo::Common::DumpGraphIR("jit_forward_graph.ir", jit_forward_graph);
+  CommonUtils::DumpGraphIR("jit_forward_graph.ir", jit_forward_graph);
   // Get grad graph after adgrad
   auto jit_grad_graph = executor->GetJitGradGraph(graph_phase_);
   MS_EXCEPTION_IF_NULL(jit_grad_graph);

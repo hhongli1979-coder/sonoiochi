@@ -19,6 +19,7 @@
 #include "frontend/operator/ops_front_infer_function.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/profiler.h"
+#include "include/common/pynative/common_utils.h"
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "ops/ops_frontend_func_impl.h"
 #include "ops/infer_info/infer_info_utils.h"
@@ -257,7 +258,7 @@ AbstractBasePtr InferOperation::GetAbstractByValue(const ValuePtr &value, size_t
   // Get abstract by input value.
   const auto &abs = value->ToAbstract();
   if (value->isa<tensor::BaseTensor>()) {
-    SetNodeAbsById(input_id, PyNativeAlgo::Common::SetAbstractValueToAnyValue(abs));
+    SetNodeAbsById(input_id, CommonUtils::SetAbstractValueToAnyValue(abs));
   }
   return abs;
 }
@@ -331,7 +332,7 @@ void InferOperation::SaveOutputAbstractToCache(const FrontendOpRunInfoPtr &op_ru
 
 void InferOperation::SetNodeAbsCacheByValue(const FrontendOpRunInfoPtr &op_run_info) {
   SetNodeAbsById(op_run_info->out_value_id,
-                 PyNativeAlgo::Common::SetAbstractValueToAnyValue(op_run_info->base_op_run_info.abstract));
+                 CommonUtils::SetAbstractValueToAnyValue(op_run_info->base_op_run_info.abstract));
   // If value is a `value tuple` or `value list`, cache the abstract of each element value.
   if (op_run_info->real_out->isa<ValueSequence>()) {
     const auto &seq_value = op_run_info->real_out->cast<ValueSequencePtr>();
@@ -372,7 +373,7 @@ void InferOperation::SaveSpecifiedOutputToCache(const std::string &op_name, cons
 }
 
 void InferOperation::SetNodeAbsCacheById(const std::string &id, const abstract::AbstractBasePtr &abs) {
-  SetNodeAbsById(id, PyNativeAlgo::Common::SetAbstractValueToAnyValue(abs));
+  SetNodeAbsById(id, CommonUtils::SetAbstractValueToAnyValue(abs));
 }
 
 void InferOperation::UpdateNodeAbsCacheById(const std::string &id, const abstract::AbstractBasePtr &abs) {

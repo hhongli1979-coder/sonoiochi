@@ -24,6 +24,7 @@
 #include "op_def/nn_ops.h"
 #include "ops_utils/op_utils.h"
 #include "include/backend/optimizer/helper.h"
+#include "include/common/pynative/common_utils.h"
 #include "mindspore/ccsrc/pyboost/grad_functions/pyboost_grad_functions.h"
 
 namespace mindspore {
@@ -768,7 +769,7 @@ void IrPassForward::ReversePassFuncGraph(const FuncGraphPtr &func_graph) {
     }
   }
   need_reverse_graph_ = false;
-  PyNativeAlgo::Common::DumpGraphIR("reverse_cnode_graph.ir", func_graph);
+  CommonUtils::DumpGraphIR("reverse_cnode_graph.ir", func_graph);
 }
 
 void IrPassForward::ReversePassCNode(const CNodePtr &cnode, ValuePtrList *inputs_value, AnfNodePtrList *cnode_inputs) {
@@ -788,12 +789,12 @@ void IrPassForward::PassForHookOp(const OpGradInfoPtr &op_grad_info) {
     if (val->isa<ValueDictionary>()) {
       op_grad_info->input_value[i] = PyNativeAlgo::DataConvert::ConvertValueDictToValueTuple(val);
       op_grad_info->input_abs[i] =
-        PyNativeAlgo::Common::SetAbstractValueToAnyValue(op_grad_info->input_value[i]->ToAbstract());
+        CommonUtils::SetAbstractValueToAnyValue(op_grad_info->input_value[i]->ToAbstract());
     }
   }
   if (op_grad_info->out_value->isa<ValueDictionary>()) {
     op_grad_info->out_value = PyNativeAlgo::DataConvert::ConvertValueDictToValueTuple(op_grad_info->out_value);
-    op_grad_info->out_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(op_grad_info->out_value->ToAbstract());
+    op_grad_info->out_abs = CommonUtils::SetAbstractValueToAnyValue(op_grad_info->out_value->ToAbstract());
   } else if (op_grad_info->out_value->isa<ValueSequence>()) {
     auto val_seq = op_grad_info->out_value->cast<ValueSequencePtr>();
     std::vector<ValuePtr> out_seq;
@@ -806,7 +807,7 @@ void IrPassForward::PassForHookOp(const OpGradInfoPtr &op_grad_info) {
       }
     }
     op_grad_info->out_value = std::make_shared<ValueTuple>(out_seq);
-    op_grad_info->out_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(op_grad_info->out_value->ToAbstract());
+    op_grad_info->out_abs = CommonUtils::SetAbstractValueToAnyValue(op_grad_info->out_value->ToAbstract());
   }
 }
 

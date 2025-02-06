@@ -36,7 +36,6 @@ class PyNativeExecutor;
 namespace PyNativeAlgo {
 // Common function
 struct Common {
-  static AbstractBasePtr SetAbstractValueToAnyValue(const AbstractBasePtr &abs);
   static AnfNodePtr ConvertValueSequenceToMakeTuple(const ValueNodePtr &node, const FuncGraphPtr &func_graph);
   static std::string GetIdByValue(const ValuePtr &v);
   static std::string GetCellId(const std::string &obj_id, const std::vector<std::string> &input_arg_id_vec,
@@ -47,7 +46,6 @@ struct Common {
   static bool IsControlFlowGraph(const FuncGraphPtr &func_graph);
   static ValuePtr FilterSensValues(const ValuePtr &value, bool dict_convert_to_tuple);
   static tensor::BaseTensorPtr GetTensorFromParam(const AnfNodePtr &param_node);
-  static void DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph);
   static TypeId GetTypeFromAbstract(const abstract::AbstractBasePtr &abs);
   static ShapeVector GetShapeFromAbstract(const abstract::AbstractBasePtr &abs);
   static std::pair<TypePtr, TypeId> GetTypeFromValue(const ValuePtr &v);
@@ -76,8 +74,6 @@ struct Common {
   static void ClearDeviceAddress(const ValuePtr &value);
   static inline bool IsConstant(InputType grad_type) { return grad_type == InputType::kConstant; }
   static void SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info, const FuncGraphPtr &func_graph);
-  static void ProcessTupleParam(const FuncGraphPtr &bprop_graph, size_t position);
-  static void ProcessDictParam(const FuncGraphPtr &bprop_graph, size_t position);
   static void FreeFuncGraphForwardNodes(const FuncGraphPtr &func_graph);
   static tensor::BaseTensorPtr ConvertToContiguousTensor(const tensor::BaseTensorPtr &tensor, bool requires_grad);
   static ValuePtr ConvertToContiguousValue(const ValuePtr &v, bool requires_grad);
@@ -142,12 +138,9 @@ struct PyParser {
 struct DataConvert {
   static py::object ValueToPyObj(const ValuePtr &v);
   static ValuePtr PyObjToValue(const py::object &obj, bool stub = false);
-  static void FlattenValueSeqArg(const ValuePtr &v, bool is_only_flatten_tensor_seq, bool is_filter_tensor,
-                                 std::vector<ValuePtr> *flatten_v);
   static ValuePtrList FlattenOnlyTensor(const ValuePtr &v);
   static void FlattenArgs(const std::vector<ValuePtr> &v_vec, std::vector<ValuePtr> *flatten_v, bool has_sens);
   static ValuePtrList FlattenTensorSeqInValue(const ValuePtr &v);
-  static ValuePtrList FlattenTensorSeqInValueSeq(const ValuePtrList &v, bool only_flatten_tensor = true);
   static void GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const TopCellInfoPtr &top_cell);
   static void ConvertCSRTensorToTensorList(const FrontendOpRunInfoPtr &op_run_info,
                                            const tensor::CSRTensorPtr &csr_tensor, const TopCellInfoPtr &top_cell,

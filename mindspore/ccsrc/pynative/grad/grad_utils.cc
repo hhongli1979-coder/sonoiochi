@@ -31,6 +31,7 @@
 #include "include/common/utils/utils.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "include/common/pynative/common_utils.h"
 #include "frontend/optimizer/fallback_rewriter.h"
 #include "pynative/grad/jit/jit_grad.h"
 #include "frontend/optimizer/environ_conversion.h"
@@ -525,7 +526,7 @@ AnfNodePtr AutoGradUtil::BuildSpecialNode(const KernelGraphPtr &tape, const Valu
     auto tuple = value->cast<ValueSequencePtr>();
     abstract::AbstractSequencePtr abs_seq;
     if (abs == nullptr) {
-      abs_seq = Common::SetAbstractValueToAnyValue(value->ToAbstract())->cast<abstract::AbstractSequencePtr>();
+      abs_seq = CommonUtils::SetAbstractValueToAnyValue(value->ToAbstract())->cast<abstract::AbstractSequencePtr>();
     } else {
       abs_seq = abs->cast<abstract::AbstractSequencePtr>();
     }
@@ -551,7 +552,7 @@ AnfNodePtr AutoGradUtil::BuildSpecialNode(const KernelGraphPtr &tape, const Valu
     auto v_dict = value->cast<ValueDictionaryPtr>();
     abstract::AbstractDictionaryPtr abs_dict;
     if (abs == nullptr) {
-      abs_dict = Common::SetAbstractValueToAnyValue(value->ToAbstract())->cast<abstract::AbstractDictionaryPtr>();
+      abs_dict = CommonUtils::SetAbstractValueToAnyValue(value->ToAbstract())->cast<abstract::AbstractDictionaryPtr>();
     } else {
       abs_dict = abs->cast<abstract::AbstractDictionaryPtr>();
     }

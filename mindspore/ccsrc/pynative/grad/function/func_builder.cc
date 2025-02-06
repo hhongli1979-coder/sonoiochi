@@ -26,6 +26,7 @@
 #include "mindspore/ccsrc/pyboost/grad_functions/pyboost_grad_functions.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/optimizer/op_adaptation_info_factory.h"
+#include "include/common/pynative/common_utils.h"
 #include "pynative/pynative_utils.h"
 #include "utils/core_op_utils.h"
 #include "pynative/grad/grad_utils.h"
@@ -1253,7 +1254,7 @@ ValuePtr FuncBuilder::Ones(const tensor::BaseTensorPtr &tensor) {
   if (tensor->data_type() != kNumberTypeComplex64 && tensor->data_type() != kNumberTypeComplex128) {
     return Ones(Value<ShapeVector>(tensor->shape()), Value(static_cast<int64_t>(tensor->data_type())))->Value();
   }
-  auto ones_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(tensor->ToAbstract());
+  auto ones_abs = CommonUtils::SetAbstractValueToAnyValue(tensor->ToAbstract());
   NodePtr input = NewFuncNode(tensor, ones_abs, InputType::kOpOutput);
   return EmitOp(prim::kPrimOnesLike, {input})->Value();
 }
@@ -1264,7 +1265,7 @@ ValuePtr FuncBuilder::Zeros(const tensor::BaseTensorPtr &tensor) {
     return Zeros(Value<std::vector<int64_t>>(tensor->shape()), Value(static_cast<int64_t>(tensor->data_type())))
       ->Value();
   }
-  auto zeros_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(tensor->ToAbstract());
+  auto zeros_abs = CommonUtils::SetAbstractValueToAnyValue(tensor->ToAbstract());
   auto input = NewFuncNode(tensor, zeros_abs, InputType::kOpOutput);
   return ZerosLike(input)->Value();
 }
@@ -1272,8 +1273,8 @@ ValuePtr FuncBuilder::Zeros(const tensor::BaseTensorPtr &tensor) {
 ValuePtr FuncBuilder::Add(const ValuePtr &input, const ValuePtr &other) {
   MS_EXCEPTION_IF_NULL(input);
   MS_EXCEPTION_IF_NULL(other);
-  auto input_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(input->ToAbstract());
-  auto other_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(other->ToAbstract());
+  auto input_abs = CommonUtils::SetAbstractValueToAnyValue(input->ToAbstract());
+  auto other_abs = CommonUtils::SetAbstractValueToAnyValue(other->ToAbstract());
   auto input_node = NewFuncNode(input, input_abs, InputType::kOpOutput);
   auto other_node = NewFuncNode(other, other_abs, InputType::kOpOutput);
   return NativeFunc::Add(input_node, other_node)->Value();

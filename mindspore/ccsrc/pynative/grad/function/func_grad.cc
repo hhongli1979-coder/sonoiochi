@@ -22,6 +22,7 @@
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/primitive_utils.h"
 #include "include/common/utils/hook.h"
+#include "include/common/pynative/common_utils.h"
 #include "pynative/pynative_utils.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/other_ops.h"
@@ -88,10 +89,10 @@ VectorRef GeneratePythonArgs(const OpGradInfoPtr &op_grad_info, const PrimitiveP
 
 abstract::AbstractBasePtr GenerateFlattenAbs(const ValuePtrList &flatten_values) {
   if (flatten_values.size() == kSizeOne) {
-    return PyNativeAlgo::Common::SetAbstractValueToAnyValue(flatten_values[kIndex0]->ToAbstract());
+    return CommonUtils::SetAbstractValueToAnyValue(flatten_values[kIndex0]->ToAbstract());
   }
   auto out_value = std::make_shared<ValueTuple>(flatten_values);
-  return PyNativeAlgo::Common::SetAbstractValueToAnyValue(out_value->ToAbstract());
+  return CommonUtils::SetAbstractValueToAnyValue(out_value->ToAbstract());
 }
 
 ValuePtr ValueListToValue(const ValuePtrList &values, const abstract::AbstractBasePtr &abs) {
@@ -533,7 +534,7 @@ ValuePtrList GraphBackwardNode::CallBackward(const ValuePtrList &grads) {
   // Add graph din
   const auto &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   ValuePtrList flatten_outputs;
-  PyNativeAlgo::DataConvert::FlattenValueSeqArg(op_output_, false, true, &flatten_outputs);
+  CommonUtils::FlattenValueSeqArg(op_output_, false, true, &flatten_outputs);
   auto ir_builder = FuncBuilder(name_, device_target, nullptr);
   auto real_dout = LazeUpdateZeroGradient(grads, &ir_builder, std::make_shared<ValueTuple>(flatten_outputs));
 
@@ -659,7 +660,7 @@ bool FuncGrad::KPynativeOp(const GradParamPtr &grad_param) {
     MS_LOG(DEBUG) << "Prim " << prim->name() << " does not need to do op grad.";
     return true;
   }
-  auto flatten_inputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValueSeq(grad_param->op_grad_info->input_value);
+  auto flatten_inputs = CommonUtils::FlattenTensorSeqInValueSeq(grad_param->op_grad_info->input_value);
   ConstructParameterNodes(flatten_inputs);
   BackwardNodePtr fn = nullptr;
   auto flatten_outputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(grad_param->op_grad_info->out_value);
@@ -734,7 +735,7 @@ bool FuncGrad::KPynativeWithFProp(const GradParamPtr &grad_param) {
   auto variable = std::make_shared<FuncVariable>(fn, false);
   (void)variable_set_.insert(variable);
   ValuePtrList flatten_outputs;
-  PyNativeAlgo::DataConvert::FlattenValueSeqArg(grad_param->op_grad_info->out_value, false, true, &flatten_outputs);
+  CommonUtils::FlattenValueSeqArg(grad_param->op_grad_info->out_value, false, true, &flatten_outputs);
   SetVariable(flatten_outputs, variable);
   MS_LOG(DEBUG) << "End update next edge for " << variable->ToString();
   return true;
@@ -744,7 +745,7 @@ void FuncGrad::CallCustomBprop(const CustomContext &context) {
   MS_LOG(DEBUG) << "Begin Call CallCustomBprop";
   BackwardNodePtr custom_fn;
   PyNativeAlgo::AutoGradUtil::CheckRecomputeInputs(context.inputs, context.is_recompute);
-  auto flatten_inputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValueSeq(context.inputs);
+  auto flatten_inputs = CommonUtils::FlattenTensorSeqInValueSeq(context.inputs);
   auto flatten_outputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(context.output);
   ConstructParameterNodes(flatten_inputs);
   UpdateCreationType(flatten_outputs);
@@ -823,9 +824,9 @@ BackwardNodePtr FuncGrad::BuildGraphBackwardNode(const GradParamPtr &grad_param)
     jit->SaveForwardOutputTensorInfoInBpropGraph(bprop_graph, grad_param->graph_cache_key);
   }
 
-  PyNativeAlgo::Common::DumpGraphIR("call_graph.ir", bprop_graph);
+  CommonUtils::DumpGraphIR("call_graph.ir", bprop_graph);
   ValuePtrList flatten_outputs;
-  PyNativeAlgo::DataConvert::FlattenValueSeqArg(grad_param->op_grad_info->out_value, false, true, &flatten_outputs);
+  CommonUtils::FlattenValueSeqArg(grad_param->op_grad_info->out_value, false, true, &flatten_outputs);
   size_t flatten_output_size = flatten_outputs.size();
   auto fn = std::make_shared<GraphBackwardNode>(
     bprop_graph->ToString(), bprop_graph, grad_param->args, grad_param->added_args, grad_param->op_grad_info->out_value,
@@ -833,7 +834,7 @@ BackwardNodePtr FuncGrad::BuildGraphBackwardNode(const GradParamPtr &grad_param)
     grad_param->use_dynamic_shape_process, grad_param->jit_out_has_dict);
   (void)PyNativeAlgo::AutoGradUtil::SetValueGradInfo(grad_param->op_grad_info->out_value, InputType::kOpOutput);
   ValuePtrList flatten_inputs;
-  PyNativeAlgo::DataConvert::FlattenValueSeqArg(std::make_shared<ValueTuple>(grad_param->op_grad_info->input_value),
+  CommonUtils::FlattenValueSeqArg(std::make_shared<ValueTuple>(grad_param->op_grad_info->input_value),
                                                 false, true, &flatten_inputs);
   ConstructParameterNodes(flatten_inputs);
   UpdateNextEdges(fn, flatten_inputs);
@@ -1334,7 +1335,7 @@ ValuePtr FuncGrad::Finish(const tensor::BaseTensorPtrList &weights, const std::v
     GilReleaseWithCheck gil_release;
     BackPropagate();
   }
-  PyNativeAlgo::Common::DumpGraphIR("func_grad.ir", std::make_shared<FuncGraph>());
+  CommonUtils::DumpGraphIR("func_grad.ir", std::make_shared<FuncGraph>());
   python_adapter::PyAdapterCallback::ProcessUnPairedCellHook(true);
   ValuePtr gradients = GetGrads(weights, grad_position, grad_attr);
   ClearGrads(weights);

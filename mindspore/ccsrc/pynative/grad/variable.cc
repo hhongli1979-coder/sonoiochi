@@ -18,10 +18,11 @@
 #include <memory>
 #include "pynative/grad/grad_utils.h"
 #include "pynative/pynative_utils.h"
+#include "include/common/pynative/common_utils.h"
 
 namespace mindspore::pynative::autograd {
 ValuePtrList BackwardNode::PostProcess(const ValuePtrList &gradient_value) {
-  auto flatten_gradients = PyNativeAlgo::DataConvert::FlattenTensorSeqInValueSeq(gradient_value, false);
+  auto flatten_gradients = CommonUtils::FlattenTensorSeqInValueSeq(gradient_value, false);
   return flatten_gradients;
 }
 
@@ -31,7 +32,7 @@ ValuePtrList BackwardNode::LazeUpdateZeroGradient(const ValuePtrList &dout, Func
     return dout;
   }
   ValuePtrList outputs;
-  PyNativeAlgo::DataConvert::FlattenValueSeqArg(output, false, false, &outputs);
+  CommonUtils::FlattenValueSeqArg(output, false, false, &outputs);
   if (outputs.size() != dout.size()) {
     MS_LOG(EXCEPTION) << "Gradients size should be same as output size! But got output size: " << outputs.size()
                       << ", gradients size: " << dout.size();

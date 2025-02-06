@@ -28,6 +28,7 @@
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/profiler.h"
+#include "include/common/pynative/common_utils.h"
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
 #include "pipeline/jit/ps/action.h"
@@ -147,9 +148,9 @@ GradParamPtr ConstructCustomBpropInputs(const CustomContext &context) {
   op_grad_info->input_value = context.inputs;
   std::transform(
     context.inputs.begin(), context.inputs.end(), std::back_inserter(op_grad_info->input_abs),
-    [](const auto &value) { return PyNativeAlgo::Common::SetAbstractValueToAnyValue(value->ToAbstract()); });
+    [](const auto &value) { return CommonUtils::SetAbstractValueToAnyValue(value->ToAbstract()); });
   op_grad_info->out_value = context.output;
-  op_grad_info->out_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(context.output->ToAbstract());
+  op_grad_info->out_abs = CommonUtils::SetAbstractValueToAnyValue(context.output->ToAbstract());
   op_grad_info->input_value_grad_type = context.input_value_grad_type;
   op_grad_info->weight_size = context.weight_size;
   auto grad_param = std::make_shared<GradParam>(op_grad_info, true);
@@ -451,7 +452,7 @@ FuncGraphPtr IrGrad::Finish(const tensor::BaseTensorPtrList &weights, const std:
   SetOutput(weights, grad_position, grad_attr);
   // Replace Parameter of primal func graph with parameter of ad_param()->tape_;
   ReplacePrimalParameter(grad_attr.has_sens);
-  PyNativeAlgo::Common::DumpGraphIR("before_final_opt.ir", ad_param()->tape_);
+  CommonUtils::DumpGraphIR("before_final_opt.ir", ad_param()->tape_);
   return ad_param()->tape_;
 }
 
@@ -626,7 +627,7 @@ void IrGrad::UpdateSensParameter(const ValuePtr &value) {
     // Return input parameter or weight parameter for net, if v is parameter just entry once
     if (auto_grad_meta_data->input_type() == InputType::kParameter && variable == nullptr) {
       (void)ir_bprop_->AddParameterNode(sens_tensor,
-                                        PyNativeAlgo::Common::SetAbstractValueToAnyValue(sens_tensor->ToAbstract()));
+                                        CommonUtils::SetAbstractValueToAnyValue(sens_tensor->ToAbstract()));
       param_meta_grad_info_[sens_tensor] = auto_grad_meta_data;
     }
   } else if (value->isa<ValueSequence>()) {
@@ -886,7 +887,7 @@ void IrGrad::DoParameterReplaceByUser(bool has_sens_arg, expander::bprop::UserTy
 }
 
 void IrGrad::ReplacePrimalParameter(bool has_sens_arg) {
-  PyNativeAlgo::Common::DumpGraphIR("replace_param.ir", ad_param()->tape_);
+  CommonUtils::DumpGraphIR("replace_param.ir", ad_param()->tape_);
   if (need_do_manager_replace_ || ad_param()->tape_->has_flag(kFlagIsControlFlow)) {
     MS_LOG(DEBUG) << "Do parameter replace by manager.";
     DoParameterReplaceByManager(has_sens_arg);
@@ -906,7 +907,7 @@ void IrGrad::UpdateTapeParameter(const tensor::BaseTensorPtr &tensor) const {
   auto param = ExtractParameter(tensor);
   if (param == nullptr) {
     param =
-      ir_bprop_->CreateTapeParameter(tensor, PyNativeAlgo::Common::SetAbstractValueToAnyValue(tensor->ToAbstract()));
+      ir_bprop_->CreateTapeParameter(tensor, CommonUtils::SetAbstractValueToAnyValue(tensor->ToAbstract()));
   }
   MS_EXCEPTION_IF_NULL(param);
   const auto &param_info = tensor->param_info();
@@ -919,7 +920,7 @@ void IrGrad::UpdateTapeParameter(const tensor::BaseTensorPtr &tensor) const {
   }
   TraceGuard trace_guard(MakeTraceInfo<TraceCopy>(p->debug_info()));
   p->set_default_param(tensor);
-  p->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(tensor->ToAbstract()));
+  p->set_abstract(CommonUtils::SetAbstractValueToAnyValue(tensor->ToAbstract()));
 }
 }  // namespace autograd
 }  // namespace pynative

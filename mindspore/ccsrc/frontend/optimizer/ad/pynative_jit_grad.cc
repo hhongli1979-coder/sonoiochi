@@ -23,6 +23,7 @@
 #include <algorithm>
 #include "pynative/pynative_utils.h"
 #include "include/common/utils/primitive_utils.h"
+#include "include/common/pynative/common_utils.h"
 #include "pipeline/jit/ps/pass.h"
 #include "ir/func_graph_cloner.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
@@ -113,9 +114,9 @@ void PlantFuncGradBpropGraphDout(const FuncGraphPtr &graph, size_t dout_index,
   // Plant dout tuple or dict
   // Parameters for bprop graph: {original_inputs, dout}
   if (out_abstract->isa<abstract::AbstractSequence>()) {
-    pynative::PyNativeAlgo::Common::ProcessTupleParam(graph, dout_index);
+    pynative::CommonUtils::ProcessTupleParam(graph, dout_index);
   } else if (out_abstract->isa<abstract::AbstractDictionary>()) {
-    pynative::PyNativeAlgo::Common::ProcessDictParam(graph, dout_index);
+    pynative::CommonUtils::ProcessDictParam(graph, dout_index);
   }
 }
 
@@ -274,7 +275,7 @@ std::pair<bool, FuncGraphPtr> GetBpropGraphWithParamalization(const pynative::Gr
     MS_LOG(INFO) << "Start generating forward graph.";
     forward_fg = jit_adgrad_processer->GenerateForwardGraph(grad_param->source_fg, grad_param->is_control_flow);
     MS_LOG(INFO) << "Forward graph generated successfully.";
-    pynative::PyNativeAlgo::Common::DumpGraphIR("opt_forward.ir", forward_fg);
+    pynative::CommonUtils::DumpGraphIR("opt_forward.ir", forward_fg);
   }
 
   // 2. Execute forward graph if needed
@@ -303,7 +304,7 @@ std::pair<bool, FuncGraphPtr> GetBpropGraphWithParamalization(const pynative::Gr
   AbstractBasePtr real_forward_output_abs = forward_output_value->ToAbstract();
   if (origin_forward_output_abs->isa<abstract::AbstractAny>()) {
     grad_param->op_grad_info->out_abs =
-      pynative::PyNativeAlgo::Common::SetAbstractValueToAnyValue(real_forward_output_abs);
+      pynative::CommonUtils::SetAbstractValueToAnyValue(real_forward_output_abs);
   }
   grad_param->jit_out_has_dict = JitOutputHasDict(grad_param->op_grad_info->out_abs);
 
@@ -313,7 +314,7 @@ std::pair<bool, FuncGraphPtr> GetBpropGraphWithParamalization(const pynative::Gr
     jit_adgrad_processer->set_forward_output_abs(grad_param->op_grad_info->out_abs, grad_param->is_func_grad);
     after_opt_fg = jit_adgrad_processer->GenerateBpropGraph();
     MS_LOG(INFO) << "Start optimizing brop graph.";
-    pynative::PyNativeAlgo::Common::DumpGraphIR("opt_backward_before_opt.ir", after_opt_fg);
+    pynative::CommonUtils::DumpGraphIR("opt_backward_before_opt.ir", after_opt_fg);
     after_opt_fg = OptimizeBpropGraph(after_opt_fg, grad_param);
     MS_LOG(INFO) << "Bprop graph generated successfully.";
     if (grad_param->is_func_grad && grad_param->is_control_flow) {
@@ -322,7 +323,7 @@ std::pair<bool, FuncGraphPtr> GetBpropGraphWithParamalization(const pynative::Gr
     if (grad_param->is_jit_graph || !grad_param->use_dynamic_shape_process) {
       pass_grad_graph_param_[grad_param->graph_cache_key] = {forward_fg, after_opt_fg};
     }
-    pynative::PyNativeAlgo::Common::DumpGraphIR("opt_backward.ir", after_opt_fg);
+    pynative::CommonUtils::DumpGraphIR("opt_backward.ir", after_opt_fg);
   }
   return std::make_pair(cache_hit, after_opt_fg);
 }
@@ -379,7 +380,7 @@ std::pair<bool, FuncGraphPtr> GetBpropGraphWithValueNodeReplacement(const pynati
       pass_grad_graph_valuenode_[grad_param->graph_cache_key] =
         grad_param->is_control_flow ? after_opt_fg : BasicClone(after_opt_fg);
     }
-    pynative::PyNativeAlgo::Common::DumpGraphIR("opt_backward.ir", after_opt_fg);
+    pynative::CommonUtils::DumpGraphIR("opt_backward.ir", after_opt_fg);
   }
   VectorRef arg_list;
   std::transform(grad_param->op_grad_info->input_value.begin(), grad_param->op_grad_info->input_value.end(),
@@ -434,7 +435,7 @@ void BpropGenerator::Init() {
   }
   basic_graph_->set_output(basic_graph_->NewCNode(actual_out));
   ClearFuncGraphCNodeAbstract(basic_graph_);
-  pynative::PyNativeAlgo::Common::DumpGraphIR("opt_before.ir", basic_graph_);
+  pynative::CommonUtils::DumpGraphIR("opt_before.ir", basic_graph_);
 
   if (!need_reuse_forward_node_) {
     return;
@@ -505,7 +506,7 @@ FuncGraphPtr BpropGenerator::GenerateForwardGraph(const FuncGraphPtr &jit_forwar
   // From {kPrimReturn, original_output} ==> {kPrimReturn, {kPrimMakeTuple, original_output, reused_cnodes}}
   const auto &primal_fg = primal_fg_iter->second.func_graph();
   MS_EXCEPTION_IF_NULL(primal_fg);
-  pynative::PyNativeAlgo::Common::DumpGraphIR("primal_graph.ir", primal_fg);
+  pynative::CommonUtils::DumpGraphIR("primal_graph.ir", primal_fg);
   const auto &params = primal_fg->parameters();
   if (params.size() != input_abs_.size()) {
     MS_LOG(EXCEPTION) << "Unmatched param size for primal_fg: " << primal_fg->ToString();
