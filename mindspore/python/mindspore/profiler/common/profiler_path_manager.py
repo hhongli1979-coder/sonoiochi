@@ -55,6 +55,7 @@ class ProfilerPathManager:
         else:
             logger.warning("Invalid parameter dir_name, reset it to default.")
             self._dir_path = None
+        ProfilerContext().set_params(output_path=self._dir_path)
 
     def clean_analysis_cache(self):
         """
