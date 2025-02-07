@@ -671,7 +671,8 @@ def tensor_flatten(input, start_dim=0, end_dim=-1):
 
 
 # 35 flip
-
+def tensor_isin(elements, test_elements, *, assume_unique=False, invert=False):
+    raise ValueError("should not come here for scatter_add method.")
 # 36 float
 
 # 37 floor

@@ -3104,6 +3104,12 @@ REG_BPROP_BUILDER("GreaterEqual").SetUnusedInputs({i0, i1, i2, i3}).SetBody(Retu
 
 REG_BPROP_BUILDER("GreaterEqualScalar").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 
+REG_BPROP_BUILDER("IsInTensorTensor").SetUnusedInputs({i0, i1, i4, i5}).SetBody(ReturnZeros);
+
+REG_BPROP_BUILDER("IsInTensorScalar").SetUnusedInputs({i0, i4, i5}).SetBody(ReturnZeros);
+
+REG_BPROP_BUILDER("IsInScalarTensor").SetUnusedInputs({i1, i4, i5}).SetBody(ReturnZeros);
+
 REG_BPROP_BUILDER("MatrixInverse").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   const auto &out = ib->GetInput(i1);
   const auto &dout = ib->GetInput(i2);

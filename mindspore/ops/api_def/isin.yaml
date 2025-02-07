@@ -1,0 +1,24 @@
+isin:
+    - op_yaml: isin_scalar_tensor_op.yaml
+      py_method: tensor_isin
+      kwonlyargs: assume_unique, invert
+      Ascend: pyboost
+      CPU: pyboost
+      GPU: pyboost
+      interface: function
+
+    - op_yaml: isin_tensor_scalar_op.yaml
+      py_method: tensor_isin
+      kwonlyargs: assume_unique, invert
+      Ascend: pyboost
+      CPU: pyboost
+      GPU: pyboost
+      interface: function
+
+    - op_yaml: isin_tensor_tensor_op.yaml
+      py_method: tensor_isin
+      kwonlyargs: assume_unique, invert
+      Ascend: pyboost
+      CPU: pyboost
+      GPU: pyboost
+      interface: function
