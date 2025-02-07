@@ -13,13 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include <vector>
 #include <memory>
-#include "runtime/device/convert_tensor_utils.h"
-#include "runtime/hardware/device_context_manager.h"
-#include "plugin/device/cpu/hal/hardware/cpu_memory_pool.h"
-#include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
+#include "runtime/device/res_manager/utils/convert_tensor_utils.h"
+#include "plugin/res_manager/cpu/cpu_mem_manager/cpu_memory_pool.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_synchronizer.h"
 #include "plugin/device/cpu/hal/device/cpu_hash_table_util.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 

@@ -34,7 +34,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "runtime/hardware/deprecated_interface.h"
 #include "runtime/device/auto_mem_offload.h"
-#include "runtime/device/memory_manager.h"
+#include "runtime/device/res_manager/mem_manager/memory_manager.h"
 #include "include/backend/optimizer/graph_optimizer.h"
 #include "runtime/pipeline/task/task.h"
 #include "ir/device_event.h"

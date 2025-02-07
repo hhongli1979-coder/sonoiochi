@@ -153,7 +153,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
 endif()
 
 target_link_libraries(mindspore_backend PRIVATE mindspore_core mindspore_ops
-        mindspore_common mindspore_backend_manager proto_input mindspore_res_manager)
+        mindspore_common mindspore_backend_manager proto_input mindspore_res_manager mindspore_cpu_res_manager)
 target_link_libraries(mindspore_backend PRIVATE securec)
 
 
@@ -226,18 +226,19 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     if(NOT MSVC)
         target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore mindspore_ops_grad
                 -Wl,--no-whole-archive mindspore_core
-                mindspore_ops mindspore_common mindspore_backend mindspore_backend_manager mindspore_res_manager)
+                mindspore_ops mindspore_common mindspore_backend mindspore_backend_manager
+                mindspore_res_manager mindspore_cpu_res_manager)
     else()
         target_link_libraries(_c_expression PRIVATE mindspore_core mindspore_ops
                 mindspore_common mindspore_backend mindspore mindspore_ops_grad mindspore_backend_manager
-                mindspore_res_manager)
+                mindspore_res_manager mindspore_cpu_res_manager)
         target_link_options(_c_expression PRIVATE "/WHOLEARCHIVE:mindspore_ops_grad.lib")
     endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::eigen mindspore::json)
     target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore mindspore_ops_grad proto_input -Wl,-noall_load
         mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_backend_manager
-        mindspore_res_manager)
+        mindspore_res_manager mindspore_cpu_res_manager)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 else()
     if(ENABLE_CPU AND NOT WIN32)
@@ -245,7 +246,7 @@ else()
     endif()
     target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore mindspore_ops_grad
             proto_input -Wl,--no-whole-archive mindspore_core mindspore_ops mindspore_common mindspore_backend
-            mindspore_backend_manager mindspore_res_manager)
+            mindspore_backend_manager mindspore_res_manager mindspore_cpu_res_manager)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 endif()
 

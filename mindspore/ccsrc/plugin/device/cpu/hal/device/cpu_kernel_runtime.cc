@@ -25,7 +25,7 @@
 #include "kernel/kernel.h"
 #include "kernel/framework_utils.h"
 #include "kernel/cpu/cpu_kernel.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
 #include "utils/ms_context.h"
 #include "include/backend/anf_runtime_algorithm.h"

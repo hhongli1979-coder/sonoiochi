@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_MEMORY_MANAGER_H_
-#define MINDSPORE_CCSRC_RUNTIME_DEVICE_MEMORY_MANAGER_H_
+#ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_RES_MANAGER_MEM_MANAGER_MEMORY_MANAGER_H_
+#define MINDSPORE_CCSRC_RUNTIME_DEVICE_RES_MANAGER_MEM_MANAGER_MEMORY_MANAGER_H_
 #include <memory>
 #include <utility>
 #include <vector>
@@ -24,7 +24,6 @@
 #include <string>
 #include <unordered_map>
 #include "include/backend/mem_reuse/dynamic_mem_pool.h"
-#include "runtime/device/common_somas_allocator.h"
 
 namespace mindspore {
 namespace device {
@@ -32,7 +31,6 @@ enum MemType { kStaticMem, kDynamicMem, kSomasReuseDynamicMem };
 constexpr int kGetAllOuts = -1;
 constexpr uint64_t kMemAlignSize = 512;
 constexpr uint64_t kTwiceMemAlignSize = kMemAlignSize << 1;
-using SomasAllocatorPtr = mindspore::device::CommonSomasAllocatorPtr;
 
 class BACKEND_EXPORT MemoryManager {
  public:
@@ -146,4 +144,4 @@ class BACKEND_EXPORT MemoryManager {
 };
 }  // namespace device
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_RUNTIME_DEVICE_MEMORY_MANAGER_H_
+#endif  // MINDSPORE_CCSRC_RUNTIME_DEVICE_RES_MANAGER_MEM_MANAGER_MEMORY_MANAGER_H_
