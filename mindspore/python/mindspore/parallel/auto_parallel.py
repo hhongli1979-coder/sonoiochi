@@ -68,6 +68,7 @@ class AutoParallel(Cell):
  
         self._memory_offload_config = dict()  # context.set_offload_context
         self._transformer_opt_config = ""  # ascend_config, parallel_speed_up_json_path
+
  
     def get_parallel_mode(self):
         return self._parallel_mode
