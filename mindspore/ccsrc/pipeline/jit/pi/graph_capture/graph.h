@@ -204,7 +204,6 @@ class Graph {
 
   std::vector<ValueNode *> CollectAliveNode(int bci, std::vector<int> * = nullptr,
                                             bool collect_side_effect = true) const;
-  std::vector<ValueNode *> CollectSideEffectRecords(int bci) const;
 
   void FoundInnerClass() { found_inner_class = true; }
 

@@ -40,35 +40,87 @@ void GraphAnalyzer::OptimizeSideEffectRecord() const {
   if (graph_->GetSideEffect()->IsEmpty()) {
     return;
   }
-  auto alive = graph_->CollectAliveNode(graph_->GetStopTraceBci());
-  auto side_effect_required_size = graph_->GetSideEffect()->GetRequiredNodes().size();
-  auto size = alive.size() - side_effect_required_size;  // fixme, out of boundary
-  graph_->GetSideEffect()->Optimize({alive.begin(), alive.begin() + size});
+  const std::vector<ValueNode *> &alive = graph_->CollectAliveNode(graph_->GetStopTraceBci());
+  graph_->GetSideEffect()->Optimize(alive);
 }
 
-// void GraphAnalyzer::ResetSideEffectRecord() const {
-//   // side-effect rollback, adapter later
-//   // sub-graph side-effect rollback, adapter later
-//   int break_bci = graph_->GetStopTraceBci();
-//   if (break_bci == -1 || graph_->GetSideEffect()->IsEmpty()) {
-//     return;
-//   }
-//   const auto &side_effect_nodes = graph_->GetSideEffect()->nodes();
-//   for (const auto &pair : side_effect_nodes) {
-//     Graph *g = pair.first->GetGraph();
-//     if (g != nullptr && g != graph_) {
-//       MS_LOG(ERROR) << "function " << PyCodeWrapper(g->GetCodeObj()).Name()
-//                     << " has side-effect but not implement side-effect rollback";
-//       return;
-//     }
-//   }
-//
-//   // if break point is changed, rollback graph nodes(only reset break bci) and side-effect record
-//   const auto &nodes = graph_->GetTracedNodes();
-//   auto iter = std::find_if(nodes.begin(), nodes.end(), [&break_bci](ValueNode *i) { return i->bci() > break_bci; });
-//   graph_->GetSideEffect()->ResetRecord({nodes.begin(), iter});
-//   OptimizeSideEffectRecord();  // after reset record, rollback side-effect record status
-// }
+namespace {
+CallNode *FindBreakAtCall(const Graph *graph) {
+  int break_bci = graph->GetStopTraceBci();
+  if (break_bci == -1) {
+    return nullptr;
+  }
+  const std::vector<ValueNode *> &traced_nodes = graph->GetTracedNodes();
+  auto it = std::find_if(traced_nodes.rbegin(), traced_nodes.rend(), [break_bci](ValueNode *node) {
+    return node->bci() == break_bci && node->GetType() == AbstractNode::Call &&
+           (static_cast<CallNode *>(node))->GetSubGraph() != nullptr;
+  });
+  return it != traced_nodes.rend() ? static_cast<CallNode *>(*it) : nullptr;
+}
+
+void CollectAllSubGraphs(const Graph *root, int break_bci, std::unordered_set<const Graph *> *sub_graphs) {
+  for (ValueNode *node : root->GetTracedNodes()) {
+    if (node->GetType() == ValueNode::Call && (break_bci == -1 || node->bci() < break_bci)) {
+      auto call_node = static_cast<CallNode *>(node);
+      if (call_node->GetSubGraph() != nullptr) {
+        Graph *sub_graph = call_node->GetSubGraph();
+        sub_graphs->insert(sub_graph);
+        CollectAllSubGraphs(sub_graph, sub_graph->GetStopTraceBci(), sub_graphs);
+      }
+    }
+  }
+}
+
+std::vector<ValueNode *> CollectSideEffectRecords(const Graph *graph, int break_bci) {
+  std::unordered_set<const Graph *> sub_graphs;
+  CollectAllSubGraphs(graph, break_bci, &sub_graphs);
+
+  std::vector<ValueNode *> result;
+  for (const auto &pair : graph->GetSideEffect()->nodes()) {
+    ValueNode *node = pair.first;
+    if (sub_graphs.find(node->GetGraph()) != sub_graphs.end() ||
+        (node->GetGraph() == graph && (break_bci == -1 || node->bci() < break_bci))) {
+      result.push_back(node);
+    }
+  }
+  return result;
+}
+
+std::unordered_set<ValueNode *> CollectSideEffectAliveNodes(const Graph *graph, int break_bci) {
+  const std::vector<ValueNode *> &nodes = CollectSideEffectRecords(graph, break_bci);
+
+  std::unordered_set<ValueNode *> result;
+  auto &side_effect = graph->GetSideEffect();
+  for (ValueNode *node : nodes) {
+    const std::vector<ValueNode *> &alive_nodes = side_effect->GetKeepAlive(node);
+    result.insert(alive_nodes.begin(), alive_nodes.end());
+  }
+  return result;
+}
+
+inline bool IsBreakAtCall(Graph *graph) { return FindBreakAtCall(graph) != nullptr; }
+}  // namespace
+
+void GraphAnalyzer::ResetSideEffectRecord() const {
+  int break_bci = graph_->GetStopTraceBci();
+  if (break_bci == -1 || graph_->GetSideEffect()->IsEmpty()) {
+    return;
+  }
+  auto &side_effect = graph_->GetSideEffect();
+  if (IsBreakAtCall(graph_) && !graphs_list_.empty()) {
+    std::set<ValueNode *> nodes_set;
+    for (const Graph *graph : graphs_list_) {
+      const std::vector<ValueNode *> &nodes = CollectSideEffectRecords(graph, graph->GetStopTraceBci());
+      nodes_set.insert(nodes.begin(), nodes.end());
+    }
+    side_effect->ResetRecord(nodes_set);
+  } else {
+    const std::vector<ValueNode *> &nodes = CollectSideEffectRecords(graph_, break_bci);
+    side_effect->ResetRecord({nodes.begin(), nodes.end()});
+  }
+
+  OptimizeSideEffectRecord();
+}
 
 std::vector<ValueNode *> GraphAnalyzer::GetAliveLocals(Graph *g) {
   int bci = g->GetStopTraceBci();
@@ -188,8 +240,7 @@ void GraphAnalyzer::Analyze() {
   };
 
   CollectClosureSideEffect();
-  //  OptimizeSideEffectRecord();  // fixme
-  graph_->GetSideEffect()->Optimize({});  // todo
+  OptimizeSideEffectRecord();
 
   auto origin_stop_bci = graph_->GetStopTraceBci();
   // assume all values is captured to func_graph
@@ -614,10 +665,6 @@ bool GraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) {
                                  << node->ToString();
     }
   }
-  //  ExpandGraphOutput();
-  //  std::reverse(outputs_optimize.operations.begin(), outputs_optimize.operations.end());
-  //  // avoid missing value, update use-def at last, update all inputs use new node
-  //  UpdateUseDefNode();
   return true;
 }
 
@@ -684,26 +731,6 @@ void GraphAnalyzer::UseDefAnalyze() {
   std::reverse(outputs_optimize.operations.begin(), outputs_optimize.operations.end());
   // avoid missing value, update use-def at last, update all inputs use new node
   UpdateUseDefNode();
-}
-
-static CallNode *FindBreakAtCall(Graph *graph) {
-  const int break_bci = graph->GetStopTraceBci();
-  const auto &traced_nodes = graph->GetTracedNodes();
-  auto it = std::find_if(traced_nodes.rbegin(), traced_nodes.rend(), [break_bci](ValueNode *node) {
-    return node->bci() == break_bci && node->GetType() == AbstractNode::Call &&
-           (static_cast<CallNode *>(node))->GetSubGraph() != nullptr;
-  });
-  return it != traced_nodes.rend() ? static_cast<CallNode *>(*it) : nullptr;
-  //  auto it = std::find_if(graph->GetTracedNodes().rbegin(), graph->GetTracedNodes().rend(),
-  //                         [break_bci](ValueNode *node) { return node->bci() == break_bci; });
-  //  if (it != graph->GetTracedNodes().rend() && (*it)->GetType() == AbstractNode::Call) {
-  //    auto *call_node = static_cast<CallNode *>(*it);
-  //    MS_EXCEPTION_IF_NULL(call_node);
-  //    if (call_node->GetSubGraph() != nullptr) {
-  //      return call_node;
-  //    }
-  //  }
-  //  return nullptr;
 }
 
 static bool TryAddSubGraphOutput(const std::vector<ValueNode *> &subgraph_outputs, CallNode *call_node,
@@ -967,46 +994,6 @@ bool GraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::vect
   //    UpdateUseDefOrder(&outputs_opt.operations);
   //  }
   return finish;
-}
-
-inline bool IsBreakAtCall(Graph *graph) { return FindBreakAtCall(graph) != nullptr; }
-
-void GraphAnalyzer::ResetSideEffectRecord() const {
-  // side-effect rollback, adapter later
-  // sub-graph side-effect rollback, adapter later
-  int break_bci = graph_->GetStopTraceBci();
-  if (break_bci == -1 || graph_->GetSideEffect()->IsEmpty()) {
-    return;
-  }
-  auto &side_effect = graph_->GetSideEffect();
-  //  if (info_.captured_.operations.empty()) {
-  //    MS_LOG(DEBUG) << "Has no graph, clear all side-effect";
-  //    side_effect->ResetRecord({});
-  //    return;
-  //  }
-  if (IsBreakAtCall(graph_) && !graphs_list_.empty()) {
-    MS_LOG(DEBUG) << "Break at call, and need to recollect side-effect nodes for " << graphs_list_.size() << " graphs";
-    std::set<ValueNode *> nodes_set;
-    for (auto *graph : graphs_list_) {
-      const auto &nodes = graph->CollectSideEffectRecords(graph->GetStopTraceBci());
-      nodes_set.insert(nodes.begin(), nodes.end());
-    }
-    side_effect->ResetRecord(nodes_set);
-    return;
-  }
-  const auto &nodes = graph_->CollectSideEffectRecords(break_bci);
-  side_effect->ResetRecord({nodes.begin(), nodes.end()});
-
-  //  const auto &nodes = graph_->GetSideEffect()->nodes();
-  //  for (const auto &pair : nodes) {
-  //    Graph *g = pair.first->GetGraph();
-  //    if (g != nullptr && g != graph_) {
-  //      MS_LOG(ERROR) << "function " << PyCodeWrapper(g->GetCodeObj()).Name()
-  //                    << " has side-effect but not implement side-effect rollback";
-  //      return;
-  //    }
-  //  }
-  //  this->GraphAnalyzer::ResetSideEffectRecord();
 }
 
 namespace {

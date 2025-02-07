@@ -560,24 +560,6 @@ std::unordered_set<ValueNode *> Graph::CollectSideEffectAliveNodes(int bci) cons
   return result;
 }
 
-std::vector<ValueNode *> Graph::CollectSideEffectRecords(int bci) const {
-  std::unordered_set<const Graph *> graphs;
-  CollectAllSubGraphs(this, bci, &graphs);
-
-  std::vector<ValueNode *> result;
-  for (const auto &pair : side_effect_->nodes()) {
-    ValueNode *node = pair.first;
-    if ((node->GetGraph() == this && (bci == -1 || node->bci() < bci)) ||
-        graphs.find(node->GetGraph()) != graphs.end()) {
-      result.push_back(node);
-    }
-  }
-  for (auto *node : result) {
-    MS_LOG(DEBUG) << "Collect side-effect record: " << node->ToString();
-  }
-  return result;
-}
-
 std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids, bool collect_side_effect) const {
   std::vector<ValueNode *> result;
   if (bci == -1) {
