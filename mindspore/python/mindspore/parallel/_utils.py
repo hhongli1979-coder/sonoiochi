@@ -25,8 +25,13 @@ from mindspore.common.dtype import dtype_to_nptype
 from mindspore.common import dtype as mstype
 from mindspore.communication.management import get_group_size, get_rank
 from mindspore.communication._comm_helper import _is_initialized
+<<<<<<< HEAD
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
+=======
+>>>>>>> dc0a17870c9 (AutoInterface modification, transformer_opt, comm_fusion,)
 from mindspore.parallel.shard import Layout
+from mindspore.parallel._auto_parallel_context import auto_parallel_context, _set_auto_parallel_context, \
+    _reset_auto_parallel_context
 from mindspore.common.seed import get_seed
 from mindspore._c_expression import GraphExecutor_, TensorPy as Tensor_
 from mindspore.parallel._tensor import _load_tensor_by_layout, _load_tensor_shape_by_layout
