@@ -27,6 +27,8 @@ void InsertPreFetchDepend::Init(const FuncGraphPtr &graph) {
   func_graph_ = graph;
   kernel_graph_ = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph_);
+  kernel_graph_->SetExecOrderByDefault();
+  MakeExecOrderCache();
 }
 
 void InsertPreFetchDepend::MakeExecOrderCache() {
@@ -59,15 +61,15 @@ void InsertPreFetchDepend::InsertDepend(const CNodePtr &move_to_node, const CNod
 
 bool InsertPreFetchDepend::Run(const FuncGraphPtr &graph) {
   Init(graph);
-  MakeExecOrderCache();
   bool changed = false;
   const auto &execution_order = kernel_graph_->execution_order();
   HashSet<CNodePtr> swap_in_nodes;
   for (size_t i = 0; i < execution_order.size(); ++i) {
     const auto &node = execution_order[i];
     MS_ERROR_IF_NULL(node);
-    for (ssize_t j = 1; j <= node->input_tensor_num(); ++j) {
-      const auto &input = common::AnfAlgo::VisitKernelWithReturnType(node->input(j), kIndex0);
+    const auto& inputs = node->inputs();
+    for (ssize_t j = 1; j < inputs.size(); ++j) {
+      const auto &input = common::AnfAlgo::VisitKernelWithReturnType(inputs[j], kIndex0);
       if (!input.first->isa<CNode>()) {
         continue;
       }
