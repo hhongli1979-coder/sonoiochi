@@ -442,10 +442,12 @@ from mindspore.ops.auto_generate import addmv_op
 # 1028
 from mindspore.ops.function.math_func import var_ext
 
+# 1030 log_
+from mindspore.ops.auto_generate.gen_ops_prim import inplace_log_op
+
 from .._checkparam import check_axis_in_range
 from ..ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ..ops.composite.multitype_ops import _compile_utils as compile_utils
-
 
 ########################################functions########################################
 unique_dim_ = UniqueDim()
@@ -1718,3 +1720,7 @@ def tensor_floor_div(input, other):
 
 def tensor_floor_div_scalar(input, other):
     return floor_div_scalar_op(input, other)
+
+# 1030
+def tensor_log_(input):
+    return inplace_log_op(input)
