@@ -425,33 +425,33 @@ class _RNNBase(Cell):
         num_directions = 2 if bidirectional else 1
         self.is_lstm = mode == "LSTM"
 
-        w_ih_list = []
-        w_hh_list = []
-        b_ih_list = []
-        b_hh_list = []
+        self.w_ih_list = []
+        self.w_hh_list = []
+        self.b_ih_list = []
+        self.b_hh_list = []
         stdv = 1 / math.sqrt(self.hidden_size)
         for layer in range(num_layers):
             for direction in range(num_directions):
                 layer_input_size = input_size if layer == 0 else hidden_size * num_directions
                 suffix = '_reverse' if direction == 1 else ''
 
-                w_ih_list.append(Parameter(
+                self.w_ih_list.append(Parameter(
                     Tensor(np.random.uniform(-stdv, stdv, (gate_size, layer_input_size)).astype(np.float32),
                            dtype=dtype), name='weight_ih_l{}{}'.format(layer, suffix)))
-                w_hh_list.append(Parameter(
+                self.w_hh_list.append(Parameter(
                     Tensor(np.random.uniform(-stdv, stdv, (gate_size, hidden_size)).astype(np.float32),
                            dtype=dtype), name='weight_hh_l{}{}'.format(layer, suffix)))
                 if has_bias:
-                    b_ih_list.append(Parameter(
+                    self.b_ih_list.append(Parameter(
                         Tensor(np.random.uniform(-stdv, stdv, (gate_size)).astype(np.float32), dtype=dtype),
                         name='bias_ih_l{}{}'.format(layer, suffix)))
-                    b_hh_list.append(Parameter(
+                    self.b_hh_list.append(Parameter(
                         Tensor(np.random.uniform(-stdv, stdv, (gate_size)).astype(np.float32), dtype=dtype),
                         name='bias_hh_l{}{}'.format(layer, suffix)))
-        self.w_ih_list = ParameterTuple(w_ih_list)
-        self.w_hh_list = ParameterTuple(w_hh_list)
-        self.b_ih_list = ParameterTuple(b_ih_list)
-        self.b_hh_list = ParameterTuple(b_hh_list)
+        self.w_ih_list = ParameterTuple(self.w_ih_list)
+        self.w_hh_list = ParameterTuple(self.w_hh_list)
+        self.b_ih_list = ParameterTuple(self.b_ih_list)
+        self.b_hh_list = ParameterTuple(self.b_hh_list)
 
     def _stacked_bi_dynamic_rnn(self, x, h, seq_length):
         """stacked bidirectional dynamic_rnn"""
