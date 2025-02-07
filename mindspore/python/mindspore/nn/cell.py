@@ -49,6 +49,7 @@ from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.tensor import Tensor
 from mindspore.common._stub_tensor import StubTensor
 from mindspore.ops.operations import Cast
+from mindspore.ops.operations.other_ops import stop_gradient_
 from mindspore.ops.primitive import Primitive
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.parallel.shard import Shard
@@ -56,6 +57,7 @@ from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common._decorator import deprecated
 from mindspore.common._register_for_recompute import recompute_registry
 from mindspore.nn.utils.hooks import RemovableHandle
+from mindspore.nn.buffer import Buffer
 
 _global_buffer_registration_hooks: Dict[int, Callable] = OrderedDict()
 
@@ -503,6 +505,7 @@ class Cell(Cell_):
                 tensor = output
             if isinstance(tensor, StubTensor):
                 tensor = tensor.stub_sync()
+        tensor = stop_gradient_(tensor)
         self._buffers[name] = tensor
         if persistent:
             self._non_persistent_buffers_set.discard(name)
@@ -1254,6 +1257,14 @@ class Cell(Cell_):
                     f"can not assign this type: '{type(value)}' as a cell.")
             cells[name] = None
             return
+        buffers = self.__dict__.get('_buffers')
+        if buffers is not None and name in buffers:
+            if value is not None:
+                raise TypeError(
+                    f"Buffer '{name}' already exists in network, "
+                    f"can not assign this type: '{type(value)}' as a buffer.")
+            buffers[name] = None
+            return
         object.__setattr__(self, name, value)
 
     def __setattr__(self, name, value):
@@ -1263,6 +1274,10 @@ class Cell(Cell_):
             self._set_attr_for_parameter_in_list_or_tuple(name, value)
         elif isinstance(value, Cell):
             self._set_attr_for_cell(name, value)
+        elif isinstance(value, Buffer):
+            if name in self.__dict__:
+                del self.__dict__[name]
+            self.register_buffer(name, value)
         elif isinstance(value, Primitive):
             value.set_prim_instance_name(name)
             self._primitives[name] = value
