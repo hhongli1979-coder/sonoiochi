@@ -147,14 +147,14 @@ class NPUProfilerAnalysis:
     """
 
     @classmethod
-    def online_analyse(cls):
+    def online_analyse(cls, async_mode: bool = False):
         """
         Online analysis for NPU
         """
         cls._pre_analyse_online()
-        if ProfilerContext().mode == AnalysisMode.SYNC_MODE.value:
+        if async_mode == AnalysisMode.SYNC_MODE.value:
             cls._run_tasks(**ProfilerContext().to_dict())
-        elif ProfilerContext().mode == AnalysisMode.ASYNC_MODE.value:
+        elif async_mode == AnalysisMode.ASYNC_MODE.value:
             MultiProcessPool().add_async_job(cls._run_tasks, **ProfilerContext().to_dict())
 
     @classmethod

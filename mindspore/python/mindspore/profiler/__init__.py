@@ -29,7 +29,9 @@ __all__ = [
     "ProfilerActivity",
     "AicoreMetrics",
     "DynamicProfilerMonitor",
-    "mstx"
+    "mstx",
+    "_ExperimentalConfig",
+    "profile"
 ]
 
 from mindspore.profiler.mstx import Mstx as mstx
@@ -39,3 +41,5 @@ from mindspore.profiler.schedule import Schedule as schedule
 from mindspore.profiler.envprofiler import EnvProfiler
 from mindspore.profiler.common.constant import ProfilerLevel, ProfilerActivity, AicoreMetrics
 from mindspore.profiler.dynamic_profiler import DynamicProfilerMonitor
+from mindspore.profiler.experimental_config import _ExperimentalConfig
+from mindspore.profiler.profiler import Profile as profile
