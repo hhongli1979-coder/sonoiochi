@@ -16,15 +16,22 @@
 
 #include "runtime/graph_scheduler/actor/loop_count_actor.h"
 #include <set>
+#include <future>
+#include <thread>
+#include "runtime/device/device_address_utils.h"
 #include "runtime/graph_scheduler/actor/data_prepare_actor.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/recorder_actor.h"
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "runtime/graph_scheduler/actor/profiler_actor.h"
+#include "runtime/graph_scheduler/actor/kernel_cache.h"
+#include "runtime/graph_scheduler/actor/process.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 #include "runtime/graph_scheduler/actor/control_flow/entrance_actor.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
 #include "runtime/device/stream_synchronizer.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/distributed/collective/collective_manager.h"
@@ -61,6 +68,34 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
     return;
   }
 
+  static const std::unordered_set<int> trigger_counts = {5, 6, 8, 12, 30};
+
+  auto &cache = KernelCache::GetInstance();
+  cache.need_add = (trigger_counts.find(total_running_count_) != trigger_counts.end());
+
+  static auto &process = Process::GetInstance();
+
+  if (trigger_counts.find(total_running_count_ - 1) != trigger_counts.end()) {
+    cache.SwapBuffers(total_running_count_ - 1);
+    MS_LOG(ERROR) << "XXL DEBUG SubmitAsyncProcessKernels step " << total_running_count_;
+    process.SubmitAsyncProcessKernels(total_running_count_ - 1);
+  }
+
+  if (trigger_counts.find(total_running_count_ - 2) != trigger_counts.end()) {
+    if (process.AsyncProcessKernelsCompleted(total_running_count_ - 2)) {
+      MS_LOG(ERROR) << "XXL DEBUG ValidateCommGroupExecuteOrders step " << total_running_count_;
+      process.ValidateCommGroupExecuteOrders(total_running_count_ - 2);
+    } else {
+      MS_LOG(WARNING) << "Async process for step " << (total_running_count_ - 2)
+                      << " is not completed. Discarding results.";
+
+      {
+        std::lock_guard<std::mutex> lock(process.result_mutex_);
+        process.latest_results_.erase(total_running_count_ - 2);
+      }
+    }
+  }
+
   // Debug actor is blocked, must wait debug actor callback message to process continue.
   if (debug_aid_ != nullptr) {
     SendDebugReq(context);
@@ -73,7 +108,6 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
     SendProfilerReq(context);
     return;
   }
-
   // Sync device stream.
   if ((strategy_ == GraphExecutionStrategy::kPipeline) && is_need_sync_stream_) {
     MS_LOG(INFO) << "Sync stream in the step end.";
