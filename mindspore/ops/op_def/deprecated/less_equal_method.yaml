@@ -1,0 +1,12 @@
+#deprecated less_equal
+less_equal:
+  args:
+    input:
+      dtype: tensor
+      type_cast: number, bool
+    other:
+      dtype: tensor
+      type_cast: number, bool
+  returns:
+    output:
+      dtype: tensor

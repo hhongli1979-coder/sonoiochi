@@ -741,9 +741,6 @@ def tensor_isfinite(input):
 # 51 item
 
 # 52 le
-def tensor_le(input, other):
-    return le(input, other)
-
 
 # 53 less
 def tensor_less(input, other):
@@ -751,6 +748,11 @@ def tensor_less(input, other):
 
 
 # 54 less_equal
+def tensor_less_equal(input, other):
+    return le(input, other)
+
+def deprecated_tensor_less_equal(input, other):
+    return le(input, other)
 
 # 55 log
 def tensor_log(input):

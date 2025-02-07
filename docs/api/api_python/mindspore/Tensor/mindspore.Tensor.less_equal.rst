@@ -6,6 +6,7 @@ mindspore.Tensor.less_equal
     逐元素计算 :math:`self <= other` 的bool值。
 
     .. math::
+
         out_{i} =\begin{cases}
             & \text{True,    if } self_{i}<=other_{i} \\
             & \text{False,   if } self_{i}>other_{i}
