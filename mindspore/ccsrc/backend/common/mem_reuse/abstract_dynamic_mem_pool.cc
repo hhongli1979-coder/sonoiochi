@@ -1153,15 +1153,12 @@ AbstractEnhancedDynamicMemPool::AbstractEnhancedDynamicMemPool() {}
 void AbstractEnhancedDynamicMemPool::ReportMemoryPoolInfo() {
   // Report memory data to profiler.
 #ifdef ENABLE_DEBUGGER
-  MS_LOG(WARNING) << "ReportMemoryPoolInfo start";
   static auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
   if (profiler_inst->GetEnableFlag() && profiler_inst->GetProfileMemoryFlag()) {
-    MS_LOG(WARNING) << "ReportMemoryPoolInfo report";
     profiler_inst->RecordMemoryPoolInfo(TotalUsedMemStatistics(), TotalMemStatistics(),
                                         TotalUsedByEventMemStatistics());
   }
-  MS_LOG(WARNING) << "ReportMemoryPoolInfo end";
 #endif
 }
 

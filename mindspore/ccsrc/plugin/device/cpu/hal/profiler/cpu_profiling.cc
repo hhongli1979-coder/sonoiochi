@@ -232,7 +232,7 @@ void CPUProfiler::RecordGpuOneStepStartEndInfo() {
   }
 }
 
-void CPUProfiler::RecordMemoryPoolInfo(const size_t total_allocated, const size_t total_reserved,
+[[gnu::used]] void CPUProfiler::RecordMemoryPoolInfo(const size_t total_allocated, const size_t total_reserved,
                                        const size_t used_by_event_mem) {
   if (!GetEnableFlag() || !GetProfileMemoryFlag()) {
     return;
