@@ -332,7 +332,7 @@ class TFTRegister(Callback):
         self.tft.tft_register_clean_handler(_tft_clean_callback, self)
         self.tft.tft_register_repair_handler(_tft_repair_callback, self)
 
-        world_size = _get_device_num()
+        world_size = get_group_size()
         cur_rank = get_rank()
         enable_local_copy = False
         enable_arf = False
