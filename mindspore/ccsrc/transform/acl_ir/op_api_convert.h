@@ -71,6 +71,10 @@ using _aclSetDynamicTensorAddr = int (*)(aclOpExecutor *executor, const size_t i
 extern std::vector<std::pair<void *, std::string>> opapi_lib_handle;
 extern void LoadOpApiLib();
 
+inline std::string AscendVesrionHint() {
+  return "Please install recommended Ascend version refer to the match info on: https://www.mindspore.cn/install";
+}
+
 // Get op api func.
 inline std::string GetOpApiLibName() { return "/lib64/libopapi.so"; }
 

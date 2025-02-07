@@ -237,154 +237,158 @@ class ApiCachePool {
   } while (false)
 
 // For custom op generate executor.
-#define GEN_CUSTOM_EXECUTOR(aclnn_api, ...)                                                                       \
-  [](const std::string &api_str, const std::string &workspace_api_name, const auto &... args) -> auto {           \
-    static transform::ApiCachePool api_cache_pool;                                                                \
-    const char *api_name = api_cache_pool.get(api_str);                                                           \
-    const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());                 \
-    if (get_workspace_size_func_ptr == nullptr) {                                                                 \
-      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
-    }                                                                                                             \
-    uint64_t workspace_size = 0;                                                                                  \
-    transform::aclOpExecutor *executor = nullptr;                                                                 \
-    std::function<void()> release_func = nullptr;                                                                 \
-    uint64_t *workspace_size_addr = &workspace_size;                                                              \
-    transform::aclOpExecutor **executor_addr = &executor;                                                         \
-    if (HitCache(api_name, executor_addr, workspace_size_addr, args...)) {                                        \
-      MS_LOG(DEBUG) << "gen executor aclnn cache hit.";                                                           \
-      return std::make_tuple(workspace_size, executor, release_func);                                             \
-    }                                                                                                             \
-    MS_LOG(DEBUG) << "gen executor aclnn cache miss.";                                                            \
-    auto init_mem_func = transform::OpApiDefaultResource::GetInstance().init_mem_func();                          \
-    if (init_mem_func) {                                                                                          \
-      init_mem_func(nullptr, false);                                                                              \
-    }                                                                                                             \
-    auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr);                 \
-    auto get_workspace_size_func = transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);  \
-    auto workspace_status = transform::call(get_workspace_size_func, converted_params);                           \
-    if (workspace_status != 0) {                                                                                  \
-      MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                                   \
-    }                                                                                                             \
-    auto releas_call = transform::ReleaseCall(std::move(converted_params));                                       \
-    release_func = std::function<void()>(releas_call);                                                            \
-    auto uninit_mem_func = transform::OpApiDefaultResource::GetInstance().uninit_mem_func();                      \
-    if (uninit_mem_func) {                                                                                        \
-      uninit_mem_func(nullptr, false);                                                                            \
-    }                                                                                                             \
-    transform::UninitCacheThreadLocal();                                                                          \
-    return std::make_tuple(workspace_size, executor, release_func);                                               \
-  }                                                                                                               \
+#define GEN_CUSTOM_EXECUTOR(aclnn_api, ...)                                                                      \
+  [](const std::string &api_str, const std::string &workspace_api_name, const auto &... args) -> auto {          \
+    static transform::ApiCachePool api_cache_pool;                                                               \
+    const char *api_name = api_cache_pool.get(api_str);                                                          \
+    const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());                \
+    if (get_workspace_size_func_ptr == nullptr) {                                                                \
+      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", "              \
+                        << transform::AscendVesrionHint();                                                       \
+    }                                                                                                            \
+    uint64_t workspace_size = 0;                                                                                 \
+    transform::aclOpExecutor *executor = nullptr;                                                                \
+    std::function<void()> release_func = nullptr;                                                                \
+    uint64_t *workspace_size_addr = &workspace_size;                                                             \
+    transform::aclOpExecutor **executor_addr = &executor;                                                        \
+    if (HitCache(api_name, executor_addr, workspace_size_addr, args...)) {                                       \
+      MS_LOG(DEBUG) << "gen executor aclnn cache hit.";                                                          \
+      return std::make_tuple(workspace_size, executor, release_func);                                            \
+    }                                                                                                            \
+    MS_LOG(DEBUG) << "gen executor aclnn cache miss.";                                                           \
+    auto init_mem_func = transform::OpApiDefaultResource::GetInstance().init_mem_func();                         \
+    if (init_mem_func) {                                                                                         \
+      init_mem_func(nullptr, false);                                                                             \
+    }                                                                                                            \
+    auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr);                \
+    auto get_workspace_size_func = transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr); \
+    auto workspace_status = transform::call(get_workspace_size_func, converted_params);                          \
+    if (workspace_status != 0) {                                                                                 \
+      MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                                  \
+    }                                                                                                            \
+    auto releas_call = transform::ReleaseCall(std::move(converted_params));                                      \
+    release_func = std::function<void()>(releas_call);                                                           \
+    auto uninit_mem_func = transform::OpApiDefaultResource::GetInstance().uninit_mem_func();                     \
+    if (uninit_mem_func) {                                                                                       \
+      uninit_mem_func(nullptr, false);                                                                           \
+    }                                                                                                            \
+    transform::UninitCacheThreadLocal();                                                                         \
+    return std::make_tuple(workspace_size, executor, release_func);                                              \
+  }                                                                                                              \
   (aclnn_api, aclnn_api + "GetWorkspaceSize", __VA_ARGS__)
 
 // For generate executor.
-#define GEN_EXECUTOR(aclnn_api, ...)                                                                              \
-  [](const std::string &api_str, const std::string &workspace_api_name, const auto &... args) -> auto {           \
-    static transform::ApiCachePool api_cache_pool;                                                                \
-    static const std::set<std::string> sync_launch_api = {"aclnnNonzeroV2", "aclnnMaskedSelect", "aclnnNonzero",  \
-                                                          "aclnnUniqueDim", "aclnnUnique2"};                      \
-    const char *api_name = api_cache_pool.get(api_str);                                                           \
-    static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());          \
-    if (get_workspace_size_func_ptr == nullptr) {                                                                 \
-      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
-    }                                                                                                             \
-    uint64_t workspace_size = 0;                                                                                  \
-    transform::aclOpExecutor *executor = nullptr;                                                                 \
-    std::function<void()> release_func = nullptr;                                                                 \
-    uint64_t *workspace_size_addr = &workspace_size;                                                              \
-    transform::aclOpExecutor **executor_addr = &executor;                                                         \
-    auto process_cache = transform::ProcessCache(nullptr);                                                        \
-    if (sync_launch_api.find(std::string(api_name)) == sync_launch_api.end() &&                                   \
-        HitCache(api_name, executor_addr, workspace_size_addr, args...)) {                                        \
-      MS_LOG(DEBUG) << "gen executor aclnn cache hit.";                                                           \
-      return std::make_tuple(workspace_size, executor, process_cache, release_func);                              \
-    }                                                                                                             \
-    MS_LOG(DEBUG) << "gen executor aclnn cache miss.";                                                            \
-    auto init_mem_func = transform::OpApiDefaultResource::GetInstance().init_mem_func();                          \
-    if (init_mem_func) {                                                                                          \
-      init_mem_func(nullptr, false);                                                                              \
-    }                                                                                                             \
-    auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr);                 \
-    static auto get_workspace_size_func =                                                                         \
-      transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);                               \
-    auto workspace_status = transform::call(get_workspace_size_func, converted_params);                           \
-    if (workspace_status != 0) {                                                                                  \
-      MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                                   \
-    }                                                                                                             \
-    auto releas_call = transform::ReleaseCall(std::move(converted_params));                                       \
-    release_func = std::function<void()>(releas_call);                                                            \
-    auto graph_cache = transform::GraphCache(executor, std::move(converted_params));                              \
-    process_cache = transform::ProcessCache(graph_cache);                                                         \
-    auto uninit_mem_func = transform::OpApiDefaultResource::GetInstance().uninit_mem_func();                      \
-    if (uninit_mem_func) {                                                                                        \
-      uninit_mem_func(nullptr, false);                                                                            \
-    }                                                                                                             \
-    transform::UninitCacheThreadLocal();                                                                          \
-    return std::make_tuple(workspace_size, executor, process_cache, release_func);                                \
-  }                                                                                                               \
+#define GEN_EXECUTOR(aclnn_api, ...)                                                                             \
+  [](const std::string &api_str, const std::string &workspace_api_name, const auto &... args) -> auto {          \
+    static transform::ApiCachePool api_cache_pool;                                                               \
+    static const std::set<std::string> sync_launch_api = {"aclnnNonzeroV2", "aclnnMaskedSelect", "aclnnNonzero", \
+                                                          "aclnnUniqueDim", "aclnnUnique2"};                     \
+    const char *api_name = api_cache_pool.get(api_str);                                                          \
+    static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());         \
+    if (get_workspace_size_func_ptr == nullptr) {                                                                \
+      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", "              \
+                        << transform::AscendVesrionHint();                                                       \
+    }                                                                                                            \
+    uint64_t workspace_size = 0;                                                                                 \
+    transform::aclOpExecutor *executor = nullptr;                                                                \
+    std::function<void()> release_func = nullptr;                                                                \
+    uint64_t *workspace_size_addr = &workspace_size;                                                             \
+    transform::aclOpExecutor **executor_addr = &executor;                                                        \
+    auto process_cache = transform::ProcessCache(nullptr);                                                       \
+    if (sync_launch_api.find(std::string(api_name)) == sync_launch_api.end() &&                                  \
+        HitCache(api_name, executor_addr, workspace_size_addr, args...)) {                                       \
+      MS_LOG(DEBUG) << "gen executor aclnn cache hit.";                                                          \
+      return std::make_tuple(workspace_size, executor, process_cache, release_func);                             \
+    }                                                                                                            \
+    MS_LOG(DEBUG) << "gen executor aclnn cache miss.";                                                           \
+    auto init_mem_func = transform::OpApiDefaultResource::GetInstance().init_mem_func();                         \
+    if (init_mem_func) {                                                                                         \
+      init_mem_func(nullptr, false);                                                                             \
+    }                                                                                                            \
+    auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr);                \
+    static auto get_workspace_size_func =                                                                        \
+      transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);                              \
+    auto workspace_status = transform::call(get_workspace_size_func, converted_params);                          \
+    if (workspace_status != 0) {                                                                                 \
+      MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                                  \
+    }                                                                                                            \
+    auto releas_call = transform::ReleaseCall(std::move(converted_params));                                      \
+    release_func = std::function<void()>(releas_call);                                                           \
+    auto graph_cache = transform::GraphCache(executor, std::move(converted_params));                             \
+    process_cache = transform::ProcessCache(graph_cache);                                                        \
+    auto uninit_mem_func = transform::OpApiDefaultResource::GetInstance().uninit_mem_func();                     \
+    if (uninit_mem_func) {                                                                                       \
+      uninit_mem_func(nullptr, false);                                                                           \
+    }                                                                                                            \
+    transform::UninitCacheThreadLocal();                                                                         \
+    return std::make_tuple(workspace_size, executor, process_cache, release_func);                               \
+  }                                                                                                              \
   (aclnn_api, aclnn_api + "GetWorkspaceSize", __VA_ARGS__)
 
 // For generate executor without cache.
-#define GEN_EXECUTOR_CUST(aclnn_api, ...)                                                                         \
-  [](const std::string &workspace_api_name, auto &... args) -> auto {                                             \
-    static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());          \
-    if (get_workspace_size_func_ptr == nullptr) {                                                                 \
-      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
-    }                                                                                                             \
-    uint64_t workspace_size = 0;                                                                                  \
-    uint64_t *workspace_size_addr = &workspace_size;                                                              \
-    transform::aclOpExecutor *executor = nullptr;                                                                 \
-    transform::aclOpExecutor **executor_addr = &executor;                                                         \
-    auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr);                 \
-    static auto get_workspace_size_func =                                                                         \
-      transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);                               \
-    auto workspace_status = transform::call(get_workspace_size_func, converted_params);                           \
-    if (workspace_status != 0) {                                                                                  \
-      MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                                   \
-    }                                                                                                             \
-    return std::make_tuple(workspace_size, executor,                                                              \
-                           transform::OpApiParams<decltype(converted_params)>(std::move(converted_params)));      \
-  }                                                                                                               \
+#define GEN_EXECUTOR_CUST(aclnn_api, ...)                                                                    \
+  [](const std::string &workspace_api_name, auto &... args) -> auto {                                        \
+    static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());     \
+    if (get_workspace_size_func_ptr == nullptr) {                                                            \
+      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", "          \
+                        << transform::AscendVesrionHint();                                                   \
+    }                                                                                                        \
+    uint64_t workspace_size = 0;                                                                             \
+    uint64_t *workspace_size_addr = &workspace_size;                                                         \
+    transform::aclOpExecutor *executor = nullptr;                                                            \
+    transform::aclOpExecutor **executor_addr = &executor;                                                    \
+    auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr);            \
+    static auto get_workspace_size_func =                                                                    \
+      transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);                          \
+    auto workspace_status = transform::call(get_workspace_size_func, converted_params);                      \
+    if (workspace_status != 0) {                                                                             \
+      MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                              \
+    }                                                                                                        \
+    return std::make_tuple(workspace_size, executor,                                                         \
+                           transform::OpApiParams<decltype(converted_params)>(std::move(converted_params))); \
+  }                                                                                                          \
   (aclnn_api + "GetWorkspaceSize", __VA_ARGS__)
 
 // For speed up generate executor without hash_id.
-#define GEN_EXECUTOR_BOOST(aclnn_api, hash_id, ...)                                                               \
-  [](const std::string &api_str, const std::string &workspace_api_name, uint64_t hash_id,                         \
-     const auto &... args) -> auto {                                                                              \
-    static transform::ApiCachePool api_cache_pool;                                                                \
-    const char *api_name = api_cache_pool.get(api_str);                                                           \
-    static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());          \
-    if (get_workspace_size_func_ptr == nullptr) {                                                                 \
-      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
-    }                                                                                                             \
-    uint64_t workspace_size = 0;                                                                                  \
-    transform::aclOpExecutor *executor = nullptr;                                                                 \
-    std::function<void()> release_func = nullptr;                                                                 \
-    uint64_t *workspace_size_addr = &workspace_size;                                                              \
-    transform::aclOpExecutor **executor_addr = &executor;                                                         \
-    uint64_t new_hash_id = hash_id;                                                                               \
-    if (HitCacheSingle(api_name, executor_addr, workspace_size_addr, &new_hash_id, args...)) {                    \
-      return std::make_tuple(workspace_size, executor, release_func, new_hash_id, true);                          \
-    }                                                                                                             \
-    auto init_mem_func = transform::OpApiDefaultResource::GetInstance().init_mem_func();                          \
-    if (init_mem_func) {                                                                                          \
-      init_mem_func(nullptr, false);                                                                              \
-    }                                                                                                             \
-    auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr);                 \
-    static auto get_workspace_size_func =                                                                         \
-      transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);                               \
-    auto workspace_status = transform::call(get_workspace_size_func, converted_params);                           \
-    if (workspace_status != 0) {                                                                                  \
-      MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                                   \
-    }                                                                                                             \
-    auto releas_call = transform::ReleaseCall(std::move(converted_params));                                       \
-    release_func = std::function<void()>(releas_call);                                                            \
-    auto uninit_mem_func = transform::OpApiDefaultResource::GetInstance().uninit_mem_func();                      \
-    if (uninit_mem_func) {                                                                                        \
-      uninit_mem_func(nullptr, false);                                                                            \
-    }                                                                                                             \
-    transform::UninitCacheThreadLocal();                                                                          \
-    return std::make_tuple(workspace_size, executor, release_func, new_hash_id, false);                           \
-  }                                                                                                               \
+#define GEN_EXECUTOR_BOOST(aclnn_api, hash_id, ...)                                                      \
+  [](const std::string &api_str, const std::string &workspace_api_name, uint64_t hash_id,                \
+     const auto &... args) -> auto {                                                                     \
+    static transform::ApiCachePool api_cache_pool;                                                       \
+    const char *api_name = api_cache_pool.get(api_str);                                                  \
+    static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str()); \
+    if (get_workspace_size_func_ptr == nullptr) {                                                        \
+      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", "      \
+                        << transform::AscendVesrionHint();                                               \
+    }                                                                                                    \
+    uint64_t workspace_size = 0;                                                                         \
+    transform::aclOpExecutor *executor = nullptr;                                                        \
+    std::function<void()> release_func = nullptr;                                                        \
+    uint64_t *workspace_size_addr = &workspace_size;                                                     \
+    transform::aclOpExecutor **executor_addr = &executor;                                                \
+    uint64_t new_hash_id = hash_id;                                                                      \
+    if (HitCacheSingle(api_name, executor_addr, workspace_size_addr, &new_hash_id, args...)) {           \
+      return std::make_tuple(workspace_size, executor, release_func, new_hash_id, true);                 \
+    }                                                                                                    \
+    auto init_mem_func = transform::OpApiDefaultResource::GetInstance().init_mem_func();                 \
+    if (init_mem_func) {                                                                                 \
+      init_mem_func(nullptr, false);                                                                     \
+    }                                                                                                    \
+    auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr);        \
+    static auto get_workspace_size_func =                                                                \
+      transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);                      \
+    auto workspace_status = transform::call(get_workspace_size_func, converted_params);                  \
+    if (workspace_status != 0) {                                                                         \
+      MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                          \
+    }                                                                                                    \
+    auto releas_call = transform::ReleaseCall(std::move(converted_params));                              \
+    release_func = std::function<void()>(releas_call);                                                   \
+    auto uninit_mem_func = transform::OpApiDefaultResource::GetInstance().uninit_mem_func();             \
+    if (uninit_mem_func) {                                                                               \
+      uninit_mem_func(nullptr, false);                                                                   \
+    }                                                                                                    \
+    transform::UninitCacheThreadLocal();                                                                 \
+    return std::make_tuple(workspace_size, executor, release_func, new_hash_id, false);                  \
+  }                                                                                                      \
   (aclnn_api, aclnn_api + "GetWorkspaceSize", hash_id, __VA_ARGS__)
 
 // Gen acltensor for view op
@@ -400,53 +404,55 @@ class ApiCachePool {
   }
 
 // First stage for static graph.
-#define GEN_EXECUTOR_FOR_RESIZE(aclnn_api, ...)                                                                   \
-  [](const std::string &workspace_api_name, const auto &... args) -> auto {                                       \
-    static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());          \
-    if (get_workspace_size_func_ptr == nullptr) {                                                                 \
-      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
-    }                                                                                                             \
-    uint64_t workspace_size = 0;                                                                                  \
-    transform::aclOpExecutor *executor = nullptr;                                                                 \
-    uint64_t *workspace_size_addr = &workspace_size;                                                              \
-    transform::aclOpExecutor **executor_addr = &executor;                                                         \
-    auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr);                 \
-    static auto get_workspace_size_func =                                                                         \
-      transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);                               \
-    auto workspace_status = transform::call(get_workspace_size_func, converted_params);                           \
-    if (workspace_status != 0) {                                                                                  \
-      CHECK_AND_THROW_UCE_ERROR(workspace_api_name);                                                              \
-      MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                                   \
-    }                                                                                                             \
-    int32_t repeat_ret = transform::SetExecutorRepeatable(workspace_api_name, executor);                          \
-    auto graph_cache = transform::GraphCache(executor, std::move(converted_params));                              \
-    auto process_cache = transform::ProcessCache(graph_cache);                                                    \
-    return std::make_tuple(workspace_size, executor, process_cache, repeat_ret);                                  \
-  }                                                                                                               \
+#define GEN_EXECUTOR_FOR_RESIZE(aclnn_api, ...)                                                          \
+  [](const std::string &workspace_api_name, const auto &... args) -> auto {                              \
+    static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str()); \
+    if (get_workspace_size_func_ptr == nullptr) {                                                        \
+      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", "      \
+                        << transform::AscendVesrionHint();                                               \
+    }                                                                                                    \
+    uint64_t workspace_size = 0;                                                                         \
+    transform::aclOpExecutor *executor = nullptr;                                                        \
+    uint64_t *workspace_size_addr = &workspace_size;                                                     \
+    transform::aclOpExecutor **executor_addr = &executor;                                                \
+    auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr);        \
+    static auto get_workspace_size_func =                                                                \
+      transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);                      \
+    auto workspace_status = transform::call(get_workspace_size_func, converted_params);                  \
+    if (workspace_status != 0) {                                                                         \
+      CHECK_AND_THROW_UCE_ERROR(workspace_api_name);                                                     \
+      MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                          \
+    }                                                                                                    \
+    int32_t repeat_ret = transform::SetExecutorRepeatable(workspace_api_name, executor);                 \
+    auto graph_cache = transform::GraphCache(executor, std::move(converted_params));                     \
+    auto process_cache = transform::ProcessCache(graph_cache);                                           \
+    return std::make_tuple(workspace_size, executor, process_cache, repeat_ret);                         \
+  }                                                                                                      \
   (aclnn_api + "GetWorkspaceSize", __VA_ARGS__)
 
-#define GEN_CUSTOM_EXECUTOR_FOR_RESIZE(aclnn_api, ...)                                                            \
-  [](const std::string &workspace_api_name, const auto &... args) -> auto {                                       \
-    const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());                 \
-    if (get_workspace_size_func_ptr == nullptr) {                                                                 \
-      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
-    }                                                                                                             \
-    uint64_t workspace_size = 0;                                                                                  \
-    transform::aclOpExecutor *executor = nullptr;                                                                 \
-    uint64_t *workspace_size_addr = &workspace_size;                                                              \
-    transform::aclOpExecutor **executor_addr = &executor;                                                         \
-    auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr);                 \
-    auto get_workspace_size_func = transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);  \
-    auto workspace_status = transform::call(get_workspace_size_func, converted_params);                           \
-    if (workspace_status != 0) {                                                                                  \
-      CHECK_AND_THROW_UCE_ERROR(workspace_api_name);                                                              \
-      MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                                   \
-    }                                                                                                             \
-    int32_t repeat_ret = transform::SetExecutorRepeatable(workspace_api_name, executor);                          \
-    auto graph_cache = transform::GraphCache(executor, std::move(converted_params));                              \
-    auto process_cache = transform::ProcessCache(graph_cache);                                                    \
-    return std::make_tuple(workspace_size, executor, process_cache, repeat_ret);                                  \
-  }                                                                                                               \
+#define GEN_CUSTOM_EXECUTOR_FOR_RESIZE(aclnn_api, ...)                                                           \
+  [](const std::string &workspace_api_name, const auto &... args) -> auto {                                      \
+    const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());                \
+    if (get_workspace_size_func_ptr == nullptr) {                                                                \
+      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", "              \
+                        << transform::AscendVesrionHint();                                                       \
+    }                                                                                                            \
+    uint64_t workspace_size = 0;                                                                                 \
+    transform::aclOpExecutor *executor = nullptr;                                                                \
+    uint64_t *workspace_size_addr = &workspace_size;                                                             \
+    transform::aclOpExecutor **executor_addr = &executor;                                                        \
+    auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr);                \
+    auto get_workspace_size_func = transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr); \
+    auto workspace_status = transform::call(get_workspace_size_func, converted_params);                          \
+    if (workspace_status != 0) {                                                                                 \
+      CHECK_AND_THROW_UCE_ERROR(workspace_api_name);                                                             \
+      MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                                  \
+    }                                                                                                            \
+    int32_t repeat_ret = transform::SetExecutorRepeatable(workspace_api_name, executor);                         \
+    auto graph_cache = transform::GraphCache(executor, std::move(converted_params));                             \
+    auto process_cache = transform::ProcessCache(graph_cache);                                                   \
+    return std::make_tuple(workspace_size, executor, process_cache, repeat_ret);                                 \
+  }                                                                                                              \
   (aclnn_api + "GetWorkspaceSize", __VA_ARGS__)
 
 // Update tensor for static graph.
@@ -457,21 +463,22 @@ class ApiCachePool {
   } while (false)
 
 // Async run op.
-#define RUN_OP_API_ASYNC(aclnn_api, workspace_addr, workspace_size, executor, acl_stream, release_func)  \
-  do {                                                                                                   \
-    static const auto op_api_func = transform::GetOpApiFunc(aclnn_api.c_str());                          \
-    if (op_api_func == nullptr) {                                                                        \
-      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", please check!"; \
-    }                                                                                                    \
-    auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                            \
-    auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                   \
-    if (api_ret != 0) {                                                                                  \
-      CHECK_AND_THROW_UCE_ERROR(aclnn_api);                                                              \
-      MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << aclGetRecentErrMsg();           \
-    }                                                                                                    \
-    if (release_func != nullptr) {                                                                       \
-      release_func();                                                                                    \
-    }                                                                                                    \
+#define RUN_OP_API_ASYNC(aclnn_api, workspace_addr, workspace_size, executor, acl_stream, release_func) \
+  do {                                                                                                  \
+    static const auto op_api_func = transform::GetOpApiFunc(aclnn_api.c_str());                         \
+    if (op_api_func == nullptr) {                                                                       \
+      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", "              \
+                        << transform::AscendVesrionHint();                                              \
+    }                                                                                                   \
+    auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                           \
+    auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                  \
+    if (api_ret != 0) {                                                                                 \
+      CHECK_AND_THROW_UCE_ERROR(aclnn_api);                                                             \
+      MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << aclGetRecentErrMsg();          \
+    }                                                                                                   \
+    if (release_func != nullptr) {                                                                      \
+      release_func();                                                                                   \
+    }                                                                                                   \
   } while (false)
 
 // Async run custom op.
@@ -479,7 +486,8 @@ class ApiCachePool {
   do {                                                                                                         \
     const auto op_api_func = transform::GetOpApiFunc(aclnn_api.c_str());                                       \
     if (op_api_func == nullptr) {                                                                              \
-      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", please check!";       \
+      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", "                     \
+                        << transform::AscendVesrionHint();                                                     \
     }                                                                                                          \
     auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                                  \
     auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                         \
@@ -493,22 +501,23 @@ class ApiCachePool {
   } while (false)
 
 // Sync run op.
-#define RUN_OP_API_SYNC(aclnn_api, workspace_addr, workspace_size, executor, acl_stream)                 \
-  do {                                                                                                   \
-    static const auto op_api_func = transform::GetOpApiFunc(aclnn_api.c_str());                          \
-    if (op_api_func == nullptr) {                                                                        \
-      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", please check!"; \
-    }                                                                                                    \
-    auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                            \
-    auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                   \
-    if (api_ret != 0) {                                                                                  \
-      CHECK_AND_THROW_UCE_ERROR(aclnn_api);                                                              \
-      MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << aclGetRecentErrMsg();           \
-    }                                                                                                    \
-    auto ret = CALL_ASCEND_API(aclrtSynchronizeStream, acl_stream);                                      \
-    if (ret != 0) {                                                                                      \
-      MS_LOG(EXCEPTION) << "Sync stream " << aclnn_api << " failed, detail:" << aclGetRecentErrMsg();    \
-    }                                                                                                    \
+#define RUN_OP_API_SYNC(aclnn_api, workspace_addr, workspace_size, executor, acl_stream)              \
+  do {                                                                                                \
+    static const auto op_api_func = transform::GetOpApiFunc(aclnn_api.c_str());                       \
+    if (op_api_func == nullptr) {                                                                     \
+      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", "            \
+                        << transform::AscendVesrionHint();                                            \
+    }                                                                                                 \
+    auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                         \
+    auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                \
+    if (api_ret != 0) {                                                                               \
+      CHECK_AND_THROW_UCE_ERROR(aclnn_api);                                                           \
+      MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << aclGetRecentErrMsg();        \
+    }                                                                                                 \
+    auto ret = CALL_ASCEND_API(aclrtSynchronizeStream, acl_stream);                                   \
+    if (ret != 0) {                                                                                   \
+      MS_LOG(EXCEPTION) << "Sync stream " << aclnn_api << " failed, detail:" << aclGetRecentErrMsg(); \
+    }                                                                                                 \
   } while (false)
 }  // namespace transform
 }  // namespace mindspore
