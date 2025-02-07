@@ -68,7 +68,7 @@ ShapeArray AllGatherMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
   auto world_size = world_size_optional.value();
   MS_ASSERT(group_optional.has_value());
   auto group = group_optional.value();
-  CheckWorldSize(group, world_size, op_name);
+  // CheckWorldSize(group, world_size, op_name);
 
   ShapeVector output_shape(2);  // The rank of output is 2.
   output_shape[0] = input_row_known ? input_shape[input_row] * world_size : kShapeDimAny;

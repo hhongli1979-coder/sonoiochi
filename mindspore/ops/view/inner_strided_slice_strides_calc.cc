@@ -16,7 +16,6 @@
 #include "view/inner_strided_slice_strides_calc.h"
 #include <vector>
 #include <memory>
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore::ops {
 namespace {
