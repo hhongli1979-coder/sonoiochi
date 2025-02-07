@@ -69,6 +69,12 @@ class MetaImpl : public MetaFuncGraph {
     }
     return NewValueNode(std::make_shared<U>(value));
   }
+  template <typename T, typename U = typename std::enable_if<is_vector<T>::value, typename T::value_type>::type>
+  ValueNodePtr Value(const T &vec) {
+    std::vector<ValuePtr> list;
+    (void)std::transform(vec.begin(), vec.end(), std::back_inserter(list), [](U ele) { return MakeValue(ele); });
+    return NewValueNode(std::make_shared<ValueTuple>(list));
+  }
   inline ValueNodePtr Value(const ValuePtr &value) { return NewValueNode(value); }
   inline ValueNodePtr Value(const std::vector<ValuePtr> &v) { return NewValueNode(std::make_shared<ValueTuple>(v)); }
   inline ValueNodePtr Value(std::initializer_list<ValuePtr> v) { return NewValueNode(std::make_shared<ValueTuple>(v)); }
