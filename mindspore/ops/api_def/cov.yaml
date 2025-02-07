@@ -1,0 +1,16 @@
+cov:
+  - op_yaml: cov_op.yaml
+    py_method: tensor_cov
+    kwonlyargs: correction, fweights, aweights
+    Ascend: pyboost
+    CPU: py_method
+    GPU: py_method
+    interface: tensor, function
+
+  - op_yaml: deprecated/cov_method.yaml
+    py_method: tensor_cov
+    kwonlyargs: correction, fweights, aweights
+    Ascend: py_method
+    CPU: py_method
+    GPU: py_method
+    interface: tensor

@@ -468,6 +468,9 @@ from mindspore.ops.functional_overload import sub
 # 739
 from mindspore.ops.function.array_func import hstack
 
+# 762
+from mindspore.ops.functional_overload import cov
+
 # 826
 from mindspore.ops.functional_overload import floor_divide
 
@@ -2058,7 +2061,8 @@ __all__ = [
 
     # 739
     'hstack',
-
+    # 762
+    'cov',
     # 826
     'floor_divide',
 
