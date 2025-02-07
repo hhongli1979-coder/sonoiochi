@@ -288,7 +288,7 @@ from mindspore.ops.auto_generate import UniqueDim, Unique2
 # 119 unsqeeze
 
 # 120 view
-
+from mindspore.ops.auto_generate import view
 # 121 contiguous
 
 # 122 where
@@ -1198,7 +1198,12 @@ def deprecated_tensor_unique(input, sorted=True, return_inverse=False, return_co
 # 119 unsqeeze
 
 # 120 view
-
+def tensor_view(input, *shape):
+    if isinstance(shape[0], tuple):
+        if len(shape) != 1:
+            raise ValueError(f"Only one tuple is needed, but got {shape}")
+        shape = shape[0]
+    return view(input, shape)
 # 121 contiguous
 
 # 122 where
