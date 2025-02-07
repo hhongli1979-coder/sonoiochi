@@ -34,6 +34,7 @@ std::vector<tensor::BaseTensorPtr> InnerUniqueAscendCustomize(const std::shared_
   MS_LOG(DEBUG) << "Run device task 'InnerUnique' start";
   const auto &device_context = op->device_context();
   const auto &stream_id = op->stream_id();
+
   OpRunner::InferOpOutput(op, input_tensor, sorted, return_inverse);
 
   auto sorted_imm = GetValue<bool>(sorted);
@@ -53,16 +54,16 @@ std::vector<tensor::BaseTensorPtr> InnerUniqueAscendCustomize(const std::shared_
   auto return_value = LAUNCH_ACLNN_SYNC(aclnnUnique, device_context, stream_id, input_tensor, sorted_imm,
                                         return_inverse_imm, outputs[kIndex0], outputs[kIndex1]);
   const auto &cache_func_ptr = std::get<kIndex2>(return_value);
-  auto all_acl_tensor = cache_func_ptr(transform::ProcessCacheType::kGetOutputShape, {});
+  auto all_acl_tensor = cache_func_ptr(device::ascend::ProcessCacheType::kGetOutputShape, {});
 
   // update shape
-  auto output_real_shape0 = all_acl_tensor[kIndex4];
-  auto output_real_shape1 = all_acl_tensor[kIndex5];
+  const auto &value_shape = all_acl_tensor[kIndex3];
+  const auto &inverse_shape = all_acl_tensor[kIndex4];
   auto simple_infer_ptr = op->output_value_simple_info();
-  simple_infer_ptr->shape_vector_ = ShapeArray{output_real_shape0, output_real_shape1};
+  simple_infer_ptr->shape_vector_ = ShapeArray{value_shape, inverse_shape};
 
-  op->UpdateOutputShape(op->output(kIndex0), output_real_shape0);
-  op->UpdateOutputShape(op->output(kIndex1), output_real_shape1);
+  op->UpdateOutputShape(op->output(kIndex0), value_shape);
+  op->UpdateOutputShape(op->output(kIndex1), inverse_shape);
   MS_LOG(DEBUG) << "Run device task 'InnerUnique' end";
 
   const auto &release_func = std::get<kIndex3>(return_value);
