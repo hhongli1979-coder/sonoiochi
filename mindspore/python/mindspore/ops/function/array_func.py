@@ -33,7 +33,7 @@ from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.operations._sequence_ops import TensorToList
 from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk, UniqueDim, \
-    Unique2, SortExt, NonZero, NonZeroExt, Scatter, ScatterValue, NewOnes, NewZeros
+    Unique2, SortExt, NonZero, NonZeroExt, Scatter, ScatterValue, NewOnes, NewZeros, RangeExt
 from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor, Meshgrid
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleaveInt, RepeatInterleaveTensor
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostSearchSortedPrim, meshgrid_impl, concat_impl, \
@@ -144,6 +144,7 @@ sort_ext_ = SortExt()
 scatter_prim = Scatter()
 scatter_value_ = ScatterValue()
 arange_ = Arange()
+range_ext_ = RangeExt()
 chunk_ = Chunk()
 repeat_interleave_int_ = RepeatInterleaveInt()
 repeat_interleave_tensor_ = RepeatInterleaveTensor()
@@ -348,6 +349,65 @@ def arange_ext(start=0, end=None, step=1, *, dtype=None):
     if end is None:
         start, end = 0, start
     return arange_(start, end, step, dtype)
+
+
+def range_ext(start=0, end=None, step=1, *, dtype=None):
+    r"""
+    Creates a sequence of numbers that begins at `start` and extends by increments of
+    `step` up to but not including `end`.
+
+    .. warning::
+        This is an experimental API and may be modified or removed in the future.
+
+    Args:
+        start (Union[float, int, bool], optional): The start of the interval. Default: ``0`` .
+        end (Union[float, int, bool], optional): The end of the interval, exclusive.
+            Default: ``None`` . If ``None`` , it defaults to the value of `start`, and 0 is used as the starting value.
+        step (Union[float, int, bool], optional): The step size with which the array element increments.
+            Default: ``1`` .
+
+    Keyword Args:
+        dtype (mindspore.dtype, optional): The required data type of returned Tensor. Default: ``None`` .
+
+        When `dtype` is not specified or ``None``: The dtype of output is float32.
+
+    Returns:
+        A 1-D Tensor, cast to `dtype` if provided, may potentially lose precision due to casting.
+
+    Raises:
+        ValueError: If `start` >= `end` when `step` > 0.
+        ValueError: If `start` <= `end` when `step` < 0.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> from mindspore import Tensor, ops
+        >>> output = ops.range_ext(1, 6)
+        >>> print(output)
+        [1 2 3 4 5]
+        >>> print(output.dtype)
+        Int64
+        >>> output = ops.range_ext(0, 3, 1.2)
+        >>> print(output)
+        [0.  1.2 2.4]
+        >>> print(output.dtype)
+        Float32
+        >>> output = ops.range_ext(7, 1, -2)
+        >>> print(output)
+        [7 5 3]
+        >>> print(output.dtype)
+        Int64
+        >>> output = ops.range_ext(12, 2, -1, dtype=ms.bfloat16)
+        >>> print(output)
+        [12. 11. 10.  9.  8.  7.  6.  5.  4.  3.]
+        >>> print(output.dtype)
+        BFloat16
+    """
+    if end is None:
+        start, end = 0, start
+    return range_ext_(start, end, step, dtype)
 
 
 def concat(tensors, axis=0):
