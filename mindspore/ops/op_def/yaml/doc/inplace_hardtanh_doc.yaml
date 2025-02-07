@@ -18,7 +18,7 @@ inplace_hardtanh:
             :align: center
 
         .. warning::
-            This is an experimental optimizer API that is subject to change.
+            This is an experimental optimizer API that is subject to change or change.
 
         Args:
             input (Tensor): Input Tensor.
@@ -30,9 +30,8 @@ inplace_hardtanh:
 
         Raises:
             TypeError: If `input` is not a Tensor.
-            TypeError: If dtype of `input` is not one of: int8, int16, int32, int64, uint8, float16, float32, bfloat16.
-            TypeError: If dtype of `min_val` is neither float nor int.
-            TypeError: If dtype of `max_val` is neither float nor int.
+            TypeError: If dtype of `min_val` is not bool, int or float.
+            TypeError: If dtype of `max_val` is not bool, int or float.
 
         Supported Platforms:
             ``Ascend``
