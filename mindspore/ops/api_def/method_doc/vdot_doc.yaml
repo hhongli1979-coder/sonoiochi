@@ -1,0 +1,33 @@
+vdot:
+  description: |
+    vdot(other) -> Tensor
+
+    Computes the dot product of `self` tensor and `other` input tensor, both of the tensors must be 1D.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        other (Tensor): The second input in the dot product, must be 1D.
+
+    Returns:
+        Tensor, the shape is [] and the data type is same as `self` tensor.
+
+    Raises:
+        TypeError: If dtype of `other` is not tensor.
+        TypeError: If dtype of `self` or `other` is not in float16, float32 or bfloat16.
+        RuntimeError: If dtypes of `self` and `other` are not same.
+        RuntimeError: If shapes of `self` and `other` are not same.
+        RuntimeError: If shapes of `self` and `other` are not 1D.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor
+        >>> x = Tensor([2.0, 3.0], mindspore.float32)
+        >>> y = Tensor([4.0, 5.0], mindspore.float32)
+        >>> output = x.vdot(y)
+        >>> print(output)
+        23.0

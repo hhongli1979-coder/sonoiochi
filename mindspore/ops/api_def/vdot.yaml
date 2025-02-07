@@ -1,0 +1,7 @@
+vdot:
+  op_yaml: dot_op.yaml
+  py_method: tensor_vdot
+  Ascend: pyboost
+  CPU: py_method
+  GPU: py_method
+  interface: tensor, function
