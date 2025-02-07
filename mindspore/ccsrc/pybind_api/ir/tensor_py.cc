@@ -36,7 +36,7 @@
 #include "include/backend/mbuf_device_address.h"
 #include "utils/ordered_set.h"
 #include "pybind_api/ir/tensor_register/tensor_func_reg.h"
-
+#define PRINT_INFO(fmt, ...) printf("[%s:%d] " fmt, __FILE__, __LINE__, ##__VA_ARGS__)
 namespace mindspore {
 namespace pynative::autograd {
 struct RegisterHook {
@@ -1731,6 +1731,7 @@ static int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
 }
 
 static PyObject *TensorPython_set_paramInfo_(PyObject *, PyObject *args) {
+  PRINT_INFO("test");
   PyObject *self;
   PyObject *value;
   // 解析参数
@@ -1747,6 +1748,7 @@ static PyObject *TensorPython_set_paramInfo_(PyObject *, PyObject *args) {
 }
 
 static PyObject *TensorPython_asnumpy(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyType<TensorPy> *py_tensor;
   pybind11::array np_array;
   if (self == NULL) {
@@ -1799,6 +1801,7 @@ static PyObject *TensorPython_asnumpy(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_data_sync(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   // 将 self 转换为 PyType<TensorPy>*
   PyType<TensorPy> *py_tensor;
   bool need_wait;
@@ -1829,6 +1832,7 @@ static PyObject *TensorPython_data_sync(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_repr(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   // 将 PyObject* 转换为 PyType<TensorPy>*
   PyType<TensorPy> *py_tensor = (PyType<TensorPy> *)self;
 
@@ -1840,6 +1844,7 @@ static PyObject *TensorPython_repr(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_from_numpy(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyObject *numpy_array;
   // 解析参数
   if (!PyArg_ParseTuple(args, "O", &numpy_array)) {
@@ -1873,6 +1878,7 @@ static PyObject *TensorPython_from_numpy(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorIndex_setitem_index_info(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyObject *py_data;
   PyObject *py_index;
   PyObject *py_value;
@@ -1905,6 +1911,7 @@ static PyObject *TensorIndex_setitem_index_info(PyObject *self, PyObject *args) 
 }
 
 static PyObject *TensorIndex_getitem_index_info(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyObject *py_data;
   PyObject *py_index;
   int is_ascend = 1;
@@ -1936,6 +1943,7 @@ static PyObject *TensorIndex_getitem_index_info(PyObject *self, PyObject *args) 
 }
 
 static PyObject *TensorIndex_is_flattened(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyObject *tensor_list;
   if (!PyArg_ParseTuple(args, "O", &tensor_list)) {
     PyErr_SetString(PyExc_TypeError, "Expected a list of TensorPy objects.");
@@ -1963,11 +1971,13 @@ static PyObject *TensorIndex_is_flattened(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_check_stub(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   bool result = Tensor::CheckStub();
   return result ? Py_True : Py_False;
 }
 
 static PyObject *TensorPy_make_persistent_data_tensor(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyObject *py_input;
   PyObject *py_slice_num;
   if (!PyArg_ParseTuple(args, "OO", &py_input, &py_slice_num)) {
@@ -1991,6 +2001,7 @@ static PyObject *TensorPy_make_persistent_data_tensor(PyObject *self, PyObject *
 }
 
 static PyObject *TensorPython_get_bytes(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
   auto tensor = obj->value.GetTensor().get();
   py::bytes bytes = TensorPybind::GetBytes(*tensor);
@@ -1998,6 +2009,7 @@ static PyObject *TensorPython_get_bytes(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPy_convert_bytes_to_tensor(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyObject *bytes_obj;     // py::bytes 对象
   PyObject *dims_obj;      // py::tuple 对象
   PyObject *type_ptr_obj;  // TypePtr 对象
@@ -2018,6 +2030,7 @@ static PyObject *TensorPy_convert_bytes_to_tensor(PyObject *self, PyObject *args
 }
 
 static PyObject *TensorPython_flush_from_cache(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
   auto tensor = obj->value.GetTensor().get();
   TensorPybind::FlushFromCache(*tensor);
@@ -2025,12 +2038,14 @@ static PyObject *TensorPython_flush_from_cache(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_is_persistent_data(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
   bool result = obj->value.IsPersistentData();
   return result ? Py_True : Py_False;
 }
 
 static PyObject *TensorPython_asnumpy_of_slice_persistent_data(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   int32_t param_key;
   int slice_index;
   if (!PyArg_ParseTuple(args, "ii", &param_key, &slice_index)) {
@@ -2043,12 +2058,14 @@ static PyObject *TensorPython_asnumpy_of_slice_persistent_data(PyObject *self, P
 }
 
 static PyObject *TensorPython_is_init(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
   bool result = tensor->value.IsInit();
   return PyBool_FromLong(result);
 }
 
 static PyObject *TensorPython_set_initFlag(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
   int flag;
   if (!PyArg_ParseTuple(args, "i", &flag)) {
@@ -2059,12 +2076,14 @@ static PyObject *TensorPython_set_initFlag(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_data_dim(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
   int dim = tensor->value.DataDim();
   return PyLong_FromLong(dim);
 }
 
 static PyObject *TensorPython_assign_value(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyObject *py_tensor;
   if (!PyArg_ParseTuple(args, "O", &py_tensor)) {
     return nullptr;
@@ -2085,6 +2104,7 @@ static PyObject *TensorPython_assign_value(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_set_dtype(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyObject *py_type;
 
   if (!PyArg_ParseTuple(args, "O", &py_type)) {
@@ -2098,6 +2118,7 @@ static PyObject *TensorPython_set_dtype(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_offload(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   const char *file_path;
   if (!PyArg_ParseTuple(args, "s", &file_path)) {
     return nullptr;
@@ -2108,12 +2129,14 @@ static PyObject *TensorPython_offload(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_get_offload_file_path(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   const std::string &file_path = tensor->value.GetOffloadFilePath();
   return PyUnicode_FromString(file_path.c_str());
 }
 
 static PyObject *TensorPython_move_to(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   const char *to;
   int blocking;
   if (!PyArg_ParseTuple(args, "si", &to, &blocking)) {
@@ -2126,6 +2149,7 @@ static PyObject *TensorPython_move_to(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPy_set_user_data(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   const char *key;
   PyObject *value_obj;
@@ -2138,6 +2162,7 @@ static PyObject *TensorPy_set_user_data(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPy_get_user_data(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   const char *key;
   if (!PyArg_ParseTuple(args, "s", &key)) {
@@ -2148,6 +2173,7 @@ static PyObject *TensorPy_get_user_data(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_set_cast_dtype(PyObject *self, PyObject *args, PyObject *kwargs) {
+  PRINT_INFO("test");
   PyObject *dtype_obj = nullptr;
   if (!PyArg_ParseTuple(args, "|O", &dtype_obj)) {
     return nullptr;
@@ -2162,18 +2188,21 @@ static PyObject *TensorPython_set_cast_dtype(PyObject *self, PyObject *args, PyO
 }
 
 static PyObject *TensorPython_execute_lazy_task(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
   tensor->value.ExecuteLazyTask();
   Py_RETURN_NONE;
 }
 
 static PyObject *TensorPython_is_contiguous(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   bool result = tensor->value.IsContiguous();
   return PyBool_FromLong(result);
 }
 
 static PyObject *TensorPython_get_stride(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   std::vector<int64_t> stride = tensor->value.GetStride();
   PyObject *py_stride = PyList_New(stride.size());
@@ -2185,12 +2214,14 @@ static PyObject *TensorPython_get_stride(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_get_storage_offset(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   int64_t offset = tensor->value.GetStorageOffset();
   return PyLong_FromLongLong(offset);
 }
 
 static PyObject *RegisterTensorBackwardHook(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyObject *tensor_obj;
   PyObject *hook_func;
   if (!PyArg_ParseTuple(args, "OO", &tensor_obj, &hook_func)) {
@@ -2204,6 +2235,7 @@ static PyObject *RegisterTensorBackwardHook(PyObject *self, PyObject *args) {
 }
 
 static PyObject *RemoveTensorBackwardHook(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   uint64_t handle_id;
   if (!PyArg_ParseTuple(args, "K", &handle_id)) {
     return nullptr;
@@ -2213,12 +2245,14 @@ static PyObject *RemoveTensorBackwardHook(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_ToString(PyObject *self, PyObject *) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   std::string result = tensor->value.ToString();
   return PyUnicode_FromString(result.c_str());
 }
 
 static PyObject *TensorPython_SetOffload(PyObject *self, PyObject *) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   auto tensorTmp = tensor->value.GetTensor().get();
   TensorPybind::Offload(*tensorTmp);
@@ -2227,6 +2261,7 @@ static PyObject *TensorPython_SetOffload(PyObject *self, PyObject *) {
 }
 
 static PyObject *TensorPython_set_device_address(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   uintptr_t addr;
   PyObject *shape_obj;
   PyObject *type_ptr_obj;
@@ -2248,6 +2283,7 @@ static PyObject *TensorPython_set_device_address(PyObject *self, PyObject *args)
 }
 
 static PyObject *TensorPython_GetItem(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyObject *py_index = NULL;
   if (!PyArg_ParseTuple(args, "O", &py_index)) {
     return NULL;
@@ -2284,6 +2320,7 @@ static PyObject *TensorPython_GetItem(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_SetItem(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyObject *py_index = NULL, *py_value = NULL;
   if (!PyArg_ParseTuple(args, "|OO", &py_index, &py_value)) {
     return NULL;
@@ -2325,6 +2362,7 @@ static PyObject *TensorPython_SetItem(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_GetFlattenTensors(PyObject *self, PyObject *args, PyObject *kwargs) {
+  PRINT_INFO("test");
   PyObject *py_tensor_list;
 
   if (!PyArg_ParseTuple(args, "O", &py_tensor_list)) {
@@ -2349,6 +2387,7 @@ static PyObject *TensorPython_GetFlattenTensors(PyObject *self, PyObject *args, 
 }
 
 static PyObject *TensorPython_FlattenTensors(PyObject *self, PyObject *args, PyObject *kwargs) {
+  PRINT_INFO("test");
   PyObject *py_tensor_list;
   size_t fusion_size = 0;
 
@@ -2374,6 +2413,7 @@ static PyObject *TensorPython_FlattenTensors(PyObject *self, PyObject *args, PyO
 }
 
 static PyObject *TensorPython_GetFusionSize(PyObject *self, PyObject *args, PyObject *kwargs) {
+  PRINT_INFO("test");
   PyObject *py_tensor_list;
 
   if (!PyArg_ParseTuple(args, "O", &py_tensor_list)) {
@@ -2392,6 +2432,7 @@ static PyObject *TensorPython_GetFusionSize(PyObject *self, PyObject *args, PyOb
 }
 
 static PyObject *TensorPython_GetNewItem(PyObject *self, PyObject *args, PyObject *kwargs) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   auto tensorTmp = tensor->value.GetTensor().get();
   py::object result;
@@ -2425,12 +2466,14 @@ static PyObject *TensorPython_GetNewItem(PyObject *self, PyObject *args, PyObjec
 }
 
 static PyObject *TensorPython_HasAutoGrad(PyObject *self, PyObject *args, PyObject *kwargs) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   bool result = tensor->value.HasAutoGrad();
   return PyBool_FromLong(result);
 }
 
 static PyObject *TensorPython_GetHooks(PyObject *self, PyObject *args, PyObject *kwargs) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   auto tensorTmp = tensor->value.GetTensor().get();
   py::list result = pynative::autograd::RegisterHook::GetHooks(*tensorTmp);
@@ -2438,6 +2481,7 @@ static PyObject *TensorPython_GetHooks(PyObject *self, PyObject *args, PyObject 
 }
 
 static PyObject *TensorPython_GetDataPtr(PyObject *self, PyObject *args, PyObject *kwargs) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   auto tensorTmp = tensor->value.GetTensor().get();
   PyObject *dataPtr = reinterpret_cast<PyObject *>(TensorPybind::DataPtr(*tensorTmp));
@@ -2445,12 +2489,14 @@ static PyObject *TensorPython_GetDataPtr(PyObject *self, PyObject *args, PyObjec
 }
 
 static PyObject *TensorPython_NeedContiguous(PyObject *self, PyObject *args, PyObject *kwargs) {
+  PRINT_INFO("test");
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   bool result = tensor->value.NeedContiguous();
   return PyBool_FromLong(result);
 }
 
 static PyObject *TensorPython_getstate(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyObject *state;
   if (self != nullptr) {
     state = self;
@@ -2472,6 +2518,7 @@ static PyObject *TensorPython_getstate(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_setstate(PyObject *self, PyObject *args) {
+  PRINT_INFO("test");
   PyObject *state;
   PyObject *tensor;
   if (!PyArg_ParseTuple(args, "OO", &tensor, &state)) {
