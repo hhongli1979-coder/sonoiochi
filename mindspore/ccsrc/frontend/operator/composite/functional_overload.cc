@@ -33,7 +33,7 @@
 #include "pipeline/jit/ps/fallback.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "pipeline/jit/ps/static_analysis/prim.h"
-#include "pipeline/pynative/op_function/auto_generate/functional_map.h"
+#include "pynative/op_function/auto_generate/functional_map.h"
 
 namespace mindspore {
 void RegFunctional(const py::module *m) {

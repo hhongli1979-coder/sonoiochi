@@ -36,7 +36,7 @@
 #include "utils/ms_context.h"
 #include "pipeline/jit/ps/action.h"
 #include "pipeline/jit/ps/parse/resolve.h"
-#include "pipeline/pynative/pynative_execute.h"
+#include "pynative/pynative_execute.h"
 #include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {

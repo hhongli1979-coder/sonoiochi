@@ -25,7 +25,7 @@
 #include "pipeline/jit/pi/auto_grad/edge.h"
 #include "pipeline/jit/pi/auto_grad/function_context.h"
 #include "pipeline/jit/pi/auto_grad/native_backward_function.h"
-#include "pipeline/pynative/pynative_utils.h"
+#include "pynative/pynative_utils.h"
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {

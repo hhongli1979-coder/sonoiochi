@@ -18,13 +18,13 @@
 #include <memory>
 #include <string>
 #include "ir/scalar.h"
-#include "pipeline/pynative/op_function/converter.h"
-#include "kernel/common/pyboost/pyboost_utils.h"
-#include "pipeline/pynative/forward/forward_task.h"
+#include "pynative/op_function/converter.h"
+#include "mindspore/ccsrc/pyboost/pyboost_utils.h"
+#include "pynative/forward/forward_task.h"
 #include "runtime/pynative/op_runner.h"
 #include "runtime/pynative/op_executor.h"
 #include "include/common/utils/stub_tensor.h"
-#include "pipeline/pynative/pynative_utils.h"
+#include "pynative/pynative_utils.h"
 #include "op_def/auto_generate/gen_ops_def.h"
 #include "pybind_api/ops/direct_ops.h"
 

@@ -29,7 +29,7 @@
 #include "utils/ms_context.h"
 #include "include/common/utils/primitive_utils.h"
 #include "utils/check_convert_utils.h"
-#include "pipeline/pynative/pynative_execute.h"
+#include "pynative/pynative_execute.h"
 #include "include/common/profiler.h"
 #include "mindspore/ops/op_def/other_op_name.h"
 
