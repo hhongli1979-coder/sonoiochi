@@ -15,10 +15,12 @@
  */
 #include "pipeline/pynative/op_function/converter.h"
 #include <unordered_map>
+#include <variant>
 #include "include/common/utils/convert_utils_py.h"
 #include "frontend/operator/composite/functional_overload.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "pipeline/pynative/pynative_utils.h"
+#include "include/common/utils/tensor_py.h"
 #include "pipeline/pynative/op_function/auto_generate/functional_map.h"
 
 namespace mindspore {
@@ -151,6 +153,51 @@ void Converter::Parse(const py::list &python_args) {
     MS_LOG(EXCEPTION) << "For operator " << op_def_->name_ << ", it requires " << op_def_->args_.size()
                       << "parameters, bug got " << python_args.size() << "parameters!";
   }
+}
+
+tensor::FutureTensorPtr ConvertFutureTensor(const py::object &obj) {
+  if (tensor::IsTensorPy(obj)) {
+    auto tensor = (tensor::PyType<tensor::TensorPy> *)obj.ptr();
+    MS_EXCEPTION_IF_NULL(tensor);
+    return tensor->value.GetFutureTensor();
+  }
+  return nullptr;
+}
+
+TensorVariant Converter::ToTensorPy(const py::list &python_args, size_t i) {
+  const auto &op_arg = op_def_->args_[i];
+  const py::object &obj = (python_args)[i];
+  source_type_[i] = OP_DTYPE::DT_BEGIN;
+
+  TensorVariant variant;
+
+  if (tensor::IsTensorPy(obj)) {
+    auto tensor = (tensor::PyType<tensor::TensorPy> *)obj.ptr();
+    MS_EXCEPTION_IF_NULL(tensor);
+    auto future_tensor = tensor->value.GetFutureTensor();
+    if (future_tensor == nullptr) {
+      // The TensorPy is from python
+      auto base_tensor = tensor->value.GetBaseTensor();
+      base_tensor->set_need_pipeline_sync(true);
+      variant.base_tensor = base_tensor;
+      return variant;
+    } else {
+      // The TensorPy is output of op.
+      variant.future_tensor = future_tensor;
+      return variant;
+    }
+  }
+
+  if (!op_arg.cast_dtype_.empty()) {
+    auto convert = ConvertByCastDtype(obj, op_arg, i);
+    if (convert != nullptr && convert->isa<tensor::BaseTensor>()) {
+      variant.base_tensor = convert->cast<tensor::BaseTensorPtr>();
+      return variant;
+    }
+  }
+
+  PyNativeAlgo::PyParser::PrintTypeCastError(op_def_, python_args, i);
+  return {};
 }
 
 ValuePtr Converter::ToTensor(const py::list &python_args, size_t i) {
@@ -671,12 +718,15 @@ bool IsTensor(const py::object &obj, bool is_optional) {
   if (py::isinstance<py::none>(obj) && is_optional) {
     return true;
   }
-  if (py::isinstance<mindspore::tensor::Tensor>(obj)) {
+
+  if (mindspore::tensor::IsTensorPy(obj)) {
     return true;
   }
+
   if (IsStubTensor(obj)) {
     return true;
   }
+
   return false;
 }
 

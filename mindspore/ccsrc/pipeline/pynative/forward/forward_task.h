@@ -24,6 +24,7 @@
 #include "runtime/pipeline/task/task.h"
 #include "pipeline/pynative/base.h"
 #include "backend/common/session/session_basic.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace pynative {
@@ -38,6 +39,24 @@ class FrontendTask : public runtime::AsyncTask {
  private:
   std::function<void(const FrontendOpRunInfoPtr &op_run_info)> run_func_;
   FrontendOpRunInfoPtr op_run_info_;
+};
+
+class PyBoostFrontendTask : public runtime::AsyncTask {
+ public:
+  PyBoostFrontendTask(std::function<void(const FrontendOpRunInfoPtr &,
+                                         const std::vector<std::promise<tensor::BaseTensorPtr>> &)> run_func,
+                      FrontendOpRunInfoPtr op_run_info, std::vector<std::promise<tensor::BaseTensorPtr>> tensor_promises)
+      : AsyncTask(runtime::kFrontendTask), run_func_(std::move(run_func)), op_run_info_(std::move(op_run_info)),
+        tensor_promises_(std::move(tensor_promises)) {}
+  ~PyBoostFrontendTask() override = default;
+  void Run() override;
+  void SetException(const std::exception_ptr &e) override;
+
+ private:
+  std::function<void(const FrontendOpRunInfoPtr &, const std::vector<std::promise<tensor::BaseTensorPtr>> &)>
+      run_func_;
+  FrontendOpRunInfoPtr op_run_info_;
+  std::vector<std::promise<tensor::BaseTensorPtr>> tensor_promises_;
 };
 
 class PassthroughFrontendTask : public runtime::AsyncTask {
@@ -58,11 +77,11 @@ class PassthroughFrontendTask : public runtime::AsyncTask {
 class SliceOpFrontendTask : public runtime::AsyncTask {
  public:
   SliceOpFrontendTask(
-    std::function<void(const std::vector<ValuePtr> &input_values, const std::vector<SliceOpInfoPtr> &slice_op_infos,
-                       bool requires_grad, const stub::StubNodePtr &stub_output, size_t stream_id)>
+      std::function<void(const std::vector<ValuePtr> &input_values, const std::vector<SliceOpInfoPtr> &slice_op_infos,
+                         bool requires_grad, const stub::StubNodePtr &stub_output, size_t stream_id)>
       run_func,
-    std::vector<ValuePtr> input_values, std::vector<SliceOpInfoPtr> slice_op_infos, bool requires_grad,
-    const stub::StubNodePtr &stub_output, size_t stream_id)
+      std::vector<ValuePtr> input_values, std::vector<SliceOpInfoPtr> slice_op_infos, bool requires_grad,
+      const stub::StubNodePtr &stub_output, size_t stream_id)
       : AsyncTask(runtime::kFrontendTask),
         run_func_(std::move(run_func)),
         input_values_(std::move(input_values)),
@@ -77,7 +96,7 @@ class SliceOpFrontendTask : public runtime::AsyncTask {
  private:
   std::function<void(const std::vector<ValuePtr> &input_values, const std::vector<SliceOpInfoPtr> &slice_op_infos,
                      bool requires_grad, const stub::StubNodePtr &stub_output, size_t stream_id)>
-    run_func_;
+      run_func_;
   std::vector<ValuePtr> input_values_;
   std::vector<SliceOpInfoPtr> slice_op_infos_;
   bool requires_grad_{false};
@@ -89,9 +108,9 @@ using BackendOpRunInfoPtr = session::BackendOpRunInfoPtr;
 class BackendTask : public runtime::AsyncTask {
  public:
   BackendTask(
-    std::function<void(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info)>
+      std::function<void(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info)>
       run_func,
-    FrontendOpRunInfoPtr op_run_info, BackendOpRunInfoPtr backend_op_run_info)
+      FrontendOpRunInfoPtr op_run_info, BackendOpRunInfoPtr backend_op_run_info)
       : AsyncTask(runtime::kBackendTask),
         run_func_(std::move(run_func)),
         op_run_info_(std::move(op_run_info)),
@@ -101,7 +120,7 @@ class BackendTask : public runtime::AsyncTask {
 
  private:
   std::function<void(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info)>
-    run_func_;
+      run_func_;
   FrontendOpRunInfoPtr op_run_info_;
   BackendOpRunInfoPtr backend_op_run_info_;
 };
@@ -109,8 +128,8 @@ class BackendTask : public runtime::AsyncTask {
 class ViewKernelBackendTask : public runtime::AsyncTask {
  public:
   ViewKernelBackendTask(
-    std::function<void(const FrontendOpRunInfoPtr &op_run_info, const runtime::KernelTaskType &task_type)> run_func,
-    FrontendOpRunInfoPtr op_run_info, const runtime::KernelTaskType &task_type)
+      std::function<void(const FrontendOpRunInfoPtr &op_run_info, const runtime::KernelTaskType &task_type)> run_func,
+      FrontendOpRunInfoPtr op_run_info, const runtime::KernelTaskType &task_type)
       : AsyncTask(runtime::kBackendTask),
         run_func_(std::move(run_func)),
         op_run_info_(std::move(op_run_info)),
@@ -127,10 +146,10 @@ class ViewKernelBackendTask : public runtime::AsyncTask {
 class AllocViewMemBackendTask : public runtime::AsyncTask {
  public:
   AllocViewMemBackendTask(
-    std::function<void(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
-                       const size_t &input_idx, bool need_wait)>
+      std::function<void(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
+                         const size_t &input_idx, bool need_wait)>
       run_func,
-    FrontendOpRunInfoPtr op_run_info, const tensor::TensorPtr &input_tensor, const size_t &input_idx, bool need_wait)
+      FrontendOpRunInfoPtr op_run_info, const tensor::TensorPtr &input_tensor, const size_t &input_idx, bool need_wait)
       : AsyncTask(runtime::kBackendTask),
         run_func_(std::move(run_func)),
         op_run_info_(std::move(op_run_info)),
@@ -144,7 +163,7 @@ class AllocViewMemBackendTask : public runtime::AsyncTask {
  private:
   std::function<void(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
                      const size_t &input_idx, bool need_wait)>
-    run_func_;
+      run_func_;
   FrontendOpRunInfoPtr op_run_info_;
   tensor::TensorPtr input_tensor_;
   size_t input_idx_{0};

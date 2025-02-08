@@ -30,7 +30,7 @@
 #include "mindspore/ops/op_def/array_ops.h"
 
 namespace mindspore::tensor {
-using tensor::TensorPy;
+using tensor::TensorPybind;
 py::handle TensorIndex::py_index_handle_ = py::none();
 py::handle TensorIndex::py_value_handle_ = py::none();
 bool TensorIndex::is_ascend_ = false;
@@ -62,8 +62,11 @@ std::ostream &operator<<(std::ostream &stream, const TensorIndex &tensor_index) 
       break;
     }
     case TensorIndexType::Tensor: {
-      MS_EXCEPTION_IF_NULL(tensor_index.tensor());
-      stream << tensor_index.tensor()->ToString();
+      MS_EXCEPTION_IF_NULL(tensor_index.tensorNew());
+      const py::handle obj = tensor_index.tensorNew();
+      PyObject *raw_ptr = obj.ptr();
+      PyType<TensorPy> *tensor_idx = (PyType<TensorPy> *)raw_ptr;
+      stream << tensor_idx->value.ToString();
       break;
     }
     case TensorIndexType::List: {
@@ -182,14 +185,14 @@ TensorIndex TensorIndex::SequenceToTensor(const T &sequence, int64_t dim_size) {
     if (new_range_dim_size.empty()) {
       return TensorIndex(py::bool_(false));
     }
-    return TensorIndex(TensorPy::MakeTensor(MakeNdArray(new_range_dim_size, dim_size)));
+    return TensorIndex(TensorPybind::MakeTensor(MakeNdArray(new_range_dim_size, dim_size)));
   }
   py::array output = MakeNdArray(sequence, dim_size);
   if (output.dtype() == pybind11::dtype("object")) {
     MS_LOG(EXCEPTION) << "Sequence as indices must have the same size across all dimensions and elements must be "
                          "integer (or boolean) type";
   }
-  return TensorIndex(TensorPy::MakeTensor(output));
+  return TensorIndex(TensorPybind::MakeTensor(output));
 }
 
 py::object TensorIndex::Unpack(const py::object &x) {
@@ -234,10 +237,10 @@ py::object TensorIndex::DeepList(const py::object &array_like, int64_t dim_size)
 }
 
 py::object TensorIndex::DeepTensorToNdArray(const py::object &array_like) {
-  if (py::isinstance<tensor::Tensor>(array_like) || IsStubTensor(array_like)) {
-    auto tensor_index = IsStubTensor(array_like) ? ConvertStubTensor(array_like) : py::cast<TensorPtr>(array_like);
+  if (IsTensorPy(array_like) || IsStubTensor(array_like)) {
+    auto tensor_index = IsStubTensor(array_like) ? ConvertStubTensor(array_like) : ConvertToTensor(array_like);
     MS_EXCEPTION_IF_NULL(tensor_index);
-    return TensorPy::AsNumpy(*tensor_index);
+    return TensorPybind::AsNumpy(*tensor_index);
   }
   if (py::isinstance<py::list>(array_like)) {
     auto new_array_like_vector = array_like.cast<py::list>();
@@ -304,6 +307,9 @@ std::vector<TensorIndex> TensorIndex::TransformEllipsisToSlice(const ShapeVector
       MS_EXCEPTION(TypeError) << "For tuple index, the types only support 'Slice', 'Ellipsis', 'None', 'Tensor', "
                                  "'int', 'List', 'Tuple', 'bool', but got type '"
                               << Convert::ConvertTypeToString(indices[i]) << "', value: " << indices[i];
+    }
+    if (indices[i].IsTensor()) {
+      std::cout << "The indices of mySize is: " << i << std::endl;
     }
     if (indices[i].IsSlice() || indices[i].IsInteger() || indices[i].IsTensor() || indices[i].IsSequence()) {
       ellipsis_occupy_dims -= 1;
@@ -387,12 +393,14 @@ TensorIndex TensorIndex::SliceToArray(const TensorIndex &tensor_index, const Sha
   return TensorIndex(TensorIndex::np_module_.attr("stack")(broadcast_mesh, -1));
 }
 
-TensorIndex TensorIndex::SliceToArray(const TensorPtr &index, const ShapeVector &final_shape, size_t slice_cnt,
-                                      const ShapeVector &broadcast_shape, const ShapeVector &slice_shape,
-                                      int64_t fancy_position) {
+TensorIndex TensorIndex::SliceToArrayNew(py::object index, const ShapeVector &final_shape, size_t slice_cnt,
+                                         const ShapeVector &broadcast_shape, const ShapeVector &slice_shape,
+                                         int64_t fancy_position) {
   ShapeVector shape = ComputeSliceShape(slice_shape, broadcast_shape.size(), slice_cnt, fancy_position);
 
-  py::object array = TensorPy::SyncAsNumpy(*index);
+  PyType<TensorPy> *tmpPyType = ConvertPyObject2TensorPyType(index);
+  TensorPtr tensor = tmpPyType->value.GetTensor();
+  py::array array = TensorPybind::SyncAsNumpy(*tensor);
   array = TensorIndex::np_module_.attr("ndarray").attr("astype")(array, TensorIndex::np_module_.attr("int32"));
   array = TensorIndex::np_module_.attr("reshape")(array, py::cast(shape));
   array = BroadCastTo(final_shape, array);
@@ -404,8 +412,10 @@ py::object TensorIndex::BroadCastTo(const ShapeVector &broadcast_shape, const py
 }
 
 TensorIndex TensorIndex::BroadCastTensor(const ShapeVector &broadcast_shape, const ShapeVector &final_shape,
-                                         const ShapeVector &new_shape, const TensorPtr &item) {
-  py::array py_item = TensorPy::SyncAsNumpy(*item);
+                                         const ShapeVector &new_shape, py::object item) {
+  PyType<TensorPy> *tmpPyType = ConvertPyObject2TensorPyType(item);
+  TensorPtr tensor = tmpPyType->value.GetTensor();
+  py::array py_item = TensorPybind::SyncAsNumpy(*tensor);
   py_item = TensorIndex::np_module_.attr("ndarray").attr("astype")(py_item, TensorIndex::np_module_.attr("int32"));
   py_item = BroadCastTo(broadcast_shape, py_item);
   return TensorIndex(BroadCastTo(final_shape, TensorIndex::np_module_.attr("reshape")(py_item, py::cast(new_shape))));
@@ -425,7 +435,7 @@ std::tuple<int64_t, py::object, ShapeVector> TensorIndex::GetValueTransferType(c
     if (IsStubTensor(TensorIndex::py_value_handle_)) {
       value_shape = GetStubTensorInfo(TensorIndex::py_value_handle_).first;
     } else {
-      auto value_ptr = TensorIndex::py_value_handle_.cast<TensorPtr>();
+      auto value_ptr = ConvertToTensor(TensorIndex::py_value_handle_);
       MS_EXCEPTION_IF_NULL(value_ptr);
       value_shape = value_ptr->shape();
     }
@@ -440,10 +450,10 @@ std::tuple<int64_t, py::object, ShapeVector> TensorIndex::GetValueTransferType(c
       (void)value_shape.emplace_back(SizeToLong(py_value_list.size()));
       const py::object &first_py_ele = py_value_list[0];
       TensorPtr ele;
-      if (py::isinstance<Tensor>(first_py_ele) || IsStubTensor(first_py_ele)) {
-        ele = IsStubTensor(first_py_ele) ? ConvertStubTensor(first_py_ele) : py::cast<TensorPtr>(first_py_ele);
+      if (IsTensorPy(first_py_ele) || IsStubTensor(first_py_ele)) {
+        ele = IsStubTensor(first_py_ele) ? ConvertStubTensor(first_py_ele) : ConvertToTensor(first_py_ele);
       } else {
-        ele = TensorPy::MakeTensor(py_value_list[0], data_type);
+        ele = TensorPybind::MakeTensor(py_value_list[0], data_type);
       }
       MS_EXCEPTION_IF_NULL(ele);
       (void)value_shape.insert(value_shape.end(), ele->shape().begin(), ele->shape().end());
@@ -464,57 +474,79 @@ static bool CheckLargeTensor(const ShapeVector &data_shape) {
 }
 
 // ***********************************************for get_item*******************************************
-py::tuple TensorIndex::GenerateNonZeroIndex(const ShapeVector &data_shape, const TensorPtr &tensor_index,
-                                            bool check_align) {
+py::tuple TensorIndex::GenerateNonZeroIndexNew(const ShapeVector &data_shape, const PyType<TensorPy> *tensor_index,
+                                               bool check_align) {
   if (!check_align) {
-    py::array index_array = TensorPy::SyncAsNumpy(*tensor_index);
+    TensorPtr tensor = tensor_index->value.GetTensor();
+    py::array index_array = TensorPybind::SyncAsNumpy(*tensor);
     return TensorIndex::np_module_.attr("nonzero")(index_array);
   }
+
   const int64_t data_dim = SizeToLong(data_shape.size());
-  const int64_t index_dims = tensor_index->DataDim();
+  const int64_t index_dims = tensor_index->value.DataDim();
+
   if (data_dim < index_dims) {
     MS_EXCEPTION(IndexError) << "The dim of index cannot be greater than indexed data, but got dim of index:"
                              << index_dims << ", dim of data:" << data_dim;
   }
   for (size_t i = 0; i < static_cast<size_t>(index_dims); i++) {
-    if (data_shape[i] != tensor_index->shape()[i]) {
-      MS_EXCEPTION(ValueError) << "The shape of index " << tensor_index->shape()
+    if (data_shape[i] != tensor_index->value.GetShape()[i]) {
+      MS_EXCEPTION(ValueError) << "The shape of index " << tensor_index->value.GetShape()
                                << "does not match the shape of the indexed data " << data_shape << " at dim index" << i;
     }
   }
-  py::array index_array = TensorPy::SyncAsNumpy(*tensor_index);
-  return TensorIndex::np_module_.attr("nonzero")(index_array);
+
+  TensorPtr tensor = tensor_index->value.GetTensor();
+  py::array index_array = TensorPybind::SyncAsNumpy(*tensor);
+  try {
+    // 调用 TensorIndex 的 SetItemIndexInfo 方法
+
+    py::tuple result = TensorIndex::np_module_.attr("nonzero")(index_array);
+    return result;
+  } catch (const pybind11::error_already_set &e) {
+    // 捕获 C++ 异常并在 Python 层抛出
+    PyErr_SetString(PyExc_IndexError, e.what());
+
+    // 此时必须返回 NULL 来告知 Python 发生了错误
+  }
+  return py::make_tuple(py::none());
 }
 
-std::vector<TensorPtr> TensorIndex::GenerateNonZeroIndexTensorList(const ShapeVector &data_shape,
-                                                                   const TensorPtr &tensor_index, bool check_align) {
-  py::tuple nonzero_indices = GenerateNonZeroIndex(data_shape, tensor_index, check_align);
+std::vector<py::object> TensorIndex::GenerateNonZeroIndexTensorListNew(const ShapeVector &data_shape,
+                                                                       const PyType<TensorPy> *tensor_index,
+                                                                       bool check_align) {
+  py::tuple nonzero_indices = GenerateNonZeroIndexNew(data_shape, tensor_index, check_align);
   MS_EXCEPTION_IF_CHECK_FAIL(!nonzero_indices.empty(), "Output size of nonzero should not be empty");
   int64_t nonzero_indices_nums = SizeToLong(len(py::array(nonzero_indices[0])));
   if (nonzero_indices_nums == 0) {
     return {};
   }
-  std::vector<TensorPtr> nonzero_indices_tensor_list;
+
+  std::vector<py::object> nonzero_indices_tensor_list;
   (void)std::transform(nonzero_indices.begin(), nonzero_indices.end(), std::back_inserter(nonzero_indices_tensor_list),
                        [](const py::handle &nonzero_index) {
-                         return TensorPy::MakeTensor(TensorIndex::np_module_.attr("array")(nonzero_index));
+                         auto tensor = TensorPybind::MakeTensor(TensorIndex::np_module_.attr("array")(nonzero_index));
+                         PyObject *tmp = TensorPythonInit(std::make_shared<TensorPy>(tensor));
+                         py::object tensorpyObject = py::reinterpret_borrow<py::object>(tmp);
+                         return tensorpyObject;
                        });
   return nonzero_indices_tensor_list;
 }
 
-bool TensorIndex::TensorGetitemByTupleParseTensorIndex(const ShapeVector &data_shape, const TensorPtr &tensor_index,
-                                                       std::vector<TensorPtr> *tuple_index_new,
-                                                       std::vector<TensorPtr> *tensor_indexes,
+bool TensorIndex::TensorGetitemByTupleParseTensorIndex(const ShapeVector &data_shape, py::object tensor_index,
+                                                       std::vector<py::object> *tuple_index_new,
+                                                       std::vector<py::object> *tensor_indexes,
                                                        std::vector<int64_t> *tensor_positions, bool check_align) {
   //  parse index of tensor type
   MS_EXCEPTION_IF_NULL(tensor_index);
-  if (CheckTypeIsInstance<TypeId>(tensor_index->data_type(), kIntTypes)) {
+  PyType<TensorPy> *tensorPytype = ConvertPyObject2TensorPyType(tensor_index);
+  if (CheckTypeIsInstance<TypeId>(tensorPytype->value.GetDataType(), kIntTypes)) {
     tensor_positions->emplace_back(tuple_index_new->size());
     tuple_index_new->emplace_back(tensor_index);
     tensor_indexes->emplace_back(tensor_index);
-  } else if (tensor_index->data_type() == kNumberTypeBool) {
-    std::vector<TensorPtr> nonzero_indices_tensors =
-      GenerateNonZeroIndexTensorList(data_shape, tensor_index, check_align);
+  } else if (tensorPytype->value.GetDataType() == kNumberTypeBool) {
+    std::vector<py::object> nonzero_indices_tensors =
+      GenerateNonZeroIndexTensorListNew(data_shape, tensorPytype, check_align);
     if (nonzero_indices_tensors.empty()) {
       return false;
     }
@@ -526,7 +558,7 @@ bool TensorIndex::TensorGetitemByTupleParseTensorIndex(const ShapeVector &data_s
     tensor_indexes->insert(tensor_indexes->end(), nonzero_indices_tensors.begin(), nonzero_indices_tensors.end());
   } else {
     MS_EXCEPTION(IndexError) << "The tensor element in tuple index must be int or bool type, but got "
-                             << TypeIdToString(tensor_index->data_type(), false);
+                             << TypeIdToString(tensorPytype->value.GetDataType(), false);
   }
   return true;
 }
@@ -634,7 +666,7 @@ std::tuple<bool, ShapeVector, std::vector<TensorIndex>> TensorIndex::GetExpandDi
   return std::make_tuple(need_expand_dims, reshape_info, new_tuple_index);
 }
 
-py::object TensorIndex::GenerateIndices(const std::vector<TensorPtr> &tuple_index_new,
+py::object TensorIndex::GenerateIndices(const std::vector<py::object> &tuple_index_new,
                                         const std::vector<int64_t> &broadcast_shape,
                                         const std::vector<int64_t> &index_tensor_new_shape,
                                         const std::vector<int64_t> &final_shape,
@@ -649,7 +681,7 @@ py::object TensorIndex::GenerateIndices(const std::vector<TensorPtr> &tuple_inde
       final_index_tensors[i] = transform_tensor.array();
     } else {
       TensorIndex slice_index_tensor =
-        SliceToArray(tuple_index_new[i], final_shape, slice_cnt, broadcast_shape, slice_shapes, fancy_position);
+        SliceToArrayNew(tuple_index_new[i], final_shape, slice_cnt, broadcast_shape, slice_shapes, fancy_position);
 
       final_index_tensors[i] = slice_index_tensor.array();
       slice_cnt += 1;
@@ -658,12 +690,62 @@ py::object TensorIndex::GenerateIndices(const std::vector<TensorPtr> &tuple_inde
   return TensorIndex::np_module_.attr("array")(TensorIndex::np_module_.attr("stack")(final_index_tensors, -1));
 }
 
+py::object TensorIndex::GenerateIndicesNew(const std::vector<py::object> tuple_index_new,
+                                           const std::vector<int64_t> &broadcast_shape,
+                                           const std::vector<int64_t> &index_tensor_new_shape,
+                                           const std::vector<int64_t> &final_shape,
+                                           const std::vector<int64_t> &tensor_positions,
+                                           const std::vector<int64_t> &slice_shapes, int64_t fancy_position) {
+  py::tuple final_index_tensors(tuple_index_new.size());
+
+  size_t slice_cnt = 0;
+  for (size_t i = 0; i < tuple_index_new.size(); i++) {
+    if (std::find(tensor_positions.begin(), tensor_positions.end(), i) != tensor_positions.end()) {
+      TensorIndex transform_tensor =
+        BroadCastTensor(broadcast_shape, final_shape, index_tensor_new_shape, tuple_index_new[i]);
+      final_index_tensors[i] = transform_tensor.array();
+    } else {
+      TensorIndex slice_index_tensor =
+        SliceToArrayNew(tuple_index_new[i], final_shape, slice_cnt, broadcast_shape, slice_shapes, fancy_position);
+
+      final_index_tensors[i] = slice_index_tensor.array();
+      slice_cnt += 1;
+    }
+  }
+
+  return TensorIndex::np_module_.attr("array")(TensorIndex::np_module_.attr("stack")(final_index_tensors, -1));
+}
+
+py::object TensorGetitemByTupleResult(py::array new_index) {
+  TensorPyPtr tensorPy = std::make_shared<TensorPy>(TensorPybind::MakeTensor(CastToInt(new_index)));
+  PyObject *tmp = TensorPythonInit(tensorPy);
+  py::object tensorPytypeResult = py::reinterpret_borrow<py::object>(tmp);
+  return tensorPytypeResult;
+}
+
+void TensorGetitemByTupleSlice(const TensorIndex &index, int64_t dim_size, std::vector<int64_t> &slice_shapes,
+                               std::vector<py::object> tuple_index_new) {
+  Slice slice_info = Slice(index.slice(), dim_size);
+  int64_t start = slice_info.start();
+  int64_t stop = slice_info.stop();
+  int64_t step = slice_info.step();
+
+  std::vector<int64_t> slice_ele_list_index;
+  for (int64_t j = start; j < stop; j += step) {
+    (void)slice_ele_list_index.emplace_back(j);
+  }
+  (void)slice_shapes.emplace_back(SizeToLong(slice_ele_list_index.size()));
+  PyObject *tmp = TensorPythonInit(std::make_shared<TensorPy>(slice_ele_list_index));
+  py::object tensorPytypeNew = py::reinterpret_borrow<py::object>(tmp);
+  (void)tuple_index_new.emplace_back(tensorPytypeNew);
+}
+
 py::object TensorIndex::TensorGetitemByTuple(const ShapeVector &data_shape, const std::vector<TensorIndex> &tuple_index,
                                              std::vector<int64_t> *data_transfer_types,
                                              std::vector<py::object> *data_transfer_args) {
   size_t data_dims = data_shape.size();
-  std::vector<TensorPtr> tensor_indexes;
-  std::vector<TensorPtr> tuple_index_new;
+  std::vector<py::object> tensor_indexes;
+  std::vector<py::object> tuple_index_new;
   std::vector<int64_t> slice_shapes;
   std::vector<int64_t> tensor_positions;
   size_t tuple_index_len = tuple_index.size();
@@ -679,40 +761,36 @@ py::object TensorIndex::TensorGetitemByTuple(const ShapeVector &data_shape, cons
         MS_EXCEPTION(IndexError) << "Index " << int_index << " is out of bounds for dimension with size " << dim_size;
       }
       int_index = CheckRange(int_index, dim_size);
-      TensorPtr tensor_index = std::make_shared<Tensor>(int_index);
+      PyObject *tmp = TensorPythonInit(std::make_shared<TensorPy>(int_index));
+      py::object tensor_index = py::reinterpret_borrow<py::object>(tmp);
       (void)tensor_positions.emplace_back(tuple_index_new.size());
       (void)tuple_index_new.emplace_back(tensor_index);
       (void)tensor_indexes.emplace_back(tensor_index);
     } else if (index.IsSequence()) {
       TensorIndex sequence_list = SequenceToTensor(index, data_shape[i]);
-      TensorPtr tensor_index = sequence_list.tensor();
+      const py::handle tensor_handle = sequence_list.tensorNew();
+      py::object tensor_index = py::cast<py::object>(tensor_handle);
       (void)tensor_positions.emplace_back(tuple_index_new.size());
       (void)tuple_index_new.emplace_back(tensor_index);
       (void)tensor_indexes.emplace_back(tensor_index);
     } else if (index.IsTensor()) {
-      const TensorPtr &tensor_index = index.tensor();
+      const py::handle tensor_handle = index.tensorNew();
+      py::object tensor_index = py::cast<py::object>(tensor_handle);
+      PyType<TensorPy> *tensorPytype = ConvertPyObject2TensorPyType(tensor_index);
       if (!TensorGetitemByTupleParseTensorIndex(data_shape, tensor_index, &tuple_index_new, &tensor_indexes,
                                                 &tensor_positions, false)) {
-        TensorPtr new_tensor_index = std::make_shared<Tensor>(kNumberTypeInt32, ShapeVector({0}));
-        for (int j = 0; j < tensor_index->DataDim(); j++) {
+        TensorPyPtr new_tensor_index = std::make_shared<TensorPy>(kNumberTypeInt32, ShapeVector({0}));
+        PyObject *tmp = TensorPythonInit(new_tensor_index);
+        py::object tensorPytypeNew = py::reinterpret_borrow<py::object>(tmp);
+        for (int j = 0; j < tensorPytype->value.DataDim(); j++) {
           (void)tensor_positions.emplace_back(tuple_index_new.size());
-          (void)tuple_index_new.emplace_back(new_tensor_index);
-          (void)tensor_indexes.emplace_back(new_tensor_index);
+          (void)tuple_index_new.emplace_back(tensorPytypeNew);
+          (void)tensor_indexes.emplace_back(tensorPytypeNew);
         }
         empty_mask_tensor = true;
       }
     } else if (index.IsSlice()) {
-      Slice slice_info = Slice(index.slice(), dim_size);
-      int64_t start = slice_info.start();
-      int64_t stop = slice_info.stop();
-      int64_t step = slice_info.step();
-
-      std::vector<int64_t> slice_ele_list_index;
-      for (int64_t j = start; j < stop; j += step) {
-        (void)slice_ele_list_index.emplace_back(j);
-      }
-      (void)slice_shapes.emplace_back(SizeToLong(slice_ele_list_index.size()));
-      (void)tuple_index_new.emplace_back(std::make_shared<Tensor>(slice_ele_list_index));
+      TensorGetitemByTupleSlice(index, dim_size, slice_shapes, tuple_index_new);
     }
   }
   tuple_index_len = tuple_index.size();
@@ -722,7 +800,8 @@ py::object TensorIndex::TensorGetitemByTuple(const ShapeVector &data_shape, cons
       if (tensor_index == nullptr) {
         MS_EXCEPTION(IndexError) << "IndexError: The sequence element(tuple/list) in tuple index can't be empty.";
       }
-      return tensor_index->shape();
+      PyType<TensorPy> *tensorPytype = ConvertPyObject2TensorPyType(tensor_index);
+      return tensorPytype->value.GetShape();
     });
   std::tuple<ShapeVector, ShapeVector, ShapeVector, int64_t> index_info = GenerateIndexInfoFromTupleOfMixedTensors(
     tensor_positions, tensor_indexes_shapes, slice_shapes, TensorIndex(py::none()));
@@ -758,7 +837,7 @@ py::object TensorIndex::TensorGetitemByTuple(const ShapeVector &data_shape, cons
   }
   py::array new_index = GenerateIndices(tuple_index_new, broadcast_shape, index_tensor_new_shape, final_shape,
                                         tensor_positions, slice_shapes, fancy_position);
-  return py::make_tuple(TensorPy::MakeTensor(CastToInt(new_index)), VectorToPyTuple(*data_transfer_types),
+  return py::make_tuple(TensorGetitemByTupleResult(new_index), VectorToPyTuple(*data_transfer_types),
                         VectorToPyTuple(*data_transfer_args));
 }
 
@@ -796,7 +875,7 @@ TensorPtr TensorIndex::IntToTensor(int64_t int_index, const ShapeVector &shape) 
     index[i] = broadcast_mesh[i - 1];
   }
   py::object output_index = TensorIndex::np_module_.attr("stack")(index, -1);
-  return TensorPy::MakeTensor(TensorIndex::np_module_.attr("array")(output_index));
+  return TensorPybind::MakeTensor(TensorIndex::np_module_.attr("array")(output_index));
 }
 
 py::object TensorIndex::GenerateIndicesFromTupleOfTensor(const ShapeVector &data_shape,
@@ -804,19 +883,25 @@ py::object TensorIndex::GenerateIndicesFromTupleOfTensor(const ShapeVector &data
                                                          ShapeVector *output_index_shape,
                                                          py::object *data_transfer_arg) {
   std::vector<ShapeVector> tensor_index_shape;
-  std::vector<TensorPtr> tuple_index_vector;
+  std::vector<py::handle> tuple_index_vector;
   for (const auto &index : tuple_index) {
-    TensorPtr index_tensor = index.tensor();
+    py::handle index_tensor = index.tensorNew();
     MS_EXCEPTION_IF_NULL(index_tensor);
     (void)tuple_index_vector.emplace_back(index_tensor);
-    if (!CheckTypeIsInstance<TypeId>(index_tensor->data_type(), kIntTypes)) {
+    PyObject *raw_ptr = index_tensor.ptr();
+    PyType<TensorPy> *tensor_idx = (PyType<TensorPy> *)raw_ptr;
+    if (!CheckTypeIsInstance<TypeId>(tensor_idx->value.GetDataType(), kIntTypes)) {
       string index_op_type = index_op_type_ == IndexOpType::GetItem ? "tensor getitem" : "tensor setitem";
       MS_EXCEPTION(IndexError) << "For '" << index_op_type << "', the index tensor data type '"
-                               << index_tensor->data_type() << "' is not supported.";
+                               << tensor_idx->value.GetDataType() << "' is not supported.";
     }
   }
   (void)std::transform(tuple_index_vector.begin(), tuple_index_vector.end(), std::back_inserter(tensor_index_shape),
-                       [](const TensorPtr &x) { return x->shape(); });
+                       [](const py::handle &x) {
+                         PyObject *raw_ptr = x.ptr();
+                         PyType<TensorPy> *tensor_idx = (PyType<TensorPy> *)raw_ptr;
+                         return tensor_idx->value.GetShape();
+                       });
   ShapeVector broadcast_shape = BroadCastShape(tensor_index_shape);
 
   constexpr int64_t min_broadcast_shape_size = 2;
@@ -834,11 +919,18 @@ py::object TensorIndex::GenerateIndicesFromTupleOfTensor(const ShapeVector &data
   std::vector<py::array> broadcast_tensors;
   (void)std::transform(tuple_index.begin(), tuple_index.end(), std::back_inserter(broadcast_tensors),
                        [&broadcast_shape](auto &index) {
+                         const py::handle obj = index.tensorNew();
+                         PyObject *raw_ptr = obj.ptr();
+                         PyType<TensorPy> *tensor_idx = (PyType<TensorPy> *)raw_ptr;
+                         TensorPtr tensor = tensor_idx->value.GetTensor();
                          return TensorIndex::np_module_.attr("broadcast_to")(
-                           CastToInt(TensorPy::SyncAsNumpy(*index.tensor())), broadcast_shape);
+                           CastToInt(TensorPybind::SyncAsNumpy(*tensor)), broadcast_shape);
                        });
   py::array output_index = TensorIndex::np_module_.attr("stack")(py::cast(broadcast_tensors), -1);
-  return py::cast(TensorPy::MakeTensor(TensorIndex::np_module_.attr("array")(output_index)));
+  auto tensor = TensorPybind::MakeTensor(TensorIndex::np_module_.attr("array")(output_index));
+  PyObject *tmp = TensorPythonInit(std::make_shared<TensorPy>(tensor));
+
+  return py::reinterpret_borrow<py::object>(tmp);
 }
 
 void TensorIndex::RemNotExpandedDims(int64_t *idx_advanced, bool expand_true, int64_t tensor_index_ndim,
@@ -871,18 +963,23 @@ TensorIndex TensorIndex::FormatIndex(const TensorIndex &idx, const ShapeVector &
   int64_t dims_size = data_shape[cur_dim];
   if (idx.IsSequence()) {
     return SequenceToTensor(idx, dims_size);
-  } else if (idx.IsInteger()) {
+  }
+  if (idx.IsInteger()) {
     return TensorIndex(std::make_shared<Tensor>(CheckRange(idx.integer(), dims_size)));
   }
-  const TensorPtr &tensor_idx = idx.tensor();
+  const py::handle obj = idx.tensorNew();
+  PyObject *raw_ptr = obj.ptr();
+  PyType<TensorPy> *tensor_idx = (PyType<TensorPy> *)raw_ptr;
+
   MS_EXCEPTION_IF_NULL(tensor_idx);
-  if (CheckTypeIsInstance<TypeId>(tensor_idx->data_type(), kIntTypes)) {
+  if (CheckTypeIsInstance<TypeId>(tensor_idx->value.GetDataType(), kIntTypes)) {
     if (CheckLargeTensor(data_shape)) {
       *need_format = true;
       return idx;
     }
-    py::array new_idx = TensorPy::SyncAsNumpy(*tensor_idx);
-    if (tensor_idx->DataDim() == 0) {
+    TensorPtr tensor = tensor_idx->value.GetTensor();
+    py::array new_idx = TensorPybind::SyncAsNumpy(*tensor);
+    if (tensor_idx->value.DataDim() == 0) {
       auto new_int_idx = new_idx.cast<int64_t>();
       new_int_idx = new_int_idx < 0 ? new_int_idx + dims_size : new_int_idx;
       return TensorIndex(std::make_shared<Tensor>(new_int_idx));
@@ -893,44 +990,54 @@ TensorIndex TensorIndex::FormatIndex(const TensorIndex &idx, const ShapeVector &
                                                      TensorIndex::np_module_.attr("add")(new_idx, py::int_(dims_size)),
                                                      new_idx);
     new_idx = TensorIndex::np_module_.attr("squeeze")(new_idx, 0);
-    return TensorIndex(TensorPy::MakeTensor(CastToInt(new_idx)));
-  } else if (tensor_idx->data_type() != kNumberTypeBool) {
+    return TensorIndex(TensorPybind::MakeTensor(CastToInt(new_idx)));
+  } else if (tensor_idx->value.GetDataType() != kNumberTypeBool) {
     string index_op_type = index_op_type_ == IndexOpType::GetItem ? "tensor getitem" : "tensor setitem";
     MS_EXCEPTION(IndexError) << "For '" << index_op_type << "', the index tensor data type '"
-                             << TypeIdToString(tensor_idx->data_type(), false) << "' is not supported.";
+                             << TypeIdToString(tensor_idx->value.GetDataType(), false) << "' is not supported.";
   }
   return idx;
 }
 
-bool TensorIndex::RemoveExpandedDimsParseTensorIndex(const ShapeVector &data_shape, const TensorPtr &index_out,
+bool TensorIndex::RemoveExpandedDimsParseTensorIndex(const ShapeVector &data_shape, const PyType<TensorPy> *index_out,
                                                      std::vector<TensorIndex> *indices_out,
                                                      std::vector<ShapeVector> *shapes, bool *has_sequence,
                                                      size_t *cur_dim, bool check_align) {
   // Parse tensor_index
   MS_EXCEPTION_IF_NULL(index_out);
-  if (index_out->data_type() == kNumberTypeBool) {
-    std::vector<TensorPtr> nonzero_indices_tensors = GenerateNonZeroIndexTensorList(data_shape, index_out, check_align);
+  if (index_out->value.GetDataType() == kNumberTypeBool) {
+    std::vector<py::object> nonzero_indices_tensors =
+      GenerateNonZeroIndexTensorListNew(data_shape, index_out, check_align);
     if (nonzero_indices_tensors.empty()) {
       return false;
     }
     std::vector<TensorIndex> true_index_tensors;
+
     (void)std::transform(nonzero_indices_tensors.begin(), nonzero_indices_tensors.end(),
-                         std::back_inserter(true_index_tensors),
-                         [](const TensorPtr &true_index) { return TensorIndex(true_index); });
+                         std::back_inserter(true_index_tensors), [](const py::object true_index) {
+                           py::handle handle = true_index.ptr();
+                           return TensorIndex(handle);
+                         });
     size_t true_index_nums = nonzero_indices_tensors.size();
     indices_out->insert(indices_out->end(), true_index_tensors.begin(), true_index_tensors.end());
     MS_EXCEPTION_IF_NULL(nonzero_indices_tensors[0]);
-    std::vector<ShapeVector> true_index_shapes(true_index_nums, {nonzero_indices_tensors[0]->shape()});
+
+    PyType<TensorPy> *tmpPyType = ConvertPyObject2TensorPyType(nonzero_indices_tensors[0]);
+
+    std::vector<ShapeVector> true_index_shapes(true_index_nums, {tmpPyType->value.GetShape()});
+
     shapes->insert(shapes->end(), true_index_shapes.begin(), true_index_shapes.end());
     *cur_dim += true_index_nums;
+
   } else {
-    if (index_out->DataDim() > 0) {
+    if (index_out->value.DataDim() > 0) {
       *has_sequence = true;
     }
     indices_out->emplace_back(index_out);
-    shapes->emplace_back(index_out->shape());
+    shapes->emplace_back(index_out->value.GetShape());
     *cur_dim += 1;
   }
+
   return true;
 }
 
@@ -950,6 +1057,7 @@ std::pair<std::vector<TensorIndex>, ShapeVector> TensorIndex::RemoveExpandedDims
 
   for (size_t i = 0; i < indices.size(); i++) {
     const TensorIndex &v = indices[i];
+    std::cout << "The value of indices[i] is: " << static_cast<int>(indices[i].type()) << std::endl;
     bool need_format = false;
     TensorIndex index_out = TensorIndex::FormatIndex(v, data_shape, cur_dim, &need_format);
     if (need_format) {
@@ -976,11 +1084,14 @@ std::pair<std::vector<TensorIndex>, ShapeVector> TensorIndex::RemoveExpandedDims
       }
       idx_tensor = static_cast<int64_t>(i);
       if (index_out.IsTensor()) {
-        const TensorPtr &index_out_tensor = index_out.tensor();
+        const py::handle obj = index_out.tensorNew();
+        PyObject *raw_ptr = obj.ptr();
+        PyType<TensorPy> *index_out_tensor = (PyType<TensorPy> *)raw_ptr;
         if (!RemoveExpandedDimsParseTensorIndex(data_shape, index_out_tensor, &indices_out, &shapes, &has_sequence,
                                                 &cur_dim, false)) {
           *by_pass = true;
           *idx_advanced = 0;
+
           return {std::vector<TensorIndex>(), ShapeVector()};
         }
       } else {
@@ -999,6 +1110,7 @@ std::pair<std::vector<TensorIndex>, ShapeVector> TensorIndex::RemoveExpandedDims
       MS_EXCEPTION(IndexError) << "Unable to broadcast indices " << broadcast_shape;
     }
     *by_pass = true;
+
     return std::make_pair(std::vector<TensorIndex>(), ShapeVector());
   }
 
@@ -1013,15 +1125,30 @@ std::pair<std::vector<TensorIndex>, ShapeVector> TensorIndex::RemoveExpandedDims
   ShapeVector reshape_info = FilterExpandedDims(value_shape, not_expanded_dim);
   value_transfer_args->emplace_back(py::cast(reshape_info));
   *by_pass = false;
+
   return std::make_pair(indices_out, reshape_info);
+}
+
+py::object GenerateIndicesFromTupleResult(py::array output_index) {
+  auto tensor = TensorPybind::MakeTensor(TensorIndex::np_module_.attr("array")(output_index));
+  TensorPyPtr tensorPy = std::make_shared<TensorPy>(tensor);
+  PyObject *tmp = TensorPythonInit(tensorPy);
+
+  return py::reinterpret_borrow<py::object>(tmp);
+}
+
+py::object GenerateIndicesFromTupleResultByVec(std::vector<int64_t> slice_ele_list_index) {
+  PyObject *tmp = TensorPythonInit(std::make_shared<TensorPy>(slice_ele_list_index));
+  py::object tensor_index = py::reinterpret_borrow<py::object>(tmp);
+  return tensor_index;
 }
 
 py::object TensorIndex::GenerateIndicesFromTuple(const ShapeVector &data_shape,
                                                  const std::vector<TensorIndex> &tuple_index, int64_t py_fancy_position,
                                                  bool *by_pass, ShapeVector *output_index_shape,
                                                  py::object *data_transfer_arg) {
-  std::vector<TensorPtr> tensor_indexes;
-  std::vector<TensorPtr> tuple_index_new;
+  std::vector<py::object> tensor_indexes;
+  std::vector<py::object> tuple_index_new;
   std::vector<int64_t> slice_shapes;
   std::vector<int64_t> tensor_positions;
   std::vector<ShapeVector> tensor_indexes_shapes;
@@ -1029,37 +1156,44 @@ py::object TensorIndex::GenerateIndicesFromTuple(const ShapeVector &data_shape,
   for (size_t i = 0; i < min_length; i++) {
     const TensorIndex &index = tuple_index[i];
     int64_t dim_size = data_shape[i];
-
+    std::cout << "The value of mySize is: " << static_cast<int>(index.type()) << std::endl;
     if (index.IsInteger()) {
       int64_t int_index = index.integer();
       if (int_index >= dim_size || int_index < -dim_size) {
         MS_EXCEPTION(IndexError) << "Index " << int_index << " is out of bounds for dimension with size " << dim_size;
       }
       int_index = CheckRange(int_index, dim_size);
-      TensorPtr tensor_index = std::make_shared<Tensor>(int_index);
+      PyObject *tmp = TensorPythonInit(std::make_shared<TensorPy>(int_index));
+      py::object tensor_index = py::reinterpret_borrow<py::object>(tmp);
+      PyType<TensorPy> *tmpPyType = ConvertPyObject2TensorPyType(tensor_index);
       MS_EXCEPTION_IF_NULL(tensor_index);
       (void)tuple_index_new.emplace_back(tensor_index);
       (void)tensor_indexes.emplace_back(tensor_index);
       (void)tensor_positions.emplace_back(i);
-      (void)tensor_indexes_shapes.emplace_back(tensor_index->shape());
+      (void)tensor_indexes_shapes.emplace_back(tmpPyType->value.GetShape());
     } else if (index.IsSequence()) {
       TensorIndex sequence_list = SequenceToTensor(index, data_shape[i]);
-      TensorPtr tensor_index = sequence_list.tensor();
+      const py::handle tensor_handle = sequence_list.tensorNew();
+      py::object tensor_index = py::cast<py::object>(tensor_handle);
+      PyType<TensorPy> *tmpPyType = ConvertPyObject2TensorPyType(tensor_index);
       (void)tuple_index_new.emplace_back(tensor_index);
       (void)tensor_indexes.emplace_back(tensor_index);
       (void)tensor_positions.emplace_back(i);
       MS_EXCEPTION_IF_NULL(tensor_index);
-      (void)tensor_indexes_shapes.emplace_back(tensor_index->shape());
+      (void)tensor_indexes_shapes.emplace_back(tmpPyType->value.GetShape());
     } else if (index.IsTensor()) {
-      TensorPtr tensor_index = index.tensor();
-      if (!CheckTypeIsInstance<TypeId>(tensor_index->data_type(), kIntTypes)) {
+      py::handle tensor_handle = index.tensorNew();
+      py::object tensor_index = py::cast<py::object>(tensor_handle);
+      PyObject *raw_ptr = tensor_handle.ptr();
+      PyType<TensorPy> *tensor_index_ori = (PyType<TensorPy> *)raw_ptr;
+      if (!CheckTypeIsInstance<TypeId>(tensor_index_ori->value.GetDataType(), kIntTypes)) {
         MS_EXCEPTION(TypeError) << "The tensor element in tuple index must be int type, but got "
-                                << tensor_index->data_type();
+                                << tensor_index_ori->value.GetDataType();
       }
       (void)tuple_index_new.emplace_back(tensor_index);
       (void)tensor_indexes.emplace_back(tensor_index);
       (void)tensor_positions.emplace_back(i);
-      (void)tensor_indexes_shapes.emplace_back(tensor_index->shape());
+      (void)tensor_indexes_shapes.emplace_back(tensor_index_ori->value.GetShape());
     } else if (index.IsSlice()) {
       Slice slice_info = Slice(index.slice(), dim_size);
       int64_t start = slice_info.start();
@@ -1071,10 +1205,9 @@ py::object TensorIndex::GenerateIndicesFromTuple(const ShapeVector &data_shape,
       }
       std::vector<int64_t> slice_ele_list_index = SliceToVector(start, stop, step);
       (void)slice_shapes.emplace_back(SizeToLong(slice_ele_list_index.size()));
-      (void)tuple_index_new.emplace_back(std::make_shared<Tensor>(slice_ele_list_index));
+      (void)tuple_index_new.emplace_back(GenerateIndicesFromTupleResultByVec(slice_ele_list_index));
     }
   }
-
   std::tuple<ShapeVector, ShapeVector, ShapeVector, int64_t> index_info = GenerateIndexInfoFromTupleOfMixedTensors(
     tensor_positions, tensor_indexes_shapes, slice_shapes, TensorIndex(py_fancy_position));
   constexpr size_t k_broadcast_shape_index = 0;
@@ -1093,9 +1226,9 @@ py::object TensorIndex::GenerateIndicesFromTuple(const ShapeVector &data_shape,
                                         VectorToPyTuple(tensor_positions), fancy_position);
     return VectorToPyTuple(tuple_index_new);
   }
-  py::array output_index = GenerateIndices(tuple_index_new, broadcast_shape, index_tensor_new_shape, final_shape,
-                                           tensor_positions, slice_shapes, fancy_position);
-  return py::cast(TensorPy::MakeTensor(TensorIndex::np_module_.attr("array")(output_index)));
+  py::array output_index = GenerateIndicesNew(tuple_index_new, broadcast_shape, index_tensor_new_shape, final_shape,
+                                              tensor_positions, slice_shapes, fancy_position);
+  return GenerateIndicesFromTupleResult(output_index);
 }
 
 py::object TensorIndex::ReSetitemByTensor(const std::vector<TensorIndex> &new_tuple_index,
@@ -1106,13 +1239,21 @@ py::object TensorIndex::ReSetitemByTensor(const std::vector<TensorIndex> &new_tu
     Slice slice_info = new_tuple_index[0].slice();
     output_py_index = py::slice(slice_info.start(), slice_info.stop(), slice_info.step());
   } else if (new_tuple_index[0].IsTensor()) {
-    output_py_index = py::cast(new_tuple_index[0].tensor());
+    output_py_index = py::cast<py::object>(new_tuple_index[0].tensorNew());
   } else {
     output_py_index = py::cast(new_tuple_index[0].boolean());
   }
   return py::make_tuple(
     output_py_index, VectorToPyTuple<int64_t>(value_transfer_types), VectorToPyTuple<py::object>(value_transfer_args),
     py::make_tuple(static_cast<int>(ValueTransferType::kReSetItemByIndex)), py::make_tuple(py::none()));
+}
+
+py::object SetitemByTupleWithTensorResult(py::object output_index) {
+  TensorPyPtr tensorpy = std::make_shared<TensorPy>(ConvertToTensor(output_index));
+
+  PyObject *tmp = TensorPythonInit(tensorpy);
+  py::object tensorpyObject = py::reinterpret_borrow<py::object>(tmp);
+  return tensorpyObject;
 }
 
 py::object TensorIndex::SetitemByTupleWithTensor(const ShapeVector &data_shape, const std::vector<TensorIndex> &indices,
@@ -1168,10 +1309,9 @@ py::object TensorIndex::SetitemByTupleWithTensor(const ShapeVector &data_shape, 
   }
 
   MS_LOG(DEBUG) << "After remove expand dims: " << tuple_index_info.first;
-
   std::vector<TensorIndex> new_tuple_index = tuple_index_info.first;
+  std::cout << tuple_index_info.first << std::endl;
   ShapeVector new_value_shape = tuple_index_info.second;
-
   if (new_tuple_index.size() == 1) {
     return ReSetitemByTensor(new_tuple_index, *value_transfer_types, *value_transfer_args);
   }
@@ -1192,7 +1332,6 @@ py::object TensorIndex::SetitemByTupleWithTensor(const ShapeVector &data_shape, 
                             py::make_tuple(static_cast<int>(tensor_update_type)), py::make_tuple(py::none()));
     }
   }
-
   value_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kCast));
   value_transfer_args->emplace_back(py::make_tuple());
   ShapeVector updates_shape(output_index_shape.begin(), output_index_shape.end() - 1);
@@ -1200,7 +1339,6 @@ py::object TensorIndex::SetitemByTupleWithTensor(const ShapeVector &data_shape, 
   if (output_index_shape.back() < SizeToLong(data_shape.size())) {
     (void)updates_shape.insert(updates_shape.end(), data_shape.begin() + output_index_shape.back(), data_shape.end());
   }
-
   if (updates_shape != new_value_shape) {
     value_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kBroadCast));
     value_transfer_args->emplace_back(VectorToPyTuple(updates_shape));
@@ -1218,7 +1356,7 @@ py::object TensorIndex::SetitemByTupleWithTensor(const ShapeVector &data_shape, 
                           VectorToPyTuple<py::object>(*value_transfer_args), VectorToPyTuple<int>(tensor_update_types),
                           VectorToPyTuple<py::object>(tensor_update_args));
   }
-  return py::make_tuple(py::cast<TensorPtr>(output_index), VectorToPyTuple<int64_t>(*value_transfer_types),
+  return py::make_tuple(SetitemByTupleWithTensorResult(output_index), VectorToPyTuple<int64_t>(*value_transfer_types),
                         VectorToPyTuple<py::object>(*value_transfer_args), VectorToPyTuple<int>(tensor_update_types),
                         VectorToPyTuple<py::object>(tensor_update_args));
 }
@@ -1227,7 +1365,7 @@ ValuePtr GetStubTensorValue(const py::handle &obj) {
   auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
   ValuePtr stub = py_stub.cast<stub::StubNodePtr>();
   if (stub == nullptr) {
-    auto tensor_ptr = py::getattr(obj, stub::PY_ATTR_TENSOR).cast<tensor::TensorPtr>();
+    auto tensor_ptr = ConvertToTensor(py::getattr(obj, stub::PY_ATTR_TENSOR));
     MS_EXCEPTION_IF_NULL(tensor_ptr);
     stub = tensor_ptr;
   }
@@ -1243,8 +1381,7 @@ ValuePtr SqueezeRDataValue(const TensorPtr &tensor, const py::handle &py_value, 
   } else if (rdata_shape.size() == 1 && rdata_shape.at(0) == 1) {
     auto new_value = py::cast<py::list>(py_value);
     auto first_value = new_value[0];
-    ValuePtr result =
-      IsStubTensor(first_value) ? GetStubTensorValue(first_value) : first_value.cast<tensor::TensorPtr>();
+    ValuePtr result = IsStubTensor(first_value) ? GetStubTensorValue(first_value) : ConvertToTensor(first_value);
     return result;
   }
   return rdata_value;
@@ -1270,14 +1407,15 @@ static inline py::object SetitemCopyView(std::vector<pynative::SliceOpInfoPtr> *
   copy_op_info->data_indexs = {0, 1};
   (void)slice_op_infos->emplace_back(copy_op_info);
   ValuePtr rdata_value;
+
   if (IsStubTensor(py_value)) {
     rdata_value = GetStubTensorValue(py_value);
     if (new_data_shape.size() == 0) {
       auto tensor = ConvertStubTensor(py_value);
       rdata_value = SqueezeRDataValue(tensor, py_value, rdata_value);
     }
-  } else if (py::isinstance<Tensor>(py_value)) {
-    auto tensor = py_value.cast<TensorPtr>();
+  } else if (IsTensorPy(py_value)) {
+    auto tensor = ConvertToTensor(py_value);
     MS_EXCEPTION_IF_NULL(tensor);
     rdata_value = tensor;
     if (new_data_shape.size() == 0) {
@@ -1380,23 +1518,28 @@ py::object TensorIndex::SetitemBySliceWithTensor(const ShapeVector &data_shape, 
                           py::make_tuple(static_cast<int>(tensor_update_type)), py::make_tuple(py::none()));
   }
   value_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kBroadCast));
-  TensorPtr indices_tensor = TensorPy::MakeTensor(TensorIndex::np_module_.attr("array")(indices.array()));
+  TensorPtr tensor = TensorPybind::MakeTensor(TensorIndex::np_module_.attr("array")(indices.array()));
+  TensorPyPtr indices_tensor = std::make_shared<TensorPy>(tensor);
+  PyObject *tmp = TensorPythonInit(indices_tensor);
+  py::object tensor_index = py::reinterpret_borrow<py::object>(tmp);
+  PyType<TensorPy> *tensorPy = (PyType<TensorPy> *)tmp;
   MS_EXCEPTION_IF_NULL(indices_tensor);
-  ShapeVector broad_cast_shape(indices_tensor->shape().begin(), indices_tensor->shape().end() - 1);
+  ShapeVector broad_cast_shape(tensorPy->value.GetShape().begin(), tensorPy->value.GetShape().end() - 1);
   value_transfer_args->emplace_back(VectorToPyTuple(broad_cast_shape));
   value_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kCast));
   value_transfer_args->emplace_back(py::none());
-  return py::make_tuple(indices_tensor, VectorToPyTuple<int64_t>(*value_transfer_types),
+  return py::make_tuple(tensor_index, VectorToPyTuple<int64_t>(*value_transfer_types),
                         VectorToPyTuple<py::object>(*value_transfer_args),
                         py::make_tuple(static_cast<int>(tensor_update_type)), py::make_tuple(py::none()));
 }
 
-py::array TensorIndex::SetItemByTensorByBool(const ShapeVector &data_shape, const TensorPtr &index, int64_t data_dims,
-                                             std::vector<int64_t> *value_transfer_types,
+py::array TensorIndex::SetItemByTensorByBool(const ShapeVector &data_shape, const PyType<TensorPy> *index,
+                                             int64_t data_dims, std::vector<int64_t> *value_transfer_types,
                                              std::vector<py::object> *value_transfer_args,
                                              ValueTransferType *tensor_update_type) {
-  ShapeVector index_shape = GeneratePaddingShape(index->shape(), data_dims);
-  py::array np_index = TensorPy::SyncAsNumpy(*index);
+  ShapeVector index_shape = GeneratePaddingShape(index->value.GetShape(), data_dims);
+  TensorPtr tensor = index->value.GetTensor();
+  py::array np_index = TensorPybind::SyncAsNumpy(*tensor);
   py::array output_np_index = TensorIndex::np_module_.attr("broadcast_to")(
     TensorIndex::np_module_.attr("reshape")(np_index, VectorToPyTuple(index_shape)), VectorToPyTuple(data_shape));
   value_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kCast));
@@ -1408,39 +1551,46 @@ py::array TensorIndex::SetItemByTensorByBool(const ShapeVector &data_shape, cons
 }
 
 // ***********************************************get get_item info*******************************************
-py::object TensorIndex::GetItemByTensor(const ShapeVector &data_shape, const TensorPtr &index) {
+py::object TensorIndex::GetItemByTensor(const ShapeVector &data_shape, const py::handle index) {
   MS_EXCEPTION_IF_NULL(index);
+  PyObject *raw_ptr = index.ptr();
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)raw_ptr;
+
   MS_LOG(DEBUG) << "In branch get item by tensor, data_shape: " << data_shape
-                << " tensor_indexes: " << index->ToString();
+                << " tensor_indexes: " << tensor->value.ToString();
   constexpr int min_data_dim = 1;
   constexpr int max_data_dim = 7;
   const int64_t data_dim = SizeToLong(data_shape.size());
   JudgeDataDim(data_dim, min_data_dim, max_data_dim);
   py::object output = py::none();
-  if (CheckTypeIsInstance<TypeId>(index->data_type(), kIntTypes)) {
+
+  if (CheckTypeIsInstance<TypeId>(tensor->value.GetDataType(), kIntTypes)) {
     output =
       py::make_tuple(index, py::make_tuple(static_cast<int>(ValueTransferType::kGather)), py::make_tuple(py::none()));
-  } else if (index->data_type() == kNumberTypeBool) {
-    py::tuple nonzero_indices = GenerateNonZeroIndex(data_shape, index, true);
+  } else if (tensor->value.GetDataType() == kNumberTypeBool) {
+    py::tuple nonzero_indices = GenerateNonZeroIndexNew(data_shape, tensor, true);
     MS_EXCEPTION_IF_CHECK_FAIL(!nonzero_indices.empty(), "Output size of nonzero should not be empty");
     int64_t nonzero_indices_nums = SizeToLong(len(py::array(nonzero_indices[0])));
     if (nonzero_indices_nums == 0) {
-      ShapeVector empty_tensor_shape(data_shape.begin() + index->DataDim(), data_shape.end());
+      ShapeVector empty_tensor_shape(data_shape.begin() + tensor->value.DataDim(), data_shape.end());
       (void)empty_tensor_shape.insert(empty_tensor_shape.begin(), 0);
 
       return py::make_tuple(py::none(), py::make_tuple(static_cast<int>(ValueTransferType::kEmptyTensor)),
                             py::make_tuple(VectorToPyTuple(empty_tensor_shape)));
     }
+
     output = py::make_tuple(index, py::make_tuple(static_cast<int>(ValueTransferType::kGetitemByBoolTensor)),
                             py::make_tuple(py::none()));
   } else {
     MS_EXCEPTION(IndexError) << "The tensor index must be int or bool type, but got " << TensorIndex::py_index_handle_;
   }
+
   return output;
 }
 
 py::object TensorIndex::GetItemByList(const ShapeVector &data_shape, const TensorIndex &tensor_index) {
   MS_LOG(DEBUG) << "In branch get item by List, data_shape: " << data_shape << " tensor_index: " << tensor_index;
+
   constexpr int min_data_dim = 1;
   constexpr int max_data_dim = 8;
   int64_t data_dim = SizeToLong(data_shape.size());
@@ -1469,24 +1619,36 @@ py::object TensorIndex::GetItemByList(const ShapeVector &data_shape, const Tenso
     }
     // optimize performance when all elements in list are int
     if (all_int && !int_index_list_.empty()) {
-      return py::make_tuple(TensorPy::MakeTensor(int_index_list_),
+      TensorPtr tensor = TensorPybind::MakeTensor(int_index_list_);
+      TensorPyPtr tensorpy = std::make_shared<TensorPy>(tensor);
+
+      return py::make_tuple(py::cast<py::object>(TensorPythonInit(tensorpy)),
                             py::make_tuple(static_cast<int>(ValueTransferType::kGather)), py::make_tuple(py::none()));
     }
+
     TensorIndex tuple_index = SequenceToTensor(tensor_index, data_shape[0]);
+
     if (tuple_index.IsBoolean() && !tuple_index.boolean()) {
       MS_EXCEPTION(IndexError) << "When tensor is indexed by list, the list can't be empty.";
     }
-    return py::make_tuple(tuple_index.tensor(), py::make_tuple(static_cast<int>(ValueTransferType::kGather)),
-                          py::make_tuple(py::none()));
+
+    const py::handle tensor_handle = tuple_index.tensorNew();
+    return py::make_tuple(py::cast<py::object>(tensor_handle),
+                          py::make_tuple(static_cast<int>(ValueTransferType::kGather)), py::make_tuple(py::none()));
   }
+
   return GetItemByTuple(data_shape, tensor_index.ExpandToVector());
 }
 
 static void JudgeTupleIndexDim(int64_t data_dim, const std::vector<TensorIndex> &new_tuple_indexes) {
   int64_t index_dims = 0;
   for (const TensorIndex &index : new_tuple_indexes) {
-    if (index.IsTensor() && index.tensor() != nullptr && index.tensor()->data_type() == kNumberTypeBool) {
-      index_dims += index.tensor()->DataDim();
+    if (index.IsTensor() && index.tensorNew() != nullptr) {
+      PyObject *tmp = index.tensorNew().ptr();
+      const PyType<TensorPy> *tensor_idx = (PyType<TensorPy> *)tmp;
+      if (tensor_idx->value.GetDataType() == kNumberTypeBool) {
+        index_dims += tensor_idx->value.DataDim();
+      }
     } else {
       index_dims += 1;
     }
@@ -1704,7 +1866,9 @@ py::object TensorIndex::GetItemByNumber(const ShapeVector &data_shape, int64_t i
   }
   int64_t transformed_number = CheckRange(index, data_shape[0]);
   if (!TensorIndex::is_ascend_) {
-    return py::make_tuple(std::make_shared<Tensor>(transformed_number),
+    TensorPtr tensor = std::make_shared<Tensor>(transformed_number);
+    TensorPyPtr tensorpy = std::make_shared<TensorPy>(tensor);
+    return py::make_tuple(py::cast<py::object>(TensorPythonInit(tensorpy)),
                           py::make_tuple(static_cast<int>(ValueTransferType::kGather)), py::make_tuple(py::none()));
   }
   std::vector<int64_t> begin_strides = {transformed_number};
@@ -1765,11 +1929,31 @@ py::object TensorIndex::GetItemByNumberWithView(const ValuePtr &data_value, cons
                         py::make_tuple(slice_output));
 }
 
+void printShapeVector(const ShapeVector &data_shape) {
+  std::cout << "Shape: [";
+  for (size_t i = 0; i < data_shape.size(); ++i) {
+    std::cout << data_shape[i];
+    if (i != data_shape.size() - 1) {
+      std::cout << ", ";  // 在元素之间添加逗号和空格
+    }
+  }
+  std::cout << "]" << std::endl;
+}
+
+void printVector(const std::vector<int64_t> &vec) {
+  std::ostringstream oss;
+  for (const auto &value : vec) {
+    oss << value << " ";
+  }
+  std::cout << oss.str() << std::endl;  // 打印向量内容
+}
+
 py::object TensorIndex::GetItemBySlice(const ValuePtr &data_value, const ShapeVector &data_shape,
                                        const TensorIndex &py_index) {
   MS_LOG(INFO) << "(View) In branch get item by slice, data_shape: " << data_shape << " tensor_indexes: " << py_index;
   constexpr int min_data_dim = 1;
   constexpr int max_data_dim = 8;
+  printShapeVector(data_shape);
   size_t data_dim = data_shape.size();
   JudgeDataDim(SizeToLong(data_dim), min_data_dim, max_data_dim);
   if (data_shape.empty()) {
@@ -1783,6 +1967,14 @@ py::object TensorIndex::GetItemBySlice(const ValuePtr &data_value, const ShapeVe
     begin_info[0] = slice_info.start();
     end_info[0] = slice_info.stop();
     step_info[0] = slice_info.step();
+    // 打印向量内容
+    std::cout << "begin_info: ";
+    printVector(begin_info);
+    std::cout << "end_info: ";
+    printVector(end_info);
+    std::cout << "step_info: ";
+    printVector(step_info);
+
     return py::make_tuple(py::none(), py::make_tuple(static_cast<int>(ValueTransferType::kStrideSlice)),
                           py::make_tuple(py::make_tuple(VectorToPyTuple(begin_info), VectorToPyTuple(end_info),
                                                         VectorToPyTuple(step_info))));
@@ -1801,6 +1993,7 @@ py::object TensorIndex::GetItemBySlice(const ValuePtr &data_value, const ShapeVe
     return py::make_tuple(py::none(), py::make_tuple(static_cast<int>(ValueTransferType::kStrideSliceWithMask)),
                           py::make_tuple(py::make_tuple(stride_info, mask_info)));
   }
+
   return py::make_tuple(
     py::none(), py::make_tuple(static_cast<int>(ValueTransferType::kStrideSlice)),
     py::make_tuple(py::make_tuple(py::make_tuple(slice_info.start()), py::make_tuple(slice_info.stop()),
@@ -1812,6 +2005,8 @@ py::object TensorIndex::GetItemIndexSimpleIndex(const py::object &py_index, cons
   if (py::isinstance<py::bool_>(py_index)) {
     return TensorIndex::GetItemByBool(data_value, data_shape, TensorIndex(py_index).boolean());
   }
+  if (data_value == nullptr) {
+  }
   if (data_value != nullptr && py::isinstance<py::int_>(py_index)) {
     return TensorIndex::GetItemByNumberWithView(data_value, data_shape, TensorIndex(py_index).integer());
   }
@@ -1821,6 +2016,7 @@ py::object TensorIndex::GetItemIndexSimpleIndex(const py::object &py_index, cons
   if (py::isinstance<py::none>(py_index)) {
     return TensorIndex::GetItemByBool(data_value, data_shape, 1);
   }
+
   return py::none();
 }
 
@@ -1866,8 +2062,8 @@ py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::ob
     if (EnableView()) {
       data_value = value;
     }
-  } else if (py::isinstance<Tensor>(py_data)) {
-    auto tensor = py_data.cast<TensorPtr>();
+  } else if (IsTensorPy(py_data)) {
+    auto tensor = ConvertToTensor(py_data);
     MS_EXCEPTION_IF_NULL(tensor);
     if (EnableView()) {
       data_value = tensor;
@@ -1878,6 +2074,7 @@ py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::ob
   }
 
   const auto &simple_index_output = GetItemIndexSimpleIndex(py_index, data_value, data_shape);
+
   if (simple_index_output != py::none()) {
     return simple_index_output;
   }
@@ -1887,21 +2084,27 @@ py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::ob
   if (py::isinstance<py::tuple>(py_index) &&
       GetItemByTupleWithView(data_value, data_shape, py_index, &data_transfer_types, &data_transfer_args, nullptr)) {
     MS_LOG(INFO) << "(View) In branch get item by tuple with view, data_shape: " << data_shape
-                 << " tensor_indexes: " << py_index;
+                 << ", tensor_indexes: " << py_index << ", tensor_indexes type: " << py_index.get_type();
     return py::make_tuple(py::none(), VectorToPyTuple(data_transfer_types), VectorToPyTuple(data_transfer_args));
   }
-  MS_LOG(INFO) << "(Tensor) Get item datashape is: " << data_shape << ", index is: " << py_index;
-  py::object new_py_index = IsStubTensor(py_index) ? py::cast(ConvertStubTensor(py_index)) : py_index;
+  MS_LOG(INFO) << "(Tensor) Get item datashape is: " << data_shape << ", index is: " << py_index
+               << ", index type: " << py_index.get_type();
+
+  // MS_EXCEPTION_IF_NULL(tensorpy);
+  py::object new_py_index =
+    IsStubTensor(py_index) ? py::cast<py::object>(ConvertPyObject2StubTensorNew(py_index)) : py_index;
+  MS_EXCEPTION_IF_NULL(new_py_index);
   TensorIndex::py_index_handle_ = new_py_index;
   TensorIndex::is_ascend_ = is_ascend;
   TensorIndex::np_module_ = py::module::import("numpy");
   TensorIndex::index_op_type_ = IndexOpType::GetItem;
   TensorIndex index(new_py_index);
   CheckGetItemIndex(index.type());
+
   py::object output = py::none();
   switch (index.type()) {
     case TensorIndexType::Tensor: {
-      output = GetItemByTensor(data_shape, index.tensor());
+      output = GetItemByTensor(data_shape, index.tensorNew());
       break;
     }
     case TensorIndexType::List: {
@@ -1932,6 +2135,7 @@ py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::ob
         << TensorIndex::py_index_handle_ << " with type " << TensorIndex::py_index_handle_.get_type();
     }
   }
+
   return output;
 }
 
@@ -1971,7 +2175,10 @@ py::object TensorIndex::SetItemByNumber(const ShapeVector &data_shape, const Typ
   }
   ValueTransferType data_transfer_type =
     is_parameter ? ValueTransferType::kScatterNdUpdate : ValueTransferType::kTensorScatterUpdate;
-  return py::make_tuple(new_index, VectorToPyTuple<int64_t>(value_transfer_types),
+  TensorPyPtr tensorpy = std::make_shared<TensorPy>(new_index);
+  PyObject *tmp = TensorPythonInit(tensorpy);
+  py::object tensorpyObject = py::reinterpret_borrow<py::object>(tmp);  
+  return py::make_tuple(tensorpyObject, VectorToPyTuple<int64_t>(value_transfer_types),
                         VectorToPyTuple<py::object>(value_transfer_args),
                         py::make_tuple(static_cast<int>(data_transfer_type)), py::make_tuple(py::none()));
 }
@@ -2026,13 +2233,24 @@ py::object TensorIndex::SetItemByNumberWithView(const ShapeVector &data_shape, c
                         VectorToPyTuple(data_transfer_args));
 }
 
+py::object TensorIndex::SetItemByTensorResult(py::array np_index) {
+  TensorPtr tensor = TensorPybind::MakeTensor(TensorIndex::np_module_.attr("array")(np_index));
+  TensorPyPtr tensorpy = std::make_shared<TensorPy>(tensor);
+
+  PyObject *tmp = TensorPythonInit(tensorpy);
+  py::object tensorpyObject = py::reinterpret_borrow<py::object>(tmp);
+  return tensorpyObject;
+}
+
 py::object TensorIndex::SetItemByTensor(const ShapeVector &data_shape, bool is_parameter,
                                         const TensorIndex &tensor_index, const TensorIndexType &py_value_type) {
   MS_LOG(DEBUG) << "In branch Set item by tensor, data_shape: " << data_shape << " tensor_indexes: " << tensor_index
                 << "value: " << TensorIndex::py_value_handle_;
   std::vector<int64_t> value_transfer_types;
   std::vector<py::object> value_transfer_args;
-  const TensorPtr &index = tensor_index.tensor();
+  const py::handle obj = tensor_index.tensorNew();
+  PyObject *raw_ptr = obj.ptr();
+  const PyType<TensorPy> *index = (PyType<TensorPy> *)raw_ptr;
   int64_t data_dims = SizeToLong(data_shape.size());
   MS_EXCEPTION_IF_NULL(index);
   bool format_index_tensor = false;
@@ -2040,23 +2258,24 @@ py::object TensorIndex::SetItemByTensor(const ShapeVector &data_shape, bool is_p
   py::array np_index;
   if (CheckTypeIsInstance(py_value_type, {TensorIndexType::Float, TensorIndexType::Integer, TensorIndexType::Boolean,
                                           TensorIndexType::Tensor})) {
-    if (!CheckTypeIsInstance<TypeId>(index->data_type(), {kNumberTypeInt8, kNumberTypeInt16, kNumberTypeInt32,
-                                                          kNumberTypeInt64, kNumberTypeBool})) {
-      MS_EXCEPTION(IndexError) << "For tensor set item, the index tensor data type" << index->data_type()
-                               << " is not supported.";
+    if (!CheckTypeIsInstance<TypeId>(index->value.GetDataType(), {kNumberTypeInt8, kNumberTypeInt16, kNumberTypeInt32,
+                                                                  kNumberTypeInt64, kNumberTypeBool})) {
+      // MS_EXCEPTION(IndexError) << "For tensor set item, the index tensor data type" << index->value.GetDataType()
+      //                          << " is not supported.";
     }
-    if (index->data_type() == kNumberTypeBool) {
+    if (index->value.GetDataType() == kNumberTypeBool) {
       if (CheckScalarValue(TensorIndex::py_value_handle_)) {
         np_index = SetItemByTensorByBool(data_shape, index, data_dims, &value_transfer_types, &value_transfer_args,
                                          &tensor_update_type);
       } else {
-        return py::make_tuple(index, py::make_tuple(), py::make_tuple(),
+        return py::make_tuple(obj, py::make_tuple(), py::make_tuple(),
                               py::make_tuple(static_cast<int>(ValueTransferType::kSetitemByBoolTensor)),
                               py::make_tuple(py::none()));
       }
     } else {
-      ShapeVector index_shape = index->shape();
-      np_index = TensorPy::SyncAsNumpy(*index);
+      ShapeVector index_shape = index->value.GetShape();
+      TensorPtr tensor = index->value.GetTensor();
+      np_index = TensorPybind::SyncAsNumpy(*tensor);
       if (index_shape.empty()) {
         np_index = TensorIndex::np_module_.attr("expand_dims")(np_index, -1);
         (void)index_shape.emplace_back(1);
@@ -2096,14 +2315,15 @@ py::object TensorIndex::SetItemByTensor(const ShapeVector &data_shape, bool is_p
     }
   } else if (py_value_type == TensorIndexType::Tuple || py_value_type == TensorIndexType::List) {
     (void)value_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kHandleSequenceValue));
-    (void)value_transfer_args.emplace_back(py::make_tuple(py::int_(set_item_by_one_tensor), index));
-    if (CheckTypeIsInstance<TypeId>(index->data_type(), kIntTypes)) {
-      np_index = TensorPy::SyncAsNumpy(*index);
+    (void)value_transfer_args.emplace_back(py::make_tuple(py::int_(set_item_by_one_tensor), obj));
+    if (CheckTypeIsInstance<TypeId>(index->value.GetDataType(), kIntTypes)) {
+      TensorPtr tensor = index->value.GetTensor();
+      np_index = TensorPybind::SyncAsNumpy(*tensor);
       np_index = CastToInt(TensorIndex::np_module_.attr("expand_dims")(np_index, -1));
       tensor_update_type = ValueTransferType::kTensorScatterUpdate;
-    } else if (index->data_type() == kNumberTypeBool) {
+    } else if (index->value.GetDataType() == kNumberTypeBool) {
       return py::make_tuple(
-        index, VectorToPyTuple<int64_t>(value_transfer_types), VectorToPyTuple<py::object>(value_transfer_args),
+        obj, VectorToPyTuple<int64_t>(value_transfer_types), VectorToPyTuple<py::object>(value_transfer_args),
         py::make_tuple(static_cast<int>(ValueTransferType::kSetitemByBoolTensor)), py::make_tuple(py::none()));
     } else {
       MS_EXCEPTION(TypeError) << "The tensor index must be int or bool type, but got " << tensor_index;
@@ -2116,8 +2336,7 @@ py::object TensorIndex::SetItemByTensor(const ShapeVector &data_shape, bool is_p
                                      static_cast<int>(ValueTransferType::kFormatIndexTensor));
     (void)tensor_update_args.insert(tensor_update_args.begin(), py::make_tuple(0, data_shape[0]));
   }
-  return py::make_tuple(TensorPy::MakeTensor(TensorIndex::np_module_.attr("array")(np_index)),
-                        VectorToPyTuple<int64_t>(value_transfer_types),
+  return py::make_tuple(SetItemByTensorResult(np_index), VectorToPyTuple<int64_t>(value_transfer_types),
                         VectorToPyTuple<py::object>(value_transfer_args), VectorToPyTuple<int>(tensor_update_types),
                         VectorToPyTuple<py::object>(tensor_update_args));
 }
@@ -2146,10 +2365,12 @@ py::object TensorIndex::SetItemByTuple(const ShapeVector &data_shape, const Type
         py_value_type, {TensorIndexType::Boolean, TensorIndexType::Float, TensorIndexType::Integer})) {
     TensorIndex index = TensorIndex::UnpackTuple(py_index);
     std::vector<TensorIndex> index_list = index.ExpandToVector();
+
     return SetitemByTupleWithTensor(data_shape, index_list, value_transfer_shape, &value_transfer_types,
                                     &value_transfer_args);
   }
   std::vector<TensorIndex> index_list = py_index.ExpandToVector();
+
   return SetitemByTupleWithTensor(data_shape, index_list, value_transfer_shape, &value_transfer_types,
                                   &value_transfer_args);
 }
@@ -2176,7 +2397,7 @@ py::object TensorIndex::SetItemBySlice(const ShapeVector &data_shape, const Type
 
 py::object TensorIndex::SetItemIndexInfo(const py::object &py_data, const py::object &py_index,
                                          const py::object &py_value, const py::bool_ &is_ascend) {
-  if (!py::isinstance<Tensor>(py_data) && !IsStubTensor(py_data)) {
+  if (!IsTensorPy(py_data) && !IsStubTensor(py_data)) {
     MS_EXCEPTION(TypeError) << "First input of Tensor index must be tensor but got " << py_data;
   }
   ShapeVector data_shape;
@@ -2195,7 +2416,7 @@ py::object TensorIndex::SetItemIndexInfo(const py::object &py_data, const py::ob
       data_value = value;
     }
   } else {
-    TensorPtr data = py_data.cast<TensorPtr>();
+    TensorPtr data = ConvertToTensor(py_data);
     MS_EXCEPTION_IF_NULL(data);
     if (EnableView(true)) {
       data_value = data;
@@ -2204,6 +2425,7 @@ py::object TensorIndex::SetItemIndexInfo(const py::object &py_data, const py::ob
     data_type = data->Dtype();
     is_parameter = data->is_parameter();
   }
+
   TensorIndex::py_value_handle_ = py_value;
   TensorIndex::np_module_ = py::module::import("numpy");
   TensorIndex::py_index_handle_ = py_index;
@@ -2213,34 +2435,40 @@ py::object TensorIndex::SetItemIndexInfo(const py::object &py_data, const py::ob
   bool valid = CheckTypeIsInstance<TensorIndexType>(
     value_type, {TensorIndexType::Integer, TensorIndexType::Float, TensorIndexType::Boolean, TensorIndexType::Tensor,
                  TensorIndexType::List, TensorIndexType::Tuple});
+
   if (!valid) {
     MS_EXCEPTION(TypeError) << "only support numbers, Tensor, tuple, list as value, but got "
                             << TensorIndex::py_value_handle_ << " with type "
                             << TensorIndex::py_value_handle_.get_type();
   }
+
   if (py::isinstance<py::int_>(py_index) && !py::isinstance<py::bool_>(py_index) && data_value != nullptr) {
     return SetItemByNumberWithView(data_shape, data_type, is_parameter, TensorIndex(py_index), value_type, data_value);
   }
   if (py::isinstance<py::slice>(py_index)) {
     return TensorIndex::SetItemBySlice(data_shape, data_type, TensorIndex(py_index), value_type, data_value);
   }
+
   if (data_value != nullptr && (py::isinstance<py::none>(py_index) || py::isinstance<py::ellipsis>(py_index))) {
     auto output = py::make_tuple(
       py::none(), py::make_tuple(static_cast<int>(ValueTransferType::kByPass)), py::make_tuple(py::none()),
       py::make_tuple(static_cast<int>(ValueTransferType::kSetItemByEllipsis)), py::make_tuple(py::none()));
     return output;
   }
+
   std::vector<int64_t> data_transfer_types;
   std::vector<py::object> data_transfer_args;
   if (py::isinstance<py::tuple>(py_index) &&
       GetItemByTupleWithView(data_value, data_shape, py_index, &data_transfer_types, &data_transfer_args, data_type)) {
     MS_LOG(INFO) << "(View) In branch set item by tuple with view, data_shape: " << data_shape
-                 << " tensor_indexes: " << py_index;
+                 << ", tensor_indexes: " << py_index << ", tensor_indexes type: " << py_index.get_type();
+
     return py::make_tuple(py::str("view"), py::tuple(), py::tuple(), VectorToPyTuple(data_transfer_types),
                           VectorToPyTuple(data_transfer_args));
   }
   MS_LOG(INFO) << "(Tensor) Set item data shape is: " << data_shape << ", index is: " << py_index
-               << ", value is: " << py_value;
+               << ", index type is: " << py_index.get_type() << ", value is: " << py_value
+               << ", value type is: " << py_value.get_type();
   TensorIndex index = TensorIndex(py_index);
 
   CheckSetItemIndex(index.type(), value_type);
@@ -2295,6 +2523,24 @@ py::object TensorIndex::SetItemIndexByIndexType(const TensorIndex &index, const 
   }
 
   return output;
+}
+
+const py::handle TensorIndex::ConvertPyObject2StubTensorNew(const py::handle &obj) {
+  auto pyStub = py::getattr(obj, stub::PY_ATTR_STUB);
+  auto stub = pyStub.cast<stub::StubNodePtr>();
+
+  if (stub == nullptr) {
+    py::handle tensorpy = tensor::ConvertToTensorPy(py::getattr(obj, stub::PY_ATTR_TENSOR));
+    MS_EXCEPTION_IF_NULL(tensorpy);
+    return tensorpy;
+  }
+  auto funcSync = obj.attr(stub::PY_ATTR_SYNC);
+  auto res = funcSync();
+
+  const py::handle tensorpy = ConvertToTensorPy(res);
+
+  MS_EXCEPTION_IF_NULL(tensorpy);
+  return tensorpy;
 }
 
 }  // namespace mindspore::tensor

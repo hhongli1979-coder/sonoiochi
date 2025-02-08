@@ -7,15 +7,16 @@ py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list 
     converter.Parse(args);
     ${parser_body}
 
-    static auto top_type = PredictOutType(op_run_info);
-    auto node = stub::MakeTopNode(top_type);
+    ${make_output}
+    std::vector<std::promise<tensor::BaseTensorPtr>> promises;
+    ${get_promise}
+
     {
       GilReleaseWithCheck release_gil;
-      op_run_info->stub_output = node.second;
       op_run_info->source_type = converter.source_type();
       DispatchOp(
-        std::make_shared<FrontendTask>(
-          [${op_args}, prim](const FrontendOpRunInfoPtr &op_run_info) {
+        std::make_shared<PyBoostFrontendTask>(
+          [${op_args}](const FrontendOpRunInfoPtr &op_run_info, const std::vector<std::promise<tensor::BaseTensorPtr>> &promises) {
             MS_LOG(DEBUG) << "Run frontend task ${func_name} start";
             auto old_stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
             kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);
@@ -37,22 +38,19 @@ py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list 
             auto outputs = kernel::pyboost::${operator_name}(${cast_args});
             auto op = kernel::pyboost::OpRunStatus::Get().GetLastOp();
 
-            // Tensor/tuple<Tensor> to ValuePtr
-            auto real_out = PyNativeAlgo::PyBoost::${is_multi}OutputToValue(outputs);
-            // Set output value to python
-            PyNativeAlgo::PyBoost::UpdateStubOutput(op, op_run_info->stub_output, op->output_abs(), real_out);
+            PyNativeAlgo::PyBoost::UpdateTensorPyOutput(promises, outputs);
             // Data sync in mix mode(Graph and PyNative)
             PyNativeAlgo::PyBoost::DataSyncForGraph(op);
             kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
 
             MS_LOG(DEBUG) << "Run frontend task ${func_name} end";
           },
-          op_run_info
+          op_run_info, std::move(promises)
         )
       );
       MS_LOG(DEBUG) << "Run ${func_name} end";
     }
-    return node.first;
+    return ${return_output};
   #else
     return PyNativeAlgo::PyBoost::RunPyFunction(prim, args);
   #endif

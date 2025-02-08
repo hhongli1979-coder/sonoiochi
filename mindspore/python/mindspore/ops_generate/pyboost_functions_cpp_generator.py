@@ -31,7 +31,7 @@ from gen_utils import save_file
 from op_proto import OpProto
 from op_template_parser import OpTemplateParser
 from base_generator import BaseGenerator
-
+from pyboost_utils import get_return_type
 
 class PyboostFunctionsGenerator(BaseGenerator):
     """
@@ -52,6 +52,10 @@ class PyboostFunctionsGenerator(BaseGenerator):
         )
         self.convert_to_tensor_template = Template(
             'auto ${output} = PyNativeAlgo::Common::ConvertStubNodeToTensor(${input}, ${need_contiguous}, '
+            'op_run_info->requires_grad);\n'
+        )
+        self.convert_input_tensor_template = Template(
+            'auto ${output} = PyNativeAlgo::Common::ConvertInputTensor(${input}, ${need_contiguous}, '
             'op_run_info->requires_grad);\n'
         )
         self.convert_to_tensor_list_template = Template(
@@ -93,8 +97,10 @@ class PyboostFunctionsGenerator(BaseGenerator):
             op_def_name_str = op_parser.get_op_def_name_str()
             type_num, same_type = op_parser.gen_signature_same_type_table()
             parser_body_str = self._generate_parser_func(op_proto)
+            make_output_str = self._generate_make_output_str(op_proto)
+            get_promise_str = self._generate_get_promise_str(op_proto)
             op_args_str = [op_arg.arg_name for op_arg in op_proto.op_args]
-            convert_stub_str = self._get_convert_stub_str(op_proto)
+            convert_input_str = self._get_convert_input_str(op_proto)
             optional_to_value_str = self._get_optional_to_value_str(op_proto)
             call_args_str = self._get_call_args_str(op_proto)
             grad_args_str = self._get_grad_args_str(op_proto)
@@ -110,10 +116,12 @@ class PyboostFunctionsGenerator(BaseGenerator):
                                                      type_num=type_num,
                                                      same_type=same_type,
                                                      parser_body=parser_body_str,
+                                                     make_output=make_output_str,
+                                                     get_promise=get_promise_str,
                                                      op_name=op_proto.op_class.name,
                                                      class_name=op_proto.op_class.name,
                                                      op_args=op_args_str,
-                                                     convert_stub=convert_stub_str,
+                                                     convert_stub=convert_input_str,
                                                      optional_to_value=optional_to_value_str,
                                                      call_args=call_args_str,
                                                      grad_args=grad_args_str,
@@ -168,6 +176,48 @@ class PyboostFunctionsGenerator(BaseGenerator):
             function_class_register += self.TENSOR_FUNC_CLASS_REG.replace(class_name=class_name,
                                                                           op_name=op_name)
         return function_class_register
+
+
+    def _generate_make_output_str(self, op_proto: OpProto) -> str:
+        make_output_str = ''
+        for return_obj in op_proto.op_returns:
+            if return_obj.arg_dtype == "tensor":
+                return_name = return_obj.arg_name
+                make_output_str += f"PyObject *{return_name}_pyobj = tensor::TensorPyUtils::MakeEmptyTensor();\n"
+            else:
+                pass
+        return make_output_str
+
+
+    def _generate_get_promise_str(self, op_proto: OpProto) -> str:
+        get_promise_str = ''
+        for return_obj in op_proto.op_returns:
+            if return_obj.arg_dtype == "tensor":
+                return_name = return_obj.arg_name
+                get_promise_str += f"auto {return_name}_promise = tensor::TensorPyUtils::GetPromise({return_name}_pyobj);\n"
+                get_promise_str += f"promises.emplace_back(std::move({return_name}_promise));\n"
+            else:
+                pass
+        return get_promise_str
+
+
+    def _generate_return_output_str(self, op_proto: OpProto) -> str:
+        return_output_str = ''
+        if len(op_proto.op_returns) == 1:
+            if op_proto.op_returns[0].arg_dtype == 'tensor':
+                return_name = op_proto.op_returns[0].arg_name
+                return_output_str += f'{return_name}_pyobj'
+                return return_output_str
+            elif op_proto.op_returns[0].arg_dtype == 'tuple':
+                print('Not create output for tuple')
+            else:
+                raise Exception(f"Not support type {op_proto.op_returns[0].arg_dtype}")
+        else:
+            for return_obj in op_proto.op_returns:
+                if return_obj.arg_dtype != 'tensor':
+                    raise Exception(f'Not support type {return_obj.arg_dtype} in tuple')
+                return_output_str += f''
+
 
     def _generate_parser_func(self, op_proto: OpProto) -> str:
         """
@@ -226,6 +276,30 @@ class PyboostFunctionsGenerator(BaseGenerator):
                                                                                  output=convert_stub_output_name,
                                                                                  need_contiguous=need_contiguous)
         return convert_stub_str
+
+
+    def _get_convert_input_str(self, op_proto: OpProto):
+        convert_input_str = ''
+        need_contiguous = 'true'
+        if op_proto.op_view:
+            # View/ACLNN op does not need to convert to contiguous tensor.
+            need_contiguous = 'false'
+        for op_arg in op_proto.op_args:
+            if pyboost_utils.is_tensor(op_arg):
+                convert_stub_output_name = op_arg.arg_name + '_optional' if is_optional_param(op_arg) \
+                    else op_arg.arg_name + "_tensor"
+                convert_input_str += self.convert_input_tensor_template.replace(input=op_arg.arg_name,
+                                                                                output=convert_stub_output_name,
+                                                                                need_contiguous=need_contiguous)
+            elif pyboost_utils.is_tensor_list(op_arg):
+                # To adapt the cases where TensorList is optional.
+                convert_stub_output_name = op_arg.arg_name + '_optional' if is_optional_param(op_arg) \
+                    else op_arg.arg_name + "_tensor_list"
+                convert_input_str += self.convert_to_tensor_list_template.replace(input=op_arg.arg_name,
+                                                                                 output=convert_stub_output_name,
+                                                                                 need_contiguous=need_contiguous)
+        return convert_input_str
+
 
     def _get_optional_to_value_str(self, op_proto: OpProto):
         """

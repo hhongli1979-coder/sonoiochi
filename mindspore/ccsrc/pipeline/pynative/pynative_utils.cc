@@ -44,6 +44,7 @@
 #include "include/common/pynative/abstract_converter.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "pipeline/pynative/grad/grad_utils.h"
+#include "include/common/utils/tensor_py.h"
 #include "kernel/functions/auto_grad_guard.h"
 
 namespace mindspore {
@@ -707,6 +708,28 @@ tensor::BaseTensorPtr Common::ConvertToContiguousTensor(const tensor::BaseTensor
   return GetContiguousTensor(tensor, device_target, requires_grad);
 }
 
+tensor::BaseTensorPtr Common::ConvertInputTensor(const TensorVariant &variant, bool need_contiguous, bool requires_grad) {
+  BaseTensorPtr tensor;
+  if (variant.future_tensor != nullptr) {
+    tensor = variant.future_tensor->GetValue();
+  } else {
+    tensor = variant.base_tensor;
+  }
+  MS_EXCEPTION_IF_NULL(tensor);
+  if (!need_contiguous || tensor->storage_info() == nullptr) {
+    return tensor;
+  }
+
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  MS_EXCEPTION_IF_NULL(device_address);
+  const auto &device_target = device_address->device_name();
+  if (device_target == kAscendDevice) {
+    return tensor;
+  }
+
+  return GetContiguousTensor(tensor, device_target, requires_grad);
+}
+
 tensor::BaseTensorPtr Common::ConvertStubNodeToTensor(const ValuePtr &v, bool need_contiguous, bool requires_grad) {
   const auto &tensor = StubNodeToTensor(v);
   MS_EXCEPTION_IF_NULL(tensor);
@@ -1054,8 +1077,8 @@ std::vector<int64_t> Common::BuildShape(const abstract::AbstractBasePtr &abs) {
 void Common::ClearRes() { kGradAbstractConverter.clear(); }
 
 std::string PyParser::GetIdByPyObj(const py::object &obj) {
-  if (py::isinstance<tensor::BaseTensor>(obj)) {
-    return obj.cast<tensor::BaseTensorPtr>()->id();
+  if (tensor::IsTensorPy(obj)) {
+    return tensor::ConvertToTensor(obj)->id();
   }
   if (IsStubTensor(obj)) {
     return ConvertStubTensor(obj)->id();
@@ -1136,7 +1159,7 @@ void PyParser::SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object
 }
 
 std::string PyParser::BuilidPyInputTypeString(const py::object &obj) {
-  if (py::isinstance<mindspore::tensor::BaseTensor>(obj)) {
+  if (tensor::IsTensorPy(obj)) {
     return "Tensor";
   }
   if (IsStubTensor(obj)) {
@@ -1489,6 +1512,25 @@ void PyBoost::UpdateStubOutput(const kernel::pyboost::OpPtr &op, const stub::Stu
     MS_LOG(DEBUG) << "Update StubNode abstract " << abstract->ToString();
   }
   stub_output->SetValue(real_out);
+}
+
+void PyBoost::UpdateTensorPyOutput(const std::vector<std::promise<BaseTensorPtr>> &promises,
+                                   const BaseTensorPtr &output) {
+  if (promises.size() != 1) {
+    MS_LOG(EXCEPTION) << "Promises size should be 1";
+  }
+  const_cast<std::promise<BaseTensorPtr>&>(promises[0]).set_value(output);
+}
+
+void PyBoost::UpdateTensorPyOutput(const std::vector<std::promise<BaseTensorPtr>> &promises,
+                                   const std::vector<BaseTensorPtr> &outputs) {
+  if (promises.size() != outputs.size()) {
+    MS_LOG(EXCEPTION) << "promises size " << promises.size() << " is not equal to output size " << outputs.size();
+  }
+  size_t size = promises.size();
+  for (size_t i = 0; i < size; ++i) {
+    const_cast<std::promise<BaseTensorPtr>&>(promises[i]).set_value(outputs[i]);
+  }
 }
 
 void PyBoost::DataSyncForGraph(const kernel::pyboost::OpPtr &op) {

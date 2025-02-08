@@ -18,6 +18,7 @@
 #include "ir/func_graph.h"
 
 #include "include/common/pybind_api/api_register.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 py::dict UpdateFuncGraphHyperParams(const FuncGraphPtr &func_graph, const py::dict &params_init) {
@@ -50,10 +51,10 @@ py::dict UpdateFuncGraphHyperParams(const FuncGraphPtr &func_graph, const py::di
         }
         new_param = ParamInit(*new_value);
       } else {
-        new_param = ParamInit(*old_value);
+        new_param = ParamInit(std::make_shared<tensor::TensorPy>(old_value));
       }
       py::setattr(new_param, "param_info", ParamInfoInit(old_value->param_info()));
-      param_node->set_default_param(new_param.cast<tensor::TensorPtr>());
+      param_node->set_default_param(tensor::ConvertToTensor(new_param));
       hyper_params[param_name] = new_param;
     }
   }

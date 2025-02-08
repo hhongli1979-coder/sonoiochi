@@ -25,6 +25,7 @@
 #include "include/common/pybind_api/api_register.h"
 #include "include/common/utils/primfunc_utils.h"
 #include "ops/op_def.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace pynative {
@@ -141,10 +142,16 @@ inline const FunctionSignature &PythonArgParser::Parse(const py::list &args, con
   MS_EXCEPTION(TypeError) << ParseError(args, kwargs, is_method);
 }
 
+struct TensorVariant {
+  tensor::FutureTensorPtr future_tensor;
+  tensor::BaseTensorPtr base_tensor;
+};
+
 class Converter {
  public:
   explicit Converter(ops::OpDef *op_def);
   void Parse(const py::list &python_args);
+  TensorVariant ToTensorPy(const py::list &python_args, size_t i);
   ValuePtr ToTensor(const py::list &python_args, size_t i);
   std::optional<ValuePtr> ToTensorOptional(const py::list &python_args, size_t i);
   template <typename T>
