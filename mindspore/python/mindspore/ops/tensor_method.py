@@ -1657,6 +1657,12 @@ def tensor_diag(input, diagonal=0):
 def deprecated_tensor_diag(input):
     return F.diag(input)
 
+
+# 974
+def tensor_as_strided(input, size, stride, storage_offset=None):
+    raise NotImplementedError("as_strided not support GPU.")
+
+
 # 1028
 def tensor_var(input, dim=None, *, correction=1, keepdim=False):
     return var_ext(input, dim, correction=correction, keepdim=keepdim)
