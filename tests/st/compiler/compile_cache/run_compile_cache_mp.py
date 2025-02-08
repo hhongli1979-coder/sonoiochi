@@ -84,6 +84,7 @@ class Net(nn.Cell):
 
 
 context.set_context(mode=context.GRAPH_MODE)
+context.set_context(jit_config={"jit_level": "O2"})
 context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", pipeline_stages=8)
 init()
 data1 = Tensor(np.ones([32, 64]), dtype=ms.float32)
