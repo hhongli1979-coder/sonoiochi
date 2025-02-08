@@ -62,6 +62,7 @@ from mindspore.ops.auto_generate import softshrink
 from mindspore.ops.auto_generate import adaptive_avg_pool2d_ext_op
 from mindspore.ops.auto_generate.pyboost_inner_prim import nllloss_impl
 from mindspore.ops.function.array_func import gather_ext
+from mindspore.ops.operations.manually_defined import flash_attention_score
 
 abs_ = P.Abs()
 add_ = P.Add()
@@ -4673,6 +4674,9 @@ def smooth_l1_loss(input, target, beta=1.0, reduction='none'):
     Here :math:`\text{beta}` controls the point where the loss function changes from quadratic to linear.
     :math:`\text{beta}>0` , its default value is ``1.0`` . :math:`N` is the batch size.
 
+    .. warning::
+        This API has poor performance on CPU and it is recommended to run it on the Ascend/GPU.
+
     Args:
         input (Tensor): Tensor of shape :math:`(N, *)` where :math:`*` means,
             any number of additional dimensions.Supported dtypes:
@@ -9200,6 +9204,7 @@ __all__ = [
     'is_floating_point',
     'incre_flash_attention',
     'prompt_flash_attention',
+    'flash_attention_score',
     'flip',
     'fliplr',
     'flipud',

@@ -449,7 +449,7 @@ def bincount(input, weights=None, minlength=0):
     if weights is not None:
         if input.shape != weights.shape:
             raise ValueError('for bincount `input` and `weights` must have the same length')
-        idx_mapping *= weights
+        idx_mapping = weights * idx_mapping
     return reduce_sum_(idx_mapping.astype(mstype.float32), 1).ravel()
 
 def bucketize(input, boundaries, *, right=False):
@@ -2199,6 +2199,9 @@ def bitwise_xor(input, other):
     make the data types consistent.
     If they have different data types, the lower priority data type will be converted to
     the relatively highest priority data type.
+
+    .. warning::
+        This API has poor performance on CPU and it is recommended to run it on the Ascend/GPU.
 
     Args:
         input (Tensor): The first input tensor with shape :math:`(N, *)` where :math:`*` means
@@ -8432,13 +8435,13 @@ def matrix_norm_ext(A, ord='fro', dim=(-2, -1), keepdim=False, *, dtype=None):
     Examples:
         >>> import mindspore as ms
         >>> A = ms.ops.arange(0, 12, dtype=ms.float32).reshape(3, 4)
-        >>> print(ms.ops.matrix_norm_ext(x, ord='fro'))
+        >>> print(ms.ops.matrix_norm_ext(A, ord='fro'))
         22.494444
-        >>> print(ms.ops.matrix_norm_ext(x, ord='nuc'))
+        >>> print(ms.ops.matrix_norm_ext(A, ord='nuc'))
         24.364643
-        >>> print(ms.ops.matrix_norm_ext(x, ord=float('inf')))
+        >>> print(ms.ops.matrix_norm_ext(A, ord=float('inf')))
         38.0
-        >>> print(ms.ops.matrix_norm_ext(x, ord=float('-inf')))
+        >>> print(ms.ops.matrix_norm_ext(A, ord=float('-inf')))
         6.0
     """
     ndim = A.ndim
@@ -8562,8 +8565,10 @@ def linalg_norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
         >>> n = ops.arange(27, dtype=ms.float32).reshape(3, 3, 3)
         >>> print(ops.function.math_func.linalg_norm(n, dim=(1, 2)))
         [14.282857 39.76179  66.45299 ]
-        >>> print(ops.function.math_func.linalg_norm(n[0, :, :]), ops.function.math_func.linalg_norm(n[1, :, :]))
-        14.282857 39.76179
+        >>> print(ops.function.math_func.linalg_norm(n[0, :, :]))
+        14.282857
+        >>> print(ops.function.math_func.linalg_norm(n[1, :, :]))
+        39.76179
     """
     dim, immediate = _check_linalg_norm_input(dim, ord, A.ndim)
     if immediate:
@@ -8809,21 +8814,21 @@ def matrix_norm(A, ord='fro', axis=(-2, -1), keepdims=False, *, dtype=None):
     Examples:
         >>> import mindspore as ms
         >>> A = ms.ops.arange(0, 12, dtype=ms.float32).reshape(3, 4)
-        >>> print(ms.ops.matrix_norm(x, ord='fro'))
+        >>> print(ms.ops.matrix_norm(A, ord='fro'))
         22.494444
-        >>> print(ms.ops.matrix_norm(x, ord='nuc'))
+        >>> print(ms.ops.matrix_norm(A, ord='nuc'))
         24.364643
-        >>> print(ms.ops.matrix_norm(x, ord=float('inf')))
+        >>> print(ms.ops.matrix_norm(A, ord=float('inf')))
         38.0
-        >>> print(ms.ops.matrix_norm(x, ord=float('-inf')))
+        >>> print(ms.ops.matrix_norm(A, ord=float('-inf')))
         6.0
-        >>> print(ms.ops.vector_norm(x, ord=1))
+        >>> print(ms.ops.vector_norm(A, ord=1))
         21.0
-        >>> print(ms.ops.vector_norm(x, ord=-1))
+        >>> print(ms.ops.vector_norm(A, ord=-1))
         12.0
-        >>> print(ms.ops.vector_norm(x, ord=2))
+        >>> print(ms.ops.vector_norm(A, ord=2))
         22.409302
-        >>> print(ms.ops.vector_norm(x, ord=-2))
+        >>> print(ms.ops.vector_norm(A, ord=-2))
         1.672928e-07
     """
     ndim = A.ndim
@@ -12447,34 +12452,18 @@ def _calc_new_shape(shape, axes, position=0):
 
 def tensor_dot(x1, x2, axes):
     """
-    Computation of Tensor contraction on arbitrary axes between tensors `a` and `b`.
-
-    Contraction allows for the summation of products of elements of `a` and `b` on specified axes.
-    The same number of axes must be specified for both x1 and x2, and values must be within range
-    of number of dims of both `a` and `b`.
-
-    Selected dims in both inputs must also match.
-
-    axes = 0 leads to outer product.
-    axes = 1 leads to normal matrix multiplication when inputs both 2D.
-    axes = 1 is the same as axes = ((1,),(0,)) where both `a` and `b` are 2D.
-    axes = 2 is the same as axes = ((1,2),(0,1)) where both `a` and `b` are 3D.
+    Compute the tensor dot product along the specified axes.
 
     Args:
-        x1 (Tensor): First tensor in tensor_dot with datatype float16 or float32
-        x2 (Tensor): Second tensor in tensor_dot with datatype float16 or float32
-        axes (Union[int, tuple(int), tuple(tuple(int)), list(list(int))]): Single value or
-            tuple/list of length 2 with dimensions specified for `a` and `b` each. If single value `N` passed,
-            automatically picks up last N dims from `a` input shape and first N dims from `b` input shape in order
-            as axes for each respectively.
+        x1 (Tensor): Input tensor.
+        x2 (Tensor): Input tensor.
+        axes (Union[int, tuple(int), tuple(tuple(int)), list(list(int))]): The number of dimensions to sum over. If an
+            integer `k` is provided, then sum over the last `k` axes of `x1` and the first `k` axes of `x2`, in order.
+            If a tuple or list is provided, then `axes[0]` specifies the axes of `x1` and `axes[1]` specifies the axes
+            of `x2`.
 
     Returns:
-        Tensor, the shape of the output tensor is :math:`(N + M)`, where :math:`N` and :math:`M` are the free axes not
-        contracted in both inputs.
-
-    Raises:
-        TypeError: If `x1` or `x2` is not a Tensor.
-        TypeError: If `axes` is not one of the following: int, tuple, list.
+        Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -13025,6 +13014,9 @@ def isnan_ext(tensor):
 def rotated_iou(boxes, query_boxes, trans=False, mode=0, is_cross=True, v_threshold=0.0, e_threshold=0.0):
     r"""
     Calculate the overlap area between rotated rectangles.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     .. note::
         The input data types supported by the Ascend platform include

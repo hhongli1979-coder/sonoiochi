@@ -1151,7 +1151,7 @@ ValuePtr FuncGrad::GetInputGrads(bool grad_all_inputs, bool get_by_position, con
   if (!cell_inputs_.empty()) {
     for (size_t index : grad_pos_list) {
       if (index >= cell_inputs_.size()) {
-        MS_LOG(EXCEPTION) << "Position index " << index << " is exceed input size.";
+        MS_LOG(EXCEPTION) << "Position index: " << index << " is exceed input size.";
       }
       // Tuple, List, scalar will be ignore
       if (!IsValidTensorInput(cell_inputs_[index].first)) {
@@ -1328,10 +1328,10 @@ void FuncGrad::PruningWeights(const tensor::BaseTensorPtrList &weights, const Gr
 ValuePtr FuncGrad::Finish(const tensor::BaseTensorPtrList &weights, const std::vector<size_t> &grad_position,
                           const GradAttr &grad_attr, const ValuePtr &sens) {
   CheckSensShapeAndType(sens);
+  GilReleaseWithCheck gil_release;
   BuildForwardLastNode(sens);
   PruningGradGraph(weights, grad_attr, grad_position);
   if (last_variable_->is_need_grad()) {
-    GilReleaseWithCheck gil_release;
     BackPropagate();
   }
   PyNativeAlgo::Common::DumpGraphIR("func_grad.ir", std::make_shared<FuncGraph>());
