@@ -88,7 +88,7 @@
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/common/utils/dynamic_obfuscation/dynamic_obfuscation.h"
 #include "include/common/utils/dynamic_obfuscation/registry_opaque_predicate.h"
-#include "mindspore/ops/kernel/cpu/pyexecute/py_execute_cpu_kernel.h"
+#include "plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
 #include "include/backend/distributed/init.h"
 #include "include/backend/debug/profiler/profiling.h"
 #include "include/backend/debug/tft_adapter/tft_wait_sem.h"
@@ -2611,27 +2611,6 @@ void InitPipeline() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   CompileConfigManager::GetInstance().CollectCompileConfig();
-#ifdef WITH_BACKEND
-  auto backend = ms_context->backend_policy();
-  auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (backend == "ge") {
-    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-    MS_EXCEPTION_IF_NULL(device_context);
-    device_context->Initialize();
-  }
-  if (!common::UseDynamicCluster()) {
-    if (device_name == kAscendDevice) {
-      const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-      MS_EXCEPTION_IF_NULL(device_context);
-      MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-      if (!device_context->GetDeprecatedInterface()->OpenTsd(ms_context)) {
-        MS_LOG(EXCEPTION) << "Open tsd failed";
-      }
-    }
-  }
-#endif
 }
 
 void FinalizeBackend() { CloseTsd(); }
