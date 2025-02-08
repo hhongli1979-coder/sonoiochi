@@ -26,6 +26,7 @@
 #include "kernel/common/pyboost/op_runner.h"
 #include "runtime/pynative/op_runner.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace kernel {
@@ -35,31 +36,36 @@ class BACKEND_EXPORT OpFactory {
  public:
   using OpCreator = std::function<std::shared_ptr<T>()>;
   static OpFactory<T> &Get();
-  void Register(const std::string &device, OpCreator &&func) {
-    MS_LOG(DEBUG) << "Reg for op " << typeid(T).name() << " on device " << device;
-    auto ret = op_creator_.try_emplace(device, func);
+  void Register(const DeviceTargetType device_type, OpCreator &&func) {
+    MS_LOG(DEBUG) << "Reg for op " << typeid(T).name() << " on device " << GetDeviceNameByType(device_type);
+    auto ret = op_creator_.try_emplace(device_type, func);
     if (!ret.second) {
-      MS_LOG(WARNING) << "Duplicate op creator for " << typeid(T).name() << " on device " << device;
+      MS_LOG(WARNING) << "Duplicate op creator for " << typeid(T).name() << " on device "
+                      << GetDeviceNameByType(device_type);
     }
   }
 
-  std::shared_ptr<T> Create(const std::string &device, uint32_t stream_id);
+  std::shared_ptr<T> Create(const DeviceTargetType device_type, uint32_t stream_id);
 
-  bool IsRegistered(const std::string &device) const { return op_creator_.find(device) != op_creator_.end(); }
-  std::map<std::string, OpCreator> &op_creator() { return op_creator_; }
+  bool IsRegistered(const DeviceTargetType device_type) const {
+    return op_creator_.find(device_type) != op_creator_.end();
+  }
+  std::map<DeviceTargetType, OpCreator> &op_creator() { return op_creator_; }
 
  private:
   OpFactory() = default;
   ~OpFactory() = default;
   DISABLE_COPY_AND_ASSIGN(OpFactory);
-  std::map<std::string, OpCreator> op_creator_;
+  std::map<DeviceTargetType, OpCreator> op_creator_;
 };
 
 template <typename T>
 class OpRegister {
  public:
   using OpCreator = std::function<std::shared_ptr<T>()>;
-  OpRegister(const std::string &device, OpCreator &&fun) { OpFactory<T>::Get().Register(device, std::move(fun)); }
+  OpRegister(const DeviceTargetType device_type, OpCreator &&fun) {
+    OpFactory<T>::Get().Register(device_type, std::move(fun));
+  }
   ~OpRegister() = default;
 };
 

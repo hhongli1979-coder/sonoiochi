@@ -29,6 +29,7 @@
 #include "runtime/hardware/device_context.h"
 #include "include/backend/visible.h"
 #include "include/common/pybind_api/api_register.h"
+#include "utils/device_manager_conf.h"
 
 namespace mindspore {
 namespace plugin_loader {
@@ -56,7 +57,7 @@ class BACKEND_EXPORT DeviceContextManager {
  public:
   ~DeviceContextManager() = default;
   static DeviceContextManager &GetInstance();
-  void Register(const std::string &device_name, DeviceContextCreator &&device_context_creator);
+  void Register(const DeviceTargetType device_type, DeviceContextCreator &&device_context_creator);
   DeviceContext *GetOrCreateDeviceContext(const DeviceContextKey &device_context_key);
   // Return the device context of the specified device target.
   // The difference between this method and 'GetOrCreateDeviceContext' is this method only query device context by
@@ -100,8 +101,8 @@ class BACKEND_EXPORT DeviceContextManager {
 
 class BACKEND_EXPORT DeviceContextRegister {
  public:
-  DeviceContextRegister(const std::string &device_name, DeviceContextCreator &&runtime_creator) {
-    DeviceContextManager::GetInstance().Register(device_name, std::move(runtime_creator));
+  DeviceContextRegister(const DeviceTargetType device_type, DeviceContextCreator &&runtime_creator) {
+    DeviceContextManager::GetInstance().Register(device_type, std::move(runtime_creator));
   }
   ~DeviceContextRegister() = default;
 };

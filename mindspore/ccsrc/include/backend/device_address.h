@@ -29,6 +29,7 @@
 #include "ir/device_sync.h"
 #include "utils/shape_utils.h"
 #include "utils/check_convert_utils.h"
+#include "utils/device_manager_conf.h"
 #include "include/common/utils/utils.h"
 #include "include/backend/device_type.h"
 #include "kernel/kernel.h"
@@ -129,38 +130,38 @@ class DeviceAddress : public mindspore::DeviceSync {
     kernel_tensor_->SetStringFormat(format);
   }
 
-  explicit DeviceAddress(void *ptr, size_t size, const std::string &device_name, uint32_t device_id) {
+  explicit DeviceAddress(void *ptr, size_t size, const DeviceTargetType device_type, uint32_t device_id) {
     kernel_tensor_ = std::make_shared<KernelTensor>();
     address_common_ = kernel_tensor_->address_common();
     address_common_->pointer_ref_count_->set_ptr(ptr);
     address_common_->size_ = size;
-    address_common_->device_name_ = device_name;
+    address_common_->device_type_ = device_type;
     kernel_tensor_->set_device_id(device_id);
   }
-  explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id, const std::string &device_name,
-                         uint32_t device_id) {
+  explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id,
+                         const DeviceTargetType device_type, uint32_t device_id) {
     kernel_tensor_ = std::make_shared<KernelTensor>();
     address_common_ = kernel_tensor_->address_common();
     address_common_->pointer_ref_count_->set_ptr(ptr);
     address_common_->size_ = size;
-    address_common_->device_name_ = device_name;
+    address_common_->device_type_ = device_type;
     address_common_->dtype_id_ = type_id;
     kernel_tensor_->SetStringFormat(format);
     kernel_tensor_->set_device_id(device_id);
   }
   explicit DeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId type_id,
-                         const std::string &device_name, uint32_t device_id, uint32_t stream_id) {
+                         const DeviceTargetType device_type, uint32_t device_id, uint32_t stream_id) {
     address_common_ =
-      std::make_shared<AddressCommon>(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id);
+      std::make_shared<AddressCommon>(ptr, size, shape_vector, format, type_id, device_type, device_id, stream_id);
   }
   explicit DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
-                         const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id)
+                         const KernelWithIndex &node_index, const DeviceTargetType device_type, uint32_t device_id)
       : node_index_(node_index) {
     kernel_tensor_ = std::make_shared<KernelTensor>();
     address_common_ = kernel_tensor_->address_common();
     address_common_->pointer_ref_count_->set_ptr(ptr);
     address_common_->size_ = size;
-    address_common_->device_name_ = device_name;
+    address_common_->device_type_ = device_type;
     address_common_->dtype_id_ = type_id;
     kernel_tensor_->SetStringFormat(format);
     kernel_tensor_->set_device_id(device_id);
@@ -293,7 +294,7 @@ class DeviceAddress : public mindspore::DeviceSync {
     address_common_->tensor_storage_info_ = tensor_storage_info;
   }
 
-  const std::string &device_name() const { return address_common_->device_name_; }
+  const DeviceTargetType device_type() const { return address_common_->device_type_; }
   uint32_t device_id() const { return address_common_->device_id_; }
 
   void set_stream_id(uint32_t stream_id) { address_common_->stream_id_ = stream_id; }
