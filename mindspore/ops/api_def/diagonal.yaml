@@ -1,0 +1,7 @@
+diagonal:
+  op_yaml: diagonal_op.yaml
+  py_method: tensor_diagonal
+  Ascend: py_method
+  CPU: py_method
+  GPU: py_method
+  interface: tensor

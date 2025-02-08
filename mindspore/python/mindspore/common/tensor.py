@@ -2471,12 +2471,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('lgamma')(self)
 
-    def diagonal(self, offset=0, axis1=0, axis2=1):
-        """
-        For details, please refer to :func:`mindspore.ops.diagonal`.
-        """
-        return tensor_operator_registry.get('diagonal')(self, offset, axis1, axis2)
-
     def diagonal_scatter(self, src, offset=0, dim1=0, dim2=1):
         r"""
         For details, please refer to :func:`mindspore.ops.diagonal_scatter`.
