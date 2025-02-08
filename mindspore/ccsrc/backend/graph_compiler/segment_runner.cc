@@ -37,6 +37,7 @@
 #include "ir/manager.h"
 #include "ir/func_graph_cloner.h"
 #include "frontend/operator/ops.h"
+#include "backend/graph_compiler/vmimpl.h"
 
 namespace mindspore {
 namespace compile {

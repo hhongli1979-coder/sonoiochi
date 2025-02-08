@@ -36,6 +36,7 @@
 #endif
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/visible.h"
+#include "runtime/collective/collective_communication_lib.h"
 
 #ifndef EXPORT_WRAPPER
 #define EXPORT_WRAPPER __attribute__((visibility("default")))

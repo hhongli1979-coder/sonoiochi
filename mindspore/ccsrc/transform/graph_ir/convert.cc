@@ -44,8 +44,10 @@
 #include "mindspore/ops/op_def/lite_ops.h"
 #include "ops/op_def.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
+#ifdef ENABLE_D
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/dummy_ascend_collective_comm_lib.h"
+#endif
 #include "plugin/device/ascend/hal/hardware/ge/ge_utils.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "transform/graph_ir/op_adapter.h"

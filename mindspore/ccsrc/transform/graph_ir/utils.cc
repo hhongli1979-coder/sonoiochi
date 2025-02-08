@@ -24,7 +24,6 @@
 #include "transform/graph_ir/df_graph_manager.h"
 #include "transform/graph_ir/op_adapter_desc.h"
 #include "transform/graph_ir/transform_util.h"
-#include "transform/graph_ir/graph_builder.h"
 #include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
@@ -334,24 +333,6 @@ GraphRunnerPtr NewGraphRunner(const GraphRunnerOptions &options) {
 void SetGraphRunner(const GraphRunnerPtr &runner) { DfGraphManager::GetInstance().SetGraphRunner(runner); }
 void ClearGraph() { DfGraphManager::GetInstance().ClearGraph(); }
 
-Status AddGraph(const std::string &name, const DfGraphPtr &graph, const DfGraphConfig &graph_config) {
-  auto ret = DfGraphManager::GetInstance().AddGraph(name, graph, graph_config);
-  if (ret != Status::SUCCESS) {
-    return ret;
-  }
-  if (graph_config.need_aoe_) {
-    transform::AddOptimizeGraph(name);
-    transform::DfGraphManager::GetInstance().AoeGeGraph();
-  }
-  auto graph_runner = transform::GetGraphRunner();
-  if (graph_runner == nullptr) {
-    // lite may not use graph_runner
-    MS_LOG(INFO) << "There is no GraphRunner.";
-    return ret;
-  }
-  return graph_runner->AddGraph(name);
-}
-
 void SetAnfGraph(const std::string &name, const AnfGraphPtr &anf_graph_ptr) {
   DfGraphManager::GetInstance().SetAnfGraph(name, anf_graph_ptr);
 }
@@ -359,14 +340,6 @@ void SetAnfGraph(const std::string &name, const AnfGraphPtr &anf_graph_ptr) {
 FuncGraphPtr GetAnfGraph(uint32_t graph_id) { return DfGraphManager::GetInstance().GetAnfGraph(graph_id); }
 
 DfGraphWrapperPtr GetGraphByName(const std::string &name) { return DfGraphManager::GetInstance().GetGraphByName(name); }
-
-void AddOptimizeGraph(const std::string &name) { AoeUtil::GetInstance().AddOptimizeGraph(name); }
-
-void InitializeAoeUtil() { AoeUtil::GetInstance().Initialize(); }
-
-void DestroyAoeUtil() { AoeUtil::GetInstance().Destroy(); }
-
-void EnableAoeOffline() { AoeUtil::GetInstance().SetOfflineEnvDumpGeGraph(); }
 
 // convert
 
@@ -460,10 +433,6 @@ Status RegisterExternalAllocator(const std::shared_ptr<GraphRunner> &runner, con
 Status UnregisterExternalAllocator(const std::shared_ptr<GraphRunner> &runner, const void *const stream) {
   MS_EXCEPTION_IF_NULL(runner);
   return runner->UnregisterExternalAllocator(stream);
-}
-
-transform::Status CompileDatasetGraph(const DatasetGraphParam &param, const std::string &phase) {
-  return BuildDatasetGraph(param, phase);
 }
 
 bool ConvertCheck(const AnfNodePtr &node) {

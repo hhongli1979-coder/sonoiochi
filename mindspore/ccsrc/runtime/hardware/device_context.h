@@ -27,8 +27,6 @@
 #include "include/backend/device_type.h"
 #include "include/backend/device_address.h"
 #include "runtime/device/gsm/swap_manager.h"
-#include "runtime/collective/collective_communication_lib.h"
-#include "runtime/collective/collective_comm_lib_loader.h"
 #include "include/backend/kernel_graph.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -49,6 +47,7 @@
 
 namespace mindspore {
 namespace device {
+class CollectiveCommunicationLib;
 using mindspore::kernel::AddressPtr;
 using mindspore::kernel::KernelMod;
 using mindspore::kernel::KernelTensor;

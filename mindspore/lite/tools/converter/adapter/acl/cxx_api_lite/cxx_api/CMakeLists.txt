@@ -115,7 +115,6 @@ endif()
 if(BUILD_LITE)
     list(APPEND MSLIB_SRC
         "${TOP_DIR}/mindspore/ccsrc/utils/config_manager.cc"
-        "${TOP_DIR}/mindspore/ccsrc/plugin/device/ascend/hal/common/ascend_utils.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/model/aoe/auto_tune_process.cc")
     file(GLOB_RECURSE ACL_REMOVE_SRC ${CMAKE_CURRENT_SOURCE_DIR}
             "model/acl/acl_vm/*.cc"
@@ -127,6 +126,9 @@ if(BUILD_LITE)
             "${CMAKE_CURRENT_SOURCE_DIR}/types.cc"
             "${CMAKE_CURRENT_SOURCE_DIR}/model/model.cc"
             "${CMAKE_CURRENT_SOURCE_DIR}/model/model_impl.cc"
+            "${CMAKE_CURRENT_SOURCE_DIR}/cell.cc"
+            "${CMAKE_CURRENT_SOURCE_DIR}/graph/acl/acl_graph_impl.cc"
+            "${CMAKE_CURRENT_SOURCE_DIR}/factory.cc"
             ${ACL_REMOVE_SRC})
 endif()
 

@@ -43,7 +43,6 @@
 #include "utils/anf_utils.h"
 #include "include/common/utils/parallel_context.h"
 #include "utils/ms_context.h"
-#include "pybind_api/ir/primitive_py.h"
 #include "kernel/kernel_build_info.h"
 #include "include/backend/anf_runtime_algorithm.h"
 
@@ -54,6 +53,7 @@ using abstract::AbstractTensor;
 using abstract::AbstractTuple;
 
 namespace {
+class ME_EXPORT PrimitivePy : public Primitive {};
 constexpr size_t kNopNodeRealInputIndex = 1;
 using complex64 = std::complex<float>;
 using complex128 = std::complex<double>;

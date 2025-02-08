@@ -49,7 +49,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/session/factory.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/memory_offload/infer_strategy_builder.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/infer_device_address.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/utils/kernel_build_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/utils/tensor_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/utils/runtime_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/utils/serialization.cc
@@ -147,14 +146,12 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     add_subdirectory(${CCSRC_DIR}/backend/operator backend_operator)
     add_subdirectory(${CCSRC_DIR}/backend/common/optimizer mindspore_ccsrc_backend_cmmon_optimizer)
     target_link_libraries(mindspore-extendrt mindspore_infer_shared_lib_obj)
-    target_link_libraries(mindspore-extendrt mindspore-infer-anfalgo
-        mindspore-kernel-graph _mindspore_backend_common_optimizer_obj
-        _mindspore_backend_common_pass_obj)
+    target_link_libraries(mindspore-extendrt mindspore-infer-anfalgo _mindspore_backend_common_optimizer_obj
+    mindspore-kernel-graph)
     target_link_libraries(mindspore-extendrt mindspore_core mindspore_ops mindspore::protobuf)
     target_link_libraries(mindspore-extendrt_static mindspore_infer_shared_lib_obj)
-    target_link_libraries(mindspore-extendrt_static mindspore-infer-anfalgo
-            mindspore-kernel-graph _mindspore_backend_common_optimizer_obj
-            _mindspore_backend_common_pass_obj _mindspore_backend_operator_obj)
+    target_link_libraries(mindspore-extendrt_static mindspore-infer-anfalgo _mindspore_backend_operator_obj
+    _mindspore_backend_common_optimizer_obj mindspore-kernel-graph)
     target_link_libraries(mindspore-extendrt_static mindspore_core mindspore_ops mindspore::protobuf)
     add_dependencies(mindspore-extendrt_static msplugin-ge-litert)
     target_link_libraries(mindspore-extendrt_static msplugin-ge-litert)

@@ -70,7 +70,6 @@
 #include "tools/converter/adapter/acl/common/acl_types_utils.h"
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include "src/common/common.h"
-#include "pipeline/jit/ps/parse/resolve.h"
 #include "tools/optimizer/graph/scalar_op_pass.h"
 #include "tools/optimizer/graph/make_list_pass.h"
 #include "tools/optimizer/fusion/add_layernorm_fusion.h"
@@ -316,82 +315,6 @@ STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
   return lite::RET_OK;
 }
 
-// From:
-//   MakeList(arg1, arg2, ...)
-// To:
-//   MakeTuple(arg1, arg2, ...)
-static AnfNodePtr ConvertMakeListToMakeTuple(const CNodePtr &node) {
-  MS_CHECK_TRUE_RET(node != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(node->func_graph() != nullptr, nullptr);
-
-  std::vector<AnfNodePtr> inputs;
-  inputs.reserve(node->size());
-  (void)inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
-  // Inputs of node should be [make_list, item1, item2, ...], so offset by 1 to get items;
-  (void)inputs.insert(inputs.cend(), node->inputs().cbegin() + 1, node->inputs().cend());
-  return node->func_graph()->NewCNode(std::move(inputs));
-}
-
-// From:
-//   list_getitem(list, key)
-// To:
-//   TupleGetItem(list, key)
-static AnfNodePtr ConvertListGetItemToTupleGetItem(const CNodePtr &node) {
-  MS_CHECK_TRUE_RET(node != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(node->func_graph() != nullptr, nullptr);
-
-  // Inputs should be [list_getitem, list, item]
-  constexpr size_t expect_inputs_size = 3;
-  if (node->size() != expect_inputs_size) {
-    std::string op_name = GetCNodeFuncName(node);
-    MS_LOG(EXCEPTION) << op_name << " should have " << expect_inputs_size << " inputs, but got " << node->size();
-    return nullptr;
-  }
-  constexpr size_t data_index = 1;
-  constexpr size_t cons_index = 2;
-  const auto &inputs = node->inputs();
-  auto &data = inputs[data_index];
-  auto &key = inputs[cons_index];
-  return node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleGetItem), data, key});
-}
-
-// From:
-//   ListSetItem(list, index, item)
-// To:
-//   TupleSetItem(list, index, item)
-static AnfNodePtr ConvertListSetItemToTupleSetItem(const CNodePtr &node) {
-  MS_CHECK_TRUE_RET(node != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(node->func_graph() != nullptr, nullptr);
-
-  // Inputs should be [list_setitem, list, index, item]
-  const size_t expect_inputs_size = 4;
-  if (node->size() != expect_inputs_size) {
-    std::string op_name = GetCNodeFuncName(node);
-    MS_LOG(EXCEPTION) << op_name << " should have " << expect_inputs_size << " inputs, but got " << node->size();
-    return nullptr;
-  }
-
-  const size_t data_index = 1;
-  const size_t cons_index = 2;
-  const size_t value_index = 3;
-  const auto &inputs = node->inputs();
-  auto &data = inputs[data_index];
-  auto &key = inputs[cons_index];
-  auto &value = inputs[value_index];
-  return node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleSetItem), data, key, value});
-}
-
-static AnfNodePtr ConvertMakeListPrimitiveCNode(const CNodePtr &cnode, const PrimitivePtr &prim) {
-  if (prim->name() == prim::kPrimMakeList->name()) {
-    return ConvertMakeListToMakeTuple(cnode);
-  } else if (prim->name() == prim::kPrimListGetItem->name()) {
-    return ConvertListGetItemToTupleGetItem(cnode);
-  } else if (prim->name() == prim::kPrimListSetItem->name()) {
-    return ConvertListSetItemToTupleSetItem(cnode);
-  }
-  return nullptr;
-}
-
 static constexpr size_t kMaxSeqRecursiveDepth = 6;
 static ValuePtr ConvertValueSequenceToValueTuple(const ValuePtr &value, size_t depth, bool *need_convert) {
   MS_CHECK_TRUE_RET(need_convert != nullptr, nullptr);
@@ -416,41 +339,6 @@ static ValuePtr ConvertValueSequenceToValueTuple(const ValuePtr &value, size_t d
     }
   }
   return value;
-}
-
-static AnfNodePtr ConvertMakeListValueNode(const ValueNodePtr &value_node, const ValuePtr &value) {
-  bool need_convert = false;
-  auto convert_value = ConvertValueSequenceToValueTuple(value, 0, &need_convert);
-  if (need_convert) {
-    return std::make_shared<ValueNode>(convert_value);
-  }
-  return nullptr;
-}
-
-static AnfNodePtr ConvertMakeListNode(const AnfNodePtr &node) {
-  auto cnode = node->cast<CNodePtr>();
-  if (cnode != nullptr) {
-    if (cnode->size() == 0) {
-      return nullptr;
-    }
-    // Get primitive from cnode.
-    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-    if (prim == nullptr) {
-      return nullptr;
-    }
-    // Call primitive cnode converter.
-    return ConvertMakeListPrimitiveCNode(cnode, prim);
-  }
-  auto value_node = node->cast<ValueNodePtr>();
-  if (value_node != nullptr) {
-    const auto &value = value_node->value();
-    if (value == nullptr) {
-      return nullptr;
-    }
-    // Call value node converter.
-    return ConvertMakeListValueNode(value_node, value);
-  }
-  return nullptr;
 }
 
 // AbstractRowTensor --> AbstractTuple.
@@ -511,98 +399,6 @@ static AbstractBasePtr ConvertToAbstractTuple(const AbstractBasePtr &abs, size_t
     return std::make_shared<abstract::AbstractTuple>(std::move(elements));
   }
   return nullptr;
-}
-
-static AnfNodePtr MakeListNodeRewrite(const AnfNodePtr &node) {
-  auto new_node = ConvertMakeListNode(node);
-  if (IsPrimitiveCNode(new_node, prim::kPrimPyExecute)) {
-    return new_node;
-  }
-  if (new_node != nullptr) {
-    new_node->set_abstract(node->abstract());
-  }
-  return new_node;
-}
-
-static void UpdateMakeListAbstracts(const FuncGraphPtr &func_graph) {
-  auto manager = func_graph->manager();
-  CHECK_NULL_RETURN_VOID(manager);
-  const auto &nodes = manager->all_nodes();
-  for (const auto &node : nodes) {
-    const auto &abs = node->abstract();
-    if (abs == nullptr) {
-      continue;
-    }
-    bool is_interpret_dict = false;
-    // Do not convert the abstract of Interpret node(AbstractDictionary) to AbstractSequence.
-    if (abs->isa<abstract::AbstractDictionary>()) {
-      abstract::AbstractDictionaryPtr abs_dict = abs->cast<abstract::AbstractDictionaryPtr>();
-      auto &dict_elements = abs_dict->elements();
-      for (auto &element : dict_elements) {
-        TypePtr type = element.second->GetTypeTrack();
-        MS_EXCEPTION_IF_NULL(type);
-        auto value = element.second->BuildValue();
-        MS_EXCEPTION_IF_NULL(value);
-        if (type->type_id() == kMetaTypeExternal && value->isa<parse::InterpretedObject>()) {
-          is_interpret_dict = true;
-          break;
-        }
-      }
-    }
-    if (is_interpret_dict) {
-      continue;
-    }
-    // Call abstract converter.
-    auto new_abs = ConvertToAbstractTuple(abs, 0);
-    if (new_abs != nullptr) {
-      node->set_abstract(new_abs);
-    }
-  }
-}
-
-STATUS AclPassImpl::MakeListToMakeTuple(const FuncGraphPtr &func_graph) {
-  bool changed = false;
-  auto seen = NewSeenGeneration();
-  std::deque<AnfNodePtr> todo;
-  auto add_todo = [&seen, &todo](const AnfNodePtr &node) {
-    if (node != nullptr && node->seen_ != seen) {
-      (void)todo.emplace_back(node);
-    }
-  };
-  (void)todo.emplace_back(func_graph->return_node());
-  auto manager = func_graph->manager();
-  MS_CHECK_TRUE_MSG(manager != nullptr, lite::RET_ERROR, "Manager is nullptr.");
-  auto &all_nodes = manager->all_nodes();
-  while (!todo.empty()) {
-    AnfNodePtr node = std::move(todo.front());
-    todo.pop_front();
-    if (node == nullptr || node->seen_ == seen || !all_nodes.contains(node)) {
-      continue;
-    }
-    node->seen_ = seen;
-    auto cnode = node->cast_ptr<CNode>();
-    if (cnode != nullptr) {
-      for (auto &input : cnode->inputs()) {
-        add_todo(input);
-      }
-    } else {
-      auto fg = GetValuePtr<FuncGraph>(node);
-      if (fg != nullptr) {
-        add_todo(fg->return_node());
-      }
-    }
-    TraceGuard trace_guard(MakeTraceInfo<TraceOpt>(node->debug_info()));
-    ScopeGuard scope_guard(node->scope());
-    auto new_node = MakeListNodeRewrite(node);
-    if (new_node != nullptr) {
-      (void)manager->Replace(node, new_node);
-      changed = true;
-    }
-  }
-  if (changed) {
-    UpdateMakeListAbstracts(func_graph);
-  }
-  return lite::RET_OK;
 }
 
 // this macro is used to reduce Cyclomatic complexity

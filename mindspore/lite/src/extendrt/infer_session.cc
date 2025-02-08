@@ -16,7 +16,6 @@
 #include "extendrt/infer_session.h"
 
 #include "include/common/factory/ms_factory.h"
-#include "extendrt/delegate/factory.h"
 #include "extendrt/session/factory.h"
 #include "extendrt/delegate/plugin/tensorrt_executor_plugin.h"
 #include "extendrt/delegate/plugin/litert_executor_plugin.h"
