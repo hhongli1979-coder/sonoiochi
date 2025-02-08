@@ -22,8 +22,12 @@
 #include "acl/acl.h"
 #include "utils/ms_exception.h"
 extern "C" int (*aclrt_get_last_error)(int);
+extern "C" const char *(*acl_get_recent_err_msg)();
 #ifndef ACL_ERROR_RT_DEVICE_MEM_ERROR
 #define ACL_ERROR_RT_DEVICE_MEM_ERROR 507053
+#endif
+#ifndef ACL_ERROR_RT_HBM_MULTI_BIT_ECC_ERROR
+#define ACL_ERROR_RT_HBM_MULTI_BIT_ECC_ERROR 507054
 #endif
 #ifndef ACL_ERROR_RT_DEVICE_TASK_ABORT
 #define ACL_ERROR_RT_DEVICE_TASK_ABORT 107022
@@ -45,9 +49,22 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
         auto error_code = aclrt_get_last_error(thread_level);
         MS_LOG(INFO) << "Call ascend api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line
                      << " failed, error code [" << error_code << "].";
-        if (error_code == ACL_ERROR_RT_DEVICE_MEM_ERROR &&
+        if ((error_code == ACL_ERROR_RT_DEVICE_MEM_ERROR || error_code == ACL_ERROR_RT_HBM_MULTI_BIT_ECC_ERROR) &&
             !mindspore::UCEException::GetInstance().get_has_throw_error()) {
           mindspore::UCEException::GetInstance().set_uce_flag(true);
+          if (error_code == ACL_ERROR_RT_HBM_MULTI_BIT_ECC_ERROR && acl_get_recent_err_msg != nullptr) {
+            const char *err_msg = acl_get_recent_err_msg();
+            if (err_msg != nullptr) {
+              std::string message = err_msg;
+              auto idx_begin = message.find("time us=");
+              const size_t uint64_dec_length = 20;
+              auto idx_end = message.find(".[FUNC:ProcHBMRas]", idx_begin, uint64_dec_length);
+              if (idx_end != std::string::npos) {
+                MS_LOG(EXCEPTION) << "UCEError error occurs when execute. "
+                                  << message.substr(idx_begin, idx_end - idx_begin) << ".";
+              }
+            }
+          }
           MS_LOG(EXCEPTION) << "UCEError error occurs when execute.";
         }
         if (error_code == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
@@ -78,9 +95,22 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
         auto error_code = aclrt_get_last_error(thread_level);
         MS_LOG(INFO) << "Call ascend api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line
                      << " failed, error code [" << error_code << "].";
-        if (error_code == ACL_ERROR_RT_DEVICE_MEM_ERROR &&
+        if ((error_code == ACL_ERROR_RT_DEVICE_MEM_ERROR || error_code == ACL_ERROR_RT_HBM_MULTI_BIT_ECC_ERROR) &&
             !mindspore::UCEException::GetInstance().get_has_throw_error()) {
           mindspore::UCEException::GetInstance().set_uce_flag(true);
+          if (error_code == ACL_ERROR_RT_HBM_MULTI_BIT_ECC_ERROR && acl_get_recent_err_msg != nullptr) {
+            const char *err_msg = acl_get_recent_err_msg();
+            if (err_msg != nullptr) {
+              std::string message = err_msg;
+              auto idx_begin = message.find("time us=");
+              const size_t uint64_dec_length = 20;
+              auto idx_end = message.find(".[FUNC:ProcHBMRas]", idx_begin, uint64_dec_length);
+              if (idx_end != std::string::npos) {
+                MS_LOG(EXCEPTION) << "UCEError error occurs when execute. "
+                                  << message.substr(idx_begin, idx_end - idx_begin) << ".";
+              }
+            }
+          }
           MS_LOG(EXCEPTION) << "UCEError error occurs when execute.";
         }
         if (error_code == ACL_ERROR_RT_DEVICE_TASK_ABORT) {

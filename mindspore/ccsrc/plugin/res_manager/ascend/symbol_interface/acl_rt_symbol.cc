@@ -18,6 +18,7 @@
 #include "symbol_utils.h"
 
 int (*aclrt_get_last_error)(int) = nullptr;
+const char *(*acl_get_recent_err_msg)() = nullptr;
 namespace mindspore::device::ascend {
 aclrtCreateContextFunObj aclrtCreateContext_ = nullptr;
 aclrtCreateEventFunObj aclrtCreateEvent_ = nullptr;
@@ -142,6 +143,7 @@ void LoadAclRtApiSymbol(const std::string &ascend_path) {
   aclrtDeviceTaskAbort_ = DlsymAscendFuncObj(aclrtDeviceTaskAbort, handler);
   aclrtMemUceRepair_ = DlsymAscendFuncObj(aclrtMemUceRepair, handler);
   aclrt_get_last_error = reinterpret_cast<int (*)(int)>(dlsym(handler, "aclrtGetLastError"));
+  acl_get_recent_err_msg = reinterpret_cast<const char *(*)()>(dlsym(handler, "aclGetRecentErrMsg"));
   MS_LOG(INFO) << "Load acl rt api success!";
 }
 

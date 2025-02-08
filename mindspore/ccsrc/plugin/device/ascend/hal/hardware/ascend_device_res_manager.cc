@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
+#include <cstdint>
 #include "plugin/device/ascend/hal/device/mbuf_receive_manager.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 #ifndef _WIN32
@@ -821,6 +822,22 @@ bool AscendDeviceResManager::GetMemUceInfo(int32_t device_id) {
   mem_uce_info_ = mem_uce_info;
 
   return true;
+}
+
+extern aclrtEvent g_event_for_uce_end;
+extern uint64_t g_optimizer_start_timestamp;
+extern uint64_t g_optimizer_finish_timestamp;
+// aclError aclrtEventGetTimestamp(aclrtEvent event, uint64_t timestamp*);
+
+std::vector<uint64_t> AscendDeviceResManager::GetOptimizerTimestamps() {
+  MS_VLOG(50002) << "Get optimizer timestamps. TODO";
+  uint64_t timestamp = 0;
+  aclError event_timestamp_ret = aclrtEventGetTimestamp(g_event_for_uce_end, &timestamp);
+  MS_VLOG(50002) << "Call aclrtEventGetTimestamp ret=" << event_timestamp_ret << ", timestamp=" << timestamp << ".";
+  if (event_timestamp_ret == ACL_SUCCESS) {
+    g_optimizer_finish_timestamp = timestamp;
+  }
+  return std::vector<uint64_t>{g_optimizer_start_timestamp, g_optimizer_finish_timestamp};
 }
 
 std::vector<std::pair<device::DeviceMemPtr, size_t>> AscendDeviceResManager::GetMemUceAddr() {
