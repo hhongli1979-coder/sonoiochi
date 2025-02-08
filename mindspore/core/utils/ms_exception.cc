@@ -15,8 +15,13 @@
  */
 
 #include "utils/ms_exception.h"
-
+#include <string>
 namespace mindspore {
+namespace {
+const std::string kStrUceTimeBegin = "time us=";
+const std::string kStrUceTimeEnd = ".[FUNC:ProcHBMRas]";
+}  // namespace
+
 MsException &MsException::Instance() {
   static MsException instance{};
   return instance;
@@ -30,5 +35,71 @@ StaticAnalysisException &StaticAnalysisException::Instance() {
 UCEException &UCEException::GetInstance() {
   static UCEException instance{};
   return instance;
+}
+
+void UCEException::ProcessUceError(const FuncInfo &fn_info, FuncGetLastError fn_get_last_error,
+                                   FuncGetRecentErrMsg fn_get_recent_err_msg,
+                                   const std::function<UCEError(int)> &fn_get_error_type, bool is_throw_exception) {
+  if (!enable_uce()) {
+    return;
+  }
+  if (fn_info.ret_val == 0) {
+    return;
+  }
+  if (fn_get_last_error == nullptr) {
+    return;
+  }
+
+  auto error_code = fn_get_last_error(kGetLastErrorThreadLevel0);
+  std::string api_func = fn_info.api_func;
+  if (api_func == "aclrtProcessReport" || api_func == "acltdtReceiveTensor") {
+    MS_LOG(INFO) << "Call ascend api <" << api_func << "> in <" << fn_info.caller_func << "> at " << fn_info.caller_file
+                 << ":" << fn_info.caller_line << " failed, error code [" << error_code << "].";
+  } else {
+    MS_LOG(ERROR) << "Call ascend api <" << api_func << "> in <" << fn_info.caller_func << "> at "
+                  << fn_info.caller_file << ":" << fn_info.caller_line << " failed, error code [" << error_code << "].";
+  }
+  uce_error_type_ = fn_get_error_type(error_code);
+  if (uce_error_type_ == UCEError::kHbmMultBitEccError && fn_get_recent_err_msg != nullptr) {
+    set_uce_occur_time(ExtractUceTime(fn_get_recent_err_msg()));
+  }
+  if ((uce_error_type_ == UCEError::kDeviceMemError || uce_error_type_ == UCEError::kHbmMultBitEccError) &&
+      !get_has_throw_error()) {
+    set_uce_flag(true);
+    if (is_throw_exception) {
+      MS_LOG(EXCEPTION) << "UCEError error occurs when execute, error_code=" << error_code << ".";
+    } else {
+      MS_LOG(ERROR) << "UCEError error occurs when execute, error_code=" << error_code << ".";
+    }
+  }
+  if (uce_error_type_ == UCEError::kForceStopError) {
+    set_force_stop_flag(true);
+    MS_LOG(ERROR) << "ForceStopError error occurs when execute, error_code="
+                  << "error_code";
+  }
+}
+
+// extract UCE occurs time from string "HBM MULTI BIT ECC, Uncorrectable ECC, device_id=3,
+// event_id=0x80e01801, time us=67672363666.[FUNC:ProcHBMRas][FILE:stars_engine.cc]"
+uint64_t UCEException::ExtractUceTime(const char *error_msg) {
+  if (error_msg == nullptr) {
+    return 0;
+  }
+  std::string message = error_msg;
+  auto idx_begin = message.find(kStrUceTimeBegin);
+  if (idx_begin == std::string::npos) {
+    return 0;
+  }
+  auto idx_end = message.find(kStrUceTimeEnd, idx_begin);
+  if (idx_end == std::string::npos) {
+    return 0;
+  }
+  auto decimal_str = message.substr(idx_begin + kStrUceTimeBegin.size(), idx_end - idx_begin - kStrUceTimeBegin.size());
+  try {
+    return std::stoull(decimal_str);
+  } catch (std::logic_error const &ex) {
+    MS_LOG(ERROR) << "Convert decimal string " << decimal_str << " to uint64_t value failed.";
+    return 0;
+  }
 }
 }  // namespace mindspore

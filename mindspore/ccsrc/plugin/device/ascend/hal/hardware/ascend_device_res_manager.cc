@@ -19,6 +19,7 @@
 #include <dlfcn.h>
 #include <libgen.h>
 #endif
+#include <cstdint>
 #include <utility>
 #include <unordered_set>
 #include <vector>
@@ -31,6 +32,7 @@
 #include "mindspore/ops/kernel/ascend/pyboost/customize/stress_detect.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/device/move_to.h"
+#include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace device {
@@ -333,6 +335,22 @@ void AscendDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const t
 }
 
 bool AscendDeviceResManager::GetMemUceInfo(int32_t device_id) { return ascend_res_manager_->GetMemUceInfo(device_id); }
+
+extern aclrtEvent g_event_for_uce_end;
+extern uint64_t g_optimizer_start_timestamp;
+extern uint64_t g_optimizer_finish_timestamp;
+
+std::vector<uint64_t> AscendDeviceResManager::GetOptimizerTimestamps() {
+  MS_VLOG(50002) << "Get optimizer timestamps. TODO";
+  uint64_t timestamp = 0;
+  aclError event_timestamp_ret = CALL_ASCEND_API(aclrtEventGetTimestamp, g_event_for_uce_end, &timestamp);
+  MS_VLOG(50002) << "Call aclrtEventGetTimestamp ret=" << event_timestamp_ret << ", timestamp=" << timestamp << ".";
+  if (event_timestamp_ret == ACL_SUCCESS) {
+    g_optimizer_finish_timestamp = timestamp;
+  }
+  auto hbm_error_time = UCEException::GetInstance().get_uce_occur_time();
+  return std::vector<uint64_t>{hbm_error_time, g_optimizer_start_timestamp, g_optimizer_finish_timestamp};
+}
 
 std::vector<std::pair<device::DeviceMemPtr, size_t>> AscendDeviceResManager::GetMemUceAddr() {
   return ascend_res_manager_->GetMemUceAddr();
