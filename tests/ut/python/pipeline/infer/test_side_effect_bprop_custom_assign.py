@@ -39,10 +39,13 @@ class CustomAssign(PrimitiveWithInfer):
 
 assign = P.Assign()
 assign_add = P.AssignAdd()
+ln_print = P.Print()
 
 @bprop_getters.register("CustomAssign")
 def get_bprop_custom_assign_add(self):
     def bprop(x, y, out, dout):
+        if x > y:
+            ln_print("test bprop print in control flow.")
         return F.depend((x, y), assign_add(x, y))
     return bprop
 
@@ -108,6 +111,7 @@ def test_side_effect_bprop():
     assign_set = re.findall("= PrimFunc_Assign", content)
     assign_add_set = re.findall("= PrimFunc_AssignAdd", content)
     custom_assign_set = re.findall("= CustomAssign", content)
+    print_set = re.findall("= Print", content)
     context.set_context(save_graphs=False)
     try:
         shutil.rmtree(save_path)
@@ -117,3 +121,4 @@ def test_side_effect_bprop():
     assert len(assign_set) == 2
     assert len(assign_add_set) == 1
     assert len(custom_assign_set) == 1
+    assert len(print_set) == 1
