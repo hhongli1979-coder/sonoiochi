@@ -30,10 +30,13 @@ public:
 private:
   void Init(const FuncGraphPtr &graph);
   void MakeExecOrderCache();
-  void InsertDepend(const CNodePtr &move_to_node, const CNodePtr &bw_node, uint64_t prefetch);
+  void InsertDepend(const CNodePtr &move_to_node, uint64_t prefetch);
+  bool CalExecutionOrder(const CNodePtr &move_to_node, uint64_t prefetch, size_t *pre_exec_order,
+                         size_t *post_exec_order);
   HashMap<CNodePtr, size_t> exec_order_cache_;
   FuncGraphPtr func_graph_{nullptr};
   KernelGraphPtr kernel_graph_{nullptr};
+  FuncGraphManagerPtr manager_{nullptr};
 };
 } // namespace opt
 } // namespace mindspore
