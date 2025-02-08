@@ -69,6 +69,7 @@
 #include "plugin/device/ascend/optimizer/ge/remove_tensor_to_scalar_or_tuple_ops.h"
 #include "plugin/device/ascend/optimizer/ge/scalar_ops_output_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/ge/ge_convert_const_input_to_tensor_input.h"
+#include "plugin/device/ascend/optimizer/ge/process_dynamic_shape_send_recv.h"
 #include "plugin/device/ascend/optimizer/ge/convert_pad_v3_paddings.h"
 #include "plugin/device/ascend/optimizer/ge/broadcast_for_select.h"
 #include "plugin/device/ascend/optimizer/ge/fa_alltoallv_parallel.h"
@@ -226,6 +227,7 @@ void GEBackendOptimizeACL(const KernelGraphPtr &kernel_graph) {
   } else {
     opt_acl_pm->AddPass(std::make_shared<InsertTensorMoveForCommunication>());
   }
+  opt_acl_pm->AddPass(std::make_shared<opt::ProcessDynamicShapeForSendRecv>());
   opt_acl_pm->AddPass(std::make_shared<opt::ProcessPartialInline>());
   opt_acl_pm->AddPass(std::make_shared<opt::ExpanderFallback>());
   opt_acl_pm->AddPass(std::make_shared<opt::ConvertPadV3Paddings>());

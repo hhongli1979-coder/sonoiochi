@@ -28,10 +28,12 @@
 #include "include/common/utils/utils.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "utils/ms_context.h"
+#include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/multi_ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 using AscendCollectiveCommLib = mindspore::device::ascend::AscendCollectiveCommLib;
@@ -337,5 +339,27 @@ void HcclKernel::LoadLcclLibrary() {
   primitive_->set_attr(kAttrCollectiveCommLib, MakeValue<std::string>("LCCL"));
 }
 #endif
+
+void HcclKernel::PrepareDeviceResForDynamicP2P() {
+  // Get communciator and stream from attribute, which are set by pass: process_dynamic_shape_send_recv.cc.
+  int64_t comm_handle;
+  int64_t stream_handle;
+  HcomUtil::GetHcomAttr<int64_t>(primitive_, "ds_p2p_comm", &comm_handle);
+  HcomUtil::GetHcomAttr<int64_t>(primitive_, "ds_p2p_stream", &stream_handle);
+  ds_comm_ = reinterpret_cast<HcclComm>(comm_handle);
+  ds_stream_ = reinterpret_cast<aclrtStream>(stream_handle);
+  MS_EXCEPTION_IF_NULL(ds_comm_);
+  MS_EXCEPTION_IF_NULL(ds_stream_);
+  MS_LOG(DEBUG) << "Dynamic shape HCCL P2P using communicator:" << ds_comm_ << ", stream:" << ds_stream_;
+
+  // If this is dynamic shape scenario, we have to allocate extra memory(fixed 512 bytes) for data shape communication.
+  auto context_ptr = mindspore::MsContext::GetInstance();
+  uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  std::string device_name = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  auto stream_id = device::ascend::AscendStreamMng::GetInstance().GetStreamId(ds_stream_);
+  data_shape_device_ptr_ = device_context->device_res_manager_->AllocateMemory(kP2PDynamicShapeBuffSize, stream_id);
+  MS_EXCEPTION_IF_NULL(data_shape_device_ptr_);
+}
 }  // namespace kernel
 }  // namespace mindspore
