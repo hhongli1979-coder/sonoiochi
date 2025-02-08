@@ -315,6 +315,7 @@
       "mindspore/ccsrc/backend/operator",
       "mindspore/ccsrc/common",
       "mindspore/ccsrc/debug",
+      "mindspore/ccsrc/pyfunc",
       "mindspore/ccsrc/distributed",
       "mindspore/ccsrc/frontend/expander",
       "mindspore/ccsrc/frontend/operator",

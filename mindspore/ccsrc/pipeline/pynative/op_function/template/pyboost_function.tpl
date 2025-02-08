@@ -80,3 +80,22 @@ class ME_EXPORT ${class_name}PrimAdapter: public PrimitiveFunctionAdapter {
      return ${func_name}_Base(prim::kPrim${class_name}, args);
    }
 };
+
+py::object ME_EXPORT ${func_name}_PYFUNC(const py::list &args) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
+                                     "${class_name}", false, true);
+  return ${func_name}_Base(prim::kPrim${class_name}, args);
+}
+
+std::vector<ValuePtr> ME_EXPORT ${func_name}_CTFUNC(const py::list &args) {
+  // auto op_run_info = PyNativeAlgo::PyBoost::Init(prim, args);
+  // op_run_info->signatures = ops::${op_def_name}.signatures_;
+  static Converter converter(&ops::${op_def_name});
+  converter.Parse(args);
+  ${parser_body}
+  auto tuple_tmp = std::make_tuple(${op_args});
+  return TupleToVector(tuple_tmp);
+}
+
+REGISTER_EVAL_FUNCTION(${class_name}, ${func_name}_PYFUNC);
+REGISTER_CONV_TENSOR_FUNCTION(${class_name}, ${func_name}_CTFUNC);

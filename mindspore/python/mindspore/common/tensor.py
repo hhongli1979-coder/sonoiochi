@@ -799,6 +799,21 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         return Tensor(Tensor_.from_numpy(array))
 
+    @staticmethod
+    def from_dlpack(dlpack):
+        """
+        Convert dlpack to Tensor.
+        """
+        return Tensor(Tensor_.from_dlpack(dlpack))
+
+    def to_dlpack(self):
+        """
+        Convert tensor to dlpack.
+        """
+        if self.has_init:
+            self.init_data()
+        return Tensor_.to_dlpack(self)
+
     def ndimension(self):
         r"""
         Alias for :attr:`mindspore.Tensor.ndim`.

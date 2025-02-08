@@ -15,6 +15,7 @@
  */
 #include "pipeline/pynative/op_function/auto_generate/pyboost_functions.h"
 #include "include/common/pybind_api/api_register.h"
+#include "include/common/factory/func_factory.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "pipeline/pynative/grad/grad_utils.h"
 #include "pipeline/pynative/pynative_utils.h"
@@ -28,9 +29,42 @@
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "mindspore/ops/kernel/functions/auto_grad_guard.h"
 #include "mindspore/ops/kernel/functions/auto_generate/functions.h"
+#include <optional>
+#include <tuple>
+#include <vector>
+#include <type_traits>
 ${include_op_header}
 
 namespace mindspore::pynative {
+namespace {
+template <typename T>
+struct is_optional : std::false_type {};
+
+template <typename T>
+struct is_optional<std::optional<T>> : std::true_type {};
+
+template <typename T>
+void append_to_vector(std::vector<ValuePtr>& vec, T&& value) {
+  if constexpr (is_optional<std::decay_t<T>>::value) {
+    vec.push_back(value.has_value() ? value.value() : nullptr);
+  } else {
+    vec.push_back(value);
+  }
+}
+
+template <size_t... Is, typename Tuple>
+std::vector<ValuePtr> process_tuple_impl(std::index_sequence<Is...>, Tuple&& tuple) {
+  std::vector<ValuePtr> result;
+  (append_to_vector(result, std::get<Is>(tuple)), ...);
+  return result;
+}
+
+template <typename... Args>
+std::vector<ValuePtr> TupleToVector(const std::tuple<Args...>& tuple) {
+  return process_tuple_impl(std::make_index_sequence<sizeof...(Args)>{}, tuple);
+}
+}  // namespace
+
 AsyncStatus GetAsyncStatus() {
   const auto &op_status = kernel::pyboost::OpRunStatus::Get().op_status();
   AsyncStatus status = {

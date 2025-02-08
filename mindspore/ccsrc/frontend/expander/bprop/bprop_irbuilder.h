@@ -69,6 +69,8 @@ using CloneInplaceInputFunc = std::function<bool(const PynativeCallback &)>;
 struct COMMON_EXPORT BpropHandle {
   BpropBuilderFunc func = nullptr;
   mindspore::HashSet<size_t> unused_inputs;
+  std::vector<size_t> obj_unused_inputs_{UINT32_MAX};
+  std::vector<size_t> obj_unused_outputs_{UINT32_MAX};
   FreeUselessValueFunc free_useless_value_func = nullptr;
   CloneInplaceInputFunc clone_inplace_input_func = nullptr;
 };
@@ -187,7 +189,7 @@ class COMMON_EXPORT BpropIRBuilderFactory {
 
   class RegHelper {
    public:
-    explicit RegHelper(const std::string &name) : name_(name) {}
+    explicit RegHelper(std::string name) : name_(std::move(name)) {}
     ~RegHelper() = default;
     const RegHelper &SetBody(const BpropBuilderFunc &func) const {
       BpropIRBuilderFactory::Instance().RegBuilder(name_, func);
@@ -209,6 +211,7 @@ class COMMON_EXPORT BpropIRBuilderFactory {
       BpropIRBuilderFactory::Instance().RegFreeUselessValues(
         name_,
         [index = std::vector<size_t>(inputs_idx)](const PynativeCallback &cb) { cb.FreeInputDeviceAddress(index); });
+      BpropIRBuilderFactory::Instance().RegObjUselessInputIdx(name_, inputs_idx);
       return *this;
     }
     /// \brief Set the unused output indices.
@@ -217,6 +220,7 @@ class COMMON_EXPORT BpropIRBuilderFactory {
       BpropIRBuilderFactory::Instance().RegFreeUselessValues(
         name_,
         [index = std::vector<size_t>(outputs_idx)](const PynativeCallback &cb) { cb.FreeOutputDeviceAddress(index); });
+      BpropIRBuilderFactory::Instance().RegObjUselessOutputIdx(name_, outputs_idx);
       return *this;
     }
     /// \brief Set the unused input and output indices.
@@ -227,6 +231,8 @@ class COMMON_EXPORT BpropIRBuilderFactory {
       BpropIRBuilderFactory::Instance().RegFreeUselessValues(
         name_, [inputs = std::vector<size_t>(inputs_idx), outputs = std::vector<size_t>(outputs_idx)](
                  const PynativeCallback &cb) { cb.FreeIODeviceAddress(inputs, outputs); });
+      BpropIRBuilderFactory::Instance().RegObjUselessInputIdx(name_, inputs_idx);
+      BpropIRBuilderFactory::Instance().RegObjUselessOutputIdx(name_, outputs_idx);
       return *this;
     }
     /// \brief Add whether clone inplace input.
@@ -257,6 +263,12 @@ class COMMON_EXPORT BpropIRBuilderFactory {
   }
   void RegCloneInplaceInput(const std::string &name, const CloneInplaceInputFunc &func) {
     registry_[name].clone_inplace_input_func = func;
+  }
+  void RegObjUselessInputIdx(const std::string &name, const std::vector<size_t> &unused) {
+    registry_[name].obj_unused_inputs_ = unused;
+  }
+  void RegObjUselessOutputIdx(const std::string &name, const std::vector<size_t> &unused) {
+    registry_[name].obj_unused_outputs_ = unused;
   }
   HashMap<std::string, BpropHandle> registry_;
 };
