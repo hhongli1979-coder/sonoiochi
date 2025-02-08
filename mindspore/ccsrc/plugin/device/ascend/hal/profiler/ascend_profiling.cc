@@ -33,6 +33,7 @@
 #include "transform/symbol/acl_prof_symbol.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "plugin/res_manager/ascend/hal_manager/ascend_err_manager.h"
 
 using mindspore::device::ascend::ErrorManagerAdapter;
 

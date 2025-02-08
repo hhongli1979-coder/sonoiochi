@@ -17,7 +17,7 @@
 #include "plugin/device/ascend/hal/device/ascend_event.h"
 #include <cstdint>
 #include <string>
-#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 
 #include "utils/log_adapter.h"
 #include "transform/symbol/acl_rt_symbol.h"
