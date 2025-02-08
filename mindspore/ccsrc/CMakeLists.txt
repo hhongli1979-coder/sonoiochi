@@ -56,12 +56,15 @@ foreach(_comp ${SUB_COMP})
     string(REPLACE "/" "_" sub ${_comp})
     if(TARGET _mindspore_${sub}_obj)
         list(APPEND SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_${sub}_obj>)
-        add_dependencies(_mindspore_${sub}_obj proto_input mindspore_core mindspore_ops)
+        add_dependencies(_mindspore_${sub}_obj proto_input mindspore_core mindspore_ops mindspore_backend
+                mindspore_common)
     endif()
 endforeach()
 
 set_property(SOURCE ${SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
-add_library(mindspore STATIC ${SUB_OBJECTS_SRC})
+add_library(mindspore SHARED ${SUB_OBJECTS_SRC})
+target_link_libraries(mindspore PRIVATE mindspore_backend mindspore_common)
+
 
 set(COMMON_SUB_COMP
         availability
@@ -219,8 +222,8 @@ endif()
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     target_link_libraries(mindspore PUBLIC mindspore::pybind11_module)
     if(NOT MSVC)
-        target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore mindspore_ops_grad
-                -Wl,--no-whole-archive mindspore_core
+        target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore_ops_grad
+                -Wl,--no-whole-archive mindspore_core mindspore
                 mindspore_ops mindspore_common mindspore_backend)
     else()
         target_link_libraries(_c_expression PRIVATE mindspore_core mindspore_ops
@@ -229,15 +232,15 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::eigen mindspore::json)
-    target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore mindspore_ops_grad proto_input -Wl,-noall_load
-        mindspore_core mindspore_ops mindspore_common mindspore_backend)
+    target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore_ops_grad proto_input -Wl,-noall_load
+            mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 else()
     if(ENABLE_CPU AND NOT WIN32)
         target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::eigen mindspore::json)
     endif()
-    target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore mindspore_ops_grad
-            proto_input -Wl,--no-whole-archive mindspore_core mindspore_ops mindspore_common mindspore_backend)
+    target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore_ops_grad proto_input
+            -Wl,--no-whole-archive mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 endif()
 

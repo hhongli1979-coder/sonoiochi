@@ -63,7 +63,7 @@ class Pipeline {
 };
 
 // A function pipeline.
-class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
+class COMMON_EXPORT GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
  public:
   static std::shared_ptr<GraphExecutorPy> GetInstance() {
     std::lock_guard<std::mutex> i_lock(instance_lock_);
@@ -203,30 +203,31 @@ std::string GetJitLevel();
 std::string GetObjDesc(const py::object &source);
 bool IsPhaseLoadFromMindIR(const std::string &phase);
 void CheckArgsValid(const py::object &source, const py::tuple &args);
-py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple &inputs);
+COMMON_EXPORT py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple &inputs);
 
 bool InitDistribute(const std::map<std::string, std::string> &options);
 
-void ResetOpId();
-void ResetOpIdWithOffset();
-void InitHccl();
-void FinalizeHccl();
-uint32_t GetHcclRankId();
-uint32_t GetHcclRankSize();
-void InitPipeline();
+COMMON_EXPORT void ResetOpId();
+COMMON_EXPORT void ResetOpIdWithOffset();
+COMMON_EXPORT void InitHccl();
+COMMON_EXPORT void FinalizeHccl();
+COMMON_EXPORT uint32_t GetHcclRankId();
+COMMON_EXPORT uint32_t GetHcclRankSize();
+COMMON_EXPORT void InitPipeline();
 void FinalizeBackend();
 void ME_EXPORT ClearResAtexit();
 void CloseTsd(bool force = false);
-void MemoryRecycle();
-void BindDeviceCtx();
+COMMON_EXPORT void MemoryRecycle();
+COMMON_EXPORT void BindDeviceCtx();
 
-FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const size_t key_len,
-                        const std::string &dec_mode, const py::object decrypt = py::none(),
-                        const bool obfuscated = false);
+COMMON_EXPORT FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const size_t key_len,
+                                      const std::string &dec_mode, const py::object decrypt = py::none(),
+                                      const bool obfuscated = false);
 
-FuncGraphPtr SplitMindIR(const std::string &file_name);
+COMMON_EXPORT FuncGraphPtr SplitMindIR(const std::string &file_name);
 
-FuncGraphPtr SplitDynamicMindIR(const std::string &file_name, size_t device_num, size_t rank_id, bool sapp);
+COMMON_EXPORT FuncGraphPtr SplitDynamicMindIR(const std::string &file_name, size_t device_num, size_t rank_id,
+                                              bool sapp);
 
 // init and exec dataset sub graph
 bool ME_EXPORT InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
@@ -240,15 +241,19 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
 
 void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef *const arg_list);
 
-py::bytes PyEncrypt(char *plain_data, size_t plain_len, char *key, size_t key_len, const std::string &enc_mode);
-py::bytes PyDecrypt(const std::string &encrypt_data_path, char *key, size_t key_len, const std::string &dec_mode);
-py::bytes PyDecryptData(char *model_data, size_t data_size, char *key, size_t key_len, const std::string &dec_mode);
-bool PyIsCipherFile(const std::string &file_path);
-void FinalizeCluster();
-FuncGraphPtr DynamicObfuscateMindIR(const std::string &file_name, float obf_ratio, int branch_control_input,
-                                    char *dec_key, const size_t key_len, const std::string &dec_mode);
-void SwapCache(const tensor::TensorPtr &host, const tensor::TensorPtr &device, const tensor::TensorPtr &block_mapping,
-               const bool &type);
+COMMON_EXPORT py::bytes PyEncrypt(char *plain_data, size_t plain_len, char *key, size_t key_len,
+                                  const std::string &enc_mode);
+COMMON_EXPORT py::bytes PyDecrypt(const std::string &encrypt_data_path, char *key, size_t key_len,
+                                  const std::string &dec_mode);
+COMMON_EXPORT py::bytes PyDecryptData(char *model_data, size_t data_size, char *key, size_t key_len,
+                                      const std::string &dec_mode);
+COMMON_EXPORT bool PyIsCipherFile(const std::string &file_path);
+COMMON_EXPORT void FinalizeCluster();
+COMMON_EXPORT FuncGraphPtr DynamicObfuscateMindIR(const std::string &file_name, float obf_ratio,
+                                                  int branch_control_input, char *dec_key, const size_t key_len,
+                                                  const std::string &dec_mode);
+COMMON_EXPORT void SwapCache(const tensor::TensorPtr &host, const tensor::TensorPtr &device,
+                             const tensor::TensorPtr &block_mapping, const bool &type);
 bool IsPhaseExport(const std::string &phase);
 py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBasePtr &abs);
 }  // namespace pipeline
