@@ -21,15 +21,33 @@
 #ifndef BUILD_LITE
 #include "acl/acl.h"
 #include "utils/ms_exception.h"
-extern "C" int (*aclrt_get_last_error)(int);
+
 #ifndef ACL_ERROR_RT_DEVICE_MEM_ERROR
 #define ACL_ERROR_RT_DEVICE_MEM_ERROR 507053
+#endif
+#ifndef ACL_ERROR_RT_HBM_MULTI_BIT_ECC_ERROR
+#define ACL_ERROR_RT_HBM_MULTI_BIT_ECC_ERROR 507054
 #endif
 #ifndef ACL_ERROR_RT_DEVICE_TASK_ABORT
 #define ACL_ERROR_RT_DEVICE_TASK_ABORT 107022
 #endif
-const int thread_level = 0;
 #endif
+
+extern "C" FuncGetLastError aclrt_get_last_error;
+extern "C" FuncGetRecentErrMsg acl_get_recent_err_msg;
+
+inline mindspore::UCEError GetErrorType(int error_code) {
+  switch (error_code) {
+    case ACL_ERROR_RT_DEVICE_MEM_ERROR:
+      return mindspore::UCEError::kDeviceMemError;
+    case ACL_ERROR_RT_HBM_MULTI_BIT_ECC_ERROR:
+      return mindspore::UCEError::kHbmMultBitEccError;
+    case ACL_ERROR_RT_DEVICE_TASK_ABORT:
+      return mindspore::UCEError::kForceStopError;
+    default:
+      return mindspore::UCEError::kUnknownError;
+  }
+}
 
 template <typename Function, typename... Args>
 auto RunAscendApi(Function f, const char *file, int line, const char *call_f, const char *func_name, Args... args) {
@@ -40,21 +58,9 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
 #ifndef BUILD_LITE
   if constexpr (std::is_same_v<std::invoke_result_t<decltype(f), Args...>, int>) {
     auto ret = f(args...);
-    if (mindspore::UCEException::GetInstance().enable_uce()) {
-      if (ret != ACL_ERROR_NONE && aclrt_get_last_error != nullptr) {
-        auto error_code = aclrt_get_last_error(thread_level);
-        MS_LOG(INFO) << "Call ascend api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line
-                     << " failed, error code [" << error_code << "].";
-        if (error_code == ACL_ERROR_RT_DEVICE_MEM_ERROR &&
-            !mindspore::UCEException::GetInstance().get_has_throw_error()) {
-          mindspore::UCEException::GetInstance().set_uce_flag(true);
-          MS_LOG(EXCEPTION) << "UCEError error occurs when execute.";
-        }
-        if (error_code == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
-          mindspore::UCEException::GetInstance().set_force_stop_flag(true);
-        }
-      }
-    }
+    mindspore::UCEException::GetInstance().ProcessUceError(mindspore::FuncInfo{file, line, call_f, func_name, ret},
+                                                           aclrt_get_last_error, acl_get_recent_err_msg, GetErrorType,
+                                                           true);
     return ret;
   } else {
     return f(args...);
@@ -73,21 +79,9 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
 #ifndef BUILD_LITE
   if constexpr (std::is_same_v<std::invoke_result_t<decltype(f)>, int>) {
     auto ret = f();
-    if (mindspore::UCEException::GetInstance().enable_uce()) {
-      if (ret != ACL_ERROR_NONE && aclrt_get_last_error != nullptr) {
-        auto error_code = aclrt_get_last_error(thread_level);
-        MS_LOG(INFO) << "Call ascend api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line
-                     << " failed, error code [" << error_code << "].";
-        if (error_code == ACL_ERROR_RT_DEVICE_MEM_ERROR &&
-            !mindspore::UCEException::GetInstance().get_has_throw_error()) {
-          mindspore::UCEException::GetInstance().set_uce_flag(true);
-          MS_LOG(EXCEPTION) << "UCEError error occurs when execute.";
-        }
-        if (error_code == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
-          mindspore::UCEException::GetInstance().set_force_stop_flag(true);
-        }
-      }
-    }
+    mindspore::UCEException::GetInstance().ProcessUceError(mindspore::FuncInfo{file, line, call_f, func_name, ret},
+                                                           aclrt_get_last_error, acl_get_recent_err_msg, GetErrorType,
+                                                           true);
     return ret;
   } else {
     return f();

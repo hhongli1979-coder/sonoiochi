@@ -14,16 +14,19 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <algorithm>
 #include <deque>
+#include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/profiler.h"
 #include "kernel/kernel.h"
 #include "mindapi/base/type_id.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/image_op_name.h"
 #include "backend/common/session/kernel_graph_mgr.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_debug_conf.h"
@@ -1281,6 +1284,11 @@ void GeKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
   }
 }
 
+aclrtEvent g_event_for_uce = nullptr;
+aclrtEvent g_event_for_uce_end = nullptr;
+uint64_t g_optimizer_start_timestamp = 0;
+uint64_t g_optimizer_finish_timestamp = 0;
+
 bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelTensor *> &inputs,
                                     const vector<KernelTensor *> &workspace, const vector<KernelTensor *> &outputs,
                                     KernelMod *kernel_mod, void *stream) const {
@@ -1301,23 +1309,40 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
       MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch silent check for " << kernel->fullname_with_scope();
       silentcheck::ascend::SilentChecker::GetInstance().ExecuteCheck(kernel_mod, inputs[0], stream);
     }
-    bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
-    if (!ret) {
-      MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
-      if (UCEException::GetInstance().enable_uce()) {
-        auto rts_code = aclrt_get_last_error(thread_level);
-        MS_LOG(ERROR) << "Launch kernel failed, get last error is " << rts_code;
-        if (rts_code == ACL_ERROR_RT_DEVICE_MEM_ERROR && !UCEException::GetInstance().get_has_throw_error()) {
-          UCEException::GetInstance().set_uce_flag(true);
-        }
-        if (rts_code == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
-          UCEException::GetInstance().set_force_stop_flag(true);
-        }
-        if (!UCEException::GetInstance().get_has_throw_error()) {
-          res_manager_->ResetStreamAndCtx();
-        }
+    if (g_event_for_uce == nullptr) {
+      if (aclrtCreateEventExWithFlag(&g_event_for_uce, ACL_EVENT_TIME_LINE) != ACL_SUCCESS) {
+        MS_LOG(ERROR) << "Create event for uce timestamp failed.";
+      } else {
+        MS_LOG(INFO) << "Create event for uce timestamp successfully.";
       }
-      return false;
+    }
+    if (g_event_for_uce_end == nullptr) {
+      if (aclrtCreateEventExWithFlag(&g_event_for_uce_end, ACL_EVENT_TIME_LINE) != ACL_SUCCESS) {
+        MS_LOG(ERROR) << "Create event for uce end timestamp failed.";
+      } else {
+        MS_LOG(INFO) << "Create event for uce end timestamp successfully.";
+      }
+    }
+    bool is_uce_opt_end = false;
+    if (kernel_mod->kernel_name() == kTensorReport) {
+      auto prim = common::AnfAlgo::GetCNodePrimitive(kernel);
+      MS_VLOG(50002) << "Record event for uce timestamp " << prim->HasAttr("optimizer_end");
+      if (!prim->HasAttr("optimizer_end")) {
+        aclrtRecordEvent(g_event_for_uce, stream);
+      } else {
+        is_uce_opt_end = true;
+        aclrtRecordEvent(g_event_for_uce_end, stream);
+      }
+    }
+    if (!is_uce_opt_end) {
+      bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
+      if (!ret) {
+        MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
+        mindspore::UCEException::GetInstance().ProcessUceError(
+          mindspore::FuncInfo{FILE_NAME, __LINE__, __FUNCTION__, "launch kernel", ret}, aclrt_get_last_error,
+          acl_get_recent_err_msg, GetErrorType);
+        return false;
+      }
     }
   }
   // for PyNative and KBK Sync Run mode
