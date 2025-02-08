@@ -13,26 +13,24 @@
 # limitations under the License.
 # ==============================================================================
 """Built-in iterators"""
-from abc import abstractmethod
-from copy import deepcopy
-import atexit
 import json
 import os
 import queue
 import signal
 import threading
 import weakref
+from abc import abstractmethod
+from copy import deepcopy
 from functools import wraps
+
 import numpy as np
 
 import mindspore._c_dataengine as cde
-from mindspore.common.tensor import Tensor, np_types
-import mindspore.dataset as ds
 import mindspore.dataset.engine.offload as offload
-from mindspore.dataset.core.config import get_debug_mode
-
 from mindspore import log as logger
-from ..core.py_util_helpers import ExceptionHandler
+from mindspore.common.tensor import Tensor, np_types
+from mindspore.dataset.core.config import get_debug_mode
+from mindspore.dataset.core.py_util_helpers import ExceptionHandler
 
 _ITERATOR_CLEANUP = False
 
@@ -57,11 +55,11 @@ ITERATORS_LIST = list()
 
 def _cleanup():
     """Release all the Iterator."""
-    _set_iterator_cleanup()
     for itr_ref in reversed(ITERATORS_LIST):
         itr = itr_ref()
         if itr is not None:
             itr.release()
+    _set_iterator_cleanup()
 
 
 def _cleanup_the_iterators_if_created(method):
@@ -89,10 +87,11 @@ def _cleanup_the_iterators_if_created(method):
                 itr.release()
 
         return result
+
     return wrapper
 
 
-def __convert_python(obj, to_numpy, _do_copy):
+def __convert_python(obj, to_numpy, do_copy):
     """
     Attempts to recursively convert a python object to Numpy array(s) or tensor(s).
 
@@ -109,107 +108,107 @@ def __convert_python(obj, to_numpy, _do_copy):
                             "\nSupported types are: {}.".format(
                                 obj.dtype, new_line.join(map(str, (*np_types, np.str_, np.bytes_)))))
         if to_numpy:
-            return np.array(obj, copy=_do_copy)
-        if _do_copy:
+            return np.array(obj, copy=do_copy)
+        if do_copy:
             return Tensor(np.asarray(obj))
         return Tensor.from_numpy(np.asarray(obj))
     if isinstance(obj, dict):
-        return {key: __convert_python(val, to_numpy, _do_copy) for key, val in obj.items()}
+        return {key: __convert_python(val, to_numpy, do_copy) for key, val in obj.items()}
     if isinstance(obj, tuple):
-        return tuple([__convert_python(item, to_numpy, _do_copy) for item in obj])
+        return tuple([__convert_python(item, to_numpy, do_copy) for item in obj])
     if isinstance(obj, list):
-        return [__convert_python(item, to_numpy, _do_copy) for item in obj]
+        return [__convert_python(item, to_numpy, do_copy) for item in obj]
     # if we can't convert it to Tensor, return the object as is
-    if _do_copy:
+    if do_copy:
         return deepcopy(obj)
     return obj
 
 
-def _transform_md_to_output(t, _output_numpy, _do_copy):
-    if _output_numpy:
+def _transform_md_to_output(t, output_numpy, do_copy):
+    if output_numpy:
         if t.type().is_python():
-            return __convert_python(t.as_python(), True, _do_copy)
+            return __convert_python(t.as_python(), True, do_copy)
         return t.as_array()
-    return _transform_md_to_tensor(t, _do_copy)
+    return _transform_md_to_tensor(t, do_copy)
 
 
-def _transform_md_to_tensor(t, _do_copy):
+def _transform_md_to_tensor(t, do_copy):
     if t.type().is_python():
-        return __convert_python(t.as_python(), False, _do_copy)
+        return __convert_python(t.as_python(), False, do_copy)
     array = t.as_array()
-    if _do_copy:
+    if do_copy:
         return Tensor(array)
     return Tensor.from_numpy(array)
 
 
-def _transform_tensor_to_output(t, _output_numpy):
-    if _output_numpy:
+def _transform_tensor_to_output(t, output_numpy):
+    if output_numpy:
         return t.asnumpy()
     return t
 
 
-def _convert_tuple_data(queue_in, queue_out, offload_model, _output_numpy, _do_copy, thread_event):
+def get_next_dict_worker_loop(iterator, rest_epochs, output_numpy, do_copy, offload_model, data_queue, done_event,
+                              column_names):
     """
-    Convert data on tuple iterator.
+    Worker loop function for DictIterator.
     """
-    while True:
+    while not done_event.is_set() and rest_epochs != 0:
         try:
-            if thread_event.is_set():
-                return
-            item = queue_in.get(timeout=1)
             if offload_model is None:
-                queue_out.put([_transform_md_to_output(t, _output_numpy, _do_copy) for t in item])
-                if not item:
-                    break
-                continue
+                data = {k: _transform_md_to_output(t, output_numpy, do_copy) for k, t in
+                        iterator.GetNextAsMap().items()}
+            else:
+                data = [_transform_md_to_tensor(t, do_copy) for t in iterator.GetNextAsList()]
+                if data:
+                    data = offload.apply_offload_iterators(data, offload_model)
+                    # Create output dictionary after offload
+                    out_data = {}
+                    for i, col in enumerate(column_names):
+                        out_data[col] = _transform_tensor_to_output(data[i], output_numpy)
+                    data = out_data
+        except Exception as exception:  # pylint: disable=broad-except
+            data = exception
 
-            data = [_transform_md_to_tensor(t, _do_copy) for t in item]
-            if data:
-                data = offload.apply_offload_iterators(data, offload_model)
-            queue_out.put([_transform_tensor_to_output(t, _output_numpy) for t in data])
-            if not item:
+        while not done_event.is_set():
+            try:
+                data_queue.put(data, timeout=1)
+                if not data and rest_epochs != -1:
+                    rest_epochs -= 1
+                if isinstance(data, ExceptionHandler):
+                    done_event.set()
                 break
-        except queue.Empty:
-            continue
-        except Exception:  # pylint: disable=broad-except
-            result = ExceptionHandler()
-            queue_out.put(result)
-            break
-    thread_event.set()
+            except queue.Full:
+                continue
+    done_event.set()
 
 
-def _convert_dict_data(queue_in, queue_out, offload_model, _output_numpy, _do_copy, thread_event, col_names):
+def get_next_tuple_worker_loop(iterator, rest_epochs, output_numpy, do_copy, offload_model, data_queue, done_event):
     """
-    Convert data on dict iterator.
+    Worker loop function for TupleIterator.
     """
-    while True:
+    while not done_event.is_set() and rest_epochs != 0:
         try:
-            if thread_event.is_set():
-                return
-            item = queue_in.get(timeout=1)
             if offload_model is None:
-                queue_out.put({k: _transform_md_to_output(t, _output_numpy, _do_copy) for k, t in item})
-                if not item:
-                    break
-                continue
-            data = [_transform_md_to_tensor(t, _do_copy) for t in item]
-            if data:
-                data = offload.apply_offload_iterators(data, offload_model)
-                # Create output dictionary after offload
-                out_data = {}
-                for i, col in enumerate(col_names):
-                    out_data[col] = _transform_tensor_to_output(data[i], _output_numpy)
-                data = out_data
-            if not item:
+                data = [_transform_md_to_output(t, output_numpy, do_copy) for t in iterator.GetNextAsList()]
+            else:
+                data = [_transform_md_to_tensor(t, do_copy) for t in iterator.GetNextAsList()]
+                if data:
+                    data = offload.apply_offload_iterators(data, offload_model)
+                data = [_transform_tensor_to_output(t, output_numpy) for t in data]
+        except Exception as exception:  # pylint: disable=broad-except
+            data = exception
+
+        while not done_event.is_set():
+            try:
+                data_queue.put(data, timeout=1)
+                if not data and rest_epochs != -1:
+                    rest_epochs -= 1
+                if isinstance(data, ExceptionHandler):
+                    done_event.set()
                 break
-            queue_out.put(data)
-        except queue.Empty:
-            continue
-        except Exception:  # pylint: disable=broad-except
-            result = ExceptionHandler()
-            queue_out.put(result)
-            break
-    thread_event.set()
+            except queue.Full:
+                continue
+    done_event.set()
 
 
 class Iterator:
@@ -224,7 +223,7 @@ class Iterator:
         self._col_names = None
 
         # create a copy of tree and work on it.
-        self.__ori_dataset = dataset
+        self._ori_dataset = dataset
 
         self.ir_tree, self.dataset = dataset.create_ir_tree()
 
@@ -249,51 +248,38 @@ class Iterator:
         self._output_numpy = output_numpy
         self._do_copy = do_copy
 
-        self.__index = 0
+        self._index = 0
 
         self.offload_model = None
         json_offload = json.loads(consumer.GetOffload())
 
         # See if GetOffload identified any operations set to be offloaded.
         if json_offload is not None:
-            offload.check_concat_zip_dataset(self.__ori_dataset)
-            self.offload_model = offload.GetOffloadModel(consumer, self.__ori_dataset.get_col_names())
+            offload.check_concat_zip_dataset(self._ori_dataset)
+            self.offload_model = offload.GetOffloadModel(consumer, self._ori_dataset.get_col_names())
 
         ITERATORS_LIST.append(weakref.ref(self))
         _unset_iterator_cleanup()
-        self.parallel_convert = ds.config.get_iterator_mode()["parallel_convert"]
-        if self.parallel_convert:
-            # The variable "tick" ensures that the thread is only started on the first iteration
-            self.tick = True
-            self.thread_convert = None
-            self.queue_in = queue.Queue(3)
-            self.queue_out = queue.Queue(3)
-            self.thread_event = None
-            self.enable_get_next_data = True
-            atexit.register(self.__class__.terminate, weakref.ref(self))
+        self.thread = None
+        self.thread_event = None
+        self.thread_queue = None
+        self.num_epochs = num_epochs
+
+    @abstractmethod
+    def __next__(self):
+        raise RuntimeError("Not implemented.")
 
     def __iter__(self):
         return self
-
-    @staticmethod
-    def terminate(ref):
-        """
-        Interrupt the convert subthread
-        """
-        self = ref()
-        if self is None:
-            return
-        if hasattr(self, "parallel_convert"):
-            if self.parallel_convert:
-                if self.thread_event is not None and self.thread_convert is not None and \
-                    not self.thread_event.is_set():
-                    self.thread_event.set()
-                    self.thread_convert.join()
 
     def stop(self):
         """
         Manually terminate Python iterator instead of relying on out of scope destruction.
         """
+        if hasattr(self, "thread") and self.thread is not None:
+            self.thread_event.set()
+            self.thread.join()
+
         if hasattr(self, '_runtime_context') and self._runtime_context:
             if hasattr(self, '_iterator') and self._iterator:
                 self._runtime_context.Terminate()
@@ -317,47 +303,7 @@ class Iterator:
         self.stop()
 
     def __del__(self):
-        if hasattr(self, "parallel_convert"):
-            if self.parallel_convert:
-                if self.thread_event is not None and self.thread_convert is not None and \
-                    not self.thread_event.is_set():
-                    self.thread_event.set()
-                    self.thread_convert.join()
         self.release()
-
-    @abstractmethod
-    def _get_next(self):
-        raise RuntimeError("Calling base class Iterator's get_next is invalid.")
-
-    @abstractmethod
-    def _parallel_transformation_iteration(self):
-        raise RuntimeError("Calling base class Iterator's parallel_transformation_iteration is invalid.")
-
-    def serial_conversion_iteration(self):
-        """
-        Fetch data to serial conversion
-        """
-        # Note offload is applied inside _get_next() if applicable since get_next converts to output format
-        data = self._get_next()
-        if not data:
-            if self.__index == 0:
-                logger.warning("No records available.")
-            if self.__ori_dataset.dataset_size is None:
-                self.__ori_dataset.dataset_size = self.__index
-            raise StopIteration
-        self.__index += 1
-
-        return data
-
-    def __next__(self):
-        if not self._runtime_context:
-            logger.warning("Iterator does not have a running C++ pipeline." +
-                           "It might because Iterator stop() had been called, or C++ pipeline crashed silently.")
-            raise RuntimeError("Iterator does not have a running C++ pipeline.")
-
-        if self.parallel_convert:
-            return self._parallel_transformation_iteration()
-        return self.serial_conversion_iteration()
 
     def __deepcopy__(self, memo):
         return self
@@ -376,7 +322,7 @@ class Iterator:
         Get names of the columns in the dataset
         """
         if self._col_names is None:
-            self._col_names = self.__ori_dataset.get_col_names()
+            self._col_names = self._ori_dataset.get_col_names()
         return self._col_names
 
     def _reset(self, step, dataset_size):
@@ -387,21 +333,13 @@ class Iterator:
             step (int): Global step number
             dataset_size (int): The number of steps that one epoch has.
         """
+        if hasattr(self, "thread") and self.thread is not None:
+            self.thread_event.set()
+            self.thread.join()
+        self.thread_event = None
+        self.thread = None
+        self.thread_queue = None
         self._iterator.Reset(step, dataset_size)
-        if self.parallel_convert:
-            while not self.queue_in.empty():
-                self.queue_in.get()
-            while not self.queue_out.empty():
-                self.queue_out.get()
-            if self.thread_event is not None:
-                if self.thread_event.is_set():
-                    self.thread_event.clear()
-                    self.tick = True
-                else:
-                    self.thread_event.set()
-                    self.thread_convert.join()
-            self.tick = True
-            self.enable_get_next_data = True
 
 
 class DictIterator(Iterator):
@@ -409,81 +347,50 @@ class DictIterator(Iterator):
     The derived class of Iterator with dict type.
     """
 
-    def _get_next(self):
-        """
-        Returns the next record in the dataset as dictionary
+    def __next__(self):
+        if not self._runtime_context:
+            logger.warning("Iterator does not have a running C++ pipeline. " +
+                           "It might because Iterator stop() had been called, or C++ pipeline crashed silently.")
+            raise RuntimeError("Iterator does not have a running C++ pipeline.")
 
-        Returns:
-            Dict, the next record in the dataset.
-        """
-        try:
-            if self.offload_model is None:
-                return {k: _transform_md_to_output(t, self._output_numpy, self._do_copy) for k, t in
-                        self._iterator.GetNextAsMap().items()}
-            data = [_transform_md_to_tensor(t, self._do_copy) for t in self._iterator.GetNextAsList()]
-            if data:
-                data = offload.apply_offload_iterators(data, self.offload_model)
-                # Create output dictionary after offload
-                out_data = {}
-                for i, col in enumerate(self.get_col_names()):
-                    out_data[col] = _transform_tensor_to_output(data[i], self._output_numpy)
-                data = out_data
-            return data
-
-        except RuntimeError as err:
-            # maybe "Out of memory" / "MemoryError" error
-            err_info = str(err)
-            if err_info.find("Out of memory") >= 0 or err_info.find("MemoryError") >= 0:
-                logger.critical("Memory error occurred, process will exit.")
-                os.kill(os.getpid(), signal.SIGKILL)
-            raise err
-
-    def _parallel_transformation_iteration(self):
-        """
-        Launch child thread to convert tensor.
-        """
-        if self.tick:
+        if self.thread is None:
             self.thread_event = threading.Event()
-            self.thread_convert = threading.Thread(target=_convert_dict_data,
-                                                   name="Convert_dict_data",
-                                                   args=(self.queue_in, self.queue_out, self.offload_model,
-                                                         self._output_numpy, self._do_copy, self.thread_event,
-                                                         self.get_col_names()),
-                                                   daemon=True)
-            self.thread_convert.start()
-            self.tick = False
+            self.thread_queue = queue.Queue(3)
+            self.thread = threading.Thread(target=get_next_dict_worker_loop,
+                                           args=(self._iterator, self.num_epochs, self._output_numpy, self._do_copy,
+                                                 self.offload_model, self.thread_queue, self.thread_event,
+                                                 self.get_col_names()), daemon=True)
+            self.thread.start()
+
         while True:
-            if self.thread_event.is_set() and self.queue_out.qsize() == 0:
-                self.tick = True
-                self.enable_get_next_data = True
-                raise StopIteration
             try:
-                if not self.queue_in.full() and self.enable_get_next_data:
-                    if self.offload_model is None:
-                        item = self._iterator.GetNextAsMap().items()
-                        if not item:
-                            self.enable_get_next_data = False
-                        self.queue_in.put(item)
-                    else:
-                        item = self._iterator.GetNextAsList()
-                        if not item:
-                            self.enable_get_next_data = False
-                        self.queue_in.put(item)
-                data = self.queue_out.get(timeout=0.00001)
-                if not data:
-                    continue
-                if isinstance(data, ExceptionHandler):
-                    if data.except_msg.find("Out of memory") >= 0 or data.except_msg.find("MemoryError") >= 0:
-                        logger.critical("Memory error occurred, process will exit.")
-                        os.kill(os.getpid(), signal.SIGKILL)
-                    data.reraise()
-                return data
+                data = self.thread_queue.get(timeout=1)
+                break
             except queue.Empty:
+                if not self.thread.is_alive() or self.thread_event.is_set():
+                    raise RuntimeError("Convert thread exited unexpected.")
                 continue
-            except Exception as err_info:
-                self.thread_event.set()
-                self.thread_convert.join()
-                raise err_info
+
+        if isinstance(data, Exception):
+            try:
+                raise data
+            except RuntimeError as err:
+                # maybe "Out of memory" / "MemoryError" error
+                err_info = str(err)
+                if err_info.find("Out of memory") >= 0 or err_info.find("MemoryError") >= 0:
+                    logger.critical("Memory error occurred, process will exit.")
+                    os.kill(os.getpid(), signal.SIGKILL)
+                raise err
+
+        if not data:
+            if self._index == 0:
+                logger.warning("No records available")
+            if self._ori_dataset.dataset_size is None:
+                self._ori_dataset.dataset_size = self._index
+            raise StopIteration
+        self._index += 1
+
+        return data
 
 
 class TupleIterator(Iterator):
@@ -498,58 +405,42 @@ class TupleIterator(Iterator):
             dataset = dataset.project(columns)
         super().__init__(dataset, num_epochs, output_numpy, do_copy)
 
-    def _get_next(self):
-        """
-        Returns the next record in the dataset as a list
+    def __next__(self):
+        if not self._runtime_context:
+            logger.warning("Iterator does not have a running C++ pipeline. " +
+                           "It might because Iterator stop() had been called, or C++ pipeline crashed silently.")
+            raise RuntimeError("Iterator does not have a running C++ pipeline.")
 
-        Returns:
-            List, the next record in the dataset.
-        """
-
-        if self.offload_model is None:
-            return [_transform_md_to_output(t, self._output_numpy, self._do_copy) for t in
-                    self._iterator.GetNextAsList()]
-        data = [_transform_md_to_tensor(t, self._do_copy) for t in self._iterator.GetNextAsList()]
-        if data:
-            data = offload.apply_offload_iterators(data, self.offload_model)
-        return [_transform_tensor_to_output(t, self._output_numpy) for t in data]
-
-    def _parallel_transformation_iteration(self):
-        """
-        Launch child thread to convert tensor.
-        """
-        if self.tick:
+        if self.thread is None:
             self.thread_event = threading.Event()
-            self.thread_convert = threading.Thread(target=_convert_tuple_data,
-                                                   name="Convert_tuple_data",
-                                                   args=(self.queue_in, self.queue_out, self.offload_model,
-                                                         self._output_numpy, self._do_copy, self.thread_event),
-                                                   daemon=True)
-            self.thread_convert.start()
-            self.tick = False
+            self.thread_queue = queue.Queue(3)
+            self.thread = threading.Thread(target=get_next_tuple_worker_loop,
+                                           args=(self._iterator, self.num_epochs, self._output_numpy, self._do_copy,
+                                                 self.offload_model, self.thread_queue, self.thread_event),
+                                           daemon=True)
+            self.thread.start()
+
         while True:
-            if self.thread_event.is_set() and self.queue_out.qsize() == 0:
-                self.tick = True
-                self.enable_get_next_data = True
-                raise StopIteration
             try:
-                if not self.queue_in.full() and self.enable_get_next_data:
-                    item = self._iterator.GetNextAsList()
-                    if not item:
-                        self.enable_get_next_data = False
-                    self.queue_in.put(item)
-                data = self.queue_out.get(timeout=0.00001)
-                if not data:
-                    continue
-                if isinstance(data, ExceptionHandler):
-                    data.reraise()
-                return data
+                data = self.thread_queue.get(timeout=1)
+                break
             except queue.Empty:
+                if not self.thread.is_alive() or self.thread_event.is_set():
+                    raise RuntimeError("Convert thread exited unexpected.")
                 continue
-            except Exception as err_info:
-                self.thread_event.set()
-                self.thread_convert.join()
-                raise err_info
+
+        if isinstance(data, Exception):
+            raise data
+
+        if not data:
+            if self._index == 0:
+                logger.warning("No records available")
+            if self._ori_dataset.dataset_size is None:
+                self._ori_dataset.dataset_size = self._index
+            raise StopIteration
+        self._index += 1
+
+        return data
 
 
 class DummyIterator:

@@ -476,6 +476,10 @@ Status TreeAdapter::GetNext(TensorRow *row) {
 
   // When cur_db_ is a nullptr, it means this is the first call to get_next, launch ExecutionTree
   if (!launched_) {
+    if (gMyTask == nullptr) {
+      TaskManager &task_manager = TaskManager::GetInstance();
+      gMyTask = task_manager.master_.get();
+    }
     RETURN_IF_NOT_OK(Launch());
   }
   // Record profiling info
