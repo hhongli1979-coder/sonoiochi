@@ -132,6 +132,24 @@ ValueTuplePtr ConvertList<py::list, py::int_, Int64Imm>(const py::object &obj) {
   return ConvertIntList<py::list>(obj);
 }
 
+std::vector<int64_t> ConvertIntVector(const py::object &obj) {
+  if (!py::isinstance<py::tuple>(obj)) {
+    return {};
+  }
+  auto seq = py::cast<py::tuple>(obj);
+  size_t size = seq.size();
+  std::vector<int64_t> convert(size);
+  for (size_t i = 0; i < size; ++i) {
+    // bool is also an instance of py::int_
+    if (py::isinstance<py::bool_>(seq[i]) || !py::isinstance<py::int_>(seq[i])) {
+      return {};
+    }
+    auto out = py::cast<int64_t>(seq[i]);
+    convert[i] = out;
+  }
+  return convert;
+}
+
 void EnablePipelineForTupleTensor(const ValueTuplePtr &tuple) {
   const auto &values = tuple->value();
   for (auto &value : values) {
@@ -240,6 +258,16 @@ ValueTuplePtr Converter::ToIntList(const py::list &python_args, size_t i) {
     return convert;
   }
   return ConvertValueTupleByCastDtype(python_args, op_arg, i);
+}
+
+std::vector<int64_t> Converter::ToIntVector(const py::list &python_args, size_t i) {
+  const py::object &obj = python_args[i];
+  auto convert = ConvertIntVector(obj);
+  if (convert.size() != kIndex0) {
+    return convert;
+  }
+  MS_LOG(EXCEPTION) << "IntVector convert failed.";
+  return {};
 }
 
 template <typename T>
