@@ -23,7 +23,7 @@ from mindspore.nn.optim import Optimizer
 from mindspore.common import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.nn.optim import LARS
-from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
+from mindspore.parallel.nn.parallel_grad_reducer import DistributedGradReducer
 from mindspore.ops import functional as F
 
 from mindspore.boost.base import ParameterProcess

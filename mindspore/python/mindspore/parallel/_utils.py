@@ -25,12 +25,130 @@ from mindspore.common.dtype import dtype_to_nptype
 from mindspore.common import dtype as mstype
 from mindspore.communication.management import get_group_size, get_rank
 from mindspore.communication._comm_helper import _is_initialized
-from mindspore.parallel._auto_parallel_context import auto_parallel_context
+from mindspore.parallel._auto_parallel_context import auto_parallel_context, _set_auto_parallel_context, _reset_auto_parallel_context
 from mindspore.common.seed import get_seed
 from mindspore._c_expression import GraphExecutor_
 from mindspore.parallel._tensor import _load_tensor_by_layout, _load_tensor_shape_by_layout
 
 SUPPORTED_TUPLE_IN_TUPLE_STRATEGY = ["GroupedMatmul", "FusedInferAttentionScore", "Custom", "Index"]
+
+def _init_auto_parallel_context(net):
+    if net is None or net.__class__.__name__!="AutoParallel":
+        pass
+    else:
+        parallel_mode = "semi_auto_parallel"
+        search_mode = "recursive_programming"
+        if net._device_num == 1:
+            parallel_mode = "stand_alone"
+        elif net._parallel_mode in ["recursive_programming", "sharding_propagation"]:
+            search_mode = net._parallel_mode
+            parallel_mode = "auto_parallel"
+
+        params = {
+            "device_num" : net._device_num,
+            "global_rank" : net._global_rank, 
+            "parallel_mode" : parallel_mode, 
+            "search_mode" : search_mode,
+            "comm_fusion" : net._comm_fusion_config,
+            "strategy_ckpt_load_file" : net._load_strategy_file_path,
+            "strategy_ckpt_save_file" : net._save_strategy_file_path,
+            "strategy_ckpt_config" : {
+                "load_file" : net._load_strategy_file_path,
+                "save_file" : net._save_strategy_file_path,
+                "only_trainable_params" : net._only_trainable_params
+            },
+            "dataset_strategy" : net._dataset_strategy_config,
+            "full_batch" : net._full_batch,
+            "force_fp32_communication" : net._force_fp32_communication,
+            "enable_alltoall" : net._enable_alltoall,
+            "parameter_broadcast" : net._parameter_broadcast,
+            "group_ckpt_save_file" : net._group_ckpt_save_file,
+            "dump_local_norm" : net._dump_local_norm,
+            "gradients_mean" : net._gradients_mean,
+            "gradient_fp32_sync" : net._gradient_fp32_sync,
+            "loss_repeated_mean" : net._loss_repeated_mean
+        }
+
+        #hsdp
+        params["enable_parallel_optimizer"] = net._enable_parallel_optimizer
+        if params["enable_parallel_optimizer"]:
+            parallel_optimizer_config = {}
+            parallel_optimizer_config["gradient_accumulation_shard"] = net._gradient_accumulation_shard
+            if net._parallel_optimizer_threshold != -1:
+                parallel_optimizer_config["parallel_optimizer_threshold"] = net._parallel_optimizer_threshold
+            if net._optimizer_weight_shard_size != -1:
+                parallel_optimizer_config["optimizer_weight_shard_size"] = net._optimizer_weight_shard_size
+            params['parallel_optimizer_config'] = parallel_optimizer_config
+        
+        #pipeline
+        params["pipeline_stages"] = net._pipeline_stages
+        if params["pipeline_stages"] > 1:
+            params['pipeline_result_broadcast'] = net._pipeline_result_broadcast
+            params['pipeline_config'] = {
+                "pipeline_interleave": net._pipeline_interleave,
+                "pipeline_scheduler": net._pipeline_scheduler
+            }
+        _set_auto_parallel_context(**params)
+        # _init_set_context(net)
+
+
+def _clear_auto_parallel_context(net):
+    if net is None or net.__class__.__name__!="AutoParallel":
+        pass
+    else:
+        _reset_auto_parallel_context()
+
+
+def _init_set_context(net):
+    current_context = context.get_context("ascend_config")
+    replacements = {"recompute_comm_overlap": "recomputation_communication_overlap",
+                    "matmul_grad_comm_overlap": "grad_matmul_communication_overlap",
+                    "recompute_allgather_overlap_fagrad": "grad_fa_allgather_overlap",
+                    "enable_task_opt": "enable_communication_fusion",
+                    "enable_grad_comm_opt": "grad_computation_allreduce_overlap",
+                    "enable_opt_shard_comm_opt": "computation_allgather_overlap",
+                    "compute_communicate_fusion_level": "computation_communication_fusion_level",
+                    "dataset_broadcast_opt_level": "dataset_broadcast_opt_level",
+                    "bias_add_comm_swap": "allreduce_and_biasadd_swap"}
+    
+    if net is None or net.__class__.__name__ != "AutoParallel":
+        return
+    
+    file_path = net._transformer_opt_config
+    if os.path.isfile(file_path):
+        json_path = _convert_json(file_path, replacements)
+        # params = {"ascend_config": {"parallel_speed_up_json_path": json_path}}
+        current_context["parallel_speed_up_json_path"] = json_path
+        context.set_context(**current_context)
+
+
+def _replace_keys_in_dict(d, replacements):
+    if isinstance(d, dict):
+        return {replacements.get(k, k): _replace_keys_in_dict(v, replacements) for k, v in d.items()}
+    else:
+        return d
+
+
+def _convert_json(file_path, replacements):
+    import json
+    import logging
+    logging.basicConfig(level=logging.INFO)
+ 
+    try:
+        with open(file_path, 'r', encoding='utf-8') as file:
+            data = json.load(file)
+        modified_data = _replace_keys_in_dict(data, replacements)
+        with open(file_path, 'w', encoding='utf-8') as file:
+            json.dump(modified_data, file, ensure_ascii=False, indent=4)
+        return file_path
+    except FileNotFoundError:
+        logging.error(f"File not found: {file_path}")
+    except PermissionError:
+        logging.error(f"Permission denied when accessing file: {file_path}")
+    except json.JSONDecodeError:
+        logging.error(f"Failed to decode JSON from file: {file_path}")
+    except Exception as e:
+        logging.error(f"An unexpected error occurred during JSON conversion: {e}")
 
 
 def _get_parallel_mode():
@@ -139,14 +257,10 @@ def _slice_parameter(parameter, phase, layout):
                 parameter.init_mode.shape = new_tensor_shape
             parameter.sliced = True
     else:
-        graph_executor = GraphExecutor_.get_instance()
-        new_param = parameter.init_data(layout, set_sliced=True)
-        parameter = new_param
-        graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
         if layout is None:
             parameter.sliced = True
             return
-        if not parameter.sliced:
+        if (parameter.init_mode is None or not parameter.has_init) and not parameter.sliced:
             rank = get_rank()
             new_tensor = _load_tensor_by_layout(parameter, layout, rank)
             parameter.set_data(new_tensor, True)
@@ -631,3 +745,10 @@ def _grads_divided_by_device_num_if_recomputation(grads):
         device_num_tensor = Tensor(device_num, grads.dtype)
         new_grads = grads / device_num_tensor
     return new_grads
+
+
+def _get_real_group_size():
+    try:
+        return get_group_size()
+    except RuntimeError:
+        return int(os.getenv("RANK_SIZE", "1"))

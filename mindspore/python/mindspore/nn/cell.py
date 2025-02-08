@@ -42,9 +42,11 @@ from mindspore.ops.operations import Cast
 from mindspore.ops.primitive import Primitive
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.parallel.shard import Shard
+from mindspore.parallel._utils import _init_auto_parallel_context, _clear_auto_parallel_context
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common._decorator import deprecated
 from mindspore.common._register_for_recompute import recompute_registry
+
 
 
 class Cell(Cell_):
@@ -1129,9 +1131,11 @@ class Cell(Cell_):
             args (tuple): Args of the Cell object.
             kwargs (dict): Kwargs of the Cell object.
         """
+        _init_auto_parallel_context(self)
         self._compile_args = self._get_compile_args(args)
         _cell_graph_executor.compile(self, *self._compile_args, phase=self.phase,
                                      jit_config_dict=self._jit_config_dict, **kwargs)
+        _clear_auto_parallel_context(self)
 
     def compile_and_run(self, *args, **kwargs):
         """
@@ -1357,10 +1361,10 @@ class Cell(Cell_):
         """
         replace = dict()
 
-        def _updata(param):
+        def _updata(param, layout=None, set_sliced=None):
             if param in replace:
                 return replace.get(param)
-            new_p = param.init_data(None, set_sliced=param.sliced)
+            new_p = param.init_data(layout=layout, set_sliced=param.sliced)
             replace[param] = new_p
             return new_p
 
@@ -1372,8 +1376,11 @@ class Cell(Cell_):
                 if not auto_parallel_mode:
                     cell._params[param_name] = _updata(param)
                     continue
-                if param.name in self.parallel_parameter_name_list:
-                    cell._params[param_name] = _updata(param)
+                param_info = param.param_info
+                if param_info.parallel_need_init:
+                    layout = (param_info.device_matrix, param_info.tensor_map,
+                                param_info.slice_shape, None, None, param_info.opt_shard_group, None)
+                    cell._params[param_name] = _updata(param, layout=layout, set_sliced=True)
             cell_dict = cell.__dict__
             for key in cell_dict:
                 if isinstance(cell_dict[key], ParameterTuple):
@@ -1383,7 +1390,12 @@ class Cell(Cell_):
                         if not auto_parallel_mode:
                             new_param_tuple.append(_updata(param))
                             continue
-                        if param.name in self.parallel_parameter_name_list:
+                        param_info = param.param_info
+                        if param_info.parallel_need_init:
+                            layout = (param_info.device_matrix, param_info.tensor_map,
+                                      param_info.slice_shape, None, None, param_info.opt_shard_group, None)
+                            new_param_tuple.append(_updata(param, layout=layout, set_sliced=True))
+                        if param.name:
                             new_param_tuple.append(_updata(param))
                         else:
                             new_param_tuple.append(param)
@@ -2611,16 +2623,10 @@ class Cell(Cell_):
         self._recompute()
         if 'mp_comm_recompute' in kwargs.keys():
             self._mp_comm_recompute(kwargs.get('mp_comm_recompute', False))
-        if 'parallel_optimizer_comm_recompute' in kwargs.keys():
-            if (kwargs.get('parallel_optimizer_comm_recompute', False) and
-                    context.get_auto_parallel_context("pipeline_stages") > 1):
-                logger.warning("Currently, the communication operator allgathers introduced by optimizer shard "
-                               "are not support recomputation in pipeline parallel.")
-            elif context.get_auto_parallel_context("pipeline_stages") == 1:
-                self._parallel_optimizer_comm_recompute(kwargs.get('parallel_optimizer_comm_recompute', False))
         if 'recompute_slice_activation' in kwargs:
             self._recompute_slice_activation(kwargs.get('recompute_slice_activation', False))
-
+        if 'parallel_optimizer_comm_recompute' in kwargs.keys():
+            self._parallel_optimizer_comm_recompute(kwargs.get('parallel_optimizer_comm_recompute', False))
         for key, _ in kwargs.items():
             if key not in ('mp_comm_recompute', 'parallel_optimizer_comm_recompute', 'recompute_slice_activation'):
                 raise ValueError("For 'recompute', keyword '%s' is not recognized! "
