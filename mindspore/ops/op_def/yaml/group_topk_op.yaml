@@ -1,0 +1,31 @@
+#operator group_topk
+group_topk:
+    args:
+        token:
+            dtype: Tensor
+        idx_arr:
+            dtype: Tensor
+        group_num:
+            dtype: int
+            default: 0
+            prim_init: True
+        k:
+            dtype: int
+            default: 0
+            prim_init: True
+        k_inner:
+            dtype: int
+            default: 0
+            prim_init: True
+    args_signature:
+        rw_write: token
+    labels:
+        side_effect_mem: True
+    returns:
+        output:
+            dtype: tensor
+            inplace: token
+    class:
+        name: GroupTopk 
+    function:
+        name: group_topk
