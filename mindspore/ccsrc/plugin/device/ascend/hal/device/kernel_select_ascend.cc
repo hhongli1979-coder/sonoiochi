@@ -765,6 +765,17 @@ bool IsEnableInternalNode(const AnfNodePtr &node) {
       enable_internal = false;
     }
   }
+
+  if (op_name == "SplitWithSize") {
+    static const auto kSplitOutNum2 = 2;
+    static const auto kSplitOutNum3 = 3;
+    auto out_num = AnfUtils::GetOutputTensorNum(node);
+    if (out_num != kSplitOutNum2 && out_num != kSplitOutNum3) {
+      MS_LOG(INFO) << "Split only support 2 or 3 outputs, but got: " << out_num;
+      enable_internal = false;
+    }
+  }
+
   std::string disable_name_list = common::GetEnv("MS_DISABLE_INTERNAL_KERNELS_LIST");
   std::vector<std::string> op_name_vec = SplitString(disable_name_list, ',');
   if (std::any_of(op_name_vec.begin(), op_name_vec.end(),
