@@ -41,7 +41,7 @@ void InsertPreFetchDepend::MakeExecOrderCache() {
   }
 }
 
-bool InsertPreFetchDepend::CalExecutionOrder(const CNodePtr &move_to_node, uint64_t prefetch, size_t *pre_exec_order,
+bool InsertPreFetchDepend::CalExecutionOrder(const CNodePtr &move_to_node, int64_t prefetch, size_t *pre_exec_order,
                                              size_t *post_exec_order) {
   const auto users = manager_->node_users()[move_to_node];
   if (users.empty()) {
@@ -83,7 +83,7 @@ bool InsertPreFetchDepend::CalExecutionOrder(const CNodePtr &move_to_node, uint6
   return true;
 }
 
-void InsertPreFetchDepend::InsertDepend(const CNodePtr &move_to_node, uint64_t prefetch) {
+void InsertPreFetchDepend::InsertDepend(const CNodePtr &move_to_node, int64_t prefetch) {
   MS_EXCEPTION_IF_NULL(move_to_node);
   size_t pre_exec_order;
   size_t post_exec_order;
@@ -120,10 +120,10 @@ bool InsertPreFetchDepend::Run(const FuncGraphPtr &graph) {
       continue;
     }
     const auto &pre_fetch_value = attr_iter->second;
-    if (!pre_fetch_value->isa<UInt64Imm>()) {
+    if (!pre_fetch_value->isa<Int64Imm>()) {
       continue;
     }
-    const auto pre_fetch = GetValue<uint64_t>(pre_fetch_value);
+    const auto pre_fetch = GetValue<int64_t>(pre_fetch_value);
     InsertDepend(cnode, pre_fetch);
     changed = true;
   }

@@ -498,7 +498,7 @@ class Primitive(Primitive_):
         self.add_prim_attr("recompute", mode)
         return self
     
-    def offload(self, mode=True, backward_prefetch=None):
+    def _offload(self, backward_prefetch="Auto"):
         """
         Set the primitive offload. If a primitive set offload feeds into some nodes for offloading
         gradient, rather than storing the intermediate activation computed in forward pass, we will
@@ -508,16 +508,16 @@ class Primitive(Primitive_):
             - Not supported in pynative mode
         
         Args:
-            mode(bool): Specifies whether the activations of the primitive is offloaded abd uploaded.
-            backward_prefetch(int): Specifies whether the activation is prefetched in backward pass.
+            backward_prefetch(Union[str, int]): Specifies whether the activation is prefetched in backward pass.
         """
         if context.get_context("mode") == context.PYNATIVE_MODE:
             raise ValueError("Offload is not supported in pynative mode currently.")
-        Validator.check_bool(mode, arg_name="offload")
-        self.add_prim_attr("offload", mode)
-        if mode and backward_prefetch:
-            Validator.check_positive_int(backward_prefetch)
-            self.add_prim_attr("backward_prefetch", backward_prefetch)
+        self.add_prim_attr("offload", True)
+        if isinstance(backward_prefetch, str):
+            Validator.check_string(backward_prefetch, ['Auto'], 'backward_prefetch', self.cls_name)
+        else:
+            Validator.check_non_negative_int(backward_prefetch)
+        self.add_prim_attr("backward_prefetch", backward_prefetch)
         return self
 
     def place(self, role, rank_id):
