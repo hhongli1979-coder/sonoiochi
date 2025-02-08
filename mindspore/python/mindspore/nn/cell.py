@@ -15,7 +15,6 @@
 """cell"""
 from __future__ import absolute_import
 
-import gc
 import inspect
 import os
 import time
@@ -27,7 +26,6 @@ from mindspore.common._auto_dynamic import is_auto_dynamic, convert_inputs_to_dy
 from mindspore import log as logger
 from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
 from mindspore.common.hook_handle import HookHandle
-from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
 from mindspore import _checkparam as Validator
@@ -38,7 +36,6 @@ from mindspore.common.api import _generate_branch_control_input, _convert_python
 from mindspore.common.api import _process_dyn_args, _generate_dyn_compile_args
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.tensor import Tensor
-from mindspore.ops.operations import Cast
 from mindspore.ops.primitive import Primitive
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.parallel.shard import Shard
@@ -101,87 +98,59 @@ class Cell(Cell_):
         [Parameter (name=weight, shape=(240, 120, 4, 4), dtype=Float32, requires_grad=True)]
     """
 
-    IGNORE_LIST = ['_scope', '_cell_init_args', '_auto_prefix', '_cells', '_params', '_create_time',
+    IGNORE_LIST = {'_scope', '_cell_init_args', '_auto_prefix', '_cells', '_params', '_create_time',
                    '_func_graph_flags', '_parameter_layout_dict', '_params_list', '_phase', '_bprop_debug',
                    '_forward_pre_hook', '_forward_hook', '_backward_pre_hook', '_backward_hook',
                    '_cell_backward_pre_hook', '_cell_backward_hook', '_is_run', '_param_prefix',
-                   '_attr_synced', 'pynative', 'requires_grad', 'cell_type',
-                   '_parameters_forward_hook', '_parameters_backward_hook']
+                   'requires_grad', '_cell_type', '_parameters_forward_hook', '_parameters_backward_hook'}
     total_instance_count = 0
 
     def __init__(self, auto_prefix=True, flags=None):
         Cell_.__init__(self, self._cell_tag)
         Cell.total_instance_count += 1
-        self.instance_count = Cell.total_instance_count
-        self._params = OrderedDict()
-        self._cells = OrderedDict()
-        self._params_list = OrderedDict()
-        self._primitives = OrderedDict()
-        self.training = False
-        self.requires_grad = False
-        self.pynative = False
-        self._attr_synced = False
-        self._param_prefix = ''
-        self._auto_prefix = auto_prefix
-        self._scope = None
-        self._phase = 'train'
-        self._parameter_layout_dict = {}
-        self._parallel_parameter_name_list = ()
-        self._parallel_parameter_merge_net_dict = {}
-        self._create_time = int(time.time() * 1e9)
-        self.arguments_key = ""
-        self.compile_cache = set()
-        self.phase_cache = dict()
-        cells_compile_cache[id(self)] = self.compile_cache
-        self.parameter_broadcast_done = False
-        self._id = 1
-        self.exist_names = set("")
-        self.exist_objs = set()
-        self._recompute_cell = None
-        self.mixed_precision_type = None
-        self.sig = inspect.signature(self.construct)
+        super().__setattr__("_params", OrderedDict())
+        super().__setattr__("_cells", OrderedDict())
+        super().__setattr__("_params_list", OrderedDict())
+        super().__setattr__("_primitives", None)
+        super().__setattr__("training", False)
+        super().__setattr__("requires_grad", False)
+        super().__setattr__("_auto_prefix", auto_prefix)
+        super().__setattr__("_scope", None)
+        super().__setattr__("_parameter_layout_dict", None)
+        super().__setattr__("_parallel_parameter_name_list", None)
+        super().__setattr__("_parallel_parameter_merge_net_dict", None)
+        super().__setattr__("_create_time", int(time.time() * 1e9))
+        super().__setattr__("_compile_cache", None)
+        super().__setattr__("_phase_cache", None)
+        super().__setattr__("_exist_names", None)
+        super().__setattr__("_exist_objs", None)
+        super().__setattr__("_sig", None)
         init_pipeline()
-
-        # call gc to release GE session resources used by non-used cell objects
-        if os.getenv('GC_COLLECT_IN_CELL') == '1':
-            logger.warning("The convenient environment 'GC_COLLECT_IN_CELL' is deprecated from version 2.5 "
-                           "and will be removed in a future version.")
-            gc.collect()
 
         if flags:
             self.add_flags(**flags)
-        self._bprop_debug = False
+        super().__setattr__("_bprop_debug", False)
 
         # hook
-        self._forward_pre_hook = OrderedDict()
-        self._forward_hook = OrderedDict()
-        self._backward_pre_hook = OrderedDict()
-        self._cell_backward_pre_hook = None
-        self._backward_hook = OrderedDict()
-        self._cell_backward_hook = None
-        self._is_recursion_hook = False
+        super().__setattr__("_forward_pre_hook", None)
+        super().__setattr__("_forward_hook", None)
+        super().__setattr__("_backward_pre_hook", None)
+        super().__setattr__("_cell_backward_pre_hook", None)
+        super().__setattr__("_backward_hook", None)
+        super().__setattr__("_cell_backward_hook", None)
+        super().__setattr__("_has_config_recompute", False)
+        super().__setattr__("_user_parameters", None)
+        super().__setattr__("_jit_config_dict", None)
+        super().__setattr__("_amp_level", "")
+        super().__setattr__("_shard_fn", None)
 
         # parameters hook
         self._parameters_forward_hook = None
         self._parameters_backward_hook = None
 
-        self.cell_type = None
-        self.cast = Cast()
-        self._has_config_recompute = False
-        self._user_parameters = []
-        self._dynamic_shape_inputs = None
-        self._compile_args = None
-        self.saved_dynamic_shape = None
-        self._jit_config_dict = dict()
-        self.grad_ops_label = False
         self.ge_sync_data = False
-        self._is_check_and_refresh = False
-        self._amp_level = ""
-        self._init_flag = False
-        self._shard_fn = None
-        self.has_bprop = False
         if hasattr(self, "bprop"):
-            self.has_bprop = True
+            super().__setattr__("_has_bprop", True)
 
     def __getstate__(self):
         base = Cell_.__getstate__(self)
@@ -191,10 +160,183 @@ class Cell(Cell_):
         base, dict_ = state
         Cell_.__setstate__(self, base)
         self.__dict__ = dict_
-        self._attr_synced = False
 
     def __bool__(self):
         return True
+
+    @property
+    def compile_cache(self):
+        if self._compile_cache is None:
+            super().__setattr__("_compile_cache", set())
+            cells_compile_cache[id(self)] = self.compile_cache
+        return self._compile_cache
+
+    @compile_cache.setter
+    def compile_cache(self, value):
+        if not isinstance(value, set):
+            raise TypeError(
+                f"For 'Cell', the property 'compile_cache' must be set type, but got type {type(value)}.")
+        setattr(self, "_compile_cache", value)
+
+    @property
+    def phase_cache(self):
+        if self._phase_cache is None:
+            super().__setattr__("_phase_cache", dict())
+        return self._phase_cache
+
+    @phase_cache.setter
+    def phase_cache(self, value):
+        if not isinstance(value, dict):
+            raise TypeError(
+                f"For 'Cell', the property 'phase_cache' must be dict type, but got type {type(value)}.")
+        setattr(self, "_phase_cache", value)
+
+    @property
+    def exist_objs(self):
+        if self._exist_objs is None:
+            super().__setattr__("_exist_objs", set())
+        return self._exist_objs
+
+    @exist_objs.setter
+    def exist_objs(self, value):
+        if not isinstance(value, set):
+            raise TypeError(
+                f"For 'Cell', the property 'exist_objs' must be set type, but got type {type(value)}.")
+        setattr(self, "_exist_objs", value)
+
+    @property
+    def primitives(self):
+        if self._primitives is None:
+            super().__setattr__("_primitives", OrderedDict())
+        return self._primitives
+
+    @primitives.setter
+    def primitives(self, value):
+        if not isinstance(value, OrderedDict):
+            raise TypeError(
+                f"For 'Cell', the property 'primitives' must be OrderedDict type, but got type {type(value)}.")
+        setattr(self, "_primitives", value)
+
+    @property
+    def exist_names(self):
+        if self._exist_names is None:
+            super().__setattr__("_exist_names", set(""))
+        return self._exist_names
+
+    @exist_names.setter
+    def exist_names(self, value):
+        if not isinstance(value, set):
+            raise TypeError(
+                f"For 'Cell', the property 'exist_names' must be set type, but got type {type(value)}.")
+        setattr(self, "_exist_names", value)
+
+    @property
+    def sig(self):
+        if self._sig is None:
+            super().__setattr__("_sig", inspect.signature(self.construct))
+        return self._sig
+
+    @sig.setter
+    def sig(self, value):
+        setattr(self, "_sig", value)
+
+    @property
+    def forward_pre_hook(self):
+        if self._forward_pre_hook is None:
+            super().__setattr__("_forward_pre_hook", OrderedDict())
+        return self._forward_pre_hook
+
+    @forward_pre_hook.setter
+    def forward_pre_hook(self, value):
+        if not isinstance(value, OrderedDict):
+            raise TypeError(
+                f"For 'Cell', the property 'forward_pre_hook' must be OrderedDict type, but got type {type(value)}.")
+        setattr(self, "_forward_pre_hook", value)
+
+    @property
+    def forward_hook(self):
+        if self._forward_hook is None:
+            super().__setattr__("_forward_hook", OrderedDict())
+        return self._forward_hook
+
+    @forward_hook.setter
+    def forward_hook(self, value):
+        if not isinstance(value, OrderedDict):
+            raise TypeError(
+                f"For 'Cell', the property 'forward_hook' must be OrderedDict type, but got type {type(value)}.")
+        setattr(self, "_forward_hook", value)
+
+    @property
+    def backward_pre_hook(self):
+        if self._backward_pre_hook is None:
+            super().__setattr__("_backward_pre_hook", OrderedDict())
+        return self._backward_pre_hook
+
+    @backward_pre_hook.setter
+    def backward_pre_hook(self, value):
+        if not isinstance(value, OrderedDict):
+            raise TypeError(
+                f"For 'Cell', the property 'backward_pre_hook' must be OrderedDict type, but got type {type(value)}.")
+        setattr(self, "_backward_pre_hook", value)
+
+    @property
+    def backward_hook(self):
+        if self._backward_hook is None:
+            super().__setattr__("_backward_hook", OrderedDict())
+        return self._backward_hook
+
+    @backward_hook.setter
+    def backward_hook(self, value):
+        if not isinstance(value, OrderedDict):
+            raise TypeError(
+                f"For 'Cell', the property 'backward_hook' must be OrderedDict type, but got type {type(value)}.")
+        setattr(self, "_backward_hook", value)
+
+    @property
+    def user_parameters(self):
+        if self._user_parameters is None:
+            super().__setattr__("_user_parameters", [])
+        return self._user_parameters
+
+    @user_parameters.setter
+    def user_parameters(self, value):
+        if not isinstance(value, list):
+            raise TypeError(
+                f"For 'Cell', the property '_user_parameters' must be list type, but got type {type(value)}.")
+        setattr(self, "_user_parameters", value)
+
+    @property
+    def has_bprop(self):
+        if not hasattr(self, "_has_bprop"):
+            super().__setattr__("_has_bprop", False)
+        return self._has_bprop
+
+    @has_bprop.setter
+    def has_bprop(self, value):
+        if not isinstance(value, bool):
+            raise TypeError(
+                f"For 'Cell', the property 'has_bprop' must be bool type, but got type {type(value)}.")
+        setattr(self, "_has_bprop", value)
+
+    @property
+    def saved_dynamic_shape(self):
+        if not hasattr(self, "_saved_dynamic_shape"):
+            super().__setattr__("_saved_dynamic_shape", False)
+        return self._saved_dynamic_shape
+
+    @saved_dynamic_shape.setter
+    def saved_dynamic_shape(self, value):
+        setattr(self, "_saved_dynamic_shape", value)
+
+    @property
+    def compile_args(self):
+        if not hasattr(self, "_compile_args"):
+            super().__setattr__("_compile_args", None)
+        return self._compile_args
+
+    @compile_args.setter
+    def compile_args(self, value):
+        setattr(self, "_compile_args", value)
 
     @property
     def _cell_tag(self):
@@ -208,6 +350,13 @@ class Cell(Cell_):
     @property
     def cell_init_args(self):
         return self._cell_init_args
+
+    @cell_init_args.setter
+    def cell_init_args(self, value):
+        if not isinstance(value, str):
+            raise TypeError(f"For 'Cell', the property 'cell_init_args' must be string type, "
+                            f"but got type {type(value)}.")
+        setattr(self, "_cell_init_args", value)
 
     @property
     def param_prefix(self):
@@ -231,7 +380,28 @@ class Cell(Cell_):
             >>> print(net.dense.param_prefix)
             dense
         """
+        if not hasattr(self, "_param_prefix"):
+            super().__setattr__("_param_prefix", '')
         return self._param_prefix
+
+    @param_prefix.setter
+    def param_prefix(self, value):
+        if not isinstance(value, str):
+            raise TypeError(
+                f"For 'Cell', the property 'param_prefix' must be string type, but got type {type(value)}.")
+        setattr(self, "_param_prefix", value)
+
+    @property
+    def arguments_key(self):
+        if not hasattr(self, "_arguments_key"):
+            super().__setattr__("_arguments_key", "")
+        return self._arguments_key
+
+    @arguments_key.setter
+    def arguments_key(self, value):
+        if not isinstance(value, str):
+            raise TypeError(f"For 'Cell', the property 'arguments_key' must be str type, but got type {type(value)}.")
+        setattr(self, "_arguments_key", value)
 
     @property
     def bprop_debug(self):
@@ -243,6 +413,8 @@ class Cell(Cell_):
               <https://mindspore.cn/docs/en/master/model_train/custom_program/network_custom.html
               #custom-cell-reverse>`_
         """
+        if not hasattr(self, "_bprop_debug"):
+            super().__setattr__("_bprop_debug", False)
         return self._bprop_debug
 
     @bprop_debug.setter
@@ -260,7 +432,30 @@ class Cell(Cell_):
         """
         if not isinstance(value, bool):
             raise TypeError(f"For 'Cell', the property 'bprop_debug' must be bool type, but got type {type(value)}.")
-        self._bprop_debug = value
+        setattr(self, "_bprop_debug", value)
+
+    @property
+    def cell_type(self):
+        if not hasattr(self, "_cell_type"):
+            super().__setattr__("_cell_type", None)
+        return self._cell_type
+
+    @cell_type.setter
+    def cell_type(self, value):
+        setattr(self, "_cell_type", value)
+
+    @property
+    def param_num(self):
+        if not hasattr(self, "_param_num"):
+            super().__setattr__("_param_num", 1)
+        return self._param_num
+
+    @param_num.setter
+    def param_num(self, value):
+        if not isinstance(value, int):
+            raise TypeError(f"For 'Cell', the property 'param_num' must be int type, "
+                            f"but got type {type(value)}.")
+        setattr(self, "_param_num", value)
 
     def update_cell_prefix(self):
         """
@@ -273,33 +468,37 @@ class Cell(Cell_):
         for cell_name, cell in cells_name:
             cell._param_prefix = cell_name
 
-    def update_cell_type(self, cell_type):
-        """
-        The current cell type is updated when a quantization aware training network is encountered.
-
-        After being invoked, it can set the cell type to 'cell_type'.
-
-        Args:
-            cell_type(str): The type of cell to be updated, cell_type can be "quant" or "second-order".
-        """
-        self.cell_type = cell_type
-
-    @cell_init_args.setter
-    def cell_init_args(self, value):
-        if not isinstance(value, str):
-            raise TypeError(f"For 'Cell', the property 'cell_init_args' must be string type, "
-                            f"but got type {type(value)}.")
-        self._cell_init_args = value
-
     @property
     def phase(self):
+        if not hasattr(self, "_phase"):
+            super().__setattr__("_phase", 'train')
         return self._phase
 
     @phase.setter
     def phase(self, value):
         if not isinstance(value, str):
             raise TypeError(f"For 'Cell', the property 'phase' must be string type, but got type {type(value)}.")
-        self._phase = value
+        setattr(self, "_phase", value)
+
+    @property
+    def dynamic_shape_inputs(self):
+        if not hasattr(self, "_dynamic_shape_inputs"):
+            super().__setattr__("_dynamic_shape_inputs", None)
+        return self._dynamic_shape_inputs
+
+    @dynamic_shape_inputs.setter
+    def dynamic_shape_inputs(self, value):
+        setattr(self, "_dynamic_shape_inputs", value)
+
+    @property
+    def recompute_cell(self):
+        if not hasattr(self, "_recompute_cell"):
+            super().__setattr__("_recompute_cell", None)
+        return self._recompute_cell
+
+    @recompute_cell.setter
+    def recompute_cell(self, value):
+        setattr(self, "_recompute_cell", value)
 
     @property
     def parameter_layout_dict(self):
@@ -307,6 +506,8 @@ class Cell(Cell_):
         `parameter_layout_dict` represents the tensor layout of a parameter, which is inferred by shard strategy and
         distributed operator information.
         """
+        if self._parameter_layout_dict is None:
+            super().__setattr__("_parameter_layout_dict", {})
         return self._parameter_layout_dict
 
     @property
@@ -318,10 +519,12 @@ class Cell(Cell_):
         if not isinstance(value, dict):
             raise TypeError(f"For 'Cell', the property 'parameter_layout_dict' must be dict type, "
                             f"but got type {type(value)}.")
-        self._parameter_layout_dict = value
+        setattr(self, "_parameter_layout_dict", value)
 
     @property
     def parallel_parameter_name_list(self):
+        if self._parallel_parameter_name_list is None:
+            super().__setattr__("_parallel_parameter_name_list", [])
         return self._parallel_parameter_name_list
 
     @parallel_parameter_name_list.setter
@@ -329,7 +532,7 @@ class Cell(Cell_):
         if not isinstance(value, list):
             raise TypeError(f"For 'Cell', the property 'parallel_parameter_name_list' must be list type, "
                             f"but got type {type(value)}.")
-        self._parallel_parameter_name_list = value
+        setattr(self, "_parallel_parameter_name_list", value)
 
     @property
     def pipeline_stage(self):
@@ -357,7 +560,7 @@ class Cell(Cell_):
         if value < 0:
             raise ValueError("For 'Cell', the property 'pipeline_stage' "
                              "can not be less than 0, but got {}".format(value))
-        self._pipeline_stage = value
+        setattr(self, "_pipeline_stage", value)
         for item in self.trainable_params():
             item.add_pipeline_stage(value)
 
@@ -374,10 +577,12 @@ class Cell(Cell_):
         if value < 0:
             raise ValueError("For 'context.set_auto_parallel_context', the argument 'pipeline_stages' "
                              "can not be less than 0, but got {}".format(value))
-        self._pipeline_segment = value
+        setattr(self, "_pipeline_segment", value)
 
     @property
     def parallel_parameter_merge_net_dict(self):
+        if self._parallel_parameter_merge_net_dict is None:
+            super().__setattr__("_parallel_parameter_merge_net_dict", {})
         return self._parallel_parameter_merge_net_dict
 
     @parallel_parameter_merge_net_dict.setter
@@ -385,11 +590,30 @@ class Cell(Cell_):
         if not isinstance(value, dict):
             raise TypeError(f"For 'Cell', the property 'parallel_parameter_merge_net_dict' must be dict type, "
                             f"but got type {type(value)}.")
-        self._parallel_parameter_merge_net_dict = value
+        setattr(self, "_parallel_parameter_merge_net_dict", value)
 
     @property
     def jit_config_dict(self):
+        if self._jit_config_dict is None:
+            super().__setattr__("_jit_config_dict", dict())
         return self._jit_config_dict
+
+    @jit_config_dict.setter
+    def jit_config_dict(self, value):
+        if not isinstance(value, dict):
+            raise TypeError(
+                f"For 'Cell', the property 'jit_config_dict' must be dict type, but got type {type(value)}.")
+        setattr(self, "_jit_config_dict", value)
+
+    @property
+    def mixed_precision_type(self):
+        if not hasattr(self, "_mixed_precision_type"):
+            super().__setattr__("_mixed_precision_type", None)
+        return self._mixed_precision_type
+
+    @mixed_precision_type.setter
+    def mixed_precision_type(self, value):
+        setattr(self, "_mixed_precision_type", value)
 
     @property
     def enable_backward_hook(self):
@@ -433,47 +657,6 @@ class Cell(Cell_):
             del self._params_list[name]
         else:
             object.__delattr__(self, name)
-        self._attr_synced = False
-
-    def _cast_mixed_precision_inputs(self, inputs, dst_type):
-        """Cast input for mixed precision"""
-        res = list()
-        for item in inputs:
-            if isinstance(item, tuple):
-                res.append(self._cast_mixed_precision_inputs(item, dst_type))
-            elif isinstance(item, float):
-                res.append(self.cast(item, dst_type))
-            elif hasattr(item, "dtype") and item.dtype in \
-                    {mstype.float16, mstype.float32, mstype.float64, mstype.bfloat16} and item.dtype != dst_type:
-                res.append(self.cast(item, dst_type))
-            else:
-                res.append(item)
-        return tuple(res)
-
-    def cast_inputs(self, inputs, dst_type):
-        """
-        Cast inputs to specified type.
-
-        Args:
-            inputs (tuple[Tensor]): The cell inputs.
-            dst_type (mindspore.dtype): The specified data type.
-
-        returns:
-            tuple[Tensor], the result with destination data type.
-        """
-        res = list()
-        for item in inputs:
-            if isinstance(item, tuple):
-                res.append(self.cast_inputs(item, dst_type))
-            else:
-                res.append(self.cast(item, dst_type))
-        return tuple(res)
-
-    def _do_parameter_broadcast(self):
-        if context.get_auto_parallel_context("parallel_mode") == ParallelMode.DATA_PARALLEL:
-            if not self.parameter_broadcast_done:
-                _pynative_executor.parameter_broadcast(self, self.phase)
-                self.parameter_broadcast_done = True
 
     def run_construct(self, cast_inputs, kwargs):
         """
@@ -496,16 +679,16 @@ class Cell(Cell_):
 
     def _run_construct(self, *inputs, **kwargs):
         """Run the construct function"""
-        if self._forward_pre_hook:
+        if self.forward_pre_hook:
             inputs = self._run_forward_pre_hook(inputs)
 
         if self._shard_fn is not None:
             output = self._shard_fn(*inputs, **kwargs)
         elif _pynative_executor.requires_grad():
-            if self._backward_hook:
+            if self.backward_hook:
                 output = self._backward_hook_construct(*inputs, **kwargs)
-            elif self._recompute_cell is not None:
-                output = self._recompute_cell(*inputs, **kwargs)
+            elif self.recompute_cell is not None:
+                output = self.recompute_cell(*inputs, **kwargs)
             elif self.has_bprop:
                 output = self._call_custom_bprop(*inputs, **kwargs)
             else:
@@ -513,10 +696,10 @@ class Cell(Cell_):
         else:
             output = self.construct(*inputs, **kwargs)
 
-        if self._forward_hook:
+        if self.forward_hook:
             output = self._run_forward_hook(inputs, output)
 
-        if self._backward_pre_hook:
+        if self.backward_pre_hook:
             output = self._run_backward_pre_hook(output)
 
         return output
@@ -556,13 +739,13 @@ class Cell(Cell_):
         '''Hook function in graph mode'''
         # Check super().__init__() in graph mode.
         try:
-            if self._forward_pre_hook or self._forward_hook or self._backward_pre_hook or self._backward_hook:
+            if self.forward_pre_hook or self.forward_hook or self.backward_pre_hook or self.backward_hook:
                 return True
         except AttributeError as e:
             raise AttributeError(f"The '{type(self).__name__}' object does not inherit attribute from 'cell'. "
                                  f"Please use 'super().__init__()'.") from e
-        if not self._is_recursion_hook:
-            self._is_recursion_hook = True
+        if not hasattr(self, "_is_recursion_hook"):
+            setattr(self, "_is_recursion_hook", True)
             for cell in self.cells():
                 if cell._hook_fn_registered():
                     return True
@@ -570,7 +753,7 @@ class Cell(Cell_):
 
     def _get_prims_recursively(self):
         all_prims = list()
-        for _, value in self._primitives.items():
+        for _, value in self.primitives.items():
             if value:
                 all_prims.append(value)
 
@@ -669,43 +852,22 @@ class Cell(Cell_):
         self._shard_fn = fn
         return fn
 
-    def auto_cast_inputs(self, inputs):
-        """
-        Auto cast inputs in mixed precision scenarios.
-
-        Args:
-            inputs (tuple): the inputs of construct.
-
-        Returns:
-            Tuple, the inputs after data type cast.
-        """
-        msg = f"'auto_cast_inputs' is deprecated from version 2.0 and will be removed in a future version."
-        logger.warning(msg)
-        cast_inputs = inputs
-        mixed_type = self.get_mixed_precision_type()
-        if mixed_type == MixedPrecisionType.FP16:
-            cast_inputs = self._cast_mixed_precision_inputs(inputs, mstype.float16)
-        if mixed_type == MixedPrecisionType.FP32:
-            cast_inputs = self._cast_mixed_precision_inputs(inputs, mstype.float32)
-
-        return cast_inputs
-
     def _init_check(self):
         for param in self.get_parameters(expand=False):
             if param.has_init:
                 param.init_data()
-        self._init_flag = True
+        setattr(self, "_init_flags", True)
 
     def _self_check(self):
-        if not self._is_check_and_refresh:
+        if not hasattr(self, "_is_check_and_refresh"):
             self.check_names_and_refresh_name()
-            self._is_check_and_refresh = True
+            setattr(self, "_is_check_and_refresh", True)
 
     def _predict(self, *args, **kwargs):
         if not hasattr(self, "phase"):
             return False, None
         if (self.phase == "prefill" or self.phase == 'increment') and self.phase in self.phase_cache:
-            new_args = _get_args_for_run_predict(self, args, kwargs, self._compile_args)
+            new_args = _get_args_for_run_predict(self, args, kwargs, self.compile_args)
             res = _cell_graph_executor._graph_executor(tuple(new_args), self.phase_cache[self.phase])
             res = _convert_python_data(res)
             return True, res
@@ -733,13 +895,14 @@ class Cell(Cell_):
             return out
 
         # Run in PyNative mode.
-        if not (self._init_flag or self._is_check_and_refresh):
+        if not (hasattr(self, "_init_flags") or hasattr(self, "_is_check_and_refresh")):
             self._init_check()
             self._self_check()
 
-        if not (self.requires_grad or self._dynamic_shape_inputs or self.mixed_precision_type):
-            if not (self._forward_pre_hook or self._forward_hook or self._backward_pre_hook or self._backward_hook or
-                    self._shard_fn or self._recompute_cell or (self.has_bprop and _pynative_executor.requires_grad())):
+        if not (self.requires_grad or self.dynamic_shape_inputs or self.mixed_precision_type):
+            if not (self.forward_pre_hook or self.forward_hook or self.backward_pre_hook
+                    or self.backward_hook or self._shard_fn or self.recompute_cell or
+                    (self.has_bprop and _pynative_executor.requires_grad())):
                 return self.construct(*args, **kwargs)
 
             return self._run_construct(*args, **kwargs)
@@ -752,8 +915,8 @@ class Cell(Cell_):
         """
         self._call_pre_process(*args, **kwargs)
 
-        if not (self._forward_pre_hook or self._forward_hook or self._backward_pre_hook or self._backward_hook or
-                self._shard_fn or self._recompute_cell or self.has_bprop):
+        if not (self.forward_pre_hook or self.forward_hook or self.backward_pre_hook or self.backward_hook or
+                self._shard_fn or self.recompute_cell or self.has_bprop):
             output = self.construct(*args, **kwargs)
         else:
             output = self._run_construct(*args, **kwargs)
@@ -769,7 +932,7 @@ class Cell(Cell_):
         if self.requires_grad:
             _pynative_executor.set_grad_flag(True)
             _pynative_executor.new_graph(self, *args, **kwargs)
-        elif self._dynamic_shape_inputs is not None:
+        elif self.dynamic_shape_inputs is not None:
             _pynative_executor.set_cell_use_dynamic_shape_process(True)
 
         # Set mixed precision
@@ -782,7 +945,7 @@ class Cell(Cell_):
         """
         if self.requires_grad:
             _pynative_executor.end_graph(self, output, *args, **kwargs)
-        elif self._dynamic_shape_inputs is not None:
+        elif self.dynamic_shape_inputs is not None:
             _pynative_executor.set_cell_use_dynamic_shape_process(False)
 
         # mixed precision reset
@@ -804,8 +967,6 @@ class Cell(Cell_):
 
     def _sync_attr_for_compile(self):
         """Sync the attr to c++ object."""
-        if self._attr_synced:
-            return
         cells = self.__dict__.get('_cells')
         for key in cells:
             cell = cells[key]
@@ -824,12 +985,9 @@ class Cell(Cell_):
         for key in self.__dict__:
             value = self.__dict__[key]
             self._add_attr(key, value)
-        self._attr_synced = True
 
-    def _set_attr_for_parameter(self, name, value):
+    def _set_attr_for_parameter(self, name, value, cells, params):
         """Set attr for parameter."""
-        cells = self.__dict__.get('_cells')
-        params = self.__dict__.get('_params')
         if params is None:
             raise AttributeError("For 'Cell', can not assign params before Cell.__init__() is called.")
         if name in self.__dict__:
@@ -840,9 +998,8 @@ class Cell(Cell_):
             raise TypeError(f"For 'Cell', the {name} must be Cell, but got Parameter.")
         self.insert_param_to_cell(name, value)
 
-    def _set_attr_for_parameter_tuple(self, name, value):
+    def _set_attr_for_parameter_tuple(self, name, value, params):
         """Set attr for parameter in ParameterTuple."""
-        params = self.__dict__.get('_params')
         params_list = self.__dict__.get('_params_list')
         if params is None:
             raise AttributeError("For 'Cell', can not assign params before Cell.__init__() is called.")
@@ -856,8 +1013,8 @@ class Cell(Cell_):
             if item.name == PARAMETER_NAME_DEFAULT:
                 logger.warning("For 'Cell', the parameter definition is deprecated.\n"
                                "Please set a unique name for the parameter in ParameterTuple '{}'.".format(value))
-                item.name = item.name + "$" + str(self._id)
-                self._id += 1
+                item.name = item.name + "$" + str(self.param_num)
+                self.param_num += 1
             self.insert_param_to_cell(item.name, item, check_name_contain_dot=False)
             if item.name in exist_names:
                 raise ValueError("The value {} , its name '{}' already exists. "
@@ -881,18 +1038,16 @@ class Cell(Cell_):
                 continue
             self.exist_objs.add(item)
             if item.name == PARAMETER_NAME_DEFAULT:
-                item.name = item.name + "$" + str(self._id)
-                self._id += 1
+                item.name = item.name + "$" + str(self.param_num)
+                self.param_num += 1
             if item.name in self.exist_names:
                 raise ValueError("The value {} , its name '{}' already exists. "
                                  "Please set a unique name for the parameter.".format(value, item.name))
             self.exist_names.add(item.name)
         object.__setattr__(self, name, value)
 
-    def _set_attr_for_cell(self, name, value):
+    def _set_attr_for_cell(self, name, value, cells, params):
         """Set attr for cell."""
-        cells = self.__dict__.get('_cells')
-        params = self.__dict__.get('_params')
         if cells is None:
             raise AttributeError("For 'Cell', can not assign cells before Cell.__init__() is called.")
         if name in self.__dict__:
@@ -918,13 +1073,13 @@ class Cell(Cell_):
         cells = self.__dict__.get('_cells')
         params = self.__dict__.get('_params')
         if isinstance(value, Parameter):
-            self._set_attr_for_parameter(name, value)
+            self._set_attr_for_parameter(name, value, cells, params)
         elif isinstance(value, ParameterTuple):
-            self._set_attr_for_parameter_tuple(name, value)
+            self._set_attr_for_parameter_tuple(name, value, cells)
         elif isinstance(value, (list, tuple)) and value and _check_param_list_tuple(value):
             self._set_attr_for_parameter_in_list_or_tuple(name, value)
         elif isinstance(value, Cell):
-            self._set_attr_for_cell(name, value)
+            self._set_attr_for_cell(name, value, cells, params)
         elif params and name in params:
             self._set_attr_for_params(name, value)
         elif cells and name in cells:
@@ -934,10 +1089,8 @@ class Cell(Cell_):
         else:
             if isinstance(value, Primitive):
                 value.set_prim_instance_name(name)
-                self._primitives[name] = value
+                self.primitives[name] = value
             object.__setattr__(self, name, value)
-        if name not in Cell.IGNORE_LIST:
-            self._attr_synced = False
 
     def extend_repr(self):
         """
@@ -954,12 +1107,12 @@ class Cell(Cell_):
         extra_str = self.extend_repr()
         info_str = self.__class__.__name__ + '<'
         if self._cells:
-            sub_str = '\n'
+            lines = ['\n']
             if extra_str:
-                sub_str += '{}\n'.format(self.extend_repr())
+                lines.append(f'{self.extend_repr()}\n')
             for key, value in self._cells.items():
-                sub_str += '({}): {}\n'.format(key, repr(value))
-            sub_str = sub_str.replace('\n', '\n  ') + '>'
+                lines.append(f'({key}): {repr(value)}\n')
+            sub_str = ''.join(lines).replace('\n', '\n  ') + '>'
             info_str += sub_str
         else:
             info_str += extra_str + '>'
@@ -1028,7 +1181,7 @@ class Cell(Cell_):
             >>> net2.set_inputs(x=input_dyn)
             >>> output = net2(input)
         """
-        if self.grad_ops_label:
+        if hasattr(self, "grad_ops_label"):
             logger.warning(f'For Cell, set_inputs must be set before the gradient function of the network is '
                            f'generated.')
         if kwargs and inputs:
@@ -1036,15 +1189,15 @@ class Cell(Cell_):
                              % (inputs, kwargs))
 
         if not kwargs:
-            self._dynamic_shape_inputs = inputs
+            self.dynamic_shape_inputs = inputs
             if context._get_mode() == context.PYNATIVE_MODE:
-                _pynative_executor.set_dynamic_input(self, *self._dynamic_shape_inputs)
+                _pynative_executor.set_dynamic_input(self, *self.dynamic_shape_inputs)
             else:
                 self._check_construct_args(*inputs)
                 # TODO(tronzhang): It may error for no actually args here. So just set in fullmode,
                 #                  which means that incremental mode is lacking dynamic input.
         else:
-            self._dynamic_shape_inputs = _process_dyn_args(self.construct, kwargs)
+            self.dynamic_shape_inputs = _process_dyn_args(self.construct, kwargs)
 
     def get_inputs(self):
         """
@@ -1077,7 +1230,7 @@ class Cell(Cell_):
 
         """
 
-        return self._dynamic_shape_inputs
+        return self.dynamic_shape_inputs
 
     def _check_parameter_consistency(self, set_inputs, net_inputs):
         """Check consistency for parameter."""
@@ -1103,17 +1256,17 @@ class Cell(Cell_):
         # this is used only for test
         set_by_auto_dynamic = False
         if is_auto_dynamic():
-            if self._dynamic_shape_inputs is None:
+            if self.dynamic_shape_inputs is None:
                 set_by_auto_dynamic = True
             else:
-                if isinstance(self._dynamic_shape_inputs, (list, tuple)) and self._dynamic_shape_inputs[0] is None:
+                if isinstance(self.dynamic_shape_inputs, (list, tuple)) and self.dynamic_shape_inputs[0] is None:
                     set_by_auto_dynamic = True
         if set_by_auto_dynamic:
-            self._dynamic_shape_inputs = convert_inputs_to_dynamic(*args)
+            self.dynamic_shape_inputs = convert_inputs_to_dynamic(*args)
 
-        if self._dynamic_shape_inputs is not None:
+        if self.dynamic_shape_inputs is not None:
             logger.debug("Compiled Graph with dynamic shape")
-            compile_args = _generate_dyn_compile_args(args, self._dynamic_shape_inputs)
+            compile_args = _generate_dyn_compile_args(args, self.dynamic_shape_inputs)
             _cell_graph_executor._graph_executor.check_argument_consistency(compile_args, args, "set_inputs")
             self._check_parameter_consistency(compile_args, args)
             Validator.check_symbolic_shape(compile_args, args)
@@ -1129,9 +1282,9 @@ class Cell(Cell_):
             args (tuple): Args of the Cell object.
             kwargs (dict): Kwargs of the Cell object.
         """
-        self._compile_args = self._get_compile_args(args)
-        _cell_graph_executor.compile(self, *self._compile_args, phase=self.phase,
-                                     jit_config_dict=self._jit_config_dict, **kwargs)
+        self.compile_args = self._get_compile_args(args)
+        _cell_graph_executor.compile(self, *self.compile_args, phase=self.phase,
+                                     jit_config_dict=self.jit_config_dict, **kwargs)
 
     def compile_and_run(self, *args, **kwargs):
         """
@@ -1149,7 +1302,7 @@ class Cell(Cell_):
         """
         self.compile(*args, **kwargs)
         self.add_flags(ge_sync_data=False)
-        new_args = _get_args_for_run(self, args, kwargs, self._compile_args)
+        new_args = _get_args_for_run(self, args, kwargs, self.compile_args)
         return _cell_graph_executor(self, *new_args, phase=self.phase)
 
     def auto_parallel_compile_and_run(self):
@@ -1215,31 +1368,6 @@ class Cell(Cell_):
         if isinstance(param, Parameter) and param.name == PARAMETER_NAME_DEFAULT:
             param.name = param_name
         self._params[param_name] = param
-
-    def cast_param(self, param):
-        """
-        Cast parameter according to auto mix precision level in pynative mode.
-
-        This interface is currently used in the case of auto mix precision and usually needs not to be used explicitly.
-
-        Args:
-            param (Parameter): Parameters, the type of which should be cast.
-
-        Returns:
-            Parameter, the input parameter with type automatically cast.
-        """
-        msg = f"'cast_param' is deprecated from version 2.0 and will be removed in a future version."
-        logger.warning(msg)
-        mixed_type = self.get_mixed_precision_type()
-        if mixed_type != MixedPrecisionType.NOTSET:
-            if mixed_type == MixedPrecisionType.FP32:
-                param.set_cast_dtype(mstype.float32)
-            elif mixed_type == MixedPrecisionType.FP16:
-                param.set_cast_dtype(mstype.float16)
-        elif hasattr(param, "set_cast_dtype"):
-            # retest dtype
-            param.set_cast_dtype()
-        return param
 
     def insert_child_to_cell(self, child_name, child_cell):
         """
@@ -1471,7 +1599,7 @@ class Cell(Cell_):
 
         Validator.check_str_by_regular(prefix)
         for name, param in self.parameters_and_names(expand=recurse):
-            if name in self._user_parameters:
+            if name in self.user_parameters:
                 continue
             if prefix != '':
                 param.is_init = False
@@ -2004,9 +2132,9 @@ class Cell(Cell_):
               <https://mindspore.cn/tutorials/en/master/beginner/train.html#training-and-evaluation>`_
         """
         if mode:
-            self._phase = 'train'
+            self.phase = 'train'
         else:
-            self._phase = 'predict'
+            self.phase = 'predict'
         self.add_flags_recursive(training=mode)
         return self
 
@@ -2052,10 +2180,10 @@ class Cell(Cell_):
             >>> jitconfig = ms.JitConfig()
             >>> net.set_jit_config(jitconfig)
         """
-        if self._jit_config_dict:
+        if self.jit_config_dict:
             logger.warning("For Cell, jit config can only be set once, ignore this setting.")
         else:
-            self._jit_config_dict = jit_config.jit_config_dict
+            self.jit_config_dict = jit_config.jit_config_dict
 
     def flatten_weights(self, fusion_size=0):
         """
@@ -2135,8 +2263,8 @@ class Cell(Cell_):
             return HookHandle()
         if not check_hook_fn("register_forward_pre_hook", hook_fn):
             return HookHandle()
-        handle = HookHandle(self._forward_pre_hook)
-        self._forward_pre_hook[handle.handle_id] = hook_fn
+        handle = HookHandle(self.forward_pre_hook)
+        self.forward_pre_hook[handle.handle_id] = hook_fn
         return handle
 
     def _run_forward_pre_hook(self, inputs):
@@ -2153,7 +2281,7 @@ class Cell(Cell_):
         ``Ascend`` ``GPU`` ``CPU``
         """
         forward_pre_hook_inputs = inputs
-        for fn in self._forward_pre_hook.values():
+        for fn in self.forward_pre_hook.values():
             ret = fn(self, forward_pre_hook_inputs)
             if ret is not None:
                 if not isinstance(ret, tuple):
@@ -2235,8 +2363,8 @@ class Cell(Cell_):
             return HookHandle()
         if not check_hook_fn("register_forward_hook", hook_fn):
             return HookHandle()
-        handle = HookHandle(self._forward_hook)
-        self._forward_hook[handle.handle_id] = hook_fn
+        handle = HookHandle(self.forward_hook)
+        self.forward_hook[handle.handle_id] = hook_fn
         return handle
 
     def _run_forward_hook(self, inputs, output):
@@ -2254,7 +2382,7 @@ class Cell(Cell_):
         ``Ascend`` ``GPU`` ``CPU``
         """
         forward_hook_output = output
-        for fn in self._forward_hook.values():
+        for fn in self.forward_hook.values():
             ret = fn(self, inputs, forward_hook_output)
             if ret is not None:
                 forward_hook_output = ret
@@ -2322,16 +2450,17 @@ class Cell(Cell_):
             >>> print(output)
             (Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]),)
         """
+        # pylint: disable=E0203
         if context._get_mode() == context.GRAPH_MODE:
             return HookHandle()
         if not check_hook_fn("register_backward_pre_hook", hook_fn):
             return HookHandle()
-        handle = HookHandle(self._backward_pre_hook)
-        self._backward_pre_hook[handle.handle_id] = hook_fn
+        handle = HookHandle(self.backward_pre_hook)
+        self.backward_pre_hook[handle.handle_id] = hook_fn
         if self._cell_backward_pre_hook is None:
             # Generate a CellBackwardHook prim, and add function for it
             self._cell_backward_pre_hook = inner.CellBackwardHook(self.cls_name + "(" + str(id(self)) + ")",
-                                                                  self, self._backward_pre_hook)
+                                                                  self, self.backward_pre_hook)
             self._cell_backward_pre_hook.register_backward_pre_hook()
         return handle
 
@@ -2418,16 +2547,17 @@ class Cell(Cell_):
             >>> print(output)
             (Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]),)
         """
+        # pylint: disable=E0203
         if context._get_mode() == context.GRAPH_MODE:
             return HookHandle()
         if not check_hook_fn("register_backward_hook", hook_fn):
             return HookHandle()
-        handle = HookHandle(self._backward_hook)
-        self._backward_hook[handle.handle_id] = hook_fn
+        handle = HookHandle(self.backward_hook)
+        self.backward_hook[handle.handle_id] = hook_fn
         if self._cell_backward_hook is None:
             # Generate a CellBackwardHook prim, and add function for it
             self._cell_backward_hook = inner.CellBackwardHook(self.cls_name + "(" + str(id(self)) + ")",
-                                                              self, self._backward_hook)
+                                                              self, self.backward_hook)
             self._cell_backward_hook.register_backward_hook()
         return handle
 
@@ -2454,11 +2584,11 @@ class Cell(Cell_):
         if isinstance(outputs, tuple) and len(inputs) != 1:
             is_need_unwrap = True
 
-        if self._recompute_cell is not None:
+        if self.recompute_cell is not None:
             if is_need_unwrap:
-                outputs = self._recompute_cell(*outputs, **kwargs)
+                outputs = self.recompute_cell(*outputs, **kwargs)
             else:
-                outputs = self._recompute_cell(outputs, **kwargs)
+                outputs = self.recompute_cell(outputs, **kwargs)
         elif self.has_bprop:
             if is_need_unwrap:
                 outputs = self._call_custom_bprop(*outputs, **kwargs)
@@ -2533,7 +2663,7 @@ class Cell(Cell_):
         """
         Set the model parallel communication in cell recomputed.
         """
-        for _, value in self._primitives.items():
+        for _, value in self.primitives.items():
             if value:
                 value.add_prim_attr("recompute_comm_op", mp_comm_recompute)
         for cell in self.cells():
@@ -2550,7 +2680,7 @@ class Cell(Cell_):
         """
         Slice the cell output which would remains in memory.
         """
-        for _, value in self._primitives.items():
+        for _, value in self.primitives.items():
             if value:
                 value.add_prim_attr("slice_activation", slice_activation)
         for cell in self.cells():
@@ -2560,6 +2690,7 @@ class Cell(Cell_):
         """
         Set the cell recomputed.
         """
+        # pylint: disable=E0203
         Validator.check_bool(mode)
         Validator.check_bool(output_recompute)
         if not self._has_config_recompute:
@@ -2605,7 +2736,7 @@ class Cell(Cell_):
                 Default: ``False`` .
         """
         if context.get_context("mode") == context.PYNATIVE_MODE:
-            self._recompute_cell = recompute_registry.get()(self.construct)
+            self.recompute_cell = recompute_registry.get()(self.construct)
             self._add_recompute_flag()
             return
         self._recompute()
@@ -2688,24 +2819,11 @@ class Cell(Cell_):
         for op in all_ops:
             op.place(role, rank_id)
 
-    def _mixed_precision_cast(self, inputs):
-        mixed_type = self.get_mixed_precision_type()
-        if mixed_type == MixedPrecisionType.NOTSET:
-            return inputs
-        if mixed_type == MixedPrecisionType.FP16:
-            cast_type = mstype.float16
-        elif mixed_type == MixedPrecisionType.BF16:
-            cast_type = mstype.bfloat16
-        else:
-            cast_type = mstype.float32
-        cast_inputs = self._cast_mixed_precision_inputs(inputs, cast_type)
-        return cast_inputs
-
     def _get_attr_from_cell(self, network):
         if not isinstance(network, Cell):
             return
         if hasattr(network, "jit_config_dict"):
-            self._jit_config_dict = network.jit_config_dict
+            self.jit_config_dict = network.jit_config_dict
         if hasattr(network, "_amp_level"):
             self._amp_level = getattr(network, "_amp_level")
 
@@ -2900,7 +3018,4 @@ def _check_param_list_tuple(value):
     :param value: list or tuple.
     :return: The types of all inputs are parameter.
     """
-    for item in value:
-        if not isinstance(item, Parameter):
-            return False
-    return True
+    return all(isinstance(item, Parameter) for item in value)

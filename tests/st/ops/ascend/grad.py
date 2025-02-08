@@ -33,14 +33,14 @@ class _Grad(Cell):
             self.params = ParameterTuple(self.network.trainable_params())
 
     def __call__(self, *inputs):
-        if self.sens_param and self._dynamic_shape_inputs is not None:
+        if self.sens_param and self.dynamic_shape_inputs is not None:
             # not support dynamic shape sens
             if self.real_inputs_count is None:
-                dyn_inputs = self._dynamic_shape_inputs[:-1]
+                dyn_inputs = self.dynamic_shape_inputs[:-1]
                 real_sens = inputs[-1:]
             else:
                 idx = self.real_inputs_count
-                dyn_inputs = self._dynamic_shape_inputs[:idx]
+                dyn_inputs = self.dynamic_shape_inputs[:idx]
                 real_sens = inputs[idx:]
             static_sens = list(dyn_inputs) + list(real_sens)
             super().set_inputs(*static_sens)
