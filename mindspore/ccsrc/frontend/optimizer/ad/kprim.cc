@@ -289,7 +289,7 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
   }
   MS_EXCEPTION_IF_NULL(bprop_fg);
   MS_EXCEPTION_IF_NULL(bprop_fg->return_node());
-
+  bprop_fg->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
   SetDumpFlag(prim, bprop_fg);
   AdjustForAutoMonad(prim, bprop_fg);
   mindspore::HashMap<std::string, ValuePtr> primal_attrs;
@@ -650,7 +650,8 @@ FuncGraphPtr KPrim::FakeBprop(const ValueNodePtr &value_node, const pipeline::Re
       if (i == 0 || (abs != nullptr &&
                      (abs->isa<abstract::AbstractTuple>() || abs->IsSameTypeId(abstract::AbstractTensor::kTypeId) ||
                       abs->IsSameTypeId(abstract::AbstractRefTensor::kTypeId)))) {
-        (void)outputs.emplace_back(func_graph->NewCNode({NewValueNode(prim::GetPythonOps("zeros_like")), param}));
+        auto zero_like_node = func_graph->NewCNodeInOrder({NewValueNode(prim::GetPythonOps("zeros_like")), param});
+        (void)outputs.emplace_back(zero_like_node);
       } else {
         // Add a placeholder.
         (void)outputs.emplace_back(NewValueNode(MakeValue<int64_t>(0)));
