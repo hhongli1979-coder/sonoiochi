@@ -193,6 +193,9 @@ class OptimizeIRPassLib {
   SubstitutionPtr opt_reshape_;
   SubstitutionPtr fold_const_symbol_;
   SubstitutionPtr fold_same_value_;
+
+  // Transform prim to funcgraph
+  SubstitutionPtr meta_morphosis_;
 };
 
 // the collection of irpass for resolve action
@@ -252,12 +255,44 @@ inline bool IsCNodeGraph(const AnfNodePtr &node) {
 }
 
 // Check if CNode Input 0 is CNode
-inline bool IsCNodeDup(const AnfNodePtr &node) {
+/*inline bool IsCNodeDup(const AnfNodePtr &node) {
   if (node == nullptr || !node->isa<CNode>()) {
     return false;
   }
 
   auto inp0 = node->cast<CNodePtr>()->input(0);
+  return (inp0 != nullptr) && inp0->isa<CNode>();
+}*/
+
+// Check if CNode Input 0 is CNode
+inline bool IsCNodeDup(const AnfNodePtr &node) {
+  MS_LOG(DEBUG) << ">>>00000";
+  if (node == nullptr) {
+    MS_LOG(DEBUG) << ">>>11111";
+  } else {
+    if (!node->isa<CNode>()) {
+      MS_LOG(DEBUG) << ">>>22222" << node->DebugString();
+    } else {
+      MS_LOG(DEBUG) << ">>>88888" << node->DebugString();
+    }
+  }
+  if (node == nullptr || !node->isa<CNode>()) {
+    MS_LOG(DEBUG) << ">>>55555";
+    return false;
+  }
+
+  auto inp0 = node->cast<CNodePtr>()->input(0);
+  if (inp0 != nullptr) {
+    MS_LOG(DEBUG) << ">>>33333" << inp0->DebugString();
+    if (inp0->isa<CNode>()) {
+      MS_LOG(DEBUG) << ">>>44444" << inp0->DebugString();
+    } else {
+      MS_LOG(DEBUG) << ">>>77777" << inp0->DebugString();
+    }
+  } else {
+    MS_LOG(DEBUG) << ">>>66666";
+  }
+
   return (inp0 != nullptr) && inp0->isa<CNode>();
 }
 
@@ -288,6 +323,11 @@ inline bool IsCNodePrimitivePy(const AnfNodePtr &node) {
   auto inp0 = node->cast<CNodePtr>()->input(0);
   const auto &prim = GetValueNode<PrimitivePyPtr>(inp0);
   return prim != nullptr && mindspore::ops::IsPrimitiveFunction(prim->name());
+}
+
+inline bool IsMetamorphosisCNode(const AnfNodePtr &node) {
+  const auto &prim = GetCNodePrimitive(node);
+  return (prim != nullptr && prim->HasAttr("__metamorphosis__"));
 }
 }  // namespace irpass
 }  // namespace opt

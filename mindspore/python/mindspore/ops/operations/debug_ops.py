@@ -465,6 +465,21 @@ class InsertGradientOf(Primitive):
         self.add_prim_attr('side_effect_backprop', True)
         self.f = f
 
+class PrimToFuncGraph(PrimitiveWithInfer):
+    """
+    Transform custom function to FuncGraph.
+    """
+    @prim_attr_register
+    def __init__(self, fn, infer_shape, infer_dtype):
+        self.add_prim_attr('__metamorphosis__', fn)
+        self._infer_shape = infer_shape
+        self._infer_dtype = infer_dtype
+    
+    def infer_shape(self, *args):
+        return self._infer_shape(*args)
+    
+    def infer_dtype(self, *args):
+        return self._infer_dtype(*args)
 
 class HookBackward(PrimitiveWithInfer):
     """
