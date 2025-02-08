@@ -30,8 +30,8 @@ public:
 private:
   void Init(const FuncGraphPtr &graph);
   void MakeExecOrderCache();
-  void InsertDepend(const CNodePtr &move_to_node, uint64_t prefetch);
-  bool CalExecutionOrder(const CNodePtr &move_to_node, uint64_t prefetch, size_t *pre_exec_order,
+  void InsertDepend(const CNodePtr &move_to_node, int64_t prefetch);
+  bool CalExecutionOrder(const CNodePtr &move_to_node, int64_t prefetch, size_t *pre_exec_order,
                          size_t *post_exec_order);
   HashMap<CNodePtr, size_t> exec_order_cache_;
   FuncGraphPtr func_graph_{nullptr};

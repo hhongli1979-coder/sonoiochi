@@ -84,10 +84,10 @@ def test_offload_op_offload1():
         def __init__(self):
             super(OuterBlock, self).__init__()
             self.block = Block()
-            self.block.real_div1.offload()
-            self.block.batch_matmul1.offload()
-            self.block.add.offload()
-            self.block.softmax.offload()
+            self.block.real_div1._offload()
+            self.block.batch_matmul1._offload()
+            self.block.add._offload()
+            self.block.softmax._offload()
 
         def construct(self, x):
             return self.block(x)
@@ -124,14 +124,14 @@ def test_offload_op_offload2():
         def __init__(self):
             super(OuterBlock, self).__init__()
             self.block = Block()
-            self.block.transpose1.offload()
-            self.block.transpose2.offload()
-            self.block.real_div1.offload()
-            self.block.real_div2.offload()
-            self.block.batch_matmul1.offload()
-            self.block.add.offload()
-            self.block.softmax.offload()
-            self.block.dropout.offload()
+            self.block.transpose1._offload()
+            self.block.transpose2._offload()
+            self.block.real_div1._offload()
+            self.block.real_div2._offload()
+            self.block.batch_matmul1._offload()
+            self.block.add._offload()
+            self.block.softmax._offload()
+            self.block.dropout._offload()
 
         def construct(self, x):
             return self.block(x)
@@ -168,8 +168,8 @@ def test_offload_op_with_recomputed1():
         def __init__(self):
             super(OuterBlock, self).__init__()
             self.block = Block()
-            self.block.real_div1.offload()
-            self.block.batch_matmul1.offload()
+            self.block.real_div1._offload()
+            self.block.batch_matmul1._offload()
             self.block.add.recompute()
             self.block.softmax.recompute()
         
@@ -210,8 +210,8 @@ def test_offload_op_with_recomputed2():
             self.block = Block()
             self.block.real_div1.recompute()
             self.block.batch_matmul1.recompute()
-            self.block.add.offload()
-            self.block.softmax.offload()
+            self.block.add._offload()
+            self.block.softmax._offload()
         
         def construct(self, x):
             return self.block(x)
@@ -248,14 +248,14 @@ def test_offload_op_with_recompute3():
         def __init__(self):
             super(OuterBlock, self).__init__()
             self.block = Block()
-            self.block.transpose1.offload()
+            self.block.transpose1._offload()
             self.block.transpose2.recompute()
-            self.block.real_div1.offload()
+            self.block.real_div1._offload()
             self.block.real_div2.recompute()
             self.block.batch_matmul1.recompute()
-            self.block.add.offload()
+            self.block.add._offload()
             self.block.softmax.recompute()
-            self.block.dropout.offload()
+            self.block.dropout._offload()
 
         def construct(self, x):
             return self.block(x)
@@ -327,11 +327,11 @@ def test_offload_op_with_recompute4():
             super(OuterBlock, self).__init__()
             self.block = Block1()
             self.block.mul.recompute()
-            self.block.real_div1.offload()
-            self.block.transpose1.offload()
+            self.block.real_div1._offload()
+            self.block.transpose1._offload()
             self.block.sub1.recompute()
             self.block.add.recompute()
-            self.block.softmax.offload()
+            self.block.softmax._offload()
 
         def construct(self, x):
             return self.block(x)
@@ -367,19 +367,19 @@ def test_offload_op_with_recompute5():
         def __init__(self):
             super(Block1, self).__init__()
             self.transpose1 = P.Transpose().recompute()
-            self.transpose2 = P.Transpose().offload()
-            self.transpose3 = P.Transpose().offload()
+            self.transpose2 = P.Transpose()._offload()
+            self.transpose3 = P.Transpose()._offload()
             self.transpose4 = P.Transpose()
             self.real_div1 = P.RealDiv().recompute()
-            self.real_div2 = P.RealDiv().offload()
-            self.batch_matmul1 = P.BatchMatMul().offload()
-            self.batch_matmul2 = P.BatchMatMul().offload()
-            self.add = P.Add().offload()
-            self.softmax = P.Softmax(-1).offload()
+            self.real_div2 = P.RealDiv()._offload()
+            self.batch_matmul1 = P.BatchMatMul()._offload()
+            self.batch_matmul2 = P.BatchMatMul()._offload()
+            self.add = P.Add()._offload()
+            self.softmax = P.Softmax(-1)._offload()
             self.dropout = P.Dropout(0.9).recompute()
-            self.expand_dims = P.ExpandDims().offload()
-            self.sub1 = P.Sub().offload()
-            self.sub2 = P.Sub().offload()
+            self.expand_dims = P.ExpandDims()._offload()
+            self.sub1 = P.Sub()._offload()
+            self.sub2 = P.Sub()._offload()
             self.mul = P.Mul().recompute()
             self.y = Parameter(Tensor(np.ones((8, 16, 128, 128)).astype(np.float32)))
 
