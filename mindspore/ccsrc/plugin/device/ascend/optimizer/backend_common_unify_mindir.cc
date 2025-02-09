@@ -92,8 +92,10 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddDependForAdamW>());
   (*unify_mindir_pm)->AddFusionPass(std::make_shared<CdistFission>());
   (*unify_mindir_pm)->AddFusionPass(std::make_shared<CdistGradFission>());
-  (*unify_mindir_pm)->AddFusionPass(std::make_shared<opt::BatchMatMulReduceScatterAllToAllFusion>());
-  (*unify_mindir_pm)->AddFusionPass(std::make_shared<opt::AllToAllAllGatherBatchMatMulFusion>());
+  if (!common::IsExecuteSimulation()) {
+    (*unify_mindir_pm)->AddFusionPass(std::make_shared<opt::BatchMatMulReduceScatterAllToAllFusion>());
+    (*unify_mindir_pm)->AddFusionPass(std::make_shared<opt::AllToAllAllGatherBatchMatMulFusion>());
+  }
 
   // Since the SparseSoftmaxCrossEntropyWithLogits operator can only use AICPU and has poor execution performance,
   // it does not take effect for the time being.
@@ -140,8 +142,10 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::SyncBnGradSplit>());
   (*unify_mindir_pm)->AddFusionPass(std::make_shared<opt::AdaptiveMaxPool2DGeFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AvgPoolGradForGE>());
-  (*unify_mindir_pm)->AddFusionPass(std::make_shared<opt::MatmulReduceScatterFusion>());
-  (*unify_mindir_pm)->AddFusionPass(std::make_shared<opt::AllGatherMatmulFusion>());
+  if (!common::IsExecuteSimulation()) {
+    (*unify_mindir_pm)->AddFusionPass(std::make_shared<opt::MatmulReduceScatterFusion>());
+    (*unify_mindir_pm)->AddFusionPass(std::make_shared<opt::AllGatherMatmulFusion>());
+  }
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddAttrToDump>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AscendMindIROpAdapter>());
 }
@@ -150,9 +154,11 @@ PassManagerPtr GetBackendFusionGroupPassManager() {
   auto pm = std::make_shared<PassManager>("unify_mindir_2");
   pm->AddFusionPass(std::make_shared<opt::FlashAttentionFusionV1>());
   pm->AddFusionPass(std::make_shared<opt::FlashAttentionFusionV2>());
-  pm->AddFusionPass(std::make_shared<opt::QuantBatchMatmulAllReduceFusion>());
-  pm->AddFusionPass(std::make_shared<opt::MatMulAllReduceFusion>());
-  pm->AddFusionPass(std::make_shared<opt::MatMulAllReduceAddRmsNormFusion>());
+  if (!common::IsExecuteSimulation()) {
+    pm->AddFusionPass(std::make_shared<opt::QuantBatchMatmulAllReduceFusion>());
+    pm->AddFusionPass(std::make_shared<opt::MatMulAllReduceFusion>());
+    pm->AddFusionPass(std::make_shared<opt::MatMulAllReduceAddRmsNormFusion>());
+  }
 
 #ifdef ENABLE_INTERNAL_KERNELS
   pm->AddFusionPass(std::make_shared<opt::AddLayernormFusion>());
