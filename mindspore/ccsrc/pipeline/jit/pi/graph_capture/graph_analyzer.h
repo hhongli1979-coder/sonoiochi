@@ -100,9 +100,14 @@ class GraphAnalyzer {
     std::string ToString();
   };
 
+  struct GraphBreakInfo {
+    bool is_break_at_call = false;
+    std::list<Graph *> captured_graphs;
+  };
+
  public:
   explicit GraphAnalyzer(const GraphBuilderPtr &graph_builder)
-      : graph_(graph_builder->GetGraph()), graph_builder_(graph_builder), info_() {}
+      : graph_(graph_builder->GetGraph()), graph_builder_(graph_builder), info_(), graph_break_info_() {}
 
   void Analyze();
 
@@ -113,7 +118,7 @@ class GraphAnalyzer {
 
   const auto &alive_locals() const { return alive_locals_; }
 
-  const std::list<Graph *> &graphs_list() const { return graphs_list_; }
+  const std::list<Graph *> &graphs_list() const { return graph_break_info_.captured_graphs; }
 
  private:
   // Collect top-graph closure side-effect nodes.
@@ -125,6 +130,10 @@ class GraphAnalyzer {
 
   // UD analyze
   void UseDefAnalyze();
+  void AnalyzeSubGraphBreakRecursive(CallNode *call_node);
+  std::vector<ValueNode *> SubGraphUseDefAnalyze(Graph *graph);
+  bool AnalyzeSubGraphAliveNodes(Graph *graph, const std::vector<ValueNode *> &alive_nodes,
+                                 std::vector<ValueNode *> *graph_outputs);
 
   std::vector<ValueNode *> GetAliveLocals(Graph *g);
 
@@ -132,8 +141,6 @@ class GraphAnalyzer {
 
   std::pair<bool, std::vector<ValueNode *>> AnalyzeRecursive(Graph *graph, bool is_top_graph);
 
-  bool AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::vector<ValueNode *> &alive_nodes,
-                                  std::vector<ValueNode *> *sub_graph_outputs);
 
   void UpdateCapturedOrder();
 
@@ -154,6 +161,7 @@ class GraphAnalyzer {
   Graph *graph_;
   GraphBuilderPtr graph_builder_;
   CapturedInfo info_;
+  GraphBreakInfo graph_break_info_;
   bool need_interpret_{false};
   std::vector<int> alive_locals_{};
   std::list<Graph *> graphs_list_{};
