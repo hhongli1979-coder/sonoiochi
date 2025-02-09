@@ -74,11 +74,11 @@ TEST_P(TestPagedAttention, DynShape) {
 
   auto out_dtype = func_impl.InferType(
     prim, {query, key_cache, value_cache, block_tables, context_lens, antiquant_scale, antiquant_offset, attn_mask,
-           q_seq_lens, num_head, scale_value, kv_head, kv_cache_quant_mode, mask_mode});
+           alibi_mask, q_seq_lens, num_head, scale_value, kv_head, kv_cache_quant_mode, mask_mode});
   ASSERT_TRUE(*out_dtype == *expect_type);
   auto out_shape = func_impl.InferShape(
     prim, {query, key_cache, value_cache, block_tables, context_lens, antiquant_scale, antiquant_offset, attn_mask,
-           q_seq_lens, num_head, scale_value, kv_head, kv_cache_quant_mode, mask_mode});
+           alibi_mask, q_seq_lens, num_head, scale_value, kv_head, kv_cache_quant_mode, mask_mode});
   ASSERT_TRUE(*out_shape == *expect_shape);
 }
 
