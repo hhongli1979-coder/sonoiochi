@@ -98,5 +98,7 @@ class ME_EXPORT PyNativeExecutor : public std::enable_shared_from_this<PyNativeE
   static ForwardExecutorPtr forward_executor_;
   static GradExecutorPtr grad_executor_;
 };
+
+extern py::object py_tensor_class;
 }  // namespace mindspore::pynative
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_PYNATIVE_EXECUTE_H_

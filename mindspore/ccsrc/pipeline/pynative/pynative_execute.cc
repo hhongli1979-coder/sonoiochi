@@ -45,7 +45,7 @@ std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
 ForwardExecutorPtr PyNativeExecutor::forward_executor_ = nullptr;
 GradExecutorPtr PyNativeExecutor::grad_executor_ = nullptr;
 std::mutex PyNativeExecutor::instance_lock_;
-
+py::object py_tensor_class;
 namespace {
 template <typename T, typename... Args>
 T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &... args) {
@@ -220,6 +220,8 @@ void PyNativeExecutor::Init() {
   runtime::ProfilerAnalyzer::GetInstance().SetThreadIdToName(std::this_thread::get_id(), "Python");
   LazyFusionInit();
   OpsAutoGradImplRegister();
+
+  py_tensor_class = py::module::import("mindspore.common.tensor").attr("Tensor");
 }
 
 void PyNativeExecutor::Sync() const { PyNativeExecutorTry(forward_executor()->SyncData, true); }
