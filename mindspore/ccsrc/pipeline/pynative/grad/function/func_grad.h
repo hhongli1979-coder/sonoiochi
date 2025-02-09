@@ -154,6 +154,10 @@ class FuncGrad : public AutoGrad {
   bool KPynativeWithFProp(const GradParamPtr &grad_param) override;
   void CallCustomBprop(const CustomContext &context) override;
   void CallCustomFunction(const std::shared_ptr<FunctionContext> &context) override;
+
+  void CallCPPFunctionBprop(BaseTensorPtrList &input, BaseTensorPtrList &output, BackwardNodePtr &node,
+                            const std::unordered_set<BaseTensorPtr> &non_differentiable,
+                            const std::unordered_set<BaseTensorPtr> &dirty_inputs) override;
   // Save get and update variable of tensor.
   VariablePtr SafeGetVariableImpl(const tensor::BaseTensorPtr &tensor) override;
 
@@ -196,6 +200,10 @@ class FuncGrad : public AutoGrad {
                             const BaseTensorPtrSet &dirty_tensors, const BaseTensorPtrSet &non_diff_tensors,
                             const ValuePtrList &inputs, const std::vector<InputType> &input_value_grad_type,
                             const FuncVariablePtr &variable);
+  void ProcessCppFunctionOutput(BaseTensorPtrList &flatten_outputs, const BaseTensorPtrSet &input_tensor_set,
+                                const BaseTensorPtrSet &dirty_tensors, const BaseTensorPtrSet &non_diff_tensors,
+                                const ValuePtrList &inputs, const std::vector<InputType> &input_value_grad_type,
+                                const FuncVariablePtr &variable);
   bool is_run_recompute_{false};
   std::shared_ptr<FuncBuilder> func_impl_;
   OrderedSet<FuncVariablePtr> variable_set_;

@@ -27,6 +27,7 @@
 #include "pipeline/pynative/grad/ir/ir_bprop.h"
 #include "pipeline/pynative/grad/custom_function.h"
 #include "pipeline/pynative/grad/function_py.h"
+#include "pipeline/pynative/grad/function.h"
 
 namespace mindspore::pynative::autograd {
 using MetaGradInfoList = OrderedMap<tensor::BaseTensorPtr, AutoGradMetaDataPtr>;
@@ -54,6 +55,11 @@ class AutoGrad {
 
   // Call custom function procedure
   virtual void CallCustomFunction(const std::shared_ptr<FunctionContext> &context) {}
+
+  // Call cpp function bprop
+  virtual void CallCPPFunctionBprop(BaseTensorPtrList &input, BaseTensorPtrList &output, BackwardNodePtr &node,
+                                    const std::unordered_set<BaseTensorPtr> &non_differentiable,
+                                    const std::unordered_set<BaseTensorPtr> &dirty_inputs) {}
 
   virtual VariablePtr SafeGetVariableImpl(const tensor::BaseTensorPtr &tensor) { return nullptr; }
 

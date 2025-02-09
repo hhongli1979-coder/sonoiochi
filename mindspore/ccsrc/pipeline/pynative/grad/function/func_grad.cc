@@ -886,6 +886,103 @@ void FuncGrad::CallCustomFunction(const std::shared_ptr<FunctionContext> &contex
   MS_LOG(DEBUG) << "End Call CallCustomFunction, " << variable->ToString();
 }
 
+void FuncGrad::CallCPPFunctionBprop(BaseTensorPtrList &input, BaseTensorPtrList &output, BackwardNodePtr &node,
+                                    const std::unordered_set<BaseTensorPtr> &non_differentiable,
+                                    const std::unordered_set<BaseTensorPtr> &dirty_inputs) {
+  // process input
+  auto input_value_list = PyNativeAlgo::DataConvert::TensorListToValueList(input);
+  std::vector<InputType> input_value_grad_type;
+  input_value_grad_type.reserve(input_value_list.size());
+  for (size_t i = 0; i < input_value_list.size(); i++) {
+    input_value_grad_type[i] = PyNativeAlgo::AutoGradUtil::SetValueGradInfo(input_value_list[i], InputType::kConstant);
+  }
+
+  ConstructParameterNodes(input_value_list);
+  UpdateNextEdges(node, input_value_list);
+
+  auto variable = std::make_shared<FuncVariable>(node, false);
+  (void)variable_set_.insert(variable);
+
+  BaseTensorPtrSet input_tensor_set;
+  for (const auto &input_tensor : input) {
+    input_tensor_set.insert(input_tensor);
+  }
+  ProcessCppFunctionOutput(output, input_tensor_set, dirty_inputs, non_differentiable, input_value_list,
+                           input_value_grad_type, variable);
+}
+
+void FuncGrad::ProcessCppFunctionOutput(BaseTensorPtrList &flatten_outputs, const BaseTensorPtrSet &input_tensor_set,
+                                        const BaseTensorPtrSet &dirty_tensors, const BaseTensorPtrSet &non_diff_tensors,
+                                        const ValuePtrList &inputs, const std::vector<InputType> &input_value_grad_type,
+                                        const FuncVariablePtr &variable) {
+  auto output_value_list = PyNativeAlgo::DataConvert::TensorListToValueList(flatten_outputs);
+  for (auto &output_value : output_value_list) {
+    PyNativeAlgo::AutoGradUtil::SetValueGradInfo(output_value, InputType::kOpOutput);
+  }
+  BaseTensorPtrSet output_tensors;
+  int num_diff_tensors = 0;
+  for (size_t i = 0; i < flatten_outputs.size(); i++) {
+    auto base_tensor = flatten_outputs[i];
+    bool is_input = input_tensor_set.count(base_tensor) > 0;
+    bool is_dirty = dirty_tensors.count(base_tensor) > 0;
+    bool is_diff = non_diff_tensors.count(base_tensor) == 0;
+    bool is_need_grad = PyNativeAlgo::AutoGradUtil::NeedGrad(base_tensor);
+    if (!is_diff) {
+      if (is_need_grad && is_input) {
+        // stop gradient op
+        auto new_tensor =
+          std::make_shared<tensor::BaseTensor>(base_tensor->data_type(), base_tensor->shape(), base_tensor->data_ptr());
+        new_tensor->set_device_address(base_tensor->device_address());
+        new_tensor->set_sync_status(base_tensor->sync_status());
+        new_tensor->set_auto_grad_meta_data(nullptr);
+        base_tensor = new_tensor;
+      }
+      // Not an input tensor, so no autograd metadata.
+    } else if (is_dirty) {
+      auto meta_data = impl::get_autograd_meta_impl(base_tensor);
+      // tensor is leaf and need grad could not inplace.
+      bool is_leaf = meta_data && meta_data->UnsafeGetVariableImpl() && meta_data->UnsafeGetVariableImpl()->is_leaf();
+      MS_LOG(DEBUG) << "Dirty tensor info, index: " << i << " is_leaf: " << is_leaf << " need_grad: " << is_need_grad;
+      if (is_leaf && is_need_grad) {
+        MS_LOG(EXCEPTION) << "A leaf tensor that need grad is being used in an inplace operator.";
+      }
+
+      if (!is_input) {
+        MS_LOG(WARNING) << "A tensor is not an input, but is given to mark_dirty function.";
+      }
+
+      auto view_meta = impl::get_view_autograd_meta_impl(base_tensor);
+      if (view_meta != nullptr && flatten_outputs.size() > 1) {
+        MS_LOG(EXCEPTION) << "A view is one of output for multi output operator, "
+                          << "which is forbidden. You can use out-of-place op to repalce.";
+      }
+      // For dirty input tensor, we should rebase variable to new tensor.
+      OpGradInfoPtr info = GenerateOpGradInfoForCustomFunction(inputs, input_value_grad_type);
+      info->out_value = flatten_outputs[i];
+      info->out_abs = GenerateFlattenAbs(output_value_list);
+      RebaseVariable(info, variable, base_tensor, i);
+    } else {
+      // For the tensor is input and output, we don't need to make a view for it.
+      SetTensorGradMetaData(flatten_outputs[i], variable, i);
+    }
+
+    auto view_meta = impl::get_view_autograd_meta_impl(base_tensor);
+    if (view_meta && !(is_input && is_dirty)) {
+      MS_LOG(DEBUG) << "Set creation type kCustomBprop for tensor " << base_tensor->id();
+      view_meta->set_creation_type(CreationType::kCustomBprop);
+    }
+
+    if (is_diff) {
+      ++num_diff_tensors;
+    }
+
+    output_tensors.insert(base_tensor);
+  }
+  MS_LOG(DEBUG) << "output tensor size: " << output_tensors.size() << " dirty tensor size: " << dirty_tensors.size()
+                << "diff tensor num: " << num_diff_tensors;
+  ProcessPost(output_value_list, dirty_tensors, output_tensors, num_diff_tensors);
+}
+
 VariablePtr FuncGrad::SafeGetVariableImpl(const tensor::BaseTensorPtr &tensor) {
   MS_LOG(DEBUG) << "Begin SafeGetVariableImpl";
   auto view_meta = impl::get_view_autograd_meta_impl(tensor);
