@@ -318,6 +318,9 @@ bool TensorPy::HasAutoGrad() const { return GetBaseTensor()->HasAutoGrad(); }
 bool TensorPy::NeedContiguous() const { return GetBaseTensor()->NeedContiguous(); }
 
 bool IsTensorPy(const py::handle &obj) {
+  if (TensorPy_Type == nullptr || !obj.check()) {
+    return false;
+  }
   PyObject *raw_ptr = obj.ptr();
   PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
   return PyObject_IsInstance(raw_ptr, str_type);
