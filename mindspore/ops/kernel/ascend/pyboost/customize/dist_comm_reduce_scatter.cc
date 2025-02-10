@@ -24,6 +24,7 @@
 #include "kernel/ascend/pyboost/customize/comm_common.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "graphengine/910/inc/external/hccl/hccl.h"
 
 namespace mindspore {
 namespace kernel {
@@ -68,7 +69,7 @@ void DistCommReduceScatterAscendCustomize(const std::shared_ptr<OpRunner> &op, c
         }
       }
       auto hccl_result = hccl::HcclAdapter::GetInstance().HcclReduceScatter(
-        input_data_ptr, output_data_ptr, hccl_count, hccl_data_type, op_type_enum, comm_stream_ptr, hccl_comm);
+        input_data_ptr, output_data_ptr, hccl_count, hccl_data_type, op_type_enum, hccl_comm, comm_stream_ptr);
       if (hccl_result != HCCL_SUCCESS) {
         MS_LOG(EXCEPTION) << "HcclReduceScatter failed, ret:" << hccl_result;
       }
