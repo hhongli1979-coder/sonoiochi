@@ -32,6 +32,7 @@
 #include "runtime/collective/collective_communication_lib.h"
 #include "runtime/collective/collective_comm_lib_loader.h"
 #include "runtime/device/auto_mem_offload.h"
+#include "runtime/device/gsm/swap_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -226,6 +227,8 @@ class BACKEND_EXPORT HalResBase {
 
   std::shared_ptr<MemoryManager> mem_manager() const { return mem_manager_; }
 
+  std::shared_ptr<SwapManager> swap_manager() const { return swap_manager_; }
+
   virtual std::pair<vector<size_t>, vector<size_t>> AllocDeviceMemoryForTensorList(
     const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
@@ -261,6 +264,8 @@ class BACKEND_EXPORT HalResBase {
   std::mutex device_events_mutex_;
 
   DeviceEventPtrList device_events_{};
+
+  std::shared_ptr<SwapManager> swap_manager_{nullptr};
 
   std::shared_ptr<MemoryManager> mem_manager_{nullptr};
 
