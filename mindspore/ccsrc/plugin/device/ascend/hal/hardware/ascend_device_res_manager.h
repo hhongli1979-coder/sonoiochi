@@ -33,7 +33,7 @@
 #ifdef ENABLE_INTERNAL_KERNELS
 #include "plugin/res_manager/ascend/collective/lowlatency_collective_comm_lib.h"
 #endif
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "runtime/device/kernel_runtime_manager.h"
 
 namespace mindspore {

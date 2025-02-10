@@ -17,7 +17,7 @@
 #include "kernel/cpu/opaque_predicate_kernel.h"
 #include <utility>
 #include <algorithm>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "include/common/utils/dynamic_obfuscation/registry_opaque_predicate.h"
 
 namespace mindspore {
