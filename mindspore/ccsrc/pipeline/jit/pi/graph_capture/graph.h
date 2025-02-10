@@ -119,7 +119,7 @@ class Graph {
     Instr *break_point_;
     ValueNode *break_point_node_;
     std::vector<int> alive_locals_;
-    std::vector<ValueNode *> alive_nodes_;
+    std::vector<ValueNode *> alive_nodes_;  // Does not include side-effect alive nodes!
     int bci_;
     StopTraceReason reason_;
   };
@@ -202,8 +202,7 @@ class Graph {
   // collect alive node, clear the bit if alive local is unbound
   static std::vector<ValueNode *> CollectAliveNode(const FrameStates &, BitMap *, std::vector<int> * = nullptr);
 
-  std::vector<ValueNode *> CollectAliveNode(int bci, std::vector<int> * = nullptr,
-                                            bool collect_side_effect = true) const;
+  std::vector<ValueNode *> CollectAliveNode(int bci, std::vector<int> * = nullptr) const;
 
   void FoundInnerClass() { found_inner_class = true; }
 

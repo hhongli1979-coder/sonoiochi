@@ -614,7 +614,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     return false;
   }
   ShapeContext sc(c->origin_frame().frame(), c->input_signature().ptr());
-  MS_LOG(INFO) << "---start compile " << py::str(reinterpret_cast<PyObject *>(code)) << "---";
+  MS_LOG(INFO) << "Start compile " << py::str(reinterpret_cast<PyObject *>(code));
 
   // new guard code
   c->set_code(c->codehub()->AddOptTarget(OptOption::CreateOptionByPoint(c)));

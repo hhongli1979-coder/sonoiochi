@@ -1156,15 +1156,12 @@ py::object GeneratePartialFunc(const std::vector<Graph *> &need_pack) {
   return GeneratePartialFunc(argc, need_pack);
 }
 
+// Subgraph break optimization.
 bool CodeBreakGenerator::BreakAtCall(CodeGenerator *cg) const {
-  if (break_point_node_ == nullptr || break_point_node_->GetType() != ValueNode::Call) {
-    return false;
-  }
-  if (need_pack_.size() <= 1) {
+  if (need_pack_.empty()) {
     MS_LOG(INFO) << "No subgraph";
     return false;
   }
-  MS_LOG(DEBUG) << "Break point node is: " << break_point_node_->ToString();
   int argc = interpret_.outputs.size();
 
   auto code = GeneratePartialFunc(need_pack_);
@@ -1391,8 +1388,8 @@ void CodeBreakGenerator::ExtendCodeInfo(CodeGenerator *cg, bool merge_kw_only) c
   cg->SetFileName(py::reinterpret_borrow<py::object>(co_->co_filename));
 }
 
-void CodeBreakGenerator::Init(const Graph *graph, const GraphAnalyzer &analyzer) {
-  alive_locals_ = analyzer.alive_locals();
+void CodeBreakGenerator::Init(const GraphAnalyzer &analyzer, Graph *graph) {
+  alive_locals_ = graph->break_info().alive_locals_;
   break_bci_ = graph->GetStopTraceBci();
   cfg_ = graph->GetCFG().get();
   const GraphAnalyzer::CapturedInfo &info = analyzer.GetCaptureInfo();
@@ -1413,15 +1410,11 @@ void CodeBreakGenerator::Init(const Graph *graph, const GraphAnalyzer &analyzer)
   side_effect_handler_ = graph->GetSideEffect();
   no_graph_ = captured_.operations.empty();
 
-  need_pack_.insert(need_pack_.end(), analyzer.graphs_list().begin(), analyzer.graphs_list().end());
-
-  const auto &nodes = graph->GetTracedNodes();
-  if (nodes.size() > 0 && nodes.back()->bci() >= break_bci_) {
-    // break point has node
-    break_point_node_ = *std::find_if(nodes.begin(), nodes.end(), [this](auto i) { return i->bci() == break_bci_; });
-  } else {
-    // break at unsupported bytecode
-    break_point_node_ = nullptr;
+  const auto &break_info = analyzer.graph_break_info();
+  if (break_info.is_break_at_call && !break_info.captured_subgraphs.empty()) {
+    // For subgraph break optimization.
+    need_pack_.push_back(graph);  // top-graph
+    need_pack_.insert(need_pack_.end(), break_info.captured_subgraphs.begin(), break_info.captured_subgraphs.end());
   }
 
   if (analyzer.NeedInterpret()) {
@@ -1704,7 +1697,7 @@ py::object MakeCodeFromCodeGen(const GraphBuilderPtr &builder, const GraphAnalyz
 
   auto graph = builder->GetGraph();
   auto cg = std::make_shared<CodeBreakGenerator>(builder, py::cast<py::dict>(globals), graph->GetCodeObj());
-  cg->Init(graph, *analyzer);
+  cg->Init(*analyzer, graph);
   py::object code = analyzer->NeedInterpret() ? cg->MakeDispatchCode() : cg->MakeCapturedCode();
   return code;
 }

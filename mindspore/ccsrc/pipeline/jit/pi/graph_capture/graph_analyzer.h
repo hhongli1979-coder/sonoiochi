@@ -18,6 +18,7 @@
 
 #include <set>
 #include <vector>
+#include <list>
 #include <map>
 #include <memory>
 #include <string>
@@ -102,7 +103,7 @@ class GraphAnalyzer {
 
   struct GraphBreakInfo {
     bool is_break_at_call = false;
-    std::list<Graph *> captured_graphs;
+    std::list<Graph *> captured_subgraphs;
   };
 
  public:
@@ -116,33 +117,22 @@ class GraphAnalyzer {
 
   bool NeedInterpret() const { return need_interpret_; }
 
-  const auto &alive_locals() const { return alive_locals_; }
-
-  const std::list<Graph *> &graphs_list() const { return graph_break_info_.captured_graphs; }
+  const GraphBreakInfo &graph_break_info() const { return graph_break_info_; }
 
  private:
   // Collect top-graph closure side-effect nodes.
   void CollectClosureSideEffect();
-  // optimize
   void OptimizeSideEffectRecord() const;
-  // rollback
   void ResetSideEffectRecord() const;
 
   // UD analyze
   void UseDefAnalyze();
+  bool AnalyzeTopGraphAliveNodes(const std::vector<ValueNode *> &alive_nodes);
+  void UpdateCapturedOrder();
   void AnalyzeSubGraphBreakRecursive(CallNode *call_node);
   std::vector<ValueNode *> SubGraphUseDefAnalyze(Graph *graph);
-  bool AnalyzeSubGraphAliveNodes(Graph *graph, const std::vector<ValueNode *> &alive_nodes,
+  bool AnalyzeSubGraphAliveNodes(const std::vector<ValueNode *> &alive_nodes, Graph *graph,
                                  std::vector<ValueNode *> *graph_outputs);
-
-  std::vector<ValueNode *> GetAliveLocals(Graph *g);
-
-  bool AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes);
-
-  std::pair<bool, std::vector<ValueNode *>> AnalyzeRecursive(Graph *graph, bool is_top_graph);
-
-
-  void UpdateCapturedOrder();
 
   void CollectCapturedAndInterpret();
 
@@ -163,8 +153,6 @@ class GraphAnalyzer {
   CapturedInfo info_;
   GraphBreakInfo graph_break_info_;
   bool need_interpret_{false};
-  std::vector<int> alive_locals_{};
-  std::list<Graph *> graphs_list_{};
 };
 }  // namespace pijit
 }  // namespace mindspore

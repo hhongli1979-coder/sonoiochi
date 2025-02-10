@@ -197,7 +197,7 @@ class CodeBreakGenerator {
         no_graph_(false) {}
 
   // collect nodes inputs and outputs at graph analyze
-  void Init(const Graph *, const GraphAnalyzer &);
+  void Init(const GraphAnalyzer &, Graph *);
 
   // generate a code to call graph, unsupported operations, and untracked operations that will be compiled
   py::object MakeDispatchCode();
@@ -282,9 +282,6 @@ class CodeBreakGenerator {
   std::map<ValueNode *, ValueNode *> replaced_nodes_;
 
   GraphInputInfo graph_inputs_info_;
-
-  // break point info
-  ValueNode *break_point_node_;
 
   // break bci alive locals
   std::vector<int> alive_locals_;

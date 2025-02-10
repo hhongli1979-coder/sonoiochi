@@ -235,7 +235,10 @@ std::vector<ValueNode *> SideEffect::GetKeepAlive(const Entry &e) const {
 
 std::vector<ValueNode *> SideEffect::GetKeepAlive(ValueNode *node) const {
   auto it = nodes_.find(node);
-  MS_EXCEPTION_IF_CHECK_FAIL(it != nodes_.end(), "Is not side-effect node! " + ToString(node));
+  if (it == nodes_.end()) {
+    MS_LOG(INFO) << "Is not side-effect node! " << ToString(node);
+    return {};
+  }
   return GetKeepAlive(it->second);
 }
 

@@ -527,9 +527,9 @@ std::vector<TracePtr> Graph::TraceValueNodeClosure(ValueNode *node, bool *ret, i
 }
 
 namespace {
-void CollectAllSubGraphs(const Graph *root, int bci, std::unordered_set<const Graph *> *graphs) {
+void CollectAllSubGraphs(const Graph *root, int break_bci, std::unordered_set<const Graph *> *graphs) {
   for (auto node : root->GetTracedNodes()) {
-    if (node->GetType() == ValueNode::Call && (bci == -1 || node->bci() < bci)) {
+    if (node->GetType() == ValueNode::Call && (break_bci == -1 || node->bci() < break_bci)) {
       auto call_node = static_cast<CallNode *>(node);
       if (call_node->GetSubGraph() != nullptr) {
         auto sub_graph = call_node->GetSubGraph();
@@ -541,26 +541,7 @@ void CollectAllSubGraphs(const Graph *root, int bci, std::unordered_set<const Gr
 }
 }  // namespace
 
-std::unordered_set<ValueNode *> Graph::CollectSideEffectAliveNodes(int bci) const {
-  std::unordered_set<const Graph *> graphs;
-  CollectAllSubGraphs(this, bci, &graphs);
-
-  std::unordered_set<ValueNode *> result;
-  for (const auto &pair : side_effect_->nodes()) {
-    ValueNode *node = pair.first;
-    if ((node->GetGraph() == this && (bci == -1 || node->bci() < bci)) ||
-        graphs.find(node->GetGraph()) != graphs.end()) {
-      auto alive_nodes = side_effect_->GetKeepAlive(node);
-      result.insert(alive_nodes.begin(), alive_nodes.end());
-    }
-  }
-  for (auto *node : result) {
-    MS_LOG(DEBUG) << "Collect side-effect alive node: " << node->ToString();
-  }
-  return result;
-}
-
-std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids, bool collect_side_effect) const {
+std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids) const {
   std::vector<ValueNode *> result;
   if (bci == -1) {
     result = {this->GetRetVal()};
@@ -568,10 +549,8 @@ std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids,
     BitMap alive = this->GetCFG()->GetLiveness()->CollectAlive(bci);
     result = CollectAliveNode(this->GetFrame(bci), &alive, ids);
   }
-  if (collect_side_effect && !GetSideEffect()->IsEmpty()) {
-    auto side_effect_nodes = CollectSideEffectAliveNodes(bci);
-    result.insert(result.end(), side_effect_nodes.begin(), side_effect_nodes.end());
-    MS_LOG(DEBUG) << "Has " << side_effect_nodes.size() << " side-effect alive nodes";
+  if (side_effect_->IsEmpty()) {
+    return result;
   }
   // alive locals must be original node
   for (auto &node : result) {
