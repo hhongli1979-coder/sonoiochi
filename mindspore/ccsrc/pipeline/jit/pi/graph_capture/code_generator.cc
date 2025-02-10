@@ -1100,7 +1100,7 @@ py::object PackNestedFuncCodes(const std::vector<Graph *> &call_stack, int top_a
       0,
       std::max(co_argcount, co.LocalSize()),
       static_cast<int>(co.ptr()->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS)),
-      ops.front()->line(),
+      break_point->line(),
       std::move(ops),
       co.VarNames().cast<std::vector<std::string>>(),
       std::vector<std::string>(),  // cellvars
