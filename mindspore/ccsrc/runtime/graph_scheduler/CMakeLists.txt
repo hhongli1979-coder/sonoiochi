@@ -24,7 +24,13 @@ if(NOT ENABLE_CPU OR WIN32 OR APPLE)
   list(REMOVE_ITEM GRAPH_SCHEDULER_SRC_LIST "embedding_cache_scheduler.cc")
 endif()
 
+file(GLOB_RECURSE RPC_PROTO RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "actor/rpc/*.proto")
+ms_protobuf_generate(RPC_PROTO_SRCS RPC_PROTO_HDRS ${RPC_PROTO})
+list(APPEND GRAPH_SCHEDULER_SRC_LIST ${RPC_PROTO_SRCS})
+add_custom_target(gen_runtime_graph_scheduler_proto_src ALL DEPENDS ${RPC_PROTO_SRCS})
+
 set_property(SOURCE ${GRAPH_SCHEDULER_SRC_LIST}
   PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_RUNTIME_FRAMEWORK)
 
 add_library(_mindspore_runtime_graph_scheduler_obj OBJECT ${GRAPH_SCHEDULER_SRC_LIST})
+add_dependencies(_mindspore_runtime_graph_scheduler_obj gen_runtime_graph_scheduler_proto_src)

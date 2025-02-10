@@ -26,6 +26,14 @@ else()
     list(REMOVE_ITEM _DISTRIBUTED_SRC_FILES "rpc/rdma/rdma_server.cc")
 endif()
 
+file(GLOB_RECURSE DISTRIBUTED_CLUSTER_TOPOLOGY RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+        "cluster/topology/protocol/*.proto")
+ms_protobuf_generate(DISTRIBUTED_CLUSTER_TOPOLOGY_SRCS DISTRIBUTED_CLUSTER_TOPOLOGY_HDRS
+        ${DISTRIBUTED_CLUSTER_TOPOLOGY})
+list(APPEND _DISTRIBUTED_SRC_FILES ${DISTRIBUTED_CLUSTER_TOPOLOGY_SRCS})
+add_custom_target(gen_distributed_proto_src ALL DEPENDS ${DISTRIBUTED_CLUSTER_TOPOLOGY_SRCS})
+
 set_property(SOURCE ${_DISTRIBUTED_SRC_FILES} PROPERTY COMPILE_DEFINITIONS
             SUBMODULE_ID=mindspore::SubModuleId::SM_DISTRIBUTED)
 add_library(_mindspore_distributed_obj OBJECT ${_DISTRIBUTED_SRC_FILES})
+add_dependencies(_mindspore_distributed_obj gen_distributed_proto_src)

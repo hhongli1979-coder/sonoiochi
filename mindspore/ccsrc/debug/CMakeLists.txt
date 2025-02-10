@@ -24,6 +24,10 @@ if(ENABLE_DEBUGGER)
         "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/tensor_stat_dump.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/utils.cc"
         )
+    file(GLOB_RECURSE DEBUGGER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "debugger/debug_graph.proto")
+    ms_protobuf_generate(DEBUGGER_PROTO_SRCS DEBUGGER_PROTO_HDRS ${DEBUGGER_PROTO_LIST})
+    list(APPEND _DEBUG_SRC_LIST ${DEBUGGER_PROTO_SRCS})
+    add_custom_target(gen_debug_proto_src ALL DEPENDS ${DEBUGGER_PROTO_SRCS})
 else()
     list(APPEND _DEBUG_SRC_LIST
         "${CMAKE_CURRENT_SOURCE_DIR}/debugger/proto_exporter_stub.cc"
@@ -74,5 +78,7 @@ if(${debug_files_size} GREATER 0)
   if(CMAKE_SYSTEM_NAME MATCHES "Windows")
       target_compile_definitions(_mindspore_debug_obj PRIVATE BACKEND_DLL)
   endif()
-  add_dependencies(_mindspore_debug_obj proto_input)
+  if(ENABLE_DEBUGGER)
+      add_dependencies(_mindspore_debug_obj gen_debug_proto_src)
+  endif()
 endif()
