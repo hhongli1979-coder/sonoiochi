@@ -4,6 +4,7 @@ addcdiv:
     Ascend: pyboost
     CPU: py_method
     GPU: py_method
+    kwonlyargs: value
     interface: tensor
 
   - op_yaml: deprecated/addcdiv_method.yaml
@@ -11,4 +12,5 @@ addcdiv:
     Ascend: py_method
     CPU: py_method
     GPU: py_method
+    kwonlyargs: value
     interface: tensor
