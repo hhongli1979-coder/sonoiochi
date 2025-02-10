@@ -30,12 +30,14 @@
 #include "hccl/hccl_types.h"
 #include "utils/ms_utils.h"
 #include "runtime/collective/collective_comm_lib_loader.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
 #ifdef ENABLE_INTERNAL_KERNELS
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/lowlatency_collective_comm_lib.h"
 #endif
 
 namespace mindspore {
 namespace kernel {
+using AscendCollectiveCommLib = mindspore::device::ascend::AscendCollectiveCommLib;
 using CollectiveCommunicationLib = mindspore::device::CollectiveCommunicationLib;
 using CollectiveCommLibLoader = mindspore::device::CollectiveCommLibLoader;
 class HcclKernel : public KernelMod {
