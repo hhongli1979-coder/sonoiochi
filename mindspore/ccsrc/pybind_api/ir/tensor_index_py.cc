@@ -747,13 +747,13 @@ py::object TensorIndex::TensorGetitemByTuple(const ShapeVector &data_shape, cons
     } else if (index.IsSequence()) {
       TensorIndex sequence_list = SequenceToTensor(index, data_shape[i]);
       const py::handle tensor_handle = sequence_list.tensorNew();
-      py::object tensor_index = py::cast<py::object>(tensor_handle);
+      py::object tensor_index = py::reinterpret_borrow<py::object>(tensor_handle);
       (void)tensor_positions.emplace_back(tuple_index_new.size());
       (void)tuple_index_new.emplace_back(tensor_index);
       (void)tensor_indexes.emplace_back(tensor_index);
     } else if (index.IsTensor()) {
       const py::handle tensor_handle = index.tensorNew();
-      py::object tensor_index = py::cast<py::object>(tensor_handle);
+      py::object tensor_index = py::reinterpret_borrow<py::object>(tensor_handle);
       PyType<TensorPy> *tensorPytype = ConvertPyObject2TensorPyType(tensor_index);
       if (!TensorGetitemByTupleParseTensorIndex(data_shape, tensor_index, &tuple_index_new, &tensor_indexes,
                                                 &tensor_positions, false)) {
@@ -1164,7 +1164,7 @@ py::object TensorIndex::GenerateIndicesFromTuple(const ShapeVector &data_shape,
     } else if (index.IsSequence()) {
       TensorIndex sequence_list = SequenceToTensor(index, data_shape[i]);
       const py::handle tensor_handle = sequence_list.tensorNew();
-      py::object tensor_index = py::cast<py::object>(tensor_handle);
+      py::object tensor_index = py::reinterpret_borrow<py::object>(tensor_handle);
       PyType<TensorPy> *tmpPyType = ConvertPyObject2TensorPyType(tensor_index);
       (void)tuple_index_new.emplace_back(tensor_index);
       (void)tensor_indexes.emplace_back(tensor_index);
@@ -1173,7 +1173,7 @@ py::object TensorIndex::GenerateIndicesFromTuple(const ShapeVector &data_shape,
       (void)tensor_indexes_shapes.emplace_back(tmpPyType->value.GetShape());
     } else if (index.IsTensor()) {
       py::handle tensor_handle = index.tensorNew();
-      py::object tensor_index = py::cast<py::object>(tensor_handle);
+      py::object tensor_index = py::reinterpret_borrow<py::object>(tensor_handle);
       PyObject *raw_ptr = tensor_handle.ptr();
       PyType<TensorPy> *tensor_index_ori = (PyType<TensorPy> *)raw_ptr;
       if (!CheckTypeIsInstance<TypeId>(tensor_index_ori->value.GetDataType(), kIntTypes)) {
@@ -1229,7 +1229,7 @@ py::object TensorIndex::ReSetitemByTensor(const std::vector<TensorIndex> &new_tu
     Slice slice_info = new_tuple_index[0].slice();
     output_py_index = py::slice(slice_info.start(), slice_info.stop(), slice_info.step());
   } else if (new_tuple_index[0].IsTensor()) {
-    output_py_index = py::cast<py::object>(new_tuple_index[0].tensorNew());
+    output_py_index = py::reinterpret_borrow<py::object>(new_tuple_index[0].tensorNew());
   } else {
     output_py_index = py::cast(new_tuple_index[0].boolean());
   }
@@ -1612,7 +1612,7 @@ py::object TensorIndex::GetItemByList(const ShapeVector &data_shape, const Tenso
       TensorPtr tensor = TensorPybind::MakeTensor(int_index_list_);
       TensorPyPtr tensorpy = std::make_shared<TensorPy>(tensor);
 
-      return py::make_tuple(py::cast<py::object>(TensorPythonInit(tensorpy)),
+      return py::make_tuple(py::reinterpret_borrow<py::object>(TensorPythonInit(tensorpy)),
                             py::make_tuple(static_cast<int>(ValueTransferType::kGather)), py::make_tuple(py::none()));
     }
 
@@ -1623,7 +1623,7 @@ py::object TensorIndex::GetItemByList(const ShapeVector &data_shape, const Tenso
     }
 
     const py::handle tensor_handle = tuple_index.tensorNew();
-    return py::make_tuple(py::cast<py::object>(tensor_handle),
+    return py::make_tuple(py::reinterpret_borrow<py::object>(tensor_handle),
                           py::make_tuple(static_cast<int>(ValueTransferType::kGather)), py::make_tuple(py::none()));
   }
 
@@ -1858,7 +1858,7 @@ py::object TensorIndex::GetItemByNumber(const ShapeVector &data_shape, int64_t i
   if (!TensorIndex::is_ascend_) {
     TensorPtr tensor = std::make_shared<Tensor>(transformed_number);
     TensorPyPtr tensorpy = std::make_shared<TensorPy>(tensor);
-    return py::make_tuple(py::cast<py::object>(TensorPythonInit(tensorpy)),
+    return py::make_tuple(py::reinterpret_borrow<py::object>(TensorPythonInit(tensorpy)),
                           py::make_tuple(static_cast<int>(ValueTransferType::kGather)), py::make_tuple(py::none()));
   }
   std::vector<int64_t> begin_strides = {transformed_number};
@@ -2054,7 +2054,7 @@ py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::ob
 
   // MS_EXCEPTION_IF_NULL(tensorpy);
   py::object new_py_index =
-    IsStubTensor(py_index) ? py::cast<py::object>(ConvertPyObject2StubTensorNew(py_index)) : py_index;
+    IsStubTensor(py_index) ? py::reinterpret_borrow<py::object>(ConvertPyObject2StubTensorNew(py_index)) : py_index;
   MS_EXCEPTION_IF_NULL(new_py_index);
   TensorIndex::py_index_handle_ = new_py_index;
   TensorIndex::is_ascend_ = is_ascend;

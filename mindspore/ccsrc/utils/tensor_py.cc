@@ -393,8 +393,6 @@ PyObject *TensorPythonInit(TensorPyPtr tensor) {
 
   new (&result->value) TensorPy(tensor);
 
-  // 增加对象的引用计数，确保 Python 不会立即销毁它
-  Py_INCREF(result);
   // 返回封装好的 PyObject*
 
   return reinterpret_cast<PyObject *>(result);
@@ -415,8 +413,6 @@ PyObject *TensorPythonInitFromTensor(TensorPtr tensor) {
 
   new (&result->value) TensorPy(tensor);
 
-  // 增加对象的引用计数，确保 Python 不会立即销毁它
-  Py_INCREF(result);
   // 返回封装好的 PyObject*
 
   return reinterpret_cast<PyObject *>(result);

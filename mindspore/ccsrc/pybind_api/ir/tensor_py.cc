@@ -1508,6 +1508,7 @@ static int TensorPython_set_init(PyObject *self, PyObject *value, void *) {
   // 将 self 转换为 TensorPy 对象
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
   py::object initializer_object = py::reinterpret_borrow<py::object>(value);
+  Py_INCREF(value);
   obj->value.SetInitializer(initializer_object);
   return 0;
 }
@@ -1523,6 +1524,7 @@ static int TensorPython_set_device(PyObject *self, PyObject *value, void *) {
 static int TensorPython_set_ParentTensor(PyObject *self, PyObject *value, void *) {
   // 将 self 转换为 TensorPy 对象
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  Py_INCREF(value);
   obj->value.SetParentTensor(py::reinterpret_borrow<py::object>(value));
   return 0;
 }
@@ -1530,6 +1532,7 @@ static int TensorPython_set_ParentTensor(PyObject *self, PyObject *value, void *
 static int TensorPython_set_IndexOfParent(PyObject *self, PyObject *value, void *) {
   // 将 self 转换为 TensorPy 对象
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  Py_INCREF(value);
   obj->value.SetIndexOfParent(py::reinterpret_borrow<py::object>(value));
   return 0;
 }
@@ -1739,7 +1742,7 @@ static PyObject *TensorPython_set_paramInfo_(PyObject *, PyObject *args) {
   }
   // 将 self 转换为 TensorPy 对象
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-
+  Py_INCREF(value);
   // 将 value 强制转换为 ParamInfoPtr
   ParamInfoPtr paramInfo_object = py::cast<ParamInfoPtr>(value);
   obj->value.SetParamInfo(paramInfo_object);
@@ -1866,8 +1869,6 @@ static PyObject *TensorPython_from_numpy(PyObject *self, PyObject *args) {
 
   // 将 shared_ptr 中的对象解引用并赋值给 result->value
   new (&result->value) TensorPy(tensor);
-  // 增加对象的引用计数,确保 Python 不会立即销毁它
-  Py_INCREF(result);
   // 返回封装好的 PyObject*
   return reinterpret_cast<PyObject *>(result);
 }
@@ -1949,6 +1950,7 @@ static PyObject *TensorIndex_is_flattened(PyObject *self, PyObject *args) {
   TensorPtrList tensors;
   for (Py_ssize_t i = 0; i < PyList_Size(tensor_list); i++) {
     PyObject *item = PyList_GetItem(tensor_list, i);
+    Py_INCREF(item);
     PyType<TensorPy> *tensor_py_type = reinterpret_cast<PyType<TensorPy> *>(item);
     tensors.emplace_back(tensor_py_type->value.GetTensor());
   }
@@ -1964,7 +1966,7 @@ static PyObject *TensorIndex_is_flattened(PyObject *self, PyObject *args) {
 
 static PyObject *TensorPython_check_stub(PyObject *self, PyObject *args) {
   bool result = Tensor::CheckStub();
-  return result ? Py_True : Py_False;
+  return PyBool_FromLong(result);
 }
 
 static PyObject *TensorPy_make_persistent_data_tensor(PyObject *self, PyObject *args) {
@@ -1984,8 +1986,6 @@ static PyObject *TensorPy_make_persistent_data_tensor(PyObject *self, PyObject *
 
   // 将 shared_ptr 中的对象解引用并赋值给 result->value
   new (&result->value) TensorPy(tensor);
-  // 增加对象的引用计数,确保 Python 不会立即销毁它
-  Py_INCREF(result);
   // 返回封装好的 PyObject*
   return reinterpret_cast<PyObject *>(result);
 }
@@ -2027,7 +2027,7 @@ static PyObject *TensorPython_flush_from_cache(PyObject *self, PyObject *args) {
 static PyObject *TensorPython_is_persistent_data(PyObject *self, PyObject *args) {
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
   bool result = obj->value.IsPersistentData();
-  return result ? Py_True : Py_False;
+  return PyBool_FromLong(result);
 }
 
 static PyObject *TensorPython_asnumpy_of_slice_persistent_data(PyObject *self, PyObject *args) {
@@ -2132,6 +2132,7 @@ static PyObject *TensorPy_set_user_data(PyObject *self, PyObject *args) {
   if (!PyArg_ParseTuple(args, "sO", &key, &value_obj)) {
     return nullptr;
   }
+  Py_INCREF(value_obj);
   TensorPybind::SetUserData(*(tensor->value.GetTensor().get()), py::str(key),
                             py::reinterpret_borrow<py::object>(value_obj));
   Py_RETURN_NONE;
@@ -2335,6 +2336,7 @@ static PyObject *TensorPython_GetFlattenTensors(PyObject *self, PyObject *args, 
   Py_ssize_t len = PyList_Size(py_tensor_list);
   for (Py_ssize_t i = 0; i < len; ++i) {
     PyObject *item = PyList_GetItem(py_tensor_list, i);
+    Py_INCREF(item);
     PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
     tensorpys.push_back(tensor->value.GetTensor());
   }
@@ -2344,7 +2346,7 @@ static PyObject *TensorPython_GetFlattenTensors(PyObject *self, PyObject *args, 
     PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
     new (&tensor->value) TensorPy(tensorpys[i]);
   }
-
+  Py_INCREF(py_tensor_list);
   return py_tensor_list;
 }
 
@@ -2360,6 +2362,7 @@ static PyObject *TensorPython_FlattenTensors(PyObject *self, PyObject *args, PyO
   Py_ssize_t len = PyList_Size(py_tensor_list);
   for (Py_ssize_t i = 0; i < len; ++i) {
     PyObject *item = PyList_GetItem(py_tensor_list, i);
+    Py_INCREF(item);
     PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
     tensorpys.push_back(tensor->value.GetTensor());
   }
@@ -2369,7 +2372,7 @@ static PyObject *TensorPython_FlattenTensors(PyObject *self, PyObject *args, PyO
     PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
     new (&tensor->value) TensorPy(tensorpys[i]);
   }
-
+  Py_INCREF(py_tensor_list);
   return py_tensor_list;
 }
 
@@ -2384,6 +2387,7 @@ static PyObject *TensorPython_GetFusionSize(PyObject *self, PyObject *args, PyOb
   Py_ssize_t len = PyList_Size(py_tensor_list);
   for (Py_ssize_t i = 0; i < len; ++i) {
     PyObject *item = PyList_GetItem(py_tensor_list, i);
+    Py_INCREF(item);
     PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
     tensorpys.push_back(tensor->value.GetTensor());
   }
@@ -2440,8 +2444,9 @@ static PyObject *TensorPython_GetHooks(PyObject *self, PyObject *args, PyObject 
 static PyObject *TensorPython_GetDataPtr(PyObject *self, PyObject *args, PyObject *kwargs) {
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   auto tensorTmp = tensor->value.GetTensor().get();
-  PyObject *dataPtr = reinterpret_cast<PyObject *>(TensorPybind::DataPtr(*tensorTmp));
-  return dataPtr;
+  uintptr_t dataPtr = reinterpret_cast<PyObject *>(TensorPybind::DataPtr(*tensorTmp));
+  Py_INCREF(dataPtr);
+  return reinterpret_cast<PyObject *>(dataPtr);
 }
 
 static PyObject *TensorPython_NeedContiguous(PyObject *self, PyObject *args, PyObject *kwargs) {
