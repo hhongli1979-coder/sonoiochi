@@ -103,6 +103,8 @@ class GraphAnalyzer {
 
   struct GraphBreakInfo {
     bool is_break_at_call = false;
+    // Contains only subgraphs, and top-graph is not in it.
+    // The topmost subgraph is at the beginning of the list and the bottommost subgraph at the end.
     std::list<Graph *> captured_subgraphs;
   };
 

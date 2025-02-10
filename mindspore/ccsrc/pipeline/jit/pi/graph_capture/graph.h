@@ -199,10 +199,9 @@ class Graph {
   const std::shared_ptr<SideEffect> &GetSideEffect() const;
   void SetSideEffect(const std::shared_ptr<SideEffect> &handler);
 
+  std::vector<ValueNode *> CollectAliveNode(int bci, std::vector<int> * = nullptr) const;
   // collect alive node, clear the bit if alive local is unbound
   static std::vector<ValueNode *> CollectAliveNode(const FrameStates &, BitMap *, std::vector<int> * = nullptr);
-
-  std::vector<ValueNode *> CollectAliveNode(int bci, std::vector<int> * = nullptr) const;
 
   void FoundInnerClass() { found_inner_class = true; }
 
@@ -218,8 +217,6 @@ class Graph {
  private:
   void DumpBreakInfo(std::ostream *out) const;
   void PrintFrame(std::ostream *out, const std::string &prefix) const;
-
-  std::unordered_set<ValueNode *> CollectSideEffectAliveNodes(int bci) const;
 
   std::unique_ptr<CFG> cfg_;
 

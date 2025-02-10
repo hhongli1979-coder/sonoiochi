@@ -779,8 +779,9 @@ void GraphAnalyzer::UseDefAnalyze() {
 
 namespace {
 std::string GetDescription(const Graph *graph) {
+  PyCodeWrapper co(graph->GetCodeObj());
   std::ostringstream ss;
-  ss << "Graph(" << graph << ") " << py::str(reinterpret_cast<PyObject *>(graph->GetCodeObj()));
+  ss << "'" << graph->GetCodeName() << "' " << graph << " at \"" << co.FileName() << ":" << co.FirstLine() << "\"";
   return ss.str();
 }
 
@@ -829,14 +830,15 @@ bool FgAddOutputs(const std::vector<ValueNode *> &output_nodes, const AbstractWr
   FuncGraphBuilderPtr fg_builder = call_node->GetGraph()->func_graph_builder();
   MS_EXCEPTION_IF_NULL(fg_builder);
 
-  auto AddOutput = [fg_builder](const AbstractWrapperPtr &output_abs, const ValueNode *output_node) {
+  auto AddOutput = [fg_builder, call_node](const AbstractWrapperPtr &output_abs, const ValueNode *output_node) {
     if (fg_builder->AddOutput(output_abs, true)) {
       AnfNodePtr node = fg_builder->ReadLocalVariable(output_abs);
       MS_EXCEPTION_IF_NULL(node);
       fg_builder->UpdateNodesMap(output_node->abstract_wrapper(), node);
       return true;
     }
-    MS_LOG(INFO) << "Failed to add output: " << ToString(output_node);
+    MS_LOG(INFO) << "Failed to add output for subgraph: " << GetDescription(call_node->GetSubGraph())
+                 << ", output node is at line: " << output_node->GetLineNo() << ", " << ToString(output_node);
     return false;
   };
 
@@ -877,6 +879,7 @@ void GraphAnalyzer::AnalyzeSubGraphBreakRecursive(CallNode *root) {
   while (call_node != nullptr) {
     Graph *sub_graph = call_node->GetSubGraph();
     MS_EXCEPTION_IF_NULL(sub_graph);
+    MS_LOG(INFO) << "Analyze subgraph: " << GetDescription(sub_graph);
     if (!CanCapturePartialGraph(sub_graph)) {
       break;
     }

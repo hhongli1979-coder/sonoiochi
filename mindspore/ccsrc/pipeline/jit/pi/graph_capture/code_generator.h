@@ -242,7 +242,7 @@ class CodeBreakGenerator {
   void BreakAtIf(CodeGenerator *code_gen) const;
 
   // generate specialize code if break point is call
-  bool BreakAtCall(CodeGenerator *code_gen) const;
+  void BreakAtCall(CodeGenerator *code_gen) const;
 
   void RestoreStack(CodeGenerator *code_gen) const;
 
@@ -296,7 +296,9 @@ class CodeBreakGenerator {
 
   bool no_graph_;
 
-  std::vector<Graph *> need_pack_{};
+  bool is_break_at_call_ = false;
+  // The top-graph is at the beginning of the vector and the bottommost subgraph at the end.
+  std::vector<Graph *> call_stack_{};
 };
 
 // add a key and value to py::dict, check key conflict or rename the key

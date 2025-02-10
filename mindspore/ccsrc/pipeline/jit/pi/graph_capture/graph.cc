@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "pipeline/jit/pi/graph_capture/graph.h"
-#include <set>
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -525,21 +524,6 @@ std::vector<TracePtr> Graph::TraceValueNodeClosure(ValueNode *node, bool *ret, i
   }
   return list;
 }
-
-namespace {
-void CollectAllSubGraphs(const Graph *root, int break_bci, std::unordered_set<const Graph *> *graphs) {
-  for (auto node : root->GetTracedNodes()) {
-    if (node->GetType() == ValueNode::Call && (break_bci == -1 || node->bci() < break_bci)) {
-      auto call_node = static_cast<CallNode *>(node);
-      if (call_node->GetSubGraph() != nullptr) {
-        auto sub_graph = call_node->GetSubGraph();
-        graphs->insert(sub_graph);
-        CollectAllSubGraphs(sub_graph, sub_graph->GetStopTraceBci(), graphs);
-      }
-    }
-  }
-}
-}  // namespace
 
 std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids) const {
   std::vector<ValueNode *> result;
