@@ -1499,6 +1499,36 @@ def infer_value_for_Tile(input, dims):
         return None
     return Tensor(np.tile(input.asnumpy(), dims))
 
+def infer_value_for_ExpandDims(input, dim):
+    """Infer value for ExpandDims op."""
+    if input is None or dim is None:
+        return None
+    return Tensor(np.expand_dims(input.asnumpy(), dim))
+
+def infer_value_for_EqualExt(x, y):
+    """Infer value for EqualExt op."""
+    if x is None or y is None:
+        return None
+    result = np.equal(x.asnumpy(), y.asnumpy())
+    value = True
+    for i in result:
+        if not i:
+            value = False
+            break
+    return Tensor(value)
+
+def infer_value_for_Arange(start, end, step, dtype=None):
+    """Infer value for Arange op."""
+    if start is None or end is None or step is None:
+        return None
+    np_dtype = np.int64
+    if dtype is None:
+        has_float = any(isinstance(i, float) for i in [start, end, step])
+        if has_float:
+            np_dtype = np.float32
+    else:
+        np_dtype = mstype.dtype_to_nptype(typing.type_id_to_type(dtype))
+    return Tensor(np.arange(start, end, step, dtype=np_dtype))
 
 def infer_value_for_Concat(tensors, axis):
     """Infer value for Concat op."""
@@ -1507,7 +1537,6 @@ def infer_value_for_Concat(tensors, axis):
 
     tensor_to_concat = [x.asnumpy() if x.dtype != mstype.bfloat16 else x.float().asnumpy() for x in tensors]
     return Tensor(np.concatenate(tensor_to_concat, axis), dtype=tensors[0].dtype)
-
 
 def infer_value_for_ReduceSum(input_x, axis, keep_dims, skip_mode):
     """Infer value for ReduceSum op."""

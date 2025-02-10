@@ -15,6 +15,12 @@
  */
 
 #include "ops/utils/general_infer_utils.h"
+#include <memory>
+#include "common/common_test.h"
+#include "ops/test_ops.h"
+#include "ops/test_ops_cmp_utils.h"
+#include "ops/test_value_utils.h"
+#include "infer/ops_func_impl/equal_ext.h"
 
 namespace mindspore::ops {
 namespace {
@@ -59,6 +65,49 @@ std::vector<GeneralInferParam> prepare_params() {
   return generator.Generate();
 }
 }  // namespace
+
+struct EqualExtInferValueParams {
+  tensor::TensorPtr x;
+  tensor::TensorPtr y;
+  tensor::TensorPtr out;
+};
+
+template <typename T>
+tensor::TensorPtr CreateEqualExtTensor(const TypeId &type, const ShapeVector &shape, std::vector<T> value) {
+  void *data_ptr = &value[0];
+  auto tensor = std::make_shared<tensor::Tensor>(type, shape, data_ptr, type);
+  return tensor;
+}
+
+class TestEqualExtInferValue : public TestOps, public testing::WithParamInterface<EqualExtInferValueParams> {};
+
+TEST_P(TestEqualExtInferValue, not_equal_infer_value) {
+  auto &param = GetParam();
+  ASSERT_NE(param.x, nullptr);
+  auto x = param.x->ToAbstract();
+  ASSERT_NE(param.y, nullptr);
+  auto y = param.y->ToAbstract();
+  auto input_args = abstract::AbstractBasePtrList{x, y};
+  auto value_opt = abstract::InferValueByFuncImpl(prim::kPrimEqualExt, input_args);
+  if (!value_opt.has_value()) {
+    MS_LOG(ERROR) << "Log have no infer value implement!";
+    ASSERT_TRUE(false);
+  }
+  auto infer_out = value_opt.value();
+  if (infer_out == nullptr) {
+    MS_LOG(ERROR) << "Log can not infer value with inputs: " << input_args;
+    ASSERT_TRUE(false);
+  }
+  auto infer_tensor = infer_out->cast<tensor::TensorPtr>();
+  ASSERT_NE(infer_tensor, nullptr);
+  ASSERT_TRUE(infer_tensor->ValueEqual(*param.out));
+}
+
+INSTANTIATE_TEST_CASE_P(
+  TestEqualExtInferValue, TestEqualExtInferValue,
+  testing::Values(EqualExtInferValueParams{CreateEqualExtTensor<int64_t>(kNumberTypeInt64, ShapeVector{4}, std::vector<int64_t>{1, 2, 3, 4}),
+                                           CreateEqualExtTensor<int64_t>(kNumberTypeInt64, ShapeVector{4}, std::vector<int64_t>{1, 1, 3, 4}),
+                                           CreateEqualExtTensor<bool>(kNumberTypeBool, ShapeVector{1}, std::vector<bool>{false})}));
 
 INSTANTIATE_TEST_CASE_P(EqualExt, GeneralInferTest, testing::ValuesIn(prepare_params()));
 }  // namespace mindspore::ops
