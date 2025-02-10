@@ -1870,6 +1870,7 @@ bool GraphBuilder::DoImport(const Instr &instr) {
 }
 
 bool GraphBuilder::DoByteCode(const Instr &instr) {
+  MS_LOG(INFO) << "Do bytecode " << instr.ToString() << " at line: " << instr.line();
   if (current_block_->is_loop_head() && !graph_->Config().GetBoolConfig(GraphJitConfig::kLoopUnrolling)) {
     graph_->StopTraceAt(cur_bci_, StopTraceReason::kStopTraceLoop_Unsupported);
     return false;
@@ -1881,7 +1882,6 @@ bool GraphBuilder::DoByteCode(const Instr &instr) {
     MS_LOG(WARNING) << "ByteCode " << Opcode(instr.op()).name() << " is not supported yet.";
     return false;
   }
-  MS_LOG(INFO) << "Do bytecode " << instr.ToString();
   bool infer_succ = false;
   {
     TraceGuard trace_guard(GetLocation(instr));
@@ -2694,16 +2694,16 @@ StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, cons
     (void)std::copy(call_node_inputs.begin() + 1, call_node_inputs.end(), std::back_inserter(args));
   }
 
-  MS_LOG(INFO) << "new subgraph->TraceRun: " << py::str(func);
+  MS_LOG(INFO) << "Subgraph TraceRun start: " << py::str(func);
   bool succ = sg->FGAddInputs(args);
   if (!succ) {
-    MS_LOG(INFO) << "Add input fail for new subgraph->TraceRun: " << py::str(func);
+    MS_LOG(INFO) << "Add input fail for subgraph: " << py::str(func);
     return StopTraceReason::kStopTraceFunc_ArgHandle_Unsupported;
   }
   call_node->SetSubGraph(sg->GetGraph());
   call_node->set_subgraph_args(HandleInputArgs(args));
   auto reason = sg->TraceRun();
-  MS_LOG(INFO) << "new subgraph->TraceRun end: " << py::str(func);
+  MS_LOG(INFO) << "Subgraph TraceRun end: " << py::str(func);
 
   sg->CollectSideEffectOutputs();
   auto sub_ret = sg->GetGraph()->GetRetVal();
@@ -3902,6 +3902,7 @@ bool GraphBuilder::TraceRunControl(const Instr &instr) {
 }
 
 StopTraceReason GraphBuilder::TraceRun() {
+  MS_LOG(INFO) << "Trace '" << graph_->GetCodeName() << "' at \"" << GetFileNameAndFirstLine(graph_) << "\"";
   if (graph_->Config().GetBoolConfig(GraphJitConfig::kPrintBytecode)) {
     auto code = reinterpret_cast<PyObject *>(graph_->GetCodeObj());
     PY_PRINTF("*** Print bytecode of function [%A] ***", code);

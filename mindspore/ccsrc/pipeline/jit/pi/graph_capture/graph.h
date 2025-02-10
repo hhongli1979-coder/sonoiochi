@@ -257,6 +257,9 @@ class Graph {
 
   std::shared_ptr<FuncGraphBuilder> func_graph_builder_;
 };
+
+// Return a string like "file_path:line_number"
+std::string GetFileNameAndFirstLine(const Graph *graph);
 }  // namespace pijit
 }  // namespace mindspore
 

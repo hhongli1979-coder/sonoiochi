@@ -871,5 +871,10 @@ std::string FrameStates::ToString() const {
   return s.str();
 }
 
+std::string GetFileNameAndFirstLine(const Graph *graph) {
+  PyCodeWrapper co(graph->GetCodeObj());
+  return std::string(co.FileName()) + ":" + std::to_string(co.FirstLine());
+}
+
 }  // namespace pijit
 }  // namespace mindspore

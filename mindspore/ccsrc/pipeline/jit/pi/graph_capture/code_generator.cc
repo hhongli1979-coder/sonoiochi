@@ -1052,7 +1052,7 @@ py::object PackNestedFuncCodes(const std::vector<Graph *> &call_stack, int top_a
     bool is_bottom = iter == call_stack.rbegin();
     bool is_top = (iter + 1) == call_stack.rend();
     MS_LOG(INFO) << "Codegen for func '" << co.Name() << "' at \"" << co.FileName() << ":" << co.FirstLine()
-                 << "\", break at line: " << break_point->line() << ", " << ToString(break_point_node);
+                 << "\", break at line: " << break_point->line() << ", node: " << ToString(break_point_node);
 
     if (code.ptr() != nullptr) {
       py::object func = GraphBuilder::FindPyFunc(break_point_node->input(0)->GetVobj());

@@ -779,9 +779,8 @@ void GraphAnalyzer::UseDefAnalyze() {
 
 namespace {
 std::string GetDescription(const Graph *graph) {
-  PyCodeWrapper co(graph->GetCodeObj());
   std::ostringstream ss;
-  ss << "'" << graph->GetCodeName() << "' " << graph << " at \"" << co.FileName() << ":" << co.FirstLine() << "\"";
+  ss << "'" << graph->GetCodeName() << "' " << graph << " at \"" << GetFileNameAndFirstLine(graph) << "\"";
   return ss.str();
 }
 
@@ -1006,7 +1005,7 @@ bool GraphAnalyzer::AnalyzeSubGraphAliveNodes(const std::vector<ValueNode *> &al
       graph_outputs->clear();
       return true;
     }
-    MS_LOG(INFO) << "Reset subgraph break bci: " << node->ToString() << ", file: \""
+    MS_LOG(INFO) << "Reset subgraph break bci: " << node->ToString() << " at: \""
                  << pijit::GetFileName(node->GetGraph()->GetCodeObj()) << ":" << node->GetLineNo() << "\"";
     graph->StopTraceAt(node->bci(), StopTraceReason::kStopTraceUDReset);
     return false;
