@@ -448,6 +448,7 @@ from .math_func import (
     count_nonzero,
     tensor_dot,
     vecdot,
+    multi_scale_deformable_attn_function,
     dot,
     isnan_ext,
     batch_dot,
