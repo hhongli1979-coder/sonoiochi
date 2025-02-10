@@ -79,6 +79,13 @@ tensor::TensorPtr CreateEqualExtTensor(const TypeId &type, const ShapeVector &sh
   return tensor;
 }
 
+tensor::TensorPtr CreateLogEqualExtTensor() {
+  bool value[1] = {true};
+  void *data_ptr = &value[0];
+  auto tensor = std::make_shared<tensor::Tensor>(kNumberTypeBool, ShapeVector{1}, data_ptr, kNumberTypeBool);
+  return tensor;
+}
+
 class TestEqualExtInferValue : public TestOps, public testing::WithParamInterface<EqualExtInferValueParams> {};
 
 TEST_P(TestEqualExtInferValue, not_equal_infer_value) {
@@ -107,7 +114,7 @@ INSTANTIATE_TEST_CASE_P(
   TestEqualExtInferValue, TestEqualExtInferValue,
   testing::Values(EqualExtInferValueParams{CreateEqualExtTensor<int64_t>(kNumberTypeInt64, ShapeVector{4}, std::vector<int64_t>{1, 2, 3, 4}),
                                            CreateEqualExtTensor<int64_t>(kNumberTypeInt64, ShapeVector{4}, std::vector<int64_t>{1, 1, 3, 4}),
-                                           CreateEqualExtTensor<bool>(kNumberTypeBool, ShapeVector{1}, std::vector<bool>{false})}));
+                                           CreateLogEqualExtTensor()}));
 
 INSTANTIATE_TEST_CASE_P(EqualExt, GeneralInferTest, testing::ValuesIn(prepare_params()));
 }  // namespace mindspore::ops
