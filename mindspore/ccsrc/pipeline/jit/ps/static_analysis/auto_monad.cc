@@ -1369,9 +1369,14 @@ class AutoMonadConverter {
         auto param_abs = param->abstract();
         MS_EXCEPTION_IF_NULL(param_abs);
         if (param_abs->isa<abstract::AbstractRefTensor>() && IsValueNode<UMonad>(load_monad)) {
-          auto current_u = GetUniverse();
+          auto is_parameter = param_abs->cast<abstract::AbstractRefPtr>()->is_parameter();
+          auto current_u = GetUniverse(is_parameter);
           manager_->SetEdge(cnode, SizeToInt(monad_index), current_u);
-          u_ = UpdateState(current_u, cnode);
+          if (is_parameter) {
+            u_for_param_ = UpdateState(current_u, cnode);
+          } else {
+            u_for_tensor_ = UpdateState(current_u, cnode);
+          }
           continue;
         }
       }
@@ -1602,7 +1607,7 @@ class AutoMonadConverter {
     const auto &u = GetUniverse();
     AddMonadInput(cnode, u);
     if (update_state) {
-      u_ = UpdateState(u, cnode);
+      u_for_param_ = UpdateState(u, cnode);
     }
   }
 
@@ -1653,7 +1658,8 @@ class AutoMonadConverter {
     new_item->set_abstract(item_abs);
     if (item_abs->isa<abstract::AbstractRefTensor>()) {
       // Current u monad.
-      auto current_u = GetUniverse();
+      auto is_parameter = item_abs->cast<abstract::AbstractRefPtr>()->is_parameter();
+      auto current_u = GetUniverse(is_parameter);
       // Make a Load for item node.
       new_item = MakeLoad(node, new_item, current_u);
     }
@@ -1702,7 +1708,7 @@ class AutoMonadConverter {
         // In the order_enforce phase, the cnode will be added to the updatestate to ensure the order,
         // and the input of the updatestate is maintained here to 2.
         // to ensure the verification of the updatestate in the relevant pass.
-        u_ = UpdateState(current_u, new_seq);
+        u_for_param_ = UpdateState(current_u, new_seq);
       }
     }
   }
@@ -1725,10 +1731,8 @@ class AutoMonadConverter {
       MS_LOG(WARNING) << "Ref input not found for load insertion: " << cnode->DebugString();
       return;
     }
-    // Current u monad.
-    auto current_u = GetUniverse();
     // Create Load cnodes.
-    auto loads = MakeLoads(cnode, ref_inputs, current_u);
+    auto loads = MakeLoads(cnode, ref_inputs);
     if (loads.empty() || !update_state) {
       // Skip UpdateState insertion.
       return;
@@ -1736,25 +1740,61 @@ class AutoMonadConverter {
     // Insert UpdateState if required.
     if (loads.size() == 1) {
       // One Load, no make_tuple needed.
-      u_ = UpdateState(current_u, loads.front());
+      auto load_cnode = loads.front();
+      auto load_input_obj = load_cnode->cast<CNodePtr>()->input(1);
+      auto load_input_monad = load_cnode->cast<CNodePtr>()->input(2);
+      bool is_parameter = load_input_obj->abstract()->cast<abstract::AbstractRefPtr>()->is_parameter();
+      if (is_parameter) {
+        u_for_param_ = UpdateState(load_input_monad, load_cnode);
+      } else {
+        u_for_tensor_ = UpdateState(load_input_monad, load_cnode);
+      }
       return;
     }
     // Multiple Loads, Create a MakeTuple before UpdateState.
-    abstract::AbstractBasePtrList load_abstracts;
-    (void)std::transform(loads.begin(), loads.end(), std::back_inserter(load_abstracts),
-                         [](const AnfNodePtr &load) { return load->abstract(); });
-    (void)loads.insert(loads.begin(), NewValueNode(prim::kPrimMakeTuple));
-    auto make_tuple = func_graph_->NewCNode(loads);
-    make_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(load_abstracts));
-    u_ = UpdateState(current_u, make_tuple);
+    abstract::AbstractBasePtrList load_abstracts_for_param;
+    AnfNodePtrList load_cnodes_for_param;
+    abstract::AbstractBasePtrList load_abstracts_for_tensor;
+    AnfNodePtrList load_cnodes_for_tensor;
+    (void)std::for_each(loads.begin(), loads.end(), [&](const AnfNodePtr &load) {
+      const auto &abs = load->abstract();
+      const auto &input_abs = load->cast<CNodePtr>()->input(1)->abstract();
+      if (!input_abs->isa<abstract::AbstractRefTensor>()) {
+        MS_LOG(EXCEPTION) << "Invalid abstract for load: " << abs->ToString();
+      }
+      bool is_parameter = input_abs->cast<abstract::AbstractRefPtr>()->is_parameter();
+      if (is_parameter) {
+        load_abstracts_for_param.emplace_back(abs);
+        load_cnodes_for_param.emplace_back(load);
+      } else {
+        load_abstracts_for_tensor.emplace_back(abs);
+        load_cnodes_for_tensor.emplace_back(load);
+      }
+    });
+    if (load_abstracts_for_param.size() != 0) {
+      const auto &current_u = GetUniverse();
+      load_cnodes_for_param.insert(load_cnodes_for_param.begin(), NewValueNode(prim::kPrimMakeTuple));
+      auto make_tuple = func_graph_->NewCNode(load_cnodes_for_param);
+      make_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(load_abstracts_for_param));
+      u_for_param_ = UpdateState(current_u, make_tuple);
+    }
+    if (load_abstracts_for_tensor.size() != 0) {
+      const auto &current_u = GetUniverse(false);
+      load_cnodes_for_tensor.insert(load_cnodes_for_tensor.begin(), NewValueNode(prim::kPrimMakeTuple));
+      auto make_tuple = func_graph_->NewCNode(load_cnodes_for_tensor);
+      make_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(load_abstracts_for_tensor));
+      u_for_tensor_ = UpdateState(current_u, make_tuple);
+    }
   }
 
-  std::vector<AnfNodePtr> MakeLoads(const CNodePtr &cnode, const RefInputs &ref_inputs, const AnfNodePtr &u) {
+  std::vector<AnfNodePtr> MakeLoads(const CNodePtr &cnode, const RefInputs &ref_inputs) {
     std::vector<AnfNodePtr> loads;
     for (auto &ref_input : ref_inputs) {
       // Make a Load cnode for ref input.
       auto &ref = ref_input.first;
-      auto load = MakeLoad(cnode, ref, u);
+      auto is_parameter = ref->abstract()->cast<abstract::AbstractRefPtr>()->is_parameter();
+      auto current_u = GetUniverse(is_parameter);
+      auto load = MakeLoad(cnode, ref, current_u);
       // Replace input with the load cnode.
       for (size_t index : ref_input.second) {
         manager_->SetEdge(cnode, SizeToInt(index), load);
@@ -1800,8 +1840,11 @@ class AutoMonadConverter {
   }
 
   void AttachMonadToOutput() const {
-    if (u_) {
-      AttachToOutput(u_);
+    if (u_for_param_) {
+      AttachToOutput(u_for_param_);
+    }
+    if (u_for_tensor_) {
+      AttachToOutput(u_for_tensor_);
     }
     if (io_) {
       AttachToOutput(io_);
@@ -1855,16 +1898,30 @@ class AutoMonadConverter {
     return update_state_cnode;
   }
 
-  AnfNodePtr &GetUniverse() {
-    if (u_ == nullptr) {
-      if (top_) {
-        u_ = NewValueNode(kUMonad);
-        u_->set_abstract(kUMonad->ToAbstract());
-      } else {
-        u_ = AddMonadParameter(func_graph_, "u", kUMonad->ToAbstract());
+  AnfNodePtr &GetUniverse(bool is_parameter = true) {
+    if (is_parameter) {
+      if (u_for_param_ != nullptr) {
+        return u_for_param_;
       }
+      if (top_) {
+        u_for_param_ = NewValueNode(kUMonad);
+        u_for_param_->set_abstract(kUMonad->ToAbstract());
+      } else {
+        u_for_param_ = AddMonadParameter(func_graph_, "u", kUMonad->ToAbstract());
+      }
+      return u_for_param_;
+    } else {
+      if (u_for_tensor_ != nullptr) {
+        return u_for_tensor_;
+      }
+      if (top_) {
+        u_for_tensor_ = NewValueNode(kUMonad);
+        u_for_tensor_->set_abstract(kUMonad->ToAbstract());
+      } else {
+        u_for_tensor_ = AddMonadParameter(func_graph_, "u_for_tensor", kUMonad->ToAbstract());
+      }
+      return u_for_tensor_;
     }
-    return u_;
   }
 
   AnfNodePtr &GetIoState() {
@@ -1933,7 +1990,9 @@ class AutoMonadConverter {
   std::vector<CNodePtr> no_eliminate_nodes_;
 
   // Current memory state node, null if no memory side effects.
-  AnfNodePtr u_;
+  AnfNodePtr u_for_param_;
+
+  AnfNodePtr u_for_tensor_;
 
   // Current IO state node, null if no IO side effects.
   AnfNodePtr io_;
