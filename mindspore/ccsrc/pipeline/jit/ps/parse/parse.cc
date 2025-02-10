@@ -5030,10 +5030,6 @@ bool UpdateFuncGraphFlags(const py::object &obj, const FuncGraphPtr &func_graph,
       auto value = py::cast<std::string>(item.second);
       MS_LOG(DEBUG) << "Flag name: " << name << ". Value: " << value;
       func_graph->set_attr(name, MakeValue(value));
-    } else if (py::isinstance<py::int_>(item.second)) {
-      auto value = py::cast<int64_t>(item.second);
-      MS_LOG(DEBUG) << "Flag name: " << name << ". Value: " << value;
-      func_graph->set_attr(name, MakeValue(value));
     } else {
       MS_LOG(ERROR) << "Type error in flags/attrs dict convert";
       return false;

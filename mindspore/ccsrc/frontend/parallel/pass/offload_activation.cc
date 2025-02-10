@@ -21,7 +21,7 @@
 namespace mindspore {
 namespace parallel {
 constexpr size_t kReturnIndex = 1;
-constexpr int64_t kDefaultPrefetch = 1;
+constexpr uint64_t kDefaultPrefetch = 1;
 
 bool OffloadActivation(const FuncGraphPtr &func_graph) {
   OffloadActivationOptimizer optimizer;
@@ -97,18 +97,6 @@ void OffloadActivationOptimizer::AddOffloadForCommUser(const FuncGraphPtr &fw_gr
 void OffloadActivationOptimizer::GetActivationOffloadInfo(const FuncGraphPtr &fw_graph,
                                                           const FuncGraphPtr &bw_grpah) {
   const auto &cnodes = bw_grpah->GetOrderedCnodes();
-  const auto graph_offload_value = fw_graph->get_attr(kAttrOffload);
-  bool graph_offload = false;
-  if (graph_offload_value != nullptr && graph_offload_value->isa<BoolImm>() ) {
-    graph_offload = GetValue<bool>(graph_offload_value);
-  }
-  std::optional<int64_t> graph_prefetch = std::nullopt;
-  if (graph_offload) {
-    const auto prefetch_value = fw_graph->get_attr(kAttrBackwardPrefetch);
-    if (prefetch_value != nullptr && prefetch_value->isa<Int64Imm>()) {
-      graph_prefetch = GetValue<int64_t>(prefetch_value);
-    }
-  }
   for (const auto &bw_cnode : cnodes) {
     for (size_t idx = 0; idx < bw_cnode->inputs().size(); ++idx) {
       const auto &input  = bw_cnode->input(idx);
@@ -117,20 +105,13 @@ void OffloadActivationOptimizer::GetActivationOffloadInfo(const FuncGraphPtr &fw
       }
       const auto &fw_cnode = input->cast<CNodePtr>();
       const auto &fw_primitive = GetCNodePrimitive(fw_cnode);
-      if (!graph_offload && !GetPrimitiveFlag(fw_primitive, kAttrOffload)) {
+      if (!GetPrimitiveFlag(fw_primitive, kAttrOffload)) {
         continue;
       }
-      int64_t prefetch = kDefaultPrefetch;
+      uint64_t prefetch = kDefaultPrefetch;
       const auto prefetch_value = fw_primitive->GetAttr(kAttrBackwardPrefetch);
-      if (prefetch_value != nullptr && prefetch_value->isa<Int64Imm>()) {
-        prefetch = GetValue<int64_t>(prefetch_value);
-        if (graph_prefetch.has_value() && prefetch != graph_prefetch.value()) {
-          MS_LOG(INFO) << "Backward prefetch of primitive " << fw_cnode->DebugString()
-                       << " is not equal to backward prefetch of cell: " << graph_prefetch.value()
-                       << ", use primitive backward prefetch: " << prefetch;
-        }
-      } else if (graph_prefetch.has_value()){
-        prefetch = graph_prefetch.value();
+      if (prefetch_value != nullptr && prefetch_value->isa<UInt64Imm>()) {
+        prefetch = GetValue<uint64_t>(prefetch_value);
       }
       auto offload_info = std::make_shared<OffloadInfo>(fw_graph, fw_cnode, bw_grpah, bw_cnode, idx, prefetch);
       offload_infos_.emplace_back(offload_info);
