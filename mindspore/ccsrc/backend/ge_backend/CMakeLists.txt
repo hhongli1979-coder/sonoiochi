@@ -27,4 +27,5 @@ if(ENABLE_D OR ENABLE_ACL)
 
     add_subdirectory(pass)
     add_subdirectory(executor)
+    add_subdirectory(runtime)
 endif()
