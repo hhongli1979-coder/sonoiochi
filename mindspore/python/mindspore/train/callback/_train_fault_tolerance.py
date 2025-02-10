@@ -262,8 +262,9 @@ class TftHandle:
         mode = context.get_context("mode")
         device_target = context.get_context("device_target")
         if device_target != "Ascend" or mode != context.GRAPH_MODE:
-            raise ValueError(f"MindIO adataper only support on Ascend device with GRAPH Mode!"
-                             f"device:{device_target}, run mode: {mode}")
+            logger.warning(f"MindIO adataper only support on Ascend device with GRAPH Mode!"
+                           f"device:{device_target}, run mode: {mode}")
+            return
 
         ctrl_port = int(os.getenv("MS_TFT_PORT"))
         ctrl_ip = os.getenv("MS_TFT_IP", "")
@@ -459,6 +460,7 @@ class TrainFaultTolerance(Callback):
                 raise ValueError("Must init by tft_handler.init(config=params) if use ARF.")
             logger.warning(f"TFT handle not init, try to init")
             tft_handler.init(config=None)
+            self.tft = tft_handler.get_tft()
             logger.warning(f"TFT handle init ok.")
 
     def _is_params_consistent(self):
