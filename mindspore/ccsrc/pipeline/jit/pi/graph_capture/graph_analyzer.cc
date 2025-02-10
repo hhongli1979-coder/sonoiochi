@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 #include "pipeline/jit/pi/pi_jit_config.h"
+#include "pipeline/jit/pi/graph_capture/code_generator.h"
 #include "pipeline/jit/pi/graph_guard/infer.h"
 #include "pipeline/jit/pi/graph_capture/graph.h"
 #include "pipeline/jit/pi/graph_capture/graph_build.h"
@@ -792,9 +793,8 @@ bool CanCapturePartialGraph(const Graph *graph) {
     MS_LOG(INFO) << "Hit never compile, can not capture graph: " << GetDescription(graph);
     return false;
   }
-  Instr *break_point = graph->GetCFG()->instr_pool()[graph->GetStopTraceBci()].get();
-  if (break_point->op() == FOR_ITER) {
-    MS_LOG(INFO) << "Is break at FOR_ITER, can not capture graph: " << GetDescription(graph);
+  if (pijit::FindBlock(graph->GetStopTraceBci(), graph->GetCFG().get())) {
+    MS_LOG(INFO) << "Is break at block, can not capture graph: " << GetDescription(graph);
     return false;
   }
   if (PyCodeWrapper(graph->GetCodeObj()).CellVarsSize() > 0) {

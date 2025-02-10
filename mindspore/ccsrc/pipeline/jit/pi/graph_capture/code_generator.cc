@@ -91,6 +91,12 @@ void MapAdd(const py::dict &dict, const std::string &key, const py::object &valu
                              << std::string(py::str(value.ptr()));
 }
 
+bool FindBlock(int bci, const CFG *cfg) {
+  int end_bci;
+  int stack_effect;
+  return FindBlock(bci, cfg, &end_bci, &stack_effect);
+}
+
 static int GetOpcodeMaxStackEffect(int op, int arg, bool jump) {
   int off;
   off = PyCompile_OpcodeStackEffect(op, arg);

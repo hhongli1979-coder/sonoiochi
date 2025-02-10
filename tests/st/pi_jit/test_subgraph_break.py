@@ -18,29 +18,12 @@ import mindspore as ms
 from mindspore import Tensor, jit, context, ops, nn
 from mindspore._c_expression import get_code_extra
 
-from tests.st.pi_jit.share.utils import match_array, assert_has_graph_break
+from tests.st.pi_jit.share.utils import match_array, assert_has_graph_break, assert_equal
 from tests.mark_utils import arg_mark
 
 context.set_context(mode=context.PYNATIVE_MODE)
 
-jit_cfg = {'compile_with_try': False}
-
-
-def assert_equals(x, y):
-    if isinstance(x, tuple):
-        assert isinstance(y, tuple)
-        assert len(x) == len(y)
-        for i, j in zip(x, y):
-            assert_equals(i, j)
-    elif isinstance(x, list):
-        assert isinstance(y, list)
-        assert len(x) == len(y)
-        for i, j in zip(x, y):
-            assert_equals(i, j)
-    elif isinstance(x, Tensor):
-        match_array(x, y, error=7)
-    else:
-        assert x == y
+jit_cfg = {'compile_with_try': False, 'subgraph_break_opt': True}
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -1208,7 +1191,7 @@ def test_setattr_side_effect_v1():
 
     match_array(o1, o2, error=7)
     assert_has_graph_break(net2.construct, break_count=1)
-    assert_equals(net1.scalar, net2.scalar)
+    assert_equal(net1.scalar, net2.scalar)
     match_array(net1.tensor, net2.tensor, error=7)
-    assert_equals(net1.list_attr, net2.list_attr)
-    assert_equals(net1.tuple_attr, net2.tuple_attr)
+    assert_equal(net1.list_attr, net2.list_attr)
+    assert_equal(net1.tuple_attr, net2.tuple_attr)

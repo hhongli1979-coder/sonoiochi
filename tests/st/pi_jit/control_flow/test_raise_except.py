@@ -168,7 +168,6 @@ def test_except_case_5():
     assert jcr["break_count_"] == 1
 
 
-@pytest.mark.skip
 @arg_mark(
     plat_marks=["cpu_linux"],
     level_mark="level0",
