@@ -104,7 +104,7 @@ def qbmm(m, k, n, trans_a=False, trans_b=False, with_outer_add=False, is_dyn=Fal
 
     if is_dyn:
         input_dyn = ms.Tensor(shape=(None, None), dtype=ms.int8)
-        net.set_inputs(input_dyn)
+        net.set_inputs(input_dyn) # tmp
 
     output = net(a_ms)
     output_np = output.asnumpy()
