@@ -59,10 +59,6 @@ def _save_checkpoint_on_failure(step, save_info, args, cb_ctx):
         cb_params.network.optimizer.global_step = cb_ctx.global_step
     append_dict = {}
     append_dict["__exception_save__"] = True
-    # cb_ctx.global_step is updated by on_train_step_end, if has been updated, it means save current step,
-    # otherwise save last step.
-    if step != int(cb_ctx.global_step.data):
-        raise ValueError("Global step is not equal to TFT step, save failed!")
 
     # if user has provided a custom save callback, use it
     if cb_ctx.save_cb:
