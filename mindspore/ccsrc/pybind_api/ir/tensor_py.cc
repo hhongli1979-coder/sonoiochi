@@ -1867,7 +1867,7 @@ static PyObject *TensorPython_from_numpy(PyObject *self, PyObject *args) {
   // 将 shared_ptr 中的对象解引用并赋值给 result->value
   new (&result->value) TensorPy(tensor);
   // 增加对象的引用计数,确保 Python 不会立即销毁它
-  // Py_INCREF(result);
+  Py_INCREF(result);
   // 返回封装好的 PyObject*
   return reinterpret_cast<PyObject *>(result);
 }
@@ -1985,7 +1985,7 @@ static PyObject *TensorPy_make_persistent_data_tensor(PyObject *self, PyObject *
   // 将 shared_ptr 中的对象解引用并赋值给 result->value
   new (&result->value) TensorPy(tensor);
   // 增加对象的引用计数,确保 Python 不会立即销毁它
-  // Py_INCREF(result);
+  Py_INCREF(result);
   // 返回封装好的 PyObject*
   return reinterpret_cast<PyObject *>(result);
 }
@@ -2080,7 +2080,7 @@ static PyObject *TensorPython_assign_value(PyObject *self, PyObject *args) {
     PyType<TensorPy> *tensorpy = (PyType<TensorPy> *)(py_tensor);
     tensor->value.AssignValue(tensorpy->value);
   }
-  // Py_INCREF(self);
+  Py_INCREF(self);
   return self;
 }
 
@@ -2497,7 +2497,7 @@ static PyObject *TensorPython_setstate(PyObject *self, PyObject *args) {
   resultTensor->value.SetDevice(TensorPyImpl::GetDeviceFromPython(p));
   resultTensor->value.SetSymbolicShape(TensorPyImpl::GetSymbolicShapeFromPython(p));
   resultTensor->value.SetInitFinished(true);
-  // Py_INCREF(resultTensor);
+  Py_INCREF(resultTensor);
   return reinterpret_cast<PyObject *>(resultTensor);
 }
 
