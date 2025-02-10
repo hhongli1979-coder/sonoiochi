@@ -50,7 +50,6 @@ class ConverterImpl {
  public:
   ConverterImpl() = default;
   ~ConverterImpl() {}
-
   int Convert(const std::shared_ptr<ConverterPara> &param, void **model_data, size_t *data_size, bool not_save);
 
  private:
