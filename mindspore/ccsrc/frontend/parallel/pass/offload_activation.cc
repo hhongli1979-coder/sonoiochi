@@ -87,6 +87,9 @@ void OffloadActivationOptimizer::AddOffloadForCommUser(const FuncGraphPtr &fw_gr
         continue;
       }
       user_prim->AddAttr(kAttrOffload, MakeValue(true));
+      if (fw_cnode->HasAttr(kAttrBackwardPrefetch)) {
+        user_prim->AddAttr(kAttrBackwardPrefetch, fw_cnode->GetAttr(kAttrBackwardPrefetch));
+      }
     }
   }
 }

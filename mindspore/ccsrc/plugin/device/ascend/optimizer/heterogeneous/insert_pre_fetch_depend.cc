@@ -55,10 +55,10 @@ bool InsertPreFetchDepend::CalExecutionOrder(const CNodePtr &move_to_node, int64
       bw_node_exec_order = exec_order;
     }
   }
-  if (prefetch + 1 > bw_node_exec_order) {
+  if (prefetch + 1 > SizeToInt(bw_node_exec_order)) {
     return false;
   }
-  if (prefetch + 1 == bw_node_exec_order && exec_order_cache_[move_to_node] == 0) {
+  if (prefetch + 1 == SizeToInt(bw_node_exec_order) && exec_order_cache_[move_to_node] == 0) {
     return false;
   }
   auto pre_order = bw_node_exec_order - 1 - prefetch;
