@@ -2444,7 +2444,7 @@ static PyObject *TensorPython_GetHooks(PyObject *self, PyObject *args, PyObject 
 static PyObject *TensorPython_GetDataPtr(PyObject *self, PyObject *args, PyObject *kwargs) {
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   auto tensorTmp = tensor->value.GetTensor().get();
-  uintptr_t dataPtr = reinterpret_cast<PyObject *>(TensorPybind::DataPtr(*tensorTmp));
+  uintptr_t dataPtr = TensorPybind::DataPtr(*tensorTmp);
   Py_INCREF(dataPtr);
   return reinterpret_cast<PyObject *>(dataPtr);
 }
