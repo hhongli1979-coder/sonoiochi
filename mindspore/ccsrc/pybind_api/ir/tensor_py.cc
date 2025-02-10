@@ -1066,7 +1066,7 @@ void RegTensorPyProperty(py::class_<TensorPy, std::shared_ptr<TensorPy>> *tensor
   tensor_class->def_property("adapter_flag", &TensorPy::IsAdapter, &TensorPy::SetAdapterFlag);
   tensor_class->def_property("_dtype", &TensorPy::GetDtype, &TensorPy::SetDtype);
   tensor_class->def_property("_shape", &TensorPy::GetPyTupleShape, &TensorPy::SetShape);
-  tensor_class->def_property("data", TensorPyImpl::Data, TensorPyImpl::SetData);
+  tensor_class->def_property("_data", TensorPyImpl::Data, TensorPyImpl::SetData);
   tensor_class->def_property_readonly("_size", &TensorPy::GetDataSize);
   tensor_class->def_property_readonly("_itemsize", &TensorPy::GetPyItemSize);
   tensor_class->def_property_readonly("_nbytes", &TensorPy::GetPyNBytes);

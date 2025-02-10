@@ -589,6 +589,19 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         return self._size
 
+
+    @property
+    def data(self):
+        return Tensor(self._data)
+
+
+    @data.setter
+    def data(self, data):
+        r"""
+        Set the shape value.
+        """
+        self._data = data
+
     @property
     def ndim(self):
         """
