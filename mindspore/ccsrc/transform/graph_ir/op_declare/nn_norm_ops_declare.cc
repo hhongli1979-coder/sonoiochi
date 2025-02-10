@@ -110,7 +110,7 @@ REG_ADPT_DESC(LayerNormExt, prim::kPrimLayerNormExt->name(), ADPT_DESC(LayerNorm
 
 // LayerNorm
 INPUT_MAP(LayerNorm) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(gamma)}, {3, INPUT_DESC(beta)}};
-ATTR_MAP(LayerNorm) = EMPTY_ATTR_MAP;
+ATTR_MAP(LayerNorm) = {{"_stream_label", ATTR_DESC(_stream_label, AnyTraits<std::string>())}};
 INPUT_ATTR_MAP(LayerNorm) = {{4, ATTR_DESC(begin_norm_axis, AnyTraits<int64_t>())},
                              {5, ATTR_DESC(begin_params_axis, AnyTraits<int64_t>())},
                              {6, ATTR_DESC(epsilon, AnyTraits<float>())}};

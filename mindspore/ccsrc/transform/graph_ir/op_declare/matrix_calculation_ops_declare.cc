@@ -103,7 +103,7 @@ REG_ADPT_DESC(ScatterNdSub, kNameScatterNdSub, ADPT_DESC(ScatterNdSub))
 
 // MatMulV2
 INPUT_MAP(MatMulV2) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {5, INPUT_DESC(bias)}};
-ATTR_MAP(MatMulV2) = EMPTY_ATTR_MAP;
+ATTR_MAP(MatMulV2) = {{"_stream_label", ATTR_DESC(_stream_label, AnyTraits<std::string>())}};
 INPUT_ATTR_MAP(MatMulV2) = {{kIndex3, ATTR_DESC(transpose_x1, AnyTraits<bool>())},
                             {kIndex4, ATTR_DESC(transpose_x2, AnyTraits<bool>())}};
 OUTPUT_MAP(MatMulV2) = {{0, OUTPUT_DESC(y)}};
@@ -164,7 +164,7 @@ REG_ADPT_DESC(DiagPartD, kNameDiagPartD, ADPT_DESC(DiagPartD))
 
 // BatchMatMul
 INPUT_MAP(BatchMatMul) = {{kIndex1, INPUT_DESC(x1)}, {kIndex2, INPUT_DESC(x2)}};
-ATTR_MAP(BatchMatMul) = EMPTY_ATTR_MAP;
+ATTR_MAP(BatchMatMul) = {{"_stream_label", ATTR_DESC(_stream_label, AnyTraits<std::string>())}};
 INPUT_ATTR_MAP(BatchMatMul) = {{kIndex3, ATTR_DESC(adj_x1, AnyTraits<bool>())},
                                {kIndex4, ATTR_DESC(adj_x2, AnyTraits<bool>())}};
 OUTPUT_MAP(BatchMatMul) = {{0, OUTPUT_DESC(y)}};
@@ -172,7 +172,8 @@ OUTPUT_MAP(BatchMatMul) = {{0, OUTPUT_DESC(y)}};
 // BatchMatMul->BatchMatMulV2
 INPUT_MAP(BatchMatMulV2) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {3, INPUT_DESC(bias)}};
 ATTR_MAP(BatchMatMulV2) = {{"transpose_a", ATTR_DESC(adj_x1, AnyTraits<bool>())},
-                           {"transpose_b", ATTR_DESC(adj_x2, AnyTraits<bool>())}};
+                           {"transpose_b", ATTR_DESC(adj_x2, AnyTraits<bool>())},
+                           {"_stream_label", ATTR_DESC(_stream_label, AnyTraits<std::string>())}};
 OUTPUT_MAP(BatchMatMulV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(BatchMatMul, kNameBatchMatMul, ADPT_DESC(BatchMatMul))
 REG_ADPT_DESC(BatchMatMulV2, kNameBatchMatMulV2, ADPT_DESC(BatchMatMulV2))

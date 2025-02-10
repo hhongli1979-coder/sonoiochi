@@ -979,14 +979,20 @@ std::map<std::string, ValuePtr> OpAdapterImpl::GetNormalOpAttrList(const Operato
   std::map<std::string, ValuePtr> attr_list;
   for (auto &it : attr_map_) {
     // set attr from extra_attr
+    MS_LOG(ERROR) << "multi_stream:" << it.first;
+    MS_LOG(ERROR) << "multi_stream:" << it.second.name;
     auto it_extra = extra_attr_->find(it.first);
     if (it_extra != extra_attr_->end()) {
       auto value = it_extra->second;
       (void)attr_list.emplace(it.second.name, value);
+      MS_LOG(ERROR) << "multi_stream:" << it.first;
+      MS_LOG(ERROR) << "multi_stream:" << it.second.name;
     } else {
       auto value = prim->GetAttr(it.first);
       it.second.get_attr(op, &value);
       (void)attr_list.emplace(it.second.name, value);
+      MS_LOG(ERROR) << "multi_stream:" << it.first;
+      MS_LOG(ERROR) << "multi_stream:" << it.second.name;
     }
   }
 
@@ -1026,7 +1032,19 @@ std::map<std::string, ValuePtr> OpAdapterImpl::GetNormalOpAttrList(const Operato
 int OpAdapterImpl::SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &prim) {
   MS_EXCEPTION_IF_NULL(prim);
   MS_EXCEPTION_IF_NULL(op);
+  for (auto it : attr_map_) {
+    MS_LOG(ERROR) << "key:" << it.first;
+  }
+  // if (prim->HasAttr("_stream_label")) {
+  //   auto value = prim->GetAttr("_stream_label");
+  //   int ret = setAttr(op, "_stream_label", value);
+  //   MS_LOG(ERROR) << "set Attr _stream_label";
+  //   if (ret != 0) {
+  //     return ret;
+  //   }
+  // }
   for (auto &it : attr_map_) {
+    MS_LOG(ERROR) << "attr name:" << it.first;
     if (attr_input_map_.count(it.first) != 0) {
       MS_LOG(WARNING) << "Attr: " << it.first << " will convert to input, please del it from ATTR_MAP.";
       continue;
@@ -1038,6 +1056,7 @@ int OpAdapterImpl::SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &pr
       (void)CheckAndConvertUtils::CheckIrAttrtoOpAttr(prim->name(), it.first, &value);
       // set attr from primitive
       int ret = setAttr(op, it.first, value);
+      MS_LOG(ERROR) << "set Attr " << it.first;
       if (ret != 0) {
         return ret;
       }

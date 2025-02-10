@@ -249,6 +249,10 @@ bool AttrToArgsPass::Run(const FuncGraphPtr &func_graph) {
       MS_LOG(ERROR) << "Convert attr to args for node " << node->fullname_with_scope() << "failed.";
       return false;
     }
+    auto prim_ = GetValueNode<PrimitivePtr>(cnode->input(0));
+    if (prim_->HasAttr("_stream_label")) {
+      MS_LOG(ERROR) << "get stream label," << GetValue<std::string>(prim_->GetAttr("_stream_label"));
+    }
   }
   return true;
 }

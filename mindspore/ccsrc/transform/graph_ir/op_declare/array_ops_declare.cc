@@ -64,7 +64,8 @@ REG_ADPT_DESC(Data, kNameParam, ADPT_DESC(Data))
 
 // Shape
 INPUT_MAP(Shape) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(Shape) = {{"dtype", ATTR_DESC(dtype, AnyTraits<GEType>(), AnyTraits<int64_t>())}};
+ATTR_MAP(Shape) = {{"dtype", ATTR_DESC(dtype, AnyTraits<GEType>(), AnyTraits<int64_t>())},
+                    {"_stream_label", ATTR_DESC(_stream_label, AnyTraits<std::string>())}};
 OUTPUT_MAP(Shape) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Shape, kNameShape, ADPT_DESC(Shape))
 
@@ -161,7 +162,8 @@ REG_ADPT_DESC(NonZeroWithValueShape, kNameNonZeroWithValueShape, ADPT_DESC(NonZe
 
 // Unsqueeze
 INPUT_MAP(Unsqueeze) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(Unsqueeze) = {{"axis", ATTR_DESC(axes, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())}};
+ATTR_MAP(Unsqueeze) = {{"axis", ATTR_DESC(axes, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())},
+                       {"_stream_label", ATTR_DESC(_stream_label, AnyTraits<std::string>())}};
 OUTPUT_MAP(Unsqueeze) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Unsqueeze, kNameUnsqueeze, ADPT_DESC(Unsqueeze))
 

@@ -357,6 +357,9 @@ STATUS MatMulFusionMapper::Mapper(const CNodePtr &cnode) {
   }
   SetMatMulTransposeAttr(src_prim, dst_prim);
   dst_prim->SetAttrs(src_prim->attrs());
+  if (dst_prim->HasAttr("_stream_label")) {
+    MS_LOG(ERROR) << "get stream label," << GetValue<std::string>(dst_prim->GetAttr("_stream_label"));
+  }
   return RET_OK;
 }
 

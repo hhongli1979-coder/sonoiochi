@@ -43,7 +43,7 @@ REG_ADPT_DESC(StateSetItem, prim::kPrimStateSetItem->name(), ADPT_DESC(Assign))
 
 // add
 INPUT_MAP(Add) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
-ATTR_MAP(Add) = EMPTY_ATTR_MAP;
+ATTR_MAP(Add) = {{"_stream_label", ATTR_DESC(_stream_label, AnyTraits<std::string>())}};
 OUTPUT_MAP(Add) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Add, prim::kPrimAdd->name(),
               std::make_shared<OpAdapterDesc>(
@@ -396,7 +396,7 @@ REG_ADPT_DESC(AddN, kNameAddN, ADPT_DESC(AddN))
 
 // Mul
 INPUT_MAP(Mul) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
-ATTR_MAP(Mul) = EMPTY_ATTR_MAP;
+ATTR_MAP(Mul) = {{"_stream_label", ATTR_DESC(_stream_label, AnyTraits<std::string>())}};
 OUTPUT_MAP(Mul) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Mul, prim::kPrimMul->name(), ADPT_DESC(Mul))
 
@@ -408,7 +408,7 @@ REG_ADPT_DESC(MulNoNan, kNameMulNoNan, ADPT_DESC(MulNoNan))
 
 // RealDiv
 INPUT_MAP(RealDiv) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
-ATTR_MAP(RealDiv) = EMPTY_ATTR_MAP;
+ATTR_MAP(RealDiv) = {{"_stream_label", ATTR_DESC(_stream_label, AnyTraits<std::string>())}};
 OUTPUT_MAP(RealDiv) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(RealDiv, kNameRealDiv, ADPT_DESC(RealDiv))
 
@@ -433,7 +433,7 @@ REG_ADPT_DESC(Sub, prim::kPrimSub->name(), ADPT_DESC(Sub))
 
 // Neg
 INPUT_MAP(Neg) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(Neg) = EMPTY_ATTR_MAP;
+ATTR_MAP(Neg) = {{"_stream_label", ATTR_DESC(_stream_label, AnyTraits<std::string>())}};
 OUTPUT_MAP(Neg) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Neg, prim::kPrimNeg->name(), ADPT_DESC(Neg))
 
