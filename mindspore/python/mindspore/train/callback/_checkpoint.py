@@ -24,8 +24,7 @@ from mindspore import log as logger
 from mindspore import nn
 from mindspore import _checkparam as Validator
 from mindspore.train._utils import _make_directory
-from mindspore.train.serialization import save_checkpoint, _save_graph, _wait_async_process_save_ckpt, \
-    _wait_async_thread_save_ckpt, _check_async_save
+from mindspore.train.serialization import save_checkpoint, _save_graph, _wait_async_thread_save_ckpt, _check_async_save
 from mindspore.parallel._cell_wrapper import destroy_allgather_cell
 from mindspore.parallel._recovery_context import _set_recovery_context, _get_recovery_context
 from mindspore.parallel._auto_parallel_context import _get_auto_parallel_context
@@ -69,11 +68,8 @@ def _get_dp_tp_from_layout(parameter_redundancy_dict):
 
 def _wait_async_save_ckpt(async_save=False):
     """Waiting for asynchronous saving of ckpt to complete."""
-    if async_save:
-        if async_save == "process":
-            _wait_async_process_save_ckpt()
-        else:
-            _wait_async_thread_save_ckpt()
+    if async_save != "process":
+        _wait_async_thread_save_ckpt()
 
 
 def _chg_ckpt_file_name_if_same_exist(directory, prefix, exception=False):
