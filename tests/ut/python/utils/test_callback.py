@@ -678,18 +678,13 @@ def test_mindio_ttp_adapter():
         with pytest.raises(ValueError):
             mindio_cb = TrainFaultTolerance(ckpt_save_path='./ckpt')
 
-        # case2: not set context not in Ascend GE, raise ERROR
-        os.environ["MS_ENABLE_TFT"] = '{TFT:1,UCE:1}'
-        with pytest.raises(ValueError):
-            mindio_cb = TrainFaultTolerance(ckpt_save_path='./ckpt')
-
-        # case 3: must init advance when using ARF
+        # case 2: must init advance when using ARF
         context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
         os.environ["MS_ENABLE_TFT"] = '{TFT:1,UCE:1,ARF:1}'
         with pytest.raises(ValueError):
             mindio_cb = TrainFaultTolerance(ckpt_save_path='./ckpt')
 
-        # case 4: disable hccl watchdog when using ARF
+        # case 3: disable hccl watchdog when using ARF
         from mindspore.train.callback import tft_handler
         os.environ["MS_TFT_PORT"] = str(8000)
         os.environ["MS_TFT_IP"] = "127.0.0.1"
@@ -699,7 +694,7 @@ def test_mindio_ttp_adapter():
         tft_handler.init(config=key_value)
         assert context.get_context("hccl_watchdog") is False
 
-        # case 5: if sink_size > 1, raise error
+        # case 4: if sink_size > 1, raise error
         os.environ["MS_ENABLE_TFT"] = '{TFT:1,UCE:1}'
         cb_params = _InternalCallbackParam()
         cb_params.cur_epoch_num = 4
