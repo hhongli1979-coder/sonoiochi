@@ -15,7 +15,6 @@
 """Checkpoint related classes and functions."""
 
 import os
-import copy
 from mindspore.train.serialization import save_checkpoint
 from mindspore import _checkparam as Validator
 from mindspore.train.callback._callback import Callback
@@ -55,10 +54,8 @@ def _save_checkpoint_on_failure(step, save_info, args, cb_ctx):
     cb_params.cur_epoch_num = cb_ctx.cur_epoch_num
     if cb_params.optimizer is not None:
         cb_params.optimizer.global_step = cb_ctx.global_step
-        cb_params.optimizer.learning_rate = cb_ctx.learning_rate
     if hasattr(cb_params.network, 'optimizer') and cb_params.network.optimizer is not None:
         cb_params.network.optimizer.global_step = cb_ctx.global_step
-        cb_params.network.optimizer.learning_rate = cb_ctx.learning_rate
     append_dict = {}
     append_dict["__exception_save__"] = True
     # cb_ctx.global_step is updated by on_train_step_end, if has been updated, it means save current step,
@@ -74,8 +71,6 @@ def _save_checkpoint_on_failure(step, save_info, args, cb_ctx):
 
     # if user has not provided a custom save callback, use default save logic
     ckpt_save_path = cb_ctx.ckpt_save_path
-    if ckpt_save_path is None:
-        raise ValueError("tft save callback: ckpt_save_path is not set!")
     cur_rank = get_rank()
     step_num_in_epoch = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
     cur_epoch_num = cb_params.cur_epoch_num
@@ -433,6 +428,10 @@ class TrainFaultTolerance(Callback):
 
     def __init__(self, ckpt_save_path=None, **kwargs):
         super(TrainFaultTolerance, self).__init__()
+        self.save_cb = kwargs.get("ckpt_save_fn", None)
+        self.ckpt_save_path = ckpt_save_path
+        if self.save_cb is None and self.ckpt_save_path is None:
+            raise ValueError("TrainFaultTolerance construct need to set ckpt_save_fn or ckpt_save_path!")
         self.tft = tft_handler.get_tft()
         self._check_init()
         self.global_step = None
@@ -441,11 +440,9 @@ class TrainFaultTolerance(Callback):
         self.is_uce_rank = False
         self.cb_params = None
         self.device_id = context.get_context("device_id")
-        self.ckpt_save_path = ckpt_save_path
         self.assign = mindspore.ops.Assign()
         self.g_one = Parameter(Tensor([1], dtype=mstype.int32))
         self.s1 = mindspore.hal.Stream()
-        self.save_cb = kwargs.get("ckpt_save_fn", None)
         self.cur_step_num = 0
         self.cur_epoch_num = 0
         _tft_sem_enable()
@@ -458,6 +455,7 @@ class TrainFaultTolerance(Callback):
                 raise ValueError("Must init by tft_handler.init(config=params) if use ARF.")
             logger.warning(f"TFT handle not init, try to init")
             tft_handler.init(config=None)
+            self.tft = tft_handler.get_tft()
             logger.warning(f"TFT handle init ok.")
 
     def _is_params_consistent(self):
@@ -557,13 +555,13 @@ class TrainFaultTolerance(Callback):
         self.cur_step_num = cb_params.cur_step_num
         self.cur_epoch_num = cb_params.cur_epoch_num
         if cb_params.optimizer is not None:
-            self.global_step = copy.deepcopy(cb_params.optimizer.global_step)
-            self.learning_rate = copy.deepcopy(cb_params.optimizer.learning_rate)
+            self.global_step = cb_params.optimizer.global_step.clone()
             self.assign(cb_params.optimizer.tft_g_one_flag, self.g_one)
         elif hasattr(cb_params.network, 'optimizer') and cb_params.network.optimizer is not None:
-            self.global_step = copy.deepcopy(cb_params.network.optimizer.global_step)
-            self.learning_rate = copy.deepcopy(cb_params.network.optimizer.learning_rate)
+            self.global_step = cb_params.network.optimizer.global_step.clone()
             self.assign(cb_params.network.optimizer.tft_g_one_flag, self.g_one)
+        else:
+            raise ValueError("TFT feature need optimizer or network's optimizer!")
         self.tft.tft_end_updating_os(cb_params.cur_step_num)
         logger.info("END Set optimizer finish step status to TFT.")
 
