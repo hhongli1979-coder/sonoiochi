@@ -618,7 +618,8 @@ class Cell(Cell_):
             Validator.check_string(backward_prefetch, ['Auto'], 'backward_prefetch', self.cls_name)
         else:
             Validator.check_non_negative_int(backward_prefetch)
-        self.add_flags_recursive(offload=True, backward_prefetch=backward_prefetch)
+        for prim in self._get_prims_recursively():
+            prim._offload(backward_prefetch=backward_prefetch)
 
     def shard(self, in_strategy, out_strategy=None, parameter_plan=None, device="Ascend", level=0):
         """
