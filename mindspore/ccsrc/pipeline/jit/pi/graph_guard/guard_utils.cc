@@ -1040,10 +1040,10 @@ class MetaTensorData : public ItemData {
     return false;
   }
 
-  PyObject *MakeTensor() {
-    PyObject *tmp = TensorPythonInit(new_tensor_index);
+  py::object MakeTensor() {
+    PyObject *tmp = TensorPythonInit(std::make_shared<mindspore::tensor::TensorPy>(data_type_->type_id(), shape_));
     py::object tensorPytypeNew = py::reinterpret_borrow<py::object>(tmp);
-    return TensorPythonInit(std::make_shared<mindspore::tensor::TensorPy>(data_type_->type_id(), shape_));
+    return tensorPytypeNew;
   }
 
   bool IsDynamicShape() const {

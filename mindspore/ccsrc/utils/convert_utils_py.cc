@@ -783,7 +783,7 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &output, const py::tuple
       }
       tensor::TensorPtr tensor = std::dynamic_pointer_cast<tensor::Tensor>(param->default_param());
       tensor::TensorPyPtr tensorpy = std::make_shared<tensor::TensorPy>(tensor);
-      PyObject *tmp = TensorPythonInit(tensorPy);
+      PyObject *tmp = TensorPythonInit(tensorpy);
       *ret_val = py::reinterpret_borrow<py::object>(tmp);
     }
     *ret_val = SetAdaptedAttrToTensor(*ret_val, output->abstract());
