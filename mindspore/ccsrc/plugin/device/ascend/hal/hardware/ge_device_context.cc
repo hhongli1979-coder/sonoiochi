@@ -47,6 +47,7 @@
 #include "transform/symbol/symbol_utils.h"
 #include "transform/symbol/acl_compiler_symbol.h"
 #include "kernel/ascend/availability/silent_check/ascend_silent_check.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -212,9 +213,28 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
   }
 }
 
+void GeDeviceContext::GeInitialize() const {
+  if (ge_initialized_) {
+    return;
+  }
+  if (!UseSimulationApi()) {
+    MSLogTime msTime;
+    msTime.Start();
+    dynamic_cast<GeGraphExecutor *>(graph_executor_.get())->InitializeGe();
+    msTime.End();
+    MS_LOG(WARNING) << "graph_executor_->InitializeGe() costs: " << msTime.GetRunTimeUS();
+  }
+  // should be called after ge initialize.
+  SetAclOpDebugOption();
+  ge_initialized_ = true;
+}
+
 void GeDeviceContext::Initialize() {
   GilReleaseWithCheck gil_release;
+  MSLogTime msTime1;
+  msTime1.Start();
   std::lock_guard<std::mutex> lock(init_mutex_);
+
   if (initialized_) {
     return;
   }
@@ -245,12 +265,18 @@ void GeDeviceContext::Initialize() {
 
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
+
   if (!UseSimulationApi()) {
     graph_executor_->Initialize();
   }
 
+  MS_LOG(WARNING) << ms_context->GetJitLevel();
+  if (ms_context->GetJitLevel() == "O2") {
+    GeInitialize();
+  }
+
   // should be called after ge initialize.
-  SetAclOpDebugOption();
+  // SetAclOpDebugOption();
 
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(true));
@@ -277,6 +303,8 @@ void GeDeviceContext::Initialize() {
   initialized_ = true;
   pid_ = GetCurrentPID();  // set the pid when first initialize
   MS_LOG(INFO) << "End initializing device context.";
+  msTime1.End();
+  MS_LOG(WARNING) << "GeDeviceContext::Initialize() costs: " << msTime1.GetRunTimeUS();
 }
 
 void GeDeviceContext::Destroy() {

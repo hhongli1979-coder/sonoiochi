@@ -19,6 +19,7 @@
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/ms_context.h"
+#include "utils/ms_utils.h"
 #include "include/common/pybind_api/api_register.h"
 #include "runtime/device/multi_stream_controller.h"
 #include "pybind_api/hal/utils_py.h"
@@ -50,10 +51,20 @@ bool StreamPy::Query() {
 }
 
 void StreamPy::Synchronize() {
-  MS_LOG(DEBUG) << "stream_id:" << stream_id_;
+  MS_LOG(WARNING) << "stream_id:" << stream_id_;
+  MSLogTime msTime, msTime1, msTime2;
+  msTime.Start();
   runtime::Pipeline::Get().WaitForward();
+  msTime.End();
+  MS_LOG(WARNING) << "WaitForward costs: " << msTime.GetRunTimeUS() << "ms";
+  msTime1.Start();
   device::MultiStreamController::GetInstance()->Refresh(device_ctx_);
+  msTime1.End();
+  MS_LOG(WARNING) << "Refresh costs: " << msTime1.GetRunTimeUS() << "ms";
+  msTime2.Start();
   (void)device::MultiStreamController::GetInstance()->SyncStream(device_ctx_, stream_id_);
+  msTime2.End();
+  MS_LOG(WARNING) << "SyncStream costs: " << msTime2.GetRunTimeUS() << "ms";
 }
 
 std::string StreamPy::ToStringRepr() const {
@@ -88,10 +99,20 @@ void SetCurStream(const StreamPyPtr &cur_stream) {
 }
 
 void Synchronize() {
+  MSLogTime msTime, msTime1, msTime2;
   auto device_ctx = GetDeviceCtx();
+  msTime.Start();
   runtime::Pipeline::Get().WaitForward();
+  msTime.End();
+  MS_LOG(WARNING) << "WaitForward costs: " << msTime.GetRunTimeUS() << "ms";
+  msTime1.Start();
   device::MultiStreamController::GetInstance()->Refresh(device_ctx);
+  msTime1.End();
+  MS_LOG(WARNING) << "Refresh costs: " << msTime1.GetRunTimeUS() << "ms";
+  msTime2.Start();
   (void)device::MultiStreamController::GetInstance()->SyncAllStreams(device_ctx);
+  msTime2.End();
+  MS_LOG(WARNING) << "SyncAllStreams costs: " << msTime2.GetRunTimeUS() << "ms";
 }
 
 StreamPyPtr CurrentStream() {
