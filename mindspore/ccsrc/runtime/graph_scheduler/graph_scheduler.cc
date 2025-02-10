@@ -1591,7 +1591,11 @@ void GraphScheduler::UpdateDeviceAddressByRefInternalParameter(const GraphCompil
       MS_LOG(DEBUG) << "After increase ref count for device address:" << origin_node_output_addr
                     << " ref count:" << origin_node_output_addr->original_ref_count();
       origin_node_output_addr->ResetRefCount();
-      cur_node_output_addr->set_pointer_ref_count(origin_node_output_addr->pointer_ref_count());
+      const auto &parser = graph_compiler_info.control_node_parser_;
+      if (parser == nullptr || !parser->IsInited() ||
+          parser->IsSameKernelGraphGroup(front_output_with_index.first, graph)) {
+        cur_node_output_addr->set_pointer_ref_count(origin_node_output_addr->pointer_ref_count());
+      }
     }
   }
 }
@@ -2921,12 +2925,12 @@ void GraphScheduler::LinkDataArrowForGraphParameterStore(AbstractActor *const, A
   if (is_need_copy_actor) {
     auto from_device_context = GetFromActorDeviceContext(data_prepare_actor, to_actor, real_from_kernel_with_idx);
     MS_EXCEPTION_IF_NULL(from_device_context);
-    MS_EXCEPTION_IF_NULL(real_from_kernel_with_idx.first);
+    MS_EXCEPTION_IF_NULL(from_kernel_with_output_idx.first);
     std::string name = "copy_from:" + data_prepare_actor->GetAID().Name() + "_node:" +
-                       (real_from_kernel_with_idx.first->fullname_with_scope() == ""
-                          ? std::to_string((int64_t)(real_from_kernel_with_idx.first.get()))
-                          : real_from_kernel_with_idx.first->fullname_with_scope()) +
-                       "_output_index:" + std::to_string(real_from_kernel_with_idx.second);
+                       (from_kernel_with_output_idx.first->fullname_with_scope() == ""
+                          ? std::to_string((int64_t)(from_kernel_with_output_idx.first.get()))
+                          : from_kernel_with_output_idx.first->fullname_with_scope()) +
+                       "_output_index:" + std::to_string(from_kernel_with_output_idx.second);
     CopyActor *copy_actor = dynamic_cast<CopyActor *>(FetchActor(name));
     if (copy_actor == nullptr) {
       copy_actor = CreateCopyActor(data_prepare_actor, to_actor, real_from_kernel_with_idx, to_kernel_with_input_idx);
