@@ -294,7 +294,6 @@
   "Compile_Ascend_ARM_CentOS": {
     "DIR_ARRAY": [
       "graphengine",
-      "CMakeLists.txt",
       ".gitignore",
       "third_party",
       "cmake",
@@ -743,7 +742,6 @@
   "Compile_UT": {
     "DIR_ARRAY": [
       "graphengine",
-      "CMakeLists.txt",
       ".gitignore",
       "cmake",
       "setup.py",
