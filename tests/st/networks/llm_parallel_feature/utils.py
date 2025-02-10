@@ -169,6 +169,10 @@ def check_graph(graph_path, graph_name, check_pairs):
                 ["grep -r '%s' %s | wc -l" % (key_word, file_path)],
                 shell=True)
             log_cnt = str(log_output, 'utf-8').strip()
+            if log_cnt != str(value):
+                with open(file_path, 'r') as file:
+                    for line in file:
+                        print(line, end='')
             assert log_cnt == str(value), (f"Failed to find {key_word} in {file_path} or content is not correct."
                                            f"Expected occurrences: {value}, but got {log_cnt}")
 
