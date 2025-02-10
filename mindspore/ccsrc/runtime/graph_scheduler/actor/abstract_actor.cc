@@ -36,7 +36,7 @@ AbstractActor::AbstractActor(const std::string &name, KernelTransformType type, 
       memory_free_insert_position_{nullptr},
       enable_input_optimize_(EnableInputOptimize()) {}
 
-void AbstractActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) {
+void AbstractActor::RunOpData(OpData<KernelTensor> *const input_data, OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(input_data);
   MS_EXCEPTION_IF_NULL(input_data->data_);
   // The unused data may be invalid ptr.
@@ -71,7 +71,7 @@ void AbstractActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<
   }
 }
 
-void AbstractActor::RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) {
+void AbstractActor::RunOpControl(AID *const input_control, OpContext<KernelTensor> *const context) {
   auto &sequential_num = context->sequential_num_;
   (void)input_op_controls_[sequential_num].emplace_back(input_control);
 
@@ -84,8 +84,8 @@ void AbstractActor::RunOpControl(AID *const input_control, OpContext<DeviceTenso
   }
 }
 
-void AbstractActor::RunBatchOpData(std::vector<OpData<DeviceTensor> *> *const batch_input_data,
-                                   OpContext<DeviceTensor> *const context) {
+void AbstractActor::RunBatchOpData(std::vector<OpData<KernelTensor> *> *const batch_input_data,
+                                   OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(batch_input_data);
   MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
@@ -95,7 +95,7 @@ void AbstractActor::RunBatchOpData(std::vector<OpData<DeviceTensor> *> *const ba
   }
 }
 
-bool AbstractActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) const {
+bool AbstractActor::CheckRunningCondition(const OpContext<KernelTensor> *context) const {
   MS_EXCEPTION_IF_NULL(context);
   if (input_datas_num_ != 0) {
     const auto &data_iter = input_op_datas_.find(context->sequential_num_);
@@ -127,17 +127,17 @@ bool AbstractActor::CheckRunningCondition(const OpContext<DeviceTensor> *context
   return true;
 }
 
-void AbstractActor::EraseInput(const OpContext<DeviceTensor> *context) {
+void AbstractActor::EraseInput(const OpContext<KernelTensor> *context) {
   (void)input_op_datas_.erase(context->sequential_num_);
   (void)input_op_controls_.erase(context->sequential_num_);
 }
 
 void AbstractActor::FetchInputByTensorStore(
-  std::vector<DeviceTensor *> *const input_device_tensors, std::vector<KernelTensor *> *const input_kernel_tensors,
+  std::vector<KernelTensor *> *const input_device_tensors, std::vector<KernelTensor *> *const input_kernel_tensors,
   std::vector<abstract::AbstractBasePtr> *const input_kernel_tensors_for_infer,
-  std::vector<DeviceTensor *> *const memory_free_tensors, OpContext<DeviceTensor> *const context) const {
+  std::vector<KernelTensor *> *const memory_free_tensors, OpContext<KernelTensor> *const context) const {
   for (auto &device_tensor_store_key : device_tensor_store_keys_) {
-    auto device_tensor = DeviceTensorStore::GetInstance()
+    auto device_tensor = KernelTensorStore::GetInstance()
                            .Fetch(device_tensor_store_key.second.get(), device_contexts_[0]->GetDeviceType())
                            .get();
     if (device_tensor == nullptr) {
@@ -161,9 +161,9 @@ void AbstractActor::FetchInputByTensorStore(
 }
 
 void AbstractActor::FetchParameterByTensorStore(
-  std::vector<DeviceTensor *> *const input_device_tensors, std::vector<KernelTensor *> *const input_kernel_tensors,
+  std::vector<KernelTensor *> *const input_device_tensors, std::vector<KernelTensor *> *const input_kernel_tensors,
   std::vector<abstract::AbstractBasePtr> *const input_kernel_tensors_for_infer,
-  std::vector<DeviceTensor *> *const memory_free_tensors, OpContext<DeviceTensor> *const context) {
+  std::vector<KernelTensor *> *const memory_free_tensors, OpContext<KernelTensor> *const context) {
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kInputProcess, "FetchParameter", true);
   for (const auto &parameter_index : parameter_indexs_) {
     auto device_tensor = FetchParameter(parameter_index.second, context, device_contexts_[0], GetAID());
@@ -186,7 +186,7 @@ void AbstractActor::InitOutputData() {
   mindspore::HashMap<std::string, size_t> batch_op_count;
   for (auto &data_arrow : output_data_arrows_) {
     MS_EXCEPTION_IF_NULL(data_arrow);
-    auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
+    auto data = std::make_unique<OpData<KernelTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
     auto &to_op_name = data_arrow->to_op_id_.Name();
 
     // Identify whether the output data flag is kOutputDataFlagToStack.
@@ -224,11 +224,11 @@ void AbstractActor::InitOutputData() {
 }
 
 void AbstractActor::SendOutputData(
-  OpContext<DeviceTensor> *const context, const std::vector<AnfNodePtr> &output_data_nodes,
+  OpContext<KernelTensor> *const context, const std::vector<AnfNodePtr> &output_data_nodes,
   const std::vector<DataArrowPtr> &output_data_arrows,
-  const std::vector<std::pair<OpDataUniquePtr<DeviceTensor>, size_t>> &output_data_list,
+  const std::vector<std::pair<OpDataUniquePtr<KernelTensor>, size_t>> &output_data_list,
   const mindspore::HashMap<DataArrow *, size_t> &data_arrow_to_fusion_actor_indexs,
-  mindspore::HashMap<std::string, std::vector<OpData<DeviceTensor> *>> *batch_output_data) {
+  mindspore::HashMap<std::string, std::vector<OpData<KernelTensor> *>> *batch_output_data) {
   for (size_t i = 0; i < output_data_list.size(); ++i) {
     auto &output_data = output_data_list[i];
     auto &to_op_id = output_data.first->op_id_;
@@ -254,7 +254,7 @@ void AbstractActor::SendOutputData(
     } else if (TEST_FLAG(output_data.second, kOutputDataFlagToStack)) {
       // Create a new op data for stack actor.
       auto to_stack_data =
-        std::make_unique<OpData<DeviceTensor>>(to_op_id, output_data.first->data_, output_data.first->index_);
+        std::make_unique<OpData<KernelTensor>>(to_op_id, output_data.first->data_, output_data.first->index_);
       (void)to_stack_data_.emplace_back(std::move(to_stack_data));
       if (TEST_FLAG(output_data.second, kOutputDataFlagBetweenFusion)) {
         const auto &to_actor = FetchSubActorInFusionActor(to_op_id.Name());
@@ -278,7 +278,7 @@ void AbstractActor::SendOutputData(
   }
 }
 
-void AbstractActor::SendOutput(OpContext<DeviceTensor> *const context) {
+void AbstractActor::SendOutput(OpContext<KernelTensor> *const context) {
   // Must be the execution order: send data --> send control, avoid the illegal timing problem.
   // 1.Send output data.
   SendOutputData(context, output_data_nodes_, output_data_arrows_, output_data_, data_arrow_to_fusion_actor_indexs_,
@@ -308,7 +308,7 @@ AbstractActor *AbstractActor::FetchSubActorInFusionActor(const std::string &sub_
   return (parent_fusion_actor_->sub_actors_[sub_actor_name]).get();
 }
 
-bool AbstractActor::IsOutputAddressPersisted(const DeviceTensor *output_device_tensor,
+bool AbstractActor::IsOutputAddressPersisted(const KernelTensor *output_device_tensor,
                                              const KernelWithIndex &output_node) {
   MS_EXCEPTION_IF_NULL(output_node.first);
   MS_EXCEPTION_IF_NULL(output_device_tensor);

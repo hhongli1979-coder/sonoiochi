@@ -91,7 +91,9 @@ class GPUDeviceAddress : public LoadableDeviceAddress {
 
   bool AsyncDeviceToHost(size_t size, void *host_ptr) const override;
 
-  void ClearUserData() override;
+  void ClearUserData(const UserDataPtr &user_data) override;
+
+  DeviceAddressPtr CloneDeviceAddress() override;
 
  protected:
   bool CopyDeviceToHost(void *dst, const void *src, size_t size, bool async, size_t stream_id) const override;

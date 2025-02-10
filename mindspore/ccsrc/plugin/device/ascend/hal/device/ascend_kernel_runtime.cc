@@ -411,7 +411,7 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
 
   const auto kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
     {node_index.first, node_index.second}, device_ptr, device_size, format, type_id, {}, kAscendDevice, device_id);
-  auto ascend_device_address_ptr = std::make_shared<AscendDeviceAddress>(kernel_tensor);
+  auto ascend_device_address_ptr = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(ascend_device_address_ptr);
   kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(node_index.first));
 

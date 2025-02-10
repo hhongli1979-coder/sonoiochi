@@ -67,6 +67,7 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
     SetDevicePtrDeleter();
   }
   ~AscendDeviceAddress() override;
+  DeviceAddressPtr CloneDeviceAddress() override;
   void DeviceSynchronizerInit() override;
   bool SyncDeviceToHost(size_t size, void *const host_ptr) const override;
   bool SyncHostToDevice(size_t size, const void *host_ptr) const override;

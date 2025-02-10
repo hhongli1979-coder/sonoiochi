@@ -459,12 +459,12 @@ void *LoadableDeviceAddress::GetOffloadPtr() const {
 }
 
 // Return whether DeviceAddress has a valid ptr.
-bool LoadableDeviceAddress::IsPtrValid() const {
+bool LoadableDeviceAddress::IsPtrValid(const HeterogeneousInfoPtr &hete_info) const {
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   if (GetDevicePtr() != nullptr) {
     return true;
   }
-  const auto &hete_info = kernel_tensor_ == nullptr ? nullptr : kernel_tensor_->heterogeneous_info();
+
   if (hete_info != nullptr) {
     if (hete_info->host_ptr_ != nullptr || !hete_info->file_name_.empty()) {
       return true;
@@ -480,7 +480,7 @@ bool LoadableDeviceAddress::IsPtrValid() const {
 }
 
 // Load first if data is offloaded and return the device ptr.
-void *LoadableDeviceAddress::GetValidPtr(size_t stream_id) {
+void *LoadableDeviceAddress::GetValidPtr(const UserDataPtr user_data, bool *need_sync_user_data, size_t stream_id) {
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   if (mem_offloaded() && !Load(stream_id)) {
     MS_LOG(EXCEPTION) << "Load offloaded memory failed";
@@ -490,7 +490,13 @@ void *LoadableDeviceAddress::GetValidPtr(size_t stream_id) {
     return nullptr;
   }
 
-  return DeviceAddress::GetValidPtr(stream_id);
+  return DeviceAddress::GetValidPtr(user_data, need_sync_user_data, stream_id);
+}
+
+DeviceAddressPtr LoadableDeviceAddress::CloneDeviceAddress() {
+  auto clone_address_common = std::make_shared<AddressCommon>(address_common_);
+  auto clone_device_address = std::make_shared<LoadableDeviceAddress>(clone_address_common);
+  return clone_device_address;
 }
 }  // namespace device
 }  // namespace mindspore

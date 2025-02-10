@@ -826,7 +826,7 @@ void GeGraphExecutor::FreeInputOutputMemory(const KernelGraphPtr &graph) const {
 
 DeviceAddressPtr GeGraphExecutor::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor,
                                                       bool is_need_alloc_mem) const {
-  auto address = ge_res_manager_->CreateDeviceAddress(kernel_tensor);
+  auto address = kernel_tensor->device_address();
   if (is_need_alloc_mem) {
     ge_res_manager_->AllocateMemory(address.get(), kDefaultStreamIndex);
   }

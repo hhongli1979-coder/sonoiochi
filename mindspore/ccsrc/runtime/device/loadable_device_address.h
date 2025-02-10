@@ -45,7 +45,7 @@ using LoadableMemberPtr = std::unique_ptr<LoadableMember>;
 // LoadableDeviceAddress provide the ability to offload data on device to ddr or disk and load it back later.
 class BACKEND_EXPORT LoadableDeviceAddress : public DeviceAddress {
  public:
-  explicit LoadableDeviceAddress(const KernelTensorPtr &kernel_tensor) : DeviceAddress(kernel_tensor) {}
+  explicit LoadableDeviceAddress() : DeviceAddress() {}
   LoadableDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) {}
   LoadableDeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id)
       : DeviceAddress(ptr, size, format, type_id) {}
@@ -63,6 +63,8 @@ class BACKEND_EXPORT LoadableDeviceAddress : public DeviceAddress {
   LoadableDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
                         const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id)
       : DeviceAddress(ptr, size, format, type_id, node_index, device_name, device_id) {}
+
+  DeviceAddressPtr CloneDeviceAddress() override;
 
   bool mem_offloaded() const final {
     if (loadable_mem_ == nullptr) {
@@ -91,10 +93,10 @@ class BACKEND_EXPORT LoadableDeviceAddress : public DeviceAddress {
   void *GetOffloadPtr() const final;
 
   // Return whether DeviceAddress has a valid ptr.
-  bool IsPtrValid() const final;
+  bool IsPtrValid(const HeterogeneousInfoPtr &hete_info) const final;
 
   // Load first if data is offloaded and return the device ptr.
-  void *GetValidPtr(size_t stream_id) final;
+  void *GetValidPtr(const UserDataPtr user_data, bool *need_sync_user_data, size_t) final;
 
   void Swap(DeviceAddress *other) override;
 

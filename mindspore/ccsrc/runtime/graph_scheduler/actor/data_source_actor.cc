@@ -449,16 +449,10 @@ void HostQueueDataSourceActor::ReleaseData() {
       auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
         {old_address->device_name(), old_address->device_id()});
       MS_EXCEPTION_IF_NULL(device_context);
-      const auto &kernel_tensor = old_address->kernel_tensor();
-      MS_EXCEPTION_IF_NULL(kernel_tensor);
-      auto new_kernel_tensor = kernel_tensor->CloneKernelTensor();
-      MS_EXCEPTION_IF_NULL(new_kernel_tensor);
-      new_kernel_tensor->set_device_ptr(nullptr);
+      auto new_address = std::make_shared<device::DeviceAddress>(old_address);
+      new_address->set_device_ptr(nullptr);
 
-      auto new_address = device_context->device_res_manager_->CreateDeviceAddress(new_kernel_tensor);
-      MS_EXCEPTION_IF_NULL(new_address);
-      MS_LOG(DEBUG) << "Create device tensor:" << new_address << " type:" << new_address->type_id()
-                    << ", kernel tensor addr:" << new_kernel_tensor.get();
+      MS_LOG(DEBUG) << "Create device tensor:" << new_address << " type:" << new_address->type_id();
       new_address->set_original_ref_count(old_address->original_ref_count());
       new_address->ResetRefCount();
       new_address->set_flag(old_address->flag());

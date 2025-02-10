@@ -206,6 +206,7 @@ void ControlNodeScheduler::BuildGraphParameterStoreForControlNode(const GraphCom
                     << " type:" << (kernel_tensor->GetType() == nullptr ? "null" : kernel_tensor->GetType()->ToString())
                     << " shape:"
                     << (kernel_tensor->GetShape() == nullptr ? "null" : kernel_tensor->GetShape()->ToString());
+      AnfAlgo::SetOutputKernelTensor(kernel_tensor, parameter_with_index.second, parameter_with_index.first.get());
       AnfAlgo::SetOutputAddr(new_address, parameter_with_index.second, parameter_with_index.first.get());
       cur_graph_parameter_store->Push(real_outer_idx, real_inner_idx, new_address, new_address->GetDeviceType(), 0);
       MS_LOG(INFO) << "BuildGraphParameterStoreForControlNode succeed ";
@@ -285,6 +286,7 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
                     << " type:" << (kernel_tensor->GetType() == nullptr ? "null" : kernel_tensor->GetType()->ToString())
                     << " shape:"
                     << (kernel_tensor->GetShape() == nullptr ? "null" : kernel_tensor->GetShape()->ToString());
+      AnfAlgo::SetOutputKernelTensor(kernel_tensor, parameter_with_index.second, parameter_with_index.first.get());
       AnfAlgo::SetOutputAddr(new_address, parameter_with_index.second, parameter_with_index.first.get());
 
       (void)node_map.emplace(parameter_with_index, control_node_ds_actor->data_node_with_indexs_.size());

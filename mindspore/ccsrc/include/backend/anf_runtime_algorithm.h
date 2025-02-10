@@ -144,12 +144,10 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
 
   // Create output kernel tensor for node using node's shape, type and value,
   // and set device information to kernel tensor.
-  static KernelTensorPtr CreateOutputKernelTensorWithDeviceInfo(const AnfWithOutIndex &node_with_index,
-                                                                void *const device_ptr, size_t size,
-                                                                const string &format, TypeId dtype_id,
-                                                                const ShapeVector &host_shape,
-                                                                const std::string &device_name, uint32_t device_id,
-                                                                const UserDataPtr &user_data = nullptr);
+  static KernelTensorPtr CreateOutputKernelTensorWithDeviceInfo(
+    const AnfWithOutIndex &node_with_index, device::DeviceContext *const device_context, void *const device_ptr,
+    size_t size, const string &format, TypeId dtype_id, const ShapeVector &host_shape, const std::string &device_name,
+    uint32_t device_id, const UserDataPtr &user_data = nullptr, uint32_t stream_id = 0);
 
   // Get all input memory size list for node.
   static std::vector<size_t> GetNodeInputSizeList(const AnfNodePtr &node);
@@ -157,6 +155,8 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static size_t GetOutputAddressNum(const AnfNodePtr &node);
   // set output device addr of anf_node
   static void SetOutputAddr(const DeviceAddressPtr &addr, size_t output_idx, AnfNode *node);
+  // set output kernel tensor of anf node
+  static void SetOutputKernelTensor(const KernelTensorPtr &kernel_tensor, size_t output_idx, AnfNode *node);
   // set workspace device addr of anf_node
   static void SetWorkspaceAddr(const DeviceAddressPtr &addr, size_t output_idx, AnfNode *node);
   // get workspace device addr of anf_node

@@ -355,22 +355,22 @@ void GPUDeviceAddress::ClearDeviceMemory() {
   }
 }
 
-void GPUDeviceAddress::ClearUserData() {
-  if (user_data() == nullptr || (!user_data()->has(kUserDataType))) {
+void GPUDeviceAddress::ClearUserData(const UserDataPtr &user_data) {
+  if (user_data == nullptr || (!user_data->has(kUserDataType))) {
     return;
   }
 
-  auto user_data_type = user_data()->get<UserDataType>(kUserDataType);
+  auto user_data_type = user_data->get<UserDataType>(kUserDataType);
   MS_EXCEPTION_IF_NULL(user_data_type);
   if (*user_data_type == UserDataType::kUserTypeHashTable) {
 #if CUDA_VERSION > 11000 && defined(__linux__)
-    auto key_type = user_data()->get<TypeId>(kHashTableKeyType);
-    auto value_type = user_data()->get<TypeId>(kHashTableValueType);
+    auto key_type = user_data->get<TypeId>(kHashTableKeyType);
+    auto value_type = user_data->get<TypeId>(kHashTableValueType);
     MS_EXCEPTION_IF_NULL(key_type);
     MS_EXCEPTION_IF_NULL(value_type);
     const auto &iter = hashtable_func_list.find({*key_type, *value_type});
     if (iter != hashtable_func_list.end()) {
-      return std::get<kClearFuncIndex>(iter->second)(user_data());
+      return std::get<kClearFuncIndex>(iter->second)(user_data);
     } else {
       MS_LOG(EXCEPTION) << "Unsupported hash table type:" << *key_type << " and:" << *value_type;
     }
@@ -434,6 +434,12 @@ bool GPUDeviceAddress::CopyHostToDevice(void *dst, const void *src, const size_t
 
 bool GPUDeviceAddress::CopyDeviceToHost(void *dst, const void *src, const size_t &size) const {
   return GPUDeviceManager::GetInstance().CopyDeviceMemToHost(dst, const_cast<void *>(src), size);
+}
+
+DeviceAddressPtr GPUDeviceAddress::CloneDeviceAddress() {
+  auto clone_address_common = std::make_shared<AddressCommon>(address_common_);
+  auto clone_device_address = std::make_shared<GPUDeviceAddress>(clone_address_common);
+  return clone_device_address;
 }
 
 /*

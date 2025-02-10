@@ -57,7 +57,7 @@ DeviceAddressPtr StatisticKernel::GenerateDeviceAddress(const size_t &mem_size, 
   if (value) {
     tensor->SetValue(value);
   }
-  return device_context_->device_res_manager_->CreateDeviceAddress(tensor);
+  return tensor->device_address();
 }
 
 DeviceAddressPtr StatisticKernel::GetWorkSpaceDeviceAddress(const vector<KernelTensor *> &inputs,

@@ -1017,8 +1017,9 @@ std::vector<KernelTensor *> AnfRuntimeAlgorithm::GetOrCreateAllOutputKernelTenso
 }
 
 KernelTensorPtr AnfRuntimeAlgorithm::CreateOutputKernelTensorWithDeviceInfo(
-  const AnfWithOutIndex &node_with_index, void *const device_ptr, size_t size, const string &format, TypeId dtype_id,
-  const ShapeVector &host_shape, const std::string &device_name, uint32_t device_id, const UserDataPtr &user_data) {
+  const AnfWithOutIndex &node_with_index, device::DeviceContext *const device_context, void *const device_ptr,
+  size_t size, const string &format, TypeId dtype_id, const ShapeVector &host_shape, const std::string &device_name,
+  uint32_t device_id, const UserDataPtr &user_data, uint32_t stream_id) {
   abstract::BaseShapePtr shape;
   TypePtr type;
   ValuePtr value;
@@ -1037,6 +1038,15 @@ KernelTensorPtr AnfRuntimeAlgorithm::CreateOutputKernelTensorWithDeviceInfo(
     std::tie(shape, type, value) = GetAbstractInfo(node_with_index.first, node_with_index.second);
   }
 
+  MS_LOG(DEBUG) << "Create device address for node: " << node_with_index.first->fullname_with_scope()
+                << ", output index: " << node_with_index.second << ", device ptr: " << device_ptr << ", size: " << size
+                << ", shape vector: {}" << ", format: " << format << ", dtype id: " << dtype_id
+                << ", device name: " << device_name << ", device id: " << device_id << ", stream id: " << stream_id;
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  auto device_address = device_context->device_res_manager_->CreateDeviceAddress(device_ptr, size, {}, format, dtype_id,
+                                                                                 device_name, device_id, stream_id);
+
   MS_EXCEPTION_IF_NULL(shape);
   MS_EXCEPTION_IF_NULL(type);
   MS_LOG(DEBUG) << "Create output kernel tensor for node: " << node_with_index.first->fullname_with_scope()
@@ -1044,8 +1054,8 @@ KernelTensorPtr AnfRuntimeAlgorithm::CreateOutputKernelTensorWithDeviceInfo(
                 << ", Type: " << type->ToString() << ", Value: " << (value ? value->ToString() : "nullptr")
                 << ", host shape: " << host_shape;
 
-  auto out_tensor = std::make_shared<kernel::KernelTensor>(shape, type, value, device_ptr, size, format, dtype_id,
-                                                           host_shape, device_name, device_id, user_data);
+  auto out_tensor = std::make_shared<kernel::KernelTensor>(device_address, shape, type, value, host_shape, user_data);
+  SetOutputKernelTensor(out_tensor, node_with_index.second, node_with_index.first.get());
   if (info) {
     out_tensor->set_tensor_storage_info(info);
   }
@@ -1079,6 +1089,18 @@ void AnfRuntimeAlgorithm::SetOutputAddr(const DeviceAddressPtr &addr, size_t out
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
   if (!kernel_info->SetOutputAddr(addr, output_idx)) {
+    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set output index:" << output_idx << " fail."
+                      << trace::DumpSourceLines(node);
+  }
+}
+
+// set output kernel tensor of anf node
+void AnfRuntimeAlgorithm::SetOutputKernelTensor(const KernelTensorPtr &kernel_tensor, size_t output_idx,
+                                                AnfNode *node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  if (!kernel_info->SetOutputKernelTensor(kernel_tensor, output_idx)) {
     MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set output index:" << output_idx << " fail."
                       << trace::DumpSourceLines(node);
   }

@@ -223,22 +223,35 @@ bool GeDeviceResManager::SyncCopyStream() const {
   return AscendStreamMng::GetInstance().SyncStream(copy_stream);
 }
 
-DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
-  MS_EXCEPTION_IF_NULL(kernel_tensor);
+DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
+                                                         const Format &format, TypeId type_id,
+                                                         const std::string &device_name, uint32_t device_id,
+                                                         uint32_t stream_id) const {
+  auto real_device_name = device_name;
+  auto real_device_id = device_id;
+
   if (!is_use_cpu_memory_) {
-    if (kernel_tensor->device_name().empty()) {
-      kernel_tensor->set_device_name(kAscendDevice);
-      kernel_tensor->set_device_id(runtime_instance_->device_id());
+    if (device_name.empty()) {
+      real_device_name = device_context_->device_context_key().device_name_;
+      real_device_id = device_context_->device_context_key().device_id_;
+      MS_LOG(DEBUG) << "Create Device address with real device name: " << real_device_name
+                    << ", real device id: " << real_device_id;
     }
-    auto device_address = std::make_shared<AscendDeviceAddress>(kernel_tensor);
+    auto device_address = std::make_shared<AscendDeviceAddress>(ptr, size, shape_vector, format, type_id,
+                                                                real_device_name, real_device_id, stream_id);
     device_address->set_device_synchronizer(std::make_shared<AscendDeviceSynchronizer>());
-    return device_address;
+    return device address;
   } else {
-    if (kernel_tensor->device_name().empty()) {
-      kernel_tensor->set_device_name(kCPUDevice);
-      kernel_tensor->set_device_id(0);
+    auto real_device_name = device_name;
+    auto real_device_id = device_id;
+    if (device_name.empty()) {
+      real_device_name = kCPUDevice;
+      real_device_id = 0;
+      MS_LOG(DEBUG) << "Create Device address with real device name: " << real_device_name
+                    << ", real device id: " << real_device_id;
     }
-    auto device_address = std::make_shared<cpu::CPUDeviceAddress>(kernel_tensor);
+    auto device_address = std::make_shared<cpu::CPUDeviceAddress>(ptr, size, shape_vector, format, type_id, kCPUDevice,
+                                                                  real_device_id, stream_id);
     device_address->set_device_synchronizer(std::make_shared<cpu::CPUDeviceSynchronizer>());
     return device_address;
   }
