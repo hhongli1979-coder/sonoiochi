@@ -109,27 +109,22 @@ def test_int8_tensor_and_uint8_tensors_add():
 def test_float_tensor_and_str_add():
     x = Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=np.float32))
     y = "ok"
-    with pytest.raises(TypeError) as er:
-        ret = x + y
-    assert "Failed calling Add with" in str(er.value)
-    assert "Add()(input=Tensor, other=string)" in str(er.value)
-    assert "Add()(input=<Number, Tensor>, other=<Number, Tensor>)" in str(er.value)
+    with pytest.raises(TypeError):
+        res = x + y
 
 
 def test_float_tensor_and_tuple_add():
     x = Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=np.float32))
     y = (1, 2, 3)
-    ret_actual = x + y
-    ret_expect = Tensor(np.array([[1.1, 2.2, 3.3], [1.4, 2.5, 3.6]], dtype=np.float32))
-    assert (ret_actual.asnumpy() == ret_expect.asnumpy()).all()
+    with pytest.raises(TypeError):
+        res = x + y
 
 
 def test_float_tensor_and_list_add():
     x = Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=np.float32))
     y = [1, 2, 3]
-    ret_actual = x + y
-    ret_expect = Tensor(np.array([[1.1, 2.2, 3.3], [1.4, 2.5, 3.6]], dtype=np.float32))
-    assert (ret_actual.asnumpy() == ret_expect.asnumpy()).all()
+    with pytest.raises(TypeError):
+        res = x + y
 
 
 def test_float_tensor_and_bool_tensors_add_grad():

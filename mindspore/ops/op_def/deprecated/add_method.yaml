@@ -5,7 +5,7 @@ add:
       dtype: tensor
     other:
       dtype: tensor
-      type_cast: any
+      type_cast: number
   returns:
     output:
       dtype: tensor
