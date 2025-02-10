@@ -203,6 +203,9 @@ def get_ckpt_path_with_strategy(cur_ckpt_path, cur_strategy_path):
         >>> ckpt_file_new = get_ckpt_path_with_strategy(ckpt_file, strategy_file)
         >>> print(ckpt_file_new)
     """
+    cur_rank = get_rank()
+    if f"rank_{str(cur_rank)}" in cur_ckpt_path and os.path.isfile(cur_ckpt_path):
+        return cur_ckpt_path
     dp = _get_cur_rank_dp(cur_strategy_path)
     pattern = r'rank_\d+'
     for i in dp:
@@ -709,6 +712,9 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         s1 = mindspore.hal.Stream()
         with mindspore.hal.StreamCtx(s1):
             save_obj = _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func)
+        for k_name, value in append_dict.items():
+            if isinstance(value, (Tensor, Parameter)):
+                append_dict[k_name] = Tensor(Tensor_.move_to(value, "CPU", False))
         s1.synchronize()
     else:
         save_obj = _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func)
