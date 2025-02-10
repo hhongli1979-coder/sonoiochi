@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_LITE_TOOLS_GRAPH_KERNEL_RUNTIME_AKG_KERNEL_LOADER_H_
 #define MINDSPORE_LITE_TOOLS_GRAPH_KERNEL_RUNTIME_AKG_KERNEL_LOADER_H_
+#include <elf.h>
 
 #include <string>
 #include <vector>
