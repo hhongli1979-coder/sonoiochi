@@ -168,15 +168,8 @@ AbstractBasePtrList EvaluateArguments(const ConfigPtrList &args_conf_list) {
     MS_EXCEPTION_IF_NULL(result);
     const auto &abs = result->abstract();
     // Check if there's an inplace abstract and use it.
-    AbstractBasePtr real_abs;
     MS_EXCEPTION_IF_NULL(abs);
-    if (abs->inplace_abstract() == nullptr) {
-      real_abs = abs;
-    } else {
-      real_abs = abs->inplace_abstract();
-      MS_LOG(INFO) << "Use inplace abstract, " << abs->ToString() << " -> " << real_abs->ToString();
-    }
-    (void)args_abs_list.emplace_back(real_abs);
+    (void)args_abs_list.emplace_back(abs);
   }
   return args_abs_list;
 }
@@ -676,6 +669,14 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
                         << (out_conf ? out_conf->ToString() : "NULL") << ", old_sequence: " << old_sequence->ToString()
                         << ", new_sequence: " << new_sequence->ToString();
         }
+      }
+    }
+    for (size_t i = 0; i < args_abs_list.size(); ++i) {
+      // Update inputs inplace abstract.
+      const auto &old_arg = iter->first[i];
+      const auto &new_arg = args_abs_list[i];
+      if (old_arg != nullptr && old_arg->inplace_abstract() != nullptr && new_arg != nullptr) {
+        new_arg->set_inplace_abstract(old_arg->inplace_abstract());
       }
     }
   }
