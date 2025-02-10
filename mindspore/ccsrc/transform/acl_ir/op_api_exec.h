@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_ACL_IR_OP_API_EXEC_H_
 #define MINDSPORE_CCSRC_TRANSFORM_ACL_IR_OP_API_EXEC_H_
 
+#include <chrono>
 #include <dlfcn.h>
 #include <vector>
 #include <functional>
@@ -151,7 +152,7 @@ void AclnnFinalize();
 template <typename T>
 class GraphCache {
  public:
-  explicit GraphCache(transform::aclOpExecutor *executor, T &&param) : executor_(executor), converted_params_(param) {}
+  explicit GraphCache(transform::aclOpExecutor *executor, T &&param) : converted_params_(param), executor_(executor) {}
   std::vector<ShapeVector> operator()(const transform::ProcessCacheType &process_cache_type,
                                       const std::vector<std::vector<void *>> &address_list = {}) {
     static auto release_executor_func = transform::OpApiDefaultResource::GetInstance().release_executor_func();
@@ -175,10 +176,9 @@ class GraphCache {
     }
     return {};
   }
-
+  T converted_params_;
  private:
   transform::aclOpExecutor *executor_;
-  T converted_params_;
 };
 
 template <typename T>
@@ -464,7 +464,11 @@ class ApiCachePool {
       MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", please check!"; \
     }                                                                                                    \
     auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                            \
+    static std::chrono::system_clock::time_point start, end;                                             \
+    start = std::chrono::system_clock::now();                                                            \
     auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                   \
+    end = std::chrono::system_clock::now();                                                              \
+    MS_LOG(WARNING) << "launch time:--------" << std::chrono::duration_cast<std::chrono::microseconds>(end - start).count(); \
     if (api_ret != 0) {                                                                                  \
       CHECK_AND_THROW_UCE_ERROR(aclnn_api);                                                              \
       MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << aclGetRecentErrMsg();           \

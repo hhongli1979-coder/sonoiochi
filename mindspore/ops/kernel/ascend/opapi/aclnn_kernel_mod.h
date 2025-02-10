@@ -296,12 +296,12 @@ class AclnnKernelMod : public KernelMod {
   std::string op_type_;
   uint64_t hash_id_{0};
   std::unordered_set<uint64_t> cache_hash_;
-  std::unordered_map<std::string, std::pair<size_t, size_t>> ops_workspace_size_map_;
+  static std::unordered_map<std::string, std::pair<size_t, size_t>> ops_workspace_size_map_;
   size_t ops_workspace_size_idx_{0};
   static bool is_dynamic_;
   std::mutex mtx_;
-  std::unordered_map<uint64_t, std::list<CacheTuple>::iterator> hash_map_;
-  std::list<CacheTuple> hash_cache_;
+  static std::unordered_map<uint64_t, std::list<CacheTuple>::iterator> hash_map_;
+  static std::list<CacheTuple> hash_cache_;
   size_t capacity_{1024};
 
   static constexpr size_t kWsSizeIndex = 0;

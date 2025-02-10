@@ -27,6 +27,9 @@ namespace mindspore {
 namespace kernel {
 bool AclnnKernelMod::is_dynamic_ = false;
 
+std::unordered_map<std::string, std::pair<size_t, size_t>> AclnnKernelMod::ops_workspace_size_map_;
+std::unordered_map<uint64_t, std::list<CacheTuple>::iterator> AclnnKernelMod::hash_map_;
+std::list<CacheTuple> AclnnKernelMod::hash_cache_;
 bool AclnnKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   MS_LOG(DEBUG) << "AclnnKernelMod Init";
   return true;
