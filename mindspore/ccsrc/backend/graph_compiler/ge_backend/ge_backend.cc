@@ -553,8 +553,7 @@ void GEBackend::RunGraph(const std::string &graph_info, const device::DeviceCont
 
 bool GEBackend::DebugOnStepBegin(const KernelGraphPtr &func_graph) {
   MS_LOG(INFO) << "Debug on step begin.";
-  if (common::GetEnv("ENABLE_MS_GE_DUMP") != "1" &&
-      ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE &&
+  if (ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE &&
       ConfigManager::GetInstance().iter_num() != 1) {
     MS_LOG(EXCEPTION) << "When using acl dump in data sink mode, sink size must be 1, but got "
                       << ConfigManager::GetInstance().iter_num() << ".";
@@ -574,9 +573,7 @@ bool GEBackend::DebugOnStepBegin(const KernelGraphPtr &func_graph) {
       hookDebugger.HookOnStepBegin(device_id, func_graph, step_count_num, false);
       return true;
     }
-    if (common::GetEnv("ENABLE_MS_GE_DUMP") != "1") {
-      return ACLDump(device_id, func_graph);
-    }
+    return ACLDump(device_id, func_graph);
   }
   return false;
 }
@@ -600,10 +597,9 @@ bool GEBackend::ACLDump(uint32_t device_id, const KernelGraphPtr &graph) {
   DumpJsonParser::GetInstance().UpdateDumpIter(step_count_num);
   MS_LOG(INFO) << "Dump iter: " << step_count_num;
 
-  auto enable_ge_dump = common::GetEnv("ENABLE_MS_GE_DUMP");
-  if (DumpJsonParser::GetInstance().async_dump_enabled() && enable_ge_dump != "1") {
+  if (DumpJsonParser::GetInstance().async_dump_enabled()) {
     bool is_init = false;
-    if ((enable_ge_dump != "1") && !(DumpJsonParser::GetInstance().DumpEnabledForIter())) {
+    if (!DumpJsonParser::GetInstance().DumpEnabledForIter()) {
       is_init = true;
     } else {
       std::string dump_path = DumpJsonParser::GetInstance().path();
