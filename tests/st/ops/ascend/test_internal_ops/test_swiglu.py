@@ -82,6 +82,7 @@ def _test_swiglu(shape, dim, np_dtype, is_dyn):
 
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.platform_ascend310p
 @pytest.mark.parametrize('shape', [(1, 6144), (16, 5504)])
 @pytest.mark.parametrize('dim', [-1])
 @pytest.mark.parametrize('dtype', [np.float32, np.float16, bfloat16])
@@ -98,6 +99,7 @@ def test_swiglu(shape, dim, dtype, is_dyn):
 
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.platform_ascend310p
 @pytest.mark.parametrize('shape', [(1, 3584), (256, 6144), (16, 5376)])
 @pytest.mark.env_onecard
 def test_swiglu_dyn_shape(shape):
