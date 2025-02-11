@@ -66,6 +66,8 @@ class AscendDeviceResManager : public DeviceResManager {
   void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
               bool blocking, bool *return_self) override;
 
+  bool To(DeviceAddressPtr device_address, const std::string &to, bool blocking) override;
+
   bool LoadCollectiveCommLib() override;
   bool IsEnableVmm() const override;
 
@@ -150,6 +152,9 @@ class AscendDeviceResManager : public DeviceResManager {
   std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() override;
 
  private:
+  bool AllocateForHete(DeviceAddress *const &address, mindspore::kernel::HeterogeneousInfoPtr hete_info) const;
+  void FreeForHete(mindspore::kernel::HeterogeneousInfoPtr hete_info) const;
+
   KernelRuntime *runtime_instance_ = nullptr;
   // Only used in graph_mode with MS_DISABLE_REF_MODE, delete it when delete MS_DISABLE_REF_MODE
   bool is_use_cpu_memory_ = false;
