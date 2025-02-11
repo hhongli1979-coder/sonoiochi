@@ -69,6 +69,16 @@ void OpExecutor::WorkerJoin() {
   runtime::Pipeline::Get().launch_stage()->WorkerJoin();
 }
 
+void OpExecutor::DispatchWorkspaceTask(std::function<void()> &&func) {
+  if (NeedSync()) {
+    runtime::Pipeline::Get().WaitForward();
+    func();
+  } else {
+    auto task = std::make_shared<runtime::DeviceWorkspaceTask>(std::move(func));
+    runtime::Pipeline::Get().workspace_stage()->Push(task);
+  }
+}
+
 void OpExecutor::DispatchLaunchTask(std::function<void()> &&func) {
   if (NeedSync()) {
     runtime::Pipeline::Get().WaitForward();

@@ -30,6 +30,7 @@ Pipeline::Pipeline()
     : frontend_stage_(std::make_unique<AsyncRQueue>("frontend_queue", runtime::kThreadWaitLevel::kLevelFrontend)),
       bprop_stage_(std::make_unique<AsyncRQueue>("bprop_queue", kThreadWaitLevel::kLevelGrad)),
       backend_stage_(std::make_unique<AsyncRQueue>("backend_queue", kThreadWaitLevel::kLevelBackend)),
+      workspace_stage_(std::make_unique<AsyncRQueue>("workspace_queue", kThreadWaitLevel::kLevelWorkspace)),
       launch_stage_(std::make_unique<AsyncRQueue>("launch_queue", kThreadWaitLevel::kLevelDevice)),
       stress_detect_(std::make_unique<AsyncRQueue>("stress_detect_queue", kThreadWaitLevel::kLevelStressDetect)) {}
 
@@ -39,6 +40,7 @@ void Pipeline::WaitAll() {
   bprop_stage_->Wait();
   FlushLazyFusion();
   backend_stage_->Wait();
+  workspace_stage_->Wait();
   launch_stage_->Wait();
 }
 
@@ -46,6 +48,7 @@ void Pipeline::WaitForward() {
   GilReleaseWithCheck gil_release;
   frontend_stage_->Wait();
   backend_stage_->Wait();
+  workspace_stage_->Wait();
   launch_stage_->Wait();
 }
 
@@ -63,6 +66,7 @@ void Pipeline::SetSpin(bool spin) {
   frontend_stage_->SetSpin(spin);
   bprop_stage_->SetSpin(spin);
   backend_stage_->SetSpin(spin);
+  workspace_stage_->SetSpin(spin);
   launch_stage_->SetSpin(spin);
 }
 
@@ -72,6 +76,7 @@ void Pipeline::ChildAfterFork() {
   frontend_stage_->ChildAfterFork();
   bprop_stage_->ChildAfterFork();
   backend_stage_->ChildAfterFork();
+  workspace_stage_->ChildAfterFork();
   launch_stage_->ChildAfterFork();
   MS_LOG(DEBUG) << "Pipeline reinitialize after fork end.";
 }
@@ -81,6 +86,7 @@ void Pipeline::DisablePipeline() {
   disable_pipeline(frontend_stage_);
   disable_pipeline(bprop_stage_);
   disable_pipeline(backend_stage_);
+  disable_pipeline(workspace_stage_);
   disable_pipeline(launch_stage_);
   disable_pipeline(stress_detect_);
 }

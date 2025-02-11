@@ -44,6 +44,7 @@ enum kThreadWaitLevel : int {
   kLevelFrontend,
   kLevelGrad,
   kLevelBackend,
+  kLevelWorkspace,
   kLevelDevice,
   kLevelStressDetect,
 };
@@ -107,7 +108,7 @@ class BACKEND_EXPORT AsyncRQueue {
   bool disable_multi_thread_{false};
 
   std::map<std::string, int> thread_to_core_idx = {
-    {"frontend_queue", 0}, {"backend_queue", 1}, {"launch_queue", 2}, {"bprop_queue", 3}};
+    {"frontend_queue", 0}, {"backend_queue", 1}, {"workspace_queue", 2}, {"launch_queue", 3}, {"bprop_queue", 4}};
 };
 }  // namespace runtime
 using AsyncRQueuePtr = std::unique_ptr<runtime::AsyncRQueue>;
