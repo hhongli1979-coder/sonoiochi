@@ -52,13 +52,8 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
   std::string op_type_##FUNC_NAME##_ = #OP_TYPE;                                                                     \
   uint64_t hash_id_##FUNC_NAME##_{0};                                                                                \
   template <typename... Args>                                                                                        \
-<<<<<<< HEAD
   void GetWorkspaceForResize##FUNC_NAME(const Args &... args) {                                                      \
     hash_id_##FUNC_NAME##_ = device::ascend::AclnnHash(op_type_##FUNC_NAME##_, args...);                             \
-=======
-  void GetWorkspaceForResize##FUNC_NAME(const Args &...args) {                                                       \
-    hash_id_##FUNC_NAME##_ = transform::AclnnHash(op_type_##FUNC_NAME##_, args...);                                  \
->>>>>>> 7e1d5518ef7 (lll: add single op skip resize)
     auto iter = hash_map_.find(hash_id_##FUNC_NAME##_);                                                              \
     size_t cur_workspace = 0;                                                                                        \
     if (iter != hash_map_.end()) {                                                                                   \
@@ -136,9 +131,7 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
       MS_LOG(ERROR) << "Aclnn skip resize " << kernel_name_;                                                    \
       return;                                                                                                   \
     }                                                                                                           \
-<<<<<<< HEAD
     hash_id_ = device::ascend::AclnnHash(op_type_, args...);                                                    \
-=======
     std::set<std::string> aclnn_skip_resize_list;                                                               \
     auto env = common::GetEnv("MS_ACLNN_SKIP_RESIZE_LIST");                                                     \
     if (!env.empty()) {                                                                                         \
@@ -149,8 +142,7 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
       return;                                                                                                   \
     }                                                                                                           \
     MS_LOG(DEBUG) << "Aclnn not skip resize " << kernel_name_;                                                  \
-    hash_id_ = transform::AclnnHash(op_type_, args...);                                                         \
->>>>>>> 7e1d5518ef7 (lll: add single op skip resize)
+    hash_id_ = device::ascend::AclnnHash(op_type_, args...);                                                         \
     size_t cur_workspace = 0;                                                                                   \
     auto iter = hash_map_.find(hash_id_);                                                                       \
     if (iter != hash_map_.end()) {                                                                              \
