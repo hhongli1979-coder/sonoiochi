@@ -80,7 +80,7 @@ tensor::TensorPtr CreateEqualExtTensor(const TypeId &type, const ShapeVector &sh
 }
 
 tensor::TensorPtr CreateLogEqualExtTensor() {
-  bool value[1] = {true};
+  bool value[0] = {false};
   void *data_ptr = &value[0];
   auto tensor = std::make_shared<tensor::Tensor>(kNumberTypeBool, ShapeVector{1}, data_ptr, kNumberTypeBool);
   return tensor;
