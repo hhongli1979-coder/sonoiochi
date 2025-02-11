@@ -31,6 +31,7 @@ void AllGatherMatmulAscend::InitializeInputs(const std::vector<KernelTensor *> &
   input_ = std::pair<KernelTensor *, bool>(inputs[mindspore::ops::kAllGatherMatmulInputInputIndex], trans_input_);
   x2_ = std::pair<KernelTensor *, bool>(inputs[mindspore::ops::kAllGatherMatmulInputX2Index], trans_x2_);
   group_ = inputs[mindspore::ops::kAllGatherMatmulInputGroupIndex]->GetValueWithCheck<std::string>();
+  world_size_ = inputs[mindspore::ops::kAllGatherMatmulInputWorldSizeIndex]->GetValueWithCheck<int64_t>();
   hccl_inner_comm_name_ = mindspore::device::ascend::OpApiUtil::GetCommName(group_);
   gather_index_ = inputs[mindspore::ops::kAllGatherMatmulInputGatherIndexIndex]->GetValueWithCheck<int64_t>();
   comm_turn_ = inputs[mindspore::ops::kAllGatherMatmulInputCommTurnIndex]->GetValueWithCheck<int64_t>();
@@ -40,6 +41,7 @@ void AllGatherMatmulAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &
                                              const std::vector<KernelTensor *> &outputs) {
   MS_EXCEPTION_IF_NULL(primitive_);
   InitializeInputs(inputs);
+  mindspore::device::ascend::OpApiUtil::CheckWorldSize(group_, world_size_, "AllGatherMatmul");
   GetWorkspaceForResize(input_, x2_, nullptr, hccl_inner_comm_name_, gather_index_, comm_turn_, stream_mode_,
                         outputs[mindspore::ops::kAllGatherMatmulOutputYIndex],
                         outputs[mindspore::ops::kAllGatherMatmulOutputGatherOutIndex]);
