@@ -1870,7 +1870,7 @@ bool GraphBuilder::DoImport(const Instr &instr) {
 }
 
 bool GraphBuilder::DoByteCode(const Instr &instr) {
-  MS_LOG(INFO) << "Do bytecode " << instr.ToString() << " at line: " << instr.line();
+  MS_LOG(INFO) << "Do bytecode " << instr.ToString() << " at \"" << GetFileName(graph_) << ":" << instr.line() << "\"";
   if (current_block_->is_loop_head() && !graph_->Config().GetBoolConfig(GraphJitConfig::kLoopUnrolling)) {
     graph_->StopTraceAt(cur_bci_, StopTraceReason::kStopTraceLoop_Unsupported);
     return false;
@@ -1903,7 +1903,7 @@ bool GraphBuilder::DoByteCode(const Instr &instr) {
   }
   if (!infer_succ) {
     MS_LOG(INFO) << "Function '" << graph_->GetCodeName() << "' break graph at: " << instr.ToString() << ", file \""
-                 << pijit::GetFileName(graph_->GetCodeObj()) << ":" << instr.line() << "\"";
+                 << GetFileName(graph_) << ":" << instr.line() << "\"";
     return false;
   }
 

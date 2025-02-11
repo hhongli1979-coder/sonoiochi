@@ -63,9 +63,6 @@ class PyCodeWrapper {
  private:
   PyCodeObject *ptr_;
 };
-
-const char *GetFileName(const PyCodeObject *code);
-
 }  // namespace pijit
 }  // namespace mindspore
 

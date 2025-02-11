@@ -172,9 +172,5 @@ py::object PyCodeWrapper::DeepCopy() {
 #endif
   throw py::error_already_set();
 }
-
-const char *GetFileName(const PyCodeObject *code) {
-  return code != nullptr ? PyUnicode_AsUTF8(code->co_filename) : "NULL";
-}
 }  // namespace pijit
 }  // namespace mindspore

@@ -14,12 +14,17 @@
 # ============================================================================
 """test graph break in call_function"""
 
+import sys
+import pytest
+
 import mindspore as ms
 from mindspore import Tensor, jit, context, ops, nn
 from mindspore._c_expression import get_code_extra
 
 from tests.st.pi_jit.share.utils import match_array, assert_has_graph_break, assert_equal
 from tests.mark_utils import arg_mark
+
+SKIP_PY37 = pytest.mark.skipif(sys.version_info[:2] == (3,7), reason="Not support py37 setup loop bytecode")
 
 context.set_context(mode=context.PYNATIVE_MODE)
 
@@ -265,6 +270,7 @@ def test_call_function_graph_break_four_layers_v1():
     assert_has_graph_break(f1, break_count=1)
 
 
+@SKIP_PY37
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_in_loop_v1():
     """
@@ -297,6 +303,7 @@ def test_call_function_graph_break_in_loop_v1():
     assert_has_graph_break(f1, break_count=1)
 
 
+@SKIP_PY37
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_in_loop_v2():
     """
@@ -331,6 +338,7 @@ def test_call_function_graph_break_in_loop_v2():
     assert_has_graph_break(compiled_f1, break_count=1)
 
 
+@SKIP_PY37
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_in_loop_v3():
     """
@@ -370,6 +378,7 @@ def test_call_function_graph_break_in_loop_v3():
     assert_has_graph_break(compiled_f1, break_count=1)
 
 
+@SKIP_PY37
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_in_loop_v4():
     """
@@ -417,6 +426,7 @@ def test_call_function_graph_break_in_loop_v4():
     assert_has_graph_break(compiled_f1, break_count=1)
 
 
+@SKIP_PY37
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_in_loop_v5():
     """
@@ -461,6 +471,7 @@ def test_call_function_graph_break_in_loop_v5():
     assert_has_graph_break(compiled_f1, break_count=1)
 
 
+@SKIP_PY37
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_in_loop_v6():
     """
@@ -501,6 +512,7 @@ def test_call_function_graph_break_in_loop_v6():
     assert_has_graph_break(compiled_f1, break_count=1)
 
 
+@SKIP_PY37
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_in_loop_v7():
     """
@@ -535,6 +547,7 @@ def test_call_function_graph_break_in_loop_v7():
     assert_has_graph_break(compiled_f1, break_count=1)
 
 
+@SKIP_PY37
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_in_loop_v8():
     """
@@ -571,6 +584,7 @@ def test_call_function_graph_break_in_loop_v8():
     assert_has_graph_break(compiled_f1, break_count=1)
 
 
+@SKIP_PY37
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_in_loop_v9():
     """
@@ -608,6 +622,7 @@ def test_call_function_graph_break_in_loop_v9():
     assert_has_graph_break(compiled_f1, break_count=1)
 
 
+@SKIP_PY37
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_in_loop_v10():
     """
@@ -646,6 +661,7 @@ def test_call_function_graph_break_in_loop_v10():
     assert_has_graph_break(compiled_f1, break_count=1)
 
 
+@SKIP_PY37
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_in_loop_v11():
     """
@@ -680,6 +696,7 @@ def test_call_function_graph_break_in_loop_v11():
     assert_has_graph_break(compiled_f1, break_count=1)
 
 
+@SKIP_PY37
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_in_loop_v12():
     """
@@ -712,6 +729,7 @@ def test_call_function_graph_break_in_loop_v12():
     assert_has_graph_break(compiled_f1, break_count=1)
 
 
+@SKIP_PY37
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_in_loop_v13():
     """
@@ -1112,6 +1130,7 @@ def f1(x: Tensor,
     return result * updated_config['scale']
 
 
+@SKIP_PY37
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_many_params_and_many_alive_locals_and_free_vars():
     """

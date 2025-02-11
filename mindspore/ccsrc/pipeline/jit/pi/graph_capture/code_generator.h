@@ -306,9 +306,6 @@ void MapAdd(const py::dict &dict, const std::string &key, const py::object &valu
 
 // make new code by graph and captured information
 py::object MakeCodeFromCodeGen(const GraphBuilderPtr &builder, const GraphAnalyzerPtr &analyzer, PyObject *globals);
-
-// Check if the bytecode at bci is in a block.
-bool FindBlock(int bci, const CFG *cfg);
 }  // namespace pijit
 }  // namespace mindspore
 

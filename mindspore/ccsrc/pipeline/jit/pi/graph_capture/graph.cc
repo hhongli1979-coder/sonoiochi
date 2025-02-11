@@ -871,6 +871,8 @@ std::string FrameStates::ToString() const {
   return s.str();
 }
 
+std::string GetFileName(const Graph *graph) { return PyUnicode_AsUTF8(graph->GetCodeObj()->co_filename); }
+
 std::string GetFileNameAndFirstLine(const Graph *graph) {
   PyCodeWrapper co(graph->GetCodeObj());
   return std::string(co.FileName()) + ":" + std::to_string(co.FirstLine());

@@ -22,7 +22,6 @@
 #include <string>
 #include <vector>
 #include "pipeline/jit/pi/pi_jit_config.h"
-#include "pipeline/jit/pi/graph_capture/code_generator.h"
 #include "pipeline/jit/pi/graph_guard/infer.h"
 #include "pipeline/jit/pi/graph_capture/graph.h"
 #include "pipeline/jit/pi/graph_capture/graph_build.h"
@@ -778,6 +777,9 @@ void GraphAnalyzer::UseDefAnalyze() {
   UpdateUseDefNode();
 }
 
+// Check if the bytecode at bci is in a block. Defined in other source file.
+bool FindBlock(int bci, const CFG *cfg);
+
 namespace {
 std::string GetDescription(const Graph *graph) {
   std::ostringstream ss;
@@ -793,7 +795,7 @@ bool CanCapturePartialGraph(const Graph *graph) {
     MS_LOG(INFO) << "Hit never compile, can not capture graph: " << GetDescription(graph);
     return false;
   }
-  if (pijit::FindBlock(graph->GetStopTraceBci(), graph->GetCFG().get())) {
+  if (FindBlock(graph->GetStopTraceBci(), graph->GetCFG().get())) {
     MS_LOG(INFO) << "Is break at block, can not capture graph: " << GetDescription(graph);
     return false;
   }
@@ -1006,7 +1008,7 @@ bool GraphAnalyzer::AnalyzeSubGraphAliveNodes(const std::vector<ValueNode *> &al
       return true;
     }
     MS_LOG(INFO) << "Reset subgraph break bci: " << node->ToString() << " at: \""
-                 << pijit::GetFileName(node->GetGraph()->GetCodeObj()) << ":" << node->GetLineNo() << "\"";
+                 << pijit::GetFileName(node->GetGraph()) << ":" << node->GetLineNo() << "\"";
     graph->StopTraceAt(node->bci(), StopTraceReason::kStopTraceUDReset);
     return false;
   }

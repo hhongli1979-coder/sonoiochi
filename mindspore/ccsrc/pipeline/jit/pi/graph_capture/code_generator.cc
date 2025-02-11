@@ -54,6 +54,12 @@ static bool FindBlock(int start_bci, const CFG *cfg, int *target_bci, int *stack
 std::string PrintInstr(const std::vector<std::unique_ptr<Instr>> &list);
 std::string PrintNodeSet(const NodeSet &);
 
+bool FindBlock(int bci, const CFG *cfg) {
+  int end_bci;
+  int stack_effect;
+  return FindBlock(bci, cfg, &end_bci, &stack_effect);
+}
+
 std::string GenerateObjectKey(const py::object &value) {
   PyTypeObject *tp = Py_TYPE(value.ptr());
   std::stringstream s;
@@ -89,12 +95,6 @@ void MapAdd(const py::dict &dict, const std::string &key, const py::object &valu
   MS_LOG(INTERNAL_EXCEPTION) << "duplicate dict value, key: " << key << ", old value at " << old << ": "
                              << std::string(py::str(old)) << " -> new value at " << value.ptr() << ": "
                              << std::string(py::str(value.ptr()));
-}
-
-bool FindBlock(int bci, const CFG *cfg) {
-  int end_bci;
-  int stack_effect;
-  return FindBlock(bci, cfg, &end_bci, &stack_effect);
 }
 
 static int GetOpcodeMaxStackEffect(int op, int arg, bool jump) {
