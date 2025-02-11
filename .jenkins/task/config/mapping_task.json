@@ -64,6 +64,7 @@
       "mindspore/ccsrc/frontend/optimizer",
       "mindspore/ccsrc/frontend/parallel",
       "mindspore/ccsrc/kernel",
+      "mindspore/ccsrc/minddata/dataset/CMakeLists.txt",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/audio/ir",
       "mindspore/ccsrc/minddata/dataset/audio/kernels",
