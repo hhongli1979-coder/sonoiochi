@@ -44,7 +44,7 @@ void DeviceOpRunTask::Run() {
   run_func_ = nullptr;
 }
 
-void DeviceLaunchTask::Run() {
+void DeviceWorkspaceTask::Run() {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPynativeWorkspaceTask,
                                      kProfilerNamePyboost, false, false, task_id_);
   if (run_func_) {
