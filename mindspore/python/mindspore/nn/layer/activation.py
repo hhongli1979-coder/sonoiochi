@@ -283,8 +283,6 @@ class Softmax(Cell):
 
 class SoftmaxExt(Cell):
     r"""
-    Applies the Softmax function to an n-dimensional input Tensor.
-
     For details, please refer to :func:`mindspore.mint.nn.functional.softmax`.
 
     Supported Platforms:
@@ -472,10 +470,6 @@ class ReLU(Cell):
         \text{ReLU}(input) = (input)^+ = \max(0, input),
 
     It returns element-wise :math:`\max(0, input)`.
-
-    .. note::
-        The neurons with the negative output
-        will be suppressed and the active neurons will stay the same.
 
     ReLU Activation Function Graph:
 

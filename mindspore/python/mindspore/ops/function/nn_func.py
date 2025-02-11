@@ -3684,12 +3684,6 @@ def pad_ext(input, pad, mode='constant', value=None):
             The replicate mode is used to pad the last three dimensions of 4D or 5D input, the last two dimensions of 3D
             or 4D input, or the last dimension of 2D or 3D input.
 
-            For ``'circular'`` mode, the pixels from one edge of the image are wrapped around to the opposite edge,
-            such that the pixel on the right edge of the image is replaced with the pixel on the left edge,
-            and the pixel on the bottom edge is replaced with the pixel on the top edge.
-            The circular mode is used to pad the last three dimensions of 4D or 5D input, the last two dimensions of 3D
-            or 4D input, or the last dimension of 2D or 3D input.
-
         value (Union[int, float, None], optional): Valid only in ``'constant'`` mode.
             Set the padding value in ``'constant'`` mode. If the value is None, 0 is used as the default padding value.
             Default: ``None`` .
@@ -7455,9 +7449,7 @@ def glu_ext(input, dim=-1):
 
     Args:
         input (Tensor): Tensor to be calculated. Dtype is floating point and the shape
-            is :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions. :math:`N`
-            is required to be an even number, where :math:`N` is the size of `input` on the dimension
-            selected by `dim`.
+            is :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions.
         dim (int, optional): The dimension to split the input `input`. The value range is `[-r, r)` where `r`
             is the number of dimensions of `input`. Default: ``-1`` , the last dimension in `input`.
 
@@ -7695,9 +7687,6 @@ def gelu(input, approximate='none'):
 
     .. math::
         GELU(x_i) = x_i*P(X < x_i),
-
-    where :math:`P` is the cumulative distribution function of the standard Gaussian distribution,
-    :math:`x_i` is the input element.
 
     When `approximate` argument is `tanh`, GeLU is estimated with:
 

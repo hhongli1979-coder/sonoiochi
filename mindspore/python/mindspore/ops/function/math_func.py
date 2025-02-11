@@ -9838,8 +9838,7 @@ def roll(input, shifts, dims=None):
             positively (towards larger indices) along the specified dimension. Negative shifts will roll the elements
             in the opposite direction.
         dims (Union[list(int), tuple(int), int], optional): Specifies the dimension indexes of shape to be rolled.
-            Default: ``None``. If dims is None, the Tensor will be flattened before rolling and then restored to the
-            original shape.
+            Default: ``None``.
 
     Returns:
         Tensor, has the same shape and type as `input`.

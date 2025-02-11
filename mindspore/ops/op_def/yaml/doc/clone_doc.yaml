@@ -11,6 +11,7 @@ clone:
 
         Args:
             input (Tensor): A tensor to be copied.
+                gradients will flow back directly from the calculation result of the function to the `input`.
 
         Returns:
             Tensor, with the same data, shape and type as `input`.

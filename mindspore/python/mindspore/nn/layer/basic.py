@@ -492,7 +492,7 @@ class UpsampleExt(Cell):
 
     Examples:
         >>> import mindspore as ms
-        >>> from mindspore import nn
+        >>> from mindspore import nn, ops
         >>> x = ms.Tensor([[[[1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]]]])
         >>> upsample = nn.UpsampleExt(size=(5, 5))
         >>> out = upsample(x)
