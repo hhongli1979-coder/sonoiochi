@@ -555,6 +555,7 @@ int ResizeNearestNeighbor(const float *input_data, float *output_data, const int
       } else {
         input_y = (int)(floorf(actual_y));
       }
+      input_y = input_y < input_shape[1] ? input_y : (input_shape[1] - 1);
       for (int x = 0; x < output_shape[2]; x++) {
         float actual_x = calculate(x, input_shape[2], output_shape[2]);
         int input_x;
@@ -563,6 +564,7 @@ int ResizeNearestNeighbor(const float *input_data, float *output_data, const int
         } else {
           input_x = (int)(floorf(actual_x));
         }
+        input_x = input_x < input_shape[2] ? input_x : (input_shape[2] - 1);
         int in_offset = Offset(input_shape, batch, input_y, input_x, 0);
         int out_offset = Offset(output_shape, batch, y, x, 0);
         memcpy(output_data + out_offset, input_data + in_offset, c * sizeof(float));
@@ -585,6 +587,12 @@ float CalculateAlignCorners(int x_resized, int length_original, int length_resiz
 float CalculateHalfPixel(int x_resized, int length_original, int length_resized) {
   float scale = (float)(length_resized) / (float)(length_original);
   float actual = (float)(x_resized + 0.5) / scale - 0.5;
+  return actual > 0 ? actual : 0;
+}
+
+float CalculateNearestNeighborHalfPixel(int x_resized, int length_original, int length_resized) {
+  float scale = (float)(length_resized) / (float)(length_original);
+  float actual = (float)(x_resized + 0.5) / scale;
   return actual > 0 ? actual : 0;
 }
 

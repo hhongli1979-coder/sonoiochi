@@ -257,6 +257,9 @@ int ResizeCPUKernel::SelectCalculatorFunc() {
   auto iter = cal_fuc_list.find(coordinate_transform_mode_);
   if (iter != cal_fuc_list.end()) {
     calculate_ = iter->second;
+    if (coordinate_transform_mode_ == CoordinateTransformMode_HALF_PIXEL && method_ == schema::ResizeMethod_NEAREST) {
+      calculate_ = CalculateNearestNeighborHalfPixel;
+    }
   } else {
     MS_LOG(ERROR) << "Do not support coordinate transform mode. Mode is"
                   << schema::EnumNameCoordinateTransformMode(
