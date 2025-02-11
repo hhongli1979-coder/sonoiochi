@@ -1,0 +1,13 @@
+#operator move_to
+move_to:
+    args:
+        input:
+            dtype: tensor
+        to:
+            dtype: str
+    returns:
+        output:
+            dtype: tensor
+    dispatch:
+        enable: False
+        Ascend: MoveToAscend
