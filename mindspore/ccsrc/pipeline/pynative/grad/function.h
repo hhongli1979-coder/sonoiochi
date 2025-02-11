@@ -30,7 +30,7 @@
 #include "pipeline/pynative/grad/variable.h"
 
 namespace mindspore::pynative::autograd {
-
+using BaseTensorPtr = tensor::BaseTensorPtr;
 using BaseTensorPtrList = std::vector<BaseTensorPtr>;
 
 inline BaseTensorPtrList ToTensorList(const BaseTensorPtr &tensor) { return BaseTensorPtrList{tensor}; }
@@ -57,7 +57,7 @@ inline std::string GetFunctionTypeName(const char *name) {
 #endif
 }
 
-void PrepareForForward();
+ME_EXPORT void PrepareForForward();
 
 template <typename X, typename... Args>
 using forward_t = decltype(X::Forward(nullptr, std::declval<Args>()...));
@@ -68,7 +68,7 @@ struct Function {
   static auto Apply(Args &&... args) -> std::enable_if_t<std::is_same_v<X, T>, forward_t<X, Args...>>;
 };
 
-struct CppFunctionContext {
+struct ME_EXPORT CppFunctionContext {
   CppFunctionContext() = default;
 
   void SaveForBackward(BaseTensorPtrList to_save) { to_save_ = std::move(to_save); }
@@ -96,6 +96,8 @@ struct CppFunctionContext {
   template <class T>
   friend struct CppFunctionNode;
 };
+
+ME_EXPORT void CppFunctionDoGrad(CppFunctionContext *context, BaseTensorPtrList &inputs, BaseTensorPtrList &outputs);
 
 template <class T>
 struct CppFunctionNode : public BackwardNode {
@@ -162,11 +164,11 @@ auto Function<T>::Apply(Args &&... args) -> std::enable_if_t<std::is_same_v<X, T
   return ToOutputType<forward_return_t>(output_list);
 }
 
-BaseTensorPtrList GradPreProcess(const ValuePtrList &grads, const AbstractBasePtrList &outputs_abstract,
-                                 bool materialize_grads, const std::string &function_name);
+ME_EXPORT BaseTensorPtrList GradPreProcess(const ValuePtrList &grads, const AbstractBasePtrList &outputs_abstract,
+                                           bool materialize_grads, const std::string &function_name);
 
-ValuePtrList GradPostProcess(const BaseTensorPtrList &outputs, std::vector<bool> is_tensor_input,
-                             const std::string &function_name);
+ME_EXPORT ValuePtrList GradPostProcess(const BaseTensorPtrList &outputs, std::vector<bool> is_tensor_input,
+                                       const std::string &function_name);
 
 template <class T>
 ValuePtrList CppFunctionNode<T>::CallBackward(const ValuePtrList &grads) {
@@ -185,7 +187,7 @@ void CppFunctionNode<T>::Release() {
 
 namespace pybind11::detail {
 template <>
-struct type_caster<mindspore::tensor::BaseTensorPtr> {
+struct ME_EXPORT type_caster<mindspore::tensor::BaseTensorPtr> {
   PYBIND11_TYPE_CASTER(mindspore::tensor::BaseTensorPtr, _("Tensor"));
   bool load(handle src, bool);
   static handle cast(const mindspore::tensor::BaseTensorPtr &src, return_value_policy, handle);

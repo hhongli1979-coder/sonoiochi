@@ -15,6 +15,7 @@
  */
 
 #include <string>
+#include "ir/tensor.h"
 #include "pipeline/pynative/grad/function.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
 #include "include/common/pybind_api/api_register.h"
