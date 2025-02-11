@@ -210,7 +210,7 @@ void PyNativeExecutor::ClearRes() const {
 }
 
 void PyNativeExecutor::Init() {
-  MS_LOG(DEBUG) << "Init PyNativeExecutor";
+  MS_LOG(INFO) << "Init PyNativeExecutor";
   forward_executor_ = std::make_shared<ForwardExecutor>();
   forward_executor_->Init();
   grad_executor_ = std::make_shared<GradExecutor>(forward_executor_);
