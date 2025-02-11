@@ -25,6 +25,8 @@
 #include "ops/test_ops.h"
 #include "infer/ops_func_impl/squeeze.h"
 #include "ops/test_value_utils.h"
+#include "ops/test_ops_cmp_utils.h"
+#include "ops/utils/general_infer_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -67,5 +69,46 @@ INSTANTIATE_TEST_CASE_P(
                   SqueezeShapeParams{
                     {-1, -1, -1, -1}, kFloat32, CreateTuple({I64(0), I64(1), I64(-1)}), {-2}, kFloat32},
                   SqueezeShapeParams{{-2}, kFloat32, CreateTuple({I64(2)}), {-2}, kFloat32}));
+
+struct SqueezeInferValueParams {
+  tensor::TensorPtr input;
+  ValuePtr dim;
+  tensor::TensorPtr out;
+};
+
+class TestSqueezeInferValue : public TestOps, public testing::WithParamInterface<SqueezeInferValueParams> {};
+
+TEST_P(TestSqueezeInferValue, dyn_shape_infer_value) {
+  const auto &param = GetParam();
+  ASSERT_NE(param.input, nullptr);
+  auto input = param.input->ToAbstract();
+  ASSERT_NE(input, nullptr);
+
+  ASSERT_NE(param.dim, nullptr);
+  auto dim = param.dim->ToAbstract();
+  ASSERT_NE(dim, nullptr);
+
+  auto input_args = abstract::AbstractBasePtrList{input, dim};
+  auto value_opt = abstract::InferValueByFuncImpl(prim::kPrimSqueeze, input_args);
+  if (!value_opt.has_value()) {
+    MS_LOG(ERROR) << "Squeeze have no infer value implement!";
+    ASSERT_TRUE(false);
+  }
+  auto infer_out = value_opt.value();
+  if (infer_out == nullptr) {
+    MS_LOG(ERROR) << "Squeeze can not infer value with inputs: " << input_args;
+    ASSERT_TRUE(false);
+  }
+  auto infer_tensor = infer_out->cast<tensor::TensorPtr>();
+  ASSERT_NE(infer_tensor, nullptr);
+  ASSERT_TRUE(infer_tensor->ValueEqual(*param.out));
+}
+
+INSTANTIATE_TEST_CASE_P(
+  TestSqueezeInferValue, TestSqueezeInferValue,
+  testing::Values(
+    SqueezeInferValueParams{CreateTensor<float>(kNumberTypeFloat32, ShapeVector{1,2}, std::vector<float>{2, 2}),
+                             CreateScalar<int64_t>(0),
+                             CreateTensor<float>(kNumberTypeFloat32, ShapeVector{2}, std::vector<float>{2, 2})}));
 }  // namespace ops
 }  // namespace mindspore
