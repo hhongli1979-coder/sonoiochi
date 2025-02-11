@@ -128,7 +128,8 @@ Status PagedAttentionInfo::InferTensorMap() {
     cache_tensor_map.push_back(-1);
   }
   Shape block_tensor_map{4, -1};
-  Shape context_tensor_map{-1};
+//  Shape context_tensor_map{-1};
+  Shape context_tensor_map{4};
 
   inputs_tensor_map_.emplace_back(query_tensor_map);
   inputs_tensor_map_.emplace_back(cache_tensor_map);

@@ -50,12 +50,6 @@ Status ReshapeAndCacheInfo::CheckStrategy(const StrategyPtr &strategy) {
   auto strategy_value_cache = input_strategies.at(3);
   auto strategy_slot_mapping = input_strategies.at(4);
 
-  if (strategy_slot_mapping.at(0) != 1) {
-    MS_LOG(ERROR) << name_ << ": Invalid strategy: The slot_mapping can't be shard, but got"
-                  << " slot_mapping's strategy: " << strategy_slot_mapping;
-    return FAILED;
-  }
-
   if (strategy_key_update.at(1) != 1 || strategy_value_update.at(1) != 1) {
     MS_LOG(ERROR) << name_ << ": Invalid strategy: The seq_len can't be shard, but got"
                   << " key's seq_len strategy: " << strategy_key_update.at(0)
@@ -117,7 +111,7 @@ Status ReshapeAndCacheInfo::InferTensorMap() {
   if (cache.size() == 4) {
     cache_tensor_map.push_back(-1);
   }
-  Shape slot_tensor_map{-1};
+  Shape slot_tensor_map{4};
   inputs_tensor_map_.emplace_back(kv_update_tensor_map);
   inputs_tensor_map_.emplace_back(kv_update_tensor_map);
   inputs_tensor_map_.emplace_back(cache_tensor_map);
