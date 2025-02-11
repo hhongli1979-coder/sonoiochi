@@ -143,8 +143,7 @@ def run_compile_cache_mp(file_name, cache_path, log_file_name_first, log_file_na
     assert not os.path.exists(cache_path)
 
     # First run without compile cache
-    cmd = "bash run_compile_cache_mp.sh {} {} {} {}".format(file_name, cache_path, log_file_name_first,
-                                                            utils.rank_table_path)
+    cmd = "bash run_compile_cache_mp.sh {} {}".format(file_name, cache_path)
     os.system(cmd)
     check_cmd = "ps -ef | grep python | grep run_compile_cache_mp.py | grep -v grep"
     # wait for net train finish
@@ -162,8 +161,7 @@ def run_compile_cache_mp(file_name, cache_path, log_file_name_first, log_file_na
     assert "Check the consistency of dependency files hash failed. Execute all the compilation actions." in data_first
     for i in range(8):
         os.remove(f'worker_{i}.log')
-    cmd = "bash run_compile_cache_mp.sh {} {} {} {}".format(file_name, cache_path, log_file_name_second,
-                                                            utils.rank_table_path)
+    cmd = "bash run_compile_cache_mp.sh {} {}".format(file_name, cache_path)
     os.system(cmd)
     ret = utils.process_check(150, check_cmd)
     print("check second train.", flush=True)
