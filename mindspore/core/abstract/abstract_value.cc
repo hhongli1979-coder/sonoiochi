@@ -197,6 +197,11 @@ AbstractBasePtr AbstractBase::Broaden() const {
   return clone;
 }
 
+void AbstractBase::InplaceBroaden() {
+  const AbstractBasePtr &broaden = Broaden();
+  set_value(broaden->GetValueTrack());
+}
+
 AbstractBasePtr AbstractBase::PartialBroaden() const { return Clone(); }
 
 std::string AbstractBase::ToString() const {
@@ -1341,6 +1346,13 @@ bool AbstractSequence::ContainsAllBroadenTensors() const {
   return !std::any_of(elements_.cbegin(), elements_.cend(), exist_not_broadened_tensor);
 }
 
+void AbstractSequence::InplaceBroaden() {
+  for (const auto &element : elements_) {
+    MS_EXCEPTION_IF_NULL(element);
+    element->InplaceBroaden();
+  }
+}
+
 AbstractTuple::AbstractTuple(AbstractBasePtrList &&elements, const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes)
     : AbstractSequence(std::move(elements), tuple_nodes) {}
 
@@ -1652,6 +1664,15 @@ AbstractBasePtr AbstractSlice::Broaden() const {
   return std::make_shared<AbstractSlice>(start, stop, step);
 }
 
+void AbstractSlice::InplaceBroaden() {
+  MS_EXCEPTION_IF_NULL(start_);
+  MS_EXCEPTION_IF_NULL(stop_);
+  MS_EXCEPTION_IF_NULL(step_);
+  start_->InplaceBroaden();
+  stop_->InplaceBroaden();
+  step_->InplaceBroaden();
+}
+
 std::string AbstractSlice::ToString() const {
   std::ostringstream buffer;
   buffer << type_name() << "[";
@@ -1829,6 +1850,12 @@ AbstractBasePtr AbstractTensor::Broaden() const {
   return broaden;
 }
 
+void AbstractTensor::InplaceBroaden() {
+  MS_EXCEPTION_IF_NULL(element_);
+  element_->InplaceBroaden();
+  set_value(kValueAny);
+}
+
 AbstractBasePtr AbstractTensor::BroadenWithShape() const {
   MS_EXCEPTION_IF_NULL(element_);
   auto broaden = std::make_shared<AbstractTensor>(element_->Broaden());
@@ -1945,6 +1972,13 @@ AbstractBasePtr AbstractDictionary::Broaden() const {
   auto ret = std::make_shared<AbstractDictionary>(kv);
   ret->set_extra_info(extra_info_);
   return ret;
+}
+
+void AbstractDictionary::InplaceBroaden() {
+  for (auto &item : key_values_) {
+    MS_EXCEPTION_IF_NULL(item.second);
+    item.second->InplaceBroaden();
+  }
 }
 
 std::string AbstractDictionary::ToString() const {
@@ -2075,6 +2109,8 @@ std::string AbstractJTagged::ToString() const {
 AbstractBasePtr AbstractJTagged::Clone() const { return std::make_shared<AbstractJTagged>(element_->Clone()); }
 
 AbstractBasePtr AbstractJTagged::Broaden() const { return std::make_shared<AbstractJTagged>(element_->Broaden()); }
+
+void AbstractJTagged::InplaceBroaden() { element_->InplaceBroaden(); }
 
 AbstractBasePtr AbstractJTagged::element() { return element_; }
 
