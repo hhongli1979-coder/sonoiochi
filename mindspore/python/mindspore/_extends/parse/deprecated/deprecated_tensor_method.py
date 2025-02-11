@@ -361,6 +361,9 @@ deprecated_tensor_method_map = {
     # 162 log10
     "log10": "tensor_log10",
 
+    # 186
+    "addcdiv": "deprecated_tensor_addcdiv",
+
     # 501
     "addbmm": "deprecated_tensor_addbmm",
     # 931
