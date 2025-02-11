@@ -1930,8 +1930,7 @@ Status CostGraph::InitSelectedStrategy() {
       return result_op;
     }
   }
-  auto result = InitReshapeStrategy();
-  return result;
+  return SUCCESS;
 }
 
 Status CostGraph::ComputeOpsAndEdgesParameterInvolved() {
