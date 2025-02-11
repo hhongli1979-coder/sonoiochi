@@ -514,7 +514,7 @@ class Primitive(Primitive_):
             raise ValueError("Offload is not supported in pynative mode currently.")
         self.add_prim_attr("offload", True)
         if isinstance(backward_prefetch, str):
-            Validator.check_string(backward_prefetch, ['Auto'], 'backward_prefetch', self.cls_name)
+            Validator.check_string(backward_prefetch, ['Auto'], 'backward_prefetch', 'Primitive._offload')
         else:
             Validator.check_non_negative_int(backward_prefetch)
         self.add_prim_attr("backward_prefetch", backward_prefetch)
