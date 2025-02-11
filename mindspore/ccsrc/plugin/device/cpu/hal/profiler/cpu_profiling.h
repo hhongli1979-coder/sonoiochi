@@ -25,8 +25,8 @@
 #include <utility>
 #include <vector>
 #include <optional>
-#include "include/backend/debug/profiler/profiling.h"
-#include "include/backend/debug/profiler/data_saver.h"
+#include "debug/profiler/profiling.h"
+#include "debug/profiler/data_saver.h"
 #include "actor/actormgr.h"
 #include "include/backend/kernel_graph.h"
 #include "include/backend/visible.h"

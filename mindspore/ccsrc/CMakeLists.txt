@@ -100,9 +100,34 @@ if(NOT WIN32)
     target_link_libraries(mindspore PUBLIC dl)
 endif()
 
+
+set(PROFILER_SUB_COMP
+    debug/profiler
+    plugin/device/cpu/hal/profiler
+)
+
+foreach(_comp ${PROFILER_SUB_COMP})
+    add_subdirectory(${_comp})
+    string(REPLACE "/" "_" sub ${_comp})
+    if(TARGET _mindspore_${sub}_obj)
+        list(APPEND PROFILER_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_${sub}_obj>)
+        add_dependencies(_mindspore_${sub}_obj proto_input mindspore_core)
+        if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+            target_compile_definitions(_mindspore_${sub}_obj PRIVATE PROFILER_DLL)
+        endif()
+    endif()
+endforeach()
+
+add_library(mindspore_profiler SHARED ${PROFILER_SUB_OBJECTS_SRC})
+target_link_libraries(mindspore_profiler PRIVATE mindspore_core mindspore_ops mindspore_common proto_input)
+set_target_properties(mindspore_profiler PROPERTIES INSTALL_RPATH $ORIGIN)
+if(CMAKE_SYSTEM_NAME MATCHES "Windows" OR CMAKE_SYSTEM_NAME MATCHES "Darwin")
+    target_link_libraries(mindspore_profiler PRIVATE mindspore::pybind11_module)
+endif()
+
+
 set(BACKEND_SUB_COMP
         debug
-        debug/profiler
         ps
         distributed
         kernel
@@ -126,7 +151,6 @@ set(BACKEND_SUB_COMP
         runtime/runtime_conf
         plugin/device/cpu/hal/device
         plugin/device/cpu/hal/hardware
-        plugin/device/cpu/hal/profiler
         plugin/device/cpu/optimizer
         plugin/device/cpu/kernel
         )

@@ -24,7 +24,7 @@
 #include <string>
 
 #ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #endif
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/utils/utils.h"
