@@ -45,6 +45,17 @@ void DeviceOpRunTask::Run() {
 }
 
 void DeviceLaunchTask::Run() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPynativeWorkspaceTask,
+                                     kProfilerNamePyboost, false, false, task_id_);
+  if (run_func_) {
+    run_func_();
+  } else {
+    MS_LOG(EXCEPTION) << "No run function!";
+  }
+  run_func_ = nullptr;
+}
+
+void DeviceLaunchTask::Run() {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeLaunchTask,
                                      kProfilerNamePyboost, false, false, task_id_);
   if (run_func_) {

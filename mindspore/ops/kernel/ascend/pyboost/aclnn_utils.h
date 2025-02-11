@@ -126,8 +126,6 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
 
 #define LAUNCH_ACLNN(aclnn_api, device_context, stream_id, ...)                                                   \
   runtime::OpExecutor::DispatchWorkspaceTask([=]() {                                                              \
-    runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,                                  \
-                                             runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);     \
     static auto simu = common::IsCompileSimulation();                                                             \
     if (simu) {                                                                                                   \
       return;                                                                                                     \
@@ -144,6 +142,8 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
       not_set_capaticy = false;                                                                                   \
       MS_LOG(INFO) << "Set aclnn cache queue length of pyboost to " << capacity_;                                 \
     }                                                                                                             \
+    runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,                                  \
+                                             runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);     \
     auto stream_ptr = device_context->device_res_manager_->GetStream(stream_id);                                  \
     auto return_values = GET_EXECUTOR_FOR_PYBOOST(aclnn_name, __VA_ARGS__);                                       \
     auto ws_size = std::get<0>(return_values);                                                                    \
