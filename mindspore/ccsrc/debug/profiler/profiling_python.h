@@ -28,8 +28,7 @@
 #include <limits>
 #include <Python.h>
 #include "pybind11/pybind11.h"
-#include "include/common/utils/python_adapter.h"
-#include "common/debug/profiler/python_obj_pointer.h"
+#include "debug/profiler/python_obj_pointer.h"
 
 namespace mindspore {
 namespace profiler {

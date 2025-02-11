@@ -23,8 +23,8 @@
 #include <set>
 #include <unordered_map>
 #include <utility>
-#include "common/debug/profiler/profiling_data_dumper.h"
-#include "include/common/profiler.h"
+#include "debug/profiler/profiling_data_dumper.h"
+#include "debug/profiler/profiler.h"
 
 namespace mindspore {
 namespace profiler {

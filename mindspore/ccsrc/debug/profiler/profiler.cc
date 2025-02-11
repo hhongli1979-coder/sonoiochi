@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#include "include/common/profiler.h"
+#include "debug/profiler/profiler.h"
 #include <functional>
 #include <iomanip>
 #include <utility>
 #include "utils/file_utils.h"
 #include "include/common/debug/common.h"
 #ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/profiler/profiling.h"
-#include "common/debug/profiler/profiling_framework_data.h"
+#include "debug/profiler/profiling.h"
+#include "debug/profiler/profiling_framework_data.h"
 #endif
 
 namespace mindspore {
