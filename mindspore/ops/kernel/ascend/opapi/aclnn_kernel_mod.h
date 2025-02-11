@@ -142,7 +142,7 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
       return;                                                                                                   \
     }                                                                                                           \
     MS_LOG(DEBUG) << "Aclnn not skip resize " << kernel_name_;                                                  \
-    hash_id_ = device::ascend::AclnnHash(op_type_, args...);                                                         \
+    hash_id_ = device::ascend::AclnnHash(op_type_, args...);                                                    \
     size_t cur_workspace = 0;                                                                                   \
     auto iter = hash_map_.find(hash_id_);                                                                       \
     if (iter != hash_map_.end()) {                                                                              \
