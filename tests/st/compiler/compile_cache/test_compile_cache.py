@@ -143,10 +143,9 @@ def run_compile_cache_mp(file_name, cache_path, log_file_name_first, log_file_na
     assert not os.path.exists(cache_path)
 
     # First run without compile cache
-    cmd = "bash run_compile_cache_mp.sh {} {} {} {}".format(file_name, cache_path, log_file_name_first,
-                                                            utils.rank_table_path)
+    cmd = "bash run_compile_cache_mp.sh {} {} {}".format(file_name, cache_path, log_file_name_first)
     os.system(cmd)
-    check_cmd = "ps -ef | grep python | grep run_compile_cache_mp.py | grep -v grep"
+    check_cmd = "ps -ef | grep python | grep {} | grep -v grep".format(file_name)
     # wait for net train finish
     ret = utils.process_check(150, check_cmd)
     print("check first train.", flush=True)
@@ -159,11 +158,11 @@ def run_compile_cache_mp(file_name, cache_path, log_file_name_first, log_file_na
     with open(log_fullname, "r") as f_first:
         data_first = f_first.read()
     print("check first compile result.", flush=True)
+    assert "[ERROR]" not in data_first
     assert "Check the consistency of dependency files hash failed. Execute all the compilation actions." in data_first
     for i in range(8):
         os.remove(f'worker_{i}.log')
-    cmd = "bash run_compile_cache_mp.sh {} {} {} {}".format(file_name, cache_path, log_file_name_second,
-                                                            utils.rank_table_path)
+    cmd = "bash run_compile_cache_mp.sh {} {} {}".format(file_name, cache_path, log_file_name_second)
     os.system(cmd)
     ret = utils.process_check(150, check_cmd)
     print("check second train.", flush=True)
@@ -181,6 +180,7 @@ def run_compile_cache_mp(file_name, cache_path, log_file_name_first, log_file_na
         print(f'{data_second}')
     print("check second train result.", flush=True)
     assert has_log
+    assert "[ERROR]" not in data_second
 
     # Clean files
     shutil.rmtree(cache_path)
@@ -474,6 +474,17 @@ def test_compile_cache_pipeline_parallel_and_recompute():
     """
     run_compile_cache_mp("run_compile_cache_mp.py", "./pp_recompute", "pp_recompute_first",
                          "pp_recompute_second")
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards', essential_mark='essential')
+def test_compile_cache_pipeline_parallel_and_recompute_o2():
+    """
+    Feature: Compile cache.
+    Description: Test whether pipeline parallel and recompute can successfullty with compile cache.
+    Expectation: success.
+    """
+    run_compile_cache_mp("run_compile_cache_mp_o2.py", "./pp_recompute_o2", "pp_recompute_o2_first",
+                         "pp_recompute_o2_second")
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
