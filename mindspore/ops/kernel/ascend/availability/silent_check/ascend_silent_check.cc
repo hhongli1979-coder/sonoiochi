@@ -490,6 +490,8 @@ SilentChecker &SilentChecker::GetInstance() {
   return *inst_ptr;
 }
 
+bool SilentChecker::IsNpuAsdEnable() { return IsAsdEnable(); }
+
 SilentChecker::~SilentChecker() {}
 
 void SilentChecker::RegisterCheck(const kernel::KernelModPtr &kernel_mod, const kernel::KernelTensor *dout) {
