@@ -32,7 +32,7 @@ if((NOT ENABLE_CPU) OR (BUILD_LITE OR ENABLE_TESTCASES))
 else()
     add_library(mindspore_ops_host SHARED ${CPU_KERNEL_OBJECTS})
     target_link_libraries(mindspore_ops_host PRIVATE mindspore_core mindspore_ops
-        mindspore_common mindspore_backend mindspore_pyboost nnacl)
+        mindspore_common mindspore_backend mindspore_pyboost nnacl mindspore_profiler)
     set_target_properties(mindspore_ops_host PROPERTIES INSTALL_RPATH
             "$ORIGIN/..")
 endif()

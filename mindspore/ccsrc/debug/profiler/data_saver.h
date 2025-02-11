@@ -22,7 +22,7 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #include "utils/log_adapter.h"
 #include "utils/file_utils.h"
 

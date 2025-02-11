@@ -24,8 +24,8 @@
 #include <utility>
 #include <vector>
 
-#include "common/debug/profiler/profiling_data_dumper.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling_data_dumper.h"
+#include "debug/profiler/profiling.h"
 #include "include/backend/mem_reuse/abstract_dynamic_mem_pool.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "include/backend/visible.h"
