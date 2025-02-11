@@ -181,9 +181,6 @@ function(ms_protobuf_generate_py c_var h_var py_var)
         list(APPEND ${py_var} "${CMAKE_BINARY_DIR}/proto_py/proto/${file_name}_pb2.py")
         if(WIN32)
             add_custom_command(
-                    OUTPUT "${CMAKE_BINARY_DIR}/proto_py/proto/${file_name}.pb.cc"
-                    "${CMAKE_BINARY_DIR}/proto_py/proto/${file_name}.pb.h"
-                    "${CMAKE_BINARY_DIR}/proto_py/proto/${file_name}_pb2.py"
                     WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
                     COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/proto_py/proto"
                     COMMAND protobuf::protoc -I${file_dir} --cpp_out=${CMAKE_BINARY_DIR}/proto_py/proto ${abs_file}
@@ -210,6 +207,85 @@ function(ms_protobuf_generate_py c_var h_var py_var)
                     DEPENDS protobuf::protoc ${abs_file}
                     COMMENT "Running C++ protocol buffer compiler on ${file}" VERBATIM)
         endif()
+    endforeach()
+    set_source_files_properties(${${c_var}} ${${h_var}} ${${py_var}} PROPERTIES GENERATED TRUE)
+    set(${c_var} ${${c_var}} PARENT_SCOPE)
+    set(${h_var} ${${h_var}} PARENT_SCOPE)
+    set(${py_var} ${${py_var}} PARENT_SCOPE)
+endfunction()
+
+function(ms_sync_protobuf_generate c_var h_var)
+    if(NOT ARGN)
+        message(SEND_ERROR "Error: ms_protobuf_generate() called without any proto files")
+        return()
+    endif()
+
+    set(${c_var})
+    set(${h_var})
+    set(path ${CMAKE_BINARY_DIR}/proto)
+    get_target_property(PROTOC_LOCATION protobuf::protoc IMPORTED_LOCATION)
+    foreach(file ${ARGN})
+        get_filename_component(abs_file ${file} ABSOLUTE)
+        get_filename_component(file_name ${file} NAME_WE)
+        get_filename_component(file_dir ${abs_file} PATH)
+        file(RELATIVE_PATH rel_path ${CMAKE_CURRENT_SOURCE_DIR} ${file_dir})
+
+        list(APPEND ${c_var} "${path}/${file_name}.pb.cc")
+        list(APPEND ${h_var} "${path}/${file_name}.pb.h")
+        if(ENABLE_NATIVE_PROTOBUF)
+            execute_process(
+                WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${path}"
+                COMMAND ${CMAKE_COMMAND} -E env "LD_LIBRARY_PATH=${protobuf_LIBPATH}" ${PROTOC} -I${file_dir}
+                --cpp_out=${path} ${abs_file}
+                COMMAND_ECHO STDERR)
+        else()
+            execute_process(
+                WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${path}"
+                COMMAND ${PROTOC_LOCATION} -I${file_dir} --cpp_out=${path} ${abs_file}
+                COMMAND_ECHO STDERR)
+        endif()
+    endforeach()
+
+    set_source_files_properties(${${c_var}} ${${h_var}} PROPERTIES GENERATED TRUE)
+    set(${c_var} ${${c_var}} PARENT_SCOPE)
+    set(${h_var} ${${h_var}} PARENT_SCOPE)
+endfunction()
+
+function(ms_sync_protobuf_generate_py c_var h_var py_var)
+    if(NOT ARGN)
+        message(SEND_ERROR "Error: ms_protobuf_generate() called without any proto files")
+        return()
+    endif()
+
+    set(${c_var})
+    set(${h_var})
+    set(${py_var})
+    set(PERL_ARG -pi)
+    if(WIND32)
+        set(PERL_ARG -pi.bak)
+    endif()
+    get_target_property(PROTOC_LOCATION protobuf::protoc IMPORTED_LOCATION)
+    foreach(file ${ARGN})
+        get_filename_component(abs_file ${file} ABSOLUTE)
+        get_filename_component(file_name ${file} NAME_WE)
+        get_filename_component(file_dir ${abs_file} PATH)
+
+        list(APPEND ${c_var} "${CMAKE_BINARY_DIR}/proto_py/proto/${file_name}.pb.cc")
+        list(APPEND ${h_var} "${CMAKE_BINARY_DIR}/proto_py/proto/${file_name}.pb.h")
+        list(APPEND ${py_var} "${CMAKE_BINARY_DIR}/proto_py/proto/${file_name}_pb2.py")
+
+        execute_process(
+                WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/proto_py/proto"
+                COMMAND ${PROTOC_LOCATION} -I${file_dir} --cpp_out=${CMAKE_BINARY_DIR}/proto_py/proto ${abs_file}
+                COMMAND ${PROTOC_LOCATION} -I${file_dir} --python_out=${CMAKE_BINARY_DIR}/proto_py/proto ${abs_file}
+                COMMAND perl ${PERL_ARG} -e "s/import (.+_pb2.*)/from . import \\1/"
+                        "${CMAKE_BINARY_DIR}/proto_py/proto/${file_name}_pb2.py"
+                COMMAND ${CMAKE_COMMAND} -E copyp "${CMAKE_BINARY_DIR}/proto_py/proto/${file_name}_pb2.py"
+                        "${TOP_DIR}/mindspore/python/mindspore/train/"
+                COMMAND_ECHO STDERR)
     endforeach()
     set_source_files_properties(${${c_var}} ${${h_var}} ${${py_var}} PROPERTIES GENERATED TRUE)
     set(${c_var} ${${c_var}} PARENT_SCOPE)

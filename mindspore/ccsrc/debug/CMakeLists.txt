@@ -23,6 +23,7 @@ if(ENABLE_DEBUGGER)
         "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger_utils.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/tensor_stat_dump.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/utils.cc"
+        "${CMAKE_BINARY_DIR}/proto/debug_graph.pb.cc"
         )
 else()
     list(APPEND _DEBUG_SRC_LIST
@@ -74,5 +75,4 @@ if(${debug_files_size} GREATER 0)
   if(CMAKE_SYSTEM_NAME MATCHES "Windows")
       target_compile_definitions(_mindspore_debug_obj PRIVATE BACKEND_DLL)
   endif()
-  add_dependencies(_mindspore_debug_obj proto_input)
 endif()

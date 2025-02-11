@@ -44,6 +44,9 @@ endif()
 
 list(REMOVE_ITEM _PS_SRC_FILES "ps_cache/ps_data/ps_data_prefetch.cc")
 list(REMOVE_ITEM _PS_SRC_FILES "ps_cache/ps_data/ps_data_channel.cc")
+list(APPEND _PS_SRC_FILES ${CMAKE_BINARY_DIR}/proto/ps.pb.cc)
+list(APPEND _PS_SRC_FILES ${CMAKE_BINARY_DIR}/proto/comm.pb.cc)
+
 add_subdirectory(ps_cache)
 
 set_property(SOURCE ${_PS_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_PS)
