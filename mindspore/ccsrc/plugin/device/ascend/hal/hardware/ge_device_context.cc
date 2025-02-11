@@ -45,6 +45,7 @@
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 #include "transform/symbol/acl_compiler_symbol.h"
+#include "utils/ms_utils.h"
 #include "kernel/ascend/availability/silent_check/ascend_silent_check.h"
 
 namespace mindspore {
@@ -211,6 +212,18 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
   }
 }
 
+void GeDeviceContext::GeInitialize() const {
+  if (ge_initialized_) {
+    return;
+  }
+  if (!UseSimulationApi()) {
+    dynamic_cast<GeGraphExecutor *>(graph_executor_.get())->InitializeGe();
+  }
+  // should be called after ge initialize.
+  SetAclOpDebugOption();
+  ge_initialized_ = true;
+}
+
 void GeDeviceContext::Initialize() {
   GilReleaseWithCheck gil_release;
   std::lock_guard<std::mutex> lock(init_mutex_);
@@ -248,8 +261,9 @@ void GeDeviceContext::Initialize() {
     graph_executor_->Initialize();
   }
 
-  // should be called after ge initialize.
-  SetAclOpDebugOption();
+  if (ms_context->GetJitLevel() == "O2") {
+    GeInitialize();
+  }
 
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(true));
