@@ -29,7 +29,7 @@
 #include "kernel/kernel.h"
 #include "include/common/factory/ms_factory.h"
 #include "include/common/utils/utils.h"
-#include "include/common/profiler.h"
+#include "debug/profiler/profiler.h"
 #include "runtime/pynative/op_runtime_info.h"
 #include "plugin/device/ascend/acl_ir/acl_convert.h"
 #include "plugin/device/ascend/acl_ir/op_api_exec.h"
