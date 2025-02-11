@@ -403,7 +403,8 @@ bool CheckKbkSubGraphExecConditon(const std::vector<KernelGraphPtr> &graphs) {
   for (const auto &graph : graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     // Note: Kbk sub graph mode doesn't support 'SwitchInline' and Fallback feature currently.
-    if (!graph->enable_kbk_sub_graph_execute() || graph->RunMode() != device::RunMode::kKernelMode) {
+    if (!graph->enable_kbk_sub_graph_execute() ||
+        (graph->RunMode() != device::RunMode::kKernelMode && graph->inline_sub_graph_kernels().empty())) {
       return false;
     }
   }
@@ -416,7 +417,7 @@ bool CheckKbkSubGraphExecConditon(const std::vector<KernelGraphPtr> &graphs) {
   // Note: Kbk sub graph mode doesn't support 'RpcSend, RpcRecv, ConditionSwitch, ConditionGather, PyExecute' currently.
   auto IsKernelNotSupportKbkSubGraphMode = [&](const CNodePtr &kernel) {
     MS_EXCEPTION_IF_NULL(kernel);
-    return (IsRpcActor(kernel) || IsInnerControlFlowActor(kernel) || IsFallBackKernel(kernel));
+    return (IsRpcActor(kernel) || IsFallBackKernel(kernel));
   };
 
   for (const auto &graph : graphs) {
@@ -887,7 +888,6 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
                                   profiler::GetClockSyscnt(), 1);
   MS_EXCEPTION_IF_NULL(actor_set);
   CacheGraphOutputToActor(graph_compiler_info);
-  UpdateDeviceAddressByRefInternalParameter(graph_compiler_info);
   start_time_1 = profiler::GetClockSyscnt();
   PROF_START(GraphSchedulerLink);
   Link(actor_set.get(), graph_compiler_info);
@@ -1751,13 +1751,6 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
   rpc_node_scheduler_->Link(actor_set);
 #endif
-  inline_control_flow_scheduler_.Link(
-    actor_set, graph_compiler_info,
-    execution_order_running_ || std::find_if(group_name_to_communication_nodes.begin(),
-                                             group_name_to_communication_nodes.end(), [](const auto &pair) {
-                                               return !pair.second.first.empty();
-                                             }) != group_name_to_communication_nodes.end());
-
   // Need to call after all link task finish, because all kernel actor of super kernel actor will be initialized and
   // need to known the graph output(ref count: SIZE_MAX)
   LinkKernelActorsForSubGraphExecute(actor_set);
@@ -2141,8 +2134,7 @@ std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompiler
         if (IsRpcActor(kernel)) {
           kernel_actor = GenerateRpcActor(kernel, real_device_context, strategy, ref_input_indexes, ref_output_indexes);
         } else if (IsInnerControlFlowActor(kernel)) {
-          kernel_actor =
-            GenerateInnerControlFlowActor(kernel, real_device_context, strategy, ref_input_indexes, ref_output_indexes);
+          MS_LOG(EXCEPTION) << "Can not build a sub graph which contains ConditionSwitch or ConditionSwitch by kbk.";
         } else {
           kernel_actor = std::make_shared<KernelActor>(GenerateActorIdByKernel(kernel), kernel, real_device_context,
                                                        memory_manager_aid_, debug_aid_, recorder_aid_, strategy,
@@ -2402,28 +2394,6 @@ KernelActorPtr GraphScheduler::GenerateRpcActor(const CNodePtr &kernel, const De
   }
 #endif
   return nullptr;
-}
-
-KernelActorPtr GraphScheduler::GenerateInnerControlFlowActor(const CNodePtr &kernel,
-                                                             const DeviceContext *device_context,
-                                                             GraphExecutionStrategy strategy,
-                                                             const std::set<size_t> &ref_input_indexes,
-                                                             const std::set<size_t> &ref_output_indexes) {
-  MS_EXCEPTION_IF_NULL(kernel);
-  if (common::AnfAlgo::GetCNodeName(kernel) != "ConditionSwitch" &&
-      common::AnfAlgo::GetCNodeName(kernel) != "ConditionGather") {
-    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, kernel)
-      << "#dmsg#Runtime error info:#dmsg#Kernel " << kernel->fullname_with_scope()
-      << " is not a inner control flow kernel.";
-  }
-  if (common::AnfAlgo::GetCNodeName(kernel) == "ConditionSwitch") {
-    return std::make_shared<ConditionSwitchActor>(GenerateActorIdByKernel(kernel), kernel, device_context,
-                                                  memory_manager_aid_, debug_aid_, recorder_aid_, strategy,
-                                                  ref_input_indexes, ref_output_indexes);
-  }
-  return std::make_shared<ConditionGatherActor>(GenerateActorIdByKernel(kernel), kernel, device_context,
-                                                memory_manager_aid_, debug_aid_, recorder_aid_, strategy,
-                                                ref_input_indexes, ref_output_indexes);
 }
 
 namespace {
@@ -3297,11 +3267,7 @@ void GraphScheduler::LinkGlobalControlArrow(ActorSet *const actor_set,
   // Link the control arrow by the execution order.
   if (execution_order_running_) {
     for (const auto &graph : graph_compiler_info.graphs_) {
-      if (graph->inline_sub_graph_kernels().empty()) {
-        LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
-      } else {
-        inline_control_flow_scheduler_.LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
-      }
+      LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
     }
   }
 
@@ -3585,11 +3551,7 @@ void GraphScheduler::LinkControlArrowByCommunicationNode(const std::vector<CNode
   // Using the multi stream to optimize the performance in the future.
   if (!execution_order_running_) {
     for (const auto &graph : graphs) {
-      if (graph->inline_sub_graph_kernels().empty()) {
-        LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
-      } else {
-        inline_control_flow_scheduler_.LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
-      }
+      LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
     }
   }
 }
