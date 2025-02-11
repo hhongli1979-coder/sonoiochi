@@ -1742,10 +1742,11 @@ static PyObject *TensorPython_set_paramInfo_(PyObject *, PyObject *args) {
   }
   // 将 self 转换为 TensorPy 对象
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  Py_INCREF(value);
   // 将 value 强制转换为 ParamInfoPtr
   ParamInfoPtr paramInfo_object = py::cast<ParamInfoPtr>(value);
   obj->value.SetParamInfo(paramInfo_object);
+  Py_DECREF(self);
+  Py_DECREF(value);
   Py_RETURN_NONE;
 }
 
@@ -1788,6 +1789,7 @@ static PyObject *TensorPython_asnumpy(PyObject *self, PyObject *args) {
         MS_LOG(ERROR) << "wrong pybind11 runtime_error type.";
       }
     }
+    Py_DECREF(oriTensor);
     return np_array.release().ptr();  // 使用 ptr() 获取 PyObject* 指针
   }
   // 将 PyObject* 转换为 PyType<TensorPy>*
@@ -1797,7 +1799,6 @@ static PyObject *TensorPython_asnumpy(PyObject *self, PyObject *args) {
   auto tensor = tensorPy.GetTensor().get();
   np_array = TensorPybind::SyncAsNumpy(*tensor);  // 假设 SyncAsNumpy 返回 pybind11::array
   // 使用 ptr() 获取底层 PyObject* 指针并返回
-
   return np_array.release().ptr();  // 使用 ptr() 获取 PyObject* 指针
 }
 
@@ -1826,6 +1827,7 @@ static PyObject *TensorPython_data_sync(PyObject *self, PyObject *args) {
     TensorPy &tensor = py_tensor->value;
     // 调用 C++ 中的 DataSync 方法
     tensor.DataSync(need_wait);
+    Py_DECREF(oriTensor);
   }
   // 返回 None,表示无返回值
   Py_RETURN_NONE;
@@ -1864,11 +1866,13 @@ static PyObject *TensorPython_from_numpy(PyObject *self, PyObject *args) {
   PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
   if (result == nullptr) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    Py_DECREF(py_data);
     return nullptr;
   }
 
   // 将 shared_ptr 中的对象解引用并赋值给 result->value
   new (&result->value) TensorPy(tensor);
+  Py_DECREF(py_data);
   // 返回封装好的 PyObject*
   return reinterpret_cast<PyObject *>(result);
 }
@@ -1897,11 +1901,15 @@ static PyObject *TensorIndex_setitem_index_info(PyObject *self, PyObject *args) 
   } catch (const pybind11::error_already_set &e) {
     // 捕获 C++ 异常并在 Python 层抛出
     PyErr_SetString(PyExc_IndexError, e.what());
-
+    Py_DECREF(py_data);
+    Py_DECREF(py_index);
+    Py_DECREF(py_value);
     // 此时必须返回 NULL 来告知 Python 发生了错误
     return NULL;
   }
-
+  Py_DECREF(py_data);
+  Py_DECREF(py_index);
+  Py_DECREF(py_value);
   return result.release().ptr();
 }
 
@@ -1922,11 +1930,13 @@ static PyObject *TensorIndex_getitem_index_info(PyObject *self, PyObject *args) 
   } catch (const pybind11::error_already_set &e) {
     // 捕获 C++ 异常并在 Python 层抛出
     PyErr_SetString(PyExc_IndexError, e.what());
-
+    Py_DECREF(py_data);
+    Py_DECREF(py_index);
     // 此时必须返回 NULL 来告知 Python 发生了错误
     return NULL;
   }
-
+  Py_DECREF(py_data);
+  Py_DECREF(py_index);
   // 新增的判断：如果 result 为空,则返回 Py_None
   if (result.is_none()) {
     Py_INCREF(Py_None);
@@ -1945,18 +1955,18 @@ static PyObject *TensorIndex_is_flattened(PyObject *self, PyObject *args) {
 
   if (!PyList_Check(tensor_list)) {
     PyErr_SetString(PyExc_TypeError, "Argument must be a list.");
+    Py_DECREF(tensor_list);
     return NULL;
   }
   TensorPtrList tensors;
   for (Py_ssize_t i = 0; i < PyList_Size(tensor_list); i++) {
     PyObject *item = PyList_GetItem(tensor_list, i);
-    Py_INCREF(item);
     PyType<TensorPy> *tensor_py_type = reinterpret_cast<PyType<TensorPy> *>(item);
     tensors.emplace_back(tensor_py_type->value.GetTensor());
   }
 
   bool result = Tensor::IsFlattened(tensors);
-
+  Py_DECREF(tensor_list);
   if (result) {
     Py_RETURN_TRUE;
   } else {
@@ -1981,11 +1991,15 @@ static PyObject *TensorPy_make_persistent_data_tensor(PyObject *self, PyObject *
   PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
   if (result == nullptr) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    Py_DECREF(py_input);
+    Py_DECREF(py_slice_num);
     return nullptr;
   }
 
   // 将 shared_ptr 中的对象解引用并赋值给 result->value
   new (&result->value) TensorPy(tensor);
+  Py_DECREF(py_input);
+  Py_DECREF(py_slice_num);  
   // 返回封装好的 PyObject*
   return reinterpret_cast<PyObject *>(result);
 }
@@ -2011,9 +2025,15 @@ static PyObject *TensorPy_convert_bytes_to_tensor(PyObject *self, PyObject *args
   PyType<TensorPy> *py_tensor = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
   if (py_tensor == nullptr) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    Py_DECREF(bytes_obj);
+    Py_DECREF(dims_obj);
+    Py_DECREF(type_ptr_obj);
     return nullptr;
   }
   new (&py_tensor->value) TensorPy(tensor);
+  Py_DECREF(bytes_obj);
+  Py_DECREF(dims_obj);
+  Py_DECREF(type_ptr_obj);  
   return reinterpret_cast<PyObject *>(py_tensor);
 }
 
