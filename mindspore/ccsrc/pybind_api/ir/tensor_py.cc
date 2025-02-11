@@ -1866,13 +1866,13 @@ static PyObject *TensorPython_from_numpy(PyObject *self, PyObject *args) {
   PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
   if (result == nullptr) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
-    Py_DECREF(py_data);
+    Py_DECREF(numpy_array);
     return nullptr;
   }
 
   // 将 shared_ptr 中的对象解引用并赋值给 result->value
   new (&result->value) TensorPy(tensor);
-  Py_DECREF(py_data);
+  Py_DECREF(numpy_array);
   // 返回封装好的 PyObject*
   return reinterpret_cast<PyObject *>(result);
 }
