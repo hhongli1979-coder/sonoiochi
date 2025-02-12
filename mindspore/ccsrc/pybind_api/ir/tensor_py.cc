@@ -3037,6 +3037,14 @@ static PyMethodDef Tensor_methods[] = {
    "Return elements of the tensor based on a condition."},
   {NULL, NULL, 0, NULL}};
 
+static void TensorPy_pydealloc(PyObject *obj) {
+    PyType<TensorPy> *self = reinterpret_cast<PyType<TensorPy> *>(obj);
+    // 调用 TensorPy 的析构函数
+    self->value.~TensorPy();
+    // 释放 Python 对象本身的内存
+    Py_TYPE(self)->tp_free((PyObject *)self);
+}
+
 void RegPyTensor(py::module *m) {
   // RegTensorPy(m);
   PyHeapTypeObject *heap_type = reinterpret_cast<PyHeapTypeObject *>(PyType_Type.tp_alloc(&PyType_Type, 0));
@@ -3060,6 +3068,7 @@ void RegPyTensor(py::module *m) {
   TensorPyType->tp_methods = Tensor_methods;
   TensorPyType->tp_getset = PyTensorPython_getseters;
   TensorPyType->tp_doc = PyDoc_STR("MsTensor objects!!!");
+  TensorPyType->tp_dealloc = TensorPy_pydealloc;
   if (PyType_Ready(TensorPyType) < 0) {
     MS_LOG(ERROR) << "TensorPyType ready < 0";
     return;
