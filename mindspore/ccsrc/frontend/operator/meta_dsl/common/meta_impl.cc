@@ -18,12 +18,15 @@
 #include <algorithm>
 #include <utility>
 #include "ir/anf.h"
+#include "ir/dtype.h"
 #include "ops/op_def.h"
 #include "abstract/abstract_value.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/python_adapter.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/cc_implementations.h"
+#include "pipeline/jit/ps/parse/resolve.h"
+#include "pipeline/jit/ps/parse/parse_base.h"
 
 namespace mindspore::prim {
 namespace {
@@ -47,6 +50,29 @@ ValuePtr GetPyValueWithCache(const std::string &module_name, const std::string &
 
 ValueNodePtr GetMultitypeOps(const std::string &op_name) {
   return NewValueNode(GetPyValueWithCache("mindspore.ops.composite.multitype_ops", op_name));
+}
+
+ValuePtr CreateCalssType(const std::string &module_name, const std::string &op_name) {
+  py::object obj = python_adapter::GetPyFn(module_name, op_name);
+  return std::make_shared<parse::ClassType>(obj, op_name);
+}
+
+ValuePtr GetClassTypeValue(const TypeId &type) {
+  static std::map<TypeId, ValuePtr> class_type_map = {
+    {TypeId::kObjectTypeTensorType, CreateCalssType("mindspore.common.tensor", "Tensor")},
+    {TypeId::kNumberTypeInt, CreateCalssType("builtins", "int")},
+    {TypeId::kNumberTypeFloat, CreateCalssType("builtins", "float")},
+    {TypeId::kNumberTypeBool, CreateCalssType("builtins", "bool")},
+    {TypeId::kObjectTypeTuple, CreateCalssType("builtins", "tuple")},
+    {TypeId::kObjectTypeList, CreateCalssType("builtins", "list")},
+    {TypeId::kObjectTypeString, CreateCalssType("builtins", "str")},
+    {TypeId::kNumberTypeComplex, CreateCalssType("builtins", "complex")},
+    {TypeId::kObjectTypeNumber, CreateCalssType("numbers", "Number")}};
+  const auto &iter = class_type_map.find(type);
+  if (iter == class_type_map.end()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Unsupported TypeId '" << TypeIdToString(type) << "'.";
+  }
+  return iter->second;
 }
 }  // namespace
 
@@ -81,6 +107,10 @@ PrimitivePtr MetaImpl::prim() const { return prim_; }
 
 void MetaImpl::set_check_func(const CheckFunc &check_func) { check_func_ = check_func; }
 
+void MetaImpl::set_bprop_func(const std::function<std::shared_ptr<MetaImpl>()> &bprop_func) {
+  bprop_func_ = bprop_func;
+}
+
 void MetaImpl::CheckInputs(const AbstractBasePtrList &input_args) const {
   // Check inputs' number.
   const auto &op_def = ops::GetOpDef(name_);
@@ -97,7 +127,7 @@ void MetaImpl::CheckInputs(const AbstractBasePtrList &input_args) const {
 }
 
 void MetaImpl::BeginFunc(size_t params_size, const std::string &func_name) {
-  auto builder = std::make_shared<MetaFuncBuilder>(func_name);
+  auto builder = std::make_shared<MetaFuncBuilder>(name_ + "_" + func_name);
   builder->BeginFunc(params_size);
   func_builder_stack_.push(builder);
 }
@@ -108,11 +138,40 @@ FuncGraphPtr MetaImpl::EndFunc() {
   }
   auto graph = func_builder_stack_.top()->EndFunc();
   func_builder_stack_.pop();
-  // Dump IR for top graph.
+  // Process top graph.
   if (func_builder_stack_.empty()) {
+    // Define custom bprop for current op.
+    DefineCustomBprop(graph);
+    // Dump IR for top graph.
     DumpIRForMetaDsl(graph);
   }
   return graph;
+}
+
+void MetaImpl::DefineCustomBprop(const FuncGraphPtr &graph) {
+  if (bprop_func_ != nullptr) {
+    auto bprop_meta_impl = bprop_func_();
+    // Create bprop graph.
+    bprop_graph_ = std::make_shared<FuncGraph>();
+    bprop_graph_->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+    MS_EXCEPTION_IF_NULL(bprop_graph_->debug_info());
+    bprop_graph_->debug_info()->set_name(name_ + "_" + parse::CUSTOM_BPROP_NAME);
+    // Implement bprop graph.
+    constexpr auto extend_size = 2;
+    auto params_size = graph->parameters().size() + extend_size;
+    AnfNodePtrList inputs{NewValueNode(bprop_meta_impl)};
+    for (size_t i = 0; i < params_size; ++i) {
+      (void)inputs.emplace_back(bprop_graph_->add_parameter());
+    }
+    CNodePtr cnode = bprop_graph_->NewCNode(inputs);
+    bprop_graph_->set_output(cnode);
+    // Associate bprop to graph.
+    MS_LOG(DEBUG) << "Define custom bprop for " << name_ << ": " << bprop_graph_->ToString();
+    (void)graph->transforms().emplace(parse::CUSTOM_BPROP_NAME, FuncGraphTransform(bprop_graph_));
+    (void)bprop_graph_->transforms().emplace("primal", FuncGraphTransform(graph));
+    graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
+    graph->set_flag(FUNC_GRAPH_FLAG_PRIMAL_OF_BPROP, true);
+  }
 }
 
 void MetaImpl::DumpIRForMetaDsl(const FuncGraphPtr &graph) const {
@@ -197,5 +256,18 @@ NodePtr MetaImpl::Raise(const std::string &exception_type, const std::string &ex
     {NewValueNode(prim::kPrimRaise), NewValueNode(exception_type), NewValueNode(exception_msg), NewValueNode("None")});
   node->func_graph()->set_is_tensor_condition_branch(true);
   return node;
+}
+
+NodePtr MetaImpl::IsInstance(const NodePtr &x, const TypeId &type) {
+  auto class_type = NewValueNode(GetClassTypeValue(type));
+  return NewNode({NewValueNode(prim::kPrimIsInstance), x, class_type});
+}
+
+NodePtr MetaImpl::IsInstance(const NodePtr &x, const std::vector<TypeId> &types) {
+  NodePtrList class_type_list{NewValueNode(prim::kPrimMakeTuple)};
+  (void)std::transform(types.begin(), types.end(), std::back_inserter(class_type_list),
+                       [](const auto &type) { return NewValueNode(GetClassTypeValue(type)); });
+  auto class_type_list_node = NewNode(class_type_list);
+  return NewNode({NewValueNode(prim::kPrimIsInstance), x, class_type_list_node});
 }
 }  // namespace mindspore::prim
