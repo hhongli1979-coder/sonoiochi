@@ -110,6 +110,18 @@ class COMMON_EXPORT TensorPy {
   static size_t GetFusionSize(const TensorPyPtrList &flat_tensorpys);
   bool HasAutoGrad() const;
   bool NeedContiguous() const;
+  const py::object GetGrad() const;
+  void SetGrad(const py::object &grad);
+  const py::object GetGradFn() const;
+  void SetGradFn(const py::object &grad_fn);
+  const py::object GetRequiresGrad() const;
+  void SetRequiresGrad(const py::object &requires_grad);
+  const py::object GetRetainGrad() const;
+  void SetRetainGrad(const py::object &retain_grad);
+  const py::object GetSliceNumOfPersistentData() const;
+  void SetSliceNumOfPersistentData(const py::object &slice_num_of_persistent_data);
+  const py::object GetSliceShapeOfPersistentData() const;
+  void SetSliceShapeOfPersistentData(const py::object &slice_shape_of_persistent_data);
 
  private:
   bool init_finished_flag_{false};
@@ -120,6 +132,12 @@ class COMMON_EXPORT TensorPy {
   py::object parent_tensor_;
   py::object index_of_parent_;
   py::object symbolic_shape_;
+  py::object grad_;
+  py::object grad_fn_;
+  py::object requires_grad_;
+  py::object retain_grad_;
+  py::object slice_num_of_persistent_data_;
+  py::object slice_shape_of_persistent_data_;
   std::string device_;
   BaseTensorPtr tensor_{nullptr};
   TensorPyPtr flatten_tensor_{nullptr};

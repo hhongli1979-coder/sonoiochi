@@ -965,9 +965,11 @@ py::array TensorPyImpl::AsNumpyOfSlice(const TensorPyPtr &tensorpy, const int32_
   return TensorPybind::AsNumpyOfSlice(*tensor, param_key, slice_index);
 }
 
-TensorPtr TensorPyImpl::MoveTo(const TensorPyPtr &tensorpy, const std::string &to, bool blocking) {
+TensorPyPtr TensorPyImpl::MoveTo(const TensorPyPtr &tensorpy, const std::string &to, bool blocking) {
   auto tensor = tensorpy->GetTensor().get();
-  return TensorPybind::MoveTo(*tensor, to, blocking);
+  auto to_tensor = TensorPybind::MoveTo(*tensor, to, blocking);
+  MS_EXCEPTION_IF_NULL(to_tensor);
+  return std::make_shared<TensorPy>(to_tensor);
 }
 
 void TensorPyImpl::SetDeviceAddress(const TensorPyPtr &tensorpy, uintptr_t addr, const ShapeVector &shape,
@@ -1045,6 +1047,15 @@ void RegTensorPyProperty(py::class_<TensorPy, std::shared_ptr<TensorPy>> *tensor
   tensor_class->def_property_readonly("_itemsize", &TensorPy::GetPyItemSize);
   tensor_class->def_property_readonly("_nbytes", &TensorPy::GetPyNBytes);
   tensor_class->def_property_readonly("_strides", &TensorPy::GetPyTupleStrides);
+
+  tensor_class->def_property("slice_num_of_persistent_data_", &TensorPy::GetSliceNumOfPersistentData,
+                             &TensorPy::SetSliceNumOfPersistentData);
+  tensor_class->def_property("slice_shape_of_persistent_data_", &TensorPy::GetSliceShapeOfPersistentData,
+                             &TensorPy::SetSliceShapeOfPersistentData);
+  tensor_class->def_property("_grad", &TensorPy::GetGrad, &TensorPy::SetGrad);
+  tensor_class->def_property("_grad_fn", &TensorPy::GetGradFn, &TensorPy::SetGradFn);
+  tensor_class->def_property("_requires_grad", &TensorPy::GetRequiresGrad, &TensorPy::SetRequiresGrad);
+  tensor_class->def_property("_retain_grad", &TensorPy::GetRetainGrad, &TensorPy::SetRetainGrad);
 }
 
 void RegTensorPyFunction(py::class_<TensorPy, std::shared_ptr<TensorPy>> *tensor_class) {
