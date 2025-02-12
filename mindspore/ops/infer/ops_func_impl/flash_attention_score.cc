@@ -38,6 +38,7 @@ constexpr size_t kInputFlashAttentionScoreQuerySBHRank = 3;
 constexpr size_t kInputFlashAttentionScoreQueryTNDRank = 3;
 constexpr size_t kInputFlashAttentionScoreQueryBNSDRank = 4;
 constexpr size_t kInputFlashAttentionScoreQueryBSNDRank = 4;
+constexpr size_t kInputFlashAttentionScoreAttnMaskLongSeq = 128;
 constexpr size_t kFAGRealShiftCompressionDim = 1024;
 constexpr size_t kInputFlashAttentionScoreAttnMaskCompressionDim = 2048;
 constexpr auto kEnableRingAttention = "enable_ring_attention";
@@ -92,11 +93,15 @@ void CheckFlashAttentionScoreAttnMaskShape(const AbstractBasePtr &attn_mask, con
       op_name, "attn_mask");
   } else {
     auto is_attn_mask_optional = sparse_mode == kSparseDefaultMask;
-    CheckFlashAttentionScoreInputShape(attn_mask,
-                                       {{batch_size, q_head_num, q_seq_len, kv_seq_len},
-                                        {batch_size, 1, q_seq_len, kv_seq_len},
-                                        {q_seq_len, kv_seq_len}},
-                                       op_name, "attn_mask", is_attn_mask_optional);
+    std::vector<ShapeVector> attn_mask_valid_shapes = {
+      {batch_size, q_head_num, q_seq_len, kv_seq_len}, {batch_size, 1, q_seq_len, kv_seq_len}, {q_seq_len, kv_seq_len}};
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    if (ms_context->IsEnableInferBoost()) {
+      (void)attn_mask_valid_shapes.emplace_back(
+        {kInputFlashAttentionScoreAttnMaskLongSeq, kInputFlashAttentionScoreAttnMaskLongSeq});
+    }
+    CheckFlashAttentionScoreInputShape(attn_mask, attn_mask_valid_shapes, op_name, "attn_mask", is_attn_mask_optional);
   }
 }
 
