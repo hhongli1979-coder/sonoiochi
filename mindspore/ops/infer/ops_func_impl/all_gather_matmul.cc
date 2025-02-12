@@ -28,7 +28,6 @@ static constexpr ShapeValueDType kShapeDimAny = mindspore::abstract::Shape::kSha
 ShapeArray AllGatherMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                const InferInfoPtrList &input_infos) const {
   auto op_name = primitive->name();
-  MS_LOG(INFO) << "AllGatherMatmulFuncImpl::InferShape";
 
   auto &input_tensor = input_infos[kAllGatherMatmulInputInputIndex];
   auto &x2_tensor = input_infos[kAllGatherMatmulInputX2Index];

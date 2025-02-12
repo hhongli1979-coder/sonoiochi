@@ -146,7 +146,7 @@ def test_all_gather_matmul_binary_case() -> None:
 
 @mark_utils.arg_mark(
     plat_marks=['platform_ascend910b'],
-    level_mark='level1',
+    level_mark='level0',
     card_mark='allcards',
     essential_mark='essential',
 )
@@ -167,7 +167,7 @@ def test_all_gather_matmul_dynamic_shape() -> None:
 
 @mark_utils.arg_mark(
     plat_marks=['platform_ascend910b'],
-    level_mark='level1',
+    level_mark='level0',
     card_mark='allcards',
     essential_mark='essential',
 )
@@ -209,7 +209,7 @@ def test_matmul_reduce_scatter_binary_case() -> None:
 
 @mark_utils.arg_mark(
     plat_marks=['platform_ascend910b'],
-    level_mark='level1',
+    level_mark='level0',
     card_mark='allcards',
     essential_mark='essential',
 )
@@ -230,7 +230,7 @@ def test_matmul_reduce_scatter_dynamic_shape() -> None:
 
 @mark_utils.arg_mark(
     plat_marks=['platform_ascend910b'],
-    level_mark='level1',
+    level_mark='level0',
     card_mark='allcards',
     essential_mark='essential',
 )
