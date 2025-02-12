@@ -35,7 +35,6 @@ class AllGatherMatmulAscend : public AclnnKernelMod {
 
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
-  void InitializeInputs(const std::vector<KernelTensor *> &inputs);
   std::pair<KernelTensor *, bool> input_;
   std::pair<KernelTensor *, bool> x2_;
   std::string group_;

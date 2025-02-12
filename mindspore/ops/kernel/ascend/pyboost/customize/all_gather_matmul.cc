@@ -56,6 +56,7 @@ std::vector<tensor::BaseTensorPtr> AllGatherMatmulAscendCustomize(
   auto trans_x2_imm = GetValue<bool>(trans_x2);
 
   auto hccl_inner_comm_name_imm = mindspore::device::ascend::OpApiUtil::GetCommName(group_imm);
+  mindspore::device::ascend::OpApiUtil::CheckWorldSize(group_imm, world_size_imm, op->primitive()->name());
   BaseTensorPtr input_ = input;
   BaseTensorPtr x2_ = x2;
   const auto &device_name = op->device_context()->device_context_key_.device_name_;
@@ -66,7 +67,6 @@ std::vector<tensor::BaseTensorPtr> AllGatherMatmulAscendCustomize(
   if (trans_x2_imm) {
     x2_ = transpose_op->Call(x2, GetTransposePerm(x2));
   }
-  mindspore::device::ascend::OpApiUtil::CheckWorldSize(group_imm, world_size_imm, op->primitive()->name());
 
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
     [op, input_, x2_, hccl_inner_comm_name_imm, bias, gather_index_imm, comm_turn_imm]() {
