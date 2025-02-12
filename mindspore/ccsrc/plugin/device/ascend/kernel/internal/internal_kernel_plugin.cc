@@ -68,8 +68,7 @@ static const std::unordered_map<std::string, std::unordered_map<size_t, int64_t>
   {kFlashAttentionScoreOpName,
    {{0, internal::TransDataParam::ATTENTION_INPUT_QKV},
     {1, internal::TransDataParam::ATTENTION_INPUT_QKV},
-    {2, internal::TransDataParam::ATTENTION_INPUT_QKV},
-    {6, internal::TransDataParam::ATTENTION_INPUT_MASK}}}};
+    {2, internal::TransDataParam::ATTENTION_INPUT_QKV}}}};
 
 int64_t GetSpecialFormat(const AnfNodePtr &cur_node, const AnfNodePtr &input_node, const size_t input_idx) {
   MS_EXCEPTION_IF_NULL(cur_node);
