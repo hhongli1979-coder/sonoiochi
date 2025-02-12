@@ -50,7 +50,7 @@ GradExecutorPtr PyNativeExecutor::grad_executor_ = nullptr;
 std::mutex PyNativeExecutor::instance_lock_;
 namespace {
 template <typename T, typename... Args>
-T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &... args) {
+T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &...args) {
   const auto &inst = PyNativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(inst);
   MS_EXCEPTION_IF_NULL(method);
@@ -121,6 +121,15 @@ py::object PyNativeExecutor::RunSliceOpStub(const std::vector<ValuePtr> &input_v
   forward_executor()->WaitForwardTask();
   auto ret = forward_executor()->RunSliceOpFrontend(input_values, slice_op_infos, requires_grad, nullptr, stream_id);
   return py::reinterpret_steal<py::object>(tensor::Wrap(ret));
+}
+
+void PyNativeExecutor::QueueBackwardFinalCallback(const py::object &callback) const {
+  MS_LOG(DEBUG) << "Begin queue backward final callback";
+  const auto top_cell = grad_executor()->top_cell();
+  top_cell->QueueFinalCallback([callback]() {
+    pybind11::gil_scoped_acquire acquire;
+    (void)callback();
+  });
 }
 
 py::object PyNativeExecutor::RealRunOp(const py::args &args) const {
@@ -367,7 +376,9 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("run_op_async", &PyNativeExecutor::RunOpStub, "run op asynchronously")
     .def("set_async_for_graph", &PyNativeExecutor::SetAsyncForGraph, py::arg("flag") = py::bool_(false),
          "Executor set async flag.")
-    .def("constant_folding", &PyNativeExecutor::CallConstantFolding, "Call Constant Folding Primitive");
+    .def("constant_folding", &PyNativeExecutor::CallConstantFolding, "Call Constant Folding Primitive")
+    .def("queue_backward_final_callback", &PyNativeExecutor::QueueBackwardFinalCallback,
+         "Queue Backward Final Callback");
 }
 
 struct PyNativeExecutorRegister {

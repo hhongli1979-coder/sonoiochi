@@ -355,5 +355,18 @@ bool TopCellInfo::IsOutputTensor(const tensor::BaseTensorPtr &tensor) const {
   return std::any_of(output_ids().begin(), output_ids().end(),
                      [&tensor](const std::string &output_id) { return tensor->id() == output_id; });
 }
+void TopCellInfo::QueueFinalCallback(std::function<void()> callback) {
+  MS_EXCEPTION_IF_CHECK_FAIL(this->grad_is_running(),
+                             "Final backward callback can only be installed during backward pass");
+  (void)final_callbacks_.emplace_back(std::move(callback));
+}
+
+void TopCellInfo::RunFinalCallback() {
+  MS_LOG(DEBUG) << "Begin run final callback";
+  for (const auto &func : final_callbacks_) {
+    func();
+  }
+  MS_LOG(DEBUG) << "End run final callback";
+}
 }  // namespace pynative
 }  // namespace mindspore

@@ -39,6 +39,10 @@ struct RegisterHook {
   PYNATIVE_EXPORT static uint64_t RegisterTensorBackwardHook(const tensor::BaseTensorPtr &tensor,
                                                              const py::function &hook);
 
+  static unsigned RegisterCppTensorBackwardHook(const tensor::BaseTensorPtr &tensor, const CppHookFn &hook);
+
+  static void RemoveCppTensorBackwardHook(const tensor::BaseTensorPtr &tensor, unsigned hook_id);
+
   /// \brief Remove a backward hook
   ///
   /// \ void

@@ -38,6 +38,7 @@ from mindspore.parallel import set_algo_parameters, get_algo_parameters, reset_a
     Layout, sync_pipeline_shared_parameters, parameter_broadcast, load_segmented_checkpoints, unified_safetensors, \
     load_distributed_checkpoint, merge_sliced_parameter, restore_group_info_list, \
     build_searched_strategy
+from mindspore.distributed import DistributedDataParallel
 from mindspore.parallel.function import reshard
 from mindspore.rewrite import SymbolTree, ScopedValue, Node, NodeType
 from mindspore.safeguard import obfuscate_ckpt, load_obf_params_into_net

@@ -105,6 +105,10 @@ FRONTEND_EXPORT void RegPrimitiveFrontEval();
 }
 #endif
 
+namespace distributed {
+void RegReducer(const py::module *m);
+}
+
 namespace ops {
 void RegOpEnum(py::module *m);
 }  // namespace ops

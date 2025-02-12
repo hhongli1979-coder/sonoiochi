@@ -83,9 +83,20 @@ class AutoGradMetaData : public AutoGradMetaInterface {
     (void)backward_hooks_.emplace(id, std::move(hook));
     is_register_hook_ = true;
   }
+  unsigned AddCppBackwardHook(CppTensorBackwardHookPtr hook) {
+    (void)cpp_backward_hooks_.emplace_back(hook);
+    return cpp_backward_hooks_.size() - 1;
+  }
+  void RemoveCppBackwardHook(unsigned idx) {
+    if (idx >= cpp_backward_hooks_.size()) {
+      MS_LOG(EXCEPTION) << "CppBackwardHook index out of range";
+    }
+    cpp_backward_hooks_[idx] = nullptr;
+  }
   void RemoveBackwardHook(uint64_t id) { (void)backward_hooks_.erase(id); }
   bool is_register_hook() const override { return is_register_hook_; }
   const std::map<uint64_t, TensorBackwardHookPtr> &backward_hooks() override { return backward_hooks_; }
+  const std::vector<CppTensorBackwardHookPtr> &cpp_backward_hooks() { return cpp_backward_hooks_; }
   void ClearBackwardHooks() { backward_hooks_.clear(); }
   ~AutoGradMetaData() override = default;
 
@@ -105,6 +116,8 @@ class AutoGradMetaData : public AutoGradMetaInterface {
   bool is_register_hook_{false};
   // Tensor hooks
   std::map<uint64_t, TensorBackwardHookPtr> backward_hooks_{};
+  // Cpp hooks
+  std::vector<CppTensorBackwardHookPtr> cpp_backward_hooks_{};
 };
 using AutoGradMetaDataPtr = std::shared_ptr<AutoGradMetaData>;
 
@@ -459,6 +472,7 @@ bool isa(const BackwardNodePtr &base_ptr) {
 namespace impl {
 AutoGradMetaDataPtr get_autograd_meta_impl(const tensor::BaseTensorPtr &tensor);
 AutoGradMetaDataPtr get_autograd_meta_impl(const tensor::BaseTensor &tensor);
+AutoGradMetaDataPtr materialize_autograd_meta_impl(const tensor::BaseTensorPtr &tensor);
 ViewAutoGradMetaDataPtr get_view_autograd_meta_impl(const tensor::BaseTensorPtr &tensor);
 }  // namespace impl
 }  // namespace mindspore::pynative::autograd
