@@ -338,7 +338,6 @@ static inline void CheckRank(const InferInfoPtr &infer_info, size_t supported_ra
 static inline bool IsShapeKnown(const InferInfoPtr &infer_info, size_t index) {
   return !infer_info->IsDynamicRank() && infer_info->GetShape()[index] != mindspore::abstract::Shape::kShapeDimAny;
 }
-}
 
 #define RETURN_IF_OPTIONAL_HAS_VALUE(opt) \
   do {                                    \
