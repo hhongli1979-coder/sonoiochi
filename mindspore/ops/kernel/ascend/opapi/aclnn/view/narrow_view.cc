@@ -13,32 +13,32 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "kernel/ascend/opapi/aclnn/view/contiguous.h"
-#include "ir/tensor.h"
+#include "kernel/ascend/opapi/aclnn/view/narrow_view.h"
+
+#include "abstract/ops/primitive_infer_map.h"
+#include "kernel/ascend/opapi/aclnn/view/view_utils.h"
+#include "mindspore/ops/view/slice_ext_strides_calc.h"
+#include "mindspore/ops/view/view_strides_calculator.h"
 #include "runtime/device/kernel_runtime.h"
 
 namespace mindspore {
 namespace kernel {
 
-void ContiguousAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
+void NarrowViewAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
-  for (auto input : inputs) {
-    GetWorkspaceForResize(input, outputs[kIndex0]);
-  }
+  ops::OldTensorInfoPtr old_info = GetOldTensorInfo(inputs[kIndex0]);
+  const auto dim = inputs[kIndex1]->GetValueWithCheck<int64_t>();
+  const auto start = inputs[kIndex2]->GetValueWithCheck<int64_t>();
+  const auto end = inputs[kIndex3]->GetValueWithCheck<int64_t>();
+  info_ = ops::SliceExtStridesCalc(old_info, dim, start, start + end, 1);
+  outputs[kIndex0]->set_tensor_storage_info(info_[0]);
 }
 
-bool ContiguousAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+bool NarrowViewAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
-  MS_EXCEPTION_IF_NULL(stream_ptr);
-  release_func_ = nullptr;
-  for (size_t i = 0; i < inputs.size(); ++i) {
-    const bool use_huge_pages = false;
-    auto res = GEN_EXECUTOR_CUST(op_type_, use_huge_pages, inputs[i], outputs[kIndex0]);
-    RUN_OP_API_ASYNC(op_type_, nullptr, 0, std::get<kIndex1>(res), stream_ptr, release_func_);
-  }
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(ContiguousView, ContiguousAscend);
+MS_ACLNN_KERNEL_FACTORY_REG(NarrowView, NarrowViewAscend);
 }  // namespace kernel
 }  // namespace mindspore
