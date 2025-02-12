@@ -72,21 +72,27 @@ void GroupedMatmulV4Ascend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &
   auto list_inputs = DealWithGroupedMatmulListTensors(group_info_, start_idxs_, inputs);
   auto group_list_tensor = list_inputs[kInputGroupListIdx].at(kIndex0);
 
-  auto split_item_tensor = inputs.at(inputs.size() - kIndex4);
-  MS_EXCEPTION_IF_NULL(split_item_tensor);
-  split_item_ = split_item_tensor->GetValueWithCheck<int64_t>();
+  if (!is_init_) {
+    auto split_item_tensor = inputs.at(inputs.size() - kIndex4);
+    MS_EXCEPTION_IF_NULL(split_item_tensor);
+    split_item_ = split_item_tensor->GetValueWithCheck<int64_t>();
 
-  auto group_type_tensor = inputs.at(inputs.size() - kIndex3);
-  MS_EXCEPTION_IF_NULL(group_type_tensor);
-  group_type_ = group_type_tensor->GetValueWithCheck<int64_t>();
+    auto group_type_tensor = inputs.at(inputs.size() - kIndex3);
+    MS_EXCEPTION_IF_NULL(group_type_tensor);
+    group_type_ = group_type_tensor->GetValueWithCheck<int64_t>();
 
-  auto group_list_type_tensor = inputs.at(inputs.size() - kIndex2);
-  MS_EXCEPTION_IF_NULL(group_list_type_tensor);
-  group_list_type_ = group_list_type_tensor->GetValueWithCheck<int64_t>();
+    auto group_list_type_tensor = inputs.at(inputs.size() - kIndex2);
+    MS_EXCEPTION_IF_NULL(group_list_type_tensor);
+    group_list_type_ = group_list_type_tensor->GetValueWithCheck<int64_t>();
 
-  auto act_type_tensor = inputs.at(inputs.size() - kIndex1);
-  MS_EXCEPTION_IF_NULL(act_type_tensor);
-  act_type_ = act_type_tensor->GetValueWithCheck<int64_t>();
+    auto act_type_tensor = inputs.at(inputs.size() - kIndex1);
+    MS_EXCEPTION_IF_NULL(act_type_tensor);
+    act_type_ = act_type_tensor->GetValueWithCheck<int64_t>();
+
+    is_init_ = true;
+    MS_LOG(INFO) << "Init GroupedMatmulV4 kernel with split_item: " << split_item_ << ", group_type: " << group_type_ 
+	         << ", group_list_type: " << group_list_type_ << ", act_type: " << act_type_;
+  }
 
   GetWorkspaceForResize(list_inputs[kInputXIdx], list_inputs[kInputWeightIdx], list_inputs[kInputBiasIdx],
                         list_inputs[kInputScaleIdx], list_inputs[kInputOffsetIdx], list_inputs[kInputAntiquantScaleIdx],
