@@ -293,7 +293,7 @@ void DumpToFile(const std::string &file_name, const std::string &dump_str) {
   file.close();
   ChangeFileMode(real_path_str, S_IRUSR);
 }
-#ifdef ENABLE_DEBUGGER
+#if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
 bool LoadMemToHost(const device::DeviceAddress &addr, const std::string &tensor_name, int execution_order,
                    const std::string &host_fmt, const ShapeVector &host_shape, TypeId host_type, size_t slot,
                    bool keep_prev, uint32_t root_graph_id, bool force_update, bool trans_flag, bool async_copy) {
