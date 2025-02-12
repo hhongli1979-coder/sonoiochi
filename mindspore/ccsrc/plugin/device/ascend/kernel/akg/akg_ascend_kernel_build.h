@@ -50,7 +50,8 @@ class DynamicAkgAscendKernelBuilder : public DynamicAkgKernelBuilder {
   void LoadCache() override { return; }
   KernelPackPtr SearchKernelCache(const std::string &kernel_name) override;
   KernelPackPtr InsertKernelCache(const std::string &kernel_name) override;
-  void SetKernelMod(const KernelPackPtr &kernel_pack, const GraphKernelJsonGenerator &json_generator, const AnfNodePtr &anf_node) override;
+  void SetKernelMod(const KernelPackPtr &kernel_pack, const GraphKernelJsonGenerator &json_generator,
+                    const AnfNodePtr &anf_node) override;
   void SaveJsonInfo(const string &kernel_name, const string &kernel_json) override;
 };
 

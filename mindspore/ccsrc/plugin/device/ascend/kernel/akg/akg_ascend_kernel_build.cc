@@ -16,11 +16,12 @@
 
 #include "plugin/device/ascend/kernel/akg/akg_ascend_kernel_build.h"
 #include <memory>
+#include <vector>
+#include "include/backend/anf_runtime_algorithm.h"
 #include "ir/func_graph.h"
 #include "kernel/framework_utils.h"
-#include "plugin/device/ascend/kernel/akg/akg_utils.h"
 #include "plugin/device/ascend/kernel/akg/akg_ascend_kernel_mod.h"
-#include "include/backend/anf_runtime_algorithm.h"
+#include "plugin/device/ascend/kernel/akg/akg_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -52,7 +53,6 @@ void AkgAscendKernelBuilder::SaveJsonInfo(const string &kernel_name, const strin
   kernel::SaveJsonInfo(kernel_name, kernel_json, GetCompilerCachePath().append(kAkgKernelMeta));
 }
 
-
 KernelPackPtr DynamicAkgAscendKernelBuilder::SearchKernelCache(const std::string &kernel_name) {
   std::string cce_json = GetCompilerCachePath() + kAkgKernelMeta + kernel_name + kJsonSuffix;
   KernelPackPtr ret = std::make_shared<KernelPack>();
@@ -68,7 +68,8 @@ KernelPackPtr DynamicAkgAscendKernelBuilder::InsertKernelCache(const std::string
 }
 
 void DynamicAkgAscendKernelBuilder::SetKernelMod(const KernelPackPtr &kernel_pack,
-                                          const GraphKernelJsonGenerator &json_generator, const AnfNodePtr &anf_node) {
+                                                 const GraphKernelJsonGenerator &json_generator,
+                                                 const AnfNodePtr &anf_node) {
   auto kernel_mod_ptr = std::make_shared<DynamicAkgKernelMod>(kernel_pack, anf_node);
   kernel_mod_ptr->SetInputSizeList(json_generator.input_size_list());
   kernel_mod_ptr->SetOutputSizeList(json_generator.output_size_list());
@@ -88,7 +89,7 @@ void DynamicAkgAscendKernelBuilder::SetKernelMod(const KernelPackPtr &kernel_pac
       return item->IsDynamicShape();
     });
   kernel_mod_ptr->SetKernelDynamicStatus(is_dynamic_kernel);
-  //kernel_mod_ptr->Initialize();
+  // kernel_mod_ptr->Initialize();
   AnfAlgo::SetKernelMod(kernel_mod_ptr, anf_node.get());
 }
 

@@ -111,16 +111,13 @@ std::vector<size_t> AkgKernelMod::GenParameters() {
   return kernel_json_info.parameters;
 }
 
-int DynamicAkgKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
-                                   const std::vector<KernelTensor *> &outputs) {
+int DynamicAkgKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   int ret = KernelMod::Resize(inputs, outputs);
   return ret;
 }
 
-bool DynamicAkgKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
-                                    const std::vector<KernelTensor *> &workspace,
-                                    const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
-  //MS_LOG(ERROR) << "DynamicAkgKernelMod::Launch---->begin: " << kernel_name_;
+bool DynamicAkgKernelMod::LaunchCheck(void *stream_ptr) {
+  // MS_LOG(ERROR) << "DynamicAkgKernelMod::Launch---->begin: " << kernel_name_;
   if (stream_ptr == nullptr) {
     MS_LOG(ERROR) << "stream_ptr should not be nullptr. Kernel name: " << kernel_name_;
     return false;
@@ -128,6 +125,15 @@ bool DynamicAkgKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
 
   if (kernel_pack_ == nullptr) {
     MS_LOG(ERROR) << "kernel pack should not be nullptr. Kernel name: " << kernel_name_;
+    return false;
+  }
+  return true;
+}
+
+bool DynamicAkgKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
+                                 const std::vector<KernelTensor *> &workspace,
+                                 const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+  if (!LaunchCheck(stream_ptr)) {
     return false;
   }
   uint32_t block_dim = DEFAULT_BLOCK_DIM;  // default blockdim equal to 1.
@@ -138,22 +144,21 @@ bool DynamicAkgKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
   }
 
   // pack all addresses into a vector.
-  int64_t offset = 0;
   std::vector<void *> runtime_args;
   if (is_dynamic_) {
-    //MS_LOG(ERROR) << "DynamicAkgKernelMod::Launch---->begin: " << kernel_name_;
     int idx = 0;
+    int64_t offset = 0;
     for (auto input : inputs) {
       runtime_args.push_back(input->device_ptr());
       runtime_args.push_back(input->device_ptr());
       runtime_args.push_back(reinterpret_cast<void *>(offset));
       auto input_shape = input->GetShapeVector();
       int64_t size = 1;
-      for (auto& dim : input_shape) {
+      for (auto &dim : input_shape) {
         runtime_args.push_back(reinterpret_cast<void *>(dim));
         size *= dim;
       }
-      for (auto& dim : input_shape) {
+      for (auto &dim : input_shape) {
         int64_t stride = size / dim;
         runtime_args.push_back(reinterpret_cast<void *>(stride));
         size = stride;
@@ -168,11 +173,11 @@ bool DynamicAkgKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
       runtime_args.push_back(reinterpret_cast<void *>(offset));
       auto output_shape = output->GetShapeVector();
       int64_t size = 1;
-      for (auto& dim : output_shape) {
+      for (auto &dim : output_shape) {
         runtime_args.push_back(reinterpret_cast<void *>(dim));
         size *= dim;
       }
-      for (auto& dim : output_shape) {
+      for (auto &dim : output_shape) {
         int64_t stride = size / dim;
         runtime_args.push_back(reinterpret_cast<void *>(stride));
         size = stride;
@@ -213,19 +218,15 @@ bool DynamicAkgKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
   auto stream = static_cast<aclrtStream *>(stream_ptr);
   typedef void (*CallFunc)(uint32_t, void *, void *, void **);
   auto func_ptr = reinterpret_cast<CallFunc>(func_stub);
-
   NodeInfoPtr info = std::make_shared<NodeInfo>();
   info->op_name = kernel_name_.c_str();
   info->op_fullname = kernel_name_.c_str();
   info->block_dim = 20;
   auto msprof_helper_ = new MsProfHelper(info);
-  msprof_helper_ ->InitReportNode();
-  msprof_helper_ ->UpdateBeginTime();
+  msprof_helper_->InitReportNode();
+  msprof_helper_->UpdateBeginTime();
   func_ptr(block_dim, nullptr, stream, runtime_args.data());
-  msprof_helper_ ->ReportTask();
-
-  //MS_LOG(ERROR) << "DynamicAkgKernelMod-------------------->end: " << kernel_name_;
-
+  msprof_helper_->ReportTask();
   return true;
 }
 

@@ -15,22 +15,24 @@
  */
 #include "backend/common/graph_kernel/adapter/graph_kernel_cluster_cloud.h"
 #include <set>
-#include "mindspore/ops/op_def/sequence_ops.h"
-#include "mindspore/ops/op_def/nn_optimizer_ops.h"
-#include "mindspore/ops/op_def/nn_ops.h"
-#include "mindspore/ops/op_def/math_ops.h"
-#include "mindspore/ops/op_def/lite_ops.h"
-#include "mindspore/ops/op_def/comparison_ops.h"
-#include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
-#include "include/common/utils/anfalgo.h"
-#include "utils/anf_utils.h"
-#include "utils/ms_context.h"
-#include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include <unordered_map>
+#include <string>
 #include "backend/common/graph_kernel/core/graph_kernel_callback.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/core/value_depend_op_utils.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "backend/common/graph_kernel/graph_kernel_helper.h"
+#include "include/common/utils/anfalgo.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/comparison_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/lite_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/nn_optimizer_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "utils/anf_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore::graphkernel {
 namespace {
@@ -170,7 +172,8 @@ class DvmSupportChecker {
       return false;
     }
     if (common::AnfAlgo::IsDynamicShape(node) && !CheckDefaultFormat(node)) {
-      // dvm kernel infer shape use inputs device shape, but the output abstract shape inferred from device shape is
+      // dvm kernel infer shape use inputs device shape, but the output abstract
+      // shape inferred from device shape is
       // not unique if some shape value are not a multiple of 16
       MS_LOG(DEBUG) << "skip node: " << node->fullname_with_scope()
                     << " because only default format is supported in dynamic shape";
@@ -189,7 +192,8 @@ class DvmSupportChecker {
           has_special_format = true;
         }
         if (has_special_format && input_format != base_format) {
-          // mixed special format and default format is not supported, because extra Reshape/TransData is needed
+          // mixed special format and default format is not supported, because
+          // extra Reshape/TransData is needed
           return false;
         }
       }
@@ -449,25 +453,38 @@ bool SkipHostInputNode(const AnfNodePtr &node, bool is_dvm) {
   return false;
 }
 
-bool StaticShapeCluster::IsClusterableOp(const AnfNodePtr &node) {
-  if (AnfUtils::IsGraphKernel(node)) {
-    auto sub_graph = GetCNodeFuncGraph(node);
-    if (auto type = sub_graph->get_attr("composite_type")) {
-      if (GetValue<std::string>(type) == "inplace_assign_builder") {
-        return false;
-      }
+bool IsInplaceAssignBuilder(const AnfNodePtr &node) {
+  auto sub_graph = GetCNodeFuncGraph(node);
+  if (auto type = sub_graph->get_attr("composite_type")) {
+    if (GetValue<std::string>(type) == "inplace_assign_builder") {
+      return false;
     }
-    return true;
   }
-  if (GkUtils::IsKeepBasicNode(node)) {
-    return false;
-  }
+  return true;
+}
+
+bool DvmAKGV2Check(const AnfNodePtr &node) {
   bool is_dvm = (GraphKernelFlags::GetInstance().kernel_generator == "DVM");
   bool is_akg_v2 = (GraphKernelFlags::GetInstance().kernel_generator == "AKG_V2");
   // todo: 不能直接删
   if ((!is_dvm && !is_akg_v2) && common::AnfAlgo::IsDynamicShape(node)) {
     return false;
   }
+  return true;
+}
+
+bool StaticShapeCluster::IsClusterableOp(const AnfNodePtr &node) {
+  if (AnfUtils::IsGraphKernel(node)) {
+    return IsInplaceAssignBuilder(node);
+  }
+  if (GkUtils::IsKeepBasicNode(node)) {
+    return false;
+  }
+
+  if (!DvmAKGV2Check(node)) {
+    return false;
+  }
+
   bool node_in_oplist = std::any_of(op_list_.begin(), op_list_.end(),
                                     [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
   if (!node_in_oplist) {
@@ -476,7 +493,8 @@ bool StaticShapeCluster::IsClusterableOp(const AnfNodePtr &node) {
 
   auto cb = Callback::Instance();
   MS_EXCEPTION_IF_NULL(cb);
-  // if node's output type is complex64 or complex128, cannot be added to the cluster list.
+  // if node's output type is complex64 or complex128, cannot be added to the
+  // cluster list.
   auto node_output_type = cb->GetOutputType(node, 0);
   if (node_output_type == kNumberTypeComplex64 || node_output_type == kNumberTypeComplex128) {
     return false;
@@ -487,7 +505,8 @@ bool StaticShapeCluster::IsClusterableOp(const AnfNodePtr &node) {
       return false;
     }
   }
-
+  bool is_dvm = (GraphKernelFlags::GetInstance().kernel_generator == "DVM");
+  bool is_akg_v2 = (GraphKernelFlags::GetInstance().kernel_generator == "AKG_V2");
   if ((is_dvm || is_akg_v2) && !DvmSupported(node)) {
     return false;
   }

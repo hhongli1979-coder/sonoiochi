@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include <map>
-#include <algorithm>
+#include "mindspore/ccsrc/plugin/device/ascend/kernel/akg/msprof.h"
 #include <dlfcn.h>
-#include <cstring>
 #include <unistd.h>
 #include <sys/syscall.h>
+#include <map>
+#include <algorithm>
+#include <cstring>
 #include "mindspore/core/include/utils/log_adapter.h"
-#include "mindspore/ccsrc/plugin/device/ascend/kernel/akg/msprof.h"
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/dvm/dvm.h"
 
 using ShapeVector = std::vector<int64_t>;
@@ -92,7 +92,8 @@ MsProfHolder::MsProfHolder() {
   msprof_report_additional_info_ =
     reinterpret_cast<int32_t (*)(uint32_t agingFlag, const VOID_PTR data, uint32_t length)>(
       dlsym(handle, "MsprofReportAdditionalInfo"));
-  MS_EXCEPTION_IF_CHECK_FAIL(msprof_report_additional_info_ != nullptr, "load msprof_report_additional_info symbol failed");
+  MS_EXCEPTION_IF_CHECK_FAIL(msprof_report_additional_info_ != nullptr,
+                             "load msprof_report_additional_info symbol failed");
 #endif
 }
 
