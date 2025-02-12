@@ -48,15 +48,15 @@ using AkgKernelModPtr = std::shared_ptr<AkgKernelMod>;
 
 class DynamicAkgKernelMod : public AkgKernelMod {
  public:
-  explicit DynamicAkgKernelMod(const KernelPackPtr &kernel_pack, const AnfNodePtr &anf_node_ptr):
-    AkgKernelMod(kernel_pack, anf_node_ptr), kernel_pack_(kernel_pack) {};
+  explicit DynamicAkgKernelMod(const KernelPackPtr &kernel_pack, const AnfNodePtr &anf_node_ptr)
+      : AkgKernelMod(kernel_pack, anf_node_ptr), kernel_pack_(kernel_pack) {}
   ~DynamicAkgKernelMod() = default;
 
   bool Init(const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &) override {
     auto kernel_json_info = kernel_pack_->kernel_json_info();
     kernel_name_ = kernel_json_info.kernel_name;
     return true;
-  };
+  }
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
   std::vector<size_t> GenParameters() override;

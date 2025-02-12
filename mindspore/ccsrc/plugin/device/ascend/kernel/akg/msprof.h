@@ -317,11 +317,10 @@ struct NodeInfo {
   std::vector<DTypeMs> data_types;
 };
 
-
 using NodeInfoPtr = std::shared_ptr<NodeInfo>;
 class MsProfHelper {
  public:
-  MsProfHelper(const NodeInfoPtr &info) : info_(info){};
+  MsProfHelper(const NodeInfoPtr &info) : info_(info) {}
   ~MsProfHelper() = default;
 
   void InitReportNode();
