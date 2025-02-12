@@ -123,6 +123,7 @@
 #include "pybind_api/ir/py_execute_py.h"   // Only include one-time in the whole project.
 #include "pybind_api/ir/tensor_register/auto_generate/tensor_func_utils.h"
 #include "include/common/utils/compile_cache_context.h"
+#include "backend/backend_manager/backend_manager.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition
@@ -1984,8 +1985,8 @@ void GraphExecutorPy::BuildGraph(const py::dict &init_params, const std::string 
 
   std::map<std::string, std::shared_ptr<Tensor>> init_tensors{};
   ConvertObjectToTensors(init_params, &init_tensors, info_.at(phase)->func_graph);
-  std::string new_backend_env = common::GetEnv("MS_NEW_BACKEND");
-  if (!new_backend_env.empty()) {
+  std::string old_backend_env = common::GetEnv("MS_OLD_BACKEND");
+  if (old_backend_env.empty()) {
     backend::BackendManager::GetInstance().ConvertIR(info_.at(phase)->func_graph, init_tensors,
                                                      backend::IRFormat::kAir);
     return;
@@ -2199,14 +2200,27 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   MS_EXCEPTION_IF_NULL(backend);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  // The data set graph compiling and running of mindRT.
-  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
 #if defined(__linux__) && defined(WITH_BACKEND)
-    if (ps::PSContext::instance()->is_worker() && ps::PSContext::instance()->cache_enable()) {
-      distributed::DataQueueManager::GetInstance().CreateDataQueue(queue_name, size, 128);
-    }
+  if (ps::PSContext::instance()->is_worker() && ps::PSContext::instance()->cache_enable()) {
+    distributed::DataQueueManager::GetInstance().CreateDataQueue(queue_name, size, 128);
+  }
 #endif
 
+  // The env MS_OLD_BACKEND and old backend will delete when new backend switch.
+  std::string old_backend_env = common::GetEnv("MS_OLD_BACKEND");
+  if (old_backend_env.empty()) {
+    VectorRef args;
+    if (need_run) {
+      VectorRef outputs;
+      auto backend_ret = backend::BackendManager::GetInstance().Build(func_graph);
+      backend::BackendManager::GetInstance().Run(backend_ret.first, backend_ret.second, args, &outputs);
+    }
+    ConfigManager::GetInstance().set_iter_num(queue_name, size);
+    return true;
+  }
+
+  // The data set graph compiling and running of mindRT.
+  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
     MS_EXCEPTION_IF_NULL(mindrt_backend);
     SetRunMode(func_graph, mindrt_backend.get());
@@ -2342,8 +2356,8 @@ void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::strin
   MS_EXCEPTION_IF_NULL(func_graph);
 
   string save_str;
-  std::string new_backend_env = common::GetEnv("MS_NEW_BACKEND");
-  if (!new_backend_env.empty()) {
+  std::string old_backend_env = common::GetEnv("MS_OLD_BACKEND");
+  if (old_backend_env.empty()) {
     save_str =
       backend::BackendManager::GetInstance().ExportIR(func_graph, file_name, is_save_to_file, backend::IRFormat::kAir);
   } else {

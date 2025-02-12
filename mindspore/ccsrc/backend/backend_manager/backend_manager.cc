@@ -40,6 +40,11 @@ std::string GetBackendNameByType(BackendType backend_type) {
 BackendType GetBackendType() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
+  auto device_target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target != kAscendDevice) {
+    return kMSBackend;
+  }
+
   if (context->IsKByKExecutorMode()) {
     return kMSBackend;
   } else {

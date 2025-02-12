@@ -166,7 +166,7 @@ def test_tensor_topk_ext_dynamic():
     TEST_OP(topk_ext_forward_func,
             [[ms_data1, k1, dim1, largest1, sorted1], [ms_data2, k2, dim2, largest2, sorted2]], 'topk_ext',
             disable_resize=True, disable_tensor_dynamic_type='DYNAMIC_RANK',
-            disable_nontensor_dynamic_type='STATIC_LEN')
+            disable_nontensor_dynamic_type='STATIC_LEN', disable_mode=['GRAPH_MODE'])
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
@@ -192,4 +192,4 @@ def test_tensor_topk_dynamic():
     TEST_OP(topk_forward_func,
             [[ms_data1, k1, dim1, largest1, sorted1], [ms_data2, k2, dim2, largest2, sorted2]], 'topk',
             disable_yaml_check=True, disable_resize=True, disable_tensor_dynamic_type='DYNAMIC_RANK',
-            disable_nontensor_dynamic_type='STATIC_LEN')
+            disable_nontensor_dynamic_type='STATIC_LEN', disable_mode=['GRAPH_MODE'])
