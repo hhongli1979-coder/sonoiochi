@@ -633,6 +633,8 @@ CNodePtr InferenceMatmulSplitFusion::CreateQuantbatchmatmulSplitSiluNode(const F
 
 AnfNodePtr InferenceMatmulSplitFusion::Process(const std::string &pattern_name, const FuncGraphPtr &func_graph,
                                                const AnfNodePtr &node) const {
+  MS_LOG(ERROR) << "InferenceMatmulSplitFusion start";
+
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(func_graph);
   auto manager = func_graph->manager();

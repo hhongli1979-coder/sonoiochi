@@ -334,6 +334,7 @@ void ReplaceDynamicQuantOut(const FuncGraphPtr &graph, const FuncGraphManagerPtr
 
 const AnfNodePtr AddRmsNormDynamicQuantFusion::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
                                                        const EquivPtr &equiv) const {
+  MS_LOG(ERROR) << "AddRmsNormDynamicQuantFusion start";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (!ms_context->IsEnableInferBoost()) {
@@ -436,6 +437,7 @@ const AnfNodePtr AddRmsNormDynamicQuantFusion::Process(const FuncGraphPtr &graph
     NewReshapedScale1Out(graph, add_rms_norm_dynamic_quant, node, out_scale_shape, out_scale_type, ori_out_scale_shape);
 
   ReplaceDynamicQuantOut(graph, mng, node, reshape_quant, reshape_scale);
+  MS_LOG(ERROR) << "AddRmsNormDynamicQuantFusion success";
 
   return add_rms_norm_dynamic_quant;
 }

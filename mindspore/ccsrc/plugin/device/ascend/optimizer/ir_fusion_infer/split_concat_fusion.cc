@@ -56,6 +56,8 @@ const BaseRef SplitConcatFusion::DefinePattern() const {
 
 const AnfNodePtr SplitConcatFusion::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
                                             const EquivPtr &equiv) const {
+    MS_LOG(INFO) << "SplitConcatFusion start";
+
   auto env = common::GetEnv("MS_INTERNAL_DISABLE_CUSTOM_KERNEL_LIST");
   if (env.find("SplitConcatFusion") != std::string::npos) {
     return nullptr;
@@ -123,6 +125,8 @@ const AnfNodePtr SplitConcatFusion::Process(const FuncGraphPtr &graph, const Anf
 
   build_info = GenerateKernelBuildInfo(second_reshape);
   AnfAlgo::SetSelectKernelBuildInfo(build_info, second_reshape.get());
+    MS_LOG(INFO) << "SplitConcatFusion success";
+
   return second_reshape;
 }
 }  // namespace opt

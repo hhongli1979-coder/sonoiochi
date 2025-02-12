@@ -71,6 +71,8 @@ const BaseRef QbmmAddFusion::DefinePattern() const {
 
 const AnfNodePtr QbmmAddFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                         const EquivPtr &equiv) const {
+  MS_LOG(ERROR) << "QbmmAddFusion start";
+
   constexpr auto kQbmmAddName = "QbmmAdd";
   if (func_graph == nullptr || node == nullptr || equiv == nullptr || !PassEnable(kQbmmAddName)) {
     return nullptr;
@@ -82,6 +84,8 @@ const AnfNodePtr QbmmAddFusion::Process(const FuncGraphPtr &func_graph, const An
   }
   CheckValid();
   auto cnode = CreateQbmmAddNode(func_graph, node, equiv);
+  MS_LOG(ERROR) << "QbmmAddFusion success";
+
   return cnode;
 }
 

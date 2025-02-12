@@ -59,6 +59,8 @@ const BaseRef RemoveFATensorToTupleOps::DefinePattern() const {
 
 const AnfNodePtr RemoveFATensorToTupleOps::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
                                                    const EquivPtr &) const {
+    MS_LOG(INFO) << "RemoveFATensorToTupleOps start";
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (!ms_context->IsEnableInferBoost()) {
@@ -85,6 +87,8 @@ const AnfNodePtr RemoveFATensorToTupleOps::Process(const FuncGraphPtr &graph, co
       manager->SetEdge(fa_cnode, i + kSizeOne, input->cast<CNodePtr>()->input(kIndex1));
     }
   }
+    MS_LOG(INFO) << "RemoveFATensorToTupleOps success";
+
   return fa_cnode;
 }
 }  // namespace opt

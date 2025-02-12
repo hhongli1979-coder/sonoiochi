@@ -214,6 +214,8 @@ const BaseRef ShapeReshapeFusion::DefinePattern() const {
 
 const AnfNodePtr ShapeReshapeFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                              const EquivPtr &equiv) const {
+    MS_LOG(INFO) << "ShapeReshapeFusion replace start";
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (!ms_context->IsEnableInferBoost()) {
@@ -254,6 +256,8 @@ const AnfNodePtr ShapeReshapeFusion::Process(const FuncGraphPtr &func_graph, con
   MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_abstract(node->abstract());
   common::AnfAlgo::SetNodeAttr(kAttrOnlyDependShape, MakeValue(only_depend_shape), new_node);
+    MS_LOG(INFO) << "ShapeReshapeFusion replace start";
+
   return new_node;
 }
 
@@ -265,6 +269,8 @@ const BaseRef ShapeReshapeDirectFusion::DefinePattern() const {
 
 const AnfNodePtr ShapeReshapeDirectFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                    const EquivPtr &equiv) const {
+    MS_LOG(INFO) << "ShapeReshapeDirectFusion start";
+
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(equiv);
 
@@ -288,6 +294,8 @@ const AnfNodePtr ShapeReshapeDirectFusion::Process(const FuncGraphPtr &func_grap
   MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_abstract(node->abstract());
   common::AnfAlgo::SetNodeAttr(kAttrOnlyDependShape, MakeValue(std::vector<bool>{false, true}), new_node);
+    MS_LOG(INFO) << "ShapeReshapeDirectFusion success";
+
   return new_node;
 }
 }  // namespace opt

@@ -45,6 +45,8 @@ const BaseRef RmsNormQuantFusion::DefinePattern() const {
 
 const AnfNodePtr RmsNormQuantFusion::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
                                              const EquivPtr &equiv) const {
+    MS_LOG(INFO) << "RmsNormQuantFusion start";
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (!ms_context->IsEnableInferBoost()) {
@@ -100,6 +102,7 @@ const AnfNodePtr RmsNormQuantFusion::Process(const FuncGraphPtr &graph, const An
 
   auto build_info = GenerateKernelBuildInfo(rms_norm_quant);
   AnfAlgo::SetSelectKernelBuildInfo(build_info, rms_norm_quant.get());
+    MS_LOG(INFO) << "RmsNormQuantFusion end";
 
   return rms_norm_quant;
 }
