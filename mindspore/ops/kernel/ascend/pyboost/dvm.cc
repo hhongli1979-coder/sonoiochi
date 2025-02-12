@@ -781,6 +781,37 @@ tensor::BaseTensorPtr AddExtAscendDvm::Call(const BaseTensorPtr &input_tensor, c
   return outputs_.front();
 }
 
+tensor::BaseTensorPtr InplaceAddExtAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor,
+                                                   const ScalarPtr &alpha) {
+  auto [succ, scalar] = GetScalarValue<float>(alpha);
+  if (!succ || !InputCheck(input_tensor) || !InputCheck(other_tensor)) {
+    return InplaceAddExtAscend::Call(input_tensor, other_tensor, alpha);
+  }
+  auto k = static_cast<LazyFusionKernelAscend *>(g_lazy_fusion_manager.Get(device_context_, stream_id_));
+  MS_LOG(INFO) << op_name() << " call start, kernel id is " << k->id();
+  ProfileTrackerTask();
+  PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, input_tensor, other_tensor);
+  auto input_obj = k->Input(input_tensor);
+  auto other_obj = k->Input(other_tensor);
+  auto input_dtype = k->kernel_.GetDType(input_obj);
+  auto other_dtype = k->kernel_.GetDType(other_obj);
+  if (other_dtype != input_dtype) {
+    other_obj = k->kernel_.Cast(other_obj, input_dtype);
+  }
+  if (scalar != 1.0) {
+    other_obj = k->kernel_.Binary(dvm::BinaryOpType::kMul, other_obj, scalar);
+  }
+  auto out_obj = k->kernel_.Binary(dvm::BinaryOpType::kAdd, input_obj, other_obj);
+  // update
+  outputs_.push_back(input_tensor);
+  k->Output(outputs_[0], out_obj);
+  outputs_[0]->set_need_pipeline_sync(true);
+  CreateOutputSimpleInfo();
+  MS_LOG(INFO) << op_name() << " call end, kernel id is " << k->id();
+  FlushLazyFusion();
+  return outputs_[0];
+}
+
 tensor::BaseTensorPtr TileAscendDvm::Call(const BaseTensorPtr &input_tensor, const ValueTuplePtr &dims) {
   if (!InputCheck(input_tensor, IsFloatIntType)) {
     return TileAscend::Call(input_tensor, dims);
@@ -1033,6 +1064,51 @@ tensor::BaseTensorPtr BatchMatMulAscendDvm::Call(const BaseTensorPtr &x_tensor, 
   return outputs_.front();
 }
 
+bool CheckMatMulExtTranspose(const mindspore::tensor::BaseTensorPtr &tensor, bool *transpose, ShapeVector *shape) {
+  *transpose = false;
+  *shape = tensor->shape();
+  if (!tensor->is_contiguous()) {
+    auto storage_info = tensor->storage_info();
+    MS_EXCEPTION_IF_NULL(storage_info);
+    const auto &strides = storage_info->strides;
+    const auto &ori_strides = storage_info->ori_strides;
+    if (strides.size() == kDim2 && ori_strides.size() == kDim2 && ori_strides[1] == 1 && ori_strides[0] == strides[1] &&
+        ori_strides[1] == strides[0]) {
+      *transpose = true;
+      *shape = storage_info->ori_shape;
+      return true;
+    }
+    return false;
+  }
+  return true;
+}
+
+tensor::BaseTensorPtr MatMulExtAscendDvm::Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                               const mindspore::tensor::BaseTensorPtr &other_tensor) {
+  bool transpose_a = false;
+  bool transpose_b = false;
+  ShapeVector input_shape;
+  ShapeVector other_shape;
+  auto data_type = input_tensor->data_type();
+  if (other_tensor->data_type() != data_type || (data_type != kNumberTypeFloat16 && data_type != kNumberTypeBFloat16) ||
+      input_tensor->shape().size() != kDim2 || other_tensor->shape().size() != kDim2 ||
+      !CheckMatMulExtTranspose(input_tensor, &transpose_a, &input_shape) ||
+      !CheckMatMulExtTranspose(other_tensor, &transpose_b, &other_shape)) {
+    return MatMulExtAscend::Call(input_tensor, other_tensor);
+  }
+  FlushLazyFusion();  // forward fusion not allowed
+  DvmCall(
+    op_name_, this,
+    [&](LazyFusionKernelAscend *k) -> BaseTensorPtr {
+      auto input_obj = transpose_a ? k->Input(input_tensor, false, input_shape) : k->Input(input_tensor, false);
+      auto weight_obj = transpose_b ? k->Input(other_tensor, false, other_shape) : k->Input(other_tensor, false);
+      auto out_obj = k->kernel_.MatMul(input_obj, weight_obj, transpose_a, transpose_b, nullptr);
+      return k->Output(out_obj, data_type, k->GetShape(out_obj));
+    },
+    input_tensor, other_tensor);
+  return outputs_.front();
+}
+
 #define MS_REPLACE_DVM_OP(clazz)                                                                     \
   if (std::find(disable_ops.begin(), disable_ops.end(), #clazz) == disable_ops.end()) {              \
     OpFactory<clazz>::Get().op_creator()[kAscendDevice] = []() {                                     \
@@ -1080,6 +1156,7 @@ void LazyFusionAscendInit() {
   MS_REPLACE_DVM_OP(GeLUGrad);
   MS_REPLACE_DVM_OP(SumExt);
   MS_REPLACE_DVM_OP(AddExt);
+  MS_REPLACE_DVM_OP(InplaceAddExt);
   MS_REPLACE_DVM_OP(Tile);
   MS_REPLACE_DVM_OP(LinalgVectorNorm);
   MS_REPLACE_DVM_OP(AdamW);
@@ -1087,6 +1164,7 @@ void LazyFusionAscendInit() {
   MS_REPLACE_DVM_OP(Dense);
   MS_REPLACE_DVM_OP(MatMul);
   MS_REPLACE_DVM_OP(BatchMatMul);
+  MS_REPLACE_DVM_OP(MatMulExt);
   if (LazyFusionFlags::GetInstance().online_tuning) {
     dvm::SetOnlineTuning(true);
   }
