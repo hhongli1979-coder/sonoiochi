@@ -193,7 +193,8 @@ NodePtr MetaImpl::Or(const NodePtr &x, const NodePtr &y) {
 NodePtr MetaImpl::Not(const NodePtr &x) { return NewNode({GetMultitypeOps("logical_not"), x}); }
 
 NodePtr MetaImpl::Raise(const std::string &exception_type, const std::string &exception_msg) {
-  auto node = NewNode({NewValueNode(prim::kPrimRaise), NewValueNode(exception_type), NewValueNode(exception_msg)});
+  auto node = NewNode(
+    {NewValueNode(prim::kPrimRaise), NewValueNode(exception_type), NewValueNode(exception_msg), NewValueNode("None")});
   node->func_graph()->set_is_tensor_condition_branch(true);
   return node;
 }
