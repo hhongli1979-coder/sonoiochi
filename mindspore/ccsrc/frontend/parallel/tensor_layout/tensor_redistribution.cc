@@ -106,6 +106,32 @@ Status TensorRedistribution::Init(const TensorLayout &from, const TensorLayout &
   this->is_multi_dynamic_axis_reshape_ = is_multi_dynamic_axis_reshape;
   this->from_origin_no_assembled_ = this->from_origin_;
   this->to_origin_no_assembled_ = this->to_origin_;
+  auto cur_from_origin_shape = from_origin_.tensor_shape().array();
+  auto cur_to_origin_shape = to_origin_.tensor_shape().array();
+  if (std::count(cur_from_origin_shape.begin(), cur_from_origin_shape.end(), -1) == 1 &&
+      std::count(cur_to_origin_shape.begin(), cur_to_origin_shape.end(), -1) == 0) {
+    auto accu_shape_dst = std::accumulate(cur_from_origin_shape.begin(), cur_from_origin_shape.end(), -1, std::multiplies<int64_t>());
+    auto accu_shape = std::accumulate(cur_to_origin_shape.begin(), cur_to_origin_shape.end(), 1, std::multiplies<int64_t>());
+    if (accu_shape % accu_shape_dst != 0) {
+      MS_LOG(ERROR) << "The shape between from: " << cur_from_origin_shape << " and to: " << cur_to_origin_shape << " is not matched.";
+      return FAILED;
+    }
+    auto index = size_t(std::find(cur_from_origin_shape.begin(), cur_from_origin_shape.end(), -1)
+                        - cur_from_origin_shape.begin());
+    from_origin_.UpdateTensorShape(index, accu_shape / accu_shape_dst);
+  }
+  if (std::count(cur_to_origin_shape.begin(), cur_to_origin_shape.end(), -1) == 1 &&
+      std::count(cur_from_origin_shape.begin(), cur_from_origin_shape.end(), -1) == 0) {
+    auto accu_shape = std::accumulate(cur_from_origin_shape.begin(), cur_from_origin_shape.end(), 1, std::multiplies<int64_t>());
+    auto accu_shape_dst = std::accumulate(cur_to_origin_shape.begin(), cur_to_origin_shape.end(), -1, std::multiplies<int64_t>());
+    if (accu_shape % accu_shape_dst != 0) {
+      MS_LOG(ERROR) << "The shape between from: " << cur_from_origin_shape << " and to: " << cur_to_origin_shape << " is not matched.";
+      return FAILED;
+    }
+    auto index = size_t(std::find(cur_to_origin_shape.begin(), cur_to_origin_shape.end(), -1)
+                        - cur_to_origin_shape.begin());
+    to_origin_.UpdateTensorShape(index, accu_shape / accu_shape_dst);
+  }
   if (!is_multi_dynamic_axis_reshape && this->is_dynamic_shape_) {
     // Dynamic info of func_graph should be considered.
     MS_LOG(INFO) << "LayoutTransfer inited with dynamic shape.";
@@ -782,12 +808,12 @@ RedistributionOpListPtr TensorRedistribution::InferTensorRedistributionOperatorL
     from_layout = ptr->from_in();
     to_layout = ptr->to_in();
   }
-  MS_LOG(DEBUG) << "reshape from_layout " << from_layout.ToString();
-  MS_LOG(DEBUG) << "reshape to_layout " << to_layout.ToString();
-  MS_LOG(DEBUG) << "reshape from_origin_ " << from_origin_.ToString();
-  MS_LOG(DEBUG) << "reshape to_origin_ " << to_origin_.ToString();
-  MS_LOG(DEBUG) << "reshape from_ " << from_.ToString();
-  MS_LOG(DEBUG) << "reshape to_ " << to_.ToString();
+  MS_LOG(ERROR) << "reshape from_layout " << from_layout.ToString();
+  MS_LOG(ERROR) << "reshape to_layout " << to_layout.ToString();
+  MS_LOG(ERROR) << "reshape from_origin_ " << from_origin_.ToString();
+  MS_LOG(ERROR) << "reshape to_origin_ " << to_origin_.ToString();
+  MS_LOG(ERROR) << "reshape from_ " << from_.ToString();
+  MS_LOG(ERROR) << "reshape to_ " << to_.ToString();
 
   // Step 2: Infer redistribution and insert operators
   OperatorVector operator_vector;
