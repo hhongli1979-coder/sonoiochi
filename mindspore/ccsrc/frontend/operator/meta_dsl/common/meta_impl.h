@@ -283,11 +283,24 @@ class MetaImpl : public MetaFuncGraph {
   /// \return Node with prim::kPrimRaise.
   NodePtr Raise(const std::string &exception_type, const std::string &exception_msg);
 
+  /// \brief isinstance(x, int), isinstance(x, (int, Tensor))
+  ///
+  /// \note Example: IsInstance(x, TypeId::kNumberTypeInt),
+  ///                IsInstance(x, {TypeId::kNumberTypeInt, kObjectTypeTensorType})
+  ///
+  /// \param[in] x Input node.
+  /// \param[in] type Type to be compared.
+  ///
+  /// \return Node with prim::kPrimIsInstance.
+  NodePtr IsInstance(const NodePtr &x, const TypeId &type);
+  NodePtr IsInstance(const NodePtr &x, const std::vector<TypeId> &types);
+
   // Tools for implementing macro definitions, and they are basically not used during development.
   NodePtr NewParam(const std::string &name);
   NodePtr IfCond(const NodePtr &condition, const BlockFunc &true_branch, const BlockFunc &false_branch,
                  const NodePtrList &args);
   void set_check_func(const CheckFunc &check_func);
+  void set_bprop_func(const std::function<std::shared_ptr<MetaImpl>()> &bprop_func);
 
  private:
   void BeginFunc(size_t params_size, const std::string &func_name = "anonymous");
@@ -295,12 +308,15 @@ class MetaImpl : public MetaFuncGraph {
   NodePtr NewNode(const NodePtrList &nodes);
   void CheckInputs(const AbstractBasePtrList &input_args) const;
   FuncGraphPtr BuildSubFunction(const std::string &func_name, const BlockFunc &sub_func, size_t n_args);
+  void DefineCustomBprop(const FuncGraphPtr &graph);
   void DumpIRForMetaDsl(const FuncGraphPtr &graph) const;
 
   PrimitivePtr prim_{nullptr};
   std::string name_;
   CheckFunc check_func_{nullptr};
+  FuncGraphPtr bprop_graph_{nullptr};
   std::stack<MetaFuncBuilderPtr> func_builder_stack_;
+  std::function<std::shared_ptr<MetaImpl>()> bprop_func_{nullptr};
 };
 using MetaImplPtr = std::shared_ptr<MetaImpl>;
 using CreateFunc = std::function<std::shared_ptr<MetaImpl>()>;
@@ -314,15 +330,5 @@ class MetaImplRegHelper {
   MetaImplRegHelper(const std::string &name, const CreateFunc &creator) { AddMetaImpl(name, creator); }
   ~MetaImplRegHelper() = default;
 };
-
-#define REGISTER_FUNCTION_OP(name, check_func)                                  \
-  class name##MetaImpl : public MetaImpl {                                      \
-   public:                                                                      \
-    explicit name##MetaImpl() : MetaImpl(#name) { set_check_func(check_func); } \
-    ~name##MetaImpl() override = default;                                       \
-    MS_DECLARE_PARENT(name##MetaImpl, MetaImpl)                                 \
-    void GenerateFunction() override;                                           \
-  };                                                                            \
-  static const MetaImplRegHelper meta_impl_helper_##name(#name, []() { return std::make_shared<name##MetaImpl>(); });
 }  // namespace mindspore::prim
 #endif  // MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_COMMON_META_IMPL_H_
