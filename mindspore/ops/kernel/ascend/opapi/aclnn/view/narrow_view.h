@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,8 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_OPAPI_ACLNN_VIEW_CONTIGUOUS_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_OPAPI_ACLNN_VIEW_CONTIGUOUS_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_VIEW_NARROW_ACLNN_KERNEL_MOD_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_VIEW_NARROW_ACLNN_KERNEL_MOD_H_
+
 #include <vector>
 #include <utility>
 #include "ops/base_operator.h"
@@ -24,18 +25,19 @@
 namespace mindspore {
 namespace kernel {
 
-class ContiguousAscend : public AclnnKernelMod {
+class NarrowViewAscend : public AclnnKernelMod {
  public:
-  ContiguousAscend() : AclnnKernelMod(std::move("aclnnCopy")) {}
-  ~ContiguousAscend() = default;
+  NarrowViewAscend() : AclnnKernelMod(std::move("InnerNarrowView")) {}
+  ~NarrowViewAscend() = default;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
+
   void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
  private:
-  DEFINE_GET_WORKSPACE_FOR_RESIZE()
+  mindspore::TensorStorageInfoPtrList info_;
 };
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_OPAPI_ACLNN_VIEW_CONTIGUOUS_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_VIEW_NARROW_ACLNN_KERNEL_MOD_H_
