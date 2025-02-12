@@ -50,15 +50,16 @@ class OpApiUtil {
   static std::string GetCommName(const std::string &group);
 
   static inline void CheckWorldSize(const std::string &group, int64_t world_size, const std::string &op_name) {
-#if (defined(ENABLE_CPU) && !defined(_WIN32) && !defined(__APPLE__))
-  const auto &collective_manager = mindspore::distributed::collective::CollectiveManager::instance();
-  if (collective_manager->initialized()) {
-    auto expected_world_size = collective_manager->GetLocalGroupSize(group);
-    if (world_size != expected_world_size) {
-      MS_LOG(EXCEPTION) << op_name << ": world_size must be " << expected_world_size << ", but got " << world_size;
+    #if (defined(ENABLE_CPU) && !defined(_WIN32) && !defined(__APPLE__))
+    const auto &collective_manager = mindspore::distributed::collective::CollectiveManager::instance();
+    if (collective_manager->initialized()) {
+        auto expected_world_size = collective_manager->GetLocalGroupSize(group);
+        if (world_size != expected_world_size) {
+        MS_LOG(EXCEPTION) << op_name << ": world_size must be " << expected_world_size << ", but got " << world_size;
+        }
     }
+    #endif
   }
-#endif
 };
 
 class AclUtil {
