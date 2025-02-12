@@ -56,18 +56,20 @@ int checkPyObject(PyObject *obj) {
   PyObject *type = reinterpret_cast<PyObject *>(mindspore::tensor::getTensorPyType());
 
   if (!PyObject_IsInstance(obj, type)) {
+    Py_DECREF(type);
     return -1;
   }
-
-  if (PyObject_Str(obj) == nullptr) {
+  Py_DECREF(type);
+  PyObject *str_obj = PyObject_Str(obj);
+  if (str_obj == nullptr) {
     return -1;
   }
+  Py_DECREF(str_obj);
   return 0;
 }
 
 #define DEFINE_TENSOR_METHOD_CPYWRAPPER(NAME)                                                          \
   static PyObject *TensorMethod##NAME##_CPyWrapper(PyObject *self, PyObject *args, PyObject *kwargs) { \
-    std::cout << "Calling method: TensorMethod" #NAME "_CPyWrapper" << std::endl;                      \
     if (checkPyObject(self) == -1) {                                                                   \
       PyErr_SetNone(PyExc_ValueError);                                                                 \
       return NULL;                                                                                     \
@@ -79,7 +81,6 @@ int checkPyObject(PyObject *obj) {
     }                                                                                                  \
     py::object py_self = py::reinterpret_borrow<py::object>(self);                                     \
     py::args py_args = py::reinterpret_borrow<py::args>(args);                                         \
-    std::cout << "Calling method: TensorMethod" #NAME "_CPyWrapper in" << std::endl;                   \
     py::object result;                                                                                 \
     try {                                                                                              \
       result = TensorMethod##NAME(py_self, py_args, py_kwargs);                                        \
@@ -107,7 +108,6 @@ int checkPyObject(PyObject *obj) {
         MS_LOG(ERROR) << "wrong pybind11 runtime_error type.";                                         \
       }                                                                                                \
     }                                                                                                  \
-    std::cout << "Calling method: TensorMethod" #NAME "_CPyWrapper out" << std::endl;                  \
     return result.release().ptr();                                                                     \
   }
 
