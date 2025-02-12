@@ -45,7 +45,7 @@ def test_randperm_v2_forward(mode):
     """
     context.set_context(mode=mode)
     if mode == ms.GRAPH_MODE:
-        context.set_context(jit_level="O0")
+        context.set_context(jit_config={"jit_level": "O0"})
     output = randperm_v2_forward_func(Tensor([4], mstype.int64))
     np.testing.assert_equal(output.shape, (4,))
     np.testing.assert_equal(output.dtype, mstype.float16)
@@ -77,7 +77,7 @@ def test_randperm_v2_dynamic(mode):
     """
     ms.context.set_context(mode=mode)
     if mode == ms.GRAPH_MODE:
-        ms.context.set_context(jit_level="O0")
+        context.set_context(jit_config={"jit_level": "O0"})
     dyn_n = Tensor(shape=[None], dtype=mstype.int64)
     test_cell = test_utils.to_cell_obj(randperm_v2_forward_func)
     test_cell.set_inputs(dyn_n)

@@ -541,8 +541,9 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
     return false;
   }
 
-  // Only support kernel by kernel mode and multi-funcgraph.
-  if (!context->IsKByKExecutorMode() || graph->func_graphs_used_total().empty()) {
+  // Only support ascend, kernel by kernel mode and multi-funcgraph.
+  static const bool is_enable_ge = (context->backend_policy() == "ge");
+  if (!is_enable_ge || !context->IsKByKExecutorMode() || graph->func_graphs_used_total().empty()) {
     MS_LOG(INFO) << "Disable switch inline, executor mode:" << context->IsKByKExecutorMode();
     return false;
   }
@@ -1040,9 +1041,12 @@ void MSBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment,
     if (root_graph_->has_flag(kFlagEnableRunGraphBySingleOp)) {
       graph_id = graph_compiler_->CompileDynamicGraph(segment, outputs, device_context, backend_jit_config);
     } else {
+      auto ms_context = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(ms_context);
+      auto ms_execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
       graph_id =
         graph_compiler_->CompileGraph(segment, std::make_pair(inputs, outputs), device_context, backend_jit_config,
-                                      device::RunMode::kKernelMode, ms_execution_mode_ == kPynativeMode);
+                                      device::RunMode::kKernelMode, ms_execution_mode == kPynativeMode);
       auto new_fg = graph_compiler_->Fetch(graph_id);
       MS_EXCEPTION_IF_NULL(new_fg);
       if (new_fg->has_flag(kFlagEnableRunGraphBySingleOp)) {
@@ -1067,11 +1071,8 @@ void MSBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment,
   }
 }
 
-uint32_t MSBackendBase::backend_graph_id_ = 0;
-
 void MSBackendBase::TransformGraphToActorDAG(const GraphCompilerInfo &graph_compiler_info) {
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
-  actor_set->actor_id_ = backend_graph_id_;
   runtime::GraphScheduler::GetInstance().Schedule(actor_set);
   runtime::GraphScheduler::GetInstance().RemoveNodeAddr(graph_compiler_info);
 }
@@ -1083,8 +1084,11 @@ void MSBackendBase::CompileKernelGraph(const KernelGraphPtr &kernel_graph,
   if (root_graph_->has_flag(kFlagEnableRunGraphBySingleOp)) {
     graph_id = graph_compiler_->CompileDynamicGraph(kernel_graph, device_context);
   } else {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto ms_execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
     graph_id = graph_compiler_->CompileGraph(kernel_graph, io_nodes, device_context, device::RunMode::kKernelMode,
-                                             ms_execution_mode_ == kPynativeMode);
+                                             ms_execution_mode == kPynativeMode);
     if (graph_compiler_->Fetch(graph_id)->has_flag(kFlagEnableRunGraphBySingleOp)) {
       MS_LOG(INFO)
         << "Set kFlagEnableRunGraphBySingleOp: require the root_graph and subgraph to have the same markings ";
@@ -1278,7 +1282,6 @@ bool MSBackendBase::DumpBackendInfo() {
   }
   new_data_json[kDeviceName] = device_name_;
   new_data_json[kDeviceId] = device_id_;
-  new_data_json[kMsExcutionMode] = ms_execution_mode_;
   backinfo_json[kControlNodeCache] = new_data_json;
   context.Clear();
   MS_LOG(DEBUG) << "Dump backinfo json to " << backinfo_json_real_path.value() << ".";
@@ -1372,7 +1375,6 @@ bool MSBackendBase::LoadBackendInfo() {
     }
     device_name_ = control_node_json[kDeviceName];
     device_id_ = control_node_json[kDeviceId].get<uint32_t>();
-    ms_execution_mode_ = control_node_json[kMsExcutionMode].get<int>();
     json_stream.close();
     if (CompileCacheEnable()) {
       context.Clear();
@@ -1489,8 +1491,11 @@ bool MSBackendBase::CheckEnableGraphPipeline(const std::shared_ptr<GraphCompiler
     return false;
   }
 
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto ms_execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
   bool is_pynative_in_kbk_mode =
-    (ms_execution_mode_ == kPynativeMode) && !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_);
+    (ms_execution_mode == kPynativeMode) && !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_);
   if (!is_pynative_in_kbk_mode) {
     return false;
   }
@@ -1870,7 +1875,8 @@ void MSBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
   }
 }
 
-void MSBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs, const FuncGraphPtr &root_graph) {
+void MSBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs, const FuncGraphPtr &root_graph,
+                                     bool enable_graph_pipeline) {
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(root_graph);
@@ -1890,7 +1896,7 @@ void MSBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *ou
     actor_set->output_actor_->UpdateOutputDeviceAddress();
 #endif
 
-    if (enable_graph_pipeline_) {
+    if (enable_graph_pipeline) {
       MS_LOG(DEBUG) << "Enable pynative graph pipeline for actor set: " << actor_set->name_
                     << ", early stop ConstructOutputs.";
       return;
@@ -2029,8 +2035,8 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
   // TODO(pynative)
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  ms_execution_mode_ = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
-  func_graph->set_flag(kFlagPyNativeRunInGraph, ms_execution_mode_ == kPynativeMode);
+  auto ms_execution_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  func_graph->set_flag(kFlagPyNativeRunInGraph, ms_execution_mode == kPynativeMode);
 
   // Compile root graph.
   graph_id_to_device_context_.clear();
@@ -2045,7 +2051,7 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
   }
   if (!load_compile_cache) {
     PROF_START(CompileSubGraph);
-    if (NeedCheckMultiTarget(func_graph, ms_execution_mode_)) {
+    if (NeedCheckMultiTarget(func_graph, ms_execution_mode)) {
       ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
     }
     BuildSymbolEngine(func_graph);
@@ -2066,9 +2072,11 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph, backend_jit_config);
   MS_LOG(INFO) << "Status record: construct the graph compiler info.";
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
+  graph_compiler_info->enable_graph_pipeline_ = CheckEnableGraphPipeline(graph_compiler_info);
+
   // TODO(pynative)
-  if ((ms_execution_mode_ == kGraphMode ||
-       (ms_execution_mode_ == kPynativeMode && pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_))) &&
+  if ((ms_execution_mode == kGraphMode ||
+       (ms_execution_mode == kPynativeMode && pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_))) &&
       ((!graph_compiler_info->graphs_.empty()) || graph_compiler_info->control_nodes_.size() > 1)) {
     MS_LOG(DEBUG) << "Start transform";
     PROF_START(GraphScheduler);
@@ -2078,11 +2086,7 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
     PROF_END(GraphScheduler);
   }
 
-  enable_graph_pipeline_ = CheckEnableGraphPipeline(graph_compiler_info);
-  auto cur_backend_graph_id = backend_graph_id_;
-  const ActorInfo &actor_info = graph_compiler_info->name_;
-  (void)actor_to_graph_compiler_info_.emplace(cur_backend_graph_id, std::move(graph_compiler_info));
-  ++backend_graph_id_;
+  (void)actor_to_graph_compiler_info_.emplace(graph_compiler_info->id_, graph_compiler_info);
 
   for (const auto &graph_id_to_context : graph_id_to_device_context_) {
     auto context = graph_id_to_context.second;
@@ -2093,8 +2097,8 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCompileGraphs, start_time,
                                   profiler::GetClockSyscnt(), 1);
   MS_LOG(INFO) << "Status record: end compile function graph: " << func_graph->ToString()
-               << ", produce actor: " << actor_info;
-  return cur_backend_graph_id;
+               << ", produce actor: " << graph_compiler_info->name_;
+  return graph_compiler_info->id_;
 }
 
 RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs) {
@@ -2128,8 +2132,11 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
 
   // Run in the pynative mode.
   MS_EXCEPTION_IF_NULL(outputs);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
   // There will be more than one kernel graph in heterogeneous scenario in a jit of PyNative Mode.
-  if (ms_execution_mode_ == kPynativeMode && !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_)) {
+  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
+      !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_)) {
     // The tensor needs to be converted to contiguous before being given to the actors.
     // After the view feature is supported in the graph mode, the following code will be deleted.
     RunGraphByCondition(graph_id, graph_compiler_info, inputs, outputs);
@@ -2159,9 +2166,8 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(graph_id);
   MS_EXCEPTION_IF_NULL(actor_set);
   static auto disable_pre_build_comm = common::IsDisableRuntimeConfig(common::kRuntimePreBuildCommKernel);
-  if (!disable_pre_build_comm && !has_pre_build_comm_) {
+  if (!disable_pre_build_comm) {
     PROF_START(PreLaunchCommKernel);
-    has_pre_build_comm_ = true;
     runtime::PreLaunchComm::GetInstance().PreLaunchCommKernel(actor_set);
     PROF_END(PreLaunchCommKernel);
   }
@@ -2172,11 +2178,9 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
     PROFILER_START(start_time);
     MS_EXCEPTION_IF_NULL(graph_compiler_);
     graph_compiler_->Summary(graph_compiler_info.graphs_);
-    ConstructOutputs(actor_set, outputs, root_graph_);
+    ConstructOutputs(actor_set, outputs, root_graph_, graph_compiler_info.enable_graph_pipeline_);
     actor_set->output_actor_->FreeSummaryNodeMem();
     runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
     if (ms_context->IsEnableInferBoost()) {
       auto &llm_manager = LLMManager::GetInstance();
       llm_manager.reset_graph_inputs();

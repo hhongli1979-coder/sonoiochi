@@ -57,8 +57,10 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
                  IRFormat ir_format) override;
 
  private:
-  // map<graph_info, FuncGraphPtr>
+  // map<graph_info, KernelGraphPtr>
   mindspore::HashMap<BackendGraphId, KernelGraphPtr> graph_map_;
+  // map<graph_info, FuncGraphPtr>
+  mindspore::HashMap<BackendGraphId, FuncGraphPtr> root_graph_map_;
   // if param init in device, for refmode
   mindspore::HashMap<ParameterPtr, bool> is_weight_init_;
   // if weight value update in python, it records the tensor
