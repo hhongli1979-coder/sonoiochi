@@ -19,10 +19,11 @@ import copy
 import os
 
 import numpy as np
+import yaml
 import mindspore as ms
 from mindspore import Tensor, context, nn, ops, Parameter
 from mindspore.common import mutable, JitConfig
-from mindspore.ops_generate.gen_utils import safe_load_yaml
+
 
 IR_LEVEL = 2
 INT = 0
@@ -335,7 +336,8 @@ def check_inputs_with_yaml(inputs_seq, yaml_name, disable_yaml_check):
     if not os.path.exists(ops_yaml_path):
         warning_log(ops_yaml_path, " is not found.")
         return
-    ops_yaml_data = safe_load_yaml(ops_yaml_path)
+    with open(ops_yaml_path, 'r') as f:
+        ops_yaml_data = yaml.safe_load(f)
     debug_log("ops yaml file path: ", ops_yaml_path)
     if yaml_name not in ops_yaml_data.keys():
         raise RuntimeError(f"yaml check failed, yaml_name: '{yaml_name}' you provided is not found in " \
@@ -822,7 +824,7 @@ def TEST_OP(op, inputs_seq, yaml_name, *, disable_input_check=False, disable_yam
                 continue
             JIT_CONFIG = JitConfig(jit_level="O0")
         elif mode_name == 'GRAPH_MODE':
-            JIT_CONFIG = JitConfig(jit_level="O2")
+            JIT_CONFIG = JitConfig(backend="GE")
             os.environ['MS_ALLOC_CONF'] = "enable_vmm:False"
         else:
             JIT_CONFIG = None

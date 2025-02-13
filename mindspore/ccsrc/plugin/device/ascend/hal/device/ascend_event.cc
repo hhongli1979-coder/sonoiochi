@@ -17,11 +17,11 @@
 #include "plugin/device/ascend/hal/device/ascend_event.h"
 #include <cstdint>
 #include <string>
-#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 
 #include "utils/log_adapter.h"
-#include "transform/symbol/acl_rt_symbol.h"
-#include "transform/symbol/symbol_utils.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
+#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 
 namespace mindspore::device::ascend {
@@ -40,7 +40,7 @@ AscendEvent::AscendEvent() {
 }
 
 AscendEvent::AscendEvent(uint32_t flag) {
-  auto ret = CALL_ASCEND_API(aclrtCreateEventExWithFlag, &event_, flag);
+  auto ret = CALL_ASCEND_API(aclrtCreateEventWithFlag, &event_, flag);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "aclrtCreateEventExWithFlag failed, ret:" << ret;
     event_ = nullptr;
@@ -117,19 +117,19 @@ void AscendEvent::WaitEvent() {
       {{tracker::kStreamId, std::to_string(AscendStreamMng::GetInstance().GetStreamId(wait_stream_))},
        {tracker::kEvent, voidPtrToString(event_)}});
   }
-  auto ret = CALL_ASCEND_API(aclrtStreamWaitEvent, wait_stream_, event_);
+  // auto ret = CALL_ASCEND_API(aclrtStreamWaitEvent, wait_stream_, event_);
+  // if (ret != ACL_ERROR_NONE) {
+  //   MS_LOG(EXCEPTION) << "aclrtStreamWaitEvent failed, ret:" << ret;
+  // }
+  // if (!has_flag_) {
+  // The event created by aclrtCreateEventExWithFlag is not support to call
+  // aclrtResetEvent/aclrtQueryEvent/aclrtQueryEventWaitStatus.
+  MS_LOG(DEBUG) << "Reset Event";
+  auto ret = CALL_ASCEND_API(aclrtResetEvent, event_, wait_stream_);
   if (ret != ACL_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "aclrtStreamWaitEvent failed, ret:" << ret;
+    MS_LOG(EXCEPTION) << "aclrtResetEvent failed, ret:" << ret;
   }
-  if (!has_flag_) {
-    // The event created by aclrtCreateEventExWithFlag is not support to call
-    // aclrtResetEvent/aclrtQueryEvent/aclrtQueryEventWaitStatus.
-    MS_LOG(DEBUG) << "Reset Event";
-    ret = CALL_ASCEND_API(aclrtResetEvent, event_, wait_stream_);
-    if (ret != ACL_ERROR_NONE) {
-      MS_LOG(EXCEPTION) << "aclrtResetEvent failed, ret:" << ret;
-    }
-  }
+  // }
   need_wait_ = false;
 }
 
