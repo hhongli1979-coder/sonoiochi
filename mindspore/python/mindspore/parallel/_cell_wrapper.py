@@ -16,6 +16,7 @@
 from __future__ import absolute_import
 from __future__ import division
 
+from collections import defaultdict
 import numpy as np
 
 from mindspore import context
@@ -147,6 +148,49 @@ def _get_group_name(group_map, group):
     return group_name, is_manual_communication_group
 
 
+def _merge_group_params(allreduce_input):
+    """Group parameters for merging based on shape and dtype."""
+    merge_group_param = defaultdict(list)
+    for real_param in allreduce_input:
+        merge_group_param[str(real_param.shape) + '+' + str(real_param.dtype)].append(real_param.name)
+    return merge_group_param
+
+
+def _broadcast_and_update_params(merge_allreduce_input, merge_flag, merge_group_param, net_param_dict, group_name):
+    """Perform broadcasting and update parameters after communication."""
+    SPLIT_SIZE = 1024 * 1024 * 1024
+    communicator = SingleCommunicator(group_name)
+    param_key = list(merge_group_param.keys())
+    for num, new_data in enumerate(merge_allreduce_input):
+        if merge_flag[num]:
+            chunk_size = new_data.nbytes // SPLIT_SIZE + 1
+            step = new_data.shape[0] // chunk_size
+            for elem in range(chunk_size - 1):
+                new_data[elem * step:(elem + 1) * step] = communicator(new_data[elem * step:(elem + 1) * step])
+            new_data[(chunk_size - 1) * step:] = communicator(new_data[(chunk_size - 1) * step:])
+            list_params = merge_group_param[param_key[num]]
+            slice_shape = new_data.shape[0] // len(list_params)
+            for element, param in enumerate(list_params):
+                real_param = net_param_dict[param]
+                from mindspore import Tensor
+                tmp_tensor = Tensor.from_numpy(new_data[element * slice_shape:(element + 1) * slice_shape].asnumpy())
+                real_param.set_data(tmp_tensor, real_param.sliced)
+        else:
+            real_param = net_param_dict[new_data.name]
+            new_data = communicator(new_data)
+            real_param.set_data(new_data, real_param.sliced)
+
+
+def _get_param_redundancy_reversed(param_redundancy, param_redundancy_reversed, cur_rank):
+    """Generate the reverse mapping of parameter redundancy based on the current rank."""
+    for key, redundancy in param_redundancy.items():
+        for item in redundancy:
+            if len(item) == 1:
+                continue
+            if cur_rank in item:
+                param_redundancy_reversed.setdefault(item, []).append(key)
+
+
 def _single_parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
     """
     Broadcast single parameter to other rank in data parallel dimension.
@@ -164,12 +208,7 @@ def _single_parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
     if not single_params:
         return
     param_redundancy_reversed = {}
-    for key, redundancy in param_redundancy.items():
-        for item in redundancy:
-            if len(item) == 1:
-                continue
-            if cur_rank in item:
-                param_redundancy_reversed.setdefault(item, []).append(key)
+    _get_param_redundancy_reversed(param_redundancy, param_redundancy_reversed, cur_rank)
     if not param_redundancy_reversed or cur_rank not in single_params:
         return
     net_param_dict = net.parameters_dict()
@@ -187,9 +226,20 @@ def _single_parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
             allreduce_input.append(real_param)
         if not allreduce_input:
             continue
-        communicator = SingleCommunicator(group_name)
-        for real_param in allreduce_input:
-            real_param.set_data(communicator(real_param), real_param.sliced)
+        merge_group_param = _merge_group_params(allreduce_input)
+        merge_allreduce_input = []
+        merge_flag = []
+        for shape, list_name in merge_group_param.items():
+            if shape.split("+")[0] != '()':
+                merge_data = [net_param_dict[param].data.asnumpy() for param in list_name]
+                merge_tensor = Tensor.from_numpy(np.concatenate(merge_data))
+                merge_allreduce_input.append(merge_tensor)
+                merge_flag.append(True)
+            else:
+                for param in list_name:
+                    merge_allreduce_input.append(net_param_dict[param])
+                    merge_flag.append(False)
+        _broadcast_and_update_params(merge_allreduce_input, merge_flag, merge_group_param, net_param_dict, group_name)
         if is_manual_communication_group:
             destroy_group(group_name)
     _restore_parallel_context(origin_parallel_mode, origin_dataset_strategy)
