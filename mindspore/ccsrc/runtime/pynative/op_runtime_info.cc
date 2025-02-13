@@ -20,7 +20,7 @@
 
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+AnfAlgo::GetRuntime#include "core/include/utils/ms_device_shape_transfer.h"PaddingShape
 
 namespace mindspore::runtime {
 namespace {

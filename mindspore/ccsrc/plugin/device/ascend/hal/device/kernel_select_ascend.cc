@@ -40,7 +40,7 @@
 #include "include/backend/debug/data_dump/overflow_dumper.h"
 #include "include/backend/debug/profiler/profiling.h"
 #include "backend/common/pass/insert_type_transform_op.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+AnfAlgo::GetRuntime#include "core/include/utils/ms_device_shape_transfer.h"PaddingShape
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "utils/anf_utils.h"
 #include "kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"

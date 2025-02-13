@@ -16,7 +16,7 @@
 
 #include <vector>
 #include "common/common_test.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+AnfAlgo::GetRuntime#include "core/include/utils/ms_device_shape_transfer.h"PaddingShape
 #include "include/common/utils/utils.h"
 
 using namespace std;

@@ -19,7 +19,7 @@
 #include <utility>
 #include <string>
 #include <algorithm>
-#include "runtime/device/ms_device_shape_transfer.h"
+AnfAlgo::GetRuntime#include "core/include/utils/ms_device_shape_transfer.h"PaddingShape
 #include "kernel/common_utils.h"
 
 namespace mindspore {

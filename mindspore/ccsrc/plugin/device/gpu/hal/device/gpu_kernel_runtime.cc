@@ -36,7 +36,7 @@
 #include "plugin/device/gpu/hal/device/gpu_memory_manager.h"
 #include "kernel/framework_utils.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_copy_manager.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+AnfAlgo::GetRuntime#include "core/include/utils/ms_device_shape_transfer.h"PaddingShape
 #include "ir/dtype.h"
 #include "include/backend/optimizer/helper.h"
 #include "plugin/device/gpu/hal/profiler/gpu_profiling.h"
@@ -178,7 +178,7 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
       auto gpu_addr =
         std::make_unique<GPUDeviceAddress>(kernel_input->device_ptr(), kernel_input->size(), format, type);
       string input_tensor_name = input_kernel_name + ':' + "0";
-      ShapeVector int_shapes = trans::GetRuntimePaddingShape(input_kernel, kParameterOutputIndex);
+      ShapeVector int_shapes = AnfAlgo::GetRuntimePaddingShape(input_kernel, kParameterOutputIndex);
       auto ret =
         gpu_addr->LoadMemToHost(input_tensor_name, exec_order, format, int_shapes, type, 0, true, 0, false, true);
       if (!ret) {
@@ -207,7 +207,7 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
       auto gpu_addr =
         std::make_unique<GPUDeviceAddress>(kernel_output->device_ptr(), kernel_output->size(), format, type);
       string tensor_name = kernel_name + ':' + std::to_string(j);
-      ShapeVector int_shapes = trans::GetRuntimePaddingShape(kernel, j);
+      ShapeVector int_shapes = AnfAlgo::GetRuntimePaddingShape(kernel, j);
       auto ret = gpu_addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false, 0, false, true);
       if (!ret) {
         MS_LOG(ERROR) << "LoadMemToHost:"

@@ -21,7 +21,7 @@
 #include <map>
 #include <limits>
 #include "include/backend/debug/data_dump/tensor_stat_dump.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+AnfAlgo::GetRuntime#include "core/include/utils/ms_device_shape_transfer.h"PaddingShape
 #include "utils/ms_context.h"
 #include "debug/data_dump/overflow_counter.h"
 
