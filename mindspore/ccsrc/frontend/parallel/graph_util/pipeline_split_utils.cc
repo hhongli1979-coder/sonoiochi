@@ -32,6 +32,7 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/dynamic_shape/dynamic_shape.h"
 #include "frontend/parallel/graph_util/fold_pipeline_split_utils.h"
+#include "frontend/parallel/graph_util/solve_flash_attention_score_for_seqpipe.h"
 #include "include/common/utils/parallel_context.h"
 #include "ir/value.h"
 #include "mindspore/ops/op_def/array_ops.h"
@@ -132,13 +133,6 @@ static bool EnableShareCell() {
   if (!comm_reuse_env.empty() && cell_reuse) {
     MS_LOG(EXCEPTION) << "The cell reuse cannot be used with communication reuse,"
                          " please unset environment variable 'MS_COMM_COMPILER_OPT'";
-  }
-  MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
-  bool grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
-  if (grad_accumulation_shard && cell_reuse) {
-    MS_LOG(EXCEPTION)
-      << "The cell reuse cannot be used with sharding accumulate grad parameter with optimizer parallel,"
-         " please set_auto_parallel_context(parallel_optimizer_config={'gradient_accumulation_shard':False})";
   }
   return cell_reuse;
 }
@@ -341,8 +335,14 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
     for (size_t j = 0; j < shape_list[0][i].size(); j++) {
       input_strategy.push_back(1);
     }
+    std::vector<std::vector<int64_t>> data_stra;
     static const auto skip_redis = (common::GetEnv("PIPELINE_SLICE_SKIP_REDISTRIBUTION") == "1");
-    auto data_stra = ParallelContext::GetInstance()->dataset_strategy();
+    if (!ParallelContext::GetInstance()->dataset_strategy_tensormap().empty() &&
+        !ParallelContext::GetInstance()->dataset_strategy_devmat().empty()) {
+      data_stra = ConvertDatasetLayoutToStrategy();
+    } else {
+      data_stra = ParallelContext::GetInstance()->dataset_strategy();
+    }
     if (skip_redis && !full_batch && input_strategy.size() > 0) {
       auto dim = shape_list[1][0][0];
       if (!data_stra.empty()) {
@@ -446,6 +446,9 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
     }
   }
   args1 = MakeValue(param_ptr->user_data<TensorLayout>()->opt_shard_group());
+  if (ParallelContext::GetInstance()->zero3()) {
+    args1 = MakeValue("");
+  }
   args2 = MakeValue(LongToSize(param_ptr->param_info()->comm_fusion()) + LongToSize(step) * PIPELINE_FUSTION_OFFSET);
   OperatorAttrs attrs = {};
   auto py_instance = CreateOpInstance(attrs, VIRTUAL_ASSIGN_ADD, VIRTUAL_ASSIGN_ADD);
@@ -454,6 +457,7 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
   auto new_prim = GetValueNode<PrimitivePtr>(value_node);
   MS_EXCEPTION_IF_NULL(new_prim);
   auto attrs_prim = new_prim->attrs();
+
   attrs_prim[GROUP] = args1;
   attrs_prim[kAttrFusion] = args2;
   if (cnode->HasPrimalAttr(PIPELINE_PARAM)) {
@@ -1075,6 +1079,7 @@ void BroadCastSeqChunk(const FuncGraphPtr &root) {
     index_map[v] = index;
     ++index;
   }
+  CNodePtrList call_cnode_list;
   for (const auto &slice_cnode : slice_vector) {
     auto shape_tuple = GetValue<std::vector<int64_t>>(GetValueNode(slice_cnode->input(kIndex2)));
     auto accu_value = std::accumulate(shape_tuple.begin(), shape_tuple.end(), 0);
@@ -1094,8 +1099,10 @@ void BroadCastSeqChunk(const FuncGraphPtr &root) {
         continue;
       }
       call_cnode->AddPrimalAttr(SEQ_CHUNK, MakeValue(seq_chunk));
+      call_cnode_list.push_back(call_cnode);
     }
   }
+  SolveFASparseForSeqPipe(call_cnode_list, accu_shape_set.size());
 }
 
 // Add virtual_assign_kv_cache cnode between key/value and updating for kv_cache.
