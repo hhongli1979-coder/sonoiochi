@@ -16,7 +16,8 @@
 APIs of both subprocess and multiprocess.
 """
 
-from process_handler import ProcessHandlerBase, ProcessHandlerBase
+import Process
+from process_handler import ProcessHandlerBase, SubprocessHandler, MultiprocessHandler
 
 
 def start_single_process(
@@ -24,26 +25,31 @@ def start_single_process(
     args: Union[list, tuple] = (),
     envs: dict[str, str] = None,
     start_method: str = "spawn",
-) -> Process:
+    stdout: str = None,
+    stderr: str = None
+) -> ProcessHandlerBase:
     """
     This function start one process.
     """
+    p_handler = None
     if isinstance(entrypoint, str):
         # If `entrypoint` is a string, it should be a binary file, call `subprocess` to launch this process.
-
+        p_handler = SubprocessHandler(entrypoint, args, envs, start_method, stdout, stderr))
     else:
         # If `entrypoint` is not a string, it is a callable function, call `multiprocessing` to launch this process.
-    return
+        p_handler = MultiprocessHandler(entrypoint, args, envs, start_method
+    p_handler.start()
+    return p_handler
 
 
-def start_processes(
+def _start_processes(
     entrypoint: Union[Callable, str],
     nprocs: int = 1,
     args: Union[Union[list, tuple], dict[int, Union[list, tuple]]] = None,
     envs: Union[dict[str, str], dict[int, dict[str, str]]] = None,
     start_method: str = "spawn",
-) -> list[Process]:
+):
     """
     This function starts ``n`` copies of processes.
     """
-    return
+    pass
