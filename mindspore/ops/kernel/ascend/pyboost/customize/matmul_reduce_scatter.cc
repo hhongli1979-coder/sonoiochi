@@ -48,6 +48,7 @@ tensor::BaseTensorPtr MatmulReduceScatterAscendCustomize(
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   auto group_imm = GetValue<std::string>(group);
+  auto world_size_imm = GetValue<int64_t>(world_size);
   auto reduction_imm = static_cast<Reduction>(GetValue<int64_t>(reduction));
   auto comm_turn_imm = GetValue<int64_t>(comm_turn);
   auto trans_input_imm = GetValue<bool>(trans_input);
