@@ -35,7 +35,8 @@ class MIND_API SimpleInfer {
   DISABLE_COPY_AND_ASSIGN(SimpleInfer);
   static SimpleInfer &Instance() noexcept;
   ops::OpFuncImplPtr GetFunc(const string &op_name);
-  void Register(const std::string &op_name, ops::OpFuncImplPtr &&func);
+  ops::OpFuncImplPtr GetFuncByIndex(const OP_NAME_INDEX op_index);
+  void Register(const OP_NAME_INDEX op_index, const std::string &op_name, ops::OpFuncImplPtr &&func);
 
   void DoSimpleInfer(const PrimitivePtr &primitive, const ValueSimpleInfoPtr &value_simple_info,
                      const ops::OpFuncImplPtr &simple_infer_func, const ValuePtrList &input_values);
@@ -61,11 +62,12 @@ ValuePtr ConvertValuePtr(const T &t) {
 }
 
 // Api for vector input values
-ValueSimpleInfoPtr InferBySimple(const PrimitivePtr &primitive, const ValuePtrList &input_values);
+ValueSimpleInfoPtr InferBySimple(const OP_NAME_INDEX op_index, const PrimitivePtr &primitive,
+                                 const ValuePtrList &input_values);
 
 template <typename... T>
-ValueSimpleInfoPtr InferBySimple(const PrimitivePtr &primitive, const T &... t) {
-  const auto &simple_infer_func = SimpleInfer::Instance().GetFunc(primitive->name());
+ValueSimpleInfoPtr InferBySimple(const OP_NAME_INDEX op_index, const PrimitivePtr &primitive, const T &... t) {
+  const auto &simple_infer_func = SimpleInfer::Instance().GetFuncByIndex(op_index);
   if (simple_infer_func == nullptr) {
     return nullptr;
   }
@@ -79,14 +81,14 @@ ValueSimpleInfoPtr InferBySimple(const PrimitivePtr &primitive, const T &... t) 
 
 class SimpleInferRegHelper {
  public:
-  SimpleInferRegHelper(const std::string &op_name, ops::OpFuncImplPtr op_func) {
-    SimpleInfer::Instance().Register(op_name, std::move(op_func));
+  SimpleInferRegHelper(const OP_NAME_INDEX op_index, const std::string &op_name, ops::OpFuncImplPtr op_func) {
+    SimpleInfer::Instance().Register(op_index, op_name, std::move(op_func));
   }
   ~SimpleInferRegHelper() = default;
 };
 
 #define REGISTER_SIMPLE_INFER(op_name, OpFuncImpl) \
   static const auto op_simple_infer_##op_name =    \
-    mindspore::ops::SimpleInferRegHelper(op_name, std::make_shared<OpFuncImpl>());
+    mindspore::ops::SimpleInferRegHelper(op_name##Index, op_name, std::make_shared<OpFuncImpl>());
 }  // namespace mindspore::ops
 #endif

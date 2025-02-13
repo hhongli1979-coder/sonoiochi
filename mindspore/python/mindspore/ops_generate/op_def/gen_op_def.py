@@ -52,9 +52,9 @@ def call_lite_ops_cc_generator(work_path, op_protos):
     generator.generate(work_path, op_protos)
 
 
-def call_ops_name_h_generator(work_path, op_protos):
+def call_ops_name_h_generator(work_path, op_protos, op_protos_with_deprecated):
     h_generator = OpsNameHGenerator()
-    h_generator.generate(work_path, op_protos)
+    h_generator.generate(work_path, op_protos, op_protos_with_deprecated)
 
 
 def get_tensor_op_protos_with_deprecated(func_protos, op_protos):
@@ -87,4 +87,4 @@ def generate_ops_def_files(resource_mgr):
     call_ops_primitive_h_generator(work_path, op_protos)
     call_lite_ops_h_generator(work_path, op_protos)
     call_lite_ops_cc_generator(work_path, op_protos)
-    call_ops_name_h_generator(work_path, op_protos)
+    call_ops_name_h_generator(work_path, op_protos, op_protos_with_deprecated)

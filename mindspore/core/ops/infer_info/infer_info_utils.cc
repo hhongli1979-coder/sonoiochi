@@ -132,10 +132,10 @@ AbstractBasePtr DoGeneralInfer(const PrimitivePtr primitive, const AbstractBaseP
   return abstract::MakeAbstract(shapes, types, IsTupleOutput(op_def));
 }
 
-ValueSimpleInfoPtr DoGeneralInfer(const PrimitivePtr &prim, const ValuePtrList &values) {
+ValueSimpleInfoPtr DoGeneralInfer(const OP_NAME_INDEX op_index, const PrimitivePtr &prim, const ValuePtrList &values) {
   MS_EXCEPTION_IF_NULL(prim);
   const auto &op_type = prim->name();
-  const auto op_def = mindspore::ops::GetOpDef(op_type);
+  const auto op_def = mindspore::ops::GetOpDefByIndex(op_index);
   if (!op_def || !op_def->func_impl_.GeneralInferRegistered()) {
     return nullptr;
   }

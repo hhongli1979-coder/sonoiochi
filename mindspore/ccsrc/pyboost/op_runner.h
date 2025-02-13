@@ -36,6 +36,7 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "mindspore/ccsrc/pyboost/comm_handle.h"
 #include "runtime/pipeline/pipeline.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 
 namespace mindspore {
 namespace tensor {
@@ -60,10 +61,10 @@ class PYBOOST_API OpRunner : public std::enable_shared_from_this<OpRunner> {
   // set and get methods for class member variables.
   void set_primitive(const PrimitivePtr &primitive) { primitive_ = primitive; }
   const PrimitivePtr &primitive() const { return primitive_; }
+  void set_op_index(const mindspore::ops::OP_NAME_INDEX op_index) { op_index_ = op_index; }
   const std::vector<AbstractBasePtr> &input_abs() const { return input_abs_; }
   const AbstractBasePtr &output_abs() const { return output_abs_; }
   const DeviceContext *device_context() const { return device_context_; }
-  const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises() const { return device_sync_promises_; }
   const std::vector<tensor::BaseTensorPtr> &outputs() const { return outputs_; }
   void set_outputs(const std::vector<tensor::BaseTensorPtr> &outputs) { outputs_ = outputs; }
   void set_stream_id(size_t stream_id) { stream_id_ = stream_id; }
@@ -95,12 +96,13 @@ class PYBOOST_API OpRunner : public std::enable_shared_from_this<OpRunner> {
   void InferOutput(T &... args) {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostInferOutput,
                                        primitive_->name(), false);
-    if (output_value_simple_info_ = ops::DoGeneralInfer(primitive_, args...); output_value_simple_info_ != nullptr) {
+    if (output_value_simple_info_ = ops::DoGeneralInfer(op_index_, primitive_, args...);
+        output_value_simple_info_ != nullptr) {
       MS_LOG(DEBUG) << "Op " << primitive_->name() << " infer by infer_info, get output "
                     << ValueSimpleInfoToString(*output_value_simple_info_);
       PyBoostUtils::CreateOutputTensor(output_value_simple_info_, &outputs_);
       return;
-    } else if (output_value_simple_info_ = ops::InferBySimple(primitive_, args...);
+    } else if (output_value_simple_info_ = ops::InferBySimple(op_index_, primitive_, args...);
                output_value_simple_info_ != nullptr) {
       MS_LOG(DEBUG) << "Op " << primitive_->name() << " infer by simple, get output "
                     << ValueSimpleInfoToString(*output_value_simple_info_);
@@ -219,6 +221,8 @@ class PYBOOST_API OpRunner : public std::enable_shared_from_this<OpRunner> {
   PrimitivePtr primitive_{nullptr};
   // Input and output abstracts for grad.
   std::vector<AbstractBasePtr> input_abs_{};
+  // Index of the operator
+  mindspore::ops::OP_NAME_INDEX op_index_;
   AbstractBasePtr output_abs_{nullptr};
   CommHandlePtr comm_handle_{nullptr};
   // Forward output for grad.
@@ -226,8 +230,6 @@ class PYBOOST_API OpRunner : public std::enable_shared_from_this<OpRunner> {
   // clone inplace tensor, temp method, later we will erease it.
   tensor::BaseTensorPtr clone_tensor_{nullptr};
   const DeviceContext *device_context_{nullptr};
-  // Device address promise for multi-stage pipeline.
-  std::vector<pynative::DeviceAddressPromisePtr> device_sync_promises_;
   // Op stream id
   size_t stream_id_{kDefaultStreamIndex};
   ValueSimpleInfoPtr output_value_simple_info_;

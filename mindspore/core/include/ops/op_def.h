@@ -22,6 +22,7 @@
 #include <unordered_map>
 #include "ir/dtype/type_id.h"
 #include "ops/ops_func_impl/op_func_impl.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 namespace mindspore::ops {
 
 enum OP_DTYPE : int64_t {
@@ -82,17 +83,20 @@ struct OpDef {
 using OpDefPtr = OpDef *;
 
 MS_CORE_API OpDefPtr GetOpDef(const std::string &op_name);
-MS_CORE_API void AddOpDef(const std::string &op_name, const OpDefPtr op_def);
+MS_CORE_API OpDefPtr GetOpDefByIndex(const OP_NAME_INDEX op_index);
+MS_CORE_API void AddOpDef(const OP_NAME_INDEX op_index, const std::string &op_name, const OpDefPtr op_def);
 MS_CORE_API bool IsPrimitiveFunction(const std::string &op_name);
 MS_CORE_API std::vector<OP_DTYPE> GetSourceDtypeByArgHandler(const std::string &arg_handler_func);
 
 class OpDefRegHelper {
  public:
-  OpDefRegHelper(const std::string &op_name, const OpDefPtr op_def) { AddOpDef(op_name, op_def); }
+  OpDefRegHelper(const OP_NAME_INDEX op_index, const std::string &op_name, const OpDefPtr op_def) {
+    AddOpDef(op_index, op_name, op_def);
+  }
   ~OpDefRegHelper() = default;
 };
 
 #define REGISTER_PRIMITIVE_OP_DEF(op_name, op_def) \
-  static const OpDefRegHelper op_def_helper_##op_name(#op_name, op_def);
+  static const OpDefRegHelper op_def_helper_##op_name(kName##op_name##Index, #op_name, op_def);
 }  // namespace mindspore::ops
 #endif

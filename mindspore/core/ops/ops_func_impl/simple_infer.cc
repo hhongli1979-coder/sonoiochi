@@ -17,6 +17,8 @@
 #include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore::ops {
+static ops::OpFuncImplPtr infer_func_array[OP_COUNT];
+
 SimpleInfer &SimpleInfer::Instance() noexcept {
   static SimpleInfer instance;
   return instance;
@@ -30,8 +32,11 @@ ops::OpFuncImplPtr SimpleInfer::GetFunc(const string &op_name) {
   return iter->second;
 }
 
-void SimpleInfer::Register(const std::string &op_name, ops::OpFuncImplPtr &&func) {
+ops::OpFuncImplPtr SimpleInfer::GetFuncByIndex(const OP_NAME_INDEX op_index) { return infer_func_array[op_index]; }
+
+void SimpleInfer::Register(const OP_NAME_INDEX op_index, const std::string &op_name, ops::OpFuncImplPtr &&func) {
   MS_LOG(DEBUG) << "Reg simple infer for op " << op_name;
+  infer_func_array[op_index] = func;
   auto ret = simple_infer_fun_.try_emplace(op_name, func);
   if (!ret.second) {
     MS_LOG(WARNING) << "Duplicate simpler infer for " << op_name;
