@@ -25,7 +25,7 @@ if(ENABLE_CPU)
         "sequence/*.cc"
     )
 
-    if(NOT BUILD_LITE)
+    if((NOT BUILD_LITE) AND (NOT CMAKE_SYSTEM_NAME MATCHES "Windows"))
         file(GLOB_RECURSE PYBOOST_CPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
             "pyboost/*.cc"
             "pyboost/auto_generate/*.cc"
