@@ -1,3 +1,4 @@
+import sys
 import pytest
 from mindspore import Tensor, jit, ops
 from mindspore import numpy as np
@@ -27,7 +28,7 @@ def test001():
             if result[0,0] > 10:
                 result = result + a
         return result
-    fn = jit(func, mode="PIJit", jit_config=jit_config)
+    fn = pi_jit_with_config(func, jit_config=jit_config)
     x1 = np.randn((2,4))
     expect = func(x1)
     got = fn(x1)
@@ -56,7 +57,7 @@ def test002():
         else:
             result = result + 1
         return result
-    fn = jit(func, mode="PIJit", jit_config=jit_config)
+    fn = pi_jit_with_config(func, jit_config=jit_config)
     x1 = np.randn((2,4))
     expect = func(x1)
     got = fn(x1)
@@ -84,7 +85,7 @@ def test003():
             else:
                 result = result + 2
         return result
-    fn = jit(func, mode="PIJit", jit_config=jit_config)
+    fn = pi_jit_with_config(func, jit_config=jit_config)
     x1 = np.randn((2,4))
     expect = func(x1)
     got = fn(x1)
@@ -114,7 +115,7 @@ def test004():
             else:
                 result = result + 2
         return result
-    fn = jit(func, mode="PIJit", jit_config=jit_config)
+    fn = pi_jit_with_config(func, jit_config=jit_config)
     x1 = np.randn((2,4))
     expect = func(x1)
     got = fn(x1)
@@ -144,7 +145,7 @@ def test005():
             else:
                 result = result + 2
         return result
-    fn = jit(func, mode="PIJit", jit_config=jit_config)
+    fn = pi_jit_with_config(func, jit_config=jit_config)
     x1 = np.randn((2,4))
     expect = func(x1)
     got = fn(x1)
@@ -175,7 +176,7 @@ def test006():
     x3 = np.randn((2,4))
     x4 = np.randn((2,4))
     tensor_list=[x1,x2,x3,x4]
-    fn = jit(func, mode="PIJit", jit_config=jit_config)
+    fn = pi_jit_with_config(func, jit_config=jit_config)
     expect = func(tensor_list)
     got = fn(tensor_list)
     allclose = np.isclose(expect,got).all()
@@ -205,7 +206,7 @@ def test007():
     x3 = np.randn((4,3))
     x4 = np.randn((5,3))
     tensor_list=[x1,x2,x3,x4]
-    fn = jit(func, mode="PIJit", jit_config=jit_config)
+    fn = pi_jit_with_config(func, jit_config=jit_config)
     expect = func(tensor_list)
     got = fn(tensor_list)
     allclose = np.isclose(expect,got).all()
@@ -233,7 +234,7 @@ def test008():
                 result = result + 2
             i += 1
         return result
-    fn = jit(func, mode="PIJit", jit_config=jit_config)
+    fn = pi_jit_with_config(func, jit_config=jit_config)
     x1 = np.randn((2,4))
     expect = func(x1)
     got = fn(x1)
