@@ -1,5 +1,5 @@
 /**
- * Copyright 2023-2024 Huawei Technologies Co., Ltd
+ * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -66,7 +66,6 @@ class AscendDeviceResManager : public DeviceResManager {
 
   void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
               bool blocking, bool *return_self) override;
-
   bool LoadCollectiveCommLib() override;
   bool IsEnableVmm() const override;
 
@@ -151,6 +150,9 @@ class AscendDeviceResManager : public DeviceResManager {
   std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() override;
 
  private:
+  bool AllocateForHete(DeviceAddress *const &address, mindspore::kernel::HeterogeneousInfoPtr hete_info) const;
+  void FreeForHete(mindspore::kernel::HeterogeneousInfoPtr hete_info) const;
+
   KernelRuntime *runtime_instance_ = nullptr;
   // Only used in graph_mode with MS_DISABLE_REF_MODE, delete it when delete MS_DISABLE_REF_MODE
   bool is_use_cpu_memory_ = false;
