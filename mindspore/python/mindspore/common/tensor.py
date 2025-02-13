@@ -320,7 +320,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
     """
     delta_seed = 0
 
-
     @classmethod
     def __subclasshook__(cls, sub):
         """
@@ -536,6 +535,43 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
     def _setitem(self, index, value):
         """__setitem__ process, called by TensorPy::TensorSetItem"""
         return tensor_operator_registry.get('_tensor_setitem')(self, index, value)
+
+    @property
+    def dtensor_info(self):
+        """
+        Return the distributed tensor information. For details,
+        please refer to :class:`mindspore.parallel.DistributedTensorInfo`.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> print(x.dtensor_info)
+            None
+        """
+        if not hasattr(self, '_dtensor_info'):
+            return None
+        return self._dtensor_info
+
+    @dtensor_info.setter
+    def dtensor_info(self, input_dtensor_info):
+        """
+        Set the distributed tensor information to current tensor.
+
+        Args:
+            input_dtensor_info (DistributedTensorInfo): The distributed tensor information.
+
+        Examples:
+            >>> from mindspore import Tensor, Layout, DistributedTensorInfo
+            >>> import numpy as np
+            >>> layout = Layout((2, 2), ("dp", "mp"))
+            >>> src_layout = layout("dp", "mp")
+            >>> distributed_info = DistributedTensorInfo(src_layout)
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> x.dtensor_info = distributed_info
+        """
+        if not hasattr(self, '_dtensor_info'):
+            self._dtensor_info = input_dtensor_info
 
     @property
     def shape(self):
@@ -878,6 +914,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         out = tensor_operator_registry.get('cauchy')(list(self.shape), median, sigma)()
         return out.astype(self.dtype)
+
 
     def log_normal(self, mean=1.0, std=2.0):
         r"""
