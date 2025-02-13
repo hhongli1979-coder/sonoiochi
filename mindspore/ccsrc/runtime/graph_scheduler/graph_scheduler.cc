@@ -2160,13 +2160,13 @@ std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompiler
         kernel_actor->is_launch_skipped_ =
           common::AnfAlgo::IsNopNode(kernel) && graph->IsInRefOutputMap(std::make_pair(kernel, 0));
         bool is_not_fusion_op = common::AnfAlgo::GetCNodeName(kernel) != kMatMulAllReduceOpName;
-        is_not_fusion_op &= common::AnfAlgo::GetCNodeName(kernel) != kMatmulReduceScatterOpName;
-        is_not_fusion_op &= common::AnfAlgo::GetCNodeName(kernel) != kAllGatherMatmulOpName;
+        is_not_fusion_op &= common::AnfAlgo::GetCNodeName(kernel) != kMatMulReduceScatterOpName;
+        is_not_fusion_op &= common::AnfAlgo::GetCNodeName(kernel) != kAllGatherMatMulOpName;
         kernel_actor->inputs_continuous_memory_ =
           (common::AnfAlgo::IsCommunicationOp(kernel) &&
            common::AnfAlgo::GetCNodeName(kernel) != kMatMulAllReduceOpName &&
-           common::AnfAlgo::GetCNodeName(kernel) != kMatmulReduceScatterOpName &&
-           common::AnfAlgo::GetCNodeName(kernel) != kAllGatherMatmulOpName) &&
+           common::AnfAlgo::GetCNodeName(kernel) != kMatMulReduceScatterOpName &&
+           common::AnfAlgo::GetCNodeName(kernel) != kAllGatherMatMulOpName) &&
           (common::AnfAlgo::GetInputTensorNum(kernel) > 1);
 
         if (IsPrimitiveCNode(kernel, prim::kPrimStreamSend)) {
@@ -2574,8 +2574,8 @@ bool IsNeedLinkControlArrowByMonad(const KernelGraphPtr &graph, const GraphCompi
   for (const auto &kernel : graph->execution_order()) {
     MS_EXCEPTION_IF_NULL(kernel);
     if (common::AnfAlgo::IsCommunicationOp(kernel) && common::AnfAlgo::GetCNodeName(kernel) != kMatMulAllReduceOpName &&
-        common::AnfAlgo::GetCNodeName(kernel) != kMatmulReduceScatterOpName &&
-        common::AnfAlgo::GetCNodeName(kernel) != kAllGatherMatmulOpName) {
+        common::AnfAlgo::GetCNodeName(kernel) != kMatMulReduceScatterOpName &&
+        common::AnfAlgo::GetCNodeName(kernel) != kAllGatherMatMulOpName) {
       MS_LOG(INFO) << "No need to link control arrow for graph:" << graph->ToString()
                    << " by kernel:" << kernel->fullname_with_scope();
       return false;
@@ -2613,8 +2613,8 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
     MS_EXCEPTION_IF_NULL(kernel);
     MS_LOG(DEBUG) << "Graph " << graph->graph_id() << " execution order node: " << kernel->fullname_with_scope();
     if (common::AnfAlgo::IsCommunicationOp(kernel) && common::AnfAlgo::GetCNodeName(kernel) != kMatMulAllReduceOpName &&
-        common::AnfAlgo::GetCNodeName(kernel) != kMatmulReduceScatterOpName &&
-        common::AnfAlgo::GetCNodeName(kernel) != kAllGatherMatmulOpName) {
+        common::AnfAlgo::GetCNodeName(kernel) != kMatMulReduceScatterOpName &&
+        common::AnfAlgo::GetCNodeName(kernel) != kAllGatherMatMulOpName) {
       MS_LOG(DEBUG) << "Graph " << graph->graph_id()
                     << " execution order communication node: " << kernel->fullname_with_scope();
       (void)communication_nodes->emplace_back(kernel);

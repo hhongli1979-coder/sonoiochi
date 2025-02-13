@@ -58,8 +58,8 @@ bool InsertTensorMoveForCommunication::Run(const FuncGraphPtr &graph) {
   for (auto &node : node_list) {
     if (node == nullptr || !common::AnfAlgo::IsCommunicationOp(node) ||
         common::AnfAlgo::GetCNodeName(node) == kMatMulAllReduceOpName ||
-        common::AnfAlgo::GetCNodeName(node) == kAllGatherMatmulOpName ||
-        common::AnfAlgo::GetCNodeName(node) == kMatmulReduceScatterOpName) {
+        common::AnfAlgo::GetCNodeName(node) == kAllGatherMatMulOpName ||
+        common::AnfAlgo::GetCNodeName(node) == kMatMulReduceScatterOpName) {
       continue;
     }
     auto communication_op = node->cast<CNodePtr>();
