@@ -276,9 +276,8 @@ bool AscendStreamMng::SyncStream(aclrtStream stream) const {
   auto RET = ACL_ERROR_NONE;
   try {
     GilReleaseWithCheck gil_release;
-    // RET = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream, -1);
-    RET = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream, 20000);  // lzylog
-    if (RET != ACL_ERROR_NONE && RET != ACL_ERROR_RT_AICORE_OVER_FLOW) {      // o for switch stream
+    RET = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream, -1);
+    if (RET != ACL_ERROR_NONE && RET != ACL_ERROR_RT_AICORE_OVER_FLOW) {  // o for switch stream
       MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error.";
       return false;
     }
