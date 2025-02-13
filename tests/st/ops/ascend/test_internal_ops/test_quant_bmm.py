@@ -113,6 +113,7 @@ def qbmm(m, k, n, trans_a=False, trans_b=False, with_outer_add=False, is_dyn=Fal
 
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.platform_ascend310p
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('input_shape', [(128, 2560, 5120),
                                          (1024, 1024, 1024)])
@@ -128,6 +129,7 @@ def test_qbmm_False_True(input_shape):
 
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.platform_ascend310p
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('input_shape', [(128, 512, 1024),
                                          (1024, 1024, 1024)])
@@ -145,6 +147,7 @@ def test_qbmm_add(input_shape, tb, is_dyn):
 
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.platform_ascend310p
 @pytest.mark.env_onecard
 def test_qbmm_add_continuous():
     """
