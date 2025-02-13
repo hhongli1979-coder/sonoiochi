@@ -1220,7 +1220,7 @@ TensorPyPtr RowTensorPy::GetValues(const RowTensorPtr &row_tensor) {
 }
 
 void RegRowTensor(const py::module *m) {
-  // Define python RowTensor class.
+  // Define python class.
   (void)py::class_<RowTensor, std::shared_ptr<RowTensor>>(*m, "RowTensor")
     .def(py::init([](const TensorPyPtr &indices, const TensorPyPtr &values, const py::tuple &shape) {
            return std::make_shared<RowTensor>(indices->GetTensor(), values->GetTensor(), GetShapeFromTuple(shape));
