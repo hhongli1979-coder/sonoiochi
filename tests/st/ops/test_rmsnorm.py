@@ -1,0 +1,79 @@
+# Copyright 2024 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+import os
+import numpy as np
+import pytest
+
+import mindspore as ms
+from mindspore import context, Tensor, nn, ops
+
+
+class RmsNormNet(nn.Cell):
+    def __init__(self, eps=1e-6):
+        super(RmsNormNet, self).__init__()
+        self.rmsnorm = ops.RmsNorm(eps)
+
+    def construct(self, input_x, gamma):
+        return self.rmsnorm(input_x, gamma)
+
+
+def compute_np_rmsnorm(x, gamma, eps=1e-6):
+    ori_dtype = x.dtype
+    x = x.astype(np.float32)
+    gamma = gamma.astype(np.float32)
+    output = x / np.sqrt(np.mean(np.power(x, 2), -1, keepdims=True) + eps) * gamma
+    output = output.astype(ori_dtype)
+    return output
+
+
+def rmsnorm_net(input_params_shape, dtype, is_dynamic=False):
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_context(jit_config={"jit_level": "O0", "infer_boost": "on"})
+    net = RmsNormNet()
+
+    input_np_x = np.random.randn(*input_params_shape).astype(dtype)
+    input_np_gamma = np.random.randn(input_params_shape[1]).astype(dtype)
+
+    input_x = Tensor(input_np_x)
+    input_gamma = Tensor(input_np_gamma)
+    
+    if is_dynamic:
+        input_x_dyn = Tensor(shape=[None] * len(input_params_shape), dtype=input_x.dtype)
+        gamma_dyn = Tensor(shape=(None,), dtype=input_gamma.dtype)
+        net.set_inputs(input_x_dyn, gamma_dyn)
+
+    output = net(input_x, input_gamma)[0]
+
+    output_np = output.asnumpy()
+    expected = compute_np_rmsnorm(input_np_x, input_np_gamma)
+    decimal = 5 if dtype == np.float32 else 2
+    np.testing.assert_array_almost_equal(output_np, expected, decimal=decimal)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_ascend910b
+@pytest.mark.platform_ascend310p
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('np_dtype', [np.float16, np.float32])
+@pytest.mark.parametrize('is_dyn', [False, True])
+def test_rmsnorm_fp16(np_dtype, is_dyn):
+    """
+    Feature: test rmsnorm operator in graph mode
+    Description: test rmsnorm fp16.
+    Expectation: the result is correct
+    """
+    input_params_shape = (4096, 128)
+    rmsnorm_net(input_params_shape, np_dtype, is_dyn)
+
