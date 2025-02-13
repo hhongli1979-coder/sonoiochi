@@ -935,7 +935,7 @@ tensor::TensorPtr ConvertTensorAndSyncCompiling(const py::handle &obj) {
   return tensor;
 }
 
-tensor::BaseTensorPtr StubNodeToTensor(const py::object &obj) {
+tensor::BaseTensorPtr StubNodeToTensorInner(const py::handle &obj) {
   ValuePtr tensor = nullptr;
   if (IsStubTensor(obj)) {
     tensor = PyStubNodeCast(obj);
@@ -951,6 +951,10 @@ tensor::BaseTensorPtr StubNodeToTensor(const py::object &obj) {
     return tensor->cast<tensor::BaseTensorPtr>();
   }
   MS_LOG(EXCEPTION) << "It should be stub tensor, but got " << tensor->ToString();
+}
+
+tensor::BaseTensorPtr StubNodeToTensor(const py::object &obj) {
+  return StubNodeToTensorInner(obj);
 }
 
 py::object CTensorToPyStubNodes(const ValuePtr &val) {
