@@ -133,6 +133,8 @@ class MetaImpl : public MetaFuncGraph {
     return Call(NewValueNode(prim::kPrimMakeTuple), args...);
   }
 
+  NodePtr MakeTuple(const std::vector<NodePtr> &nodes);
+
   /// \brief Create a new list, such as [0, 1, 2].
   ///
   /// \note Example: List(NewValue(0), NewValue(1), NewValue(2))
