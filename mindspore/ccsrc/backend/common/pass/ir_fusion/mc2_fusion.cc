@@ -21,7 +21,6 @@
 #include "base/base.h"
 #include "backend/common/pass/common/gllo_utils.h"
 #include "backend/common/pass/common/optimizer_utils.h"
-#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
@@ -451,6 +450,27 @@ const VectorRef MatmulReduceScatterFusion::DefineFusionPattern() const {
   return reduce_scatter;
 }
 
+bool EnableLccl() {
+  auto ascend_soc_version = MsContext::GetInstance()->ascend_soc_version();
+  if (ascend_soc_version != "ascend910b" && ascend_soc_version != "ascend910_93") {
+    return false;
+  }
+  auto enable_infer_boost = MsContext::GetInstance()->IsEnableInferBoost();
+  if (enable_infer_boost) {
+    static bool disable_lccl = common::GetEnv("MS_ENABLE_LCCL") == "off";
+    if (disable_lccl) {
+      return false;
+    }
+    return true;
+  } else {
+    static bool enable_lccl = common::GetEnv("MS_ENABLE_LCCL") == "on";
+    if (enable_lccl) {
+      return true;
+    }
+    return false;
+  }
+}
+
 CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                       const EquivPtr &equiv) const {
   MS_LOG(DEBUG) << "Create MatmulReduceScatter CNode";
@@ -478,7 +498,10 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
 
   auto trans_input = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
   auto trans_x2 = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
-  MS_CHECK_TRUE_RET(!trans_input, {});
+  if (!EnableLccl()) {
+    // Ensure trans_input is false for mc2 fusion
+    MS_CHECK_TRUE_RET(!trans_input, {});
+  }
 
   auto input_shape = GetShape(input);
   MS_CHECK_TRUE_RET(input_shape.size() == kSizeTwo, {});
@@ -493,10 +516,6 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
                     << kMaxValue << " (exclusive).";
     return nullptr;
   }
-  if (!device::ascend::EnableLccl()) {
-    // Ensure trans_input is false for mc2 fusion
-    MS_CHECK_TRUE_RET(!trans_input, {});
-  }
 
   auto matmul_reduce_scatter_prim = prim::kPrimMatmulReduceScatter->Clone();
   MS_CHECK_TRUE_RET(matmul_reduce_scatter_prim, {});
@@ -507,6 +526,7 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
     MS_LOG(WARNING) << "The reduce op is " << reduce_op << ", but aclnnMatmulReduceScatter only support sum.";
     return nullptr;
   }
+  matmul_reduce_scatter_prim->AddAttr(kAttrOp, reduce_scatter_prim->GetAttr(kAttrOp));
 
   auto kernel_graph = func_graph->cast<std::shared_ptr<mindspore::session::KernelGraph>>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -603,7 +623,7 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
 
   auto trans_input = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
   auto trans_x2 = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
-  if (!device::ascend::EnableLccl()) {
+  if (!EnableLccl()) {
     // Ensure trans_input is false for mc2 fusion
     MS_CHECK_TRUE_RET(!trans_input, {});
   }

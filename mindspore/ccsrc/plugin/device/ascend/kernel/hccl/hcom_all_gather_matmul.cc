@@ -15,37 +15,34 @@
  */
 
 #include "hccl/hccl_types.h"
+#include "mindspore/ops/infer/ops_func_impl/all_gather_matmul.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_all_gather_matmul.h"
-#include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "runtime/rt.h"
 
 namespace mindspore {
 namespace kernel {
 bool HcomAllGatherMatMulKernel::Init(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs) {
-  if (inputs.size() != kAllGatherMatMulInputNum) {
-    MS_LOG(EXCEPTION) << "Input number of AllGatherMatMul should be 2, but got " << inputs.size();
-  }
   if (outputs.size() != kAllGatherMatMulOutputNum) {
     MS_LOG(EXCEPTION) << "Output number of AllGatherMatMul should be 2, but got " << outputs.size();
   }
 
-  if (!HcclKernel::Init(inputs, outputs)) {
+  std::vector<KernelTensor *> real_inputs(inputs.begin(), inputs.begin() + 2);
+
+  if (!HcclKernel::Init(real_inputs, outputs)) {
     MS_LOG(ERROR) << "Call HcclKernel::Init failed.";
     return false;
   }
 
-  if (!HcomUtil::GetHcomAttr<bool>(primitive_, kAttrIsTransA, &transpose_a_)) {
-    return false;
-  }
-  if (!HcomUtil::GetHcomAttr<bool>(primitive_, kAttrIsTransB, &transpose_b_)) {
-    return false;
-  }
+  transpose_a_ = inputs[mindspore::ops::kAllGatherMatmulInputTransInputIndex]->GetValueWithCheck<bool>();
+  transpose_b_ = inputs[mindspore::ops::kAllGatherMatmulInputTransX2Index]->GetValueWithCheck<bool>();
 
   if (GetHcclDataType() != HCCL_DATA_TYPE_FP16 && GetHcclDataType() != HCCL_DATA_TYPE_BFP16) {  //
     MS_LOG(EXCEPTION) << "AllGatherMatMul only support data type fp16 or bf16.";
   }
+
   lcoc_dtype_ = (GetHcclDataType() == HCCL_DATA_TYPE_FP16) ? Lcal::CoCDataTypeDesc::FP16FP16_FP32_FP16
                                                            : Lcal::CoCDataTypeDesc::BF16BF16_FP32_BF16;
 
@@ -53,13 +50,10 @@ bool HcomAllGatherMatMulKernel::Init(const std::vector<KernelTensor *> &inputs,
   auto get_lcoc_func = DlsymFuncObj(CreateLcocForOp, lowlatency_comm_lib_handle_);
   lcoc_ptr_ = get_lcoc_func(group_);
   MS_EXCEPTION_IF_NULL(lcoc_ptr_);
-
   set_param_for_lcoc_func_ = DlsymFuncObj(SetParamForLcoc, lowlatency_comm_lib_handle_);
   MS_EXCEPTION_IF_NULL(set_param_for_lcoc_func_);
-
   get_lcoc_workspace_func_ = DlsymFuncObj(GetLcocWorkspaceSize, lowlatency_comm_lib_handle_);
   MS_EXCEPTION_IF_NULL(get_lcoc_workspace_func_);
-
   all_gather_matmul_func_ = DlsymFuncObj(AllGatherMatmul, lowlatency_comm_lib_handle_);
   MS_EXCEPTION_IF_NULL(all_gather_matmul_func_);
   return true;
@@ -67,7 +61,8 @@ bool HcomAllGatherMatMulKernel::Init(const std::vector<KernelTensor *> &inputs,
 
 int HcomAllGatherMatMulKernel::Resize(const std::vector<KernelTensor *> &inputs,
                                       const std::vector<KernelTensor *> &outputs) {
-  int ret = HcclKernel::Resize(inputs, outputs);
+  std::vector<KernelTensor *> real_inputs(inputs.begin(), inputs.begin() + 2);
+  int ret = HcclKernel::Resize(real_inputs, outputs);
   if (ret != KRET_OK) {
     MS_LOG(ERROR) << "Resize failed";
     return ret;
@@ -97,10 +92,9 @@ bool HcomAllGatherMatMulKernel::Launch(const std::vector<KernelTensor *> &inputs
                                        const std::vector<KernelTensor *> &workspace,
                                        const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_LOG(DEBUG) << "AllGatherMatMul launch";
-  if ((inputs.size() < kAllGatherMatMulInputNum) || outputs.empty() || workspace.empty() ||
-      hccl_data_type_list_.empty()) {
-    MS_LOG(ERROR) << "Invalid AllReduce input, output or data type size (" << inputs.size() << ", " << outputs.size()
-                  << ", " << workspace.size() << ", " << hccl_data_type_list_.size() << ").";
+  if (outputs.empty() || workspace.empty() || hccl_data_type_list_.empty()) {
+    MS_LOG(ERROR) << "Invalid AllReduce output or data type size (" << outputs.size() << ", " << workspace.size()
+                  << ", " << hccl_data_type_list_.size() << ").";
     return false;
   }
   MS_EXCEPTION_IF_NULL(inputs[0]);

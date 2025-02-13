@@ -21,7 +21,7 @@
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
 #include "kernel/ascend/opapi/aclnn/all_gather_matmul_reduce_scatter_aclnn_kernel.h"
-#include "mindspore/ccsrc/transform/acl_ir/op_api_util.h"
+#include "kernel/ascend/acl_ir/op_api_util.h"
 #include "mindspore/ops/infer/ops_func_impl/all_gather_matmul_reduce_scatter.h"
 
 namespace mindspore {

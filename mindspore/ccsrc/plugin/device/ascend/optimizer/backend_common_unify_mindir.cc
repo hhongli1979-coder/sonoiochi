@@ -136,21 +136,18 @@ PassManagerPtr GetBackendCommonUnifyMindIRPassManager() {
   pm->AddPass(std::make_shared<BatchNormGradInferFission>());
   pm->AddPass(std::make_shared<BatchNorm2BNInfer>());
 
-  (*unify_mindir_pm)->AddFusionPass(std::make_shared<opt::LambFissionGe>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AdjustPrintForGe>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::GetNextForGE>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::SyncBnSplit>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::SyncBnGradSplit>());
-  (*unify_mindir_pm)->AddFusionPass(std::make_shared<opt::AdaptiveMaxPool2DGeFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AvgPoolGradForGE>());
-  (*unify_mindir_pm)->AddFusionPass(std::make_shared<opt::MatmulReduceScatterFusion>());
-  (*unify_mindir_pm)->AddFusionPass(std::make_shared<opt::AllGatherMatmulFusion>());
-  (*unify_mindir_pm)->AddFusionPass(std::make_shared<opt::AllGatherMatmulReduceScatterFusion>());
-  (*unify_mindir_pm)->AddFusionPass(std::make_shared<opt::MatMulAllReduceFusion>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddAttrToDump>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AscendMindIROpAdapter>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::InsertDependForOptShardAllGather>());
-  // (*unify_mindir_pm)->AddPass(std::make_shared<opt::CentralizationMindIR>());
+  pm->AddPass(std::make_shared<opt::AdjustPrintForGe>());
+  pm->AddPass(std::make_shared<opt::GetNextForGE>());
+  pm->AddPass(std::make_shared<opt::SyncBnSplit>());
+  pm->AddPass(std::make_shared<opt::SyncBnGradSplit>());
+  pm->AddPass(std::make_shared<opt::AvgPoolGradForGE>());
+  pm->AddFusionPass(std::make_shared<opt::AllGatherMatmulReduceScatterFusion>());
+  pm->AddFusionPass(std::make_shared<opt::MatmulReduceScatterFusion>());
+  pm->AddFusionPass(std::make_shared<opt::AllGatherMatmulFusion>());
+  pm->AddFusionPass(std::make_shared<opt::MatMulAllReduceFusion>());
+  pm->AddPass(std::make_shared<opt::AddAttrToDump>());
+  pm->AddPass(std::make_shared<opt::AscendMindIROpAdapter>());
+  return pm;
 }
 
 PassManagerPtr GetBackendFusionGroupPassManager() {

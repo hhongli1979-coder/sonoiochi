@@ -259,7 +259,6 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &f
   MS_EXCEPTION_IF_NULL(func_graph);
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-
   auto allreduce_cnode = node->cast<CNodePtr>();
   MS_ASSERT(allreduce_cnode != nullptr);
   if (allreduce_cnode->size() != kSizeTwo) {

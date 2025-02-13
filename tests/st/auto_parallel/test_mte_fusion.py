@@ -24,30 +24,30 @@ def test_all_gather_matmul_forward():
     Description: Test all_gather-matmul fusion in forward.
     Expectation: Run success
     '''
-    os.environ['ENABLE_LCCL'] = str(1)
-    ret = os.system("msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=10969 --join=True "
+    ret = os.system("msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 --master_port=10969 --join=True "
                     "pytest -s mte_fusion.py::test_all_gather_matmul_forward")
     assert ret == 0
 
-@arg_mark(plat_marks=["platform_ascend910b"], level_mark="level0", card_mark="allcards", essential_mark="essential")
 
+@arg_mark(plat_marks=["platform_ascend910b"], level_mark="level0", card_mark="allcards", essential_mark="essential")
 def test_matmul_reduce_scatter_forward():
     '''
     Feature: MTE fusion.
     Description: Test matmul-reduce_scatter fusion in forward.
     Expectation: Run success
     '''
-    os.environ['ENABLE_LCCL'] = str(1)
-    ret = os.system("msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=10969 --join=True "
+    ret = os.system("msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 --master_port=10969 --join=True "
                     "pytest -s mte_fusion.py::test_matmul_reduce_scatter_forward")
     assert ret == 0
 
+
+@arg_mark(plat_marks=["platform_ascend910b"], level_mark="level0", card_mark="allcards", essential_mark="essential")
 def test_all_gather_matmul_reduce_scatter_forward():
     '''
     Feature: MTE fusion.
     Description: Test all_gather-matmul-reduce_scatter fusion in forward.
     Expectation: Run success
     '''
-    ret = os.system("msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 --master_port=10969 --join=True "
-                    "pytest -s mte_fusion.py::test_all_gather_mat mul_reduce_scatter_forward")
+    ret = os.system("msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=10969 --join=True "
+                    "pytest -s mte_fusion.py::test_all_gather_matmul_reduce_scatter_forward")
     assert ret == 0
