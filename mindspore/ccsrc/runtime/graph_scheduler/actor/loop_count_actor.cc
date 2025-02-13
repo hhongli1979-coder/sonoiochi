@@ -16,15 +16,22 @@
 
 #include "runtime/graph_scheduler/actor/loop_count_actor.h"
 #include <set>
+#include <future>
+#include <thread>
+#include "runtime/device/device_address_utils.h"
 #include "runtime/graph_scheduler/actor/data_prepare_actor.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/recorder_actor.h"
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "runtime/graph_scheduler/actor/profiler_actor.h"
+#include "runtime/graph_scheduler/actor/kernel_cache.h"
+#include "runtime/graph_scheduler/actor/process.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 #include "runtime/graph_scheduler/actor/control_flow/entrance_actor.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
 #include "runtime/device/stream_synchronizer.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/distributed/collective/collective_manager.h"
@@ -54,11 +61,39 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
 
   total_running_count_++;
   current_count_++;
+
   MS_LOG(INFO) << "Loop count actor(" << GetAID().Name() << ") running, loop count: " << loop_count_
                << ", current count: " << current_count_ << ", total running count: " << total_running_count_;
   if (!WaitRuntimePipelineFinish(context)) {
     MS_LOG(INFO) << "Run graph failed and please check error log.";
     return;
+  }
+  static auto &process = Process::GetInstance();
+  static auto &cache = KernelCache::GetInstance();
+
+  size_t check_iteration;
+  static std::string check_iteration_from_user = common::GetRuntimeConfigValue(common::kRuntimeCommOrderCheckIteration);
+  MS_LOG(INFO) << "MS CommOrderCheckIteration Is: " << check_iteration_from_user;
+  if (!check_iteration_from_user.empty()) {
+    check_iteration = std::stoll(check_iteration_from_user);
+    if (check_iteration != 0) {
+      cache.need_add = (total_running_count_ % check_iteration == 0);
+      if (total_running_count_ - 1 % check_iteration == 0) {
+        cache.SwapBuffers(total_running_count_ - 1);
+        MS_LOG(ERROR) << "XXL DEBUG SubmitAsyncProcessKernels step " << total_running_count_ - 1;
+        process.ProcessKernels(total_running_count_ - 1);
+        process.ValidateCommGroupExecuteOrders(total_running_count_ - 1);
+      }
+    }
+  } else {
+    static const size_t first_step = 1;
+    cache.need_add = (total_running_count_ == first_step);
+    if (total_running_count_ == 2) {
+      cache.SwapBuffers(first_step);
+      MS_LOG(ERROR) << "XXL DEBUG SubmitAsyncProcessKernels step " << first_step;
+      process.ProcessKernels(first_step);
+      process.ValidateCommGroupExecuteOrders(first_step);
+    }
   }
 
   // Debug actor is blocked, must wait debug actor callback message to process continue.
@@ -73,7 +108,6 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
     SendProfilerReq(context);
     return;
   }
-
   // Sync device stream.
   if ((strategy_ == GraphExecutionStrategy::kPipeline) && is_need_sync_stream_) {
     MS_LOG(INFO) << "Sync stream in the step end.";
