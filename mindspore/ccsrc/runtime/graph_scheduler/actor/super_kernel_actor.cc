@@ -51,6 +51,8 @@ std::set<std::string> allow_kernels_;
 std::set<std::string> skip_kernels_;
 
 std::mutex mtx_;
+bool use_lock_ = common::GetEnv("MS_LZY_USE_LOCK") == "1";
+bool block_launch_ = common::GetEnv("MS_LZY_BLOCK_LAUNCH") == "1";
 bool need_force_resize = true;
 bool use_default_batch_launch = false;
 bool reverse_launch_ = false;
@@ -1153,12 +1155,27 @@ void SuperKernelActor::DispatchBatchKernels(size_t index, OpContext<DeviceTensor
 
       if (!kernel_actor->is_launch_skipped_) {
         MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
+        // std::lock_guard<std::mutex> lock(mtx_);
+        if (use_lock_) {
+          mtx_.lock();
+        }
         auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
           kernel_actor->kernel_, kernel_actor->input_kernel_tensors_, kernel_actor->workspace_kernel_tensors_,
           kernel_actor->output_kernel_tensors_, kernel_actor->kernel_mod_, real_stream);
+        if (use_lock_) {
+          mtx_.unlock();
+        }
 
         if (!ret) {
           MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name: " << kernel_actor->kernel_->fullname_with_scope();
+        }
+        if (block_launch_) {
+          if (index == 0) {
+            if (!device_contexts_[0]->device_res_manager_->SyncStream(real_stream_id)) {
+              MS_LOG(EXCEPTION) << "lzylog sync stream failed for kernel: "
+                                << kernel_actor->kernel_->fullname_with_scope();
+            }
+          }
         }
         MS_LOG(DEBUG) << "End launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
       }
@@ -1237,9 +1254,16 @@ void SuperKernelActor::ParallelDispatchKernels(OpContext<DeviceTensor> *const co
     wait_event->WaitEvent(0);
 
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
+    // std::lock_guard<std::mutex> lock(mtx_);
+    if (use_lock_) {
+      mtx_.lock();
+    }
     auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_actor->kernel_, kernel_actor->input_kernel_tensors_, kernel_actor->workspace_kernel_tensors_,
       kernel_actor->output_kernel_tensors_, kernel_actor->kernel_mod_, default_stream);
+    if (use_lock_) {
+      mtx_.unlock();
+    }
     if (!ret) {
       MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name: " << kernel_actor->kernel_->fullname_with_scope();
     }
