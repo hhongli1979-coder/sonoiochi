@@ -62,6 +62,7 @@ bool MuxSendAscendKernel::Launch(const std::vector<KernelTensor *> &inputs, cons
   }
   MS_EXCEPTION_IF_NULL(inputs[0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
+  comm_ = AscendCollectiveCommLib::GetInstance().GetHcomByGroup(group_);
   auto hccl_result = hccl::HcclAdapter::GetInstance().HcclSend(inputs[0]->device_ptr(), hccl_count_,
                                                                hccl_data_type_list_[0], dest_rank, stream_ptr, comm_);
   if (hccl_result != HCCL_SUCCESS) {
