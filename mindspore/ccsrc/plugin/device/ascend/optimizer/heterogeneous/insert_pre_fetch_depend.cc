@@ -18,7 +18,7 @@
 
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/optimizer/heterogeneous/move_to_utils.h"
-#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore {
 namespace opt {
@@ -39,6 +39,40 @@ void InsertPreFetchDepend::MakeExecOrderCache() {
   for (size_t i = 0; i < execution_order.size(); ++i) {
     exec_order_cache_[execution_order[i]] = i;
   }
+}
+
+size_t InsertPreFetchDepend::CalPreFetchCeiling(const CNodePtr &move_to_node) {
+  size_t ceiling = 0;
+  const auto &move_to_input = move_to_node->input(kIndex1);
+  if (move_to_input->isa<CNode>()) {
+    return ceiling;
+  }
+
+  std::queue<CNodePtr> to_visit;
+  to_visit.push(move_to_input->cast<CNodePtr>());
+  while (!to_visit.empty()) {
+    const auto &node = to_visit.front();
+    to_visit.pop();
+    if (node == nullptr) {
+      continue;
+    }
+    const auto is_depend = IsPrimitiveCNode(node, prim::kPrimDepend);
+    if (is_depend) {
+      for (size_t i = kIndex1; i <= kIndex2; i += 1) {
+        const auto &input = node->input(i);
+        if (!input->isa<CNode>()) {
+          continue;
+        }
+        to_visit.push(input->cast<CNodePtr>());
+      }
+    } else {
+      const auto &exec_order_iter = exec_order_cache_.find(node);
+      if (exec_order_iter != exec_order_cache_.end()) {
+        ceiling = exec_order_iter->second > ceiling ? exec_order_iter->second : ceiling;
+      }
+    }
+  }
+  return ceiling;
 }
 
 bool InsertPreFetchDepend::CalExecutionOrder(const CNodePtr &move_to_node, int64_t prefetch, size_t *pre_exec_order,
@@ -94,24 +128,18 @@ bool InsertPreFetchDepend::CalExecutionOrder(const CNodePtr &move_to_node, int64
       bw_node_exec_order = exec_order;
     }
   }
-  if (prefetch + 1 > bw_node_exec_order) {
+  if (prefetch + 1 > SizeToInt(bw_node_exec_order)) {
     return false;
   }
-  if (prefetch + 1 == bw_node_exec_order && exec_order_cache_[move_to_node] == 0) {
+  if (prefetch + 1 == SizeToInt(bw_node_exec_order) && exec_order_cache_[move_to_node] == 0) {
     return false;
   }
+  const auto prefetch_ceiling = CalPreFetchCeiling(move_to_node);
   auto pre_order = bw_node_exec_order - 1 - prefetch;
-  auto post_order = bw_node_exec_order - prefetch;
+  pre_order = pre_order > prefetch_ceiling ? pre_order : prefetch_ceiling;
+  auto post_order = pre_order + 1;
   const auto &execution_order = kernel_graph_->execution_order();
-  const auto &move_to_input = common::AnfAlgo::VisitKernelWithReturnType(move_to_node->inputs()[kIndex1], kIndex0);
-  if (move_to_input.first->isa<CNode>()) {
-    const auto &input_conde = move_to_input.first->cast<CNodePtr>();
-    const auto input_exec_order = exec_order_cache_[input_conde];
-    if (pre_order <= input_exec_order) {
-      pre_order = (bw_node_exec_order + input_exec_order) / kSizeTwo;
-      post_order = pre_order + 1;
-    }
-  }
+  const auto &move_to_input = common::AnfAlgo::VisitKernelWithReturnType(move_to_node->input(kIndex1), kIndex0);
   if (execution_order[pre_order] == move_to_node) {
     pre_order -= 1;
   } else if (execution_order[post_order] == move_to_node) {

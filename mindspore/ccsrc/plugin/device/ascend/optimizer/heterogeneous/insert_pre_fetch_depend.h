@@ -31,6 +31,7 @@ class BACKEND_EXPORT InsertPreFetchDepend : public Pass {
   void Init(const FuncGraphPtr &graph);
   void MakeExecOrderCache();
   void InsertDepend(const CNodePtr &move_to_node, int64_t prefetch);
+  size_t CalPreFetchCeiling(const CNodePtr &move_to_node);
   bool CalExecutionOrder(const CNodePtr &move_to_node, int64_t prefetch, size_t *pre_exec_order,
                          size_t *post_exec_order);
   HashMap<CNodePtr, size_t> exec_order_cache_;

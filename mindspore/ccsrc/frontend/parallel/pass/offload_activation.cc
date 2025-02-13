@@ -199,10 +199,13 @@ void OffloadActivationOptimizer::InsertMoveToForOffloadActivation(const OffloadI
     const auto &to_cpu_value = MakeValue(kToCpu);
     auto to_cpu_value_node = NewValueNode(to_cpu_value);
     to_cpu_value_node->set_abstract(to_cpu_value->ToAbstract());
+    const auto &blocking_value = MakeValue(false);
+    auto blocking_value_node = NewValueNode(blocking_value);
+    blocking_value_node->set_abstract(blocking_value->ToAbstract());
     const auto move_out_primitive = std::make_shared<Primitive>(prim::kPrimMoveTo->name());
     move_out_primitive->AddAttr(kAttrBackwardPrefetch, MakeValue(offload_info->bw_prefetch_));
     const std::vector<AnfNodePtr> move_out_inputs = {NewValueNode(move_out_primitive), offload_info->fw_node_,
-                                                     to_cpu_value_node};
+                                                     to_cpu_value_node, blocking_value_node};
     auto move_out_node = offload_info->fw_graph_->NewCNode(move_out_inputs);
     MS_EXCEPTION_IF_NULL(move_out_node);
     move_out_node->set_scope(offload_info->fw_node_->scope());
@@ -216,7 +219,8 @@ void OffloadActivationOptimizer::InsertMoveToForOffloadActivation(const OffloadI
     const auto move_in_primitive = std::make_shared<Primitive>(prim::kPrimMoveTo->name());
     // Add backward_prefetch attr for MoveTo(In) node.
     move_in_primitive->AddAttr(kAttrBackwardPrefetch, MakeValue(offload_info->bw_prefetch_));
-    const std::vector<AnfNodePtr> move_in_inputs = {NewValueNode(move_in_primitive), move_out_node, to_npu_value_node};
+    const std::vector<AnfNodePtr> move_in_inputs = {NewValueNode(move_in_primitive), move_out_node, to_npu_value_node,
+                                                    blocking_value_node};
     move_in_node = offload_info->bw_graph_->NewCNode(move_in_inputs);
     MS_EXCEPTION_IF_NULL(move_in_node);
     move_in_node->set_scope(offload_info->bw_node_->scope());
