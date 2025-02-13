@@ -15,7 +15,6 @@
  */
 
 #include <memory>
-#include "runtime/pipeline/pipeline.h"
 #include "kernel/functions/auto_grad_guard.h"
 #include "kernel/ascend/pyboost/customize/inplace_stop_gradient.h"
 
@@ -28,11 +27,10 @@ void InplaceStopGradientAscendCustomize(const std::shared_ptr<OpRunner> &op, con
     if (input_tensor->storage_info() != nullptr) {
       MS_LOG(EXCEPTION) << "Cannot stop_gradient view inplace";
     }
-    runtime::Pipeline::Get().WaitBpropStage();
     input_tensor->set_need_pipeline_sync(true);
     input_tensor->set_auto_grad_meta_data(nullptr);
-    op->set_outputs({input_tensor});
   }
+  op->set_outputs({input_tensor});
   MS_LOG(DEBUG) << "Inplace StopGradient Ascend end";
 }
 }  // namespace pyboost

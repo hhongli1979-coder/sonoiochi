@@ -952,6 +952,22 @@ def test_auto_grad_stop_gradient_inplace():
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
+def test_no_grad_stop_gradient_inplace_view():
+    """
+    Feature: Test stop gradient inplace view in no grad mode.
+    Description: Test stop gradient inplace view in no grad mode.
+    Expectation: Success.
+    """
+    x = Tensor([2.0, 3.0], ms.float32)
+    net = StopGradientInplaceViewNet()
+    out = net(x)
+    assert np.allclose(out.asnumpy(), np.array([8.0, 12.0], dtype=np.float32), 0.00001, 0.00001)
+
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
 def test_auto_grad_stop_gradient_inplace_view_error():
     """
     Feature: Test stop gradient inplace view exception.
