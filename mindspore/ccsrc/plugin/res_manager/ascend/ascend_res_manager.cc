@@ -49,6 +49,7 @@
 #include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
 #include "plugin/res_manager/ascend/collective/dummy_ascend_collective_comm_lib.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -840,6 +841,7 @@ void *AscendResManager::GetCopyDataStream() const {
   return copy_data_stream;
 }
 
+MS_REGISTER_HAL_RES_MANAGER(kAscendDevice, AscendResManager);
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
