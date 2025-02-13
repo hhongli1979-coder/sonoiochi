@@ -33,7 +33,6 @@ from mindspore.parallel.shard import Layout
 _ALLGATHER_CELL = None
 ALLREDUCE_GROUP_LIST = []
 
-
 class AllGatherCell(Cell):
     """
     Allgather cell, used in model parallel scenario.
@@ -274,7 +273,6 @@ class CommTensorDataForPP(Cell):
 
 class RedistributionCell(Cell):
     """Redistribute src_layout to dst_layout"""
-
     def __init__(self, src_layout, dst_layout):
         super().__init__()
         if src_layout is None or dst_layout is None:

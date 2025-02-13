@@ -903,6 +903,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         out = tensor_operator_registry.get('cauchy')(list(self.shape), median, sigma)()
         return out.astype(self.dtype)
 
+
     def log_normal(self, mean=1.0, std=2.0):
         r"""
         Fills the elements of the input tensor with log normal values initialized by
