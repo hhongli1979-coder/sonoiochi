@@ -241,6 +241,11 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &f
   MS_EXCEPTION_IF_NULL(func_graph);
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto allreduce_cnode = node->cast<CNodePtr>();
+  MS_ASSERT(allreduce_cnode != nullptr);
+  if (allreduce_cnode->size() != kSizeTwo) {
+    return nullptr;
+  }
   if (IsKbkAclnnMode(kernel_graph)) {
     if (!IsSupportFusion(node)) {
       return nullptr;
@@ -272,20 +277,20 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &f
       return nullptr;
     }
 
-    auto group = matmul_allreduce_prim->AddAttr(kAttrNameGroup);
+    auto matmul_cnode = allreduce_cnode->input(kIndex1)->cast<CNodePtr>();
+    MS_ASSERT(matmul_cnode != nullptr);
+    auto allreduce_prim = GetCNodePrimitive(allreduce_cnode);
+    auto matmul_allreduce_prim = CreateMatMulAllReducePrim(allreduce_prim, matmul_cnode);
+    auto group = GetValue<std::string>(matmul_allreduce_prim->GetAttr(kAttrNameGroup));
     std::unordered_set<std::string> lccl_enabled_groups =
-      MultiAscendCollectiveCommLib::GetInstance().GetLcclEnabledGroups();
-    if (lccl_enabled_groups.find(group_name) = lccl_enabled_groups.end()) {
+      device::ascend::MultiAscendCollectiveCommLib::GetInstance().GetLcclEnabledGroups();
+    if (lccl_enabled_groups.find(group) == lccl_enabled_groups.end()) {
       return nullptr;
     }
 #endif  // ENABLE_INTERNAL_KERNELS
   }
 
   if (func_graph == nullptr || node == nullptr) {
-    return nullptr;
-  }
-  auto allreduce_cnode = node->cast<CNodePtr>();
-  if (allreduce_cnode->size() != kSizeTwo) {
     return nullptr;
   }
 

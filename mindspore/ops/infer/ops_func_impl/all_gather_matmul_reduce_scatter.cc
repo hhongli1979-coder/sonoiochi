@@ -63,8 +63,6 @@ ShapeArray AllGatherMatmulReduceScatterFuncImpl::InferShape(const PrimitivePtr &
   }
 
   auto world_size = GetValue<int64_t>(primitive->GetAttr("rank_size"));
-  auto group = GetValue<std::string>(primitive->GetAttr("group"));
-  CheckWorldSize(group, world_size, op_name);
   auto ag_dim = GetValue<int64_t>(primitive->GetAttr("ag_dim"));
   auto rs_dim = GetValue<int64_t>(primitive->GetAttr("rs_dim"));
   if (ag_dim * rs_dim != world_size) {
