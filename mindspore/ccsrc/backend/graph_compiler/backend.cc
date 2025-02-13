@@ -595,7 +595,11 @@ void MindRTBackend::RunActorSet(const ActorInfo &actor_info, runtime::ActorSet *
     VectorRef empty_args;
     runtime::GraphScheduler::GetInstance().Run(actor_set, input_tensors, empty_args);
   } else {
-    GilReleaseWithCheck release_gil;
+    {
+      GilReleaseWithCheck release_gil;
+      // Wait input ready.
+      runtime::Pipeline::Get().backend_stage()->Wait();
+    }
     runtime::GraphScheduler::GetInstance().Run(actor_set, input_tensors, args);
   }
 
