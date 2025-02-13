@@ -55,7 +55,7 @@
 #include "utils/phase.h"
 #include "kernel/common_utils.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
-#include "include/common/utils/signal_util.h"
+#include "utils/signal_util.h"
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
 #endif
 #include "include/backend/debug/data_dump/dump_json_parser.h"

@@ -18,7 +18,7 @@
 
 #include <utility>
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
-#include "include/common/utils/signal_util.h"
+#include "utils/signal_util.h"
 #endif
 #include "runtime/runtime_conf/thread_bind_core.h"
 #include "utils/log_adapter.h"

@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_SIGNAL_UTIL_H_
-#define MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_SIGNAL_UTIL_H_
+#ifndef MINDSPORE_CORE_INCLUDE_UTILS_SIGNAL_UTIL_H_
+#define MINDSPORE_CORE_INCLUDE_UTILS_SIGNAL_UTIL_H_
 
 #include <csignal>
-#include "include/common/visible.h"
+#include "mindspore/ccsrc/include/common/visible.h"
 
 namespace mindspore {
 typedef void (*IntHandlerFunc)(int, siginfo_t *, void *);
@@ -32,4 +32,4 @@ class COMMON_EXPORT SignalGuard {
   struct sigaction int_action;
 };
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_SIGNAL_UTIL_H_
+#endif  // MINDSPORE_CORE_INCLUDE_UTILS_SIGNAL_UTIL_H_
