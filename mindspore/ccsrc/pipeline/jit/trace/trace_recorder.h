@@ -24,7 +24,7 @@
 #include <unordered_map>
 
 #include "pybind11/pybind11.h"
-#include "pybind_api/ir/primitive_py.h"
+#include "frontend/ir/primitive_py.h"
 #include "include/common/visible.h"
 #include "ir/func_graph.h"
 #include "ir/anf.h"
