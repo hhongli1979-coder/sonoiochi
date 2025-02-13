@@ -14,7 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "runtime/device/ms_device_shape_transfer.h"
+#include "core/include/utils/ms_device_shape_transfer.h"
 #include <functional>
 #include <unordered_map>
 #include <numeric>
@@ -262,43 +262,6 @@ bool IsNeedPadding(const std::string &format, const ShapeVector &shape) {
     return true;
   }
   return false;
-}
-
-ShapeVector GetRuntimePaddingShape(const AnfNodePtr &node, size_t index) {
-  MS_EXCEPTION_IF_NULL(node);
-  ShapeVector host_shape;
-  if (node->isa<ValueNode>()) {
-    auto value_node = node->cast<ValueNodePtr>();
-    MS_EXCEPTION_IF_NULL(value_node);
-    auto node_value = value_node->value();
-    MS_EXCEPTION_IF_NULL(node_value);
-    // Scalar has no shape.
-    if (node_value->isa<Scalar>()) {
-      return {};
-    }
-    if (node_value->isa<StringImm>()) {
-      auto string_value = node_value->cast<StringImmPtr>();
-      MS_EXCEPTION_IF_NULL(string_value);
-      return {SizeToLong(string_value->ToString().size())};
-    }
-    if (node_value->isa<ValueSequence>()) {
-      MS_LOG(INFO) << "GetRuntimePaddingShape does not support the value sequence for value node:"
-                   << node->fullname_with_scope() << ", debug name:" << node->DebugString();
-      return {0};
-    }
-    auto tensor = node_value->cast<tensor::BaseTensorPtr>();
-    if (tensor == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << " The node[ " << node->DebugString() << "]'s cannot convert ";
-    }
-    host_shape = tensor->shape();
-  } else {
-    host_shape = common::AnfAlgo::GetOutputInferShape(node, index);
-  }
-  auto format = AnfAlgo::GetOutputFormat(node, index);
-  if (IsNeedPadding(format, host_shape)) {
-    host_shape = PaddingShape(host_shape, format, AnfAlgo::GetOutputReshapeType(node, index), node);
-  }
-  return host_shape;
 }
 
 bool TransDataType(const TypeIdArgs &args, void *result) {

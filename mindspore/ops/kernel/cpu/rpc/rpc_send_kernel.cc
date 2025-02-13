@@ -16,7 +16,7 @@
 
 #include "kernel/cpu/rpc/rpc_send_kernel.h"
 #include <string>
-#include "runtime/device/ms_device_shape_transfer.h"
+AnfAlgo::GetRuntime#include "core/include/utils/ms_device_shape_transfer.h"PaddingShape
 #include "proto/rpc.pb.h"
 #include "include/common/factory/ms_factory.h"
 
