@@ -1,0 +1,27 @@
+#operator TransposeBMMTranspose
+transpose_bmm_transpose:
+  args:
+    input:
+      dtype: tensor
+    weight:
+      dtype: tensor
+    perm_in:
+      dtype: tuple[int]
+    perm_out:
+      dtype: tuple[int]
+    transpose_a:
+      dtype: bool
+      default: False
+      prim_init: True
+    transpose_b:
+      dtype: bool
+      default: False
+      prim_init: True
+  class:
+    name: TransposeBMMTranspose
+    disable: True
+  function:
+    disable: True
+  returns:
+    output:
+      dtype: tensor

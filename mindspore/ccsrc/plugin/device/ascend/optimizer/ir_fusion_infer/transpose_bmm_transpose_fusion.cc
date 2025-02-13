@@ -73,7 +73,7 @@ const AnfNodePtr TransposeBMMTranspose::Process(const FuncGraphPtr &func_graph, 
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(equiv);
-  // TranposeIn --> BMM --> TranposeOut
+  // TransposeIn --> BMM --> TransposeOut
   auto transpose_out = node->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(transpose_out != nullptr, {});
   auto bmm_cnode = transpose_out->input(kIndex1)->cast<CNodePtr>();
@@ -85,9 +85,15 @@ const AnfNodePtr TransposeBMMTranspose::Process(const FuncGraphPtr &func_graph, 
   PrimitivePtr transpose_bmm_transpose_prim = std::make_shared<Primitive>(kTransposeBMMTransposeOpName);
   MS_CHECK_TRUE_RET(transpose_bmm_transpose_prim, {});
 
-  CNodePtr fusion_cnode = func_graph->NewCNode(
-    {NewValueNode(transpose_bmm_transpose_prim), transpose_in->input(kIndex1), transpose_in->input(kIndex2),
-     bmm_cnode->input(kIndex2), bmm_cnode->input(kIndex3), bmm_cnode->input(kIndex4), transpose_out->input(kIndex2)});
+  CNodePtr fusion_cnode = func_graph->NewCNode({
+    NewValueNode(transpose_bmm_transpose_prim),
+    transpose_in->input(kIndex1),
+    bmm_cnode->input(kIndex2),
+    transpose_in->input(kIndex2),
+    transpose_out->input(kIndex2),
+    bmm_cnode->input(kIndex3),
+    bmm_cnode->input(kIndex4),
+  });
 
   fusion_cnode->set_scope(transpose_out->scope());
   if (node->abstract() != nullptr) {
