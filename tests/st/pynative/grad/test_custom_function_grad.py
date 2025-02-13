@@ -695,7 +695,7 @@ class CustomFunctionMultiDiffOutputWrapNet(nn.Cell):
 def test_custom_function_multi_diff_output():
     """
     Feature: Custom autograd function.
-    Description: The output of multi-output forward function is a view, and is modified subsequently.
+    Description: The output of multi-outputs forward function is a view, and is modified subsequently.
     Expectation: success.
     """
     x = Tensor([2, 2], mindspore.float32)
