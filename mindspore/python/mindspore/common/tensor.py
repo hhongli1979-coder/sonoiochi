@@ -320,6 +320,89 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
     """
     delta_seed = 0
 
+    def __init__(self, input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False,
+                 device=None):
+        self.init_finished = False
+        if isinstance(input_data, (Tensor, Tensor_)) and dtype is not None:
+            logger.info("It is suggested to use 'Tensor.astype()' to convert the dtype of a Tensor.")
+            _cast = tensor_operator_registry.get("cast")
+            input_data = _cast(input_data, dtype)
+
+        if is_stub_tensor(input_data):
+            input_data = input_data.stub_sync()
+
+        if internal:
+            if input_data is not None:
+                Tensor_.__init__(self, input_data)
+        else:
+            if input_data is None and shape is None and init is None and dtype is not None:
+                validator.check_type_name('dtype', dtype, mstype.number_type +
+                                          (mstype.bool_, mstype.string), "Tensor")
+                Tensor_.__init__(self, dtype, [-2])
+                logger.warning(f"For 'Tensor', if 'dtype' is not None, 'input_data', 'shape' "
+                               f"or 'init' must not be None.")
+            else:
+                # If input data is numpy number, convert it to np array
+                if isinstance(input_data, np_types):
+                    input_data = np.array(input_data)
+
+                if shape is not None:
+                    if isinstance(shape, numbers.Number):
+                        shape = (shape,)
+                    elif isinstance(shape, Symbol):
+                        self.symbolic_shape = [shape]
+                        shape = (None,)
+                    elif isinstance(shape, (list, tuple)) and any(isinstance(s, Symbol) for s in shape):
+                        self.symbolic_shape = [item.to_dict() if isinstance(item, Symbol) else item for item in shape]
+                        shape_without_symbol = (None if isinstance(item, Symbol) else item for item in shape)
+                        shape = list(shape_without_symbol) if isinstance(shape, list) else tuple(shape_without_symbol)
+
+                _check_tensor_input(input_data, dtype, shape, init)
+
+                # If input_data is tuple/list/numpy.ndarray, it's support in check_type method.
+                if (isinstance(shape, (list, tuple)) and None in shape) or init is not None:
+                    shape = _check_tensor_dynamic_shape(dtype, shape, init)
+                    Tensor_.__init__(self, dtype, shape)
+                else:
+                    _check_input_data_type(input_data)
+                    if dtype is not None:
+                        validator.check_type_name('dtype', dtype, mstype.number_type +
+                                                  (mstype.bool_, mstype.string), "Tensor")
+                    else:
+                        dtype = self._set_default_dtype(input_data, dtype)
+
+                    if isinstance(input_data, np.ndarray) and (not input_data.flags['FORC']):
+                        input_data = np.ascontiguousarray(input_data)
+
+                    if dtype is not None:
+                        Tensor_.__init__(self, input_data, dtype)
+                    else:
+                        Tensor_.__init__(self, input_data)
+                    validator.check_value_type('const_arg', const_arg, bool, 'Tensor')
+
+        if device is not None and device != "CPU":
+            raise ValueError(f"Only 'CPU' is supported for device, but got {device}.")
+
+        self.const_arg = const_arg
+        self.virtual_flag = False
+        self.init = init
+        self.init_finished = True
+        self._dtensor_info = None
+
+        # if cur Tensor is a index value of another Tensor,
+        # parent_tensor_ set to another Tensor
+        # index_of_parent_ will set to the index
+        self.parent_tensor_ = None
+        self.index_of_parent_ = None
+
+        self.slice_num_of_persistent_data_ = None
+        self.slice_shape_of_persistent_data_ = None
+
+        # the auto gradient information
+        self._grad = None
+        self._grad_fn = None
+        self._requires_grad = False
+        self._retain_grad = False
 
     @classmethod
     def __subclasshook__(cls, sub):
@@ -536,6 +619,40 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
     def _setitem(self, index, value):
         """__setitem__ process, called by TensorPy::TensorSetItem"""
         return tensor_operator_registry.get('_tensor_setitem')(self, index, value)
+
+    @property
+    def dtensor_info(self):
+        """
+        Return the distributed tensor information. For details,
+        please refer to :class:`mindspore.parallel.DistributedTensorInfo`.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> print(x.dtensor_info)
+            None
+        """
+        return self._dtensor_info
+
+    @dtensor_info.setter
+    def dtensor_info(self, input_dtensor_info):
+        """
+        Set the distributed tensor information to current tensor.
+
+        Args:
+            input_dtensor_info (DistributedTensorInfo): The distributed tensor information.
+
+        Examples:
+            >>> from mindspore import Tensor, Layout, DistributedTensorInfo
+            >>> import numpy as np
+            >>> layout = Layout((2, 2), ("dp", "mp"))
+            >>> src_layout = layout("dp", "mp")
+            >>> distributed_info = DistributedTensorInfo(src_layout)
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> x.dtensor_info = distributed_info
+        """
+        self._dtensor_info = input_dtensor_info
 
     @property
     def shape(self):
@@ -878,6 +995,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         out = tensor_operator_registry.get('cauchy')(list(self.shape), median, sigma)()
         return out.astype(self.dtype)
+
 
     def log_normal(self, mean=1.0, std=2.0):
         r"""
