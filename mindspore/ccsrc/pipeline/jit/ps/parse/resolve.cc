@@ -153,10 +153,8 @@ ValuePtr GetParameterValue(const py::object &param_obj) {
     map_tensor->set_param_info(param_info);
     return map_tensor;
   }
-  if (tensor::IsTensorPy(param_obj)) {
-    return tensor::ConvertToTensor(param_obj);
-  }
-  return py::cast<tensor::MetaTensorPtr>(param_obj);
+
+  return tensor::ConvertToTensor(param_obj);
 }
 
 namespace {

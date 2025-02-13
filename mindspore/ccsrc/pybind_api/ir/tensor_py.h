@@ -226,7 +226,7 @@ class TensorPyImpl {
   static py::array SyncAsNumpy(const TensorPyPtr &tensorpy);
   static void FlushFromCache(const TensorPyPtr &tensorpy);
   static py::array AsNumpyOfSlice(const TensorPyPtr &tensorpy, const int32_t param_key, int slice_index);
-  static TensorPtr MoveTo(const TensorPyPtr &tensorpy, const std::string &to, bool blocking = True);
+  static TensorPyPtr MoveTo(const TensorPyPtr &tensorpy, const std::string &to, bool blocking = True);
   static void SetDeviceAddress(const TensorPyPtr &tensorpy, uintptr_t addr, const ShapeVector &shape,
                                const TypePtr type_ptr);
   static void SetUserData(const TensorPyPtr &tensorpy, const py::str &key, const py::object &value);
