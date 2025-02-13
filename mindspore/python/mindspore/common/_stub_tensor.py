@@ -132,6 +132,20 @@ class StubTensor:
         """has_init stub."""
         return False
 
+
+    @property
+    def data(self):
+        return self.stub_sync().data
+
+
+    @data.setter
+    def data(self, data):
+        if hasattr(data, "stub"):
+            self.stub_sync().data = data.stub_sync()
+        else:
+            self.stub_sync().data = data
+
+
     def ndimension(self):
         r"""
         Alias for :func:`mindspore.Tensor.ndim`.

@@ -691,6 +691,20 @@ void TensorPybind::Offload(const Tensor &tensor) {
   const_cast<Tensor &>(tensor).set_device_address(nullptr);
 }
 
+TensorPtr TensorPybind::Data(const TensorPtr &tensor) {
+  auto new_tensor = std::make_shared<Tensor>(*tensor);
+  new_tensor->set_auto_grad_meta_data(nullptr);
+  new_tensor->set_version(Version());
+  return new_tensor;
+}
+
+void TensorPybind::SetData(const TensorPtr &self, const TensorPtr &other) {
+  auto auto_grad_meta_data = self->auto_grad_meta_data();
+  self->AssignValue(*other);
+  self->set_auto_grad_meta_data(auto_grad_meta_data);
+  self->set_version(Version());
+}
+
 void TensorPybind::SetDeviceAddress(const Tensor &tensor, uintptr_t addr, const ShapeVector &shape,
                                     const TypePtr type_ptr) {
   if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
@@ -955,6 +969,17 @@ py::array TensorPyImpl::SyncAsNumpy(const TensorPyPtr &tensorpy) {
   return TensorPybind::SyncAsNumpy(*tensor);
 }
 
+TensorPyPtr TensorPyImpl::Data(const TensorPyPtr &self) {
+  auto tensor = self->GetTensor();
+  return std::make_shared<TensorPy>(TensorPybind::Data(tensor));
+}
+
+void TensorPyImpl::SetData(const TensorPyPtr &self, const TensorPyPtr &other) {
+  auto self_tensor = self->GetTensor();
+  auto other_tensor = other->GetTensor();
+  TensorPybind::SetData(self_tensor, other_tensor);
+}
+
 void TensorPyImpl::FlushFromCache(const TensorPyPtr &tensorpy) {
   auto tensor = tensorpy->GetTensor().get();
   return TensorPybind::FlushFromCache(*tensor);
@@ -1041,6 +1066,7 @@ void RegTensorPyProperty(py::class_<TensorPy, std::shared_ptr<TensorPy>> *tensor
   tensor_class->def_property("adapter_flag", &TensorPy::IsAdapter, &TensorPy::SetAdapterFlag);
   tensor_class->def_property("_dtype", &TensorPy::GetDtype, &TensorPy::SetDtype);
   tensor_class->def_property("_shape", &TensorPy::GetPyTupleShape, &TensorPy::SetShape);
+  tensor_class->def_property("_data", TensorPyImpl::Data, TensorPyImpl::SetData);
   tensor_class->def_property_readonly("_size", &TensorPy::GetDataSize);
   tensor_class->def_property_readonly("_itemsize", &TensorPy::GetPyItemSize);
   tensor_class->def_property_readonly("_nbytes", &TensorPy::GetPyNBytes);

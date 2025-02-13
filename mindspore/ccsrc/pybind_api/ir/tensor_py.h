@@ -142,6 +142,10 @@ class TensorPybind {
 
   static py::array AsNumpy(const Tensor &tensor);
 
+  static TensorPtr Data(const TensorPtr &tensor);
+
+  static void SetData(const TensorPtr &self, const TensorPtr &other);
+
   // brief Get slice data as numpy of tensor which use persistent tensor data.
   //
   // return [py::array] Slice Data of the tensor at slice_index.
@@ -224,6 +228,8 @@ class TensorPyImpl {
   static void SetOffload(const TensorPyPtr &tensorpy);
   static py::bytes GetBytes(const TensorPyPtr &tensorpy);
   static py::array SyncAsNumpy(const TensorPyPtr &tensorpy);
+  static TensorPyPtr Data(const TensorPyPtr &tensor);
+  static void SetData(const TensorPyPtr &self, const TensorPyPtr &other);
   static void FlushFromCache(const TensorPyPtr &tensorpy);
   static py::array AsNumpyOfSlice(const TensorPyPtr &tensorpy, const int32_t param_key, int slice_index);
   static TensorPtr MoveTo(const TensorPyPtr &tensorpy, const std::string &to, bool blocking = True);
