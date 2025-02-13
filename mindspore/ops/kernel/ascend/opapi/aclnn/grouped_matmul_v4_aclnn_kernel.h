@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,12 +36,15 @@ class GroupedMatmulV4Ascend : public AclnnKernelMod {
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
 
+  const size_t group_list_idx_{8};
+  int64_t act_type_{0};
+  int64_t group_list_type_{0};
   int64_t group_type_{0};
   int64_t split_item_{0};
-  int64_t group_list_type_{0};
-  int64_t act_type_{0};
   std::vector<int64_t> group_info_{};
   std::vector<int64_t> start_idxs_{};
+  const std::vector<KernelTensor *> activation_feature_out_{};
+  const std::vector<KernelTensor *> dyn_quant_scale_out_{};
 };
 }  // namespace grouped_matmul_v4
 }  // namespace kernel
