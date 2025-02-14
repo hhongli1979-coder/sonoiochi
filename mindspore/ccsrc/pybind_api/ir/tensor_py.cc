@@ -624,9 +624,10 @@ py::object GetItemForToList(void* data, const TypeId &data_type, int &index) {
   return py::none();
 }
 
-py::object LoopToList(void* data, const int &size, const std::vector<int64_t> &shape, const TypeId &data_type) {
-  int ndim = shape.size();
+py::object LoopToList(void* data, const int &size, const std::vector<int64_t> &tensor_shape, const TypeId &data_type) {
+  int ndim = tensor_shape.size();
   int tensor_size = size;
+  ShapeVector shape = tensor_shape;
   py::list res_list;
 
   for (int i = 0; i < tensor_size; ++i) {
@@ -634,11 +635,11 @@ py::object LoopToList(void* data, const int &size, const std::vector<int64_t> &s
   }
   if (tensor_size == 0) {
     tensor_size = 1;
-    for (int s:shape) {
-      if (s == 0) {
+    for (int j = 0; j < ndim; ++j) {
+      if (shape[j] == 0) {
         continue;
       }
-      tensor_size *= s;
+      tensor_size *= shape[j];
     }
     for (int i = 0; i < tensor_size; ++i) {
       res_list.append(py::list());
@@ -651,6 +652,9 @@ py::object LoopToList(void* data, const int &size, const std::vector<int64_t> &s
       py::list shape_list;
       for (int s = 0; s < shape[d]; ++s, ++ls){
         shape_list.append(res_list[ls]);
+      }
+      if (shape[d] == 0){
+        ls += 1;
       }
       dim_list.append(shape_list);
     }
