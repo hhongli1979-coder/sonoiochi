@@ -8,6 +8,7 @@ if(ENABLE_D OR ENABLE_ACL)
     # list(APPEND _GE_BACKEND_SRC_LIST $<TARGET_OBJECTS:_mindspore_ge_pass_obj>)
     # list(APPEND _GE_BACKEND_SRC_LIST $<TARGET_OBJECTS:_mindspore_ge_executor_obj>)
     list(APPEND _GE_BACKEND_SRC_LIST $<TARGET_OBJECTS:_mindspore_ge_runtime_obj>)
+    list(APPEND _GE_BACKEND_SRC_LIST $<TARGET_OBJECTS:_mindspore_ge_dump_obj>)
 
 
     set_property(SOURCE ${_GE_BACKEND_SRC_LIST}
@@ -30,4 +31,5 @@ if(ENABLE_D OR ENABLE_ACL)
     add_subdirectory(pass)
     add_subdirectory(executor)
     add_subdirectory(runtime)
+    add_subdirectory(dump)
 endif()

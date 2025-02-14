@@ -32,7 +32,7 @@
 #include "utils/file_utils.h"
 #include "debug/data_dump/data_dumper.h"
 #ifndef ENABLE_SECURITY
-#include "debug/hooker/hook_debugger.h"
+#include "dump/hook_debugger.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/e2e_dump.h"
 #endif
