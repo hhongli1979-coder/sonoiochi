@@ -15,19 +15,11 @@
 
 import pytest
 
-<<<<<<< HEAD
 from mindspore.dataset.dataloader import Dataset, IterableDataset
 
 
 def test_iterate_dataset():
     dataset = Dataset()
-=======
-import mindspore.dataset as ds
-
-
-def test_iterate_dataset():
-    dataset = ds.Dataset()
->>>>>>> 86bd1e07ec4 (support dataloader single process iteration)
     with pytest.raises(NotImplementedError) as e:
         for _ in dataset:
             pass
@@ -35,22 +27,14 @@ def test_iterate_dataset():
 
 
 def test_len_dataset():
-<<<<<<< HEAD
     dataset = Dataset()
-=======
-    dataset = ds.Dataset()
->>>>>>> 86bd1e07ec4 (support dataloader single process iteration)
     with pytest.raises(NotImplementedError) as e:
         _ = len(dataset)
     assert "Dataset should implement `__len__` method" in str(e.value)
 
 
 def test_iterate_iterable_dataset():
-<<<<<<< HEAD
     dataset = IterableDataset()
-=======
-    dataset = ds.IterableDataset()
->>>>>>> 86bd1e07ec4 (support dataloader single process iteration)
     with pytest.raises(NotImplementedError) as e:
         for _ in dataset:
             pass
@@ -58,11 +42,7 @@ def test_iterate_iterable_dataset():
 
 
 def test_len_iterable_dataset():
-<<<<<<< HEAD
     dataset = IterableDataset()
-=======
-    dataset = ds.IterableDataset()
->>>>>>> 86bd1e07ec4 (support dataloader single process iteration)
     with pytest.raises(NotImplementedError) as e:
         _ = len(dataset)
     assert "IterableDataset should implement `__len__` method" in str(e.value)

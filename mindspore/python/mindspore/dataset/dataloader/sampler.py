@@ -57,11 +57,12 @@ class RandomSampler(Sampler):
     def __iter__(self) -> Iterator[int]:
         n = len(self.data_source)
         if self.generator is None:
-            # seed = int(ms.mint.empty((), dtype=ms.int64).random_().item())  # TODO: support CPU
-            seed = 0
-            generator = ms.Generator()
-            generator.manual_seed(seed)
+            seed = ms.get_seed()
+            if seed is not None:
+                generator = ms.Generator()
+                generator.manual_seed(seed)
         else:
+            # no mao yong
             generator = self.generator
 
         # 有放回

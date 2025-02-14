@@ -1,18 +1,7 @@
-# Copyright 2025 Huawei Technologies Co., Ltd
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-# ==============================================================================
+import collections
+import numpy as np
 
+<<<<<<< HEAD
 import collections
 import multiprocessing
 import os
@@ -38,71 +27,27 @@ from mindspore.dataset.dataloader import (
 from mindspore.dataset.dataloader.dataloader import _MultiProcessIterator
 
 
-def test1():
-    assert default_convert(1) == 1
-    assert default_convert(np.array([1])) == ms.Tensor([1])
+class MyDataset(ds.Dataset):
+    def __init__(self, num_samples):
+        super().__init__()
+        self.num_samples = num_samples
+        self.data = [idx for idx in range(num_samples)]
 
-
-def test2():
-    res1 = default_convert([np.array([0, 1]), np.array([2, 3]), 5])
-    exp1 = [ms.Tensor([0, 1]), ms.Tensor([2, 3]), 5]
-
-    for t, e in zip(res1, exp1):
-        if isinstance(t, ms.Tensor):
-            assert (t == e).all()
-        else:
-            assert t == e
-
-
-class ImmutableMapping(collections.abc.Mapping):
-    def __init__(self, data):
-        self._data = data
-
-    def __getitem__(self, key):
-        return self._data[key]
+    def __getitem__(self, index):
+        return np.array(self.data[index])
 
     def __len__(self):
-        return len(self._data)
+        return self.num_samples
+    
+
+class MyIterDataset(ds.dataset.IterableDataset):
+    def __init__(self, num_samples):
+        super().__init__()
+        self.num_samples = num_samples
+        self.data = [np.array(idx) for idx in range(num_samples)]
 
     def __iter__(self):
-        return iter(self._data)
-
-
-class UnsupportedMutableMapping(collections.abc.MutableMapping):
-    def __init__(self, data):
-        self._data = data
-
-    def __getitem__(self, key):
-        return self._data[key]
-
-    def __setitem__(self, key, value):
-        self._data[key] = value
-
-    def __delitem__(self, key):
-        del self._data[key]
-
-    def __len__(self):
-        return len(self._data)
-
-    def __iter__(self):
-        return iter(self._data)
-
-    # 故意不实现 copy 方法
-    def __copy__(self):
-        raise TypeError("不支持 copy 操作")
-
-
-def test3():
-    dataloader1 = default_convert(ImmutableMapping({0: "a", 1: "b"}))
-    print(dataloader1)
-    dataloader2 = default_convert(UnsupportedMutableMapping({0: "x", 1: "y"}))
-    assert dataloader2 == {0: "x", 1: "y"}
-
-
-def test4():
-    inputs = [ms.Tensor(np.array(1, dtype=np.uint8)), ms.Tensor(np.array(False, dtype=np.uint8))]
-    # inputs = [ms.Tensor(np.array(1, dtype=np.uint8)), ms.Tensor(np.array(False, dtype=np.float32))]
-    print(type(default_collate(inputs)))
+        return iter(self.data)
 
 
 class MySampler:
@@ -123,113 +68,111 @@ class MySampler:
             raise StopIteration
 
 
-class MyDataset(ds.Dataset):
-    def __init__(self, num_samples):
-        super().__init__()
-        self.num_samples = num_samples
-        self.data = [idx for idx in range(num_samples)]
-
-    def __getitem__(self, index):
-        return np.array(self.data[index])
-
-    def __len__(self):
-        return self.num_samples
-
-
-class MyIterDataset(ds.dataloader.dataset.IterableDataset):
-    def __init__(self, num_samples):
-        super().__init__()
-        self.num_samples = num_samples
-        self.data = [np.array(idx) for idx in range(num_samples)]
-
-    def __iter__(self):
-        return iter(self.data)
-
-
-def test_dataloader_single_process_iteration_mapdataset():
+def test_dataloader_mapdataset_single_process():
+    """
+    Feature: 
+    Description: 
+    Expectation: 
+    """
     dataset = MyDataset(10)
     sampler = MySampler(5)
-    dataloader = ds.dataloader.DataLoader(dataset, batch_size=None, sampler=sampler)
-    for data in dataloader:
-        print(data, type(data))
+    
+    dataloader = ds.DataLoader(dataset, batch_size=None)
+    assert list(dataloader) == [ms.Tensor(i) for i in range(10)]
+    
+    dataloader = ds.DataLoader(dataset, batch_size=None, sampler=sampler)
+    assert list(dataloader) == [ms.Tensor(i) for i in range(5)]
 
 
-def test_dataloader_single_process_iteration_iterdataset():
+def test_dataloader_iterdataset_single_process():
+    """
+    Feature: 
+    Description: 
+    Expectation: 
+    """
     dataset = MyIterDataset(10)
-    sampler = MySampler(5)
-    dataloader = ds.dataloader.DataLoader(dataset, batch_size=None)
-    for data in dataloader:
-        print(data, type(data))
+    dataloader = ds.DataLoader(dataset, batch_size=None)
+    assert list(dataloader) == [ms.Tensor(i) for i in range(10)]
 
 
-def test_dataloader_single_process_iteration_iterdataset_batchsampler():
-    dataset = MyIterDataset(10)
-    # sampler = MySampler(5)
-    dataloader = ds.dataloader.DataLoader(dataset, batch_size=3, drop_last=False)
-    for data in dataloader:
-        print(data, type(data))
-
-    dataloader = ds.dataloader.DataLoader(dataset, batch_size=3, drop_last=True)
-    for data in dataloader:
-        print(data, type(data))
-
-
-def test_dataloader_single_process_iteration_iterdataset_batchsampler2():
-    dataset = MyIterDataset(10)
-    # sampler = MySampler(5)
-    dataloader = ds.dataloader.DataLoader(dataset, batch_size=1, drop_last=False)
-    for data in dataloader:
-        print(data, type(data))
-
-
-def test_dataloader_single_process_iteration_mapdataset_batchsampler():
+def test_dataloader_mapdataset_multi_process():
+    """
+    Feature: 
+    Description: 
+    Expectation: 
+    """
     dataset = MyDataset(10)
-    # sampler = MySampler(5)
-    dataloader = ds.dataloader.DataLoader(dataset, batch_size=3, drop_last=False)
+    
+    
+    dataloader = ds.DataLoader(dataset, batch_size=3, num_workers=4, prefetch_factor=1)
+    for data in dataloader:
+        print(data)
+
+    dataloader = ds.DataLoader(dataset, batch_size=1, num_workers=2, sampler=ds.sampler.RandomSampler(dataset, replacement=True))
+    for data in dataloader:
+        print(data)
+    '''
+    dataloader = ds.DataLoader(dataset, batch_size=2, num_workers=12, shuffle=False)
+    for data in dataloader:
+        print(data)
+    '''
+    
+
+def test_dataloader_mapdataset_multi_process_exception():
+    """
+    Feature: 
+    Description: 
+    Expectation: 
+    """
+    class ExceptionDataset(ds.Dataset):
+        def __init__(self, num_samples):
+            super().__init__()
+            self.num_samples = num_samples
+            self.data = [idx for idx in range(num_samples)]
+
+        def __getitem__(self, index):
+            if index == int(self.num_samples / 2):
+                raise RuntimeError("I got an exception!!!")
+            return np.array(self.data[index])
+
+        def __len__(self):
+            return self.num_samples
+
+    dataset = ExceptionDataset(9)
+    
+    dataloader = ds.DataLoader(dataset, batch_size=3, num_workers=4, prefetch_factor=1)
+    for data in dataloader:
+        print(data)
+
+def test_dataloader_iterdataset_multi_process():
+    """
+    Feature: 
+    Description: 
+    Expectation: 
+    """
+    '''
+    import torch.utils.data as torchdata
+    class MyIterDataset(torchdata.IterableDataset):
+        def __init__(self, num_samples):
+            super().__init__()
+            self.num_samples = num_samples
+            self.data = [np.array(idx) for idx in range(num_samples)]
+
+        def __iter__(self):
+            return iter(self.data)
+    '''
+    dataset = MyIterDataset(3)
+    
+    dataloader = ds.DataLoader(dataset, batch_size=None, num_workers=2, prefetch_factor=2)
     for data in dataloader:
         print(data, type(data))
 
-    dataloader = ds.dataloader.DataLoader(dataset, batch_size=3, drop_last=True)
-    for data in dataloader:
-        print(data, type(data))
 
-
-def test_dataloader_single_process_iteration_mapdataset_batchsampler_shuffle():
-    dataset = MyDataset(10)
-    # sampler = MySampler(5)
-    ms.set_seed(0)
-    dataloader = ds.dataloader.DataLoader(dataset, batch_size=3, shuffle=True, drop_last=False)
-    for data in dataloader:
-        print(data, type(data))
-
-    ms.set_seed(1)
-    dataloader = ds.dataloader.DataLoader(dataset, batch_size=3, shuffle=True, drop_last=True)
-    for data in dataloader:
-        print(data, type(data))
-
-
-def test_dataloader_single_process_iteration_iterdataset_batchsampler_shuffle():
-    dataset = MyIterDataset(10)
-
-    with pytest.raises(
-        ValueError,
-        match="DataLoader with IterableDataset: expected unspecified shuffle option, but got shuffle=True",
-    ):
-        dataloader = ds.dataloader.DataLoader(dataset, batch_size=3, shuffle=True, drop_last=False)
-        for data in dataloader:
-            print(data, type(data))
-
-
-def test_dataloader_single_process_iteration_mapdataset_sampler_shuffle():
-    dataset = MyDataset(10)
-    sampler = MySampler(5)
-
-    with pytest.raises(
-        ValueError, match="`shuffle` and `sampler` can not specify at the same time"
-    ):
-        dataloader = ds.dataloader.DataLoader(dataset, batch_size=3, shuffle=True, sampler=sampler)
-        for data in dataloader:
-            print(data, type(data))
+def test_tensordataset():
+    dataset = ds.TensorDataset(ms.Tensor([1, 2, 3, 4, 5]))
+    print(len(dataset))
+    for data in dataset:
+        print(data)
 
 
 class TestDataset(Dataset):

@@ -13,7 +13,9 @@
 # limitations under the License.
 # ==============================================================================
 from enum import Enum
+import multiprocessing
 import multiprocessing.context
+import queue
 import numbers
 import os
 import threading
@@ -40,6 +42,13 @@ _T = TypeVar("_T")
 _T_co = TypeVar("_T_co", covariant=True)
 _K = TypeVar('_K')
 _V = TypeVar('_V')
+
+
+def _get_distributed_settings():
+    if ms.mint.distributed.is_available() and ms.mint.distributed.is_initialized():
+        return ms.mint.distributed.get_world_size(), ms.mint.distributed.get_rank()
+    else:
+        return 1, 0
 
 
 class _CollateFnType(Protocol):
@@ -193,7 +202,7 @@ class DataLoader(Generic[_T_co]):
                 )
             sampler = InfiniteSampler()
 
-        if shuffle is not None and sampler is not None:
+        if sampler is not None and shuffle:
             raise ValueError("`shuffle` and `sampler` can not specify at the same time.")
 
         if batch_sampler is not None and (batch_size != 1 or drop_last or sampler is not None or shuffle):
@@ -214,7 +223,6 @@ class DataLoader(Generic[_T_co]):
             self.auto_collation = True
         else:
             self.auto_collation = False
-
         if self.auto_collation:
             self.index_sampler = self.batch_sampler
         else:

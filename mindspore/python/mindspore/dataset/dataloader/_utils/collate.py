@@ -55,7 +55,7 @@ def default_convert(data):
     # return if tensor
     if isinstance(data, ms.Tensor):
         return data
-    
+
     # only convert numeric numpy, ignore str/obj numpy
     if isinstance(data, np.ndarray):
         if np_str_obj_array_pattern.search(data.dtype.str) is not None:
@@ -99,12 +99,10 @@ def default_convert(data):
             return [default_convert(d) for d in data]
     else:
         return data
-    
+
 
 def collate(
-    batch,
-    *,
-    collate_fn_map: Optional[dict[Union[type, tuple[type, ...]], Callable]] = None,
+    batch, *, collate_fn_map: Optional[dict[Union[type, tuple[type, ...]], Callable]] = None
 ):
     r"""
     General collate function that handles collection type of element within each batch.
@@ -133,7 +131,7 @@ def collate(
         Each collate function requires a positional argument for batch and a keyword argument
         for the dictionary of collate functions as `collate_fn_map`.
     """
-    #import pdb;pdb.set_trace()
+    # import pdb;pdb.set_trace()
     elem = batch[0]
     elem_type = type(elem)
 
@@ -155,9 +153,7 @@ def collate(
                 clone = copy.copy(elem)
                 clone.update(
                     {
-                        key: collate(
-                            [d[key] for d in batch], collate_fn_map=collate_fn_map
-                        )
+                        key: collate([d[key] for d in batch], collate_fn_map=collate_fn_map)
                         for key in elem
                     }
                 )
@@ -165,9 +161,7 @@ def collate(
             else:
                 return elem_type(
                     {
-                        key: collate(
-                            [d[key] for d in batch], collate_fn_map=collate_fn_map
-                        )
+                        key: collate([d[key] for d in batch], collate_fn_map=collate_fn_map)
                         for key in elem
                     }
                 )
@@ -175,15 +169,11 @@ def collate(
             # The mapping type may not support `copy()` / `update(mapping)`
             # or `__init__(iterable)`.
             return {
-                key: collate([d[key] for d in batch], collate_fn_map=collate_fn_map)
-                for key in elem
+                key: collate([d[key] for d in batch], collate_fn_map=collate_fn_map) for key in elem
             }
     elif isinstance(elem, tuple) and hasattr(elem, "_fields"):  # namedtuple
         return elem_type(
-            *(
-                collate(samples, collate_fn_map=collate_fn_map)
-                for samples in zip(*batch)
-            )
+            *(collate(samples, collate_fn_map=collate_fn_map) for samples in zip(*batch))
         )
     elif isinstance(elem, collections.abc.Sequence):
         # check to make sure that the elements in batch have consistent size
@@ -195,8 +185,7 @@ def collate(
 
         if isinstance(elem, tuple):
             return [
-                collate(samples, collate_fn_map=collate_fn_map)
-                for samples in transposed
+                collate(samples, collate_fn_map=collate_fn_map) for samples in transposed
             ]  # Backwards compatibility.
         else:
             try:
@@ -210,18 +199,12 @@ def collate(
                     return clone
                 else:
                     return elem_type(
-                        [
-                            collate(samples, collate_fn_map=collate_fn_map)
-                            for samples in transposed
-                        ]
+                        [collate(samples, collate_fn_map=collate_fn_map) for samples in transposed]
                     )
             except TypeError:
                 # The sequence type may not support `copy()` / `__setitem__(index, item)`
                 # or `__init__(iterable)` (e.g., `range`).
-                return [
-                    collate(samples, collate_fn_map=collate_fn_map)
-                    for samples in transposed
-                ]
+                return [collate(samples, collate_fn_map=collate_fn_map) for samples in transposed]
 
     raise TypeError(default_collate_err_msg_format.format(elem_type))
 
@@ -252,19 +235,15 @@ def default_collate(batch):
     Args:
         batch: a single batch to be collated
     """
+
     def collate_tensor_fn(
-        batch,
-        *,
-        collate_fn_map: Optional[dict[Union[type, tuple[type, ...]], Callable]] = None,
+        batch, *, collate_fn_map: Optional[dict[Union[type, tuple[type, ...]], Callable]] = None
     ):
-        # return ms.Tensor(np.stack(batch, axis=0))
         return ops.stack(batch, axis=0)
         # return ms.mint.stack(batch, dim=0)
 
     def collate_numpy_array_fn(
-        batch,
-        *,
-        collate_fn_map: Optional[dict[Union[type, tuple[type, ...]], Callable]] = None,
+        batch, *, collate_fn_map: Optional[dict[Union[type, tuple[type, ...]], Callable]] = None
     ):
         elem = batch[0]
         # array of string classes and object
@@ -273,34 +252,24 @@ def default_collate(batch):
         return collate([ms.Tensor.from_numpy(b) for b in batch], collate_fn_map=collate_fn_map)
 
     def collate_numpy_scalar_fn(
-        batch,
-        *,
-        collate_fn_map: Optional[dict[Union[type, tuple[type, ...]], Callable]] = None,
+        batch, *, collate_fn_map: Optional[dict[Union[type, tuple[type, ...]], Callable]] = None
     ):
         return ms.Tensor.from_numpy(batch)
 
     def collate_float_fn(
-        batch,
-        *,
-        collate_fn_map: Optional[dict[Union[type, tuple[type, ...]], Callable]] = None,
+        batch, *, collate_fn_map: Optional[dict[Union[type, tuple[type, ...]], Callable]] = None
     ):
         return ms.Tensor(batch, dtype=ms.float64)
 
-
     def collate_int_fn(
-        batch,
-        *,
-        collate_fn_map: Optional[dict[Union[type, tuple[type, ...]], Callable]] = None,
+        batch, *, collate_fn_map: Optional[dict[Union[type, tuple[type, ...]], Callable]] = None
     ):
         return ms.Tensor(batch)
 
-
     def collate_str_fn(
-        batch,
-        *,
-        collate_fn_map: Optional[dict[Union[type, tuple[type, ...]], Callable]] = None,
+        batch, *, collate_fn_map: Optional[dict[Union[type, tuple[type, ...]], Callable]] = None
     ):
-        return batch  #ms.tensor(batch)
+        return batch  # ms.tensor(batch)
 
     default_collate_fn_map: dict[Union[type, tuple[type, ...]], Callable] = {
         ms.Tensor: collate_tensor_fn,
@@ -309,7 +278,7 @@ def default_collate(batch):
         float: collate_float_fn,
         int: collate_int_fn,
         str: collate_str_fn,
-        bytes: collate_str_fn
+        bytes: collate_str_fn,
     }
 
     return collate(batch, collate_fn_map=default_collate_fn_map)
