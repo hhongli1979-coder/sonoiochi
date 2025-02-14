@@ -511,6 +511,7 @@ from .nn_func import (
     max_unpool1d,
     max_unpool2d,
     max_unpool3d,
+    moe_token_permute,
     hardswish,
     hardtanh,
     huber_loss,
