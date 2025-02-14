@@ -2625,6 +2625,25 @@ void UpdateNodeInfo(const AbstractWrapperPtr &res, CallNode *call_node, StopTrac
     *stop_reason = StopTraceReason::kNonStopTrace;
   }
 }
+
+ScopePtr GetScopeForCallNode(CallNode *node) {
+  ScopePtr scope = ScopeManager::GetInstance().GetCurrentScope();
+  auto call_vobj = node->input(0)->GetVobj();
+  if (call_vobj == nullptr) {
+    return scope;
+  }
+  auto object = call_vobj->GetPyObject();
+  if (object.ptr() == nullptr) {
+    return scope;
+  }
+  py::object scope_str =
+    python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_PARSE_GET_SCOPE_NAME, object);
+  if (!py::isinstance<py::none>(scope_str)) {
+    auto scope_name = py::cast<std::string>(scope_str);
+    scope = std::make_shared<Scope>(scope_name);
+  }
+  return scope;
+}
 }  // namespace
 
 AbstractWrapperPtrList GraphBuilder::HandleInputArgs(const std::vector<ValueNode *> args) {
@@ -3307,6 +3326,9 @@ void SetMixedPrecisionType(CallNode *call_node, FrameStates *frame) {
 StopTraceReason GraphBuilder::HandleCall(int depth) {
   MS_EXCEPTION_IF_CHECK_FAIL(seek(0)->GetType() == ValueNode::Call, "must be call node");
   CallNode *call_node = reinterpret_cast<CallNode *>(seek(0));
+  const auto &scope = GetScopeForCallNode(call_node);
+  ScopeGuard scope_guard(scope);
+
   if (depth > root_->graph_->Config().getIntConfig(GraphJitConfig::kMaxInlineDepth)) {
     call_node->SetInlineReason(InlineReason::kInlineTooDeep);
     return StopTraceReason::kNonStopTrace;
@@ -3729,7 +3751,7 @@ LocationPtr GraphBuilder::GetLocation(const Instr &instr) const {
   if (graph_ == nullptr || graph_->GetCodeObj() == nullptr) {
     return std::make_shared<Location>("anonymous", 0, 0, 0, 0, "", std::vector<std::string>());
   }
-  auto file_name = PyCodeWrapper(graph_->GetCodeObj()).FileName();
+  const auto &file_name = PyCodeWrapper(graph_->GetCodeObj()).FileName();
   auto line_no = instr.line();
   std::vector<std::string> comments;
   return std::make_shared<Location>(file_name, line_no, 0, line_no, 0, "", std::move(comments));
@@ -4873,9 +4895,8 @@ py::object GraphBuilder::GetPyObject(ValueNode *node) {
 
 static bool IsForbiddenConvertFunc(const py::handle &func) {
   static std::vector<std::string> tensor_method_forbidden_list = {"__setitem__", "tolist"};
-  const auto &method_name_wrapper = GetTensorMethodName(py::cast<py::object>(func));
-  if (method_name_wrapper.has_value()) {
-    const auto &method_name = method_name_wrapper.value();
+  const auto &method_name = GetTensorMethodName(py::cast<py::object>(func));
+  if (method_name != "") {
     return std::any_of(tensor_method_forbidden_list.begin(), tensor_method_forbidden_list.end(),
                        [&method_name](const std::string &name) { return method_name == name; });
   }
@@ -5016,8 +5037,8 @@ py::object GraphBuilder::FGAddNodeTensorOverload(CallNode *call_node, const py::
   const auto &call_node_inputs = call_node->getInputs();
   (void)std::copy(call_node_inputs.begin() + 1, call_node_inputs.end(), std::back_inserter(args));
   const auto &name = GetTensorMethodName(callable_info);
-  MS_EXCEPTION_IF_CHECK_FAIL(name.has_value(), "Fail to get tensor method name");
-  const auto &functional_prim = abstract::BuildMethodFunctional(name.value());
+  MS_EXCEPTION_IF_CHECK_FAIL(name != "", "Fail to get tensor method name");
+  const auto &functional_prim = abstract::BuildMethodFunctional(name);
   FGAddNode(call_node, functional_prim, HandleInputArgs(args), stop_reason);
   return py::object();
 }
