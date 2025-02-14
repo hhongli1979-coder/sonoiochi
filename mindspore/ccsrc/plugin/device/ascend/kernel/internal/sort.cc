@@ -26,7 +26,8 @@ internal::InternalOpPtr InternalSort::CreateKernel(const internal::InputsImmutab
                                                      const std::vector<KernelTensor *> &ms_inputs,
                                                      const std::vector<KernelTensor *> &ms_outputs) {
   internal::SortParam param;
-  param.num = {ms_inputs[1]->GetValueWithCheck<int64_t>()};
+  auto k = ms_inputs[1]->GetValueWithCheck<int64_t>();
+  param.num = {static_cast<int32_t>(k)};
   return internal::CreateSortOp(inputs_ii, outputs_ii, param, internal::kInternalSortOpName);
 }
 
