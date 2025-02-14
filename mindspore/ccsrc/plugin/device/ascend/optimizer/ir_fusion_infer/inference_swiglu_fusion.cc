@@ -38,6 +38,7 @@ CNodePtr InferenceSwiGLUFusion::CreateSwiGLUNode(const FuncGraphPtr &func_graph,
   MS_ASSERT(func_graph != nullptr && node != nullptr && equiv != nullptr);
   std::string prim_name = "Swiglu";
   auto glu_prim = std::make_shared<Primitive>(prim_name);
+  glu_prim->AddAttr("FusionType", MakeValue("swiglu_v1"));
   auto input_node = utils::cast<AnfNodePtr>((*equiv)[input_]);
   MS_ASSERT(input_node != nullptr);
   auto axis_node = utils::cast<AnfNodePtr>((*equiv)[axis_]);
