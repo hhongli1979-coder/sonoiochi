@@ -36,7 +36,7 @@ from mindspore.ops.operations.manually_defined._inner import ScalarCast
 from mindspore.ops_generate.gen_ops_inner_prim import DtypeToEnum
 from mindspore.common.initializer import Zero
 from mindspore.common.parameter import Parameter
-from mindspore.ops.auto_generate.gen_ops_prim import FlashAttentionScore
+from mindspore.ops.auto_generate.gen_ops_prim import FlashAttentionScore, Reshape, Transpose
 
 
 dtype_to_type_id = DtypeToEnum()
@@ -2313,3 +2313,69 @@ class ForiLoop(Primitive):
             raise ValueError("Invalid loop_func, please check input arguments and \
                              return value, error info: {}".format(e))
         return val
+
+
+class PixelShuffle(Primitive):
+    r"""
+    Applies the PixelShuffle operation over input `input` which implements sub-pixel convolutions
+    with stride :math:`1/r` . For more details, refer to
+    `Real-Time Single Image and Video Super-Resolution Using an Efficient Sub-Pixel Convolutional Neural Network
+    <https://arxiv.org/abs/1609.05158>`_ .
+
+    Typically, the `input` is of shape :math:`(*, C \times r^2, H, W)` , and the output is of shape
+    :math:`(*, C, H \times r, W \times r)`, where `r` is an upscale factor and `*` is zero or more batch dimensions.
+
+    Args:
+        input (Tensor): Tensor of shape :math:`(*, C \times r^2, H, W)` . The dimension of `input` is larger than 2,
+            and the length of third to last dimension can be divisible by `upscale_factor` squared.
+        upscale_factor (int): factor to shuffle the input Tensor, and is a positive integer.
+            `upscale_factor` is the above-mentioned :math:`r`.
+
+    Returns:
+        - **output** (Tensor) - Tensor of shape :math:`(*, C, H \times r, W \times r)` .
+
+    Raises:
+        ValueError: If `upscale_factor` is not a positive integer.
+        ValueError: If the length of third to last dimension is not divisible by `upscale_factor` squared.
+        ValueError: If the dimension of `input` is less than 3.
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore.ops.auto_generate import PixelShuffle
+        >>> input_x = np.arange(3 * 2 * 9 * 4 * 4).reshape((3, 2, 9, 4, 4))
+        >>> input_x = mindspore.Tensor(input_x, mindspore.dtype.int32)
+        >>> output = PixelShuffle()(input_x, 3)
+        >>> print(output.shape)
+        (3, 2, 1, 12, 12)
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize PixelShuffle."""
+
+    def __call__(self, input, upscale_factor):
+        validator.check_value_type("input", input, [Tensor], "PixelShuffle")
+        validator.check_positive_int(upscale_factor, "upscale_factor", "PixelShuffle")
+        if input.ndim < 3:
+            raise ValueError(f"PixelShuffle expects input to have at least 3 dimensions, but got input with {input.ndim} dimension(s)")
+
+        idx = shape_(input)
+        length = input.ndim
+        pre = idx[:-3]
+        c, h, w = idx[-3:]
+        if c % upscale_factor ** 2 != 0:
+            raise ValueError("For 'PixelShuffle', the length of third to last dimension is not divisible"
+                            "by `upscale_factor` squared.")
+        c = c // upscale_factor ** 2
+        input_perm = (pre + (c, upscale_factor, upscale_factor, h, w))
+        input = _get_cache_prim(Reshape)()(input, input_perm)
+        input_perm = [i for i in range(length - 2)]
+        input_perm = input_perm + [length, length - 2, length + 1, length - 1]
+        input_perm = tuple(input_perm)
+        input = _get_cache_prim(Transpose)()(input, input_perm)
+        input = _get_cache_prim(Reshape)()(input, (pre + (c, upscale_factor * h, upscale_factor * w)))
+        return input
