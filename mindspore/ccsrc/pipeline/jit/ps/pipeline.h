@@ -251,6 +251,7 @@ void SwapCache(const tensor::TensorPtr &host, const tensor::TensorPtr &device, c
                const bool &type);
 bool IsPhaseExport(const std::string &phase);
 py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBasePtr &abs);
+void PreJit(const py::object &args, const py::object &kwargs);
 }  // namespace pipeline
 }  // namespace mindspore
 
