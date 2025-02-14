@@ -378,10 +378,11 @@ static void MarkBreak(Graph *g) {
 static void GraphCapture(JitCompileResults *jcr);
 static auto HandleBreakAtLoop(JitCompileResults *jcr, const GraphBuilderPtr &g) {
   // one stage need adapter
-  if (g->GetGraph()->IsBreakAtLoopAfterUnrolling()) {
+  if (jcr->conf()->GetBoolConfig(GraphJitConfig::kLoopUnrolling) && g->GetGraph()->IsBreakAtLoop()) {
     if (jcr->conf()->GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
       GRAPH_JIT_LOG_F("===> graph break after loop unrolling\n%s\n", g->GetGraph()->ToString(1).c_str());
     }
+    MS_LOG(INFO) << "Top graph is graph break at loop after unrolling. Disable loop unrolling and re-capture graph";
     // reset guard
     jcr->code()->SetGuard(std::make_shared<OptGuard>());
     AddConfigToGuard(*jcr->conf(), jcr->code()->GetGuard());
@@ -406,6 +407,7 @@ static auto HandleUnsupportedSyntax(JitCompileResults *jcr, const GraphBuilderPt
     break_op == WITH_CLEANUP_START || break_op == WITH_CLEANUP_FINISH || break_op == END_FINALLY || break_op == RERAISE;
   if (g->StackSize() > 0 || unsupported) {
     // something happened in with syntax
+    MS_LOG(DEBUG) << "Break at unsupported syntax";
     jcr->code()->SetGuard(std::make_shared<OptGuard>());
     AddConfigToGuard(*jcr->conf(), jcr->code()->GetGuard());
     jcr->conf()->SetBool<GraphJitConfig::kSkipException>(Py_True);
@@ -470,6 +472,7 @@ static void GraphCapture(JitCompileResults *jcr) {
   }
 
   if (conf.GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
+    PY_PRINTF("*** Dump ByteCode After CodeGen on [%A] ***", new_code.ptr());
     Utils::DisFuncObject(new_code.ptr());
     GRAPH_JIT_LOG_F("\n\n");
   }
@@ -612,7 +615,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     return false;
   }
   ShapeContext sc(c->origin_frame().frame(), c->input_signature().ptr());
-  MS_LOG(DEBUG) << "---start compile " << py::str(reinterpret_cast<PyObject *>(code)) << "---";
+  MS_LOG(INFO) << "Start compile " << py::str(reinterpret_cast<PyObject *>(code));
 
   // new guard code
   c->set_code(c->codehub()->AddOptTarget(OptOption::CreateOptionByPoint(c)));
@@ -953,6 +956,7 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c, EvalFram
       MS_LOG(EXCEPTION) << "shouldn't reach here";
       break;
   }
+  MS_LOG(INFO) << "Fall back to python execute: " << PyFrameWrapper(frame).GetCode().Name();
   c->set_origin_frame(nullptr);
   PyObject *res = _PyEval_EvalFrameDefault(tstate, frame, 0);
   return py::reinterpret_steal<py::object>(res);

@@ -36,6 +36,7 @@ class GraphJitConfig {
     kPrintTraceback,
     kPrintBB,
     kPrintCFG,
+    kPrintBytecode,
     kInterpretCapturedCode,
     kCompileWithoutCapture,
     kCompileWithTry,
@@ -63,6 +64,7 @@ class GraphJitConfig {
     kPIJitContextMode,
     kExpandGraphInput,
     kExpandGraphOutput,
+    kSubgraphBreakOpt,
     /* ------------------------------ */
     kIntConf,
     kSymbolic,

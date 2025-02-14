@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "pipeline/jit/pi/graph_capture/graph.h"
-#include <set>
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -35,7 +34,8 @@ Graph::Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf)
       guard_(nullptr),
       prune_branch_count_(0),
       func_graph_builder_(nullptr) {
-  stop_trace_info_ = {-1, StopTraceReason::kNonStopTrace};
+  break_info_.bci_ = -1;
+  break_info_.reason_ = StopTraceReason::kNonStopTrace;
   if (!co) {
     frame_states_[0] = std::make_unique<FrameStates>();  // emplace empty frame
     module_name_ = "";
@@ -227,32 +227,11 @@ bool Graph::IsBreakAtLoop() const {
  */
 bool Graph::ShouldNeverCompile() const {
   if (this->IsBreakAtLoop() && !this->RestoreLoopStatus()) {
+    MS_LOG(DEBUG) << "Break at loop, should never compile";
     return true;
   }
 
   return found_inner_class;
-}
-
-bool Graph::IsBreakAtLoopAfterUnrolling() const {
-  if (!Config().GetBoolConfig(GraphJitConfig::kLoopUnrolling)) {
-    return false;
-  }
-  if (GetStopTraceBci() == -1) {
-    return false;
-  }
-  if (traced_nodes_.empty()) {
-    return false;
-  }
-  if (GetStopTraceBci() > traced_nodes_.back()->bci()) {
-    return false;
-  }
-  bool break_with_loop_unroll = false;
-  for (auto node : traced_nodes_) {
-    if (node->bci() >= GetStopTraceBci()) {
-      break_with_loop_unroll |= node->GetBlock() != nullptr && node->GetBlock()->is_loop_body();
-    }
-  }
-  return break_with_loop_unroll;
 }
 
 void Graph::SetFrame(int bci, const FrameStates &f) {
@@ -524,22 +503,18 @@ std::vector<TracePtr> Graph::TraceValueNodeClosure(ValueNode *node, bool *ret, i
   return list;
 }
 
-std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids, BitMap *map) const {
+std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids) const {
   std::vector<ValueNode *> result;
   if (bci == -1) {
     result = {this->GetRetVal()};
   } else {
     BitMap alive = this->GetCFG()->GetLiveness()->CollectAlive(bci);
     result = CollectAliveNode(this->GetFrame(bci), &alive, ids);
-    if (map != nullptr) {
-      *map = std::move(alive);
-    }
   }
-  if (GetSideEffect()->IsEmpty()) {
+  if (side_effect_->IsEmpty()) {
     return result;
   }
   // alive locals must be original node
-  result.insert(result.end(), side_effect_->GetRequiredNodes().begin(), side_effect_->GetRequiredNodes().end());
   for (auto &node : result) {
     auto new_node = this->GetSideEffect()->GetSource(node);
     if (new_node->GetOpcode() == LOAD_ATTR) {  // transform the alive attribute source
@@ -872,6 +847,15 @@ std::string FrameStates::ToString() const {
   std::for_each(cell_free.begin(), cell_free.end(), [&s](ValueNode *i) { s << i->ToString() << "\n"; });
   s << "\n";
   return s.str();
+}
+
+std::string GetFileName(const Graph *graph) { return PyUnicode_AsUTF8(graph->GetCodeObj()->co_filename); }
+
+std::string GetNameAndLocation(const Graph *graph) {
+  std::ostringstream ss;
+  PyCodeWrapper co(graph->GetCodeObj());
+  ss << "'" << graph->GetCodeName() << "' " << graph << " at \"" << co.FileName() << ":" << co.FirstLine() << "\"";
+  return ss.str();
 }
 
 }  // namespace pijit
