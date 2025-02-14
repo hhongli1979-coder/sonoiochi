@@ -1710,11 +1710,11 @@ static int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
                                    &argsT.shape_, &argsT.init_, &argsT.const_arg_, &argsT.device_)) {
     MS_EXCEPTION(TypeError) << "Not support tensor input parameter type!!!";
   }
-  auto p = TensorPyImpl::GetPythonTensor().attr("_init")(
-    py::cast<py::object>(py::handle(argsT.input_data_)), py::cast<py::object>(py::handle(argsT.dtype_)),
-    py::cast<py::object>(py::handle(argsT.shape_)), py::cast<py::object>(py::handle(argsT.init_)),
-    py::cast<py::object>(py::handle(argsT.const_arg_)), py::cast<py::object>(py::handle(argsT.device_)));
   try {
+    auto p = TensorPyImpl::GetPythonTensor().attr("_init")(
+      py::cast<py::object>(py::handle(argsT.input_data_)), py::cast<py::object>(py::handle(argsT.dtype_)),
+      py::cast<py::object>(py::handle(argsT.shape_)), py::cast<py::object>(py::handle(argsT.init_)),
+      py::cast<py::object>(py::handle(argsT.const_arg_)), py::cast<py::object>(py::handle(argsT.device_)));
     TensorPtr tensor = TensorPyImpl::InitTensor(p);
     new (&self->value) TensorPy(tensor);
     self->value.SetInitializer(TensorPyImpl::GetInitializerFromPython(p));
@@ -1722,7 +1722,7 @@ static int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
     self->value.SetDevice(TensorPyImpl::GetDeviceFromPython(p));
     self->value.SetSymbolicShape(TensorPyImpl::GetSymbolicShapeFromPython(p));
     self->value.SetInitFinished(true);
-  } catch (const pybind11::error_already_set &e) {
+  } catch (const std::exception &e) {
     // 捕获 C++ 异常并在 Python 层抛出
     PyErr_SetString(PyExc_TypeError, e.what());
 
@@ -2732,11 +2732,11 @@ static PyMethodDef Tensor_methods[] = {
   {"__setstate__", (PyCFunction)TensorPython_setstate, METH_STATIC | METH_VARARGS,
    "Set the state of the TensorPy object"},
   // todo
-  {"_get_flattened_tensors", (PyCFunction)TensorPython_GetFlattenTensors, METH_VARARGS | METH_KEYWORDS,
+  {"_get_flattened_tensors", (PyCFunction)TensorPython_GetFlattenTensors, METH_STATIC | METH_VARARGS,
    "Flatten the input tensors."},
-  {"_flatten_tensors", (PyCFunction)TensorPython_FlattenTensors, METH_VARARGS | METH_KEYWORDS,
+  {"_flatten_tensors", (PyCFunction)TensorPython_FlattenTensors, METH_STATIC | METH_VARARGS,
    "Flatten the input tensors."},
-  {"_get_fusion_size", (PyCFunction)TensorPython_GetFusionSize, METH_VARARGS | METH_KEYWORDS,
+  {"_get_fusion_size", (PyCFunction)TensorPython_GetFusionSize, METH_STATIC | METH_VARARGS,
    "Flatten the input tensors."},
   // new 0103
   {"_item", (PyCFunction)TensorPython_GetNewItem, METH_VARARGS | METH_KEYWORDS, R"mydelimiter(
@@ -3040,7 +3040,9 @@ static PyMethodDef Tensor_methods[] = {
 static void TensorPy_pydealloc(PyObject *obj) {
     PyType<TensorPy> *self = reinterpret_cast<PyType<TensorPy> *>(obj);
     // 调用 TensorPy 的析构函数
-    self->value.~TensorPy();
+    if (self->value.IsInitFinished()) {
+      self->value.~TensorPy();
+    }
     // 释放 Python 对象本身的内存
     Py_TYPE(self)->tp_free((PyObject *)self);
 }
