@@ -16,6 +16,7 @@
 
 #include "frontend/parallel/ops_info/paged_attention_info.h"
 #include "frontend/parallel/dynamic_creator.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace parallel {
@@ -129,6 +130,13 @@ Status PagedAttentionInfo::InferTensorMap() {
   }
   Shape block_tensor_map{4, -1};
   Shape context_tensor_map{-1};
+  if (common::GetEnv("MS_STATIC_SHAPE") == "True") {
+    context_tensor_map = Shape{4};
+    MS_LOG(WARNING) << "-----------staic shape-----------";
+  } else {
+    context_tensor_map = Shape{-1};
+    MS_LOG(WARNING) << "-----------dynamic shape-----------";
+  }
 
   inputs_tensor_map_.emplace_back(query_tensor_map);
   inputs_tensor_map_.emplace_back(cache_tensor_map);
