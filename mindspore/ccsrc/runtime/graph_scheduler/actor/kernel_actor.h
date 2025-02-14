@@ -146,14 +146,18 @@ class KernelActor : public DebugAwareActor {
     skip_launch_shape_related_op_ = skip_launch_shape_related_op;
   }
 
-  const std::map<size_t, std::pair<DeviceTensorPtr, std::pair<const DeviceContext *, std::vector<DeviceTensor *>>>>
-    &copy_output_device_tensors() const {
+  const std::map<size_t, std::pair<DeviceTensorPtr, std::pair<const DeviceContext *, std::vector<DeviceTensor *>>>> &
+  copy_output_device_tensors() const {
     return copy_output_device_tensors_;
   }
   std::vector<DeviceTensor *> GetOutputDeviceTensors() { return output_device_tensors_; }
 
   // Reset state for UCE.
   void ResetState() override;
+
+  const std::vector<DeviceTensor *> &workspace_device_tensors() { return workspace_device_tensors_; }
+  const std::vector<DeviceTensor *> &output_device_tensors() { return output_device_tensors_; }
+  const std::vector<DeviceTensor *> &input_device_tensors() { return input_device_tensors_; }
 
  protected:
   void Init() override;
