@@ -16,6 +16,9 @@
 
 import sys
 import time
+import os
+import glob
+import shutil
 import numpy as np
 import pytest
 from tests.mark_utils import arg_mark
@@ -110,10 +113,21 @@ def test_trace_4():
         return x + y + z
 
     inputs = ms.mutable([ms.Tensor(1), ms.Tensor(2), ms.Tensor(3)])
+    os.environ['MS_DEV_SAVE_GRAPHS'] = '1'
+    os.environ['MS_DEV_SAVE_GRAPHS_PATH'] = './mutable_graph_save_path'
+    os.environ['MS_DEV_DUMP_IR_PASSES'] = '_validate'
     res = foo(inputs)
     assert res == 6
     res = foo(inputs)
     assert res == 6
+    os.unsetenv('MS_DEV_SAVE_GRAPHS')
+    os.unsetenv('MS_DEV_SAVE_GRAPHS_PATH')
+    os.unsetenv('MS_DEV_DUMP_IR_PASSES')
+    ir_files = glob.glob(os.path.join(
+        "mutable_graph_save_path", '*_validate*.ir'))
+    ir_files_size = len(ir_files)
+    shutil.rmtree('./mutable_graph_save_path')
+    assert ir_files_size == 1
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -782,3 +796,95 @@ def test_nested_trace_5():
     res_trace = trace_net(inputs)
     res_jit = jit_net(inputs)
     assert np.allclose(res_trace.asnumpy(), res_jit.asnumpy())
+
+
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_default_scope():
+    """
+    Feature: trace enable scope info in IR.
+    Description: Test whether scope is in IR for trace.
+    Expectation: No exception.
+    """
+
+    class Net(ms.nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.x = ms.Tensor(1)
+
+        @ms.jit(capture_mode="trace")
+        def construct(self, x, y):
+            a = ms.Tensor(2)
+            z = x + a
+            z = z + self.x
+            z = z * y
+            return z
+
+    input_x = ms.Tensor([1, 2, 3])
+    input_y = ms.Tensor([2, 3, 4])
+    net = Net()
+    os.environ['MS_DEV_SAVE_GRAPHS'] = '1'
+    os.environ['MS_DEV_SAVE_GRAPHS_PATH'] = './graph_save_path'
+    os.environ['MS_DEV_DUMP_IR_PASSES'] = 'jit_trace'
+    net(input_x, input_y)
+    os.unsetenv('MS_DEV_SAVE_GRAPHS')
+    os.unsetenv('MS_DEV_SAVE_GRAPHS_PATH')
+    os.unsetenv('MS_DEV_DUMP_IR_PASSES')
+    ir_files = glob.glob(os.path.join("graph_save_path", '*jit_trace*.ir'))
+    appear_count = 0
+    with open(ir_files[0], 'r') as fp:
+        for line in fp:
+            if '# Scope: (Default)' in line:
+                appear_count += 1
+    shutil.rmtree('./graph_save_path')
+    assert appear_count > 0
+
+
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_multi_scope():
+    """
+    Feature: trace enable scope info in IR.
+    Description: Test whether scope is in IR for trace.
+    Expectation: No exception.
+    """
+
+    class TraceNet(ms.nn.Cell):
+        def __init__(self):
+            super(TraceNet, self).__init__()
+            self.x = ms.Tensor(1)
+
+        def construct(self, x, y):
+            a = ms.Tensor(2)
+            z = x + a
+            z = z + self.x
+            z = z * y
+            return z
+
+    class Net(ms.nn.Cell):
+        def __init__(self, net):
+            super(Net, self).__init__()
+            self.x = ms.Tensor(1)
+            self.net = net
+
+        @ms.jit(capture_mode="trace")
+        def construct(self, x, y):
+            return self.net(x, y) + self.x
+
+    input_x = ms.Tensor([1, 2, 3])
+    input_y = ms.Tensor([2, 3, 4])
+    trace_inner_net = TraceNet()
+    trace_net = Net(trace_inner_net)
+    os.environ['MS_DEV_SAVE_GRAPHS'] = '1'
+    os.environ['MS_DEV_SAVE_GRAPHS_PATH'] = './graph_save_path1'
+    os.environ['MS_DEV_DUMP_IR_PASSES'] = 'jit_trace'
+    trace_net(input_x, input_y)
+    os.unsetenv('MS_DEV_SAVE_GRAPHS')
+    os.unsetenv('MS_DEV_SAVE_GRAPHS_PATH')
+    os.unsetenv('MS_DEV_DUMP_IR_PASSES')
+    ir_files = glob.glob(os.path.join("graph_save_path1", '*jit_trace*.ir'))
+    appear_count = 0
+    with open(ir_files[0], 'r') as fp:
+        for line in fp:
+            if '# Scope: (Default/net-TraceNet)' in line:
+                appear_count += 1
+    shutil.rmtree('./graph_save_path1')
+    assert appear_count > 0

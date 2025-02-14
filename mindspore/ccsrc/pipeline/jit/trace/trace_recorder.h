@@ -54,8 +54,8 @@ class TraceRecorder {
                   const py::list &linenos, const py::args &args);
   void EndGraph(const py::list &file_names, const py::list &linenos, const py::args &output_args);
   void NewFuncGraphNode(const py::tuple &info, const py::args &inputs);
-  void NewNode(const py::object &prim_obj, const py::object &prim_res, const py::list &file_names,
-               const py::list &linenos, const py::object &do_signature, const py::args &inputs);
+  void NewNode(const py::object &prim_obj, const py::object &prim_res, const py::list &info,
+               const py::object &do_signature, const py::args &inputs);
   py::object RunGraph(const py::object &phase, const py::tuple &args);
 
   void SyncTensorNode(const py::object &old_tensor_obj, const py::object &new_tensor_obj);

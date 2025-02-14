@@ -28,6 +28,7 @@ from mindspore._c_expression import TraceRecorder as tr
 from mindspore._c_expression import JitExecutor_
 from mindspore._c_expression import TensorNode
 from mindspore._c_expression import TensorPy as Tensor, CSRTensor, COOTensor
+from mindspore._c_expression import PreJit
 
 
 class TraceJitContext(JitContext):
@@ -36,12 +37,25 @@ class TraceJitContext(JitContext):
     def __init__(self):
         JitContext.__init__(self)
         self._is_nested = False
+        self.scope_list = []
 
     def set_is_nested(self, status):
         self._is_nested = status
 
     def is_nested(self):
         return self._is_nested
+
+    def add_scope(self, obj):
+        if isinstance(obj, ms.nn.Cell):
+            self.scope_list.append(obj.get_scope())
+
+    def drop_scope(self):
+        self.scope_list.pop()
+
+    def current_scope(self):
+        if not self.scope_list:
+            return None
+        return self.scope_list[len(self.scope_list) - 1]
 
     def run_op(self, prim, prim_res, *args):
         """Capture op"""
@@ -51,7 +65,8 @@ class TraceJitContext(JitContext):
         prim_res = _sync_stub_tensor(prim_res)
         args = tuple(_sync_stub_tensor(arg) for arg in args)
         file_names, linenos = _get_caller_lines()
-        tr.get_instance().new_node(prim, prim_res, file_names, linenos, False, *args)
+        debug_info = [file_names, linenos, self.current_scope()]
+        tr.get_instance().new_node(prim, prim_res, debug_info, False, *args)
         return prim_res
 
     def run_graph(self, phase, prim_res, *args):
@@ -62,7 +77,8 @@ class TraceJitContext(JitContext):
         prim_res = _sync_stub_tensor(prim_res)
         args = tuple(_sync_stub_tensor(arg) for arg in args)
         file_names, linenos = _get_caller_lines()
-        tr.get_instance().new_fg_node((phase, prim_res, file_names, linenos, self._is_nested), *args)
+        tr.get_instance().new_fg_node(
+            (phase, prim_res, file_names, linenos, self._is_nested), *args)
         return prim_res
 
 
@@ -86,9 +102,15 @@ def _sync_stub_tensor(stub):
                      f'tensor: [{type(real_tensor)}] {id(real_tensor)}/{real_tensor}')
         return real_tensor
     if isinstance(stub, tuple):
-        return tuple(_sync_stub_tensor(item) for item in stub)
+        res = tuple(_sync_stub_tensor(item) for item in stub)
+        if hasattr(stub, "__ms_mutable__"):
+            res = ms.mutable(res)
+        return res
     if isinstance(stub, list):
-        return list(_sync_stub_tensor(item) for item in stub)
+        res = list(_sync_stub_tensor(item) for item in stub)
+        if hasattr(stub, "__ms_mutable__"):
+            res = ms.mutable(res)
+        return res
     return stub
 
 
@@ -149,6 +171,7 @@ def _jit_trace(fn):
         if jit_context():
             return fn(*args, **kwargs)
         # Start trace process.
+        PreJit(args, kwargs)
         if kwargs:
             bound_arguments = inspect.signature(fn).bind(*args, **kwargs)
             bound_arguments.apply_defaults()
@@ -162,8 +185,10 @@ def _jit_trace(fn):
             generate_name = generate_name + "." + obj.__class__.__name__
         generate_name = generate_name + "." + fn.__name__ + "#" + str(id(fn))
         if hasattr(obj, fn.__name__):  # Add create time for Cell.
-            generate_name = generate_name + '#created_' + str(args[0].create_time)
-        line_str = fn.__code__.co_filename + ":" + str(fn.__code__.co_firstlineno)
+            generate_name = generate_name + \
+                '#created_' + str(args[0].create_time)
+        line_str = fn.__code__.co_filename + \
+            ":" + str(fn.__code__.co_firstlineno)
         generate_name = generate_name + '#[' + line_str + ']'
 
         new_compile = _jit_trace_begin(generate_name, *jit_args)
@@ -186,12 +211,14 @@ def _get_caller_lines():
     file_names = []
     linenos = []
     for frame_info in inspect.stack():
-        logger.debug(f'\t- frame: {frame_info[1]}:{frame_info[2]}/{frame_info[4][0]}')
+        logger.debug(
+            f'\t- frame: {frame_info[1]}:{frame_info[2]}/{frame_info[4][0]}')
         file_name = frame_info[1]
         if re.search(r'mindspore/common/.*\.py|mindspore/ops/.*\.py|mindspore/nn/.*\.py', file_name) is not None:
             continue
         lineno = frame_info[2]
-        logger.debug(f'Match caller frame: {frame_info[1]}:{frame_info[2]}/{frame_info[4][0]}')
+        logger.debug(
+            f'Match caller frame: {frame_info[1]}:{frame_info[2]}/{frame_info[4][0]}')
         file_names.append(file_name)
         linenos.append(lineno)
     return file_names, linenos
@@ -209,6 +236,8 @@ def _get_args_for_run(args):
         elif isinstance(arg, (Tensor, CSRTensor, COOTensor)):
             new_args.append(arg)
         elif context.get_context("grad_for_scalar") and isinstance(arg, (int, float)):
+            new_args.append(arg)
+        elif isinstance(arg, (list, tuple)) and hasattr(arg, "__ms_mutable__"):
             new_args.append(arg)
     return tuple(new_args)
 
