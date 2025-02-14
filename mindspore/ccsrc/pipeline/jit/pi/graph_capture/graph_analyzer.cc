@@ -17,6 +17,8 @@
 #include <algorithm>
 #include <list>
 #include <utility>
+#include <unordered_set>
+#include <stack>
 #include <string>
 #include <vector>
 #include "pipeline/jit/pi/pi_jit_config.h"
@@ -40,57 +42,56 @@ void GraphAnalyzer::OptimizeSideEffectRecord() const {
   if (graph_->GetSideEffect()->IsEmpty()) {
     return;
   }
-  auto alive = graph_->CollectAliveNode(graph_->GetStopTraceBci());
-  auto side_effect_required_size = graph_->GetSideEffect()->GetRequiredNodes().size();
-  auto size = alive.size() - side_effect_required_size;
-  graph_->GetSideEffect()->Optimize({alive.begin(), alive.begin() + size});
+  const std::vector<ValueNode *> &alive = graph_->CollectAliveNode(graph_->GetStopTraceBci());
+  graph_->GetSideEffect()->Optimize(alive);
 }
 
+namespace {
+void CollectAllSubGraphs(const Graph *root, int break_bci, std::unordered_set<const Graph *> *sub_graphs) {
+  for (ValueNode *node : root->GetTracedNodes()) {
+    if (node->GetType() == ValueNode::Call && (break_bci == -1 || node->bci() < break_bci)) {
+      auto call_node = static_cast<CallNode *>(node);
+      if (call_node->GetSubGraph() != nullptr) {
+        Graph *sub_graph = call_node->GetSubGraph();
+        sub_graphs->insert(sub_graph);
+        CollectAllSubGraphs(sub_graph, sub_graph->GetStopTraceBci(), sub_graphs);
+      }
+    }
+  }
+}
+
+std::vector<ValueNode *> CollectSideEffectRecords(const Graph *graph, int break_bci) {
+  std::unordered_set<const Graph *> sub_graphs;
+  CollectAllSubGraphs(graph, break_bci, &sub_graphs);
+
+  std::vector<ValueNode *> result;
+  for (const auto &pair : graph->GetSideEffect()->nodes()) {
+    ValueNode *node = pair.first;
+    if (sub_graphs.find(node->GetGraph()) != sub_graphs.end() ||
+        (node->GetGraph() == graph && (break_bci == -1 || node->bci() < break_bci))) {
+      result.push_back(node);
+    }
+  }
+  return result;
+}
+}  // namespace
+
 void GraphAnalyzer::ResetSideEffectRecord() const {
-  // side-effect rollback, adapter later
-  // sub-graph side-effect rollback, adapter later
   int break_bci = graph_->GetStopTraceBci();
   if (break_bci == -1 || graph_->GetSideEffect()->IsEmpty()) {
     return;
   }
-  const auto &side_effect_nodes = graph_->GetSideEffect()->nodes();
-  for (const auto &pair : side_effect_nodes) {
-    Graph *g = pair.first->GetGraph();
-    if (g != nullptr && g != graph_) {
-      MS_LOG(ERROR) << "function " << PyCodeWrapper(g->GetCodeObj()).Name()
-                    << " has side-effect but not implement side-effect rollback";
-      return;
+  auto &side_effect = graph_->GetSideEffect();
+  std::vector<ValueNode *> nodes = CollectSideEffectRecords(graph_, break_bci);  // Top-graph side-effect nodes
+  if (graph_break_info_.is_break_at_call && !graph_break_info_.captured_subgraphs.empty()) {
+    for (const Graph *graph : graph_break_info_.captured_subgraphs) {
+      const std::vector<ValueNode *> &subgraph_nodes = CollectSideEffectRecords(graph, graph->GetStopTraceBci());
+      nodes.insert(nodes.end(), subgraph_nodes.begin(), subgraph_nodes.end());
     }
   }
+  side_effect->ResetRecord({nodes.begin(), nodes.end()});
 
-  // if break point is changed, rollback graph nodes(only reset break bci) and side-effect record
-  const auto &nodes = graph_->GetTracedNodes();
-  auto iter = std::find_if(nodes.begin(), nodes.end(), [&break_bci](ValueNode *i) { return i->bci() > break_bci; });
-  graph_->GetSideEffect()->ResetRecord({nodes.begin(), iter});
   OptimizeSideEffectRecord();  // after reset record, rollback side-effect record status
-}
-
-std::vector<ValueNode *> GraphAnalyzer::GetAliveLocals(Graph *g) {
-  int bci = g->GetStopTraceBci();
-  if (this->graph_->Config().GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
-    GRAPH_JIT_LOG_F("UD analyze: enter GetAliveLocals bci %d", bci);
-  }
-  std::vector<ValueNode *> outputs = g->CollectAliveNode(bci);
-  mindspore::CompactSet<ValueNode *> uniques;
-  for (auto output : outputs) {
-    uniques.insert(output);
-  }
-  outputs.assign(uniques.begin(), uniques.end());
-
-  if (this->graph_->Config().GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
-    GRAPH_JIT_LOG_F("UD analyze: alive node size : %ld", outputs.size());
-    for (auto node : outputs) {
-      if (node) {
-        GRAPH_JIT_LOG_F("UD analyze: alive node: %s", node->ToString().c_str());
-      }
-    }
-  }
-  return outputs;
 }
 
 void GraphAnalyzer::CapturedInfo::Info::clear() {
@@ -171,6 +172,26 @@ std::string GraphAnalyzer::CapturedInfo::ToString() {
   return s.str();
 }
 
+namespace {
+void UpdateBreakInfo(Graph *graph) {
+  Graph::BreakInfo info;
+  int bci = graph->GetStopTraceBci();
+  info.bci_ = bci;
+  info.reason_ = graph->GetStopTraceReason();
+  info.alive_nodes_ = graph->CollectAliveNode(graph->GetStopTraceBci(), &info.alive_locals_);
+  if (info.bci_ != -1) {
+    MS_EXCEPTION_IF_CHECK_FAIL(bci >= 0 && bci < SizeToInt(graph->GetCFG()->instr_pool().size()),
+                               "bci error: " + std::to_string(bci));
+    info.break_point_ = graph->GetCFG()->instr_pool()[bci].get();
+
+    auto &nodes = graph->GetTracedNodes();
+    auto it = std::find_if(nodes.begin(), nodes.end(), [bci](auto *node) { return node->bci() == bci; });
+    info.break_point_node_ = it == nodes.end() ? nullptr : *it;
+  }
+  graph->set_break_info(info);
+}
+}  // namespace
+
 void GraphAnalyzer::Analyze() {
   auto collect_trace_nodes = [this]() {
     const auto &nodes = graph_->GetTracedNodes();
@@ -194,6 +215,7 @@ void GraphAnalyzer::Analyze() {
   // assume all values is captured to func_graph
   GetCaptureInfo().captured_.operations = collect_trace_nodes();
   UseDefAnalyze();
+  ResetSideEffectRecord();
 
   auto func_graph_builder = graph_builder_->FGBuilder();
   if (func_graph_builder->graph() == nullptr) {
@@ -205,24 +227,30 @@ void GraphAnalyzer::Analyze() {
       MS_LOG(INFO) << "no graph captured, trace break at " << co.FileName() << ", line "
                    << PyCode_Addr2Line(co.ptr(), origin_stop_bci);
     }
-    graph_->StopTraceAt(origin_stop_bci, StopTraceReason::kStopTraceDataDependsOnGraphOut);
-    need_interpret_ = true;
-    GetCaptureInfo().clear();
+    if (graph_break_info_.is_break_at_call && !graph_break_info_.captured_subgraphs.empty()) {
+      GetCaptureInfo().captured_.clear();
+    } else {
+      graph_->StopTraceAt(origin_stop_bci, StopTraceReason::kStopTraceDataDependsOnGraphOut);
+      UpdateBreakInfo(graph_);
+      need_interpret_ = true;
+      GetCaptureInfo().clear();
 
-    GetCaptureInfo().interpret_.inputs = graph_->GetFrame(0).GetLocals();
-    GetCaptureInfo().interpret_.operations = collect_trace_nodes();
-    GetCaptureInfo().interpret_.outputs = graph_->CollectAliveNode(origin_stop_bci, &alive_locals_);
-    // remove side-effect node
-    auto is_remove = [this](ValueNode *node) {
-      const auto &rec = this->graph_->GetSideEffect();
-      return rec->IsRecord(node) && !rec->NeedTrack(node);
-    };
-    auto *ops = &GetCaptureInfo().interpret_.operations;
-    ops->erase(std::remove_if(ops->begin(), ops->end(), is_remove), ops->end());
-    return;
+      GetCaptureInfo().interpret_.inputs = graph_->GetFrame(0).GetLocals();
+      GetCaptureInfo().interpret_.operations = collect_trace_nodes();
+      GetCaptureInfo().interpret_.outputs = graph_->break_info().alive_nodes_;
+      const auto &side_effect_nodes = graph_->GetSideEffect()->GetRequiredNodes();
+      std::copy(side_effect_nodes.begin(), side_effect_nodes.end(), std::back_inserter(info_.interpret_.outputs));
+      // remove side-effect node
+      auto is_remove = [this](ValueNode *node) {
+        const auto &rec = this->graph_->GetSideEffect();
+        return rec->IsRecord(node) && !rec->NeedTrack(node);
+      };
+      auto *ops = &GetCaptureInfo().interpret_.operations;
+      ops->erase(std::remove_if(ops->begin(), ops->end(), is_remove), ops->end());
+      return;
+    }
   }
 
-  ResetSideEffectRecord();
   CollectCapturedAndInterpret();
 
   need_interpret_ = true;
@@ -543,7 +571,7 @@ void GraphAnalyzer::ExpandGraphOutput() {
   }
 }
 
-bool GraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) {
+bool GraphAnalyzer::AnalyzeTopGraphAliveNodes(const std::vector<ValueNode *> &alive_nodes) {
   auto func_graph_builder = graph_builder_->FGBuilder();
   MS_EXCEPTION_IF_NULL(func_graph_builder);
   func_graph_builder->ClearOutputNodes();
@@ -553,7 +581,7 @@ bool GraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) {
 
   // use order set as work list
   mindspore::CompactSet<ValueNode *> nodes;
-  nodes.insert(aliveNodes.begin(), aliveNodes.end());
+  nodes.insert(alive_nodes.begin(), alive_nodes.end());
   while (!nodes.empty()) {
     auto node = *nodes.begin();
     nodes.erase(nodes.begin());
@@ -608,10 +636,6 @@ bool GraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) {
                                  << node->ToString();
     }
   }
-  ExpandGraphOutput();
-  std::reverse(outputs_optimize.operations.begin(), outputs_optimize.operations.end());
-  // avoid missing value, update use-def at last, update all inputs use new node
-  UpdateUseDefNode();
   return true;
 }
 
@@ -630,10 +654,20 @@ void GraphAnalyzer::CollectCapturedAndInterpret() {
 
   GetCaptureInfo().outputs_optimize_.inputs = CollectInputs(GetCaptureInfo().outputs_optimize_.operations);
   GetCaptureInfo().interpret_.inputs = graph_->GetFrame(0).GetLocals();
-  GetCaptureInfo().interpret_.outputs = graph_->CollectAliveNode(graph_->GetStopTraceBci(), &alive_locals_);
   const auto &prepare = graph_->prepare().operations_;
   auto &interpret = GetCaptureInfo().interpret_.operations;
   interpret.insert(interpret.begin(), prepare.begin(), prepare.end());
+  // interpret.outputs layout:
+  // | top-graph alive nodes | subgraph-1 alive nodes | ... | subgraph-n alive nodes | side-effect nodes |
+  GetCaptureInfo().interpret_.outputs = graph_->break_info().alive_nodes_;
+  if (graph_break_info_.is_break_at_call && !graph_break_info_.captured_subgraphs.empty()) {
+    for (const Graph *graph : graph_break_info_.captured_subgraphs) {
+      const std::vector<ValueNode *> &alive_nodes = graph->break_info().alive_nodes_;
+      std::copy(alive_nodes.begin(), alive_nodes.end(), std::back_inserter(info_.interpret_.outputs));
+    }
+  }
+  auto &side_effect_nodes = graph_->GetSideEffect()->GetRequiredNodes();
+  std::copy(side_effect_nodes.begin(), side_effect_nodes.end(), std::back_inserter(info_.interpret_.outputs));
 
   // remove side-effect node
   auto is_remove = [this](ValueNode *node) {
@@ -650,20 +684,335 @@ void GraphAnalyzer::CollectCapturedAndInterpret() {
   GetCaptureInfo().graph_inputs_.args = GetCaptureInfo().captured_.inputs;
 }
 
+namespace {
+// Collect side-effect keep alive nodes in this graph before the break bci.
+std::unordered_set<ValueNode *> CollectSideEffectAliveNodes(const Graph *graph, int break_bci) {
+  const std::vector<ValueNode *> &nodes = CollectSideEffectRecords(graph, break_bci);
+
+  std::unordered_set<ValueNode *> result;
+  auto &side_effect = graph->GetSideEffect();
+  for (ValueNode *node : nodes) {
+    const std::vector<ValueNode *> &alive_nodes = side_effect->GetKeepAlive(node);
+    result.insert(alive_nodes.begin(), alive_nodes.end());
+  }
+  return result;
+}
+
+// Get the alive nodes and side-effect alive nodes in this graph before the break bci.
+std::vector<ValueNode *> GetAliveNodes(const Graph *graph) {
+  int bci = graph->GetStopTraceBci();
+  if (graph->Config().GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
+    GRAPH_JIT_LOG_F("UD analyze: enter GetAliveNodes bci %d", bci);
+  }
+  std::vector<ValueNode *> alive_nodes = graph->CollectAliveNode(bci);
+  mindspore::CompactSet<ValueNode *> uniques;
+  for (auto node : alive_nodes) {
+    uniques.insert(node);
+  }
+  // Do not use SideEffect::GetRequiredNodes(), as it will collect side-effect nodes generated at break bci.
+  const std::unordered_set<ValueNode *> &sideeffect_alive_nodes = CollectSideEffectAliveNodes(graph, bci);
+  for (auto node : sideeffect_alive_nodes) {
+    uniques.insert(node);
+  }
+  alive_nodes.assign(uniques.begin(), uniques.end());
+
+  if (graph->Config().GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
+    GRAPH_JIT_LOG_F("UD analyze: alive node size : %ld", alive_nodes.size());
+    for (auto node : alive_nodes) {
+      if (node) {
+        GRAPH_JIT_LOG_F("UD analyze: alive node: %s", node->ToString().c_str());
+      }
+    }
+  }
+  return alive_nodes;
+}
+
+// If the graph is break at calling subgraph, then return the CallNode at break bci, or else return nullptr.
+CallNode *FindBreakAtCall(const Graph *graph) {
+  int break_bci = graph->GetStopTraceBci();
+  if (break_bci == -1) {
+    return nullptr;
+  }
+  const std::vector<ValueNode *> &traced_nodes = graph->GetTracedNodes();
+  auto it = std::find_if(traced_nodes.rbegin(), traced_nodes.rend(), [break_bci](ValueNode *node) {
+    return node->bci() == break_bci && node->GetType() == AbstractNode::Call &&
+           (static_cast<CallNode *>(node))->GetSubGraph() != nullptr;
+  });
+  return it != traced_nodes.rend() ? static_cast<CallNode *>(*it) : nullptr;
+}
+
+// Check if the graph is break at calling subgraph.
+inline bool IsBreakAtCall(Graph *graph) { return FindBreakAtCall(graph) != nullptr; }
+}  // namespace
+
 void GraphAnalyzer::UseDefAnalyze() {
-  // UD analyze: alive nodes analysis
-  std::vector<ValueNode *> aliveLocals = GetAliveLocals(graph_);
-  if (!aliveLocals.empty()) {
+  // Top-graph UD analyze
+  std::vector<ValueNode *> alive_nodes = GetAliveNodes(graph_);
+  if (!alive_nodes.empty()) {
     bool stop_analyze = false;
     while (!stop_analyze) {
       UpdateCapturedOrder();
       // Add graph output according to leaf nodes.
-      stop_analyze = AnalyzeAliveLocals(aliveLocals);
+      stop_analyze = AnalyzeTopGraphAliveNodes(alive_nodes);
       if (!stop_analyze) {
-        aliveLocals = GetAliveLocals(graph_);
+        alive_nodes = GetAliveNodes(graph_);
       }
     }
   }
+  UpdateBreakInfo(graph_);
+
+  // SubGraph break optimization.
+  if (IsBreakAtCall(graph_)) {
+    graph_break_info_.is_break_at_call = true;
+    if (graph_->Config().GetBoolConfig(GraphJitConfig::kSubgraphBreakOpt)) {
+      CallNode *call_node = FindBreakAtCall(graph_);
+      AnalyzeSubGraphBreakRecursive(call_node);
+    }
+  }
+
+  ExpandGraphOutput();
+  auto &outputs_optimize = GetCaptureInfo().outputs_optimize_;
+  std::reverse(outputs_optimize.operations.begin(), outputs_optimize.operations.end());
+  // avoid missing value, update use-def at last, update all inputs use new node
+  UpdateUseDefNode();
+}
+
+// Check if the bytecode at bci is in a block. Defined in other source file.
+bool FindBlock(int bci, const CFG *cfg);
+
+namespace {
+std::string GetDescription(const Graph *graph) {
+  std::ostringstream ss;
+  ss << "'" << graph->GetCodeName() << "' " << graph << " at \"" << GetFileNameAndFirstLine(graph) << "\"";
+  return ss.str();
+}
+
+bool CanCapturePartialGraph(const Graph *graph) {
+  if (graph->GetStopTraceBci() == -1) {  // No graph break, is not a partial graph.
+    return false;
+  }
+  if (graph->ShouldNeverCompile()) {
+    MS_LOG(INFO) << "Hit never compile, can not capture graph: " << GetDescription(graph);
+    return false;
+  }
+  if (FindBlock(graph->GetStopTraceBci(), graph->GetCFG().get())) {
+    MS_LOG(INFO) << "Is break at block, can not capture graph: " << GetDescription(graph);
+    return false;
+  }
+  if (PyCodeWrapper(graph->GetCodeObj()).CellVarsSize() > 0) {
+    MS_LOG(INFO) << "Has cellvar, can not capture graph: " << GetDescription(graph);
+    return false;
+  }
+  return true;
+}
+
+AbstractWrapperPtr FgCallSubGraph(CallNode *call_node) {
+  FuncGraphBuilderPtr sub_fg_builder = call_node->GetSubGraph()->func_graph_builder();
+  FuncGraphPtr sub_fg = sub_fg_builder->graph();
+  if (sub_fg == nullptr) {
+    MS_LOG(INFO) << "Failed to build fg for subgraph: " << GetDescription(call_node->GetSubGraph());
+    return nullptr;
+  }
+
+  FuncGraphBuilderPtr fg_builder = call_node->GetGraph()->func_graph_builder();
+  AbstractWrapperPtr sub_fg_output = fg_builder->AddNode(sub_fg, call_node->subgraph_args());
+
+  if (sub_fg_output == nullptr || sub_fg_output->abstract() == nullptr) {
+    MS_LOG(INFO) << "Failed to call subgraph: " << GetDescription(call_node->GetSubGraph());
+    return nullptr;
+  }
+  call_node->SetVobj(AObject::Convert(sub_fg_output));
+  call_node->set_abstract_wrapper(sub_fg_output);
+  return sub_fg_output;
+}
+
+bool FgAddOutputs(const std::vector<ValueNode *> &output_nodes, const AbstractWrapperPtr &output_abs_wrapper,
+                  const CallNode *call_node) {
+  FuncGraphBuilderPtr fg_builder = call_node->GetGraph()->func_graph_builder();
+  MS_EXCEPTION_IF_NULL(fg_builder);
+
+  auto AddOutput = [fg_builder, call_node](const AbstractWrapperPtr &output_abs, const ValueNode *output_node) {
+    if (fg_builder->AddOutput(output_abs, true)) {
+      AnfNodePtr node = fg_builder->ReadLocalVariable(output_abs);
+      MS_EXCEPTION_IF_NULL(node);
+      fg_builder->UpdateNodesMap(output_node->abstract_wrapper(), node);
+      return true;
+    }
+    MS_LOG(INFO) << "Failed to add output for subgraph: " << GetDescription(call_node->GetSubGraph())
+                 << ", output node is at line: " << output_node->GetLineNo() << ", " << ToString(output_node);
+    return false;
+  };
+
+  if (output_nodes.size() == 1) {
+    MS_LOG(DEBUG) << "Subgraph has single output";
+    FuncGraphBuilderPtr sub_fg_builder = call_node->GetSubGraph()->func_graph_builder();
+    MS_EXCEPTION_IF_CHECK_FAIL(sub_fg_builder->GetOutputSize() == 1, "Graph output num should be 1");
+    if (!AddOutput(output_abs_wrapper, output_nodes[0])) {
+      return false;
+    }
+  } else {
+    MS_LOG(DEBUG) << "Subgraph has " << output_nodes.size() << " outputs";
+    auto outputs_abs = output_abs_wrapper->abstract();
+    MS_EXCEPTION_IF_NULL(outputs_abs);
+    auto abs_tuple = outputs_abs->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_NULL(abs_tuple);
+    const auto &elements = abs_tuple->elements();
+    MS_EXCEPTION_IF_CHECK_FAIL(elements.size() == output_nodes.size(), "Graph output num not equal");
+
+    for (size_t i = 0; i < elements.size(); ++i) {
+      AbstractWrapperPtr index = fg_builder->AddLocalVariable(py::int_(i));
+      AbstractWrapperPtr getitem_ret = fg_builder->AddNode(prim::kPrimTupleGetItem, {output_abs_wrapper, index});
+      if (!AddOutput(getitem_ret, output_nodes[i])) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+}  // namespace
+
+void GraphAnalyzer::AnalyzeSubGraphBreakRecursive(CallNode *root) {
+  MS_EXCEPTION_IF_NULL(root);
+  std::stack<CallNode *> call_stack;
+  std::stack<std::vector<ValueNode *>> alive_nodes_stack;
+  CallNode *call_node = root;
+  // 1.From top to bottom, do UD analysis on each subgraph.
+  while (call_node != nullptr) {
+    Graph *sub_graph = call_node->GetSubGraph();
+    MS_EXCEPTION_IF_NULL(sub_graph);
+    MS_LOG(INFO) << "Analyze subgraph: " << GetDescription(sub_graph);
+    if (!CanCapturePartialGraph(sub_graph)) {
+      break;
+    }
+    const std::vector<ValueNode *> &alive_nodes = SubGraphUseDefAnalyze(sub_graph);
+    if (sub_graph->GetStopTraceReason() == kStopTraceUDAnalyzeError) {
+      MS_LOG(INFO) << "UD analyze failed, can not capture subgraph: " << GetDescription(sub_graph);
+      break;
+    }
+    UpdateBreakInfo(sub_graph);
+    call_stack.push(call_node);
+    alive_nodes_stack.push(alive_nodes);
+    call_node = FindBreakAtCall(sub_graph);
+  }
+  // 2.From bottom to top, connect sub-graph to its parent-graph.
+  std::vector<ValueNode *> total_outputs;
+  while (!call_stack.empty()) {
+    call_node = call_stack.top();
+    call_stack.pop();
+    const auto &alive_nodes = alive_nodes_stack.top();
+    total_outputs.insert(total_outputs.begin(), alive_nodes.begin(), alive_nodes.end());
+    alive_nodes_stack.pop();  // It will destroy the std::vector object on top of the stack.
+
+    bool can_capture = true;
+    if (!total_outputs.empty()) {
+      // 2.1 Add AnfNode in parent-graph to call subgraph.
+      AbstractWrapperPtr output_abs = FgCallSubGraph(call_node);
+      if (output_abs == nullptr) {
+        can_capture = false;
+      } else {
+        // 2.2 Add the output nodes of the subgraph to the output of the parent-graph.
+        can_capture = FgAddOutputs(total_outputs, output_abs, call_node);
+      }
+    }
+    if (can_capture) {
+      graph_break_info_.captured_subgraphs.push_front(call_node->GetSubGraph());
+    } else {
+      graph_break_info_.captured_subgraphs.clear();
+      total_outputs.clear();
+    }
+  }
+  // 3.At last, add subgraphs outputs into top-graph captured_info.
+  if (!graph_break_info_.captured_subgraphs.empty()) {
+    auto &captured = info_.captured_;
+    captured.outputs.insert(captured.outputs.end(), total_outputs.begin(), total_outputs.end());
+    captured.operations.insert(captured.operations.end(), total_outputs.begin(), total_outputs.end());
+  }
+}
+
+std::vector<ValueNode *> GraphAnalyzer::SubGraphUseDefAnalyze(Graph *graph) {
+  std::vector<ValueNode *> alive_nodes = GetAliveNodes(graph);
+  std::vector<ValueNode *> graph_outputs;
+  if (!alive_nodes.empty()) {
+    bool finish = false;
+    while (!finish) {
+      finish = AnalyzeSubGraphAliveNodes(alive_nodes, graph, &graph_outputs);
+      if (!finish) {
+        alive_nodes = GetAliveNodes(graph);
+        graph_outputs.clear();
+      }
+    }
+  }
+  return graph_outputs;
+}
+
+namespace {
+bool CheckNewBreakBci(const Graph *graph, const ValueNode *new_break_point) {
+  const auto &traced_nodes = graph->GetTracedNodes();
+  if (std::find(traced_nodes.begin(), traced_nodes.end(), new_break_point) == traced_nodes.end()) {
+    MS_LOG(INFO) << "Not a traced node, cannot UD reset to: " << new_break_point;
+    return false;
+  }
+  int new_break_bci = new_break_point->bci();
+  if (new_break_bci <= 0 || new_break_bci >= graph->GetStopTraceBci()) {
+    MS_LOG(INFO) << "Reset bci error, new bci: " << new_break_bci << ", old bci: " << graph->GetStopTraceBci();
+    return false;
+  }
+  return true;
+}
+
+ValueNode *MutateFreeVarNode(ValueNode *node, GraphAnalyzer::CapturedInfo *info) {
+  MS_LOG(DEBUG) << "Handle freevar node: " << node->ToString();
+  auto &outputs_opt = info->outputs_optimize_;
+  ADD_NODE(outputs_opt.operations, node);
+  MS_EXCEPTION_IF_CHECK_FAIL(node->getInputs().size() == 1, "inputs.size() should be 1");
+  ValueNode *binary_subscr = node->getInputs()[0];
+  ADD_NODE(outputs_opt.operations, binary_subscr);
+  MS_EXCEPTION_IF_CHECK_FAIL(binary_subscr->getInputs().size() == 2, "inputs.size() should be 2");
+  ValueNode *load_attr = binary_subscr->getInputs()[0];
+  ADD_NODE(outputs_opt.operations, load_attr);
+  MS_EXCEPTION_IF_CHECK_FAIL(node->getInputs().size() == 1, "inputs.size() should be 1");
+  return load_attr->getInputs()[0];
+}
+}  // namespace
+
+bool GraphAnalyzer::AnalyzeSubGraphAliveNodes(const std::vector<ValueNode *> &alive_nodes, Graph *graph,
+                                              std::vector<ValueNode *> *graph_outputs) {
+  auto fg_builder = graph->func_graph_builder();
+  MS_EXCEPTION_IF_NULL(fg_builder);
+  fg_builder->ClearOutputNodes();
+
+  std::list<ValueNode *> nodes(alive_nodes.begin(), alive_nodes.end());
+  while (!nodes.empty()) {
+    auto node = nodes.front();
+    nodes.pop_front();
+    if (NeedSkipAddGraphOutput(node)) {
+      continue;
+    }
+    if (std::find(graph_outputs->begin(), graph_outputs->end(), node) != graph_outputs->end()) {
+      continue;
+    }
+    if (node->GetOpcode() == LOAD_ATTR && node->GetName() == "cell_contents") {  // LOAD_DEREF
+      nodes.push_back(MutateFreeVarNode(node, &info_));
+      continue;
+    }
+    if (fg_builder->AddOutput(node->abstract_wrapper(), true)) {
+      MS_LOG(INFO) << "Add subgraph output success: " << node->ToString();
+      graph_outputs->push_back(node);
+      continue;
+    }
+    MS_LOG(INFO) << "Add subgraph output failed: " << node->ToString();
+    if (!CheckNewBreakBci(graph, node)) {
+      graph->StopTraceAt(0, StopTraceReason::kStopTraceUDAnalyzeError);
+      fg_builder->ClearOutputNodes();
+      graph_outputs->clear();
+      return true;
+    }
+    MS_LOG(INFO) << "Reset subgraph break bci: " << node->ToString() << " at: \""
+                 << pijit::GetFileName(node->GetGraph()) << ":" << node->GetLineNo() << "\"";
+    graph->StopTraceAt(node->bci(), StopTraceReason::kStopTraceUDReset);
+    return false;
+  }
+  return true;
 }
 
 namespace {
