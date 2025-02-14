@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,9 @@
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "runtime/graph_scheduler/actor/profiler_actor.h"
 #include "runtime/graph_scheduler/actor/control_flow/entrance_actor.h"
+#include "runtime/graph_scheduler/execution_order_check/kernel_cache.h"
+#include "runtime/graph_scheduler/execution_order_check/comm_execution_order_check.h"
+#include "mindspore/core/include/utils/ms_utils.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
 #include "runtime/device/stream_synchronizer.h"
@@ -54,11 +57,41 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
 
   total_running_count_++;
   current_count_++;
+
   MS_LOG(INFO) << "Loop count actor(" << GetAID().Name() << ") running, loop count: " << loop_count_
                << ", current count: " << current_count_ << ", total running count: " << total_running_count_;
   if (!WaitRuntimePipelineFinish(context)) {
     MS_LOG(INFO) << "Run graph failed and please check error log.";
     return;
+  }
+
+  static auto &process = Process::GetInstance();
+  static auto &cache = KernelCache::GetInstance();
+
+  // The function is disabled by default. When the value of kRuntimeCommOrderCheckIteration is 0, only the first step is
+  // verified. When the value of kRuntimeCommOrderCheckIteration is set to other, only the first step and the number of
+  // steps are verified.
+  size_t check_iteration;
+  static std::string check_iteration_from_user =
+    common::GetRuntimeConfigValue(common::kRuntimeCommExecutionOrderCheckIteration);
+  if (!check_iteration_from_user.empty()) {
+    check_iteration = std::stoll(check_iteration_from_user);
+    if (check_iteration != 0) {
+      cache.need_add = (total_running_count_ % check_iteration == 0);
+      if (total_running_count_ - 1 % check_iteration == 0) {
+        cache.SwapBuffers(total_running_count_ - 1);
+        process.ProcessKernels(total_running_count_ - 1);
+        process.ValidateCommGroupExecuteOrders(total_running_count_ - 1);
+      }
+    } else {
+      static const size_t first_step = 1;
+      cache.need_add = (total_running_count_ == first_step);
+      if (total_running_count_ == 2) {
+        cache.SwapBuffers(first_step);
+        process.ProcessKernels(first_step);
+        process.ValidateCommGroupExecuteOrders(first_step);
+      }
+    }
   }
 
   // Debug actor is blocked, must wait debug actor callback message to process continue.

@@ -1,0 +1,340 @@
+/**
+ * Copyright 2025 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "comm_execution_order_check.h"
+#include "kernel_cache.h"
+#include "ops_utils/op_constants.h"
+#include <chrono>
+#include "abstract/abstract_value.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/backend/distributed/collective/collective_manager.h"
+#include "mindspore/ccsrc/include/common/utils/comm_manager.h"
+
+namespace mindspore {
+namespace runtime {
+const size_t Process::MAX_ALLGATHER_BUFF_SIZE = 1000;
+const uint64_t Process::FNV_OFFSET_BASIS = 14695981039346656037ULL;
+const std::string Process::COMM_GROUP_NAME = "hccl_world_group";
+const std::string Process::SEND_RECEIVE = "S";
+
+std::string GetRankByAttrName(const CNodePtr &cnode, const std::vector<uint32_t> &comm_ranks,
+                              const std::string &attr_name) {
+  MS_EXCEPTION_IF_NULL(cnode);
+
+  if (!common::AnfAlgo::HasNodeAttr(attr_name, cnode)) {
+    MS_LOG(EXCEPTION) << "Attribute " << attr_name << " not found in the node.";
+  }
+
+  int64_t rank_attr = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, attr_name);
+  if (rank_attr < 0 || static_cast<size_t>(rank_attr) >= comm_ranks.size()) {
+    MS_LOG(EXCEPTION) << "Invalid rank_attr value: " << rank_attr << ", or out of range for comm_ranks with size "
+                      << comm_ranks.size();
+  }
+
+  return std::to_string(comm_ranks[static_cast<size_t>(rank_attr)]);
+}
+
+uint32_t Process::GetRankSize() {
+  static uint32_t rank_size = 1;
+  static bool is_initialized = false;
+  if (!is_initialized) {
+#if !defined(BUILD_LITE)
+    rank_size = distributed::collective::CollectiveManager::instance()->global_rank_size();
+#endif
+    is_initialized = true;
+  }
+
+  return rank_size;
+}
+
+std::string Process::GetRankID() {
+  static uint32_t rank_id = 0;
+  static bool is_initialized = false;
+  if (!is_initialized) {
+#if !defined(BUILD_LITE)
+    if (distributed::collective::CollectiveManager::instance()->initialized()) {
+      rank_id = CommManager::GetInstance().GetRank();
+    }
+#endif
+    is_initialized = true;
+  }
+
+  return std::to_string(rank_id);
+}
+
+void Process::ProcessKernels(int step) {
+  MS_LOG(INFO) << "The processing hash kernel logic in the online check of the execution sequence of the communication "
+                  "operator starts.";
+  ProcessResult result;
+  // Retrieve kernels for the current step
+  auto kernels = KernelCache::GetInstance().GetBuffers(step);
+  if (kernels.empty()) {
+    MS_LOG(WARNING) << "No kernels to process.";
+    return;
+  }
+
+  auto &group_to_hash = result.group_hashes;
+  group_to_hash.reserve(20);
+
+  // Process each kernel
+  for (const auto &kernel : kernels) {
+    // Skip kernel if it does not have the 'Group' attribute
+    if (!common::AnfAlgo::HasNodeAttr(kAttrGroup, kernel)) {
+      continue;
+    }
+
+    auto prim = GetCNodePrimitive(kernel);
+    if (!prim) {
+      MS_LOG(WARNING) << "Primitive is null for kernel: " << kernel->fullname_with_scope();
+      continue;
+    }
+
+    auto group_attr = prim->GetAttr(kAttrGroup);
+    if (!group_attr || !group_attr->isa<StringImm>()) {
+      MS_LOG(WARNING) << "Group attribute is missing or not a string for kernel: " << kernel->fullname_with_scope();
+      continue;
+    }
+
+    auto group_ptr = group_attr->cast<StringImmPtr>();
+    if (!group_ptr) {
+      MS_LOG(WARNING) << "Failed to cast group attribute to StringImm for kernel: " << kernel->fullname_with_scope();
+      continue;
+    }
+
+    const std::string &group = group_ptr->value();
+
+    auto input_node = kernel->input(kIndex1);
+    std::string input_shape = "UnknownShape";
+    if (input_node && input_node->abstract()) {
+      auto input_shape_abs = input_node->abstract()->GetShapeTrack();
+      input_shape = (input_shape_abs ? input_shape_abs->ToString() : "UnknownShape");
+    } else {
+      MS_LOG(WARNING) << "Input node or its abstract is null for kernel: " << kernel->fullname_with_scope();
+    }
+
+    std::string output_shape = "UnknownShape";
+    auto output_abs = kernel->abstract();
+    if (output_abs) {
+      auto output_shape_abs = output_abs->GetShapeTrack();
+      output_shape = (output_shape_abs ? output_shape_abs->ToString() : "UnknownShape");
+    } else {
+      MS_LOG(WARNING) << "Abstract is null for output node in kernel: " << kernel->fullname_with_scope();
+    }
+
+    // Fetch communication ranks for the group
+    FetchCommRanksCache(group);
+
+    const std::string primitive_str = prim->ToString();
+    if (primitive_str == "Send" || primitive_str == "Receive") {
+      // Send | Receive -> srcRank-DestRank Hash(SR-Shape)
+      ProcessSendReceive(result, group, kernel, primitive_str, input_shape, output_shape);
+    } else {
+      // group: Hash(Primitive-InputShape)
+      ProcessNormalGroupHash(result, group, primitive_str, input_shape);
+    }
+  }
+  latest_results_[step] = result;
+  MS_LOG(INFO) << "Process kernel size: " << kernels.size();
+}
+
+void Process::AllGatherExecuteOrderHash(int step, std::unique_ptr<char[]> &output_host_buffer) {
+  MS_LOG(INFO) << "The processing allgather group hash in the online check of the execution sequence of the "
+                  "communication operator starts.";
+  ProcessResult process_result = latest_results_[step];
+
+  const auto &context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  uint32_t device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const std::string &device_target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  const auto device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto comm_stream_id = device_context->device_res_manager_->GetCommunicationStreamIDByGroup(COMM_GROUP_NAME);
+
+  std::vector<char> input_buffer(MAX_ALLGATHER_BUFF_SIZE, '\0');
+  size_t offset = 0;
+  for (const auto &[group, hash] : process_result.group_hashes) {
+    std::string combined = group + ":" + std::to_string(hash) + ",";
+    memcpy_s(input_buffer.data() + offset, MAX_ALLGATHER_BUFF_SIZE - offset, combined.c_str(), combined.size());
+    offset += combined.size();
+  }
+
+  auto input_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(
+    nullptr, MAX_ALLGATHER_BUFF_SIZE, {static_cast<int64_t>(MAX_ALLGATHER_BUFF_SIZE)}, Format::DEFAULT_FORMAT,
+    TypeId::kNumberTypeUInt8, device_target, device_id, comm_stream_id);
+
+  device_context->device_res_manager_->AllocateMemory(input_device_tensor.get(), comm_stream_id);
+
+  bool sync_ret =
+    input_device_tensor->SyncHostToDevice({static_cast<int64_t>(MAX_ALLGATHER_BUFF_SIZE)}, MAX_ALLGATHER_BUFF_SIZE,
+                                          TypeId::kNumberTypeUInt8, input_buffer.data());
+  if (!sync_ret) {
+    MS_LOG(ERROR) << "Failed to sync input data to device.";
+    return;
+  }
+
+  auto output_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(
+    nullptr, MAX_ALLGATHER_BUFF_SIZE * GetRankSize(), {static_cast<int64_t>(MAX_ALLGATHER_BUFF_SIZE * GetRankSize())},
+    Format::DEFAULT_FORMAT, TypeId::kNumberTypeUInt8, device_target, device_id, comm_stream_id);
+
+  device_context->device_res_manager_->AllocateMemory(output_device_tensor.get(), comm_stream_id);
+
+  auto comm_lib = distributed::collective::CollectiveManager::instance()->device_comm_lib();
+  void *stream_ptr = device_context->device_res_manager_->GetStream(comm_stream_id);
+  if (!comm_lib->AllGather(input_device_tensor->GetMutablePtr(), output_device_tensor->GetMutablePtr(),
+                           MAX_ALLGATHER_BUFF_SIZE, kNumberTypeUInt8, COMM_GROUP_NAME, stream_ptr)) {
+    MS_LOG(ERROR) << "AllGather operation failed for step " << step;
+    return;
+  }
+
+  output_host_buffer = std::make_unique<char[]>(MAX_ALLGATHER_BUFF_SIZE * GetRankSize());
+  output_device_tensor->SyncDeviceToHost({static_cast<int64_t>(MAX_ALLGATHER_BUFF_SIZE * GetRankSize())},
+                                         MAX_ALLGATHER_BUFF_SIZE * GetRankSize(), TypeId::kNumberTypeUInt8,
+                                         output_host_buffer.get());
+
+  device_context->device_res_manager_->FreeMemory(output_device_tensor.get());
+  device_context->device_res_manager_->FreeMemory(input_device_tensor.get());
+}
+
+void Process::ValidateCommGroupExecuteOrders(int step) {
+  MS_LOG(INFO) << "The online verification of the execution sequence precision of the communication operator starts.";
+  std::unique_ptr<char[]> output_host_buffer;
+
+  AllGatherExecuteOrderHash(step, output_host_buffer);
+
+  std::map<std::string, std::map<uint64_t, size_t>> group_execute_order_hash;
+  size_t offset_z = 0;
+
+  for (size_t i = 0; i < GetRankSize(); ++i) {
+    const char *buffer_ptr = output_host_buffer.get() + offset_z;
+    const char *buffer_end = output_host_buffer.get() + offset_z + MAX_ALLGATHER_BUFF_SIZE;
+
+    while (buffer_ptr < buffer_end) {
+      // Find the next comma or the end of the buffer
+      const char *delimiter_pos = std::find(buffer_ptr, buffer_end, ',');
+      size_t kvpair_length = delimiter_pos - buffer_ptr;
+
+      if (kvpair_length == 0) break;
+
+      // Find the colon separating the key and value
+      const char *colon_pos = std::find(buffer_ptr, delimiter_pos, ':');
+      if (colon_pos != delimiter_pos) {
+        std::string key(buffer_ptr, colon_pos);
+        uint64_t value = std::stoull(std::string(colon_pos + 1, delimiter_pos));
+        group_execute_order_hash[key][value]++;
+      }
+
+      // Move the pointer to the next key-value pair
+      buffer_ptr = delimiter_pos + 1;
+    }
+
+    offset_z += MAX_ALLGATHER_BUFF_SIZE;
+  }
+
+  ValidateExecuteOrders(group_execute_order_hash);
+}
+
+void Process::ValidateExecuteOrders(const std::map<std::string, std::map<uint64_t, size_t>> &group_execute_order_hash) {
+  for (const auto &[key, value_counts] : group_execute_order_hash) {
+    if (value_counts.size() > 1) {
+      MS_LOG(ERROR) << "Group: " << key << "has different order.";
+    } else {
+      if (!value_counts.empty()) {
+        const auto &[value, count] = *value_counts.begin();
+
+        size_t expected_count = 2;
+        if (!key.empty() && key.front() != SEND_RECEIVE.front()) {
+          size_t pos = key.rfind('_');
+          if (pos != std::string::npos) {
+            expected_count = std::stoull(key.substr(pos + 1));
+          }
+        }
+        if (count != expected_count) {
+          MS_LOG(ERROR) << "Group: " << key << " execute order appeared " << value << " value " << count
+                        << " times but expected " << expected_count << " times";
+        }
+      } else {
+        MS_LOG(ERROR) << "Group: " << key << " has no execute order.";
+      }
+    }
+  }
+}
+
+uint64_t Process::accumulate_hash(uint64_t current_hash, const std::string &str) {
+  return std::accumulate(str.begin(), str.end(), current_hash,
+                         [](uint64_t hash, char c) { return fnv1a_hash_update(hash, c); });
+}
+
+void Process::ProcessSendReceive(ProcessResult &result, const std::string &group, const CNodePtr &kernel,
+                                 const std::string &primitive_str, const std::string &inputShape,
+                                 const std::string &outputShape) {
+  std::string rank_id = GetRankID();
+  std::string other_rank = (primitive_str == "Send") ? GetRankByAttrName(kernel, comm_rank_cache_[group], kAttrDestRank)
+                                                     : GetRankByAttrName(kernel, comm_rank_cache_[group], kAttrSrcRank);
+
+  std::string key =
+    (rank_id < other_rank) ? SEND_RECEIVE + rank_id + "-" + other_rank : SEND_RECEIVE + other_rank + "-" + rank_id;
+
+  std::string value_string = (primitive_str == "Send") ? SEND_RECEIVE + rank_id + other_rank + inputShape
+                                                       : SEND_RECEIVE + other_rank + rank_id + outputShape;
+
+  auto it = result.group_hashes.find(key);
+  if (it == result.group_hashes.end()) {
+    it = result.group_hashes.emplace(key, FNV_OFFSET_BASIS).first;
+  }
+
+  uint64_t current_hash = it->second;
+  current_hash = accumulate_hash(current_hash, value_string);
+  it->second = current_hash;
+}
+
+void Process::ProcessNormalGroupHash(ProcessResult &result, const std::string &group, const std::string &primitive_str,
+                                     const std::string &inputShape) {
+  auto it = result.group_hashes.find(group + "_" + std::to_string(comm_rank_cache_[group].size()));
+  if (it == result.group_hashes.end()) {
+    it =
+      result.group_hashes.emplace(group + "_" + std::to_string(comm_rank_cache_[group].size()), FNV_OFFSET_BASIS).first;
+  }
+
+  uint64_t current_hash = it->second;
+  current_hash = accumulate_hash(current_hash, primitive_str);
+  current_hash = accumulate_hash(current_hash, inputShape);
+  it->second = current_hash;
+}
+
+void Process::FetchCommRanksCache(const std::string &group_name) {
+  std::lock_guard<std::mutex> lock(cache_mutex_);
+
+  auto it = comm_rank_cache_.find(group_name);
+  if (it != comm_rank_cache_.end()) {
+    return;
+  }
+
+  std::vector<uint32_t> comm_ranks;
+  if (group_name == COMM_GROUP_NAME) {
+    comm_ranks.resize(GetRankSize());
+    std::iota(comm_ranks.begin(), comm_ranks.end(), 0);
+  } else {
+#if !defined(BUILD_LITE)
+    comm_ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(group_name);
+#else
+    comm_ranks = {0};
+#endif
+  }
+  comm_rank_cache_[group_name] = comm_ranks;
+}
+}  // namespace runtime
+}  // namespace mindspore

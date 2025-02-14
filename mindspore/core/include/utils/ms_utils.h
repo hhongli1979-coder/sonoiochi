@@ -109,6 +109,7 @@ const char kRuntimePerformanceStat[] = "performance_statistics";
 const char kRuntimePerformanceStatTopNum[] = "performance_statistics_top_num";
 const char kRuntimeAclnnCacheQueueLength[] = "aclnn_cache_queue_length";
 const char kRuntimeAclnnCache[] = "aclnn_cache";
+const char kRuntimeCommExecutionOrderCheckIteration[] = "comm_execution_order_check_iteration";
 const char kRuntimePreBuildCommKernel[] = "pre_build_comm_kernel";
 const char kSingleQuote = '\'';
 const char kDoubleQuote = '"';
