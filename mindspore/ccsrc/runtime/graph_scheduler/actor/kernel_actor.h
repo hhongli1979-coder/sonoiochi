@@ -290,7 +290,7 @@ class KernelActor : public DebugAwareActor {
   void SetMemInfoForRdr();
   void SetShapeDependInfo();
   void DispatchDebugActor(OpContext<DeviceTensor> *const context);
-  bool LaunchKernelWithDebug(OpContext<DeviceTensor> *const context);
+  bool LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, const bool skip_launch);
 
   // The real input number of kernel launch.
   size_t real_input_num_;
