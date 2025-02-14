@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CORE_UTILS_MS_EXCEPTION_H_
 #define MINDSPORE_CORE_UTILS_MS_EXCEPTION_H_
+#include <sys/types.h>
+#include <cstdint>
 #include <exception>
 #include <set>
 #include <mutex>
@@ -23,6 +25,11 @@
 #include "utils/ms_utils.h"
 #include "utils/log_adapter.h"
 #include "mindapi/base/macros.h"
+
+typedef int (*FuncGetLastError)(int);
+typedef const char *(*FuncGetRecentErrMsg)();
+constexpr int kGetLastErrorThreadLevel0 = 0;
+
 namespace mindspore {
 class ExceptionListener {
  public:
@@ -123,9 +130,20 @@ class MS_CORE_API StaticAnalysisException {
   std::mutex lock_;
 };
 
+struct FuncInfo {
+  const char *caller_file;
+  int caller_line;
+  const char *caller_func;
+  std::string api_func;
+  int ret_val;
+};
+
+enum class UCEError : int { kNoneError = 0, kDeviceMemError, kHbmMultBitEccError, kForceStopError, kUnknownError };
+
 class MS_CORE_API UCEException {
  public:
   static UCEException &GetInstance();
+  static uint64_t ExtractUceTime(const char *error_msg);
   bool get_has_throw_error() const { return force_stop_flag_ || uce_flag_; }
 
   void set_force_stop_flag(bool flag) { force_stop_flag_ = flag; }
@@ -133,6 +151,9 @@ class MS_CORE_API UCEException {
 
   void set_uce_flag(bool flag) { uce_flag_ = flag; }
   bool get_uce_flag() const { return uce_flag_; }
+
+  void set_uce_occur_time(uint64_t time) { uce_occur_time_ = time; }
+  uint64_t get_uce_occur_time() { return uce_occur_time_; }
 
   bool enable_uce() { return uce_env_; }
   void CheckUceEnv() {
@@ -144,6 +165,10 @@ class MS_CORE_API UCEException {
     }
   }
 
+  void ProcessUceError(const FuncInfo &fn_info, FuncGetLastError fn_get_last_error,
+                       FuncGetRecentErrMsg fn_get_recent_err_msg, const std::function<UCEError(int)> &fn_get_error_type,
+                       bool is_throw_exception = false);
+
  private:
   UCEException() = default;
   ~UCEException() = default;
@@ -152,6 +177,8 @@ class MS_CORE_API UCEException {
   bool force_stop_flag_{false};
   bool uce_flag_{false};
   bool uce_env_{false};
+  uint64_t uce_occur_time_{0};
+  UCEError uce_error_type_{UCEError::kNoneError};
 };
 }  // namespace mindspore
 
