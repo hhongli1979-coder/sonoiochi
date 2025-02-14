@@ -657,6 +657,12 @@ void ConvertBackwardHookToFuncGraph(const py::object &obj) {
 }
 
 ValuePtr ConvertCellObjToFuncGraph(const py::object &obj, const ValuePtrList &args_value_list) {
+  if (py::hasattr(obj, "construct")) {
+    const auto &construct_obj = py::getattr(obj, "construct");
+    if (py::hasattr(construct_obj, "__trace_func__")) {
+      return prim::kPrimTraceGraph;
+    }
+  }
   FuncGraphPtr func_graph = ConvertToFuncGraph(obj, args_value_list);
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "Parse resolve function error.";
@@ -768,6 +774,9 @@ ValuePtr ConvertOtherObj(const py::object &obj, bool forbid_reuse = false) {
         MS_LOG(DEBUG) << "Converting the function from third-party library: " << py::str(obj);
         return std::make_shared<InterpretedObject>(obj);
       }
+    }
+    if (py::hasattr(obj, "__trace_func__")) {
+      return prim::kPrimTraceGraph;
     }
     MS_LOG(DEBUG) << "Convert the obj to func graph, type is " << obj_type;
     FuncGraphPtr func_graph = ConvertToFuncGraph(obj, {}, PYTHON_MOD_GET_PARSE_METHOD, forbid_reuse);
@@ -1063,8 +1072,9 @@ FuncGraphPtr ProcessLazyInline(const py::object &obj, const ValuePtrList &args_v
     }
     PyObjectWrapperPtr python_obj = std::make_shared<PyObjectWrapper>(obj, "graph python obj");
     base_graph->set_python_obj(python_obj);
-    MS_LOG(DEBUG) << "Parse reusing function: " << reusing_graph->ToString();
     reusing_graph = MakeReusingGraph(base_graph);
+    MS_EXCEPTION_IF_NULL(reusing_graph);
+    MS_LOG(DEBUG) << "Parse reusing function: " << reusing_graph->ToString();
     data_converter::CacheObjectValue(obj_key, reusing_graph);
   }
   // Let the original cell graph call the reusable graph.

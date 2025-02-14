@@ -1093,6 +1093,32 @@ REG_BPROP_BUILDER("Identity").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   return {dout};
 });
 
+REG_BPROP_BUILDER("MoeTokenUnpermute").SetUnusedInputs({i5}).SetBody(BODYFUNC(ib) {
+  auto permuted_tokens = ib->GetInput(kIndex0);
+  auto sorted_indices = ib->GetInput(kIndex1);
+  auto probs = ib->GetInput(kIndex2);
+  auto padded_mode = ib->GetInput(kIndex3);
+  auto restore_shape = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+
+  ShapeVector restore_shape_val = {1, 1};
+  auto padded_mode_type = padded_mode->abstract()->BuildType();
+  NodePtr res_grad;
+  if (padded_mode_type->isa<TypeNone>()) {
+    res_grad = ib->Emit("MoeTokenUnpermuteGrad", {permuted_tokens, dout, sorted_indices, probs, ib->Value<bool>(false),
+                                                  ib->EmitValue(MakeValue(restore_shape_val))});
+  } else {
+    res_grad = ib->Emit("MoeTokenUnpermuteGrad", {permuted_tokens, dout, sorted_indices, probs, padded_mode,
+                                                  ib->EmitValue(MakeValue(restore_shape_val))});
+  }
+
+  auto dpermuted_tokens =
+    permuted_tokens->need_compute_grad_out() ? ib->TupleGetItem(res_grad, kIndex0) : ib->OutZeros(permuted_tokens);
+  auto dprobs = probs->need_compute_grad_out() ? ib->TupleGetItem(res_grad, kIndex1) : ib->OutZeros(probs);
+  return {dpermuted_tokens, ib->OutZeros(sorted_indices), dprobs, ib->OutZeros(padded_mode),
+          ib->OutZeros(restore_shape)};
+});
+
 REG_BPROP_BUILDER("Clone").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   return {dout};
@@ -1316,15 +1342,18 @@ REG_BPROP_BUILDER("ScatterNd").SetUnusedInputs({i1, i2, i3}).SetBody(BODYFUNC(ib
   return {ib->OutZeros(indices), ib->GatherNd(dout, indices), ib->OutZeros(shape)};
 });
 
-REG_BPROP_BUILDER("Scatter").SetUnusedInputs({i0, i1, i2, i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("Scatter").FreeUselessValues_IO({i0, i3}, {}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
   auto dim = ib->GetInput(kIndex1);
   auto index = ib->GetInput(kIndex2);
   auto src = ib->GetInput(kIndex3);
   auto reduce = ib->GetInput(kIndex4);
   auto dout = ib->GetInput(kIndex6);
-  auto input_grad = ib->Emit("ScatterValue", {dout, dim, index, ib->EmitValue(MakeValue<float>(0)), reduce});
+  auto input_grad = input->need_compute_grad_out()
+                      ? ib->Emit("ScatterValue", {dout, dim, index, ib->EmitValue(MakeValue<float>(0)), reduce})
+                      : ib->OutZeros(input);
   auto idx_shape = ib->GetShape(index);
-  if (IsShapeNone(idx_shape)) {
+  if (IsShapeNone(idx_shape) || !src->need_compute_grad_out()) {
     return {input_grad, ib->OutZeros(dim), ib->OutZeros(index), ib->OutZeros(src), ib->OutZeros(reduce)};
   }
   auto src_grad = ib->GatherD(dout, dim, index);
@@ -1351,7 +1380,8 @@ REG_BPROP_BUILDER("InplaceScatterSrc").FreeUselessValues_IO({i0, i3}, {}).SetBod
 // Grad of inplace scatter with reduce is not supported, returns zeros of self / dim / index / src / reduce
 REG_BPROP_BUILDER("InplaceScatterSrcReduce").FreeUselessValues_IO({}, {}).SetBody(ReturnZeros);
 
-REG_BPROP_BUILDER("ScatterValue").SetUnusedInputs({i0, i1, i2, i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("ScatterValue").FreeUselessValues_IO({i0, i3}, {}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
   auto dim = ib->GetInput(kIndex1);
   auto index = ib->GetInput(kIndex2);
   auto src = ib->GetInput(kIndex3);
