@@ -3786,6 +3786,90 @@ void GraphScheduler::LinkKernelActorsForSubGraphExecute(const ActorSet *actor_se
     for (auto &super_kernel_actor : actor_set->super_kernel_actors_) {
       MS_EXCEPTION_IF_NULL(super_kernel_actor);
       super_kernel_actor->BuildAndLinkKernelActors();
+
+      std::map<size_t, std::pair<AID, DataArrow *>> input_index_to_input_arrow;
+      for (const auto &pair : super_kernel_actor->input_data_arrow_aids_) {
+        if (pair.second == nullptr) {
+          continue;
+        }
+        input_index_to_input_arrow[pair.second->to_input_index_] = pair;
+      }
+      for (size_t i = 0; i < super_kernel_actor->is_input_used_.size(); ++i) {
+        if (super_kernel_actor->is_input_used_[i]) {
+          continue;
+        }
+        const auto &iter = input_index_to_input_arrow.find(i);
+        if (iter == input_index_to_input_arrow.end()) {
+          continue;
+        }
+        const auto &input_arrow = iter->second.second;
+        const auto &from_actor = FetchActor(iter->second.first.Name());
+        if (from_actor == nullptr) {
+          continue;
+        }
+        if (from_actor->type() == KernelTransformType::kCopyActor) {
+          const auto &copy_actor = dynamic_cast<CopyActor *>(from_actor);
+          MS_EXCEPTION_IF_NULL(from_actor);
+          copy_actor->output_free_size_++;
+          MS_LOG(WARNING) << "Add free size for copy actor:" << copy_actor->GetAID()
+                          << " to super kernel actor:" << super_kernel_actor->GetAID();
+        } else if (from_actor->type() == KernelTransformType::kSuperKernelActor) {
+          const auto &from_super_kernel_actor = dynamic_cast<SuperKernelActor *>(from_actor);
+          MS_EXCEPTION_IF_NULL(from_super_kernel_actor);
+          if (from_super_kernel_actor->output_data_nodes_.size() !=
+              from_super_kernel_actor->output_data_arrows_.size()) {
+            MS_LOG(WARNING) << "Invalid output node size:" << from_super_kernel_actor->output_data_nodes_.size()
+                            << " and arrow size:" << from_super_kernel_actor->output_data_arrows_.size()
+                            << " for actor:" << from_super_kernel_actor->GetAID();
+            continue;
+          }
+          const auto &arrow_iter = std::find_if(
+            from_super_kernel_actor->output_data_arrows_.begin(), from_super_kernel_actor->output_data_arrows_.end(),
+            [input_arrow](const auto &arrow) { return arrow.get() == input_arrow; });
+          if (arrow_iter == from_super_kernel_actor->output_data_arrows_.end()) {
+            MS_LOG(WARNING) << "Invalid input_data arrow, to actor:" << input_arrow->to_op_id_
+                            << " for actor:" << super_kernel_actor->GetAID();
+            continue;
+          }
+          size_t output_index = arrow_iter - from_super_kernel_actor->output_data_arrows_.begin();
+          const auto &from_kernel = from_super_kernel_actor->output_data_nodes_[output_index];
+          if (from_kernel == nullptr || !from_kernel->isa<CNode>() ||
+              from_super_kernel_actor->cnode_to_kernel_actor_.find(from_kernel) ==
+                from_super_kernel_actor->cnode_to_kernel_actor_.end()) {
+            MS_LOG(DEBUG) << "Invalid from kernel:" << (from_kernel == nullptr ? "nullptr" : from_kernel->DebugString())
+                          << " from actor:" << from_super_kernel_actor->GetAID()
+                          << " to actor:" << super_kernel_actor->GetAID();
+            continue;
+          }
+          const auto &kernel_actor = from_super_kernel_actor->cnode_to_kernel_actor_[from_kernel];
+          MS_EXCEPTION_IF_NULL(kernel_actor);
+          if (LongToSize(input_arrow->from_output_index_) >= kernel_actor->output_device_tensors_.size()) {
+            MS_LOG(WARNING) << "Invalid kernel actor:" << kernel_actor->GetAID()
+                            << " output index:" << input_arrow->from_output_index_
+                            << " for kernel:" << from_kernel->fullname_with_scope();
+            continue;
+          }
+          auto &free_list = kernel_actor->new_memory_free_list_;
+          if (free_list.size() < kernel_actor->input_free_index_.size() + kernel_actor->output_free_index_.size()) {
+            MS_LOG(WARNING) << "Invalid kernel actor:" << kernel_actor
+                            << " input free list:" << kernel_actor->input_free_index_
+                            << " output free list:" << kernel_actor->output_free_index_
+                            << " in actor:" << from_super_kernel_actor->GetAID();
+            continue;
+          }
+          free_list.insert(
+            free_list.begin() + kernel_actor->input_free_index_.size() + kernel_actor->output_free_index_.size(),
+            kernel_actor->output_device_tensors_[input_arrow->from_output_index_]);
+          MS_LOG(WARNING) << "Add free index:" << input_arrow->from_output_index_
+                          << " device address:" << kernel_actor->output_device_tensors_[input_arrow->from_output_index_]
+                          << " for kernel actor:" << kernel_actor->GetAID()
+                          << " in super kernel actor:" << from_super_kernel_actor->GetAID();
+          kernel_actor->output_free_index_.emplace_back(input_arrow->from_output_index_);
+        } else {
+          MS_LOG(INFO) << "Skip fix ref count for actor:" << from_actor->GetAID()
+                       << " to actor:" << super_kernel_actor->GetAID() << " to index:" << i;
+        }
+      }
     }
   }
 }

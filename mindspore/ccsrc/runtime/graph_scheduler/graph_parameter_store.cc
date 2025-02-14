@@ -57,7 +57,8 @@ void GraphParameterStore::ResetAddrRefCount(size_t outer_index, size_t inner_ind
       MS_LOG(EXCEPTION) << "Invalid user count:0 for parameter store outer index:" << outer_index
                         << " inner index:" << inner_index << " for device address:" << device_tensor;
     }
-    device_tensor->set_new_ref_count(user_cnt - 1);
+    // When allocate memory, the ref count would be increase, so it should be decrease here.
+    device_tensor->set_new_ref_count(user_cnt == SIZE_MAX ? SIZE_MAX : user_cnt - 1);
     MS_LOG(DEBUG) << "Parameter store set new ref count:" << user_cnt - 1
                   << " for device address:" << device_tensor->PrintInfo();
     return;
@@ -73,7 +74,8 @@ void GraphParameterStore::ResetAddrRefCount(size_t outer_index, size_t inner_ind
       MS_LOG(EXCEPTION) << "Invalid user count:0 for parameter store outer index:" << outer_index
                         << " inner index:" << inner_index << " for device address:" << heter_device_tensor;
     }
-    heter_device_tensor->set_new_ref_count(user_cnt - 1);
+    // When allocate memory, the ref count would be increase, so it should be decrease here.
+    heter_device_tensor->set_new_ref_count(user_cnt == SIZE_MAX ? SIZE_MAX : user_cnt - 1);
     MS_LOG(DEBUG) << "Parameter store set new ref count:" << user_cnt - 1
                   << " for device address:" << heter_device_tensor->PrintInfo();
   }

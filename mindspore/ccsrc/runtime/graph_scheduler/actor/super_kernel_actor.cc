@@ -1260,15 +1260,12 @@ void SuperKernelActor::SetRelationForControlFlow() {
   }
 }
 
-void SuperKernelActor::FixRefCountForInputArrow() {}
-
 void SuperKernelActor::BuildAndLinkKernelActors() {
   MS_LOG(DEBUG) << "Build and link for actor:" << GetAID() << " kbk execute:" << enable_kbk_sub_graph_execute_;
   if (enable_kbk_sub_graph_execute_) {
     BuildKernelActors();
     LinkKernelActors();
     SetRelationForControlFlow();
-    FixRefCountForInputArrow();
   }
 }
 

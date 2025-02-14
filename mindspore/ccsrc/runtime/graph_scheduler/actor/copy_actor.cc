@@ -260,11 +260,17 @@ void CopyActor::FetchDeviceTensor(OpContext<DeviceTensor> *const context) {
 
 void CopyActor::IncreaseNewRefCounts(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(output_device_tensor_[0]);
-  for (size_t i = 0; i < output_data_arrows_.size(); ++i) {
-    output_device_tensor_[0]->IncreaseNewRefCount();
+  if (output_data_arrows_.size() < output_free_size_) {
+    std::stringstream error_info;
+    error_info << "Invalid output size:" << output_data_arrows_.size() << " and free size:" << output_free_size_
+               << " for actor:" << GetAID();
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info.str());
   }
-  MS_LOG(DEBUG) << "Increase new ref count for device address:" << output_device_tensor_[0]->PrintInfo()
-                << " in actor:" << GetAID();
+  for (size_t i = 0; i < output_data_arrows_.size() - output_free_size_; ++i) {
+    output_device_tensor_[0]->IncreaseNewRefCount();
+    MS_LOG(DEBUG) << "Increase new ref count for device address:" << output_device_tensor_[0]->PrintInfo()
+                  << " in actor:" << GetAID();
+  }
 }
 
 void CopyActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, const DataArrowPtr &, const AnfNodePtr &,

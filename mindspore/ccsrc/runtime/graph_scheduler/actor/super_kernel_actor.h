@@ -138,7 +138,6 @@ class SuperKernelActor : public DebugAwareActor {
   // When there is control flow in the graph, in order to control the execution of the kernel actor the relationship
   // between condition actor, as well as the relationship between condition actor and kernel actors, should be set.
   void SetRelationForControlFlow();
-  void FixRefCountForInputArrow();
   void AnalyseNodesDependence(const HashMap<size_t, AnfNodePtr> &device_tensor_store_keys_map,
                               const HashMap<size_t, ParameterInfo> &parameter_indexs_map,
                               const HashMap<AnfNodePtr, std::vector<size_t>> &output_node_to_actor_output_index,
