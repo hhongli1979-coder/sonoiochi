@@ -1391,7 +1391,49 @@ bool AnfAlgo::IsSwitchCall(const CNodePtr &call_node) {
   MS_LOG(INTERNAL_EXCEPTION) << "Unexpected input1 of call node,input1:" << input1->DebugString() << "."
                              << trace::DumpSourceLines(call_node);
 }
+std::shared_ptr<std::pair<std::vector<uint32_t>, std::vector<uint32_t>>> AnfAlgo::GetCommNodeRanksInfo(
+  const CNodePtr &cnode) {
+  std::shared_ptr<std::pair<std::vector<uint32_t>, std::vector<uint32_t>>> res = nullptr;
+  if (!(IsCommunicationOp(cnode) && HasNodeAttr(kAttrGroup, cnode))) {
+    return res;
+  }
+  auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
+  std::vector<uint32_t> comm_ranks;
+  if (group_name == "hccl_world_group") {
+    uint32_t rank_size = 1;
+#if !defined(BUILD_LITE)
+    rank_size = distributed::collective::CollectiveManager::instance()->global_rank_size();
+#endif
+    comm_ranks.resize(rank_size);
+    std::iota(comm_ranks.begin(), comm_ranks.end(), 0);
+  } else {
+#if !defined(BUILD_LITE)
+    comm_ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(group_name);
+#else
+    comm_ranks = {0};
+#endif
+  }
+  std::string comm_ranks_str = std::accumulate(
+    comm_ranks.begin(), comm_ranks.end(), std::string(),
+    [](const std::string &a, uint32_t b) { return a.empty() ? std::to_string(b) : a + " " + std::to_string(b); });
 
+  auto get_rank = [&](const std::string &attr_name) -> uint32_t {
+    uint32_t rank_value = std::numeric_limits<uint32_t>::max();
+    if (common::AnfAlgo::HasNodeAttr(attr_name, cnode)) {
+      int64_t rank_attr = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, attr_name);
+      if (rank_attr >= 0 && static_cast<size_t>(rank_attr) < comm_ranks.size()) {
+        rank_value = comm_ranks[static_cast<size_t>(rank_attr)];
+      } else {
+        MS_LOG(EXCEPTION) << "Invalid rank_attr value: " << rank_attr << ", or out of range for comm_ranks with size "
+                          << comm_ranks.size();
+      }
+    }
+    return rank_value;
+    // return rank_value == std::numeric_limits<uint32_t>::max() ? "" : std::to_string(rank_value);
+  };
+  std::vector<uint32_t> ranks = {get_rank(kAttrSrcRank), get_rank(kAttrDestRank), get_rank(kAttrRootRank)};
+  return std::make_shared<std::pair<std::vector<uint32_t>, std::vector<uint32_t>>>(comm_ranks, ranks);
+}
 bool AnfAlgo::IsScalarInput(const CNodePtr &cnode, size_t index) {
   auto shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, index);
   if (shape.empty()) {
