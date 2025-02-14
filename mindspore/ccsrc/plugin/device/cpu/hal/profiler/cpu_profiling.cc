@@ -232,11 +232,12 @@ void CPUProfiler::RecordGpuOneStepStartEndInfo() {
   }
 }
 
-void CPUProfiler::RecordMemoryPoolInfo(const size_t total_allocated, const size_t total_reserved,
+[[gnu::used]] void CPUProfiler::RecordMemoryPoolInfo(const size_t total_allocated, const size_t total_reserved,
                                        const size_t used_by_event_mem) {
   if (!GetEnableFlag() || !GetProfileMemoryFlag()) {
     return;
   }
+  std::lock_guard<std::mutex> lock(mutex_);
   MemoryPoolInfo memory_info;
   memory_info.time_stamp = GetHostMonoTimeStamp();
   memory_info.total_allocated = total_allocated;

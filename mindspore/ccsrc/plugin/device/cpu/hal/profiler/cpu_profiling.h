@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -57,8 +58,8 @@ class BACKEND_EXPORT CPUProfiler : public Profiler {
   void SetRuntimeStart(const std::string op_name, const uint64_t start_timestamp);
   void RecordFrameWorkInfo(const CNodePtr &kernel);
   void RecordFrameWorkInfo(const std::string &op_name, const std::vector<BaseShapePtr> &input_shapes);
-  void RecordMemoryPoolInfo(const size_t total_allocated, const size_t total_reserved,
-                            const size_t total_active) override;
+  [[gnu::used]] void RecordMemoryPoolInfo(const size_t total_allocated, const size_t total_reserved,
+                                            const size_t total_active) override;
   std::vector<CurKernelInfo> all_kernel_info_;
   std::mutex kernel_mutex_;
 
@@ -78,6 +79,8 @@ class BACKEND_EXPORT CPUProfiler : public Profiler {
   uint64_t op_time_stop_;
 
   std::optional<bool> is_gpu_hetero_ = {};
+
+  std::mutex mutex_;
 };
 }  // namespace cpu
 }  // namespace profiler
