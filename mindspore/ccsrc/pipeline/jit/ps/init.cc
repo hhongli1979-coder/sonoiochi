@@ -170,6 +170,7 @@ void RegModule(py::module *m) {
   RegFunctional(m);
   RegSignatureEnumRW(m);
   RegRandomSeededGenerator(m);
+  RegJitInit(m);
   mindspore::tensor::RegMetaTensor(m);
   mindspore::tensor::RegCSRTensor(m);
   mindspore::tensor::RegCOOTensor(m);
