@@ -99,6 +99,7 @@ void TensorPy::SetDevice(const std::string &dev) { device_ = dev; }
 
 const TensorPtr TensorPy::GetTensor() const {
   MS_EXCEPTION_IF_NULL(tensor_);
+  const_cast<BaseTensorPtr &>(tensor_) = GetBaseTensor();
   TensorPtr tensor = std::dynamic_pointer_cast<Tensor>(tensor_);
   if (tensor == nullptr) {
     MS_LOG(WARNING) << "BaseTensor cannot convert to Tensor";
@@ -110,6 +111,9 @@ const TensorPtr TensorPy::GetTensor() const {
 }
 
 const BaseTensorPtr TensorPy::GetBaseTensor() const {
+  if (tensor_ == nullptr) {
+    const_cast<BaseTensorPtr &>(tensor_) = const_cast<std::future<BaseTensorPtr>&>(future_).get();
+  }
   MS_EXCEPTION_IF_NULL(tensor_);
   return tensor_;
 }
@@ -454,10 +458,10 @@ PyObject *PackTensor(const BaseTensorPtr &tensor) {
     return nullptr;
   }
   auto result = (PyType<TensorPy> *)obj;
-  if (tensor == nullptr) {
-    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
-    return nullptr;
-  }
+//  if (tensor == nullptr) {
+//    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+//    return nullptr;
+//  }
 
   new (&result->value) TensorPy(tensor);
   return reinterpret_cast<PyObject *>(result);

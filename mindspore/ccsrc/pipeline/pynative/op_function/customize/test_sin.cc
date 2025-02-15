@@ -32,6 +32,9 @@ py::object ME_EXPORT Pyboost_Sin_Base_New(const PrimitivePtr &prim, const py::li
 
   op_run_info->source_type = converter.source_type();
 
+  auto output = tensor::MakeTuple<tensor::TensorWrapper, 1>();
+  auto promises = tensor::TransformPromise(output);
+
   // TODO: Not support multi-thread yet.
   {
     GilReleaseWithCheck no_gil;
@@ -58,8 +61,10 @@ py::object ME_EXPORT Pyboost_Sin_Base_New(const PrimitivePtr &prim, const py::li
   PyNativeAlgo::PyBoost::DataSyncForGraph(op);
   kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
 
+  tensor::SetPromise(promises, outputs);
+
   MS_LOG(DEBUG) << "Run Pyboost_Sin end";
-  return py::reinterpret_borrow<py::object>(tensor::Wrap(outputs));
+  return py::reinterpret_steal<py::object>(TransformOutput(output));
 #else
   return PyNativeAlgo::PyBoost::RunPyFunction(prim, args);
 #endif
