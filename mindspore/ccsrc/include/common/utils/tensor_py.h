@@ -111,6 +111,8 @@ class COMMON_EXPORT TensorPy {
   static size_t GetFusionSize(const TensorPyPtrList &flat_tensorpys);
   bool HasAutoGrad() const;
   bool NeedContiguous() const;
+  PyObject* GetFlattenTensor();
+  void SetFlattenTensor(PyObject* tensor);
 
  private:
   bool init_finished_flag_{false};
@@ -123,10 +125,7 @@ class COMMON_EXPORT TensorPy {
   py::object symbolic_shape_;
   std::string device_;
   BaseTensorPtr tensor_{nullptr};
-  TensorPyPtr flatten_tensor_{nullptr};
-
-  const TensorPyPtr GetFlattenTensor();
-  void SetFlattenTensor(const TensorPyPtr tensor);
+  PyObject* flatten_tensor_;
 };
 
 COMMON_EXPORT bool IsTensorPy(const py::handle &obj);

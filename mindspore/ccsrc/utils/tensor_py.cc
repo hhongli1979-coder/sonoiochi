@@ -228,9 +228,9 @@ void TensorPy::SetParamInfo(const ParamInfoPtr &param_info) {
   GetBaseTensor()->set_param_info(param_info);
 }
 
-const TensorPyPtr TensorPy::GetFlattenTensor() { return flatten_tensor_; }
+PyObject* TensorPy::GetFlattenTensor() { return flatten_tensor_; }
 
-void TensorPy::SetFlattenTensor(const TensorPyPtr tensor) {
+void TensorPy::SetFlattenTensor(PyObject* tensor) {
   if (tensor == nullptr) {
     return;
   }
@@ -245,54 +245,12 @@ bool TensorPy::IsFlattened(const TensorPyPtrList &tensorpys) {
 }
 
 TensorPyPtrList TensorPy::FlattenTensors(const TensorPyPtrList &tensorpys, size_t fusion_size) {
-  TensorPtrList tensors;
-  (void)std::transform(tensorpys.begin(), tensorpys.end(), std::back_inserter(tensors),
-                       [](const TensorPyPtr &p) { return p->GetTensor(); });
-  TensorPtrList out_tensors = Tensor::FlattenTensors(tensors, fusion_size);
   TensorPyPtrList out;
-  (void)std::transform(out_tensors.begin(), out_tensors.end(), std::back_inserter(out),
-                       [&tensorpys](const TensorPtr &p) {
-                         auto tensorpy = std::make_shared<TensorPy>(p);
-                         for (auto t : tensorpys) {
-                           auto flatten = Tensor::GetFlattenedTensor(t->GetTensor());
-                           if (p == flatten) {
-                             t->SetFlattenTensor(tensorpy);
-                           }
-                         }
-                         return tensorpy;
-                       });
   return out;
 }
 
 TensorPyPtrList TensorPy::GetFlattenedTensors(const TensorPyPtrList &tensorpys) {
-  TensorPtrList tensors;
-  (void)std::transform(tensorpys.begin(), tensorpys.end(), std::back_inserter(tensors),
-                       [](const TensorPyPtr &p) { return p->GetTensor(); });
-  TensorPtrList out_tensors = Tensor::GetFlattenedTensors(tensors);
-  if (out_tensors.empty()) {
-    return {};
-  }
-
-  // Use std::map to keep order by type id.
-  std::map<TypeId, OrderedSet<TensorPyPtr>> chunk_map;
-  for (auto &tensorpy : tensorpys) {
-    auto owner_tensorpy = tensorpy->GetFlattenTensor();
-    auto get_normalize_type = [](TypeId id) {
-      if (id == kNumberTypeFloat) {
-        // kNumberTypeFloat is an alias of kNumberTypeFloat32.
-        return kNumberTypeFloat32;
-      }
-      return id;
-    };
-    auto chunk_dtype = get_normalize_type(tensorpy->GetDataType());
-    chunk_map[chunk_dtype].add(owner_tensorpy);
-  }
-  // Generate result tensorpy list.
   TensorPyPtrList result_tensorpys;
-  for (auto &entry : chunk_map) {
-    auto &chunk_tensors = entry.second;
-    (void)result_tensorpys.insert(result_tensorpys.end(), chunk_tensors.begin(), chunk_tensors.end());
-  }
   return result_tensorpys;
 }
 

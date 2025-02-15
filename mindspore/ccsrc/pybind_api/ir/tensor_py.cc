@@ -2332,48 +2332,75 @@ static PyObject *TensorPython_GetFlattenTensors(PyObject *self, PyObject *args, 
     return nullptr;
   }
 
-  TensorPtrList tensorpys;
+  TensorPtrList tensors;
+  std::vector<TensorPy> tensorpys;
   Py_ssize_t len = PyList_Size(py_tensor_list);
   for (Py_ssize_t i = 0; i < len; ++i) {
     PyObject *item = PyList_GetItem(py_tensor_list, i);
     Py_INCREF(item);
     PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
-    tensorpys.push_back(tensor->value.GetTensor());
+    tensors.push_back(tensor->value.GetTensor());
+    tensorpys.push_back(tensor->value);
   }
-  TensorPtrList out = Tensor::GetFlattenedTensors(tensorpys);
-  for (size_t i = 0; i < out.size(); ++i) {
-    PyObject *item = PyList_GetItem(py_tensor_list, i);
-    PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
-    new (&tensor->value) TensorPy(tensorpys[i]);
+  TensorPtrList out_tensors = Tensor::GetFlattenedTensors(tensors);
+  if (out_tensors.empty()) {
+    Py_RETURN_NONE;
   }
-  Py_INCREF(py_tensor_list);
-  return py_tensor_list;
+  std::map<TypeId, OrderedSet<PyObject *>> chunk_map;
+  for (auto &tensorpy : tensorpys) {
+    auto owner_tensorpy = tensorpy.GetFlattenTensor();
+    auto get_normalize_type = [](TypeId id) {
+      if (id == kNumberTypeFloat) {
+        // kNumberTypeFloat is an alias of kNumberTypeFloat32.
+        return kNumberTypeFloat32;
+      }
+      return id;
+    };
+    auto chunk_dtype = get_normalize_type(tensorpy.GetDataType());
+    chunk_map[chunk_dtype].add(owner_tensorpy);
+  }
+  py::list result_tensorpys;
+  for (const auto& entry : chunk_map) {
+      const auto& chunk_tensors = entry.second;
+      for (const auto& tensor_obj : chunk_tensors) {
+          result_tensorpys.append(tensor_obj);
+      }
+  }
+  return result_tensorpys.release().ptr();
 }
 
 static PyObject *TensorPython_FlattenTensors(PyObject *self, PyObject *args, PyObject *kwargs) {
   PyObject *py_tensor_list;
   size_t fusion_size = 0;
-
   if (!PyArg_ParseTuple(args, "O|k", &py_tensor_list, &fusion_size)) {
     return nullptr;
   }
-
-  TensorPtrList tensorpys;
+  TensorPtrList tensors;
+  std::vector<TensorPy> tensorpys;
   Py_ssize_t len = PyList_Size(py_tensor_list);
   for (Py_ssize_t i = 0; i < len; ++i) {
     PyObject *item = PyList_GetItem(py_tensor_list, i);
-    Py_INCREF(item);
     PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
-    tensorpys.push_back(tensor->value.GetTensor());
+    tensors.push_back(tensor->value.GetTensor());
+    tensorpys.push_back(tensor->value);
   }
-  TensorPtrList out = Tensor::FlattenTensors(tensorpys, fusion_size);
-  for (size_t i = 0; i < out.size(); ++i) {
-    PyObject *item = PyList_GetItem(py_tensor_list, i);
-    PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
-    new (&tensor->value) TensorPy(tensorpys[i]);
+  TensorPtrList out_tensors = Tensor::FlattenTensors(tensors, fusion_size);
+  PyObject *resultList = PyList_New(out_tensors.size());
+  int index = 0;
+  for (auto &tensor : out_tensors) {
+    std::make_shared<TensorPy>(tensor);
+    PyObject *outTensor = TensorPythonInit(std::make_shared<TensorPy>(tensor));
+    for (Py_ssize_t i = 0; i < len; ++i) {
+      PyObject *item = PyList_GetItem(py_tensor_list, i);
+      PyType<TensorPy> *tensorPython = (PyType<TensorPy> *)item;
+      auto flatten = Tensor::GetFlattenedTensor(tensorPython->value.GetTensor());
+      if (tensor == flatten) {
+        tensorPython->value.SetFlattenTensor(outTensor);
+      }
+    }
+    PyList_SetItem(resultList, index++, outTensor);
   }
-  Py_INCREF(py_tensor_list);
-  return py_tensor_list;
+  return resultList;
 }
 
 static PyObject *TensorPython_GetFusionSize(PyObject *self, PyObject *args, PyObject *kwargs) {
@@ -3055,7 +3082,7 @@ void RegPyTensor(py::module *m) {
     return;
   }
 
-  static const char *type_name = "mindspore._c_expression.TensorPy";
+  static const char *type_name = "TensorPy";
   PyObjectPtr name = SafePtr1(PyUnicode_FromString(type_name));
   PyObjectPtr qualname = SafePtr1(PyUnicode_FromString(type_name));
 
