@@ -15,11 +15,12 @@
  */
 
 #include "kernel/ascend/pyboost/customize/addcdiv_ext.h"
-#include "kernel/common/pyboost/op_runner.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
-#include "runtime/hardware/device_context_manager.h"
+#include <memory>
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "kernel/ascend/pyboost/auto_generate/transpose.h"
+#include "mindspore/ccsrc/pyboost/op_register.h"
+#include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
-#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
 namespace kernel {

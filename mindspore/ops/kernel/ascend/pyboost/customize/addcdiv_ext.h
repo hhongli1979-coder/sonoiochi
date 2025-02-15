@@ -16,11 +16,12 @@
 
 #ifndef MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_ADDCDIVEXT_ASCEND_H_
 #define MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_ADDCDIVEXT_ASCEND_H_
-
 #include <memory>
+#include <vector>
 #include "ir/tensor.h"
-#include "ir/scalar.h"
-#include "kernel/common/pyboost/op_runner.h"
+#include "ir/value.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "mindspore/ccsrc/pyboost/op_runner.h"
 
 namespace mindspore {
 namespace kernel {

@@ -20,7 +20,8 @@
 #include <functional>
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
-#include "transform/acl_ir/op_api_convert.h"
+#include "plugin/device/ascend/acl_ir/op_api_convert.h"
+#include "plugin/device/ascend/acl_ir/acl_helper.h"
 #include "abstract/ops/primitive_infer_map.h"
 
 namespace mindspore {
@@ -28,7 +29,7 @@ namespace kernel {
 
 void AddcdivExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
-  auto value = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex3]);
+  auto value = device::ascend::ConvertKernelTensor<ScalarPtr>(inputs[kIndex3]);
 
   GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], value, outputs[kIndex0]);
 }
@@ -36,7 +37,7 @@ void AddcdivExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &input
 bool AddcdivExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto value = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex3]);
+  auto value = device::ascend::ConvertKernelTensor<ScalarPtr>(inputs[kIndex3]);
 
   RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], value, outputs[kIndex0]);
   return true;
