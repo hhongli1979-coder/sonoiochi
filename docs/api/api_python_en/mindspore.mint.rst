@@ -490,6 +490,7 @@ Non-linear activation functions
 
     mindspore.mint.nn.functional.batch_norm
     mindspore.mint.nn.functional.elu
+    mindspore.mint.nn.functional.elu_
     mindspore.mint.nn.functional.gelu
     mindspore.mint.nn.functional.group_norm
     mindspore.mint.nn.functional.hardshrink
@@ -607,6 +608,7 @@ Inverses
     mindspore.mint.linalg.matrix_norm
     mindspore.mint.linalg.norm
     mindspore.mint.linalg.vector_norm
+    mindspore.mint.linalg.qr
 
 mindspore.mint.special
 ----------------------

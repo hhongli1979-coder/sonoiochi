@@ -20,8 +20,8 @@
 #include <map>
 #include <nlohmann/json.hpp>
 #include "src/common/file_utils.h"
-#include "transform/symbol/acl_prof_symbol.h"
-#include "transform/symbol/symbol_utils.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_prof_symbol.h"
+#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 
 namespace mindspore::kernel {
 namespace acl {
@@ -32,6 +32,7 @@ std::map<std::string, aclprofAicoreMetrics> kAicMetrics{{"ArithmeticUtilization"
                                                         {"MemoryL0", ACL_AICORE_L0B_AND_WIDTH},
                                                         {"ResourceConflictRatio", ACL_AICORE_RESOURCE_CONFLICT_RATIO},
                                                         {"MemoryUB", ACL_AICORE_MEMORY_UB},
+                                                        {"MemoryAccess", ACL_AICORE_MEMORY_ACCESS},
                                                         {"None", ACL_AICORE_NONE}};
 std::string RealPath(const char *path) {
   if (path == nullptr) {

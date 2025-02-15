@@ -25,14 +25,15 @@
 #include "common/debug/profiler/profiling_python.h"
 #include "plugin/device/ascend/hal/profiler/mstx/mstx_mgr.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
-#include "plugin/device/ascend/hal/device/ascend_memory_pool.h"
+#include "plugin/res_manager/ascend/mem_manager/ascend_memory_pool.h"
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "transform/symbol/acl_prof_symbol.h"
-#include "transform/symbol/acl_rt_symbol.h"
-#include "transform/symbol/symbol_utils.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_prof_symbol.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
+#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "plugin/res_manager/ascend/hal_manager/ascend_err_manager.h"
 
 using mindspore::device::ascend::ErrorManagerAdapter;
 
@@ -56,6 +57,7 @@ std::map<std::string, aclprofAicoreMetrics> kAicMetrics{{"ArithmeticUtilization"
                                                         {"ResourceConflictRatio", ACL_AICORE_RESOURCE_CONFLICT_RATIO},
                                                         {"MemoryUB", ACL_AICORE_MEMORY_UB},
                                                         {"L2Cache", ACL_AICORE_L2_CACHE},
+                                                        {"MemoryAccess", ACL_AICORE_MEMORY_ACCESS},
                                                         {"None", ACL_AICORE_NONE}};
 
 std::map<std::string, uint64_t> profLevelMap{
@@ -131,7 +133,8 @@ void AscendProfiler::InitAclConfig() {
     }
   }
 
-  aclprofAicoreMetrics aicMetrics = GetAicMetrics();
+  aclprofAicoreMetrics aicMetrics = CheckAicMetricsFeature(GetAicMetrics(), config_.profilerLevel);
+
   uint64_t mask = GetAclProfMask(aicMetrics);
   uint32_t deviceList[1] = {config_.deviceId};
   uint32_t deviceNum = 1;
@@ -148,6 +151,16 @@ aclprofAicoreMetrics AscendProfiler::GetAicMetrics() const {
     MS_LOG(INFO) << "aicore_metrics is " << config_.aicoreMetrics << ", aicMetrics is " << aicMetrics;
   }
   return aicMetrics;
+}
+
+aclprofAicoreMetrics CheckAicMetricsFeature(aclprofAicoreMetrics aic_metrics, int8_t profiler_level)
+{
+  if (aic_metrics == ACL_AICORE_MEMORY_ACCESS &&
+      !FeatureMgr::GetInstance()->IsSupportFeature(FeatureType::FEATURE_MEMORY_ACCESS)) {
+    MS_LOG(EXCEPTION) << "AicMetrics is not supported to set to MemoryAccess.");
+    return (profiler_level >= 1 ? ACL_AICORE_PIPE_UTILIZATION : ACL_AICORE_NONE);
+      }
+  return aic_metrics;
 }
 
 uint64_t AscendProfiler::GetAclProfMask(aclprofAicoreMetrics aicMetrics) {
