@@ -57,6 +57,7 @@
 #include "pipeline/jit/pi/external.h"
 #include "include/common/np_dtype/np_dtypes.h"
 #include "include/common/amp/amp.h"
+#include "pipeline/pynative/op_function/customize/test_sin.h"
 
 namespace py = pybind11;
 using GraphExecutorPy = mindspore::pipeline::GraphExecutorPy;
@@ -200,6 +201,7 @@ void RegModule(py::module *m) {
   mindspore::runtime::RegRuntimeConf(m);
   mindspore::pynative::RegPyNativeExecutor(m);
   mindspore::pynative::RegisterPyBoostFunction(m);
+  mindspore::pynative::RegisterManualFunction(m);
   mindspore::pynative::RegisterCustomizeFunction(m);
   mindspore::pynative::RegisterFunctional(m);
   mindspore::pynative::RegDirectOps(m);
