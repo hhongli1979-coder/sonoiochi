@@ -92,6 +92,7 @@ class InternalKernelMod : public KernelMod {
   std::vector<size_t> nz_output_indices_;
   std::string fullname_;
   SimpleSpinLock lock_;
+  bool use_cache_{true};
 };
 
 using InternalKernelModPtr = std::shared_ptr<InternalKernelMod>;

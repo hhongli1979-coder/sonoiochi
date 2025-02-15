@@ -81,6 +81,16 @@ bool InternalKernelMod::Init(const std::vector<KernelTensor *> &inputs, const st
     }
   }
 
+  // check if using cache for the current op
+  std::string disable_op_env = common::GetEnv("MS_INTERNAL_DISABLE_TILING_CACHE_OP");
+  if (disable_op_env == "ALL" || disable_op_env == "all") {
+    use_cache_ = false;
+  } else {
+    std::set<std::string> disable_op_list;
+    common::SplitString(disable_op_env, ',', &disable_op_list);
+    use_cache_ = (std::find(disable_op_list.begin(), disable_op_list.end(), kernel_name_) == disable_op_list.end());
+  }
+
   return true;
 }
 
@@ -203,7 +213,9 @@ void InternalKernelMod::GetOrGenerateTiling(const std::vector<KernelTensor *> &i
       }
       MS_LOG(INFO) << "The tiling memory pool is full, comb out not used items: " << erased_items.size();
     }
-    (void)InternalTilingCache::GetInstance().Insert(key, tiling_info_ptr);
+    if (use_cache_) {
+      (void)InternalTilingCache::GetInstance().Insert(key, tiling_info_ptr);
+    }
     last_item_ = tiling_info_ptr;
   } else {
     internal_op_->SetTilingInfo(tiling_cache_item->tiling_info_);
