@@ -493,6 +493,42 @@ PyObject *Wrap(const ValuePtr &value) {
 
 PyTypeObject *getTensorPyType() { return TensorPy_Type; }
 
+std::promise<BaseTensorPtr> MakeFuturePromisePair(TensorPy *tensor_py) {
+  std::promise<BaseTensorPtr> promise;
+  tensor_py->SetFuture(promise.get_future());
+  return promise;
+}
+
+void DispatchTensorPy(TensorPy *tensor_py) {
+  auto pt = std::make_tuple(MakeFuturePromisePair(tensor_py));
+  auto dispatch_func = [pt = std::move(pt)]() mutable {
+    auto output = std::make_shared<BaseTensor>();
+    std::get<0>(pt).set_value(output);
+  };
+  dispatch_func();
+}
+
+void SetPromise(const std::tuple<std::promise<BaseTensorPtr>> &promises, const BaseTensorPtr &tensor) {
+  auto &p = std::get<0>(promises);
+  const_cast<std::promise<BaseTensorPtr>&>(p).set_value(tensor);
+}
+
+void Main() {
+  auto t1 = MakeTuple<TensorWrapper, 1>();
+  PyObject *output_1 = TransformOutput(t1);
+  std::tuple<std::promise<BaseTensorPtr>> p1 = TransformPromise(t1);
+  auto base_tensor = std::make_shared<BaseTensor>();
+  SetPromise(p1, base_tensor);
+  Py_DecRef(output_1);
+
+  auto t3 = MakeTuple<TensorWrapper, 3>();
+  PyObject *output_3 = TransformOutput(t3);
+  std::tuple<std::promise<BaseTensorPtr>, std::promise<BaseTensorPtr>, std::promise<BaseTensorPtr>> p3 = TransformPromise(t3);
+  auto tensor_tuple = std::make_tuple(base_tensor, base_tensor, base_tensor);
+  SetPromise(p3, tensor_tuple);
+  Py_DecRef(output_3);
+}
+
 void setTensorPyType(PyTypeObject *TensorPyType) { TensorPy_Type = TensorPyType; }
 }  // namespace tensor
 }  // namespace mindspore
