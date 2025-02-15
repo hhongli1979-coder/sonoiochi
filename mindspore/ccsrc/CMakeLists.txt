@@ -40,12 +40,12 @@ set(SUB_COMP
         frontend/parallel
         frontend/operator
         frontend/expander
+        frontend/ir
         pipeline/jit/ps
         pipeline/jit/pi
         pipeline/jit/trace
         pipeline/pynative
         pipeline/llm_boost
-        pybind_api
         )
 
 if(WIN32)
@@ -61,6 +61,13 @@ foreach(_comp ${SUB_COMP})
         add_dependencies(_mindspore_${sub}_obj proto_input mindspore_core mindspore_ops)
     endif()
 endforeach()
+
+# TODO,待解耦后编到pybind_api里（commhandlepy,pyboost_empty_base）
+set(PYBIND_SRC
+    pybind_api/ops/empty.cc
+    pybind_api/hal/comm_handle_py.cc
+)
+list(APPEND SUB_OBJECTS_SRC ${PYBIND_SRC})
 
 set_property(SOURCE ${SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
 add_library(mindspore STATIC ${SUB_OBJECTS_SRC})
@@ -203,9 +210,10 @@ endif()
 
 # set c_expression building
 set(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE)
-set_property(SOURCE "pipeline/jit/ps/init.cc" PROPERTY
-        COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_PIPELINE)
-pybind11_add_module(_c_expression NO_EXTRAS "pipeline/jit/ps/init.cc" NO_EXTRAS)
+add_subdirectory(pybind_api)
+list(APPEND PYBIND_OBJ_SRC $<TARGET_OBJECTS:_mindspore_pybind_api_obj>)
+list(REMOVE_ITEM PYBIND_OBJ_SRC "pybind_api/ops/empty.cc" "pybind_api/hal/comm_handle_py.cc")
+pybind11_add_module(_c_expression NO_EXTRAS ${PYBIND_OBJ_SRC})
 
 MESSAGE(STATUS "operation system is ${CMAKE_SYSTEM}")
 if(CMAKE_SYSTEM_NAME MATCHES "Linux")
