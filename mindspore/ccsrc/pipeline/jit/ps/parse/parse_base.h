@@ -196,6 +196,8 @@ const char PYTHON_FUNC_GRAPH_FLAGS[] = "_func_graph_flags";
 const char CUSTOM_BPROP_NAME[] = "bprop";
 const char STAGE_NAME[] = "_pipeline_stage";
 const char SEGMENT_NAME[] = "_pipeline_segment";
+const char CUSTOM_FORWARD_NAME[] = "forward";
+const char CUSTOM_BACKWARD_NAME[] = "backward";
 
 // Define python cell attributes and methods
 const char CELL_PARAMETERS_FORWARD_HOOK[] = "_parameters_forward_hook";

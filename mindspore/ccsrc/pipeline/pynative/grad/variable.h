@@ -123,6 +123,8 @@ enum class CreationType {
   kMultiOutput,
   // View created by custom bprop.
   kCustomBprop,
+  // View created by custom function.
+  kCustomFunction,
 };
 
 class ViewAutoGradMetaData final : public AutoGradMetaData {
