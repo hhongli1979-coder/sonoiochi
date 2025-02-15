@@ -14,6 +14,7 @@
 # ============================================================================
 """ test_auto_grad """
 
+import pytest
 import os
 import numpy as np
 os.environ['MS_PYNATIVE_CONFIG_STATIC_SHAPE'] = '1'
@@ -138,6 +139,20 @@ class StopGradientNet(nn.Cell):
         y = ops.stop_gradient(y)
         z = y * self.p1
         return z
+
+
+class DetachNet(nn.Cell):
+    def construct(self, x, y):
+        x = x.detach()
+        out1 = ops.MatMul()(x, y)
+        return out1
+
+
+class InplaceDetachNet(nn.Cell):
+    def construct(self, x, y):
+        x.detach_()
+        out1 = ops.MatMul()(x, y)
+        return out1
 
 
 def test_auto_grad_multi_input():
@@ -357,6 +372,57 @@ def test_auto_grad_stop_gradient():
     grads = grad_net(net)(x)
     assert np.allclose(grads[0][0].asnumpy(), np.array([0], dtype=np.float32), 0.00001, 0.00001)
     assert np.allclose(grads[1][0].asnumpy(), np.array([4], dtype=np.float32), 0.00001, 0.00001)
+
+
+def test_detach_net():
+    """
+    Feature: Test detach gradient.
+    Description: Test detach gradient.
+    Expectation: Success.
+    """
+    x = Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mindspore.float32)
+    y = Tensor([[0.01, 0.3, 1.1], [0.1, 0.2, 1.3], [2.1, 1.2, 3.3]], dtype=mindspore.float32)
+    net = DetachNet()
+    grad_net = C.GradOperation(get_all=True, get_by_list=True)
+    grads = grad_net(net)(x, y)
+    assert np.allclose(grads[0][0][0].asnumpy(), np.array([0], dtype=np.float32), 0.00001, 0.00001)
+    assert np.allclose(grads[0][0][1].asnumpy(), np.array([0], dtype=np.float32), 0.00001, 0.00001)
+    assert np.allclose(grads[0][1][0].asnumpy(), np.array([1.7], dtype=np.float32), 0.00001, 0.00001)
+    assert np.allclose(grads[0][1][1].asnumpy(), np.array([1.89999998], dtype=np.float32), 0.00001, 0.00001)
+    assert np.allclose(grads[0][1][2].asnumpy(), np.array([1.5], dtype=np.float32), 0.00001, 0.00001)
+
+
+def test_inplace_detach_net():
+    """
+    Feature: Test detach gradient.
+    Description: Test detach gradient.
+    Expectation: Success.
+    """
+    x = Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mindspore.float32)
+    y = Tensor([[0.01, 0.3, 1.1], [0.1, 0.2, 1.3], [2.1, 1.2, 3.3]], dtype=mindspore.float32)
+    net = InplaceDetachNet()
+    grad_net = C.GradOperation(get_all=True, get_by_list=True)
+    grads = grad_net(net)(x, y)
+    assert np.allclose(grads[0][0][0].asnumpy(), np.array([0], dtype=np.float32), 0.00001, 0.00001)
+    assert np.allclose(grads[0][0][1].asnumpy(), np.array([0], dtype=np.float32), 0.00001, 0.00001)
+    assert np.allclose(grads[0][1][0].asnumpy(), np.array([1.7], dtype=np.float32), 0.00001, 0.00001)
+    assert np.allclose(grads[0][1][1].asnumpy(), np.array([1.89999998], dtype=np.float32), 0.00001, 0.00001)
+    assert np.allclose(grads[0][1][2].asnumpy(), np.array([1.5], dtype=np.float32), 0.00001, 0.00001)
+
+
+def test_view_inplace_detach_net():
+    """
+    Feature: Test view inplace detach gradient.
+    Description: Test view inplace detach gradient.
+    Expectation: Success.
+    """
+    x = Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1], [12, 13, 11]], dtype=mindspore.float32)
+    y = Tensor([[0.01, 0.3, 1.1], [0.1, 0.2, 1.3], [2.1, 1.2, 3.3]], dtype=mindspore.float32)
+    net = InplaceDetachNet()
+    grad_net = C.GradOperation(get_all=True, get_by_list=True)
+    t = x[0:2:1, :]
+    with pytest.raises(RuntimeError, match="Cannot detach view inplace"):
+        grad_net(net)(t, y)
 
 
 def test_auto_grad_bprop_net():

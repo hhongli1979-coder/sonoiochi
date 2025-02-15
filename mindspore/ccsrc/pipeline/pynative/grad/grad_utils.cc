@@ -48,11 +48,16 @@ namespace mindspore {
 namespace pynative {
 namespace PyNativeAlgo {
 using CallBackFn = std::function<VectorRef(const VectorRef &arg_list)>;
-const mindspore::HashSet<std::string> kGradBlackList{kMakeTupleOpName,         kMakeListOpName,
-                                                     kTupleGetItemOpName,      kStopGradientOpName,
-                                                     kUpdateStateOpName,       kNPUAllocFloatStatusOpName,
-                                                     kNPUGetFloatStatusOpName, kNPUClearFloatStatusOpName,
-                                                     kZerosLikeExtOpName,      kOnesLikeExtOpName};
+const mindspore::HashSet<std::string> kGradBlackList{kMakeTupleOpName,
+                                                     kMakeListOpName,
+                                                     kTupleGetItemOpName,
+                                                     kStopGradientOpName,
+                                                     kDetachOpName,
+                                                     kDetachInplaceOpName,
+                                                     kUpdateStateOpName,
+                                                     kNPUAllocFloatStatusOpName,
+                                                     kNPUGetFloatStatusOpName,
+                                                     kNPUClearFloatStatusOpName};
 mindspore::HashMap<std::string, pipeline::ResourcePtr> jit_call_graph_compile_cache_;
 
 // for simply infer (simple infer will push abs in bprop queue)
