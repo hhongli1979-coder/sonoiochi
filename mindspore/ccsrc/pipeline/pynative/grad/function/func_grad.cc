@@ -175,6 +175,16 @@ void SetVariableCustom(const ValuePtrList &flatten_inputs, const ValuePtrList &f
   MS_LOG(DEBUG) << "End update next edge for " << variable->ToString();
 }
 
+void SetVariableCppFunction(const BaseTensorPtrList &flatten_outs, const VariablePtr &variable,
+                            const std::unordered_set<BaseTensorPtr> &non_differentiable) {
+  for (size_t i = 0; i < flatten_outs.size(); ++i) {
+    if (!non_differentiable.count(flatten_outs[i])) {
+      SetTensorGradMetaData(flatten_outs[i], variable, i);
+    }
+  }
+  MS_LOG(DEBUG) << "End update next edge for " << variable->ToString();
+}
+
 bool IsValidTensorInput(const ValuePtr &v) {
   MS_EXCEPTION_IF_NULL(v);
   return v->isa<tensor::BaseTensor>() || v->isa<tensor::MetaSparseTensor>();
@@ -764,6 +774,18 @@ void FuncGrad::CallCustomBprop(const CustomContext &context) {
   (void)variable_set_.insert(variable);
   SetVariable(flatten_outputs, variable);
   MS_LOG(DEBUG) << "End update next edge for custom bprop, " << variable->ToString();
+}
+
+void FuncGrad::CallCPPFunctionBprop(BaseTensorPtrList &input, BaseTensorPtrList &output,
+                                    autograd::BackwardNodePtr &node,
+                                    const std::unordered_set<BaseTensorPtr> &non_differentiable,
+                                    const std::unordered_set<BaseTensorPtr> &dirty_inputs) {
+  auto input_value_list = PyNativeAlgo::DataConvert::TensorListToValueList(input);
+  ConstructParameterNodes(input_value_list);
+  UpdateNextEdges(node, input_value_list);
+  auto variable = std::make_shared<FuncVariable>(node, false);
+  (void)variable_set_.insert(variable);
+  SetVariableCppFunction(output, variable, non_differentiable);
 }
 
 VariablePtr FuncGrad::SafeGetVariableImpl(const tensor::BaseTensorPtr &tensor) {

@@ -77,6 +77,7 @@ class CustomBackward : public BackwardNode {
   abstract::AbstractBasePtr out_abstract_;
   bool is_recompute_{false};
 };
+
 }  // namespace autograd
 }  // namespace pynative
 }  // namespace mindspore
