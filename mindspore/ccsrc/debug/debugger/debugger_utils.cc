@@ -751,7 +751,7 @@ void LaunchDeviceStatCallback(std::vector<TensorInfoForDump> *tensor_info_vec_pt
       Write2File(tensor_info, stream_id, tensor_info_comm);
     }
   };
-  auto enable_stream_control = DumpJsonParser::GetInstance().IsDeviceStatHighPrecisionMode();
+  auto enable_stream_control = true;  // DumpJsonParser::GetInstance().IsDeviceStatHighPrecisionMode();
   auto multi_stream_controller = device::MultiStreamController::GetInstance();
   if (enable_stream_control && stream_id != kDefaultStreamIndex) {
     multi_stream_controller->DispatchRecordWaitEvent(device_context, stream_id, kDefaultStreamIndex);

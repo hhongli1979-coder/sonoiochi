@@ -40,11 +40,11 @@ vector<KernelTensorPtr> MeanStatisticKernel::GetExtraInputsDeviceAddress(KernelT
   return {axis, keepdims, dtype};
 }
 
-DeviceAddressPtr MeanStatisticKernel::GetOutputDeviceAddress(TypeId type_id) {
+DeviceAddressPtr MeanStatisticKernel::GetOutputDeviceAddress(TypeId type_id, const std::uint32_t stream_id) {
   if (DumpJsonParser::GetInstance().IsDeviceStatHighPrecisionMode()) {
     type_id = kNumberTypeFloat32;
   }
-  return StatisticKernel::GetOutputDeviceAddress(type_id);
+  return StatisticKernel::GetOutputDeviceAddress(type_id, stream_id);
 }
 
 REGISTER_KERNEL(KStatMean, MeanStatisticKernel);

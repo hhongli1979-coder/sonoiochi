@@ -26,6 +26,8 @@ namespace mindspore {
 
 namespace datadump {
 
+std::map<string, std::map<std::uint32_t, std::map<TypeId, DeviceAddressPtr>>> StatisticKernel::output_caches_;
+
 TensorPtr SyncDeviceToHostTensor(DeviceAddressPtr device_addr) {
   if (!device_addr) {
     return nullptr;
@@ -76,9 +78,34 @@ DeviceAddressPtr StatisticKernel::GetWorkSpaceDeviceAddress(const vector<KernelT
   return nullptr;
 }
 
-DeviceAddressPtr StatisticKernel::GetOutputDeviceAddress(TypeId dtype_id) {
+DeviceAddressPtr StatisticKernel::GetOutputDeviceAddress(TypeId dtype_id, const std::uint32_t stream_id) {
   ShapeVector shape_vec = {};
-  return GenerateDeviceAddress(UnitSizeInBytes(dtype_id), dtype_id, shape_vec);
+  static bool opt_mem_flag = !(common::GetEnv("DISABLE_DUMP_OPT_MEM") == "1");
+  static bool print_flag = true;
+  if (!opt_mem_flag) {
+    if (print_flag) {
+      MS_LOG(WARNING) << "dump use default logic";
+      print_flag = false;
+    }
+    return GenerateDeviceAddress(UnitSizeInBytes(dtype_id), dtype_id, shape_vec);
+  }
+  if (print_flag) {
+    MS_LOG(WARNING) << "dump use mem opt";
+    print_flag = false;
+  }
+  auto &stream_cache = output_caches_[kernel_name_][stream_id];
+  if (stream_cache.empty()) {
+    const vector<TypeId> dtype_ids = {kNumberTypeBFloat16, kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64,
+                                      kNumberTypeInt8,     kNumberTypeUInt8,   kNumberTypeInt16,   kNumberTypeInt32,
+                                      kNumberTypeInt64,    kNumberTypeBool};
+    for (auto dtype_id : dtype_ids) {
+      stream_cache[dtype_id] = GenerateDeviceAddress(UnitSizeInBytes(dtype_id), dtype_id, shape_vec);
+    }
+  }
+  if (stream_cache.find(dtype_id) == stream_cache.end()) {
+    stream_cache[dtype_id] = GenerateDeviceAddress(UnitSizeInBytes(dtype_id), dtype_id, shape_vec);
+  }
+  return stream_cache[dtype_id];
 }
 
 vector<KernelTensorPtr> StatisticKernel::GetExtraInputsDeviceAddress(KernelTensor *) {
@@ -93,7 +120,7 @@ vector<DeviceAddressPtr> StatisticKernel::LaunchKernelAsync(KernelTensor *input,
   vector<DeviceAddressPtr> res;
   std::transform(extra_inputs.begin(), extra_inputs.end(), std::back_inserter(inputs),
                  [](const auto &extra_input) { return extra_input.get(); });
-  auto output_addr = GetOutputDeviceAddress(input->dtype_id());
+  auto output_addr = GetOutputDeviceAddress(input->dtype_id(), stream_id);
   vector<KernelTensor *> outputs{output_addr->kernel_tensor().get()};
 
   MS_EXCEPTION_IF_NULL(output_addr);
@@ -104,9 +131,6 @@ vector<DeviceAddressPtr> StatisticKernel::LaunchKernelAsync(KernelTensor *input,
   auto workspace_addr = GetWorkSpaceDeviceAddress(inputs, outputs);
   // in low precision mode, workspace is about 1-13KB.
   // don't use memreuse capture workspace mem.
-  if (!DumpJsonParser::GetInstance().IsDeviceStatHighPrecisionMode()) {
-    res.emplace_back(workspace_addr);
-  }
   res.emplace_back(output_addr);
   vector<KernelTensor *> workspace;
   if (workspace_addr) {
