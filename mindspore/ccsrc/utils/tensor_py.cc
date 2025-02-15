@@ -112,7 +112,7 @@ const TensorPtr TensorPy::GetTensor() const {
 
 const BaseTensorPtr TensorPy::GetBaseTensor() const {
   if (tensor_ == nullptr) {
-    const_cast<BaseTensorPtr &>(tensor_) = const_cast<std::future<BaseTensorPtr>&>(future_).get();
+    const_cast<BaseTensorPtr &>(tensor_) = const_cast<std::future<BaseTensorPtr> &>(future_).get();
   }
   MS_EXCEPTION_IF_NULL(tensor_);
   return tensor_;
@@ -458,10 +458,10 @@ PyObject *PackTensor(const BaseTensorPtr &tensor) {
     return nullptr;
   }
   auto result = (PyType<TensorPy> *)obj;
-//  if (tensor == nullptr) {
-//    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
-//    return nullptr;
-//  }
+  //  if (tensor == nullptr) {
+  //    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+  //    return nullptr;
+  //  }
 
   new (&result->value) TensorPy(tensor);
   return reinterpret_cast<PyObject *>(result);
