@@ -685,13 +685,13 @@ def test_mindio_ttp_adapter():
             mindio_cb = TrainFaultTolerance(ckpt_save_path='./ckpt')
 
         # case 3: disable hccl watchdog when using ARF
-        from mindspore.train.callback import tft_handler
+        from mindspore.utils import _tft_handler
         os.environ["MS_TFT_PORT"] = str(8000)
         os.environ["MS_TFT_IP"] = "127.0.0.1"
         os.environ["MS_WORKER_NUM"] = "8"
         os.environ["MS_NODE_ID"] = "0"
         key_value = {"any": 0}
-        tft_handler.init(config=key_value)
+        _tft_handler.init(config=key_value)
         assert context.get_context("hccl_watchdog") is False
 
         # case 4: if sink_size > 1, raise error
