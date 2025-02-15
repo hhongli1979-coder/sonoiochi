@@ -1,4 +1,5 @@
 py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
+    PyNativeAlgo::Debug::UpdateLocalThreadTraceId(PyNativeAlgo::Debug::GenUniqueId());
   #ifndef ENABLE_TEST
     MS_LOG(DEBUG) << "Run ${func_name} start";
     auto op_run_info = PyNativeAlgo::PyBoost::Init(prim, args);

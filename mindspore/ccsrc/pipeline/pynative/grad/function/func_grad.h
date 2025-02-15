@@ -57,6 +57,7 @@ class FuncBackwardNode : public BackwardNode {
   expander::bprop::BpropBuilderFunc func_;
   FuncBuilderPtr emitter_;
 };
+using FuncBackwardNodePtr = std::shared_ptr<FuncBackwardNode>;
 
 class HookBackwardNode : public BackwardNode {
  public:
@@ -71,6 +72,7 @@ class HookBackwardNode : public BackwardNode {
   VectorRef args_;
   abstract::AbstractBasePtr out_abstract_;
 };
+using HookBackwardNodePtr = std::shared_ptr<FuncBackwardNode>;
 
 class GraphBackwardNode : public BackwardNode {
  public:
@@ -87,6 +89,8 @@ class GraphBackwardNode : public BackwardNode {
     op_output_ = op_output;
   }
   ValuePtrList CallBackward(const ValuePtrList &grads) override;
+  const FuncGraphPtr &func_graph() { return func_graph_; }
+  const std::string &cache_key() const { return cache_key_; }
 
  private:
   FuncGraphPtr func_graph_;
@@ -95,6 +99,7 @@ class GraphBackwardNode : public BackwardNode {
   std::string cache_key_{false};
   GraphCallCondition graph_call_condition_;
 };
+using GraphBackwardNodePtr = std::shared_ptr<GraphBackwardNode>;
 
 class GraphRoot : public BackwardNode {
  public:
@@ -102,6 +107,7 @@ class GraphRoot : public BackwardNode {
   ~GraphRoot() override = default;
   ValuePtrList CallBackward(const ValuePtrList &grads) override { return grads; }
 };
+using GraphRootPtr = std::shared_ptr<GraphRoot>;
 
 class FakeBackwardNode : public BackwardNode {
  public:
