@@ -240,21 +240,22 @@ COMMON_EXPORT auto TransformPromiseImpl(const Tuple& tuple, std::index_sequence<
 template<typename Tuple>
 COMMON_EXPORT auto TransformPromise(const Tuple &tuple) {
   constexpr size_t tuple_size = std::tuple_size_v<Tuple>;
-  return TransformPromiseImpl(tuple, std::make_index_sequence<tuple_size>{});
+  auto promise = TransformPromiseImpl(tuple, std::make_index_sequence<tuple_size>{});
+  return std::make_shared<decltype(promise)>(std::move(promise));
 }
 
-COMMON_EXPORT void SetPromise(const std::tuple<std::promise<BaseTensorPtr>> &promises, const BaseTensorPtr &tensor);
+COMMON_EXPORT void SetPromise(const std::shared_ptr<std::tuple<std::promise<BaseTensorPtr>>> &promises, const BaseTensorPtr &tensor);
 
 // Helper function to set values using a compile-time loop
 template<typename... T1, typename... T2, std::size_t... I>
-COMMON_EXPORT void SetPromiseImpl(const std::tuple<T1...>& t1, const std::tuple<T2...>& t2, std::index_sequence<I...>) {
+COMMON_EXPORT void SetPromiseImpl(const std::shared_ptr<std::tuple<T1...>>& t1, const std::tuple<T2...>& t2, std::index_sequence<I...>) {
   // Fold expression to set each element of t1 with the corresponding element of t2
-  ((const_cast<T1&>(std::get<I>(t1)).set_value(std::get<I>(t2))), ...);
+  ((std::get<I>(*t1).set_value(std::get<I>(t2))), ...);
 }
 
 // Main function to set values
 template<typename... T1, typename... T2>
-COMMON_EXPORT void SetPromise(const std::tuple<T1...>& t1, const std::tuple<T2...>& t2) {
+COMMON_EXPORT void SetPromise(const std::shared_ptr<std::tuple<T1...>>& t1, const std::tuple<T2...>& t2) {
   // Ensure the tuples have the same size
   static_assert(sizeof...(T1) == sizeof...(T2), "Tuples must have the same size");
 

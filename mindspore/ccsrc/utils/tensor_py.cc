@@ -512,22 +512,22 @@ void DispatchTensorPy(TensorPy *tensor_py) {
   dispatch_func();
 }
 
-void SetPromise(const std::tuple<std::promise<BaseTensorPtr>> &promises, const BaseTensorPtr &tensor) {
-  auto &p = std::get<0>(promises);
-  const_cast<std::promise<BaseTensorPtr>&>(p).set_value(tensor);
+void SetPromise(const std::shared_ptr<std::tuple<std::promise<BaseTensorPtr>>> &promises, const BaseTensorPtr &tensor) {
+  auto &p = std::get<0>(*promises);
+  p.set_value(tensor);
 }
 
 void Main() {
   auto t1 = MakeTuple<TensorWrapper, 1>();
   PyObject *output_1 = TransformOutput(t1);
-  std::tuple<std::promise<BaseTensorPtr>> p1 = TransformPromise(t1);
+  auto p1 = TransformPromise(t1);
   auto base_tensor = std::make_shared<BaseTensor>();
   SetPromise(p1, base_tensor);
   Py_DecRef(output_1);
 
   auto t3 = MakeTuple<TensorWrapper, 3>();
   PyObject *output_3 = TransformOutput(t3);
-  std::tuple<std::promise<BaseTensorPtr>, std::promise<BaseTensorPtr>, std::promise<BaseTensorPtr>> p3 = TransformPromise(t3);
+  auto p3 = TransformPromise(t3);
   auto tensor_tuple = std::make_tuple(base_tensor, base_tensor, base_tensor);
   SetPromise(p3, tensor_tuple);
   Py_DecRef(output_3);
