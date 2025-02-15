@@ -54,7 +54,7 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 namespace {
-Format GetFormat(const tensor::TensorPtr &tensor) {
+Format GetFormat(const tensor::BaseTensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   auto format = Format::DEFAULT_FORMAT;
   if (tensor->device_address() != nullptr) {
