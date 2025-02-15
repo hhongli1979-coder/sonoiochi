@@ -125,7 +125,8 @@ AnfNodePtr NewCastNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_n
 const HashMap<std::string, std::vector<size_t>> kNeedKeepBF16Ops = {{ops::kNameAssign, {kIndex2}},
                                                                     {ops::kNameMatMul, {kIndex1, kIndex2}},
                                                                     {ops::kNameBatchMatMul, {kIndex1, kIndex2}},
-                                                                    {ops::kNameCast, {kIndex1}}};
+                                                                    {ops::kNameCast, {kIndex1}},
+                                                                    {ops::kNameReshape, {kIndex1}}};
 
 inline bool NeedKeepBF16(const CNodePtr &cnode) {
   const auto &prim = GetCNodePrimitive(cnode);
