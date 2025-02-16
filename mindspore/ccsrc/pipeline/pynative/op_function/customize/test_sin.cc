@@ -20,6 +20,7 @@
 #include "mindspore/ops/kernel/common/pyboost/auto_generate/sin.h"
 #include "pipeline/pynative/op_function/customize/test_sin.h"
 #include "runtime/pipeline/exception.h"
+#include "include/common/utils/tensor_utils.h"
 
 namespace mindspore::pynative {
 py::object ME_EXPORT Pyboost_Sin_Base_New(const PrimitivePtr &prim, const py::list &args) {
