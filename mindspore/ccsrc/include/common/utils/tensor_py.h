@@ -258,6 +258,16 @@ COMMON_EXPORT void SetPromise(const std::shared_ptr<std::tuple<T1...>> &t1, cons
   // Call the implementation with an index sequence
   SetPromiseImpl(t1, t2, std::index_sequence_for<T1...>{});
 }
+
+template <typename... T1, std::size_t... I>
+COMMON_EXPORT void SetExceptionImpl(const std::shared_ptr<std::tuple<T1...>> &t1, std::index_sequence<I...>) {
+  ((std::get<I>(*t1).set_exception(std::current_exception())), ...);
+}
+
+template <typename... T1>
+COMMON_EXPORT void SetException(const std::shared_ptr<std::tuple<T1...>> &t1) {
+  SetExceptionImpl(t1, std::index_sequence_for<T1...>{});
+}
 }  // namespace tensor
 }  // namespace mindspore
 

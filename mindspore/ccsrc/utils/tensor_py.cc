@@ -98,8 +98,8 @@ const std::string TensorPy::GetDevice() const { return device_; }
 void TensorPy::SetDevice(const std::string &dev) { device_ = dev; }
 
 const TensorPtr TensorPy::GetTensor() const {
-  MS_EXCEPTION_IF_NULL(tensor_);
   const_cast<BaseTensorPtr &>(tensor_) = GetBaseTensor();
+  MS_EXCEPTION_IF_NULL(tensor_);
   TensorPtr tensor = std::dynamic_pointer_cast<Tensor>(tensor_);
   if (tensor == nullptr) {
     MS_LOG(WARNING) << "BaseTensor cannot convert to Tensor";

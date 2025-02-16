@@ -855,6 +855,7 @@ bool ForwardExecutor::CellNotSetMixedPrecision(const FrontendOpRunInfoPtr &op_ru
 void ForwardExecutor::ExecuteLazyTask() const {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kWaitPipeline);
   runtime::Pipeline::Get().WaitAll();
+  MsException::Instance().CheckException();
 }
 
 std::string ForwardExecutor::GetCurrentDeviceTarget(const PrimitivePtr &op_prim) const {

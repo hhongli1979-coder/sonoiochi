@@ -8,35 +8,41 @@ py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list 
     ${parser_body}
 
     op_run_info->source_type = converter.source_type();
+  auto py_output = tensor::MakeTuple<tensor::TensorWrapper, ${output_num}>();
+  auto promises = tensor::TransformPromise(py_output);
 
-    // TODO: Not support multi-thread yet.
-  {
-    GilReleaseWithCheck no_gil;
-    runtime::Pipeline::Get().frontend_stage()->Wait();
-  }
+  DispatchOp(
+    std::make_shared<FrontendPromiseTask>(
+      [${op_args}, prim, promises](const FrontendOpRunInfoPtr &op_run_info) {
+        // Contiguous for inputs on CPU/GPU.
+        auto old_stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
+        kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);
 
-    auto old_stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
-    kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);
+        // Do mixed precision and implicit cast
+        static const std::vector<std::vector<size_t>> same_type_table{${same_type}};
+        auto[${cast_args}] =
+            PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<${type_num}>(op_run_info, same_type_table, ${call_args});
 
-    // Do mixed precision and implicit cast
-    static const std::vector<std::vector<size_t>> same_type_table{${same_type}};
-    auto [${cast_args}] = PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<${type_num}>(op_run_info, same_type_table, ${call_args});
+        kernel::pyboost::OpRunStatus::Get().set_run_info(
+            kernel::pyboost::OpStatus(op_run_info->async_status.disable_mix_precision,
+                                      op_run_info->async_status.is_jit_compiling,
+                                      op_run_info->async_status.custom_bprop_cell_count,
+                                      op_run_info->base_op_run_info.device_target));
+        kernel::pyboost::RequireGradGuard require_grad_guard(op_run_info->requires_grad);
 
-    kernel::pyboost::OpRunStatus::Get().set_run_info(
-        kernel::pyboost::OpStatus(op_run_info->async_status.disable_mix_precision,
-                                  op_run_info->async_status.is_jit_compiling,
-                                  op_run_info->async_status.custom_bprop_cell_count,
-                                  op_run_info->base_op_run_info.device_target));
-    kernel::pyboost::RequireGradGuard require_grad_guard(op_run_info->requires_grad);
+        auto outputs = kernel::pyboost::${operator_name}(${cast_args});
+        auto op = kernel::pyboost::OpRunStatus::Get().GetLastOp();
+        // Data sync in mix mode(Graph and PyNative)
+        PyNativeAlgo::PyBoost::DataSyncForGraph(op);
+        kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
 
-    auto outputs = kernel::pyboost::${operator_name}(${cast_args});
-    auto op = kernel::pyboost::OpRunStatus::Get().GetLastOp();
-    // Data sync in mix mode(Graph and PyNative)
-    PyNativeAlgo::PyBoost::DataSyncForGraph(op);
-    kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
+        tensor::SetPromise(promises, outputs);
+      }, [promises]() {
+        tensor::SetException(promises);
+        }, op_run_info));
 
     MS_LOG(DEBUG) << "Run ${func_name} end";
-    return py::reinterpret_steal<py::object>(tensor::Wrap(outputs));
+    return py::reinterpret_steal<py::object>(tensor::TransformOutput(py_output));
   #else
     return PyNativeAlgo::PyBoost::RunPyFunction(prim, args);
   #endif

@@ -29,6 +29,7 @@
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "mindspore/ops/kernel/functions/auto_grad_guard.h"
 #include "mindspore/ops/kernel/functions/auto_generate/functions.h"
+#include "runtime/pipeline/exception.h"
 ${include_op_header}
 
 namespace mindspore::pynative {

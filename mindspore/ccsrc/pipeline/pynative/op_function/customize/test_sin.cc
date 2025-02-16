@@ -19,6 +19,7 @@
 #include "mindspore/ops/kernel/functions/auto_generate/functions.h"
 #include "mindspore/ops/kernel/common/pyboost/auto_generate/sin.h"
 #include "pipeline/pynative/op_function/customize/test_sin.h"
+#include "runtime/pipeline/exception.h"
 
 namespace mindspore::pynative {
 py::object ME_EXPORT Pyboost_Sin_Base_New(const PrimitivePtr &prim, const py::list &args) {
@@ -35,7 +36,7 @@ py::object ME_EXPORT Pyboost_Sin_Base_New(const PrimitivePtr &prim, const py::li
   auto output = tensor::MakeTuple<tensor::TensorWrapper, 1>();
   auto promises = tensor::TransformPromise(output);
 
-  DispatchOp(std::make_shared<FrontendTask>(
+  DispatchOp(std::make_shared<FrontendPromiseTask>(
     [input, prim, promises](const FrontendOpRunInfoPtr &op_run_info) {
       auto old_stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
       kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);
@@ -57,7 +58,7 @@ py::object ME_EXPORT Pyboost_Sin_Base_New(const PrimitivePtr &prim, const py::li
 
       tensor::SetPromise(promises, outputs);
     },
-    op_run_info));
+    [promises]() { tensor::SetException(promises); }, op_run_info));
 
   MS_LOG(DEBUG) << "Run Pyboost_Sin end";
   return py::reinterpret_steal<py::object>(TransformOutput(output));
