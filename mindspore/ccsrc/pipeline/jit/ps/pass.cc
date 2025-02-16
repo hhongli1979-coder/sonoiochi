@@ -1037,6 +1037,8 @@ bool OverlapGradFlashSP(const ResourcePtr &resource) {
   return true;
 }
 
+
+
 bool InterleaveSplitConcatBranches(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::InterleaveSplitConcatBranches(resource->func_graph());
@@ -1143,6 +1145,14 @@ bool MicroInterLeavedOrderControlPass(const ResourcePtr &resource) {
 bool OverlapGradCommPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::OverlapGradComm(resource->func_graph());
+  return true;
+}
+
+bool RemoveMonadControlForNoInplaceViewOp(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  FuncGraphPtr func_graph = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  (void)pipeline::RemoveMonadControl(func_graph);
   return true;
 }
 
@@ -1599,6 +1609,7 @@ std::vector<PassItem> kVmPasses = {
   {"assign_add_opt", AssignAddOpt},
   {"ForceFp32Comm", ForceFp32Comm},
   {"remove_cast_before_assign_add", RemoveCastBeforeAssignAdd},
+  {"remove_monad_control_for_no_inplace_view_op", RemoveMonadControlForNoInplaceViewOp},
   {"full_micro_interleaved_order_control", FullMicroInterLeavedOrderControlPass},
   {"reorder_send_recv_between_fp_bp", ReorderSendRecvBetweenFpBpPass},
   {"comm_op_add_attrs", CommOpAddAttrs},
