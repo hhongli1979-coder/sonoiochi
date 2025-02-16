@@ -760,9 +760,10 @@ ValuePtr ConvertOtherObj(const py::object &obj, bool forbid_reuse = false) {
     // desc has format "<class xxxx>", strip the '<' and '>' by offset 1.
     return std::make_shared<ClassType>(obj, std::string(desc.begin() + 1, desc.end() - 1));
   }
-  if (obj_type == RESOLVE_TYPE_FUNCTION || obj_type == RESOLVE_TYPE_METHOD ||
+  if (obj_type == RESOLVE_TYPE_FUNCTION || obj_type == RESOLVE_TYPE_METHOD || obj_type == RESOLVE_TYPE_BUILTIN_METHOD ||
       (obj_type == RESOLVE_TYPE_CLASS_INSTANCE && py::hasattr(obj, PYTHON_PARSE_METHOD))) {
-    if (obj_type == RESOLVE_TYPE_FUNCTION || obj_type == RESOLVE_TYPE_METHOD) {
+    if (obj_type == RESOLVE_TYPE_FUNCTION || obj_type == RESOLVE_TYPE_METHOD ||
+        obj_type == RESOLVE_TYPE_BUILTIN_METHOD) {
       // Check JIT forbidden API
       CheckJITForbiddenAPI(obj);
       // Check if the function is from a third-party library.
@@ -1365,6 +1366,27 @@ ValuePtr ConvertNumber(const py::object &obj) {
 ValuePtr ConvertTensor(const py::object &obj) {
   if (IsStubTensor(obj)) {
     return PyStubNodeCast(obj);
+  }
+
+  if (tensor::IsTensorPy(obj)) {
+    return tensor::ConvertToTensor(obj);
+  }
+
+  return nullptr;
+}
+
+tensor::BaseTensorPtr ConvertBaseTensor(const py::object &obj) {
+  auto tensor = tensor::ConvertToBaseTensor(obj);
+  if (tensor != nullptr) {
+    return tensor;
+  }
+
+  if (IsStubTensor(obj)) {
+    auto v = PyStubNodeCast(obj);
+    if (v->isa<stub::StubNode>()) {
+      return v->cast<stub::StubNodePtr>()->WaitValue()->cast<tensor::BaseTensorPtr>();
+    }
+    return v->cast<tensor::BaseTensorPtr>();
   }
 
   if (tensor::IsTensorPy(obj)) {

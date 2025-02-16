@@ -84,6 +84,16 @@ bool CheckSequenceElementSame(const py::sequence &obj) {
   return true;
 }
 
+bool CheckSequenceElementSameTensor(const py::sequence &obj) {
+  // Check from second element, the type of first element is determined by T.
+  for (size_t i = 1; i < py::len(obj); ++i) {
+    if (!tensor::IsTensorPy(obj[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool CheckSequenceToMemory(const py::sequence &obj) {
   // A sequence object can be passed to raw memory and used by other operator if:
   //   1. The length of sequence is not empty.
@@ -101,7 +111,7 @@ bool CheckSequenceToMemory(const py::sequence &obj) {
   } else if (py::isinstance<py::float_>(first_obj)) {
     return CheckSequenceElementSame<py::float_>(obj);
   } else if (tensor::IsTensorPy(first_obj)) {
-    return CheckSequenceElementSame<tensor::TensorPy>(obj);
+    return CheckSequenceElementSameTensor(obj);
   }
   return false;
 }
@@ -230,7 +240,7 @@ size_t GetSizeForAbstract(const abstract::AbstractBasePtr &abstract) {
 
 ValuePtr ConvertPyObjectToValue(const py::object &obj) {
   if (tensor::IsTensorPy(obj)) {
-    return tensor::ConvertToTensor(obj);
+    return tensor::ConvertToBaseTensor(obj);
   } else if (py::isinstance<py::list>(obj) || py::isinstance<py::tuple>(obj)) {
     if (!CheckSequenceToMemory(py::sequence(obj))) {
       return nullptr;
@@ -272,7 +282,7 @@ abstract::AbstractBasePtr GenerateAbstractFromPyObject(const py::object &obj) {
   // This function will be moved to runtime compile pass later.
   py::gil_scoped_acquire gil_acquire;
   if (tensor::IsTensorPy(obj) || IsStubTensor(obj)) {
-    const auto &tensor = IsStubTensor(obj) ? ConvertStubTensor(obj) : tensor::ConvertToTensor(obj);
+    const auto &tensor = IsStubTensor(obj) ? ConvertStubTensor(obj) : tensor::ConvertToBaseTensor(obj);
     MS_EXCEPTION_IF_NULL(tensor);
     MS_LOG(DEBUG) << "tensor:" << tensor->ToString() << " is stub tensor:" << IsStubTensor(obj);
     return tensor->ToAbstract();

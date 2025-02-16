@@ -89,6 +89,7 @@ inline int32_t CombineTypesForTypeCast(const mindspore::ops::OP_DTYPE &src, cons
 typedef ValuePtr (*OpDefConvertFunc)(const py::object &);
 OpDefConvertFunc GetConverterByType(int32_t dtype);
 ValuePtr ConvertTensor(const py::object &obj);
+tensor::BaseTensorPtr ConvertBaseTensor(const py::object &obj);
 template <typename TS, typename TD, OpDefConvertFunc func>
 ValuePtr ConvertSequence(const py::object &obj);
 tensor::TensorPtr ConvertTensorValue(const py::object &obj);

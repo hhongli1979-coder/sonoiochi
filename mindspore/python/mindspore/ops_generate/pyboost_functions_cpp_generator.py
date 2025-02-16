@@ -23,7 +23,7 @@ the necessary header files for the generated functions.
 import os
 
 import pyboost_utils
-from pyboost_utils import get_convert_type_str, is_optional_param, is_op_multi_output
+from pyboost_utils import get_convert_type_str, is_optional_param, is_op_multi_output, is_tensor_list
 import template
 from template import Template
 import gen_constants as K
@@ -59,8 +59,10 @@ class PyboostFunctionsGenerator(BaseGenerator):
             'op_run_info->requires_grad);\n'
         )
         self.convert_template = Template("auto $arg_name = converter.${convert_func}(args, $arg_index);\n")
+        self.convert_template_with_grad = Template("auto $arg_name = converter.${convert_func}(args, $arg_index, op_run_info->requires_grad);\n")
         self.PYBOOST_FUNCTION_TEMPLATE = template.PYBOOST_FUNCTION_TEMPLATE
         self.PYBOOST_COMM_FUNCTION_TEMPLATE = template.PYBOOST_COMM_FUNCTION_TEMPLATE
+        self.PYBOOST_FUNCTION_DYNAMIC_OUTPUT_TEMPLATE = template.PYBOOST_FUNCTION_DYNAMIC_OUTPUT_TEMPLATE
         self.REGISTER_DEFINE_TEMPLATE = template.REGISTER_DEFINE_TEMPLATE
         self.REGISTER_TEMPLATE = template.REGISTER_TEMPLATE
         self.PYBOOST_HEADER_TEMPLATE = template.PYBOOST_FUNCTIONS_CC_TEMPLATE
@@ -102,9 +104,8 @@ class PyboostFunctionsGenerator(BaseGenerator):
             view_arg_str = self._get_first_str(op_proto.op_view, grad_args_str)
             view_arg_str = ", " + view_arg_str if view_arg_str else ''
             multi_ouptut_str = 'Multi' if is_op_multi_output(op_proto.op_returns) else ''
-            # communication operators have different func template
-            function_tpl = self.PYBOOST_COMM_FUNCTION_TEMPLATE \
-                if op_proto.op_dispatch.is_comm_op else self.PYBOOST_FUNCTION_TEMPLATE
+            output_num_str = len(op_proto.op_returns)
+            function_tpl = self._get_function_tpl(op_proto)
             pyboost_func_str += function_tpl.replace(func_name=op_pyboost_func_name,
                                                      op_def_name=op_def_name_str,
                                                      type_num=type_num,
@@ -113,13 +114,13 @@ class PyboostFunctionsGenerator(BaseGenerator):
                                                      op_name=op_proto.op_class.name,
                                                      class_name=op_proto.op_class.name,
                                                      op_args=op_args_str,
-                                                     convert_stub=convert_stub_str,
                                                      optional_to_value=optional_to_value_str,
                                                      call_args=call_args_str,
                                                      grad_args=grad_args_str,
                                                      cast_args=cast_args_str,
                                                      view_arg=view_arg_str,
                                                      is_multi=multi_ouptut_str,
+                                                     output_num=output_num_str,
                                                      operator_name=op_proto.op_name)
             pyboost_func_str = pyboost_func_str + template.NEW_LINE + template.NEW_LINE
             pyboost_op_name = op_parser.get_pyboost_name()
@@ -189,8 +190,13 @@ class PyboostFunctionsGenerator(BaseGenerator):
                 convert_type_str = get_convert_type_str('type', is_optional)
             else:
                 convert_type_str = get_convert_type_str(op_arg.arg_dtype, is_optional)
-            parser_func_str += self.convert_template.replace(arg_name=op_arg.arg_name, convert_func=convert_type_str,
-                                                             arg_index=pyboost_utils.get_index(index))
+
+            if op_arg.arg_dtype == 'tensor':
+                parser_func_str += self.convert_template_with_grad.replace(arg_name=op_arg.arg_name, convert_func=convert_type_str,
+                                                                           arg_index=pyboost_utils.get_index(index))
+            else:
+                parser_func_str += self.convert_template.replace(arg_name=op_arg.arg_name, convert_func=convert_type_str,
+                                                                 arg_index=pyboost_utils.get_index(index))
         return parser_func_str
 
     def _get_convert_stub_str(self, op_proto: OpProto):
@@ -273,17 +279,7 @@ class PyboostFunctionsGenerator(BaseGenerator):
         """
         call_args_str = []
         for op_arg in op_proto.op_args:
-            if pyboost_utils.is_tensor(op_arg):
-                convert_stub_output_name = op_arg.arg_name + '_optional' if is_optional_param(op_arg) \
-                    else op_arg.arg_name + "_tensor"
-                call_arg = convert_stub_output_name
-            elif pyboost_utils.is_tensor_list(op_arg):
-                convert_stub_output_name = op_arg.arg_name + '_optional' if is_optional_param(op_arg) \
-                    else op_arg.arg_name + "_tensor_list"
-                call_arg = convert_stub_output_name
-            else:
-                call_arg = op_arg.arg_name
-            call_args_str.append(call_arg)
+            call_args_str.append(op_arg.arg_name)
         return call_args_str
 
     def _get_grad_args_str(self, op_proto: OpProto):
@@ -368,3 +364,11 @@ class PyboostFunctionsGenerator(BaseGenerator):
                 arg_str = grad_arg
                 break
         return arg_str
+
+
+    def _get_function_tpl(self, op_proto: OpProto):
+        if len(op_proto.op_returns) == 1 and is_tensor_list(op_proto.op_returns[0]):
+            # op output size is unknown
+            return self.PYBOOST_FUNCTION_DYNAMIC_OUTPUT_TEMPLATE
+        return self.PYBOOST_COMM_FUNCTION_TEMPLATE \
+            if op_proto.op_dispatch.is_comm_op else self.PYBOOST_FUNCTION_TEMPLATE

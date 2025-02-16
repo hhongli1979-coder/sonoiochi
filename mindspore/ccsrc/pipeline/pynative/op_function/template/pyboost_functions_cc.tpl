@@ -15,6 +15,7 @@
  */
 #include "pipeline/pynative/op_function/auto_generate/pyboost_functions.h"
 #include "include/common/pybind_api/api_register.h"
+#include "include/common/utils/tensor_py.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "pipeline/pynative/grad/grad_utils.h"
 #include "pipeline/pynative/pynative_utils.h"
@@ -28,6 +29,7 @@
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "mindspore/ops/kernel/functions/auto_grad_guard.h"
 #include "mindspore/ops/kernel/functions/auto_generate/functions.h"
+#include "include/common/utils/tensor_utils.h"
 ${include_op_header}
 
 namespace mindspore::pynative {

@@ -35,11 +35,28 @@ class COMMON_EXPORT TensorPy;
 using TensorPyPtr = std::shared_ptr<TensorPy>;
 using TensorPyPtrList = std::vector<std::shared_ptr<TensorPy>>;
 
+class COMMON_EXPORT FutureTensor {
+ public:
+  FutureTensor() = default;
+
+  tensor::BaseTensorPtr GetValue();
+  void SetValue(const tensor::BaseTensorPtr &tensor);
+  void SetException(const std::exception_ptr &e_ptr);
+
+ private:
+  std::condition_variable cond_var_;
+  std::mutex mutex_;
+  std::exception_ptr e_ptr_{};
+  tensor::BaseTensorPtr tensor_;
+};
+using FutureTensorPtr = std::shared_ptr<FutureTensor>;
+
 class COMMON_EXPORT TensorPy {
  public:
   TensorPy() = default;
-  explicit TensorPy(const TensorPy &input);
+  explicit TensorPy(const TensorPyPtr &input);
   explicit TensorPy(const BaseTensorPtr &input);
+  explicit TensorPy(const TensorPy &input);
   explicit TensorPy(const TensorPtr &input);
   explicit TensorPy(int64_t input, const TypePtr &data_type = nullptr);
   explicit TensorPy(int32_t input, const TypePtr &data_type = nullptr);
@@ -111,6 +128,11 @@ class COMMON_EXPORT TensorPy {
   bool HasAutoGrad() const;
   bool NeedContiguous() const;
 
+  const FutureTensorPtr &MakeFuture() {
+   ft_ = std::make_shared<FutureTensor>();
+   return ft_;
+  }
+
  private:
   bool init_finished_flag_{false};
   bool const_arg_flag_{false};
@@ -123,15 +145,48 @@ class COMMON_EXPORT TensorPy {
   std::string device_;
   BaseTensorPtr tensor_{nullptr};
   TensorPyPtr flatten_tensor_{nullptr};
+  FutureTensorPtr ft_;
 
   const TensorPyPtr GetFlattenTensor();
   void SetFlattenTensor(const TensorPyPtr tensor);
 };
 
 COMMON_EXPORT bool IsTensorPy(const py::handle &obj);
-COMMON_EXPORT const TensorPyPtr ConvertToTensorPy(const py::handle &obj);
 COMMON_EXPORT const TensorPtr ConvertToTensor(const py::handle &obj);
+COMMON_EXPORT BaseTensorPtr ConvertToBaseTensor(const py::handle &obj);
+template <typename T>
+struct PyType {
+  PyObject_HEAD T value;
+};
+COMMON_EXPORT bool IsPyObjectTensorPy(const py::handle &obj);
+COMMON_EXPORT const TensorPyPtr ConvertPyObject2TensorPy(const py::handle &obj);
+COMMON_EXPORT PyType<TensorPy> *ConvertPyObject2TensorPyType(const py::object obj);
+COMMON_EXPORT const py::handle ConvertToTensorPy(const py::handle &obj);
+COMMON_EXPORT const TensorPyPtr ConvertToTensorPyOld(const py::handle &obj);
+COMMON_EXPORT bool IsPyObjectTensor(const py::handle &obj);
+COMMON_EXPORT bool IsPyObjectTensor2(const py::handle &obj);
+COMMON_EXPORT PyObject *TensorPyInit(TensorPyPtr tensor);
+COMMON_EXPORT PyTypeObject *getTensorPyType();
+COMMON_EXPORT void setTensorPyType(PyTypeObject *TensorPyType);
+COMMON_EXPORT PyObject *TensorPythonInit(TensorPyPtr tensor);
+COMMON_EXPORT PyObject *TensorPythonInitFromTensor(TensorPtr tensor);
+COMMON_EXPORT PyObject *PackTensor(const BaseTensorPtr &tensor);
+COMMON_EXPORT PyObject *Wrap(const BaseTensorPtr &tensor);
+COMMON_EXPORT PyObject *Wrap(const std::vector<BaseTensorPtr> &tensors);
+template <typename... Args>
+COMMON_EXPORT PyObject *Wrap(const std::tuple<Args...> &tuple) {
+  constexpr size_t size = std::tuple_size<std::tuple<Args...>>::value;
+  PyObject *output = PyTuple_New(size);
+  std::apply(
+    [&output](const auto &... args) {
+      size_t index = 0;
+      ((PyTuple_SET_ITEM(output, index++, Wrap(args))), ...);
+    },
+    tuple);
+  return output;
+}
 
+COMMON_EXPORT PyObject *Wrap(const ValuePtr &value);
 }  // namespace tensor
 }  // namespace mindspore
 
