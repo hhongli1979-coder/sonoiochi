@@ -77,6 +77,7 @@ def tensor_board_trace_handler():
 
     try:
         NPUProfilerAnalysis.online_analyse()
+        print("test ci")
         if ProfilerContext().data_simplification:
             ProfilerPathManager().simplify_data()
     except Exception as e:  # pylint: disable=W0703
