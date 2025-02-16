@@ -18,9 +18,9 @@
 
 namespace mindspore {
 namespace tensor {
-void SetPromise(const std::shared_ptr<std::tuple<std::promise<BaseTensorPtr>>> &promises, const BaseTensorPtr &tensor) {
-  auto &p = std::get<0>(*promises);
-  p.set_value(tensor);
+void SetPromise(const std::tuple<FutureTensorPtr> &promises, const BaseTensorPtr &tensor) {
+  const auto &p = std::get<0>(promises);
+  p->SetValue(tensor);
 }
 }  // namespace tensor
 }  // namespace mindspore

@@ -23,17 +23,15 @@
 
 namespace mindspore {
 namespace tensor {
-COMMON_EXPORT std::promise<BaseTensorPtr> MakeFuturePromisePair(TensorPy *tensor_py);
 class COMMON_EXPORT TensorWrapper {
     public:
     TensorWrapper() { empty_tensor_ = PackTensor(nullptr); }
 
     PyObject *value() const { return empty_tensor_; }
 
-    std::promise<BaseTensorPtr> future() const {
+    const FutureTensorPtr &MakeFuture() const {
       PyType<TensorPy> *tensor = (PyType<TensorPy> *)empty_tensor_;
-      auto &tensor_py = tensor->value;
-      return MakeFuturePromisePair(&tensor_py);
+      return tensor->value.MakeFuture();
     }
 
     private:
@@ -80,30 +78,28 @@ COMMON_EXPORT auto TransformOutput(const Tuple &tuple) {
 template <typename Tuple, size_t... Indices>
 COMMON_EXPORT auto TransformPromiseImpl(const Tuple &tuple, std::index_sequence<Indices...>) {
   // Create a new tuple by calling `value()` on each element
-  return std::make_tuple(std::get<Indices>(tuple).future()...);
+  return std::make_tuple(std::get<Indices>(tuple).MakeFuture()...);
 }
 
 template <typename Tuple>
 COMMON_EXPORT auto TransformPromise(const Tuple &tuple) {
   constexpr size_t tuple_size = std::tuple_size_v<Tuple>;
-  auto promise = TransformPromiseImpl(tuple, std::make_index_sequence<tuple_size>{});
-  return std::make_shared<decltype(promise)>(std::move(promise));
+  return TransformPromiseImpl(tuple, std::make_index_sequence<tuple_size>{});
 }
 
-COMMON_EXPORT void SetPromise(const std::shared_ptr<std::tuple<std::promise<BaseTensorPtr>>> &promises,
-                              const BaseTensorPtr &tensor);
+COMMON_EXPORT void SetPromise(const std::tuple<FutureTensorPtr> &promises, const BaseTensorPtr &tensor);
 
 // Helper function to set values using a compile-time loop
 template <typename... T1, typename... T2, std::size_t... I>
-COMMON_EXPORT void SetPromiseImpl(const std::shared_ptr<std::tuple<T1...>> &t1, const std::tuple<T2...> &t2,
+COMMON_EXPORT void SetPromiseImpl(const std::tuple<T1...> &t1, const std::tuple<T2...> &t2,
                                   std::index_sequence<I...>) {
   // Fold expression to set each element of t1 with the corresponding element of t2
-  ((std::get<I>(*t1).set_value(std::get<I>(t2))), ...);
+  ((std::get<I>(t1)->SetValue(std::get<I>(t2))), ...);
 }
 
 // Main function to set values
 template <typename... T1, typename... T2>
-COMMON_EXPORT void SetPromise(const std::shared_ptr<std::tuple<T1...>> &t1, const std::tuple<T2...> &t2) {
+COMMON_EXPORT void SetPromise(const std::tuple<T1...> &t1, const std::tuple<T2...> &t2) {
   // Ensure the tuples have the same size
   static_assert(sizeof...(T1) == sizeof...(T2), "Tuples must have the same size");
 
@@ -112,12 +108,12 @@ COMMON_EXPORT void SetPromise(const std::shared_ptr<std::tuple<T1...>> &t1, cons
 }
 
 template <typename... T1, std::size_t... I>
-COMMON_EXPORT void SetExceptionImpl(const std::shared_ptr<std::tuple<T1...>> &t1, std::index_sequence<I...>) {
-  ((std::get<I>(*t1).set_exception(std::current_exception())), ...);
+COMMON_EXPORT void SetExceptionImpl(const std::tuple<T1...> &t1, std::index_sequence<I...>) {
+  ((std::get<I>(t1)->SetException(std::current_exception())), ...);
 }
 
 template <typename... T1>
-COMMON_EXPORT void SetException(const std::shared_ptr<std::tuple<T1...>> &t1) {
+COMMON_EXPORT void SetException(const std::tuple<T1...> &t1) {
   SetExceptionImpl(t1, std::index_sequence_for<T1...>{});
 }
 }  // namespace tensor

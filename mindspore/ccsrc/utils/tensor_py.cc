@@ -20,6 +20,8 @@
 #include "tupleobject.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "include/common/profiler.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace tensor {
@@ -98,8 +100,9 @@ const std::string TensorPy::GetDevice() const { return device_; }
 void TensorPy::SetDevice(const std::string &dev) { device_ = dev; }
 
 const TensorPtr TensorPy::GetTensor() const {
-  const_cast<BaseTensorPtr &>(tensor_) = GetBaseTensor();
-  MS_EXCEPTION_IF_NULL(tensor_);
+  if (tensor_ == nullptr) {
+    const_cast<BaseTensorPtr&>(tensor_) = GetBaseTensor();
+  }
   TensorPtr tensor = std::dynamic_pointer_cast<Tensor>(tensor_);
   if (tensor == nullptr) {
     MS_LOG(WARNING) << "BaseTensor cannot convert to Tensor";
@@ -112,9 +115,8 @@ const TensorPtr TensorPy::GetTensor() const {
 
 const BaseTensorPtr TensorPy::GetBaseTensor() const {
   if (tensor_ == nullptr) {
-    const_cast<BaseTensorPtr &>(tensor_) = const_cast<std::future<BaseTensorPtr> &>(future_).get();
+    return ft_->GetValue();
   }
-  MS_EXCEPTION_IF_NULL(tensor_);
   return tensor_;
 }
 
@@ -497,10 +499,31 @@ PyObject *Wrap(const ValuePtr &value) {
 
 PyTypeObject *getTensorPyType() { return TensorPy_Type; }
 
-std::promise<BaseTensorPtr> MakeFuturePromisePair(TensorPy *tensor_py) {
-  std::promise<BaseTensorPtr> promise;
-  tensor_py->SetFuture(promise.get_future());
-  return promise;
+tensor::BaseTensorPtr FutureTensor::GetValue() {
+  runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kWaitPipeline);
+  // cppcheck-suppress unreadVariable
+  GilReleaseWithCheck gil_release;
+  std::unique_lock<std::mutex> lock(mutex_);
+  cond_var_.wait(lock, [this] { return tensor_.get() != nullptr || e_ptr_ != nullptr; });
+  if (e_ptr_ != nullptr) {
+    // Need to clear exception in the instance.
+    MsException::Instance().CheckException();
+    std::rethrow_exception(e_ptr_);
+  }
+  return tensor_;
+}
+
+void FutureTensor::SetValue(const tensor::BaseTensorPtr &tensor) {
+  std::unique_lock<std::mutex> lock(mutex_);
+  tensor_ = tensor;
+  cond_var_.notify_all();
+}
+
+void FutureTensor::SetException(const std::exception_ptr &e_ptr) {
+  // cppcheck-suppress unreadVariable
+  std::unique_lock<std::mutex> lock(mutex_);
+  e_ptr_ = e_ptr;
+  cond_var_.notify_all();
 }
 
 void setTensorPyType(PyTypeObject *TensorPyType) { TensorPy_Type = TensorPyType; }

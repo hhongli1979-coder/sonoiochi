@@ -35,6 +35,22 @@ class COMMON_EXPORT TensorPy;
 using TensorPyPtr = std::shared_ptr<TensorPy>;
 using TensorPyPtrList = std::vector<std::shared_ptr<TensorPy>>;
 
+class COMMON_EXPORT FutureTensor {
+ public:
+  FutureTensor() = default;
+
+  tensor::BaseTensorPtr GetValue();
+  void SetValue(const tensor::BaseTensorPtr &tensor);
+  void SetException(const std::exception_ptr &e_ptr);
+
+ private:
+  std::condition_variable cond_var_;
+  std::mutex mutex_;
+  std::exception_ptr e_ptr_{};
+  tensor::BaseTensorPtr tensor_;
+};
+using FutureTensorPtr = std::shared_ptr<FutureTensor>;
+
 class COMMON_EXPORT TensorPy {
  public:
   TensorPy() = default;
@@ -112,7 +128,10 @@ class COMMON_EXPORT TensorPy {
   bool HasAutoGrad() const;
   bool NeedContiguous() const;
 
-  void SetFuture(std::future<BaseTensorPtr> &&future) { future_ = std::move(future); }
+  const FutureTensorPtr &MakeFuture() {
+   ft_ = std::make_shared<FutureTensor>();
+   return ft_;
+  }
 
  private:
   bool init_finished_flag_{false};
@@ -126,7 +145,7 @@ class COMMON_EXPORT TensorPy {
   std::string device_;
   BaseTensorPtr tensor_{nullptr};
   TensorPyPtr flatten_tensor_{nullptr};
-  std::future<BaseTensorPtr> future_;
+  FutureTensorPtr ft_;
 
   const TensorPyPtr GetFlattenTensor();
   void SetFlattenTensor(const TensorPyPtr tensor);
