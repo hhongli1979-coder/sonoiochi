@@ -1110,7 +1110,7 @@
       "mindspore/lite/CMakeLists.txt",
       "mindspore/lite/mindata/dataset/api",
       "mindspore/lite/mindata/dataset/core",
-      "mindspore/lite/mindata/dataset/include/dataset",
+      "mindspore/lite/mindata/dataset/include",
       "mindspore/lite/mindata/dataset/kernels",
       "mindspore/lite/mindata/dataset/util",
       "mindspore/ccsrc/minddata/dataset/api",
