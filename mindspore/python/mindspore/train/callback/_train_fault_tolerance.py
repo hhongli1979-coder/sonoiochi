@@ -58,10 +58,6 @@ def _save_checkpoint_on_failure(step, save_info, args, cb_ctx):
         cb_params.network.optimizer.global_step = cb_ctx.global_step
     append_dict = {}
     append_dict["__exception_save__"] = True
-    # cb_ctx.global_step is updated by on_train_step_end, if has been updated, it means save current step,
-    # otherwise save last step.
-    if step != int(cb_ctx.global_step.data):
-        raise ValueError("Global step is not equal to TFT step, save failed!")
 
     # if user has provided a custom save callback, use it
     if cb_ctx.save_cb:
@@ -435,6 +431,7 @@ class TrainFaultTolerance(Callback):
             raise ValueError("TrainFaultTolerance construct need to set ckpt_save_fn or ckpt_save_path!")
         self.tft = tft_handler.get_tft()
         self._check_init()
+        self.initial_step = kwargs.get("initial_step", 0)
         self.global_step = None
         self.learning_rate = None
         self.has_init_replica = False
@@ -563,7 +560,7 @@ class TrainFaultTolerance(Callback):
             self.assign(cb_params.network.optimizer.tft_g_one_flag, self.g_one)
         else:
             raise ValueError("TFT feature need optimizer or network's optimizer!")
-        self.tft.tft_end_updating_os(cb_params.cur_step_num)
+        self.tft.tft_end_updating_os(cb_params.cur_step_num + self.initial_step)
         logger.info("END Set optimizer finish step status to TFT.")
 
     def on_train_begin(self, run_context):
