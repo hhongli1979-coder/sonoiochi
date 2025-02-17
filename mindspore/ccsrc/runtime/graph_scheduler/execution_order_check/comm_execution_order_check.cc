@@ -13,21 +13,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "comm_execution_order_check.h"
-#include "kernel_cache.h"
+#include <memory>
+#include <map>
 #include "ops_utils/op_constants.h"
-#include <chrono>
 #include "abstract/abstract_value.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "mindspore/ccsrc/include/common/utils/comm_manager.h"
+#include "runtime/graph_scheduler/execution_order_check/comm_execution_order_check.h"
+#include "runtime/graph_scheduler/execution_order_check/kernel_cache.h"
 
 namespace mindspore {
 namespace runtime {
 const size_t Process::MAX_ALLGATHER_BUFF_SIZE = 1000;
 const uint64_t Process::FNV_OFFSET_BASIS = 14695981039346656037ULL;
-const std::string Process::COMM_GROUP_NAME = "hccl_world_group";
-const std::string Process::SEND_RECEIVE = "S";
+const char Process::COMM_GROUP_NAME[] = "hccl_world_group";
+const char Process::SEND_RECEIVE[] = "S";
 
 std::string GetRankByAttrName(const CNodePtr &cnode, const std::vector<uint32_t> &comm_ranks,
                               const std::string &attr_name) {
@@ -77,7 +78,7 @@ std::string Process::GetRankID() {
 void Process::ProcessKernels(int step) {
   MS_LOG(INFO) << "The processing hash kernel logic in the online check of the execution sequence of the communication "
                   "operator starts.";
-  ProcessResult result;
+  ProcessResult *result = &latest_results_[step];
   // Retrieve kernels for the current step
   auto kernels = KernelCache::GetInstance().GetBuffers(step);
   if (kernels.empty()) {
@@ -85,7 +86,7 @@ void Process::ProcessKernels(int step) {
     return;
   }
 
-  auto &group_to_hash = result.group_hashes;
+  auto &group_to_hash = result->group_hashes;
   group_to_hash.reserve(20);
 
   // Process each kernel
@@ -145,11 +146,10 @@ void Process::ProcessKernels(int step) {
       ProcessNormalGroupHash(result, group, primitive_str, input_shape);
     }
   }
-  latest_results_[step] = result;
   MS_LOG(INFO) << "Process kernel size: " << kernels.size();
 }
 
-void Process::AllGatherExecuteOrderHash(int step, std::unique_ptr<char[]> &output_host_buffer) {
+void Process::AllGatherExecuteOrderHash(int step, std::unique_ptr<char[]> *output_host_buffer) {
   MS_LOG(INFO) << "The processing allgather group hash in the online check of the execution sequence of the "
                   "communication operator starts.";
   ProcessResult process_result = latest_results_[step];
@@ -200,10 +200,9 @@ void Process::AllGatherExecuteOrderHash(int step, std::unique_ptr<char[]> &outpu
     return;
   }
 
-  output_host_buffer = std::make_unique<char[]>(MAX_ALLGATHER_BUFF_SIZE * GetRankSize());
   output_device_tensor->SyncDeviceToHost({static_cast<int64_t>(MAX_ALLGATHER_BUFF_SIZE * GetRankSize())},
                                          MAX_ALLGATHER_BUFF_SIZE * GetRankSize(), TypeId::kNumberTypeUInt8,
-                                         output_host_buffer.get());
+                                         (*output_host_buffer).get());
 
   device_context->device_res_manager_->FreeMemory(output_device_tensor.get());
   device_context->device_res_manager_->FreeMemory(input_device_tensor.get());
@@ -211,9 +210,8 @@ void Process::AllGatherExecuteOrderHash(int step, std::unique_ptr<char[]> &outpu
 
 void Process::ValidateCommGroupExecuteOrders(int step) {
   MS_LOG(INFO) << "The online verification of the execution sequence precision of the communication operator starts.";
-  std::unique_ptr<char[]> output_host_buffer;
-
-  AllGatherExecuteOrderHash(step, output_host_buffer);
+  std::unique_ptr<char[]> output_host_buffer = std::make_unique<char[]>(MAX_ALLGATHER_BUFF_SIZE * GetRankSize());
+  AllGatherExecuteOrderHash(step, &output_host_buffer);
 
   std::map<std::string, std::map<uint64_t, size_t>> group_execute_order_hash;
   size_t offset_z = 0;
@@ -278,7 +276,7 @@ uint64_t Process::accumulate_hash(uint64_t current_hash, const std::string &str)
                          [](uint64_t hash, char c) { return fnv1a_hash_update(hash, c); });
 }
 
-void Process::ProcessSendReceive(ProcessResult &result, const std::string &group, const CNodePtr &kernel,
+void Process::ProcessSendReceive(ProcessResult *result, const std::string &group, const CNodePtr &kernel,
                                  const std::string &primitive_str, const std::string &inputShape,
                                  const std::string &outputShape) {
   std::string rank_id = GetRankID();
@@ -291,9 +289,9 @@ void Process::ProcessSendReceive(ProcessResult &result, const std::string &group
   std::string value_string = (primitive_str == "Send") ? SEND_RECEIVE + rank_id + other_rank + inputShape
                                                        : SEND_RECEIVE + other_rank + rank_id + outputShape;
 
-  auto it = result.group_hashes.find(key);
-  if (it == result.group_hashes.end()) {
-    it = result.group_hashes.emplace(key, FNV_OFFSET_BASIS).first;
+  auto it = result->group_hashes.find(key);
+  if (it == result->group_hashes.end()) {
+    it = result->group_hashes.emplace(key, FNV_OFFSET_BASIS).first;
   }
 
   uint64_t current_hash = it->second;
@@ -301,12 +299,12 @@ void Process::ProcessSendReceive(ProcessResult &result, const std::string &group
   it->second = current_hash;
 }
 
-void Process::ProcessNormalGroupHash(ProcessResult &result, const std::string &group, const std::string &primitive_str,
+void Process::ProcessNormalGroupHash(ProcessResult *result, const std::string &group, const std::string &primitive_str,
                                      const std::string &inputShape) {
-  auto it = result.group_hashes.find(group + "_" + std::to_string(comm_rank_cache_[group].size()));
-  if (it == result.group_hashes.end()) {
-    it =
-      result.group_hashes.emplace(group + "_" + std::to_string(comm_rank_cache_[group].size()), FNV_OFFSET_BASIS).first;
+  auto it = result->group_hashes.find(group + "_" + std::to_string(comm_rank_cache_[group].size()));
+  if (it == result->group_hashes.end()) {
+    it = result->group_hashes.emplace(group + "_" + std::to_string(comm_rank_cache_[group].size()), FNV_OFFSET_BASIS)
+           .first;
   }
 
   uint64_t current_hash = it->second;

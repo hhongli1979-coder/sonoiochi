@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 // kernel_cache.cpp
-
-#include "kernel_cache.h"
+#include <utility>
+#include "runtime/graph_scheduler/execution_order_check/kernel_cache.h"
 
 namespace mindspore {
 namespace runtime {

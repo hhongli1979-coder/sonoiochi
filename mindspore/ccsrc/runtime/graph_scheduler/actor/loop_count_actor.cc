@@ -71,11 +71,10 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
   // The function is disabled by default. When the value of kRuntimeCommOrderCheckIteration is 0, only the first step is
   // verified. When the value of kRuntimeCommOrderCheckIteration is set to other, only the first step and the number of
   // steps are verified.
-  size_t check_iteration;
   static std::string check_iteration_from_user =
     common::GetRuntimeConfigValue(common::kRuntimeCommExecutionOrderCheckIteration);
   if (!check_iteration_from_user.empty()) {
-    check_iteration = std::stoll(check_iteration_from_user);
+    size_t check_iteration = std::stoll(check_iteration_from_user);
     if (check_iteration != 0) {
       cache.need_add = (total_running_count_ % check_iteration == 0);
       if (total_running_count_ - 1 % check_iteration == 0) {

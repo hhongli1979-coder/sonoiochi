@@ -22,6 +22,7 @@
 #include <vector>
 #include <mutex>
 #include <memory>
+#include <unordered_map>
 #include "ir/anf.h"
 
 namespace mindspore {

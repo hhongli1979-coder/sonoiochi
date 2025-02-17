@@ -18,6 +18,8 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_EXECUTION_ORDER_CHECK_COMM_EXECUTION_ORDER_CHECK_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_EXECUTION_ORDER_CHECK_COMM_EXECUTION_ORDER_CHECK_H_
 
+#include <memory>
+#include <map>
 #include <vector>
 #include <future>
 #include <string>
@@ -71,15 +73,15 @@ class Process {
   uint32_t GetRankSize();
   std::string GetRankID();
 
-  void AllGatherExecuteOrderHash(int step, std::unique_ptr<char[]> &output_host_buffer);
+  void AllGatherExecuteOrderHash(int step, std::unique_ptr<char[]> *output_host_buffer);
   void ValidateExecuteOrders(const std::map<std::string, std::map<uint64_t, size_t>> &group_execute_order_hash);
 
   uint64_t accumulate_hash(uint64_t current_hash, const std::string &str);
   void FetchCommRanksCache(const std::string &group_name);
-  void ProcessSendReceive(ProcessResult &result, const std::string &group, const CNodePtr &kernel,
+  void ProcessSendReceive(ProcessResult *result, const std::string &group, const CNodePtr &kernel,
                           const std::string &primitive_str, const std::string &inputShape,
                           const std::string &outputShape);
-  void ProcessNormalGroupHash(ProcessResult &result, const std::string &group, const std::string &primitive_str,
+  void ProcessNormalGroupHash(ProcessResult *result, const std::string &group, const std::string &primitive_str,
                               const std::string &inputShape);
 };
 }  // namespace runtime
