@@ -90,7 +90,7 @@ class Schedule:
         >>> import mindspore as ms
         >>> import mindspore.dataset as ds
         >>> from mindspore import context, nn, Profiler
-        >>> from mindspore.profiler import schedule, tensor_board_trace_handler
+        >>> from mindspore.profiler import schedule, tensorboardtrace_handler
         >>>
         >>> class Net(nn.Cell):
         ...     def __init__(self):
@@ -118,7 +118,7 @@ class Schedule:
         ...     STEP_NUM = 15
         ...
         ...     with Profiler(schedule=schedule(wait=1, warmup=1, active=2, repeat=1, skip_first=2),
-        ...                   on_trace_ready=tensor_board_trace_handler) as prof:
+        ...                   on_trace_ready=tensorboard_trace_handler) as prof:
         ...         for i in range(STEP_NUM):
         ...             train(net)
         ...             prof.step()

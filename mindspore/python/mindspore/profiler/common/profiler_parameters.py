@@ -21,6 +21,7 @@ from mindspore.profiler.common.constant import (
     ProfilerLevel,
     ProfilerActivity,
     AicoreMetrics,
+    ExportType
 )
 from mindspore.profiler.schedule import Schedule
 
@@ -35,7 +36,7 @@ class ProfilerParameters:
         "output_path": (str, "./data"),
         "profiler_level": (ProfilerLevel, ProfilerLevel.Level0),
         "activities": (list, [ProfilerActivity.CPU, ProfilerActivity.NPU]),
-        "aicore_metrics": (AicoreMetrics, AicoreMetrics.AiCoreNone),
+        "aic_metrics": (AicoreMetrics, AicoreMetrics.AiCoreNone),
         "with_stack": (bool, False),
         "profile_memory": (bool, False),
         "data_process": (bool, False),
@@ -46,6 +47,7 @@ class ProfilerParameters:
         "pcie": (bool, False),
         "sync_enable": (bool, True),
         "data_simplification": (bool, True),
+        "export_type": (ExportType, ExportType.Text),
         "mstx": (bool, False),
         "schedule": (Schedule, None),
         "on_trace_ready": (Optional[Callable[..., Any]], None)
@@ -75,7 +77,9 @@ class ProfilerParameters:
         for param, (_, _) in self.PARAMS.items():
             if param == "profiler_level":
                 params[param] = getattr(self, param).value
-            elif param == "aicore_metrics":
+            elif param == "aic_metrics":
+                params[param] = getattr(self, param).value
+            elif param == "export_type":
                 params[param] = getattr(self, param).value
             elif param == "activities":
                 params[param] = [item.value for item in getattr(self, param)]
@@ -97,13 +101,12 @@ class ProfilerParameters:
         """
         return {
             "profile_memory": self.profile_memory,
-            "aic_metrics": self.aicore_metrics.value,
+            "aic_metrics": self.aic_metrics.value,
             "l2_cache": self.l2_cache,
             "hbm_ddr": self.hbm_ddr,
             "pcie": self.pcie,
             "parallel_strategy": self.parallel_strategy,
             "profiler_level": self.profiler_level.value,
-            "aicore_metrics": self.aicore_metrics.value,
             "with_stack": self.with_stack,
             "mstx": self.mstx,
             "cpu_trace": ProfilerActivity.CPU in self.activities,
@@ -191,17 +194,17 @@ class ProfilerParameters:
                           "reset to 'ProfilerLevel.Level0'.")
 
         if self.__dict__.get('profiler_level') in (ProfilerLevel.LevelNone, ProfilerLevel.Level0) and \
-            self.__dict__.get('aicore_metrics') != AicoreMetrics.AiCoreNone:
-            self.aicore_metrics = AicoreMetrics.AiCoreNone
+            self.__dict__.get('aic_metrics') != AicoreMetrics.AiCoreNone:
+            self.aic_metrics = AicoreMetrics.AiCoreNone
             warnings.warn(f"when 'profiler_level' is set to '{self.__dict__.get('profiler_level')}', "
-                          f"'aicore_metrics' cannot be set to other value except 'AicoreMetrics.AiCoreNone', "
+                          f"'aic_metrics' cannot be set to other value except 'AicoreMetrics.AiCoreNone', "
                           f"reset to 'AicoreMetrics.AiCoreNone'.")
 
         if self.__dict__.get('profiler_level') in (ProfilerLevel.Level1, ProfilerLevel.Level2) and \
-            self.__dict__.get('aicore_metrics') == AicoreMetrics.AiCoreNone:
-            self.aicore_metrics = AicoreMetrics.PipeUtilization
+            self.__dict__.get('aic_metrics') == AicoreMetrics.AiCoreNone:
+            self.aic_metrics = AicoreMetrics.PipeUtilization
             warnings.warn(f"when 'profiler_level' is set to '{self.__dict__.get('profiler_level')}', "
-                          f"'aicore_metrics' cannot be set to 'AicoreMetrics.AiCoreNone', "
+                          f"'aic_metrics' cannot be set to 'AicoreMetrics.AiCoreNone', "
                           f"reset to 'AicoreMetrics.PipeUtilization'.")
 
     def __getattr__(self, name):

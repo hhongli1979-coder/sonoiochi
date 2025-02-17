@@ -19,10 +19,13 @@ import tempfile
 import numpy as np
 import pandas as pd
 
-import mindspore as ms
-import mindspore.profiler as prof
+import mindspore
 import mindspore.dataset as ds
+<<<<<<< HEAD
 from mindspore.profiler import Profiler, ProfilerLevel, ProfilerActivity
+=======
+from mindspore.profiler import ProfilerLevel, AicoreMetrics
+>>>>>>> 6ae22937da4 (Add the profile interface st use case)
 from mindspore import Tensor, context, nn
 from mindspore.profiler.profiler_interface import ProfilerInterface
 
@@ -49,7 +52,7 @@ def train_net(net):
     optimizer = nn.Momentum(net.trainable_params(), 1, 0.9)
     loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
     data = ds.GeneratorDataset(generator_net(), ["data", "label"])
-    model = ms.train.Model(net, loss, optimizer)
+    model = mindspore.train.Model(net, loss, optimizer)
     model.train(1, data)
 
 
@@ -70,9 +73,9 @@ def test_dynamic_step_single_active_kbk_profiler():
     """
     step_num = 15
     with tempfile.TemporaryDirectory(suffix="_step_profiler_1") as tmpdir:
-        schedule = ms.profiler.schedule(wait=1, warmup=1, active=1, repeat=2, skip_first=1)
+        schedule = mindspore.profiler.schedule(wait=1, warmup=1, active=1, repeat=2, skip_first=1)
         add = TinyAddNet()
-        _dynamic_step_train_profiler(tmpdir, add, step_num, schedule, ms.GRAPH_MODE, "O0")
+        _dynamic_step_train_profiler(tmpdir, add, step_num, schedule, mindspore.GRAPH_MODE, "O0")
         # Check whether the number of generated files is the same as the data collected by the step
         ascend_ms_dir_nums = len([d for d in os.listdir(tmpdir) if os.path.isdir(os.path.join(tmpdir, d))])
         assert ascend_ms_dir_nums == 2
@@ -137,9 +140,9 @@ def test_dynamic_step_multi_active_kbk_profiler():
     """
     step_num = 10
     with tempfile.TemporaryDirectory(suffix="_step_profiler_2") as tmpdir:
-        schedule = ms.profiler.schedule(wait=1, warmup=1, active=2, repeat=2, skip_first=1)
+        schedule = mindspore.profiler.schedule(wait=1, warmup=1, active=2, repeat=2, skip_first=1)
         add = TinyAddNet()
-        _dynamic_step_train_profiler(tmpdir, add, step_num, schedule, ms.GRAPH_MODE, "O0")
+        _dynamic_step_train_profiler(tmpdir, add, step_num, schedule, mindspore.GRAPH_MODE, "O0")
         # Check whether the number of generated files is the same as the data collected by the step
         ascend_ms_dir_nums = len([d for d in os.listdir(tmpdir) if os.path.isdir(os.path.join(tmpdir, d))])
         assert ascend_ms_dir_nums == 2
@@ -206,18 +209,20 @@ def test_dynamic_step_single_active_py_native_profiler():
     """
     step_num = 8
     with tempfile.TemporaryDirectory(suffix="_step_profiler_1") as tmpdir:
-        schedule = ms.profiler.schedule(wait=1, warmup=1, active=1, repeat=2, skip_first=1)
+        schedule = mindspore.profiler.schedule(wait=1, warmup=1, active=1, repeat=2, skip_first=1)
         net = Net()
-        context.set_context(mode=ms.PYNATIVE_MODE, device_target="Ascend")
-        profiler = Profiler(profiler_level=ProfilerLevel.Level2,
-                            data_process=False,
-                            l2_cache=True,
-                            output_path=tmpdir,
-                            schedule=schedule,
-                            on_trace_ready=prof.tensor_board_trace_handler)
+        context.set_context(mode=mindspore.PYNATIVE_MODE, device_target="Ascend")
+        # pylint: disable=protected-access
+        experimental_config = mindspore.profiler._ExperimentalConfig(profiler_level=ProfilerLevel.Level2,
+                                                                     l2_cache=True)
+        profile = mindspore.profiler.profile(data_process=False,
+                                             schedule=schedule,
+                                             on_trace_ready=mindspore.profiler.tensorboard_trace_handler(
+                                                 dir_name=tmpdir),
+                                             experimental_config=experimental_config)
         for _ in range(step_num):
             train_net(net)
-            profiler.step()
+            profile.step()
         # Check whether the number of generated files is the same as the data collected by the step
         ascend_ms_dir_nums = len([d for d in os.listdir(tmpdir) if os.path.isdir(os.path.join(tmpdir, d))])
         assert ascend_ms_dir_nums == 2
@@ -373,15 +378,17 @@ def _dynamic_step_train_profiler(tmpdir, net, step_num, schedule, context_mode, 
     context.set_context(mode=context_mode, device_target="Ascend")
     if jit_level:
         context.set_context(jit_config={"jit_level": jit_level})
-    with Profiler(profiler_level=ProfilerLevel.Level0,
-                  data_process=False,
-                  l2_cache=True,
-                  output_path=tmpdir,
-                  schedule=schedule,
-                  on_trace_ready=prof.tensor_board_trace_handler) as profiler:
+    # pylint: disable=protected-access
+    experimental_config = mindspore.profiler._ExperimentalConfig(profiler_level=ProfilerLevel.Level0,
+                                                                 aic_metrics=AicoreMetrics.AiCoreNone,
+                                                                 l2_cache=True)
+    with mindspore.profiler.profile(data_process=False,
+                                    schedule=schedule,
+                                    on_trace_ready=mindspore.profiler.tensorboard_trace_handler(dir_name=tmpdir),
+                                    experimental_config=experimental_config) as prof:
         for _ in range(step_num):
             train(net)
-            profiler.step()
+            prof.step()
     ProfilerInterface.finalize()
     ProfilerInterface.clear()
 

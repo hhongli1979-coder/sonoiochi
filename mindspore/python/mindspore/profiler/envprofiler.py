@@ -107,7 +107,7 @@ class EnvProfiler:
                     params[param] = cls._convert_activities_to_list(
                         options[param], default_value
                     )
-                elif param == "aicore_metrics":
+                elif param == "aic_metrics":
                     params[param] = cls._convert_option_to_enum_value(
                         AicoreMetrics, options[param], default_value
                     )
