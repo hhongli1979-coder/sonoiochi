@@ -104,6 +104,7 @@ class GeKernelExecutor : public KernelExecutor {
   // Maybe AscendDeviceResManager and GEDeviceResManager now
   DeviceResManager *res_manager_{nullptr};
   bool initialized_ = false;
+  mutable bool aclOptionInitialized_ = false;
 };
 }  // namespace ascend
 }  // namespace device
