@@ -181,8 +181,7 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (common::AnfAlgo::IsDynamicShapeFuncGraph(func_graph)) {
-    if (context->get_param<std::string>(MS_CTX_JIT_LEVEL) == "O2" &&
-        context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
+    if (context->GetJitLevel() == "O2" && context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
       MS_LOG(INFO) << "set dynamic shape RunMode::kGraphMode";
       return RunMode::kGraphMode;
     }
