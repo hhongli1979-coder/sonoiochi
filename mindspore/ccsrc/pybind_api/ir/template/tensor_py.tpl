@@ -2891,7 +2891,7 @@ static PyMethodDef Tensor_methods[] = {
   // todo
   {"_get_flattened_tensors", (PyCFunction)TensorPython_GetFlattenTensors, METH_STATIC | METH_VARARGS,
    "Flatten the input tensors."},
-  {"_flatten_tensors", (PyCFunction)TensorPython_FlattenTensors, METH_STATIC | METH_VARARGS,
+  {"_flatten_tensors", (PyCFunction)TensorPython_FlattenTensors, METH_STATIC | METH_VARARGS | METH_KEYWORDS,
    "Flatten the input tensors."},
   {"_get_fusion_size", (PyCFunction)TensorPython_GetFusionSize, METH_STATIC | METH_VARARGS,
    "Flatten the input tensors."},
