@@ -23,7 +23,7 @@
 #include <vector>
 
 #include "include/backend/mem_reuse/dynamic_mem_pool.h"
-#include "include/backend/device_address.h"
+#include "kernel/kernel.h"
 #include "runtime/device/gsm/io_handle.h"
 #include "runtime/device/gsm/pin_mem_pool.h"
 #include "include/backend/kernel_info.h"
@@ -91,10 +91,11 @@ class BACKEND_EXPORT SwapManager {
   void AddSwappableTensor(const DeviceAddressPtr &device_address);
   void AddSwappingTensor(const DeviceAddress *device_address);
 
-  void SetSwappableBeforeMemAllocate(const std::vector<DeviceAddress *> &inputs,
-                                     const std::vector<DeviceAddress *> &outputs) const;
-  void SetSwappableBeforeMemFree(const std::vector<DeviceAddress *> &inputs,
-                                 const std::vector<DeviceAddress *> &outputs, const KernelInfo *kernel_info) const;
+  void SetSwappableBeforeMemAllocate(const std::vector<kernel::KernelTensor *> &inputs,
+                                     const std::vector<kernel::KernelTensor *> &outputs) const;
+  void SetSwappableBeforeMemFree(const std::vector<kernel::KernelTensor *> &inputs,
+                                 const std::vector<kernel::KernelTensor *> &outputs,
+                                 const KernelInfo *kernel_info) const;
   PinMemPool *GetPinMemPool() { return pin_mem_pool_; }
 
  private:

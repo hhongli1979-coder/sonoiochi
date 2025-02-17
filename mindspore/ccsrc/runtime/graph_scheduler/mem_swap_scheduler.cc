@@ -267,14 +267,15 @@ void MemSwapScheduler::AddSwappableRootParameter(
   }
   MS_EXCEPTION_IF_NULL(device_context);
   for (const auto &parameter : graph_compiler_info.origin_parameters_order_) {
-    const auto &device_tensors = DeviceTensorStore::GetInstance().Fetch(parameter.get());
-    if (device_tensors.empty()) {
+    const auto &kernel_tensors = DeviceTensorStore::GetInstance().Fetch(parameter.get());
+    if (kernel_tensors.empty()) {
       MS_LOG(INFO) << "Device tensor store is empty for parameter " << parameter->DebugString();
       continue;
     }
-    for (const auto &device_tensor : device_tensors) {
-      if (device_tensor != nullptr && device_tensor->GetDeviceType() == device_context->GetDeviceType()) {
-        swap_manager->AddSwappableTensor(device_tensor);
+    for (const auto &kernel_tensor : kernel_tensors) {
+      if (kernel_tensor != nullptr && kernel_tensor->device_address() != nullptr &&
+          kernel_tensor->device_address()->GetDeviceType() == device_context->GetDeviceType()) {
+        swap_manager->AddSwappableTensor(kernel_tensor->device_address());
       }
     }
   }
