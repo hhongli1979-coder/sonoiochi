@@ -23,6 +23,7 @@
 #include <unordered_set>
 #include "backend/backend_manager/backend_manager.h"
 #include "include/backend/visible.h"
+#include "include/backend/jit_setting.h"
 #include "ir/tensor.h"
 #include "backend/common/session/kernel_graph_mgr.h"
 #include "runtime/hardware/device_context.h"
@@ -43,7 +44,7 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
   ~GEBackend() = default;
 
   // The backend graph Build interface, the return value is the built graph id.
-  BackendGraphId Build(const FuncGraphPtr &func_graph) override;
+  BackendGraphId Build(const FuncGraphPtr &func_graph, const session::JitSetting &jit_setting) override;
 
   // The backend graph Run interface by the graph_id which are generated through the graph Build interface above.
   RunningStatus Run(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs) override;
@@ -82,8 +83,8 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
   void Init();
 
   // for Build
-  BackendGraphId CompileWholeGraph(const FuncGraphPtr &func_graph);
-  BackendGraphId CompileSubGraph(const FuncGraphPtr &func_graph);
+  BackendGraphId CompileWholeGraph(const FuncGraphPtr &func_graph, const session::JitSetting &jit_setting);
+  BackendGraphId CompileSubGraph(const FuncGraphPtr &func_graph, const session::JitSetting &jit_setting);
   // 0: not support; 1: subgraph; 2: whole graph
   CompileType CheckGraph(const FuncGraphPtr &func_graph) const;
   FuncGraphPtr WrapPrimitives(const FuncGraphPtr &graph);
@@ -96,10 +97,10 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
   void InitCommGroup(const FuncGraphPtr &root_graph);
   void UnifyMindIR(const FuncGraphPtr &root_graph) const;
   // for compile subgraph
-  void CompileGraph(const FuncGraphPtr &func_graph);
-  void CompileGraphFromSegment(const GraphSegmentPtr &segment);
+  void CompileGraph(const FuncGraphPtr &func_graph, const session::JitSetting &jit_setting);
+  void CompileGraphFromSegment(const GraphSegmentPtr &segment, const session::JitSetting &jit_setting);
   std::shared_ptr<mindspore::ge_backend::runtime::GraphCompilerInfo> ConstructGraphCompilerInfo(
-    const FuncGraphPtr &root_graph);
+    const FuncGraphPtr &root_graph, const session::JitSetting &jit_setting);
   void ParseControlNodes(const mindspore::ge_backend::runtime::GraphCompilerInfo &graph_compile_info,
                          const FuncGraphPtr &root_graph);
 

@@ -1012,7 +1012,7 @@ void MSBackendBase::CacheFuncGraphWithKernelGraphId(const FuncGraphPtr &func_gra
   }
 }
 
-void MSBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment) {
+void MSBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment, const session::JitSetting &jit_setting) {
   MS_EXCEPTION_IF_NULL(segment);
   // Compile the normal nodes, which doesn't contain the cut node.
   if (segment->nodes_.empty()) {
@@ -1037,9 +1037,9 @@ void MSBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment) {
 
     GraphId graph_id;
     if (root_graph_->has_flag(kFlagEnableRunGraphBySingleOp)) {
-      graph_id = graph_compiler_->CompileDynamicGraph(segment, outputs, device_context, jit_setting_);
+      graph_id = graph_compiler_->CompileDynamicGraph(segment, outputs, device_context, jit_setting);
     } else {
-      graph_id = graph_compiler_->CompileGraph(segment, std::make_pair(inputs, outputs), device_context, jit_setting_,
+      graph_id = graph_compiler_->CompileGraph(segment, std::make_pair(inputs, outputs), device_context, jit_setting,
                                                device::RunMode::kKernelMode, ms_execution_mode_ == kPynativeMode);
       auto new_fg = graph_compiler_->Fetch(graph_id);
       MS_EXCEPTION_IF_NULL(new_fg);
@@ -1092,7 +1092,7 @@ void MSBackendBase::CompileKernelGraph(const KernelGraphPtr &kernel_graph,
   CacheFuncGraphWithKernelGraphId(kernel_graph, graph_id, device_context);
 }
 
-void MSBackendBase::CompileGraph(const FuncGraphPtr &func_graph) {
+void MSBackendBase::CompileGraph(const FuncGraphPtr &func_graph, const session::JitSetting &jit_setting) {
   MS_EXCEPTION_IF_NULL(func_graph);
   if (!func_graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
     uint64_t start_time = profiler::GetClockSyscnt();
@@ -1105,7 +1105,7 @@ void MSBackendBase::CompileGraph(const FuncGraphPtr &func_graph) {
 
     // Foreach the segments to compile graph.
     for (const auto &segment : segments) {
-      CompileGraphFromSegment(segment);
+      CompileGraphFromSegment(segment, jit_setting);
     }
   } else {
     auto kernel_graph = func_graph->cast<KernelGraphPtr>();
@@ -1128,14 +1128,14 @@ void MSBackendBase::CompileGraph(const FuncGraphPtr &func_graph) {
   }
 }
 
-void MSBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph) {
+void MSBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, const session::JitSetting &jit_setting) {
   auto root_graph = func_graph;
   if (!func_graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
     root_graph = compile::WrapPrimitives(func_graph);
   }
   MS_EXCEPTION_IF_NULL(root_graph);
   auto manager = root_graph->manager();
-  CompileGraph(root_graph);
+  CompileGraph(root_graph, jit_setting);
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(manager);
@@ -1151,7 +1151,7 @@ void MSBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph) {
     if (sub_graph != func_graph && sub_graph != nullptr && !sub_graph->has_flag(kFlagJitCallGraph) &&
         !skip_inline_graph) {
       MS_LOG(INFO) << "Compile sub graph " << sub_graph->ToString();
-      CompileGraph(sub_graph);
+      CompileGraph(sub_graph, jit_setting);
     }
   }
 }
@@ -1408,7 +1408,8 @@ bool MSBackendBase::CacheCompileGraphs() {
   }
 }
 
-std::shared_ptr<GraphCompilerInfo> MSBackendBase::ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph) {
+std::shared_ptr<GraphCompilerInfo> MSBackendBase::ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph,
+                                                                             const session::JitSetting &jit_setting) {
   MS_EXCEPTION_IF_NULL(root_graph);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
 
@@ -1441,10 +1442,10 @@ std::shared_ptr<GraphCompilerInfo> MSBackendBase::ConstructGraphCompilerInfo(con
       context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     strategy = runtime::GraphExecutionStrategy::kPipelineWithExecutionOrder;
   }
-  auto compile_func = [graph_compiler = this->graph_compiler_, jit_setting_ = this->jit_setting_](
+  auto compile_func = [graph_compiler = this->graph_compiler_, jit_setting](
                         const GraphSegmentPtr &segment, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
                         const DeviceContext *device_context, device::RunMode run_mode) -> KernelGraphPtr {
-    auto graph_id = graph_compiler->CompileGraph(segment, io_nodes, device_context, jit_setting_, run_mode, false);
+    auto graph_id = graph_compiler->CompileGraph(segment, io_nodes, device_context, jit_setting, run_mode, false);
     return graph_compiler->Fetch(graph_id);
   };
 
@@ -1981,7 +1982,7 @@ MSBackendBase::MSBackendBase() {
   runtime::GraphScheduler::GetInstance().Initialize();
 }
 
-BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph) {
+BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const session::JitSetting &jit_setting) {
   // TODO(pynative)
   WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(graph_compiler_);
@@ -2045,7 +2046,7 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph) {
       ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
     }
     BuildSymbolEngine(func_graph);
-    CompileSubGraph(func_graph);
+    CompileSubGraph(func_graph, jit_setting);
     PROF_END(CompileSubGraph);
   }
 
@@ -2059,7 +2060,7 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph) {
   }
 
   // Construct the graph compiler info.
-  auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
+  auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph, jit_setting);
   MS_LOG(INFO) << "Status record: construct the graph compiler info.";
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
   // TODO(pynative)

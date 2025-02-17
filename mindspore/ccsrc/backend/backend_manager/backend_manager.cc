@@ -67,6 +67,7 @@ void BackendManager::Clear() {
 }
 
 std::pair<BackendType, BackendGraphId> BackendManager::Build(const FuncGraphPtr &func_graph,
+                                                             const session::JitSetting &jit_setting,
                                                              const std::string &backend_name) {
   MS_EXCEPTION_IF_NULL(func_graph);
   BackendType backend_type = kInvalidBackend;
@@ -78,7 +79,7 @@ std::pair<BackendType, BackendGraphId> BackendManager::Build(const FuncGraphPtr 
 
   auto backend = GetOrCreateBackend(backend_type);
   MS_EXCEPTION_IF_NULL(backend);
-  auto graph_id = backend->Build(func_graph);
+  auto graph_id = backend->Build(func_graph, jit_setting);
   return {backend_type, graph_id};
 }
 
