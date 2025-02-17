@@ -1118,7 +1118,6 @@
       "mindspore/lite/mindata/dataset/kernels/image",
       "mindspore/lite/mindata/dataset/kernels/ir/vision",
       "mindspore/lite/mindata/dataset/kernels/ir",
-      "mindspore/lite/mindata/dataset/kernels",
       "mindspore/lite/mindata/dataset/util",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
