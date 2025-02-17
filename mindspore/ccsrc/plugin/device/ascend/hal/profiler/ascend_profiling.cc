@@ -50,14 +50,19 @@ constexpr auto kAclProfStepEndTag = 60001;
 
 using mindspore::profiler::PythonTracer;
 
-std::map<std::string, aclprofAicoreMetrics> kAicMetrics{{"ArithmeticUtilization", ACL_AICORE_ARITHMETIC_UTILIZATION},
-                                                        {"PipeUtilization", ACL_AICORE_PIPE_UTILIZATION},
-                                                        {"Memory", ACL_AICORE_MEMORY_BANDWIDTH},
-                                                        {"MemoryL0", ACL_AICORE_L0B_AND_WIDTH},
-                                                        {"ResourceConflictRatio", ACL_AICORE_RESOURCE_CONFLICT_RATIO},
-                                                        {"MemoryUB", ACL_AICORE_MEMORY_UB},
-                                                        {"L2Cache", ACL_AICORE_L2_CACHE},
-                                                        {"None", ACL_AICORE_NONE}};
+static constexpr int ACL_AICORE_MEMORY_ACCESS = 8;
+
+std::map<std::string, aclprofAicoreMetrics> kAicMetrics{
+    {"ArithmeticUtilization", ACL_AICORE_ARITHMETIC_UTILIZATION},
+    {"PipeUtilization", ACL_AICORE_PIPE_UTILIZATION},
+    {"Memory", ACL_AICORE_MEMORY_BANDWIDTH},
+    {"MemoryL0", ACL_AICORE_L0B_AND_WIDTH},
+    {"ResourceConflictRatio", ACL_AICORE_RESOURCE_CONFLICT_RATIO},
+    {"MemoryUB", ACL_AICORE_MEMORY_UB},
+    {"L2Cache", ACL_AICORE_L2_CACHE},
+    {"MemoryAccess", static_cast<aclprofAicoreMetrics>(ACL_AICORE_MEMORY_ACCESS)},
+    {"None", ACL_AICORE_NONE}
+};
 
 std::map<std::string, uint64_t> profLevelMap{
   {"LevelNone", LevelNone}, {"Level0", Level0}, {"Level1", Level1}, {"Level2", Level2}};
@@ -133,6 +138,7 @@ void AscendProfiler::InitAclConfig() {
   }
 
   aclprofAicoreMetrics aicMetrics = GetAicMetrics();
+  MS_LOG(INFO) << "aicMetrics的值为: " << aicMetrics;
   uint64_t mask = GetAclProfMask(aicMetrics);
   uint32_t deviceList[1] = {config_.deviceId};
   uint32_t deviceNum = 1;
