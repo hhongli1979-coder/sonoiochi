@@ -129,6 +129,7 @@ class SeqpipeScheduler : public PipelineScheduler {
   bool before_small_micro_handle_stage_ = false;
   std::vector<std::unordered_map<SchedulerNode, size_t, SchedulerNodeHash>> scheduler_node_order_;
   void InsertSchedulerNode(SchedulerNode prior_node, SchedulerNode next_node, size_t index);
+  bool bp_fp_inline_ = false;
 };
 
 class SeqvppScheduler : public SeqpipeScheduler {

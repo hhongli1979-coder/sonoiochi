@@ -205,20 +205,23 @@ std::vector<Triplet> SeqpipeScheduler::FpBpExecuteOrder(bool is_bp) {
 void SeqpipeScheduler::GetBorderNode() {
   PipelineScheduler::GetBorderNode();
   GetCleanAssigns();
-  auto set_seq_chunk = [&](std::vector<Border> borders) {
+  auto set_seq_chunk = [&](std::vector<Border> borders, bool is_bp) {
     for (auto &node : borders) {
-      if (node.border->HasPrimalAttr(SEQ_CHUNK)) {
-        node.seq_chunk = GetValue<int64_t>(node.border->GetPrimalAttr(SEQ_CHUNK));
+      if (node.border->HasPrimalAttr(kSeqChunk)) {
+        node.seq_chunk = GetValue<int64_t>(node.border->GetPrimalAttr(kSeqChunk));
       }
-      node.border->AddAttr(SEQ_CHUNK, MakeValue<int64_t>(node.seq_chunk));
+      node.border->AddAttr(kSeqChunk, MakeValue<int64_t>(node.seq_chunk));
+      node.border->AddAttr(kChunk, MakeValue<int64_t>(node.chunk));
+      node.border->AddAttr(kMicro, MakeValue<int64_t>(node.micro));
+      node.border->AddAttr(kIsBp, MakeValue<bool>(is_bp));
     }
   };
-  set_seq_chunk(fwd_begin_);
-  set_seq_chunk(fwd_end_);
-  set_seq_chunk(fwd_cell_);
-  set_seq_chunk(bwd_begin_);
-  set_seq_chunk(bwd_end_);
-  set_seq_chunk(bwd_cell_);
+  set_seq_chunk(fwd_begin_, false);
+  set_seq_chunk(fwd_end_, false);
+  set_seq_chunk(fwd_cell_, false);
+  set_seq_chunk(bwd_begin_, true);
+  set_seq_chunk(bwd_end_, true);
+  set_seq_chunk(bwd_cell_, true);
 }
 
 void SeqpipeScheduler::SendRecvControl(const std::pair<BorderStruct, BorderStruct> &send,
@@ -292,6 +295,7 @@ void SeqpipeScheduler::ExtractDataStruct() {
   sorted_bwd_cell_ = BorderMap(bwd_cell_);
   ComputeCycleList();
   ComputeBias();
+  bp_fp_inline_ = bias_ > 1;  // ToDo: Add parallel context config
   int64_t cycle_list0 = SizeToLong(cycle_list_[0]);
   warm_up_size_ = LongToSize((stage_num_ - 1 - stage_) * bias_ + (chunk_num_ - 1) * cycle_list0 * seq_chunk_size_ +
                              seq_chunk_size_ - 1);
@@ -634,14 +638,22 @@ void SeqpipeScheduler::Reorder() {
     auto prior_cell = GetBorderNode(kCell, index);
     auto post_recv = GetBorderNode(kReceive, index + 1);
     auto next_cell = GetBorderNode(kCell, index + 1);
-    ControlOrder(prior_cell.second, next_cell.first, "call_call");
+    bool is_1b1f = execute_order_[index].is_bp && !execute_order_[index + 1].is_bp;
+    if (!(bp_fp_inline_ && is_1b1f)) {
+      ControlOrder(prior_cell.second, next_cell.first, "call_call");
+    } else {
+      prior_cell.second.border->AddAttr(kCNodeAttr1f1bIndexBp, MakeValue<size_t>(index));
+      next_cell.first.border->AddAttr(kCNodeAttr1f1bIndexFp, MakeValue<size_t>(index));
+    }
     if (IsPrimitiveCNode(post_recv.first.border, prim::kPrimReceive)) {
       SchedulerNode receive_node = {"receive", post_recv.first.seq_chunk, post_recv.first.micro, post_recv.first.chunk,
                                     post_recv.first.border->HasPrimalAttr(kPrimalAttrForwardUniqueId)};
       if (scheduler_node_order_[index].count(receive_node) == 0) {
         scheduler_node_order_[index][receive_node] = 0;
       }
-      ControlOrder(prior_cell.second, post_recv.first, "call_recv");
+      if (!(bp_fp_inline_ && is_1b1f)) {
+        ControlOrder(prior_cell.second, post_recv.first, "call_recv");
+      }
     }
     // send to recv or recv to send
     auto send = GetBorderNode(kSend, index);
@@ -652,10 +664,20 @@ void SeqpipeScheduler::Reorder() {
       if (scheduler_node_order_[index].count(send_node) == 0) {
         scheduler_node_order_[index][send_node] = 0;
       }
-      ControlOrder(send.second, next_cell.first, "send_call");
+      if (!(bp_fp_inline_ && is_1b1f)) {
+        ControlOrder(send.second, next_cell.first, "send_call");
+      }
     }
-    if (IsPrimitiveCNode(send.first.border, prim::kPrimSend)) {
+    if (IsPrimitiveCNode(send.first.border, prim::kPrimSend) && !(bp_fp_inline_ && is_1b1f)) {
       ControlOrder(prior_cell.second, send.first, "call_send");
+    }
+    if (bp_fp_inline_ && is_1b1f && index > 0) {
+      auto prior_prior_cell = GetBorderNode(kCell, index - 1);
+      ControlOrder(prior_prior_cell.second, next_cell.first, "call_call");
+    }
+    if (bp_fp_inline_ && is_1b1f && index < execute_order_.size() - 2) {
+      auto next_next_cell = GetBorderNode(kCell, index + 1);
+      ControlOrder(prior_cell.second, next_next_cell.first, "call_call");
     }
   }
   SchedulerOrder();
