@@ -602,7 +602,7 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
   }
   try {
     bool not_empty_input = !input_tensors.empty() || !args.empty();
-    if (first_step_ || UCEException::GetInstance().get_uce_flag() || (enable_prepare_case() && not_empty_input)) {
+    if (first_step_ || UCEException::GetInstance().IsUceError() || (enable_prepare_case() && not_empty_input)) {
       PrepareDataForDeviceTensorStore(input_tensors, args, context);
     }
     PrepareDataForHostTensorQueue(input_tensors, args, context);
@@ -753,7 +753,7 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
     }
 
     // Uce error restart do not need to prepare weights.
-    if (UCEException::GetInstance().get_uce_flag()) {
+    if (UCEException::GetInstance().IsUceError()) {
       continue;
     }
 
@@ -984,7 +984,7 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
     return;
   }
 
-  if (!(first_step_ || UCEException::GetInstance().get_uce_flag())) {
+  if (!(first_step_ || UCEException::GetInstance().IsUceError())) {
     return;
   }
 
@@ -993,7 +993,7 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
   // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
   if (device_tensor->IsPtrValid()) {
     CopyDataFromDeviceTensorStore(front_node, node, device_tensor, device_context, context);
-    if (UCEException::GetInstance().get_uce_flag()) {
+    if (UCEException::GetInstance().IsUceError()) {
       SyncTensorData(tensor, device_tensor, node, device_context, context, real_strategy_);
     }
     return;
@@ -1125,10 +1125,10 @@ void DataPrepareActor::PrepareDataForStringValue(const ValueNodePtr &node, size_
 
   // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
   if (device_tensor->GetPtr() != nullptr) {
-    if (first_step_ || UCEException::GetInstance().get_uce_flag()) {
+    if (first_step_ || UCEException::GetInstance().IsUceError()) {
       CopyDataFromDeviceTensorStore(front_node, node, device_tensor, device_context, context);
     }
-    if (UCEException::GetInstance().get_uce_flag()) {
+    if (UCEException::GetInstance().IsUceError()) {
       copy_to_device();
     }
     return;
@@ -1162,7 +1162,7 @@ void DataPrepareActor::PrepareDataForSequenceAndScalarValue(const ValueNodePtr &
                                                             const AnfNodePtr &front_node,
                                                             const DeviceContext *device_context,
                                                             OpContext<DeviceTensor> *const context) const {
-  if (!(first_step_ || UCEException::GetInstance().get_uce_flag())) {
+  if (!(first_step_ || UCEException::GetInstance().IsUceError())) {
     return;
   }
   MS_EXCEPTION_IF_NULL(node);
@@ -1193,7 +1193,7 @@ void DataPrepareActor::PrepareDataForSequenceAndScalarValue(const ValueNodePtr &
   // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
   if (device_tensor->GetPtr() != nullptr) {
     CopyDataFromDeviceTensorStore(front_node, node, device_tensor, device_context, context);
-    if (UCEException::GetInstance().get_uce_flag()) {
+    if (UCEException::GetInstance().IsUceError()) {
       copy_to_device();
     }
     return;
