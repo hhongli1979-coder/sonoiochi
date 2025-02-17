@@ -17,11 +17,11 @@ Generates mindspore/ccsrc/pybind_api/ir/tensor_py.cc which includes the CPython 
 """
 
 import os
-import gen_constants as K
-from gen_utils import save_file
-import template
-from template import Template
-from base_generator import BaseGenerator
+import common.gen_constants as K
+from common.gen_utils import save_file
+import common.template as template
+from common.template import Template
+from common.base_generator import BaseGenerator
 
 
 class TensorPyCppGenerator(BaseGenerator):
