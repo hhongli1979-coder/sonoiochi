@@ -25,7 +25,7 @@ from .functional_map_cpp_generator import FunctionalMapCppGenerator
 from .add_tensor_docs_generator import AddTensorDocsGenerator
 from .functional_overload_py_generator import FunctionalOverloadPyGenerator
 from .cpp_create_prim_instance_helper_generator import CppCreatePrimInstanceHelperGenerator
-from .tensor_py_cc_generator import TensorPyCppGenerator
+from tensor_py_cc_generator import TensorPyCppGenerator
 
 def gen_tensor_func_code(work_path, op_protos, func_protos, alias_api_mapping):
     generator = TensorFuncRegCppGenerator()
