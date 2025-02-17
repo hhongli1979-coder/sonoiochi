@@ -272,10 +272,7 @@ py::bytes PyDecrypt(const std::string &encrypt_data_path, char *key, size_t key_
 py::bytes PyDecryptData(char *model_data, size_t data_size, char *key, size_t key_len, const std::string &dec_mode);
 bool PyIsCipherFile(const std::string &file_path);
 void FinalizeCluster();
-FuncGraphPtr DynamicObfuscateMindIR(const std::string &file_name, float obf_ratio, int branch_control_input,
-                                    char *dec_key, const size_t key_len, const std::string &dec_mode);
-void SwapCache(const tensor::TensorPyPtr &host, const tensor::TensorPyPtr &device,
-  const tensor::TensorPyPtr &block_mapping, const bool &type);
+void SwapCache(const py::object &host_, const py::object &device_, const py::object &block_mapping_, const bool &type);
 bool IsPhaseExport(const std::string &phase);
 py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBasePtr &abs);
 void SetLoopCount(const ResourcePtr &resource);
