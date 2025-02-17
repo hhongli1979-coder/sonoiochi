@@ -4245,7 +4245,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> x = ms.Tensor([1, 2, 3], ms.int64)
             >>> x._offload()
         """
-        return Tensor_._offload(self)
+        return Tensor_._offload(self, False)
 
     def _data_ptr(self):
         r"""
