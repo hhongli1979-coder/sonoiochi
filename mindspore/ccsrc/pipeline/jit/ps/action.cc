@@ -67,6 +67,7 @@
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "include/backend/debug/profiler/profiling.h"
+#include "include/backend/jit_setting.h"
 #include "frontend/optimizer/fallback_rewriter.h"
 #include "pipeline/jit/ps/load_mindir.h"
 #include "pipeline/jit/ps/pass_config.h"
@@ -1784,7 +1785,8 @@ bool TaskEmitAction(const ResourcePtr &resource) {
     // is used to convert user data to device ptr in device address.
     compile::set_pydata_converter(
       [](const py::object &obj, ValuePtr *value) { return parse::ConvertData(obj, value); });
-    auto backend_ret = backend::BackendManager::GetInstance().Build(resource->func_graph());
+    const auto &jit_setting = session::JitSetting::ParseJitSetting();
+    auto backend_ret = backend::BackendManager::GetInstance().Build(resource->func_graph(), jit_setting);
     resource->SetResult(kBuildBackenkType, backend_ret.first);
     resource->SetResult(kBuildBackenkOutput, backend_ret.second);
     return true;
