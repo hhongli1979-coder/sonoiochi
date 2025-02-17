@@ -145,9 +145,19 @@ foreach(_comp ${BACKEND_SUB_COMP})
     endif()
 endforeach()
 
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+    message("Compile cpu kernels in backend. OPS_HOST_OBJECTS number: " ${OPS_HOST_OBJECTS})
+    foreach(number RANGE 1 ${OPS_HOST_OBJECTS})
+        if(TARGET _mindspore_ops_cpu_kernel_obj_${number})
+            list(APPEND BACKEND_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_ops_cpu_kernel_obj_${number}>)
+        endif()
+    endforeach()
+endif()
+
 
 set_property(SOURCE ${BACKEND_SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
 add_library(mindspore_backend SHARED ${BACKEND_SUB_OBJECTS_SRC})
+
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     target_link_libraries(mindspore_backend PRIVATE mindspore::pybind11_module)
