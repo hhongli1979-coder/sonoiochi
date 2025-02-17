@@ -77,7 +77,7 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
     size_t check_iteration = std::stoll(check_iteration_from_user);
     if (check_iteration != 0) {
       cache.need_add = (total_running_count_ % check_iteration == 0);
-      if (total_running_count_ - 1 % check_iteration == 0) {
+      if ((total_running_count_ - 1) % check_iteration == 0) {
         cache.SwapBuffers(total_running_count_ - 1);
         process.ProcessKernels(total_running_count_ - 1);
         process.ValidateCommGroupExecuteOrders(total_running_count_ - 1);

@@ -39,8 +39,8 @@ class Process {
 
   static const size_t MAX_ALLGATHER_BUFF_SIZE;
   static const uint64_t FNV_OFFSET_BASIS;
-  static const std::string COMM_GROUP_NAME;
-  static const std::string SEND_RECEIVE;
+  static const char COMM_GROUP_NAME[];
+  static const char SEND_RECEIVE[];
 
   void ValidateCommGroupExecuteOrders(int step);
 

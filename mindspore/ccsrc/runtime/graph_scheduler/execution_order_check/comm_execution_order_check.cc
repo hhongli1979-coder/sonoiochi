@@ -146,7 +146,7 @@ void Process::ProcessKernels(int step) {
       ProcessNormalGroupHash(result, group, primitive_str, input_shape);
     }
   }
-  MS_LOG(INFO) << "Process kernel size: " << kernels.size();
+  MS_LOG(INFO) << "Process kernel size: " << kernels.size() << " for step: " << step;
 }
 
 void Process::AllGatherExecuteOrderHash(int step, std::unique_ptr<char[]> *output_host_buffer) {
@@ -254,7 +254,7 @@ void Process::ValidateExecuteOrders(const std::map<std::string, std::map<uint64_
         const auto &[value, count] = *value_counts.begin();
 
         size_t expected_count = 2;
-        if (!key.empty() && key.front() != SEND_RECEIVE.front()) {
+        if (!key.empty() && key.front() != SEND_RECEIVE[0]) {
           size_t pos = key.rfind('_');
           if (pos != std::string::npos) {
             expected_count = std::stoull(key.substr(pos + 1));
