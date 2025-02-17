@@ -160,13 +160,25 @@ def _get_cur_rank_dp(parameter_layout_dict):
         parameter_layout_dict, initial_rank)
     value_len = sys.maxsize
     min_value = ()
+    min_value_set = set()
     for key, value in parameter_redundancy_dict.items():
-        if "accu_grads" in key or "inputs" in key:
+        if key.startswith("accu_grads") or key.startswith("inputs"):
             continue
         for item in value:
-            if len(item) < value_len and global_rank in item:
+            if global_rank not in item:
+                continue
+            # if item is subset of min_value_set, update min_value_set and min_value
+            if len(item) < value_len:
+                if min_value_set and not set(item).issubset(min_value_set):
+                    return (global_rank,)
                 value_len = len(item)
+                min_value_set = set(item)
                 min_value = item
+            # if value is not smaller than len of min_value len, 
+            # check if min_value_set is subset of current item
+            elif not min_value_set.issubset(set(item)):
+                return (global_rank,)
+
     return min_value
 
 
