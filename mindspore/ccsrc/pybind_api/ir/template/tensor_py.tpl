@@ -2509,7 +2509,7 @@ static PyObject *TensorPython_FlattenTensors(PyObject *self, PyObject *args, PyO
   PyObject *resultList = PyList_New(out_tensors.size());
   int index = 0;
   for (auto &tensor : out_tensors) {
-    TensorPtr tmpTensor = std::make_shared<TensorPy>(tensor);
+    TensorPyPtr tmpTensor = std::make_shared<TensorPy>(tensor);
     PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
     new (&result->value) TensorPy(tmpTensor);
     PyObject *outTensor = (PyObject *)result;
