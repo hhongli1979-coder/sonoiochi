@@ -540,6 +540,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
     // If the output node whose output address ptr can't be changed, then alloc the new device memory and copy the data:
+    // if (IsOutputAddressPersisted(device_tensor, output_nodes_[i]) || enable_batch_launch) { // TODO
     if (IsOutputAddressPersisted(device_tensor, output_nodes_[i])) {
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kOther);
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), device::tracker::MemType::kOther,
@@ -589,6 +590,8 @@ void OutputActor::UpdateOutputDeviceAddress() {
   if (!flatten_stub_nodes_.empty()) {
     flatten_stub_nodes_.clear();
   }
+
+  ResetPipelineAndTraceMemoryStatus();
 }
 }  // namespace runtime
 }  // namespace mindspore
