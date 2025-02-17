@@ -868,7 +868,9 @@ void AscendDeviceResManager::UceMemRepair(int32_t device_id) {
 }
 
 void AscendDeviceResManager::StopDevice(int32_t device_id) {
-  UCEException::GetInstance().set_force_stop_flag(true);
+  if (!UCEException::GetInstance().HasThrowError()) {
+    UCEException::GetInstance().SetForceStopError();
+  }
   // Wait 1 s to avoid stop device and suspension occur at the same time.
   const int64_t kTimeToWait = 1;
   std::this_thread::sleep_for(std::chrono::seconds(kTimeToWait));

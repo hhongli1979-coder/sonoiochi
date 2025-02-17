@@ -51,6 +51,7 @@
 #include "utils/log_adapter.h"
 #include "include/common/utils/convert_utils.h"
 #include "utils/ms_context.h"
+#include "utils/ms_exception.h"
 #include "utils/profile.h"
 #include "utils/phase.h"
 #include "kernel/common_utils.h"
@@ -873,8 +874,6 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
     execution_order_running_ = true;
     graph_compiler_info.strategy_ = GraphExecutionStrategy::kPipeline;
   }
-  // Check whether UCE is enabled.
-  UCEException::GetInstance().CheckUceEnv();
   InitGraphParameterStore(graph_compiler_info);
   PersistDeviceTensor(graph_compiler_info);
   uint64_t start_time_1 = profiler::GetClockSyscnt();
@@ -1068,11 +1067,11 @@ void GraphScheduler::RefreshContextAndThreadPool(ActorSet *const actor_set, Acto
 }
 
 void CheckUceBeforeGraphRun(ActorSet *const actor_set) {
-  if (UCEException::GetInstance().enable_uce()) {
-    if (UCEException::GetInstance().get_uce_flag()) {
-      MS_LOG(INFO) << "Restart from step after a uce error occurs.";
-    } else if (UCEException::GetInstance().get_force_stop_flag()) {
-      MS_LOG(EXCEPTION) << "ForceStopError occurs when execute.";
+  if (UCEException::IsEnableUCE()) {
+    if (UCEException::GetInstance().IsUceError()) {
+      MS_LOG(INFO) << "Restart from step after a " << UCEException::GetInstance().GetErrorType() << " error occurs.";
+    } else if (UCEException::GetInstance().IsForceStopError()) {
+      MS_LOG(EXCEPTION) << UCEException::GetInstance().GetErrorMsg();
     }
   }
   // Some exception could happen after one step is completed, need to check exception at the beginning to avoid thread
@@ -1147,17 +1146,12 @@ void ClearKernelActorDataForUce(ActorSet *const actor_set) {
 }
 
 void GraphScheduler::ProcessUceError(ActorSet *const actor_set) {
-  if (!UCEException::GetInstance().enable_uce()) {
+  if (!UCEException::IsEnableUCE()) {
     return;
   }
 
-  if (UCEException::GetInstance().get_has_throw_error()) {
-    if (UCEException::GetInstance().get_force_stop_flag()) {
-      MS_LOG(WARNING) << "There is a ForceStop error, reset the actor state.";
-    }
-    if (UCEException::GetInstance().get_uce_flag()) {
-      MS_LOG(WARNING) << "There is a UCE error, reset the actor state.";
-    }
+  if (UCEException::GetInstance().HasThrowError()) {
+    MS_LOG(WARNING) << "There is a " << UCEException::GetInstance().GetErrorType() << " error, reset the actor state.";
     MS_LOG(WARNING) << "Clear state start.";
     ClearKernelActorDataForUce(actor_set);
     ClearControlActorDataForUce(actor_set);
@@ -1170,11 +1164,8 @@ void GraphScheduler::ProcessUceError(ActorSet *const actor_set) {
     MS_LOG(WARNING) << "Clear state end.";
   }
 
-  if (UCEException::GetInstance().get_uce_flag()) {
-    MS_LOG(EXCEPTION) << "UCEError occurs when execute.";
-  } else if (UCEException::GetInstance().get_force_stop_flag()) {
-    actor_set->is_execution_failed_ = false;
-    MS_LOG(EXCEPTION) << "ForceStopError occurs when execute.";
+  if (UCEException::GetInstance().HasThrowError()) {
+    MS_LOG(EXCEPTION) << UCEException::GetInstance().GetErrorMsg();
   }
 }
 

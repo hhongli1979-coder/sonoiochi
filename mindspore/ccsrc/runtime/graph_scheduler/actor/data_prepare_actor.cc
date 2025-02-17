@@ -785,9 +785,9 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
     }
   }
 
-  if (UCEException::GetInstance().get_uce_flag()) {
+  if (UCEException::GetInstance().IsUceError()) {
     MS_LOG(INFO) << "Clear UCE state.";
-    UCEException::GetInstance().set_uce_flag(false);
+    UCEException::GetInstance().ResetError();
   }
 
   if (RecoveryContext::GetInstance()->enable_recovery() &&

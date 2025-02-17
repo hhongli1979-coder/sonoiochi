@@ -22,6 +22,7 @@
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "utils/ms_context.h"
+#include "utils/ms_exception.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/ps/ps_context.h"
@@ -59,20 +60,11 @@ bool IsSuperKernelActor(const AnfNodePtr &node, const KernelGraphPtr &kernel_gra
 }
 
 bool IsRunningFailed(const OpContext<DeviceTensor> *context) {
-  if (UCEException::GetInstance().enable_uce()) {
-    if (UCEException::GetInstance().get_force_stop_flag()) {
-      if (context->error_info_.empty()) {
-        const_cast<OpContext<DeviceTensor> *>(context)->error_info_ =
-          std::string("ForceStopError error occurs when execute.");
-        MS_LOG(EXCEPTION) << "ForceStopError error occurs when execute.";
-      }
-    }
-    if (UCEException::GetInstance().get_uce_flag()) {
-      if (context->error_info_.empty()) {
-        const_cast<OpContext<DeviceTensor> *>(context)->error_info_ =
-          std::string("UCEError error occurs when execute.");
-        MS_LOG(EXCEPTION) << "UCEError error occurs when execute.";
-      }
+  if (UCEException::IsEnableUCE() && UCEException::GetInstance().HasThrowError()) {
+    if (context->error_info_.empty()) {
+      auto err_msg = UCEException::GetInstance().GetErrorMsg();
+      const_cast<OpContext<DeviceTensor> *>(context)->error_info_ = err_msg;
+      MS_LOG(EXCEPTION) << err_msg;
     }
   }
 
@@ -354,7 +346,7 @@ bool EnableInputOptimize() {
     return false;
   }
 
-  if (UCEException::GetInstance().enable_uce()) {
+  if (UCEException::IsEnableUCE()) {
     return false;
   }
 

@@ -40,7 +40,7 @@ UCEException &UCEException::GetInstance() {
 void UCEException::ProcessUceError(const FuncInfo &fn_info, FuncGetLastError fn_get_last_error,
                                    FuncGetRecentErrMsg fn_get_recent_err_msg,
                                    const std::function<UCEError(int)> &fn_get_error_type, bool is_throw_exception) {
-  if (!enable_uce()) {
+  if (!IsEnableUCE()) {
     return;
   }
   if (fn_info.ret_val == 0) {
@@ -59,23 +59,21 @@ void UCEException::ProcessUceError(const FuncInfo &fn_info, FuncGetLastError fn_
     MS_LOG(ERROR) << "Call ascend api <" << api_func << "> in <" << fn_info.caller_func << "> at "
                   << fn_info.caller_file << ":" << fn_info.caller_line << " failed, error code [" << error_code << "].";
   }
-  uce_error_type_ = fn_get_error_type(error_code);
-  if (uce_error_type_ == UCEError::kHbmMultBitEccError && fn_get_recent_err_msg != nullptr) {
+  auto uce_error_type = fn_get_error_type(error_code);
+  if (uce_error_type == UCEError::kHbmMultBitEccError && fn_get_recent_err_msg != nullptr) {
     set_uce_occur_time(ExtractUceTime(fn_get_recent_err_msg()));
   }
-  if ((uce_error_type_ == UCEError::kDeviceMemError || uce_error_type_ == UCEError::kHbmMultBitEccError) &&
-      !get_has_throw_error()) {
-    set_uce_flag(true);
+  if ((uce_error_type == UCEError::kDeviceMemError || uce_error_type == UCEError::kHbmMultBitEccError) &&
+      !HasThrowError()) {
+    uce_error_type_ = uce_error_type;
     if (is_throw_exception) {
-      MS_LOG(EXCEPTION) << "UCEError error occurs when execute, error_code=" << error_code << ".";
+      MS_LOG(EXCEPTION) << GetErrorMsg();
     } else {
-      MS_LOG(ERROR) << "UCEError error occurs when execute, error_code=" << error_code << ".";
+      MS_LOG(ERROR) << GetErrorMsg();
     }
-  }
-  if (uce_error_type_ == UCEError::kForceStopError) {
-    set_force_stop_flag(true);
-    MS_LOG(ERROR) << "ForceStopError error occurs when execute, error_code="
-                  << "error_code";
+  } else if (uce_error_type_ == UCEError::kForceStopError) {
+    uce_error_type_ = uce_error_type;
+    MS_LOG(ERROR) << GetErrorMsg();
   }
 }
 
@@ -100,6 +98,43 @@ uint64_t UCEException::ExtractUceTime(const char *error_msg) {
   } catch (std::logic_error const &ex) {
     MS_LOG(ERROR) << "Convert decimal string " << decimal_str << " to uint64_t value failed.";
     return 0;
+  }
+}
+
+bool UCEException::IsEnableUCE() {
+  static bool is_enable_uce = []() {
+    auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
+    constexpr std::string_view optUCE = "UCE:1";
+    if (!tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos)) {
+      MS_LOG(WARNING) << "UCE enabled.";
+      return true;
+    }
+    return false;
+  }();
+  return is_enable_uce;
+}
+
+std::string UCEException::GetErrorMsg() {
+  if (uce_error_type_ == UCEError::kDeviceMemError) {
+    return "UCEError error occurs when execute, error_code=507053";
+  } else if (uce_error_type_ == UCEError::kHbmMultBitEccError) {
+    return "UCEError error occurs when execute, error_code=507054";
+  } else if (uce_error_type_ == UCEError::kForceStopError) {
+    return "ForceStopError error occurs when execute.";
+  } else {
+    MS_LOG(EXCEPTION) << (uce_error_type_ == UCEError::kNoneError ? "No" : "Unknown") << " uce error occurs.";
+  }
+}
+
+std::string UCEException::GetErrorType() {
+  if (uce_error_type_ == UCEError::kDeviceMemError) {
+    return "UCE_DEVICE_MEM";
+  } else if (uce_error_type_ == UCEError::kHbmMultBitEccError) {
+    return "UCE_HBM_MULTI_BIT_ECC";
+  } else if (uce_error_type_ == UCEError::kForceStopError) {
+    return "ForceStop";
+  } else {
+    MS_LOG(EXCEPTION) << (uce_error_type_ == UCEError::kNoneError ? "No" : "Unknown") << " uce error occurs.";
   }
 }
 }  // namespace mindspore
