@@ -64,13 +64,14 @@ class StatisticKernel {
                                          const ValuePtr &value = nullptr);
   DeviceAddressPtr GetWorkSpaceDeviceAddress(const vector<KernelTensor *> &inputs,
                                              const vector<KernelTensor *> &outputs);
-  virtual DeviceAddressPtr GetOutputDeviceAddress(TypeId dtype_id);
+  virtual DeviceAddressPtr GetOutputDeviceAddress(TypeId dtype_id, const std::uint32_t stream_id);
   virtual vector<KernelTensorPtr> GetExtraInputsDeviceAddress(KernelTensor *);
   const DeviceContext *device_context_{nullptr};
   string kernel_name_;
   const std::set<TypeId> &supported_dtype_;
   uint32_t stream_id_ = kDefaultStreamIndex;
   kernel::KernelModPtr kernel_mod_;
+  static std::map<string, std::map<std::uint32_t, std::map<TypeId, DeviceAddressPtr>>> output_caches_;
 };
 
 TensorPtr SyncDeviceToHostTensor(DeviceAddressPtr device_addr);

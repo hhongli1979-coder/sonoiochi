@@ -52,8 +52,7 @@ DeviceAddressPtr CheckOverflowKernel::LaunchKernelAsync(vector<KernelTensor *> i
   if (selected_inputs.empty()) {
     return nullptr;
   }
-
-  auto output_addr = GetOutputDeviceAddress(kNumberTypeBool);
+  auto output_addr = GetOutputDeviceAddress(kNumberTypeBool, stream_id);
   vector<KernelTensor *> outputs{output_addr->kernel_tensor().get()};
 
   MS_EXCEPTION_IF_NULL(output_addr);

@@ -40,7 +40,7 @@ class MeanStatisticKernel : public StatisticKernel {
 
  protected:
   vector<KernelTensorPtr> GetExtraInputsDeviceAddress(KernelTensor *input) override;
-  DeviceAddressPtr GetOutputDeviceAddress(TypeId dtype_id) override;
+  DeviceAddressPtr GetOutputDeviceAddress(TypeId dtype_id, const std::uint32_t stream_id) override;
 };
 
 }  // namespace datadump
