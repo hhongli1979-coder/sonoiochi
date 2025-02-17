@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 #include "utils/log_adapter.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 
 namespace mindspore::device::ascend {
 
@@ -93,9 +94,18 @@ TensorReportUtils::TensorReportUtils() {}
 
 TensorReportUtils::~TensorReportUtils() {}
 
+extern aclrtEvent g_event_for_uce;
+extern uint64_t g_optimizer_start_timestamp;
+
 void TensorReportUtils::ReportReceiveData(const ScopeAclTdtDataset &dataset) {
   MS_LOG(DEBUG) << "Enter report recevice data.";
   if (_optStart != nullptr) {
+    uint64_t timestamp = 0;
+    aclError event_timestamp_ret = CALL_ASCEND_API(aclrtEventGetTimestamp, g_event_for_uce, &timestamp);
+    MS_VLOG(50002) << "Call aclrtEventGetTimestamp ret=" << event_timestamp_ret << ", timestamp=" << timestamp << ".";
+    if (event_timestamp_ret == ACL_SUCCESS) {
+      g_optimizer_start_timestamp = timestamp;
+    }
     auto ret = _optStart(-1);
     MS_LOG(INFO) << "Send start updating optimizer event to TFT. ret=" << ret;
   }

@@ -716,7 +716,7 @@ bool CollectiveManager::ResumeHcclComm() {
     MS_LOG(EXCEPTION) << "Failed to resume comm group.";
   }
   MS_LOG(INFO) << "Resume hccl comm, and clear force stop state.";
-  UCEException::GetInstance().set_force_stop_flag(false);
+  UCEException::GetInstance().ResetError();
   return true;
 }
 

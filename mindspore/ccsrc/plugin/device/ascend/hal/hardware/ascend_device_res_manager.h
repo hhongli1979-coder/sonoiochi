@@ -145,6 +145,7 @@ class AscendDeviceResManager : public DeviceResManager {
   void SetCPUMemManager();
 
   bool GetMemUceInfo(int32_t device_id) override;
+  std::vector<uint64_t> GetOptimizerTimestamps() override;
   void UceMemRepair(int32_t device_id) override;
   void StopDevice(int32_t device_id) override;
   std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() override;
