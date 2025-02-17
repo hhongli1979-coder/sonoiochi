@@ -2491,10 +2491,16 @@ static PyObject *TensorPython_GetFlattenTensors(PyObject *self, PyObject *args, 
 }
 
 static PyObject *TensorPython_FlattenTensors(PyObject *self, PyObject *args, PyObject *kwargs) {
-  PyObject *py_tensor_list;
+  PyObject *py_tensor_list = NULL;
+  PyObject *fusion_size_ori = NULL;
   size_t fusion_size = 0;
-  if (!PyArg_ParseTuple(args, "O|k", &py_tensor_list, &fusion_size)) {
-    return nullptr;
+  static const char *kwlist[] = {"py_tensor_list", "fusion_size", NULL};
+  if (!PyArg_ParseTupleAndKeywords(args, kwargs, "O|O", const_cast<char **>(kwlist), &py_tensor_list, &fusion_size_ori)) {
+      return NULL;
+  }
+  if (fusion_size_ori != NULL) {
+    unsigned long long value = PyLong_AsUnsignedLongLong(fusion_size_ori);
+    fusion_size = (size_t)value;
   }
   TensorPtrList tensors;
   std::vector<TensorPy> tensorpys;
