@@ -29,7 +29,7 @@ namespace kernel {
 namespace pyboost {
 tensor::BaseTensorPtr AdaptiveAvgPool1DAscendCustomize(const std::shared_ptr<OpRunner> &op,
                                                        const BaseTensorPtr &input_x_tensor,
-                                                       const Int64ImmPtr &output_size);
+                                                       const ValueTuplePtr &output_size);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
