@@ -2518,6 +2518,7 @@ static PyObject *TensorPython_FlattenTensors(PyObject *self, PyObject *args, PyO
       PyType<TensorPy> *tensorPython = (PyType<TensorPy> *)item;
       auto flatten = Tensor::GetFlattenedTensor(tensorPython->value.GetTensor());
       if (tensor == flatten) {
+        Py_INCREF(outTensor);
         tensorPython->value.SetFlattenTensor(outTensor);
       }
     }
