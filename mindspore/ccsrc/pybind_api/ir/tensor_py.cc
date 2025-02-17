@@ -678,9 +678,16 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
   return py::array(np_dtype, info.shape, info.strides, info.ptr, owner);
 }
 
-void TensorPy::Offload(const Tensor &tensor) {
+void TensorPy::Offload(const Tensor &tensor, bool release) {
   py::gil_scoped_release gil_release;
   tensor.data_sync();
+
+  if (release) {
+    const auto &device_address = tensor.device_address();
+    if (device_address != nullptr) {
+      device_address->ClearDeviceMemory();
+    }
+  }
 
   // Release device address of graph output tensor.
   const_cast<Tensor &>(tensor).set_device_address(nullptr);
@@ -1168,7 +1175,7 @@ void RegMetaTensor(const py::module *m) {
     .def("hooks", &pynative::autograd::RegisterHook::GetHooks)
     .def("__str__", &Tensor::ToString)
     .def("__repr__", &Tensor::ToStringRepr)
-    .def("_offload", &TensorPy::Offload)
+    .def("_offload", &TensorPy::Offload, py::arg("release"))
     .def("set_device_address", &TensorPy::SetDeviceAddress, py::arg("addr"), py::arg("shape"), py::arg("dtype"))
     .def("_data_ptr", &TensorPy::DataPtr)
     .def(py::pickle(
