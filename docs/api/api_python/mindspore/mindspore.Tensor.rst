@@ -151,6 +151,7 @@ mindspore.Tensor
     mindspore.Tensor.floor
     mindspore.Tensor.floor_
     mindspore.Tensor.floor_divide
+    mindspore.Tensor.floor_divide_
     mindspore.Tensor.flush_from_cache
     mindspore.Tensor.fmax
     mindspore.Tensor.fmod
@@ -360,6 +361,7 @@ mindspore.Tensor
     mindspore.Tensor.topk
     mindspore.Tensor.trace
     mindspore.Tensor.transpose
+    mindspore.Tensor.triangular_solve
     mindspore.Tensor.tril
     mindspore.Tensor.triu
     mindspore.Tensor.true_divide

@@ -279,6 +279,7 @@ BLAS和LAPACK运算
     mindspore.mint.repeat_interleave
     mindspore.mint.searchsorted
     mindspore.mint.tril
+    mindspore.mint.triangular_solve
 
 mindspore.mint.nn
 ------------------
@@ -387,6 +388,7 @@ Dropout层
     mindspore.mint.nn.AdaptiveAvgPool1d
     mindspore.mint.nn.AdaptiveAvgPool2d
     mindspore.mint.nn.AdaptiveAvgPool3d
+    mindspore.mint.nn.AdaptiveMaxPool1d
     mindspore.mint.nn.AvgPool2d
     mindspore.mint.nn.MaxUnpool2d
 
@@ -473,6 +475,7 @@ mindspore.mint.nn.functional
 
     mindspore.mint.nn.functional.adaptive_avg_pool1d
     mindspore.mint.nn.functional.adaptive_avg_pool2d
+    mindspore.mint.nn.functional.adaptive_max_pool1d
     mindspore.mint.nn.functional.avg_pool1d
     mindspore.mint.nn.functional.avg_pool2d
     mindspore.mint.nn.functional.max_pool2d
@@ -657,6 +660,8 @@ mindspore.mint.distributed
     mindspore.mint.distributed.init_process_group
     mindspore.mint.distributed.irecv
     mindspore.mint.distributed.isend
+    mindspore.mint.distributed.is_available
+    mindspore.mint.distributed.is_initialized
     mindspore.mint.distributed.new_group
     mindspore.mint.distributed.P2POp
     mindspore.mint.distributed.recv
