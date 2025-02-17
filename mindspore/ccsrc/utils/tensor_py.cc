@@ -382,6 +382,14 @@ const TensorPtr ConvertToTensor(const py::handle &obj) {
 
   return nullptr;
 }
+
+py::object GetPythonTensor() {
+  static PyObject *tensor_module{nullptr};
+  if (tensor_module == nullptr) {
+    tensor_module = PyImport_ImportModule("mindspore.common.tensor");
+  }
+  return py::reinterpret_borrow<py::object>(tensor_module);
+}
 /* =========================================== Common Function ================================================= */
 
 }  // namespace tensor
