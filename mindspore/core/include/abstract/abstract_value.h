@@ -206,6 +206,11 @@ class MS_CORE_API AbstractBase : public Base {
   /// \return A pointer to the broadened abstract.
   virtual AbstractBasePtr Broaden() const;
 
+  /// \brief Inplace Broaden the abstract. It will upgrade the abstract to a higher level but not create a new object.
+  ///
+  /// \return void.
+  virtual void InplaceBroaden();
+
   /// \brief Combine two abstracts. If two abstracts are different, it will broaden the abstract value.
   ///
   /// \param[in] other The other abstract to be joined.
@@ -703,6 +708,8 @@ class MS_CORE_API AbstractTensor : public AbstractUndetermined {
 
   AbstractBasePtr Broaden() const override;
 
+  void InplaceBroaden() override;
+
   /// \brief Broaden the abstract. It will upgrade the abstract to a higher level.
   ///
   /// \note The shape will be remained.
@@ -1006,6 +1013,8 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   void set_dyn_len_arg();
   bool dyn_len_arg() const;
 
+  void InplaceBroaden() override;
+
  protected:
   AbstractBasePtrList elements_;
   // Since there're not too many nodes, we just use vector here.
@@ -1214,6 +1223,8 @@ class MS_CORE_API AbstractDictionary final : public AbstractBase, public ExtraIn
 
   AbstractBasePtr Broaden() const override;
 
+  void InplaceBroaden() override;
+
   std::string ToString() const override;
 
   std::size_t hash() const override;
@@ -1263,6 +1274,9 @@ class MS_CORE_API AbstractSlice final : public AbstractBase {
 
   AbstractBasePtr Broaden() const override;
 
+  /// \brief Inplace broaden abstract lice.
+  void InplaceBroaden() override;
+
   std::string ToString() const override;
 
   std::size_t hash() const override;
@@ -1309,6 +1323,8 @@ class MS_CORE_API AbstractJTagged final : public AbstractBase {
   AbstractBasePtr Clone() const override;
 
   AbstractBasePtr Broaden() const override;
+
+  void InplaceBroaden() override;
 
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
 
@@ -1790,6 +1806,7 @@ class EvalResult : public Base {
   ~EvalResult() override = default;
   MS_DECLARE_PARENT(EvalResult, Base);
   const AbstractBasePtr &abstract() const { return abstract_; }
+  void set_abstract(const AbstractBasePtr &abs) { abstract_ = abs; }
   const AttrValueMapPtr &attribute() const { return attribute_; }
   const AbstractBasePtrList &joined_abs_list() const { return joined_abs_list_; }
   bool has_side_effect_node() const { return has_side_effect_node_; }

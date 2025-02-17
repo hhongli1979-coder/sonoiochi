@@ -75,17 +75,8 @@ AbstractBasePtr InferImplDepend(const AnalysisEnginePtr &, const PrimitivePtr &p
   if (!dependant_value->ContainsValueAny()) {
     return args_abs_list[0];
   }
-  auto depends = args_abs_list[0];
-
-  if (depends->isa<AbstractRefTensor>()) {
-    auto abs_ref = depends->cast<AbstractRefPtr>();
-    auto tensor_abs = abs_ref->ref();
-    MS_EXCEPTION_IF_NULL(tensor_abs);
-    return std::make_shared<AbstractRefTensor>(tensor_abs->Broaden()->cast<AbstractTensorPtr>(),
-                                               abs_ref->ref_key_value());
-  }
-
-  auto depends_abs = depends->Broaden();  // Avoid eliminating the dependent node.
+  auto depends_abs = args_abs_list[0];
+  depends_abs->InplaceBroaden();  // Avoid eliminating the dependent node.
   if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) &&
       common::GetCompileConfig("GRAD_FOR_SCALAR") != "1") {
     // For scalar, need to set value to kValueAny, because broaden scalar will not change the value.
@@ -93,7 +84,6 @@ AbstractBasePtr InferImplDepend(const AnalysisEnginePtr &, const PrimitivePtr &p
       depends_abs->set_value(kValueAny);
     }
   }
-  depends_abs->set_inplace_abstract(depends->inplace_abstract());
   return depends_abs;
 }
 
