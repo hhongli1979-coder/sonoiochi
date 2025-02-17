@@ -27,7 +27,7 @@ import stat
 import atexit
 import threading
 from threading import Thread, RLock
-from multiprocessing import Pool, active_children
+from multiprocessing import Pool
 import multiprocessing as mp
 from collections import defaultdict, OrderedDict
 from io import BytesIO
@@ -128,9 +128,9 @@ init_ckpt_file_system(_ckpt_fs)
 
 def _wait_async_process_save_ckpt():
     """Waiting for asynchronous saving process of ckpt to complete"""
-    for process in active_children():
-        if process.name == "asyn_save_ckpt":
-            process.join()
+    if not sys.platform.startswith("win"):
+        save_pool.close()
+        save_pool.join()
 
 
 def _wait_async_thread_save_ckpt():
@@ -614,14 +614,6 @@ def _check_async_save(async_save):
     return async_save
 
 
-def _async_process_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_param_inc=False,
-                        crc_check=False, format="ckpt", cond=None):
-    """Check whether the process is pulled up successfully, execute the process of saving checkpoint into file."""
-    with cond:
-        cond.notify()
-    _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, crc_check, format)
-
-
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM", choice_func=None,
                     crc_check=False, format="ckpt", **kwargs):
@@ -793,22 +785,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                                 "so serial saving of ckpt is used now.")
                 _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, crc_check, format)
             else:
-                _wait_async_process_save_ckpt()
-                ctx = mp.get_context("fork")
-                cond = ctx.Condition()
-                process_flag = True
-                while process_flag:
-                    process = ctx.Process(target=_async_process_save,
-                                          args=(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, crc_check,
-                                                format, cond), daemon=True, name="asyn_save_ckpt")
-                    process.start()
-                    with cond:
-                        wait_flag = cond.wait(timeout=5)
-                        if not wait_flag:
-                            logger.warning("Async save process fails to create. will kill and recreate")
-                            process.kill()
-                        else:
-                            process_flag = False
+                save_pool.apply_async(_exec_save, args=(
+                    ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, crc_check, format))
         else:
             data_copy = copy.deepcopy(data_list)
             _wait_async_thread_save_ckpt()
@@ -3702,3 +3680,7 @@ def safetensors_to_ckpt(file_path, save_path=None, name_map=None, file_name_rege
         ckpt_filename = os.path.basename(file_path).replace(".safetensors", ".ckpt")
         dst_file = os.path.join(save_path if save_path else os.path.dirname(file_path), ckpt_filename)
         mindspore.save_checkpoint(param_dict_tensor, dst_file)
+
+
+if not sys.platform.startswith("win"):
+    save_pool = Pool(processes=1)
