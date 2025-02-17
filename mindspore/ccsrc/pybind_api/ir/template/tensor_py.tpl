@@ -1831,11 +1831,18 @@ static int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
                                    &argsT.shape_, &argsT.init_, &argsT.const_arg_, &argsT.device_)) {
     MS_EXCEPTION(TypeError) << "Not support tensor input parameter type!!!";
   }
+  py::dict p;
   try {
-    auto p = TensorPyImpl::GetPythonTensor().attr("_init")(
-      py::cast<py::object>(py::handle(argsT.input_data_)), py::cast<py::object>(py::handle(argsT.dtype_)),
-      py::cast<py::object>(py::handle(argsT.shape_)), py::cast<py::object>(py::handle(argsT.init_)),
-      py::cast<py::object>(py::handle(argsT.const_arg_)), py::cast<py::object>(py::handle(argsT.device_)));
+    p = TensorPyImpl::GetPythonTensor().attr("_init")(
+        py::cast<py::object>(py::handle(argsT.input_data_)), py::cast<py::object>(py::handle(argsT.dtype_)),
+        py::cast<py::object>(py::handle(argsT.shape_)), py::cast<py::object>(py::handle(argsT.init_)),
+        py::cast<py::object>(py::handle(argsT.const_arg_)), py::cast<py::object>(py::handle(argsT.device_)));
+  } catch (py::error_already_set& e) {
+    // 重新抛出异常给 Python 调用者
+    e.restore();
+    return -1;
+  }  
+  try {
     TensorPtr tensor = TensorPyImpl::InitTensor(p);
     new (&self->value) TensorPy(tensor);
     self->value.SetInitializer(TensorPyImpl::GetInitializerFromPython(p));
