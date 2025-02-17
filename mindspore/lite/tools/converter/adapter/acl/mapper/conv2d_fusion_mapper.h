@@ -31,6 +31,13 @@ class Conv2DFusionMapper : public ConvBaseMapper {
   ~Conv2DFusionMapper() override = default;
 
   STATUS Mapper(const CNodePtr &cnode) override;
+
+ private:
+  CNodePtr InsertCastFp32(const FuncGraphPtr &func_graph, const CNodePtr &fp16_node);
+  std::shared_ptr<CNode> CreateTransQuantParamV2(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+  CNodePtr InsertAdd(const FuncGraphPtr &func_graph, const CNodePtr &qaunt_conv_cnode, const AnfNodePtr &bias);
+  int ReplaceConvToQuantConv(const FuncGraphPtr &func_graph, const CNodePtr &mm_cnode);
+  int QuantConvMapper(const CNodePtr &cnode);
 };
 }  // namespace lite
 }  // namespace mindspore
