@@ -32,6 +32,7 @@ enum SelectedKernelType {
   INTERNAL_KERNEL,
   ACLNN_KERNEL,
   ACLOP_KERNEL,
+  ATB_KERNEL,
   HCCL_KERNEL,
   HOST_KERNEL,
   KERNEL_TYPE_END,
@@ -45,6 +46,8 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
                                                                      std::vector<size_t> *op_selected_num = nullptr);
 
 bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node);
+
+bool IsEnableAtb(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node);
 
 void SetKernelInfoBeforeCreateKernel(const std::vector<CNodePtr> &nodes);
 
