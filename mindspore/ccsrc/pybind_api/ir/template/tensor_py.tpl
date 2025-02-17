@@ -2658,7 +2658,7 @@ static PyObject *TensorPython_setstate(PyObject *self, PyObject *args) {
 
 static PyMethodDef Tensor_methods[] = {
   {"set_param_info", (PyCFunction)TensorPython_set_paramInfo_, METH_STATIC | METH_VARARGS, "set param info"},
-  {"asnumpy", (PyCFunction)TensorPython_asnumpy, METH_STATIC | METH_VARARGS, R"mydelimiter(
+  {"asnumpy", (PyCFunction)TensorPython_asnumpy, METH_VARARGS, R"mydelimiter(
                              Convert tensor to numpy.ndarray.
 
                              Returns:
