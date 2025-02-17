@@ -505,7 +505,7 @@ COMMON_EXPORT bool IsTensorPy(const py::handle &obj);
 /// \param[in] obj [py::handle] The python object.
 ///
 /// \return A pointer address of TensorPy.
-COMMON_EXPORT const TensorPyPtr ConvertToTensorPy(const py::handle &obj);
+COMMON_EXPORT const py::handle ConvertToTensorPy(const py::handle &obj);
 
 /// \brief Convert the python object to C++ Tensor.
 ///
@@ -521,7 +521,6 @@ struct PyType {
 COMMON_EXPORT bool IsPyObjectTensorPy(const py::handle &obj);
 COMMON_EXPORT const TensorPyPtr ConvertPyObject2TensorPy(const py::handle &obj);
 COMMON_EXPORT PyType<TensorPy> *ConvertPyObject2TensorPyType(const py::object obj);
-COMMON_EXPORT const py::handle ConvertToTensorPy(const py::handle &obj);
 COMMON_EXPORT const TensorPyPtr ConvertToTensorPyOld(const py::handle &obj);
 COMMON_EXPORT bool IsPyObjectTensor(const py::handle &obj);
 COMMON_EXPORT bool IsPyObjectTensor2(const py::handle &obj);
