@@ -18,8 +18,9 @@
 #include <string>
 namespace mindspore {
 namespace {
-const std::string kStrUceTimeBegin = "time us=";
-const std::string kStrUceTimeEnd = ".[FUNC:ProcHBMRas]";
+constexpr char kStrUceTimeBegin[] = "time us=";
+constexpr size_t kStrUceTimeBeginLen = sizeof(kStrUceTimeBegin) - 1;
+constexpr char kStrUceTimeEnd[] = ".[FUNC:ProcHBMRas]";
 }  // namespace
 
 MsException &MsException::Instance() {
@@ -94,7 +95,7 @@ uint64_t UCEException::ExtractUceTime(const char *error_msg) {
   if (idx_end == std::string::npos) {
     return 0;
   }
-  auto decimal_str = message.substr(idx_begin + kStrUceTimeBegin.size(), idx_end - idx_begin - kStrUceTimeBegin.size());
+  auto decimal_str = message.substr(idx_begin + kStrUceTimeBeginLen, idx_end - idx_begin - kStrUceTimeBeginLen);
   try {
     return std::stoull(decimal_str);
   } catch (std::logic_error const &ex) {

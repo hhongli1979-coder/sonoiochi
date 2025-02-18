@@ -76,7 +76,7 @@ class OptTFTWrapper(Optimizer):
         self.opt = opt
         self.report = TensorReport()
         self.report_end = TensorReport()
-        self.report_end.add_prim_attr("side_effect_mem", True).add_prim_attr("optimizer_end", True);
+        self.report_end.add_prim_attr("side_effect_mem", True).add_prim_attr("optimizer_end", True)
         self.depend = ops.Depend()
         self.allreduce_sum = ops.AllReduce()
         self.allreduce_sum.add_prim_attr("tft_report_before", True)
