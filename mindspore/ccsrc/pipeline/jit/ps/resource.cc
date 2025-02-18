@@ -265,6 +265,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"max", std::string("max")},                                        // P.reduce_max()
        {"min", std::string("min")},                                        // P.reduce_min()
        {"pow", std::string("pow")},                                        // P.Pow()
+       {"put_", std::string("put_")},                                      // P.InplacePut()
        {"log", std::string("log")},                                        // P.Log()
        {"nelement", std::string("numel")},                                 // numel()
        {"numel", std::string("numel")},                                    // numel()
@@ -518,6 +519,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"outer", std::string("outer")},                                    // outer()
        {"softmax", std::string("softmax")},                                // softmax()
        {"index_add_", std::string("index_add_")},                          // index_add_()
+       {"index_add", std::string("index_add")},                            // index_add()
      }},
     {kObjectTypeRowTensorType,
      {

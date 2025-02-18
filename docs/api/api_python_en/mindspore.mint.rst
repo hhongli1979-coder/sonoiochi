@@ -57,6 +57,7 @@ Indexing, Slicing, Joining, Mutating Operations
     mindspore.mint.concat
     mindspore.mint.count_nonzero
     mindspore.mint.gather
+    mindspore.mint.index_add
     mindspore.mint.index_select
     mindspore.mint.masked_select
     mindspore.mint.permute
@@ -275,6 +276,7 @@ Other Operations
     mindspore.mint.cummax
     mindspore.mint.cummin
     mindspore.mint.cumsum
+    mindspore.mint.diag
     mindspore.mint.flatten
     mindspore.mint.flip
     mindspore.mint.repeat_interleave
