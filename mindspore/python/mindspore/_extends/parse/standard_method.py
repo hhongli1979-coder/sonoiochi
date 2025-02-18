@@ -2539,7 +2539,7 @@ def get_tensor_num(data):
             tensor_shape = F.shape(input_data)
             tensor_shape_len = len(tensor_shape)
             if tensor_shape_len != 0 and not (tensor_shape_len == 1 and tensor_shape[0] == 1):
-                raise ValueError("The truth value of an array with more than one element is ambiguous.")
+                raise ValueError("Boolean value of Tensor with more than value is ambiguous")
             tensor_num = tensor_num + 1
     return tensor_num
 
