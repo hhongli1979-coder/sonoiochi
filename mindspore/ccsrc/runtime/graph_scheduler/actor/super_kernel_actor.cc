@@ -1478,7 +1478,19 @@ void SuperKernelActor::SetInputFreePositionForKernelActor(
       MS_LOG(DEBUG) << "Actor:" << kernel_actor->GetAID() << " skip check free input device tensor index:" << i;
       continue;
     }
-    const auto &input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(kernel_actor->kernel_, i, false);
+    auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(kernel_actor->kernel_, i, false);
+    if (IsSkippedKernelActor(input_node_with_idx.first)) {
+      input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(input_node_with_idx.first, 0, false);
+      if (input_node_with_index == nullptr || !input_node_with_index.first->isa<CNode>()) {
+        MS_INTERNAL_EXCEPTION(RuntimeError)
+          << "Invalid skip kernel input " << i << " for kernel:" << kernel_actor->kernel_->fullname_with_scope()
+          << " in super kernel actor:" << GetAID();
+      }
+      MS_LOG(WARNING) << "Skip input node:" << input_node_with_index.first->fullname_with_scope()
+                      << " index:" << input_node_with_index.second
+                      << " for kernel:" << kernel_actor->kernel_->fullname_with_scope()
+                      << " in super kernel actor:" << GetAID();
+    }
     const auto &real_input_node_with_index =
       common::AnfAlgo::VisitKernelWithReturnType(input_node_with_index.first, input_node_with_index.second, false);
     const auto &input_node = real_input_node_with_index.first;
@@ -1604,7 +1616,9 @@ void SuperKernelActor::SetFreePositionForKernelActor() {
   input_free_index_.clear();
   output_free_index_.clear();
   for (const auto &kernel_actor : kernel_actors_) {
-    MS_EXCEPTION_IF_NULL(kernel_actor);
+    if (kernel_actor == nullptr) {
+      continue;
+    }
     MS_EXCEPTION_IF_NULL(kernel_actor->kernel());
     kernel_to_actor[kernel_actor->kernel()] = kernel_actor.get();
     if (kernel_actor->device_contexts().empty() || kernel_actor->device_contexts()[0] == nullptr) {
@@ -1628,7 +1642,9 @@ void SuperKernelActor::SetFreePositionForKernelActor() {
   std::set<std::pair<KernelWithIndex, FreeNodeInfo>> checked_nodes;
   for (auto kernel_iter = kernel_actors_.rbegin(); kernel_iter != kernel_actors_.rend(); ++kernel_iter) {
     const auto &kernel_actor = *kernel_iter;
-    MS_EXCEPTION_IF_NULL(kernel_actor);
+    if (kernel_actor == nullptr) {
+      continue;
+    }
     MS_EXCEPTION_IF_NULL(kernel_actor->kernel_);
     if (kernel_actor->device_contexts().empty() || kernel_actor->device_contexts()[0] == nullptr) {
       MS_LOG(EXCEPTION) << "Invalid device context, context size:" << kernel_actor->device_contexts().size()
