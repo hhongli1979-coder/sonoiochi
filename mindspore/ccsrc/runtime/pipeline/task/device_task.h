@@ -96,6 +96,18 @@ class BACKEND_EXPORT DvmDeviceTask : public PyBoostDeviceTask {
   ~DvmDeviceTask() = default;
 };
 
+class BACKEND_EXPORT DeviceWorkspaceTask : public AsyncTask {
+ public:
+  explicit DeviceWorkspaceTask(std::function<void()> run_func)
+      : AsyncTask(kWorkspaceTask), run_func_(std::move(run_func)) {}
+  ~DeviceWorkspaceTask() = default;
+
+  void Run() override;
+
+ private:
+  std::function<void()> run_func_;
+};
+
 class BACKEND_EXPORT DeviceLaunchTask : public AsyncTask {
  public:
   explicit DeviceLaunchTask(std::function<void()> run_func) : AsyncTask(kKernelTask), run_func_(std::move(run_func)) {}

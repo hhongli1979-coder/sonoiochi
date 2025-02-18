@@ -66,6 +66,8 @@ class BACKEND_EXPORT OpExecutor {
 
   void RegisterCallbackForMemoryPool();
 
+  static void DispatchWorkspaceTask(std::function<void()> &&func);
+
   static void DispatchLaunchTask(std::function<void()> &&func);
 
  private:

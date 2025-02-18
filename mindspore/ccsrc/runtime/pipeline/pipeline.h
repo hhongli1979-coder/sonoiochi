@@ -30,6 +30,7 @@ class BACKEND_EXPORT Pipeline {
   const AsyncRQueuePtr &frontend_stage() const { return frontend_stage_; }
   const AsyncRQueuePtr &bprop_stage() const { return bprop_stage_; }
   const AsyncRQueuePtr &backend_stage() const { return backend_stage_; }
+  const AsyncRQueuePtr &workspace_stage() const { return workspace_stage_; }
   const AsyncRQueuePtr &launch_stage() const { return launch_stage_; }
   const AsyncRQueuePtr &stress_detect() const { return stress_detect_; }
   void SetSpin(bool spin);
@@ -59,6 +60,8 @@ class BACKEND_EXPORT Pipeline {
   AsyncRQueuePtr bprop_stage_;
   // Malloc and free.
   AsyncRQueuePtr backend_stage_;
+  // Get workspace.
+  AsyncRQueuePtr workspace_stage_;
   // Launch kernel.
   AsyncRQueuePtr launch_stage_;
   // Stress detect.

@@ -125,10 +125,10 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
   (aclnn_api, __VA_ARGS__)
 
 #define LAUNCH_ACLNN(aclnn_api, device_context, stream_id, ...)                                                   \
-  do {                                                                                                            \
+  runtime::OpExecutor::DispatchWorkspaceTask([=]() {                                                              \
     static auto simu = common::IsCompileSimulation();                                                             \
     if (simu) {                                                                                                   \
-      break;                                                                                                      \
+      return;                                                                                                     \
     }                                                                                                             \
     static const std::string aclnn_name = #aclnn_api;                                                             \
     static std::unordered_map<uint64_t, std::list<CacheTuple>::iterator> hash_map_;                               \
@@ -166,7 +166,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
     } else {                                                                                                      \
       runtime::DeviceAddressUtils::ProcessCrossStreamAddress(aclnn_name, device_context, stream_id, __VA_ARGS__); \
     }                                                                                                             \
-  } while (false)
+  });
 
 #define LAUNCH_KERNEL(aclnn_name, ws_ptr, ws_size, executor, stream, update_func)                                     \
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeLaunchTask, \

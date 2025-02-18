@@ -31,6 +31,7 @@ enum TaskType {
   kBpropTask,
   kFrontendTask,
   kBackendTask,
+  kWorkspaceTask,
   kKernelTask,
   kExitTask,
   kWaitTask,
