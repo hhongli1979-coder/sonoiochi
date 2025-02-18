@@ -19,13 +19,13 @@ import pytest
 import mindspore.nn as nn
 import mindspore.context as context
 from mindspore import Tensor
-from mindspore.ops.operations import _grad_ops as G
+from mindspore.ops import auto_generate as gen
 
 
 class PdistGradNet(nn.Cell):
     def __init__(self, p=2.0):
         super().__init__()
-        self.pdistgrad = G.PdistGrad(p=p)
+        self.pdistgrad = gen.PdistGrad(p=p)
 
     def construct(self, y_grad, x, y):
         return self.pdistgrad(y_grad, x, y)

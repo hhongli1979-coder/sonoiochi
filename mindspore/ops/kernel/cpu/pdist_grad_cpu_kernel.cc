@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kPdistGradInputsNum = 3;
+constexpr size_t kPdistGradInputsNum = 4;
 constexpr size_t kPdistGradOutputsNum = 1;
 }  // namespace
 
@@ -85,7 +85,7 @@ static inline T PdistNormalcompute(T diff, T grad, T dist, float p) {
 
 bool PdistGradCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                  const std::vector<KernelTensor *> &outputs) {
-  p_ = GetValue<float>(primitive_->GetAttr(ops::kP));
+  p_ = inputs[kIndex3]->GetValueWithCheck<float>();
   if (inputs.size() != kPdistGradInputsNum || outputs.size() != kPdistGradOutputsNum) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "': input and output size should be " << kPdistGradInputsNum << " and "
                   << kPdistGradOutputsNum << ", but get " << inputs.size() << " and " << outputs.size();
@@ -114,8 +114,8 @@ int PdistGradCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   const int THIRD_ELEMENT_INDEX = 2;
   auto x_shape = inputs[kIndex1]->GetShapeVector();
   x_dim_ = static_cast<int64_t>(x_shape.size());
-  col_ = x_shape[x_dim_ - 1];
-  temp_ = x_shape[x_dim_ - 1] * x_shape[x_dim_ - THIRD_ELEMENT_INDEX];
+  col_ = x_shape[x_dim_ - kIndex1];
+  temp_ = x_shape[x_dim_ - kIndex1] * x_shape[x_dim_ - THIRD_ELEMENT_INDEX];
   return 0;
 }
 
@@ -183,6 +183,7 @@ std::vector<KernelAttr> PdistGradCpuKernelMod::GetOpSupport() {
                                             .AddInputAttr(kNumberTypeFloat32)
                                             .AddInputAttr(kNumberTypeFloat32)
                                             .AddInputAttr(kNumberTypeFloat32)
+                                            .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
                                             .AddOutputAttr(kNumberTypeFloat32)};
   return support_list;
 }

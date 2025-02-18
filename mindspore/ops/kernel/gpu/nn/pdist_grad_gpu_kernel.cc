@@ -18,7 +18,6 @@
 
 namespace mindspore {
 namespace kernel {
-constexpr size_t kZeroindex = 0;
 constexpr size_t kOneindex = 1;
 constexpr size_t kTwoindex = 2;
 bool PDistGradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
@@ -35,7 +34,7 @@ bool PDistGradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
     return false;
   }
   kernel_func_ = func_list_[index].second;
-  p_ = GetValue<float>(primitive_->GetAttr(ops::kP));
+  p_ = inputs[kIndex3]->GetValueWithCheck<float>();
   input_type_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).dtype);
   return true;
 }
@@ -94,11 +93,11 @@ template <typename T>
 bool PDistGradGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &workspace,
                                          const std::vector<KernelTensor *> &outputs) {
-  T *y_grad = GetDeviceAddress<T>(inputs, kZeroindex);
-  T *x = GetDeviceAddress<T>(inputs, kOneindex);
-  T *y = GetDeviceAddress<T>(inputs, kTwoindex);
-  T *output = GetDeviceAddress<T>(outputs, kZeroindex);
-  T *buffer = GetDeviceAddress<T>(workspace, kZeroindex);
+  T *y_grad = GetDeviceAddress<T>(inputs, kIndex0);
+  T *x = GetDeviceAddress<T>(inputs, kIndex1);
+  T *y = GetDeviceAddress<T>(inputs, kIndex2);
+  T *output = GetDeviceAddress<T>(outputs, kIndex0);
+  T *buffer = GetDeviceAddress<T>(workspace, kIndex0);
   auto status = CalPDistGrad(x_size_, y_size_, y_grad_size_, y_grad, x, y, matrix_row_, matrix_col_, p_, output, buffer,
                              device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
   CHECK_CUDA_STATUS(status, kernel_name_);
@@ -110,12 +109,14 @@ std::vector<std::pair<KernelAttr, PDistGradGpuKernelMod::PDistGradFunc>> PDistGr
      .AddInputAttr(kNumberTypeFloat32)
      .AddInputAttr(kNumberTypeFloat32)
      .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
      .AddOutputAttr(kNumberTypeFloat32),
    &PDistGradGpuKernelMod::LaunchKernel<float>},
   {KernelAttr()
      .AddInputAttr(kNumberTypeFloat64)
      .AddInputAttr(kNumberTypeFloat64)
      .AddInputAttr(kNumberTypeFloat64)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
      .AddOutputAttr(kNumberTypeFloat64),
    &PDistGradGpuKernelMod::LaunchKernel<double>}};
 
