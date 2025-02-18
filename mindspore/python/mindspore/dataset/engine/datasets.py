@@ -635,7 +635,8 @@ class Dataset:
                   ``input_columns`` and ``output_columns`` use this value as the unit to create shared memory.
                   If it is a list, the first element represents the ``input_columns`` use this value as the unit to
                   create shared memory, and the second element represents ``output_columns`` use this value as the unit
-                  to create shared memory. Default: ``None`` , allocate shared memory dynamically.
+                  to create shared memory. Default: ``None`` , allocate shared memory dynamically
+                  (deprecated in future version).
 
         Returns:
             Dataset, a new dataset with the above operation applied.
@@ -933,7 +934,8 @@ class Dataset:
                   ``input_columns`` and ``output_columns`` use this value as the unit to create shared memory.
                   If it is a list, the first element represents the ``input_columns`` use this value as the unit to
                   create shared memory, and the second element represents ``output_columns`` use this value as the unit
-                  to create shared memory. Default: ``None`` , allocate shared memory dynamically.
+                  to create shared memory. Default: ``None`` , allocate shared memory dynamically
+                  (deprecated in future version).
 
                 - cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
                   Default: ``None``, which means no cache is used.
@@ -2657,7 +2659,8 @@ class BatchDataset(UnionBaseDataset):
             ``input_columns`` and ``output_columns`` use this value as the unit to create shared memory.
             If it is a list, the first element represents the ``input_columns`` use this value as the unit to
             create shared memory, and the second element represents ``output_columns`` use this value as the unit
-            to create shared memory. Default: ``None`` , allocate shared memory dynamically.
+            to create shared memory. Default: ``None`` , allocate shared memory dynamically
+            (deprecated in future version).
 
     """
 
@@ -3746,7 +3749,7 @@ class MapDataset(UnionBaseDataset):
             ``output_columns`` use this value as the unit to create shared memory. If it is a list, the first element
             represents the ``input_columns`` use this value as the unit to create shared memory, and the second element
             represents ``output_columns`` use this value as the unit to create shared memory. Default: ``None`` ,
-            allocate shared memory dynamically.
+            allocate shared memory dynamically (deprecated in future version).
         offload (bool, optional): Flag to indicate whether offload is used. Default: ``None``.
     """
 
