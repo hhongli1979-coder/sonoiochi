@@ -120,9 +120,9 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::ParameterPtr &node) {
     MS_EXCEPTION_IF_CHECK_FAIL(node->GetIndex() < args_.size(), "Parameter " + name + " has no arguments");
     param->set_abstract(args_[node->GetIndex()]->abstract());
   }
-  if (param->abstract()->isa<abstract::AbstractRefTensor>()) {
-    auto abs_ref = param->abstract()->cast<abstract::AbstractRefPtr>();
-    auto new_name = name + "_" + abs_ref->ref_key_value()->ToString();
+  auto param_ref_key = abstract::GetRefKeyForParameter(param->abstract());
+  if (param_ref_key.has_value()) {
+    auto new_name = name + "_" + param_ref_key.value();
     param->set_name(new_name);
     if (param->debug_info() != nullptr) {
       param->debug_info()->set_name(new_name);

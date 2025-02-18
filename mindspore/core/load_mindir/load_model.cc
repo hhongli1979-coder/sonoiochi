@@ -1119,15 +1119,11 @@ bool MSANFModelParser::BuildInputForFuncGraph(const ParameterPtr &node, const mi
     if (tensor_proto.has_ref_key() && top_graph_ != nullptr) {
       auto parameters = top_graph_->parameters();
       for (const auto &parameter : parameters) {
-        auto parameter_abs = parameter->abstract();
-        if (parameter_abs->isa<abstract::AbstractRefTensor>()) {
-          auto parameter_abs_value = parameter_abs->cast<abstract::AbstractRefPtr>()->ref_key_value();
-          auto ref_key_value = parameter_abs_value->cast<StringImmPtr>();
-          if (ref_key_value != nullptr && ref_key_value->value() == tensor_proto.ref_key() &&
-              parameter->cast<ParameterPtr>()->default_param() != nullptr) {
-            node->set_default_param(parameter->cast<ParameterPtr>()->default_param());
-            break;
-          }
+        auto param_ref_key = abstract::GetRefKeyForParameter(parameter->abstract());
+        if (param_ref_key.has_value() && param_ref_key.value() == tensor_proto.ref_key() &&
+            parameter->cast<ParameterPtr>()->default_param() != nullptr) {
+          node->set_default_param(parameter->cast<ParameterPtr>()->default_param());
+          break;
         }
       }
     }

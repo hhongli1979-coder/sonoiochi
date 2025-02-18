@@ -408,16 +408,11 @@ class OrderEnforcer {
       }
       return "";
     }
-    auto abs_ref = abs->cast<abstract::AbstractRefPtr>();
-    if (abs_ref == nullptr) {
-      return "";
+    auto ref_key = abstract::GetRefKeyForParameter(abs);
+    if (ref_key.has_value()) {
+      return ref_key.value();
     }
-    MS_EXCEPTION_IF_NULL(abs_ref->ref_key_value());
-    auto ref_key = abs_ref->ref_key_value()->cast<StringImmPtr>();
-    if (ref_key == nullptr) {
-      return "";
-    }
-    return ref_key->value();
+    return "";
   }
 
   mindspore::HashSet<CNodePtr> GetAllLoads(const AnfNodePtrList &check_nodes) const {

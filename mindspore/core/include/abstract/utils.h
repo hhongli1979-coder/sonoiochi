@@ -24,6 +24,7 @@
 #include <memory>
 #include <string>
 #include <functional>
+#include <optional>
 #include "abstract/abstract_value.h"
 #include "utils/misc.h"
 #include "utils/shape_utils.h"
@@ -61,6 +62,8 @@ MS_CORE_API AbstractBasePtr MakeAbstractTensor(const ShapePtr &shape, const Type
 MS_CORE_API std::vector<FuncGraphPtr> GetFuncGraphsFromCallNode(const CNodePtr &call_node);
 
 MS_CORE_API void SetVariableFlag(const AbstractBasePtr &abs);
+
+MS_CORE_API std::optional<std::string> GetRefKeyForParameter(const AbstractBasePtr &abs);
 
 class MS_CORE_API EnvSetSparseResultMgr {
  public:

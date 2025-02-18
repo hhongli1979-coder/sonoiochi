@@ -422,5 +422,22 @@ std::vector<FuncGraphPtr> GetFuncGraphsFromCallNode(const CNodePtr &call_node) {
   }
   return func_graphs;
 }
+
+std::optional<std::string> GetRefKeyForParameter(const AbstractBasePtr &abs) {
+  if (!abs->isa<AbstractRefTensor>()) {
+    return std::nullopt;
+  }
+  auto ref_tensor = abs->cast<AbstractRefPtr>();
+  MS_EXCEPTION_IF_NULL(ref_tensor);
+  if (!ref_tensor->is_parameter()) {
+    MS_LOG(INFO) << "AbstractRefPtr is not a parameter: " << abs->ToString();
+    return std::nullopt;
+  }
+  const auto &ref_key_value = ref_tensor->ref_key_value();
+  MS_EXCEPTION_IF_NULL(ref_key_value);
+  auto ref_key = ref_key_value->cast_ptr<RefKey>();
+  MS_EXCEPTION_IF_NULL(ref_key);
+  return ref_key->value();
+}
 }  // namespace abstract
 }  // namespace mindspore

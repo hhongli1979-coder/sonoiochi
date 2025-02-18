@@ -93,11 +93,9 @@ class GetGradEliminater : public AnfVisitor {
         auto para = dyn_cast<Parameter>(input[1]);
         name_ = para->name();
         MS_EXCEPTION_IF_NULL(para->abstract());
-        if (para->abstract()->isa<abstract::AbstractRefTensor>()) {
-          auto ref_tensor = dyn_cast<abstract::AbstractRefTensor>(para->abstract());
-          auto ref_str = ref_tensor->ref_key_value()->cast_ptr<StringImm>();
-          MS_EXCEPTION_IF_NULL(ref_str);
-          name_ = ref_str->value();
+        const auto &param_ref_key = abstract::GetRefKeyForParameter(para->abstract());
+        if (param_ref_key.has_value()) {
+          name_ = param_ref_key.value();
         }
       } else if (IsValueNode<tensor::Tensor>(input[1])) {
         auto tensor = GetValueNode<tensor::TensorPtr>(input[1]);

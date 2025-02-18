@@ -767,7 +767,7 @@ bool IrExportBuilder::SetTensorProto(const AbstractBasePtr &abstract, mind_ir::T
   }
 
   auto abs_ref = abstract->cast<abstract::AbstractRefPtr>();
-  if (abs_ref == nullptr) {
+  if (abs_ref == nullptr || !abs_ref->is_parameter()) {
     MS_LOG(ERROR) << "The abstract " << abstract->ToString() << " should be AbstractRefTensor.";
     return false;
   }
