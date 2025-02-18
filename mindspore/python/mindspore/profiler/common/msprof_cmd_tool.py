@@ -21,6 +21,7 @@ from typing import Dict, List, Optional
 
 from mindspore import log as logger
 from mindspore.profiler.common.command_executor import CommandExecutor
+from mindspore.profiler.common.constant import ExportType
 
 
 class MsprofCmdTool:
@@ -37,15 +38,25 @@ class MsprofCmdTool:
         self._msprof_profile_path = msprof_profile_path
         self._check_environment()
 
-    def run_ms_export_cmd(self) -> None:
+    def run_ms_export_cmd(self, analyse_export_type: List[str]) -> None:
         """Run msprof export command."""
-        CommandExecutor.execute(
-            [
-                self._MSPROF_CMD,
-                "--export=on",
-                f"--output={self._msprof_profile_path}"
-            ]
-        )
+        if ExportType.Text.value in analyse_export_type:
+            CommandExecutor.execute(
+                [
+                    self._MSPROF_CMD,
+                    "--export=on",
+                    f"--output={self._msprof_profile_path}"
+                ]
+            )
+        if ExportType.Db.value in analyse_export_type:
+            CommandExecutor.execute(
+                [
+                    self._MSPROF_CMD,
+                    "--export=on",
+                    "--type=db",
+                    f"--output={self._msprof_profile_path}"
+                ]
+            )
 
     def run_ms_py_export_cmd(self, model_id: int, iter_list: List[int]) -> None:
         """Export timeline and summary data for the specified model and iterations.
@@ -74,16 +85,27 @@ class MsprofCmdTool:
             )
             CommandExecutor.execute(cmd)
 
-    def run_ms_analyze_cmd(self) -> None:
+    def run_ms_analyze_cmd(self, analyse_export_type: List[str]) -> None:
         """Run msprof analyze command."""
-        CommandExecutor.execute(
-            [
-                self._MSPROF_CMD,
-                "--analyze=on",
-                "--rule=communication,communication_matrix",
-                f"--output={self._msprof_profile_path}",
-            ]
-        )
+        if ExportType.Text.value in analyse_export_type:
+            CommandExecutor.execute(
+                [
+                    self._MSPROF_CMD,
+                    "--analyze=on",
+                    "--rule=communication,communication_matrix",
+                    f"--output={self._msprof_profile_path}",
+                ]
+            )
+        if ExportType.Db.value in analyse_export_type:
+            CommandExecutor.execute(
+                [
+                    self._MSPROF_CMD,
+                    "--analyze=on",
+                    "--type=db",
+                    "--rule=communication,communication_matrix",
+                    f"--output={self._msprof_profile_path}",
+                ]
+            )
 
     @lru_cache(maxsize=1)
     def get_msprof_info(self):

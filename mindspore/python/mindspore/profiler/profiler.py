@@ -801,7 +801,7 @@ class Profile:
         ...                                 l2_cache=False,
         ...                                 mstx=False,
         ...                                 data_simplification=False,
-        ...                                 export_type=ExportType.Text)
+        ...                                 export_type=[ExportType.Text])
         ...     steps = 10
         ...     net = Net()
         ...     # Note that the Profiler should be initialized before model.train
@@ -921,7 +921,7 @@ class Profile:
             ...                                 l2_cache=False,
             ...                                 mstx=False,
             ...                                 data_simplification=False,
-            ...                                 export_type=ExportType.Text)
+            ...                                 export_type=[ExportType.Text])
             ...     steps = 10
             ...     net = Net()
             ...     # Note that the Profiler should be initialized before model.train
@@ -984,8 +984,8 @@ class Profile:
             ...                                 aic_metrics=AicoreMetrics.AiCoreNone,
             ...                                 l2_cache=False,
             ...                                 mstx=False,
-            ...                                 data_simplification=False)
-            ...                                 export_type=ExportType.Text)
+            ...                                 data_simplification=False,
+            ...                                 export_type=[ExportType.Text])
             ...     steps = 10
             ...     net = Net()
             ...     # Note that the Profiler should be initialized before model.train
@@ -1049,8 +1049,8 @@ class Profile:
         ...                                 aic_metrics=AicoreMetrics.AiCoreNone,
         ...                                 l2_cache=False,
         ...                                 mstx=False,
-        ...                                 data_simplification=False)
-        ...                                 export_type=ExportType.Text)
+        ...                                 data_simplification=False,
+        ...                                 export_type=[ExportType.Text])
         ...     steps = 10
         ...     net = Net()
         ...     # Note that the Profiler should be initialized before model.train

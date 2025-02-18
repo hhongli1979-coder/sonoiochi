@@ -47,7 +47,7 @@ class ProfilerParameters:
         "pcie": (bool, False),
         "sync_enable": (bool, True),
         "data_simplification": (bool, True),
-        "export_type": (ExportType, ExportType.Text),
+        "export_type": (list, [ExportType.Text]),
         "mstx": (bool, False),
         "schedule": (Schedule, None),
         "on_trace_ready": (Optional[Callable[..., Any]], None)
@@ -79,9 +79,9 @@ class ProfilerParameters:
                 params[param] = getattr(self, param).value
             elif param == "aic_metrics":
                 params[param] = getattr(self, param).value
-            elif param == "export_type":
-                params[param] = getattr(self, param).value
             elif param == "activities":
+                params[param] = [item.value for item in getattr(self, param)]
+            elif param == "export_type":
                 params[param] = [item.value for item in getattr(self, param)]
             elif param == "schedule":
                 params[param] = getattr(self, param).to_dict()
@@ -129,6 +129,8 @@ class ProfilerParameters:
                 elif key == "schedule":
                     if not isinstance(value, Schedule):
                         setattr(self, key, Schedule(wait=0, active=1))
+                elif key == "export_type":
+                    setattr(self, key, self._check_and_get_export_type(value))
                 # 检查可迭代类型
                 elif isinstance(expected_type, type) and issubclass(expected_type, (list, tuple, set)):
                     if not (isinstance(value, expected_type) and
@@ -206,6 +208,30 @@ class ProfilerParameters:
             warnings.warn(f"when 'profiler_level' is set to '{self.__dict__.get('profiler_level')}', "
                           f"'aic_metrics' cannot be set to 'AicoreMetrics.AiCoreNone', "
                           f"reset to 'AicoreMetrics.PipeUtilization'.")
+
+    def _check_and_get_export_type(self, export_type) -> list:
+        """
+        Check export type.
+        """
+        if not export_type:
+            return [ExportType.Text]
+
+        if isinstance(export_type, str):
+            if export_type in [ExportType.Text.value, ExportType.Db.value]:
+                return [ExportType(export_type)]
+            logger.warning("Invalid parameter export_type, reset it to text.")
+            return [ExportType.Text]
+
+        if isinstance(export_type, list):
+            if all(isinstance(type, ExportType) for type in export_type):
+                return list(set(export_type))
+            logger.warning("Invalid parameter export_type, reset it to text.")
+            return [ExportType.Text]
+
+        if isinstance(export_type, ExportType):
+            return [export_type]
+
+        return export_type
 
     def __getattr__(self, name):
         """
