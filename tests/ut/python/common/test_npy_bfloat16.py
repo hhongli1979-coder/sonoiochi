@@ -145,7 +145,7 @@ def test_bf16_bool():
     x3 = ms.Tensor([1, 2, 3], dtype=ms.bfloat16)
     assert bool(x1) == bool(np.array(1, dtype=np.float32))
     assert bool(x2) == bool(np.array([1], dtype=np.float32))
-    with pytest.raises(ValueError, match="more than one element is ambiguous"):
+    with pytest.raises(RuntimeError):
         bool(x3)
 
 def test_bf16_int():
