@@ -386,15 +386,23 @@ void SwapManager::AddSwappingTensor(const mindspore::device::DeviceAddress *devi
   }
 }
 
-void SwapManager::SetSwappableBeforeMemAllocate(const std::vector<DeviceAddress *> &inputs,
-                                                const std::vector<DeviceAddress *> &outputs) const {
-  for (const auto &device_address : inputs) {
+void SwapManager::SetSwappableBeforeMemAllocate(const std::vector<kernel::KernelTensor *> &inputs,
+                                                const std::vector<kernel::KernelTensor *> &outputs) const {
+  for (const auto &kernel_tensor : inputs) {
+    if (kernel_tensor == nullptr) {
+      continue;
+    }
+    auto &device_address = kernel_tensor->device_address();
     if (device_address == nullptr) {
       continue;
     }
     device_address->set_swappable(false);
   }
-  for (const auto &device_address : outputs) {
+  for (const auto &kernel_tensor : outputs) {
+    if (kernel_tensor == nullptr) {
+      continue;
+    }
+    auto &device_address = kernel_tensor->device_address();
     if (device_address == nullptr) {
       continue;
     }
@@ -402,24 +410,34 @@ void SwapManager::SetSwappableBeforeMemAllocate(const std::vector<DeviceAddress 
   }
 }
 
-void SwapManager::SetSwappableBeforeMemFree(const std::vector<DeviceAddress *> &inputs,
-                                            const std::vector<DeviceAddress *> &outputs,
+void SwapManager::SetSwappableBeforeMemFree(const std::vector<kernel::KernelTensor *> &inputs,
+                                            const std::vector<kernel::KernelTensor *> &outputs,
                                             const mindspore::device::KernelInfo *kernel_info) const {
-  for (const auto &device_address : inputs) {
+  for (const auto &kernel_tensor : inputs) {
+    if (kernel_tensor == nullptr) {
+      continue;
+    }
+    auto &device_address = kernel_tensor->device_address();
     if (device_address == nullptr) {
       continue;
     }
     device_address->set_swappable(true);
   }
-  for (const auto &device_address : outputs) {
+  for (const auto &kernel_tensor : outputs) {
+    if (kernel_tensor == nullptr) {
+      continue;
+    }
+    auto &device_address = kernel_tensor->device_address();
     if (device_address == nullptr) {
       continue;
     }
     device_address->set_swappable(true);
   }
   for (const auto &out_in : kernel_info->out_in_ref_map()) {
-    if (inputs[out_in.second] != outputs[out_in.first]) {
-      outputs[out_in.first]->set_swappable(false);
+    const auto &input = inputs[out_in.second]->device_address().get();
+    const auto &output = outputs[out_in.first]->device_address().get();
+    if (input != output) {
+      output->set_swappable(false);
     }
   }
 }

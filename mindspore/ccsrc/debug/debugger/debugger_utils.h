@@ -34,23 +34,22 @@ vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, bool 
                                  const DeviceContext *device_context);
 
 // when used in abnormal dump, the async_copy should set to false
-void LoadInputs(const CNodePtr &cnode, std::vector<device::DeviceAddress *> device_tensors, uint32_t exec_order,
+void LoadInputs(const CNodePtr &cnode, std::vector<KernelTensor *> device_tensors, uint32_t exec_order,
                 uint32_t root_graph_id, const DeviceContext *device_context, const bool trans_flag,
                 const uint32_t sample_mode, const uint32_t sample_num, const bool async_copy = true);
 
-void LoadOutputs(const CNodePtr &cnode, std::vector<device::DeviceAddress *> device_tensors, uint32_t exec_order,
+void LoadOutputs(const CNodePtr &cnode, std::vector<KernelTensor *> device_tensors, uint32_t exec_order,
                  uint32_t root_graph_id, const DeviceContext *device_context, const bool trans_flag,
                  const uint32_t sample_mode, const uint32_t sample_num);
 
 bool CheckReadData(const CNodePtr &cnode);
 
-void ReadDataAndDump(const CNodePtr &cnode, std::vector<device::DeviceAddress *> input_kernel_tensors,
-                     std::vector<device::DeviceAddress *> output_kernel_tensors, uint32_t exec_order,
+void ReadDataAndDump(const CNodePtr &cnode, std::vector<kernel::KernelTensor *> input_kernel_tensors,
+                     std::vector<kernel::KernelTensor *> output_kernel_tensors, uint32_t exec_order,
                      const DeviceContext *device_context, const bool abnormal_dump = false);
 
-void DumpDataViaCallback(const CNodePtr &cnode, const std::vector<device::DeviceAddress *> &input_device_tensors,
-                         const std::vector<device::DeviceAddress *> &output_device_tensors,
-                         const DeviceContext *device_context);
+void DumpDataViaCallback(const CNodePtr &cnode, const std::vector<KernelTensor *> &input_device_tensors,
+                         const std::vector<KernelTensor *> &output_kernel_tensors, const DeviceContext *device_context);
 
 std::string CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr);
 
