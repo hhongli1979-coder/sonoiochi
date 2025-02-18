@@ -31,6 +31,7 @@
 #ifndef ACL_ERROR_RT_DEVICE_TASK_ABORT
 #define ACL_ERROR_RT_DEVICE_TASK_ABORT 107022
 #endif
+const int thread_level = 0;
 #endif
 
 extern "C" FuncGetLastError aclrt_get_last_error;
@@ -58,9 +59,12 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
 #ifndef BUILD_LITE
   if constexpr (std::is_same_v<std::invoke_result_t<decltype(f), Args...>, int>) {
     auto ret = f(args...);
-    mindspore::UCEException::GetInstance().ProcessUceError(mindspore::FuncInfo{file, line, call_f, func_name, ret},
-                                                           aclrt_get_last_error, acl_get_recent_err_msg, GetErrorType,
-                                                           true);
+    if (ret != ACL_SUCCESS && mindspore::UCEException::IsEnableUCE() && aclrt_get_last_error != nullptr) {
+      auto error_code = aclrt_get_last_error(thread_level);
+      auto error_type = GetErrorType(error_code);
+      mindspore::UCEException::GetInstance().ProcessApiUceError(mindspore::FuncInfo{file, line, call_f, func_name},
+                                                                error_code, acl_get_recent_err_msg, error_type, true);
+    }
     return ret;
   } else {
     return f(args...);
@@ -79,9 +83,12 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
 #ifndef BUILD_LITE
   if constexpr (std::is_same_v<std::invoke_result_t<decltype(f)>, int>) {
     auto ret = f();
-    mindspore::UCEException::GetInstance().ProcessUceError(mindspore::FuncInfo{file, line, call_f, func_name, ret},
-                                                           aclrt_get_last_error, acl_get_recent_err_msg, GetErrorType,
-                                                           true);
+    if (ret != ACL_SUCCESS && mindspore::UCEException::IsEnableUCE() && aclrt_get_last_error != nullptr) {
+      auto error_code = aclrt_get_last_error(thread_level);
+      auto error_type = GetErrorType(error_code);
+      mindspore::UCEException::GetInstance().ProcessApiUceError(mindspore::FuncInfo{file, line, call_f, func_name},
+                                                                error_code, acl_get_recent_err_msg, error_type, true);
+    }
     return ret;
   } else {
     return f();

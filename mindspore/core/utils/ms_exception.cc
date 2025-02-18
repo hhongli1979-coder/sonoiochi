@@ -38,21 +38,28 @@ UCEException &UCEException::GetInstance() {
   return instance;
 }
 
-void UCEException::ProcessUceError(const FuncInfo &fn_info, FuncGetLastError fn_get_last_error,
-                                   FuncGetRecentErrMsg fn_get_recent_err_msg,
-                                   const std::function<UCEError(int)> &fn_get_error_type, bool is_throw_exception) {
-  if (!IsEnableUCE()) {
-    return;
+void UCEException::ProcessUceError(const FuncInfo &fn_info, int error_code, FuncGetRecentErrMsg fn_get_recent_err_msg,
+                                   UCEError error_type) {
+  MS_LOG(ERROR) << fn_info.api_msg << " in <" << fn_info.caller_func << "> at " << fn_info.caller_file << ":"
+                << fn_info.caller_line << " failed, error code [" << error_code << "].";
+  if (error_type == UCEError::kHbmMultBitEccError && fn_get_recent_err_msg != nullptr) {
+    set_uce_occur_time(ExtractUceTime(fn_get_recent_err_msg()));
   }
-  if (fn_info.ret_val == 0) {
-    return;
+  if ((error_type == UCEError::kDeviceMemError || error_type == UCEError::kHbmMultBitEccError) &&
+      !get_has_throw_error()) {
+    uce_error_type_ = error_type;
+    MS_LOG(ERROR) << "UCEError error occurs when execute, error_code=" << error_code;
   }
-  if (fn_get_last_error == nullptr) {
-    return;
+  if (error_type == UCEError::kForceStopError) {
+    set_force_stop_flag(true);
+    MS_LOG(ERROR) << "ForceStopError error occurs when execute";
   }
+}
 
-  auto error_code = fn_get_last_error(kGetLastErrorThreadLevel0);
-  std::string api_func = fn_info.api_func;
+void UCEException::ProcessApiUceError(const FuncInfo &fn_info, int error_code,
+                                      FuncGetRecentErrMsg fn_get_recent_err_msg, UCEError error_type,
+                                      bool throw_exception) {
+  const std::string &api_func = fn_info.api_msg;
   if (api_func == "aclrtProcessReport" || api_func == "acltdtReceiveTensor") {
     MS_LOG(INFO) << "Call ascend api <" << api_func << "> in <" << fn_info.caller_func << "> at " << fn_info.caller_file
                  << ":" << fn_info.caller_line << " failed, error code [" << error_code << "].";
@@ -60,23 +67,22 @@ void UCEException::ProcessUceError(const FuncInfo &fn_info, FuncGetLastError fn_
     MS_LOG(ERROR) << "Call ascend api <" << api_func << "> in <" << fn_info.caller_func << "> at "
                   << fn_info.caller_file << ":" << fn_info.caller_line << " failed, error code [" << error_code << "].";
   }
-  uce_error_type_ = fn_get_error_type(error_code);
-  if (uce_error_type_ == UCEError::kHbmMultBitEccError && fn_get_recent_err_msg != nullptr) {
-    set_uce_occur_time(ExtractUceTime(fn_get_recent_err_msg()));
-  }
-  if ((uce_error_type_ == UCEError::kDeviceMemError || uce_error_type_ == UCEError::kHbmMultBitEccError) &&
+
+  if ((error_type == UCEError::kDeviceMemError || error_type == UCEError::kHbmMultBitEccError) &&
       !get_has_throw_error()) {
-    set_uce_flag(true);
-    if (is_throw_exception) {
+    if (error_type == UCEError::kHbmMultBitEccError && fn_get_recent_err_msg != nullptr) {
+      set_uce_occur_time(ExtractUceTime(fn_get_recent_err_msg()));
+    }
+    uce_error_type_ = error_type;
+    if (throw_exception) {
       MS_LOG(EXCEPTION) << "UCEError error occurs when execute, error_code=" << error_code << ".";
     } else {
       MS_LOG(ERROR) << "UCEError error occurs when execute, error_code=" << error_code << ".";
     }
   }
-  if (uce_error_type_ == UCEError::kForceStopError) {
+  if (error_type == UCEError::kForceStopError) {
     set_force_stop_flag(true);
-    MS_LOG(ERROR) << "ForceStopError error occurs when execute, error_code="
-                  << "error_code";
+    MS_LOG(ERROR) << "ForceStopError error occurs when execute";
   }
 }
 

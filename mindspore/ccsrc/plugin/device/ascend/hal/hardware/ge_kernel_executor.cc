@@ -1338,9 +1338,13 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
       bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
       if (!ret) {
         MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
-        mindspore::UCEException::GetInstance().ProcessUceError(
-          mindspore::FuncInfo{FILE_NAME, __LINE__, __FUNCTION__, "launch kernel", ret}, aclrt_get_last_error,
-          acl_get_recent_err_msg, GetErrorType);
+        if (UCEException::IsEnableUCE() && aclrt_get_last_error != nullptr) {
+          auto error_code = aclrt_get_last_error(thread_level);
+          auto error_type = GetErrorType(error_code);
+          UCEException::GetInstance().ProcessUceError(
+            mindspore::FuncInfo{FILE_NAME, __LINE__, __FUNCTION__, "Launch kernel failed"}, error_code,
+            acl_get_recent_err_msg, error_type);
+        }
         return false;
       }
     }

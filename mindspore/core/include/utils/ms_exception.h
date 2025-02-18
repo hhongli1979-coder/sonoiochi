@@ -134,8 +134,7 @@ struct FuncInfo {
   const char *caller_file;
   int caller_line;
   const char *caller_func;
-  std::string api_func;
-  int ret_val;
+  std::string api_msg;
 };
 
 enum class UCEError : int { kNoneError = 0, kDeviceMemError, kHbmMultBitEccError, kForceStopError, kUnknownError };
@@ -145,27 +144,28 @@ class MS_CORE_API UCEException {
   static UCEException &GetInstance();
   static uint64_t ExtractUceTime(const char *error_msg);
   static bool IsEnableUCE();
-  bool get_has_throw_error() const { return force_stop_flag_ || uce_flag_; }
+  bool get_has_throw_error() const { return force_stop_flag_ || get_uce_flag(); }
 
   void set_force_stop_flag(bool flag) { force_stop_flag_ = flag; }
   bool get_force_stop_flag() const { return force_stop_flag_; }
 
-  void set_uce_flag(bool flag) { uce_flag_ = flag; }
-  bool get_uce_flag() const { return uce_flag_; }
+  bool get_uce_flag() const { return uce_error_type_ != UCEError::kNoneError; }
+  void clear_uce_error() { uce_error_type_ = UCEError::kNoneError; }
 
   void set_uce_occur_time(uint64_t time) { uce_occur_time_ = time; }
   uint64_t get_uce_occur_time() { return uce_occur_time_; }
 
-  void ProcessUceError(const FuncInfo &fn_info, FuncGetLastError fn_get_last_error,
-                       FuncGetRecentErrMsg fn_get_recent_err_msg, const std::function<UCEError(int)> &fn_get_error_type,
-                       bool is_throw_exception = false);
+  void ProcessApiUceError(const FuncInfo &fn_info, int error_code, FuncGetRecentErrMsg fn_get_recent_err_msg,
+                          UCEError error_type, bool throw_exception = false);
+
+  void ProcessUceError(const FuncInfo &fn_info, int error_code, FuncGetRecentErrMsg fn_get_recent_err_msg,
+                       UCEError error_type);
 
  private:
   UCEException() = default;
   ~UCEException() = default;
   DISABLE_COPY_AND_ASSIGN(UCEException)
   bool force_stop_flag_{false};
-  bool uce_flag_{false};
   uint64_t uce_occur_time_{0};
   UCEError uce_error_type_{UCEError::kNoneError};
 };
