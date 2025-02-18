@@ -160,6 +160,19 @@ class MS_CORE_API UCEException {
 
   void ProcessUceError(const FuncInfo &fn_info, int error_code, FuncGetRecentErrMsg fn_get_recent_err_msg,
                        UCEError error_type);
+  const char *GetUceErrorMsg() const {
+    if (uce_error_type_ == UCEError::kDeviceMemError) {
+      return "UCEError error occurs when execute, error_code=507053";
+    } else if (uce_error_type_ == UCEError::kHbmMultBitEccError) {
+      return "UCEError error occurs when execute, error_code=507054";
+    } else if (uce_error_type_ == UCEError::kNoneError) {
+      return "No uce error occurs.";
+    } else {
+      return "Unknown error occurs.";
+    }
+  }
+
+  const char *GetForceStopErrorMsg() const { return "ForceStopError error occurs when execute"; }
 
  private:
   UCEException() = default;

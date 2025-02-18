@@ -140,10 +140,10 @@ void ErrorManagerAdapter::TaskExceptionCallback(aclrtExceptionInfo *task_fail_in
   auto device_id = CALL_ASCEND_API(aclrtGetDeviceIdFromExceptionInfo, task_fail_info);
   auto tid = CALL_ASCEND_API(aclrtGetThreadIdFromExceptionInfo, task_fail_info);
   if (UCEException::IsEnableUCE() && aclrt_get_last_error != nullptr) {
-    auto error_code = aclrt_get_last_error(thread_level);
-    auto error_type = GetErrorType(error_code);
+    auto last_error = aclrt_get_last_error(thread_level);
+    auto error_type = GetErrorType(last_error);
     UCEException::GetInstance().ProcessUceError(
-      mindspore::FuncInfo{FILE_NAME, __LINE__, __FUNCTION__, "Run task failed"}, error_code, acl_get_recent_err_msg,
+      mindspore::FuncInfo{FILE_NAME, __LINE__, __FUNCTION__, "Run task failed"}, last_error, acl_get_recent_err_msg,
       error_type);
   }
   MS_LOG(ERROR) << "Run Task failed, task_id: " << task_id << ", stream_id: " << stream_id << ", tid: " << tid

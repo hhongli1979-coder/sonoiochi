@@ -140,9 +140,9 @@ def _handle_tft(func):
                         hbm_error_time={hbm_error_time}, optimize_start={optimize_start}, \
                         optimizer_end={optimizer_end}, can_repair={can_repair}")
             if not can_repair:
-                logger.error(f"Caught UCEError of type HBM_MULTI_BIT_ECC_ERROR but can not repair, \
-                                hbm_error_time={hbm_error_time}, optimize_start={optimize_start}, \
-                                optimizer_end={optimizer_end}", exc_info=True)
+                logger.error(f"Caught UCEError of type HBM_MULTI_BIT_ECC_ERROR but can not repair, "
+                             f"hbm_error_time={hbm_error_time}, optimize_start={optimize_start}, "
+                             f"optimizer_end={optimizer_end}", exc_info=True)
                 object.tft.tft_report_error(object.tft.ReportState.RS_UNKNOWN.value)
                 raise ex
 

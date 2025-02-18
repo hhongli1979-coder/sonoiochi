@@ -1171,10 +1171,10 @@ void GraphScheduler::ProcessUceError(ActorSet *const actor_set) {
   }
 
   if (UCEException::GetInstance().get_uce_flag()) {
-    MS_LOG(EXCEPTION) << "UCEError occurs when execute.";
+    MS_LOG(EXCEPTION) << UCEException::GetInstance().GetUceErrorMsg();
   } else if (UCEException::GetInstance().get_force_stop_flag()) {
     actor_set->is_execution_failed_ = false;
-    MS_LOG(EXCEPTION) << "ForceStopError occurs when execute.";
+    MS_LOG(EXCEPTION) << UCEException::GetInstance().GetForceStopErrorMsg();
   }
 }
 
