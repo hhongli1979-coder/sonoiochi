@@ -445,6 +445,8 @@ from .math_func import (
     dot,
     batch_dot,
     eps,
+    gmm,
+    gmm_backward,
 )
 from .nn_func import (
     adaptive_avg_pool1d,
