@@ -21,10 +21,6 @@
 
 #include "src/executor/sub_graph_kernel.h"
 
-#ifdef ENABLE_CLOUD_INFERENCE
-#include "src/extendrt/graph_compiler/compile_result.h"
-#endif
-
 namespace mindspore {
 namespace lite {
 class Drawer {
@@ -41,9 +37,6 @@ class Drawer {
   std::string GetNextFileName(const std::string &name);
 
   void Draw(const kernel::SubGraphKernel *graph, const std::string &name = "");
-#ifdef ENABLE_CLOUD_INFERENCE
-  void Draw(const CompileResult *graph, const std::string &name = "");
-#endif
 
  private:
   Drawer() = default;
