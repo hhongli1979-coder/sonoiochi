@@ -1037,6 +1037,25 @@ class Parameter(Tensor_):
         return Tensor_._offload(self, True)
 
 
+    def _load(self):
+        r"""
+        Load parameter to device.
+
+        Supported Platforms:
+            ``Ascend``
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        Examples:
+            >>> from mindspore import Parameter, Tensor
+            >>> x = Parameter(Tensor(np.array([1, 2], dtype=np.float32)), name="param")
+            >>> x._offload()
+            >>> x._load()
+        """
+        return Tensor_._load(self)
+
+
 class ParameterTuple(tuple):
     """
     Inherited from tuple, ParameterTuple  is used to save multiple parameter.
