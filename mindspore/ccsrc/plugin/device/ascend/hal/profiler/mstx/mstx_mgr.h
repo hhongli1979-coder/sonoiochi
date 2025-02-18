@@ -26,6 +26,11 @@
 #include "acl/acl_prof.h"
 #include "hccl/hccl_types.h"
 #include "runtime/pipeline/task/task.h"
+#include "plugin/device/ascend/hal/profiler/mstx/mstx_symbol.h"
+
+const char MSTX_DOMAIN_COMMUNICATION[] = "communication";
+const char MSTX_DOMAIN_DEFAULT[] = "default";
+const char MSTX_GETNEXT[] = "GetNext";
 
 namespace mindspore {
 namespace profiler {
@@ -47,15 +52,29 @@ class MstxMgr {
   uint64_t RangeStart(const char *message, void *stream);
   void RangeEnd(uint64_t id);
 
-  static void MarkImpl(const char *message, void *stream);
-  static void RangeStartImpl(const char *message, void *stream, uint64_t msRangeId);
-  static void RangeEndImpl(uint64_t msRangeId);
+  mstxDomainHandle_t DomainCreate(const char *name);
+  void DomainDestroy(mstxDomainHandle_t domain);
+  void DomainMark(mstxDomainHandle_t domain, const char *message, void *stream);
+  uint64_t DomainRangeStart(mstxDomainHandle_t domain, const char *message, void *stream);
+  void DomainRangeEnd(mstxDomainHandle_t domain, uint64_t msRangeId);
+
+  static void MarkImpl(const char *message, void *stream, mstxDomainHandle_t domain);
+  static void RangeStartImpl(const char *message, void *stream, uint64_t msRangeId, mstxDomainHandle_t domain);
+  static void RangeEndImpl(uint64_t msRangeId, mstxDomainHandle_t domain);
 
   void Enable();
   void Disable();
   bool IsEnable();
 
   inline bool GetRangeId() { return msRangeId_++; }
+
+ private:
+  void RunMark(const char *message, void *stream, mstxDomainHandle_t domain = nullptr);
+  uint64_t RunRangeStart(const char *message, void *stream, mstxDomainHandle_t domain = nullptr);
+  void RunRangeEnd(uint64_t msRangeId, mstxDomainHandle_t domain = nullptr);
+  static void DispatchMarkTask(const char *message, void *stream, mstxDomainHandle_t domain);
+  static void DispatchRangeStartTask(const char *message, void *stream, uint64_t msRangeId, mstxDomainHandle_t domain);
+  static void DispatchRangeEndTask(uint64_t msRangeId, mstxDomainHandle_t domain);
 
  private:
   bool IsProfEnable();
@@ -67,6 +86,9 @@ class MstxMgr {
   std::atomic<uint64_t> msRangeId_{1};
   std::mutex idStreamsMtx_;
   std::unordered_set<int> msRangeIdsWithStream_;
+
+  bool isSupportMstx_{false};
+  bool isSupportMstxDomain_{false};
 };
 
 class MstxFrontendTask : public runtime::AsyncTask {
@@ -94,22 +116,43 @@ class MstxDeviceTask : public runtime::AsyncTask {
 };
 
 std::string GetMstxHcomMsg(const std::string &opName, uint64_t dataCnt, HcclDataType dataType, HcclComm comm);
+mstxDomainHandle_t GetDomainByName(const std::string &domainName);
 
-#define MSTX_START(rangeId, opName, dataType, dataCnt, comm, stream)                                            \
-  do {                                                                                                          \
-    if (mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) {                                       \
-      rangeId = mindspore::profiler::ascend::MstxMgr::GetInstance().GetRangeId();                               \
-      mindspore::profiler::ascend::MstxMgr::RangeStartImpl(                                                     \
-        mindspore::profiler::ascend::GetMstxHcomMsg(opName, dataCnt, dataType, comm).c_str(), stream, rangeId); \
-    }                                                                                                           \
+#define MSTX_START(rangeId, opName, dataType, dataCnt, comm, stream, domainName)                          \
+  do {                                                                                                    \
+    if (mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) {                                 \
+      rangeId = mindspore::profiler::ascend::MstxMgr::GetInstance().GetRangeId();                         \
+      auto txMsg = mindspore::profiler::ascend::GetMstxHcomMsg(opName, dataCnt, dataType, comm);          \
+      auto domainHandle = mindspore::profiler::ascend::GetDomainByName(domainName);                       \
+      mindspore::profiler::ascend::MstxMgr::RangeStartImpl(txMsg.c_str(), stream, rangeId, domainHandle); \
+    }                                                                                                     \
   } while (0);
 
 // Match MSRX_START to use.
-#define MSTX_END(rangeId)                                                 \
-  do {                                                                    \
-    if (mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) { \
-      mindspore::profiler::ascend::MstxMgr::RangeEndImpl(rangeId);        \
-    }                                                                     \
+#define MSTX_END(rangeId, domainName)                                               \
+  do {                                                                              \
+    if (mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) {           \
+      auto domianHandle = mindspore::profiler::ascend::GetDomainByName(domainName); \
+      mindspore::profiler::ascend::MstxMgr::RangeEndImpl(rangeId, domianHandle);    \
+    }                                                                               \
+  } while (0);
+
+#define MSTX_START_NOT_COMM(rangeId, message, stream, domainName)                                   \
+  do {                                                                                              \
+    if (mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) {                           \
+      rangeId = mindspore::profiler::ascend::MstxMgr::GetInstance().GetRangeId();                   \
+      auto domainHandle = mindspore::profiler::ascend::GetDomainByName(domainName);                 \
+      mindspore::profiler::ascend::MstxMgr::RangeStartImpl(message, stream, rangeId, domainHandle); \
+    }                                                                                               \
+  } while (0);
+
+// Match MSTX_START_NOT_COMM to use.
+#define MSTX_END_NOT_COMM(rangeId, domainName)                                      \
+  do {                                                                              \
+    if (mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) {           \
+      auto domianHandle = mindspore::profiler::ascend::GetDomainByName(domainName); \
+      mindspore::profiler::ascend::MstxMgr::RangeEndImpl(rangeId, domianHandle);    \
+    }                                                                               \
   } while (0);
 
 }  // namespace ascend

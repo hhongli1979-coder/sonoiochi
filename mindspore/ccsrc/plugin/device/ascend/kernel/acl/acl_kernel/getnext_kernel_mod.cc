@@ -16,6 +16,7 @@
 #include "plugin/device/ascend/kernel/acl/acl_kernel/getnext_kernel_mod.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_data_queue.h"
+#include "plugin/device/ascend/hal/profiler/mstx/mstx_mgr.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "kernel/ascend/acl_ir/acl_helper.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
@@ -98,7 +99,11 @@ bool GetNextAclKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
     (void)wingman_queue->Pop();
   }
 
-  return AclKernelMod::Launch(inputs, workspace, outputs, stream_ptr);
+  uint64_t rangeId = 0;
+  MSTX_START_NOT_COMM(rangeId, MSTX_GETNEXT, stream_ptr, MSTX_DOMAIN_DEFAULT);
+  auto launchRet = AclKernelMod::Launch(inputs, workspace, outputs, stream_ptr);
+  MSTX_END_NOT_COMM(rangeId, MSTX_DOMAIN_DEFAULT);
+  return launchRet;
 }
 MS_KERNEL_FACTORY_REG(AclKernelMod, GetNext, GetNextAclKernelMod);
 }  // namespace kernel

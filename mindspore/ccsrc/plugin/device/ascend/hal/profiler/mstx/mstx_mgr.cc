@@ -84,68 +84,6 @@ static void DispatchDeviceTask(std::function<void(void)> run_func, MstxTaskType 
   runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(deviceTask);
 }
 
-static void DispatchMarkTask(const char *message, void *stream) {
-  // in case input msg is released before use it, create new message
-  auto msgPtr = std::make_shared<std::string>(message);
-  MS_EXCEPTION_IF_NULL(msgPtr);
-
-  DispatchFrontendTask(std::make_shared<MstxFrontendTask>(
-    [msgPtr, stream]() {
-      auto txTask = [msgPtr, stream]() {
-        runtime::OpExecutor::DispatchLaunchTask([msgPtr, stream]() {
-          SetStreamForCurrentThread();
-          MstxMgr::MarkImpl(msgPtr->c_str(), stream);
-        });
-      };
-      if (!runtime::OpExecutor::NeedSync()) {
-        DispatchDeviceTask(txTask, MstxTaskType::mark);
-      } else {
-        txTask();
-      }
-    },
-    MstxTaskType::mark));
-}
-
-static void DispatchRangeStartTask(const char *message, void *stream, uint64_t msRangeId) {
-  // in case input msg is released before use it, create new message
-  auto msgPtr = std::make_shared<std::string>(message);
-  MS_EXCEPTION_IF_NULL(msgPtr);
-
-  DispatchFrontendTask(std::make_shared<MstxFrontendTask>(
-    [msgPtr, stream, msRangeId]() {
-      auto txTask = [msgPtr, stream, msRangeId]() {
-        runtime::OpExecutor::DispatchLaunchTask([msgPtr, stream, msRangeId]() {
-          SetStreamForCurrentThread();
-          MstxMgr::RangeStartImpl(msgPtr->c_str(), stream, msRangeId);
-        });
-      };
-      if (!runtime::OpExecutor::NeedSync()) {
-        DispatchDeviceTask(txTask, MstxTaskType::start);
-      } else {
-        txTask();
-      }
-    },
-    MstxTaskType::start));
-}
-
-static void DispatchRangeEndTask(uint64_t msRangeId) {
-  DispatchFrontendTask(std::make_shared<MstxFrontendTask>(
-    [msRangeId]() {
-      auto txTask = [msRangeId]() {
-        runtime::OpExecutor::DispatchLaunchTask([msRangeId]() {
-          SetStreamForCurrentThread();
-          MstxMgr::RangeEndImpl(msRangeId);
-        });
-      };
-      if (!runtime::OpExecutor::NeedSync()) {
-        DispatchDeviceTask(txTask, MstxTaskType::end);
-      } else {
-        txTask();
-      }
-    },
-    MstxTaskType::end));
-}
-
 void MstxFrontendTask::Run() {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kOther, runtime::ProfilerEvent::kExecute,
                                      reportStageNames[type_], false, false, task_id_);
@@ -161,18 +99,29 @@ void MstxDeviceTask::Run() {
 MstxMgr::MstxMgr() {
   std::string ascend_path = mindspore::device::ascend::GetAscendPath();
   LoadMstxApiSymbol(ascend_path);
+  isSupportMstx_ = IsSupportMstxApi();
+  isSupportMstxDomain_ = IsSupportMstxDomainApi();
 }
 
-void MstxMgr::MarkImpl(const char *message, void *stream) {
+void MstxMgr::MarkImpl(const char *message, void *stream, mstxDomainHandle_t domain) {
   uint64_t startTime = mindspore::profiler::GetClockSyscnt();
-  CALL_MSTX_API(mstxMarkA, message, stream);
+  if (domain) {
+    CALL_MSTX_API(mstxDomainMarkA, domain, message, stream);
+  } else {
+    CALL_MSTX_API(mstxMarkA, message, stream);
+  }
   uint64_t endTime = mindspore::profiler::GetClockSyscnt();
   mindspore::profiler::CollectHostInfo("Ascend", "Mstx", "Mark", startTime, endTime);
 }
 
-void MstxMgr::RangeStartImpl(const char *message, void *stream, uint64_t msRangeId) {
+void MstxMgr::RangeStartImpl(const char *message, void *stream, uint64_t msRangeId, mstxDomainHandle_t domain) {
   uint64_t startTime = mindspore::profiler::GetClockSyscnt();
-  uint64_t taskId = CALL_MSTX_API(mstxRangeStartA, message, stream);
+  uint64_t taskId = 0;
+  if (domain) {
+    taskId = CALL_MSTX_API(mstxDomainRangeStartA, domain, message, stream);
+  } else {
+    taskId = CALL_MSTX_API(mstxRangeStartA, message, stream);
+  }
   if (taskId == 0) {
     MS_LOG(WARNING) << "Failed to call mstxRangeStartA func.";
     return;
@@ -182,7 +131,7 @@ void MstxMgr::RangeStartImpl(const char *message, void *stream, uint64_t msRange
   g_mstxInfoTime.insert(std::make_pair(msRangeId, startTime));
 }
 
-void MstxMgr::RangeEndImpl(uint64_t msRangeId) {
+void MstxMgr::RangeEndImpl(uint64_t msRangeId, mstxDomainHandle_t domain) {
   uint64_t taskId = 0;
   uint64_t startTime = 0;
   {
@@ -202,50 +151,104 @@ void MstxMgr::RangeEndImpl(uint64_t msRangeId) {
     startTime = iter->second;
     g_mstxInfoTime.erase(iter);
   }
-  CALL_MSTX_API(mstxRangeEnd, taskId);
+  if (domain) {
+    CALL_MSTX_API(mstxDomainRangeEnd, domain, taskId);
+  } else {
+    CALL_MSTX_API(mstxRangeEnd, taskId);
+  }
   uint64_t endTime = mindspore::profiler::GetClockSyscnt();
   mindspore::profiler::CollectHostInfo("Ascend", "Mstx", "Range", startTime, endTime);
 }
 
-void MstxMgr::Mark(const char *message, void *stream) {
-  MS_LOG(INFO) << "Start to mstx mark";
-  if (!IsEnable()) {
-    return;
-  }
+void MstxMgr::DispatchMarkTask(const char *message, void *stream, mstxDomainHandle_t domain) {
+  // in case input msg is released before use it, create new message
+  auto msgPtr = std::make_shared<std::string>(message);
+  MS_EXCEPTION_IF_NULL(msgPtr);
+
+  DispatchFrontendTask(std::make_shared<MstxFrontendTask>(
+    [msgPtr, stream, domain]() {
+      auto txTask = [msgPtr, stream, domain]() {
+        runtime::OpExecutor::DispatchLaunchTask([msgPtr, stream, domain]() {
+          SetStreamForCurrentThread();
+          MarkImpl(msgPtr->c_str(), stream, domain);
+        });
+      };
+      if (!runtime::OpExecutor::NeedSync()) {
+        DispatchDeviceTask(txTask, MstxTaskType::mark);
+      } else {
+        txTask();
+      }
+    },
+    MstxTaskType::mark));
+}
+
+void MstxMgr::DispatchRangeStartTask(const char *message, void *stream, uint64_t msRangeId, mstxDomainHandle_t domain) {
+  // in case input msg is released before use it, create new message
+  auto msgPtr = std::make_shared<std::string>(message);
+  MS_EXCEPTION_IF_NULL(msgPtr);
+
+  DispatchFrontendTask(std::make_shared<MstxFrontendTask>(
+    [msgPtr, stream, msRangeId, domain]() {
+      auto txTask = [msgPtr, stream, msRangeId, domain]() {
+        runtime::OpExecutor::DispatchLaunchTask([msgPtr, stream, msRangeId, domain]() {
+          SetStreamForCurrentThread();
+          RangeStartImpl(msgPtr->c_str(), stream, msRangeId, domain);
+        });
+      };
+      if (!runtime::OpExecutor::NeedSync()) {
+        DispatchDeviceTask(txTask, MstxTaskType::start);
+      } else {
+        txTask();
+      }
+    },
+    MstxTaskType::start));
+}
+
+void MstxMgr::DispatchRangeEndTask(uint64_t msRangeId, mstxDomainHandle_t domain) {
+  DispatchFrontendTask(std::make_shared<MstxFrontendTask>(
+    [msRangeId, domain]() {
+      auto txTask = [msRangeId, domain]() {
+        runtime::OpExecutor::DispatchLaunchTask([msRangeId, domain]() {
+          SetStreamForCurrentThread();
+          RangeEndImpl(msRangeId, domain);
+        });
+      };
+      if (!runtime::OpExecutor::NeedSync()) {
+        DispatchDeviceTask(txTask, MstxTaskType::end);
+      } else {
+        txTask();
+      }
+    },
+    MstxTaskType::end));
+}
+
+void MstxMgr::RunMark(const char *message, void *stream, mstxDomainHandle_t domain) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kOther, runtime::ProfilerEvent::kExecute, "Mark", false,
                                      true);
   if (stream == nullptr) {
-    MarkImpl(message, stream);
+    MarkImpl(message, stream, domain);
   } else {
-    DispatchMarkTask(message, stream);
+    DispatchMarkTask(message, stream, domain);
   }
 }
 
-uint64_t MstxMgr::RangeStart(const char *message, void *stream) {
-  MS_LOG(INFO) << "Start to mstx range start";
-  if (!IsEnable()) {
-    return 0;
-  }
+uint64_t MstxMgr::RunRangeStart(const char *message, void *stream, mstxDomainHandle_t domain) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kOther, runtime::ProfilerEvent::kExecute, "RangeStart",
                                      false, true);
   uint64_t id = msRangeId_++;
   if (stream == nullptr) {
-    RangeStartImpl(message, stream, id);
+    RangeStartImpl(message, stream, id, domain);
   } else {
     {
       std::lock_guard<std::mutex> lock(idStreamsMtx_);
       msRangeIdsWithStream_.insert(id);
     }
-    DispatchRangeStartTask(message, stream, id);
+    DispatchRangeStartTask(message, stream, id, domain);
   }
   return id;
 }
 
-void MstxMgr::RangeEnd(uint64_t msRangeId) {
-  MS_LOG(INFO) << "Start to mstx range end, id: " << msRangeId;
-  if (msRangeId == 0 || !IsEnable()) {
-    return;
-  }
+void MstxMgr::RunRangeEnd(uint64_t msRangeId, mstxDomainHandle_t domain) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kOther, runtime::ProfilerEvent::kExecute, "RangeEnd",
                                      false, true);
   bool rangeIdWithStream = false;
@@ -257,10 +260,72 @@ void MstxMgr::RangeEnd(uint64_t msRangeId) {
     }
   }
   if (!rangeIdWithStream) {
-    RangeEndImpl(msRangeId);
+    RangeEndImpl(msRangeId, domain);
   } else {
-    DispatchRangeEndTask(msRangeId);
+    DispatchRangeEndTask(msRangeId, domain);
   }
+}
+
+void MstxMgr::Mark(const char *message, void *stream) {
+  MS_LOG(INFO) << "Start to mstx mark";
+  if (!isSupportMstx_ || !IsEnable()) {
+    return;
+  }
+  RunMark(message, stream);
+}
+
+uint64_t MstxMgr::RangeStart(const char *message, void *stream) {
+  MS_LOG(INFO) << "Start to mstx range start";
+  if (!isSupportMstx_ || !IsEnable()) {
+    return 0;
+  }
+  return RunRangeStart(message, stream);
+}
+
+void MstxMgr::RangeEnd(uint64_t msRangeId) {
+  MS_LOG(INFO) << "Start to mstx range end, id: " << msRangeId;
+  if (msRangeId == 0 || !isSupportMstx_ || !IsEnable()) {
+    return;
+  }
+  RunRangeEnd(msRangeId);
+}
+
+mstxDomainHandle_t MstxMgr::DomainCreate(const char *name) {
+  if (!isSupportMstxDomain_) {
+    return nullptr;
+  }
+  return CALL_MSTX_API(mstxDomainCreateA, name);
+}
+
+void MstxMgr::DomainDestroy(mstxDomainHandle_t domain) {
+  if (!isSupportMstxDomain_) {
+    return;
+  }
+  CALL_MSTX_API(mstxDomainDestroy, domain);
+}
+
+void MstxMgr::DomainMark(mstxDomainHandle_t domain, const char *message, void *stream) {
+  MS_LOG(INFO) << "Start to mstx domain mark";
+  if (!isSupportMstxDomain_ || !IsEnable()) {
+    return;
+  }
+  RunMark(message, stream, domain);
+}
+
+uint64_t MstxMgr::DomainRangeStart(mstxDomainHandle_t domain, const char *message, void *stream) {
+  MS_LOG(INFO) << "Start to mstx range domain start";
+  if (!isSupportMstxDomain_ || !IsEnable()) {
+    return 0;
+  }
+  return RunRangeStart(message, stream, domain);
+}
+
+void MstxMgr::DomainRangeEnd(mstxDomainHandle_t domain, uint64_t msRangeId) {
+  MS_LOG(INFO) << "Start to mstx domain range end, id: " << msRangeId;
+  if (msRangeId == 0 || !isSupportMstxDomain_ || !IsEnable()) {
+    return;
+  }
+  RunRangeEnd(msRangeId, domain);
 }
 
 void MstxMgr::Enable() {
@@ -339,6 +404,20 @@ std::string GetMstxHcomMsg(const std::string &opName, size_t dataCnt, HcclDataTy
                     [](const std::string &a, const std::string &b) { return a.empty() ? b : a + "," + b; });
   std::string hcomMsg = "comm:" + opDescMsg;
   return hcomMsg;
+}
+
+mstxDomainHandle_t GetDomainByName(const std::string &domainName) {
+  static std::unordered_map<std::string, mstxDomainHandle_t> domainMap;
+  auto iter = domainMap.find(domainName);
+  if (iter != domainMap.end()) {
+    return iter->second;
+  }
+  auto domain = MstxMgr::GetInstance().DomainCreate(domainName.c_str());
+  if (domain == nullptr) {
+    return nullptr;
+  }
+  domainMap.insert(std::make_pair(domainName, domain));
+  return domain;
 }
 }  // namespace ascend
 }  // namespace profiler
