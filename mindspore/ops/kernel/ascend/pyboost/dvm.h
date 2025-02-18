@@ -56,6 +56,7 @@
 #include "kernel/ascend/pyboost/auto_generate/less.h"
 #include "kernel/ascend/pyboost/auto_generate/less_equal.h"
 #include "kernel/ascend/pyboost/auto_generate/add_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_add_ext.h"
 #include "kernel/ascend/pyboost/auto_generate/tile.h"
 #include "kernel/ascend/pyboost/auto_generate/linalg_vector_norm.h"
 #include "kernel/ascend/pyboost/auto_generate/adamw.h"
@@ -63,6 +64,7 @@
 #include "kernel/ascend/pyboost/auto_generate/dense.h"
 #include "kernel/ascend/pyboost/auto_generate/matmul.h"
 #include "kernel/ascend/pyboost/auto_generate/batch_mat_mul.h"
+#include "kernel/ascend/pyboost/auto_generate/matmul_ext.h"
 
 namespace mindspore {
 namespace kernel {
@@ -360,6 +362,15 @@ class AddExtAscendDvm : public AddExtAscend {
                              const ScalarPtr &alpha) override;
 };
 
+class InplaceAddExtAscendDvm : public InplaceAddExtAscend {
+ public:
+  InplaceAddExtAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InplaceAddExtAscend(std::move(primitive), device_context) {}
+  ~InplaceAddExtAscendDvm() = default;
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor,
+                             const ScalarPtr &alpha) override;
+};
+
 class TileAscendDvm : public TileAscend {
  public:
   TileAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
@@ -425,6 +436,16 @@ class BatchMatMulAscendDvm : public pyboost::BatchMatMulAscend {
 
   tensor::BaseTensorPtr Call(const BaseTensorPtr &x_tensor, const BaseTensorPtr &y_tensor,
                              const BoolImmPtr &transpose_a, const BoolImmPtr &transpose_b) override;
+};
+
+class MatMulExtAscendDvm : public MatMulExtAscend {
+ public:
+  MatMulExtAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : MatMulExtAscend(std::move(primitive), device_context) {}
+  ~MatMulExtAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const mindspore::tensor::BaseTensorPtr &input_tensor,
+                             const mindspore::tensor::BaseTensorPtr &other_tensor) override;
 };
 }  // namespace pyboost
 }  // namespace kernel
