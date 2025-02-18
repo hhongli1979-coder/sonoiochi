@@ -48,6 +48,7 @@ void RegCleanTdtChannel(py::module *m);
 void RegTFT(py::module *m);
 void RegTensorDoc(py::module *m);
 void RegReuseDataPtr(py::module *m);
+void RegPreJit(py::module *m);
 
 namespace hal {
 void RegStream(py::module *m);
@@ -82,6 +83,7 @@ void RegCSRTensor(const py::module *m);
 void RegCOOTensor(const py::module *m);
 void RegRowTensor(const py::module *m);
 void RegMapTensor(const py::module *m);
+void RegTensorPy(const py::module *m);
 }  // namespace tensor
 
 namespace profiler {

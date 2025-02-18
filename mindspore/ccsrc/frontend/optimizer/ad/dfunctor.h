@@ -73,6 +73,7 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
  private:
   // Map one morphism.
   AdjointPtr MapMorphism(const AnfNodePtr &morph);
+  AdjointPtr MapMorphismForView(const AnfNodePtr &morph);
   bool IsFreeMorphism(const AnfNodePtr &node);
   // Map morphism that's not attached to output.
   void MapFreeMorphism();
@@ -97,6 +98,9 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   // Broadcast stop flags.
   void BroadCastStopFlag();
   bool AllReferencesStopped(const CNodePtr &node);
+  // Broadcast inplace flags.
+  void BroadCastInplaceFlag();
+  bool HasInplaceInput(const CNodePtr &node);
   // Update k hole with adjoint_definition, only applied in recursive case.
   void UpdateAdjoint(const AdjointPtr &adjoint_definition);
   void CallDoutHoleOnTape() const;
@@ -112,7 +116,6 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   std::vector<AnfNodePtr> RunInputReplace(const FuncGraphPtr &bprop_graph, const FuncGraphPtr &fprop_graph,
                                           const CNodePtr &cnode_morph);
   void ReplaceEquivdout(const CNodePtr &k_app, const CNodePtr &cnode_morph);
-
   mindspore::HashMap<AnfNodePtr, AdjointPtr> anfnode_to_adjoin_;
   // Cache for indirect fv backpropagation, K o K can only do backprop layer by layer.
   mindspore::HashMap<AnfNodePtr, AdjointPtr> anfnode_to_adjoin_indirect_fv_;
@@ -130,6 +133,7 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   // Cut off stopped objects in category D.
   bool need_cut_;
   bool is_top_;
+  bool has_inplace_node_;
   static mindspore::HashMap<FuncGraphPtr, std::shared_ptr<DFunctor>> func_graph_to_functor_;
   static mindspore::HashMap<AnfNodePtr, AdjointPtr> anfnode_to_adjoin_definition_;
 };

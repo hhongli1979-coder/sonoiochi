@@ -1093,6 +1093,32 @@ REG_BPROP_BUILDER("Identity").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   return {dout};
 });
 
+REG_BPROP_BUILDER("MoeTokenUnpermute").SetUnusedInputs({i5}).SetBody(BODYFUNC(ib) {
+  auto permuted_tokens = ib->GetInput(kIndex0);
+  auto sorted_indices = ib->GetInput(kIndex1);
+  auto probs = ib->GetInput(kIndex2);
+  auto padded_mode = ib->GetInput(kIndex3);
+  auto restore_shape = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+
+  ShapeVector restore_shape_val = {1, 1};
+  auto padded_mode_type = padded_mode->abstract()->BuildType();
+  NodePtr res_grad;
+  if (padded_mode_type->isa<TypeNone>()) {
+    res_grad = ib->Emit("MoeTokenUnpermuteGrad", {permuted_tokens, dout, sorted_indices, probs, ib->Value<bool>(false),
+                                                  ib->EmitValue(MakeValue(restore_shape_val))});
+  } else {
+    res_grad = ib->Emit("MoeTokenUnpermuteGrad", {permuted_tokens, dout, sorted_indices, probs, padded_mode,
+                                                  ib->EmitValue(MakeValue(restore_shape_val))});
+  }
+
+  auto dpermuted_tokens =
+    permuted_tokens->need_compute_grad_out() ? ib->TupleGetItem(res_grad, kIndex0) : ib->OutZeros(permuted_tokens);
+  auto dprobs = probs->need_compute_grad_out() ? ib->TupleGetItem(res_grad, kIndex1) : ib->OutZeros(probs);
+  return {dpermuted_tokens, ib->OutZeros(sorted_indices), dprobs, ib->OutZeros(padded_mode),
+          ib->OutZeros(restore_shape)};
+});
+
 REG_BPROP_BUILDER("Clone").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   return {dout};
@@ -2331,7 +2357,8 @@ REG_BPROP_BUILDER("SliceExt").FreeUselessValues_IO({i0}, {}).SetBody(BODYFUNC(ib
   auto dout = ib->GetInput(kIndex6);
 
   auto dx = ib->Zeros(x);
-  (void)ib->InplaceCopy(ib->Emit("SliceExt", {dx, axis, begin, end, step}), dout);
+  auto temp = ib->InplaceCopy(ib->Emit("SliceExt", {dx, axis, begin, end, step}), dout);
+  dx = ib->Depend(dx, temp);
   return {dx, ib->OutZeros(axis), ib->OutZeros(begin), ib->OutZeros(end), ib->OutZeros(step)};
 });
 
@@ -2543,7 +2570,6 @@ REG_BPROP_BUILDER("SelectExt").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
                      {ib->MakeTuple({ib->Emit("Zeros", {res[0], ib->Value<int64_t>(ib->GetDtypeId(dout))}), dout_expand,
                                      ib->Emit("Zeros", {res[1], ib->Value<int64_t>(ib->GetDtypeId(dout))})}),
                       axis});
-
   return {dx, ib->OutZeros(axis), ib->OutZeros(index)};
 });
 
@@ -3361,7 +3387,8 @@ REG_BPROP_BUILDER("AsStrided").FreeUselessValues_IO({i0}, {}).SetBody(BODYFUNC(i
   } else {
     auto view_output =
       ib->AsStrided(storage, ib->Value(out_shape), ib->Value(out_strides), ib->Value(output_effective_offset));
-    (void)ib->InplaceCopy(view_output, dout);
+    auto temp = ib->InplaceCopy(view_output, dout);
+    storage = ib->Depend(storage, temp);
   }
 
   // For input overlap, all change to base tensor should be dived by count.

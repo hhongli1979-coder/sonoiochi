@@ -42,6 +42,7 @@ from mindspore.ops.auto_generate.pyboost_inner_prim import cross_impl
 from mindspore.ops.auto_generate.pyboost_inner_prim import reduce_max_impl, reduce_min_impl
 from mindspore.ops.operations.math_ops import Ormqr
 from mindspore.ops.operations.math_ops import DivMod
+from mindspore.ops.auto_generate import multi_scale_deformable_attn_op
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3, Transpose
 from mindspore.ops.auto_generate import (minimum, maximum, mul, muls, sin, sinc, sinh, cummax, real, conj, add, sub, cos,
                                          cosh, nan_to_num, norm_op, lp_norm_v2_op, linalg_vector_norm_op, std_op,
@@ -102,7 +103,7 @@ from mindspore.ops.operations.math_ops import (
 )
 from mindspore.common.tensor import Tensor
 from mindspore.ops._primitive_cache import _get_cache_prim
-from mindspore._c_expression import Tensor as Tensor_
+from mindspore._c_expression import TensorPy as Tensor_
 import mindspore.ops.function as F
 from mindspore.ops.operations._sequence_ops import TupleToTensor
 
@@ -2827,8 +2828,7 @@ def erfinv_(input):
 
 def linspace(start, end, steps):
     r"""
-    Returns a Tensor whose value is `steps` evenly spaced in the interval `start` and `end` (including `start` and
-    `end`), and the length of the output Tensor is `steps`.
+    Generate `steps` evenly spaced numbers over interval [start, end].
 
     .. math::
         \begin{aligned}
@@ -2837,35 +2837,27 @@ def linspace(start, end, steps):
         \end{aligned}
 
     Args:
-        start (Union[Tensor, int, float]): Start value of interval. The tensor data type must be float32 or float64
-            and with shape of 0-D.
-        end (Union[Tensor, int, float]): Last value of interval. The tensor data type must be float32 or float64
-            and with shape of 0-D.
-        steps (Union[Tensor, int]): Number of ticks in the interval, inclusive of start and end.
-            Must be positive int number or 0D int32/int64 Tensor.
+        start (Union[Tensor, int, float]): Start value of interval.
+        end (Union[Tensor, int, float]): Last value of interval.
+        steps (Union[Tensor, int]): Number of elements.
 
     Returns:
-        Tensor, has the same dtype as `start`, and the shape of :math:`(steps,)`.
-
-    Raises:
-        TypeError: If `start` or `end` is not a Tensor.
-        TypeError: If dtype of `start` or dtype of `end` is not float32 or float64.
-        ValueError: If shape of `start` or shape of `end` is not 0-D.
-        TypeError: If `steps` is not int or 0D int32/int64 Tensor.
-        ValueError: If `steps` is not positive int number.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, ops
-        >>> start = Tensor(1, mindspore.float32)
-        >>> end = Tensor(10, mindspore.float32)
-        >>> steps = 5
-        >>> output = ops.linspace(start, end, steps)
+        >>> output = mindspore.ops.linspace(3, 10, 5)
         >>> print(output)
-        [ 1.    3.25  5.5   7.75 10.  ]
+        [ 3.    4.75  6.5   8.25 10.  ]
+        >>> output = mindspore.ops.linspace(-10, 10, 5)
+        >>> print(output)
+        [-10.  -5.   0.   5.  10.]
+        >>> output = mindspore.ops.linspace(-10, 10, 1)
+        >>> print(output)
+        [-10.]
     """
     if not isinstance(start, Tensor):
         start = Tensor(start, mstype.float32)
@@ -10005,60 +9997,40 @@ def _check_is_tensor(param_name, input, cls_name):
 
 def any(input, axis=None, keep_dims=False):
     r"""
-    Reduces a dimension of `input` by the "logical OR" of all elements in the dimension, by default. And also can
-    reduce a dimension of `input` along the `axis`. Determine whether the dimensions of the output and input are the
-    same by controlling `keep_dims`.
-
-    Note:
-        The `axis` with tensor type is only used for compatibility with older versions and is not recommended.
+    Tests if any element in input evaluates to True along the given axes.
 
     Args:
-        input (Tensor): Input Tensor(bool),has the shape :math:`(N, *)` where :math:`*` means,
-            any number of additional dimensions.
-        axis (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce.
-            Suppose the rank of `input` is r, `axis` must be in the range [-rank(input), rank(input)).
-            Default: ``None`` , all dimensions are reduced.
-        keep_dims (bool, optional): If ``True`` , keep these reduced dimensions and the length is 1.
-            If ``False`` , don't keep these dimensions. Default : ``False`` .
+        input (Tensor): Input Tensor.
+        axis (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce. Default: ``None`` , all
+            dimensions are reduced.
+        keep_dims (bool, optional): whether the output tensor has dim retained or not. Default : ``False`` .
 
     Returns:
-        Tensor, the dtype is bool.
-
-        - If `axis` is ``None`` , and `keep_dims` is ``False`` ,
-          the output is a 0-D Tensor representing the "logical OR" of all elements in the input Tensor.
-        - If `axis` is int, such as 2, and `keep_dims` is ``False`` ,
-          the shape of output is :math:`(input_1, input_3, ..., input_R)`.
-        - If `axis` is tuple(int), such as (2, 3), and `keep_dims` is ``False`` ,
-          the shape of output is :math:`(input_1, input_4, ..., input_R)`.
-        - If `axis` is 1-D Tensor, such as [2, 3], and `keep_dims` is ``False`` ,
-          the shape of output is :math:`(input_1, input_4, ..., input_R)`.
-
-    Raises:
-        TypeError: If `keep_dims` is not a bool.
-        TypeError: If `input` is not a Tensor(bool).
-        TypeError: If `axis` is not one of the following: int, tuple, list or Tensor.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([[True, False], [True, True]]))
-        >>> # case 1: Reduces a dimension by the "logical OR" of all elements in the dimension.
-        >>> output = ops.any(x, keep_dims=True)
-        >>> print(output)
-        [[ True]]
-        >>> print(output.shape)
-        (1, 1)
-        >>> # case 2: Reduces a dimension along axis 0.
-        >>> output = ops.any(x, axis=0)
-        >>> print(output)
-        [ True True]
-        >>> # case 3: Reduces a dimension along axis 1.
-        >>> output = ops.any(x, axis=1)
-        >>> print(output)
-        [ True True]
+        >>> import mindspore
+        >>> input = mindspore.tensor([[True, False], [True, True]])
+        >>>
+        >>> # case 1:  By default, mindspore.ops.any tests along all the axes.
+        >>> mindspore.ops.any(input)
+        Tensor(shape=[], dtype=Bool, value= True)
+        >>>
+        >>> # case 2: Reduces a dimension along axis 2, with keep_dims False.
+        >>> mindspore.ops.any(input, axis=1)
+        Tensor(shape=[2], dtype=Bool, value= [ True,  True])
+        >>>
+        >>> # case 3: Reduces a dimension along axis (2, 3), with keep_dims False.
+        >>> mindspore.ops.any(input, axis=(0,1))
+        Tensor(shape=[], dtype=Bool, value= True)
+        >>>
+        >>> # case 4: Reduces a dimension along axis [2, 3], with keep_dims True.
+        >>> mindspore.ops.any(input, axis=[0,1], keep_dims=True)
+        Tensor(shape=[1, 1], dtype=Bool, value=
+        [[ True]])
     """
     if axis is None:
         axis = ()
@@ -12636,6 +12608,7 @@ def count_nonzero(x, axis=(), keep_dims=False, dtype=mstype.int32):
         dtype (Union[Number, mindspore.bool\_], optional): The data type of the output tensor.
             Default: ``mstype.int32`` .
 
+
     Returns:
           Tensor, number of nonzero element across axis specified by `axis`.
           The data type is specified by `dtype`.
@@ -13402,6 +13375,64 @@ def isnan_ext(tensor):
     return not_equal_op(tensor, tensor)
 
 
+def multi_scale_deformable_attn_function(value, shape, offset, locations, weight):
+    r"""
+    The multi-scale deformable attention mechanism fuses the feature maps of multiple perspectives.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    .. note::
+        Atlas training series products are not supported.
+
+    Args:
+        value (Tensor): Feature tensor, the data type supports float32 and float16.
+            The shape is :math:`(bs, num\_keys, num\_heads, embed\_dims)`. Among them, bs is the batch size,
+            num_keys is the size of the feature map, num_heads is the number of heads, embed_dims is the
+            dimension of the fearure map, where embed_dims needs to be a multiple of ``8``.
+        shape (Tensor): Shape of feature, the data type supports int32 and int64. The shape is :math:`(num\_levels, 2)`.
+            Among them, num_levels is the number of feature maps, and 2 represents H and W respectively.
+        offset (Tensor): Offset tensor, the data type supports int32 and int64. The shape is :math:`(num\_levels)`.
+        locations (Tensor): Location tensor, the data type supports float32 and float16.
+            The shape is :math:`(bs, num\_queries, num\_heads, num\_levels, num\_points, 2)`. Among them,
+            bs is the batch size, num_queries is the number of queries, num_heads is the number of heads,
+            num_levels is the number of feature maps, num_points is the number of sampling points,
+            and ``2`` represents x and y respectively.
+        weight (Tensor): Weight tensor, the data type supports float32 and float16. The shape is
+            :math:`(bs, num\_queries, num\_heads, num\_levels, num\_points)`. Among them, bs is the batch size,
+            num_queries is the number of queries, num_heads is the number of heads, num_levels is the number
+            of feature maps, num_points is the number of sampling points.
+
+    Returns:
+        Tensor, The fused feature tensor, the data type is float32 or float16.
+        The shape is :math:`(bs, num\_queries, num\_heads*embed\_dims)`.
+
+    Raises:
+        RuntimeError: If the data type of `value` is neither float32 nor float16.
+        RuntimeError: If the data type of `shape` is neither int32 nor int64.
+        RuntimeError: If the data type of `offset` is neither int32 nor int64.
+        RuntimeError: If the data type of `locations` is neither float32 nor float16.
+        RuntimeError: If the data type of `weight` is neither float32 nor float16.
+        RuntimeError: `embed_dims` is not the multiples of ``8``.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> value = Tensor(np.random.randn(2, 3, 4, 8), dtype=ms.float32)
+        >>> data = [[1, 2], [3, 4], [5, 6]]
+        >>> shape = ms.Tensor(data, dtype=ms.int32)
+        >>> data1 = [1, 2, 3]
+        >>> shape = ms.Tensor(data1, dtype=ms.int32)
+        >>> locations = ms.Tensor(np.random.randn(2, 3, 4, 3, 2, 2), dtype=ms.float32)
+        >>> weight = ms.Tensor(np.random.randn(2, 3, 4, 3, 2), dtype=ms.float32)
+        >>> out = ms.ops.multi_scale_deformable_attn_function(value, shape, offset, locations, weight)
+    """
+    return multi_scale_deformable_attn_op(value, shape, offset, locations, weight)
+
+
 def rotated_iou(boxes, query_boxes, trans=False, mode=0, is_cross=True, v_threshold=0.0, e_threshold=0.0):
     r"""
     Calculate the overlap area between rotated rectangles.
@@ -13992,5 +14023,6 @@ __all__ = [
     'dot',
     'batch_dot',
     'eps',
+    'multi_scale_deformable_attn_function',
 ]
 __all__.sort()

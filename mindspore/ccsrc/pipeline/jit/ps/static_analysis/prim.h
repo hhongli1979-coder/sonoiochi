@@ -301,6 +301,19 @@ class PrimInstanceEvaluator : public TransitionPrimEvaluator {
   AnfNodeWeakPtr instance_node_;
 };
 
+class PrimitiveToMetaEvaluator : public TransitionPrimEvaluator {
+ public:
+  explicit PrimitiveToMetaEvaluator(const PrimitivePtr primitive)
+      : TransitionPrimEvaluator("PrimitiveToMetaEvaluator"), prim_(primitive) {}
+  ~PrimitiveToMetaEvaluator() override = default;
+  MS_DECLARE_PARENT(PrimitiveToMetaEvaluator, TransitionPrimEvaluator)
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
+                         const AnfNodeConfigPtr &out_conf) override;
+
+ private:
+  PrimitivePtr prim_;
+};
+
 class FunctionalEvaluator : public TransitionPrimEvaluator {
  public:
   explicit FunctionalEvaluator(const std::string &name, bool is_method)
@@ -389,6 +402,8 @@ void GetKeywordArgsMap(const AbstractBasePtr &input_abs, const std::vector<ops::
 CNodePtr GeneratePrimitiveCNode(const PrimitivePtr &primitive, const ops::OpDef *op_def, const FuncGraphPtr &graph,
                                 const AnfNodePtrList &init_args_nodes, const AnfNodePtrList &call_args_nodes,
                                 const std::function<AbstractBasePtr(const AnfNodePtr &)> &eval_func);
+
+std::shared_ptr<Functional> BuildMethodFunctional(const std::string &name);
 }  // namespace abstract
 }  // namespace mindspore
 
