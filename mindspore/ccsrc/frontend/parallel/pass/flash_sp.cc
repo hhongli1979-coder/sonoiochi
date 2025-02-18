@@ -1028,7 +1028,7 @@ void UpdateAttentionOutput(CNodePtr *history_max, CNodePtr *history_sum, CNodePt
   auto e_m_h_div = NewDivNode(e_l_h, l);
   auto e_m_i_div = NewDivNode(e_l_i, l);
   auto e_m_h_div_split = NewSplitNode(e_m_h_div, 3, 8);
-  auto e_m_h_div_item = NewCastNode(NewTupleGetItemNode(e_m_h_div_split, 0), output_type_id);
+  auto e_m_h_div_item = NewTupleGetItemNode(e_m_h_div_split, 0);
   if (input_layout == FASInputLayoutMode::BSH) {
     e_m_h_div_item = NewTransposeNode(e_m_h_div_item, parallel::CreateTuple({0, 2, 1, 3}));
   }
@@ -1039,7 +1039,7 @@ void UpdateAttentionOutput(CNodePtr *history_max, CNodePtr *history_sum, CNodePt
   }
 
   auto e_m_i_div_split = NewSplitNode(e_m_i_div, 3, 8);
-  auto e_m_i_div_item = NewCastNode(NewTupleGetItemNode(e_m_i_div_split, 0), output_type_id);
+  auto e_m_i_div_item = NewTupleGetItemNode(e_m_i_div_split, 0);
   if (input_layout == FASInputLayoutMode::BSH) {
     e_m_i_div_item = NewTransposeNode(e_m_i_div_item, parallel::CreateTuple({0, 2, 1, 3}));
   }
@@ -1048,8 +1048,10 @@ void UpdateAttentionOutput(CNodePtr *history_max, CNodePtr *history_sum, CNodePt
     auto real_seq = need_split ? fa_s1 / kSplitNum : fa_s1;
     e_m_i_div_concat = NewReshapeNode(e_m_i_div_concat, {fa_b, real_seq, fa_h1});
   }
-  auto weighted_history = NewMulNode(e_m_h_div_concat, *acc_attention);
-  auto weighted_attention = NewMulNode(e_m_i_div_concat, attention_output);
+  auto acc_attention_cast = NewCastNode(*acc_attention, TypeId::kNumberTypeFloat32);
+  auto attention_output_cast = NewCastNode(attention_output, TypeId::kNumberTypeFloat32);
+  auto weighted_history = NewMulNode(e_m_h_div_concat, acc_attention_cast);
+  auto weighted_attention = NewMulNode(e_m_i_div_concat, attention_output_cast);
   (*acc_attention) = NewAddNode(weighted_history, weighted_attention);
   if (need_split) {
     auto merge_max = NewMakeTupleNode({split_max_0, temp_max});
@@ -1058,6 +1060,7 @@ void UpdateAttentionOutput(CNodePtr *history_max, CNodePtr *history_sum, CNodePt
     auto merge_sum = NewMakeTupleNode({split_sum_0, l});
     l = NewConcatNode(merge_sum, kIndex2);
 
+    split_attn_0 = NewCastNode(split_attn_0, TypeId::kNumberTypeFloat32);
     auto merge_attn = NewMakeTupleNode({split_attn_0, *acc_attention});
     auto axis = input_layout == FASInputLayoutMode::BSH ? kDim1 : kDim2;
     *acc_attention = NewConcatNode(merge_attn, axis);
@@ -2578,6 +2581,7 @@ CNodePtr CreateReplaceRingAttentionCP(const FuncGraphManagerPtr &manager,
     }
   }
   auto softmax_out = NewTupleGetItemNode(local_fa_node, kIndex2);
+  acc_attention = NewCastNode(acc_attention, li.output_id);
   acc_attention->AddPrimalAttr(RING_ATTENTION_UPDATE_ATTN, MakeValue<int>(fa_index));
   std::vector<AnfNodePtr> output_tuple = {history_max, history_sum, softmax_out, acc_attention};
   auto attention_results = NewMakeTupleNode(output_tuple);
