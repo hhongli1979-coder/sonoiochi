@@ -33,6 +33,9 @@ from mindspore.communication.management import get_rank
 from mindspore.communication.management import get_group_size
 
 
+context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
+
+
 class FakeDataInitMode:
     RandomInit = 0
     OnesInit = 1
@@ -128,7 +131,6 @@ class FakeData:
             self.batch_index += 1
             return data
         raise StopIteration
-
 
 class ParallelNetwork(nn.Cell):
     """ParallelNetwork"""
