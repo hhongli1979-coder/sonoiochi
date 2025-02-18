@@ -329,7 +329,13 @@ void MsContext::SetEnv(const std::string &device) {
 
   if (auto iter = PluginPathMap().find(device); iter != PluginPathMap().end()) {
     const auto &library_path = iter->second;
-    set_env_(device, library_path);
+    try {
+      set_env_(device, library_path);
+    } catch (const std::exception &e) {
+      set_env_ = nullptr;
+      check_env_ = nullptr;
+      MS_LOG(EXCEPTION) << e.what();
+    }
   }
 }
 

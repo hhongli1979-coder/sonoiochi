@@ -97,7 +97,7 @@ deprecated_tensor_method_map = {
     # 39 greater
 
     # 40 greater_equal
-
+    "greater_equal": "deprecated_tensor_greater_equal",
     # 41 gt
 
     # 42 half
@@ -136,7 +136,6 @@ deprecated_tensor_method_map = {
 
     # 59 logical_or
     "logical_or": "tensor_logical_or",
-
     # 60 long
 
     # 61 lt
@@ -352,6 +351,8 @@ deprecated_tensor_method_map = {
     # 157
     "logaddexp": "deprecated_tensor_logaddexp",
 
+    "logaddexp2": "deprecated_tensor_logaddexp2",
+
     "xlogy": "tensor_xlogy",
 
     # 158
@@ -364,6 +365,11 @@ deprecated_tensor_method_map = {
 
     # 161
     "fmod": "deprecated_tensor_fmod",
+    "bitwise_or": "deprecated_bitwise_or",
+    "bitwise_and": "deprecated_bitwise_and",
+    "bitwise_xor": "deprecated_bitwise_xor",
+    "baddbmm": "deprecated_baddbmm",
+
     # 162 log10
     "log10": "tensor_log10",
 

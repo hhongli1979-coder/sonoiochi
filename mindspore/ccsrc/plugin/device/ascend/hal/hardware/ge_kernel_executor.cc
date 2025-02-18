@@ -37,6 +37,7 @@
 #include "plugin/device/ascend/kernel/rts/rt_kernel_build.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_metadata.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_build.h"
+#include "plugin/device/ascend/kernel/simu/simu_kernel_build.h"
 #include "mindspore/ops/kernel/ascend/pyboost/customize/customize_copy.h"
 #include "plugin/device/ascend/kernel/ge/ge_kernel_build.h"
 #include "plugin/device/ascend/kernel/ge/ge_kernel_mod.h"
@@ -138,7 +139,8 @@ void RegisterSilentCheckForNode(const CNodePtr &kernel, const kernel::KernelModP
   silentcheck::ascend::SilentChecker::GetInstance().RegisterCheck(kernel_mod_ptr, input_kernel_tensors[0]);
 }
 
-bool GenerateKernelMod(const std::vector<CNodePtr> &kernels, GeGraphExecutor *graph_executor = nullptr) {
+bool GenerateKernelMod(const std::vector<CNodePtr> &kernels,
+                       backend::ge_backend::GeGraphExecutor *graph_executor = nullptr) {
   for (const auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
     if (AnfAlgo::GetKernelMod(kernel)) {
@@ -155,7 +157,11 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels, GeGraphExecutor *gr
     } else if (kernel_type == KernelType::HOST_KERNEL) {
       kernel_mod_ptr = kernel::HostOpBuild(kernel);
     } else if (kernel_type == KernelType::HCCL_KERNEL) {
-      kernel_mod_ptr = kernel::HcclOpBuild(kernel);
+      if (common::IsExecuteSimulation()) {
+        kernel_mod_ptr = kernel::SimuOpBuild(kernel);
+      } else {
+        kernel_mod_ptr = kernel::HcclOpBuild(kernel);
+      }
     } else if (kernel_type == KernelType::OPAPI_KERNEL) {
       kernel_mod_ptr = kernel::AclnnOpBuild(kernel);
     } else if (kernel_type == KernelType::AKG_KERNEL) {
@@ -936,7 +942,7 @@ void GeKernelExecutor::Initialize() {
   SetAclDebugKernel();
   // not check graph executor, may use in ascend device context
   SetAclOpPrecisionMode();
-  device::ascend::AclUtil::SetDeterministic();
+  res_manager_->SetDeterministic();
   initialized_ = true;
 }
 
@@ -1175,7 +1181,8 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
       return;
     }
     MS_EXCEPTION_IF_NULL(device_context_->graph_executor_);
-    dynamic_cast<GeGraphExecutor *>(device_context_->graph_executor_.get())->CompileGraph(graph, {});
+    dynamic_cast<backend::ge_backend::GeGraphExecutor *>(device_context_->graph_executor_.get())
+      ->CompileGraph(graph, {});
     (void)profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", start_time,
                                     profiler::GetClockSyscnt(), 1);
     return;

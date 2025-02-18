@@ -114,6 +114,7 @@ set(BACKEND_SUB_COMP
         backend/common/somas
         backend/common/graph_kernel
         backend/common/expander
+        backend/ms_backend
         backend/graph_compiler
         backend/operator
         memory/mem_pool
@@ -155,6 +156,7 @@ endif()
 target_link_libraries(mindspore_backend PRIVATE mindspore_core mindspore_ops
         mindspore_common mindspore_backend_manager proto_input mindspore_res_manager)
 target_link_libraries(mindspore_backend PRIVATE securec)
+
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set_target_properties(mindspore_backend PROPERTIES MACOSX_RPATH ON)
@@ -227,10 +229,11 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
                 -Wl,--no-whole-archive mindspore_core
                 mindspore_ops mindspore_common mindspore_backend mindspore_pyboost mindspore_backend_manager
                 mindspore_res_manager)
+        target_link_libraries(_c_expression PRIVATE -Wl,--no-as-needed mindspore_ops_host -Wl,--as-needed)
     else()
         target_link_libraries(_c_expression PRIVATE mindspore_core mindspore_ops
                 mindspore_common mindspore_backend mindspore mindspore_ops_grad mindspore_pyboost
-                mindspore_backend_manager mindspore_res_manager)
+                mindspore_backend_manager mindspore_res_manager mindspore_ops_host)
         target_link_options(_c_expression PRIVATE "/WHOLEARCHIVE:mindspore_ops_grad.lib")
     endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
@@ -248,6 +251,11 @@ else()
             mindspore_pyboost mindspore_backend_manager mindspore_res_manager)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 endif()
+
+if(ENABLE_D OR ENABLE_ACL)
+    target_link_libraries(_c_expression PRIVATE -Wl,--no-whole-archive mindspore_ge_backend)
+endif()
+
 
 target_link_libraries(_c_expression PRIVATE mindspore::glog)
 set_target_properties(_c_expression PROPERTIES INSTALL_RPATH ${ORIGIN_PATH}/lib:${ORIGIN_PATH}/lib/plugin)
@@ -269,6 +277,7 @@ endif()
 add_subdirectory(pyboost)
 add_subdirectory(backend/backend_manager)
 add_subdirectory(runtime/device/res_manager)
+add_subdirectory(backend/ge_backend)
 
 if(ENABLE_MINDDATA)
     add_subdirectory(minddata/mindrecord)

@@ -275,7 +275,6 @@ class DeviceAddress : public mindspore::DeviceSync {
   void set_from_persistent_mem(bool from_persistent_mem) { from_persistent_mem_ = from_persistent_mem; }
   bool need_recycle() const { return need_recycle_; }
   void set_need_recycle(bool need_recycle) { need_recycle_ = need_recycle; }
-  virtual bool mem_offloaded() const { return false; }
   void set_status(DeviceAddressStatus status) { status_ = status; }
   DeviceAddressStatus status() const { return status_; }
   virtual DeviceType GetDeviceType() const { return DeviceType::kUnknown; }
@@ -370,17 +369,10 @@ class DeviceAddress : public mindspore::DeviceSync {
     return address_common_->pointer_ref_count_->DecreaseDynamicRefCount(op_object);
   }
 
-  virtual bool DumpMemToFile(const std::string &filepath, const std::string &host_fmt, const ShapeVector &host_shape,
-                             TypeId host_type, bool trans_flag) const {
-    return true;
+  virtual mindspore::tensor::TensorPtr LoadMemToHost(const std::string &tensor_name, const ShapeVector &host_shape,
+                                                     TypeId host_type, bool trans_flag, bool async_copy = true) const {
+    return nullptr;
   }
-#ifdef ENABLE_DEBUGGER
-  virtual bool LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
-                             const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
-                             uint32_t root_graph_id, bool force_update, bool trans_flag, bool async_copy = true) const {
-    return true;
-  }
-#endif
 
   // Return whether DeviceAddress has a valid ptr.
   virtual bool IsPtrValid() const {
