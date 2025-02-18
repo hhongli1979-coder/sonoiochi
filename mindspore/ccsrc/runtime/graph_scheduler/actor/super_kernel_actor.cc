@@ -1479,9 +1479,9 @@ void SuperKernelActor::SetInputFreePositionForKernelActor(
       continue;
     }
     auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(kernel_actor->kernel_, i, false);
-    if (IsSkippedKernelActor(input_node_with_idx.first)) {
-      input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(input_node_with_idx.first, 0, false);
-      if (input_node_with_index == nullptr || !input_node_with_index.first->isa<CNode>()) {
+    if (IsSkippedKernelActor(input_node_with_index.first)) {
+      input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(input_node_with_index.first, 0, false);
+      if (input_node_with_index.first == nullptr || !input_node_with_index.first->isa<CNode>()) {
         MS_INTERNAL_EXCEPTION(RuntimeError)
           << "Invalid skip kernel input " << i << " for kernel:" << kernel_actor->kernel_->fullname_with_scope()
           << " in super kernel actor:" << GetAID();
