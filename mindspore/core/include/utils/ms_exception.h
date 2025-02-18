@@ -26,9 +26,7 @@
 #include "utils/log_adapter.h"
 #include "mindapi/base/macros.h"
 
-typedef int (*FuncGetLastError)(int);
 typedef const char *(*FuncGetRecentErrMsg)();
-constexpr int kGetLastErrorThreadLevel0 = 0;
 
 namespace mindspore {
 class ExceptionListener {
@@ -160,6 +158,7 @@ class MS_CORE_API UCEException {
 
   void ProcessUceError(const FuncInfo &fn_info, int error_code, FuncGetRecentErrMsg fn_get_recent_err_msg,
                        UCEError error_type);
+
   const char *GetUceErrorMsg() const {
     if (uce_error_type_ == UCEError::kDeviceMemError) {
       return "UCEError error occurs when execute, error_code=507053";

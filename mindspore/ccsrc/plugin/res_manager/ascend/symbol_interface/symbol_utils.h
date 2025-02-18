@@ -22,6 +22,9 @@
 #include "acl/acl.h"
 #include "utils/ms_exception.h"
 
+extern "C" int (*aclrt_get_last_error)(int);
+extern "C" FuncGetRecentErrMsg acl_get_recent_err_msg;
+
 #ifndef ACL_ERROR_RT_DEVICE_MEM_ERROR
 #define ACL_ERROR_RT_DEVICE_MEM_ERROR 507053
 #endif
@@ -33,9 +36,6 @@
 #endif
 const int thread_level = 0;
 #endif
-
-extern "C" FuncGetLastError aclrt_get_last_error;
-extern "C" FuncGetRecentErrMsg acl_get_recent_err_msg;
 
 inline mindspore::UCEError GetErrorType(int error_code) {
   switch (error_code) {
