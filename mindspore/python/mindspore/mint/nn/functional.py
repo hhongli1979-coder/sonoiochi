@@ -284,6 +284,9 @@ from mindspore.ops.function.nn_func import cross_entropy_ext as cross_entropy
 from mindspore.ops.function.nn_func import nll_loss_ext as nll_loss
 
 
+# 768
+from mindspore.ops.auto_generate import softsign_ext as softsign
+
 def elu(input, alpha=1.0, inplace=False):
     r"""
     Exponential Linear Unit activation function
@@ -1117,7 +1120,6 @@ __all__ = [
 
     # 11
     'relu',
-
     'relu_',
 
     # 12
@@ -1328,9 +1330,7 @@ __all__ = [
     # 258
     'mse_loss',
     # 259
-
     'adaptive_avg_pool1d',
-
     'adaptive_avg_pool2d',
     # 393
     'dropout2d',
@@ -1344,4 +1344,6 @@ __all__ = [
     'relu6',
     # 548
     'kl_div',
+    # 768
+    'softsign',
 ]

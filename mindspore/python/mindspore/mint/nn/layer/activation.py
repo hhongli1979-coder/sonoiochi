@@ -352,6 +352,18 @@ class Threshold(Cell):
         return mint.nn.functional.threshold(input, self.threshold, self.value,
                                             self.inplace)
 
+
+class Softsign(Cell):
+    r"""
+    Compute the Softsign activation function element-wise.
+
+    """
+
+    def __init__(self):
+
+    def construct(self, input):
+        return mint.nn.functional.softsign(input)
+
 __all__ = [
     'LogSigmoid',
     'SiLU',
@@ -359,4 +371,5 @@ __all__ = [
     'GLU',
     'Tanh',
     'Threshold',
+    'Softsign',
 ]
