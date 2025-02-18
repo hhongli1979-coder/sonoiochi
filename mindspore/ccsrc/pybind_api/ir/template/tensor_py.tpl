@@ -56,10 +56,8 @@ int checkPyObject(PyObject *obj) {
   PyObject *type = reinterpret_cast<PyObject *>(mindspore::tensor::getTensorPyType());
 
   if (!PyObject_IsInstance(obj, type)) {
-    Py_DECREF(type);
     return -1;
   }
-  Py_DECREF(type);
   PyObject *str_obj = PyObject_Str(obj);
   if (str_obj == nullptr) {
     return -1;
