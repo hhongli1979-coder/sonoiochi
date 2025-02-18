@@ -59,7 +59,7 @@ bool IsSuperKernelActor(const AnfNodePtr &node, const KernelGraphPtr &kernel_gra
 }
 
 bool IsRunningFailed(const OpContext<DeviceTensor> *context) {
-  if (UCEException::GetInstance().enable_uce()) {
+  if (UCEException::IsEnableUCE()) {
     if (UCEException::GetInstance().get_force_stop_flag()) {
       if (context->error_info_.empty()) {
         const_cast<OpContext<DeviceTensor> *>(context)->error_info_ =
@@ -354,7 +354,7 @@ bool EnableInputOptimize() {
     return false;
   }
 
-  if (UCEException::GetInstance().enable_uce()) {
+  if (UCEException::IsEnableUCE()) {
     return false;
   }
 

@@ -144,6 +144,7 @@ class MS_CORE_API UCEException {
  public:
   static UCEException &GetInstance();
   static uint64_t ExtractUceTime(const char *error_msg);
+  static bool IsEnableUCE();
   bool get_has_throw_error() const { return force_stop_flag_ || uce_flag_; }
 
   void set_force_stop_flag(bool flag) { force_stop_flag_ = flag; }
@@ -155,16 +156,6 @@ class MS_CORE_API UCEException {
   void set_uce_occur_time(uint64_t time) { uce_occur_time_ = time; }
   uint64_t get_uce_occur_time() { return uce_occur_time_; }
 
-  bool enable_uce() { return uce_env_; }
-  void CheckUceEnv() {
-    auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
-    constexpr std::string_view optUCE = "UCE:1";
-    if (!tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos)) {
-      uce_env_ = true;
-      MS_LOG(WARNING) << "UCE enabled.";
-    }
-  }
-
   void ProcessUceError(const FuncInfo &fn_info, FuncGetLastError fn_get_last_error,
                        FuncGetRecentErrMsg fn_get_recent_err_msg, const std::function<UCEError(int)> &fn_get_error_type,
                        bool is_throw_exception = false);
@@ -173,10 +164,8 @@ class MS_CORE_API UCEException {
   UCEException() = default;
   ~UCEException() = default;
   DISABLE_COPY_AND_ASSIGN(UCEException)
-  bool has_throw_error_{false};
   bool force_stop_flag_{false};
   bool uce_flag_{false};
-  bool uce_env_{false};
   uint64_t uce_occur_time_{0};
   UCEError uce_error_type_{UCEError::kNoneError};
 };

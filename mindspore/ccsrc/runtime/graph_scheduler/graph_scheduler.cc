@@ -875,7 +875,6 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
     graph_compiler_info.strategy_ = GraphExecutionStrategy::kPipeline;
   }
   // Check whether UCE is enabled.
-  UCEException::GetInstance().CheckUceEnv();
   InitGraphParameterStore(graph_compiler_info);
   PersistDeviceTensor(graph_compiler_info);
   uint64_t start_time_1 = profiler::GetClockSyscnt();
@@ -1069,7 +1068,7 @@ void GraphScheduler::RefreshContextAndThreadPool(ActorSet *const actor_set, Acto
 }
 
 void CheckUceBeforeGraphRun(ActorSet *const actor_set) {
-  if (UCEException::GetInstance().enable_uce()) {
+  if (UCEException::IsEnableUCE()) {
     if (UCEException::GetInstance().get_uce_flag()) {
       MS_LOG(INFO) << "Restart from step after a uce error occurs.";
     } else if (UCEException::GetInstance().get_force_stop_flag()) {
@@ -1148,7 +1147,7 @@ void ClearKernelActorDataForUce(ActorSet *const actor_set) {
 }
 
 void GraphScheduler::ProcessUceError(ActorSet *const actor_set) {
-  if (!UCEException::GetInstance().enable_uce()) {
+  if (!UCEException::IsEnableUCE()) {
     return;
   }
 

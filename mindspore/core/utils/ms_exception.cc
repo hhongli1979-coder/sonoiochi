@@ -40,7 +40,7 @@ UCEException &UCEException::GetInstance() {
 void UCEException::ProcessUceError(const FuncInfo &fn_info, FuncGetLastError fn_get_last_error,
                                    FuncGetRecentErrMsg fn_get_recent_err_msg,
                                    const std::function<UCEError(int)> &fn_get_error_type, bool is_throw_exception) {
-  if (!enable_uce()) {
+  if (!IsEnableUCE()) {
     return;
   }
   if (fn_info.ret_val == 0) {
@@ -101,5 +101,18 @@ uint64_t UCEException::ExtractUceTime(const char *error_msg) {
     MS_LOG(ERROR) << "Convert decimal string " << decimal_str << " to uint64_t value failed.";
     return 0;
   }
+}
+
+bool UCEException::IsEnableUCE() {
+  static bool is_enable_uce = []() {
+    auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
+    constexpr std::string_view optUCE = "UCE:1";
+    if (!tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos)) {
+      MS_LOG(WARNING) << "UCE enabled.";
+      return true;
+    }
+    return false;
+  }();
+  return is_enable_uce;
 }
 }  // namespace mindspore
