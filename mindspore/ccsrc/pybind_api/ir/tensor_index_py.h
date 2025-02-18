@@ -257,12 +257,10 @@ class TensorIndex final {
   explicit TensorIndex(const py::float_ &float_input) : TensorIndex(float_input.cast<float>()) {}
 
   explicit TensorIndex(const py::handle &py_object) {
-    printf("handle\n");
     if (py::isinstance<py::list>(py_object)) {
       this->list_ = py_object.cast<py::list>();
       this->type_ = TensorIndexType::List;
     } else if (py::isinstance<py::int_>(py_object) && !py::isinstance<py::bool_>(py_object)) {
-      printf("int\n");
       this->integer_ = py_object.cast<py::int_>();
       this->type_ = TensorIndexType::Integer;
     } else if (py::isinstance<py::float_>(py_object)) {
@@ -285,11 +283,9 @@ class TensorIndex final {
       this->boolean_ = py_object.cast<py::bool_>();
       this->type_ = TensorIndexType::Boolean;
     } else if (IsStubTensor(py_object)) {
-      printf("cccccc\n");
       this->tensorpynew_ = ConvertPyObject2StubTensorNew(py_object);
       this->type_ = TensorIndexType::Tensor;
     } else if (IsTensorPy(py_object)) {
-      printf("bbbbbb\n");
       this->tensorpynew_ = py_object;
       this->type_ = TensorIndexType::Tensor;
     }

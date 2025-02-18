@@ -643,7 +643,7 @@ py::object VectorToPyData(const Any &value) {
     for (std::size_t i = 0; i < outputs.size(); ++i) {
       auto tensorpy = std::make_shared<tensor::TensorPy>(outputs[i]);
       PyObject *tmp = tensor::TensorPythonInit(tensorpy);
-      py::object tensorpyObject = py::reinterpret_borrow<py::object>(tmp);
+      py::object tensorpyObject = py::reinterpret_steal<py::object>(tmp);
       tensor_tuple[i] = tensorpyObject;
     }
     ret = tensor_tuple;
@@ -784,7 +784,7 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &output, const py::tuple
       tensor::TensorPtr tensor = std::dynamic_pointer_cast<tensor::Tensor>(param->default_param());
       tensor::TensorPyPtr tensorpy = std::make_shared<tensor::TensorPy>(tensor);
       PyObject *tmp = TensorPythonInit(tensorpy);
-      *ret_val = py::reinterpret_borrow<py::object>(tmp);
+      *ret_val = py::reinterpret_steal<py::object>(tmp);
     }
     *ret_val = SetAdaptedAttrToTensor(*ret_val, output->abstract());
     auto abs = output->abstract();
