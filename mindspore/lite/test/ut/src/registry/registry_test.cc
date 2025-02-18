@@ -19,6 +19,7 @@
 #include "common/common_test.h"
 #include "include/api/context.h"
 #include "include/api/model.h"
+#include "include/api/allocator_register.h"
 #include "src/common/log_adapter.h"
 #include "src/litert/lite_session.h"
 #include "include/registry/register_kernel_interface.h"
@@ -146,6 +147,11 @@ TEST_F(TestRegistry, TestAdd) {
   schema::FinishMetaGraphBuffer(builder, offset);
   size_t size = builder.GetSize();
   const char *content = reinterpret_cast<char *>(builder.GetBufferPointer());
+
+  std::cout << "before RegisterMSAllocator." << std::endl;
+  int ret_val = RegisterMSAllocator(nullptr, nullptr, nullptr, nullptr);
+  ASSERT_EQ(ret_val, 0);
+  std::cout << "after RegisterMSAllocator." << std::endl;
 
   // create a context
   auto context = std::make_shared<mindspore::Context>();
