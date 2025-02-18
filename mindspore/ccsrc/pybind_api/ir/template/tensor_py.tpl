@@ -1709,6 +1709,90 @@ static int TensorPython_set_VirtualFlag(PyObject *self, PyObject *value, void *)
   return 0;
 }
 
+static PyObject *TensorPython_get_slice_num_of_persistent_data_(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  py::object sliceNumOfPersistentData = obj->value.GetSliceNumOfPersistentData();
+  return sliceNumOfPersistentData.release().ptr();
+}
+
+static int TensorPython_set_slice_num_of_persistent_data_(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  obj->value.SetSliceNumOfPersistentData(py::reinterpret_borrow<py::object>(value));
+  return 0;
+}
+
+static PyObject *TensorPython_get_slice_shape_of_persistent_data_(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  py::object sliceNumOfPersistentData = obj->value.GetSliceShapeOfPersistentData();
+  return sliceNumOfPersistentData.release().ptr();
+}
+
+static int TensorPython_set_slice_shape_of_persistent_data_(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  obj->value.SetSliceShapeOfPersistentData(py::reinterpret_borrow<py::object>(value));
+  return 0;
+}
+
+static PyObject *TensorPython_get_grad(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  py::object sliceNumOfPersistentData = obj->value.GetGrad();
+  return sliceNumOfPersistentData.release().ptr();
+}
+
+static int TensorPython_set_grad(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  obj->value.SetGrad(py::reinterpret_borrow<py::object>(value));
+  return 0;
+}
+
+static PyObject *TensorPython_get_grad_fn(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  py::object sliceNumOfPersistentData = obj->value.GetGradFn();
+  return sliceNumOfPersistentData.release().ptr();
+}
+
+static int TensorPython_set_grad_fn(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  obj->value.SetGradFn(py::reinterpret_borrow<py::object>(value));
+  return 0;
+}
+
+static PyObject *TensorPython_get_requires_grad(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  py::object sliceNumOfPersistentData = obj->value.GetRequiresGrad();
+  return sliceNumOfPersistentData.release().ptr();
+}
+
+static int TensorPython_set_requires_grad(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  obj->value.SetRequiresGrad(py::reinterpret_borrow<py::object>(value));
+  return 0;
+}
+
+static PyObject *TensorPython_get_retain_grad(PyObject *self, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  py::object sliceNumOfPersistentData = obj->value.GetRetainGrad();
+  return sliceNumOfPersistentData.release().ptr();
+}
+
+static int TensorPython_set_retain_grad(PyObject *self, PyObject *value, void *) {
+  // 将 self 转换为 TensorPy 对象
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  obj->value.SetRetainGrad(py::reinterpret_borrow<py::object>(value));
+  return 0;
+}
+
 static PyGetSetDef PyTensorPython_getseters[] = {
   {"param_info", (getter)TensorPython_get_paramInfo, (setter)TensorPython_set_paramInfo, "paramInfo of the tensor",
    nullptr},
@@ -1794,6 +1878,12 @@ static PyGetSetDef PyTensorPython_getseters[] = {
   {"virtual_flag", (getter)TensorPython_get_Virtual, (setter)TensorPython_set_VirtualFlag, "Get the _virtual flag.",
    NULL},
   {"symbolic_shape", (getter)TensorPython_get_SymbolicShape, nullptr, "Get the symbolic shape.", NULL},
+  {"slice_num_of_persistent_data_", (getter)TensorPython_get_slice_num_of_persistent_data_, TensorPython_set_slice_num_of_persistent_data_, "Get the slice_num_of_persistent_data_.", NULL},
+  {"slice_shape_of_persistent_data_", (getter)TensorPython_get_slice_shape_of_persistent_data_, TensorPython_set_slice_shape_of_persistent_data_, "Get the slice_shape_of_persistent_data_.", NULL},
+  {"_grad", (getter)TensorPython_get_grad, TensorPython_set_grad, "Get the _grad.", NULL},
+  {"_grad_fn", (getter)TensorPython_get_grad_fn, TensorPython_set_grad_fn, "Get the _grad_fn.", NULL},
+  {"_requires_grad", (getter)TensorPython_get_requires_grad, TensorPython_set_requires_grad, "Get the _requires_grad.", NULL},
+  {"_retain_grad", (getter)TensorPython_get_retain_grad, TensorPython_set_retain_grad, "Get the _retain_grad.", NULL},
   {NULL}  // Sentinel
 };
 
@@ -2241,7 +2331,10 @@ static PyObject *TensorPython_move_to(PyObject *self, PyObject *args) {
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   auto tensorTmp = tensor->value.GetTensor().get();
   TensorPtr result = TensorPybind::MoveTo(*tensorTmp, std::string(to), blocking);
-  return py::cast(result).release().ptr();
+  TensorPyPtr tmpTensor = std::make_shared<TensorPy>(result);
+  PyType<TensorPy> *resultTensor = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
+  new (&resultTensor->value) TensorPy(tmpTensor);
+  return (PyObject *)resultTensor;
 }
 
 static PyObject *TensorPy_set_user_data(PyObject *self, PyObject *args) {
