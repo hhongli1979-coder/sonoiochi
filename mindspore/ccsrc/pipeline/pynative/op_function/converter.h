@@ -155,7 +155,7 @@ class FRONTEND_EXPORT Converter {
   Int64ImmPtr ToInt(const py::list &python_args, size_t i);
   std::optional<Int64ImmPtr> ToIntOptional(const py::list &python_args, size_t i);
   template <typename T>
-  FRONTEND_EXPORT ValueTuplePtr ToIntList(const py::list &python_args, size_t i);
+  ValueTuplePtr ToIntList(const py::list &python_args, size_t i);
   template <typename T>
   std::optional<ValueTuplePtr> ToIntListOptional(const py::list &python_args, size_t i);
   BoolImmPtr ToBool(const py::list &python_args, size_t i);

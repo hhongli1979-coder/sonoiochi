@@ -212,13 +212,13 @@ endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     if(MSVC)
-        target_link_libraries(mindspore_frontend PUBLIC proto_input mindspore::protobuf mindspore::sentencepiece)
+        target_link_libraries(mindspore_frontend PUBLIC proto_input mindspore::protobuf)
     else()
         target_link_libraries(mindspore_frontend PUBLIC -Wl,--start-group proto_input mindspore::protobuf
-                mindspore::sentencepiece -Wl,--end-group)
+                -Wl,--end-group)
     endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    target_link_libraries(mindspore_frontend PUBLIC -Wl proto_input mindspore::protobuf mindspore::sentencepiece -Wl)
+    target_link_libraries(mindspore_frontend PUBLIC -Wl proto_input mindspore::protobuf -Wl)
 else()
     target_link_libraries(mindspore_frontend PUBLIC -Wl,--start-group proto_input mindspore::protobuf -Wl,--end-group)
 endif()
@@ -248,7 +248,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     target_link_libraries(mindspore_frontend PUBLIC mindspore::pybind11_module)
     if(NOT MSVC)
         target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore_ops_grad -Wl,--no-whole-archive
-                mindspore_core mindspore_frontend mindspore::sentencepiece
+                mindspore_core mindspore_frontend
                 mindspore_ops mindspore_common mindspore_backend mindspore_pyboost mindspore_backend_manager
                 mindspore_res_manager)
         target_link_libraries(_c_expression PRIVATE -Wl,--no-as-needed mindspore_ops_host -Wl,--as-needed)
@@ -262,7 +262,7 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore_frontend PUBLIC proto_input mindspore::protobuf mindspore::eigen mindspore::json)
     target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore_ops_grad proto_input -Wl,-noall_load
         mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_pyboost mindspore_backend_manager
-        mindspore_res_manager mindspore_frontend mindspore::sentencepiece)
+        mindspore_res_manager mindspore_frontend)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 else()
     if(ENABLE_CPU AND NOT WIN32)

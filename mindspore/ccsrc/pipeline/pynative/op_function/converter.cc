@@ -233,7 +233,7 @@ std::optional<Int64ImmPtr> Converter::ToIntOptional(const py::list &python_args,
 }
 
 template <typename T>
-FRONTEND_EXPORT ValueTuplePtr Converter::ToIntList(const py::list &python_args, size_t i) {
+ValueTuplePtr Converter::ToIntList(const py::list &python_args, size_t i) {
   const auto &op_arg = op_def_->args_[i];
   const py::object &obj = python_args[i];
   ValueTuplePtr convert = ConvertList<T, py::int_, Int64Imm>(obj);
@@ -242,6 +242,7 @@ FRONTEND_EXPORT ValueTuplePtr Converter::ToIntList(const py::list &python_args, 
   }
   return ConvertValueTupleByCastDtype(python_args, op_arg, i);
 }
+template FRONTEND_EXPORT ValueTuplePtr Converter::ToIntList<py::tuple>(const py::list &python_args, size_t i);
 
 template <typename T>
 std::optional<ValueTuplePtr> Converter::ToIntListOptional(const py::list &python_args, size_t i) {
