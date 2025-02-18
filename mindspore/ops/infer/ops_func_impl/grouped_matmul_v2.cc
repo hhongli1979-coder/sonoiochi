@@ -60,6 +60,10 @@ int64_t GroupedMatmulV2FuncImpl::FetchGroupListSize(const PrimitivePtr &primitiv
 
 int32_t GroupedMatmulV2FuncImpl::PrivateCheckValidation(const PrimitivePtr &primitive,
                                                         const InferInfoPtrList &input_infos, int64_t group_type) const {
+  if (group_type == -1) {
+    return OP_CHECK_SUCCESS;
+  }
+
   ShapeVector x_shape;
   if (input_infos[idxes_.x]->IsSequence()) {
     x_shape = input_infos[idxes_.x]->GetSequenceElements().at(kIndex0)->GetShape();
