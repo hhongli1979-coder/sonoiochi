@@ -687,10 +687,35 @@ void TensorPy::Offload(const Tensor &tensor, bool release) {
     if (device_address != nullptr) {
       device_address->ClearDeviceMemory();
     }
+  } else {
+    // Release device address of graph output tensor.
+    const_cast<Tensor &>(tensor).set_device_address(nullptr);
   }
+}
 
-  // Release device address of graph output tensor.
-  const_cast<Tensor &>(tensor).set_device_address(nullptr);
+void TensorPy::Load(const Tensor &tensor) {
+  py::gil_scoped_release gil_release;
+  const auto &device_sync = tensor.device_address();
+  if (device_sync == nullptr) {
+    MS_LOG(WARNING) << "Tensor has no DeviceSync, can not be loaded.";
+    return;
+  }
+  const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
+  if (device_address == nullptr) {
+    MS_LOG(WARNING) << "Tensor has no DeviceAddress, can not be loaded.";
+    return;
+  }
+  if (tensor.data_c() == nullptr) {
+    MS_LOG(WARNING) << "Tensor has no cpu data, can not be loaded.";
+    return;
+  }
+  const auto device = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {device, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  // make sure op execute end before data copy
+  runtime::Pipeline::Get().WaitForward();
+  device_ctx->device_res_manager_->AllocateMemory(device_address.get(), device_address->GetSize());
+  device_address->SyncHostToDevice(device_address->GetSize(), tensor.data_c());
 }
 
 void TensorPy::SetDeviceAddress(const Tensor &tensor, uintptr_t addr, const ShapeVector &shape,
@@ -1176,6 +1201,7 @@ void RegMetaTensor(const py::module *m) {
     .def("__str__", &Tensor::ToString)
     .def("__repr__", &Tensor::ToStringRepr)
     .def("_offload", &TensorPy::Offload, py::arg("release"))
+    .def("_load", &TensorPy::Load)
     .def("set_device_address", &TensorPy::SetDeviceAddress, py::arg("addr"), py::arg("shape"), py::arg("dtype"))
     .def("_data_ptr", &TensorPy::DataPtr)
     .def(py::pickle(
