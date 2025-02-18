@@ -432,6 +432,9 @@ from mindspore.ops.function.math_func import var_ext
 # 1029 exp_
 from mindspore.ops.auto_generate.gen_ops_prim import inplace_exp_op
 
+# 1031 neg_
+from mindspore.ops.auto_generate.gen_ops_prim import inplace_neg_op
+
 
 ########################################functions########################################
 def place_holder():
@@ -1735,3 +1738,7 @@ def tensor_floor_div_scalar(input, other):
 # 1029
 def tensor_exp_(input):
     return inplace_exp_op(input)
+
+# 1031 neg_
+def tensor_neg_(input):
+    return inplace_neg_op(input)
