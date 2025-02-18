@@ -39,9 +39,9 @@ from mindspore.common.sparse_tensor import CSRTensor as PythonCSRTensor
 from mindspore.common.sparse_tensor import COOTensor as PythonCOOTensor
 from mindspore.common.sparse_tensor import RowTensor as PythonRowTensor
 from mindspore._c_expression.amp import get_curr_amp_strategy
-from mindspore._c_expression import GraphExecutor_, JitExecutor_, CSRTensor, RowTensor, COOTensor, \
+from mindspore._c_expression import GraphExecutor_, JitExecutor_, Tensor, CSRTensor, RowTensor, COOTensor, \
     PyNativeExecutor_, verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline, \
-    _ms_memory_recycle, _bind_device_ctx, StubNode, TensorPy as Tensor
+    _ms_memory_recycle, _bind_device_ctx, StubNode
 from mindspore.parallel._ps_context import _is_role_sched
 from mindspore.parallel._utils import _check_full_batch, _get_parameter_broadcast, _is_pynative_parallel, \
     _is_in_auto_parallel_mode, _is_parallel_mode
@@ -144,7 +144,7 @@ def _convert_python_data(data):
     if _ms_adapter_tensor_as_parameter_output(data) and hasattr(data, "tensor"):
         return data.tensor
     if isinstance(data, Tensor) and not isinstance(data, PythonTensor):
-        return PythonTensor(data)
+        return PythonTensor(data, internal=True)
     if isinstance(data, CSRTensor) and not isinstance(data, PythonCSRTensor):
         return PythonCSRTensor(csr_tensor=data)
     if isinstance(data, COOTensor) and not isinstance(data, PythonCOOTensor):
@@ -1025,11 +1025,9 @@ def jit(
           and the decoration @jit(capture_mode=“bytecode”) is considered invalid.
 
     Args:
-        function (Function, optional): The Python function that will be run as a graph. Default: ``None``.
-
-    Keyword Args:
+        function (Function, optional): The Python function that will be run as a graph. Default: None.
         capture_mode (str, optional): The method to create a callable MindSpore graph. The value of capture_mode
-            should be ``ast`` , ``bytecode`` or ``trace`` . Default: ``ast`` .
+        should be ``ast`` , ``bytecode`` or ``trace`` . Default: ``ast`` .
 
             - `ast <https://www.mindspore.cn/docs/en/master/model_train/program_form/static_graph.html>`_ :
               Parse Python ast to build graph.
@@ -1047,12 +1045,12 @@ def jit(
               level is experimental and is being improved.
 
         dynamic (bool, optional): Whether dynamic shape compilation should be performed. Currently, it is a
-            reserved parameter, so it does not work. Default: ``False``.
+            reserved parameter, so it does not work. Default: False.
         fullgraph (bool, optional): Whether to capture the entire function into graph. If False, jit attempts to
             be compatible with all Python syntax in the function as much as possible. If True, we require that the
             entire function can be captured into graph. If this is not possible (that is, if there is Python syntax
             not supported), then it will raise an exception. This currently only applies when capture_mode is ast.
-            Default: ``False``.
+            Default: False.
         backend (str, optional): The compilation backend to be used. If this parameter is not set, the framework will
             use ``GE`` backend for Atlas training series products and ``ms_backend`` backend for others including Atlas
             A2 training series products by default.
@@ -1077,12 +1075,11 @@ def jit(
             | infer_boost               |  Ascend                   |  ms_backend             |
             +---------------------------+---------------------------+-------------------------+
 
-            - disable_format_transform (bool, optional): Whether to disable the automatic format transform function
-              from NCHW to NHWC. When the network training performance of fp16 is worse than fp32,
-              `disable_format_transform` can be set to ``True`` to try to improve training performance.
-              Default: ``False`` .
-            - exec_order (str, optional): Set the sorting method for operator execution, currently only two sorting
-              methods are supported: ``bfs`` and ``dfs`` . Default: ``bfs`` .
+            - disable_format_transform (bool): Whether to disable the automatic format transform function from NCHW to
+              NHWC. When the network training performance of fp16 is worse than fp32, `disable_format_transform` can be
+              set to ``True`` to try to improve training performance. Default: ``False`` .
+            - exec_order (str): Set the sorting method for operator execution, currently only two sorting methods are
+              supported: ``bfs`` and ``dfs`` . Default: ``bfs`` .
 
               - `bfs`: The default sorting method, breadth priority, good communication masking, relatively good
                 performance.
@@ -1097,8 +1094,7 @@ def jit(
               - global (dict): Set global options.
               - session (dict): Set session options.
 
-            - infer_boost (str, optional): Used to control the inference mode. Default: ``off``, which means
-              the inference mode is disabled. The range is as follows:
+            - infer_boost (str): Used to control the infer mode. Default: ``off`` .
 
               - `on`: Enable inference mode, get better infer performance.
               - `off`: Disable inference mode, use forward for inference. The performance is poor.

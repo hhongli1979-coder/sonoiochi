@@ -20,14 +20,14 @@
 #include <memory>
 #include "ops/base_operator.h"
 #include "kernel/ascend/opapi/aclnn_kernel_mod.h"
-#include "plugin/device/ascend/acl_ir/acl_convert.h"
-#include "plugin/res_manager/ascend/op_adapter/op_adapter_base.h"
+#include "transform/acl_ir/acl_convert.h"
+#include "transform/graph_ir/op_adapter_base.h"
 #include "infer/ops_func_impl/prompt_flash_attention.h"
 
 namespace mindspore {
-using mindspore::device::ascend::FASInputLayoutMode;
+using mindspore::transform::FASInputLayoutMode;
 namespace kernel {
-using TensorParams = device::ascend::TensorParams;
+using TensorParams = transform::TensorParams;
 
 class PromptFlashAttentionAscend : public AclnnKernelMod {
  public:

@@ -52,8 +52,7 @@ const mindspore::HashSet<std::string> kGradBlackList{kMakeTupleOpName,         k
                                                      kTupleGetItemOpName,      kStopGradientOpName,
                                                      kUpdateStateOpName,       kNPUAllocFloatStatusOpName,
                                                      kNPUGetFloatStatusOpName, kNPUClearFloatStatusOpName,
-                                                     kZerosLikeExtOpName,      kOnesLikeExtOpName,
-                                                     kInplaceStopGradientName};
+                                                     kZerosLikeExtOpName,      kOnesLikeExtOpName};
 mindspore::HashMap<std::string, pipeline::ResourcePtr> jit_call_graph_compile_cache_;
 
 // for simply infer (simple infer will push abs in bprop queue)

@@ -30,8 +30,7 @@
 #include "runtime/pipeline/task/device_task.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/device/kernel_runtime_manager.h"
-#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
-#include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
+#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
 namespace profiler {
@@ -62,7 +61,9 @@ static void SetStreamForCurrentThread() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  device::ascend::AscendHalManager::GetInstance().SetContext(device_id);
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  runtime_instance->SetContext();
 }
 
 static void DispatchFrontendTask(const std::shared_ptr<runtime::AsyncTask> &task) {
@@ -159,7 +160,7 @@ void MstxDeviceTask::Run() {
 }
 
 MstxMgr::MstxMgr() {
-  std::string ascend_path = mindspore::device::ascend::GetAscendPath();
+  std::string ascend_path = mindspore::transform::GetAscendPath();
   LoadMstxApiSymbol(ascend_path);
 }
 

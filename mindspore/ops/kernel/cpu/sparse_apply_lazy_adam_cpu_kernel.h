@@ -25,8 +25,8 @@
 
 namespace mindspore {
 namespace kernel {
-class SparseApplyLazyAdamCpuKernelMod : public SparseOptimizerCpuKernelMod,
-                                        public MatchKernelHelper<SparseApplyLazyAdamCpuKernelMod> {
+class BACKEND_EXPORT SparseApplyLazyAdamCpuKernelMod : public SparseOptimizerCpuKernelMod,
+                                                       public MatchKernelHelper<SparseApplyLazyAdamCpuKernelMod> {
  public:
   SparseApplyLazyAdamCpuKernelMod() { ResetResource(); }
   ~SparseApplyLazyAdamCpuKernelMod() override = default;

@@ -17,15 +17,14 @@
 #include "include/common/utils/hook.h"
 #include <string>
 #include "include/common/utils/convert_utils_py.h"
-#include "include/common/utils/tensor_py.h"
 #include "pybind11/pytypes.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace {
 ValuePtr PydataToCValue(const py::object &ret) {
-  if (tensor::IsTensorPy(ret)) {
-    return tensor::ConvertToTensor(ret);
+  if (py::isinstance<tensor::Tensor>(ret)) {
+    return py::cast<tensor::TensorPtr>(ret);
   }
   return StubNodeToTensor(ret);
 }

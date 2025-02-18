@@ -17,14 +17,14 @@
 #include "src/extendrt/kernel/ascend/model/acl_allocator.h"
 #include <utility>
 #include "src/common/log_adapter.h"
-#include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
-#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore::kernel {
 namespace acl {
 AclAllocator *CreateAclAllocator() {
   MS_LOG(INFO) << "LoadAscendApiSymbols for MindSpore lite.";
-  device::ascend::LoadAscendApiSymbols();
+  mindspore::transform::LoadAscendApiSymbols();
   MS_LOG(INFO) << "CreateAclAllocator..";
   return new AclAllocator();
 }

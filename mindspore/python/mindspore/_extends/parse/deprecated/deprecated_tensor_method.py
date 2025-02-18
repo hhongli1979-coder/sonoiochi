@@ -136,6 +136,7 @@ deprecated_tensor_method_map = {
 
     # 59 logical_or
     "logical_or": "tensor_logical_or",
+
     # 60 long
 
     # 61 lt
@@ -286,7 +287,6 @@ deprecated_tensor_method_map = {
 
     # 133 bincount
     "bincount": "tensor_bincount",
-    "roll": "tensor_roll",
     # 134 diff
 
     # 135 double
@@ -340,7 +340,6 @@ deprecated_tensor_method_map = {
     "dot": "deprecated_tensor_dot",
 
     # 153
-    "logsumexp": "deprecated_tensor_logsumexp",
 
     # 154
 
@@ -349,9 +348,6 @@ deprecated_tensor_method_map = {
     # 156
 
     # 157
-    "logaddexp": "deprecated_tensor_logaddexp",
-
-    "xlogy": "tensor_xlogy",
 
     # 158
     "unsqueeze": "deprecated_tensor_unsqueeze",
@@ -363,11 +359,6 @@ deprecated_tensor_method_map = {
 
     # 161
     "fmod": "deprecated_tensor_fmod",
-    "bitwise_or": "deprecated_bitwise_or",
-    "bitwise_and": "deprecated_bitwise_and",
-    "bitwise_xor": "deprecated_bitwise_xor",
-    "baddbmm": "deprecated_baddbmm",
-
     # 162 log10
     "log10": "tensor_log10",
 
@@ -379,9 +370,6 @@ deprecated_tensor_method_map = {
     "addmm": "deprecated_tensor_addmm",
     # 790 addmv
     "addmv": "deprecated_tensor_addmv",
-    # 846
-    "count_nonzero": "deprecated_tensor_count_nonzero",
     # 1028
     "var": "deprecated_tensor_var",
-
 }

@@ -22,10 +22,9 @@
 
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/dump_utils.h"
-#include "include/backend/visible.h"
 
 namespace mindspore {
-class BACKEND_EXPORT CPUE2eDump {
+class CPUE2eDump {
  public:
   CPUE2eDump() = default;
   ~CPUE2eDump() = default;

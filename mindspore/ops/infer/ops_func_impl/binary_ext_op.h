@@ -18,15 +18,14 @@
 #define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_BINARY_EXT_H_
 
 #include <vector>
-#include "ops/ops_func_impl/op_func_impl.h"
+#include "mindapi/base/macros.h"
+#include "infer/ops_func_impl/binary_op.h"
 
 namespace mindspore {
 namespace ops {
-class OPS_API BinaryExtOpFuncImpl : public OpFuncImpl {
+class OPS_API BinaryExtOpFuncImpl : public BinaryOpFuncImpl {
  public:
-  ShapeArray InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
-  std::vector<TypeId> InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
-  bool GeneralInferRegistered() const override { return true; };
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
 }  // namespace ops
 }  // namespace mindspore

@@ -1270,8 +1270,8 @@ class AvgPool1d(_PoolNd):
         This interface currently does not support Atlas A2 training series products.
 
     Args:
-        kernel_size (int, optional): The size of kernel window used to take the average value, Default: ``1`` .
-        stride (int, optional): The distance of kernel moving, an int number that represents
+        kernel_size (int): The size of kernel window used to take the average value, Default: ``1`` .
+        stride (int): The distance of kernel moving, an int number that represents
             the width of movement is strides, Default: ``1`` .
         pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
             ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
@@ -1282,20 +1282,17 @@ class AvgPool1d(_PoolNd):
               uniformly distributed around the input, if it is odd, the excess padding is goes to the right side.
               If this mode is set, `padding` must be 0.
             - ``"valid"``: No padding is applied to the input, and the output returns the maximum
-              possible length. If a full stride cannot be formed, the extra pixels will be discarded.
-              If this mode is set, `padding` must be 0.
+              possible length. Extra pixels that could not complete a full stride will
+              be discarded. If this mode is set, `padding` must be 0.
             - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
               at the begin and end is determined by the `padding` parameter.
               If this mode is set, `padding` must be greater than or equal to 0.
 
-        padding (Union(int, tuple[int], list[int]), optional): Pooling padding value,
-            only ``"pad"`` mode can be set to non-zero.
+        padding (Union(int, tuple[int], list[int])): Pooling padding value, only ``"pad"`` mode can be set to non-zero.
             Default: ``0`` . padding can only be an integer or a tuple/list containing a single integer, in which case
             padding times or padding[0] times are padded on both sides of the input.
-        ceil_mode (bool, optional): If ``True`` , use ceil to compute the output shape instead of floor.
-            Default: ``False`` .
-        count_include_pad (bool, optional): If ``True`` , averaging calculation will include the zero-padding.
-            Default: ``True`` .
+        ceil_mode (bool): If ``True`` , use ceil to compute the output shape instead of floor. Default: ``False`` .
+        count_include_pad (bool): If ``True`` , averaging calculation will include the zero-padding. Default: ``True`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, L_{in})` or :math:`(C_{in}, L_{in})`.
@@ -1731,13 +1728,13 @@ class AdaptiveMaxPool2d(Cell):
         \end{align}
 
     Note:
-        In KBK mode, `output_size` does not support mutable.
+        Ascend platform only supports float16 type for input.
 
     Args:
         output_size (Union[int, tuple]): The target output size. `output_size` can be a tuple :math:`(H, W)`,
             or an int H for :math:`(H, H)`. :math:`H` and :math:`W` can be int or None.
             If it is None, it means the output size is the same as the input size.
-        return_indices (bool, optional): If `return_indices` is ``True`` , the indices of max value would be output.
+        return_indices (bool): If `return_indices` is ``True`` , the indices of max value would be output.
             Default: ``False`` .
 
     Inputs:
@@ -1800,11 +1797,15 @@ class AdaptiveMaxPool2d(Cell):
     def __init__(self, output_size, return_indices=False):
         """Initialize AdaptiveMaxPool2d."""
         super(AdaptiveMaxPool2d, self).__init__()
-        self.output_size = output_size
+        validator.check_value_type('return_indices', return_indices, [bool], self.cls_name)
+        self.adaptive_max_pool2d = ops.AdaptiveMaxPool2D(output_size)
         self.return_indices = return_indices
 
     def construct(self, input):
-        return ops.adaptive_max_pool2d(input, self.output_size, self.return_indices)
+        output = self.adaptive_max_pool2d(input)
+        if self.return_indices:
+            return output
+        return output[0]
 
 
 class AdaptiveMaxPool3d(Cell):

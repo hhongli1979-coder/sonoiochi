@@ -4,8 +4,7 @@ adaptive_avg_pool1d:
     input:
       dtype: tensor
     output_size:
-      dtype: tuple[int]
-      type_cast: int, list[int]
+      dtype: int
   returns:
     output:
       dtype: tensor

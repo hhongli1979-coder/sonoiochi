@@ -21,7 +21,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.composite.multitype_ops import _compile_utils as utils
 from mindspore.ops.composite.multitype_ops._compile_utils import (
-    sequence_to_tensor, _tensor_sub, _tensor_pow, _tensor_div, _tensor_floordiv
+    sequence_to_tensor, _tensor_sub, _tensor_pow, _tensor_div
 )
 from mindspore.ops.auto_generate.gen_ops_prim import (
     inplace_scatter_src_op, inplace_scatter_src_reduce_op, inplace_scatter_value_op, inplace_scatter_value_reduce_op
@@ -34,7 +34,6 @@ from mindspore import Tensor
 from mindspore.common import dtype as mstype
 # 4 common import
 from mindspore.common import COOTensor
-
 # 5 common import
 
 # 6 common import
@@ -314,7 +313,7 @@ from mindspore.ops.function.array_func import where as where_func
 # 132 absolute
 
 # 133 bincount
-from mindspore.ops.function.math_func import bincount, roll
+from mindspore.ops.function.math_func import bincount
 
 # 134 diff
 
@@ -368,7 +367,6 @@ from mindspore.ops.function.math_func import median
 # 157
 from mindspore._c_expression import pyboost_empty
 
-from mindspore.ops.auto_generate import xlogy_op
 # 158
 
 # 159 histc
@@ -379,8 +377,6 @@ from mindspore.ops.function.math_func import frac
 
 # 161 bitwise_not
 from mindspore.ops.auto_generate.gen_ops_prim import bitwise_not_op
-from mindspore.ops.function.math_func import bitwise_or, bitwise_and, bitwise_xor
-from mindspore.ops.auto_generate import logical_xor_op
 
 # 162 log10
 from mindspore.ops.function.math_func import log10
@@ -414,9 +410,6 @@ from mindspore.ops.auto_generate import log1p
 from mindspore.ops.function.math_func import addbmm
 # 502
 from mindspore.ops.function.math_func import addmm
-# 846
-from mindspore.ops.function.math_func import count_nonzero
-
 # 880
 from mindspore.ops.auto_generate import lerp, lerp_scalar
 
@@ -1278,8 +1271,6 @@ def tensor_inplace_mul(input, other):
 def tensor_bincount(input, weights=None, minlength=0):
     return bincount(input, weights, minlength)
 
-def tensor_roll(input, shifts, dims=None):
-    return roll(input, shifts, dims)
 
 # 134 diff
 
@@ -1430,10 +1421,6 @@ def deprecated_tensor_dot(input, other):
     return F.dot(input, other)
 
 
-def deprecated_tensor_logsumexp(input, dim, keepdim=False):
-    return F.logsumexp(input, dim, keepdim)
-
-
 # 154
 def tensor_isneginf(input):
     return isneginf_ext(input)
@@ -1458,11 +1445,6 @@ def tensor_median_dim(input, dim=-1, keepdim=False):
 def tensor_empty(*size, dtype=None, device=None):
     return pyboost_empty(size, dtype, device)
 
-def deprecated_tensor_logaddexp(input, other):
-    return F.logaddexp(input, other)
-
-def tensor_xlogy(input, other):
-    return xlogy_op(input, other)
 
 # 158
 
@@ -1475,24 +1457,11 @@ def tensor_histc(input, bins=100, min=0, max=0):
 def tensor_frac(input):
     return frac(input)
 
-# 161 bitwise_not baddbmm bitwise_or bitwise_and bitwise_xor logical_xor
-def deprecated_baddbmm(input, batch1, batch2, *, beta=1, alpha=1):
-    return F.baddbmm(input, batch1, batch2, beta=beta, alpha=alpha)
 
+# 161 bitwise_not
 def tensor_bitwise_not(input):
     return bitwise_not_op(input)
 
-def deprecated_bitwise_or(input, other):
-    return bitwise_or(input, other)
-
-def deprecated_bitwise_and(input, other):
-    return bitwise_and(input, other)
-
-def deprecated_bitwise_xor(input, other):
-    return bitwise_xor(input, other)
-
-def tensor_logical_xor(input, other):
-    return logical_xor_op(input, other)
 
 # 162
 def tensor_log10(input):
@@ -1533,19 +1502,6 @@ def deprecated_tensor_addmv(input, mat, vec, *, beta=1, alpha=1):
     For details, please refer to :func:`mindspore.ops.addmv`.
     """
     return addmv(input, mat, vec, beta=beta, alpha=alpha)
-
-
-# 846
-def deprecated_tensor_count_nonzero(input,
-                                    axis=(),
-                                    keep_dims=False,
-                                    dtype=None):
-    if dtype is None:
-        return count_nonzero(input,
-                             axis=axis,
-                             keep_dims=keep_dims,
-                             dtype=mstype.int32)
-    return count_nonzero(input, axis=axis, keep_dims=keep_dims, dtype=dtype)
 
 
 def tensor_clone(input):
@@ -1688,10 +1644,6 @@ def all_gather_matmul(
     For details, please refer to :func:`mindspore.ops.all_gather_matmul`.
     """
     raise NotImplementedError('all_gather_matmul only supports Ascend.')
-
-
-def tensor_floor_divide_(input, other):
-    return _tensor_floordiv(input, other)
 
 
 def matmul_reduce_scatter(

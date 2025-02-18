@@ -584,7 +584,7 @@ class StopGradient(Primitive):
         pass
 
 
-stop_gradient_op = StopGradient()
+stop_gradient_ = StopGradient()
 
 
 class ConfusionMatrix(PrimitiveWithInfer):

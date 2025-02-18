@@ -20,11 +20,11 @@
 #include <string>
 #include "ops/base_operator.h"
 #include "kernel/ascend/opapi/aclnn_kernel_mod.h"
-#include "plugin/device/ascend/acl_ir/acl_convert.h"
+#include "transform/acl_ir/acl_convert.h"
 
 namespace mindspore {
 namespace kernel {
-using TensorParams = device::ascend::TensorParams;
+using TensorParams = transform::TensorParams;
 
 class MSELossGradExtAclnnKernelMod : public AclnnKernelMod {
  public:

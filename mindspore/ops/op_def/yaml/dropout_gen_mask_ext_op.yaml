@@ -6,9 +6,11 @@ dropout_gen_mask_ext:
         p:
             dtype: float
         seed:
-            dtype: tensor
+            dtype: int
+            type_cast: tensor
         offset:
-            dtype: tensor
+            dtype: int
+            type_cast: tensor
         dtype:
             dtype: TypeId
             arg_handler: dtype_to_type_id

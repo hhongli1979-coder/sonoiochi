@@ -79,7 +79,6 @@
 #include "backend/graph_compiler/segment_runner.h"
 #include "backend/common/session/executor_manager.h"
 #include "backend/common/session/session_factory.h"
-#include "backend/backend_manager/backend_manager.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/pynative/op_executor.h"
@@ -123,7 +122,6 @@
 #include "pybind_api/ir/py_execute_py.h"   // Only include one-time in the whole project.
 #include "pybind_api/ir/tensor_register/auto_generate/tensor_func_utils.h"
 #include "include/common/utils/compile_cache_context.h"
-#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition
@@ -222,8 +220,8 @@ bool CheckArgValid(const py::handle &arg) {
     return std::all_of(dict_arg.begin(), dict_arg.end(), [](const auto &pair) { return CheckArgValid(pair.second); });
   }
 
-  if (tensor::IsTensorPy(arg) || IsStubTensor(arg)) {
-    auto tensor = IsStubTensor(arg) ? ConvertStubTensor(arg) : tensor::ConvertToTensor(arg);
+  if (py::isinstance<Tensor>(arg) || IsStubTensor(arg)) {
+    auto tensor = IsStubTensor(arg) ? ConvertStubTensor(arg) : py::cast<TensorPtr>(arg);
     if (tensor->data_type() == kNumberTypeBool) {
       MS_LOG(INFO) << "It is not recommended to use a tensor of bool data type as network input, which may cause "
                    << "operator compilation failure. For more details, please refer to the FAQ at "
@@ -233,7 +231,7 @@ bool CheckArgValid(const py::handle &arg) {
 
   return IsStubTensor(arg) || py::isinstance<py::int_>(arg) || py::isinstance<py::float_>(arg) ||
          py::isinstance<py::none>(arg) || py::isinstance<Number>(arg) || py::isinstance<py::str>(arg) ||
-         tensor::IsTensorPy(arg) || py::isinstance<CSRTensor>(arg) || py::isinstance<COOTensor>(arg);
+         py::isinstance<Tensor>(arg) || py::isinstance<CSRTensor>(arg) || py::isinstance<COOTensor>(arg);
 }
 
 std::string GetCompileExceptionInfo() {
@@ -280,8 +278,8 @@ kernel::PyExecuteOutputUserDataPtr GetUserDataFromAddress(const py::object &res)
     return nullptr;
   }
 
-  if (tensor::IsTensorPy(res) || IsStubTensor(res)) {
-    auto res_tensor = IsStubTensor(res) ? ConvertStubTensor(res) : tensor::ConvertToTensor(res);
+  if (py::isinstance<tensor::Tensor>(res) || IsStubTensor(res)) {
+    auto res_tensor = IsStubTensor(res) ? ConvertStubTensor(res) : res.cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(res_tensor);
     if (res_tensor->device_address() != nullptr) {
       auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(res_tensor->device_address());
@@ -462,21 +460,6 @@ inline pid_t GetCurrentPID() {
 #else
   return getpid();
 #endif
-}
-
-py::object GetSelfFromArgs(const py::object &args) {
-  if (!py::isinstance<py::tuple>(args)) {
-    return py::object();
-  }
-  auto args_tuple = py::cast<py::tuple>(args);
-  if (args_tuple.size() == 0) {
-    return py::object();
-  }
-  py::object first_arg = args_tuple[0];
-  if (!py::isinstance<Cell>(first_arg)) {
-    return py::object();
-  }
-  return first_arg;
 }
 }  // namespace
 
@@ -725,8 +708,8 @@ py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple 
   for (auto arg_obj : inputs) {
     std::shared_ptr<Tensor> m_tensor = nullptr;
     bool is_tensor = false;
-    if (tensor::IsTensorPy(arg_obj)) {
-      m_tensor = tensor::ConvertToTensor(arg_obj);
+    if (py::isinstance<Tensor>(arg_obj)) {
+      m_tensor = arg_obj.cast<std::shared_ptr<Tensor>>();
       is_tensor = true;
     } else if (IsStubTensor(arg_obj)) {
       m_tensor = ConvertStubTensor(arg_obj);
@@ -739,7 +722,7 @@ py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple 
 
     if (m_tensor != nullptr) {
       MS_LOG(DEBUG) << "Verify Tensor";
-      auto sig = tensor::ConvertToTensor(input_signature[count]);
+      auto sig = input_signature[count].cast<std::shared_ptr<MetaTensor>>();
       ShapeVector sig_shape = sig->shape();
       TypePtr sig_type = sig->Dtype();
 
@@ -1311,8 +1294,8 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
 }
 
 void SetHookForArgAbstract(const py::object &arg, abstract::AbstractBasePtr abs) {
-  if (tensor::IsTensorPy(arg)) {
-    auto tensor = tensor::ConvertToTensor(arg);
+  if (py::isinstance<Tensor>(arg)) {
+    auto tensor = arg.cast<std::shared_ptr<Tensor>>();
     if (tensor->has_user_data("backward_hook") && !abs->has_user_data("backward_hook")) {
       MS_LOG(DEBUG) << "set hooks for arg: " << py::str(arg) << ", abs(" << abs.get() << "): " << abs << ".";
       auto hook_map = tensor->user_data<std::map<uint64_t, py::function>>("backward_hook");
@@ -1407,8 +1390,7 @@ void GraphExecutorPy::ConvertSymbolicShape(const py::tuple &args, AbstractBasePt
       has_dyn_shape = true;
     }
     constexpr char symbolic_shape_attr[] = "symbolic_shape";
-    if (!py::hasattr(args[i], symbolic_shape_attr) ||
-        !py::isinstance<py::list>(py::getattr(args[i], symbolic_shape_attr))) {
+    if (!py::hasattr(args[i], symbolic_shape_attr)) {
       if (is_parallel && digital_shape->isa<abstract::TensorShape>()) {
         info_list.resize(digital_shape->GetShapeVector().size());
       }
@@ -1949,7 +1931,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   return res;
 }
 
-void GraphExecutorPy::BuildGraph(const py::dict &init_params, const std::string &phase) const {
+FuncGraphPtr GraphExecutorPy::BuildGraph(const py::dict &init_params, const std::string &phase) const {
   MS_LOG(INFO) << "Start build df graph, phase = " << phase;
   if (info_.count(phase) == 0) {
     MS_LOG(INTERNAL_EXCEPTION) << "No phase in executor: " << GetPhasePrefix(phase);
@@ -1959,33 +1941,39 @@ void GraphExecutorPy::BuildGraph(const py::dict &init_params, const std::string 
   auto target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (target != kAscendDevice) {
     MS_LOG(INFO) << "Only Support ascend.";
-    return;
+    return nullptr;
   }
 
   auto iter = info_.find(phase);
   if (iter == info_.end()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Phase " << phase << " must compile.";
   }
-
-  std::map<std::string, std::shared_ptr<Tensor>> init_tensors{};
-  ConvertObjectToTensors(init_params, &init_tensors, info_.at(phase)->func_graph);
-  std::string new_backend_env = common::GetEnv("MS_NEW_BACKEND");
-  if (!new_backend_env.empty()) {
-    backend::BackendManager::GetInstance().ConvertIR(info_.at(phase)->func_graph, init_tensors,
-                                                     backend::IRFormat::kAir);
-    return;
-  }
-
   auto backend = compile::CreateBackend();
   MS_EXCEPTION_IF_NULL(backend);
   const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
   MS_EXCEPTION_IF_NULL(mindrt_backend);
-  (void)mindrt_backend->BuildDFGraph(info_.at(phase)->func_graph, init_tensors);
+  std::map<std::string, std::shared_ptr<Tensor>> init_tensors{};
+  ConvertObjectToTensors(mindrt_backend, init_params, &init_tensors, info_.at(phase)->func_graph);
+  return mindrt_backend->BuildDFGraph(info_.at(phase)->func_graph, init_tensors);
 }
 
-void GraphExecutorPy::ConvertObjectToTensors(const py::dict &dict,
+void GraphExecutorPy::ConvertObjectToTensors(const std::shared_ptr<compile::MindRTBackend> &backend,
+                                             const py::dict &dict,
                                              std::map<std::string, std::shared_ptr<Tensor>> *const tensors,
                                              const FuncGraphPtr &anf_graph) const {
+  const auto &infer_need_update_parameter_names = backend->GetInferParameterNames();
+  bool infer = false;
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool enable_ge = context_ptr->backend_policy() == "ge";
+  bool is_train = false;
+  if (anf_graph->has_attr("phase")) {
+    std::string phase = anf_graph->get_attr("phase")->ToString();
+    is_train = phase == "train";
+  }
+  if (enable_ge && !is_train) {
+    infer = true;
+  }
   for (auto item : dict) {
     if ((!py::isinstance<py::str>(item.first))) {
       MS_LOG(WARNING) << "Type of key of py_dict is not string, ignore it.";
@@ -1994,6 +1982,10 @@ void GraphExecutorPy::ConvertObjectToTensors(const py::dict &dict,
     std::shared_ptr<Tensor> tensor;
     std::string name = py::cast<std::string>(item.first);
 
+    if (infer && infer_need_update_parameter_names.find(name) == infer_need_update_parameter_names.end() &&
+        !IsEnableRefMode()) {
+      continue;
+    }
     if (py::isinstance<py::float_>(item.second.attr("data"))) {
       // convert float to tensor with shape([1])
       tensor = std::make_shared<Tensor>(kNumberTypeFloat32, std::vector<int64_t>({1}));
@@ -2002,9 +1994,9 @@ void GraphExecutorPy::ConvertObjectToTensors(const py::dict &dict,
       // convert int64_t to tensor with shape([1])
       tensor = std::make_shared<Tensor>(kNumberTypeInt32, std::vector<int64_t>({1}));
       *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
-    } else if (tensor::IsTensorPy(item.second.attr("data"))) {
+    } else if (py::isinstance<Tensor>(item.second.attr("data"))) {
       // cast tensor
-      tensor = tensor::ConvertToTensor(item.second.attr("data"));
+      tensor = py::cast<std::shared_ptr<Tensor>>(item.second.attr("data"));
     } else if (IsStubTensor(item.second.attr("data"))) {
       // cast stub_tensor
       tensor = ConvertStubTensor(item.second.attr("data"));
@@ -2018,7 +2010,7 @@ void GraphExecutorPy::ConvertObjectToTensors(const py::dict &dict,
 }
 
 void GraphExecutorPy::UpdataParamNodeDefaultInput(
-  const std::string &phase, const std::unordered_map<std::string, tensor::TensorPyPtr> &params_value) {
+  const std::string &phase, const std::unordered_map<std::string, tensor::TensorPtr> &params_value) {
   FuncGraphPtr func_graph = info_[phase]->resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(DEBUG) << "UpdataParamNodeDefaultInput for func graph(" << func_graph->ToString() << ") phase(" << phase
@@ -2030,8 +2022,7 @@ void GraphExecutorPy::UpdataParamNodeDefaultInput(
     MS_EXCEPTION_IF_NULL(param_cast);
     auto iter = params_value.find(param_cast->name());
     if (iter != params_value.end()) {
-      auto value_ptr = iter->second->GetTensor();
-      param_cast->set_default_param(value_ptr);
+      param_cast->set_default_param(iter->second);
     }
   }
 }
@@ -2327,15 +2318,7 @@ void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::strin
   FuncGraphPtr func_graph = info_[phase]->func_graph;
   MS_EXCEPTION_IF_NULL(func_graph);
 
-  string save_str;
-  std::string new_backend_env = common::GetEnv("MS_NEW_BACKEND");
-  if (!new_backend_env.empty()) {
-    save_str =
-      backend::BackendManager::GetInstance().ExportIR(func_graph, file_name, is_save_to_file, backend::IRFormat::kAir);
-  } else {
-    save_str = mindrt_backend->ExportDFGraph(file_name, func_graph, is_save_to_file);
-  }
-
+  string save_str = mindrt_backend->ExportDFGraph(file_name, func_graph, is_save_to_file);
   if (is_save_to_file) {
     return;
   }
@@ -2562,18 +2545,6 @@ void InitPipeline() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   CompileConfigManager::GetInstance().CollectCompileConfig();
-#ifdef WITH_BACKEND
-  if (UseSimulationApi()) {
-    auto backend = ms_context->backend_policy();
-    auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    if (backend == "ge") {
-      const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-      MS_EXCEPTION_IF_NULL(device_context);
-      device_context->Initialize();
-    }
-  }
-#endif
 }
 
 void FinalizeBackend() { CloseTsd(); }
@@ -2616,7 +2587,6 @@ void ClearResPart1() {
   mindspore::RDR::Snapshot();
   mindspore::RDR::ResetRecorder();
 #endif
-  backend::BackendManager::GetInstance().Clear();
   runtime::GraphScheduler::GetInstance().Clear();
   runtime::ProfilerAnalyzer::GetInstance().Clear();
   opt::PassConfigure::Instance().Clear();
@@ -2814,9 +2784,9 @@ void FinalizeCluster() {
 #endif
 }
 
-void SwapCache(const tensor::TensorPyPtr &host, const tensor::TensorPyPtr &device,
-               const tensor::TensorPyPtr &block_mapping, const bool &is_device_to_host) {
-  auto block_mapping_shape = block_mapping->GetShape();
+void SwapCache(const tensor::TensorPtr &host, const tensor::TensorPtr &device, const tensor::TensorPtr &block_mapping,
+               const bool &is_device_to_host) {
+  auto block_mapping_shape = block_mapping->shape();
   const size_t num_two = 2;
   if (block_mapping_shape.size() != num_two) {
     MS_LOG_EXCEPTION << "The shape size of Cache input mapping tensor should be 2, but got: "
@@ -2827,19 +2797,19 @@ void SwapCache(const tensor::TensorPyPtr &host, const tensor::TensorPyPtr &devic
                      << block_mapping_shape[0];
   }
 
-  auto in_shape = device->GetShape();
-  auto type_byte = GetTypeByte(TypeIdToType(host->GetDataType()));
+  auto in_shape = device->shape();
+  auto type_byte = GetTypeByte(TypeIdToType(host->data_type()));
   size_t block_size_in_bytes = LongToSize(
     std::accumulate(in_shape.begin() + kIndex1, in_shape.end(), SizeToLong(type_byte), std::multiplies<int64_t>()));
 
-  uint8_t *host_ptr = reinterpret_cast<uint8_t *>(host->GetTensorDataObject());
+  uint8_t *host_ptr = reinterpret_cast<uint8_t *>(host->data_c());
   MS_EXCEPTION_IF_NULL(host_ptr);
-  auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(device->GetDeviceAddress());
+  auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(device->device_address());
   MS_EXCEPTION_IF_NULL(device_addr);
   uint8_t *device_ptr = reinterpret_cast<uint8_t *>(const_cast<void *>(device_addr->GetPtr()));
   MS_EXCEPTION_IF_NULL(device_ptr);
 
-  auto block_mapping_data = reinterpret_cast<int64_t *>(block_mapping->GetTensorDataObject());
+  auto block_mapping_data = reinterpret_cast<int64_t *>(block_mapping->data_c());
   for (size_t i = 0; i < LongToSize(block_mapping_shape[0]); i++) {
     int64_t src_block_num = block_mapping_data[num_two * i];
     int64_t dst_block_num = block_mapping_data[num_two * i + kIndex1];
@@ -2876,11 +2846,6 @@ py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBaseP
     return GetVectorRefPyData(vec_ref, abs);
   }
   return BaseRefToPyData(value, abs);
-}
-
-void PreJit(const py::object &args, const py::object &kwargs) {
-  const auto &self = GetSelfFromArgs(args);
-  parse::Parser::InitParserEnvironment(self);
 }
 }  // namespace pipeline
 }  // namespace mindspore
