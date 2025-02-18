@@ -413,7 +413,7 @@ void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor,
                         << " actor:" << op_name;
     }
     MS_LOG(DEBUG) << "Op:" << op_name << " decrease new ref count for:" << device_tensor->PrintInfo();
-    if ((device_tensor->DecreaseNewRefCount() == 0) && (device_tensor->GetPtr() != nullptr)) {
+    if ((device_tensor->DecreaseNewRefCount() == 0) && device_tensor->IsPtrValid()) {
       device_tensor->ClearUserData();
       MS_LOG(DEBUG) << "Op:" << op_name
                     << " free memory by the new reference count, device address:" << device_tensor->GetPtr() << ".";
