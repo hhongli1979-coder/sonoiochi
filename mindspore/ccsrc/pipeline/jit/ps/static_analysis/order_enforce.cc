@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2024 Huawei Technologies Co., Ltd
+ * Copyright 2021-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -571,13 +571,13 @@ class OrderEnforcer {
                                     IsPrimitiveCNode(input->cast<CNodePtr>()->input(0), prim::kPrimSwitchLayer)));
   }
 
-  void ProcessReturnLoad(const AnfNodePtr &node, const RefLoads &refkey_loads, RefLoads *refkey_loads_return_is_load) {
+  void ProcessReturnLoad(const AnfNodePtr &node, RefLoads *refkey_loads_return_is_load) {
     MS_EXCEPTION_IF_NULL(node->cast<CNodePtr>());
     auto return_input = node->cast<CNodePtr>()->input(1);
     while (IsPrimitiveCNode(return_input, prim::kPrimDepend)) {
       return_input = return_input->cast<CNodePtr>()->input(1);
     }
-    auto check_load = [this, &refkey_loads, &refkey_loads_return_is_load](const AnfNodePtr &inp_node) {
+    auto check_load = [this, &refkey_loads_return_is_load](const AnfNodePtr &inp_node) {
       auto load = inp_node->cast<CNodePtr>();
       auto refkey = GetRefKey(load->input(1));
       if (refkey == "") {
@@ -599,6 +599,69 @@ class OrderEnforcer {
     } else if (IsPrimitiveCNode(return_input, prim::kPrimLoad)) {
       check_load(return_input);
     }
+  }
+
+  bool CheckHasSideEffectBetweenTwoLoad(const AnfNodePtrList &check_nodes, size_t min_order, size_t max_order,
+                                        const std::string &ref_key) {
+    for (size_t index = min_order; index <= max_order; ++index) {
+      if (!check_nodes[index]->isa<CNode>()) {
+        continue;
+      }
+      auto cnode = check_nodes[index]->cast<CNodePtr>();
+      if (IsPrimitiveCNode(cnode, prim::kPrimCall) || IsPrimitiveCNode(cnode, prim::kPrimPartial) ||
+          IsValueNode<FuncGraph>(cnode->input(0))) {
+        return true;
+      }
+      auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+      if (prim == nullptr) {
+        continue;
+      }
+      bool mem = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM);
+      bool io = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO);
+      if (!mem && !io) {
+        continue;
+      }
+      for (auto input : cnode->inputs()) {
+        auto abs = input->abstract();
+        if (abs == nullptr) {
+          continue;
+        }
+        auto abs_ref = abs->cast<abstract::AbstractRefPtr>();
+        if (abs_ref != nullptr) {
+          MS_EXCEPTION_IF_NULL(abs_ref->ref_key_value());
+          auto the_ref_key = abs_ref->ref_key_value()->cast<StringImmPtr>();
+          if (the_ref_key != nullptr && the_ref_key->value() == ref_key) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  RefLoads ReCheckLoad(const RefLoads &refkey_loads, const AnfNodePtrList &check_nodes) {
+    RefLoads new_refkey_loads;
+    for (auto &refkey_load : refkey_loads) {
+      auto &ref_key = refkey_load.first;
+      auto &loads = refkey_load.second;
+      size_t min_order = topo_sort_map_[loads[0]];
+      size_t max_order = topo_sort_map_[loads[0]];
+      for (auto load : loads) {
+        if (topo_sort_map_[load] < min_order) {
+          min_order = topo_sort_map_[load];
+        }
+        if (topo_sort_map_[load] > max_order) {
+          max_order = topo_sort_map_[load];
+        }
+      }
+      if (min_order == max_order ||
+          (min_order < max_order && !CheckHasSideEffectBetweenTwoLoad(check_nodes, min_order, max_order, ref_key))) {
+        new_refkey_loads[ref_key] = {};
+      } else {
+        new_refkey_loads[ref_key] = loads;
+      }
+    }
+    return new_refkey_loads;
   }
 
   mindspore::HashSet<CNodePtr> GetNeedInsertLoads() {
@@ -638,7 +701,7 @@ class OrderEnforcer {
 
       // Check if the return node is a load.
       if (IsPrimitiveCNode(node, prim::kPrimReturn)) {
-        ProcessReturnLoad(node, refkey_loads, &refkey_loads_return_is_load);
+        ProcessReturnLoad(node, &refkey_loads_return_is_load);
       }
 
       // Find special load which is in call or partial
@@ -660,7 +723,10 @@ class OrderEnforcer {
         }
       }
     }
-    return GetSpecialLoads(refkey_loads, refkey_loads_in_call_or_partial, refkey_loads_input_is_call_or_partial,
+    // If has no  side_effect node or call_func node use ref_key during two load,
+    // do not insert tensormove in order to reduce memory consumption.
+    RefLoads new_refkey_loads = ReCheckLoad(refkey_loads, check_nodes);
+    return GetSpecialLoads(new_refkey_loads, refkey_loads_in_call_or_partial, refkey_loads_input_is_call_or_partial,
                            refkey_loads_return_is_load, ref_call_nodes);
   }
 
