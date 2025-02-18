@@ -56,6 +56,8 @@ class HcclKernel : public KernelMod {
   void SetIsGraphMode(bool is_graph_mode) { is_graph_mode_ = is_graph_mode; }
   void SetPrimitive(const PrimitivePtr &prim) { primitive_ = prim; }
 
+  bool NeedReGetHcom(const std::string &group, const std::string &inner_name);
+
   std::vector<KernelAttr> GetOpSupport() override {
     MS_LOG(EXCEPTION) << "This interface is not support in hccl kernel module.";
   }
@@ -82,6 +84,7 @@ class HcclKernel : public KernelMod {
   ulong loop_size_{0};
   bool is_graph_mode_{false};
   bool use_lccl_;
+  std::string hccl_inner_comm_name_;
 
 #ifdef ENABLE_INTERNAL_KERNELS
   // The LCCL collective communication library.

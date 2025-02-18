@@ -320,6 +320,13 @@ void HcclKernel::LoadHcclLibrary() {
   primitive_->set_attr(kAttrCollectiveCommLib, MakeValue<std::string>("HCCL"));
 }
 
+bool HcclKernel::NeedReGetHcom(const std::string &group, const std::string &inner_name) {
+  if (!mindspore::UCEException::GetInstance().enable_arf()) {
+    return false;
+  }
+  return AscendCollectiveCommLib::GetInstance().HcclInnerCommName(group) != inner_name;
+}
+
 #ifdef ENABLE_INTERNAL_KERNELS
 void HcclKernel::LoadLcclLibrary() {
   std::string lowlatency_comm_lib_name = "liblowlatency_collective.so";
