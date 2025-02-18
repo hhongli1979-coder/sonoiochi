@@ -20,7 +20,7 @@
 #include "src/extendrt/kernel/kernel_spec_infos.h"
 #include "include/common/factory/ms_factory.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "src/infer/graph_compiler.h"
+#include "src/infer/primitive_type.h"
 #include "mindspore/lite/src/common/common.h"
 
 namespace mindspore::kernel {
