@@ -288,7 +288,7 @@ InplaceSign: 'aclnnSign'
 LeakyReLUExt: 'aclnnLeakyRelu'
 LeakyReLUGradExt: 'aclnnLeakyReluBackward'
 # 93
-
+Pdist: 'aclnnPdist'
 # 94
 
 # 95

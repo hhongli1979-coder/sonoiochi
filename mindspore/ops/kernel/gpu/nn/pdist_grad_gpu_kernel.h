@@ -24,7 +24,6 @@
 #include <algorithm>
 #include <functional>
 #include <map>
-#include "mindspore/ops/infer/grad/pdist_grad.h"
 #include "abstract/utils.h"
 #include "common/ms_factory.h"
 #include "kernel/gpu/gpu_kernel.h"
