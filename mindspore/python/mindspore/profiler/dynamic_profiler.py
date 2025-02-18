@@ -25,7 +25,7 @@ import multiprocessing
 
 from mindspore import log as logger
 from mindspore.train import Callback
-from mindspore.profiler import Profiler, tensor_board_trace_handler, schedule
+from mindspore.profiler import Profiler, tensorboard_trace_handler, schedule
 from mindspore.communication import get_rank
 from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
 from mindspore.profiler.parser.ascend_analysis.path_manager import PathManager
@@ -57,7 +57,7 @@ class DynamicProfilerArgs:
     def __init__(self,
                  start_step: int = -1,
                  stop_step: int = -1,
-                 aicore_metrics: int = -1,
+                 aic_metrics: int = -1,
                  profiler_level: int = 0,
                  analyse_mode: int = -1,
                  activities: int = 0,
@@ -70,7 +70,7 @@ class DynamicProfilerArgs:
                  **kwargs):
         self._start_step = start_step
         self._stop_step = stop_step
-        self._aicore_metrics = aicore_metrics
+        self._aicore_metrics = aic_metrics
         self._profiler_level = profiler_level
         self._analyse_mode = analyse_mode
         self._activities = activities
@@ -316,7 +316,8 @@ class DynamicProfilerMonitorBase(Callback):
             if self._profiler is None:
                 prof_path = os.path.join(self._output_path, f"rank{self._rank_id}_start{start_step}_stop{stop_step}")
                 PathManager.check_input_directory_path(prof_path)
-                self._profiler = Profiler(output_path=prof_path, start_profile=False, **prof_args.args)
+                self._profiler = Profiler(on_trace_ready=tensorboard_trace_handler(dir_name=prof_path),
+                                          start_profile=False, **prof_args.args)
                 print_msg(f"Rank {self._rank_id} create output path {prof_path}")
 
             self._profiler.start()
@@ -411,7 +412,7 @@ class DynamicProfilerMonitorBase(Callback):
             ...      cfg_json = {
             ...          "start_step": 2,
             ...          "stop_step": 5,
-            ...          "aicore_metrics": -1,
+            ...          "aic_metrics": -1,
             ...          "profiler_level": 0,
             ...          "activities": 0,
             ...          "analyse_mode": -1,
@@ -467,12 +468,11 @@ class DynamicProfilerMonitorBase(Callback):
                 print_msg(f"Rank {self._rank_id} create output path {prof_path}")
                 print_msg(f"Rank {self._rank_id} Dynamic profile start at step {self._start_step}, "
                           f"will stop at step {self._stop_step}")
-                self._profiler = Profiler(output_path=prof_path,
-                                          schedule=schedule(wait=0, warmup=0,
+                self._profiler = Profiler(schedule=schedule(wait=0, warmup=0,
                                                             active=self._stop_step - self._start_step + 1,
                                                             repeat=1,
                                                             skip_first=1),
-                                          on_trace_ready=tensor_board_trace_handler,
+                                          on_trace_ready=tensorboard_trace_handler(dir_name=prof_path),
                                           **prof_args.args)
             else:
                 self._profiler = None
