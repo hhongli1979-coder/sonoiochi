@@ -1,0 +1,70 @@
+
+ring_attention_update:
+    description: |
+        The RingAttentionUpdate operator updates the output of two FlashAttention operations based on their respective softmax max and softmax sum values.
+
+        - S: Sequence length
+        - B: Batch dimension
+        - H: Hidden layer size
+        - T: time, equals to B*S
+        - N: Number of attention heads
+        - D: Head dimension
+
+        .. warning::
+            - It is only supported on Atlas A2 Training Series Products.
+            - This is an experimental API that is subject to change or deletion.
+            - When input_layout is "TND", the last dimension of `prev_attn_out` must be a multiple of 64.
+            - When input_layout is "TND", `actual_seq_qlen` is mandatory.
+            - When input_layout is "TND", N x D must satisfy the constraint:
+                (AlignUp(NxD, 64)x(DataSizex6+8))+(AlignUp(Nx8, 64)x56) <= 192x1024
+                DataSize is 4 bytes when dtype is float32, 2 bytes when dtype is float16 / bfloat16.
+
+        Args:
+            prev_attn_out (Tensor): Output of the first FlashAttention operation. The dtype is float16, float32, bfloat16.
+                The shape is :math:`(S, B, H)` or :math:`(T, N, D)`.
+            prev_softmax_max (Tensor): The max values from the first FlashAttention softmax computation. The dtype float32.
+                The shape is :math:`(B, N, S, 8)` or :math:`(T, N, 8)`. The last dimension contains 8 identical values, which must be positive.
+            prev_softmax_sum (Tensor): The sum values from the first FlashAttention softmax computation.
+                It has the same shape and dtype as `prev_softmax_max`.
+            cur_attn_out (Tensor): Output of the second FlashAttention operation. It has the same shape and dtype as `prev_attn_out`.
+            cur_softmax_max (Tensor): The max values from the second FlashAttention softmax computation. It has the same shape and dtype as `prev_softmax_max`.
+            cur_softmax_sum (Tensor):The sum values from the second FlashAttention softmax computation. It has the same shape and dtype as `prev_softmax_max`.
+            actual_seq_qlen (Tensor, optional): Cumulative sequence length, starting from 0. Required if input_layout is ``TND``. Does not take effect if input_layout is ``SBH``.
+                Must be a 1D tensor with values incrementing from 0 to T. Default: ``None``.
+            input_layout (str, optional): Indicates the input layout, currently support ``TND`` and ``SBH``. Default: ``SBH``.
+
+        Returns:
+            tuple (Tensor), tuple of 3 tensors.
+
+            - **attn_out** (Tensor) - The updated attention output, with the same shape and dtype as `prev_attn_out`.
+            - **softmax_max** (Tensor) - The updated softmax max values, with the same shape and dtype as `prev_softmax_max`.
+            - **softmax_sum** (Tensor) - The updated softmax sum values, with the same shape and dtype as `prev_softmax_max`.
+
+        Raises:
+            RuntimeError: If input_layout is "TND", and `prev_attn_out`'s last dimension is not aligned to 64.
+            RuntimeError: If input_layout is "TND", and `actual_seq_qlen` is not provided.
+            RuntimeError: If input_layout is "TND", and `actual_seq_qlen` is not a non-decreasing sequence from 0 to T.
+            RuntimeError: If input_layout is "TND", and `prev_attn_out` exceeds the size constraints.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import mindspore
+            >>> from mindspore import Tensor, ops
+            >>> tokens = Tensor([[1, 1, 1],
+            ...                  [7, 7, 7],
+            ...                  [2, 2, 2],
+            ...                  [1, 1, 1],
+            ...                  [2, 2, 2],
+            ...                  [3, 3, 3]], dtype=mindspore.bfloat16)
+            >>> indices = Tensor([5, 0, 3, 1, 2, 4], dtype=mindspore.int32)
+            >>> out = ops.moe_untoken_permute(tokens, indices)
+            >>> print(out)
+            (Tensor(shape=[6, 3], dtype=BFloat16, value=
+            [[7, 7, 7],
+             [1, 1, 1],
+             [2, 2, 2],
+             [2, 2, 2],
+             [3, 3, 3],
+             [1, 1, 1]]), Tensor(shape=[6], dtype=Int32, value= [5, 0, 3, 1, 2, 4]))
