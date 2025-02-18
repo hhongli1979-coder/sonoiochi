@@ -188,6 +188,26 @@ NodePtrList CumMaxMinGrad(BpropBuilder *ib) {
   return {ib->Emit("ScatterAddExt", {zero_cum, axis, indices, dout0}), ib->OutZeros(axis)};
 }
 
+NodePtrList IndexAddGrad(BpropBuilder *ib) {
+  auto dim = ib->GetInput(kIndex1);
+  auto index = ib->GetInput(kIndex2);
+  auto source = ib->GetInput(kIndex3);
+  auto alpha = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+  if (source->need_compute_grad_out()) {
+    NodePtr dsource;
+    if (ib->GetShape(source).size() > 0) {
+      dsource = ib->Emit("ExpandAs", {ib->Emit("IndexSelect", {dout, dim, index}), source});
+    } else {
+      ShapeVector axis{0};
+      dsource = ib->Emit("IndexSelect", {dout, dim, ib->Squeeze(index, MakeValue(axis))});
+    }
+    dsource = MaybeMultiply(ib, ib->GetDtype(source), dsource, alpha, "alpha");
+    return {dout, ib->OutZeros(dim), ib->OutZeros(index), dsource, ib->OutZeros(alpha)};
+  }
+  return {dout, ib->OutZeros(dim), ib->OutZeros(index), ib->OutZeros(source), ib->OutZeros(alpha)};
+}
+
 ShapeArray MatrixDeterminantShapeFunc(const ShapeArray &inputs) {
   auto new_shape = inputs.at(0);
   new_shape.push_back(1);
@@ -596,6 +616,32 @@ inline NodePtr GradDiagonal(Emitter *ib, const NodePtr &dout, const NodePtr &dx_
   auto value = ib->Tensor(0, x_dtype);
   auto dx = ib->Emit("FillV2", {dx_trans_shape, value});
   auto k = ib->Tensor(offset, kInt32);
+  constexpr int64_t max_length = 200000000;
+  dx = ib->Emit("MatrixSetDiagV3", {dx, dout, k},
+                {{"align", MakeValue("LEFT_RIGHT")}, {"max_length", MakeValue(max_length)}});
+  int64_t dim = 0;
+  ShapeVector perm(x_dim, 0);
+  for (size_t i = 0; i < x_dim; ++i) {
+    if (i == static_cast<size_t>(dim1)) {
+      perm[i] = static_cast<int64_t>(x_dim - i2);
+    } else if (i == static_cast<size_t>(dim2)) {
+      perm[i] = static_cast<int64_t>(x_dim - i1);
+    } else {
+      perm[i] = dim;
+      dim++;
+    }
+  }
+  dx = ib->Transpose(dx, perm);
+  return dx;
+}
+
+inline NodePtr GradDiagonalScalarToTensor(Emitter *ib, const NodePtr &dout, const NodePtr &dx_trans_shape,
+                                          const NodePtr &diagonal, std::tuple<int64_t, int64_t, size_t> int_tuple,
+                                          const TypePtr &x_dtype) {
+  auto [dim1, dim2, x_dim] = int_tuple;
+  auto value = ib->Tensor(0, x_dtype);
+  auto dx = ib->Emit("FillV2", {dx_trans_shape, value});
+  auto k = ib->ScalarToTensor(diagonal, kInt32);
   constexpr int64_t max_length = 200000000;
   dx = ib->Emit("MatrixSetDiagV3", {dx, dout, k},
                 {{"align", MakeValue("LEFT_RIGHT")}, {"max_length", MakeValue(max_length)}});
@@ -4250,22 +4296,9 @@ REG_BPROP_BUILDER("Addmm").SetUnusedInputs({i5}).SetBody(BODYFUNC(ib) {
   return {input_grad, mat1_grad, mat2_grad, ib->OutZeros(beta), ib->OutZeros(alpha)};
 });
 
-REG_BPROP_BUILDER("InplaceIndexAddExt").SetUnusedInputs({i0, i5}).SetBody(BODYFUNC(ib) {
-  auto dim = ib->GetInput(kIndex1);
-  auto index = ib->GetInput(kIndex2);
-  auto source = ib->GetInput(kIndex3);
-  auto alpha = ib->GetInput(kIndex4);
-  auto dout = ib->GetInput(kIndex6);
-  NodePtr dsource;
-  if (ib->GetShape(source).size() > 0) {
-    dsource = ib->Emit("ExpandAs", {ib->Emit("IndexSelect", {dout, dim, index}), source});
-  } else {
-    ShapeVector axis{0};
-    dsource = ib->Emit("IndexSelect", {dout, dim, ib->Squeeze(index, MakeValue(axis))});
-  }
-  dsource = MaybeMultiply(ib, ib->GetDtype(source), dsource, alpha, "alpha");
-  return {dout, ib->OutZeros(dim), ib->OutZeros(index), dsource, ib->OutZeros(alpha)};
-});
+REG_BPROP_BUILDER("IndexAddExt").SetUnusedInputs({i0, i5}).SetBody(BODYFUNC(ib) { return IndexAddGrad(ib); });
+
+REG_BPROP_BUILDER("InplaceIndexAddExt").SetUnusedInputs({i0, i5}).SetBody(BODYFUNC(ib) { return IndexAddGrad(ib); });
 
 REG_BPROP_BUILDER("InplaceAddmm").SetUnusedInputs({i0, i3, i5}).SetBody(BODYFUNC(ib) {
   auto mat1 = ib->GetInput(kIndex1);
@@ -4460,6 +4493,40 @@ REG_BPROP_BUILDER("Diagonal").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
     return {dx, ib->OutZeros(offset_node), ib->OutZeros(dim1_node), ib->OutZeros(dim2_node)};
   }
   if (ib->GetSize(out) > 0) {
+    return true_case(ib);
+  } else {
+    return false_case(ib);
+  }
+});
+
+REG_BPROP_BUILDER("DiagExt").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto diagonal = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex3);
+  auto x_shape = ib->GetShape(x);
+  auto ndimension = x_shape.size();
+  MS_ASSERT(ndimension == 1 || ndimension == 2);
+  if (ndimension == 1 || x_shape[0] == x_shape[1]) {
+    return {ib->Emit("DiagExt", {dout, diagonal}), ib->OutZeros(diagonal)};
+  }
+  auto x_dim = ib->GetRank(x);
+  auto x_dtype = ib->GetDtype(x);
+  auto true_case = [&x, &out, &dout, &x_shape, &x_dtype, &diagonal, x_dim](Emitter *ib) -> NodePtrList {
+    auto dx_trans_shape = ib->ShapeCalc(std::make_shared<DiagonalShapeCalc>(0, 1), {x, out})[0];
+    auto grad_diagonal = GradDiagonalScalarToTensor(ib, dout, dx_trans_shape, diagonal, {0, 1, x_dim}, x_dtype);
+    return {grad_diagonal, ib->ZerosLike(diagonal)};
+  };
+  auto false_case = [&x, &x_dtype, &diagonal](Emitter *ib) -> NodePtrList {
+    return {ib->ZerosLike(x), ib->ZerosLike(diagonal)};
+  };
+  if (IsDynamic(ib->GetShape(x))) {
+    auto x_size = ib->Emit("Size", {x});
+    auto cond = ib->Emit("scalar_eq", {x_size, ib->Value<int64_t>(0)});
+    auto dx = ib->Conditional(cond, false_case, true_case);
+    return {dx, ib->OutZeros(diagonal)};
+  }
+  if (ib->GetSize(x) > 0) {
     return true_case(ib);
   } else {
     return false_case(ib);
