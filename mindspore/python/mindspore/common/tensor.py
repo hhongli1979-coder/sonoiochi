@@ -1874,12 +1874,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('cummax')(self, axis)
 
-    def index_fill(self, axis, index, value):
-        """
-        For details, please refer to :func:`mindspore.ops.index_fill`.
-        """
-        return tensor_operator_registry.get('index_fill')(self, axis, index, value)
-
     def inplace_update(self, v, indices):
         """
         For details, please refer to :func:`mindspore.ops.inplace_update`.

@@ -1,0 +1,15 @@
+#deprecated index_fill
+index_fill:
+    args:
+        x:
+            dtype: tensor
+        axis:
+            dtype: int
+        index:
+            dtype: tensor
+        value:
+            dtype: number
+            type_cast: tensor
+    returns:
+        output:
+            dtype: tensor
