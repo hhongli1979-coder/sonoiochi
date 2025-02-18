@@ -54,7 +54,8 @@ class BACKEND_MANAGER_EXPORT BackendManager {
 
   // The processing entry of graph building by the given backend.
   // The return value are the selected backend type and the built graph id.
-  std::pair<BackendType, BackendGraphId> Build(const FuncGraphPtr &func_graph, const session::JitSetting &jit_setting,
+  std::pair<BackendType, BackendGraphId> Build(const FuncGraphPtr &func_graph,
+                                               const BackendJitConfig &backend_jit_config,
                                                const std::string &backend_name = "");
 
   // The processing entry of graph running by the backend_type and graph_id
