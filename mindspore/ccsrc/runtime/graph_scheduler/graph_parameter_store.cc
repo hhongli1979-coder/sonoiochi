@@ -254,7 +254,7 @@ void GraphParameterStore::ReleaseData() {
         !device_tensor->is_ptr_persisted()) {
       MS_LOG(DEBUG) << "Set store device tensor: " << device_tensor.get() << " ptr null, outer idx: " << index.first
                     << ", inner idx: " << index.second;
-      device_tensor->set_pointer_ref_count(nullptr);
+      device_tensor->set_ptr(nullptr);
     }
 
     auto &heter_kernel_tensor_with_info = heter_kernel_tensors_[index.first][index.second];
@@ -264,7 +264,7 @@ void GraphParameterStore::ReleaseData() {
         !heter_device_tensor->is_ptr_persisted()) {
       MS_LOG(DEBUG) << "Set store heter device tensor: " << heter_device_tensor.get()
                     << " ptr null, outer idx: " << index.first << ", inner idx: " << index.second;
-      heter_device_tensor->set_pointer_ref_count(nullptr);
+      heter_device_tensor->set_ptr(nullptr);
     }
   }
 

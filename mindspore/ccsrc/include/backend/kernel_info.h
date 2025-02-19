@@ -64,6 +64,8 @@ class BACKEND_EXPORT KernelInfo : public KernelInfoDevice {
   KernelTensorPtr GetWorkspaceKernelTensor(size_t index) const;
   bool WorkspaceAddrExist(size_t index) const;
   bool SetWorkspaceAddr(const DeviceAddressPtr &output_address, size_t index);
+  bool SetWorkspaceKernelTensor(const KernelTensorPtr &kernel_tensor, size_t index);
+  bool WorkspaceKernelTensorExist(size_t index) const;
   void set_kernel_mod(const kernel::KernelModPtr &kernel_mod);
   kernel::KernelMod *MutableKernelMod() const;
   kernel::KernelModPtr GetKernelMod() const;

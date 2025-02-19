@@ -181,6 +181,9 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   KernelTensor() = delete;
   ~KernelTensor() = default;
 
+  // Constructor of KernelTensor by shape, type, value.
+  KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value);
+
   // Constructor of KernelTensor by device info.
   KernelTensor(void *device_ptr, size_t size, Format format, TypeId dtype_id, const ShapeVector &host_shape,
                const string &device_name, uint32_t device_id, const UserDataPtr &user_data = nullptr);
@@ -194,16 +197,22 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   KernelTensor(const DeviceAddressPtr &device_address, const abstract::BaseShapePtr &shape, const TypePtr &type,
                const ValuePtr &value, const ShapeVector &host_shape, const UserDataPtr &user_data = nullptr);
 
+  KernelTensor(const DeviceAddressPtr &device_address) : KernelTensor(device_address, nullptr, nullptr, nullptr, {}) {}
+
   KernelTensor(const KernelTensor &other);
   KernelTensor &operator=(const KernelTensor &) = delete;
 
   MS_DECLARE_PARENT(KernelTensor, AbstractBase);
 
   std::string PrintInfo() const {
-    if (device_address_ == nullptr) {
-      return "device address:0";
+    std::stringstream ofs;
+    if (device_address_ != nullptr) {
+      return ofs.str() + " device address:" + device_address_->PrintInfo();
     }
-    return "device address:" + device_address_->PrintInfo();
+    if (address_common_ != nullptr) {
+      return ofs.str() + " address common:" + address_common_->PrintInfo();
+    }
+    return ofs.str() + "device address:0";
   }
 
   // Get the base shape for Tensor/Sequence/Scalar.
@@ -214,7 +223,7 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   void SetShape(const abstract::BaseShapePtr &shape);
 
   // Get the shape vector for Tensor/Sequence/Scalar.
-  const ShapeVector &GetShapeVector() const { return device_address_->GetShapeVector(); }
+  const ShapeVector &GetShapeVector() const { return address_common_->shape_vector_; }
 
   // Set the shape vector for Tensor/Sequence/Scalar.
   void SetShapeVector(const ShapeVector &shape_vector);
@@ -226,10 +235,16 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   const ShapeVector &GetDeviceShapeVector() const;
 
   // Get host shape for KernelTensor.
-  const ShapeVector &host_shape() const { return device_address_->host_shape(); }
+  const ShapeVector &host_shape() const {
+    MS_EXCEPTION_IF_NULL(device_address_);
+    return device_address_->host_shape();
+  }
 
   // Set host shape for KernelTensor.
-  void set_host_shape(const ShapeVector &host_shape) { device_address_->set_host_shape(host_shape); }
+  void set_host_shape(const ShapeVector &host_shape) {
+    MS_EXCEPTION_IF_NULL(device_address_);
+    device_address_->set_host_shape(host_shape);
+  }
 
   // Get the object type of the KernelTensor.
   TypePtr GetType() const override { return type_; }
@@ -250,10 +265,10 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   }
 
   // Get the data enum type id of the KernelTensor.
-  TypeId dtype_id() const { return device_address_->type_id(); }
+  TypeId dtype_id() const { return address_common_->dtype_id_; }
 
   // Set the data enum type id of the KernelTensor.
-  void set_dtype_id(TypeId dtype_id) { device_address_->set_type_id(dtype_id); }
+  void set_dtype_id(TypeId dtype_id) { address_common_->dtype_id_ = dtype_id; }
 
   // Set the value for the KernelTensor.
   void SetValue(const ValuePtr &value) { value_ = value; }
@@ -289,7 +304,7 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
     std::lock_guard<std::mutex> lock(host_info_->value_mutex_);
 
     // There is a origin value in KernelTensor(maybe come from a ValueNode).
-    if (device_address_->type_id() == kMetaTypeNone) {
+    if (address_common_->dtype_id_ == kMetaTypeNone) {
       MS_LOG(DEBUG) << "None type has no valid scalar value.";
       return std::nullopt;
     }
@@ -319,7 +334,7 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
     std::lock_guard<std::mutex> lock(host_info_->value_mutex_);
 
     // There is a origin value in KernelTensor(maybe come from a ValueNode).
-    if (device_address_->type_id() == kMetaTypeNone) {
+    if (address_common_->dtype_id_ == kMetaTypeNone) {
       MS_LOG(DEBUG) << "None type has no valid value for vector or string.";
       return std::nullopt;
     }
@@ -344,7 +359,7 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   template <typename T, typename std::enable_if<!IsValidContainer<T>::value && !std::is_pointer_v<T> &&
                                                 !std::is_scalar<std::decay_t<T>>::value>::type * = nullptr>
   std::optional<T> GetValue() {
-    if (device_address_->type_id() == kMetaTypeNone) {
+    if (address_common_->dtype_id_ == kMetaTypeNone) {
       MS_LOG(DEBUG) << "None type has no valid value.";
       return std::nullopt;
     }
@@ -364,10 +379,10 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   }
 
   // Get the data format.
-  mindspore::Format format() const { return device_address_->address_common()->format_; }
+  mindspore::Format format() const { return address_common_->format_; }
 
   // Set the data format.
-  void set_format(mindspore::Format format) { device_address_->address_common()->format_ = format; }
+  void set_format(mindspore::Format format) { address_common_->format_ = format; }
 
   // Get the data format of string type.
   std::string GetStringFormat() const;
@@ -376,51 +391,49 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   void SetStringFormat(const std::string &format);
 
   // Get pointer and reference count.
-  const PointerRefCountPtr &pointer_ref_count() const { return device_address_->pointer_ref_count(); }
+  const PointerRefCountPtr &pointer_ref_count() const { return address_common_->pointer_ref_count_; }
 
   // Set pointer and reference count.
   void set_pointer_ref_count(const PointerRefCountPtr &ptr_ref_cnt) {
-    device_address_->set_pointer_ref_count(ptr_ref_cnt);
+    address_common_->pointer_ref_count_ = ptr_ref_cnt;
   }
 
   //  Set the pointer and reference count to nullptr, resource reclaiming of the device pointer is automatically
   //  released.
-  void ReleaseDeviceRes() { device_address_->set_pointer_ref_count(nullptr); }
+  void ReleaseDeviceRes() { address_common_->pointer_ref_count_ = nullptr; }
 
   // Set pointer resource destructor.
-  void set_deleter(const Deleter &deleter) { device_address_->pointer_ref_count()->set_deleter(deleter); }
+  void set_deleter(const Deleter &deleter) { address_common_->pointer_ref_count_->set_deleter(deleter); }
 
   // Get pointer to the device side that corresponds to KernelTensor, used in runtime.
-  void *device_ptr() const { return device_address_->pointer_ref_count()->ptr(); }
-
-  const void *GetPtr() const { return device_address_->GetPtr(); }
+  void *device_ptr() const { return address_common_->pointer_ref_count_->ptr(); }
 
   // Set pointer to the device side that corresponds to KernelTensor, used in runtime.
-  void set_device_ptr(void *ptr) { device_address_->pointer_ref_count()->set_ptr(ptr); }
+  void set_device_ptr(void *ptr) { address_common_->pointer_ref_count_->set_ptr(ptr); }
 
   // Get the memory size in byte of the KernelTensor.
-  size_t size() const { return device_address_->size(); }
+  size_t size() const { return address_common_->size_; }
 
   // Set the memory size in byte of the KernelTensor.
-  void set_size(size_t size) { device_address_->set_size(size); }
+  void set_size(size_t size) { address_common_->size_ = size; }
 
   // Get device target name, such "GPU","Ascend".
-  const std::string &device_name() const { return device_address_->device_name(); }
+  const std::string &device_name() const { return address_common_->device_name_; }
 
   // Set device target name, such "GPU","Ascend".
-  void set_device_name(const std::string &device_name) { device_address_->set_device_name(device_name); }
+  void set_device_name(const std::string &device_name) { address_common_->device_name_ = device_name; }
 
   // Get device id.
-  uint32_t device_id() const { return device_address_->device_id(); }
+  uint32_t device_id() const { return address_common_->device_id_; }
 
   // Set device id.
-  void set_device_id(uint32_t device_id) { device_address_->set_device_id(device_id); }
+  void set_device_id(uint32_t device_id) { address_common_->device_id_ = device_id; }
 
   // Get logical stream id.
-  uint32_t stream_id() const { return device_address_->stream_id(); }
+  uint32_t stream_id() const { return address_common_->stream_id_; }
 
   // Set logical stream id.
-  void set_stream_id(uint32_t stream_id) { device_address_->set_stream_id(stream_id); }
+  void set_stream_id(uint32_t stream_id) { address_common_->stream_id_ = stream_id; }
 
   // Get task id on stream.
   std::shared_ptr<int64_t> task_id_on_stream() const { return task_id_on_stream_; }
@@ -430,24 +443,36 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
     task_id_on_stream_ = task_id_on_stream;
   }
 
-  bool managed_by_somas() const { return device_address_->managed_by_somas(); }
+  bool managed_by_somas() const { return address_common_->managed_by_somas_; }
 
-  void set_managed_by_somas(bool managed_by_somas) { device_address_->set_managed_by_somas(managed_by_somas); }
+  void set_managed_by_somas(bool managed_by_somas) { address_common_->managed_by_somas_ = managed_by_somas; }
 
   // Get user data maintained by the KernelTensor.
-  const UserDataPtr &user_data() const { return device_address_->user_data(); }
+  const UserDataPtr &user_data() const {
+    MS_EXCEPTION_IF_NULL(device_address_);
+    return device_address_->user_data();
+  }
 
   // Set user data to the KernelTensor.
-  void set_user_data(const UserDataPtr &user_data) { device_address_->set_user_data(user_data); }
+  void set_user_data(const UserDataPtr &user_data) {
+    MS_EXCEPTION_IF_NULL(device_address_);
+    device_address_->set_user_data(user_data);
+  }
 
   // Set device synchronizer to the KernelTensor.
   void set_device_synchronizer(const DeviceSynchronizerPtr &device_synchronizer) {
     device_synchronizer_ = device_synchronizer;
   }
 
-  HeterogeneousInfoPtr heterogeneous_info() const { return device_address_->heterogeneous_info(); }
+  HeterogeneousInfoPtr heterogeneous_info() const {
+    MS_EXCEPTION_IF_NULL(device_address_);
+    return device_address_->heterogeneous_info();
+  }
 
-  void set_heterogeneous_info(HeterogeneousInfoPtr hete_info) { device_address_->set_heterogeneous_info(hete_info); }
+  void set_heterogeneous_info(HeterogeneousInfoPtr hete_info) {
+    MS_EXCEPTION_IF_NULL(device_address_);
+    device_address_->set_heterogeneous_info(hete_info);
+  }
 
   // Clone a new KernelTensor from this.
   std::shared_ptr<KernelTensor> CloneKernelTensor() { return std::make_shared<KernelTensor>(*this); }
@@ -471,42 +496,70 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   // max shape is only used in compute-depended ops
   ShapeVector GetMaxShape() const;
 
-  const TensorStorageInfoPtr tensor_storage_info() const { return device_address_->tensor_storage_info(); }
+  const TensorStorageInfoPtr tensor_storage_info() const { return address_common_->tensor_storage_info_; }
   void set_tensor_storage_info(const TensorStorageInfoPtr &storage_info) {
-    device_address_->set_tensor_storage_info(storage_info);
+    address_common_->tensor_storage_info_ = storage_info;
   }
 
-  const device::DeviceType GetDeviceType() const { return device_address_->GetDeviceType(); }
+  const device::DeviceType GetDeviceType() const {
+    MS_EXCEPTION_IF_NULL(device_address_);
+    return device_address_->GetDeviceType();
+  }
 
-  size_t GetSize() const { return device_address_->GetSize(); }
+  size_t GetSize() const {
+    MS_EXCEPTION_IF_NULL(device_address_);
+    return device_address_->GetSize();
+  }
 
   // The interface of flag.
-  size_t flag() const { return device_address_->flag(); }
-  size_t original_ref_count() const { return device_address_->original_ref_count(); }
-  size_t ref_count() const { return device_address_->ref_count(); }
-  int32_t dynamic_ref_count() const { return device_address_->dynamic_ref_count(); }
+  size_t flag() const {
+    MS_EXCEPTION_IF_NULL(device_address_);
+    return device_address_->flag();
+  }
+  size_t original_ref_count() const { return address_common_->pointer_ref_count_->original_ref_count(); }
+  size_t ref_count() const { return address_common_->pointer_ref_count_->ref_count(); }
+  int32_t dynamic_ref_count() const { return address_common_->pointer_ref_count_->dynamic_ref_count(); }
 
   const DeviceAddressPtr &device_address() const { return device_address_; }
-  void set_device_address(const DeviceAddressPtr &device_address) { device_address_ = device_address; }
+  void set_device_address(const DeviceAddressPtr &device_address) {
+    device_address_ = device_address;
+    if (device_address_ != nullptr) {
+      address_common_ = device_address_->address_common();
+    } else {
+      address_common_->pointer_ref_count_ = nullptr;
+    }
+  }
+  const AddressCommonPtr address_common() const { return address_common_; }
 
   // For output of pyexecute kernel, the input data is stored in user data and the handler is used to sync data from
   // user data to device ptr.
-  bool need_sync_user_data() { return device_address_->need_sync_user_data(); }
+  bool need_sync_user_data() {
+    MS_EXCEPTION_IF_NULL(device_address_);
+    return device_address_->need_sync_user_data();
+  }
   void set_need_sync_user_data(bool need_sync_user_data) {
+    MS_EXCEPTION_IF_NULL(device_address_);
     device_address_->set_need_sync_user_data(need_sync_user_data);
   }
 
   void Swap(KernelTensor *other) {
     MS_EXCEPTION_IF_NULL(other);
     auto other_device_address = other->device_address().get();
+    MS_EXCEPTION_IF_NULL(device_address_);
     device_address_->Swap(other_device_address);
     set_task_id_on_stream(other->task_id_on_stream());
   }
 
   // Return whether KernelTensor has a valid ptr.
-  bool IsPtrValid() const { return device_address_->IsPtrValid(); }
+  bool IsPtrValid() const {
+    MS_EXCEPTION_IF_NULL(device_address_);
+    return device_address_->IsPtrValid();
+  }
 
-  void ClearUserData() { device_address_->ClearUserData(); }
+  void ClearUserData() {
+    MS_EXCEPTION_IF_NULL(device_address_);
+    device_address_->ClearUserData();
+  }
 
  private:
   // This is a deprecated function in base class.
@@ -562,6 +615,7 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 
   // device address info
   DeviceAddressPtr device_address_{nullptr};
+  AddressCommonPtr address_common_{nullptr};
 };
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
 

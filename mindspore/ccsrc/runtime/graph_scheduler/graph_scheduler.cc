@@ -202,7 +202,7 @@ void ClearNodeInfo(const KernelGraphPtr &graph) {
     size_t output_num = AnfAlgo::GetOutputTensorNum(input_node);
     for (size_t index = 0; index < output_num; ++index) {
       if (AnfAlgo::OutputAddrExist(input_node, index)) {
-        AnfAlgo::SetOutputAddr(nullptr, index, input_node.get());
+        AnfAlgo::SetOutputAddr(nullptr, index, input_node);
       }
     }
   }
@@ -212,7 +212,7 @@ void ClearNodeInfo(const KernelGraphPtr &graph) {
     auto front_value_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
     DeviceTensorStore::GetInstance().Remove(front_value_node.get());
     if (AnfAlgo::OutputAddrExist(value_node, 0)) {
-      AnfAlgo::SetOutputAddr(nullptr, 0, value_node.get());
+      AnfAlgo::SetOutputAddr(nullptr, 0, value_node);
     }
   }
 
@@ -221,7 +221,7 @@ void ClearNodeInfo(const KernelGraphPtr &graph) {
     size_t output_num = AnfAlgo::GetOutputTensorNum(cnode);
     for (size_t index = 0; index < output_num; ++index) {
       if (AnfAlgo::OutputAddrExist(cnode, index)) {
-        AnfAlgo::SetOutputAddr(nullptr, index, cnode.get());
+        AnfAlgo::SetOutputAddr(nullptr, index, cnode);
       }
     }
   }
@@ -550,28 +550,6 @@ GraphScheduler &GraphScheduler::GetInstance() noexcept {
   return instance;
 }
 
-void GraphScheduler::RemoveNodeAddr(const GraphCompilerInfo &graph_compiler_info) {
-  if (!EnableInputOptimize()) {
-    return;
-  }
-  // Set device tensor of non weight parameter to null, because it's stored in graph parameter store.
-  // Avoid not free memory if both hold it.
-  for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
-    const auto &graph = graph_compiler_info.graphs_[i];
-    MS_EXCEPTION_IF_NULL(graph);
-    const std::vector<AnfNodePtr> &input_nodes = graph->input_nodes();
-    for (size_t j = 0; j < input_nodes.size(); j++) {
-      const auto &input_node = input_nodes[j];
-      size_t output_num = AnfAlgo::GetOutputTensorNum(input_node);
-      for (size_t index = 0; index < output_num; ++index) {
-        if (AnfAlgo::OutputAddrExist(input_node, index) && !IsPersistentDeviceTensor(input_node)) {
-          AnfAlgo::SetOutputAddr(nullptr, index, input_node.get());
-        }
-      }
-    }
-  }
-}
-
 void GraphScheduler::Clear(const ActorInfo &actor_info, const std::vector<KernelGraphPtr> &graphs,
                            const std::vector<AnfNodePtr> &root_graph_parameters,
                            const ControlNodeParserPtr &parser) noexcept {
@@ -604,7 +582,7 @@ void GraphScheduler::Clear(const ActorInfo &actor_info, const std::vector<Kernel
       const auto &node = front_value_node.first.first;
       size_t index = front_value_node.first.second;
       if (AnfAlgo::OutputAddrExist(node, index)) {
-        AnfAlgo::SetOutputAddr(nullptr, index, node.get());
+        AnfAlgo::SetOutputAddr(nullptr, index, node);
       }
     }
   }

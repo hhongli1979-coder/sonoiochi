@@ -124,7 +124,6 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   // Get shape, devie type and value information.
   static std::tuple<abstract::BaseShapePtr, TypePtr, ValuePtr> GetAbstractInfo(const AnfNodePtr &node,
                                                                                size_t output_idx);
-
   static bool ExistOutputKernelTensor(const AnfNodePtr &node, size_t output_idx);
 
   // Get output kernel tensor if exists, otherwise throw a exception.
@@ -156,11 +155,11 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
 
   static size_t GetOutputAddressNum(const AnfNodePtr &node);
   // set output device addr of anf_node
-  static void SetOutputAddr(const DeviceAddressPtr &addr, size_t output_idx, AnfNode *node);
+  static void SetOutputAddr(const DeviceAddressPtr &addr, size_t output_idx, const AnfNodePtr &node);
   // set output kernel tensor of anf node
   static void SetOutputKernelTensor(const KernelTensorPtr &kernel_tensor, size_t output_idx, AnfNode *node);
   // set workspace device addr of anf_node
-  static void SetWorkspaceAddr(const DeviceAddressPtr &addr, size_t output_idx, AnfNode *node);
+  static void SetWorkspaceAddr(const DeviceAddressPtr &addr, size_t output_idx, const AnfNodePtr &node);
   // get workspace device addr of anf_node
   static DeviceAddress *GetWorkspaceAddr(const AnfNodePtr &node, size_t output_idx);
   static KernelTensorPtr GetWorkspaceKernelTensor(const AnfNodePtr &node, size_t output_idx);
@@ -306,6 +305,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static bool NeedEraseCache(const PrimitivePtr &prim);
 
   static abstract::AbstractBasePtr GetNodeAbstractByIndex(const AnfNodePtr &node, size_t index);
+  static abstract::AbstractBasePtr GetNodeAbstractByIndex(AnfNode *node, size_t index);
 
   static inline ValueNodePtr ConvertValueToNode(const KernelGraphPtr &kernel_graph, const ValuePtr &value) {
     MS_EXCEPTION_IF_NULL(kernel_graph);

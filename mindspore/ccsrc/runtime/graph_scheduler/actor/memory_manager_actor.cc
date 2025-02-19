@@ -153,7 +153,7 @@ void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<
     auto &device_context = (*device_contexts)[i];
     MS_EXCEPTION_IF_NULL(device_context);
     // If the address of continuous tensor has already been allocated, skip the tensor.
-    if (alloc_list[0]->GetPtr() != nullptr) {
+    if (alloc_list[0]->device_ptr() != nullptr) {
       MS_LOG(WARNING) << "The continuous memory has already been allocated of actor: " << from_aid.Name()
                       << " with index: " << i;
       continue;

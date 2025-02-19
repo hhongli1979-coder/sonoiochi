@@ -323,7 +323,7 @@ void OutputActor::RunOpData(OpData<KernelTensor> *const input_data, OpContext<Ke
   MS_EXCEPTION_IF_NULL(context);
   MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
                 << ") receive the input op data and output position:" << input_data->index_
-                << " device tensor:" << input_data->data_ << " ptr:" << input_data->data_->GetPtr()
+                << " device tensor:" << input_data->data_ << " ptr:" << input_data->data_->device_ptr()
                 << " ref count:" << input_data->data_->ref_count()
                 << " origin ref count:" << input_data->data_->original_ref_count()
                 << " dynamic ref count:" << input_data->data_->dynamic_ref_count()

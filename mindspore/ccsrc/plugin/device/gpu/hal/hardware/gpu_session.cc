@@ -319,7 +319,7 @@ bool CheckIfNeedSync(const tensor::TensorPtr &tensor, const DeviceAddressPtr &de
     need_sync = true;
   } else if (tensor_address != device_address) {
     if (tensor_address->GetDeviceType() == device_address->GetDeviceType()) {
-      AnfAlgo::SetOutputAddr(tensor_address, 0, pk_node.get());
+      AnfAlgo::SetOutputAddr(tensor_address, 0, pk_node);
     } else {
       need_sync = true;
     }
@@ -581,10 +581,10 @@ void GPUSession::UpdateOutputTensors(const VectorRef *outputs,
           if (common::AnfAlgo::IsNopNode(node)) {
             auto pre_node = common::AnfAlgo::GetPrevNodeOutput(node, 0, true);
             if (!pre_node.first->isa<Parameter>()) {
-              AnfAlgo::SetOutputAddr(new_address, pre_node.second, pre_node.first.get());
+              AnfAlgo::SetOutputAddr(new_address, pre_node.second, pre_node.first);
             }
           } else {
-            AnfAlgo::SetOutputAddr(new_address, output_index, node.get());
+            AnfAlgo::SetOutputAddr(new_address, output_index, node);
           }
           (*new_to_old_device_address)[new_address] = address;
           if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {

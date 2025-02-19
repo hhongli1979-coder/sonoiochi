@@ -1157,7 +1157,8 @@ void SuperKernelActor::SendMemoryFreeReq(OpContext<KernelTensor> *const context)
         auto output_address = reinterpret_cast<std::uintptr_t>(data->device_address().get());
         MS_LOG(WARNING) << "Need Profile Memory, Memory need Decrease DynamicRefCount, actor name: " << GetAID().Name()
                         << ", kernel graph: " << graph_->ToString() << ", device address class ptr: " << output_address
-                        << ", device address size: " << data->GetSize() << ", device address addr: " << data->GetPtr();
+                        << ", device address size: " << data->GetSize()
+                        << ", device address addr: " << data->device_ptr();
       }
     }
 

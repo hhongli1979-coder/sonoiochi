@@ -456,7 +456,7 @@ void KernelActor::FetchWorkspaceDeviceTensor() {
       MS_EXCEPTION_IF_NULL(device_address);
       MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(kernel_)
                     << " addr:" << device_address;
-      AnfAlgo::SetWorkspaceAddr(device_address, i, kernel_.get());  // set to kernel_info
+      AnfAlgo::SetWorkspaceAddr(device_address, i, kernel_);  // set to kernel_info
       (void)workspace_kernel_tensors_.emplace_back(kernel_tensor);
       if (recorder_aid_ != nullptr) {
         (void)mem_info_.workspaces_.emplace_back(std::make_shared<Address>());

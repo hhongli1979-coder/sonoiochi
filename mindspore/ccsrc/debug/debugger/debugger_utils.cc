@@ -723,7 +723,7 @@ inline void Write2File(const TensorInfoForDump &tensor_info, uint32_t stream_id,
     auto result = it->second.back();
     const void *add = nullptr;
     if (result) {
-      add = result->GetPtr();
+      add = result->device_ptr();
     }
     const auto &device_tensor = result->device_address();
     MS_EXCEPTION_IF_NULL(device_tensor);

@@ -122,7 +122,7 @@ void SetDeviceAddress(const AnfNodePtr &input_node, const tensor::BaseTensorPtr 
     if (tensor_address->GetTensorStorageInfo() != nullptr) {
       MS_EXCEPTION(RuntimeError) << "Not support view tensor.";
     }
-    AnfAlgo::SetOutputAddr(address, 0, input_node.get());
+    AnfAlgo::SetOutputAddr(address, 0, input_node);
   }
 }
 
@@ -431,7 +431,7 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensors(const std::shared_
         auto device_address = kernel_tensor->device_address();
         MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(kernel)
                       << " addr:" << device_address;
-        AnfAlgo::SetWorkspaceAddr(device_address, i, kernel.get());  // set to kernel_info
+        AnfAlgo::SetWorkspaceAddr(device_address, i, kernel);  // set to kernel_info
         MS_EXCEPTION_IF_NULL(device_address);
         (void)add_workspaces.emplace_back(kernel_tensor);
       }

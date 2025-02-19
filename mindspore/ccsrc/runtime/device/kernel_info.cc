@@ -52,11 +52,41 @@ bool KernelInfo::SetOutputKernelTensor(const KernelTensorPtr &kernel_tensor, siz
   return true;
 }
 
+bool KernelInfo::SetWorkspaceKernelTensor(const KernelTensorPtr &kernel_tensor, size_t index) {
+  // Initialize empty workspace kernel tensor list for Parameter and ValueNode.
+  if (kernel_mod_ == nullptr && index >= workspace_kernel_tensor_list_.size()) {
+    for (size_t i = workspace_kernel_tensor_list_.size(); i <= index; i++) {
+      (void)workspace_kernel_tensor_list_.emplace_back(nullptr);
+    }
+  } else if (kernel_mod_ != nullptr && workspace_kernel_tensor_list_.empty()) {
+    // Initialize empty workspace kernel tensor list for CNode.
+    MS_EXCEPTION_IF_NULL(select_kernel_build_info_);
+    for (size_t i = 0; i < select_kernel_build_info_->GetOutputNum(); i++) {
+      (void)workspace_kernel_tensor_list_.emplace_back(nullptr);
+    }
+  }
+
+  if (index >= workspace_kernel_tensor_list_.size()) {
+    MS_LOG(ERROR) << "Index [" << index << "] out of range";
+    return false;
+  }
+
+  workspace_kernel_tensor_list_[index] = kernel_tensor;
+  return true;
+}
+
 bool KernelInfo::OutputKernelTensorExist(size_t index) const {
   if (index >= output_kernel_tensor_list_.size()) {
     return false;
   }
   return output_kernel_tensor_list_[index] != nullptr;
+}
+
+bool KernelInfo::WorkspaceKernelTensorExist(size_t index) const {
+  if (index >= workspace_kernel_tensor_list_.size()) {
+    return false;
+  }
+  return workspace_kernel_tensor_list_[index] != nullptr;
 }
 
 const DeviceAddress *KernelInfo::GetOutputAddr(size_t index) const {

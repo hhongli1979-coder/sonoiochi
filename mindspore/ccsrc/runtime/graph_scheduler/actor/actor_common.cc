@@ -1124,7 +1124,7 @@ KernelTensorPtr PrepareParameter(const std::pair<KernelWithIndex, size_t> &param
                       << ", ptr: " << device_tensor->GetPtr() << ", outer index: " << outer_index
                       << ", inner index: " << inner_index
                       << ", device type: " << device::GetDeviceNameByType(tensor_address->GetDeviceType());
-        device_tensor->set_pointer_ref_count(tensor_address->pointer_ref_count());
+        device_tensor->set_ptr(tensor_address->pointer_ref_count()->ptr());
       }
       SyncDeviceTensorsInParameterStore(outer_index, inner_index, tensor_address, tensor, context, from_aid);
       if (device_tensor != nullptr && tensor_address->GetDeviceType() != device_tensor->GetDeviceType() &&

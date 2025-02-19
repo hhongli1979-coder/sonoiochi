@@ -204,7 +204,7 @@ void GraphAdapter::ClearForwardOutputValueNodeDeviceAddress(const KernelGraphPtr
       }
       const auto &kernel_tensor = AnfAlgo::GetOutputKernelTensor(value_node, 0);
       auto new_kernel_tensor = runtime::DeviceAddressUtils::CloneEmptyKernelTensor(kernel_tensor, device_context);
-      AnfAlgo::SetOutputAddr(new_kernel_tensor->device_address(), 0, value_node.get());
+      AnfAlgo::SetOutputAddr(new_kernel_tensor->device_address(), 0, value_node);
     }
   }
 }
@@ -408,7 +408,7 @@ void GraphAdapter::ReplaceGraphParameterProperties(const KernelGraphPtr &graph,
       kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{address->format()});
       kernel_build_info_builder->SetOutputsDeviceType(std::vector<TypeId>{address->type_id()});
       kernel_build_info_builder->SetOutputsReshapeType({address->padding_type()});
-      AnfAlgo::SetOutputAddr(address, 0, parameter.get());
+      AnfAlgo::SetOutputAddr(address, 0, parameter);
       AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), parameter.get());
 
       auto abstract = parameter->abstract();
@@ -548,7 +548,7 @@ void GraphAdapter::SensTensorToDevice(const KernelGraphPtr &graph, const device:
         auto node_address = CreateValueNodeAddress(value_node, device_context);
         MS_EXCEPTION_IF_NULL(node_address);
         tensor->set_device_address(node_address);
-        AnfAlgo::SetOutputAddr(node_address, 0, value_node.get());
+        AnfAlgo::SetOutputAddr(node_address, 0, value_node);
         MS_LOG(DEBUG) << "Start to copy sens tensor to device";
         if (!CopyTensorData(tensor, node_address, value_node, device_context)) {
           MS_LOG(EXCEPTION) << "ValueNode host to device copy failed";

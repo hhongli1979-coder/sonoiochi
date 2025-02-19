@@ -269,7 +269,7 @@ void ClearForwardOutputAddress(const KernelGraphPtr &graph, const DeviceContext 
         auto device_address = kernel_tensor->device_address();
         MS_EXCEPTION_IF_NULL(device_address);
         auto new_kernel_tensor = runtime::DeviceAddressUtils::CloneEmptyKernelTensor(kernel_tensor, device_context);
-        AnfAlgo::SetOutputAddr(new_kernel_tensor->device_address(), 0, parameter.get());
+        AnfAlgo::SetOutputAddr(new_kernel_tensor->device_address(), 0, parameter);
         MS_LOG(DEBUG) << "Clear old address " << device_address.get() << " and set new address "
                       << new_kernel_tensor->device_address().get() << " to parameter " << parameter->name();
       }
