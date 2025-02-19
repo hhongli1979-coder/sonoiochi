@@ -22,6 +22,7 @@
 #include <utility>
 #include "transform/acl_ir/op_api_cache.h"
 #include "plugin/device/ascend/kernel/internal/internal_helper.h"
+#include "include/common/profiler.h"
 
 namespace mindspore::kernel {
 BACKEND_EXPORT void GatherOpHash(const mindspore::tensor::BaseTensorPtr &);
@@ -66,6 +67,9 @@ void GatherOpHash(const T &arg, const Args &...args) {
 // 创建internal算子主要看输入的数据类型和属性
 template <typename... Args>
 uint64_t CalcInternalOpApiHash(const std::string &arg, const Args &...args) {
+  mindspore::runtime::ProfilerRecorder profile(mindspore::runtime::ProfilerModule::kPynative,
+                                               mindspore::runtime::ProfilerEvent::kPyNativeFrontendTask,
+                                               "CalcInternalOpApiHash", false, false);
   transform::g_hash_offset = 0;
   GatherOpHash(arg, args...);
   return transform::calc_hash_id();

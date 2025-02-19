@@ -20,6 +20,7 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/kernel/internal/pyboost/internal_op_set.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_build.h"
+#include "include/common/profiler.h"
 ${merge_op_header}
 
 namespace mindspore {

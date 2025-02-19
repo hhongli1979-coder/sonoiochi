@@ -24,30 +24,41 @@ namespace mindspore {
 namespace kernel {
 void InternalKernelInfo::GetInputAndOutputIndex(const std::shared_ptr<pyboost::OpRunner> &op,
                                                 const ValuePtrList &input_values) {
+  if (ms_inputs_idx_map_.find(kernel_name_) != ms_inputs_idx_map_.end()) {
+    return;
+  }
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
+  std::vector<size_t> ms_inputs_idx_list;
+  std::vector<size_t> ms_outputs_idx_list;
   bool is_mutable = false;
   auto input_idx_list = InternalKernelModInOutMap::GetInstance()->GetKernelInMap(kernel_name_, &is_mutable);
   if (is_mutable) {
     for (size_t i = 0; i < input_values.size(); i++) {
-      (void)ms_inputs_idx_list_.emplace_back(i);
+      (void)ms_inputs_idx_list.emplace_back(i);
     }
   } else {
     for (size_t i = 0; i < input_idx_list.size(); i++) {
       auto ms_index = input_idx_list[i];
-      (void)ms_inputs_idx_list_.emplace_back(static_cast<size_t>(ms_index));
+      (void)ms_inputs_idx_list.emplace_back(static_cast<size_t>(ms_index));
     }
   }
   is_mutable = false;
   auto output_idx_list = InternalKernelModInOutMap::GetInstance()->GetKernelOutMap(kernel_name_, &is_mutable);
   if (is_mutable) {
     for (size_t i = 0; i < op->outputs().size(); i++) {
-      (void)ms_outputs_idx_list_.emplace_back(i);
+      (void)ms_outputs_idx_list.emplace_back(i);
     }
   } else {
     for (size_t i = 0; i < output_idx_list.size(); i++) {
       auto ms_index = output_idx_list[i];
-      (void)ms_outputs_idx_list_.emplace_back(static_cast<size_t>(ms_index));
+      (void)ms_outputs_idx_list.emplace_back(static_cast<size_t>(ms_index));
     }
   }
+  ms_inputs_idx_map_[kernel_name_] = ms_inputs_idx_list;
+  ms_outputs_idx_map_[kernel_name_] = ms_outputs_idx_list;
+  PROFILER_END(start_time, runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
+               "Internal::GetInputAndOutputIndex", false);
 }
 
 void InternalKernelInfo::TransInternalShapes(internal::ShapeInfoList &shapelist,
@@ -84,8 +95,12 @@ void InternalKernelInfo::UpdateArgImmutableInfo(std::vector<internal::ArgImmutab
 
 bool InternalKernelInfo::Init(const ValuePtrList &input_values, std::vector<BaseTensorPtr> &inputs,
                               std::vector<BaseTensorPtr> &outputs, const std::vector<BaseTensorPtr> &op_outputs) {
-  for (size_t i = 0; i < ms_inputs_idx_list_.size(); i++) {
-    auto ms_index = ms_inputs_idx_list_[i];
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
+  auto ms_inputs_idx_list = ms_inputs_idx_map_[kernel_name_];
+  auto ms_outputs_idx_list = ms_outputs_idx_map_[kernel_name_];
+  for (size_t i = 0; i < ms_inputs_idx_list.size(); i++) {
+    auto ms_index = ms_inputs_idx_list[i];
     auto input_value = input_values[ms_index];
     if (input_value->isa<None>()) {
       (void)inputs.emplace_back(nullptr);
@@ -93,8 +108,8 @@ bool InternalKernelInfo::Init(const ValuePtrList &input_values, std::vector<Base
       (void)inputs.emplace_back(input_value->cast<BaseTensorPtr>());
     }
   }
-  for (size_t i = 0; i < ms_outputs_idx_list_.size(); i++) {
-    auto ms_index = ms_outputs_idx_list_[i];
+  for (size_t i = 0; i < ms_outputs_idx_list.size(); i++) {
+    auto ms_index = ms_outputs_idx_list[i];
     (void)outputs.emplace_back(op_outputs[ms_index]);
   }
 
@@ -102,11 +117,15 @@ bool InternalKernelInfo::Init(const ValuePtrList &input_values, std::vector<Base
   internal_outputs_shape_.resize(outputs.size());
   TransInternalShapes(internal_inputs_shape_, inputs);
   TransInternalShapes(internal_outputs_shape_, outputs);
+  PROFILER_END(start_time, runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
+               "Internal::Init", false);
   return true;
 }
 
 void InternalKernelInfo::GetOrCreateKernel(const std::vector<BaseTensorPtr> &inputs,
                                            const std::vector<BaseTensorPtr> &outputs, uint64_t key) {
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
   auto it = hash_map_.find(key);
   if (it != hash_map_.end()) {
     internal_op_ = it->second;
@@ -127,6 +146,8 @@ void InternalKernelInfo::GetOrCreateKernel(const std::vector<BaseTensorPtr> &inp
   if (tiling_info_ == nullptr) {
     MS_LOG(ERROR) << "Create tiling info failed for internal kernel, kernel_name: " << kernel_name_;
   }
+  PROFILER_END(start_time, runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
+               "Internal::GetOrCreateKernel", false);
 }
 
 TilingCacheItemPtr InternalKernelInfo::GetOrGenerateTiling(const std::vector<BaseTensorPtr> &inputs) {
