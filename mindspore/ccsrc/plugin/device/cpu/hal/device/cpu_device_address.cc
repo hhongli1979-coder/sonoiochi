@@ -16,7 +16,7 @@
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include <vector>
 #include <memory>
-#include "runtime/device/convert_tensor_utils.h"
+#include "runtime/device/res_manager/utils/convert_tensor_utils.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/cpu/hal/hardware/cpu_memory_pool.h"
 #include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
