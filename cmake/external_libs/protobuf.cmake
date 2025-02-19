@@ -181,9 +181,6 @@ function(ms_protobuf_generate_py c_var h_var py_var)
         list(APPEND ${py_var} "${CMAKE_BINARY_DIR}/proto_py/proto/${file_name}_pb2.py")
         if(WIN32)
             add_custom_command(
-                    OUTPUT "${CMAKE_BINARY_DIR}/proto_py/proto/${file_name}.pb.cc"
-                    "${CMAKE_BINARY_DIR}/proto_py/proto/${file_name}.pb.h"
-                    "${CMAKE_BINARY_DIR}/proto_py/proto/${file_name}_pb2.py"
                     WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
                     COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/proto_py/proto"
                     COMMAND protobuf::protoc -I${file_dir} --cpp_out=${CMAKE_BINARY_DIR}/proto_py/proto ${abs_file}
