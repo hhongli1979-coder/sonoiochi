@@ -246,7 +246,7 @@ class TensorIndex final {
       : TensorIndex(Slice(py_slice.attr("start"), py_slice.attr("stop"), py_slice.attr("step"))) {}
 
   explicit TensorIndex(TensorPtr tensor)
-      : tensorpynew_(py::handle(TensorPythonInitFromTensor(tensor))), type_(TensorIndexType::Tensor) {}
+      : tensorpynew_(py::handle(TensorPythonInit(std::make_shared<TensorPy>(tensor)))), type_(TensorIndexType::Tensor) {}
   explicit TensorIndex(TensorPyPtr tensorpy) : tensorpy_(std::move(tensorpy)), type_(TensorIndexType::Tensor) {}
   explicit TensorIndex(py::array py_array) : array_(std::move(py_array)), type_(TensorIndexType::Array) {}
 
@@ -615,9 +615,10 @@ class TensorIndex final {
                                        const std::vector<int64_t> &final_shape,
                                        const std::vector<int64_t> &tensor_positions,
                                        const std::vector<int64_t> &slice_shapes, int64_t fancy_position);
-  static void TensorGetitemByTupleInner(std::vector<py::object> tensor_indexes, std::vector<py::object> tuple_index_new,
-                                        std::vector<int64_t> slice_shapes, std::vector<int64_t> tensor_positions,
-                                        TensorIndex index, int64_t dim_size, const ShapeVector &data_shape, size_t i,
+  static void TensorGetitemByTupleInner(const TensorIndex &index, int64_t dim_size, const ShapeVector &data_shape,
+                                        size_t i, std::vector<int64_t> *tensor_positions,
+                                        std::vector<py::object> *tuple_index_new,
+                                        std::vector<py::object> *tensor_indexes, std::vector<int64_t> *slice_shapes,
                                         bool *empty_mask_tensor);
   static py::object TensorGetitemByTuple(const ShapeVector &data_shape, const std::vector<TensorIndex> &tuple_index,
                                          std::vector<int64_t> *data_transfer_type,
@@ -669,8 +670,8 @@ class TensorIndex final {
   static py::object ReSetitemByTensor(const std::vector<TensorIndex> &new_tuple_index,
                                       const std::vector<int64_t> &value_transfer_types,
                                       const std::vector<py::object> &value_transfer_args);
-  static py::object SetitemByTupleWithTensorInner(const ShapeVector &data_shape, std::vector<TensorIndex> new_indices,
-                                                  ValueTransferType tensor_update_type,
+  static py::object SetitemByTupleWithTensorInner(const std::vector<TensorIndex> &new_indices,
+                                                  const ShapeVector &data_shape,
                                                   std::vector<int64_t> *value_transfer_types,
                                                   std::vector<py::object> *value_transfer_args);
   static py::object SetitemByTupleWithTensor(const ShapeVector &data_shape, const std::vector<TensorIndex> &indices,
