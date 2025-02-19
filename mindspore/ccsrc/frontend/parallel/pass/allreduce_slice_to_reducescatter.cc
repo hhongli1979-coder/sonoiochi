@@ -21,6 +21,7 @@
 #include <string>
 #include <utility>
 #include "include/common/utils/utils.h"
+#include "include/common/utils/anfalgo.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
@@ -85,6 +86,13 @@ CNodePtr CreateTransposeNode(const FuncGraphPtr &graph, const AnfNodePtr &input_
   auto transpose_perm_node = CreateTuple(transpose_perm);
   std::vector<AnfNodePtr> transpose_inputs = {NewValueNode(prim::kPrimTranspose->Clone()), input_node,
                                               transpose_perm_node};
+  static const bool close_view_op = (common::GetEnv("MS_DEV_JIT_ENABLE_VIEW_OP") == "0");
+  auto ge_mode = common::AnfAlgo::IsBackendGe();
+  if (!close_view_op && !ge_mode) {
+    auto monad_input = NewValueNode(kUMonad);
+    monad_input->set_abstract(kUMonad->ToAbstract());
+    (void)transpose_inputs.emplace_back(monad_input);
+  }
   auto transpose_node = graph->NewCNode(transpose_inputs);
   transpose_node->set_scope(input_node->scope());
   return transpose_node;

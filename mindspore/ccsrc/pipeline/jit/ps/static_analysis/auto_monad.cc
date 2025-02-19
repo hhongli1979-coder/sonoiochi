@@ -1826,12 +1826,6 @@ class AutoMonadConverter {
     auto depend_cnode = func_graph_->NewCNode({depend, output, node});
     depend_cnode->set_abstract(output->abstract());
     func_graph_->set_output(depend_cnode);
-    auto need_check = output->user_data<bool>(NODE_FLAG_CHECK_INPLACE_GRAD);
-    if (need_check != nullptr && (*need_check)) {
-      MS_LOG(DEBUG) << "node need check:" << output->DebugString();
-      output->set_user_data<bool>(NODE_FLAG_CHECK_INPLACE_GRAD, std::make_shared<bool>(false));
-      depend_cnode->set_user_data<bool>(NODE_FLAG_CHECK_INPLACE_GRAD, std::make_shared<bool>(true));
-    }
   }
 
   AnfNodePtr GetGraphOutput() const {
@@ -2011,6 +2005,91 @@ bool ReAutoMonad(const FuncGraphPtr &func_graph) {
     }
   }
   return changed;
+}
+
+bool CheckViewOpUserHasInplace(const CNodePtr &view_op) {
+  auto fg = view_op->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+  auto manager = fg->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  const auto &node_users = manager->node_users();
+  auto found = node_users.find(view_op);
+  if (found == node_users.end()) {
+    return false;
+  }
+  for (auto &user : found->second) {
+    auto user_node = dyn_cast<CNode>(user.first);
+    MS_LOG(ERROR) << "user_node:" << user_node->DebugString();
+    auto prim = GetValueNode<PrimitivePtr>(user_node->input(0));
+    if (prim->inplace_prim()) {
+      MS_LOG(ERROR) << "user_node is inplace node:" << user_node->DebugString();
+      return true;
+    }
+  }
+  return false;
+}
+
+void CutMonadControl(const CNodePtr &view_op) {
+  MS_LOG(ERROR) << "before CutMonadControl node:" << view_op->DebugString();
+  auto node_input_size = view_op->inputs().size();
+  auto last_input = view_op->input(node_input_size - 1);
+  if (!HasAbstractMonad(last_input)) {
+    //    MS_LOG(INTERNAL_EXCEPTION) << "Wrong view_op: " << view_op->DebugString();
+    MS_LOG(ERROR) << "Wrong view_op: " << view_op->DebugString();
+    return;
+  }
+  auto inputs = view_op->inputs();
+  std::vector<AnfNodePtr> new_inputs;
+  for (size_t i = 0; i < node_input_size - 1; ++i) {
+    new_inputs.emplace_back(inputs[i]);
+  }
+  auto old_monad = inputs[node_input_size - 1];
+  auto monad_input = NewValueNode(kUMonad);
+  monad_input->set_abstract(kUMonad->ToAbstract());
+  if (old_monad->isa<CNode>()) {
+    auto fg = view_op->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    auto manager = fg->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+
+    (void)manager->Replace(old_monad, monad_input);
+
+//    const auto &node_users = manager->node_users();
+//    auto found = node_users.find(old_monad);
+//    if (found != node_users.end()) {
+//      for (auto &user : found->second) {
+//        auto old_monad_user = dyn_cast<CNode>(user.first);
+//        MS_LOG(ERROR) << "old_monad_user:" << old_monad_user->DebugString();
+//        if (IsPrimitiveCNode(old_monad_user, prim::kPrimUpdateState)) {
+//          (void)manager->Replace(old_monad_user, old_monad);
+//        }
+//      }
+//    }
+//    view_op->set_input(node_input_size - 1, monad_input);
+  }
+  //  view_op->set_input(node_input_size - 1, monad_input);
+  MS_LOG(ERROR) << "after CutMonadControl node:" << view_op->DebugString();
+}
+
+bool RemoveMonadControl(const FuncGraphPtr &func_graph) {
+  DumpIR("before_RemoveMonadControl.ir", func_graph);
+  auto nodes = TopoSort(func_graph->get_return());
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    MS_LOG(ERROR) << "node:" << nodes[i]->DebugString();
+    if (!nodes[i]->isa<CNode>()) {
+      continue;
+    }
+    if (common::AnfAlgo::IsViewNode(nodes[i])) {
+      MS_LOG(ERROR) << "view node:" << nodes[i]->DebugString();
+      auto view_op = nodes[i]->cast<CNodePtr>();
+      if (CheckViewOpUserHasInplace(view_op)) {
+        continue;
+      }
+      CutMonadControl(view_op);
+    }
+  }
+  DumpIR("after_RemoveMonadControl.ir", func_graph);
+  return true;
 }
 }  // namespace pipeline
 }  // namespace mindspore
