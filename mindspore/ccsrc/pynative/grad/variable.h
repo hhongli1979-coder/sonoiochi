@@ -100,7 +100,7 @@ class AutoGradMetaData : public AutoGradMetaInterface {
 };
 using AutoGradMetaDataPtr = std::shared_ptr<AutoGradMetaData>;
 
-class BaseTensor;
+using BaseTensor = tensor::BaseTensor;
 using BaseTensorPtr = std::shared_ptr<tensor::BaseTensor>;
 
 class ViewInfo {
@@ -162,13 +162,13 @@ struct Edge {
   size_t input_index;
 };
 
-class BackwardNode {
+class PYNATIVE_EXPORT BackwardNode {
  public:
   /// \brief Constructor.
   ///
   /// \param[in] name The name represents op name.
   /// \param[in] output_size The output_size is output size for op.
-  explicit BackwardNode(string name, size_t output_size = 1) : name_(std::move(name)), output_size_(output_size) {}
+  explicit BackwardNode(std::string name, size_t output_size = 1) : name_(std::move(name)), output_size_(output_size) {}
 
   /// \brief Destructor.
   virtual ~BackwardNode() = default;
