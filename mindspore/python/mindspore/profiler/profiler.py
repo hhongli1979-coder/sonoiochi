@@ -78,12 +78,6 @@ def tensorboard_trace_handler(dir_name: str = None, worker_name: str = None,
         ...             prof.step()
     """
 
-<<<<<<< HEAD
-    try:
-        NPUProfilerAnalysis.online_analyse()
-    except Exception as e:  # pylint: disable=W0703
-        logger.error("Call tensorboard_trace_handler failed. Exception: %s", str(e))
-=======
     ProfilerPathManager().init(worker_name, dir_name)
     if not isinstance(analyse_flag, bool):
         logger.warning("analyse_flag is not bool, set by default.")
@@ -95,15 +89,14 @@ def tensorboard_trace_handler(dir_name: str = None, worker_name: str = None,
     def handler_fn() -> None:
         if analyse_flag:
             NPUProfilerAnalysis.online_analyse(async_mode=async_mode)
-            if ProfilerContext().data_simplification:
-                ProfilerPathManager().simplify_data()
 
     return handler_fn
->>>>>>> 6ae22937da4 (Add the profile interface st use case)
+
 
 
 class Profiler:
     r"""
+    The current interface is deprecated, please use: class: ` mindspore.Profilers.Profile ` instead.
     This class to enable the profiling of MindSpore neural networks.
     MindSpore users can import the mindspore.Profiler, initialize the Profiler object to start profiling,
     and use Profiler.analyse() to stop profiling and analyse the results.
@@ -174,7 +167,7 @@ class Profiler:
             directory are retained to save disk space.
             Default value: ``True`` .
         l2_cache (bool, optional): (Ascend only) Whether to collect l2 cache data, collect when True.
-            Default: ``False`` . The l2_cache.csv file is generated in the ASCEND_PROFILER_OUTPUT folder
+            Default: ``False`` . The l2_cache.csv file is generated in the ASCEND_PROFILER_OUTPUT folder.
         hbm_ddr (bool, optional): (Ascend only) Whether to collect On-Chip Memory/DDR read and write rate data,
             collect when True. Default: ``False`` .
         pcie (bool, optional): (Ascend only) Whether to collect PCIe bandwidth data, collect when True.
@@ -714,7 +707,9 @@ class Profile:
         profile_memory (bool, optional): (Ascend only) Whether to collect tensor memory data, collect when ``True`` .
             When using this parameter, `activities` must set to ``[ProfilerActivity.CPU, ProfilerActivity.NPU]``.
             Collecting operator memory data when the graph compilation level is O2 requires collecting from the
-            first step. Default: ``False`` .
+            first step. Default: ``False`` . The operator name currently collected by this parameter is incomplete.
+            This issue will be resolved in later versions. It is recommended to use the environment variable
+            ``MS_ALLOC_CONF`` instead.
         with_stack (bool, optional): (Ascend) Whether to collect frame host call stack data on the Python side. This
             data is presented in the form of a flame graph in the timeline. When using this parameter, `activities` must
             include ``ProfilerActivity.CPU``. Default value: ``False`` .
@@ -735,7 +730,7 @@ class Profile:
             - False: The asynchronous way. The duration of the operator is that of sending from the CPU to the GPU.
               This method can reduce the impact of adding profiler on overall training time.
         experimental_config (_ExperimentalConfig, optional): expandable parameters can be configured in this
-              configuration item
+              configuration item.
     Raises:
         RuntimeError: When the version of CANN does not match the version of MindSpore,
             MindSpore cannot parse the generated ascend_job_id directory structure.
@@ -1184,13 +1179,13 @@ def analyse(profiler_path: str, max_process_number: int = os.cpu_count() // 2, p
         profiler_path (str): The profiling data path which need to be analyzed offline.
             There needs to be a profiler directory in this path.
         max_process_number (int, optional): Maximum number of processes.
-            The default value is os.cpu_count() // 2.
+            The default value is ``os.cpu_count() // 2``.
         pretty (bool, optional): Format the JSON file. Default: ``False``,
             indicating that the formatting is not performed.
         step_list (list, optional): A list of steps that need to be analyzed, the steps must be
             consecutive integers. Default: ``None``. By default, all steps will be analyzed.
         data_simplification (bool, optional): Whether to enable data simplification. Default: ``True``,
-            indicating the data  simplification is enabled.
+            indicating the data simplification is enabled.
 
     Examples:
         >>> from mindspore.profiler.profiler import analyse

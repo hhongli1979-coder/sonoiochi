@@ -37,8 +37,9 @@ class _ExperimentalConfig:
             - ProfilerLevel.Level2: Collect GE and Runtime information in CANN layer on top of Level1
         aic_metrics (AicoreMetrics, optional): (Ascend only) Types of AICORE performance data collected,
             when using this parameter, `activities` must include ``ProfilerActivity.NPU`` , and the value
-            must be a member of AicoreMetrics. Default: ``AicoreMetrics.AiCoreNone`` .
-            The data items contained in each metric are as follows:
+            must be a member of AicoreMetrics. When profiler_level is Level0, the default value is
+            ``AicoreMetrics.AiCoreNone``; Profiler_level is a Level1 or Level2 stores, the default value is:
+            ``AicoreMetrics. PipeUtilization``.The data items contained in each metric are as follows:
 
             - AicoreMetrics.AiCoreNone: Does not collect AICORE data.
             - AicoreMetrics.ArithmeticUtilization: ArithmeticUtilization contains mac_fp16/int8_ratio,
