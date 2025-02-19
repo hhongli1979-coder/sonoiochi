@@ -101,7 +101,7 @@ void CPUKernelRuntime::AssignValueNodeAddress(const session::KernelGraph *kernel
       MS_EXCEPTION_IF_NULL(tensor);
       if (tensor->device_address() != nullptr) {
         AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address()), 0,
-                               item_node.get());
+                               item_node);
         continue;
       }
       TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(item_node, 0);
@@ -125,7 +125,7 @@ void CPUKernelRuntime::AssignValueNodeAddress(const session::KernelGraph *kernel
         }
       }
       address->set_ref_count(INIT_NODE_REF);
-      AnfAlgo::SetOutputAddr(address, 0, item_node.get());
+      AnfAlgo::SetOutputAddr(address, 0, item_node);
     }
   }
 }
@@ -147,7 +147,7 @@ void CPUKernelRuntime::AssignInputNodeAddress(const session::KernelGraph *kernel
         auto format = AnfAlgo::GetOutputFormat(item, index);
         auto address = CreateDeviceAddress(nullptr, tensor_size, format, output_type_id);
         address->set_from_persistent_mem(true);
-        AnfAlgo::SetOutputAddr(address, index, item.get());
+        AnfAlgo::SetOutputAddr(address, index, item);
       }
     }
   }
@@ -163,8 +163,7 @@ void CPUKernelRuntime::AssignKernelOutputAddress(const session::KernelGraph *ker
     for (size_t i = 0; i < output_sizes.size(); ++i) {
       auto output_format = AnfAlgo::GetOutputFormat(kernel, i);
       auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel, i);
-      AnfAlgo::SetOutputAddr(CreateDeviceAddress(nullptr, output_sizes[i], output_format, output_type), i,
-                             kernel.get());
+      AnfAlgo::SetOutputAddr(CreateDeviceAddress(nullptr, output_sizes[i], output_format, output_type), i, kernel);
     }
     auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
     for (size_t i = 0; i < workspace_sizes.size(); ++i) {

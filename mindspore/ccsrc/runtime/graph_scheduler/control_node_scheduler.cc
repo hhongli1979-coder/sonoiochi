@@ -298,7 +298,7 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
                     << " shape:"
                     << (kernel_tensor->GetShape() == nullptr ? "null" : kernel_tensor->GetShape()->ToString());
       AnfAlgo::SetOutputKernelTensor(kernel_tensor, parameter_with_index.second, parameter_with_index.first.get());
-      AnfAlgo::SetOutputAddr(new_address, parameter_with_index.second, parameter_with_index.first.get());
+      AnfAlgo::SetOutputAddr(new_address, parameter_with_index.second, parameter_with_index.first);
 
       (void)node_map.emplace(parameter_with_index, control_node_ds_actor->data_node_with_indexs_.size());
       (void)control_node_ds_actor->data_node_with_indexs_.emplace_back(parameter_with_index);

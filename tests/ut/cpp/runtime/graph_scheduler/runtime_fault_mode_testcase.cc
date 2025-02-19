@@ -602,7 +602,7 @@ TEST_F(RuntimeFaultModeTest, OutofMemoryByMemoryLeak) {
   MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
   auto device_tensor = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, 1024, shp, Format::DEFAULT_FORMAT, TypeId::kNumberTypeUInt16, "CPU", 0, 0);
-  AnfAlgo::SetOutputAddr(device_tensor, 0, add_node.get());
+  AnfAlgo::SetOutputAddr(device_tensor, 0, add_node);
 
   std::vector<tensor::TensorPtr> tensors;
   std::map<string, string> compile_options;

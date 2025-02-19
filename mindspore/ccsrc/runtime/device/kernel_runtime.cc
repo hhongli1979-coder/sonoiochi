@@ -249,7 +249,7 @@ void KernelRuntime::GetCommunicationOutputInfo(const AnfNodePtr &node, size_t *t
       const auto output_type = AnfAlgo::GetOutputDeviceDataType(node, i);
       const auto tensor_size = AnfAlgo::GetOutputTensorMemSize(node, i);
       address = CreateDeviceAddress(nullptr, tensor_size, output_format, output_type, {node, i});
-      AnfAlgo::SetOutputAddr(address, i, node.get());
+      AnfAlgo::SetOutputAddr(address, i, node);
     }
     MS_EXCEPTION_IF_NULL(address);
     auto align_size = MemoryManager::GetCommonAlignSize(address->size());
@@ -303,7 +303,7 @@ void KernelRuntime::ResetNodeAddress(const session::KernelGraph &kernel_graph) {
       auto tensor_size = AnfAlgo::GetOutputTensorMemSize(input_node, index);
       auto device_address = CreateDeviceAddress(nullptr, tensor_size, AnfAlgo::GetOutputFormat(input_node, index),
                                                 output_type_id, {input_node, index});
-      AnfAlgo::SetOutputAddr(device_address, index, input_node.get());
+      AnfAlgo::SetOutputAddr(device_address, index, input_node);
     }
 
     auto output_sizes = kernel_mod->GetOutputSizeList();
@@ -311,7 +311,7 @@ void KernelRuntime::ResetNodeAddress(const session::KernelGraph &kernel_graph) {
       auto output_format = AnfAlgo::GetOutputFormat(kernel, i);
       auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel, i);
       AnfAlgo::SetOutputAddr(CreateDeviceAddress(nullptr, output_sizes[i], output_format, output_type), i,
-                             kernel.get());
+                             kernel);
     }
     auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
     for (size_t i = 0; i < workspace_sizes.size(); ++i) {
@@ -345,26 +345,26 @@ void KernelRuntime::RunOpClearMemory(const session::KernelGraph &graph) const {
   // clear input parameter memory resource
   for (const auto &input_node : graph.inputs()) {
     MS_EXCEPTION_IF_NULL(input_node);
-    AnfAlgo::SetOutputAddr(nullptr, 0, input_node.get());
+    AnfAlgo::SetOutputAddr(nullptr, 0, input_node);
   }
   // clear input value node memory resource
   for (const auto &value_node : graph.graph_value_nodes()) {
     MS_EXCEPTION_IF_NULL(value_node);
-    AnfAlgo::SetOutputAddr(nullptr, 0, value_node.get());
+    AnfAlgo::SetOutputAddr(nullptr, 0, value_node);
   }
   for (const auto &cnode : graph.execution_order()) {
     MS_EXCEPTION_IF_NULL(cnode);
     // clear output memory resource
     size_t output_num = AnfAlgo::GetOutputTensorNum(cnode);
     for (size_t index = 0; index < output_num; ++index) {
-      AnfAlgo::SetOutputAddr(nullptr, index, cnode.get());
+      AnfAlgo::SetOutputAddr(nullptr, index, cnode);
     }
     // clear workspace memory resource
     auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     auto workspace_lists = kernel_mod->GetWorkspaceSizeList();
     for (size_t index = 0; index < workspace_lists.size(); ++index) {
-      AnfAlgo::SetWorkspaceAddr(nullptr, index, cnode.get());
+      AnfAlgo::SetWorkspaceAddr(nullptr, index, cnode);
     }
   }
 }
@@ -424,7 +424,7 @@ void KernelRuntime::RunOpAssignInputMemory(const std::vector<tensor::TensorPtr> 
           }
         }
 
-        AnfAlgo::SetOutputAddr(output_address, index, item.get());
+        AnfAlgo::SetOutputAddr(output_address, index, item);
         continue;
       }
       TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(item, index);
@@ -442,7 +442,7 @@ void KernelRuntime::RunOpAssignInputMemory(const std::vector<tensor::TensorPtr> 
       if (!ret) {
         MS_LOG(EXCEPTION) << "Device memory isn't enough and alloc failed, alloc size:" << tensor_size;
       }
-      AnfAlgo::SetOutputAddr(device_address, index, item.get());
+      AnfAlgo::SetOutputAddr(device_address, index, item);
     }
   }
 }
@@ -463,7 +463,7 @@ void KernelRuntime::RunOpAssignOutputMemory(const AnfNodePtr &kernel,
   for (auto &iter : tensor_to_node) {
     auto device_address = iter.first->device_address();
     AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<device::DeviceAddress>(device_address), iter.second.second,
-                           iter.second.first.get());
+                           iter.second.first);
   }
 
   for (size_t i = 0; i < output_sizes.size(); ++i) {
@@ -481,7 +481,7 @@ void KernelRuntime::RunOpAssignOutputMemory(const AnfNodePtr &kernel,
     if (common::AnfAlgo::GetCNodeName(kernel) == kApplyMomentumOpName ||
         common::AnfAlgo::GetCNodeName(kernel) == kApplyMomentumDOpName) {
       auto device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, i);
-      AnfAlgo::SetOutputAddr(device_address, i, kernel.get());
+      AnfAlgo::SetOutputAddr(device_address, i, kernel);
       continue;
     }
     std::string output_format = AnfAlgo::GetOutputFormat(kernel, i);
@@ -497,7 +497,7 @@ void KernelRuntime::RunOpAssignOutputMemory(const AnfNodePtr &kernel,
     if (!ret) {
       MS_LOG(EXCEPTION) << "Device memory isn't enough and alloc failed, alloc size:" << output_sizes[i];
     }
-    AnfAlgo::SetOutputAddr(device_address, i, kernel.get());
+    AnfAlgo::SetOutputAddr(device_address, i, kernel);
   }
 }
 
@@ -559,10 +559,10 @@ void KernelRuntime::RunOpAssignOutputNodeMemory(const ValuePtr &pre_output_value
           << "The input size of output node: " << real_output_cnode->DebugString() << " should large than one!";
       }
       AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<device::DeviceAddress>(pre_output_tensors[i]->device_address()),
-                             output_node_with_index.second, real_output_cnode->input(1).get());
+                             output_node_with_index.second, real_output_cnode->input(1));
     } else {
       AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<device::DeviceAddress>(pre_output_tensors[i]->device_address()),
-                             output_node_with_index.second, output_node_with_index.first.get());
+                             output_node_with_index.second, output_node_with_index.first);
     }
   }
 }
@@ -628,7 +628,7 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
       DeviceAddressPtr device_address =
         (graph.has_flag(kFlagEnableZeroCopyInGraph) ? nullptr : GetInternalDeviceAddress(graph, item));
       GetDeviceAddress(item, shadow_backend_node_map, index, graph, &device_address);
-      AnfAlgo::SetOutputAddr(device_address, index, item.get());
+      AnfAlgo::SetOutputAddr(device_address, index, item);
     }
   }
   MS_LOG(INFO) << "AssignStaticMemoryInput end";
@@ -745,12 +745,12 @@ void KernelRuntime::UpdateSingleRefNodeMem(const CNodePtr &kernel, const session
         MS_LOG(DEBUG) << "REF origin op is " << origin_pair.first->DebugString() << ", output index is "
                       << origin_pair.second << ", cur op is " << kernel->DebugString() << ", out index is " << i;
         if (reverse) {
-          AnfAlgo::SetOutputAddr(cur_node_output_addr, origin_pair.second, origin_pair.first.get());
+          AnfAlgo::SetOutputAddr(cur_node_output_addr, origin_pair.second, origin_pair.first);
         } else {
           if (!cur_node_output_kernel_tensor->host_shape().empty()) {
             origin_node_output_kernel_tensor->set_host_shape(cur_node_output_kernel_tensor->host_shape());
           }
-          AnfAlgo::SetOutputAddr(origin_node_output_addr, i, kernel.get());
+          AnfAlgo::SetOutputAddr(origin_node_output_addr, i, kernel);
         }
       }
     }
@@ -846,7 +846,7 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
     }
     // Not support address set hot shape, and now not supported kernel runtime, so delete it.
 
-    AnfAlgo::SetOutputAddr(address, j, node.get());
+    AnfAlgo::SetOutputAddr(address, j, node);
     output_ptr += align_size_list[j];
   }
 }
@@ -866,7 +866,7 @@ DeviceAddressPtr KernelRuntime::PreAssignCNodeMemory(const AnfNodePtr &anf_node,
   std::string output_format = AnfAlgo::GetOutputFormat(anf_node, index);
   auto output_type = AnfAlgo::GetOutputDeviceDataType(anf_node, index);
   auto address = CreateDeviceAddress(nullptr, output_size, output_format, output_type, {anf_node, index});
-  AnfAlgo::SetOutputAddr(address, index, anf_node.get());
+  AnfAlgo::SetOutputAddr(address, index, anf_node);
   return address;
 }
 
@@ -992,7 +992,7 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
     }
     // Not support address set hot shape, and now not supported kernel runtime, so delete it.
 
-    AnfAlgo::SetOutputAddr(device_address, i, node.get());
+    AnfAlgo::SetOutputAddr(device_address, i, node);
   }
 }
 
@@ -1031,7 +1031,7 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
     auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
     if (output_address != nullptr && output_address->GetDeviceType() == GetTargetDeviceType()) {
       AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address()), output_idx++,
-                             value_node.get());
+                             value_node);
       continue;
     }
 
@@ -1068,7 +1068,7 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
         MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << node_size;
       }
     }
-    AnfAlgo::SetOutputAddr(address, output_idx, value_node.get());
+    AnfAlgo::SetOutputAddr(address, output_idx, value_node);
     size_t tensor_size = LongToSize(tensor->data().nbytes());
     std::string format = "DefaultFormat";
     if (tensor->isa<tensor::Tensor>()) {
@@ -1126,7 +1126,7 @@ void KernelRuntime::AssignStaticMemoryValueNode(const session::KernelGraph &grap
       auto address = CreateDeviceAddressForStringValue(node_value, use_mem_from_memory_pool, graph.graph_id());
       MS_EXCEPTION_IF_NULL(address);
       address->set_from_persistent_mem(true);
-      AnfAlgo::SetOutputAddr(address, 0, value_node.get());
+      AnfAlgo::SetOutputAddr(address, 0, value_node);
     }
   }
   MS_LOG(DEBUG) << "AssignStaticMemoryValueNode end";
@@ -1747,7 +1747,7 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
         for (size_t idx = 0; idx < AnfAlgo::GetOutputTensorNum(kernel); idx += 1) {
           auto real_input = AnfAlgo::GetInputGraphIdxByKernelIdx(kernel, idx);
           auto device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, real_input);
-          AnfAlgo::SetOutputAddr(device_address, idx, kernel.get());
+          AnfAlgo::SetOutputAddr(device_address, idx, kernel);
         }
         continue;
       }

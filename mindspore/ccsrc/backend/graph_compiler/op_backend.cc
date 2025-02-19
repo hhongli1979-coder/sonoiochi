@@ -408,7 +408,7 @@ void PostRunOp::ClearGraphDeviceAddress(const KernelGraphPtr &graph, const Devic
       if (is_gradient_out) {
         new_device_address->set_from_persistent_mem(true);
       }
-      AnfAlgo::SetOutputAddr(new_device_address, i, node.get());
+      AnfAlgo::SetOutputAddr(new_device_address, i, node);
     }
 
     // Clear old workspace device address of kernel
@@ -440,7 +440,7 @@ void PostRunOp::ClearInputDeviceAddress(const KernelGraphPtr &graph, const Devic
         continue;
       }
       auto new_kernel_tensor = runtime::DeviceAddressUtils::CloneEmptyKernelTensor(kernel_tensor, device_context);
-      AnfAlgo::SetOutputAddr(new_kernel_tensor->device_address(), 0, node.get());
+      AnfAlgo::SetOutputAddr(new_kernel_tensor->device_address(), 0, node);
     }
   }
 }

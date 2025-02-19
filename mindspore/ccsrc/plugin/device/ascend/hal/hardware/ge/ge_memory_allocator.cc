@@ -246,7 +246,7 @@ void AllocOutputMemory(const KernelGraphPtr &kernel_graph, GeDeviceResManagerPtr
 
     auto output_device_addr =
       CreateOutputDeviceAddress(kernel_graph, output_with_index, need_alloc_output_cnt, res_manager);
-    AnfAlgo::SetOutputAddr(output_device_addr, output_with_index.second, output_node.get());
+    AnfAlgo::SetOutputAddr(output_device_addr, output_with_index.second, output_node);
     MS_LOG(INFO) << "Output node info: (name " << output_node->fullname_with_scope() << ", "
                  << output_node->DebugString() << " ), output size: " << output_device_addr->GetSize()
                  << ", device_address: " << output_device_addr;
@@ -382,7 +382,7 @@ void GEMemoryAllocator::AllocInputHostMemory(const KernelGraphPtr &kernel_graph,
     auto device_address_ptr = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_address_ptr);
     device_address_ptr->set_is_ptr_persisted(false);
-    AnfAlgo::SetOutputAddr(device_address_ptr, 0, input_node.get());
+    AnfAlgo::SetOutputAddr(device_address_ptr, 0, input_node);
   }
 }
 
@@ -408,7 +408,7 @@ void GEMemoryAllocator::AllocOutputHostMemory(const KernelGraphPtr &kernel_graph
       output_with_index, nullptr, 0, kOpFormat_DEFAULT, output_type_id, {}, kAscendDevice, device_id);
     auto output_device_addr = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(output_device_addr);
-    AnfAlgo::SetOutputAddr(output_device_addr, i, output_node.get());
+    AnfAlgo::SetOutputAddr(output_device_addr, i, output_node);
 
     if (common::AnfAlgo::IsNopNode(output_node)) {
       auto [real_node, real_idx] = common::AnfAlgo::GetPrevNodeOutput(output_node, i, true);
@@ -420,7 +420,7 @@ void GEMemoryAllocator::AllocOutputHostMemory(const KernelGraphPtr &kernel_graph
           auto real_node_addr = AnfAlgo::GetMutableOutputAddr(real_node, real_idx);
           output_device_addr->SetSize(real_node_addr->GetSize());
         }
-        AnfAlgo::SetOutputAddr(output_device_addr, real_idx, real_node.get());
+        AnfAlgo::SetOutputAddr(output_device_addr, real_idx, real_node);
       }
     }
   }

@@ -651,7 +651,7 @@ void ControlActor::MergeDeviceAddress(OpContext<KernelTensor> *const context,
   FuncGraphPtr fg = std::make_shared<FuncGraph>();
   auto new_cnode = CreateRealMakeTuple(addr_list, fg);
   AnfAlgo::SetOutputKernelTensor(new_kernel_tensor, 0, new_cnode.get());
-  AnfAlgo::SetOutputAddr(new_device_tensor, 0, new_cnode.get());
+  AnfAlgo::SetOutputAddr(new_device_tensor, 0, new_cnode);
   created_new_graphs_.emplace_back(fg);
   created_new_nodes_.emplace_back(new_cnode);
   new_device_tensor->SetNodeIndex(new_cnode, 0);

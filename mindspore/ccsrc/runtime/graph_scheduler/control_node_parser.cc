@@ -393,7 +393,7 @@ void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index
   MS_LOG(DEBUG) << "Create address for front node:" << front_node->DebugString()
                 << " backend node:" << backend_node->DebugString() << " index:" << front_node_with_index.second
                 << " addr:" << address << " size:" << tensor_size;
-  AnfAlgo::SetOutputAddr(address, front_node_with_index.second, front_node.get());
+  AnfAlgo::SetOutputAddr(address, front_node_with_index.second, front_node);
   UpdateRefCount(address.get(), true);
 }
 
@@ -499,7 +499,7 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
   MS_LOG(INFO) << "Create address for node that has no corresponding backend node:"
                << common::AnfAlgo::GetNodeDebugString(node) << " addr:" << address << " size:" << size
                << ", type id:" << type_id;
-  AnfAlgo::SetOutputAddr(address, front_node_with_index.second, node.get());
+  AnfAlgo::SetOutputAddr(address, front_node_with_index.second, node);
   UpdateRefCount(address.get(), true);
 }
 

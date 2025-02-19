@@ -122,7 +122,7 @@ void SetDeviceAddress(const AnfNodePtr &input_node, const tensor::BaseTensorPtr 
     if (tensor_address->GetTensorStorageInfo() != nullptr) {
       MS_EXCEPTION(RuntimeError) << "Not support view tensor.";
     }
-    AnfAlgo::SetOutputAddr(address, 0, input_node.get());
+    AnfAlgo::SetOutputAddr(address, 0, input_node);
   }
 }
 
