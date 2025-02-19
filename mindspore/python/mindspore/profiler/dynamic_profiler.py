@@ -84,27 +84,27 @@ class DynamicProfilerArgs:
 
     def _check_params_type(self):
         """ check params type."""
-        if not isinstance(self._start_step, int):
+        if type(self._start_step) != int: # pylint: disable=C0123
             logger.warning("start_step should be int type, start_step will be reset to -1.")
             self._start_step = -1
 
-        if not isinstance(self._stop_step, int):
+        if type(self._stop_step) != int: # pylint: disable=C0123
             logger.warning("stop_step should be int type, stop_step will be reset to -1.")
             self._stop_step = -1
 
-        if not isinstance(self._aicore_metrics, int):
+        if type(self._aicore_metrics) != int: # pylint: disable=C0123
             logger.warning("aicore_metrics should be int type, aicore_metrics will be reset to -1.")
             self._aicore_metrics = -1
 
-        if not isinstance(self._profiler_level, int):
+        if type(self._profiler_level) != int: # pylint: disable=C0123
             logger.warning("profiler_level should be int type, profiler_level will be reset to 0.")
             self._profiler_level = 0
 
-        if not isinstance(self._analyse_mode, int):
+        if type(self._analyse_mode) != int: # pylint: disable=C0123
             logger.warning("analyse_mode should be int type, analyse_mode will be reset to -1.")
             self._analyse_mode = -1
 
-        if not isinstance(self._activities, int):
+        if type(self._activities) != int: # pylint: disable=C0123
             logger.warning("activities should be int type, activities will be reset to 0.")
             self._activities = 0
 
