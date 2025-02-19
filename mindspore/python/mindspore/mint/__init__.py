@@ -255,7 +255,7 @@ from mindspore.ops.function.math_func import diff_ext as diff
 # 100
 
 # 101
-
+from mindspore.ops.auto_generate import range_ext as range
 # 102
 
 # 103
@@ -1838,7 +1838,7 @@ __all__ = [
     # 100
 
     # 101
-
+    'range',
     # 102
 
     # 103

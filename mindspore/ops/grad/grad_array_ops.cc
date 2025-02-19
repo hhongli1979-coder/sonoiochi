@@ -1125,6 +1125,7 @@ REG_BPROP_BUILDER("Clone").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("Range").FreeUselessValues_IO({}, {}).SetBody(ReturnZeros);
+REG_BPROP_BUILDER("RangeExt").FreeUselessValues_IO({}, {}).SetBody(ReturnZeros);
 REG_BPROP_BUILDER("Arange").FreeUselessValues_IO({}, {}).SetBody(ReturnZeros);
 
 REG_BPROP_BUILDER("Pack").SetUnusedInputs({i0, i1}).SetBody(StackBpropFunc);
