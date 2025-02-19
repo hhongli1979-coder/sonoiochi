@@ -49,7 +49,13 @@ Status StrategyLoader::LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_n
   }
   StrategyMap stra_map;
   StrategyMap out_stra_map;
-  if ((StrategyCheckpoint::GetInstance().LoadAutoOpStrategy(&stra_map, &out_stra_map) != SUCCESS)) {
+  TensorLayoutValueMap layout_map;
+  TensorLayoutValueMap out_layout_map;
+  TensorLayoutValueMap layoutnewshape_map;
+  TensorLayoutValueMap out_layoutnewshape_map;
+  MS_LOG(WARNING) << "wjc!!!!Now load";
+  if ((StrategyCheckpoint::GetInstance().LoadAutoOpStrategy(&stra_map, &out_stra_map, &layout_map, &out_layout_map,
+                                                            &layoutnewshape_map, &out_layoutnewshape_map) != SUCCESS)) {
     return FAILED;
   }
   MS_LOG(INFO) << "Load strategies map from json successfully";
@@ -66,19 +72,112 @@ Status StrategyLoader::LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_n
     MS_EXCEPTION_IF_NULL(operator_info);
 
     std::string strategy_key_name = cnode->fullname_with_scope();
-    if (stra_map.find(strategy_key_name) == stra_map.end()) {
+    if (stra_map.find(strategy_key_name) == stra_map.end() && layout_map.find(strategy_key_name) == layout_map.end() &&
+        layoutnewshape_map.find(strategy_key_name) == layoutnewshape_map.end()) {
       MS_LOG_WITH_NODE(WARNING, node) << "Not found strategy for " << strategy_key_name;
       return FAILED;
     }
-    StrategyPtr s_strategy = stra_map[strategy_key_name];
-    operator_info->SetSelectedStrategy(s_strategy, 0);
 
-    StrategyPtr o_strategy = nullptr;
-    if (out_stra_map.find(strategy_key_name) != out_stra_map.end()) {
-      o_strategy = out_stra_map[strategy_key_name];
-      operator_info->set_out_strategy(o_strategy);
+    std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts;
+    std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
+    std::vector<TensorLayoutBasePtr> in_tensor_layouts_new;
+    std::vector<TensorLayoutBasePtr> out_tensor_layouts_new;
+    if (layoutnewshape_map.find(strategy_key_name) != layoutnewshape_map.end()) {
+      auto layout_value_tuple = layoutnewshape_map[strategy_key_name];
+      if (ConvertValueTupleToTensorLayoutVector(layout_value_tuple, operator_info->inputs_shape_new(), &in_tensor_layouts_new) != SUCCESS) {
+        return FAILED;
+      }
+      if (out_layoutnewshape_map.find(strategy_key_name) != out_layoutnewshape_map.end()) {
+        auto out_layout_value_tuple = out_layoutnewshape_map[strategy_key_name];
+        if (ConvertValueTupleToTensorLayoutVector(out_layout_value_tuple, operator_info->outputs_shape_new(), &out_tensor_layouts_new) != SUCCESS) {
+          return FAILED;
+        }
+      }
     }
-    Status initRet = operator_info->InitSelectedStrategy(s_strategy, o_strategy);
+
+    if (layout_map.find(strategy_key_name) != layout_map.end()) {
+      // 获取in_layout
+      auto layout_value_tuple = layout_map[strategy_key_name];
+      std::vector<ValuePtr> layout_value_vector = layout_value_tuple->value();
+      if (operator_info->inputs_shape().size() != layout_value_vector.size()) {
+        MS_LOG(ERROR) << "The in_layout configured for node is not equal to its input nums";
+        return FAILED;
+      }
+
+      for (size_t i = 0; i < layout_value_vector.size(); ++i) {
+        auto layout_item = layout_value_vector[i];
+        std::vector<std::string> alias_name;
+        std::vector<int64_t> device_matrix_vector;
+        std::vector<std::vector<int64_t>> tensor_map_vector;
+        bool interleaved_parallel;
+        if (GetLayoutFromAttrValue(layout_item, &alias_name, &device_matrix_vector, &tensor_map_vector,
+                                  &interleaved_parallel) != SUCCESS) {
+          return FAILED;
+        }
+        auto in_layout = std::make_shared<TensorLayout>();
+        if (in_layout->InitFromExtendVector(device_matrix_vector, tensor_map_vector, operator_info->inputs_shape()[i],
+                                            interleaved_parallel) != SUCCESS) {
+            MS_LOG(ERROR) << "The in_layout configured incorrect, device_matrix:" << device_matrix_vector
+                        << ", tensor_map:" << tensor_map_vector;
+          return FAILED;
+        }
+        in_tensor_layouts.push_back(in_layout);
+      }
+    
+    
+      if (out_layout_map.find(strategy_key_name) != out_layout_map.end()) {
+        // 获取out_layout
+        auto out_layout_value_tuple = out_layout_map[strategy_key_name];
+        std::vector<ValuePtr> out_layout_value_vector = out_layout_value_tuple->value();
+        if (operator_info->outputs_shape().size() != out_layout_value_vector.size()) {
+          MS_LOG(ERROR) << "The in_layout configured for node is not equal to its input nums";
+          return FAILED;
+        }
+        for (size_t i = 0; i < out_layout_value_vector.size(); ++i) {
+          auto layout_item = out_layout_value_vector[i];
+          std::vector<std::string> alias_name;
+          std::vector<int64_t> device_matrix_vector;
+          std::vector<std::vector<int64_t>> tensor_map_vector;
+          bool interleaved_parallel;
+          if (GetLayoutFromAttrValue(layout_item, &alias_name, &device_matrix_vector, &tensor_map_vector,
+                                    &interleaved_parallel) != SUCCESS) {
+            return FAILED;
+          }
+          auto out_layout = std::make_shared<TensorLayout>();
+          if (out_layout->InitFromExtendVector(device_matrix_vector, tensor_map_vector, operator_info->outputs_shape()[i],
+                                              interleaved_parallel) != SUCCESS) {
+              MS_LOG(ERROR) << "The in_layout configured incorrect, device_matrix:" << device_matrix_vector
+                          << ", tensor_map:" << tensor_map_vector;
+            return FAILED;
+          }
+          out_tensor_layouts.push_back(out_layout);
+        }
+      }
+    }
+
+    
+
+    // stra
+    StrategyPtr s_strategy = nullptr;
+    StrategyPtr o_strategy = nullptr;
+    if (stra_map.find(strategy_key_name) != stra_map.end()) {
+      s_strategy = stra_map[strategy_key_name];
+      operator_info->SetSelectedStrategy(s_strategy, 0);
+
+      if (out_stra_map.find(strategy_key_name) != out_stra_map.end()) {
+        o_strategy = out_stra_map[strategy_key_name];
+        operator_info->set_out_strategy(o_strategy);
+      }
+    }
+
+
+    operator_info->set_auto_parallel(false);
+    Status initRet = FAILED;
+    if (layoutnewshape_map.find(strategy_key_name) != layoutnewshape_map.end()) {
+      initRet = operator_info->Init(s_strategy, o_strategy, in_tensor_layouts_new, out_tensor_layouts_new);
+    } else {
+      initRet = operator_info->Init(s_strategy, o_strategy, in_tensor_layouts, out_tensor_layouts);
+    }
     if (initRet == SUCCESS) {
       MS_LOG(INFO) << "Init selected strategy succeeded.";
     } else {
@@ -102,17 +201,55 @@ void StrategyLoader::SaveStrategyToFile(const std::vector<AnfNodePtr> &all_nodes
   }
   StrategyMap stra_map;
   StrategyMap out_stra_map;
+  TensorLayoutValueMap layout_map;
+  TensorLayoutValueMap out_layout_map;
+  TensorLayoutValueMap layoutnewshape_map;
+  TensorLayoutValueMap out_layoutnewshape_map;
 
   for (auto &node : all_nodes) {
     auto cnode = node->cast<CNodePtr>();
-    if (cnode == nullptr) {
+    if ((cnode == nullptr) || (!IsValueNode<Primitive>(cnode->input(0)))) {
       continue;
     }
-    std::string strategy_key_name = cnode->fullname_with_scope();
     OperatorInfoPtr op = cnode->user_data<OperatorInfo>();
     if (op == nullptr) {
       continue;
     }
+    std::string strategy_key_name = cnode->fullname_with_scope();
+    // 保存layout_value_vector作为key值
+    ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
+    PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
+    auto prim_attrs = prim->attrs();
+    auto is_new_shape_base_node = IsSupportNewShapeBaseNode(cnode);
+    // in layout
+    if (prim_attrs.count(IN_LAYOUT) > 0) {
+      auto layout_value = prim_attrs.at(IN_LAYOUT);
+      if (!layout_value->isa<ValueSequence>()) {
+        MS_LOG(ERROR) << "The in_layout configured for node is not a tuple";
+        return;
+      }
+      auto layout_value_tuple = layout_value->cast<ValueTuplePtr>();
+      if (!is_new_shape_base_node) {
+        layout_map[strategy_key_name] = layout_value_tuple;
+      } else {
+        layoutnewshape_map[strategy_key_name] = layout_value_tuple;
+      }
+    }
+
+    // out layout
+    if (prim_attrs.count(OUT_LAYOUT) > 0) {
+      auto layout_value = prim_attrs.at(OUT_LAYOUT);
+      if (!layout_value->isa<ValueSequence>()) {
+        MS_LOG(EXCEPTION) << "The in_layout configured for node is not a tuple";
+      }
+      auto layout_value_tuple = layout_value->cast<ValueTuplePtr>();
+      if (!is_new_shape_base_node) {
+        out_layout_map[strategy_key_name] = layout_value_tuple;
+      } else {
+        out_layoutnewshape_map[strategy_key_name] = layout_value_tuple;
+      }
+    }
+
     StrategyPtr s_strategy = op->selected_strategy();
     if (s_strategy != nullptr) {
       stra_map[strategy_key_name] = s_strategy;
@@ -122,7 +259,8 @@ void StrategyLoader::SaveStrategyToFile(const std::vector<AnfNodePtr> &all_nodes
       out_stra_map[strategy_key_name] = o_strategy;
     }
   }
-  if (StrategyCheckpoint::GetInstance().SaveAutoOpStrategy(stra_map, out_stra_map) != SUCCESS) {
+  if (StrategyCheckpoint::GetInstance().SaveAutoOpStrategy(stra_map, out_stra_map, layout_map, out_layout_map,
+                                                           layoutnewshape_map, out_layoutnewshape_map) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Save strategy checkpoint failed";
   }
   MS_LOG(INFO) << "Success save strategies to file.";
