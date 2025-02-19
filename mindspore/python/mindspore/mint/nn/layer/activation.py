@@ -246,6 +246,20 @@ class GLU(Cell):
         return mint.nn.functional.glu(input, self.dim)
 
 
+class Softsign(Cell):
+    r"""
+    Compute the Softsign activation function element-wise.
+
+    """
+
+    def __init__(self):
+        """Initialize Softsign."""
+        super(Softsign, self).__init__()
+
+    def construct(self, input):
+        return mint.nn.functional.softsign(input)
+
+
 class Tanh(Cell):
     r"""
     Applies the Tanh function element-wise, returns a new tensor with the hyperbolic tangent of the elements of input.
@@ -357,6 +371,7 @@ __all__ = [
     'SiLU',
     'ELU',
     'GLU',
+    'Softsign',
     'Tanh',
     'Threshold',
 ]
