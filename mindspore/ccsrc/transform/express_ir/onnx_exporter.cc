@@ -71,7 +71,8 @@ using GenAttrFuncType =
   std::function<void(ValuePtr, onnx::AttributeProto_AttributeType, onnx::AttributeProto *, const PrimitivePtr &)>;
 
 bool IsIgnoredIdentityNode(const AnfNodePtr &node) {
-  return IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimLoad);
+  return IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimLoad) ||
+         IsPrimitiveCNode(node, prim::kPrimIdentity);
 }
 
 /*
@@ -3018,31 +3019,54 @@ void OnnxExporter::ExportPrimScatterNd(const FuncGraphPtr &, const CNodePtr &nod
 void OnnxExporter::ExportPrimArgMaxWithValue(const FuncGraphPtr &, const CNodePtr &node,
                                              std::map<AnfNodePtr, std::string> *node_map_ptr,
                                              onnx::GraphProto *const graph_proto) {
+  auto mng = fg->manager();
+  MS_EXCEPTION_IF_NULL(mng);
+  auto iter = mng->node_users().find(node);
+  if (iter == mng->node_users().end()) {
+    MS_LOG(EXCEPTION) << "node has no output in manager. " << node->DebugString();
+  }
+  const auto &users = mng->node_users()[node];
+
+  bool export_args = false;
+  bool export_value = false;
+  for (const auto &user : users) {
+    if (IsPrimitiveCNode(user.first, prim::kPrimTupleGetItem)) {
+      auto index_node = user.first->cast<CNodePtr>()->inputs().at(kTwoNum);
+      MS_EXCEPTION_IF_NULL(index_node);
+      auto index = GetValue<int64_t>(index_node->cast<ValueNodePtr>()->value());
+      if (index == 0) {
+        export_args = true;
+      } else {
+        export_value = true;
+      }
+    }
+  }
+
   auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   auto input_x_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto axis = GetOpAttribute<int64_t>(node, "axis");
   auto keep_dims = GetOpAttribute<bool>(node, "keep_dims");
 
-  auto indices_output_name = MakeOutputName(node_name, kZeroNum);
-  auto indices_cast_name = indices_output_name + "_cast";
+  if (export_args) {
+    auto indices_output_name = MakeOutputName(node_name, kZeroNum);
 
-  onnx::NodeProto *argmax_proto = graph_proto->add_node();
-  argmax_proto->set_op_type("ArgMax");
-  argmax_proto->add_input(input_x_name);
-  argmax_proto->add_output(indices_cast_name);
-  onnx::AttributeProto *argmax_axis_attr_proto = argmax_proto->add_attribute();
-  argmax_axis_attr_proto->set_name("axis");
-  argmax_axis_attr_proto->set_type(onnx::AttributeProto_AttributeType_INT);
-  argmax_axis_attr_proto->set_i(axis);
-  onnx::AttributeProto *argmax_keepdims_attr_proto = argmax_proto->add_attribute();
-  argmax_keepdims_attr_proto->set_name("keepdims");
-  argmax_keepdims_attr_proto->set_type(onnx::AttributeProto_AttributeType_INT);
-  argmax_keepdims_attr_proto->set_i(keep_dims);
-
-  AddCastOp(indices_cast_name, indices_output_name, onnx::TensorProto_DataType_INT32, graph_proto);
-
-  auto max_output_name = MakeOutputName(node_name, kOneNum);
-  AddReduceOp("ReduceMax", input_x_name, max_output_name, {axis}, keep_dims, graph_proto);
+    onnx::NodeProto *argmax_proto = graph_proto->add_node();
+    argmax_proto->set_op_type("ArgMax");
+    argmax_proto->add_input(input_x_name);
+    argmax_proto->add_output(indices_output_name);
+    onnx::AttributeProto *argmax_axis_attr_proto = argmax_proto->add_attribute();
+    argmax_axis_attr_proto->set_name("axis");
+    argmax_axis_attr_proto->set_type(onnx::AttributeProto_AttributeType_INT);
+    argmax_axis_attr_proto->set_i(axis);
+    onnx::AttributeProto *argmax_keepdims_attr_proto = argmax_proto->add_attribute();
+    argmax_keepdims_attr_proto->set_name("keepdims");
+    argmax_keepdims_attr_proto->set_type(onnx::AttributeProto_AttributeType_INT);
+    argmax_keepdims_attr_proto->set_i(keep_dims);
+  }
+  if (export_value) {
+    auto max_output_name = MakeOutputName(node_name, kOneNum);
+    AddReduceOp("ReduceMax", input_x_name, max_output_name, {axis}, keep_dims, graph_proto);
+  }
 }
 
 void OnnxExporter::ExportPrimArgMinWithValue(const FuncGraphPtr &, const CNodePtr &node,

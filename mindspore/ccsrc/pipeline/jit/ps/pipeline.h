@@ -276,6 +276,7 @@ void FinalizeCluster();
 void SwapCache(const tensor::TensorPyPtr &host, const tensor::TensorPyPtr &device,
                const tensor::TensorPyPtr &block_mapping, const bool &type);
 bool IsPhaseExport(const std::string &phase);
+bool IsPhaseExportOnnx(const std::string &phase);
 py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBasePtr &abs);
 void SetLoopCount(const ResourcePtr &resource);
 void ResetId(const ResourcePtr &resource);
