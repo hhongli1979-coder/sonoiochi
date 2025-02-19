@@ -26,6 +26,7 @@
 #include "ir/tensor.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "utils/file_utils.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 // namespace to support debug utils
@@ -313,8 +314,8 @@ void BaseDigraph::FuncGraphParameters(const FuncGraphPtr &key) {
     auto param = parameter->cast<ParameterPtr>();
     if (param && param->has_default()) {
       auto tensor_v = param->default_param();
-      if (tensor_v && tensor_v->isa<tensor::Tensor>()) {
-        auto tensor = tensor_v->cast<tensor::TensorPtr>();
+      if (tensor_v && (tensor_v->isa<tensor::Tensor>() || tensor_v->isa<tensor::TensorPy>())) {
+        auto tensor = tensor::GetTensorFromDefaultParam(tensor_v);
         auto &shape = tensor->shape();
         std::ostringstream shape_str;
         std::copy(shape.begin(), shape.end(), std::ostream_iterator<int>(shape_str, ","));

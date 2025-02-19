@@ -78,7 +78,7 @@ STATUS SetResizeDataInfo(const api::CNodePtr &cnode, const api::PrimitivePtr &pr
     MS_LOG(ERROR) << "invalid parameter node. " << cnode->fullname_with_scope();
     return RET_ERROR;
   }
-  auto tensor_info = param_node->default_param()->cast<api::TensorPtr>();
+  auto tensor_info = param_node->default_param_data()->cast<api::TensorPtr>();
   if (tensor_info == nullptr || tensor_info->DataSize() == 0) {
     MS_LOG(ERROR) << "tensor_info is invalid. " << cnode->fullname_with_scope();
     return RET_ERROR;

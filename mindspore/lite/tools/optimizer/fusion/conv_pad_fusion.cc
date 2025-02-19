@@ -51,8 +51,8 @@ void ReplaceParamsAndNodes(const FuncGraphPtr &func_graph, const CNodePtr &conv_
                            const std::string &pattern_name) {
   auto paddings = pad_cnode->input(kInputIndexTwo)->cast<ParameterPtr>();
   MS_ASSERT(paddings != nullptr);
-  MS_ASSERT(paddings->default_param() != nullptr);
-  auto pad_list = std::dynamic_pointer_cast<tensor::Tensor>(paddings->default_param());
+  MS_ASSERT(paddings->default_param_data() != nullptr);
+  auto pad_list = std::dynamic_pointer_cast<tensor::Tensor>(paddings->default_param_data());
   MS_ASSERT(pad_list != nullptr);
   MS_ASSERT(pad_list->ElementsNum() == kPadElementNum);
   auto pad_data = static_cast<int32_t *>(pad_list->data_c());
@@ -129,7 +129,7 @@ bool IsPrimitiveProper(const CNodePtr &pad_cnode) {
     return false;
   }
   auto pad_list = pad_cnode->input(kInputIndexTwo)->cast<ParameterPtr>();
-  auto tensor_param = pad_list->default_param();
+  auto tensor_param = pad_list->default_param_data();
   if (tensor_param == nullptr) {
     return false;
   }

@@ -81,7 +81,7 @@ class FSEEncoder {
                    mindspore::TensorCompressionType compress_type) {
     CHECK_NULL_RETURN(weight);
     CHECK_NULL_RETURN(quants);
-    auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
+    auto tensor_info = weight->default_param_data()->cast<tensor::TensorPtr>();
     CHECK_NULL_RETURN(tensor_info);
 
     auto data_c = static_cast<T *>(tensor_info->data_c());

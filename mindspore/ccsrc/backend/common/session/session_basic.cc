@@ -74,6 +74,7 @@
 #endif
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/e2e_dump.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace session {
@@ -204,19 +205,19 @@ bool NeedDiscardTensorProperties(const std::string &op_device_target,
   return true;
 }
 
-ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph,
-                                     const tensor::BaseTensorPtr &input_tensor, const BackendOpRunInfoPtr &op_run_info,
-                                     InputType input_type) {
+ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph, const ValuePtr &input,
+                                     const BackendOpRunInfoPtr &op_run_info, InputType input_type) {
   MS_EXCEPTION_IF_NULL(graph);
   auto param = graph->NewParameter();
   MS_EXCEPTION_IF_NULL(param);
   if (input_type == InputType::kParameter) {
-    param->set_default_param(input_tensor);
+    param->set_default_param(input);
   }
 
   // set the kernel info of parameter
-  auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  auto input_tensor = tensor::GetBaseTensorFromDefaultParam(input);
   MS_EXCEPTION_IF_NULL(input_tensor);
+  auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
   if (NeedDiscardTensorProperties(op_run_info->base_op_run_info.device_target, device_address)) {
     kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{kOpFormat_DEFAULT});
@@ -1220,8 +1221,7 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const BackendO
       (void)inputs.emplace_back(value_node);
       continue;
     }
-    auto parameter =
-      ConstructRunOpParameter(graph, input_values[i]->cast<tensor::BaseTensorPtr>(), op_run_info, input_type[i]);
+    auto parameter = ConstructRunOpParameter(graph, input_values[i], op_run_info, input_type[i]);
     (void)inputs.emplace_back(parameter);
     auto mutable_inputs = graph->MutableInputs();
     MS_EXCEPTION_IF_NULL(mutable_inputs);

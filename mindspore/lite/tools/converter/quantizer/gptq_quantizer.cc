@@ -206,7 +206,7 @@ int GptqQuantizer::UpdateWeightNode(const FuncGraphPtr &func_graph,
         auto parameter = input_node->cast<ParameterPtr>();
         CHECK_NULL_RETURN(parameter);
         MS_CHECK_TRUE_MSG(parameter->has_default(), RET_ERROR, "Parameter has no default_param.");
-        auto weight_tensor = parameter->default_param()->cast<tensor::TensorPtr>();
+        auto weight_tensor = parameter->default_param_data()->cast<tensor::TensorPtr>();
         MS_CHECK_TRUE_MSG(weight_tensor != nullptr, RET_ERROR, "default_param can not cast to tensor::Tensor.");
         weight_tensor->set_data_type(kNumberTypeInt8);
         size_t new_size = weights.at(weight_tensor_name)->elements_num * sizeof(int8_t);

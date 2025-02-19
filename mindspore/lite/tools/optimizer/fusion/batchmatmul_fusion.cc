@@ -47,8 +47,8 @@ void *GetInputAddr(const AnfNodePtr &node, size_t input_index) {
   }
   if (cnode->input(input_index)->isa<Parameter>()) {
     auto param_input = cnode->input(input_index)->cast<ParameterPtr>();
-    MS_CHECK_TRUE_RET(param_input->default_param() != nullptr, nullptr);
-    auto tensor_info = param_input->default_param()->cast<tensor::TensorPtr>();
+    MS_CHECK_TRUE_RET(param_input->default_param_data() != nullptr, nullptr);
+    auto tensor_info = param_input->default_param_data()->cast<tensor::TensorPtr>();
     if (tensor_info == nullptr) {
       MS_LOG(ERROR) << "param not tensor::Tensor";
       return nullptr;
@@ -66,7 +66,7 @@ STATUS GetRightMatmulInputParamter(const CNodePtr &stack_node, const ParameterPt
   MS_CHECK_TRUE_RET(fc != nullptr, lite::RET_NULL_PTR);
   auto fc_weight = fc->input(kInputIndexTwo)->cast<ParameterPtr>();
   MS_CHECK_TRUE_RET(fc_weight != nullptr, lite::RET_NULL_PTR);
-  auto fc_weight_param = std::dynamic_pointer_cast<tensor::Tensor>(fc_weight->default_param());
+  auto fc_weight_param = std::dynamic_pointer_cast<tensor::Tensor>(fc_weight->default_param_data());
   MS_CHECK_TRUE_RET(fc_weight_param != nullptr, lite::RET_NULL_PTR);
   auto tensor_size = fc_weight_param->Size();
   auto rmatmul_input_shape = fc_weight_param->shape();
@@ -170,7 +170,7 @@ bool IsFCNonBias(const CNodePtr &fc) {
     if (!bias_param->has_default()) {
       return false;
     }
-    auto bias_default_param = bias_param->default_param();
+    auto bias_default_param = bias_param->default_param_data();
     if (bias_default_param == nullptr || !utils::isa<tensor::TensorPtr>(bias_default_param)) {
       return false;
     }
@@ -220,7 +220,7 @@ int ResetReshapeParameters(const AnfNodePtr &reshape_node) {
   MS_ASSERT(reshape_cnode != nullptr);
   auto reshape_shape_param = reshape_cnode->input(kInputIndexTwo)->cast<ParameterPtr>();
   MS_ASSERT(reshape_shape_param != nullptr);
-  auto shape_tensor = std::dynamic_pointer_cast<tensor::Tensor>(reshape_shape_param->default_param());
+  auto shape_tensor = std::dynamic_pointer_cast<tensor::Tensor>(reshape_shape_param->default_param_data());
   auto rmatmul_input_shape = shape_tensor->shape();
 
   std::vector<int64_t> shape(1, 0);

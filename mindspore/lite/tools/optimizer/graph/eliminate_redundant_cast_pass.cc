@@ -32,7 +32,7 @@ int EliminateRedundantCastPass::RemoveCastOp(const AnfNodePtr &anf_node, const F
 
   auto dst_type_tensor = cast_cnode->input(2)->cast<ParameterPtr>();
   MS_CHECK_TRUE_RET(dst_type_tensor != nullptr, lite::RET_NO_CHANGE);
-  auto tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(dst_type_tensor->default_param());
+  auto tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(dst_type_tensor->default_param_data());
   MS_CHECK_TRUE_RET(tensor_info != nullptr, lite::RET_NO_CHANGE);
   MS_CHECK_TRUE_RET(tensor_info->ElementsNum() == 1, lite::RET_NO_CHANGE);
 

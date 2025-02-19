@@ -428,7 +428,7 @@ void GetParameterAndTensor(const AnfNodePtr &node, ParameterPtr *param_node, ten
     return;
   }
 
-  *tensor_info = std::static_pointer_cast<tensor::Tensor>((*param_node)->default_param());
+  *tensor_info = std::static_pointer_cast<tensor::Tensor>((*param_node)->default_param_data());
   if (*tensor_info == nullptr) {
     MS_LOG(INFO) << "default_param can not cast to tensor::Tensor";
     return;
@@ -1058,8 +1058,8 @@ tensor::TensorPtr GetNodeTensor(const AnfNodePtr &node) {
   // Only Parameter or ValueNode Node has tensor
   if (node->isa<Parameter>()) {
     auto parameter = node->cast<ParameterPtr>();
-    if (parameter->default_param() != nullptr) {
-      return parameter->default_param()->cast<tensor::TensorPtr>();
+    if (parameter->default_param_data() != nullptr) {
+      return parameter->default_param_data()->cast<tensor::TensorPtr>();
     }
   } else if (node->isa<ValueNode>()) {
     return node->cast<ValueNodePtr>()->value()->cast<tensor::TensorPtr>();
@@ -1290,16 +1290,16 @@ std::vector<schema::QuantParamT> GetQuantParamWithFakeQuantNode(const CNodePtr &
   tensor::TensorPtr max_value;
   auto min_input = fake_quant_node->input(kFakeQuantMinIndex + kPrimOffset);
   if (utils::isa<ParameterPtr>(min_input) && min_input->cast<ParameterPtr>()->has_default() &&
-      min_input->cast<ParameterPtr>()->default_param() != nullptr) {
-    min_value = min_input->cast<ParameterPtr>()->default_param()->cast<tensor::TensorPtr>();
+      min_input->cast<ParameterPtr>()->default_param_data() != nullptr) {
+    min_value = min_input->cast<ParameterPtr>()->default_param_data()->cast<tensor::TensorPtr>();
   } else {
     MS_LOG(ERROR) << "Quant param get min value failed";
     return {};
   }
   auto max_input = fake_quant_node->input(kFakeQuantMaxIndex + kPrimOffset);
   if (utils::isa<ParameterPtr>(max_input) && max_input->cast<ParameterPtr>()->has_default() &&
-      max_input->cast<ParameterPtr>()->default_param() != nullptr) {
-    max_value = max_input->cast<ParameterPtr>()->default_param()->cast<tensor::TensorPtr>();
+      max_input->cast<ParameterPtr>()->default_param_data() != nullptr) {
+    max_value = max_input->cast<ParameterPtr>()->default_param_data()->cast<tensor::TensorPtr>();
   } else {
     MS_LOG(ERROR) << "Quant param get max value failed";
     return {};

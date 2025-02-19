@@ -394,7 +394,7 @@ tensor::TensorPtr TfBidirectionGruFusion::GetDefaultTensorInfo(const AnfNodePtr 
     MS_LOG(DEBUG) << "parameter not have default value";
     return nullptr;
   }
-  auto tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(parameter->default_param());
+  auto tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(parameter->default_param_data());
   return tensor_info;
 }
 

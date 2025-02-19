@@ -51,10 +51,10 @@ std::vector<int> GetSliceBeginAndSize(const CNodePtr &cnode, const int index) {
     return content;
   }
   auto param_node = node->cast<ParameterPtr>();
-  if (param_node == nullptr || !param_node->has_default() || param_node->default_param() == nullptr) {
+  if (param_node == nullptr || !param_node->has_default() || param_node->default_param_data() == nullptr) {
     return content;
   }
-  auto tensor_info = param_node->default_param()->cast<tensor::TensorPtr>();
+  auto tensor_info = param_node->default_param_data()->cast<tensor::TensorPtr>();
   if (tensor_info == nullptr) {
     return content;
   }
@@ -91,7 +91,7 @@ std::vector<int64_t> GetDefaultParamShape(const ParameterPtr &param) {
   MS_ASSERT(param != nullptr);
   MS_ASSERT(param->has_default());
   std::vector<int64_t> shape_vector;
-  auto default_param = param->default_param();
+  auto default_param = param->default_param_data();
   if (default_param == nullptr) {
     MS_LOG(ERROR) << "default_param is nullptr";
     return shape_vector;
@@ -111,7 +111,7 @@ std::vector<int64_t> GetDefaultParamShape(const ParameterPtr &param) {
 bool IsScalarNode(const AnfNodePtr &nodePtr) {
   MS_ASSERT(nodePtr != nullptr);
   if (utils::isa<ParameterPtr>(nodePtr) && nodePtr->cast<ParameterPtr>()->has_default()) {
-    auto tensor = utils::cast<tensor::TensorPtr>(utils::cast<ParameterPtr>(nodePtr)->default_param());
+    auto tensor = utils::cast<tensor::TensorPtr>(utils::cast<ParameterPtr>(nodePtr)->default_param_data());
     MS_ASSERT(tensor != nullptr);
     auto shape = tensor->shape();
     if (shape.empty() || (shape.size() == 1 && shape[0] == 1)) {
@@ -164,10 +164,10 @@ std::vector<int> GetTransposePerm(const CNodePtr &node) {
   }
   auto perm_param = perm_node->cast<ParameterPtr>();
   MS_ASSERT(perm_param != nullptr);
-  if (!perm_param->has_default() || perm_param->default_param() == nullptr) {
+  if (!perm_param->has_default() || perm_param->default_param_data() == nullptr) {
     return perm;
   }
-  auto perm_value = perm_param->default_param()->cast<tensor::TensorPtr>();
+  auto perm_value = perm_param->default_param_data()->cast<tensor::TensorPtr>();
   if (perm_value == nullptr) {
     return perm;
   }

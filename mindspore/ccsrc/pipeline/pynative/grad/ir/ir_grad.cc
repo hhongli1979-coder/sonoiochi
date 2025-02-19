@@ -27,6 +27,7 @@
 #include "frontend/optimizer/ad/pynative_jit_grad.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "include/common/utils/tensor_py.h"
 #include "include/common/profiler.h"
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
@@ -618,14 +619,14 @@ AnfNodePtr IrGrad::BuildKNode(const AnfNodePtr &prim, const GradParamPtr &grad_p
 
 void IrGrad::UpdateSensParameter(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
-  if (value->isa<tensor::BaseTensor>()) {
-    const auto &sens_tensor = value->cast<tensor::BaseTensorPtr>();
+  if (value->isa<mindspore::tensor::TensorPy>() || value->isa<tensor::BaseTensor>()) {
+    const auto &sens_tensor = mindspore::tensor::GetBaseTensorFromDefaultParam(value);
     const auto &auto_grad_meta_data = impl::get_autograd_meta_impl(sens_tensor);
     MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
     const auto variable = auto_grad_meta_data->UnsafeGetVariableImpl();
     // Return input parameter or weight parameter for net, if v is parameter just entry once
     if (auto_grad_meta_data->input_type() == InputType::kParameter && variable == nullptr) {
-      (void)ir_bprop_->AddParameterNode(sens_tensor,
+      (void)ir_bprop_->AddParameterNode(value,
                                         PyNativeAlgo::Common::SetAbstractValueToAnyValue(sens_tensor->ToAbstract()));
       param_meta_grad_info_[sens_tensor] = auto_grad_meta_data;
     }
@@ -680,11 +681,12 @@ void IrGrad::SetSensAndWeights(const tensor::BaseTensorPtrList &weights, bool ha
     UpdateTapeParameter(weight_tensor);
   }
   for (auto &weight : ad_param_->weights_used_in_graph_) {
-    auto tensor = PyNativeAlgo::Common::GetTensorFromParam(weight);
+    auto value = PyNativeAlgo::Common::GetTensorFromParam(weight);
+    auto tensor = mindspore::tensor::GetBaseTensorFromDefaultParam(value);
     MS_EXCEPTION_IF_NULL(tensor);
     // Need get grad, but not used in bprop graph
     if (need_grad_weights_.find(tensor->id()) == need_grad_weights_.end()) {
-      UpdateTapeParameter(tensor);
+      UpdateTapeParameter(value);
     }
   }
 }
@@ -856,7 +858,8 @@ void IrGrad::DoParameterReplaceByManager(bool has_sens_arg) {
     weight_offset = weight_offset + 1;
   }
   for (size_t i = weight_offset; i < parameters.size(); ++i) {
-    auto tensor = PyNativeAlgo::Common::GetTensorFromParam(parameters[i]);
+    auto value = PyNativeAlgo::Common::GetTensorFromParam(parameters[i]);
+    auto tensor = mindspore::tensor::GetBaseTensorFromDefaultParam(value);
     MS_EXCEPTION_IF_NULL(tensor);
     auto parameter = ExtractParameter(tensor);
     MS_EXCEPTION_IF_NULL(parameter);
@@ -877,7 +880,8 @@ void IrGrad::DoParameterReplaceByUser(bool has_sens_arg, expander::bprop::UserTy
     weight_offset = weight_offset + 1;
   }
   for (size_t i = weight_offset; i < parameters.size(); ++i) {
-    auto tensor = PyNativeAlgo::Common::GetTensorFromParam(parameters[i]);
+    auto value = PyNativeAlgo::Common::GetTensorFromParam(parameters[i]);
+    auto tensor = mindspore::tensor::GetBaseTensorFromDefaultParam(value);
     MS_EXCEPTION_IF_NULL(tensor);
     auto parameter = ExtractParameter(tensor);
     MS_EXCEPTION_IF_NULL(parameter);
@@ -901,12 +905,13 @@ void IrGrad::ReplacePrimalParameter(bool has_sens_arg) {
   ElimateTupleGetItem();
 }
 
-void IrGrad::UpdateTapeParameter(const tensor::BaseTensorPtr &tensor) const {
+void IrGrad::UpdateTapeParameter(const ValuePtr &value) const {
+  auto tensor = tensor::GetBaseTensorFromDefaultParam(value);
   auto p = ad_param()->tape_->add_parameter();
   auto param = ExtractParameter(tensor);
   if (param == nullptr) {
     param =
-      ir_bprop_->CreateTapeParameter(tensor, PyNativeAlgo::Common::SetAbstractValueToAnyValue(tensor->ToAbstract()));
+      ir_bprop_->CreateTapeParameter(value, PyNativeAlgo::Common::SetAbstractValueToAnyValue(tensor->ToAbstract()));
   }
   MS_EXCEPTION_IF_NULL(param);
   const auto &param_info = tensor->param_info();
@@ -918,7 +923,7 @@ void IrGrad::UpdateTapeParameter(const tensor::BaseTensorPtr &tensor) const {
     }
   }
   TraceGuard trace_guard(MakeTraceInfo<TraceCopy>(p->debug_info()));
-  p->set_default_param(tensor);
+  p->set_default_param(value);
   p->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(tensor->ToAbstract()));
 }
 }  // namespace autograd

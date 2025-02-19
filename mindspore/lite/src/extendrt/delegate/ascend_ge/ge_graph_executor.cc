@@ -817,7 +817,7 @@ void GeGraphExecutor::GetParams(const FuncGraphPtr &anf_graph, backend::ge_backe
     auto para = anf_node->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(para);
     if (para->has_default()) {
-      auto value = para->default_param();
+      auto value = para->default_param_data();
       MS_EXCEPTION_IF_NULL(value);
       auto tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
       MS_EXCEPTION_IF_NULL(tensor);

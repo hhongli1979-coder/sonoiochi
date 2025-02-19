@@ -160,7 +160,7 @@ std::vector<int> GetIntParameterData(const ParameterPtr &param_ptr) {
     MS_LOG(DEBUG) << "Param has not default.";
     return result;
   }
-  auto default_param = param_ptr->default_param();
+  auto default_param = param_ptr->default_param_data();
   MS_CHECK_TRUE_MSG(default_param != nullptr, result, "default_param is nullptr.");
   if (!utils::isa<tensor::TensorPtr>(default_param)) {
     MS_LOG(DEBUG) << "Tensor info is not tensor::TensorPtr.";
@@ -191,7 +191,7 @@ std::vector<int64_t> GetInt64ParameterData(const ParameterPtr &param_ptr) {
     MS_LOG(DEBUG) << "Param has not default.";
     return result;
   }
-  auto default_param = param_ptr->default_param();
+  auto default_param = param_ptr->default_param_data();
   MS_CHECK_TRUE_MSG(default_param != nullptr, result, "default_param is nullptr.");
   if (!utils::isa<tensor::TensorPtr>(default_param)) {
     MS_LOG(DEBUG) << "Tensor info is not tensor::TensorPtr.";
@@ -222,7 +222,7 @@ std::vector<float> GetFloatParameterData(const ParameterPtr &param_ptr) {
     MS_LOG(DEBUG) << "Param has not default.";
     return result;
   }
-  auto default_param = param_ptr->default_param();
+  auto default_param = param_ptr->default_param_data();
   MS_CHECK_TRUE_MSG(default_param != nullptr, result, "default_param is nullptr.");
   if (!utils::isa<tensor::TensorPtr>(default_param)) {
     MS_LOG(DEBUG) << "Tensor info is not tensor::TensorPtr.";

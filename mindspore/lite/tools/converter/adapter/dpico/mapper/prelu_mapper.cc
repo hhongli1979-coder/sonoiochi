@@ -37,7 +37,7 @@ STATUS SetPReluDataInfo(const api::CNodePtr &cnode, const api::PrimitivePtr &pri
         MS_LOG(ERROR) << "input_param_node is nullptr.";
         return RET_ERROR;
       }
-      auto tensor_info = input_param_node->default_param()->cast<api::TensorPtr>();
+      auto tensor_info = input_param_node->default_param_data()->cast<api::TensorPtr>();
       if (tensor_info != nullptr && tensor_info->DataSize() != 0) {
         auto raw_datas = static_cast<float *>(tensor_info->data());
         auto elem_count = tensor_info->DataSize();

@@ -47,7 +47,7 @@ tensor::TensorPtr ConvertParameterFp16TensorToFp32(const ParameterPtr &parameter
     MS_LOG(WARNING) << parameter->fullname_with_scope() << " not has_default";
     return nullptr;
   }
-  auto tensor_info = parameter->default_param()->cast<tensor::TensorPtr>();
+  auto tensor_info = parameter->default_param_data()->cast<tensor::TensorPtr>();
   if (tensor_info == nullptr) {
     MS_LOG(WARNING) << "default_param can not cast to tensor::Tensor";
     return nullptr;
@@ -277,7 +277,7 @@ int WeightQuantizer::DoCompression(const CNodePtr &cnode, const ParameterPtr &pa
       mindspore::TensorCompressionType compress_type =
         dequant_strategy_ == ON_THE_FLY ? mindspore::kFSEInfer : mindspore::kFSE;
       ret = fse_encoder.Compress(parameter, quant_params, compress_type, max_segments_);
-      auto new_tensor_info = parameter->default_param()->cast<tensor::TensorPtr>();
+      auto new_tensor_info = parameter->default_param_data()->cast<tensor::TensorPtr>();
       CHECK_NULL_RETURN(new_tensor_info);
       weight_quantized_tensors_.insert(new_tensor_info);
       return ret;
@@ -301,7 +301,7 @@ int WeightQuantizer::DoCompression(const CNodePtr &cnode, const ParameterPtr &pa
     }
   } else {
     // compressed tensor is a new tensor.
-    auto tensor_info = parameter->default_param()->cast<tensor::TensorPtr>();
+    auto tensor_info = parameter->default_param_data()->cast<tensor::TensorPtr>();
     CHECK_NULL_RETURN(tensor_info);
     weight_quantized_tensors_.insert(tensor_info);
     MS_LOG(INFO) << parameter->fullname_with_scope() << " compression success.";
@@ -328,7 +328,7 @@ int WeightQuantizer::DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &pa
     mindspore::TensorCompressionType compress_type =
       dequant_strategy_ == ON_THE_FLY ? mindspore::kFSEInfer : mindspore::kFSE;
     status = fse_encoder.Compress(parameter, quant_params, compress_type);
-    auto new_tensor_info = parameter->default_param()->cast<tensor::TensorPtr>();
+    auto new_tensor_info = parameter->default_param_data()->cast<tensor::TensorPtr>();
     CHECK_NULL_RETURN(new_tensor_info);
     weight_quantized_tensors_.insert(new_tensor_info);
   }
@@ -358,7 +358,7 @@ int WeightQuantizer::InsertAscendDequantNode(const FuncGraphPtr &func_graph, con
     return RET_NO_CHANGE;
   }
   if (parameter->has_default() &&
-      parameter->default_param()->cast<tensor::TensorPtr>()->compression_type() == mindspore::kFSEInfer) {
+      parameter->default_param_data()->cast<tensor::TensorPtr>()->compression_type() == mindspore::kFSEInfer) {
     MS_LOG(ERROR) << tensor_name << " is fse encode. It will support in the further.";
     return RET_ERROR;
   } else {
@@ -404,7 +404,7 @@ int WeightQuantizer::InsertDequantNode(const FuncGraphPtr &func_graph, const CNo
     return RET_NO_CHANGE;
   }
   if (parameter->has_default() &&
-      parameter->default_param()->cast<tensor::TensorPtr>()->compression_type() == mindspore::kFSEInfer) {
+      parameter->default_param_data()->cast<tensor::TensorPtr>()->compression_type() == mindspore::kFSEInfer) {
     MS_LOG(INFO) << tensor_name << " insert FSEDecode node";
     if (type_id == kNumberTypeFloat32) {
       status = quant_manager.InsertFSEDecodeNode(func_graph, cnode, idx, kNumberTypeFloat32);

@@ -64,7 +64,7 @@ ValuePtr GetNodeValuePtr(AnfNodePtr input_node) {
   } else if (input_node->isa<Parameter>()) {
     auto parameter = input_node->cast<ParameterPtr>();
     if (parameter->has_default()) {
-      value = parameter->default_param();
+      value = parameter->default_param_data();
     }
   }
   return value;

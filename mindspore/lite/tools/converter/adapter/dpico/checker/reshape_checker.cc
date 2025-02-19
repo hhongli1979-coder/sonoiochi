@@ -84,7 +84,7 @@ bool ReshapeChecker::Check(api::CNodePtr op, int32_t output_num, mindspore::Form
     MS_LOG(ERROR) << "param_ptr is nullptr. " << op->fullname_with_scope();
     return false;
   }
-  auto param_value = param_ptr->default_param()->cast<api::TensorPtr>();
+  auto param_value = param_ptr->default_param_data()->cast<api::TensorPtr>();
   if (param_value == nullptr) {
     MS_LOG(ERROR) << "param_value is nullptr." << op->fullname_with_scope();
     return false;

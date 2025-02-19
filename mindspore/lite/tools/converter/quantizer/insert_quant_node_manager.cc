@@ -1007,7 +1007,7 @@ int InsertQuantNodeManager::CreateFSEInputs(const FuncGraphPtr &func_graph, cons
     MS_LOG(ERROR) << input_node->fullname_with_scope() << " parameter dont have default.";
     return RET_ERROR;
   }
-  auto tensor = parameter_ptr->default_param()->cast<tensor::TensorPtr>();
+  auto tensor = parameter_ptr->default_param_data()->cast<tensor::TensorPtr>();
   CHECK_NULL_RETURN(tensor);
   int8_t *data8 = reinterpret_cast<int8_t *>(tensor->data_c());
   size_t data_size = tensor->DataSize();

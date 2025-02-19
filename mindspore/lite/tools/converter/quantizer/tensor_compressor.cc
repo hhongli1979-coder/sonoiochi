@@ -111,7 +111,7 @@ int TensorCompressor::SetNewCompressionTensor(const ParameterPtr &weight, const 
 }
 
 int TensorCompressor::DoBitPack(const ParameterPtr &weight, size_t bit_num) {
-  auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
+  auto tensor_info = weight->default_param_data()->cast<tensor::TensorPtr>();
   CHECK_NULL_RETURN(tensor_info);
   auto elements_num = tensor_info->ElementsNum();
   std::shared_ptr<mindspore::tensor::Tensor> compression_tensor = nullptr;

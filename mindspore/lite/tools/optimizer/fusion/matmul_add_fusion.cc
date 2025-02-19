@@ -40,7 +40,7 @@ bool IsPrimitiveProper(const CNodePtr &add_cnode, const CNodePtr &matmul_cnode, 
 
   auto add_param_node = add_cnode->input(kInputSizeThree - index);
   if (!utils::isa<ValueNode>(add_param_node) &&
-      (!utils::isa<Parameter>(add_param_node) || !add_param_node->cast<ParameterPtr>()->default_param())) {
+      (!utils::isa<Parameter>(add_param_node) || !add_param_node->cast<ParameterPtr>()->default_param_data())) {
     return false;
   }
   auto abstract = add_param_node->abstract();
@@ -58,7 +58,7 @@ bool IsPrimitiveProper(const CNodePtr &add_cnode, const CNodePtr &matmul_cnode, 
   if (matmul_cnode->size() > kInputSizeThree) {
     auto matmul_bias_node = matmul_cnode->input(kInputIndexThree);
     if (!utils::isa<ValueNode>(matmul_bias_node) &&
-        (!utils::isa<Parameter>(matmul_bias_node) || !matmul_bias_node->cast<ParameterPtr>()->default_param())) {
+        (!utils::isa<Parameter>(matmul_bias_node) || !matmul_bias_node->cast<ParameterPtr>()->default_param_data())) {
       MS_LOG(INFO) << matmul_cnode->fullname_with_scope() << "'s bias is not parameter";
       return false;
     }

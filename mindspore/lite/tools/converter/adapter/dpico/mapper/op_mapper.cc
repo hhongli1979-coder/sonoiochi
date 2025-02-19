@@ -173,7 +173,7 @@ STATUS SetConvFcDataInfo(const api::CNodePtr &cnode, mapper::BaseOperator *base_
     if (param_node == nullptr || !param_node->has_default()) {
       continue;
     }
-    auto tensor_info = param_node->default_param()->cast<api::TensorPtr>();
+    auto tensor_info = param_node->default_param_data()->cast<api::TensorPtr>();
     if (tensor_info != nullptr && tensor_info->DataSize() != 0) {
       auto data = reinterpret_cast<float *>(tensor_info->data());
       MS_CHECK_TRUE_MSG(data != nullptr, RET_ERROR, "data is nullptr.");
@@ -213,7 +213,7 @@ STATUS SetRecurrentDataInfo(const api::CNodePtr &cnode, mapper::RecurrentOperato
         MS_LOG(INFO) << "graph input don't have blobs";
         continue;
       }
-      auto tensor_info = input_param_node->default_param()->cast<api::TensorPtr>();
+      auto tensor_info = input_param_node->default_param_data()->cast<api::TensorPtr>();
       if (tensor_info != nullptr && tensor_info->DataSize() != 0) {
         auto raw_datas = static_cast<float *>(tensor_info->data());
         auto elem_count = tensor_info->DataSize();
@@ -255,7 +255,7 @@ STATUS SetRecurrentOnnxInfo(const api::CNodePtr &cnode, mapper::RecurrentOperato
         MS_LOG(INFO) << "graph input don't have blobs";
         continue;
       }
-      auto tensor_info = input_param_node->default_param()->cast<api::TensorPtr>();
+      auto tensor_info = input_param_node->default_param_data()->cast<api::TensorPtr>();
       if (tensor_info != nullptr && tensor_info->DataSize() != 0) {
         auto raw_datas = static_cast<float *>(tensor_info->data());
         auto shape = tensor_info->shape();
@@ -362,7 +362,7 @@ STATUS PushOfflineArgs(const api::CNodePtr &cnode, mapper::BaseOperator *base_op
         (void)offline_args.emplace_back();
         continue;
       }
-      auto tensor_info = input_param_node->default_param()->cast<api::TensorPtr>();
+      auto tensor_info = input_param_node->default_param_data()->cast<api::TensorPtr>();
       if (tensor_info != nullptr && tensor_info->DataSize() != 0) {
         has_offline_args = true;
         std::vector<float> offline_data;

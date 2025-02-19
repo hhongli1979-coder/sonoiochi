@@ -21,6 +21,7 @@
 #include "pipeline/pynative/pynative_utils.h"
 #include "pipeline/pynative/grad/grad_utils.h"
 #include "include/common/utils/primitive_utils.h"
+#include "include/common/utils/tensor_py.h"
 #include "pipeline/jit/ps/pass.h"
 #include "ir/func_graph_cloner.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
@@ -159,8 +160,8 @@ void IrBprop::BuildBPropCutCNode(const CNodePtr &cnode, const PrimitivePtr &prim
 
 AnfNodePtr IrBprop::MapParameter(const ValuePtr &value, const abstract::AbstractBasePtr &abs,
                                  MetaGradInfoList *param_meta_grad_info) {
-  if (value->isa<tensor::BaseTensor>()) {
-    const auto &tensor = value->cast<tensor::BaseTensorPtr>();
+  if (value->isa<mindspore::tensor::TensorPy>() || value->isa<tensor::BaseTensor>()) {
+    const auto &tensor = tensor::GetBaseTensorFromDefaultParam(value);
     const auto &auto_grad_meta_data = impl::get_autograd_meta_impl(tensor);
     if (auto_grad_meta_data == nullptr) {
       MS_LOG(DEBUG) << "The tensor is a constant value, not a parameter!";
@@ -176,7 +177,7 @@ AnfNodePtr IrBprop::MapParameter(const ValuePtr &value, const abstract::Abstract
     set_bprop_graph_run_by_single_op(auto_grad_meta_data->is_register_hook());
     if (auto_grad_meta_data->input_type() == InputType::kParameter &&
         PyNativeAlgo::AutoGradUtil::IsParamRequiresGrad(tensor)) {
-      return AddParameterNode(tensor, abs);
+      return AddParameterNode(value, abs);
     }
     return PyNativeAlgo::Common::CreateValueNodeByValue(value, abs);
   }
@@ -213,12 +214,13 @@ AnfNodePtr IrBprop::MapParameter(const ValuePtr &value, const abstract::Abstract
   return PyNativeAlgo::Common::CreateValueNodeByValue(value, abs);
 }
 
-ParameterPtr IrBprop::AddParameterNode(const tensor::BaseTensorPtr &tensor, const abstract::AbstractBasePtr &abs) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  auto param = CreateTapeParameter(tensor, abs);
+ParameterPtr IrBprop::AddParameterNode(const ValuePtr &value, const abstract::AbstractBasePtr &abs) {
+  auto param = CreateTapeParameter(value, abs);
   auto zeros_like_dout = PyNativeAlgo::AutoGradUtil::BuildSpecialNode(
     ad_param_->tape_, PyNativeAlgo::AutoGradUtil::GetFakeZeroTensor(), param->abstract(), SpecialType::kZerosLikeType);
   auto func_node = std::make_shared<IrFunctionNode>(ad_param_->tape_, zeros_like_dout);
+  auto tensor = tensor::GetBaseTensorFromDefaultParam(value);
+  MS_EXCEPTION_IF_NULL(tensor);
   auto input_adjoint = std::make_shared<IrVariable>(func_node, tensor, true);
   (void)ad_param_->variable_adjoint_set_.insert(input_adjoint);
   auto auto_grad_meta_data = tensor->auto_grad_meta_data();
@@ -228,13 +230,14 @@ ParameterPtr IrBprop::AddParameterNode(const tensor::BaseTensorPtr &tensor, cons
   return param;
 }
 
-ParameterPtr IrBprop::CreateTapeParameter(const tensor::BaseTensorPtr &tensor, const abstract::AbstractBasePtr &abs) {
-  MS_EXCEPTION_IF_NULL(tensor);
+ParameterPtr IrBprop::CreateTapeParameter(const ValuePtr &value, const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
   auto param = ad_param_->fg_->add_parameter();
   param->set_abstract(abs);
+  auto tensor = tensor::GetBaseTensorFromDefaultParam(value);
+  MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->is_parameter()) {
-    param->set_default_param(tensor);
+    param->set_default_param(value);
   }
   auto auto_grad_meta_data = tensor->auto_grad_meta_data();
   if (auto_grad_meta_data == nullptr) {

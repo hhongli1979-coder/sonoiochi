@@ -53,10 +53,10 @@ const float GeLUFusion::GetParameterValue(const EquivPtr &equiv, const VarPtr &i
     return value;
   }
   auto parameter_node = node->cast<ParameterPtr>();
-  if (!parameter_node->has_default() || parameter_node->default_param() == nullptr) {
+  if (!parameter_node->has_default() || parameter_node->default_param_data() == nullptr) {
     return value;
   }
-  auto param_value_lite = parameter_node->default_param()->cast<tensor::TensorPtr>();
+  auto param_value_lite = parameter_node->default_param_data()->cast<tensor::TensorPtr>();
   if (param_value_lite == nullptr) {
     return value;
   }

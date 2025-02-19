@@ -1060,7 +1060,7 @@ STATUS OnnxModelParser::BuildCNode(const onnx::NodeProto &onnx_node, const FuncG
               MS_LOG(ERROR) << "outside_input_node should has data.";
               return RET_ERROR;
             }
-            auto tensor_info = parameter->default_param()->cast<tensor::TensorPtr>();
+            auto tensor_info = parameter->default_param_data()->cast<tensor::TensorPtr>();
             auto copy_tensor_info = CreateTensorInfo(tensor_info->data_c(), tensor_info->Size(), tensor_info->shape(),
                                                      tensor_info->data_type());
             if (copy_tensor_info == nullptr) {
@@ -1301,7 +1301,7 @@ STATUS OnnxModelParser::CopyTensorQuantParam(const std::string &tensor_name, Qua
     MS_LOG(ERROR) << "quant param get failed";
     return RET_ERROR;
   }
-  auto tensor_info = quant_parameter_node->default_param()->cast<tensor::TensorPtr>();
+  auto tensor_info = quant_parameter_node->default_param_data()->cast<tensor::TensorPtr>();
   if (tensor_info == nullptr) {
     MS_LOG(ERROR) << "parameterNode's default param is not tensor::TensorPtr";
     return RET_ERROR;

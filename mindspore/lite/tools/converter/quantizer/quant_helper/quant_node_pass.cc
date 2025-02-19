@@ -150,9 +150,9 @@ int QuantNodePass::DoParameterNodeQuant(const CNodePtr &cnode, const ParameterPt
       return ret;
     }
   } else {
-    CHECK_NULL_RETURN(input_node->default_param());
+    CHECK_NULL_RETURN(input_node->default_param_data());
     // quant weight
-    auto tensor_info = input_node->default_param()->cast<tensor::TensorPtr>();
+    auto tensor_info = input_node->default_param_data()->cast<tensor::TensorPtr>();
     if (tensor_info == nullptr) {
       MS_LOG(ERROR) << input_node->fullname_with_scope() << " can not get value";
       return RET_NULL_PTR;

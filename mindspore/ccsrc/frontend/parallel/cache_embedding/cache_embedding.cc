@@ -37,6 +37,8 @@
 #include "frontend/optimizer/optimizer.h"
 #include "ir/func_graph.h"
 #include "utils/cache_embedding_hashmap_struct.h"
+#include "include/common/utils/tensor_py.h"
+
 namespace mindspore {
 namespace parallel {
 using ParamMap = mindspore::HashMap<ParameterPtr, ParameterPtr>;
@@ -173,14 +175,14 @@ void MemCopyFromHostToCache(void *hashmap_addr, void *host_addr, void *cache_add
 
 void BindAndInitCacheTensor(const ParamMap &param_pair_list, const ParameterPtr &hashmap) {
   auto hashmap_tensor_value = hashmap->default_param();
-  auto hashmap_tensor = hashmap_tensor_value->cast<std::shared_ptr<tensor::Tensor>>();
+  auto hashmap_tensor = tensor::GetTensorFromDefaultParam(hashmap_tensor_value);
   auto hashmap_size = hashmap_tensor->shape_c()[0];
   auto hashmap_data_type = hashmap_tensor->data_type();
   for (auto &ele : param_pair_list) {
     auto host_tensor_value = ele.second->default_param();
-    auto host_tensor = host_tensor_value->cast<std::shared_ptr<tensor::Tensor>>();
+    auto host_tensor = tensor::GetTensorFromDefaultParam(host_tensor_value);
     auto cache_tensor_value = ele.first->default_param();
-    auto cache_tensor = cache_tensor_value->cast<std::shared_ptr<tensor::Tensor>>();
+    auto cache_tensor = tensor::GetTensorFromDefaultParam(cache_tensor_value);
 
     // bind host, cache, hashmap
     host_tensor->set_cache_enable(true);

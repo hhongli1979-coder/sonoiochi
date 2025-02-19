@@ -19,6 +19,7 @@
 
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
+#include "include/common/utils/tensor_py.h"
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 
@@ -50,7 +51,7 @@ const AnfNodePtr QuantDTypeCastAdjust::Process(const FuncGraphPtr &func_graph, c
   std::vector<std::string> cnode_output_format = {AnfAlgo::GetOutputFormat(cnode, 0)};
   if (!cnode_output_format.empty() && cnode_output_format.at(0) == "FRACTAL_NZ") {
     auto param_node = cnode->input(1)->cast<ParameterPtr>();
-    auto tensor_info = param_node->default_param()->cast<tensor::TensorPtr>();
+    auto tensor_info = tensor::GetTensorFromDefaultParam(param_node->default_param());
     auto host_shape = tensor_info->shape_c();
     auto size = tensor_info->Size();
     auto host_ptr = tensor_info->data_c();

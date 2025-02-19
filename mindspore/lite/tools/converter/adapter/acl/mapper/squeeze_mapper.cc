@@ -39,7 +39,7 @@ bool SqueezeMapper::GetAxisValue(AnfNodePtr input_node, std::vector<int64_t> *ax
   } else if (input_node->isa<Parameter>()) {
     auto parameter = input_node->cast<ParameterPtr>();
     if (parameter->has_default()) {
-      value = parameter->default_param();
+      value = parameter->default_param_data();
     }
   }
   if (value == nullptr) {

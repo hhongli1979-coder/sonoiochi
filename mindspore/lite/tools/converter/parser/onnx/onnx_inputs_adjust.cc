@@ -110,7 +110,7 @@ STATUS ReplaceTypeParameterNode(const FuncGraphPtr &func_graph, const ParameterP
   auto manager = func_graph->manager();
   MS_CHECK_TRUE_MSG(manager != nullptr, RET_ERROR, "funcgraph has no manager");
   if (param_node->has_default()) {
-    auto default_value = param_node->default_param();
+    auto default_value = param_node->default_param_data();
     MS_CHECK_TRUE_RET(default_value != nullptr, RET_NULL_PTR);
     auto tensor_info = default_value->cast<tensor::TensorPtr>();
     if (tensor_info == nullptr) {
@@ -142,7 +142,7 @@ bool ValidParameterNode(const ParameterPtr &param_node) {
   if (!param_node->has_default()) {
     return true;
   }
-  auto tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(param_node->default_param());
+  auto tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(param_node->default_param_data());
   MS_CHECK_TRUE_RET(tensor_info != nullptr, false);
   return tensor_info->Size() != 0;
 }
@@ -227,11 +227,11 @@ STATUS ReplaceTransposeWithGraphInput(const FuncGraphPtr &func_graph, const CNod
   MS_CHECK_TRUE_RET(perm_anf != nullptr, RET_NULL_PTR);
   auto perm_param = perm_anf->cast<ParameterPtr>();
   if (perm_param == nullptr || !perm_param->has_default() ||
-      !utils::isa<tensor::TensorPtr>(perm_param->default_param())) {
+      !utils::isa<tensor::TensorPtr>(perm_param->default_param_data())) {
     MS_LOG(DEBUG) << "transpose second input is not parameter node.";
     return lite::RET_OK;
   }
-  auto perm_value = perm_param->default_param()->cast<tensor::TensorPtr>();
+  auto perm_value = perm_param->default_param_data()->cast<tensor::TensorPtr>();
   MS_CHECK_TRUE_RET(perm_value != nullptr, RET_NULL_PTR);
   if (perm_value->shape().empty()) {
     MS_LOG(ERROR) << "transpose second input is invalid.";
@@ -343,7 +343,7 @@ STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
     if (param_node == nullptr || !param_node->has_default()) {
       continue;
     }
-    const auto &default_data = param_node->default_param()->cast<tensor::TensorPtr>();
+    const auto &default_data = param_node->default_param_data()->cast<tensor::TensorPtr>();
     if (default_data == nullptr) {
       MS_LOG(ERROR) << "this input is not a tensor::Tensor!";
       return lite::RET_ERROR;

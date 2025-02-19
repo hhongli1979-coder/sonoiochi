@@ -474,7 +474,7 @@ ValuePtr Common::FilterSensValues(const ValuePtr &value, bool dict_convert_to_tu
   return nullptr;
 }
 
-tensor::BaseTensorPtr Common::GetTensorFromParam(const AnfNodePtr &param_node) {
+ValuePtr Common::GetTensorFromParam(const AnfNodePtr &param_node) {
   MS_EXCEPTION_IF_NULL(param_node);
   auto param = param_node->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(param);
@@ -483,9 +483,7 @@ tensor::BaseTensorPtr Common::GetTensorFromParam(const AnfNodePtr &param_node) {
   }
   auto default_value = param->default_param();
   MS_EXCEPTION_IF_NULL(default_value);
-  auto tensor_value = default_value->cast<tensor::BaseTensorPtr>();
-  MS_EXCEPTION_IF_NULL(tensor_value);
-  return tensor_value;
+  return default_value;
 }
 
 const std::shared_ptr<PyNativeExecutor> &Common::GetPyNativeExecutor() {
@@ -911,7 +909,8 @@ void Common::SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info
     // Must weight param
     // Parameters current used in inner graph, and no used in outer graph
     const auto &param = original_params[i]->cast<ParameterPtr>();
-    const auto tensor_value = GetTensorFromParam(original_params[i]);
+    const auto value = GetTensorFromParam(original_params[i]);
+    const auto tensor_value = tensor::GetBaseTensorFromDefaultParam(value);
     MS_EXCEPTION_IF_NULL(tensor_value);
     (void)op_run_info->op_grad_info->input_value.emplace_back(tensor_value);
     (void)op_run_info->op_grad_info->input_value_grad_type.emplace_back(AutoGradUtil::SetTensorGradInfo(tensor_value));

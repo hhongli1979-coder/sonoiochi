@@ -437,7 +437,7 @@ int RemoveRedundantOpPass::RemoveInvalidTransposeOp(const AnfNodePtr &anf_node, 
   if (index_node == nullptr || !index_node->has_default()) {
     return RET_OK;
   }
-  auto tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(index_node->default_param());
+  auto tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(index_node->default_param_data());
   MS_CHECK_TRUE_MSG(tensor_info != nullptr, RET_ERROR, "tensor_info is nullptr!");
   if (tensor_info->Size() != 0) {
     return RET_OK;

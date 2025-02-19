@@ -211,7 +211,7 @@ int OnnxQuantizeLinearAdjust::DoParameterQuantDeQuant(const CNodePtr &cnode, con
   if (input_index == THIRD_INPUT + 1 && quant::CheckNodeInSet(cnode, quant::kHasBiasOperator)) {
     return RET_NO_CHANGE;
   }
-  auto tensor_info = input_node->default_param()->cast<tensor::TensorPtr>();
+  auto tensor_info = input_node->default_param_data()->cast<tensor::TensorPtr>();
   if (tensor_info == nullptr) {
     MS_LOG(ERROR) << input_node->fullname_with_scope() << " can not get value";
     return RET_NULL_PTR;
@@ -334,7 +334,7 @@ int OnnxQuantizeLinearAdjust::DoParameterQuant(const CNodePtr &cnode, const Para
   if (input_index == THIRD_INPUT + 1 && quant::CheckNodeInSet(cnode, quant::kHasBiasOperator)) {
     return RET_NO_CHANGE;
   }
-  auto tensor_info = input_node->default_param()->cast<tensor::TensorPtr>();
+  auto tensor_info = input_node->default_param_data()->cast<tensor::TensorPtr>();
   if (tensor_info == nullptr) {
     MS_LOG(ERROR) << input_node->fullname_with_scope() << " can not get value";
     return RET_NULL_PTR;

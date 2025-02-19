@@ -415,7 +415,7 @@ void CopyInputWeights(const CNodePtr &kernel_node, const std::vector<kernel::Ker
       MS_LOG(ERROR) << "Om param is invalid, val= " << weight_param;
       return;
     }
-    auto tensor = std::static_pointer_cast<tensor::Tensor>(weight_param->default_param());
+    auto tensor = std::static_pointer_cast<tensor::Tensor>(weight_param->default_param_data());
     if (tensor == nullptr) {
       MS_LOG(ERROR) << "Tensor is nullptr.";
       return;

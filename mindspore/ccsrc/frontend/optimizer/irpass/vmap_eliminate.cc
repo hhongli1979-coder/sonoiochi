@@ -33,6 +33,7 @@
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/operator/composite/vmap.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace opt {
@@ -555,7 +556,7 @@ void GenerateStackedParams(const FuncGraphPtr &top_fg, size_t cell_size, const s
       MS_EXCEPTION_IF_NULL(param_node);
       auto default_param = param_node->default_param();
       MS_EXCEPTION_IF_NULL(default_param);
-      auto param_tensor = dyn_cast<tensor::Tensor>(default_param);
+      auto param_tensor = tensor::GetTensorFromDefaultParam(default_param);
       MS_EXCEPTION_IF_NULL(param_tensor);
       std::regex match_prefix("^.*?" + std::to_string(j) + "\\.(.+)$");
       if (j == 0) {

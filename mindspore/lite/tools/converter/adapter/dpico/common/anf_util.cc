@@ -656,7 +656,7 @@ api::TensorPtr GetTensorInfo(const api::AnfNodePtr &node) {
     MS_LOG(ERROR) << "param is nullptr.";
     return nullptr;
   }
-  auto tensor_info = param->default_param()->cast<api::TensorPtr>();
+  auto tensor_info = param->default_param_data()->cast<api::TensorPtr>();
   return tensor_info;
 }
 

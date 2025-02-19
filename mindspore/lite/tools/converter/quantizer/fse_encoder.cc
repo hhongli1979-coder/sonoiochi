@@ -99,8 +99,8 @@ int FSEEncoder::FSECreateStatesForEncoding(const uint32_t *frequency, size_t fre
 
 int FSEEncoder::Compress(const ParameterPtr &weight, const std::vector<schema::QuantParamT> &q_param,
                          mindspore::TensorCompressionType compress_type, int max_segments) {
-  CHECK_NULL_RETURN(weight->default_param());
-  auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
+  CHECK_NULL_RETURN(weight->default_param_data());
+  auto tensor_info = weight->default_param_data()->cast<tensor::TensorPtr>();
   CHECK_NULL_RETURN(tensor_info);
   FSEQuant fse_quant;
   int ret = RET_ERROR;
@@ -365,7 +365,7 @@ int FSEEncoder::SerializingToTensor(const ParameterPtr &weight, const FSEBitStre
                                     size_t table_log, TensorCompressionType compress_type) {
   MSLITE_CHECK_PTR(weight);
   MSLITE_CHECK_PTR(bs);
-  auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
+  auto tensor_info = weight->default_param_data()->cast<tensor::TensorPtr>();
   CHECK_NULL_RETURN(tensor_info);
 
   auto max_size = tensor_info->Size();

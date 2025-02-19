@@ -40,7 +40,7 @@ STATUS SetBnDataInfo(const api::CNodePtr &cnode, mapper::BatchNormOperator *batc
     if (param_node == nullptr || !param_node->has_default()) {
       continue;
     }
-    auto tensor_info = param_node->default_param()->cast<api::TensorPtr>();
+    auto tensor_info = param_node->default_param_data()->cast<api::TensorPtr>();
     if (tensor_info != nullptr && tensor_info->DataSize() != 0) {
       auto data = reinterpret_cast<float *>(tensor_info->data());
       MS_CHECK_TRUE_MSG(data != nullptr, RET_ERROR, "data is nullptr.");
@@ -79,7 +79,7 @@ STATUS SetFusedBnDataInfo(const api::CNodePtr &cnode, mapper::BatchNormOperator 
     if (param_node == nullptr || !param_node->has_default()) {
       continue;
     }
-    auto tensor_info = param_node->default_param()->cast<api::TensorPtr>();
+    auto tensor_info = param_node->default_param_data()->cast<api::TensorPtr>();
     if (tensor_info != nullptr && tensor_info->DataSize() != 0) {
       auto data = reinterpret_cast<float *>(tensor_info->data());
       MS_CHECK_TRUE_MSG(data != nullptr, RET_ERROR, "data is nullptr.");

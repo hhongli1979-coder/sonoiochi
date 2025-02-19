@@ -265,7 +265,7 @@ int SetShapeTensorInfo(const tensor::Tensor *shape_tensor, tensor::TensorPtr ten
 STATUS UnifyFormatToNHWC::ConvertOnnxResizeForConstShape(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   auto resize_shape_node = cnode->input(kNumResizeInputShape)->cast<ParameterPtr>();
-  auto shape_tensor = std::dynamic_pointer_cast<tensor::Tensor>(resize_shape_node->default_param());
+  auto shape_tensor = std::dynamic_pointer_cast<tensor::Tensor>(resize_shape_node->default_param_data());
   if (shape_tensor == nullptr) {
     MS_LOG(ERROR) << " shape tensor is nullptr.";
     return RET_ERROR;

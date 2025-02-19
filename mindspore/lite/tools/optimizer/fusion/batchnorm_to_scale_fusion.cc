@@ -53,7 +53,7 @@ int CalTransale(const AnfNodePtr &bn_scale_node, const AnfNodePtr &bn_var_node, 
   MS_ASSERT(bn_var_node != nullptr && trans_scale != nullptr);
   auto bn_var_pnode = bn_var_node->cast<ParameterPtr>();
   MS_CHECK_TRUE_RET(bn_var_pnode != nullptr, lite::RET_NULL_PTR);
-  auto bn_var_param = bn_var_pnode->default_param();
+  auto bn_var_param = bn_var_pnode->default_param_data();
   MS_CHECK_TRUE_RET(bn_var_param != nullptr, lite::RET_NULL_PTR);
   auto bn_var_tensor = std::dynamic_pointer_cast<tensor::Tensor>(bn_var_param);
   MS_CHECK_TRUE_RET(bn_var_tensor != nullptr, lite::RET_NULL_PTR);
@@ -79,7 +79,7 @@ int CalTransale(const AnfNodePtr &bn_scale_node, const AnfNodePtr &bn_var_node, 
   if (bn_scale_node != nullptr) {
     auto bn_scale_pnode = bn_scale_node->cast<ParameterPtr>();
     MS_CHECK_TRUE_RET(bn_scale_pnode != nullptr, lite::RET_NULL_PTR);
-    auto bn_scale_param = bn_scale_pnode->default_param();
+    auto bn_scale_param = bn_scale_pnode->default_param_data();
     MS_CHECK_TRUE_RET(bn_scale_param != nullptr, lite::RET_NULL_PTR);
     auto bn_scale_tensor = std::dynamic_pointer_cast<tensor::Tensor>(bn_scale_param);
     MS_CHECK_TRUE_RET(bn_scale_tensor != nullptr, lite::RET_NULL_PTR);
@@ -97,7 +97,7 @@ int CalTransBias(const AnfNodePtr &bn_mean_node, const AnfNodePtr &bn_bias_node,
                  float *trans_bias, int kernel_num) {
   MS_ASSERT(bn_mean_node != nullptr && trans_scale != nullptr && trans_bias != nullptr);
   MS_CHECK_TRUE_RET(bn_mean_node->cast<ParameterPtr>() != nullptr, lite::RET_NULL_PTR);
-  auto bn_mean_param = bn_mean_node->cast<ParameterPtr>()->default_param();
+  auto bn_mean_param = bn_mean_node->cast<ParameterPtr>()->default_param_data();
   MS_CHECK_TRUE_RET(bn_mean_param != nullptr, lite::RET_ERROR);
   auto bn_mean_tensor = std::dynamic_pointer_cast<tensor::Tensor>(bn_mean_param);
   MS_CHECK_TRUE_RET(bn_mean_tensor != nullptr && bn_mean_tensor->data_c() != nullptr, lite::RET_ERROR);
@@ -111,7 +111,7 @@ int CalTransBias(const AnfNodePtr &bn_mean_node, const AnfNodePtr &bn_bias_node,
 
   if (bn_bias_node != nullptr) {
     MS_CHECK_TRUE_RET(bn_bias_node->cast<ParameterPtr>() != nullptr, lite::RET_NULL_PTR);
-    auto bn_bias_param = bn_bias_node->cast<ParameterPtr>()->default_param();
+    auto bn_bias_param = bn_bias_node->cast<ParameterPtr>()->default_param_data();
     MS_CHECK_TRUE_RET(bn_bias_param != nullptr, lite::RET_ERROR);
     auto bn_bias_tensor = std::dynamic_pointer_cast<tensor::Tensor>(bn_bias_param);
     MS_CHECK_TRUE_RET(bn_bias_tensor != nullptr && bn_bias_tensor->data_c() != nullptr, lite::RET_ERROR);
@@ -135,14 +135,14 @@ int CalEstimatedData(const AnfNodePtr &origin_node, const AnfNodePtr &scale_fact
     return lite::RET_ERROR;
   }
   MS_CHECK_TRUE_RET(origin_node->cast<ParameterPtr>() != nullptr, lite::RET_NULL_PTR);
-  auto origin_param = origin_node->cast<ParameterPtr>()->default_param();
+  auto origin_param = origin_node->cast<ParameterPtr>()->default_param_data();
   MS_CHECK_TRUE_RET(origin_param != nullptr, lite::RET_ERROR);
   auto origin_tensor = std::dynamic_pointer_cast<tensor::Tensor>(origin_param);
   MS_CHECK_TRUE_RET(origin_tensor != nullptr, lite::RET_ERROR);
   auto origin_data = reinterpret_cast<float *>(origin_tensor->data_c());
   MS_CHECK_TRUE_RET(origin_data != nullptr, lite::RET_NULL_PTR);
   MS_CHECK_TRUE_RET(scale_factor_node->cast<ParameterPtr>() != nullptr, lite::RET_NULL_PTR);
-  auto scale_factor_param = scale_factor_node->cast<ParameterPtr>()->default_param();
+  auto scale_factor_param = scale_factor_node->cast<ParameterPtr>()->default_param_data();
   MS_CHECK_TRUE_RET(scale_factor_param != nullptr, lite::RET_ERROR);
   auto scale_factor_tensor = std::dynamic_pointer_cast<tensor::Tensor>(scale_factor_param);
   MS_CHECK_TRUE_RET(scale_factor_tensor != nullptr, lite::RET_ERROR);
@@ -283,11 +283,11 @@ bool BatchNormToScaleFusion::Run(const FuncGraphPtr &func_graph) {
     MS_CHECK_TRUE_RET(bn_mean_node != nullptr, false);
     auto bn_mean_param = bn_mean_node->cast<ParameterPtr>();
     MS_CHECK_TRUE_RET(bn_mean_param != nullptr, false);
-    if (!bn_mean_param->has_default() || bn_mean_param->default_param() == nullptr) {
+    if (!bn_mean_param->has_default() || bn_mean_param->default_param_data() == nullptr) {
       MS_LOG(WARNING) << "The mean parameter of batchnorm has no data.";
       return false;
     }
-    auto mean_tensor = bn_mean_param->default_param()->cast<tensor::TensorPtr>();
+    auto mean_tensor = bn_mean_param->default_param_data()->cast<tensor::TensorPtr>();
     MS_CHECK_TRUE_RET(mean_tensor != nullptr, false);
     auto channel = mean_tensor->ElementsNum();
     float *trans_scale = static_cast<float *>(malloc(mean_tensor->Size()));

@@ -24,6 +24,7 @@
 #include <numeric>
 
 #include "ir/value.h"
+#include "include/common/utils/tensor_py.h"
 #include "frontend/parallel/auto_parallel/costmodel.h"
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/dynamic_creator.h"
@@ -844,7 +845,7 @@ void DropoutExtInfo::ReplaceNodeInputOrAttrs() {
     if (!HaveManualSeed(generator)) {
       ParameterPtr seed = GetSeedParameter(generator);
       MS_EXCEPTION_IF_NULL(seed);
-      auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(seed->default_param());
+      auto tensor = tensor::GetTensorFromDefaultParam(seed->default_param());
       MS_EXCEPTION_IF_NULL(tensor);
       if (tensor->data_type_c() != static_cast<int>(TypeId::kNumberTypeInt64) || tensor->DataSize() != 1) {
         MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Seed of generator should be a int64 scalar";

@@ -47,10 +47,10 @@ std::vector<int> GetTransposePerm(const CNodePtr &node) {
   }
   auto perm_param = perm_node->cast<ParameterPtr>();
   MS_ASSERT(perm_param != nullptr);
-  if (!perm_param->has_default() || perm_param->default_param() == nullptr) {
+  if (!perm_param->has_default() || perm_param->default_param_data() == nullptr) {
     return perm;
   }
-  auto perm_value = perm_param->default_param()->cast<tensor::TensorPtr>();
+  auto perm_value = perm_param->default_param_data()->cast<tensor::TensorPtr>();
   if (perm_value == nullptr) {
     return perm;
   }

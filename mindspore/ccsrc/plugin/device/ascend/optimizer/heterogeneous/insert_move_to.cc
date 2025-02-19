@@ -72,7 +72,7 @@ void InsertMoveTo::CollectOffloadedParameter() {
       if (value == nullptr) {
         continue;
       }
-      const auto meta_tensor = value->cast_ptr<tensor::MetaTensor>();
+      const auto meta_tensor = tensor::GetMetaTensorFromDefaultParam(value);
       if (meta_tensor == nullptr) {
         continue;
       }

@@ -300,11 +300,11 @@ CNodePtr CreateResizeCNodeFor3D(const FuncGraphPtr &func_graph, const CNodePtr &
     return nullptr;
   }
   auto resize_shape_node = resize_cnode->input(kInputIndex_2)->cast<ParameterPtr>();
-  if (resize_shape_node->default_param() == nullptr) {
-    MS_LOG(INFO) << "resize_shape_node->default_param() is nullptr!";
+  if (resize_shape_node->default_param_data() == nullptr) {
+    MS_LOG(INFO) << "resize_shape_node->default_param_data() is nullptr!";
     return nullptr;
   }
-  auto shape_tensor = std::dynamic_pointer_cast<tensor::Tensor>(resize_shape_node->default_param());
+  auto shape_tensor = std::dynamic_pointer_cast<tensor::Tensor>(resize_shape_node->default_param_data());
   if (shape_tensor == nullptr) {
     MS_LOG(INFO) << "Get resize shape_tensor failed!";
     return nullptr;
@@ -393,11 +393,11 @@ int GetResizeInputDims(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "resize_shape_node is nullptr!";
     return 0;
   }
-  if (resize_shape_node->default_param() == nullptr) {
-    MS_LOG(INFO) << "resize_shape_node->default_param() is nullptr!";
+  if (resize_shape_node->default_param_data() == nullptr) {
+    MS_LOG(INFO) << "resize_shape_node->default_param_data() is nullptr!";
     return 0;
   }
-  auto shape_tensor = std::dynamic_pointer_cast<tensor::Tensor>(resize_shape_node->default_param());
+  auto shape_tensor = std::dynamic_pointer_cast<tensor::Tensor>(resize_shape_node->default_param_data());
   if (shape_tensor == nullptr) {
     MS_LOG(INFO) << "shape_tensor is nullptr!";
     return 0;

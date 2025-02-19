@@ -235,15 +235,15 @@ STATUS TfLstmCellFusion::SplitWeights(const AnfNodePtr &weight, const ParameterP
     return RET_ERROR;
   }
   auto weight_param = utils::cast<ParameterPtr>(weight);
-  if (!weight_param->has_default() || weight_param->default_param() == nullptr) {
+  if (!weight_param->has_default() || weight_param->default_param_data() == nullptr) {
     MS_LOG(DEBUG) << "weight not have default value";
     return RET_ERROR;
   }
-  if (!utils::isa<tensor::TensorPtr>(weight_param->default_param())) {
+  if (!utils::isa<tensor::TensorPtr>(weight_param->default_param_data())) {
     MS_LOG(DEBUG) << "default value is not tensor::Tensor";
     return RET_FAILED;
   }
-  auto origin_tensor = std::dynamic_pointer_cast<tensor::Tensor>(weight_param->default_param());
+  auto origin_tensor = std::dynamic_pointer_cast<tensor::Tensor>(weight_param->default_param_data());
   if (origin_tensor->data_type() != kNumberTypeFloat32 && origin_tensor->data_type() != kNumberTypeFloat) {
     MS_LOG(DEBUG) << "origin_tensor is not float32 type";
     return RET_ERROR;
@@ -288,15 +288,15 @@ STATUS TfLstmCellFusion::PopulateBiasNode(const EquivPtr &body_equiv, const Para
     return RET_ERROR;
   }
   auto old_bias_param = utils::cast<ParameterPtr>(old_bias);
-  if (!old_bias_param->has_default() || old_bias_param->default_param() == nullptr) {
+  if (!old_bias_param->has_default() || old_bias_param->default_param_data() == nullptr) {
     MS_LOG(DEBUG) << "bias not have default value";
     return RET_ERROR;
   }
-  if (!utils::isa<tensor::TensorPtr>(old_bias_param->default_param())) {
+  if (!utils::isa<tensor::TensorPtr>(old_bias_param->default_param_data())) {
     MS_LOG(DEBUG) << "default value is not tensor::Tensor";
     return RET_FAILED;
   }
-  auto origin_tensor = std::dynamic_pointer_cast<tensor::Tensor>(old_bias_param->default_param());
+  auto origin_tensor = std::dynamic_pointer_cast<tensor::Tensor>(old_bias_param->default_param_data());
   MS_CHECK_TRUE_RET(origin_tensor != nullptr, RET_ERROR);
   if (origin_tensor->data_type() != kNumberTypeFloat32 && origin_tensor->data_type() != kNumberTypeFloat) {
     MS_LOG(DEBUG) << "origin_tensor is not float32 type";

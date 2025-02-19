@@ -66,7 +66,7 @@ int FixedBitWeightQuantizationWithHolder::StatisticsFilter(const tensor::TensorP
 int FixedBitWeightQuantizationWithHolder::QuantBias(const ParameterPtr &bias, const PrimitivePtr &primitive) {
   CHECK_NULL_RETURN(bias);
   CHECK_NULL_RETURN(primitive);
-  auto bias_default_param = bias->default_param();
+  auto bias_default_param = bias->default_param_data();
   auto bias_param = bias_default_param->cast<tensor::TensorPtr>();
   MS_ASSERT(bias_parameter != nullptr);
   auto quant_param_holder = GetCNodeQuantHolder(primitive);

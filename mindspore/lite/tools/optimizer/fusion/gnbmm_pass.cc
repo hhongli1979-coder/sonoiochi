@@ -51,7 +51,7 @@ int64_t GetInstanceNormGroups(const AnfNodePtr &instance_norm_node) {
     MS_LOG(ERROR) << "scale_param is nullptr!";
     return -1;
   }
-  auto scale_default_param = scale_param->default_param();
+  auto scale_default_param = scale_param->default_param_data();
   auto scale_value = std::dynamic_pointer_cast<tensor::Tensor>(scale_default_param);
   if (scale_value == nullptr) {
     MS_LOG(ERROR) << "Scale_value is nullptr!";

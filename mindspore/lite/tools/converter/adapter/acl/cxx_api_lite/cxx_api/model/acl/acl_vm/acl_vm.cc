@@ -156,7 +156,7 @@ int64_t AclCompileGraph::Ref(const AnfNodePtr &node) {
     Push(node);
   } else if (auto const_parameter = dyn_cast<Parameter>(node);
              slots_.count(node) == 0 && const_parameter != nullptr && const_parameter->has_default()) {
-    auto value = const_parameter->default_param();
+    auto value = const_parameter->default_param_data();
     MS_EXCEPTION_IF_NULL(value);
     if (value->isa<tensor::Tensor>()) {
       auto tensor_node = std::dynamic_pointer_cast<tensor::Tensor>(value);

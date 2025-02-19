@@ -64,7 +64,7 @@ STATUS GenNewConvBias(const ParameterPtr &down_bias_node, const ParameterPtr &do
   }
   float *down_bias_data = nullptr;
   if (down_bias_node != nullptr) {
-    auto down_bias_param = std::dynamic_pointer_cast<tensor::Tensor>(down_bias_node->default_param());
+    auto down_bias_param = std::dynamic_pointer_cast<tensor::Tensor>(down_bias_node->default_param_data());
     MS_ASSERT(down_bias_param != nullptr);
     auto down_bias_shape = down_bias_param->shape();
     if (down_bias_shape.size() != 1) {
@@ -74,14 +74,14 @@ STATUS GenNewConvBias(const ParameterPtr &down_bias_node, const ParameterPtr &do
     MS_ASSERT(down_bias_param->data_c() != nullptr);
     down_bias_data = static_cast<float *>(down_bias_param->data_c());
   }
-  auto up_bias_param = std::dynamic_pointer_cast<tensor::Tensor>(up_bias_node->default_param());
+  auto up_bias_param = std::dynamic_pointer_cast<tensor::Tensor>(up_bias_node->default_param_data());
   MS_ASSERT(up_bias_param != nullptr);
   auto up_bias_shape = up_bias_param->shape();
   if (up_bias_shape.size() != 1) {
     MS_LOG(ERROR) << "cur conv_conv fusion only support scalar bias shape";
     return RET_FAILED;
   }
-  auto down_weight_param = std::dynamic_pointer_cast<tensor::Tensor>(down_weight_node->default_param());
+  auto down_weight_param = std::dynamic_pointer_cast<tensor::Tensor>(down_weight_node->default_param_data());
   MS_ASSERT(down_weight_param != nullptr && down_weight_param->data_c() != nullptr);
   auto down_weight_data = static_cast<float *>(down_weight_param->data_c());
   auto down_weight_shape = down_weight_param->shape();
@@ -121,11 +121,11 @@ STATUS GenNewConvBias(const ParameterPtr &down_bias_node, const ParameterPtr &do
 STATUS GenNewConvWeight(const ParameterPtr &down_weight_node, const ParameterPtr &up_weight_node,
                         const ParameterPtr &new_weight_node) {
   MS_ASSERT(down_weight_node != nullptr && up_weight_node != nullptr && new_weight_node != nullptr);
-  auto down_weight_param = std::dynamic_pointer_cast<tensor::Tensor>(down_weight_node->default_param());
+  auto down_weight_param = std::dynamic_pointer_cast<tensor::Tensor>(down_weight_node->default_param_data());
   MS_ASSERT(down_weight_param != nullptr);
   MS_ASSERT(down_weight_param->data_c() != nullptr);
   auto down_weight_shape = down_weight_param->shape();
-  auto up_weight_param = std::dynamic_pointer_cast<tensor::Tensor>(up_weight_node->default_param());
+  auto up_weight_param = std::dynamic_pointer_cast<tensor::Tensor>(up_weight_node->default_param_data());
   MS_ASSERT(up_weight_param != nullptr);
   MS_ASSERT(up_weight_param->data_c() != nullptr);
   auto up_weight_shape = up_weight_param->shape();
@@ -253,7 +253,7 @@ bool ConvConvFusion::CheckCanFusion(const CNodePtr &up_conv_cnode, const CNodePt
   }
   auto down_weight_parameter = down_conv_cnode->input(kConvWeightIndex)->cast<ParameterPtr>();
   MS_ASSERT(down_weight_parameter != nullptr);
-  auto down_weight_value = std::dynamic_pointer_cast<tensor::Tensor>(down_weight_parameter->default_param());
+  auto down_weight_value = std::dynamic_pointer_cast<tensor::Tensor>(down_weight_parameter->default_param_data());
   MS_ASSERT(down_weight_value != nullptr);
   auto down_weight_shape = down_weight_value->shape();
   auto down_weight_type = down_weight_value->data_type();
@@ -267,7 +267,7 @@ bool ConvConvFusion::CheckCanFusion(const CNodePtr &up_conv_cnode, const CNodePt
   }
   auto up_weight_parameter = up_conv_cnode->input(kConvWeightIndex)->cast<ParameterPtr>();
   MS_ASSERT(up_weight_parameter != nullptr);
-  auto up_weight_value = std::dynamic_pointer_cast<tensor::Tensor>(up_weight_parameter->default_param());
+  auto up_weight_value = std::dynamic_pointer_cast<tensor::Tensor>(up_weight_parameter->default_param_data());
   MS_ASSERT(up_weight_value != nullptr);
   auto up_weight_shape = up_weight_value->shape();
   auto up_weight_type = up_weight_value->data_type();

@@ -37,7 +37,7 @@ STATUS SetExtractSliceDataInfo(const api::CNodePtr &cnode, mapper::ExtractSliceO
     if (param_node == nullptr || !param_node->has_default()) {
       continue;
     }
-    auto tensor_info = param_node->default_param()->cast<api::TensorPtr>();
+    auto tensor_info = param_node->default_param_data()->cast<api::TensorPtr>();
     if (tensor_info != nullptr && tensor_info->DataSize() != 0) {
       auto data = reinterpret_cast<int32_t *>(tensor_info->data());
       if (i == kInputIndex2) {

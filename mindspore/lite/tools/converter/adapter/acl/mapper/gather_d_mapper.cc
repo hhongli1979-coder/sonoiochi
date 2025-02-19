@@ -32,7 +32,7 @@ STATUS GetParameterDim(const AnfNodePtr &cnode, int64_t *result_dim) {
     return RET_NULL_PTR;
   }
 
-  auto dim_param = cnode->cast<CNodePtr>()->input(THIRD_INPUT)->cast<ParameterPtr>()->default_param();
+  auto dim_param = cnode->cast<CNodePtr>()->input(THIRD_INPUT)->cast<ParameterPtr>()->default_param_data();
   if (dim_param == nullptr) {
     MS_LOG(WARNING) << "dim_param is nullptr.";
     return RET_NULL_PTR;

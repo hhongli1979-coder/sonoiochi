@@ -46,7 +46,7 @@ struct Common {
   static bool IsTensor(const ValuePtr &v, bool include_sequence = false);
   static bool IsControlFlowGraph(const FuncGraphPtr &func_graph);
   static ValuePtr FilterSensValues(const ValuePtr &value, bool dict_convert_to_tuple);
-  static tensor::BaseTensorPtr GetTensorFromParam(const AnfNodePtr &param_node);
+  static ValuePtr GetTensorFromParam(const AnfNodePtr &param_node);
   static void DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph);
   static TypeId GetTypeFromAbstract(const abstract::AbstractBasePtr &abs);
   static ShapeVector GetShapeFromAbstract(const abstract::AbstractBasePtr &abs);

@@ -150,7 +150,7 @@ STATUS CreateLiteTensor(const CNodePtr &cnode, std::vector<Tensor *> *in_tensors
     if (cnode->input(i)->isa<Parameter>() && cnode->input(i)->cast<ParameterPtr>()->has_default()) {
       auto param_node = cnode->input(i)->cast<ParameterPtr>();
       if (param_node->has_default()) {
-        auto tensor_info = std::static_pointer_cast<tensor::Tensor>(param_node->default_param());
+        auto tensor_info = std::static_pointer_cast<tensor::Tensor>(param_node->default_param_data());
         tensor_data = tensor_info->data().data();
         auto quantization_params = tensor_info->quant_params();
         if (!quantization_params.empty()) {

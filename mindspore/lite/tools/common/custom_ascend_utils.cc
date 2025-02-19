@@ -193,7 +193,7 @@ CNodePtr CustomAscendUtils::CreateCustomNode(const FuncGraphPtr &func_graph, con
       auto parameter = item->cast<ParameterPtr>();
       auto param_name = parameter->name();
       if (std::find(ref_datas.begin(), ref_datas.end(), param_name) != ref_datas.end()) {
-        auto value = parameter->default_param();
+        auto value = parameter->default_param_data();
         if (value == nullptr) {
           continue;
         }

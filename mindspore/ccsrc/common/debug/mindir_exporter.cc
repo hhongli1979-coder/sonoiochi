@@ -27,6 +27,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "include/common/utils/compile_cache_context.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace {
 using mindspore::CNodePtr;
@@ -790,7 +791,7 @@ bool IrExportBuilder::SetParamToTensorProto(const ParameterPtr &param, mind_ir::
     return false;
   }
   // export quant parameter info
-  auto tensor = param->default_param()->cast<tensor::TensorPtr>();
+  auto tensor = tensor::GetTensorFromDefaultParam(param->default_param());
   if (tensor != nullptr) {
     tensor_proto->set_compression_type(static_cast<mind_ir::TensorProto_CompressionType>(tensor->compression_type()));
     auto quant_params = tensor->quant_params();
@@ -1947,7 +1948,7 @@ bool MindIRExporter::SaveMindIRTogether() {
     if (!para->has_default()) {
       continue;
     }
-    auto data = para->default_param()->cast<tensor::TensorPtr>();
+    auto data = tensor::GetTensorFromDefaultParam(para->default_param());
     param_proto.clear_raw_data();
     param_proto.set_raw_data(data->data_c(), static_cast<size_t>(data->data().nbytes()));
   }
@@ -2030,7 +2031,7 @@ bool MindIRExporter::SplitSave() {
     if (!para->has_default()) {
       continue;
     }
-    auto data = para->default_param()->cast<tensor::TensorPtr>();
+    auto data = tensor::GetTensorFromDefaultParam(para->default_param());
     int64_t data_length = static_cast<int64_t>(data->data().nbytes());
     int64_t append_size = 0;
     if (data_length % OFFSET != 0) {
@@ -2171,7 +2172,7 @@ bool MindIRExporter::IfSaveTogether(bool *save_together) {
     if (!para->has_default()) {
       continue;
     }
-    auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(para->default_param());
+    auto tensor = tensor::GetTensorFromDefaultParam(para->default_param());
     if (tensor == nullptr) {
       MS_LOG(ERROR) << "param node default_param is not tensor.";
       return false;

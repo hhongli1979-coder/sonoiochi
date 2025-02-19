@@ -157,7 +157,7 @@ int32_t GetReshapeParam(const AnfNodePtr &reshape_node, size_t index) {
     MS_LOG(WARNING) << "reshape_param is nullptr!";
     return -1;
   }
-  auto reshape_default_param = reshape_param->default_param();
+  auto reshape_default_param = reshape_param->default_param_data();
   if (reshape_default_param == nullptr) {
     MS_LOG(WARNING) << "reshape_default_param is nullptr!";
     return -1;
@@ -194,7 +194,7 @@ int64_t GetNumHeadForSD(const AnfNodePtr &q_trans_reshape) {
     MS_LOG(WARNING) << "concat_const_input is not ParameterPtr .";
     return -1;
   }
-  auto concat_param = concat_cnode->input(kNumIndex3)->cast<ParameterPtr>()->default_param();
+  auto concat_param = concat_cnode->input(kNumIndex3)->cast<ParameterPtr>()->default_param_data();
   if (concat_param == nullptr) {
     MS_LOG(WARNING) << "concat_param is nullptr.";
     return -1;
@@ -1923,7 +1923,7 @@ float FlashAttentionFusion::GetScaleValueForDynamicShape(const AnfNodePtr &mul_c
     tensor_info = value->cast<tensor::TensorPtr>();
   } else if (utils::isa<ParameterPtr>(mul_const_input)) {
     // for dynamic shape: get scale value
-    auto mul_param = mul_const_input->cast<ParameterPtr>()->default_param();
+    auto mul_param = mul_const_input->cast<ParameterPtr>()->default_param_data();
     if (mul_param == nullptr) {
       MS_LOG(WARNING) << "mul_param is nullptr.";
       return -1;

@@ -253,7 +253,7 @@ int ConvTransformFusion::GenNewConvTensor(const FuncGraphPtr &func_graph, const 
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_INVALID_OP_ATTR);
     return lite::RET_ERROR;
   }
-  auto conv_weight_param = conv_weight_node->cast<ParameterPtr>()->default_param();
+  auto conv_weight_param = conv_weight_node->cast<ParameterPtr>()->default_param_data();
   auto weight_tensor = std::dynamic_pointer_cast<tensor::Tensor>(conv_weight_param);
   if (kernel_num <= 0) {
     MS_LOG(ERROR) << "kernel num less than 0";
@@ -274,7 +274,7 @@ int ConvTransformFusion::GenNewConvTensor(const FuncGraphPtr &func_graph, const 
   // conv has bias,bias_flag true
   bool bias_flag = false;
   if (conv_bias_node != nullptr) {
-    auto conv_bias_param = conv_bias_node->cast<ParameterPtr>()->default_param();
+    auto conv_bias_param = conv_bias_node->cast<ParameterPtr>()->default_param_data();
     auto bias_tensor = std::dynamic_pointer_cast<tensor::Tensor>(conv_bias_param);
     bias_data = reinterpret_cast<float *>(bias_tensor->data_c());
     bias_flag = true;
@@ -443,7 +443,7 @@ bool ConvTransformFusion::CheckCanFused(const FuncGraphPtr &func_graph, const CN
   auto conv_weight_node = conv_node->input(kConvWeightIndex);
   bool is_value_node = conv_weight_node->isa<ValueNode>();
   auto conv_weight_param =
-    conv_weight_node->isa<Parameter>() ? conv_weight_node->cast<ParameterPtr>()->default_param() : nullptr;
+    conv_weight_node->isa<Parameter>() ? conv_weight_node->cast<ParameterPtr>()->default_param_data() : nullptr;
   return is_value_node || conv_weight_param != nullptr;
 }
 }  // namespace mindspore::opt

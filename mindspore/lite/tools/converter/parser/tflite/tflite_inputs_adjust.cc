@@ -114,7 +114,7 @@ STATUS TfliteInputsAdjust::ReplaceInt64ParameterNode(const FuncGraphPtr &func_gr
   auto manager = Manage(func_graph, true);
   MSLITE_CHECK_PTR(manager);
   if (param_node->has_default()) {
-    auto default_value = param_node->default_param();
+    auto default_value = param_node->default_param_data();
     if (default_value == nullptr) {
       MS_LOG(ERROR) << "default data is nullptr.";
       return lite::RET_NULL_PTR;

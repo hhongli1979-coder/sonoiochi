@@ -776,8 +776,8 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &output, const py::tuple
       if (!param->has_default()) {
         MS_LOG(EXCEPTION) << "Can not determine value of Parameter " << index << " (" << param->name() << ")";
       }
-      tensor::TensorPtr tensor = std::dynamic_pointer_cast<tensor::Tensor>(param->default_param());
-      tensor::TensorPyPtr tensorpy = std::make_shared<tensor::TensorPy>(tensor);
+
+      auto tensorpy = tensor::GetTensorPyFromDefaultParam(param->default_param());
       *ret_val = py::cast(tensorpy);
     }
     *ret_val = SetAdaptedAttrToTensor(*ret_val, output->abstract());

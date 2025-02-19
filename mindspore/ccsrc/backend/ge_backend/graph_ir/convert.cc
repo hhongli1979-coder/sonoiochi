@@ -63,6 +63,7 @@
 #include "utils/singleton.h"
 #include "mindspore/ops/infer/ops_func_impl/all_gather_matmul.h"
 #include "mindspore/ops/infer/ops_func_impl/matmul_reduce_scatter.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore::backend::ge_backend {
 using ::ge::Operator;
@@ -2273,7 +2274,7 @@ void DfGraphConvertor::SetupInputFormat(const FuncGraphManagerPtr &manager, cons
   if (para->has_default()) {
     auto value = para->default_param();
     MS_EXCEPTION_IF_NULL(value);
-    auto tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
+    auto tensor = tensor::GetTensorFromDefaultParam(value);
     MS_EXCEPTION_IF_NULL(tensor);
     shape = tensor->shape_c();
     type = tensor->data_type();
@@ -2556,7 +2557,7 @@ void DfGraphConvertor::UpdateConstOpDesc(const AnfNodePtr &it, const OperatorPtr
   }
   auto value = para->default_param();
   MS_EXCEPTION_IF_NULL(value);
-  auto tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
+  auto tensor = tensor::GetTensorFromDefaultParam(value);
   MS_EXCEPTION_IF_NULL(tensor);
   auto const_op_desc = device::ascend::TransformUtil::GetGeTensorDesc(tensor->shape_c(), tensor->data_type(), format);
   StorageFormatConvertor::SetupStorageFormat(anf_graph_, it, const_op_desc, format);

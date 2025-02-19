@@ -51,7 +51,7 @@ STATUS TriuMapper::Mapper(const CNodePtr &cnode) {
     return RET_ERROR;
   }
 
-  auto diagonal_node = cnode->input(kNumInputIndex2)->cast<ParameterPtr>()->default_param();
+  auto diagonal_node = cnode->input(kNumInputIndex2)->cast<ParameterPtr>()->default_param_data();
   if (diagonal_node == nullptr) {
     MS_LOG(ERROR) << "diagonal_node is nullptr.";
     return RET_ERROR;

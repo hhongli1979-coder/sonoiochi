@@ -38,10 +38,10 @@ STATUS GetReduceAxes(const BaseRef &n, std::vector<int> *axes) {
   MS_ASSERT(axes != nullptr);
   if (utils::isa<ParameterPtr>(n)) {
     auto axes_param = utils::cast<ParameterPtr>(n);
-    if (!axes_param->has_default() || axes_param->default_param() == nullptr) {
+    if (!axes_param->has_default() || axes_param->default_param_data() == nullptr) {
       return lite::RET_NOT_SUPPORT;
     }
-    auto axes_value = axes_param->default_param()->cast<tensor::TensorPtr>();
+    auto axes_value = axes_param->default_param_data()->cast<tensor::TensorPtr>();
     if (axes_value == nullptr) {
       return lite::RET_ERROR;
     }
@@ -221,7 +221,7 @@ bool NormFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPtr &eq
   if (!beta_node->isa<Parameter>()) {
     return false;
   }
-  auto beta_param = beta_node->cast<ParameterPtr>()->default_param();
+  auto beta_param = beta_node->cast<ParameterPtr>()->default_param_data();
   MS_CHECK_TRUE_RET(beta_param != nullptr, false);
   auto beta_tensor = beta_param->cast<tensor::TensorPtr>();
   MS_CHECK_TRUE_RET(beta_tensor != nullptr, false);
@@ -234,7 +234,7 @@ bool NormFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPtr &eq
   if (!gamma_node->isa<Parameter>()) {
     return false;
   }
-  auto gamma_param = gamma_node->cast<ParameterPtr>()->default_param();
+  auto gamma_param = gamma_node->cast<ParameterPtr>()->default_param_data();
   MS_CHECK_TRUE_RET(gamma_param != nullptr, false);
   auto gamma_tensor = gamma_param->cast<tensor::TensorPtr>();
   MS_CHECK_TRUE_RET(gamma_tensor != nullptr, false);
@@ -247,7 +247,7 @@ bool NormFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPtr &eq
   if (!epsilon_node->isa<Parameter>()) {
     return false;
   }
-  auto epsilon_param = epsilon_node->cast<ParameterPtr>()->default_param();
+  auto epsilon_param = epsilon_node->cast<ParameterPtr>()->default_param_data();
   MS_CHECK_TRUE_RET(epsilon_param != nullptr, false);
   auto epsilon_tensor = epsilon_param->cast<tensor::TensorPtr>();
   MS_CHECK_TRUE_RET(epsilon_tensor != nullptr, false);

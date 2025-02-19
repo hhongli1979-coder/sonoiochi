@@ -35,6 +35,7 @@
 #include "utils/ms_context.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace backend {
@@ -524,7 +525,7 @@ void SavePrevStepWeight(const std::vector<AnfNodePtr> &weights, aclrtStream stre
     auto param = node->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(param);
     if (common::AnfAlgo::IsParameterWeight(param)) {
-      auto tensor = param->default_param()->cast<tensor::TensorPtr>();
+      auto tensor = tensor::GetTensorFromDefaultParam(param->default_param());
       MS_EXCEPTION_IF_NULL(tensor);
       auto out_addr = AnfAlgo::GetMutableOutputAddr(param, 0, false);
       if (out_addr == nullptr || out_addr->GetPtr() == nullptr || IsOneOfHWSpecialFormat(out_addr->format())) {

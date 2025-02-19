@@ -68,11 +68,11 @@ class GraphCell::GraphImpl {
         if (!param_ptr->has_default()) {
           MS_LOG(INTERNAL_EXCEPTION) << "Parameter[" << i << "] has no default param";
         }
-        if (!param_ptr->default_param()->isa<tensor::Tensor>()) {
+        if (!param_ptr->default_param_data()->isa<tensor::Tensor>()) {
           MS_LOG(INTERNAL_EXCEPTION) << "Parameter[" << param_ptr->ToString()
                                      << "] is not initialized, need to call `.init_data()`";
         }
-        results.push_back(param_ptr->default_param());
+        results.push_back(param_ptr->default_param_data());
       }
     }
     return results;

@@ -316,8 +316,8 @@ int MindIRSerializer::ConvertParameterNode(const CNodePtr &cnode, const Paramete
     MS_LOG(WARNING) << input->fullname_with_scope() << " is parameter but don't have a default.";
     return RET_NO_CHANGE;
   }
-  CHECK_NULL_RETURN(parameter_ptr->default_param());
-  auto tensor = parameter_ptr->default_param()->cast<tensor::TensorPtr>();
+  CHECK_NULL_RETURN(parameter_ptr->default_param_data());
+  auto tensor = parameter_ptr->default_param_data()->cast<tensor::TensorPtr>();
   auto quant_cluster = quant_params_holder->GetQuantClusters(index);
   if (!quant_cluster.empty()) {
     QuantizationParam quantization(quant::kClusterQuant);
@@ -403,7 +403,7 @@ int MindIRSerializer::SaveMindIRTogether(const std::shared_ptr<ConverterPara> &p
     if (!para->has_default()) {
       continue;
     }
-    auto data = para->default_param()->cast<tensor::TensorPtr>();
+    auto data = para->default_param_data()->cast<tensor::TensorPtr>();
     param_proto.clear_raw_data();
     param_proto.set_raw_data(data->data_c(), static_cast<size_t>(data->data().nbytes()));
   }
@@ -555,7 +555,7 @@ int MindIRSerializer::SplitSave(const std::shared_ptr<ConverterPara> &param) {
     if (!para->has_default()) {
       continue;
     }
-    auto data = para->default_param()->cast<tensor::TensorPtr>();
+    auto data = para->default_param_data()->cast<tensor::TensorPtr>();
     int64_t data_length = static_cast<int64_t>(data->data().nbytes());
     int64_t append_size = 0;
     if (data_length % OFFSET != 0) {
@@ -637,7 +637,7 @@ int MindIRSerializer::IfSaveTogether(bool *save_together) {
     if (!para->has_default()) {
       continue;
     }
-    auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(para->default_param());
+    auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(para->default_param_data());
     if (tensor == nullptr) {
       MS_LOG(ERROR) << "param node default_param is not tensor.";
       return RET_ERROR;

@@ -73,8 +73,8 @@ bool ReduceSameOpInHorizon::CheckCNodeIsEqual(const CNodePtr &left, const CNodeP
       auto left_param = left_input->cast<ParameterPtr>();
       auto right_param = right_input->cast<ParameterPtr>();
       MS_CHECK_TRUE_RET(left_param != nullptr && right_param != nullptr, false);
-      left_value = left_param->default_param();
-      right_value = right_param->default_param();
+      left_value = left_param->default_param_data();
+      right_value = right_param->default_param_data();
     }
     if (utils::isa<ValueNode>(left_input) && utils::isa<ValueNode>(right_input)) {
       auto left_value_node = left_input->cast<ValueNodePtr>();

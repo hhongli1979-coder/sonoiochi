@@ -46,6 +46,7 @@
 #include "utils/trace_base.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore::session {
 using abstract::AbstractTensor;
@@ -2375,7 +2376,9 @@ void AnfRuntimeAlgorithm::FlattenInputArg(const BaseRef &arg, const AnfNodePtr &
     return;
   }
 
-  if (utils::isa<tensor::Tensor>(arg)) {
+  if (utils::isa<tensor::TensorPy>(arg)) {
+    (void)flatten_tensors->emplace_back(utils::cast<tensor::TensorPyPtr>(arg)->GetTensor());
+  } else if (utils::isa<tensor::Tensor>(arg)) {
     (void)flatten_tensors->emplace_back(utils::cast<tensor::TensorPtr>(arg));
   } else if (utils::isa<tensor::BaseTensor>(arg)) {
     (void)flatten_tensors->emplace_back(std::make_shared<tensor::Tensor>(*utils::cast<tensor::BaseTensorPtr>(arg)));

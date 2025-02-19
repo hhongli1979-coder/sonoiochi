@@ -25,6 +25,7 @@
 #include "include/common/utils/utils.h"
 #include "utils/singleton.h"
 #include "utils/ms_context.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore::opt {
 bool TrtConverterContext::Init() {
@@ -110,7 +111,7 @@ bool TrtConverterContext::InitInputTable() {
     if (common::AnfAlgo::IsParameterWeight(input)) {
       const auto &param_value = input->default_param();
       MS_EXCEPTION_IF_NULL(param_value);
-      auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(param_value);
+      auto tensor = tensor::GetTensorFromDefaultParam(param_value);
       MS_EXCEPTION_IF_NULL(tensor);
 
       nvinfer1::Weights weight;

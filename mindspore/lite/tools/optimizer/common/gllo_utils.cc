@@ -526,10 +526,10 @@ tensor::TensorPtr GetTensorInfo(const AnfNodePtr &node) {
   }
   auto param = node->cast<ParameterPtr>();
   MS_ASSERT(param != nullptr);
-  if (!param->has_default() || param->default_param() == nullptr) {
+  if (!param->has_default() || param->default_param_data() == nullptr) {
     return nullptr;
   }
-  auto tensor_info = param->default_param()->cast<tensor::TensorPtr>();
+  auto tensor_info = param->default_param_data()->cast<tensor::TensorPtr>();
   return tensor_info;
 }
 
@@ -587,10 +587,10 @@ bool IsParamNode(const BaseRef &n) {
     return false;
   }
   auto parameter = utils::cast<ParameterPtr>(n);
-  if (!parameter->has_default() || parameter->default_param() == nullptr) {
+  if (!parameter->has_default() || parameter->default_param_data() == nullptr) {
     return false;
   }
-  auto tensor = parameter->default_param()->cast<tensor::TensorPtr>();
+  auto tensor = parameter->default_param_data()->cast<tensor::TensorPtr>();
   if (tensor == nullptr) {
     return false;
   }
@@ -1940,11 +1940,11 @@ tensor::TensorPtr GetTensorFromParameterNode(const EquivPtr &equiv, const VarPtr
     return nullptr;
   }
   auto parameter_node = node->cast<ParameterPtr>();
-  if (!parameter_node->has_default() || parameter_node->default_param() == nullptr) {
-    MS_LOG(ERROR) << "parameter_node has no default or its default_param() is nullptr.";
+  if (!parameter_node->has_default() || parameter_node->default_param_data() == nullptr) {
+    MS_LOG(ERROR) << "parameter_node has no default or its default_param_data() is nullptr.";
     return nullptr;
   }
-  auto param_value_lite = parameter_node->default_param()->cast<tensor::TensorPtr>();
+  auto param_value_lite = parameter_node->default_param_data()->cast<tensor::TensorPtr>();
   return param_value_lite;
 }
 

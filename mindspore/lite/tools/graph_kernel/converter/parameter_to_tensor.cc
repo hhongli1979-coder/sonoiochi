@@ -26,7 +26,7 @@ bool ParameterToTensor::Run(const FuncGraphPtr &func_graph) {
 
     for (size_t idx = 1; idx < cnode->size(); idx++) {
       if (cnode->input(idx)->isa<Parameter>()) {
-        auto default_param = cnode->input(idx)->cast<ParameterPtr>()->default_param();
+        auto default_param = cnode->input(idx)->cast<ParameterPtr>()->default_param_data();
         if (default_param == nullptr) {
           continue;
         }

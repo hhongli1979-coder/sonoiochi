@@ -194,7 +194,7 @@ TensorAdapterPtr TensorAdapter::Create(const ParameterPtr &param_node, Format fo
   if (!adapter->is_const_) {
     return adapter;
   }
-  auto tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(param_node->default_param());
+  auto tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(param_node->default_param_data());
   if (tensor_info == nullptr) {
     MS_LOG(ERROR) << "Cast default-param to tensor failed.";
     return nullptr;

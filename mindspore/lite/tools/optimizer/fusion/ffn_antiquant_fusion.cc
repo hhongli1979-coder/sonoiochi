@@ -74,7 +74,7 @@ ParameterPtr FFNAntiquantFusion::RepeatParameter(const FuncGraphPtr &func_graph,
     return nullptr;
   }
 
-  auto tensor = std::static_pointer_cast<tensor::Tensor>(param_node->default_param());
+  auto tensor = std::static_pointer_cast<tensor::Tensor>(param_node->default_param_data());
   if (tensor == nullptr) {
     MS_LOG(ERROR) << "default_param can not cast to tensor::Tensor";
     return nullptr;

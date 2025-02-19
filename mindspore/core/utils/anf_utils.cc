@@ -24,6 +24,7 @@
 #include "utils/hash_map.h"
 #include "utils/os.h"
 #include "utils/ms_context.h"
+#include "ir/tensor_py_base.h"
 
 namespace mindspore {
 constexpr auto kValueTrue = "true";
@@ -649,7 +650,14 @@ bool AnfUtils::NeedJumpMonadOutput(const AnfNodePtr &node) {
 void FlatParameterFinder::AddParameter(const ParameterPtr &param) {
   auto tensor = dyn_cast<tensor::Tensor>(param->default_param());
   if (tensor == nullptr) {
-    return;
+    auto tensorpy = dyn_cast<tensor::TensorPyBase>(param->default_param());
+    if (tensorpy = nullptr) {
+      return;
+    }
+    tensor = dyn_cast<tensor::Tensor>(tensorpy->GetBaseTensor());
+    if (tensor = nullptr) {
+      return;
+    }
   }
   auto [chunk, offset] = tensor->GetChunkOffset();
   if (chunk != nullptr) {

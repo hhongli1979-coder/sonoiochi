@@ -28,6 +28,7 @@
 #include "pipeline/jit/ps/pipeline_jit.h"
 #include "ir/func_graph_cloner.h"
 #include "frontend/expander/bprop/bprop.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace pynative {
@@ -465,7 +466,8 @@ void Jit::GetWeightsNode(const FrontendOpRunInfoPtr &op_run_info, const GradExec
     }
     // Must weight param
     auto param = original_params[i]->cast<ParameterPtr>();
-    const auto tensor_value = PyNativeAlgo::Common::GetTensorFromParam(original_params[i]);
+    const auto value = PyNativeAlgo::Common::GetTensorFromParam(original_params[i]);
+    const auto tensor_value = mindspore::tensor::GetBaseTensorFromDefaultParam(value);
     MS_EXCEPTION_IF_NULL(tensor_value);
     const auto it = graph_info->weight_params.find(tensor_value->id());
     if (it != graph_info->weight_params.end()) {

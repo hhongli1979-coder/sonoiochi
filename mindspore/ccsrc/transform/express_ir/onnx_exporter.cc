@@ -38,6 +38,7 @@
 #include "utils/hash_map.h"
 #include "utils/ms_context.h"
 #include "ops_utils/op_utils.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 const int ONNX_VERSION = 11;
@@ -4733,8 +4734,8 @@ void OnnxExporter::SetTensorData(const ValuePtr &value, onnx::TensorProto *tenso
     auto attr_value = dyn_cast<Int64Imm>(value)->value();
     tensor_proto->set_data_type(onnx::TensorProto_DataType_INT64);
     tensor_proto->add_int64_data(attr_value);
-  } else if (value->isa<tensor::Tensor>()) {
-    auto data = dyn_cast<tensor::Tensor>(value);
+  } else if (value->isa<tensor::Tensor>() || value->isa<tensor::TensorPy>()) {
+    auto data = tensor::GetTensorFromDefaultParam(value);
     tensor_proto->set_raw_data(data->data_c(), static_cast<size_t>(data->data().nbytes()));
     auto dtype = data->data_type();
     auto shape = data->shape_c();

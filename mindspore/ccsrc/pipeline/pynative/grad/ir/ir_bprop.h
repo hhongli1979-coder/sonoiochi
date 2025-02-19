@@ -69,10 +69,10 @@ class IrBprop {
                           OrderedMap<tensor::BaseTensorPtr, AutoGradMetaDataPtr> *param_meta_grad_info);
 
   // Create variable for parameter
-  ParameterPtr AddParameterNode(const tensor::BaseTensorPtr &tensor, const abstract::AbstractBasePtr &abs);
+  ParameterPtr AddParameterNode(const ValuePtr &value, const abstract::AbstractBasePtr &abs);
 
   // Create a new parameter
-  ParameterPtr CreateTapeParameter(const tensor::BaseTensorPtr &tensor, const abstract::AbstractBasePtr &abs);
+  ParameterPtr CreateTapeParameter(const ValuePtr &value, const abstract::AbstractBasePtr &abs);
 
   // Update cnode dout
   void UpdateNextEdges(const VariablePtr &variable, const std::vector<CNodePtr> &dins, const ValuePtrList &inputs_value,

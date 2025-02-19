@@ -37,6 +37,7 @@
 #include "pipeline/jit/ps/debug/trace.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "include/common/utils/tensor_py.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "frontend/optimizer/environ_conversion.h"
 #include "pipeline/jit/ps/pass.h"
@@ -225,7 +226,8 @@ void SetGraphInputArgs(const std::vector<ValuePtr> &input_vec, const pipeline::R
       if (!param_ptr->has_default()) {
         MS_LOG(EXCEPTION) << "Parameter[" << i << "] has no default param, " << param_ptr->DebugString();
       }
-      if (!param_ptr->default_param()->isa<tensor::BaseTensor>()) {
+      if (!(param_ptr->default_param()->isa<tensor::BaseTensor>() ||
+            param_ptr->default_param()->isa<tensor::TensorPy>())) {
         MS_LOG(EXCEPTION) << "Parameter[" << param_ptr->DebugString()
                           << "] is not initialized, need to call `.init_data()`";
       }
@@ -323,7 +325,8 @@ void CloneParameter(const AnfNodePtr &node, const KernelGraphPtr &new_graph) {
   MS_EXCEPTION_IF_NULL(old_param);
   auto new_param = new_graph->add_parameter();
   new_param->set_name(old_param->name());
-  if (auto t = PyNativeAlgo::Common::GetTensorFromParam(old_param); t != nullptr) {
+  auto value = PyNativeAlgo::Common::GetTensorFromParam(old_param);
+  if (auto t = tensor::GetBaseTensorFromDefaultParam(value); t != nullptr) {
     const auto &param_info = t->param_info();
     if (param_info != nullptr) {
       const auto &param_name = param_info->name();
@@ -332,7 +335,7 @@ void CloneParameter(const AnfNodePtr &node, const KernelGraphPtr &new_graph) {
         new_param->debug_info()->set_name(param_name);
       }
     }
-    new_param->set_default_param(t);
+    new_param->set_default_param(value);
   }
   new_param->set_abstract(old_param->abstract());
   new_param->set_scope(old_param->scope());
@@ -1801,7 +1804,8 @@ void GradExecutor::DoParameterReplace(const FuncGraphPtr &first_grad_fg, const G
   // Weight in inner graph
   const auto &fir_graph_parameters = first_grad_fg->parameters();
   for (const auto &param : fir_graph_parameters) {
-    auto weight_tensor = PyNativeAlgo::Common::GetTensorFromParam(param);
+    auto value = PyNativeAlgo::Common::GetTensorFromParam(param);
+    auto weight_tensor = tensor::GetBaseTensorFromDefaultParam(value);
     if (weight_tensor != nullptr) {
       (void)inner_graph_used_weights_set.emplace(weight_tensor->id());
     }
@@ -2019,14 +2023,15 @@ AnfNodePtr GradExecutor::GetParamInput(const ValuePtr &v, const std::string &id)
 
   // Get weight param input
   MS_EXCEPTION_IF_NULL(v);
-  if (v->isa<tensor::BaseTensor>() && v->cast<tensor::BaseTensorPtr>()->is_parameter()) {
+  if ((v->isa<tensor::BaseTensor>() || v->isa<tensor::TensorPy>()) &&
+      tensor::GetBaseTensorFromDefaultParam(v)->is_parameter()) {
     const auto item_by_id = graph_info->weight_params.find(id);
     if (item_by_id != graph_info->weight_params.end()) {
       MS_LOG(DEBUG) << "Get weight param " << id;
       return item_by_id->second;
     }
     MS_LOG(DEBUG) << "Add new weight param " << id;
-    auto tensor = v->cast<tensor::BaseTensorPtr>();
+    auto tensor = tensor::GetBaseTensorFromDefaultParam(v);
     const auto &param_info = tensor->param_info();
     MS_EXCEPTION_IF_NULL(param_info);
     const auto &param_name = param_info->name();
@@ -2036,7 +2041,7 @@ AnfNodePtr GradExecutor::GetParamInput(const ValuePtr &v, const std::string &id)
     if (weight_param->debug_info() != nullptr) {
       weight_param->debug_info()->set_name(param_name);
     }
-    weight_param->set_default_param(tensor);
+    weight_param->set_default_param(v);
     weight_param->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(tensor->ToAbstract()));
     top_cell()->SetParamNodeMapInGraphInfoMap(id, weight_param, true);
     return weight_param;

@@ -69,7 +69,7 @@ int ConvScaleFusion::InitTransParam(const CNodePtr &scale_node, int kernel_num, 
     return lite::RET_NO_CHANGE;
   }
   MS_ASSERT(scale_weight_node->cast<ParameterPtr>() != nullptr);
-  auto scale_weight_param = scale_weight_node->cast<ParameterPtr>()->default_param();
+  auto scale_weight_param = scale_weight_node->cast<ParameterPtr>()->default_param_data();
   MS_CHECK_TRUE_RET(scale_weight_param != nullptr, lite::RET_ERROR);
   auto weight_value = std::dynamic_pointer_cast<tensor::Tensor>(scale_weight_param);
   MS_CHECK_TRUE_RET(weight_value != nullptr && weight_value->data_c() != nullptr, lite::RET_ERROR);
@@ -83,7 +83,7 @@ int ConvScaleFusion::InitTransParam(const CNodePtr &scale_node, int kernel_num, 
 
   if (scale_bias_node != nullptr) {
     MS_ASSERT(scale_bias_node->cast<ParameterPtr>() != nullptr);
-    auto scale_bias_param = scale_bias_node->cast<ParameterPtr>()->default_param();
+    auto scale_bias_param = scale_bias_node->cast<ParameterPtr>()->default_param_data();
     MS_CHECK_TRUE_RET(scale_bias_param != nullptr, lite::RET_ERROR);
     auto bias_value = std::dynamic_pointer_cast<tensor::Tensor>(scale_bias_param);
     MS_CHECK_TRUE_RET(bias_value != nullptr && bias_value->data_c() != nullptr, lite::RET_ERROR);

@@ -43,7 +43,7 @@ class TensorCompressor {
   template <typename T>
   int DoSparseCompress(const ParameterPtr &weight, size_t bit_num,
                        const std::vector<schema::QuantParamT> &quant_params) {
-    auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
+    auto tensor_info = weight->default_param_data()->cast<tensor::TensorPtr>();
     CHECK_NULL_RETURN(tensor_info);
     if (tensor_info->compression_type() != mindspore::kNoCompression) {
       MS_LOG(INFO) << weight->fullname_with_scope() << " is shared weight.";
@@ -125,7 +125,7 @@ class TensorCompressor {
       }
     }
 
-    auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
+    auto tensor_info = weight->default_param_data()->cast<tensor::TensorPtr>();
     CHECK_NULL_RETURN(tensor_info);
     auto max_size = tensor_info->ElementsNum();
     auto quant_data = static_cast<T *>(tensor_info->data().data());
@@ -155,7 +155,7 @@ class TensorCompressor {
                        const std::set<T> &quant_data_set, const std::map<T, size_t> &unique_value_index_map,
                        size_t unique_value_bit, size_t unique_value_cnt, size_t pack_sparsity_size_in_byte,
                        size_t nz_cnt, size_t coor_best_bit, size_t bit_num) {
-    auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
+    auto tensor_info = weight->default_param_data()->cast<tensor::TensorPtr>();
     CHECK_NULL_RETURN(tensor_info);
     auto quant_data = static_cast<T *>(tensor_info->data().data());
     int elem_cnt = tensor_info->DataSize();

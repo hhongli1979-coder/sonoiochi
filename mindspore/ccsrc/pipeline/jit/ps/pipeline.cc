@@ -1817,7 +1817,7 @@ void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef 
       if (!param_ptr->has_default()) {
         MS_LOG_WITH_NODE(EXCEPTION, graph_params[i]) << "Parameter[" << i << "] has no default param";
       }
-      if (!param_ptr->default_param()->isa<Tensor>()) {
+      if (!(param_ptr->default_param()->isa<Tensor>() || param_ptr->default_param()->isa<tensor::TensorPy>())) {
         MS_LOG_WITH_NODE(EXCEPTION, graph_params[i])
           << "Parameter[" << param_ptr->ToString() << "] is not initialized, need to call `.init_data()`";
       }
@@ -2035,7 +2035,7 @@ void GraphExecutorPy::UpdataParamNodeDefaultInput(
     MS_EXCEPTION_IF_NULL(param_cast);
     auto iter = params_value.find(param_cast->name());
     if (iter != params_value.end()) {
-      auto value_ptr = iter->second->GetTensor();
+      auto value_ptr = iter->second;
       param_cast->set_default_param(value_ptr);
     }
   }
@@ -2050,11 +2050,8 @@ py::dict ExecutorPy::GetParams(const std::string &phase) {
     MS_EXCEPTION_IF_NULL(param);
     auto param_ptr = std::static_pointer_cast<Parameter>(param);
     std::string name = param_ptr->name();
-    auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(param_ptr->default_param());
-    if (tensor != nullptr) {
-      auto tensor_py = std::make_shared<tensor::TensorPy>(tensor);
-      parameter_dict[py::str(name)] = *tensor_py;
-    }
+    auto tensorpy = tensor::GetTensorPyFromDefaultParam(param_ptr->default_param());
+    parameter_dict[py::str(name)] = tensorpy;
   }
   return parameter_dict;
 }

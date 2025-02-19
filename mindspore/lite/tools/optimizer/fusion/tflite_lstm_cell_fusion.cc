@@ -132,11 +132,11 @@ STATUS TfliteLstmCellFusion::GetFloatScalarFromTensorInfo(const AnfNodePtr &tens
     return RET_ERROR;
   }
   auto param_ptr = utils::cast<ParameterPtr>(tensor_info);
-  if (!param_ptr->has_default() || param_ptr->default_param() == nullptr) {
+  if (!param_ptr->has_default() || param_ptr->default_param_data() == nullptr) {
     MS_LOG(DEBUG) << "param not have default";
     return RET_ERROR;
   }
-  auto default_param = param_ptr->default_param();
+  auto default_param = param_ptr->default_param_data();
   if (!utils::isa<tensor::TensorPtr>(default_param)) {
     MS_LOG(DEBUG) << "tensor_info is not tensor::TensorPtr";
     return RET_ERROR;
@@ -442,15 +442,15 @@ STATUS TfliteLstmCellFusion::GetConcatedParam(const std::vector<AnfNodePtr> &par
       return RET_FAILED;
     }
     auto param_t = utils::cast<ParameterPtr>(param);
-    if (!param_t->has_default() || param_t->default_param() == nullptr) {
+    if (!param_t->has_default() || param_t->default_param_data() == nullptr) {
       MS_LOG(DEBUG) << "param not have default value";
       return RET_FAILED;
     }
-    if (!utils::isa<tensor::TensorPtr>(param_t->default_param())) {
+    if (!utils::isa<tensor::TensorPtr>(param_t->default_param_data())) {
       MS_LOG(DEBUG) << "default value is not tensor::Tensor";
       return RET_FAILED;
     }
-    auto origin_tensor = std::dynamic_pointer_cast<tensor::Tensor>(param_t->default_param());
+    auto origin_tensor = std::dynamic_pointer_cast<tensor::Tensor>(param_t->default_param_data());
     if (origin_tensor->data_type() != kNumberTypeFloat32 && origin_tensor->data_type() != kNumberTypeFloat) {
       MS_LOG(DEBUG) << "origin_tensor is not float32 type";
       return RET_FAILED;

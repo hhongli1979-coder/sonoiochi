@@ -524,7 +524,7 @@ int BiasCorrectionStrategy::DoCNodeBiasCorrection(const FuncGraphPtr &quant_func
   if (cnode->size() == kHasBiasTensorSize) {
     auto bias = cnode->input(THIRD_INPUT + 1);
     auto bias_parameter_ptr = bias->cast<ParameterPtr>();
-    auto bias_default_param = bias_parameter_ptr->default_param();
+    auto bias_default_param = bias_parameter_ptr->default_param_data();
     auto bias_tensor = bias_default_param->cast<tensor::TensorPtr>();
     if (int32_bias) {
       if (bias_tensor->quant_params().empty()) {

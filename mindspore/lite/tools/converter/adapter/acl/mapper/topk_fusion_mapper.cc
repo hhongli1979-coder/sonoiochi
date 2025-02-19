@@ -63,7 +63,7 @@ STATUS TopKFusionMapper::Mapper(const CNodePtr &cnode) {
     }
     ParameterPtr k_param = k_input->cast<ParameterPtr>();
     MS_CHECK_TRUE_MSG(k_param != nullptr, lite::RET_ERROR, "ParameterPtr casts failed.");
-    auto k_default_param = k_param->default_param();
+    auto k_default_param = k_param->default_param_data();
     MS_CHECK_TRUE_MSG(k_default_param != nullptr, lite::RET_ERROR, "k_default_param is nullptr.");
     auto k_defualt_param_ptr = utils::cast<tensor::TensorPtr>(k_default_param);
     MS_CHECK_TRUE_MSG(k_defualt_param_ptr != nullptr, lite::RET_ERROR, "k_defualt_param_ptr is nullptr.");

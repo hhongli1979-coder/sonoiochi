@@ -477,7 +477,7 @@ void SliceParameterObj(const ParameterPtr &parameter, const TensorLayoutPtr &ten
 void SliceTensorObj(const ParameterPtr &parameter, const TensorLayoutPtr &tensor_layout, size_t rank_id) {
   auto param = parameter->default_param();
   MS_EXCEPTION_IF_NULL(param);
-  auto p_tensor = param->cast<tensor::TensorPtr>();
+  auto p_tensor = tensor::GetTensorFromDefaultParam(param);
   MS_EXCEPTION_IF_NULL(p_tensor);
   if (p_tensor->DataSize() == 1) {
     MS_LOG(INFO) << "The parameter's data size is 1, no need to layout.";
@@ -512,7 +512,7 @@ void SliceTensorObj(const ParameterPtr &parameter, const TensorLayoutPtr &tensor
   MS_LOG(INFO) << "Success Call Python _slice_parameter Fn to slice python parameter obj";
   auto new_tensor = tensor::ConvertToTensor(new_tensor_py);
   MS_LOG(INFO) << "new p_tensor:" << new_tensor->name() << new_tensor->Size() << new_tensor->shape();
-  parameter->set_default_param(new_tensor);
+  parameter->set_default_param(new_tensor_py.cast<tensor::TensorPyPtr>());
 }
 
 static void SliceCacheParameterObj(const ParameterPtr &parameter, const py::dict &layout_dict) {

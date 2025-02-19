@@ -37,7 +37,7 @@ int FetchFromDefaultParam(const api::ParameterPtr &param_node, DataInfo *data_in
     return RET_ERROR;
   }
   data_info->data_type_ = data_type;
-  auto tensor_info = param_node->default_param()->cast<api::TensorPtr>();
+  auto tensor_info = param_node->default_param_data()->cast<api::TensorPtr>();
   size_t offset = 0;
   if (!shape_vector.empty() && data_type == kObjectTypeString) {
     status = GetShapeVectorFromStringTensor(tensor_info, &shape_vector, &offset);

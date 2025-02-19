@@ -78,7 +78,7 @@ int TransformUint8Pass::DoParameterNodeTrans(const CNodePtr &cnode, const Parame
   if (input_index == THIRD_INPUT + 1 && CheckNodeInSet(cnode, kHasBiasOperator)) {
     return RET_NOT_SUPPORT;
   }
-  auto tensor_info = input_node->default_param()->cast<tensor::TensorPtr>();
+  auto tensor_info = input_node->default_param_data()->cast<tensor::TensorPtr>();
   CHECK_NULL_RETURN(tensor_info);
   bool is_shared_weight = IsSharedWeightParameter(input_node);
   auto weight_name = input_node->fullname_with_scope();
@@ -267,7 +267,7 @@ int TransformUint8Pass::CopyQuantParam(const CNodePtr &cnode) {
       } else if (input_node->isa<mindspore::Parameter>()) {
         auto parameter_node = input_node->cast<ParameterPtr>();
         CHECK_NULL_RETURN(parameter_node);
-        auto tensor_info = parameter_node->default_param()->cast<tensor::TensorPtr>();
+        auto tensor_info = parameter_node->default_param_data()->cast<tensor::TensorPtr>();
         CHECK_NULL_RETURN(tensor_info);
         auto quantization_ptr = quant::ConvertQuantParamTToQuantizationParam(input_quant_param);
         CHECK_NULL_RETURN(quantization_ptr);

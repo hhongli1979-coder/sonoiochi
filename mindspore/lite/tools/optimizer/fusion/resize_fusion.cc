@@ -159,7 +159,7 @@ int ResizeFusion1::DoFuison(const FuncGraphPtr &func_graph, const AnfNodePtr &no
 
   auto cast1_cnode = stack_cnode->input(1)->cast<CNodePtr>();
   auto mul1_cnode = cast1_cnode->input(1)->cast<CNodePtr>();
-  auto mul_factor = mul1_cnode->input(kInputIndexTwo)->cast<ParameterPtr>()->default_param();
+  auto mul_factor = mul1_cnode->input(kInputIndexTwo)->cast<ParameterPtr>()->default_param_data();
   MS_CHECK_TRUE_RET(mul_factor != nullptr, lite::RET_ERROR);
   auto mul_factor_tensor = std::dynamic_pointer_cast<tensor::Tensor>(mul_factor);
   MS_CHECK_TRUE_RET(mul_factor_tensor != nullptr, lite::RET_ERROR);
@@ -172,7 +172,7 @@ int ResizeFusion1::DoFuison(const FuncGraphPtr &func_graph, const AnfNodePtr &no
 
   auto cast2_cnode = stack_cnode->input(kInputIndexTwo)->cast<CNodePtr>();
   auto mul2_cnode = cast2_cnode->input(1)->cast<CNodePtr>();
-  mul_factor = mul2_cnode->input(kInputIndexTwo)->cast<ParameterPtr>()->default_param();
+  mul_factor = mul2_cnode->input(kInputIndexTwo)->cast<ParameterPtr>()->default_param_data();
   MS_CHECK_TRUE_RET(mul_factor != nullptr, lite::RET_ERROR);
   mul_factor_tensor = std::dynamic_pointer_cast<tensor::Tensor>(mul_factor);
   MS_CHECK_TRUE_RET(mul_factor_tensor != nullptr, lite::RET_ERROR);

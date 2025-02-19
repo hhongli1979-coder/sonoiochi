@@ -47,6 +47,7 @@
 #include "plugin/res_manager/ascend/op_adapter/op_adapter_map.h"
 #include "backend/ge_backend/pass/ge_backend_optimization.h"
 #include "plugin/device/ascend/hal/hardware/ge_graph_optimization.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace backend {
@@ -93,7 +94,7 @@ backend::ge_backend::TensorOrderMap GetDefaultParams(const FuncGraphPtr &anf_gra
     if (para->has_default()) {
       auto value = para->default_param();
       MS_EXCEPTION_IF_NULL(value);
-      auto tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
+      auto tensor = tensor::GetTensorFromDefaultParam(value);
       MS_EXCEPTION_IF_NULL(tensor);
       origin_shape->emplace(para->name(), tensor->shape_c());
       // need ref shape when auto parallel
@@ -124,7 +125,7 @@ void RevertOriginShape(const KernelGraphPtr &anf_graph, const std::map<std::stri
       }
       auto value = para->default_param();
       MS_EXCEPTION_IF_NULL(value);
-      auto tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
+      auto tensor = tensor::GetTensorFromDefaultParam(value);
       (void)tensor->MetaTensor::set_shape(it->second);
       MS_LOG(INFO) << "ref abstract Parameter: " << para->name() << ", tensor: " << tensor->ToString();
     }
@@ -142,7 +143,7 @@ std::vector<backend::ge_backend::GeTensorPtr> GetInputTensors(const FuncGraphPtr
     if (para->has_default()) {
       auto value = para->default_param();
       MS_EXCEPTION_IF_NULL(value);
-      (void)init_input_map.emplace(para->name(), value->cast<std::shared_ptr<tensor::Tensor>>());
+      (void)init_input_map.emplace(para->name(), tensor::GetTensorFromDefaultParam(value));
     }
   }
   (void)std::transform(init_input_map.begin(), init_input_map.end(), std::back_inserter(init_input),

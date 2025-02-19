@@ -117,7 +117,7 @@ tensor::TensorPtr FuncGraphUtils::GetParameterConstValue(const AnfNodePtr &anf_n
     MS_LOG(ERROR) << "Node " << anf_node->fullname_with_scope() << " is not a Parameter";
     return nullptr;
   }
-  auto default_param = parameter->default_param();
+  auto default_param = parameter->default_param_data();
   if (default_param == nullptr) {
     MS_LOG(ERROR) << "Parameter " << anf_node->fullname_with_scope() << " has not default value";
     return nullptr;

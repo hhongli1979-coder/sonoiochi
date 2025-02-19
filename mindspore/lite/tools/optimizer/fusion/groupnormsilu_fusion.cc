@@ -67,7 +67,7 @@ int64_t GetInstanceNormGroups(const AnfNodePtr &instance_norm_node) {
     MS_LOG(WARNING) << "scale_param is nullptr.";
     return -1;
   }
-  auto scale_default_param = scale_param->default_param();
+  auto scale_default_param = scale_param->default_param_data();
   auto scale_value = std::dynamic_pointer_cast<tensor::Tensor>(scale_default_param);
   if (scale_value == nullptr) {
     MS_LOG(WARNING) << "scale_value is nullptr.";
@@ -494,7 +494,7 @@ int64_t GetNumGroupsFromGroupNorm(const AnfNodePtr &groupnorm_input_2) {
   } else if (groupnorm_input_2->isa<Parameter>()) {
     auto param_node = groupnorm_input_2->cast<ParameterPtr>();
     MS_CHECK_TRUE_RET(param_node != nullptr, -1);
-    auto num_groups_param = param_node->default_param();
+    auto num_groups_param = param_node->default_param_data();
     MS_CHECK_TRUE_RET(num_groups_param != nullptr, -1);
     auto num_groups_value = std::dynamic_pointer_cast<tensor::Tensor>(num_groups_param);
     MS_CHECK_TRUE_RET(num_groups_value != nullptr, -1);
@@ -530,7 +530,7 @@ float GetEpsFromGroupNorm(const AnfNodePtr &groupnorm_input_5) {
   } else if (groupnorm_input_5->isa<Parameter>()) {
     auto param_node = groupnorm_input_5->cast<ParameterPtr>();
     MS_CHECK_TRUE_RET(param_node != nullptr, -1);
-    auto eps_param = param_node->default_param();
+    auto eps_param = param_node->default_param_data();
     MS_CHECK_TRUE_RET(eps_param != nullptr, -1);
     auto eps_value = std::dynamic_pointer_cast<tensor::Tensor>(eps_param);
     MS_CHECK_TRUE_RET(eps_value != nullptr, -1);

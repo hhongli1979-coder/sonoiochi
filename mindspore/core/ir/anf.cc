@@ -31,6 +31,7 @@
 #include "utils/anf_utils.h"
 #include "utils/compile_config.h"
 #include "ops/op_def.h"
+#include "ir/tensor_py_base.h"
 
 namespace mindspore {
 namespace {
@@ -670,6 +671,14 @@ void Parameter::set_default_param(const ValuePtr &param) {
 
 const ValuePtr &Parameter::default_param() const { return default_param_; }
 
+const ValuePtr Parameter::default_param_data() const {
+  if (default_param_->isa<tensor::TensorPyBase>()) {
+    auto tensorpy = default_param_->cast<tensor::TensorPyBasePtr>();
+    return tensorpy->GetBaseTensor();
+  }
+  return default_param_;
+}
+
 void Parameter::IncreaseUsedGraphCount() { used_graph_count_++; }
 
 void Parameter::DecreaseUsedGraphCount() { used_graph_count_--; }
@@ -734,6 +743,12 @@ ParamInfoPtr Parameter::param_info() const {
   }
   MS_EXCEPTION_IF_NULL(default_param());
   auto tensor = default_param()->cast_ptr<tensor::MetaTensor>();
+  if (tensor == nullptr) {
+    auto tensorpy = default_param()->cast_ptr<tensor::TensorPyBase>();
+    if (tensorpy != nullptr) {
+      tensor = tensorpy->GetBaseTensor()->cast_ptr<tensor::MetaTensor>();
+    }
+  }
   if (tensor == nullptr || !tensor->is_parameter()) {
     return nullptr;
   }

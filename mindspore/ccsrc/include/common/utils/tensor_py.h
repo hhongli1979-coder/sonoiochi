@@ -25,17 +25,19 @@
 #include "pybind11/pybind11.h"
 
 #include "ir/tensor.h"
+#include "ir/tensor_py_base.h"
 #include "include/common/visible.h"
 
 namespace py = pybind11;
 
 namespace mindspore {
 namespace tensor {
-class COMMON_EXPORT TensorPy;
+class TensorPy;
 using TensorPyPtr = std::shared_ptr<TensorPy>;
 using TensorPyPtrList = std::vector<std::shared_ptr<TensorPy>>;
 
-class COMMON_EXPORT TensorPy {
+// TensorPyBase: An entity class
+class COMMON_EXPORT TensorPy : public TensorPyBase {
  public:
   TensorPy() = default;
 
@@ -165,11 +167,6 @@ class COMMON_EXPORT TensorPy {
   ///
   /// \return The created C++ Tensor.
   const TensorPtr GetTensor() const;
-
-  /// \brief Get the C++ BaseTensor.
-  ///
-  /// \return The created C++ BaseTensor.
-  const BaseTensorPtr GetBaseTensor() const;
 
   /// \brief Get parent Tensor.
   ///
@@ -471,6 +468,21 @@ class COMMON_EXPORT TensorPy {
   /// \param[in] slice_shape_of_persistent_data [py::object] The slice shape of persistent data.
   void SetSliceShapeOfPersistentData(const py::object &slice_shape_of_persistent_data);
 
+  bool operator==(const Value &other) const override {
+    if (other.isa<TensorPy>()) {
+      auto &other_ = static_cast<const TensorPy &>(other);
+      return *this == other_;
+    }
+    return false;
+  }
+
+  MS_DECLARE_PARENT(TensorPy, TensorPyBase);
+
+  /// \brief Create Abstract for Tensor.
+  ///
+  /// \return Abstract of Tensor.
+  abstract::AbstractBasePtr ToAbstract() override;
+
  private:
   bool init_finished_flag_{false};
   bool const_arg_flag_{false};
@@ -487,7 +499,6 @@ class COMMON_EXPORT TensorPy {
   py::object slice_num_of_persistent_data_;
   py::object slice_shape_of_persistent_data_;
   std::string device_;
-  BaseTensorPtr tensor_{nullptr};
   TensorPyPtr flatten_tensor_{nullptr};
 
   const TensorPyPtr GetFlattenTensor();
@@ -519,6 +530,14 @@ COMMON_EXPORT const TensorPtr ConvertToTensor(const py::handle &obj);
 ///
 /// \return The python Tensor.
 COMMON_EXPORT py::object GetPythonTensor();
+
+COMMON_EXPORT const BaseTensorPtr GetBaseTensorFromDefaultParam(const ValuePtr &value);
+
+COMMON_EXPORT const TensorPtr GetTensorFromDefaultParam(const ValuePtr &value);
+
+COMMON_EXPORT const TensorPyPtr GetTensorPyFromDefaultParam(const ValuePtr &value);
+
+COMMON_EXPORT const MetaTensorPtr GetMetaTensorFromDefaultParam(const ValuePtr &value);
 
 }  // namespace tensor
 }  // namespace mindspore

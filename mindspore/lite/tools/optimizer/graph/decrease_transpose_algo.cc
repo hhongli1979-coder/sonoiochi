@@ -636,7 +636,7 @@ int DecreaseTransposeAlgo::SetSubGraphInput(const CNodePtr &cnode, const FuncGra
       }
     }
     if (utils::isa<Parameter>(cnode->input(index))) {
-      param_node->set_default_param(cnode->input(index)->cast<ParameterPtr>()->default_param());
+      param_node->set_default_param(cnode->input(index)->cast<ParameterPtr>()->default_param_data());
     }
     if (utils::isa<ValueNode>(cnode->input(index))) {
       lite::DataInfo data_info;

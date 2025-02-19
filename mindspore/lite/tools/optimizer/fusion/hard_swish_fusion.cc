@@ -109,7 +109,7 @@ bool HardSwishFusion::CheckPattern(const EquivPtr &equiv) const {
   if (!add_const_node->isa<Parameter>()) {
     return false;
   }
-  auto add_const_param = add_const_node->cast<ParameterPtr>()->default_param();
+  auto add_const_param = add_const_node->cast<ParameterPtr>()->default_param_data();
   MS_CHECK_TRUE_RET(add_const_param != nullptr, false);
   auto add_const_tensor = add_const_param->cast<tensor::TensorPtr>();
   MS_CHECK_TRUE_RET(add_const_tensor != nullptr, false);
@@ -130,7 +130,7 @@ bool HardSwishFusion::CheckPattern(const EquivPtr &equiv) const {
   if (!div_const_node->isa<Parameter>()) {
     return false;
   }
-  auto div_const_param = div_const_node->cast<ParameterPtr>()->default_param();
+  auto div_const_param = div_const_node->cast<ParameterPtr>()->default_param_data();
   MS_CHECK_TRUE_RET(div_const_param != nullptr, false);
   auto div_const_tensor = div_const_param->cast<tensor::TensorPtr>();
   MS_CHECK_TRUE_RET(div_const_tensor != nullptr, false);

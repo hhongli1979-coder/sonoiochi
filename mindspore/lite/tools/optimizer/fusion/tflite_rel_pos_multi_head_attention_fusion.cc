@@ -164,7 +164,7 @@ STATUS GetIntParameterData(const ParameterPtr &param_ptr, int *result) {
     MS_LOG(DEBUG) << "param not have default";
     return RET_ERROR;
   }
-  auto default_param = param_ptr->default_param();
+  auto default_param = param_ptr->default_param_data();
   if (!utils::isa<tensor::TensorPtr>(default_param)) {
     MS_LOG(DEBUG) << "tensor_info is not tensor::TensorPtr";
     return RET_ERROR;

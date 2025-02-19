@@ -44,10 +44,10 @@ int FixedBitWeightQuantization::QuantBias(const ParameterPtr &weight, const Para
   CHECK_NULL_RETURN(weight);
   CHECK_NULL_RETURN(bias);
   MS_CHECK_TRUE_MSG(weight->has_default(), RET_ERROR, "parameter node has no default param.");
-  auto weight_param = weight->default_param()->cast<tensor::TensorPtr>();
+  auto weight_param = weight->default_param_data()->cast<tensor::TensorPtr>();
   CHECK_NULL_RETURN(weight_param);
   MS_CHECK_TRUE_MSG(bias->has_default(), RET_ERROR, "parameter node has no default param.");
-  auto bias_param = bias->default_param()->cast<tensor::TensorPtr>();
+  auto bias_param = bias->default_param_data()->cast<tensor::TensorPtr>();
   CHECK_NULL_RETURN(bias_param);
 
   auto quantization_params = weight_param->quant_params();

@@ -34,7 +34,7 @@ tensor::TensorPtr TensorRtOptimizer::GetParameterValue(const CNodePtr &node, siz
   if (parameter == nullptr || !parameter->has_default()) {
     return nullptr;
   }
-  auto param_val = parameter->default_param();
+  auto param_val = parameter->default_param_data();
   if (!param_val->isa<tensor::Tensor>()) {
     return nullptr;
   }

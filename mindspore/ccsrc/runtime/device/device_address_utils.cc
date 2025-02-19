@@ -100,7 +100,7 @@ void SetHeteInfoForParamDeviceAddress(const ParameterPtr &parameter, const Kerne
   if (value == nullptr) {
     return;
   }
-  const auto meta_tensor = value->cast_ptr<tensor::MetaTensor>();
+  const auto meta_tensor = tensor::GetMetaTensorFromDefaultParam(value);
   if (meta_tensor == nullptr) {
     return;
   }

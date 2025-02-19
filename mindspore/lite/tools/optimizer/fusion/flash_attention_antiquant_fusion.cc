@@ -111,8 +111,8 @@ ParameterPtr FlashAttentionAntiquantFusion::ConcatParameter(const FuncGraphPtr &
     return nullptr;
   }
 
-  auto tensor_1 = std::static_pointer_cast<tensor::Tensor>(param_node_1->default_param());
-  auto tensor_2 = std::static_pointer_cast<tensor::Tensor>(param_node_2->default_param());
+  auto tensor_1 = std::static_pointer_cast<tensor::Tensor>(param_node_1->default_param_data());
+  auto tensor_2 = std::static_pointer_cast<tensor::Tensor>(param_node_2->default_param_data());
   if (tensor_1 == nullptr || tensor_2 == nullptr) {
     MS_LOG(ERROR) << "default_param can not cast to tensor::Tensor";
     return nullptr;

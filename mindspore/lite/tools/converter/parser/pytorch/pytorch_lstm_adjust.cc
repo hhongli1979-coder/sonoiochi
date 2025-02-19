@@ -113,7 +113,7 @@ bool PytorchLstmAdjustPass::Run(const FuncGraphPtr &func_graph) {
                                         hidden_state,
                                         cell_state};
       if (has_project) {
-        auto proj_param = project_weight->default_param();
+        auto proj_param = project_weight->default_param_data();
         MS_CHECK_TRUE_RET(proj_param != nullptr, false);
         auto proj_tensor = proj_param->cast<tensor::TensorPtr>();
         auto proj_shape = proj_tensor->shape();
@@ -139,7 +139,7 @@ bool PytorchLstmAdjustPass::Run(const FuncGraphPtr &func_graph) {
 // torch lstm weight whose format is ifco (input forget cell output) will be converted to onnx data format iofc
 bool PytorchLstmAdjustPass::AdjustDataFormat(const ParameterPtr &parameter) {
   MS_CHECK_TRUE_RET(parameter != nullptr, false);
-  auto param = parameter->default_param();
+  auto param = parameter->default_param_data();
   MS_CHECK_TRUE_RET(param != nullptr, false);
   auto weight = param->cast<tensor::TensorPtr>();
   MS_CHECK_TRUE_RET(weight != nullptr, false);
@@ -197,7 +197,7 @@ bool PytorchLstmAdjustPass::AdjustDataFormat(const ParameterPtr &parameter) {
 
 bool PytorchLstmAdjustPass::AdjustInputShape(const ParameterPtr &weight_input, const ParameterPtr &weight_hidden,
                                              const int64_t &bidirectional_dim) {
-  auto weight_param = weight_input->default_param();
+  auto weight_param = weight_input->default_param_data();
   MS_CHECK_TRUE_RET(weight_param != nullptr, false);
   auto weight_input_tensor = weight_param->cast<tensor::TensorPtr>();
   MS_CHECK_TRUE_RET(weight_input_tensor != nullptr, false);
@@ -207,7 +207,7 @@ bool PytorchLstmAdjustPass::AdjustInputShape(const ParameterPtr &weight_input, c
   weight_input_tensor->set_shape(input_weight_shape);
   weight_input->set_abstract(weight_input_tensor->ToAbstract());
 
-  auto weight_hidden_param = weight_hidden->default_param();
+  auto weight_hidden_param = weight_hidden->default_param_data();
   MS_CHECK_TRUE_RET(weight_hidden_param != nullptr, false);
   auto weight_hidden_tensor = weight_hidden_param->cast<tensor::TensorPtr>();
   MS_CHECK_TRUE_RET(weight_hidden_tensor != nullptr, false);
@@ -223,12 +223,12 @@ ParameterPtr PytorchLstmAdjustPass::CombineTwoBiasInput(const ParameterPtr &bias
                                                         const int64_t &bidirectional_dim, const int64_t &hidden_size) {
   ShapeVector bias_shape{bidirectional_dim, static_cast<int64_t>(kTotalBiasNum * hidden_size)};
 
-  auto bias_input_param = bias_input->default_param();
+  auto bias_input_param = bias_input->default_param_data();
   if (bias_input_param == nullptr) {
     return nullptr;
   }
   auto bias_input_tensor = bias_input_param->cast<tensor::TensorPtr>();
-  auto bias_hidden_param = bias_hidden->default_param();
+  auto bias_hidden_param = bias_hidden->default_param_data();
   if (bias_hidden_param == nullptr) {
     return nullptr;
   }
@@ -263,7 +263,7 @@ ParameterPtr PytorchLstmAdjustPass::CombineTwoBiasInput(const ParameterPtr &bias
 bool PytorchLstmAdjustPass::GetAndSetHiddenSize(const ParameterPtr &weight_input,
                                                 const api::SharedPtr<ops::LSTM> &lstm_prim, int64_t *hidden_size) {
   MS_ASSERT(hidden_size != nullptr);
-  auto weight_param = weight_input->default_param();
+  auto weight_param = weight_input->default_param_data();
   MS_CHECK_TRUE_RET(weight_param != nullptr, false);
   auto weight_input_tensor = weight_param->cast<tensor::TensorPtr>();
   MS_CHECK_TRUE_RET(weight_input_tensor != nullptr, false);

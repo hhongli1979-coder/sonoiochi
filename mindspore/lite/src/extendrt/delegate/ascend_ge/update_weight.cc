@@ -193,7 +193,7 @@ bool UpdateWeight::CreateAddOpNodeForGraph(const FuncGraphPtr &anf_graph) {
     }
     auto weight_param = weight->cast<ParameterPtr>();
     MS_CHECK_TRUE_RET(weight_param != nullptr, false);
-    auto value = weight_param->default_param();
+    auto value = weight_param->default_param_data();
     MS_CHECK_TRUE_RET(value != nullptr, false);
     auto weight_tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
     MS_CHECK_TRUE_RET(weight_tensor != nullptr, false);

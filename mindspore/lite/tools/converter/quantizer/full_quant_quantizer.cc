@@ -88,7 +88,7 @@ int FullQuantQuantizer::DoParameterWeightQuant(const CNodePtr &cnode, const Para
   CHECK_NULL_RETURN(cnode);
   CHECK_NULL_RETURN(weight);
   CHECK_NULL_RETURN(primitive);
-  auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
+  auto tensor_info = weight->default_param_data()->cast<tensor::TensorPtr>();
   if (tensor_info == nullptr) {
     MS_LOG(ERROR) << weight->fullname_with_scope() << " can't get value";
     return RET_NULL_PTR;
@@ -161,7 +161,7 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const Parame
     }
   }
   // support shared weight
-  auto tensor_info = input_node->default_param()->cast<tensor::TensorPtr>();
+  auto tensor_info = input_node->default_param_data()->cast<tensor::TensorPtr>();
   if (tensor_info->quant_params().empty()) {
     return RET_NO_CHANGE;
   }

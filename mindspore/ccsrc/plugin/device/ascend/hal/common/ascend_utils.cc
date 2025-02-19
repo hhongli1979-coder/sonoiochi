@@ -28,6 +28,7 @@
 #include "include/common/debug/common.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace device {
@@ -127,7 +128,7 @@ void SavePrevStepWeight(const std::vector<AnfNodePtr> &weights, aclrtStream stre
     auto param = node->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(param);
     if (common::AnfAlgo::IsParameterWeight(param)) {
-      auto tensor = param->default_param()->cast<tensor::TensorPtr>();
+      auto tensor = tensor::GetTensorFromDefaultParam(param->default_param());
       MS_EXCEPTION_IF_NULL(tensor);
       auto out_addr = AnfAlgo::GetMutableOutputAddr(param, 0, false);
       if (out_addr == nullptr || out_addr->GetPtr() == nullptr || IsOneOfHWSpecialFormat(out_addr->format())) {

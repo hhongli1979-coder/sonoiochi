@@ -21,6 +21,7 @@
 #include <memory>
 #include <algorithm>
 #include "include/backend/distributed/collective/collective_manager.h"
+#include "include/common/utils/tensor_py.h"
 
 namespace mindspore {
 namespace opt {
@@ -111,7 +112,7 @@ tensor::TensorPtr GetParamFromLoad(const CNodePtr &load, const bool unused) {
       if (para->has_default()) {
         auto value = para->default_param();
         MS_EXCEPTION_IF_NULL(value);
-        auto tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
+        auto tensor = tensor::GetTensorFromDefaultParam(value);
         MS_EXCEPTION_IF_NULL(tensor);
         if (unused) {
           auto param_info = para->param_info();
