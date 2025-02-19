@@ -387,7 +387,7 @@ void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index
       {backend_node, 0}, nullptr, tensor_size, output_format, output_type_id, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(backend_node));
-    address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+    address = kernel_tensor->device_address();
   }
   MS_EXCEPTION_IF_NULL(address);
   MS_LOG(DEBUG) << "Create address for front node:" << front_node->DebugString()
@@ -485,7 +485,7 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
         kOpFormat_DEFAULT, type_id, ShapeVector(), device_context->device_context_key().device_name_,
         device_context->device_context_key().device_id_);
       kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(node));
-      address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+      address = kernel_tensor->device_address();
     }
   } else {
     // Create device tensor.
@@ -493,7 +493,7 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
       {node, front_node_with_index.second}, nullptr, size, kOpFormat_DEFAULT, type_id, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(node));
-    address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+    address = kernel_tensor->device_address();
   }
   MS_EXCEPTION_IF_NULL(address);
   MS_LOG(INFO) << "Create address for node that has no corresponding backend node:"

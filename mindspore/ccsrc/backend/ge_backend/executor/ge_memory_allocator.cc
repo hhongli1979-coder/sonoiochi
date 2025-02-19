@@ -30,6 +30,7 @@
 #include "include/backend/kernel_graph.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/device/device_address_utils.h"
+#include "runtime/graph_scheduler/scheduler_helper.h"
 #include "backend/ge_backend/executor/ge_memory_manager.h"
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_synchronizer.h"
@@ -151,9 +152,10 @@ device::DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_
                   device::tracker::MemType::kConstantValue);
   }
 
-  const auto kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
+  const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
     {output_node, real_index}, mem, tensor_size, kOpFormat_DEFAULT, output_type_id, {}, kAscendDevice, device_id);
-  auto output_device_addr = std::make_shared<device::ascend::AscendDeviceAddress>(kernel_tensor);
+  auto output_device_addr = kernel_tensor->device_address();
+  MS_EXCEPTION_IF_NULL(output_device_addr);
   if (ref_map.find(output_with_index) != ref_map.end()) {
     auto input_with_index = ref_map[output_with_index];
     auto input_device_address = AnfAlgo::GetMutableOutputAddr(input_with_index.first, input_with_index.second, false);
@@ -166,7 +168,8 @@ device::DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_
     output_device_addr->IncreaseOriginalRefCount();
     output_device_addr->ResetRefCount();
   }
-  output_device_addr->set_device_synchronizer(std::make_shared<device::ascend::AscendDeviceSynchronizer>());
+  kernel_tensor->set_device_synchronizer(std::make_shared<AscendDeviceSynchronizer>());
+  output_device_addr->set_is_ptr_persisted(true);
   if (IsMemoryPoolRecycle() && need_alloc_output_cnt <= kNeedRecycleOutput) {
     MS_LOG(INFO) << "Set Memory Pool Recycle, graph: " << kernel_graph->ToString()
                  << ", node: " << output_node->fullname_with_scope();
@@ -378,7 +381,8 @@ void GEMemoryAllocator::AllocInputHostMemory(const KernelGraphPtr &kernel_graph,
     auto input_with_index = std::make_pair(input_node, 0);
     const auto kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       input_with_index, nullptr, tensor_size, kOpFormat_DEFAULT, output_type_id, {}, kAscendDevice, device_id);
-    auto device_address_ptr = std::make_shared<GeHostAddress>(kernel_tensor);
+    auto device_address_ptr = kernel_tensor->device_address();
+    MS_EXCEPTION_IF_NULL(device_address_ptr);
     device_address_ptr->set_is_ptr_persisted(false);
     AnfAlgo::SetOutputAddr(device_address_ptr, 0, input_node.get());
   }
@@ -404,7 +408,8 @@ void GEMemoryAllocator::AllocOutputHostMemory(const KernelGraphPtr &kernel_graph
     TypeId output_type_id = common::AnfAlgo::GetOutputInferDataType(output_node, i);
     const auto kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       output_with_index, nullptr, 0, kOpFormat_DEFAULT, output_type_id, {}, kAscendDevice, device_id);
-    auto output_device_addr = std::make_shared<GeHostAddress>(kernel_tensor);
+    auto output_device_addr = kernel_tensor->device_address();
+    MS_EXCEPTION_IF_NULL(output_device_addr);
     AnfAlgo::SetOutputAddr(output_device_addr, i, output_node.get());
 
     if (common::AnfAlgo::IsNopNode(output_node)) {
