@@ -175,8 +175,10 @@ DeviceTensor *MemorySwapNodeScheduler::GetNodeOutputDeviceTensor(
   if (front_node == nullptr || front_node->isa<CNode>()) {
     return device_address;
   }
-  auto real_device_address =
+  auto real_kernel_tensor =
     DeviceTensorStore::GetInstance().Fetch(front_node.get(), device_context->GetDeviceType()).get();
+  MS_EXCEPTION_IF_NULL(real_kernel_tensor);
+  auto real_device_address = real_kernel_tensor->device_address().get();
   if (real_device_address != nullptr) {
     return real_device_address;
   }
@@ -361,8 +363,8 @@ std::vector<MemSwapActorPtr> MemorySwapNodeScheduler::GenSwapActorsForGraph(
     const auto pre_events = strategy->GetPreComputeEvents(j);
     device::MemEventPtrList<DeviceTensor *> swap_in_events;
     std::vector<size_t> real_parameter_index_from_entrance;
-    // Do not set DeviceTensor* to MemorySwapActor when DeviceTensor is fetched from a formal parameter.
-    // DeviceTensor on formal parameter will not be used when actors running, link data arrows from EntranceActor to
+    // Do not set KernelTensor* to MemorySwapActor when KernelTensor is fetched from a formal parameter.
+    // KernelTensor on formal parameter will not be used when actors running, link data arrows from EntranceActor to
     // MemorySwapActor.
     FilterRealParamInPreEvent(pre_events, graph, entrance_actor, &swap_in_events, &real_parameter_index_from_entrance);
     const auto &continuous_mem_info = strategy->GetContinuousMemAllocInfo(j);

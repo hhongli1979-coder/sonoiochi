@@ -929,6 +929,62 @@ std::tuple<abstract::BaseShapePtr, TypePtr, ValuePtr> AnfRuntimeAlgorithm::GetAb
   return std::make_tuple(shape, type, value);
 }
 
+std::tuple<abstract::BaseShapePtr, TypePtr, ValuePtr> AnfRuntimeAlgorithm::GetAbstractInfo(AnfNode *node,
+                                                                                           size_t output_idx) {
+  MS_EXCEPTION_IF_NULL(node);
+  abstract::BaseShapePtr shape;
+  TypePtr type;
+  ValuePtr value;
+
+  // Create output kernel tensor if not exists.
+  if (node->isa<ValueNode>()) {
+    auto value_node = node->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    value = value_node->value();
+    auto abs = node->abstract();
+    if (abs == nullptr) {
+      MS_EXCEPTION_IF_NULL(value);
+      abs = value->ToAbstract();
+      value_node->set_abstract(abs);
+    }
+    MS_EXCEPTION_IF_NULL(abs);
+    shape = abs->GetShape();
+    type = abs->GetType();
+  } else {
+    const auto &abs = AnfAlgo::GetNodeAbstractByIndex(node, output_idx);
+    MS_EXCEPTION_IF_NULL(abs);
+    shape = abs->GetShape();
+    type = abs->GetType();
+    value = nullptr;
+  }
+
+  // Insert cast pass will change the device type for some reason like CPU do not support fp16 actually,
+  // so the output infer type and device type will be different, we change the output tensor to the real device type.
+  MS_EXCEPTION_IF_NULL(type);
+  if (type->isa<TensorType>()) {
+    auto real_device_type = AnfAlgo::GetOutputDeviceDataType(node, output_idx);
+    auto abs_tensor_type = type->Clone()->cast<TensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(abs_tensor_type);
+    auto abs_element = abs_tensor_type->element();
+    if (abs_element != nullptr) {
+      auto abs_tensor_element_type = abs_element->type_id();
+      if (real_device_type != kTypeUnknown && real_device_type != abs_tensor_element_type) {
+        MS_LOG(INFO) << "For kernel " << node->DebugString() << ", the infer type of output[" << output_idx << "] is "
+                     << TypeIdToString(abs_tensor_element_type) << ", but the device type is "
+                     << TypeIdToString(real_device_type)
+                     << ". Maybe there has insert cast pass which changed the device type."
+                     << " So we change the tensor type from " << TypeIdToString(abs_tensor_element_type) << " to "
+                     << TypeIdToString(real_device_type);
+        abs_tensor_type->set_element(TypeIdToType(real_device_type));
+        // Use new tensor type with device data type.
+        type = abs_tensor_type;
+      }
+    }
+  }
+
+  return std::make_tuple(shape, type, value);
+}
+
 bool AnfRuntimeAlgorithm::ExistOutputKernelTensor(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
@@ -938,14 +994,15 @@ bool AnfRuntimeAlgorithm::ExistOutputKernelTensor(const AnfNodePtr &node, size_t
   return kernel_info->OutputAddrExist(output_idx) || kernel_info->OutputKernelTensorExist(output_idx);
 }
 
-const KernelTensorPtr &AnfRuntimeAlgorithm::GetOutputKernelTensor(const AnfNodePtr &node, size_t output_idx) {
+const KernelTensorPtr &AnfRuntimeAlgorithm::GetOutputKernelTensor(const AnfNodePtr &node, size_t output_idx,
+                                                                  bool skip_nop_node) {
   MS_EXCEPTION_IF_NULL(node);
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
-
-  // Get output kernel tensor in device address if exists.
-  if (kernel_info->OutputAddrExist(output_idx)) {
-    return kernel_info->GetOutputAddr(output_idx)->kernel_tensor();
+  if (common::AnfAlgo::IsNopNode(node) && (skip_nop_node || common::AnfAlgo::IsNeedSkipNopOpAddr(node))) {
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    return AnfRuntimeAlgorithm::GetPrevNodeOutputKernelTensor(cnode, 0, skip_nop_node);
   }
 
   // Get output kernel tensor if exists.
@@ -965,12 +1022,6 @@ const KernelTensorPtr &AnfRuntimeAlgorithm::GetOrCreateOutputKernelTensor(const 
     MS_LOG(EXCEPTION) << "Failed to get kernel info for node:" << node->DebugString() << " index:" << output_idx;
   }
 
-  // Get output kernel tensor in device address if exists.
-  if (kernel_info->OutputAddrExist(output_idx)) {
-    const auto &kt = kernel_info->GetOutputAddr(output_idx)->kernel_tensor();
-    return kt;
-  }
-
   // Get output kernel tensor if exists.
   if (kernel_info->OutputKernelTensorExist(output_idx)) {
     return kernel_info->GetOutputKernelTensor(output_idx);
@@ -985,9 +1036,10 @@ const KernelTensorPtr &AnfRuntimeAlgorithm::GetOrCreateOutputKernelTensor(const 
   return kernel_info->GetOutputKernelTensor(output_idx);
 }
 
-const KernelTensorPtr &AnfRuntimeAlgorithm::GetPrevNodeOutputKernelTensor(const AnfNodePtr &node, size_t input_idx) {
+const KernelTensorPtr &AnfRuntimeAlgorithm::GetPrevNodeOutputKernelTensor(const AnfNodePtr &node, size_t input_idx,
+                                                                          bool skip_nop_node) {
   KernelWithIndex kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, input_idx, false);
-  return GetOutputKernelTensor(kernel_with_index.first, kernel_with_index.second);
+  return GetOutputKernelTensor(kernel_with_index.first, kernel_with_index.second, skip_nop_node);
 }
 
 const KernelTensorPtr &AnfRuntimeAlgorithm::GetOrCreatePrevNodeOutputKernelTensor(const AnfNodePtr &node,
@@ -1016,42 +1068,6 @@ std::vector<KernelTensor *> AnfRuntimeAlgorithm::GetOrCreateAllOutputKernelTenso
   return output_kernel_tensors;
 }
 
-KernelTensorPtr AnfRuntimeAlgorithm::CreateOutputKernelTensorWithDeviceInfo(
-  const AnfWithOutIndex &node_with_index, void *const device_ptr, size_t size, const string &format, TypeId dtype_id,
-  const ShapeVector &host_shape, const std::string &device_name, uint32_t device_id, const UserDataPtr &user_data) {
-  abstract::BaseShapePtr shape;
-  TypePtr type;
-  ValuePtr value;
-  TensorStorageInfoPtr info = nullptr;
-  if (ExistOutputKernelTensor(node_with_index.first, node_with_index.second)) {
-    const auto &kernel_tensor = GetOutputKernelTensor(node_with_index.first, node_with_index.second);
-    MS_EXCEPTION_IF_NULL(kernel_tensor);
-    MS_EXCEPTION_IF_NULL(kernel_tensor->GetShape());
-    MS_EXCEPTION_IF_NULL(kernel_tensor->GetType());
-    shape = kernel_tensor->GetShape()->Clone();
-    type = kernel_tensor->GetType()->Clone();
-    value = kernel_tensor->GetValueTrack();
-    info = kernel_tensor->tensor_storage_info();
-  }
-  if (value == nullptr) {
-    std::tie(shape, type, value) = GetAbstractInfo(node_with_index.first, node_with_index.second);
-  }
-
-  MS_EXCEPTION_IF_NULL(shape);
-  MS_EXCEPTION_IF_NULL(type);
-  MS_LOG(DEBUG) << "Create output kernel tensor for node: " << node_with_index.first->fullname_with_scope()
-                << ", output index: " << node_with_index.second << ", Shape: " << shape->ToString()
-                << ", Type: " << type->ToString() << ", Value: " << (value ? value->ToString() : "nullptr")
-                << ", host shape: " << host_shape;
-
-  auto out_tensor = std::make_shared<kernel::KernelTensor>(shape, type, value, device_ptr, size, format, dtype_id,
-                                                           host_shape, device_name, device_id, user_data);
-  if (info) {
-    out_tensor->set_tensor_storage_info(info);
-  }
-  return out_tensor;
-}
-
 std::vector<size_t> AnfRuntimeAlgorithm::GetNodeInputSizeList(const AnfNodePtr &node) {
   std::vector<KernelTensor *> input_kernel_tensors = AnfAlgo::GetOrCreateAllInputKernelTensors(node);
   size_t input_num = input_kernel_tensors.size();
@@ -1074,11 +1090,39 @@ size_t AnfRuntimeAlgorithm::GetOutputAddressNum(const AnfNodePtr &node) {
 }
 
 // set output device addr of anf_node
-void AnfRuntimeAlgorithm::SetOutputAddr(const DeviceAddressPtr &addr, size_t output_idx, AnfNode *node) {
+void AnfRuntimeAlgorithm::SetOutputAddr(const DeviceAddressPtr &addr, size_t output_idx, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
+  if (!kernel_info->OutputKernelTensorExist(output_idx)) {
+    abstract::BaseShapePtr shape;
+    TypePtr type;
+    ValuePtr value;
+    std::tie(shape, type, value) = GetAbstractInfo(node_with_index.first, node_with_index.second);
+    MS_LOG(DEBUG) << "Create kernel tensor for node: " << node->fullname_with_scope()
+                  << ", output index: " << output_idx << ", device address: " << addr.get()
+                  << ", Shape: " << shape->ToString() << ", Type: " << type->ToString()
+                  << ", Value: " << (value ? value->ToString() : "nullptr");
+
+    MS_EXCEPTION_IF_NULL(shape);
+    MS_EXCEPTION_IF_NULL(type);
+    auto out_tensor =
+      std::make_shared<kernel::KernelTensor>(addr, shape, type, value, addr->host_shape(), addr->user_data());
+    SetOutputKernelTensor(out_tensor, node_with_index.second, node_with_index.first.get());
+  }
   if (!kernel_info->SetOutputAddr(addr, output_idx)) {
+    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set output index:" << output_idx << " fail."
+                      << trace::DumpSourceLines(node);
+  }
+}
+
+// set output kernel tensor of anf node
+void AnfRuntimeAlgorithm::SetOutputKernelTensor(const KernelTensorPtr &kernel_tensor, size_t output_idx,
+                                                AnfNode *node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  if (!kernel_info->SetOutputKernelTensor(kernel_tensor, output_idx)) {
     MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set output index:" << output_idx << " fail."
                       << trace::DumpSourceLines(node);
   }
@@ -1106,6 +1150,19 @@ DeviceAddress *AnfRuntimeAlgorithm::GetWorkspaceAddr(const AnfNodePtr &node, siz
                                       << "] workspace addr is not exist." << trace::DumpSourceLines(node);
   }
   return addr;
+}
+
+// get workspace kernel tensor of anf_node
+KernelTensorPtr AnfRuntimeAlgorithm::GetWorkspaceKernelTensor(const AnfNodePtr &node, size_t output_idx) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  const auto &kernel_tenosr = kernel_info->GetWorkspaceKernelTensor(output_idx);
+  if (kernel_tenosr == nullptr) {
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Output_idx " << output_idx << " of node " << node->DebugString()
+                                      << "] workspace addr is not exist." << trace::DumpSourceLines(node);
+  }
+  return kernel_tenosr;
 }
 
 // get workspace device mutable addr of anf_node
@@ -1688,9 +1745,11 @@ bool AnfRuntimeAlgorithm::HasComputedDependInputNode(const CNodePtr &kernel) {
 void AnfRuntimeAlgorithm::UpdateOutputAddrSize(device::KernelInfo const *kernel_info, const CNodePtr &kernel) {
   MS_EXCEPTION_IF_NULL(kernel_info);
   MS_EXCEPTION_IF_NULL(kernel);
-  auto &output_addresses = kernel_info->output_address_list();
-  for (size_t i = 0; i < output_addresses.size(); ++i) {
-    auto output_address = output_addresses[i].get();
+  auto &output_kernel_tensors = kernel_info->output_kernel_tensor_list();
+  for (size_t i = 0; i < output_kernel_tensors.size(); ++i) {
+    auto output_kernel_tensor = output_kernel_tensors[i];
+    MS_EXCEPTION_IF_NULL(output_kernel_tensor);
+    auto output_address = output_kernel_tensor->device_address().get();
     MS_EXCEPTION_IF_NULL(output_address);
     auto output_addr_size = AnfAlgo::GetOutputTensorMemSize(kernel, i);
     MS_LOG(DEBUG) << "output size:" << output_addr_size << " index:" << i
@@ -2161,9 +2220,11 @@ void SetScalarToTensor(const std::vector<ValuePtr> &values, const tensor::Tensor
 }
 }  // namespace
 
-tensor::TensorPtr AnfRuntimeAlgorithm::CreateMapTensor(const DeviceAddressPtr &output_device_address) {
+tensor::TensorPtr AnfRuntimeAlgorithm::CreateMapTensor(const KernelTensorPtr &output_kernel_tensor) {
+  MS_EXCEPTION_IF_NULL(output_kernel_tensor);
+  const auto &output_device_address = output_kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(output_device_address);
-  const auto &user_data = output_device_address->user_data();
+  const auto &user_data = output_kernel_tensor->user_data();
   MS_EXCEPTION_IF_NULL(user_data);
   const auto &user_data_type = user_data->get<UserDataType>(kUserDataType);
   MS_EXCEPTION_IF_NULL(user_data_type);
@@ -2185,8 +2246,8 @@ tensor::TensorPtr AnfRuntimeAlgorithm::CreateMapTensor(const DeviceAddressPtr &o
 }
 
 tensor::TensorPtr AnfRuntimeAlgorithm::CreateMapTensor(const AnfNodePtr &output_node, size_t output_index) {
-  const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
-  return CreateMapTensor(device_tensor);
+  const auto &kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, output_index, false);
+  return CreateMapTensor(kernel_tensor);
 }
 
 // In dynamic sequence, since the number of members is not determined in compile time, the entire sequence needs
