@@ -975,7 +975,7 @@ TensorPyPtr TensorPyImpl::ConvertBytesToTensor(const py::bytes &bytes_obj, const
 
 void TensorPyImpl::SetOffload(const TensorPyPtr &tensorpy) {
   auto tensor = tensorpy->GetTensor().get();
-  TensorPybind::Offload(*tensor);
+  TensorPybind::Offload(*tensor, true);
 }
 
 py::bytes TensorPyImpl::GetBytes(const TensorPyPtr &tensorpy) {
