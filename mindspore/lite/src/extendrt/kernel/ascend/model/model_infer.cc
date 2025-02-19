@@ -28,6 +28,7 @@ ModelInfer::ModelInfer(const AclModelOptionsPtr &options)
     : init_flag_(false),
       device_type_("AscendCL"),
       context_(nullptr),
+      stream_(nullptr),
       options_(options),
       model_process_(options),
       acl_env_(nullptr) {}
@@ -95,10 +96,13 @@ bool ModelInfer::Init() {
   bool is_device = (run_mode == ACL_DEVICE);
   model_process_.SetIsDevice(is_device);
   MS_LOG(INFO) << "Get run mode success is device input/output " << is_device;
-  ret = aclrtCreateStream(&stream_);
-  if (ret != ACL_ERROR_NONE) {
-    MS_LOG(ERROR) << "Acl create stream failed";
-    return false;
+  if (profiling_.IsProfilingOpen()) {
+    ret = aclrtCreateStream(&stream_);
+    if (ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "Acl create stream failed";
+      return false;
+    }
+    MS_LOG(INFO) << "Create stream for profiling success on device id " << device_id;
   }
   MS_LOG(INFO) << "Init model success, device id " << device_id;
   init_flag_ = true;
