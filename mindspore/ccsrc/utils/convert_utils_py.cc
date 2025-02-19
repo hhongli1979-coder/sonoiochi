@@ -200,8 +200,8 @@ py::object TensorToPyData(const tensor::BaseTensorPtr &tensor, const AbstractBas
     return scalar_obj;
   }
   auto tensorpy = std::make_shared<tensor::TensorPy>(tensor);
-  PyObject* tmp = tensor::TensorPythonInit(tensorpy);
-  py::object tensorpyObject = py::reinterpret_steal<py::object>(tmp);  
+  PyObject *tmp = tensor::TensorPythonInit(tensorpy);
+  py::object tensorpyObject = py::reinterpret_steal<py::object>(tmp);
   py::tuple v(1);
   v[0] = tensorpyObject;
   v[0] = SetAdaptedAttrToTensor(v[0], abs);

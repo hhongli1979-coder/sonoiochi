@@ -233,9 +233,9 @@ void TensorPy::SetParamInfo(const ParamInfoPtr &param_info) {
   GetBaseTensor()->set_param_info(param_info);
 }
 
-PyObject* TensorPy::GetFlattenTensor() { return flatten_tensor_; }
+PyObject *TensorPy::GetFlattenTensor() { return flatten_tensor_; }
 
-void TensorPy::SetFlattenTensor(PyObject* tensor) {
+void TensorPy::SetFlattenTensor(PyObject *tensor) {
   if (tensor == nullptr) {
     return;
   }
