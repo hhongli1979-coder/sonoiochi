@@ -14,7 +14,7 @@
 # ============================================================================
 
 """Buffer for cell."""
-from mindspore.ops.operations.other_ops import stop_gradient_
+from mindspore.ops.operations.other_ops import StopGradient
 from mindspore.common.tensor import Tensor
 from mindspore.common._stub_tensor import StubTensor
 
@@ -45,6 +45,6 @@ class Buffer(Tensor):
             raise TypeError('For create Buffer, type of input data should be Tensor')
         if isinstance(data, StubTensor):
             data = data.stub_sync()
-        t = stop_gradient_(data)
+        t = StopGradient()(data)
         t.persistent = persistent
         return t

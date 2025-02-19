@@ -62,6 +62,10 @@ from mindspore.common._register_for_recompute import recompute_registry
 from mindspore.nn.utils.hooks import RemovableHandle
 from mindspore.nn.buffer import Buffer
 
+__all__ = [
+    "register_cell_buffer_registration_hook",
+]
+
 _global_buffer_registration_hooks: Dict[int, Callable] = OrderedDict()
 _EXTRA_STATE_KEY_SUFFIX = "_extra_state"
 
@@ -2807,7 +2811,7 @@ class Cell(Cell_):
             prefix (str): the prefix for parameters and buffers used in this
                 module
         """
-        for name, param in self._parameters.items():
+        for name, param in self._params.items():
             if param is not None:
                 destination[prefix + name] = param
         for name, buf in self._buffers.items():
@@ -2999,6 +3003,7 @@ class Cell(Cell_):
         """
         for hook in self._load_state_dict_pre_hooks.values():
             hook(
+                self,
                 state_dict,
                 prefix,
                 local_metadata,
@@ -3014,7 +3019,7 @@ class Cell(Cell_):
             if k not in self._non_persistent_buffers_set
         }
         local_name_params = itertools.chain(
-            self._parameters.items(), persistent_buffers.items()
+            self._params.items(), persistent_buffers.items()
         )
         local_state = {k: v for k, v in local_name_params if v is not None}
         assign_to_params_buffers = local_metadata.get("assign_to_params_buffers", False)
