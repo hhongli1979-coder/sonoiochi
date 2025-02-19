@@ -246,8 +246,7 @@ class TensorIndex final {
       : TensorIndex(Slice(py_slice.attr("start"), py_slice.attr("stop"), py_slice.attr("step"))) {}
 
   explicit TensorIndex(TensorPtr tensor)
-      : tensorpynew_(py::handle(TensorPythonInit(std::make_shared<TensorPy>(tensor)))),
-        type_(TensorIndexType::Tensor) {}
+      : tensorpynew_(py::handle(TensorPythonInitFromTensor(tensor))), type_(TensorIndexType::Tensor) {}
   explicit TensorIndex(TensorPyPtr tensorpy) : tensorpy_(std::move(tensorpy)), type_(TensorIndexType::Tensor) {}
   explicit TensorIndex(py::array py_array) : array_(std::move(py_array)), type_(TensorIndexType::Array) {}
 
