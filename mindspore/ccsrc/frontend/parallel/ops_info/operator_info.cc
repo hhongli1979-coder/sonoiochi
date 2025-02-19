@@ -93,6 +93,76 @@ struct OutStrategyValueRegister {
     });
   }
 } out_regist;
+
+struct InLayoutValueRegister {
+  InLayoutValueRegister() noexcept {
+    AnfDumpHandler::SetInLayoutValueHandler([](const std::shared_ptr<AnfNode> &node) -> ValueTuplePtr {
+      auto operator_info = node->user_data<parallel::OperatorInfo>();
+      if (operator_info == nullptr) {
+        return nullptr;
+      }
+
+      auto tensor_infos = operator_info->inputs_tensor_info();
+      if (tensor_infos.empty()) {
+        return nullptr;
+      }
+
+      std::vector<ValuePtr> result;
+      for (const TensorInfo &tensor_info : tensor_infos) {
+        std::vector<std::pair<ValuePtr, ValuePtr>> key_values;
+        auto tensor_layout = tensor_info.tensor_layout();
+
+        Arrangement device_mat = tensor_layout.device_arrangement_origin();
+        ValuePtr device_matrix_key = MakeValue<std::string>(DEVICE_MATRIX);
+        ValuePtr device_matrix_value = MakeValue<Shape>(device_mat.array());
+        key_values.emplace_back(device_matrix_key, device_matrix_value);
+
+        Map tensor_map = tensor_layout.origin_tensor_map();
+        ValuePtr tensor_map_key = MakeValue<std::string>(TENSOR_MAP);
+        ValuePtr tensor_map_value = MakeValue<Shape>(tensor_map.array());
+        key_values.emplace_back(tensor_map_key, tensor_map_value);
+
+        result.push_back(std::make_shared<ValueDictionary>(key_values));
+      }
+      return std::make_shared<ValueTuple>(result);
+    });
+  }
+} in_layout_regist;
+
+struct OutLayoutValueRegister {
+  OutLayoutValueRegister() noexcept {
+    AnfDumpHandler::SetOutLayoutValueHandler([](const std::shared_ptr<AnfNode> &node) -> ValueTuplePtr {
+      auto operator_info = node->user_data<parallel::OperatorInfo>();
+      if (operator_info == nullptr) {
+        return nullptr;
+      }
+
+      auto tensor_infos = operator_info->outputs_tensor_info();
+      if (tensor_infos.empty()) {
+        return nullptr;
+      }
+
+      std::vector<ValuePtr> result;
+      for (const TensorInfo &tensor_info : tensor_infos) {
+        std::vector<std::pair<ValuePtr, ValuePtr>> key_values;
+        auto tensor_layout = tensor_info.tensor_layout();
+
+        Arrangement device_mat = tensor_layout.device_arrangement_origin();
+        ValuePtr device_matrix_key = MakeValue<std::string>(DEVICE_MATRIX);
+        ValuePtr device_matrix_value = MakeValue<Shape>(device_mat.array());
+        key_values.emplace_back(device_matrix_key, device_matrix_value);
+
+        Map tensor_map = tensor_layout.origin_tensor_map();
+        ValuePtr tensor_map_key = MakeValue<std::string>(TENSOR_MAP);
+        ValuePtr tensor_map_value = MakeValue<Shape>(tensor_map.array());
+        key_values.emplace_back(tensor_map_key, tensor_map_value);
+
+        result.push_back(std::make_shared<ValueDictionary>(key_values));
+      }
+      return std::make_shared<ValueTuple>(result);
+    });
+  }
+} out_layout_regist;
 }  // namespace
 
 std::string StrategyToString(const Strategies &strategy) {
