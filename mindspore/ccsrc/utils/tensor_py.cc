@@ -351,16 +351,10 @@ bool IsTensorPy(const py::handle &obj) {
 const TensorPtr ConvertToTensor(const py::handle &obj) {
   PyObject *raw_ptr = obj.ptr();
   PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
-  // PyObject* str_obj = PyObject_Repr(raw_ptr);  // 使用 str()
-  // const char* str = PyUnicode_AsUTF8(str_obj);
-  // std::cout << "PyObject_Repr from GetTensor (str): " << str << std::endl;
   if (PyObject_IsInstance(raw_ptr, str_type)) {
     // 将 raw_ptr 转换为 C++ TensorPy 对象
     PyType<TensorPy> *tensor = (PyType<TensorPy> *)raw_ptr;
     TensorPtr tensor_ptr = tensor->value.GetTensor();
-    // std::cout << "Tensor after GetTensor : " << tensor_ptr->ToString() << std::endl;
-    if (tensor_ptr == nullptr) {
-    }
     return tensor_ptr;
   }
 
@@ -405,7 +399,8 @@ PyObject *TensorPythonInit(TensorPyPtr tensor) {
     tensorModule = PyImport_ImportModule("mindspore.common.tensor");
   }
   PyObject *tensorPythonClass = PyObject_GetAttrString(tensorModule, "Tensor");
-  PyObject *obj = ((PyTypeObject *)tensorPythonClass)->tp_alloc((PyTypeObject *)tensorPythonClass, 0);
+  PyObject *obj = (reinterpret_cast<PyTypeObject *> tensorPythonClass)
+                    ->tp_alloc(reinterpret_cast<PyTypeObject *> tensorPythonClass, 0);
   if (obj == nullptr) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
     return nullptr;

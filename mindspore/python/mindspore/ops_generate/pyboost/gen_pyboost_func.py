@@ -60,7 +60,6 @@ def gen_pyboost_code(resource_mgr):
     work_path = K.WORK_DIR
     op_protos = resource_mgr.get_resource(ResourceType.OP_PROTO)
     doc_yaml_data = resource_mgr.get_resource(ResourceType.OP_DOC_YAML)
-    tensor_method_protos = resource_mgr.get_resource(ResourceType.TENSOR_METHOD_PROTOS)
     mint_func_protos = resource_mgr.get_resource(ResourceType.MINT_FUNC_PROTOS)
     alias_func_mapping = resource_mgr.get_resource(ResourceType.ALIAS_API_MAPPING)
     clear_old_generated_code(work_path)

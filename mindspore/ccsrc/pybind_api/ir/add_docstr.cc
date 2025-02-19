@@ -35,33 +35,25 @@ py::object add_docstr(py::object obj, py::str doc_str) {
       throw std::runtime_error(std::string("Function '") + func->m_ml->ml_name + "' already has a docstring");
     }
     func->m_ml->ml_doc = doc_cstr;
-  }
-  // 处理方法描述符（method_descriptor）
-  else if (strcmp(type->tp_name, "method_descriptor") == 0) {
+  } else if (strcmp(type->tp_name, "method_descriptor") == 0) {
     auto *m = reinterpret_cast<PyMethodDescrObject *>(obj_ptr);
     if (m->d_method->ml_doc != nullptr) {
       throw std::runtime_error(std::string("Method '") + m->d_method->ml_name + "' already has a docstring");
     }
     m->d_method->ml_doc = doc_cstr;
-  }
-  // 处理属性描述符（getset_descriptor）
-  else if (strcmp(type->tp_name, "getset_descriptor") == 0) {
+  } else if (strcmp(type->tp_name, "getset_descriptor") == 0) {
     auto *g = reinterpret_cast<PyGetSetDescrObject *>(obj_ptr);
     if (g->d_getset->doc != nullptr) {
       throw std::runtime_error(std::string("Attribute '") + g->d_getset->name + "' already has a docstring");
     }
     g->d_getset->doc = doc_cstr;
-  }
-  // 处理类型对象（如Tensor类本身）
-  else if (PyType_Check(obj_ptr)) {
+  } else if (PyType_Check(obj_ptr)) {
     auto *tp = reinterpret_cast<PyTypeObject *>(obj_ptr);
     if (tp->tp_doc != nullptr) {
       throw std::runtime_error(std::string("Type '") + tp->tp_name + "' already has a docstring");
     }
     tp->tp_doc = doc_cstr;
-  }
-  // 处理其他未支持的类型
-  else {
+  } else {
     throw std::invalid_argument(std::string("Unsupported type '") + type->tp_name + "' for adding docstring");
   }
 

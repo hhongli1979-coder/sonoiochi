@@ -615,6 +615,10 @@ class TensorIndex final {
                                        const std::vector<int64_t> &final_shape,
                                        const std::vector<int64_t> &tensor_positions,
                                        const std::vector<int64_t> &slice_shapes, int64_t fancy_position);
+  static void TensorGetitemByTupleInner(std::vector<py::object> tensor_indexes, std::vector<py::object> tuple_index_new,
+                                        std::vector<int64_t> slice_shapes, std::vector<int64_t> tensor_positions,
+                                        TensorIndex index, int64_t dim_size, const ShapeVector &data_shape, size_t i,
+                                        bool *empty_mask_tensor);
   static py::object TensorGetitemByTuple(const ShapeVector &data_shape, const std::vector<TensorIndex> &tuple_index,
                                          std::vector<int64_t> *data_transfer_type,
                                          std::vector<py::object> *data_transfer_args);
@@ -665,6 +669,10 @@ class TensorIndex final {
   static py::object ReSetitemByTensor(const std::vector<TensorIndex> &new_tuple_index,
                                       const std::vector<int64_t> &value_transfer_types,
                                       const std::vector<py::object> &value_transfer_args);
+  static py::object SetitemByTupleWithTensorInner(const ShapeVector &data_shape, std::vector<TensorIndex> new_indices,
+                                                  ValueTransferType tensor_update_type,
+                                                  std::vector<int64_t> *value_transfer_types,
+                                                  std::vector<py::object> *value_transfer_args);
   static py::object SetitemByTupleWithTensor(const ShapeVector &data_shape, const std::vector<TensorIndex> &indices,
                                              const ShapeVector &value_shape, std::vector<int64_t> *value_transfer_type,
                                              std::vector<py::object> *value_transfer_args);

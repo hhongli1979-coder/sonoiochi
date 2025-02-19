@@ -415,8 +415,8 @@ class COMMON_EXPORT TensorPy {
   ///
   /// \return True if tensor memory is contiguous, false otherwise.
   bool NeedContiguous() const;
-  PyObject* GetFlattenTensor();
-  void SetFlattenTensor(PyObject* tensor);
+  PyObject *GetFlattenTensor();
+  void SetFlattenTensor(PyObject *tensor);
 
   /// \brief Used for automatic gradient.
   ///
@@ -495,7 +495,7 @@ class COMMON_EXPORT TensorPy {
   py::object slice_shape_of_persistent_data_;
   std::string device_;
   BaseTensorPtr tensor_{nullptr};
-  PyObject* flatten_tensor_;
+  PyObject *flatten_tensor_;
 };
 
 /// \brief Check whether the object is TensorPy.
@@ -520,8 +520,7 @@ COMMON_EXPORT const py::handle ConvertToTensorPy(const py::handle &obj);
 COMMON_EXPORT const TensorPtr ConvertToTensor(const py::handle &obj);
 template <typename T>
 struct PyType {
-  PyObject_HEAD
-  T value;
+  PyObject_HEAD T value;
 };
 COMMON_EXPORT bool IsPyObjectTensorPy(const py::handle &obj);
 COMMON_EXPORT const TensorPyPtr ConvertPyObject2TensorPy(const py::handle &obj);
