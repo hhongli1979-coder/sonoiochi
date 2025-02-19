@@ -246,7 +246,8 @@ class TensorIndex final {
       : TensorIndex(Slice(py_slice.attr("start"), py_slice.attr("stop"), py_slice.attr("step"))) {}
 
   explicit TensorIndex(TensorPtr tensor)
-      : tensorpynew_(py::handle(TensorPythonInit(std::make_shared<TensorPy>(tensor)))), type_(TensorIndexType::Tensor) {}
+      : tensorpynew_(py::handle(TensorPythonInit(std::make_shared<TensorPy>(tensor)))),
+        type_(TensorIndexType::Tensor) {}
   explicit TensorIndex(TensorPyPtr tensorpy) : tensorpy_(std::move(tensorpy)), type_(TensorIndexType::Tensor) {}
   explicit TensorIndex(py::array py_array) : array_(std::move(py_array)), type_(TensorIndexType::Array) {}
 
@@ -496,8 +497,8 @@ class TensorIndex final {
   // "mindspore/python/mindspore/ops/composite/multitype_ops/_compile_utils.py"
   // Converts slice index into array
   static TensorIndex SliceToArray(py::object index, const ShapeVector &final_shape, size_t slice_cnt,
-                                     const ShapeVector &broadcast_shape, const ShapeVector &slice_shape,
-                                     int64_t fancy_position);
+                                  const ShapeVector &broadcast_shape, const ShapeVector &slice_shape,
+                                  int64_t fancy_position);
 
   static ShapeVector ComputeSliceShape(const ShapeVector &slice_shape, size_t broadcast_shape_len, size_t slice_cnt,
                                        int64_t fancy_position) {
