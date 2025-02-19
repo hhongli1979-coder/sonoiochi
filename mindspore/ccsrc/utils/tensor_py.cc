@@ -399,8 +399,8 @@ PyObject *TensorPythonInit(TensorPyPtr tensor) {
     tensorModule = PyImport_ImportModule("mindspore.common.tensor");
   }
   PyObject *tensorPythonClass = PyObject_GetAttrString(tensorModule, "Tensor");
-  PyObject *obj = (reinterpret_cast<PyTypeObject *> tensorPythonClass)
-                    ->tp_alloc(reinterpret_cast<PyTypeObject *> tensorPythonClass, 0);
+  PyObject *obj = (reinterpret_cast<PyTypeObject *>(tensorPythonClass))
+                    ->tp_alloc(reinterpret_cast<PyTypeObject *>(tensorPythonClass), 0);
   if (obj == nullptr) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
     return nullptr;
