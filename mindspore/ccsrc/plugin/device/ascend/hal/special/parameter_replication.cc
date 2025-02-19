@@ -26,6 +26,7 @@
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -285,7 +286,7 @@ int ParamReplication::SendRecv(const std::vector<tensor::TensorPtr> &params, int
 
   size_t xchg_buf_size = GetExchangeBufferSize(local_info, remote_info);
   void *xchg_buf_addr = nullptr;
-  if (xchg_buf_size != DataExchangeInfo::kInvalidParamSize) {
+  if (common::GetEnv("ENABLE_UCE_FAST_COPY") == "1" && xchg_buf_size != DataExchangeInfo::kInvalidParamSize) {
     xchg_buf_addr = res_mgr_->AllocateMemory(xchg_buf_size, stream_id_);
   }
 
