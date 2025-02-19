@@ -53,7 +53,6 @@ from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.tensor import Tensor
 from mindspore.common._stub_tensor import StubTensor
 from mindspore.ops.operations import Cast
-from mindspore.ops.operations.other_ops import stop_gradient_
 from mindspore.ops.primitive import Primitive
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.parallel.shard import Shard
@@ -523,7 +522,6 @@ class Cell(Cell_):
                 tensor = output
             if isinstance(tensor, StubTensor):
                 tensor = tensor.stub_sync()
-        tensor = stop_gradient_(tensor)
         self._buffers[name] = tensor
         if persistent:
             self._non_persistent_buffers_set.discard(name)
@@ -2811,10 +2809,10 @@ class Cell(Cell_):
         """
         for name, param in self._parameters.items():
             if param is not None:
-                destination[prefix + name] = param if keep_vars else stop_gradient_(param)
+                destination[prefix + name] = param
         for name, buf in self._buffers.items():
             if buf is not None and name not in self._non_persistent_buffers_set:
-                destination[prefix + name] = buf if keep_vars else stop_gradient_(buf)
+                destination[prefix + name] = buf
         extra_state_key = prefix + _EXTRA_STATE_KEY_SUFFIX
         if (
                 getattr(self.__class__, "get_extra_state", Cell.get_extra_state)
