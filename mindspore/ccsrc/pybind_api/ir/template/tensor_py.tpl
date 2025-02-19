@@ -3010,7 +3010,7 @@ static PyMethodDef Tensor_methods[] = {
 static void TensorPy_pydealloc(PyObject *obj) {
     PyType<TensorPy> *self = reinterpret_cast<PyType<TensorPy> *>(obj);
     // 调用 TensorPy 的析构函数
-    if (obj != NULL) {
+    if (self->value.GetTensorPtr() != NULL) {
       self->value.~TensorPy();
     }
     // 释放 Python 对象本身的内存

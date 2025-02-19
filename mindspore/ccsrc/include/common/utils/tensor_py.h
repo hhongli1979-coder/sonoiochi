@@ -166,6 +166,11 @@ class COMMON_EXPORT TensorPy {
   /// \return The created C++ Tensor.
   const TensorPtr GetTensor() const;
 
+  /// \brief Get the C++ Tensor without check null.
+  ///
+  /// \return The created C++ Tensor.
+  const TensorPtr GetTensorPtr() const;
+
   /// \brief Get the C++ BaseTensor.
   ///
   /// \return The created C++ BaseTensor.

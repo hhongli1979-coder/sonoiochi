@@ -520,10 +520,10 @@ def test_nested_trace_side_effect_1():
         sys.stdout.flush()
         time.sleep(2.0)
     assert res == 12
-    patterns = {'2\n'
-                '3\n'
-                '4\n'
-                '12'}
+    patterns = {'Tensor(shape=[], dtype=Int64, value=2)\n'
+                'Tensor(shape=[], dtype=Int64, value=3)\n'
+                'Tensor(shape=[], dtype=Int64, value=4)\n'
+                'Tensor(shape=[], dtype=Int64, value=12)'}
     check_output(cap.output, patterns)
 
 

@@ -94,6 +94,11 @@ const std::string TensorPy::GetDevice() const { return device_; }
 
 void TensorPy::SetDevice(const std::string &dev) { device_ = dev; }
 
+const TensorPtr TensorPy::GetTensorPtr() const {
+  TensorPtr tensor = std::dynamic_pointer_cast<Tensor>(tensor_);
+  return tensor;
+}
+
 const TensorPtr TensorPy::GetTensor() const {
   MS_EXCEPTION_IF_NULL(tensor_);
   TensorPtr tensor = std::dynamic_pointer_cast<Tensor>(tensor_);
