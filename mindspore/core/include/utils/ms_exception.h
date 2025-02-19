@@ -154,6 +154,8 @@ class MS_CORE_API UCEException {
       MS_LOG(WARNING) << "ARF enabled.";
     }
   }
+  bool group_changed() { return group_changed_; }
+  void set_group_changed(bool flag) { group_changed_ = flag; }
 
  private:
   UCEException() = default;
@@ -166,6 +168,7 @@ class MS_CORE_API UCEException {
   bool arf_env_{false};
   bool is_reboot_node_{false};
   bool is_arf_{false};
+  bool group_changed_{false};
 };
 }  // namespace mindspore
 

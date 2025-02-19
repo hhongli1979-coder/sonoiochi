@@ -174,6 +174,7 @@ def _tft_rebuild_sub_groups(fault_ranks, args, ctx):
     _rebuild_world_group()
     _rebuild_sub_group()
     _set_recovery_context(is_arf=True)
+    _set_recovery_context(group_changed=True)
     logger.warning("Enter _tft_rebuild_sub_groups ok ")
 
 
