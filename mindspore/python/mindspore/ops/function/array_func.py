@@ -551,7 +551,7 @@ def empty(size, *, dtype=None, device=None):
         dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor. If `dtype` is ``None`` ,
             `mindspore.float32` will be used. Default: ``None`` .
         device (string, optional): The specified device of the output tensor. Support ``CPU`` and ``Ascend``. If
-            `device = None`, `mindspore.context.device_target` will be used. Default ``None``.
+            `device = None`, the value set by `mindspore.set_device` will be used. Default ``None``.
 
     Returns:
         Tensor, whose dtype and size are defined by input.
@@ -589,7 +589,7 @@ def empty_like(input, *, dtype=None, device=None):
             tensor will have the same dtype as input `input`. Default ``None``.
         device (string, optional): The specified device of the output tensor. Support ``CPU`` and ``Ascend``. If
             `device = None`, the tensor will have the same device as input `input` and if the device of the input
-            tensor is not defined, `mindspore.context.device_target` will be used. Default ``None``.
+            tensor is not defined, the value set by `mindspore.set_device` will be used. Default ``None``.
 
     Returns:
         Tensor, has the same shape, type and device as `input` but with uninitialized data (May be a random value).
@@ -2229,6 +2229,7 @@ def squeeze(input, axis=None):
         - Please note that in dynamic graph mode, the output Tensor will share data with the input Tensor,
           and there is no Tensor data copy process.
         - The dimension index starts at 0 and must be in the range `[-input.ndim, input.ndim]`.
+        - In GE mode, only support remove dimensions of size 1 from the shape of input tensor.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
@@ -6021,9 +6022,6 @@ def aminmax(input, *, axis=0, keepdims=False):
     argmax_with_value_op = _get_cache_prim(ArgMaxWithValue)(axis, keepdims)
     _, output0 = argmin_with_value_op(input)
     _, output1 = argmax_with_value_op(input)
-    if keepdims is True and input.ndim == 0:
-        output0 = ops.reshape(output0, [1])
-        output1 = ops.reshape(output1, [1])
     return output0, output1
 
 
@@ -7005,7 +7003,7 @@ def _check_rank_range(x_rank, limit, arg_name, op_name):
 
 def repeat_interleave(input, repeats, axis=None):
     """
-    Repeat elements of a tensor along an axis, like `numpy.repeat`.
+    Repeat elements of a tensor along an axis, like :func:`mindspore.numpy.repeat`.
 
     Args:
         input (Tensor): The tensor to repeat values for. Must be of type: float16,
@@ -7045,7 +7043,7 @@ def repeat_interleave(input, repeats, axis=None):
 
 def repeat_interleave_ext(input, repeats, dim=None, output_size=None):
     r"""
-    Repeat elements of a tensor along an axis, like `numpy.repeat`.
+    Repeat elements of a tensor along an axis, like :func:`mindspore.numpy.repeat`.
 
     .. warning::
         Only support on Atlas A2 training series.
@@ -7086,7 +7084,7 @@ def repeat_interleave_ext(input, repeats, dim=None, output_size=None):
 
 def repeat_elements(x, rep, axis=0):
     """
-    Repeat elements of a tensor along an axis, like `numpy.repeat` .
+    Repeat elements of a tensor along an axis, like :func:`mindspore.numpy.repeat` .
 
     Note:
         It is recommended to use :func:'mindspore.mint.repeat_interleave', the dimension of input 'x' can support

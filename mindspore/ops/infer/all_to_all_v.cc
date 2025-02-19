@@ -41,6 +41,10 @@
 
 namespace mindspore {
 namespace ops {
+namespace {
+static constexpr size_t kInputNum1 = 1;
+static constexpr size_t kInputNum3 = 3;
+}  // namespace
 MIND_API_OPERATOR_IMPL(AlltoAllV, BaseOperator);
 class AlltoAllVInfer : public abstract::OpInferBase {
  public:
@@ -48,24 +52,46 @@ class AlltoAllVInfer : public abstract::OpInferBase {
                           const std::vector<AbstractBasePtr> &input_args) const override {
     MS_EXCEPTION_IF_NULL(primitive);
     const auto prim_name = primitive->name();
-    (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 1, prim_name);
     MS_EXCEPTION_IF_NULL(input_args[0]);
     if (!(input_args[0]->isa<abstract::AbstractTensor>())) {
-      MS_LOG(EXCEPTION) << "AlltoAllV input must be tensor.";
+      MS_LOG(INFO) << "AlltoAllV input must be tensor.";
     }
+    BaseShapePtr shape;
+    std::vector<int64_t> recv_numel_list;
+    if (input_args.size() == kInputNum1) {
+      (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, kInputNum1,
+                                               prim_name);
+      recv_numel_list = GetValue<std::vector<int64_t>>(primitive->GetAttr("recv_numel_list"));
+    } else if (input_args.size() == kInputNum3) {
+      (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, kInputNum3,
+                                               prim_name);
+      // recv_numel_list = GetValue<std::vector<int64_t>>(input_args[kIndex2]);
 
-    auto recv_numel_list = GetValue<std::vector<int64_t>>(primitive->GetAttr("recv_numel_list"));
+      auto value = GetArrayValue<int64_t>(input_args[kIndex2]);
+      if (!value.has_value() || value.value().HasUnknownValue()) {
+        // MS_LOG(ERROR) << "AlltoAllV input2 must be list.";
+        return std::make_shared<abstract::TensorShape>(ShapeVector{abstract::Shape::kShapeDimAny});
+      }
+      recv_numel_list = value.value().ToVector();
+
+    } else {
+      MS_LOG(EXCEPTION) << "AlltoAllV input numbers must be 1 or 3.";
+    }
     int64_t output_numel = 0;
+    MS_LOG(INFO) << "AlltoAllVInfer: ==========>>recv_numel_list: " << recv_numel_list; 
     for (size_t i = 0; i < recv_numel_list.size(); i++) {
       if (recv_numel_list[i] < 0) {
         output_numel = abstract::Shape::kShapeDimAny;
+        // MS_LOG(ERROR) << "inside if ==========>>output_numel: " << output_numel; 
         break;
       }
       output_numel += recv_numel_list[i];
+    // MS_LOG(ERROR) << "inside for ==========>>output_numel: " << output_numel; 
     }
-    if (output_numel == 0) {
-      return std::make_shared<abstract::TensorShape>(ShapeVector{});
-    }
+    // MS_LOG(ERROR) << "AlltoAllVInfer: ==========>>output_numel: " << output_numel;
+    // if (output_numel == 0) {
+    //   return std::make_shared<abstract::TensorShape>(ShapeVector{});
+    // }
     return std::make_shared<abstract::TensorShape>(ShapeVector{output_numel});
   }
 
@@ -80,7 +106,7 @@ class AlltoAllVInfer : public abstract::OpInferBase {
 
     MS_EXCEPTION_IF_NULL(input_args[0]);
     if (!(input_args[0]->isa<abstract::AbstractTensor>())) {
-      MS_LOG(EXCEPTION) << "AlltoAllV input must be tensor.";
+      MS_LOG(INFO) << "AlltoAllV input must be tensor.";
     }
 
     auto x_type = input_args[0]->GetType();
@@ -96,13 +122,17 @@ class AlltoAllVInfer : public abstract::OpInferBase {
                                     const std::vector<AbstractBasePtr> &input_args) const override {
     MS_EXCEPTION_IF_NULL(primitive);
     const auto prim_name = primitive->name();
-    (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 1, prim_name);
-
+    if (input_args.size() == kInputNum3) {
+      (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 3, prim_name);
+    } else {
+      (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 1, prim_name);
+    }
     auto type = InferType(primitive, input_args);
     auto shape = InferShape(primitive, input_args);
     return abstract::MakeAbstract(shape, type);
   }
+  std::set<int64_t> GetValueDependArgIndices() const override { return {1, 2}; }
 };
 REGISTER_PRIMITIVE_OP_INFER_IMPL(AlltoAllV, prim::kPrimAlltoAllV, AlltoAllVInfer, false);
-}  // namespace ops
+};  // namespace ops
 }  // namespace mindspore

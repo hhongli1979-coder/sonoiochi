@@ -108,6 +108,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
         if (hash_cache_.size() > capacity_) {                                                     \
           hash_map_.erase(std::get<0>(hash_cache_.back()));                                       \
           auto release_func = std::get<2>(hash_cache_.back());                                    \
+          runtime::Pipeline::Get().launch_stage()->Wait();                                        \
           release_func(transform::ProcessCacheType::kReleaseParamsAndExecutor, {});               \
           hash_cache_.pop_back();                                                                 \
         }                                                                                         \
@@ -125,7 +126,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
 
 #define LAUNCH_ACLNN(aclnn_api, device_context, stream_id, ...)                                                   \
   do {                                                                                                            \
-    static auto simu = common::SimulateCompile();                                                                 \
+    static auto simu = common::IsCompileSimulation();                                                             \
     if (simu) {                                                                                                   \
       break;                                                                                                      \
     }                                                                                                             \
@@ -180,7 +181,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
 #define LAUNCH_ACLNN_SYNC(aclnn_api, device_context, stream_id, ...)                                          \
   [](const std::string &aclnn_name, const device::DeviceContext *device_context, size_t real_stream_id,       \
      auto &... args) -> auto {                                                                                \
-    static auto simu = common::SimulateCompile();                                                             \
+    static auto simu = common::IsCompileSimulation();                                                         \
     if (simu) {                                                                                               \
       MS_LOG(EXCEPTION) << "For " << aclnn_name << ", the output shape depends on the actual execution,"      \
                         << " and it will affect the accuracy of memory in dryrun mode.";                      \

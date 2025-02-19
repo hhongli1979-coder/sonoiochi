@@ -377,6 +377,10 @@ bool parallel_mode() {
 }
 
 void AddParallelRenormalize(OptPassGroupMap *map_a) {
+  auto update_top_fg = [](const FuncGraphPtr &root, const opt::OptimizerPtr &) {
+    parse::Parser::UpdateTopFuncGraph(root);
+    return false;
+  };
   if (parallel_mode()) {
     auto parallel_end_opt =
       find_if(map_a->begin(), map_a->end(), [](auto opt_pair) { return opt_pair.first == "meta_fg_expand"; });
@@ -384,6 +388,7 @@ void AddParallelRenormalize(OptPassGroupMap *map_a) {
       opt::irpass::OptimizeIRPassLib irpass;
       opt::OptPassConfig cast_eliminate_pass = opt::OptPassConfig({irpass.cast_eliminate_});
       auto iter = map_a->insert(parallel_end_opt, {"cast_eliminate", cast_eliminate_pass});
+      iter = map_a->insert(iter, {"update_top_fg", opt::OptPassConfig(update_top_fg)});
       (void)map_a->insert(iter, {"parallel_renormalize", opt::OptPassConfig::Renormalize(true)});
     }
   }
@@ -567,6 +572,12 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
      {"cell_reuse_handle_not_recompute_node_pass", cell_reuse_handle_not_recompute_node_pass},
      {"before_grad", before_grad},
      {"inplace_validation", opt::OptPassConfig(InplaceValidationWrapper)},
+     // You should move following code to the corresponding place as your need.
+     {"transform_prim_to_funcgraph", opt::OptPassConfig({irpass.meta_morphosis_})},
+     {"my_renormalize", opt::OptPassConfig::Renormalize()},
+     {"my_auto_monad_grad", opt::OptPassConfig(ReAutoMonadWrapper)},
+     {"my_inline", opt::OptPassConfig({irpass.inline_})},
+     {"my_switch_simplify",  opt::OptPassConfig({irpass.switch_simplify_})},
      {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
      {"inplace_validation_after_expand", opt::OptPassConfig(InplaceValidationAfterExpandWrapper)},
      {"flash_sp_send_recv_attached", opt::OptPassConfig(parallel::FlashSPSendRecvNodeAttach)},

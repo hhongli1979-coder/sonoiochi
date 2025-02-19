@@ -964,7 +964,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Args:
             args (Union[(numbers.Number), (int/tuple(int), numbers.Number)]): The arguments that
                 specify the index and value. If `args` contain one argument (a scalar),
-                it is only used in case tensor is of size 1. If `args` contain two
+                it is only used in case tensor is of size 1. If `args` contains two
                 arguments, the last argument is the value to be set and must be a
                 scalar, the first argument specifies a single tensor element location.
                 It is either an int or a tuple.
@@ -1133,6 +1133,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> print(z.is_contiguous())
             True
         """
+        if not self._need_contiguous():
+            return self
         return tensor_operator_registry.get('contiguous')(self)
 
     def is_contiguous(self):
@@ -1563,7 +1565,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def i0(self):
         r"""
-        For details, please refer to :func:`mindspore.ops.i0`.
+        For details, please refer to :func:`mindspore.ops.bessel_i0`.
         """
         return tensor_operator_registry.get('i0')(self)
 
@@ -3409,7 +3411,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         Args:
             other (Tensor): The tensor whose data type is specified.
-            The shape of tensor is :math:`(x_0, x_1, ..., x_R)`.
+                The shape of tensor is :math:`(x_0, x_1, ..., x_R)`.
 
         Returns:
             Tensor, the shape of tensor is the same as `self`, :math:`(x_0, x_1, ..., x_R)`.
@@ -3997,7 +3999,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                 the tensor will have the same dtype as `self`. Default ``None``.
             device (string, optional): The specified device of the output tensor. Support ``CPU`` and ``Ascend``. If
                 `device = None`, the tensor will have the same device as `self` and if the device of `self` is not
-                defined, `mindspore.context.device_target` will be used. Default ``None``.
+                defined, the value set by `mindspore.set_device` will be used. Default ``None``.
 
         Returns:
             Tensor, the shape, dtype and device is defined above but with uninitialized data (May be a random value).

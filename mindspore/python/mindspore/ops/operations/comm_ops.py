@@ -1998,15 +1998,15 @@ class AlltoAllV(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, send_numel_list, recv_numel_list, group=None, split_sizes_empty=False):
-        validator.check_value_type("send_numel_list", send_numel_list, [tuple, list], self.name)
-        validator.check_value_type("recv_numel_list", recv_numel_list, [tuple, list], self.name)
+    def __init__(self, send_numel_list=None, recv_numel_list=None, group=None, split_sizes_empty=False):
+        if send_numel_list is not None or recv_numel_list is not None:
+            validator.check_value_type("send_numel_list", send_numel_list, [tuple, list], self.name)
+            validator.check_value_type("recv_numel_list", recv_numel_list, [tuple, list], self.name)
         self.group = GlobalComm.WORLD_COMM_GROUP if group is None else _get_group(group)
         self.send_numel_list = send_numel_list
         self.recv_numel_list = recv_numel_list
         self.split_sizes_empty = split_sizes_empty
         self.rank_size = get_group_size(self.group)
-
         self.add_prim_attr('group', self.group)
         self.add_prim_attr('send_numel_list', send_numel_list)
         self.add_prim_attr('recv_numel_list', recv_numel_list)

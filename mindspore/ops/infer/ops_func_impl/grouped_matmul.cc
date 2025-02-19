@@ -14,16 +14,21 @@
  * limitations under the License.
  */
 #include "infer/ops_func_impl/grouped_matmul.h"
+#include <algorithm>
+#include <cstdint>
+#include <iterator>
 #include <string>
 #include <map>
 #include <set>
 #include <vector>
 #include <utility>
-#include "mindspore/ops/ops_utils/op_utils.h"
+#include "abstract/dshape.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/helper.h"
-#include "mindspore/ops/op_def/other_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -63,8 +68,10 @@ void GroupedMatmulFuncImpl::CheckSplitItem(const std::string &op_name, const int
 }
 
 void GroupedMatmulFuncImpl::CheckGroupType(const std::string &op_name, const int64_t group_type) const {
-  if (group_type != -1 && group_type != 0) {
-    MS_EXCEPTION(ValueError) << "For '" << op_name << "', the group_type only support -1 or 0, but got " << group_type;
+  static std::set<int64_t> valid_group_types{-1, 0, 2};
+  if (valid_group_types.find(group_type) == valid_group_types.end()) {
+    MS_EXCEPTION(ValueError) << "For '" << op_name << "', the group_type only support -1, 0, or 2, but got "
+                             << group_type;
   }
 }
 
@@ -80,21 +87,30 @@ void GroupedMatmulFuncImpl::CheckSplitItemAndGroupType(const std::string &op_nam
                              << "', group_type is 0 (group m-axis), the split_item only support 3(one tensor)"
                              << "but split_item got " << split_item;
   }
+  if (group_type == 2 && split_item != singleTensor) {
+    MS_EXCEPTION(ValueError) << "For '" << op_name
+                             << "', group_type is 2 (group k-axis), the split_item only support 3(one tensor)"
+                             << "but split_item got " << split_item;
+  }
 }
 
 void GroupedMatmulFuncImpl::CheckXWShapeForSingle(const std::string &op_name, const ShapeVector &x_shape,
-                                                  const ShapeVector &w_shape) const {
-  if (x_shape.size() != gmmTensor2D) {
-    MS_EXCEPTION(ValueError) << "For '" << op_name
-                             << "', when split_item is 3, the x[0] must be 2D Tensor. But x[0] shape :" << x_shape;
+                                                  const ShapeVector &w_shape, size_t expect_x_rank,
+                                                  size_t expect_w_rank) const {
+  if (x_shape.size() != expect_x_rank) {
+    MS_EXCEPTION(ValueError) << "For '" << op_name << "', when split_item is 3, the x[0] must be " << expect_x_rank
+                             << "D Tensor. But got x[0]'s shape: " << x_shape;
   }
-  if (w_shape.size() != gmmTensor3D) {
-    MS_EXCEPTION(ValueError) << "For '" << op_name
-                             << "', when split_item is 3, the w[0] must be 3D Tensor. But w[0] shape :" << w_shape;
+  if (w_shape.size() != expect_w_rank) {
+    MS_EXCEPTION(ValueError) << "For '" << op_name << "', when split_item is 3, the w[0] must be " << expect_w_rank
+                             << "D Tensor. But got w[0]'s shape :" << w_shape;
   }
-  if (x_shape[1] != w_shape[1]) {
-    MS_EXCEPTION(ValueError) << "For '" << op_name << "', x[0] shape should be (m, n), w[0] shape show be(e, n, k)."
-                             << "But x[0] shape: " << x_shape << ", w[0] shape: " << w_shape;
+  auto x_k = x_shape.back();
+  auto w_k = w_shape[w_shape.size() - 2];
+  if (x_k != abstract::Shape::kShapeDimAny && w_k != abstract::Shape::kShapeDimAny && x_k != w_k) {
+    MS_EXCEPTION(ValueError) << "For '" << op_name
+                             << "', x[0] shape should be (m, k), w[0] shape show be(e, k, n) or (k, n)."
+                             << "But got x[0]'s shape: " << x_shape << ", w[0]'s shape: " << w_shape;
   }
 }
 
@@ -108,12 +124,14 @@ void GroupedMatmulFuncImpl::CheckXWShapeForMulti(const std::string &op_name, con
     MS_EXCEPTION(ValueError) << "For '" << op_name << "', when split_item is 0, the tensor in x must be 2-6D. But"
                              << idx << "th tensor in x, shape is : " << x_shape;
   }
-  if (x_shape.back() != w_shape[0]) {
+  if (x_shape.back() != abstract::Shape::kShapeDimAny && w_shape[0] != abstract::Shape::kShapeDimAny &&
+      x_shape.back() != w_shape[0]) {
     MS_EXCEPTION(ValueError) << "For '" << op_name
                              << "' The back in x[i] shape should be equal to the first in w[i] shape. But x[" << idx
                              << "] shape : " << x_shape << ", w[" << idx << "] shape : " << w_shape;
   }
 }
+
 void GroupedMatmulFuncImpl::CheckInputType(const std::vector<AbstractBasePtr> &input_args, const std::string &op_name,
                                            const std::string &input_name, const size_t input_idx,
                                            const std::set<TypePtr> &check_list) const {
@@ -124,21 +142,132 @@ void GroupedMatmulFuncImpl::CheckInputType(const std::vector<AbstractBasePtr> &i
                              << input_args[input_idx]->GetType()->isa<TypeNone>();
   }
   // Check Type
-  abstract::AbstractTuple optional_list = *(input_args[input_idx]->cast<abstract::AbstractTuplePtr>());
+  auto optional_list_ptr = input_args[input_idx]->cast<abstract::AbstractTuplePtr>();
+  MS_EXCEPTION_IF_NULL(optional_list_ptr);
+  abstract::AbstractTuple optional_list = *optional_list_ptr;
   for (size_t i = 0; i < optional_list.size(); i++) {
     (void)CheckAndConvertUtils::CheckTensorTypeValid(input_name, optional_list[i]->GetType(), check_list, op_name);
   }
 }
 
-std::vector<ShapeVector> GroupedMatmulFuncImpl::GetTupleShape(abstract::AbstractTuplePtr tuple_ptr) const {
+std::vector<ShapeVector> GroupedMatmulFuncImpl::GetTupleShape(const AbstractBasePtr &arg) const {
+  auto tuple_ptr = arg->cast<abstract::AbstractTuplePtr>();
+  MS_EXCEPTION_IF_NULL(tuple_ptr);
   std::vector<ShapeVector> tuple_shape;
-  abstract::AbstractTuple input_tuple = *tuple_ptr;
-  for (size_t i = 0; i < input_tuple.size(); i++) {
-    ShapeVector element_shape = input_tuple[i]->GetShape()->GetShapeVector();
-    (void)tuple_shape.emplace_back(element_shape);
+  for (size_t i = 0; i < tuple_ptr->size(); i++) {
+    auto element_shape = (*tuple_ptr)[i]->GetShape()->GetShapeVector();
+    (void)tuple_shape.emplace_back(std::move(element_shape));
   }
   return tuple_shape;
 }
+
+std::pair<std::vector<std::vector<int64_t>>, std::vector<std::vector<int64_t>>>
+GroupedMatmulFuncImpl::FetchInputWeightShapes(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args) const {
+  // Get Shape
+  std::vector<ShapeVector> tuple_x_shape;
+  std::vector<ShapeVector> tuple_w_shape;
+
+  const auto &op_name = primitive->name();
+  // Compile phase: the element in input_args is AbstractTuple. (tuple)
+  MS_EXCEPTION_IF_NULL(input_args[kGmmInputX]);
+  if (input_args[kGmmInputX]->isa<abstract::AbstractTuple>()) {
+    // for tensortuple(input arg) in backend split. (AscendConvertTupleInputToDynamicInput pass)
+    std::vector<int64_t> dyn_input_sizes;
+    for (size_t i = 0; i < listInputNum; ++i) {
+      if (input_args[i]->GetType()->isa<TypeNone>()) {
+        dyn_input_sizes.push_back(0);
+      } else {
+        auto tuple_i_ptr = input_args[i]->cast<abstract::AbstractTuplePtr>();
+        MS_EXCEPTION_IF_NULL(tuple_i_ptr);
+        abstract::AbstractTuple tuple_i = *tuple_i_ptr;
+        dyn_input_sizes.push_back(SizeToLong(tuple_i.size()));
+      }
+    }
+    primitive->set_attr("group_info", MakeValue(dyn_input_sizes));  // len of tuple input
+    // get tuple_x_shape in compile phase
+    tuple_x_shape = GetTupleShape(input_args[kGmmInputX]);
+    // get tuple_w_shape in compile phase
+    tuple_w_shape = GetTupleShape(input_args[kGmmInputWeight]);
+  } else {
+    // Runtime phase: the element in input_args is KernelTensor. (tuple is expanded)
+    auto tuple_len = GetValue<std::vector<int64_t>>(primitive->GetAttr("group_info"));
+    size_t x_idx_end = LongToSize(tuple_len[0]);
+    size_t w_idx_end = LongToSize(tuple_len[0] + tuple_len[1]);
+    if (w_idx_end >= input_args.size()) {
+      MS_EXCEPTION(ValueError) << "For '" << op_name << "The input_len is not equal during the compiler and runtime."
+                               << " x_len :" << x_idx_end << ", x_len + w_len :" << w_idx_end
+                               << ", total_len: " << input_args.size();
+    }
+
+    // Runtime phase: get tuple_x_shape
+    std::transform(input_args.begin(), input_args.begin() + x_idx_end, std::back_inserter(tuple_x_shape),
+                   [](const AbstractBasePtr &arg) { return arg->GetShape()->GetShapeVector(); });
+
+    // Runtime phase: get tuple_w_shape
+    std::transform(input_args.begin() + x_idx_end, input_args.begin() + w_idx_end, std::back_inserter(tuple_w_shape),
+                   [](const AbstractBasePtr &arg) { return arg->GetShape()->GetShapeVector(); });
+  }
+
+  return std::make_pair(std::move(tuple_x_shape), std::move(tuple_w_shape));
+}
+
+BaseShapePtr GroupedMatmulFuncImpl::InferShapeForSingleTensor(const std::string &op_name,
+                                                              const std::vector<int64_t> &x_shape,
+                                                              const std::vector<int64_t> &w_shape,
+                                                              const std::vector<int64_t> &group_list_shape,
+                                                              int64_t group_type) const {
+  if (MS_LIKELY(!(IsDynamicRank(x_shape) || IsDynamicRank(w_shape)))) {
+    static std::map<int64_t, std::pair<size_t, size_t>> expect_xw_ranks{
+      {0, std::make_pair(2, 3)},  // group_type 0, split_item 3, x_rank = 2, w_rank = 3
+      {2, std::make_pair(2, 2)}   // group_type 2, split_item 3, x_rank = 2, w_rank = 2
+    };
+    auto &[expect_x_rank, expect_w_rank] = expect_xw_ranks[group_type];
+    CheckXWShapeForSingle(op_name, x_shape, w_shape, expect_x_rank, expect_w_rank);
+  }
+
+  auto m = IsDynamicRank(x_shape) ? abstract::Shape::kShapeDimAny : x_shape.at(0);
+  auto n = IsDynamicRank(w_shape) ? abstract::Shape::kShapeDimAny : w_shape.back();
+
+  std::vector<int64_t> res_shape;
+  if (group_type == 0) {
+    // x.shape [m, k], w.shape [e, k, n], y.shape [m, n]
+    res_shape = std::vector<int64_t>{m, n};
+  } else {
+    // x.shape [m, k], w.shape [k, n], y.shape [b, m, n]
+    auto b = IsDynamic(group_list_shape) ? abstract::Shape::kShapeDimAny : group_list_shape.at(0);
+    res_shape = std::vector<int64_t>{b, m, n};
+  }
+  std::vector<BaseShapePtr> outshape_merge{std::make_shared<abstract::TensorShape>(std::move(res_shape))};
+  return std::make_shared<abstract::TupleShape>(outshape_merge);
+}
+
+BaseShapePtr GroupedMatmulFuncImpl::InferShapeForMultiTensor(
+  const std::string &op_name, const std::vector<std::vector<int64_t>> &tuple_x_shape,
+  const std::vector<std::vector<int64_t>> &tuple_w_shape) const {
+  if (tuple_x_shape.size() != tuple_w_shape.size()) {
+    MS_EXCEPTION(ValueError) << "For '" << op_name << "', when split_item is 0, x.size() == w.size()."
+                             << "But x size: " << tuple_x_shape.size() << ", weight size: " << tuple_w_shape.size();
+  }
+
+  std::vector<BaseShapePtr> outshape_list = {};
+  for (size_t i = 0; i < tuple_x_shape.size(); i++) {
+    const auto &x_shape = tuple_x_shape[i];
+    const auto &w_shape = tuple_w_shape[i];
+    if (IsDynamicRank(x_shape) || IsDynamicRank(w_shape)) {
+      auto any_shape =
+        std::make_shared<abstract::TensorShape>(std::vector<int64_t>{abstract::TensorShape::kShapeRankAny});
+      (void)outshape_list.emplace_back(any_shape);
+    } else {
+      CheckXWShapeForMulti(op_name, x_shape, w_shape, i);
+      auto res_shape = x_shape;
+      res_shape.back() = w_shape[1];  // x[a,b,c,m,n] * w[n,k] = out[a,b,c,m,k]
+      (void)outshape_list.emplace_back(std::make_shared<abstract::TensorShape>(std::move(res_shape)));
+    }
+  }
+  return std::make_shared<abstract::TupleShape>(outshape_list);
+}
+
 int64_t GroupedMatmulFuncImpl::GetInt64Attr(const std::vector<AbstractBasePtr> &input_args, const size_t idx,
                                             const std::string &op_name, const string &attr_name) const {
   MS_EXCEPTION_IF_NULL(input_args[idx]);
@@ -151,9 +280,10 @@ int64_t GroupedMatmulFuncImpl::GetInt64Attr(const std::vector<AbstractBasePtr> &
   if (MS_UNLIKELY(!attr_opt.has_value())) {
     MS_LOG(EXCEPTION) << "For " << op_name << ", failed to get " << attr_name << "'s value";
   }
-  auto attr_value = static_cast<int64_t>(attr_opt.value());
+  auto attr_value = attr_opt.value();
   return attr_value;
 }
+
 BaseShapePtr GroupedMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -168,100 +298,21 @@ BaseShapePtr GroupedMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
 
   CheckSplitItemAndGroupType(op_name, group_type, split_item);
 
-  // Get Shape
-  std::vector<ShapeVector> tuple_x_shape;
-  std::vector<ShapeVector> tuple_weight_shape;
-
-  // Compile phase: the element in input_args is AbstractTuple. (tuple)
-  MS_EXCEPTION_IF_NULL(input_args[kGmmInputX]);
-  if (input_args[kGmmInputX]->isa<abstract::AbstractTuple>()) {
-    // for tensortuple(input arg) in backend split. (AscendConvertTupleInputToDynamicInput pass)
-    std::vector<int64_t> dyn_input_sizes;
-    for (size_t i = 0; i < listInputNum; ++i) {
-      if (input_args[i]->GetType()->isa<TypeNone>()) {
-        dyn_input_sizes.push_back(0);
-      } else {
-        abstract::AbstractTuple tuple = *(input_args[i]->cast<abstract::AbstractTuplePtr>());
-        dyn_input_sizes.push_back(SizeToLong(tuple.size()));
-      }
-    }
-    primitive->set_attr("group_info", MakeValue(dyn_input_sizes));  // len of tuple input
-
-    // get tuple_x_shape in compile phase
-    auto tuple_x_ptr = input_args[kGmmInputX]->cast<abstract::AbstractTuplePtr>();
-    MS_EXCEPTION_IF_NULL(tuple_x_ptr);
-    tuple_x_shape = GetTupleShape(tuple_x_ptr);
-    // get tuple_weight_shape in compile phase
-    auto tuple_weight_ptr = input_args[kGmmInputWeight]->cast<abstract::AbstractTuplePtr>();
-    MS_EXCEPTION_IF_NULL(tuple_weight_ptr);
-    tuple_weight_shape = GetTupleShape(tuple_weight_ptr);
-  } else {
-    // Runtime phase: the element in input_args is KernelTensor. (tuple is expanded)
-    auto tuple_len = GetValue<std::vector<int64_t>>(primitive->GetAttr("group_info"));
-    size_t x_idx_end = LongToSize(tuple_len[0]);
-    size_t w_idx_end = LongToSize(tuple_len[0] + tuple_len[1]);
-    if (w_idx_end >= input_args.size()) {
-      MS_EXCEPTION(ValueError) << "For '" << op_name << "The input_len is not equal during the compiler and runtime."
-                               << " x_len :" << x_idx_end << ", x_len + w_len :" << w_idx_end
-                               << ", total_len: " << input_args.size();
-    }
-
-    // Runtime phase: get tuple_x_shape
-    tuple_x_shape.clear();
-    for (size_t i = 0; i < x_idx_end; ++i) {
-      (void)tuple_x_shape.emplace_back(input_args[i]->GetShape()->GetShapeVector());
-    }
-    // Runtime phase: get tuple_weight_shape
-    tuple_weight_shape.clear();
-    for (size_t i = x_idx_end; i < w_idx_end; ++i) {
-      (void)tuple_weight_shape.emplace_back(input_args[i]->GetShape()->GetShapeVector());
-    }
-  }
-  // calculate shape. split_item = 3, x[0](m, n) * w[0](e, n, k) = out(m, k)
+  auto [tuple_x_shape, tuple_w_shape] = FetchInputWeightShapes(primitive, input_args);
   if (split_item == singleTensor) {
-    if (tuple_x_shape.size() == 1 && tuple_weight_shape.size() == 1) {
-      ShapeVector x_shape = tuple_x_shape[0];
-      ShapeVector w_shape = tuple_weight_shape[0];
-      if (IsDynamicRank(x_shape) || IsDynamicRank(w_shape)) {
-        auto any_shape =
-          std::make_shared<abstract::TensorShape>(std::vector<int64_t>{abstract::TensorShape::kShapeRankAny});
-        std::vector<BaseShapePtr> output_shapes = {any_shape};
-        return std::make_shared<abstract::TupleShape>(output_shapes);
-      }
-      CheckXWShapeForSingle(op_name, x_shape, w_shape);
-      std::vector<BaseShapePtr> outshape_merge = {};
-      ShapeVector res_shape = {x_shape[0], w_shape.back()};
-      (void)outshape_merge.emplace_back(std::make_shared<abstract::TensorShape>(res_shape));
-      return std::make_shared<abstract::TupleShape>(outshape_merge);
+    if (tuple_x_shape.size() == 1 && tuple_w_shape.size() == 1) {
+      auto group_list_shape = input_args[kGmmInputGroupList]->GetShape()->GetShapeVector();
+      MS_CHECK_VALUE(group_list_shape.size() == 1,
+                     CheckAndConvertUtils::FormatCheckIntegerMsg("group_list's rank", group_list_shape.size(), kEqual,
+                                                                 1, primitive));
+      return InferShapeForSingleTensor(op_name, tuple_x_shape[0], tuple_w_shape[0], group_list_shape, group_type);
     } else {
       MS_EXCEPTION(ValueError) << "For '" << op_name << "', when split_item is 3. the size of x or weight only be 1."
-                               << "But x size: " << tuple_x_shape.size()
-                               << ", weight size: " << tuple_weight_shape.size();
+                               << "But x size: " << tuple_x_shape.size() << ", weight size: " << tuple_w_shape.size();
     }
+  } else {
+    return InferShapeForMultiTensor(op_name, tuple_x_shape, tuple_w_shape);
   }
-
-  if (tuple_x_shape.size() != tuple_weight_shape.size()) {
-    MS_EXCEPTION(ValueError) << "For '" << op_name << "', when split_item is 0, x.size() == w.size()."
-                             << "But x size: " << tuple_x_shape.size()
-                             << ", weight size: " << tuple_weight_shape.size();
-  }
-
-  std::vector<BaseShapePtr> outshape_list = {};
-  for (size_t i = 0; i < tuple_x_shape.size(); i++) {
-    ShapeVector x_shape = tuple_x_shape[i];
-    ShapeVector w_shape = tuple_weight_shape[i];
-    if (IsDynamicRank(x_shape) || IsDynamicRank(w_shape)) {
-      auto any_shape =
-        std::make_shared<abstract::TensorShape>(std::vector<int64_t>{abstract::TensorShape::kShapeRankAny});
-      (void)outshape_list.emplace_back(any_shape);
-    } else {
-      CheckXWShapeForMulti(op_name, x_shape, w_shape, i);
-      ShapeVector res_shape = x_shape;
-      res_shape.back() = w_shape[1];  // x[a,b,c,m,n] * w[n,k] = out[a,b,c,m,k]
-      (void)outshape_list.emplace_back(std::make_shared<abstract::TensorShape>(res_shape));
-    }
-  }
-  return std::make_shared<abstract::TupleShape>(outshape_list);
 }
 
 TypePtr GroupedMatmulFuncImpl::InferType(const PrimitivePtr &primitive,
@@ -282,48 +333,29 @@ TypePtr GroupedMatmulFuncImpl::InferType(const PrimitivePtr &primitive,
   if (split_type->isa<TypeNone>()) {
     MS_EXCEPTION(TypeError) << "For '" << op_name << "', the group_type must be a int. Current split_item is None";
   }
-  ValuePtr split_ptr = input_args[kGmmInputSplitItem]->GetValue();
-  auto split_item = GetValue<int64_t>(split_ptr);
+
+  auto split_item = GetValue<int64_t>(input_args[kGmmInputSplitItem]->GetValue());
   CheckSplitItem(op_name, split_item);
 
   MS_EXCEPTION_IF_NULL(input_args[kGmmInputGroupList]);
+  // check group_list
   if (split_item == singleTensor) {
     (void)CheckAndConvertUtils::CheckTensorTypeValid("grouplist", input_args[kGmmInputGroupList]->GetType(), {kInt64},
                                                      op_name);
-  }
-
-  // check group_list
-  auto group_list_type = input_args[kGmmInputGroupList]->GetType();
-  if (split_item == singleTensor && group_list_type->isa<TypeNone>()) {
-    MS_EXCEPTION(ValueError) << "For '" << op_name
-                             << "', the group_type must be a int when split_item equal 3. Current group_type is None";
-  }
-  auto group_list_shape_map =
-    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kGmmInputGroupList]->GetShape());
-  auto group_list_shape = group_list_shape_map[kShape];
-  if (split_item == singleTensor && group_list_shape.size() != 1) {
-    MS_EXCEPTION(ValueError) << "For '" << op_name << "', the grouplist must be 1D Tensor when split_item equal 3."
-                             << "Current groups_list shape is " << group_list_shape;
-  }
-
-  // check group_type
-  MS_EXCEPTION_IF_NULL(input_args[kGmmInputGroupType]);
-  auto group_type_type = input_args[kGmmInputGroupType]->GetType();
-  if (split_item == singleTensor && group_type_type->isa<TypeNone>()) {
-    MS_EXCEPTION(ValueError) << "For '" << op_name
-                             << "', the group_type must be a int when split_item equal 3. Current group_type is None";
-  }
-  ValuePtr group_type_ptr = input_args[kGmmInputGroupType]->GetValue();
-  auto group_type = GetValue<int64_t>(group_type_ptr);
-  if (split_item == singleTensor && group_type != 0) {
-    MS_EXCEPTION(ValueError) << "For '" << op_name
-                             << "', the group_type must be 0(split axis m) when split_item equal 3."
-                             << "Current group_type is " << group_type;
+  } else {
+    auto group_list_type = input_args[kGmmInputGroupList]->GetType();
+    if (!group_list_type->isa<TypeNone>()) {
+      MS_EXCEPTION(ValueError) << "For '" << op_name
+                               << "', the group_type must be None when split_item equal to 0, but got "
+                               << group_list_type->ToString();
+    }
   }
 
   // support split_item 0 or 3
   std::vector<TypePtr> type_tuple;
-  abstract::AbstractTuple x_list = *(input_args[kGmmInputX]->cast<abstract::AbstractTuplePtr>());
+  auto x_list_ptr = input_args[kGmmInputX]->cast<abstract::AbstractTuplePtr>();
+  MS_EXCEPTION_IF_NULL(x_list_ptr);
+  abstract::AbstractTuple x_list = *x_list_ptr;
   for (size_t i = 0; i < x_list.size(); i++) {
     (void)type_tuple.emplace_back(x_list[i]->GetType()->Clone());
   }

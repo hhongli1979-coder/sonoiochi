@@ -938,6 +938,8 @@ def set_auto_parallel_context(**kwargs):
                \                 group_ckpt_save_file
                \                 auto_pipeline
                \                 dump_local_norm
+               \                 dump_local_norm_path
+               \                 dump_device_local_norm
     ===========================  ===========================
 
     Args:
@@ -1092,6 +1094,11 @@ def set_auto_parallel_context(**kwargs):
         dump_local_norm (bool): Whether to dump local_norm value, when the `parallel_mode` is set to
                         ``semi_auto_parallel`` or ``auto_parallel``.
                         Default: ``False`` .
+        dump_local_norm_path (str): The path to save dump files of local_norm value.
+                        Default: ``''`` .
+        dump_device_local_norm (bool): Whether to dump device_local_norm value, when the `parallel_mode` is set to
+                        ``semi_auto_parallel`` or ``auto_parallel``.
+                        Default: ``False`` .
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -1167,8 +1174,10 @@ def reset_auto_parallel_context():
     - pipeline_stages: 1.
     - pipeline_result_broadcast: False.
     - fusion_threshold: 64.
-    - dump_local_norm: False.
     - auto_pipeline: False.
+    - dump_local_norm: False.
+    - dump_local_norm_path: ''.
+    - dump_device_local_norm: False.
 
     Examples:
         >>> import mindspore as ms
@@ -1418,7 +1427,7 @@ def set_context(**kwargs):
     |                         |                              |                           |                            |
     |                         |                              |                           | :func:`~.op_compile`       |
     |                         |                              |                           |                            |
-    |                         |                              |                           | :func:`~.op_debug_option`  |
+    |                         |                              |                           | :func:`~.debug_option`     |
     |                         +------------------------------+---------------------------+----------------------------+
     |                         |  jit_syntax_level            | CPU/GPU/Ascend            |  NA                        |
     |                         +------------------------------+---------------------------+----------------------------+
@@ -1568,7 +1577,8 @@ def set_context(**kwargs):
             This parameter will be deprecated and removed in a future version. Please use the environment variable
             `MS_COMPILER_CACHE_PATH` instead.
         inter_op_parallel_num(int): The thread number of op parallel at the same time. Default value is ``0`` ,
-            which means use the default num.
+            which means use the default num. This parameter will be deprecated and will be removed in future versions.
+            Please use the api :func:`mindspore.runtime.dispatch_threads_num` instead.
         runtime_num_threads(int): The thread pool number of cpu kernel used in runtime,
             which must bigger than or equal to 0. Default value is ``30`` , if you run many processes at
             the same time, you should set the value smaller to avoid thread contention. If set runtime_num_threads to 1,

@@ -252,7 +252,7 @@ bool IsSkippedLaunch(const CNodePtr &kernel, const KernelGraphPtr &kernel_graph)
   if (first_get_launch_skipped_env) {
     launch_skipped = common::GetEnv(kLaunchSkippedEnv);
     first_get_launch_skipped_env = false;
-    if (launch_skipped.empty() && common::SimulateCompile()) {
+    if (launch_skipped.empty() && common::IsCompileSimulation()) {
       launch_skipped = "ALL";
     }
   }
@@ -950,6 +950,7 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
   if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), from_aid.Name(), "");
   }
+  bool in_callback = false;
   for (const auto device_tensor : device_tensors) {
     // Update dynamic shape and size.
     MS_EXCEPTION_IF_NULL(device_tensor);
@@ -975,9 +976,14 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
       MemoryManagerActor::GetInstance()->AllocateMemory(&allocate_list, device_context, context, from_aid);
     }
 
-    if (!device_tensor->AsyncHostToDevice(LongToSize(tensor->data().nbytes()), tensor->data_type(), tensor->data_ptr(),
-                                          tensor->device_info().host_format_)) {
+    auto tensor_size = LongToSize(tensor->data().nbytes());
+    if (tensor_size > 0 && !device_tensor->AsyncHostToDevice(tensor_size, tensor->data_type(), tensor->data_ptr(),
+                                                             tensor->device_info().host_format_)) {
       MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
+    }
+    if (!in_callback) {
+      graph_parameter_store->InsertTensorDataIntoCallback(tensor->data_ptr());
+      in_callback = true;
     }
   }
 }
@@ -993,6 +999,7 @@ void SyncDeviceTensorsInParameterStore(size_t outer_index, size_t inner_index, c
   if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), from_aid.Name(), "");
   }
+  bool in_callback = false;
   for (const auto device_tensor : device_tensors) {
     // Update dynamic shape and size.
     UpdateDynamicShapeAndSize(tensor, device_tensor, outer_index, inner_index);
@@ -1019,6 +1026,10 @@ void SyncDeviceTensorsInParameterStore(size_t outer_index, size_t inner_index, c
     if (!AsyncCopy(device_tensor, tensor_address.get())) {
       MS_LOG(EXCEPTION) << "Sync src addr: " << tensor_address.get() << ", to dst addr: " << device_tensor
                         << " failed.";
+    }
+    if (!in_callback) {
+      graph_parameter_store->InsertDeviceTensorIntoCallback(tensor_address);
+      in_callback = true;
     }
   }
 }
@@ -1070,6 +1081,16 @@ DeviceTensorPtr PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size
   return device_tensor;
 }
 
+bool IsNeedSync(Tensor *tensor) {
+  if (tensor == nullptr) {
+    return false;
+  }
+  // Sub data need sync each step
+  auto data_ptr = tensor->data_ptr();
+  auto sync_flag = (data_ptr != nullptr && data_ptr->is_sub_data());
+  return sync_flag;
+}
+
 DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
                                const DeviceContext *device_context, OpContext<DeviceTensor> *const context,
                                const AID &from_aid) {
@@ -1098,6 +1119,12 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
       }
       if (tensor_address->GetPtr() == nullptr) {
         MS_LOG(EXCEPTION) << "Tensor address is not null, but got device ptr null.";
+      }
+      if (IsNeedSync(tensor)) {
+        if (!tensor_address->AsyncHostToDevice(LongToSize(tensor->data().nbytes()), tensor->data_type(),
+                                               tensor->data_ptr(), tensor->device_info().host_format_)) {
+          MS_LOG(EXCEPTION) << "Sync tensor host to device failed.";
+        }
       }
 
       UpdateRefCount(tensor_address.get(), true);

@@ -21,7 +21,7 @@ for different devices (Ascend, CPU, GPU) and manages residual files associated w
 import os
 import re
 
-from pyboost_utils import is_cube, AclnnUtils, get_return_type, merge_strings_by_chunk_size
+from pyboost_utils import is_cube, AclnnUtils, get_return_type, merge_strings_by_chunk_size, is_op_multi_output
 import template
 import gen_constants as K
 from gen_utils import save_file
@@ -59,10 +59,13 @@ class PyboostCommonOpHeaderGenerator(BaseGenerator):
             op_name_str = op_proto.op_class.name
             call_args_with_type = op_parser.parse_call_args_with_types()
             cpp_func_return = _generate_cpp_func_return(op_proto)
+            output_is_tuple = "bool output_is_tuple() const override { return true; }" \
+                if is_op_multi_output(op_proto.op_returns) else ''
             pyboost_op_header_str = template.PYBOOST_BASE_OP_DEFINE_TEMPLATE.replace(op_name=op_name_str,
                                                                                      op_name_upper=op_name_str.upper(),
                                                                                      call_args=call_args_with_type,
-                                                                                     return_type=cpp_func_return)
+                                                                                     return_type=cpp_func_return,
+                                                                                     output_is_tuple=output_is_tuple)
             save_path = os.path.join(work_path, f"{K.MS_COMMON_PYBOOST_KERNEL_PATH}/auto_generate/")
             file_name = f"{op_proto.op_name}.h"
             save_file(save_path, file_name, pyboost_op_header_str)
@@ -93,6 +96,7 @@ class PyboostOpHeaderGenerator(BaseGenerator):
             raise ValueError(f"Device must be ascend, gpu, or cpu, {device} is not supported")
         self.PYBOOST_OP_HEADER_TEMPLATE = template_dict[device]
         self.code_generate_path = f"{K.MS_OPS_KERNEL_PATH}/{device}/pyboost/auto_generate/"
+        self.device = device
 
     def generate(self, work_path, op_protos):
         """
@@ -107,6 +111,8 @@ class PyboostOpHeaderGenerator(BaseGenerator):
         """
         for op_proto in op_protos:
             if op_proto.op_dispatch is None:
+                continue
+            if getattr(op_proto.op_dispatch, self.device) == 'None':
                 continue
             op_parser = OpTemplateParser(op_proto)
             op_name_str = op_proto.op_class.name
@@ -182,6 +188,8 @@ class PyboostOpCppGenerator:
             if op_proto.op_dispatch is None:
                 continue
             if getattr(op_proto.op_dispatch, self.device) == 'default':
+                continue
+            if getattr(op_proto.op_dispatch, self.device) == 'None':
                 continue
             op_parser = OpTemplateParser(op_proto)
             call_args = op_parser.parse_original_call_args(op_proto.op_args)
@@ -293,6 +301,8 @@ class PyboostViewOpCppGenerator:
                 continue
             if getattr(op_proto.op_dispatch, self.device) != 'default':
                 continue
+            if getattr(op_proto.op_dispatch, self.device) == 'None':
+                continue
             if not op_proto.op_view:
                 continue
 
@@ -384,6 +394,8 @@ class AclnnOpCppCodeGenerator:
             if op_proto.op_dispatch is None:
                 continue
             if getattr(op_proto.op_dispatch, self.device) != 'default':
+                continue
+            if getattr(op_proto.op_dispatch, self.device) == 'None':
                 continue
             if op_proto.op_view:
                 continue
