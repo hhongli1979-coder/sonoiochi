@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,7 +28,6 @@ py::object add_docstr(py::object obj, py::str doc_str) {
   PyObject *obj_ptr = obj.ptr();
   PyTypeObject *type = Py_TYPE(obj_ptr);
 
-  // 处理PyCFunction类型（如普通C函数）
   if (type == &PyCFunction_Type) {
     auto *func = reinterpret_cast<PyCFunctionObject *>(obj_ptr);
     if (func->m_ml->ml_doc != nullptr) {
