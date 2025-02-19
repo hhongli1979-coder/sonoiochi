@@ -208,7 +208,7 @@ class _ProcessManager:
         self.proc_rank_map = {}
         self.enable_mindx = False
         try:
-            from mindx_elastic.ms_mgr.MSRunPlugin import MSRunPlugin
+            from taskd.python.framework.agent.ms_mgr.msrun_plugin import MSRunPlugin
             self.msmgr = MSRunPlugin()
             self.msmgr.register_callbacks("KILL_WORKER", self.kill_workers)
             self.msmgr.register_callbacks("START_ALL_WORKER", self.start_all_workers)

@@ -1922,10 +1922,11 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   MS_EXCEPTION_IF_NULL(actor_set);
   static auto disable_pre_build_comm = common::IsDisableRuntimeConfig(common::kRuntimePreBuildCommKernel);
-  if (!disable_pre_build_comm && !has_pre_build_comm_) {
+  if ((!disable_pre_build_comm && !has_pre_build_comm_) || UCEException::GetInstance().group_changed()) {
     PROF_START(PreLaunchCommKernel);
     has_pre_build_comm_ = true;
     runtime::PreLaunchComm::GetInstance().PreLaunchCommKernel(actor_set);
+    UCEException::GetInstance().set_group_changed(False);
     PROF_END(PreLaunchCommKernel);
   }
   runtime::GraphScheduler::GetInstance().Run(actor_set, input_tensors, args);
