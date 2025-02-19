@@ -22,8 +22,8 @@ else()
 endif()
 
 if(ENABLE_CPU)
+    list(APPEND CPU_KERNEL_OBJECTS ${CMAKE_BINARY_DIR}/proto/rpc.pb.cc)
     add_library(_mindspore_plugin_device_cpu_kernel_obj OBJECT ${CPU_KERNEL_OBJECTS})
 else() # for ut
     add_library(_mindspore_plugin_device_cpu_kernel_obj OBJECT "cpu_kernel.cc")
 endif()
-

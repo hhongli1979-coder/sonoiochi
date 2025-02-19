@@ -70,14 +70,13 @@ if(ENABLE_CACHE)
       target_compile_options(engine-cache-server PRIVATE -ggdb)
       set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_LINKER_FLAGS_DEBUG} -fno-omit-frame-pointer -fsanitize=address")
   endif()
-
+  target_link_libraries(engine-cache-server PRIVATE mindspore::protobuf)
   add_executable(dataset-cache-server cache_main.cc)
   target_link_libraries(dataset-cache-server
       engine-cache-server
       _c_dataengine
       _c_mindrecord
       mindspore_core
-      mindspore::protobuf
       ${PYTHON_LIBRARIES}
       ${SECUREC_LIBRARY}
       pthread

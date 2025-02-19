@@ -328,6 +328,6 @@ foreach(comp ${ALL_UT_COMPS})
         target_link_libraries(ut_${comp}_tests PRIVATE mindspore::gtest mindspore::gmock mindspore::mockcpp
                 ${PYTHON_LIBRARIES})
     endif()
-    target_link_libraries(ut_${comp}_tests PRIVATE mindspore::glog)
+    target_link_libraries(ut_${comp}_tests PRIVATE mindspore::glog mindspore::protobuf)
     target_link_libraries(ut_${comp}_tests PRIVATE securec mindspore::grpc++)
 endforeach()
