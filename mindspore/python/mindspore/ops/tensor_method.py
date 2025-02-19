@@ -204,7 +204,7 @@ from mindspore.ops.function.array_func import min as min_func
 # 76 nonzero
 
 # 77 norm
-
+from mindspore.ops.function.math_func import norm_ext, norm
 # 78 numel
 
 # 79 numpy
@@ -892,6 +892,13 @@ def tensor_neg(input):
 # 76 nonzero
 
 # 77 norm
+def tensor_norm(input, p='fro', dim=None, keepdim=False, *, dtype=None):
+    return norm_ext(input, p, dim, keepdim, dtype=dtype)
+
+
+def deprecated_tensor_norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
+    return norm(A, ord, dim, keepdim, dtype=dtype)
+
 
 # 78 numel
 

@@ -171,7 +171,7 @@ deprecated_tensor_method_map = {
     # 76 nonzero
 
     # 77 norm
-
+    "norm": "deprecated_tensor_norm",
     # 78 numel
 
     # 79 numpy

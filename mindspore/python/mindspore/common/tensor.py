@@ -1440,13 +1440,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('floor_')(self)
 
-    # pylint: disable=redefined-builtin
-    def norm(self, ord=None, dim=None, keepdim=False, *, dtype=None):
-        """
-        For details, please refer to :func:`mindspore.ops.norm`.
-        """
-        return tensor_operator_registry.get('norm')(self, ord, dim, keepdim, dtype=dtype)
-
     def renorm(self, p, axis, maxnorm):
         """
         For details, please refer to :func:`mindspore.ops.renorm`.
