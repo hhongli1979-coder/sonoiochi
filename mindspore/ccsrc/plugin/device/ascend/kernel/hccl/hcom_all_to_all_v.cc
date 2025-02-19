@@ -19,13 +19,11 @@
 
 namespace mindspore {
 namespace kernel {
-bool HcomAlltoAllVKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  if (!HcclKernel::Init(inputs, outputs)) {
-    MS_LOG(ERROR) << "HcclKernel Init failed.";
-    return false;
-  }
-  auto send_numel_list = GetValue<std::vector<int64_t>>(primitive_->GetAttr(kAttrSendNumelList));
-  auto recv_numel_list = GetValue<std::vector<int64_t>>(primitive_->GetAttr(kAttrRecvNumelList));
+namespace {
+static constexpr size_t kInputNum3 = 3;
+}
+bool HcomAlltoAllVKernel::GetAllToAllVParam(const std::vector<int64_t> &send_numel_list,
+                                            const std::vector<int64_t> &recv_numel_list) {
   auto send_offset_list = primitive_->HasAttr(kAttrSendOffsetList)
                             ? GetValue<std::vector<int64_t>>(primitive_->GetAttr(kAttrSendOffsetList))
                             : std::vector<int64_t>{};
@@ -44,6 +42,10 @@ bool HcomAlltoAllVKernel::Init(const std::vector<KernelTensor *> &inputs, const 
                   << "] and " << kAttrRecvNumelList << " size[" << recv_numel_list.size() << "].";
     return false;
   }
+  params_.sendcounts.clear();
+  params_.sdispls.clear();
+  params_.recvcounts.clear();
+  params_.rdispls.clear();
   uint64_t offset = 0;
   for (size_t i = 0; i < send_numel_list.size(); i++) {
     auto count = LongToSize(send_numel_list[i]);
@@ -66,6 +68,16 @@ bool HcomAlltoAllVKernel::Init(const std::vector<KernelTensor *> &inputs, const 
       params_.rdispls.push_back(LongToSize(recv_offset_list[i]));
     }
   }
+  return true;
+}
+
+bool HcomAlltoAllVKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  std::vector<KernelTensor *> temp;
+  temp.push_back(inputs[0]);
+  if (!HcclKernel::Init(temp, outputs)) {
+    MS_LOG(ERROR) << "HcclKernel Init failed.";
+    return false;
+  }
 
   if (hccl_data_type_list_.empty()) {
     auto recv_type = GetValue<TypePtr>(primitive_->GetAttr(kAttrRecvType));
@@ -82,23 +94,63 @@ bool HcomAlltoAllVKernel::Init(const std::vector<KernelTensor *> &inputs, const 
 
 int HcomAlltoAllVKernel::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   output_size_list_.clear();
-  auto recv_numel_list = GetValue<std::vector<int64_t>>(primitive_->GetAttr(kAttrRecvNumelList));
+  std::vector<int64_t> send_numel_list;
+  std::vector<int64_t> recv_numel_list;
+  std::vector<int64_t> send_numel_list_new;
+  std::vector<int64_t> recv_numel_list_new;
+  MS_LOG(INFO) << "=====> inputs 0:  " << inputs[0]->ToString(); 
+  // MS_LOG(ERROR) << "=====> inputs 1:  " << inputs[1]->ToString(); 
+  // MS_LOG(ERROR) << "=====> inputs 2:  " << inputs[2]->ToString(); 
+  if (inputs.size() == kInputNum3) {
+    // inputs[kIndex1]->   // data_sync(); 
+    // inputs[kIndex2]->data_sync(); 
+    send_numel_list = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>(); //  
+    recv_numel_list = inputs[kIndex2]->GetValueWithCheck<std::vector<int64_t>>(); //
+
+    // MS_LOG(INFO) << "=====>inputs 0 inputs[kIndex0]: " << inputs[kIndex0];
+    // MS_LOG(INFO) << "=====>inputs 0 device_ptr:  " << inputs[kIndex0]->device_ptr();
+
+    // MS_LOG(INFO) << "=====>inputs 1 inputs[kIndex1]: " << inputs[kIndex1];
+    // MS_LOG(INFO) << "=====>inputs 1 device_ptr:  " << inputs[kIndex1]->device_ptr();
+
+    // MS_LOG(INFO) << "=====>inputs 2 inputs[kIndex2]: " << inputs[kIndex2];
+    // MS_LOG(INFO) << "=====>inputs 2 device_ptr:  " << inputs[kIndex2]->device_ptr();
+
+    MS_LOG(INFO) << "=====> send_numel_list:  " << send_numel_list; 
+    MS_LOG(INFO) << "=====> recv_numel_list:  " << recv_numel_list; 
+ 
+  } else {
+    send_numel_list = GetValue<std::vector<int64_t>>(primitive_->GetAttr(kAttrSendNumelList));
+    recv_numel_list = GetValue<std::vector<int64_t>>(primitive_->GetAttr(kAttrRecvNumelList));
+  }
+  if (!GetAllToAllVParam(send_numel_list, recv_numel_list)) {
+    return false;
+  }
+
   int64_t output_numel = 0;
   ShapeVector shape;
+
   for (size_t i = 0; i < recv_numel_list.size(); i++) {
     output_numel += recv_numel_list[i];
   }
   if (output_numel != 0) {
     shape.push_back(output_numel);
   }
-
+  MS_LOG(INFO) << "=====> output_numel:  " << output_numel; 
   size_t size = 0;
   if (!HcomUtil::GetHcclOpSize(GetHcclDataType(), shape, &size)) {
     MS_LOG(INTERNAL_EXCEPTION) << "GetHcclOpOutputSize failed";
   }
   if (output_numel != 0) {  // may be empty output when AlltoAllV is from NeighborExchangeV2
+    // MS_LOG(ERROR) << "=====> inside if"; 
+    output_size_list_.push_back(size);
+  } else {
+    // MS_LOG(ERROR) << "=====> inside else, size: " << size; 
     output_size_list_.push_back(size);
   }
+  MS_LOG(INFO) << "=====> output_size_list_  " << output_size_list_; 
+  MS_LOG(INFO) << "=====>outputs " << outputs[0];
+  MS_LOG(INFO) << "=====>outputs  device_ptr:  " << outputs[0]->device_ptr();
   return KRET_OK;
 }
 
@@ -108,6 +160,8 @@ bool HcomAlltoAllVKernel::Launch(const std::vector<KernelTensor *> &inputs, cons
     MS_LOG(ERROR) << "Invalid hccl AlltoAllV input size (" << inputs.size() << ").";
     return false;
   }
+
+
 
   MS_EXCEPTION_IF_NULL(stream_ptr);
 

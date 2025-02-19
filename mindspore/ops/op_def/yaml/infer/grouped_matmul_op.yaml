@@ -29,6 +29,7 @@ grouped_matmul:
       default: None
     group_list:
       dtype: tensor
+      type_cast: list[int], tuple[int]
       default: None
     split_item:
       dtype: int
@@ -41,7 +42,6 @@ grouped_matmul:
   returns:
     y:
       dtype: tuple[tensor]
-      type_cast: list[tensor]
   dispatch:
     enable: True
     Ascend: GroupedMatmulAscend

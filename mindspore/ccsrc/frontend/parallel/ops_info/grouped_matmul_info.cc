@@ -333,7 +333,7 @@ Status GroupedMatmulInfo::InferTensorMap() {
   // weight: [h, 4h] --> {1, 0} [E, h, 4h] --> {-1, 1, 0}
   Shape weight_tensor_map_idx;
   if (inputs_shape_new_[kInputWeight]->GetElement(0)->size() == gmmTensor3D) {
-    weight_tensor_map_idx.emplace_back(-1);
+    weight_tensor_map_idx.emplace_back(2);
   }
   weight_tensor_map_idx.emplace_back(1);
   weight_tensor_map_idx.emplace_back(0);
@@ -347,7 +347,7 @@ Status GroupedMatmulInfo::InferTensorMap() {
   if (!input_value_[kInputBias]->isa<None>()) {
     Shape bias_tensor_map_idx;
     if (inputs_shape_new_[kInputBias]->GetElement(0)->size() == gmmTensor2D) {
-      bias_tensor_map_idx.emplace_back(-1);
+      bias_tensor_map_idx.emplace_back(2);
     }
     bias_tensor_map_idx.emplace_back(0);
     std::vector<ShapeBasePtr> bias_tensorlist_map_idx;

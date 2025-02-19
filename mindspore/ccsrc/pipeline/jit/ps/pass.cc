@@ -572,6 +572,12 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
      {"cell_reuse_handle_not_recompute_node_pass", cell_reuse_handle_not_recompute_node_pass},
      {"before_grad", before_grad},
      {"inplace_validation", opt::OptPassConfig(InplaceValidationWrapper)},
+     // You should move following code to the corresponding place as your need.
+     {"transform_prim_to_funcgraph", opt::OptPassConfig({irpass.meta_morphosis_})},
+     {"my_renormalize", opt::OptPassConfig::Renormalize()},
+     {"my_auto_monad_grad", opt::OptPassConfig(ReAutoMonadWrapper)},
+     {"my_inline", opt::OptPassConfig({irpass.inline_})},
+     {"my_switch_simplify",  opt::OptPassConfig({irpass.switch_simplify_})},
      {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
      {"inplace_validation_after_expand", opt::OptPassConfig(InplaceValidationAfterExpandWrapper)},
      {"flash_sp_send_recv_attached", opt::OptPassConfig(parallel::FlashSPSendRecvNodeAttach)},

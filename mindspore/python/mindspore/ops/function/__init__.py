@@ -452,6 +452,8 @@ from .math_func import (
     isnan_ext,
     batch_dot,
     eps,
+    gmm,
+    gmm_backward,
 )
 from .nn_func import (
     adaptive_avg_pool1d,

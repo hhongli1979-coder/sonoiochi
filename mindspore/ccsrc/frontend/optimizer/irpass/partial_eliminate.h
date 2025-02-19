@@ -40,7 +40,11 @@ const auto kMinInputSizeOfCallWithArgs = 2;
 class PartialEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    MS_LOG(DEBUG) << "node: " << node->DebugString();
+    MS_LOG(DEBUG) << "!node->isa<CNode>(): " << (!node->isa<CNode>());
+    MS_LOG(DEBUG) << "node->func_graph() == nullptr: " << (node->func_graph() == nullptr);
     if (!node->isa<CNode>() || node->func_graph() == nullptr) {
+      MS_LOG(DEBUG) << "00000: " << "return";
       return nullptr;
     }
     X_ = nullptr;
@@ -48,7 +52,9 @@ class PartialEliminater : public AnfVisitor {
     auto &inputs = node->cast<CNodePtr>()->inputs();
     Visit(inputs[0]);
 
+    MS_LOG(DEBUG) << "Xs_.size(): " << Xs_.size();
     if (Xs_.size() == 0) {
+      MS_LOG(DEBUG) << "11111: " << "return";
       return nullptr;
     }
 
@@ -63,6 +69,7 @@ class PartialEliminater : public AnfVisitor {
       TraceGuard guard(MakeTraceInfo<TracePartialTransform>(node->debug_info()));
       auto new_node = node->func_graph()->NewCNode(args);
       new_node->set_abstract(node->abstract());
+      MS_LOG(DEBUG) << "22222: " << new_node->DebugString();
       return new_node;
     }
     // {X, Ys, Xs} if Xs has monad
@@ -96,17 +103,20 @@ class PartialEliminater : public AnfVisitor {
     (void)std::copy(fg->parameters().cbegin(), fg->parameters().cbegin() + SizeToLong(xs_size),
                     std::back_inserter(new_params));
     fg->manager()->SetParameters(fg, new_params);
+    MS_LOG(DEBUG) << "33333: " << new_node->DebugString();
     return new_node;
   }
 
   void Visit(const AnfNodePtr &node) override {
     if (!IsPrimitiveCNode(node, prim::kPrimPartial)) {
+      MS_LOG(DEBUG) << "44444: " << "return";
       return;
     }
 
     auto &inputs = node->cast<CNodePtr>()->inputs();
     // {prim::kPrimPartial, X, Xs}
     if (inputs.size() <= 1) {
+      MS_LOG(DEBUG) << "55555: " << "return";
       return;
     }
 
@@ -115,6 +125,7 @@ class PartialEliminater : public AnfVisitor {
     // {Partial, Function, Args....}
     constexpr auto args_index = 2;
     (void)std::copy(inputs.begin() + args_index, inputs.end(), std::back_inserter(Xs_));
+    MS_LOG(DEBUG) << "66666: " << "return";
   }
 
  private:
