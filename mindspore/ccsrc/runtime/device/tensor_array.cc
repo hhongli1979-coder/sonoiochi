@@ -15,6 +15,7 @@
  */
 #include "runtime/device/tensor_array.h"
 #include <unordered_set>
+#include "include/backend/device_address.h"
 
 namespace mindspore {
 namespace device {

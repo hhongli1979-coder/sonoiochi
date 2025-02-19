@@ -20,12 +20,11 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "include/backend/anf_runtime_algorithm.h"
 #include "kernel/kernel.h"
-#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 
 namespace mindspore {
 namespace device {
+using DeviceMemPtr = void(*);
 class BACKEND_EXPORT TensorArray {
  public:
   // Base TensorArray. Constructed by name, dtype and shapes.

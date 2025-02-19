@@ -34,5 +34,18 @@ std::string DeviceTypeToString(const DeviceTargetType &target) {
   return "";
 }
 
+RES_EXPORT DeviceTargetType StringToDeviceType(const std::string &target_name) {
+  if (target_name == "Ascend") {
+    return DeviceTargetType::kAscend;
+  }
+  if (target_name == "CPU") {
+    return DeviceTargetType::kCPU;
+  }
+  if (target_name == "GPU") {
+    return DeviceTargetType::kGPU;
+  }
+  return DeviceTargetType::kUnknown;
+}
+
 }  // namespace device
 }  // namespace mindspore
