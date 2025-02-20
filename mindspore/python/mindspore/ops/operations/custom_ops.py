@@ -42,7 +42,6 @@ from ._custom_grad import autodiff_bprop
 from ._pyfunc_registry import add_pyfunc
 
 from ._custom_ops_utils import load as load_custom_module
-from ._custom_ops_utils import CustomOpMuduleWrapper
 
 if platform.system() != "Windows":
     import fcntl
@@ -1145,6 +1144,8 @@ class CustomOpBuilder:
         include_list = self.include_paths if self.include_paths is not None else []
         include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include"))
         include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include", "third_party"))
+        include_list.append(
+            os.path.join(CustomOpBuilder._mindspore_path, "include", "third_party", "robin_hood_hashing"))
 
         if self.backend == "Ascend":
             include_list.append(os.path.join(self.ascend_cann_path, "include"))
@@ -1190,5 +1191,5 @@ class CustomOpBuilder:
                                        extra_include_paths=self.get_include_paths(),
                                        extra_cflags=self.get_cflags(),
                                        extra_ldflags=self.get_ldflags())
-        mod = CustomOpBuilder._loaded_ops[self.name] = CustomOpMuduleWrapper(op_module)
+        mod = CustomOpBuilder._loaded_ops[self.name] = op_module
         return mod

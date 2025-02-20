@@ -405,27 +405,3 @@ def _run_ninja_build(build_directory: str, verbose: bool, error_prefix: str) -> 
             # type: ignore[union-attr]
             message += f": {error.output.decode()}"
         raise RuntimeError(message) from e
-
-
-class _CustomOpRunner:
-    """_CustomOpRunner"""
-
-    def __init__(self, func):
-        self.func = func
-
-    def __call__(self, *args):
-        # _pynative_executor.sync()
-        inputs = [arg.stub_sync() if isinstance(arg, StubTensor) else arg for arg in args]
-        return self.func(*inputs)
-
-
-class CustomOpMuduleWrapper:
-    """_CustomOpMuduleWrapper"""
-
-    def __init__(self, module):
-        self.module = module
-
-    def __getattr__(self, name):
-        if name not in self.__dict__:
-            self.__dict__[name] = _CustomOpRunner(getattr(self.module, name))
-        return self.__dict__[name]
