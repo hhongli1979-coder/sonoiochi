@@ -21,6 +21,7 @@
 #include "runtime/device/device_address_utils.h"
 #include "kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
 #include "runtime/runtime_conf/runtime_conf.h"
+#include "runtime/pynative/op_runner.h"
 #include "mindspore/ops/kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
 
 namespace mindspore::kernel::pyboost {
