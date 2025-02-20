@@ -71,6 +71,8 @@
 #include "frontend/optimizer/irpass/slice_to_tuple.h"
 #include "frontend/optimizer/irpass/j_node_and_user_rematch.h"
 #include "frontend/optimizer/irpass/loop_unroll.h"
+#include "frontend/optimizer/irpass/fuse_conv_bn.h"
+#include "frontend/optimizer/irpass/compose_consecutive_transpose.h"
 
 namespace mindspore {
 namespace opt {
@@ -141,6 +143,8 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   reshape_eliminate_ = MakeSubstitution(std::make_shared<ReshapeEliminater>(), "reshape_eliminate", prim::kPrimReshape);
   transpose_eliminate_ =
     MakeSubstitution(std::make_shared<TransposeSameIOEliminater>(), "transpose_eliminate", prim::kPrimTranspose);
+  compose_consecutive_transpose_ = MakeSubstitution(std::make_shared<ComposeConsecutiveTranspose>(),
+                                                    "compose_consecutive_transpose", prim::kPrimTranspose);
   reduce_eliminate_ = MakeSubstitution(
     std::make_shared<ReduceOneEliminater>(), "reduce_eliminate",
     {prim::kPrimReduceMean, prim::kPrimReduceAll, prim::kPrimReduceSum, prim::kPrimReduceMax, prim::kPrimReduceMin});
@@ -324,6 +328,7 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   opt_reshape_ = MakeSubstitution(std::make_shared<OptReshape>(), "opt_reshape", prim::kPrimReshape);
   fold_const_symbol_ = MakeSubstitution(std::make_shared<FoldConstSymbol>(), "fold_const_symbol", IsCNode);
   fold_same_value_ = MakeSubstitution(std::make_shared<FoldSameValue>(), "fold_same_value", prim::kPrimShape);
+  fuse_conv_bn_ = MakeSubstitution(std::make_shared<FuseConvBN>(), "fuse_conv_bn", prim::kPrimTupleGetItem);
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {
