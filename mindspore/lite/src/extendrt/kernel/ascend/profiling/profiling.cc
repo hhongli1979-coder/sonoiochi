@@ -32,6 +32,7 @@ std::map<std::string, aclprofAicoreMetrics> kAicMetrics{{"ArithmeticUtilization"
                                                         {"MemoryL0", ACL_AICORE_L0B_AND_WIDTH},
                                                         {"ResourceConflictRatio", ACL_AICORE_RESOURCE_CONFLICT_RATIO},
                                                         {"MemoryUB", ACL_AICORE_MEMORY_UB},
+                                                        {"MemoryAccess", ACL_AICORE_MEMORY_ACCESS},
                                                         {"None", ACL_AICORE_NONE}};
 std::string RealPath(const char *path) {
   if (path == nullptr) {

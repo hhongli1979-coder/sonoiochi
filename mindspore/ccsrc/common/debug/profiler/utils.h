@@ -50,6 +50,22 @@ class Utils {
     return (access(path.c_str(), F_OK) == 0) ? true : false;
   }
 
+  static int SafeStringCopy(char* dest, const char* src, size_t destSize) {
+    if (dest == nullptr || src == nullptr || destSize == 0) {
+      return -1;
+    }
+    size_t i = 0;
+    for (; i < destSize - 1 && src[i] != '\0'; ++i) {
+      dest[i] = src[i];
+    }
+    dest[i] = '\0';
+    if (src[i] != '\0') {
+      dest[0] = '\0';
+      return -1;
+    }
+    return 0;
+  }
+
   static bool IsFileWritable(const std::string &path) {
     if (path.empty() || path.size() > PATH_MAX) {
       return false;
