@@ -15,41 +15,59 @@
  */
 
 #include <string>
+#include <vector>
 #include "include/common/pybind_api/api_register.h"
 
 namespace mindspore {
 py::object add_docstr(py::object obj, py::str doc_str) {
-  // Check if the object is an instance method (PyInstanceMethod_Type)
-  if (Py_TYPE(obj.ptr()) == &PyInstanceMethod_Type) {
-    PyInstanceMethodObject *meth = reinterpret_cast<PyInstanceMethodObject *>(obj.ptr());
-    // The underlying function object
-    PyObject *func_obj = meth->func;
-    if (PyCFunction_Check(func_obj)) {
-      PyCFunctionObject *func = reinterpret_cast<PyCFunctionObject *>(func_obj);
-      // Directly convert doc_str to std::string
-      const std::string &new_doc = doc_str.cast<std::string>();
+  static std::vector<std::string> all_docs;  // 存储文档字符串以保持指针有效性
+  std::string doc = doc_str.cast<std::string>();
+  all_docs.push_back(doc);
+  const char *doc_cstr = all_docs.back().c_str();
 
-      // Allocate a new C-style string for ml_doc (as it expects a char*)
-      char *doc_cstr = strdup(new_doc.c_str());
-      if (!doc_cstr) {
-        throw std::runtime_error("Memory allocation failed for docstring");
-      }
+  PyObject *obj_ptr = obj.ptr();
+  PyTypeObject *type = Py_TYPE(obj_ptr);
 
-      // Free the existing ml_doc if necessary and assign the new docstring
-      if (func->m_ml->ml_doc) {
-        free(const_cast<char *>(func->m_ml->ml_doc));
-      }
-      func->m_ml->ml_doc = doc_cstr;
-    } else {
-      throw std::invalid_argument("Cannot add docstring to non-CFunction instance method");
+  // 处理PyCFunction类型（如普通C函数）
+  if (type == &PyCFunction_Type) {
+    auto *func = reinterpret_cast<PyCFunctionObject *>(obj_ptr);
+    if (func->m_ml->ml_doc != nullptr) {
+      throw std::runtime_error(std::string("Function '") + func->m_ml->ml_name + "' already has a docstring");
     }
-  } else {
-    throw std::invalid_argument(std::string("Invalid type '") + Py_TYPE(obj.ptr())->tp_name + "' to add docstring");
+    func->m_ml->ml_doc = doc_cstr;
+  }
+  // 处理方法描述符（method_descriptor）
+  else if (strcmp(type->tp_name, "method_descriptor") == 0) {
+    auto *m = reinterpret_cast<PyMethodDescrObject *>(obj_ptr);
+    if (m->d_method->ml_doc != nullptr) {
+      throw std::runtime_error(std::string("Method '") + m->d_method->ml_name + "' already has a docstring");
+    }
+    m->d_method->ml_doc = doc_cstr;
+  }
+  // 处理属性描述符（getset_descriptor）
+  else if (strcmp(type->tp_name, "getset_descriptor") == 0) {
+    auto *g = reinterpret_cast<PyGetSetDescrObject *>(obj_ptr);
+    if (g->d_getset->doc != nullptr) {
+      throw std::runtime_error(std::string("Attribute '") + g->d_getset->name + "' already has a docstring");
+    }
+    g->d_getset->doc = doc_cstr;
+  }
+  // 处理类型对象（如Tensor类本身）
+  else if (PyType_Check(obj_ptr)) {
+    auto *tp = reinterpret_cast<PyTypeObject *>(obj_ptr);
+    if (tp->tp_doc != nullptr) {
+      throw std::runtime_error(std::string("Type '") + tp->tp_name + "' already has a docstring");
+    }
+    tp->tp_doc = doc_cstr;
+  }
+  // 处理其他未支持的类型
+  else {
+    throw std::invalid_argument(std::string("Unsupported type '") + type->tp_name + "' for adding docstring");
   }
 
-  Py_INCREF(obj.ptr());
+  Py_INCREF(obj_ptr);
   return obj;
 }
 
-void RegTensorDoc(py::module *m) { (void)m->def("_add_docstr", add_docstr); }
+void RegTensorDoc(py::module *m) { (void)m->def("_add_docstr", &add_docstr); }
 }  // namespace mindspore
