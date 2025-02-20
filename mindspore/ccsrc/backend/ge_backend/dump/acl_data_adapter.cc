@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "debug/hooker/acl_data_adapter.h"
+#include "backend/ge_backend/dump/acl_data_adapter.h"
 #include <string>
 #include <vector>
 #include <memory>

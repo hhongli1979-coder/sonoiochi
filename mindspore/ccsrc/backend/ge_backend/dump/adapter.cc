@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "debug/hooker/adapter.h"
+#include "backend/ge_backend/dump/adapter.h"
 #include <utility>
 #include <memory>
 

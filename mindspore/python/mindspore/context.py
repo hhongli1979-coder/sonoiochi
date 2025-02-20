@@ -335,8 +335,6 @@ class _Context:
                   default not enabled, only supports ``"oom"`` currently.
                   ``"oom"``: Detect memory out of bounds.
                 - ge_options (dict): Global or session CANN options.
-                - exception_dump (str): Enable exception dump for Ascend operators. ``"0"`` , ``"1"`` and ``"2"``.
-                  Default: ``"2"`` .
                 - parallel_speed_up_json_path(Union[str, None]): The path to the parallel speed up json file.
                   If its value is None or '', it does not take effect. Default None.
                 - host_scheduling_max_threshold(int): The host scheduling max threshold.
@@ -351,7 +349,6 @@ class _Context:
             'atomic_clean_policy': [0, 1],
             'matmul_allow_hf32': [True, False],
             'conv_allow_hf32': [True, False],
-            'exception_dump': ["0", "1", "2"],
             'op_precision_mode': (str,),
             'ge_options': (dict,),
             'parallel_speed_up_json_path': (str, None),
@@ -370,7 +367,6 @@ class _Context:
             'atomic_clean_policy': self._get_ascend_config_setter('atomic_clean_policy', str),
             'matmul_allow_hf32': self._get_ascend_config_setter('matmul_allow_hf32', lambda v: "1" if v else "0"),
             'conv_allow_hf32': self._get_ascend_config_setter('conv_allow_hf32', lambda v: "1" if v else "0"),
-            'exception_dump': self._get_ascend_config_setter('exception_dump'),
             'op_debug_option': self._set_op_debug_option,
             'op_precision_mode': self._set_op_precision_mode,
             'ge_options': self._set_ge_options,
@@ -1278,7 +1274,7 @@ def _check_target_specific_cfgs(device, arg_key):
 def _check_ascend_device_context_initialized(device_target, settings):
     if device_target == 'Ascend' and is_initialized(device_target):
         for key, _ in settings.items():
-            if key in ('ascend_config', 'deterministic', 'jit_compile', 'exception_dump', 'device_id'):
+            if key in ('ascend_config', 'deterministic', 'jit_compile', 'device_id'):
                 logger.warning(f"For 'context.set_context' in Ascend backend, the backend is already initialized, "
                                "please set it before the definition of any Tensor and Parameter, and the "
                                "instantiation and execution of any operation and net, otherwise the settings may not "
@@ -1680,11 +1676,6 @@ def set_context(**kwargs):
               For detailed information, please refer to `Ascend community <https://www.hiascend.com/>`_ .
               This parameter will be deprecated and will be removed in future versions. Please use the
               api :func:`mindspore.device_context.ascend.op_precision.conv_allow_hf32` instead.
-            - exception_dump (str): Enable exception dump for Ascend operators, providing the input and output data for
-              failing Ascend operators. The value can be ``"0"`` , ``"1"`` and ``"2"``. For ``"0"`` , exception dump is
-              turned off; for ``"1"``, all inputs and outputs will be dumped for AICore exception operators;
-              for ``"2"``, inputs will be dumped for AICore exception operators, reducing the saved information
-              but improving performance. Default: ``"2"`` .
             - op_precision_mode (str): Path to config file of op precision mode. For detailed information, please refer
               to `Ascend community <https://www.hiascend.com/>`_ .
               This parameter will be deprecated and will be removed in future versions. Please use the

@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "debug/hooker/hook_debugger.h"
+#include "backend/ge_backend/dump/hook_debugger.h"
 #include <string>
-#include "debug/hooker/adapter.h"
+#include "backend/ge_backend/dump/adapter.h"
 
 namespace mindspore {
 namespace hooker {

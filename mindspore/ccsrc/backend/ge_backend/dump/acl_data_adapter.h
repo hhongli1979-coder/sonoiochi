@@ -20,8 +20,8 @@
 #include <string>
 #include <vector>
 #include <map>
-#include "debug/hooker/adapter.h"
-#include "debug/hooker/hook_dynamic_loader.h"
+#include "backend/ge_backend/dump/adapter.h"
+#include "backend/ge_backend/dump/hook_dynamic_loader.h"
 
 #define TO_MAP(var, id, map) map[id] = static_cast<void *>(&var);
 
