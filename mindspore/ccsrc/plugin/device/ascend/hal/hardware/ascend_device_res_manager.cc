@@ -69,6 +69,8 @@ void AscendDeviceResManager::Destroy() {
 
 void AscendDeviceResManager::SetDeterministic() { return ascend_res_manager_->SetDeterministic(); }
 
+void AscendDeviceResManager::SetAclDeterministic() { return ascend_res_manager_->SetAclDeterministic(); }
+
 bool AscendDeviceResManager::IsEnableVmm() const { return ascend_res_manager_->IsEnableVmm(); }
 
 bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
