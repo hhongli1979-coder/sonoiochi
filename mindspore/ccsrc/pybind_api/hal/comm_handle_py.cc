@@ -62,6 +62,7 @@ void CommHandlePy::Wait() {
         wait_fn();
       }
     }));
+  comm_handle_ = nullptr;
 }
 
 void RegCommHandle(py::module *m) {
