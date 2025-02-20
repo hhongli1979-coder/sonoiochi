@@ -57,7 +57,9 @@ bool AscendTwoPointerMemAdapter::Initialize() {
     return true;
   }
 
+  void *prev_alloc = MallocFromRts(2000000);
   device_mem_base_addr_ = MallocFromRts(ms_used_hbm_size_);
+  FreeToRts(prev_alloc);
   static_mem_offset_ = ms_used_hbm_size_;
   cur_dynamic_mem_offset_ = 0;
   max_dynamic_mem_offset_ = 0;
