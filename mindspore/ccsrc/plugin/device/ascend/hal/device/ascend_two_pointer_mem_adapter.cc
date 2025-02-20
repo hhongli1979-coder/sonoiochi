@@ -57,15 +57,27 @@ bool AscendTwoPointerMemAdapter::Initialize() {
     return true;
   }
 
-  void *prev_alloc = MallocFromRts(2000000);
+  size_t pre_alloc = 0;
+  void *pre_addr = nullptr;
+  std::string config_pre_alloc = common::GetEnv("MS_PRE_ALLOC");
+  if (!config_pre_alloc.empty()) {
+    std::stringstream sstream(config_pre_alloc);
+    sstream >> pre_alloc;
+  }
+  MS_LOG(ERROR) << "Pre alloc, config_pre_alloc : " << config_pre_alloc << ", pre_alloc : " << pre_alloc;
+  if (pre_alloc != 0) {
+    pre_addr = MallocFromRts(pre_alloc);
+  }
   device_mem_base_addr_ = MallocFromRts(ms_used_hbm_size_);
-  FreeToRts(prev_alloc);
   static_mem_offset_ = ms_used_hbm_size_;
   cur_dynamic_mem_offset_ = 0;
   max_dynamic_mem_offset_ = 0;
   history_max_dynamic_mem_offset_ = 0;
   initialized_ = true;
   MS_LOG(INFO) << "Ascend Memory Adapter initialize success, Memory Statistics:" << DevMemStatistics();
+  if (pre_alloc != 0) {
+    FreeToRts(pre_addr, pre_alloc);
+  }
   return true;
 }
 
