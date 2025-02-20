@@ -263,6 +263,7 @@ int ParamReplication::CopyParamsOneByOne(const std::vector<tensor::TensorPtr> &p
 // return 0 when success, otherwise return 1
 int ParamReplication::SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) {
   MS_LOG(INFO) << "Copy parameters start.";
+  MS_VLOG(50001) << "Copy parameters start.";
 
   if (rank_id_ != src_rank && rank_id_ != dst_rank) {
     MS_LOG(EXCEPTION) << "Neither source rank(" << src_rank << ") nor destination rank(" << dst_rank
@@ -308,6 +309,7 @@ int ParamReplication::SendRecv(const std::vector<tensor::TensorPtr> &params, int
   }
 
   MS_LOG(INFO) << "Copy parameters finish.";
+  MS_VLOG(50001) << "Copy parameters finish.";
   return ret_value;
 }
 }  // namespace ascend
