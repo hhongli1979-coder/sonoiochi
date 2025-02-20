@@ -37,7 +37,7 @@
 #include "backend/common/graph_kernel/raise_reduction_precision.h"
 #include "backend/common/graph_kernel/graph_kernel_cse.h"
 #include "backend/common/graph_kernel/core/shape_ops_splitter.h"
-#include "backend/common/graph_kernel/value_graph_binder.h"
+#include "backend/common/pass/value_graph_binder.h"
 #include "backend/common/graph_kernel/parallel_fusion.h"
 #include "backend/common/graph_kernel/optimize_assign.h"
 #include "backend/common/graph_kernel/core/split_umonad.h"
@@ -65,7 +65,7 @@
 #include "backend/common/graph_kernel/kernel_packet/symbol_engine_extender.h"
 #include "backend/common/graph_kernel/convert_call_to_prim.h"
 #include "backend/common/graph_kernel/core/graph_kernel_op_combiner.h"
-#include "backend/common/graph_kernel/set_infershape_functor.h"
+#include "kernel/graph_kernel/set_infershape_functor.h"
 #include "backend/common/graph_kernel/convert_input_and_attr.h"
 #include "backend/common/graph_kernel/convert_bfloat16.h"
 #include "backend/common/graph_kernel/deal_with_side_effect.h"
@@ -150,9 +150,6 @@ PassManagerPtr GraphKernelOptimizer::Cluster() const {
   // Cluster basic kernels and composite kernels
   pm->Add(std::make_shared<StaticShapeCluster>(), OptLevel_1);
 
-  // Add Cast for op's inputs if the input data type is not supported by op
-  pm->Add(std::make_shared<ConvertBFloat16>(), OptLevel_1, is_dvm);
-
   // Eliminate the outputs without external user
   pm->Add(std::make_shared<EliminateRedundantOutput>(), OptLevel_1);
   return pm;
@@ -170,14 +167,17 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt1() const {
   // normalize the Reduce axis
   pm->Add(std::make_shared<AxisNormalizer>(), OptLevel_1);
 
-  // Cast the input of ReduceSum from float16 to float32 for higher precision
-  pm->Add(std::make_shared<RaiseReductionPrecision>(), OptLevel_2);
-
   // Insert PadAkg and UnPadAkg Ops for MatMul
   pm->Add(std::make_shared<InsertPadOps>(), OptLevel_1, is_gpu);
 
   // Universal arithmetic simplify
   pm->Add(std::make_shared<ArithmeticSimplify>(), OptLevel_2);
+
+  // Add Cast for op's inputs if the input data type is not supported by op
+  pm->Add(std::make_shared<ConvertBFloat16>(), OptLevel_1, is_dvm);
+
+  // Cast the input of ReduceSum from float16 to float32 for higher precision
+  pm->Add(std::make_shared<RaiseReductionPrecision>(), OptLevel_2);
 
   // Common subexpression elimination
   pm->Add(std::make_shared<GraphKernelCSE>(), OptLevel_2);
@@ -306,7 +306,7 @@ PassManagerPtr GraphKernelOptimizer::PostProcess() const {
   pm->Add(std::make_shared<ConvertGraphKernelToFrontEnd>(), OptLevel_1);
 
   // Add the new tensors to the kernel_graph
-  pm->Add(std::make_shared<BindValueToGraph>(), OptLevel_1);
+  pm->Add(std::make_shared<opt::BindValueToGraph>(), OptLevel_1);
 
   // Update side effect attr, update kernel graph ref pair(used in device address allocation)
   pm->Add(std::make_shared<DealWithSideEffect>(), OptLevel_1, is_dvm);

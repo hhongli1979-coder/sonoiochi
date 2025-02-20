@@ -905,6 +905,10 @@ py::dict GraphExecutorPy::GetParameterLayout(const std::string &phase) {
   std::string layout_graph = phase + kStepParallelGraph;
   auto graph = GetFuncGraph(layout_graph);
   if (graph == nullptr) {
+    if (info_.find(phase) == info_.end()) {
+      MS_LOG(INFO) << "Not found in GraphExecutor info for phase: " << phase;
+      return {};
+    }
     auto resource = info_[phase]->resource;
     return mindspore::parallel::GetParameterLayoutFromResource(resource);
   }
@@ -1165,7 +1169,9 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
   ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
   ResourcePtr resource = std::make_shared<Resource>();
   resource->set_func_graph(graph);
-  InitCompileCacheResource(resource, phase_);
+  if (CompileCacheEnable()) {
+    MS_LOG(EXCEPTION) << "Compile cache is not enabled in PIJit.";
+  }
 
   bool erase_parse = true;
   auto actions = GetActions(resource, phase, trace_flag, erase_parse);
@@ -1202,8 +1208,7 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
   // Save the compiled graph to MsPipeLine.
   SaveCompiledGraph(phase);
   if (is_auto_parallel) {
-    bool use_compile_cache = resource->EnableCompileCache() && resource->func_graph();
-    ParallelPostProcess(phase, use_compile_cache);
+    ParallelPostProcess(phase, CompileCacheContext::GetInstance().UseCompileCache());
   }
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
@@ -1293,8 +1298,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
   SaveCompiledGraph(phase_);
   PROF_START(ParallelPostProcess);
   if (is_parallel_mode) {
-    bool use_compile_cache = resource->EnableCompileCache() && resource->func_graph();
-    ParallelPostProcess(phase_, use_compile_cache);
+    ParallelPostProcess(phase_, CompileCacheContext::GetInstance().UseCompileCache());
   }
   PROF_END(ParallelPostProcess);
 #ifdef ENABLE_DUMP_IR
@@ -1358,6 +1362,7 @@ void GraphExecutorPy::ConvertArgs(const py::tuple &args, const py::dict &kwargs,
     if (is_auto_parallel) {
       (void)parallel::ExtendInputArgsAbstractShape(args_abstract_item, i);
     }
+    args_abstract_item->set_user_data<size_t>("param_index", std::make_shared<size_t>(i));
     (void)args_abs->emplace_back(args_abstract_item);
     SetHookForArgAbstract(args[i], args_abstract_item);
   }
