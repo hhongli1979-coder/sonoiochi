@@ -70,7 +70,7 @@ class DynamicProfilerArgs:
                  **kwargs):
         self._start_step = start_step
         self._stop_step = stop_step
-        self._aicore_metrics = aic_metrics
+        self._aic_metrics = aic_metrics
         self._profiler_level = profiler_level
         self._analyse_mode = analyse_mode
         self._activities = activities
@@ -92,9 +92,9 @@ class DynamicProfilerArgs:
             logger.warning("stop_step should be int type, stop_step will be reset to -1.")
             self._stop_step = -1
 
-        if not isinstance(self._aicore_metrics, int):
-            logger.warning("aicore_metrics should be int type, aicore_metrics will be reset to -1.")
-            self._aicore_metrics = -1
+        if type(self._aic_metrics) != int: # pylint: disable=C0123
+            logger.warning("aic_metrics should be int type, aic_metrics will be reset to -1.")
+            self._aic_metrics = -1
 
         if not isinstance(self._profiler_level, int):
             logger.warning("profiler_level should be int type, profiler_level will be reset to 0.")
@@ -172,7 +172,7 @@ class DynamicProfilerArgs:
         """ get all args in DynamicProfilerArgs."""
         self._profiler_level = self._convert_profiler_level(self._profiler_level)
         self._activities = self._convert_activities(self._activities)
-        self._aicore_metrics = self._convert_aicore_metrics(self._aicore_metrics)
+        self._aic_metrics = self._convert_aic_metrics(self._aic_metrics)
         not_supported_args = ['_start_step', '_stop_step', '_analyse_mode', '_is_valid']
         res = {}
         for key, value in self.__dict__.items():
@@ -223,24 +223,26 @@ class DynamicProfilerArgs:
             return [ProfilerActivity.NPU]
         return [ProfilerActivity.CPU, ProfilerActivity.NPU]
 
-    def _convert_aicore_metrics(self, aicore_metrics: int) -> AicoreMetrics:
-        """ convert aicore_metrics to real args in Profiler."""
-        if aicore_metrics == -1:
+    def _convert_aic_metrics(self, aic_metrics: int) -> AicoreMetrics:
+        """ convert aic_metrics to real args in Profiler."""
+        if aic_metrics == -1:
             return AicoreMetrics.AiCoreNone
-        if aicore_metrics == 0:
+        if aic_metrics == 0:
             return AicoreMetrics.PipeUtilization
-        if aicore_metrics == 1:
+        if aic_metrics == 1:
             return AicoreMetrics.ArithmeticUtilization
-        if aicore_metrics == 2:
+        if aic_metrics == 2:
             return AicoreMetrics.Memory
-        if aicore_metrics == 3:
+        if aic_metrics == 3:
             return AicoreMetrics.MemoryL0
-        if aicore_metrics == 4:
+        if aic_metrics == 4:
             return AicoreMetrics.MemoryUB
-        if aicore_metrics == 5:
+        if aic_metrics == 5:
             return AicoreMetrics.ResourceConflictRatio
-        if aicore_metrics == 6:
+        if aic_metrics == 6:
             return AicoreMetrics.L2Cache
+        if aic_metrics == 7:
+            return AicoreMetrics.MemoryAccess
         return AicoreMetrics.AiCoreNone
 
 
@@ -654,10 +656,10 @@ if sys.version_info >= (3, 8):
                   a relative value, with the first step of training being 1. The stop_step must be greater than or
                   equal to start_step. The default value is -1, indicating that data collection will not start during
                   the entire training process.
-                - aicore_metrics (int, optional) - The range of values corresponds to the Profiler. The default value -1
+                - aic_metrics (int, optional) - The range of values corresponds to the Profiler. The default value -1
                   indicates that AI Core utilization is not collected, and 0 indicates PipeUtilization, 1 indicates
                   ArithmeticUtilization, 2 stands for Memory, 3 stands for MemoryL0, 4 stands for MemoryUB, 5 indicates
-                  ResourceConflictRatio, 6 indicates L2Cache.
+                  ResourceConflictRatio, 6 indicates L2Cache, 7 indicates MemoryAccess.
                 - profiler_level (int, optional) - Sets the level of performance data collection, where -1 represents
                   ProfilerLevel.LevelNone, 0 represents ProfilerLevel.Level0, 1 represents ProfilerLevel.Level1, and
                   2 represents ProfilerLevel.Level2. The default value is 0, indicating the ProfilerLevel.Level0
