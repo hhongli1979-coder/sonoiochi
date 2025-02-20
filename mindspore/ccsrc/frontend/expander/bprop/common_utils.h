@@ -38,6 +38,8 @@ constexpr size_t i7 = 7;
 constexpr size_t i8 = 8;
 constexpr size_t i9 = 9;
 constexpr size_t i10 = 10;
+constexpr size_t i11 = 11;
+constexpr size_t i12 = 12;
 inline const auto pi = std::acos(-1.0);
 inline const auto log_2 = std::log(2.0);
 inline const auto log_pi = std::log(pi);
@@ -91,6 +93,8 @@ NodePtrList GetUnsqueezeTensor(Emitter *ib, const NodePtr &input, const NodePtr 
                                const NodePtrList &outputs);
 NodePtr LogSumExpGrad(Emitter *ib, const NodePtr &input, const NodePtr &dim, bool keepdim, const NodePtr &out,
                       const NodePtr &dout);
+NodePtr InplacePutGrad(Emitter *ib, const NodePtr &index, const NodePtr &source, bool accumulate, const NodePtr &dout,
+                       const NodePtr &type);
 NodePtr VarGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &axis_node, const NodePtr &dout,
                 const NodePtr &correction, const NodePtr &keepdim);
 NodePtr MinOrMaxGrad(Emitter *ib, const NodePtr &x, const NodePtr &axis, bool keep_dims, const NodePtr &out,

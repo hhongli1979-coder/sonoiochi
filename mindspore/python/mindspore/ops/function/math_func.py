@@ -1741,6 +1741,10 @@ def xlogy(input, other):
         >>> print(output)
         [-3.465736   0.        2.7725887]
     """
+    if isinstance(input, (float, int, bool)):
+        input = scalar_to_tensor_(input)
+    if isinstance(other, (float, int, bool)):
+        other = scalar_to_tensor_(other)
     if isinstance(input, Tensor) and isinstance(other, Tensor) and input.dtype == mstype.bool_ \
             and other.dtype == mstype.bool_:
         input = input.astype(mstype.float32)
@@ -9756,7 +9760,7 @@ def log2(input):
         >>> print(output)
         [1. 2. 3.]
     """
-    if input.dtype == mstype.bool_:
+    if isinstance(input, Tensor) and input.dtype == mstype.bool_:
         input = input.astype(mstype.int64)
     x_dtype = dtype_(input)
     denominator = log_(_make_tensor(2, x_dtype))

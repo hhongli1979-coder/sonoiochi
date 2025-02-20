@@ -25,7 +25,6 @@
 
 #include "common/debug/profiler/profiling_data_dumper.h"
 #include "include/backend/debug/profiler/profiling.h"
-#include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/utils/comm_manager.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.h"
@@ -39,6 +38,7 @@
 #include "utils/ms_utils.h"
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/runtime_conf/runtime_conf.h"
+#include "utils/distributed_meta.h"
 
 namespace mindspore {
 namespace device {
@@ -117,7 +117,7 @@ static uint64_t GetPid() {
 int32_t GetDeviceId() {
   int32_t device_id = 0;
 #if !defined(BUILD_LITE)
-  device_id = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id());
+  device_id = static_cast<int32_t>(DistributedMeta::GetInstance()->local_rank_id());
 #endif
   return device_id;
 }
@@ -453,6 +453,13 @@ bool DefaultEnhancedAscendMemoryPool::SyncAllEvents() {
   return true;
 }
 
+void DefaultEnhancedAscendMemoryPool::SetRankIdGetter(const std::function<size_t()> &rank_id_getter) {
+  instance_->SetRankIdGetter(rank_id_getter);
+  if (rank_id_getter != nullptr) {
+    rank_id_getter_ = rank_id_getter;
+  }
+}
+
 BestFitAscendMemoryPool::BestFitAscendMemoryPool() {
   MS_LOG(INFO) << "BestFitAscendMemoryPool constructed, older memory allocator is enabled.";
   SetEnableVmm(AscendVmmAdapter::GetInstance().IsEnabled());
@@ -482,12 +489,9 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
       instance_ = std::make_shared<BestFitAscendMemoryPool>();
       enhanced_instance_ = instance_;
     } else {
-      auto pool = std::make_shared<DefaultAscendMemoryPool>();
-      instance_ = pool;
-      enhanced_instance_ = std::make_shared<DefaultEnhancedAscendMemoryPool>(pool);
-      if (UseEnhancedMemoryPool()) {
-        instance_ = enhanced_instance_;
-      }
+      const auto &memory_pool = std::make_shared<DefaultAscendMemoryPool>();
+      instance_ = memory_pool;
+      enhanced_instance_ = std::make_shared<DefaultEnhancedAscendMemoryPool>(memory_pool);
     }
     // Initialize instance and set ptr.
     float init_size = runtime::RuntimeConf::GetInstance()->mem_init_size();
@@ -502,6 +506,7 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
     instance_->SetMemoryProfilerCallback([&]() {
       static auto profiler_inst = profiler::Profiler::GetInstance(kCPUDevice);
       MS_EXCEPTION_IF_NULL(profiler_inst);
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Start report memory pool info.";
       if (profiler_inst->GetEnableFlag() && profiler_inst->GetProfileMemoryFlag()) {
         profiler_inst->RecordMemoryPoolInfo(instance_->TotalUsedMemStatistics(), instance_->TotalMemStatistics(),
                                             instance_->TotalUsedByEventMemStatistics());
@@ -509,17 +514,15 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
     });
 #endif
 
-    instance_->SetRankIdGetter([]() {
+    enhanced_instance_->SetRankIdGetter([]() {
       size_t rank_id = SIZE_MAX;
-#if !defined(BUILD_LITE)
-      if (distributed::collective::CollectiveManager::instance()->initialized()) {
-        rank_id = CommManager::GetInstance().GetRank();
+      if (DistributedMeta::GetInstance()->initialized()) {
+        rank_id = DistributedMeta::GetInstance()->global_rank_id();
       }
-#endif
       return rank_id;
     });
     instance_->SetPipelineCallback([]() { runtime::Pipeline::Get().launch_stage()->Wait(); });
-    pool_ = instance_;
+    pool_ = !UseEnhancedMemoryPool() ? instance_ : enhanced_instance_;
   });
   return *pool_;
 }

@@ -28,6 +28,7 @@ SubExt: 'aclnnSub'
 SubScalar: 'aclnnSubs'
 Sum: 'aclnnReduceSum'
 SigmoidGrad: 'aclnnSigmoidBackward'
+MoeTokenPermuteGrad: 'aclnnMoeTokenPermuteGrad'
 SiLUGrad: 'aclnnSiluBackward'
 GatherDGradV2: 'aclnnScatterAdd'
 GatherD: 'aclnnGather'
@@ -115,7 +116,7 @@ PReLUGrad: 'aclnnPreluBackward'
 # 10
 ArgSort: 'aclnnArgsort'
 # 11
-
+GeluExt: 'aclnnGeluV2'
 # 12
 
 # 13
