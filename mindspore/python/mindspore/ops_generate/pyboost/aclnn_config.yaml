@@ -117,7 +117,7 @@ ArgSort: 'aclnnArgsort'
 # 11
 
 # 12
-
+LessScalar: "aclnnLtScalar"
 # 13
 
 # 14
