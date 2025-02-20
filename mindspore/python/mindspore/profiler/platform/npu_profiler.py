@@ -248,6 +248,7 @@ class NPUProfilerAnalysis:
         task_mgr = cls._construct_task_mgr(**kwargs)
         task_mgr.run()
         ProfilerLogger.get_instance().info(json.dumps(task_mgr.cost_time, indent=4))
+        ProfilerPathManager().move_db_file(ProfilerInfo().ms_profiler_info["rank_id"])
         if kwargs.get("data_simplification"):
             ProfilerPathManager().simplify_data()
 

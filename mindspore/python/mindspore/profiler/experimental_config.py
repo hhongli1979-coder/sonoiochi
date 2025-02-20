@@ -14,7 +14,7 @@
 # ============================================================================
 """Experimental config file."""
 
-from mindspore.profiler.common.constant import ProfilerLevel, AicoreMetrics, ExportType
+from mindspore.profiler.common.constant import ProfilerLevel, AicoreMetrics
 
 __all__ = ["_ExperimentalConfig"]
 
@@ -111,7 +111,7 @@ class _ExperimentalConfig:
         ...                                 l2_cache=False,
         ...                                 mstx=False,
         ...                                 data_simplification=False,
-        ...                                 export_type=ExportType.Text)
+        ...                                 export_type=[ExportType.Text])
         ...     steps = 10
         ...     net = Net()
         ...     # Note that the Profiler should be initialized before model.train
@@ -134,7 +134,7 @@ class _ExperimentalConfig:
                  l2_cache: bool = False,
                  mstx: bool = False,
                  data_simplification: bool = True,
-                 export_type: str = ExportType.Text):
+                 export_type: list = None):
         self._profiler_level = profiler_level
         self._aic_metrics = aic_metrics
         self._l2_cache = l2_cache
@@ -163,7 +163,7 @@ class _ExperimentalConfig:
         return self._data_simplification
 
     @property
-    def export_type(self) -> str:
+    def export_type(self) -> list:
         return self._export_type
 
     # Setters
@@ -188,5 +188,5 @@ class _ExperimentalConfig:
         self._data_simplification = value
 
     @export_type.setter
-    def export_type(self, value: str):
+    def export_type(self, value: list):
         self._export_type = value
