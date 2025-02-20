@@ -15,6 +15,7 @@
  */
 
 #include <algorithm>
+#include <memory>
 #include <queue>
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -875,7 +876,6 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
     graph_compiler_info.strategy_ = GraphExecutionStrategy::kPipeline;
   }
   // Check whether UCE is enabled.
-  UCEException::GetInstance().CheckUceEnv();
   InitGraphParameterStore(graph_compiler_info);
   PersistDeviceTensor(graph_compiler_info);
   uint64_t start_time_1 = profiler::GetClockSyscnt();
@@ -1069,7 +1069,7 @@ void GraphScheduler::RefreshContextAndThreadPool(ActorSet *const actor_set, Acto
 }
 
 void CheckUceBeforeGraphRun(ActorSet *const actor_set) {
-  if (UCEException::GetInstance().enable_uce()) {
+  if (UCEException::IsEnableUCE()) {
     if (UCEException::GetInstance().get_uce_flag()) {
       MS_LOG(INFO) << "Restart from step after a uce error occurs.";
     } else if (UCEException::GetInstance().get_force_stop_flag()) {
@@ -1147,8 +1147,18 @@ void ClearKernelActorDataForUce(ActorSet *const actor_set) {
   MS_LOG(INFO) << "End to clean kernel actors data.";
 }
 
+void DumpMemInfo() {
+  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_ctx = device::DeviceContextManager::GetInstance().GetDeviceContext(device_name);
+  MS_EXCEPTION_IF_NULL(device_ctx);
+  MS_EXCEPTION_IF_NULL(device_ctx->device_res_manager_);
+  auto mem_mgr = device_ctx->device_res_manager_->mem_manager();
+  MS_EXCEPTION_IF_NULL(mem_mgr);
+  mem_mgr->GetMemoryPool()->DumpDynamicMemPoolDebugInfo();
+}
+
 void GraphScheduler::ProcessUceError(ActorSet *const actor_set) {
-  if (!UCEException::GetInstance().enable_uce()) {
+  if (!UCEException::IsEnableUCE()) {
     return;
   }
 
@@ -1159,6 +1169,10 @@ void GraphScheduler::ProcessUceError(ActorSet *const actor_set) {
     if (UCEException::GetInstance().get_uce_flag()) {
       MS_LOG(WARNING) << "There is a UCE error, reset the actor state.";
     }
+
+    MS_LOG(WARNING) << "huawedebug mem info before clear";
+    DumpMemInfo();
+
     MS_LOG(WARNING) << "Clear state start.";
     ClearKernelActorDataForUce(actor_set);
     ClearControlActorDataForUce(actor_set);
@@ -1168,14 +1182,18 @@ void GraphScheduler::ProcessUceError(ActorSet *const actor_set) {
     actor_set->is_execution_failed_ = false;
     ClearActorData(actor_set);
     MsException::Instance().ResetException();
+
+    MS_LOG(WARNING) << "huawedebug mem info after clear";
+    DumpMemInfo();
+
     MS_LOG(WARNING) << "Clear state end.";
   }
 
   if (UCEException::GetInstance().get_uce_flag()) {
-    MS_LOG(EXCEPTION) << "UCEError occurs when execute.";
+    MS_LOG(EXCEPTION) << UCEException::GetInstance().GetUceErrorMsg();
   } else if (UCEException::GetInstance().get_force_stop_flag()) {
     actor_set->is_execution_failed_ = false;
-    MS_LOG(EXCEPTION) << "ForceStopError occurs when execute.";
+    MS_LOG(EXCEPTION) << UCEException::GetInstance().GetForceStopErrorMsg();
   }
 }
 
