@@ -21,6 +21,7 @@ import os
 import time
 from collections import OrderedDict
 
+
 from mindspore._checkparam import args_type_check, check_hook_fn
 from mindspore.common._auto_dynamic import is_auto_dynamic, convert_inputs_to_dynamic
 from mindspore import log as logger
