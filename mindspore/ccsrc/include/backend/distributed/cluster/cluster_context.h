@@ -104,6 +104,8 @@ class BACKEND_EXPORT ClusterContext {
 
   // Build the cluster with other processes. This method will not return until the networking is done.
   bool BuildCluster();
+  // Launch workers by threads for simulation.
+  bool BuildClusterByThread();
 
   // Load the cluster configuration like worker number, server number and etc.
   void InitNodeRole();

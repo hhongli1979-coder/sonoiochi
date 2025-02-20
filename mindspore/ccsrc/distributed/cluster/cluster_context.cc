@@ -86,10 +86,18 @@ bool ClusterContext::Initialize() {
   InitClusterConfig();
 
   // Step 2: Build network for this cluster. Every process will block in this method until networking is done.
-  if (!BuildCluster()) {
-    MsException::Instance().CheckException();
-    MS_LOG(ERROR) << "Building networking for " << node_role_ << " failed.";
-    return false;
+  if (common::GetEnv("MS_ENABLE_THREAD_NUM").empty()) {
+    if (!BuildCluster()) {
+      MsException::Instance().CheckException();
+      MS_LOG(ERROR) << "Building networking for " << node_role_ << " failed.";
+      return false;
+    }
+  } else {
+    if (!BuildClusterByThread()) {
+      MsException::Instance().CheckException();
+      MS_LOG(ERROR) << "Building networking for " << node_role_ << " failed.";
+      return false;
+    }
   }
 
   // Step 3: Initialize some modules for the node, e.g., actor route table proxy.
@@ -253,6 +261,66 @@ bool ClusterContext::BuildCluster() {
   return true;
 }
 
+bool ClusterContext::BuildClusterByThread() {
+  size_t sim_thread_num = std::stoi(common::GetEnv("MS_ENABLE_THREAD_NUM"));
+  if (node_role_ == kEnvRoleOfScheduler) {
+    sim_thread_num = 1;
+  }
+  MS_LOG(WARNING) << "Launch " << sim_thread_num << " threads as " << node_role_;
+  std::vector<std::thread> thread_list;
+  std::vector<std::shared_ptr<topology::NodeBase>> node_list;
+  std::mutex mtx;
+  for (size_t i = 0; i < sim_thread_num; i++) {
+    size_t index = i;
+    auto f = [&, index]() {
+      PROF_START(BuildCluster);
+      std::string node_id = "";
+      if (node_role_ == kEnvRoleOfScheduler) {
+        node_id = "";
+      } else {
+        node_id = std::to_string(std::stoi(common::GetEnv(kNodeId)) * sim_thread_num + index);
+      }
+      MS_LOG(ERROR) << "Launch worker with node id: " << node_id;
+      std::shared_ptr<topology::NodeBase> node_base = nullptr;
+      // Init the node according to the process role.
+      if (node_role_ == kEnvRoleOfScheduler) {
+        auto node_num = node_num_each_role_[kEnvRoleOfWorker] + node_num_each_role_[kEnvRoleOfServer];
+        node_base = std::make_shared<topology::MetaServerNode>(node_id, node_role_, node_num);
+      } else {
+        node_base = std::make_shared<topology::ComputeGraphNode>(node_id, node_role_);
+      }
+      MS_EXCEPTION_IF_NULL(node_base);
+      // For cgn, 'Initialize' will block until it connect to msn, or time out.
+      RETURN_IF_FALSE_WITH_LOG(node_base->Initialize(), "Failed to initialize the node.");
+
+      // Check the state of topology construction.
+      auto check_func = [&]() -> bool {
+        // Check exception thrown by child threads in cgn or msn.
+        MsException::Instance().CheckException();
+        return node_base->Initialized();
+      };
+      size_t retry_num = GetRetryNumBasedOnScale(node_base->topo_timeout(), kExecuteInterval);
+      EXECUTE_WITH_RETRY(check_func, retry_num, kExecuteInterval, "Topology build timed out.");
+      PROF_END(BuildCluster);
+
+      MS_LOG(WARNING) << "Cluster is successfully initialized for node " << node_id;
+
+      std::unique_lock<std::mutex> lock(mtx);
+      node_list.push_back(node_base);
+      return true;
+    };
+    thread_list.push_back(std::thread(f));
+  }
+  for (auto &t : thread_list) {
+    t.join();
+  }
+  MS_LOG(WARNING) << "All workers are initialized. Start sleep.";
+  while (true) {
+    sleep(1);
+  }
+  return true;
+}
+
 void ClusterContext::InitNodeRole() {
   node_role_ = common::GetEnv(kEnvRole);
   if (kValidRoleName.count(node_role_) == 0) {
@@ -265,9 +333,18 @@ void ClusterContext::InitNodeRole() {
     }
     node_num_each_role_[kEnvRoleOfWorker] = 0;
   } else {
-    TRY_AND_CATCH_WITH_EXCEPTION(
-      (node_num_each_role_[kEnvRoleOfWorker] = IntToUint(std::stoi(common::GetEnv(kEnvWorkerNum)))),
-      "The environment variable MS_WORKER_NUM is invalid.");
+    if (!common::GetEnv("MS_ENABLE_THREAD_NUM").empty()) {
+      // Update total worker_num.
+      uint32_t total_worker_num =
+        std::stoi(common::GetEnv(kEnvWorkerNum)) * std::stoi(common::GetEnv("MS_ENABLE_THREAD_NUM"));
+      node_num_each_role_[kEnvRoleOfWorker] = total_worker_num;
+      common::SetEnv(kEnvWorkerNum, std::to_string(total_worker_num).c_str());
+      MS_LOG(WARNING) << "Total worker number is " << total_worker_num;
+    } else {
+      TRY_AND_CATCH_WITH_EXCEPTION(
+        (node_num_each_role_[kEnvRoleOfWorker] = IntToUint(std::stoi(common::GetEnv(kEnvWorkerNum)))),
+        "The environment variable MS_WORKER_NUM is invalid.");
+    }
   }
 
   // MS_PSERVER is supported for now. It should be deprecated after we use cluster for distributed training.

@@ -499,6 +499,7 @@ bool TCPComm::Connect(const std::string &dst_url, const MemFreeCallback &free_cb
       return false;
     }
     conn_pool_->AddConnection(conn);
+    dst_url_to_conn_[dst_url] = conn;
     conn->SetMessageFreeCallback(free_cb);
   }
   conn_pool_->AddConnInfo(conn->socket_fd, dst_url, nullptr);
