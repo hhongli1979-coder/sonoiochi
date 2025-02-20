@@ -1107,76 +1107,77 @@ void SuperKernelActor::DispatchBatchKernels(size_t index, OpContext<DeviceTensor
                                                           kernel_actor->GetAID());
       }
 
-      if (IS_OUTPUT_ON(MsLogLevel::kDebug)) {
-        MS_LOG(DEBUG) << "Begin check parameter for kernel: " << kernel_actor->kernel_->fullname_with_scope();
-        for (size_t i = 0; i < kernel_actor->input_kernel_tensors_.size(); i++) {
-          auto &input_kt = kernel_actor->input_kernel_tensors_[i];
-          if (input_kt) {
-            if (input_kt->device_ptr() == nullptr) {
-              MS_LOG(INFO) << "Find nullptr for input[" << i
-                           << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope();
-            } else {
-              MS_LOG(DEBUG) << "Dump input[" << i << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope()
-                            << ", ptr: " << input_kt->device_ptr() << ", size: " << input_kt->size()
-                            << ", shape: " << input_kt->GetShape()->ToString();
-            }
-          }
-        }
-        for (size_t i = 0; i < kernel_actor->output_kernel_tensors_.size(); i++) {
-          auto &output_kt = kernel_actor->output_kernel_tensors_[i];
-          if (output_kt) {
-            if (output_kt->device_ptr() == nullptr) {
-              MS_LOG(INFO) << "Find nullptr for output[" << i
-                           << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope();
-            } else {
-              MS_LOG(DEBUG) << "Dump output[" << i << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope()
-                            << ", ptr: " << output_kt->device_ptr() << ", size: " << output_kt->size()
-                            << ", shape: " << output_kt->GetShape()->ToString();
-            }
-            // output_kt->set_stream_id(real_stream_id);
-          }
-        }
-        for (size_t i = 0; i < kernel_actor->workspace_kernel_tensors_.size(); i++) {
-          auto &ws_kt = kernel_actor->workspace_kernel_tensors_[i];
-          if (ws_kt) {
-            if (ws_kt->device_ptr() == nullptr) {
-              MS_LOG(INFO) << "Find nullptr for workspace[" << i
-                           << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope();
-            } else {
-              MS_LOG(DEBUG) << "Dump workspace[" << i
-                            << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope()
-                            << ", ptr: " << ws_kt->device_ptr() << ", size: " << ws_kt->size();
-            }
-            // ws_kt->set_stream_id(real_stream_id);
-          }
-        }
-        MS_LOG(DEBUG) << "End check parameter for kernel: " << kernel_actor->kernel_->fullname_with_scope();
-      }
+      // if (IS_OUTPUT_ON(MsLogLevel::kDebug)) {
+      //   MS_LOG(DEBUG) << "Begin check parameter for kernel: " << kernel_actor->kernel_->fullname_with_scope();
+      //   for (size_t i = 0; i < kernel_actor->input_kernel_tensors_.size(); i++) {
+      //     auto &input_kt = kernel_actor->input_kernel_tensors_[i];
+      //     if (input_kt) {
+      //       if (input_kt->device_ptr() == nullptr) {
+      //         MS_LOG(INFO) << "Find nullptr for input[" << i
+      //                      << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope();
+      //       } else {
+      //         MS_LOG(DEBUG) << "Dump input[" << i << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope()
+      //                       << ", ptr: " << input_kt->device_ptr() << ", size: " << input_kt->size()
+      //                       << ", shape: " << input_kt->GetShape()->ToString();
+      //       }
+      //     }
+      //   }
+      //   for (size_t i = 0; i < kernel_actor->output_kernel_tensors_.size(); i++) {
+      //     auto &output_kt = kernel_actor->output_kernel_tensors_[i];
+      //     if (output_kt) {
+      //       if (output_kt->device_ptr() == nullptr) {
+      //         MS_LOG(INFO) << "Find nullptr for output[" << i
+      //                      << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope();
+      //       } else {
+      //         MS_LOG(DEBUG) << "Dump output[" << i << "] for kernel: " <<
+      //         kernel_actor->kernel_->fullname_with_scope()
+      //                       << ", ptr: " << output_kt->device_ptr() << ", size: " << output_kt->size()
+      //                       << ", shape: " << output_kt->GetShape()->ToString();
+      //       }
+      //       // output_kt->set_stream_id(real_stream_id);
+      //     }
+      //   }
+      //   for (size_t i = 0; i < kernel_actor->workspace_kernel_tensors_.size(); i++) {
+      //     auto &ws_kt = kernel_actor->workspace_kernel_tensors_[i];
+      //     if (ws_kt) {
+      //       if (ws_kt->device_ptr() == nullptr) {
+      //         MS_LOG(INFO) << "Find nullptr for workspace[" << i
+      //                      << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope();
+      //       } else {
+      //         MS_LOG(DEBUG) << "Dump workspace[" << i
+      //                       << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope()
+      //                       << ", ptr: " << ws_kt->device_ptr() << ", size: " << ws_kt->size();
+      //       }
+      //       // ws_kt->set_stream_id(real_stream_id);
+      //     }
+      //   }
+      //   MS_LOG(DEBUG) << "End check parameter for kernel: " << kernel_actor->kernel_->fullname_with_scope();
+      // }
 
       if (!kernel_actor->is_launch_skipped_) {
         MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
         // std::lock_guard<std::mutex> lock(mtx_);
-        if (use_lock_) {
-          mtx_.lock();
-        }
+        // if (use_lock_) {
+        //   mtx_.lock();
+        // }
         auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
           kernel_actor->kernel_, kernel_actor->input_kernel_tensors_, kernel_actor->workspace_kernel_tensors_,
           kernel_actor->output_kernel_tensors_, kernel_actor->kernel_mod_, real_stream);
-        if (use_lock_) {
-          mtx_.unlock();
-        }
+        // if (use_lock_) {
+        //   mtx_.unlock();
+        // }
 
         if (!ret) {
           MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name: " << kernel_actor->kernel_->fullname_with_scope();
         }
-        if (block_launch_) {
-          if (index == 0) {
-            if (!device_contexts_[0]->device_res_manager_->SyncStream(real_stream_id)) {
-              MS_LOG(EXCEPTION) << "lzylog sync stream failed for kernel: "
-                                << kernel_actor->kernel_->fullname_with_scope();
-            }
-          }
-        }
+        // if (block_launch_) {
+        //   if (index == 0) {
+        //     if (!device_contexts_[0]->device_res_manager_->SyncStream(real_stream_id)) {
+        //       MS_LOG(EXCEPTION) << "lzylog sync stream failed for kernel: "
+        //                         << kernel_actor->kernel_->fullname_with_scope();
+        //     }
+        //   }
+        // }
         MS_LOG(DEBUG) << "End launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
       }
     }
@@ -1255,15 +1256,15 @@ void SuperKernelActor::ParallelDispatchKernels(OpContext<DeviceTensor> *const co
 
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
     // std::lock_guard<std::mutex> lock(mtx_);
-    if (use_lock_) {
-      mtx_.lock();
-    }
+    // if (use_lock_) {
+    //   mtx_.lock();
+    // }
     auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_actor->kernel_, kernel_actor->input_kernel_tensors_, kernel_actor->workspace_kernel_tensors_,
       kernel_actor->output_kernel_tensors_, kernel_actor->kernel_mod_, default_stream);
-    if (use_lock_) {
-      mtx_.unlock();
-    }
+    // if (use_lock_) {
+    //   mtx_.unlock();
+    // }
     if (!ret) {
       MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name: " << kernel_actor->kernel_->fullname_with_scope();
     }
