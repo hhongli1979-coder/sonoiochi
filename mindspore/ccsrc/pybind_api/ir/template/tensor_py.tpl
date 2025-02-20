@@ -47,31 +47,9 @@ struct RegisterHook {
 }  // namespace pynative::autograd
 namespace tensor {
 namespace {
-int checkPyObject(PyObject *obj) {
-  if (obj == nullptr) {
-    std::cout << "Null PyObject" << std::endl;
-    return -1;
-  }
-
-  PyObject *type = reinterpret_cast<PyObject *>(mindspore::tensor::getTensorPyType());
-
-  if (!PyObject_IsInstance(obj, type)) {
-    return -1;
-  }
-  PyObject *str_obj = PyObject_Str(obj);
-  if (str_obj == nullptr) {
-    return -1;
-  }
-  Py_DECREF(str_obj);
-  return 0;
-}
 
 #define DEFINE_TENSOR_METHOD_CPYWRAPPER(NAME)                                                          \
-  static PyObject *TensorMethod##NAME##_CPyWrapper(PyObject *self, PyObject *args, PyObject *kwargs) { \
-    if (checkPyObject(self) == -1) {                                                                   \
-      PyErr_SetNone(PyExc_ValueError);                                                                 \
-      return NULL;                                                                                     \
-    }                                                                                                  \
+  static PyObject *TensorMethod##NAME##_CPyWrapper(PyObject *self, PyObject *args, PyObject *kwargs) { \                                                                                                \
     py::dict empty_dict;                                                                               \
     py::kwargs py_kwargs(empty_dict);                                                                  \
     if (kwargs != NULL) {                                                                              \
