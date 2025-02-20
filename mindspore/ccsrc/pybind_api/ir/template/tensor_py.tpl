@@ -2941,7 +2941,6 @@ void RegPyTensor(py::module *m) {
   TensorPyType->tp_init = TensorPy_pyinit;
   TensorPyType->tp_methods = Tensor_methods;
   TensorPyType->tp_getset = PyTensorPython_getseters;
-  TensorPyType->tp_doc = PyDoc_STR("MsTensor objects!!!");
   TensorPyType->tp_dealloc = TensorPy_pydealloc;
   if (PyType_Ready(TensorPyType) < 0) {
     MS_LOG(ERROR) << "TensorPyType ready < 0";

@@ -522,18 +522,32 @@ template <typename T>
 struct PyType {
   PyObject_HEAD T value;
 };
-COMMON_EXPORT bool IsPyObjectTensorPy(const py::handle &obj);
-COMMON_EXPORT const TensorPyPtr ConvertPyObject2TensorPy(const py::handle &obj);
+/// \brief Convert the python object to C++ TensorPy.
+///
+/// \param[in] obj [py::handle] The python object.
+///
+/// \return A pointer address of C++ TensorPy.
 COMMON_EXPORT PyType<TensorPy> *ConvertPyObject2TensorPyType(const py::object obj);
-COMMON_EXPORT const TensorPyPtr ConvertToTensorPyOld(const py::handle &obj);
-COMMON_EXPORT bool IsPyObjectTensor(const py::handle &obj);
-COMMON_EXPORT bool IsPyObjectTensor2(const py::handle &obj);
-COMMON_EXPORT PyObject *TensorPyInit(TensorPyPtr tensor);
+/// \brief get TensorPy Type.
+///
+/// \param[in] none.
+///
+/// \return PyTypeObject of TensorPy Type.
 COMMON_EXPORT PyTypeObject *getTensorPyType();
+/// \brief set TensorPy Type for global use.
+///
+/// \param[in] TensorPyType [PyTypeObject *] The python type.
+///
+/// \return none.
 COMMON_EXPORT void setTensorPyType(PyTypeObject *TensorPyType);
+/// \brief alloc Python Tensor from C++ TensorPy.
+///
+/// \param[in] tensor [TensorPyPtr] C++ TensorPy.
+///
+/// \return A PyObject address of Python Tensor.
 COMMON_EXPORT PyObject *TensorPythonInit(TensorPyPtr tensor);
-COMMON_EXPORT PyObject *TensorPythonInitFromTensor(TensorPtr tensor);
 
+COMMON_EXPORT PyObject *TensorPythonInitFromTensor(TensorPtr tensor);
 }  // namespace tensor
 }  // namespace mindspore
 

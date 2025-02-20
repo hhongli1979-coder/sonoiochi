@@ -369,8 +369,6 @@ PyType<TensorPy> *ConvertPyObject2TensorPyType(const py::object obj) {
   return tensor_type;
 }
 
-const TensorPyPtr ConvertToTensorPyOld(const py::handle &obj) { return obj.cast<TensorPyPtr>(); }
-
 const py::handle ConvertToTensorPy(const py::handle &obj) {
   PyObject *raw_ptr = obj.ptr();
   PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
@@ -380,18 +378,6 @@ const py::handle ConvertToTensorPy(const py::handle &obj) {
   }
 
   return nullptr;
-}
-
-bool IsPyObjectTensor(const py::handle &obj) {
-  PyObject *raw_ptr = obj.ptr();
-  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
-  return py::isinstance<Tensor>(obj) || PyObject_IsInstance(raw_ptr, str_type);
-}
-
-bool IsPyObjectTensor2(const py::handle &obj) {
-  PyObject *raw_ptr = obj.ptr();
-  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
-  return PyObject_IsInstance(raw_ptr, str_type);
 }
 
 PyObject *TensorPythonInit(TensorPyPtr tensor) {
@@ -420,8 +406,6 @@ PyObject *TensorPythonInit(TensorPyPtr tensor) {
 }
 
 PyObject *TensorPythonInitFromTensor(TensorPtr tensor) {
-  std::cout << "Type Name: " << TensorPy_Type->tp_name << std::endl;
-  std::cout << "Basic Size: " << TensorPy_Type->tp_basicsize << std::endl;
   PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPy_Type->tp_alloc(TensorPy_Type, 0);
   if (result == nullptr) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
