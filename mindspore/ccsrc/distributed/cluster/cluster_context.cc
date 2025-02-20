@@ -342,9 +342,9 @@ void ClusterContext::PostProcess() {
 
     // 1. Get new rank id from meta server node because it may be reassigned.
     auto node_id = common::GetEnv("MS_NODE_ID");
-    if (node_id.empty() || !common::IsStrNumeric(node_id) || !common::GetEnv("RANK_TABLE_FILE").empty()) {
+    if (node_id.empty() || !common::IsStrNumeric(node_id)) {
       MS_LOG(INFO) << "MS_NODE_ID set to this process is " << node_id
-                   << " and it's not numeric. Or ranktable file is set. Need to get reassigned rank id from scheduler.";
+                   << " and it's not numeric. Need to get reassigned rank id from scheduler.";
       std::string final_rank_id = cgn->GetMetadata(node_role_ + node_id_);
       if (!final_rank_id.empty()) {
         cgn->set_rank_id(static_cast<uint32_t>(std::atoi(final_rank_id.c_str())));
