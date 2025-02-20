@@ -24,7 +24,7 @@
 #include <unordered_map>
 #include <utility>
 #include <unordered_set>
-#include "include/backend/device_type.h"
+#include "utils/device_type.h"
 #include "include/backend/device_address.h"
 #include "runtime/device/gsm/swap_manager.h"
 #include "runtime/collective/collective_communication_lib.h"

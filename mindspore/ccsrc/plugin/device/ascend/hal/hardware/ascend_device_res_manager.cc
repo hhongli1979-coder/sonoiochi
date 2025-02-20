@@ -51,7 +51,7 @@ void AscendDeviceResManager::Initialize() {
   if (!runtime_instance_->Init()) {
     MS_LOG(EXCEPTION) << "Kernel runtime init error.";
   }
-  ResKey res_key{DeviceTargetType::kAscend, device_id};
+  ResKey res_key{DeviceType::kAscend, device_id};
   ascend_res_manager_ = std::make_shared<AscendResManager>(res_key);
   ascend_res_manager_->Initialize();
   initialized_ = true;

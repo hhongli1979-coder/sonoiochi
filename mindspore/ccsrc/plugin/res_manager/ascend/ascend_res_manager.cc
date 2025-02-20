@@ -41,7 +41,6 @@
 #include "utils/file_utils.h"
 #include "graph/def_types.h"
 #include "runtime/device/move_to.h"
-#include "runtime/device/tensor_array.h"
 #include "acl/acl_rt.h"
 #include "include/backend/distributed/cluster/cluster_context.h"
 #include "plugin/res_manager/ascend/collective/ccool_collective_comm_lib.h"
@@ -907,7 +906,7 @@ bool AscendResManager::LaunchCallback(std::function<void(void)> callback_func, s
   return true;
 }
 
-MS_REGISTER_HAL_RES_MANAGER(kAscendDevice, DeviceTargetType::kAscend, AscendResManager);
+MS_REGISTER_HAL_RES_MANAGER(kAscendDevice, DeviceType::kAscend, AscendResManager);
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
