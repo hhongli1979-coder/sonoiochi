@@ -26,6 +26,7 @@
 #include <utility>
 #include <unordered_map>
 #include <unordered_set>
+#include "abstract/abstract_value.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_grad_guard.h"
 #include "pipeline/pynative/grad/variable.h"
 

@@ -887,7 +887,7 @@ void FuncGrad::CallCustomFunction(const std::shared_ptr<FunctionContext> &contex
 
 void FuncGrad::CallCPPFunctionBprop(const ValuePtrList &flatten_outputs, const BaseTensorPtrSet &input_base_tensors,
                                     const BaseTensorPtrSet &dirty_tensors, const BaseTensorPtrSet &non_diff_tensors,
-                                    const ValuePtrList &inputs, const vector<InputType> &input_value_grad_type,
+                                    const ValuePtrList &inputs, const std::vector<InputType> &input_value_grad_type,
                                     const BackwardNodePtr &node) {
   ConstructParameterNodes(inputs);
   UpdateNextEdges(node, inputs);
