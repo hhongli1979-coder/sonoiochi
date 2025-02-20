@@ -22,9 +22,19 @@ namespace ascend {
 mstxMarkAFunObj mstxMarkA_ = nullptr;
 mstxRangeStartAFunObj mstxRangeStartA_ = nullptr;
 mstxRangeEndFunObj mstxRangeEnd_ = nullptr;
+mstxDomainCreateAFunObj mstxDomainCreateA_ = nullptr;
+mstxDomainDestroyFunObj mstxDomainDestroy_ = nullptr;
+mstxDomainMarkAFunObj mstxDomainMarkA_ = nullptr;
+mstxDomainRangeStartAFunObj mstxDomainRangeStartA_ = nullptr;
+mstxDomainRangeEndFunObj mstxDomainRangeEnd_ = nullptr;
 
 void LoadMstxApiSymbol(const std::string &ascend_path) {
   std::string mstx_plugin_path = ascend_path + "lib64/libms_tools_ext.so";
+  char realPath[PATH_MAX] = {0};
+  if (realpath(mstx_plugin_path.c_str(), realPath) == nullptr) {
+    MS_LOG(WARNING) << "Current cann does not support mstx!";
+    return;
+  }
   auto handler = mindspore::device::ascend::GetLibHandler(mstx_plugin_path);
   if (handler == nullptr) {
     MS_LOG(WARNING) << "Dlopen " << mstx_plugin_path << " failed! " << dlerror();
@@ -33,8 +43,16 @@ void LoadMstxApiSymbol(const std::string &ascend_path) {
   mstxMarkA_ = DlsymAscendFuncObj(mstxMarkA, handler);
   mstxRangeStartA_ = DlsymAscendFuncObj(mstxRangeStartA, handler);
   mstxRangeEnd_ = DlsymAscendFuncObj(mstxRangeEnd, handler);
+  mstxDomainCreateA_ = DlsymAscendFuncObj(mstxDomainCreateA, handler);
+  mstxDomainDestroy_ = DlsymAscendFuncObj(mstxDomainDestroy, handler);
+  mstxDomainMarkA_ = DlsymAscendFuncObj(mstxDomainMarkA, handler);
+  mstxDomainRangeStartA_ = DlsymAscendFuncObj(mstxDomainRangeStartA, handler);
   MS_LOG(INFO) << "Load mstx api success!";
 }
+
+bool IsSupportMstxApi() { return mstxMarkA_ != nullptr; }
+
+bool IsSupportMstxDomainApi() { return mstxDomainCreateA_ != nullptr; }
 }  // namespace ascend
 }  // namespace profiler
 }  // namespace mindspore

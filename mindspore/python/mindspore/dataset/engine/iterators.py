@@ -355,9 +355,14 @@ class Iterator:
                            "It might because Iterator stop() had been called, or C++ pipeline crashed silently.")
             raise RuntimeError("Iterator does not have a running C++ pipeline.")
 
+        from mindspore.profiler import mstx
+        range_id = mstx.range_start('save_checkpoint', None)
         if self.parallel_convert:
-            return self._parallel_transformation_iteration()
-        return self.serial_conversion_iteration()
+            out = self._parallel_transformation_iteration()
+        else:
+            out = self.serial_conversion_iteration()
+        mstx.range_end(range_id)
+        return out
 
     def __deepcopy__(self, memo):
         return self
@@ -584,6 +589,10 @@ class DummyIterator:
 
     def __next__(self):
         if not self.fetched_first:
+            from mindspore.profiler import mstx
+            range_id = mstx.range_start('save_checkpoint', None)
             self.fetched_first = True
-            return self.__get_tensor()
+            out = self.__get_tensor()
+            mstx.range_end(range_id)
+            return out
         raise StopIteration()
