@@ -35,7 +35,7 @@ tensor::BaseTensorPtr InplaceLessTensorAscendCustomize(const std::shared_ptr<OpR
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, other]() {
     auto device_context = op->device_context();
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, input);
+    PyBoostUtils::MallocOpInputs(device_context, input, other);
 
     // Inplace output need be front
     MS_LOG(DEBUG) << "Call InplaceLessTensor start";
