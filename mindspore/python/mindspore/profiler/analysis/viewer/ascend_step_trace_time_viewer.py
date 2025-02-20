@@ -84,10 +84,10 @@ class AscendStepTraceTimeViewer(BaseViewer):
         self._logger = ProfilerLogger.get_instance()
         self.step_trace_time_data_list = []
         self.trace_container: TraceViewContainer = None
-        self.hccl_pool: TimelineEventPool = None
+        self.comm_pool: TimelineEventPool = None
         self.overlap_pool: TimelineEventPool = None
-        # HCCL events
-        self.hccl_events: List[MsprofCompleteEvent] = None
+        # Communication events include HCCL and LCCL
+        self.comm_events: List[MsprofCompleteEvent] = None
         # Overlap analysis events
         self.computing_events: List[MsprofCompleteEvent] = None
         self.communication_events: List[MsprofCompleteEvent] = None
@@ -98,8 +98,8 @@ class AscendStepTraceTimeViewer(BaseViewer):
         self.communication_np: np.ndarray = None
         self.communication_not_overlapped_np: np.ndarray = None
         self.free_np: np.ndarray = None
-        # HCCL numpy array
-        self.hccl_events_np: np.ndarray = None
+        # Communication numpy array
+        self.comm_events_np: np.ndarray = None
 
     def save(self, data: Any):
         """
@@ -145,7 +145,10 @@ class AscendStepTraceTimeViewer(BaseViewer):
         self.overlap_pool: TimelineEventPool = self.trace_container.get_pool_by_name(
             TimelineLayerName.OVERLAP_ANALYSIS.value
         )
-        self.hccl_pool: TimelineEventPool = self.trace_container.get_pool_by_name(
+        # Compatible with HCCL fields of previous versions, COMMUNICATION fields are preferred
+        self.comm_pool: TimelineEventPool = self.trace_container.get_pool_by_name(
+            TimelineLayerName.COMMUNICATION.value
+        ) or self.trace_container.get_pool_by_name(
             TimelineLayerName.HCCL.value
         )
 
@@ -168,9 +171,9 @@ class AscendStepTraceTimeViewer(BaseViewer):
         self.free_events: List[MsprofCompleteEvent] = (
             self.overlap_pool.get_events_by_name(OverlapAnalysisTidName.FREE.value)
         )
-        if self.hccl_pool is not None:
-            self.hccl_events: List[MsprofCompleteEvent] = (
-                self.hccl_pool.get_complete_events()
+        if self.comm_pool is not None:
+            self.comm_events: List[MsprofCompleteEvent] = (
+                self.comm_pool.get_complete_events()
             )
 
     def _convert_overlap_events_to_numpy(
@@ -204,12 +207,12 @@ class AscendStepTraceTimeViewer(BaseViewer):
         )
         self.free_np = np.sort(self.free_np, order="ts")
 
-        if self.hccl_events is not None:
-            self.hccl_events_np = np.array(
-                [(event.name, event.ts, event.dur) for event in self.hccl_events],
+        if self.comm_events is not None:
+            self.comm_events_np = np.array(
+                [(event.name, event.ts, event.dur) for event in self.comm_events],
                 dtype=self.HCCL_DTYPE,
             )
-            self.hccl_events_np = np.sort(self.hccl_events_np, order="ts")
+            self.comm_events_np = np.sort(self.comm_events_np, order="ts")
 
     def _calculate_step_trace_time(self):
         """
@@ -333,29 +336,29 @@ class AscendStepTraceTimeViewer(BaseViewer):
         """
         Calculate stage and bubble time
         """
-        if self.hccl_events is None:
-            logger.info("HCCL events is empty, skip calculate stage and bubble")
+        if self.comm_events is None:
+            logger.info("Commucation events is empty, skip calculate stage and bubble")
             return Decimal(0), Decimal(0)
 
-        mask = (self.hccl_events_np["ts"] >= ts) & (self.hccl_events_np["ts"] <= es)
-        filtered_hccl_events_np = self.hccl_events_np[mask]
+        mask = (self.comm_events_np["ts"] >= ts) & (self.comm_events_np["ts"] <= es)
+        filtered_comm_events_np = self.comm_events_np[mask]
 
-        if filtered_hccl_events_np.size == 0:
-            logger.info("No HCCL events in the given time range, skip calculate stage and bubble")
+        if filtered_comm_events_np.size == 0:
+            logger.info("No Commucation events in the given time range, skip calculate stage and bubble")
             return Decimal(0), Decimal(0)
 
-        total_hccl_time = filtered_hccl_events_np["ts"][-1] - filtered_hccl_events_np["ts"][0]
+        total_comm_time = filtered_comm_events_np["ts"][-1] - filtered_comm_events_np["ts"][0]
         bubble_time = np.sum(
-            filtered_hccl_events_np["dur"][
+            filtered_comm_events_np["dur"][
                 np.array(
                     [
                         self._is_send_recv_op(name)
-                        for name in filtered_hccl_events_np["name"]
+                        for name in filtered_comm_events_np["name"]
                     ]
                 )
             ]
         )
-        stage_time = total_hccl_time - bubble_time
+        stage_time = total_comm_time - bubble_time
         return stage_time, bubble_time
 
     def _is_send_recv_op(self, op_name: str) -> bool:
