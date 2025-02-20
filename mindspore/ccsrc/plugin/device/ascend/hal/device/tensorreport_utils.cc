@@ -84,6 +84,10 @@ bool TensorReportUtils::IsEnable() {
   constexpr std::string_view optUCE = "UCE:1";
   constexpr std::string_view optTTP = "TTP:1";
   constexpr std::string_view optARF = "ARF:1";
+  constexpr std::string_view optTFT = "TFT:0";
+  if (tftEnv.empty() || (tftEnv.find(optTFT) != std::string::npos)) {
+    return false;
+  }
   if (!tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos || tftEnv.find(optTTP) != std::string::npos ||
                           tftEnv.find(optARF) != std::string::npos)) {
     return true;
