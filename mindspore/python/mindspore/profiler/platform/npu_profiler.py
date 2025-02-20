@@ -25,7 +25,7 @@ import mindspore._c_expression as c_expression
 
 from mindspore.profiler.common.path_manager import PathManager
 from mindspore.profiler.common.registry import PROFILERS
-from mindspore.profiler.common.constant import DeviceTarget, ProfilerActivity
+from mindspore.profiler.common.constant import DeviceTarget, ProfilerActivity, AnalysisMode
 
 from mindspore._c_expression import _framework_profiler_enable_mi, _framework_profiler_disable_mi
 from mindspore.profiler.common.profiler_context import ProfilerContext
@@ -153,8 +153,10 @@ class NPUProfilerAnalysis:
         """
         cls._pre_analyse_online()
         if async_mode:
+            ProfilerContext().mode = AnalysisMode.ASYNC_MODE.value
             MultiProcessPool().add_async_job(cls._run_tasks, **ProfilerContext().to_dict())
         else:
+            ProfilerContext().mode = AnalysisMode.SYNC_MODE.value
             cls._run_tasks(**ProfilerContext().to_dict())
 
     @classmethod
