@@ -87,6 +87,9 @@ class Mstx:
             ...             train(net)
             ...             profiler.step()
         """
+        if not Mstx.NPU_PROFILER:
+            logging.warning("Invalid npu profiler for mstx, please check.")
+            return
         if not message or not isinstance(message, str):
             logging.warning("Invalid message for mstx.mark func. Please input valid message string.")
             return
@@ -161,6 +164,9 @@ class Mstx:
             ...             train(net)
             ...             profiler.step()
         """
+        if not Mstx.NPU_PROFILER:
+            logging.warning("Invalid npu profiler for mstx, please check.")
+            return 0
         if not message or not isinstance(message, str):
             logging.warning("Invalid message for mstx.range_start func. Please input valid message string.")
             return 0
@@ -191,6 +197,9 @@ class Mstx:
             >>> # model.train(1, data)
             >>> # mstx.range_end(range_id)
         """
+        if not Mstx.NPU_PROFILER:
+            logging.warning("Invalid npu profiler for mstx, please check.")
+            return
         if not isinstance(range_id, int):
             logging.warning(
                 "Invalid message for mstx.range_start func. Please input return value from mstx.range_start."
