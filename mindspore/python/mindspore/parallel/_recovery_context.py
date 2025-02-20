@@ -38,7 +38,8 @@ _set_recovery_context_func_map = {
     "ckpt_path": recovery_context().set_ckpt_path,
     "need_reset": recovery_context().set_need_reset,
     "is_reboot_node": recovery_context().set_is_reboot_node,
-    "is_arf": recovery_context().set_is_arf
+    "is_arf": recovery_context().set_is_arf,
+    "group_changed": recovery_context().set_group_changed
 }
 
 _get_recovery_context_func_map = {

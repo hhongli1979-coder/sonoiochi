@@ -174,6 +174,7 @@ def _tft_rebuild_sub_groups(fault_ranks, args, ctx):
     _rebuild_world_group()
     _rebuild_sub_group()
     _set_recovery_context(is_arf=True)
+    _set_recovery_context(group_changed=True)
     logger.warning("Enter _tft_rebuild_sub_groups ok ")
 
 
@@ -187,11 +188,9 @@ class TrainFaultTolerance(Callback):
         Required for Ascend graph mode only. And sink size must be less than or equal to 1.
 
     Args:
-        ctrl_rank_id (int): TFT controller's running rank_id, used for init TFT controller.
-        ctrl_ip (str): TFT controller's ip address, used for init TFT controller.
-        ctrl_port (int): TFT controller's ip port, used for init TFT controller and processor.
         ckpt_save_path (str): Checkpoint save directory when failure occurs, checkpoint file will save to directory
-           named ttp_saved_checkpoints-step_{cur_step_num} under this directory.
+           named ttp_saved_checkpoints-step_{cur_step_num} under this directory. Default: `None`.
+        kwargs: dict. Reserved parameters.
 
     Raises:
         Exception: TFT init failed.
