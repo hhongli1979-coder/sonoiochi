@@ -572,7 +572,12 @@ class InternalOpCppCodeGenerator():
         op_parser = OpTemplateParser(op_proto)
         _, call_func_outputs = op_parser.generate_pyboost_outputs()
         call_args = op_parser.parse_original_call_args(op_proto.op_args)
-        call_internal_impl = self.PYBOOST_INTERNAL_CALL_TEMPLATE.replace(internal_call_args=call_args, return_values=call_func_outputs)
+        create_input_address = self._generate_create_input_address(op_parser)
+        value_tuple_convert = self._convert_tuple_tensor(op_parser, op_proto)
+        call_internal_impl = self.PYBOOST_INTERNAL_CALL_TEMPLATE.replace(internal_call_args=call_args,
+                                                                         return_values=call_func_outputs,
+                                                                         create_input_address=create_input_address,
+                                                                         value_tuple_convert=value_tuple_convert)
         return call_internal_impl
 
     def generate_customize_call(self, op_proto, device):
