@@ -86,7 +86,7 @@ struct ME_EXPORT CppFunctionContext {
 
   // NOLINTNEXTLINE(runtime/references)
   friend void CppFunctionDoGrad(CppFunctionContext *context, const BaseTensorPtrList &inputs,
-                                const BaseTensorPtrList &outputs);
+                                BaseTensorPtrList *outputs);
 
  private:
   BaseTensorPtrList to_save_;
@@ -100,7 +100,7 @@ struct ME_EXPORT CppFunctionContext {
 };
 
 ME_EXPORT void CppFunctionDoGrad(CppFunctionContext *context, const BaseTensorPtrList &inputs,
-                                 const BaseTensorPtrList &outputs);
+                                 BaseTensorPtrList *outputs);
 
 template <class T>
 struct CppFunctionNode : public BackwardNode {
@@ -163,7 +163,7 @@ auto Function<T>::Apply(Args &&... args) -> std::enable_if_t<std::is_same_v<X, T
   node_ptr->SetOutputSize(output_list.size());
 
   // set autograd
-  CppFunctionDoGrad(&(node_ptr->context_), input_vars, output_list);
+  CppFunctionDoGrad(&(node_ptr->context_), input_vars, &output_list);
   return ToOutputType<forward_return_t>(output_list);
 }
 

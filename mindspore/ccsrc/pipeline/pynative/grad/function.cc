@@ -62,7 +62,7 @@ bool CppFunctionContext::NeedGrad(const BaseTensorPtr &tensor) {
 }
 
 // NOLINTNEXTLINE(runtime/references)
-void CppFunctionDoGrad(CppFunctionContext *context, const BaseTensorPtrList &inputs, const BaseTensorPtrList &outputs) {
+void CppFunctionDoGrad(CppFunctionContext *context, const BaseTensorPtrList &inputs, BaseTensorPtrList *outputs) {
   auto node = context->node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   const auto function_name = node->name();
@@ -86,7 +86,7 @@ void CppFunctionDoGrad(CppFunctionContext *context, const BaseTensorPtrList &inp
                    });
 
     // process no diff
-    for (auto &output_tensor : outputs) {
+    for (auto &output_tensor : *outputs) {
       bool is_diff = context->non_differentiable_.count(output_tensor) == 0;
       bool is_input = input_tensor_set.count(output_tensor);
       if (!is_diff) {
@@ -100,7 +100,7 @@ void CppFunctionDoGrad(CppFunctionContext *context, const BaseTensorPtrList &inp
     }
 
     // Do grad
-    auto flatten_outputs_value = PyNativeAlgo::DataConvert::TensorListToValueList(outputs);
+    auto flatten_outputs_value = PyNativeAlgo::DataConvert::TensorListToValueList(*outputs);
     if (pynative_executor->forward_executor()->enable_async()) {
       auto auto_grad_cell_ptr = grad_executor->top_cell()->auto_grad_cell_ptr();
       auto task = [auto_grad_cell_ptr, context, node, flatten_outputs_value = std::move(flatten_outputs_value),

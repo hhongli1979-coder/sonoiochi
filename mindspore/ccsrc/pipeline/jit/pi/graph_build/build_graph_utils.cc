@@ -25,6 +25,7 @@
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "pybind_api/ir/primitive_py.h"
+#include "mindspore/ops/ops_utils/op_constants.h"
 #include "pipeline/pynative/grad/variable.h"
 #include "pipeline/pynative/op_function/auto_generate/functional_map.h"
 
