@@ -175,6 +175,7 @@ class TimelineLayerName(Enum):
     SCOPER_LAYER = "Scope Layer"
     ASCEND_HARDWARE = "Ascend Hardware"
     HCCL = "HCCL"
+    COMMUNICATION = "Communication"
     AI_CORE_FREQ = "AI Core Freq"
     HBM = "HBM"
     PCLE = "PCle"
