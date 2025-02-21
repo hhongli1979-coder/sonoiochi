@@ -14,25 +14,25 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_CONVERT_TENSOR_UTILS_H_
-#define MINDSPORE_CCSRC_RUNTIME_DEVICE_CONVERT_TENSOR_UTILS_H_
+#ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_RES_MANAGER_UTILS_CONVERT_TENSOR_UTILS_H_
+#define MINDSPORE_CCSRC_RUNTIME_DEVICE_RES_MANAGER_UTILS_CONVERT_TENSOR_UTILS_H_
 
 #include <iostream>
 #include <vector>
 #include "ir/tensor.h"
-#include "include/backend/visible.h"
+#include "runtime/device/res_manager/utils/visible.h"
 
 namespace mindspore {
 namespace device {
-BACKEND_EXPORT void HalfToFloat(void *dst, const void *src, size_t elem_num);
-BACKEND_EXPORT void FloatToHalf(void *dst, const void *src, size_t elem_num);
-BACKEND_EXPORT void DoubleToFloat(void *dst, const void *src, size_t elem_num);
-BACKEND_EXPORT void FloatToDouble(void *dst, const void *src, size_t elem_num);
+RES_EXPORT void HalfToFloat(void *dst, const void *src, size_t elem_num);
+RES_EXPORT void FloatToHalf(void *dst, const void *src, size_t elem_num);
+RES_EXPORT void DoubleToFloat(void *dst, const void *src, size_t elem_num);
+RES_EXPORT void FloatToDouble(void *dst, const void *src, size_t elem_num);
 void ShortToInt(void *dst, const void *src, size_t elem_num);
 void IntToShort(void *dst, const void *src, size_t elem_num);
 void LongToInt(void *dst, const void *src, size_t elem_num);
 void IntToLong(void *dst, const void *src, size_t elem_num);
-BACKEND_EXPORT void ConvertSameType(void *const dst, const void *src, size_t size, TypeId type);
+RES_EXPORT void ConvertSameType(void *const dst, const void *src, size_t size, TypeId type);
 
 template <typename T>
 void ConvertSameType(T *dst, const T *src, size_t elem_num) {
@@ -46,4 +46,4 @@ void ConvertSameType(T *dst, const T *src, size_t elem_num) {
 }  // namespace device
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_RUNTIME_DEVICE_CONVERT_TENSOR_UTILS_H_
+#endif  // MINDSPORE_CCSRC_RUNTIME_DEVICE_RES_MANAGER_UTILS_CONVERT_TENSOR_UTILS_H_

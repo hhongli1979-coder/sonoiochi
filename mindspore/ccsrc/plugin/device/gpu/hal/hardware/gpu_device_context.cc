@@ -77,7 +77,7 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/backend/debug/profiler/profiling.h"
-#include "runtime/device/tensor_array.h"
+#include "runtime/device/res_manager/utils/utils.h"
 #include "runtime/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
@@ -498,11 +498,6 @@ void SetUserData(DeviceAddress *device_address, const UserDataPtr &user_data) {
   }
 }
 }  // namespace
-
-void GPUDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor,
-                                 const std::string &to, bool blocking, bool *return_self) {
-  device::MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
-}
 
 DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
   MS_EXCEPTION_IF_NULL(kernel_tensor);

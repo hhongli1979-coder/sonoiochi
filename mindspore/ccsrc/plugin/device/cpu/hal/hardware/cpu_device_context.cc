@@ -74,8 +74,7 @@
 #include "kernel/oplib/oplib.h"
 #include "runtime/device/move_to.h"
 #include "include/backend/debug/profiler/profiling.h"
-#include "runtime/device/tensor_array.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "runtime/device/res_manager/utils/utils.h"
 
 namespace mindspore {
 namespace device {
@@ -306,11 +305,6 @@ DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr 
   }
   device_address->set_device_synchronizer(std::make_shared<CPUDeviceSynchronizer>());
   return device_address;
-}
-
-void CPUDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor,
-                                 const std::string &to, bool blocking, bool *return_self) {
-  device::MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
 }
 
 DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
