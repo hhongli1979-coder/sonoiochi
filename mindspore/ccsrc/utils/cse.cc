@@ -268,7 +268,11 @@ bool CSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node) {
     size_t i = kAnfPrimitiveIndex;
     if (IsPrimitiveCNode(c_main, prim::kPrimAllReduce)) {
       // For AllReduce, we require inputs except Primitive to be equal, so we compare from the second input.
-      i = kAnfPrimitiveIndex + 1;
+      auto c_main_group = GetCNodePrimitive(c_main)->GetAttr("group");
+      auto c_node_group = GetCNodePrimitive(c_node)->GetAttr("group");
+      if (c_main_group == c_node_group) {
+        i = kAnfPrimitiveIndex + 1;
+      }
     }
     for (; i < inputs1.size(); i++) {
       auto input1 = GetReplicatedNode(inputs1[i]);

@@ -610,6 +610,9 @@ class Parameter(Tensor_):
         """
         return self._unique
 
+    def load_to(self, to):
+        return Tensor_.load_to(self, to)
+
     @unique.setter
     def unique(self, unique_):
         self._unique = unique_

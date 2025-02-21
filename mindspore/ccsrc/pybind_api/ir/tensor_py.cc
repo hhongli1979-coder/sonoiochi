@@ -753,6 +753,28 @@ TensorPtr TensorPy::MoveTo(const Tensor &self, const std::string &to, bool block
   return target_tensor;
 }
 
+bool TensorPy::To(Tensor &self, const std::string &to) {
+  py::gil_scoped_release gil_release;
+  MS_LOG(INFO) << "Try move tensor to " << to;
+  const auto &device_sync = self.device_address();
+  if (device_sync == nullptr) {
+    MS_LOG(WARNING) << "Tensor has no DeviceSync, can not to anywhere.";
+    return false;
+  }
+  const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
+  if (device_address == nullptr) {
+    MS_LOG(WARNING) << "Tensor has no DeviceAddress, can not to anywhere.";
+    return false;
+  }
+  const auto device = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+          {device, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  // make sure op execute end before data copy
+  runtime::Pipeline::Get().WaitForward();
+  device_ctx->device_res_manager_->To(device_address, to, true);
+  return true;
+}
+
 py::array TensorPy::AsNumpyOfSlice(const Tensor &tensor, const int32_t param_key, const int slice_index) {
   py::gil_scoped_acquire acquire;
   py::object owner = py::cast(tensor.data_ptr());
@@ -1153,6 +1175,9 @@ void RegMetaTensor(const py::module *m) {
                                   >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
                                   >>> ret = data.move_to("CPU")
                               )mydelimiter")
+    .def("load_to", &TensorPy::To, py::arg("to"),  R"mydelimiter(
+         Move data to dst and release original resource.
+         )mydelimiter")
     .def("_set_user_data", &TensorPy::SetUserData)
     .def("_get_user_data", &TensorPy::GetUserData)
     .def("_has_auto_grad", &Tensor::HasAutoGrad)

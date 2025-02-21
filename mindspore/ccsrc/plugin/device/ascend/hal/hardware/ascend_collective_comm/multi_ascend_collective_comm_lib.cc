@@ -116,7 +116,8 @@ bool MultiAscendCollectiveCommLib::CreateCommunicationGroup(const std::string &g
     group_name, group_ranks, global_rank_id_, local_group_rank, local_group_size);
   MS_EXCEPTION_IF_NULL(group);
 #ifdef ENABLE_INTERNAL_KERNELS
-  if (device::ascend::EnableLccl() && isGroupWithinLocalMachine(group_ranks)) {
+  // if (device::ascend::EnableLccl() && isGroupWithinLocalMachine(group_ranks)) {
+  if (device::ascend::EnableLccl()) {
     RETURN_IF_FALSE_WITH_LOG(lowlatency_collective_comm_lib_->CreateCommunicationGroup(
                                group_name, group_ranks, local_group_rank, local_group_size),
                              "Failed to create LCCL communication group" + group_name);
