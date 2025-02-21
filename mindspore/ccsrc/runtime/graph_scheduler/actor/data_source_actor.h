@@ -128,7 +128,9 @@ class HostQueueDataSourceActor : public DataSourceActor {
       : DataSourceActor(name, KernelTransformType::kHostDataSourceActor, buffer_capacity, memory_manager_aid, debug_aid,
                         recorder_aid),
         host_queue_(host_queue),
-        is_infer_phase_(IsInferPhase(graph_phase)) {}
+        is_infer_phase_(IsInferPhase(graph_phase)) {
+    is_increment_phase_ = graph_phase.find("increment") != std::string::npos;
+  }
   ~HostQueueDataSourceActor() override = default;
 
   // The memory related operation interface.
@@ -168,6 +170,9 @@ class HostQueueDataSourceActor : public DataSourceActor {
 
   // Whether the super kernel actor is a infer 'prefill' or 'increment' graph or not.
   bool is_infer_phase_;
+  bool is_increment_phase_;
+
+  std::vector<std::vector<uint8_t>> input_buffers_;
 };
 
 using DataSourceActorPtr = std::shared_ptr<DataSourceActor>;
