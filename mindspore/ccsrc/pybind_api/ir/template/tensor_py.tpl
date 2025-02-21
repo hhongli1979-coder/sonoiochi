@@ -49,7 +49,7 @@ namespace tensor {
 namespace {
 
 #define DEFINE_TENSOR_METHOD_CPYWRAPPER(NAME)                                                          \
-  static PyObject *TensorMethod##NAME##_CPyWrapper(PyObject *self, PyObject *args, PyObject *kwargs) { \                                                                                                \
+  static PyObject *TensorMethod##NAME##_CPyWrapper(PyObject *self, PyObject *args, PyObject *kwargs) { \
     py::dict empty_dict;                                                                               \
     py::kwargs py_kwargs(empty_dict);                                                                  \
     if (kwargs != NULL) {                                                                              \
