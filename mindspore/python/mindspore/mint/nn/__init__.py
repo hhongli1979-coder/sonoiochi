@@ -1179,6 +1179,71 @@ class UpsamplingBilinear2d(Cell):
         return upsample_bilinear2d_op(input, self.size, self.scale_factor, True)
 
 
+class CosineEmbeddingLoss(Cell):
+    r"""
+    CosineEmbeddingLoss creates a criterion to measure the similarity between two tensors using cosine distance.
+
+    Given two tensors :math:`x1`, :math:`x2`, and a Tensor label :math:`y` with values 1 or -1:
+
+    .. math::
+        loss(x_1, x_2, y) = \begin{cases}
+        1-cos(x_1, x_2), & \text{if } y = 1\\
+        \max(0, cos(x_1, x_2)-margin), & \text{if } y = -1\\
+        \end{cases}
+
+    Args:
+        margin (float, optional): Should be in [-1.0, 1.0]. Default: ``0.0`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the output elements will be summed.
+
+    Inputs:
+        - **input1** (Tensor) - Tensor of shape :math:`(N, D)` or :math:`(D)`,
+          where ``N`` is the batch size and ``D`` is the embedding dimension.
+        - **input2** (Tensor) - Tensor of shape :math:`(N, D)` or :math:`(D)`, same shape and dtype as `input1`.
+        - **target** (Tensor) - Tensor of shape :math:`(N)` or :math:`()`, contains value 1 or -1.
+
+    Outputs:
+        Tensor or Scalar, if `reduction` is ``"none"``, its shape is the same as `target`.
+        Otherwise, a scalar value will be returned.
+
+    Raises:
+        TypeError: If shape of `input1` is not equal to `input2`.
+        TypeError: If rank of `input1`, `input2` and `target` are illegal.
+        TypeError: If `margin` is not a float.
+        ValueError: If `reduction` is not one of ``'none'``, ``'mean'``, ``'sum'``.
+
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.nn as nn
+        >>> import numpy as np
+        >>> input1 = ms.Tensor(np.array([[0.3, 0.8], [0.4, 0.3]]), ms.float32)
+        >>> input2 = ms.Tensor(np.array([[0.4, 1.2], [-0.4, -0.9]]), ms.float32)
+        >>> target = ms.Tensor(np.array([1, -1]), ms.int32)
+        >>> cosine_embedding_loss = nn.CosineEmbeddingLoss()
+        >>> output = cosine_embedding_loss(input1, input2, target)
+        >>> print(output)
+        0.0003425479
+    """
+
+    def __init__(self, margin=0.0, reducetion='mean'):
+        """Initialize ReLCosineEmbeddingLossU6"""
+        super(CosineEmbeddingLoss, self).__init__()
+        self.margin = margin
+        self.reducetion = reducetion
+
+    def construct(self, input1, input2, target):
+        return F.cosine_embedding_loss(input1, input2, target, self.margin,
+                                       self.reducetion)
+
+
 __all__ = [
     # 1
     'BCEWithLogitsLoss',
@@ -1453,4 +1518,6 @@ __all__ = [
     'BatchNorm3d',
     'UpsamplingNearest2d',
     'UpsamplingBilinear2d',
+    # 745
+    'CosineEmbeddingLoss',
 ]

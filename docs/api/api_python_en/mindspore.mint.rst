@@ -439,6 +439,7 @@ Loss Functions
     mindspore.mint.nn.MSELoss
     mindspore.mint.nn.NLLLoss
     mindspore.mint.nn.SmoothL1Loss
+    mindspore.mint.nn.CosineEmbeddingLoss
 
 Image Processing Layer
 ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -586,6 +587,7 @@ Loss Functions
     mindspore.mint.nn.functional.mse_loss
     mindspore.mint.nn.functional.nll_loss
     mindspore.mint.nn.functional.smooth_l1_loss
+    mindspore.mint.nn.functional.cosine_embedding_loss
 
 Vision functions
 ^^^^^^^^^^^^^^^^^^
