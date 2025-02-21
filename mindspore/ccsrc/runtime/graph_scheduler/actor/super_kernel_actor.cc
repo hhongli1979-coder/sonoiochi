@@ -16,6 +16,7 @@
 
 #include <set>
 #include <algorithm>
+#include <pthread.h>
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "runtime/graph_scheduler/actor/super_kernel_actor.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
@@ -516,6 +517,36 @@ void SuperKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const con
 void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(graph_);
+
+  static auto enalbe_rt_thread = common::GetEnv("MS_ENABLE_RT_THREAD_LAUNCH");
+  static std::string on_str = "on";
+  static std::string always_str = "always";
+  if (enalbe_rt_thread == on_str) {
+    if (!affinity_init_) {
+      pthread_t tid = pthread_self();
+
+      struct sched_param param;
+      int policy;
+      pthread_getschedparam(tid, &policy, &param);
+      param.sched_priority = 99;
+      pthread_setschedparam(tid, policy, &param);
+
+      MS_LOG(WARNING) << "Set super kernel actor priority to " << param.sched_priority;
+      affinity_init_ = true;
+    }
+  }
+  if (enalbe_rt_thread == always_str) {
+    pthread_t tid = pthread_self();
+
+    struct sched_param param;
+    int policy;
+    pthread_getschedparam(tid, &policy, &param);
+    param.sched_priority = 99;
+    pthread_setschedparam(tid, policy, &param);
+
+    MS_LOG(WARNING) << "Set super kernel actor priority to " << param.sched_priority;
+  }
+
   if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "SuperKernelActor", graph_->ToString());
   }

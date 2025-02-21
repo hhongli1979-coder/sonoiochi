@@ -27,6 +27,8 @@
 
 #include "utils/profile.h"
 
+#include <pthread.h>
+
 namespace mindspore {
 namespace runtime {
 constexpr size_t kThreadNameThreshold = 15;
@@ -96,6 +98,36 @@ void AsyncRQueue::WorkerLoop() {
   }
 
   BindCoreForThread();
+
+  auto enalbe_rt_thread = common::GetEnv("MS_ENABLE_RT_THREAD_LAUNCH");
+  if (name_ == "batch_launch_0" or name_ == "batch_launch_1") {
+    if (enalbe_rt_thread == "on") {
+      if (!affinity_init_) {
+        pthread_t tid = pthread_self();
+
+        struct sched_param param;
+        int policy;
+        pthread_getschedparam(tid, &policy, &param);
+        param.sched_priority = 99;
+        pthread_setschedparam(tid, policy, &param);
+
+        MS_LOG(WARNING) << "Set rqueue" << name_ << " priority to " << param.sched_priority;
+
+        affinity_init_ = true;
+      }
+    }
+    if (enalbe_rt_thread == "always") {
+      pthread_t tid = pthread_self();
+
+      struct sched_param param;
+      int policy;
+      pthread_getschedparam(tid, &policy, &param);
+      param.sched_priority = 99;
+      pthread_setschedparam(tid, policy, &param);
+
+      MS_LOG(WARNING) << "Set rqueue" << name_ << " priority to " << param.sched_priority;
+    }
+  }
 
   while (true) {
     std::shared_ptr<AsyncTask> task = tasks_queue_.Head();
