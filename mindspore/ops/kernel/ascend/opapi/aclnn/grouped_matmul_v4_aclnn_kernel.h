@@ -39,6 +39,7 @@ class GroupedMatmulV4Ascend : public AclnnKernelMod {
   int64_t split_item_{0};
   int64_t group_list_type_{0};
   int64_t act_type_{0};
+  bool is_init_{false};
   std::vector<int64_t> group_info_{};
   std::vector<int64_t> start_idxs_{};
 };
