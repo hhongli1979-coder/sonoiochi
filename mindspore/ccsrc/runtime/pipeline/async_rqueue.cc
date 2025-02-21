@@ -51,11 +51,13 @@ void AsyncRQueue::SetThreadName() const {
 
 void AsyncRQueue::BindCoreForThread() {
   static std::map<std::string, int> batch_launch_thread_to_core_idx = {
-    {"batch_launch_0", 0}, {"batch_launch_1", 1}, {"batch_launch_2", 2}, {"batch_launch_3", 3}};
+    {"rt_launch_0", 0}, {"rt_launch_1", 1}, {"rt_launch_2", 2}, {"rt_launch_3", 3}};
 
   auto &bind_core_manager = ThreadBindCore::GetInstance();
   if (bind_core_manager.is_enable_thread_bind_core_) {
-    auto iter = batch_launch_thread_to_core_idx.find(name_);
+    std::string pre_name = name_.substr(0, 11);
+    MS_LOG(INFO) << "Origin thread name: " << name_ << ", pre name: " << pre_name;
+    auto iter = batch_launch_thread_to_core_idx.find(pre_name);
     if (iter != batch_launch_thread_to_core_idx.end()) {
       const auto &rt_core_list = bind_core_manager.get_thread_bind_core_list(kBindCoreModule::kMINDDATA);
       if (rt_core_list.empty()) {
@@ -100,16 +102,29 @@ void AsyncRQueue::WorkerLoop() {
   BindCoreForThread();
 
   auto enalbe_rt_thread = common::GetEnv("MS_ENABLE_RT_THREAD_LAUNCH");
-  if (name_ == "batch_launch_0" or name_ == "batch_launch_1") {
+  if (name_.find("rt_launch_") != std::string::npos) {
     if (enalbe_rt_thread == "on") {
       if (!affinity_init_) {
+        static auto prio_value_env = common::GetEnv("MS_ENABLE_RT_THREAD_PRIORITY");
+        int default_value = 99;
+        if (!prio_value_env.empty()) {
+          default_value = std::stoi(prio_value_env);
+        }
+
         pthread_t tid = pthread_self();
 
         struct sched_param param;
         int policy;
-        pthread_getschedparam(tid, &policy, &param);
-        param.sched_priority = 99;
-        pthread_setschedparam(tid, policy, &param);
+        auto ret = pthread_getschedparam(tid, &policy, &param);
+        if (ret != 0) {
+          MS_LOG(ERROR) << "Failed to get sched param for thread: " << name_;
+        }
+        param.sched_priority = default_value;
+        policy = SCHED_RR;
+        ret = pthread_setschedparam(tid, policy, &param);
+        if (ret != 0) {
+          MS_LOG(ERROR) << "Failed to set sched param for thread: " << name_;
+        }
 
         MS_LOG(WARNING) << "Set rqueue" << name_ << " priority to " << param.sched_priority;
 
@@ -121,9 +136,16 @@ void AsyncRQueue::WorkerLoop() {
 
       struct sched_param param;
       int policy;
-      pthread_getschedparam(tid, &policy, &param);
+      auto ret = pthread_getschedparam(tid, &policy, &param);
+      if (ret != 0) {
+        MS_LOG(ERROR) << "Failed to get sched param for thread: " << name_;
+      }
       param.sched_priority = 99;
-      pthread_setschedparam(tid, policy, &param);
+      policy = SCHED_RR;
+      ret = pthread_setschedparam(tid, policy, &param);
+      if (ret != 0) {
+        MS_LOG(ERROR) << "Failed to set sched param for thread: " << name_;
+      }
 
       MS_LOG(WARNING) << "Set rqueue" << name_ << " priority to " << param.sched_priority;
     }

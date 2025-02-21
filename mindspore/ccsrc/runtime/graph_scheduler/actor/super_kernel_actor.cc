@@ -347,9 +347,17 @@ void SuperKernelActor::Init() {
       events_.push_back(event);
     }
 
+    uint32_t rank_id = 0;
+    if (distributed::collective::CollectiveManager::instance()->initialized()) {
+      rank_id = distributed::collective::CollectiveManager::instance()->global_rank_id();
+    }
+
     for (size_t i = 0; i < parallel_dispatch_num_; i++) {
-      auto queue = std::make_unique<AsyncRQueue>(std::string("batch_launch_") + std::to_string(i),
-                                                 runtime::kThreadWaitLevel::kLevelDevice);
+      // auto queue = std::make_unique<AsyncRQueue>(std::string("batch_launch_") + std::to_string(i),
+      //  runtime::kThreadWaitLevel::kLevelDevice);
+      auto queue =
+        std::make_unique<AsyncRQueue>(std::string("rt_launch_") + std::to_string(i) + "_r" + std::to_string(rank_id),
+                                      runtime::kThreadWaitLevel::kLevelDevice);
       MS_EXCEPTION_IF_NULL(queue);
       queue->SetSpin(true);
       queues_.push_back(std::move(queue));
@@ -518,18 +526,35 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(graph_);
 
+  char name[128];
+  (void)pthread_getname_np(pthread_self(), name, sizeof(name));
+  MS_LOG(WARNING) << "The actor: " << GetAID().Name() << " run in thread: " << name;
+
   static auto enalbe_rt_thread = common::GetEnv("MS_ENABLE_RT_THREAD_LAUNCH");
   static std::string on_str = "on";
   static std::string always_str = "always";
   if (enalbe_rt_thread == on_str) {
     if (!affinity_init_) {
+      static auto prio_value_env = common::GetEnv("MS_ENABLE_RT_THREAD_PRIORITY");
+      int default_value = 99;
+      if (!prio_value_env.empty()) {
+        default_value = std::stoi(prio_value_env);
+      }
+
       pthread_t tid = pthread_self();
 
       struct sched_param param;
       int policy;
-      pthread_getschedparam(tid, &policy, &param);
-      param.sched_priority = 99;
-      pthread_setschedparam(tid, policy, &param);
+      auto ret = pthread_getschedparam(tid, &policy, &param);
+      if (ret != 0) {
+        MS_LOG(ERROR) << "Failed to get sched param for thread: " << GetAID().Name();
+      }
+      param.sched_priority = default_value;
+      policy = SCHED_RR;
+      ret = pthread_setschedparam(tid, policy, &param);
+      if (ret != 0) {
+        MS_LOG(ERROR) << "Failed to set sched param for thread: " << GetAID().Name();
+      }
 
       MS_LOG(WARNING) << "Set super kernel actor priority to " << param.sched_priority;
       affinity_init_ = true;
@@ -542,6 +567,7 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
     int policy;
     pthread_getschedparam(tid, &policy, &param);
     param.sched_priority = 99;
+    policy = SCHED_RR;
     pthread_setschedparam(tid, policy, &param);
 
     MS_LOG(WARNING) << "Set super kernel actor priority to " << param.sched_priority;

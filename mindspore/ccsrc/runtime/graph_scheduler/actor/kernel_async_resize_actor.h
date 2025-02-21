@@ -48,7 +48,13 @@ class BACKEND_EXPORT KernelAsyncResizeActor : public ActorBase {
   KernelAsyncResizeActor() : ActorBase("KernelAsyncResizeActor") {}
   DISABLE_COPY_AND_ASSIGN(KernelAsyncResizeActor);
 
-  void GetThreadId() { thread_id_ = std::this_thread::get_id(); }
+  void GetThreadId() {
+    thread_id_ = std::this_thread::get_id();
+
+    char name[128];
+    (void)pthread_getname_np(pthread_self(), name, sizeof(name));
+    MS_LOG(WARNING) << "The actor: " << GetAID().Name() << " run in thread: " << name;
+  }
 
   // The thread id of exclusive thread used by this actor.
   std::thread::id thread_id_;

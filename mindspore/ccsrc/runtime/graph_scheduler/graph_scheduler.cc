@@ -1042,6 +1042,11 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
     MS_EXCEPTION_IF_NULL(actor);
     // The sub actors in the fusion actor do not participate in message interaction.
     if (actor->parent_fusion_actor_ == nullptr) {
+      if (actor->type() == KernelTransformType::kSuperKernelActor &&
+          actor_set->graph_phase_.find("increment") != std::string::npos) {
+        (void)actor_manager->Spawn(actor, false);
+        continue;
+      }
       (void)actor_manager->Spawn(actor);
     } else {
       actor->Init();
