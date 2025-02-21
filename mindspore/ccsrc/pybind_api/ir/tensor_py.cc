@@ -51,19 +51,6 @@ namespace {
 struct TensorToNumpyRegister {
   TensorToNumpyRegister() { python_adapter::PyAdapterCallback::SetTensorToNumpyHandler(tensor::TensorPybind::AsNumpy); }
 } callback_register;
-
-device::DeviceContext *GetDeviceCtx(const std::string &to) {
-  const auto &device = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (to != "CPU" && to != device) {
-    MS_LOG(EXCEPTION) << "The value of 'to' should be same with device, bug got to:" << to << ", device: " << device;
-  }
-  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-  MS_EXCEPTION_IF_NULL(device_ctx);
-
-  device_ctx->Initialize();
-  return device_ctx;
-}
 }  // namespace
 constexpr ssize_t kPyBufItemSize1 = 1;
 constexpr ssize_t kPyBufItemSize2 = 2;
