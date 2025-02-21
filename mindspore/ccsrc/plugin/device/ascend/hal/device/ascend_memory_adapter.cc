@@ -47,7 +47,8 @@ AscendMemAdapterPtr AscendMemAdapter::GetInstance() {
       // disable ge kernel or dry run.
       instance_ = std::make_shared<AscendTwoPointerMemAdapter>();
     } else {
-      instance_ = std::make_shared<AscendDynamicMemAdapter>();
+      // instance_ = std::make_shared<AscendDynamicMemAdapter>();
+      instance_ = std::make_shared<AscendTwoPointerMemAdapter>();
     }
   }
   return instance_;
