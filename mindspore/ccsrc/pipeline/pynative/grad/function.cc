@@ -62,7 +62,7 @@ bool CppFunctionContext::NeedGrad(const BaseTensorPtr &tensor) {
 }
 
 // NOLINTNEXTLINE(runtime/references)
-void CppFunctionDoGrad(CppFunctionContext *context, BaseTensorPtrList &inputs, BaseTensorPtrList &outputs) {
+void CppFunctionDoGrad(CppFunctionContext *context, const BaseTensorPtrList &inputs, const BaseTensorPtrList &outputs) {
   auto node = context->node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   const auto function_name = node->name();

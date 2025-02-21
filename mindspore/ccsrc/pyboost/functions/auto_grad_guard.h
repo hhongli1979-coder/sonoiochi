@@ -19,6 +19,7 @@
 
 #include <string>
 #include <utility>
+#include <memory>
 #include "utils/ms_utils.h"
 #include "include/backend/visible.h"
 

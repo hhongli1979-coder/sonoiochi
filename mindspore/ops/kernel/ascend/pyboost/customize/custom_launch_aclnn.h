@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_OPS_KERNEL_ASCEND_PYBOOST_CUSTOMIZE_CUSTOM_ACLNN_LAUNCH_H_
 #define MINDSPORE_OPS_KERNEL_ASCEND_PYBOOST_CUSTOMIZE_CUSTOM_ACLNN_LAUNCH_H_
 
+#include <string>
 #include "ir/tensor.h"
 
 namespace mindspore::custom {

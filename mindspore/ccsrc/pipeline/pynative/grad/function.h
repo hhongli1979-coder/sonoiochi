@@ -85,7 +85,8 @@ struct ME_EXPORT CppFunctionContext {
   std::unordered_map<std::string, ValuePtr> saved_data;
 
   // NOLINTNEXTLINE(runtime/references)
-  friend void CppFunctionDoGrad(CppFunctionContext *context, BaseTensorPtrList &inputs, BaseTensorPtrList &outputs);
+  friend void CppFunctionDoGrad(CppFunctionContext *context, const BaseTensorPtrList &inputs,
+                                const BaseTensorPtrList &outputs);
 
  private:
   BaseTensorPtrList to_save_;
@@ -98,7 +99,8 @@ struct ME_EXPORT CppFunctionContext {
   friend struct CppFunctionNode;
 };
 
-ME_EXPORT void CppFunctionDoGrad(CppFunctionContext *context, BaseTensorPtrList &inputs, BaseTensorPtrList &outputs);
+ME_EXPORT void CppFunctionDoGrad(CppFunctionContext *context, const BaseTensorPtrList &inputs,
+                                 const BaseTensorPtrList &outputs);
 
 template <class T>
 struct CppFunctionNode : public BackwardNode {
