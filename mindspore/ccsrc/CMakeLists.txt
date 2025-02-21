@@ -239,8 +239,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::eigen mindspore::json)
     target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore mindspore_ops_grad proto_input -Wl,-noall_load
-        mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_backend_manager
-        mindspore_res_manager)
+        mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_backend_manager mindspore_res_manager)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 else()
     if(ENABLE_CPU AND NOT WIN32)
@@ -249,6 +248,7 @@ else()
     target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore mindspore_ops_grad
             proto_input -Wl,--no-whole-archive mindspore_core mindspore_ops mindspore_common mindspore_backend
             mindspore_backend_manager mindspore_res_manager)
+
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 endif()
 
@@ -276,6 +276,7 @@ endif()
 
 add_subdirectory(backend/backend_manager)
 add_subdirectory(backend/ge_backend)
+add_subdirectory(runtime/device/res_manager)
 
 if(ENABLE_MINDDATA)
     add_subdirectory(minddata/mindrecord)

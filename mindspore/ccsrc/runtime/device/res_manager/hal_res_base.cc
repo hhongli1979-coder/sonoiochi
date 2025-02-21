@@ -28,41 +28,6 @@ void HalResBase::FreeOffloadMemory(void *ptr) const {
   return;
 }
 
-bool HalResBase::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
-  MS_EXCEPTION_IF_NULL(address);
-  if (address->GetPtr() != nullptr) {
-    MS_LOG(ERROR) << "Memory leak detected!";
-    return false;
-  }
-
-  if (stream_id == UINT32_MAX) {
-    stream_id = address->stream_id();
-  }
-  auto device_ptr = AllocateMemory(address->GetSize(), stream_id);
-  if (!device_ptr) {
-    MS_LOG(WARNING) << "Allocate memory failed for size: " << address->GetSize();
-    return false;
-  }
-  address->set_ptr(device_ptr);
-  address->set_from_mem_pool(true);
-  return true;
-}
-
-void HalResBase::FreeMemory(DeviceAddress *const &address) const {
-  MS_EXCEPTION_IF_NULL(address);
-  if (address->GetPtr() == nullptr) {
-    MS_LOG(EXCEPTION) << "Device ptr is null in device address:" << address << " to release!";
-  }
-
-  if (!address->from_mem_pool()) {
-    MS_LOG(DEBUG) << "device address:" << address << " ptr:" << address->GetMutablePtr() << " not from pool";
-    return;
-  }
-  MS_LOG(DEBUG) << "Free memory from device address:" << address << " ptr:" << address->GetMutablePtr();
-  FreeMemory(address->GetMutablePtr());
-  address->set_ptr(nullptr);
-}
-
 bool HalResBase::DestroyEvent(const DeviceEventPtr &event) {
   MS_EXCEPTION_IF_NULL(event);
   if (!event->DestroyEvent()) {

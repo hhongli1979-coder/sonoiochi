@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSR_RUNTIME_DEVICE_HAL_RES_BASE_H_
 #define MINDSPORE_CCSR_RUNTIME_DEVICE_HAL_RES_BASE_H_
 #include <map>
+#include <type_traits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -32,18 +33,15 @@
 #include "runtime/collective/collective_communication_lib.h"
 #include "runtime/collective/collective_comm_lib_loader.h"
 #include "runtime/device/auto_mem_offload.h"
-#include "runtime/device/gsm/swap_manager.h"
+#include "runtime/device/res_manager/utils/visible.h"
+#include "runtime/device/res_manager/utils/utils.h"
 
 namespace mindspore {
 namespace device {
 constexpr auto kDefaultStreamIndex = 0;
 constexpr auto kWorldGroupStreamIndex = 1;
-struct ResKey {
-  std::string device_name_;
-  uint32_t device_id_{0};
-  std::string ToString() const { return device_name_ + "_" + std::to_string(device_id_); }
-};
-class BACKEND_EXPORT HalResBase {
+
+class RES_EXPORT HalResBase {
  public:
   explicit HalResBase(const ResKey &res_key) : res_key_(res_key) {}
   virtual ~HalResBase() = default;
@@ -78,8 +76,14 @@ class BACKEND_EXPORT HalResBase {
   }
 
   // Relevant function to allocate and free device memory of DeviceAddress.
-  virtual bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const;
-  virtual void FreeMemory(DeviceAddress *const &address) const;
+  virtual bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+    return false;
+  }
+  virtual void FreeMemory(DeviceAddress *const &address) {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+    return;
+  }
   virtual size_t GetMaxUsedMemorySize() const { return 0; }
 
   // Relevant function to manage memory statistics
@@ -223,11 +227,9 @@ class BACKEND_EXPORT HalResBase {
   virtual bool LoadCollectiveCommLib() { return true; }
 
   // Return collective communication object for caller to access
-  CollectiveCommunicationLib *collective_comm_lib() const { return collective_comm_lib_; }
+  virtual CollectiveCommunicationLib *collective_comm_lib() { return nullptr; }
 
-  std::shared_ptr<MemoryManager> mem_manager() const { return mem_manager_; }
-
-  std::shared_ptr<SwapManager> swap_manager() const { return swap_manager_; }
+  virtual std::shared_ptr<MemoryManager> mem_manager() { return nullptr; }
 
   virtual std::pair<vector<size_t>, vector<size_t>> AllocDeviceMemoryForTensorList(
     const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
@@ -255,19 +257,9 @@ class BACKEND_EXPORT HalResBase {
   }
 
  protected:
-  // Ensure the thread safety for allocating device memory.
-  mutable std::mutex alloc_mem_mutex_;
-
-  // The collective communication library.
-  CollectiveCommunicationLib *collective_comm_lib_;
-
   std::mutex device_events_mutex_;
 
   DeviceEventPtrList device_events_{};
-
-  std::shared_ptr<SwapManager> swap_manager_{nullptr};
-
-  std::shared_ptr<MemoryManager> mem_manager_{nullptr};
 
   ResKey res_key_;
 };

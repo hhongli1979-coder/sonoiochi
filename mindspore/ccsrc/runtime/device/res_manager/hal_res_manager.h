@@ -28,29 +28,29 @@ namespace mindspore {
 namespace device {
 using HalResManagerCreator = std::function<std::shared_ptr<HalResBase>(const ResKey &)>;
 
-class BACKEND_EXPORT HalResManager {
+class RES_EXPORT HalResManager {
  public:
   ~HalResManager() = default;
   static HalResManager &GetInstance();
-  void Register(const std::string &device_name, HalResManagerCreator &&hal_res_manager_creator);
+  void Register(const DeviceTargetType device, HalResManagerCreator &&hal_res_manager_creator);
   HalResBase *GetOrCreateResManager(const ResKey &res_key);
-  HalResPtr GetResManager(const std::string &device_name);
+  HalResPtr GetResManager(const ResKey &res_key);
 
  private:
-  std::map<std::string, HalResManagerCreator> hal_res_manager_creators_;
+  std::map<DeviceTargetType, HalResManagerCreator> hal_res_manager_creators_;
   std::map<std::string, HalResPtr> res_managers_;
 };
-class BACKEND_EXPORT HalResManagerRegister {
+class RES_EXPORT HalResManagerRegister {
  public:
-  HalResManagerRegister(const std::string &device_name, HalResManagerCreator &&hal_res_manager_creator) {
-    HalResManager::GetInstance().Register(device_name, std::move(hal_res_manager_creator));
+  HalResManagerRegister(const DeviceTargetType device, HalResManagerCreator &&hal_res_manager_creator) {
+    HalResManager::GetInstance().Register(device, std::move(hal_res_manager_creator));
   }
   ~HalResManagerRegister() = default;
 };
 
-#define MS_REGISTER_HAL_RES_MANAGER(DEVICE_NAME, HAL_RES_MANAGER_CLASS)  \
-  static const HalResManagerRegister g_res_mananger_##DEVICE_NAME##_reg( \
-    DEVICE_NAME, [](const ResKey &res_key) { return std::make_shared<HAL_RES_MANAGER_CLASS>(res_key); });
+#define MS_REGISTER_HAL_RES_MANAGER(DEVICE_NAME, TARGET, HAL_RES_MANAGER_CLASS) \
+  static const HalResManagerRegister g_res_mananger_##DEVICE_NAME##_reg(        \
+    TARGET, [](const ResKey &res_key) { return std::make_shared<HAL_RES_MANAGER_CLASS>(res_key); });
 
 }  // namespace device
 }  // namespace mindspore

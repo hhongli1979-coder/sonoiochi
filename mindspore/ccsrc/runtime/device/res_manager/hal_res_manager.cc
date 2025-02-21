@@ -23,9 +23,9 @@ HalResManager &HalResManager::GetInstance() {
   return instance;
 }
 
-void HalResManager::Register(const std::string &device_name, HalResManagerCreator &&hal_res_manager_creator) {
-  if (hal_res_manager_creators_.find(device_name) == hal_res_manager_creators_.end()) {
-    (void)hal_res_manager_creators_.emplace(device_name, hal_res_manager_creator);
+void HalResManager::Register(const DeviceTargetType device, HalResManagerCreator &&hal_res_manager_creator) {
+  if (hal_res_manager_creators_.find(device) == hal_res_manager_creators_.end()) {
+    (void)hal_res_manager_creators_.emplace(device, hal_res_manager_creator);
   }
 }
 
@@ -47,12 +47,12 @@ HalResBase *HalResManager::GetOrCreateResManager(const ResKey &res_key) {
   }
   return res_manager.get();
 }
-HalResPtr HalResManager::GetResManager(const std::string &device_name) {
-  if (res_managers_.count(device_name) == 0) {
-    MS_LOG(INFO) << "ResManager of device " << device_name << " is not created yet.";
+HalResPtr HalResManager::GetResManager(const ResKey &res_key) {
+  if (res_managers_.count(res_key.ToString()) == 0) {
+    MS_LOG(INFO) << "ResManager of device " << res_key.ToString() << " is not created yet.";
     return nullptr;
   }
-  return res_managers_[device_name];
+  return res_managers_[res_key.ToString()];
 }
 
 }  // namespace device
