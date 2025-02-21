@@ -74,8 +74,7 @@
 #include "kernel/oplib/oplib.h"
 #include "runtime/device/move_to.h"
 #include "include/backend/debug/profiler/profiling.h"
-#include "runtime/device/tensor_array.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "runtime/device/res_manager/utils/utils.h"
 
 namespace mindspore {
 namespace device {

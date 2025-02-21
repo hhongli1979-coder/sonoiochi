@@ -17,7 +17,9 @@
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_RES_MANAGER_UTILS_UTILS_H_
 
 #include <string>
+#include <vector>
 #include "utils/device_type.h"
+#include "runtime/device/res_manager/utils/visible.h"
 
 namespace mindspore {
 namespace device {
@@ -26,6 +28,8 @@ struct ResKey {
   uint32_t device_id_{0};
   std::string ToString() const { return GetDeviceNameByType(device_name_) + "_" + std::to_string(device_id_); }
 };
+
+std::vector<size_t> RES_EXPORT GetUniqueTensorListSize(const std::vector<tensor::TensorPtr> &tensor_list);
 }  // namespace device
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_RUNTIME_DEVICE_RES_MANAGER_UTILS_UTILS_H_

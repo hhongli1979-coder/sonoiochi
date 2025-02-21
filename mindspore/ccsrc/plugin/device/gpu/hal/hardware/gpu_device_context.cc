@@ -77,7 +77,7 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/backend/debug/profiler/profiling.h"
-#include "runtime/device/tensor_array.h"
+#include "runtime/device/res_manager/utils/utils.h"
 #include "runtime/runtime_conf/runtime_conf.h"
 
 namespace mindspore {

@@ -52,6 +52,7 @@
 #endif
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
+#include "runtime/device/res_manager/utils/utils.h"
 
 namespace mindspore {
 namespace device {

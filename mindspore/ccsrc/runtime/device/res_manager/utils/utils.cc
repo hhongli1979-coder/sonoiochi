@@ -18,33 +18,22 @@
 namespace mindspore {
 namespace device {
 
-std::string DeviceTypeToString(const DeviceTargetType &target) {
-  switch (target) {
-    case DeviceTargetType::kAscend:
-      return "Ascend";
-    case DeviceTargetType::kCPU:
-      return "CPU";
-    case DeviceTargetType::kGPU:
-      return "GPU";
-    case DeviceTargetType::kUnknown:
-      return "Unknown";
-    default:
-      return "";
+std::vector<size_t> GetUniqueTensorListSize(const std::vector<tensor::TensorPtr> &tensor_list) {
+  std::vector<size_t> before_padding_sizes;
+  std::unordered_set<tensor::TensorPtr> unique_list;
+  for (size_t i = 0; i < tensor_list.size(); ++i) {
+    const auto &tensor = tensor_list[i];
+    if (!unique_list.insert(tensor).second) {
+      MS_LOG(EXCEPTION) << "Tensor input should be unique. Tensor[" << i << "], " << tensor->ToString();
+    }
+    auto real_size = tensor->Size();
+    if (tensor->device_address() != nullptr) {
+      const auto &device_address = std::dynamic_pointer_cast<DeviceAddress>(tensor->device_address());
+      real_size = device_address->GetSize();
+    }
+    before_padding_sizes.emplace_back(real_size);
   }
-  return "";
-}
-
-RES_EXPORT DeviceTargetType StringToDeviceType(const std::string &target_name) {
-  if (target_name == "Ascend") {
-    return DeviceTargetType::kAscend;
-  }
-  if (target_name == "CPU") {
-    return DeviceTargetType::kCPU;
-  }
-  if (target_name == "GPU") {
-    return DeviceTargetType::kGPU;
-  }
-  return DeviceTargetType::kUnknown;
+  return before_padding_sizes;
 }
 
 }  // namespace device
