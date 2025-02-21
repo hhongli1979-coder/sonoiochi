@@ -331,11 +331,6 @@ DeviceEventPtr AscendDeviceResManager::CreateEventWithFlag(bool enable_timing, b
   return ascend_res_manager_->CreateEventWithFlag(enable_timing, blocking);
 }
 
-void AscendDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor,
-                                    const std::string &to, bool blocking, bool *return_self) {
-  return ascend_res_manager_->MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
-}
-
 bool AscendDeviceResManager::GetMemUceInfo(int32_t device_id) { return ascend_res_manager_->GetMemUceInfo(device_id); }
 
 std::vector<uint64_t> AscendDeviceResManager::GetOptimizerTimestamps() {

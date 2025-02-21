@@ -40,7 +40,6 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "utils/file_utils.h"
 #include "graph/def_types.h"
-#include "runtime/device/move_to.h"
 #include "acl/acl_rt.h"
 #include "include/backend/distributed/cluster/cluster_context.h"
 #include "plugin/res_manager/ascend/collective/ccool_collective_comm_lib.h"
@@ -793,11 +792,6 @@ DeviceEventPtr AscendResManager::CreateEventWithFlag(bool enable_timing, bool bl
   std::lock_guard<std::mutex> lock(device_events_mutex_);
   device_events_.push_back(event);
   return event;
-}
-
-void AscendResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor,
-                              const std::string &to, bool blocking, bool *return_self) {
-  device::MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
 }
 
 bool AscendResManager::GetMemUceInfo(int32_t device_id) {

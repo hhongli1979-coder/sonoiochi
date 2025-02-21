@@ -36,6 +36,7 @@
 #include "include/backend/mbuf_device_address.h"
 #include "utils/ordered_set.h"
 #include "pybind_api/ir/tensor_register/tensor_func_reg.h"
+#include "runtime/device/move_to.h"
 
 namespace mindspore {
 namespace pynative::autograd {
@@ -743,15 +744,12 @@ uintptr_t TensorPybind::DataPtr(const Tensor &tensor) {
 TensorPtr TensorPybind::MoveTo(const Tensor &self, const std::string &to, bool blocking) {
   py::gil_scoped_release gil_release;
   MS_LOG(INFO) << "Try move tensor to " << to;
-  auto context = GetDeviceCtx(to);
-  MS_EXCEPTION_IF_NULL(context);
   auto target_tensor = std::make_shared<tensor::Tensor>(self.data_type(), self.shape());
   target_tensor->set_device_address(nullptr);
   bool return_self = false;
   // make sure op execute end before data copy
   runtime::Pipeline::Get().WaitForward();
-  context->device_res_manager_->MoveTo(std::make_shared<tensor::Tensor>(self), target_tensor, to, blocking,
-                                       &return_self);
+  device::MoveTo(std::make_shared<tensor::Tensor>(self), target_tensor, to, blocking, &return_self);
   if (return_self) {
     return std::make_shared<tensor::Tensor>(self);
   }

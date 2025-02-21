@@ -20,7 +20,6 @@
 
 namespace mindspore {
 namespace device {
-
 std::vector<size_t> GetUniqueTensorListSize(const std::vector<tensor::TensorPtr> &tensor_list) {
   std::vector<size_t> before_padding_sizes;
   std::unordered_set<tensor::TensorPtr> unique_list;
