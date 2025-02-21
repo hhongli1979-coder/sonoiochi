@@ -34,6 +34,7 @@ namespace irpass {
 class ComposeConsecutiveTranspose : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    MS_LOG(DEBUG) << "enter ComposeConsecutiveTranspose.";
     is_match_ = false;
 
     auto fg = node->func_graph();
@@ -69,6 +70,9 @@ class ComposeConsecutiveTranspose : public AnfVisitor {
 
     auto input = prev_cnode->input(1);
     auto transpose_new = fg->NewCNode({NewValueNode(prim::kPrimTranspose), input, NewValueNode(MakeValue(perm))});
+    transpose_new->set_scope(prev_cnode->scope());
+
+    MS_LOG(DEBUG) << "ComposeConsecutiveTranspose success.";
     return transpose_new;
   }
 
@@ -93,7 +97,7 @@ class ComposeConsecutiveTranspose : public AnfVisitor {
     MS_EXCEPTION_IF_NULL(mng);
     auto iter = mng->node_users().find(node);
     if (iter == mng->node_users().end()) {
-      MS_LOG(ERROR) << "node has no output in manager";
+      MS_LOG(DEBUG) << "node has no output in manager";
       return false;
     }
     if (iter->second.size() != 1) {

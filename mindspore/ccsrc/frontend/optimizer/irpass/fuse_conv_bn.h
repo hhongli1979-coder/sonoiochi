@@ -45,6 +45,7 @@ namespace irpass {
 class FuseConvBN : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    MS_LOG(DEBUG) << "enter FuseConvBN.";
     is_match_ = false;
 
     auto fg = node->func_graph();
@@ -56,7 +57,7 @@ class FuseConvBN : public AnfVisitor {
     };
     AnfVisitor::Match(prim::kPrimTupleGetItem, {IsBatchNormExtCNode, IsVNode})(node);
     if (!is_match_) {
-      MS_LOG(ERROR) << "When fuse Conv+BN+Getitem, GetItem not match, node: " << node->DebugString();
+      MS_LOG(INFO) << "When fuse Conv+BN+Getitem, GetItem not match, node: " << node->DebugString();
       return nullptr;
     }
     is_match_ = false;
@@ -77,15 +78,15 @@ class FuseConvBN : public AnfVisitor {
     AnfVisitor::Match(prim::kPrimBatchNormExt,
                       {IsConvCNode, IsNode, IsNode, IsNode, IsNode, IsVNode, IsVNode, IsVNode})(bn_cnode);
     if (!is_match_) {
-      MS_LOG(ERROR) << "When fuse Conv+BN+Getitem, BatchNorm not match, bn_cnode: " << bn_cnode->DebugString();
+      MS_LOG(INFO) << "When fuse Conv+BN+Getitem, BatchNorm not match, bn_cnode: " << bn_cnode->DebugString();
       return nullptr;
     }
-    MS_LOG(ERROR) << "bn_cnode: " << bn_cnode->DebugString();
+    MS_LOG(DEBUG) << "bn_cnode: " << bn_cnode->DebugString();
     // get conv bn inputs
     // {prim::kPrimBatchNormExt, {prim:kPrimConvolution, ...}, weight, bias, running_mean,
     // running_var, training, momentum, epsilon}
     auto conv_cnode = bn_cnode->input(1)->cast<CNodePtr>();
-    MS_LOG(ERROR) << "conv_cnode: " << conv_cnode->DebugString();
+    MS_LOG(DEBUG) << "conv_cnode: " << conv_cnode->DebugString();
     MS_EXCEPTION_IF_NULL(conv_cnode);
 
     auto bn_weight = bn_cnode->input(2);
@@ -141,7 +142,7 @@ class FuseConvBN : public AnfVisitor {
     MS_LOG(DEBUG) << "kernel_nums: " << kernel_nums;
     if (kernel_nums <= 0) {
       MS_LOG(ERROR) << "kernel_nums <= 0 is not supported, but got: " << kernel_nums
-                    << ", conv.weight: " << conv_weight->DebugString();
+                    << ", conv_weight: " << conv_weight->DebugString();
       return nullptr;
     }
     // get bn_weight, bn_bias, bn_running_mean, bn_running_var, bn_epsilon
@@ -213,20 +214,20 @@ class FuseConvBN : public AnfVisitor {
     // cal new_conv_bias = orig_conv_bias * new_bn_weight + new_bn_bias
     CalcNewConvBias(new_conv_bias, conv_bias_data, new_bn_weight, new_bn_bias, kernel_nums);
 
-    MS_LOG(ERROR) << "conv_weight_data[2]: " << std::setprecision(10) << conv_weight_data[2];
-    MS_LOG(ERROR) << "bn_epsilon_data: " << std::setprecision(10) << bn_epsilon_data;
+    MS_LOG(DEBUG) << "conv_weight_data[2]: " << std::setprecision(10) << conv_weight_data[2];
+    MS_LOG(DEBUG) << "bn_epsilon_data: " << std::setprecision(10) << bn_epsilon_data;
 
     if (kernel_nums > 2) {
       if (!is_bias_none) {
-        MS_LOG(ERROR) << "conv_bias_data[2]: " << std::setprecision(10) << conv_bias_data[2];
+        MS_LOG(DEBUG) << "conv_bias_data[2]: " << std::setprecision(10) << conv_bias_data[2];
       }
-      MS_LOG(ERROR) << "bn_weight_data[2]: " << std::setprecision(10) << bn_weight_data[2]
+      MS_LOG(DEBUG) << "bn_weight_data[2]: " << std::setprecision(10) << bn_weight_data[2]
                     << ", bn_bias_data[2]: " << std::setprecision(10) << bn_bias_data[2];
-      MS_LOG(ERROR) << "bn_var_data[2]: " << std::setprecision(10) << bn_var_data[2]
+      MS_LOG(DEBUG) << "bn_var_data[2]: " << std::setprecision(10) << bn_var_data[2]
                     << ", bn_mean_data[2]: " << std::setprecision(10) << bn_mean_data[2];
-      MS_LOG(ERROR) << "new_bn_weight[2]: " << std::setprecision(10) << new_bn_weight[2]
+      MS_LOG(DEBUG) << "new_bn_weight[2]: " << std::setprecision(10) << new_bn_weight[2]
                     << ", new_bn_bias[2]: " << std::setprecision(10) << new_bn_bias[2];
-      MS_LOG(ERROR) << "new_conv_weight[2]: " << std::setprecision(10) << new_conv_weight[2]
+      MS_LOG(DEBUG) << "new_conv_weight[2]: " << std::setprecision(10) << new_conv_weight[2]
                     << ", new_conv_bias[2]: " << std::setprecision(10) << new_conv_bias[2];
     }
     // create new value node
@@ -239,7 +240,8 @@ class FuseConvBN : public AnfVisitor {
     auto conv_cnode_new =
       fg->NewCNode({NewValueNode(prim::kPrimConvolution), conv_input, new_conv_weight_node, new_conv_bias_node,
                     conv_stride, conv_padding, conv_dilation, conv_transposed, conv_output_padding, conv_groups});
-    MS_LOG(ERROR) << ">>> Conv + BN fusion done";
+    conv_cnode_new->set_scope(conv_cnode->scope());
+    MS_LOG(DEBUG) << ">>> Conv + BN fusion done";
 
     delete[] new_bn_weight;
     delete[] new_bn_bias;
@@ -282,12 +284,12 @@ class FuseConvBN : public AnfVisitor {
     MS_EXCEPTION_IF_NULL(manager);
     auto iter = manager->node_users().find(node);
     if (iter == manager->node_users().end()) {
-      MS_LOG(ERROR) << "node has no output in manager";
+      MS_LOG(DEBUG) << "node has no output in manager.";
       return false;
     }
     auto output_info_list = iter->second;
     if (output_info_list.size() != 1) {
-      MS_LOG(DEBUG) << "fusion node has multi output nodes";
+      MS_LOG(DEBUG) << "fusion node has multi output nodes.";
       return true;
     }
     return false;
