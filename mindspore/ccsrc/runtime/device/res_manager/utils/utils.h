@@ -20,6 +20,7 @@
 #include <vector>
 #include "utils/device_type.h"
 #include "runtime/device/res_manager/utils/visible.h"
+#include "ir/tensor.h"
 
 namespace mindspore {
 namespace device {
