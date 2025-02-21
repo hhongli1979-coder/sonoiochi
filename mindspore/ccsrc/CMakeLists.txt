@@ -34,13 +34,13 @@ endif()
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/proto_compile_config.cmake)
 
 # for pybind_api/np_dtype/np_dtypes.cc
-find_package(Python3 COMPONENTS Interpreter Development)
-if(Python3_FOUND)
-    find_package(Python3 COMPONENTS NumPy Development)
-    if(Python3_NumPy_FOUND)
-        include_directories(${Python3_NumPy_INCLUDE_DIRS})
-    endif()
-endif()
+# find_package(Python3 COMPONENTS Interpreter Development)
+# if(Python3_FOUND)
+#     find_package(Python3 COMPONENTS NumPy Development)
+#     if(Python3_NumPy_FOUND)
+#         include_directories(${Python3_NumPy_INCLUDE_DIRS})
+#     endif()
+# endif()
 
 ## make sub objects
 set(SUB_COMP
@@ -50,6 +50,7 @@ set(SUB_COMP
         frontend/operator
         frontend/expander
         frontend/ir
+        frontend/np_dtypes
         pipeline/jit/ps
         pipeline/jit/pi
         pipeline/jit/trace
@@ -72,14 +73,15 @@ endforeach()
 set(PYBIND_SRC
     pybind_api/ops/empty.cc
     pybind_api/hal/comm_handle_py.cc
-    pybind_api/np_dtype/np_dtypes.cc
+    # pybind_api/np_dtype/np_dtypes.cc
 )
 list(APPEND SUB_OBJECTS_SRC ${PYBIND_SRC})
 
 set_property(SOURCE ${SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
 add_library(mindspore_frontend SHARED ${SUB_OBJECTS_SRC})
 target_link_libraries(mindspore_frontend PRIVATE mindspore_backend mindspore_core mindspore::pybind11_module
-                      mindspore_pyboost mindspore_common mindspore_ops mindspore_backend_manager proto_input)
+                      mindspore_pyboost mindspore_common mindspore_ops mindspore_backend_manager proto_input
+                      securec)
 # for PYBIND_SRC
 target_compile_definitions(mindspore_frontend PRIVATE FRONTEND_DLL BUILDING_ME_DLL BUILDING_NP_DTYPE_DLL)
 
@@ -90,16 +92,17 @@ endif()
 
 # target_link_libraries(mindspore_frontend PUBLIC proto_input mindspore::protobuf)
 # UPDATE
-target_link_libraries(mindspore_frontend PRIVATE securec mindspore::flatbuffers)
+# target_link_libraries(mindspore_frontend PRIVATE securec)
+# target_link_libraries(mindspore_frontend PRIVATE mindspore::flatbuffers)
 
-if(CMAKE_SYSTEM_NAME MATCHES "Windows")
-elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    target_link_libraries(mindspore_frontend PRIVATE mindspore::eigen mindspore::json)
-else()
-    if(ENABLE_CPU AND NOT WIN32)
-    target_link_libraries(mindspore_frontend PRIVATE mindspore::eigen mindspore::json)
-    endif()
-endif()
+# if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+# elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+#     target_link_libraries(mindspore_frontend PRIVATE mindspore::eigen mindspore::json)
+# else()
+#     if(ENABLE_CPU AND NOT WIN32)
+#     target_link_libraries(mindspore_frontend PRIVATE mindspore::eigen mindspore::json)
+#     endif()
+# endif()
 
 set(COMMON_SUB_COMP
         availability
