@@ -45,6 +45,24 @@ class HcclKernel : public KernelMod {
   ~HcclKernel() override = default;
 
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
+  void Reset() {
+    hccl_kernel_input_shape_list_.clear();
+    hccl_kernel_output_shape_list_.clear();
+    hccl_data_type_list_.clear();
+    hccl_format_list_.clear();
+    hccl_count_ = 0;
+    // HcclReduceOp op_type_;
+    root_id_ = 0;
+    src_rank_ = 0;
+    dest_rank_ = 0;
+    group_ = "";
+    comm_ = nullptr;
+    // std::mutex hccl_mutex_;
+    // std::condition_variable cond_;
+    loop_size_ = 0;
+    is_graph_mode_ = false;
+    use_lccl_ = false;
+  }
 
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 

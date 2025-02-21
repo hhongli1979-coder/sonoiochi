@@ -62,7 +62,7 @@ class SuperKernelActor : public DebugAwareActor {
     kernel_async_launch_aid_ = KernelAsyncLaunchActor::GetInstance()->GetAID();
     somas_info_ = graph_->MutableSomasInfo();
   }
-  ~SuperKernelActor() override = default;
+  ~SuperKernelActor() override;
 
   size_t FetchInputNodePosition(const AnfNodePtr &intput_node);
   virtual void FetchInputDeviceTensor(OpContext<DeviceTensor> *const context);
@@ -127,11 +127,12 @@ class SuperKernelActor : public DebugAwareActor {
   void FetchPersistentDeviceTensor();
 
   void UpdateMemoryTraceMangerStatus(OpContext<DeviceTensor> *const context);
-  void SetTraceMemoryForKernel(const KernelActorPtr &kernel_actor);
+  void SetTraceMemoryForKernel(const KernelActorPtr &kernel_actor, bool safe_update = false);
   // Allocate block memory for use trace memory (run by static shape) step.
   void AllocateTraceMemory(OpContext<DeviceTensor> *const context) const;
   // Free block memory for use trace memory (run by static shape) step.
   void FreeTraceMemory() const;
+  void SetInputMemory(const KernelActorPtr &kernel_actor) const;
 
   // Handle copy output for different device type kernel.
   bool CopyHeterogeneousOutput(OpContext<DeviceTensor> *const context, const KernelActorPtr &kernel_actor) const;
@@ -146,6 +147,9 @@ class SuperKernelActor : public DebugAwareActor {
 
   void FetchParameterInput(const KernelActorPtr &kernel_actor, OpContext<DeviceTensor> *const context);
   void FreeInputParamWithoutUser(OpContext<DeviceTensor> *const context);
+
+  void DispatchBatchKernels(size_t index, OpContext<DeviceTensor> *const context);
+  void ParallelDispatchKernels(OpContext<DeviceTensor> *const context);
 
   friend class GraphScheduler;
   KernelGraphPtr graph_;
@@ -197,6 +201,7 @@ class SuperKernelActor : public DebugAwareActor {
   AID kernel_async_launch_aid_;
 
   bool enable_trace_memory_;
+  bool affinity_init_{false};
 };
 
 using SuperKernelActorPtr = std::shared_ptr<SuperKernelActor>;

@@ -27,6 +27,8 @@
 
 #include "utils/profile.h"
 
+#include <pthread.h>
+
 namespace mindspore {
 namespace runtime {
 constexpr size_t kThreadNameThreshold = 15;
@@ -48,8 +50,23 @@ void AsyncRQueue::SetThreadName() const {
 }
 
 void AsyncRQueue::BindCoreForThread() {
+  static std::map<std::string, int> batch_launch_thread_to_core_idx = {
+    {"batch_launch_0", 0}, {"batch_launch_1", 1}, {"batch_launch_2", 2}, {"batch_launch_3", 3}};
+
   auto &bind_core_manager = ThreadBindCore::GetInstance();
   if (bind_core_manager.is_enable_thread_bind_core_) {
+    auto iter = batch_launch_thread_to_core_idx.find(name_);
+    if (iter != batch_launch_thread_to_core_idx.end()) {
+      const auto &rt_core_list = bind_core_manager.get_thread_bind_core_list(kBindCoreModule::kMINDDATA);
+      if (rt_core_list.empty()) {
+        MS_LOG(WARNING) << "Failed to bind thread core as no available core assigned to Pynative threads.";
+      } else {
+        bind_core_manager.bind_thread_core({rt_core_list[iter->second]});
+        MS_LOG(WARNING) << "The thread: " << name_ << " bind core : " << rt_core_list[iter->second];
+      }
+      return;
+    }
+
     const auto &core_list = bind_core_manager.get_thread_bind_core_list(kBindCoreModule::kPYNATIVE);
     if (core_list.empty()) {
       MS_LOG(WARNING) << "Failed to bind thread core as no available core assigned to Pynative threads.";
@@ -81,6 +98,37 @@ void AsyncRQueue::WorkerLoop() {
   }
 
   BindCoreForThread();
+
+  auto enalbe_rt_thread = common::GetEnv("MS_ENABLE_RT_THREAD_LAUNCH");
+  if (name_ == "batch_launch_0" or name_ == "batch_launch_1") {
+    if (enalbe_rt_thread == "on") {
+      if (!affinity_init_) {
+        pthread_t tid = pthread_self();
+  
+        struct sched_param param;
+        int policy;
+        pthread_getschedparam(tid, &policy, &param);
+        param.sched_priority = 99;
+        pthread_setschedparam(tid, policy, &param);
+  
+        MS_LOG(WARNING) << "Set rqueue" << name_ << " priority to " << param.sched_priority;
+
+        affinity_init_ = true;
+      }
+    }
+    if (enalbe_rt_thread == "always") {
+      pthread_t tid = pthread_self();
+  
+      struct sched_param param;
+      int policy;
+      pthread_getschedparam(tid, &policy, &param);
+      param.sched_priority = 99;
+      pthread_setschedparam(tid, policy, &param);
+  
+      MS_LOG(WARNING) << "Set rqueue" << name_ << " priority to " << param.sched_priority;
+    }
+  }
+
 
   while (true) {
     std::shared_ptr<AsyncTask> task = tasks_queue_.Head();
