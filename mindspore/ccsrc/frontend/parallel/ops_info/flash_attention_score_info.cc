@@ -1570,7 +1570,9 @@ Status FlashAttentionScoreInfo::ComputeReplaceGraphForLoadBalance(const CNodePtr
   }
   AnfNodePtr attn_mask_target = gen_g.virtual_input_node();
   if (is_input_passed_[ops::kFlashAttentionScoreInputAttnMaskIndex] && !is_attn_mask_compressed_) {
-    LoadBalanceExchange(all_gather_idx, group, attn_mask_exchange, &attn_mask_target, &gen_g);
+    auto cast_attn_mask_exchange = gen_g.PushBack({gen_g.NewOpInst(CAST), attn_mask_exchange, CreatInt64Imm(static_cast<int64_t>(kNumberTypeInt8))});
+    LoadBalanceExchange(all_gather_idx, group, cast_attn_mask_exchange, &attn_mask_target, &gen_g);
+    attn_mask_target = gen_g.PushBack({gen_g.NewOpInst(CAST), attn_mask_target, CreatInt64Imm(static_cast<int64_t>(kNumberTypeUInt8))});
   }
 
   AnfNodePtr flash_attention_score_keep;
