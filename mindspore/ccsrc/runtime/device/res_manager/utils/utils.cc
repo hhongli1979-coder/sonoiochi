@@ -15,6 +15,9 @@
  */
 #include "runtime/device/res_manager/utils/utils.h"
 
+#include <unordered_set>
+#include "include/backend/device_address.h"
+
 namespace mindspore {
 namespace device {
 
