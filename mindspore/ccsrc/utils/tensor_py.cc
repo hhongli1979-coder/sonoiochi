@@ -109,6 +109,8 @@ const py::object TensorPy::GetParentTensor() {
 
 void TensorPy::SetParentTensor(const py::object &parent) { parent_tensor_ = parent; }
 
+void TensorPy::SetTensor(const BaseTensorPtr &tensor) { tensor_ = tensor; }
+
 const py::object TensorPy::GetIndexOfParent() {
   if (!index_of_parent_.check() || index_of_parent_.is_none()) {
     return py::none();

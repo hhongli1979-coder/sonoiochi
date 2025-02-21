@@ -35,7 +35,7 @@ class COMMON_EXPORT TensorPy;
 using TensorPyPtr = std::shared_ptr<TensorPy>;
 using TensorPyPtrList = std::vector<std::shared_ptr<TensorPy>>;
 
-class COMMON_EXPORT TensorPy {
+class COMMON_EXPORT TensorPy : public Value {
  public:
   TensorPy() = default;
 
@@ -111,6 +111,16 @@ class COMMON_EXPORT TensorPy {
   /// Destructor of TensorPy.
   ~TensorPy() = default;
 
+  MS_DECLARE_PARENT(TensorPy, Value);
+
+  bool operator==(const Value &other) const override {
+    if (other.isa<TensorPy>()) {
+      auto &other_ = static_cast<const TensorPy &>(other);
+      return *this == other_;
+    }
+    return false;
+  }
+
   /// \brief Indicates whether the tensor is initialized.
   ///
   /// \return True or False, initialize or not.
@@ -180,6 +190,8 @@ class COMMON_EXPORT TensorPy {
   ///
   /// \param[in] parent [py::object] Parent Tensor.
   void SetParentTensor(const py::object &parent);
+
+  void SetTensor(const BaseTensorPtr &tensor);
 
   /// \brief Get an index value of another Tensor.
   ///
@@ -315,7 +327,7 @@ class COMMON_EXPORT TensorPy {
   /// \brief Get display information of this TensorPy.
   ///
   /// \return The display information of this TensorPy.
-  std::string ToString() const;
+  std::string ToString() const override;
 
   /// \brief Get display information in repr form.
   ///
