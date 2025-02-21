@@ -106,6 +106,8 @@ class BACKEND_EXPORT AsyncRQueue {
 
   bool disable_multi_thread_{false};
 
+  bool affinity_init_{false};
+
   std::map<std::string, int> thread_to_core_idx = {
     {"frontend_queue", 0}, {"backend_queue", 1}, {"launch_queue", 2}, {"bprop_queue", 3}};
 };
