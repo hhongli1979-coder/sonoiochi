@@ -321,7 +321,7 @@ void GEBackend::Init() {
   device_context->Initialize();
 }
 
-BackendGraphId GEBackend::Build(const FuncGraphPtr &func_graph) {
+BackendGraphId GEBackend::Build(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config) {
   WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(INFO) << "Status record: start compile function graph: " << func_graph->ToString();
@@ -359,9 +359,9 @@ BackendGraphId GEBackend::Build(const FuncGraphPtr &func_graph) {
   // check if supported in ge_backend, and the compile_type
   auto compile_type = CheckGraph(func_graph);
   if (compile_type == CompileType::WholeGraph) {
-    PROF_START(CompileSubGraph);
-    auto graph_id = CompileWholeGraph(func_graph);
-    PROF_END(CompileSubGraph);
+    PROF_START(CompileWholeGraph);
+    auto graph_id = CompileWholeGraph(func_graph, backend_jit_config);
+    PROF_END(CompileWholeGraph);
     PROF_END(compile_backend_graph);
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCompileGraphs, start_time,
                                     profiler::GetClockSyscnt(), 1);
@@ -370,7 +370,7 @@ BackendGraphId GEBackend::Build(const FuncGraphPtr &func_graph) {
   }
   if (compile_type == CompileType::SubGraph) {
     PROF_START(CompileSubGraph);
-    auto graph_id = CompileSubGraph(func_graph);
+    auto graph_id = CompileSubGraph(func_graph, backend_jit_config);
     PROF_END(CompileSubGraph);
     PROF_END(compile_backend_graph);
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCompileGraphs, start_time,
@@ -708,7 +708,8 @@ void GEBackend::InitCommGroup(const FuncGraphPtr &root_graph) {
   instance->Clear();
 }
 
-BackendGraphId GEBackend::CompileWholeGraph(const FuncGraphPtr &func_graph) {
+BackendGraphId GEBackend::CompileWholeGraph(const FuncGraphPtr &func_graph,
+                                            const BackendJitConfig &backend_jit_config) {
   MS_EXCEPTION_IF_NULL(func_graph);
 
   MS_LOG(INFO) << "Status record: start compile graph." << func_graph->ToString();
@@ -717,7 +718,7 @@ BackendGraphId GEBackend::CompileWholeGraph(const FuncGraphPtr &func_graph) {
 
   auto kg_mgr = std::make_shared<session::KernelGraphMgr>();
   KernelGraphPtr root_graph =
-    kg_mgr->ConstructKernelGraph(func_graph, &all_graphs, device::DeviceType::kAscend, jit_setting_);
+    kg_mgr->ConstructKernelGraph(func_graph, &all_graphs, device::DeviceType::kAscend, backend_jit_config);
   MS_EXCEPTION_IF_NULL(root_graph);
   for (const auto &graph : all_graphs) {
     MS_EXCEPTION_IF_NULL(graph);
@@ -1728,12 +1729,12 @@ std::string GEBackend::ExportIR(const FuncGraphPtr &anf_graph, const std::string
   return device_context->graph_executor_->ExportDFGraph(file_name, anf_graph, is_save_to_file);
 }
 
-BackendGraphId GEBackend::CompileSubGraph(const FuncGraphPtr &func_graph) {
+BackendGraphId GEBackend::CompileSubGraph(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(INFO) << "Status record: start compile graph: " << func_graph->ToString();
   // compile graph
   auto manager = func_graph->manager();
-  CompileGraph(func_graph);
+  CompileGraph(func_graph, backend_jit_config);
   auto mscontext = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(mscontext);
   MS_EXCEPTION_IF_NULL(manager);
@@ -1749,12 +1750,12 @@ BackendGraphId GEBackend::CompileSubGraph(const FuncGraphPtr &func_graph) {
     if (sub_graph != func_graph && sub_graph != nullptr && !sub_graph->has_flag(kFlagJitCallGraph) &&
         !skip_inline_graph) {
       MS_LOG(INFO) << "Compile sub graph " << sub_graph->ToString();
-      CompileGraph(sub_graph);
+      CompileGraph(sub_graph, backend_jit_config);
     }
   }
 
   // Construct the graph compiler info.
-  auto graph_compiler_info = ConstructGraphCompilerInfo(func_graph);
+  auto graph_compiler_info = ConstructGraphCompilerInfo(func_graph, backend_jit_config);
   MS_LOG(INFO) << "Status record: construct the graph compiler info.";
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
   if ((!graph_compiler_info->graphs_.empty()) || graph_compiler_info->control_nodes_.size() > 1) {
@@ -1782,7 +1783,7 @@ BackendGraphId GEBackend::CompileSubGraph(const FuncGraphPtr &func_graph) {
   return cur_graph_id;
 }
 
-void GEBackend::CompileGraph(const FuncGraphPtr &func_graph) {
+void GEBackend::CompileGraph(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config) {
   MS_EXCEPTION_IF_NULL(func_graph);
   uint64_t start_time = profiler::GetClockSyscnt();
   // Split graph to segments.
@@ -1795,11 +1796,11 @@ void GEBackend::CompileGraph(const FuncGraphPtr &func_graph) {
 
   // Foreach the segments to compile graph.
   for (const auto &segment : segments) {
-    CompileGraphFromSegment(segment);
+    CompileGraphFromSegment(segment, backend_jit_config);
   }
 }
 
-void GEBackend::CompileGraphFromSegment(const GraphSegmentPtr &segment) {
+void GEBackend::CompileGraphFromSegment(const GraphSegmentPtr &segment, const BackendJitConfig &backend_jit_config) {
   MS_EXCEPTION_IF_NULL(segment);
   // Compile the normal nodes, which doesn't contain the cut node.
   if (segment->nodes_.empty()) {
@@ -1826,7 +1827,7 @@ void GEBackend::CompileGraphFromSegment(const GraphSegmentPtr &segment) {
     device_context->Initialize();
 
     GraphId graph_id = graph_compiler_->CompileGraph(segment, std::make_pair(inputs, outputs), device_context,
-                                                     jit_setting_, device::RunMode::kGraphMode, false);
+                                                     backend_jit_config, device::RunMode::kGraphMode, false);
     auto new_fg = graph_compiler_->Fetch(graph_id);
     MS_EXCEPTION_IF_NULL(new_fg);
 
@@ -1855,7 +1856,7 @@ void GEBackend::CompileGraphFromSegment(const GraphSegmentPtr &segment) {
 }
 
 std::shared_ptr<mindspore::ge_backend::runtime::GraphCompilerInfo> GEBackend::ConstructGraphCompilerInfo(
-  const FuncGraphPtr &root_graph) {
+  const FuncGraphPtr &root_graph, const BackendJitConfig &backend_jit_config) {
   MS_EXCEPTION_IF_NULL(root_graph);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
 
@@ -1888,10 +1889,11 @@ std::shared_ptr<mindspore::ge_backend::runtime::GraphCompilerInfo> GEBackend::Co
       context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     strategy = mindspore::ge_backend::runtime::GraphExecutionStrategy::kPipelineWithExecutionOrder;
   }
-  auto compile_func = [graph_compiler = this->graph_compiler_, jit_setting = this->jit_setting_](
+  auto compile_func = [graph_compiler = this->graph_compiler_, backend_jit_config](
                         const GraphSegmentPtr &segment, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
                         const DeviceContext *device_context, device::RunMode run_mode) -> KernelGraphPtr {
-    auto graph_id = graph_compiler->CompileGraph(segment, io_nodes, device_context, jit_setting, run_mode, false);
+    auto graph_id =
+      graph_compiler->CompileGraph(segment, io_nodes, device_context, backend_jit_config, run_mode, false);
     return graph_compiler->Fetch(graph_id);
   };
 
