@@ -1034,7 +1034,7 @@ class Parameter(Tensor_):
             >>> x = Parameter(Tensor(np.array([1, 2], dtype=np.float32)), name="param")
             >>> x._offload()
         """
-        return Tensor_._offload(self, True)
+        return Tensor_._offload(self, True, self.name)
 
 
     def _load(self):
@@ -1053,7 +1053,7 @@ class Parameter(Tensor_):
             >>> x._offload()
             >>> x._load()
         """
-        return Tensor_._load(self)
+        return Tensor_._load(self, self.name)
 
 
 class ParameterTuple(tuple):
