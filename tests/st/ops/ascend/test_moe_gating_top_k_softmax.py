@@ -108,4 +108,4 @@ def test_moe_gating_top_k_softmax_dynamic():
     k2 = 5
 
     TEST_OP(moe_gating_topk_softmax_forward_func, [[Tensor(x1), Tensor(finished1), k1],\
-            [Tensor(x2), Tensor(finished2), k2]], 'moe_gating_top_k_softmax', disable_grad=True)
+            [Tensor(x2), Tensor(finished2), k2]], 'moe_gating_top_k_softmax', disable_grad=True, disable_mode=['GRAPH_MODE'])

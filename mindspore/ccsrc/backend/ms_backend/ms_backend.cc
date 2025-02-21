@@ -370,7 +370,6 @@ void MSBackend::RunGraphByActors(BackendGraphId graph_id, const GraphCompilerInf
   auto actor_set = runtime::GraphScheduler::GetInstance().Fetch(graph_id);
   if (actor_set == nullptr) {
     actor_set = RealCompileGraphBeforeRunActor(graph_id, graph_compiler_info, args, no_multi_graph);
-    first_step_ = true;
   }
   MS_EXCEPTION_IF_NULL(actor_set);
 
@@ -412,14 +411,10 @@ void MSBackend::RunGraphByActors(BackendGraphId graph_id, const GraphCompilerInf
 void MSBackend::RunActorSet(BackendGraphId graph_id, runtime::ActorSet *actor_set,
                             const GraphCompilerInfo &graph_compiler_info, const VectorRef &args, bool no_multi_graph,
                             VectorRef *outputs) {
-  if (!first_step_) {
-    WaitTaskFinish();
-    WaitMultiStream(graph_compiler_info);
-    ContiguousArgs(args, graph_compiler_info);
-    WaitTaskFinish();
-  } else {
-    first_step_ = false;
-  }
+  WaitTaskFinish();
+  WaitMultiStream(graph_compiler_info);
+  ContiguousArgs(args, graph_compiler_info);
+  WaitTaskFinish();
 
   auto graphs = graph_compiler_info.graphs_;
   auto &device_contexts = graph_compiler_info.device_contexts_;
@@ -504,9 +499,11 @@ void MSBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_info,
 
     MS_EXCEPTION_IF_NULL(root_graph_);
     if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
-      graph_compiler_->CalculateForwardOpOutputCount(graph, inputs[graph_index], &forward_op_output_tensor_id_,
+      // Cache forward op output value node tensor ref count of kernels for back propagation graph in PyNative mode.
+      std::map<std::string, size_t> forward_op_output_tensor_id;
+      graph_compiler_->CalculateForwardOpOutputCount(graph, inputs[graph_index], &forward_op_output_tensor_id,
                                                      parameter_index);
-      op_backend_.set_forward_tensor_ref_count(forward_op_output_tensor_id_);
+      op_backend_.set_forward_tensor_ref_count(forward_op_output_tensor_id);
     }
 
     GilReleaseWithCheck gil_release;
@@ -604,16 +601,6 @@ void MSBackend::SyncStream() {
   if (!ret) {
     MS_LOG(EXCEPTION) << "Sync Stream failed";
   }
-}
-
-void MSBackend::ClearResource() {
-  graph_compiler_ = std::make_shared<GraphCompiler>();
-  graph_id_to_device_context_.clear();
-  func_graph_to_kernel_graph_ids_.clear();
-  graph_info_to_device_context_.clear();
-  control_nodes_.clear();
-  actor_to_graph_compiler_info_.clear();
-  cnode_ref_counts_.clear();
 }
 
 KernelGraphPtr MSBackend::GetGraphById(GraphId graph_id) {

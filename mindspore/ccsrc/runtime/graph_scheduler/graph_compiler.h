@@ -97,6 +97,7 @@ struct BACKEND_EXPORT GraphCompilerInfo {
         outputs_num_(outputs_num),
         inputs_num_(inputs_num),
         name_(name),
+        id_(backend_graph_id_++),
         need_erase_(need_erase),
         exist_flatten_concat_(false),
         strategy_(strategy),
@@ -116,11 +117,14 @@ struct BACKEND_EXPORT GraphCompilerInfo {
   size_t outputs_num_;
   size_t inputs_num_;
   std::string name_;
+  uint32_t id_;
   bool need_erase_;
   mutable bool exist_flatten_concat_;
   mutable GraphExecutionStrategy strategy_;
   CompileFunc compile_func_;
   std::string graph_phase_;
+
+  static uint32_t backend_graph_id_;
 };
 
 class GraphCompiler {
