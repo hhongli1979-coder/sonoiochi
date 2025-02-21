@@ -54,7 +54,7 @@ def check_results(results, check_rules):
         raise RuntimeError("run above commands failed, please check error in log.")
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='essential')
 def test_predict_llama_4p_bs4_qwen_4p_bs4():
     """
     Feature: Trainer.predict()
