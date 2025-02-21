@@ -156,7 +156,7 @@ from mindspore.ops.functional import tile
 # 51
 
 # 52
-
+from mindspore.ops.function.math_func import addcdiv_ext as addcdiv
 # 53
 
 # 54
@@ -1760,7 +1760,7 @@ __all__ = [
     # 51
     'permute',
     # 52
-
+    'addcdiv',
     # 53
 
     # 54
