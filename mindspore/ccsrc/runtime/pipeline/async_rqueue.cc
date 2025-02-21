@@ -27,7 +27,7 @@
 
 #include "utils/profile.h"
 
-#include <pthread>
+#include <pthread.h>
 
 namespace mindspore {
 namespace runtime {

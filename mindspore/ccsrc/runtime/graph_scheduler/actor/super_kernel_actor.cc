@@ -16,7 +16,7 @@
 
 #include <set>
 #include <algorithm>
-#include <pthread>
+#include <pthread.h>
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "runtime/graph_scheduler/actor/super_kernel_actor.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
