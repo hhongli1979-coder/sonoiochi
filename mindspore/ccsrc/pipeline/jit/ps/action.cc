@@ -1795,9 +1795,11 @@ bool TaskEmitAction(const ResourcePtr &resource) {
     return true;
   }
 
-  // The env MS_NEW_BACKEND and old backend will delete when new backend switch.
-  std::string new_backend_env = common::GetEnv("MS_NEW_BACKEND");
-  if (!new_backend_env.empty()) {
+  // The env MS_OLD_BACKEND and old backend will delete when new backend switch.
+  std::string old_backend_env = common::GetEnv("MS_OLD_BACKEND");
+  if (old_backend_env.empty()) {
+    SetRunMode(resource);
+
     // In pyexecute kernel, the input data would be stored in user data which is a python object, this converter
     // is used to convert user data to device ptr in device address.
     compile::set_pydata_converter(
@@ -1851,9 +1853,9 @@ bool ExecuteAction(const ResourcePtr &resource) {
     return true;
   }
 
-  // The env MS_NEW_BACKEND and old backend will delete when new backend switch.
-  std::string new_backend_env = common::GetEnv("MS_NEW_BACKEND");
-  if (!new_backend_env.empty()) {
+  // The env MS_OLD_BACKEND and old backend will delete when new backend switch.
+  std::string old_backend_env = common::GetEnv("MS_OLD_BACKEND");
+  if (old_backend_env.empty()) {
     if (!resource->HasResult(kBuildBackenkType) || !resource->HasResult(kBuildBackenkOutput)) {
       MS_LOG(INTERNAL_EXCEPTION) << "Execute args error";
     }

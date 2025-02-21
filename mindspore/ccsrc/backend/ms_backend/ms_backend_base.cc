@@ -541,8 +541,9 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
     return false;
   }
 
-  // Only support kernel by kernel mode and multi-funcgraph.
-  if (!context->IsKByKExecutorMode() || graph->func_graphs_used_total().empty()) {
+  // Only support ascend, kernel by kernel mode and multi-funcgraph.
+  static const bool is_enable_ge = (context->backend_policy() == "ge");
+  if (!is_enable_ge || !context->IsKByKExecutorMode() || graph->func_graphs_used_total().empty()) {
     MS_LOG(INFO) << "Disable switch inline, executor mode:" << context->IsKByKExecutorMode();
     return false;
   }
@@ -1065,11 +1066,8 @@ void MSBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment) {
   }
 }
 
-uint32_t MSBackendBase::backend_graph_id_ = 0;
-
 void MSBackendBase::TransformGraphToActorDAG(const GraphCompilerInfo &graph_compiler_info) {
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
-  actor_set->actor_id_ = backend_graph_id_;
   runtime::GraphScheduler::GetInstance().Schedule(actor_set);
   runtime::GraphScheduler::GetInstance().RemoveNodeAddr(graph_compiler_info);
 }
@@ -2075,10 +2073,7 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph) {
   }
 
   enable_graph_pipeline_ = CheckEnableGraphPipeline(graph_compiler_info);
-  auto cur_backend_graph_id = backend_graph_id_;
-  const ActorInfo &actor_info = graph_compiler_info->name_;
-  (void)actor_to_graph_compiler_info_.emplace(cur_backend_graph_id, std::move(graph_compiler_info));
-  ++backend_graph_id_;
+  (void)actor_to_graph_compiler_info_.emplace(graph_compiler_info->id_, graph_compiler_info);
 
   for (const auto &graph_id_to_context : graph_id_to_device_context_) {
     auto context = graph_id_to_context.second;
@@ -2089,8 +2084,8 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph) {
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCompileGraphs, start_time,
                                   profiler::GetClockSyscnt(), 1);
   MS_LOG(INFO) << "Status record: end compile function graph: " << func_graph->ToString()
-               << ", produce actor: " << actor_info;
-  return cur_backend_graph_id;
+               << ", produce actor: " << graph_compiler_info->name_;
+  return graph_compiler_info->id_;
 }
 
 RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs) {
@@ -2155,9 +2150,8 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(graph_id);
   MS_EXCEPTION_IF_NULL(actor_set);
   static auto disable_pre_build_comm = common::IsDisableRuntimeConfig(common::kRuntimePreBuildCommKernel);
-  if (!disable_pre_build_comm && !has_pre_build_comm_) {
+  if (!disable_pre_build_comm) {
     PROF_START(PreLaunchCommKernel);
-    has_pre_build_comm_ = true;
     runtime::PreLaunchComm::GetInstance().PreLaunchCommKernel(actor_set);
     PROF_END(PreLaunchCommKernel);
   }

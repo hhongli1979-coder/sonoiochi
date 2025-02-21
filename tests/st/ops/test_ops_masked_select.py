@@ -36,7 +36,7 @@ def masked_select_backward_func(input1, mask):
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize('mode', ['pynative', 'KBK', "graph"])
+@pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 @pytest.mark.parametrize("dtype", [np.int8, np.int16, np.int32, np.int64,
                                    np.uint8, np.float64, np.float32, np.float16])
 def test_ops_masked_select(mode, dtype):

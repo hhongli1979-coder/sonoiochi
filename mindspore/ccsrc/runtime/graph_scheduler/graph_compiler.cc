@@ -62,6 +62,8 @@
 
 namespace mindspore {
 namespace runtime {
+uint32_t GraphCompiler::backend_graph_id_ = 0;
+
 namespace {
 void SetSummaryNodesRefCount(const KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);

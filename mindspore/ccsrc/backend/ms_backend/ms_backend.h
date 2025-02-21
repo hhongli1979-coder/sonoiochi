@@ -72,22 +72,14 @@ class BACKEND_EXPORT MSBackend : public MSBackendBase {
 
   void RunMsGradGraph(const CNodePtr &kernel, const VectorRef &args, VectorRef *outputs) const;
 
-  // Clean the compilation cache to avoid memory leakage in dynamic shape scenarios.
-  void ClearResource();
-
   void RunActorSet(BackendGraphId graph_id, runtime::ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info,
                    const VectorRef &args, bool no_multi_graph, VectorRef *outputs);
 
   // Cache output tensor ref count of kernels for back propagation graph in PyNative mode.
   std::map<GraphId, std::map<KernelWithIndex, size_t>> cnode_ref_counts_;
 
-  // Cache forward op output value node tensor ref count of kernels for back propagation graph in PyNative mode.
-  std::map<std::string, size_t> forward_op_output_tensor_id_;
-
   mindspore::compile::OpBackend op_backend_;
   pynative::GraphAdapter graph_adapter_;
-
-  bool first_step_{true};
 };
 using MsBackendPtr = std::shared_ptr<MSBackend>;
 }  // namespace ms_backend
