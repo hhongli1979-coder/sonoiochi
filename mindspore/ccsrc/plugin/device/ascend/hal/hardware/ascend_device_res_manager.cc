@@ -35,6 +35,7 @@
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/device/move_to.h"
 #include "utils/ms_exception.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -52,7 +53,7 @@ void AscendDeviceResManager::Initialize() {
     MS_LOG(EXCEPTION) << "Kernel runtime init error.";
   }
   ResKey res_key{DeviceTargetType::kAscend, device_id};
-  ascend_res_manager_ = std::make_shared<AscendResManager>(res_key);
+  ascend_res_manager_ = static_cast<AscendResManager *>(HalResManager::GetInstance().GetOrCreateResManager(res_key));
   ascend_res_manager_->Initialize();
   initialized_ = true;
 }
