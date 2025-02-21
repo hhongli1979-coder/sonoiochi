@@ -95,7 +95,7 @@
       "mindspore/ccsrc/runtime/pipeline",
       "mindspore/ccsrc/runtime/pynative",
       "mindspore/ccsrc/runtime/runtime_conf",
-      "mindspore/ccsrc/transform/express_ir",
+      "mindspore/ccsrc/transform",
       "mindspore/ccsrc/utils",
       "mindspore/core/include",
       "mindspore/core/abstract",
