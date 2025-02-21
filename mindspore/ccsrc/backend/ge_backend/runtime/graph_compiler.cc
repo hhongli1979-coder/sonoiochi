@@ -50,7 +50,7 @@
 #include "utils/phase.h"
 #include "pipeline/jit/ps/base.h"
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "include/common/runtime_conf/runtime_conf.h"
 #include "backend/ge_backend/pass/ge_backend_optimization.h"
 #include "plugin/device/ascend/hal/hardware/ge_graph_optimization.h"
 #include "backend/ge_backend/executor/ge_graph_executor.h"
