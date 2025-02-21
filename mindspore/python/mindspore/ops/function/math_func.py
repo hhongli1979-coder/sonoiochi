@@ -56,8 +56,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, muls, sin, sinc,
                                          xlogy_op, xlogy_scalar_other_op, xlogy_scalar_self_op, trunc, histc_ext, roll,
                                          bincount_ext, rotated_iou_op, cat, narrow, var_op, pow, pow_scalar_tensor_op,
                                          frac_ext, pow_tensor_scalar_op, not_equal_op, isinf, addmv_op, cdist,
-                                         addbmm_op, addmm_op, grouped_matmul_v2, transpose_ext, grouped_matmul_v4,
-                                         inplace_erfinv_op)
+                                         addbmm_op, addmm_op, grouped_matmul_v2, transpose_ext, grouped_matmul_v4)
 # 2
 
 # 3
