@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "infer/ops_func_impl/inner_strided_slice.h"
+#include "infer/ops_func_impl/inner_strided_slice_view.h"
 
 #include <algorithm>
 #include <bitset>
@@ -66,7 +66,7 @@ struct InnerStridedSliceSliceInfo {
 int64_t GetSlicingLength(int64_t start_pos, int64_t end_pos, int64_t strides, int64_t x_dim) {
   int64_t slicing_length = 0;
   if (strides <= 0) {
-    MS_EXCEPTION(ValueError) << "For 'InnerStridedSlice', input 'strides' must be positive.";
+    MS_EXCEPTION(ValueError) << "For 'InnerStridedSliceView', input 'strides' must be positive.";
   }
   if (x_dim == abstract::Shape::kShapeDimAny) {
     return abstract::Shape::kShapeDimAny;
@@ -208,13 +208,13 @@ ShapeVector ComputeInferShape(const ShapeVector &begin_v, const ShapeVector &end
 }
 }  // namespace
 
-BaseShapePtr InnerStridedSliceFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                                   const std::vector<AbstractBasePtr> &input_args) const {
+BaseShapePtr InnerStridedSliceViewFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                                       const std::vector<AbstractBasePtr> &input_args) const {
   ShapeVector ret_in_shape;
   auto prim_name = primitive->name();
   auto x_shape = input_args[kInputIndex0]->GetShape()->GetShapeVector();
   if (x_shape.size() == 0) {
-    MS_EXCEPTION(TypeError) << "For 'InnerStridedSlice', input can not be a scalar.";
+    MS_EXCEPTION(TypeError) << "For 'InnerStridedSliceView', input can not be a scalar.";
   }
   auto begin_info = GetSliceInfo(input_args[kIndex1]);
   auto end_info = GetSliceInfo(input_args[kIndex2]);
@@ -244,8 +244,8 @@ BaseShapePtr InnerStridedSliceFuncImpl::InferShape(const PrimitivePtr &primitive
   return std::make_shared<abstract::Shape>(ret_in_shape);
 }
 
-TypePtr InnerStridedSliceFuncImpl::InferType(const PrimitivePtr &primitive,
-                                             const std::vector<AbstractBasePtr> &input_args) const {
+TypePtr InnerStridedSliceViewFuncImpl::InferType(const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) const {
   auto x_type = input_args[kIndex0]->GetType();
   return x_type;
 }
