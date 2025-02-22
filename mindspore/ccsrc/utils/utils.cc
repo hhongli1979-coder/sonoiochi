@@ -305,8 +305,7 @@ bool IsOneOfDynRankNeedPadShape(const std::string &format) {
 }
 
 bool IsEnableRefMode() {
-  static bool ret = !(common::GetEnv("MS_DISABLE_REF_MODE") == "1");
-  return ret;
+  return false;
 }
 
 bool IsDisableGeKernel() {
