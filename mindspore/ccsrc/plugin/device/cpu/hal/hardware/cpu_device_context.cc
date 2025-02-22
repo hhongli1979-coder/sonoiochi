@@ -163,7 +163,7 @@ std::vector<void *> CPUDeviceResManager::AllocateContinuousMemory(const std::vec
   return cpu_res_manager_->AllocateContinuousMemory(size_list, stream_id);
 }
 
-std::pair<vector<size_t>, vector<size_t>> CPUDeviceResManager::AllocDeviceMemoryForTensorList(
+std::pair<std::vector<size_t>, std::vector<size_t>> CPUDeviceResManager::AllocDeviceMemoryForTensorList(
   const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
   return cpu_res_manager_->AllocDeviceMemoryForTensorList(tensor_list, enable_mem_align);
 }
