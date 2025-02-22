@@ -1,5 +1,5 @@
-#operator inner_strided_slice
-inner_strided_slice:
+#operator inner_strided_slice_view
+inner_strided_slice_view:
     args:
         input_x:
             dtype: tensor
