@@ -378,7 +378,7 @@ void ProcessSendRecvForGE(const FuncGraphPtr &graph) {
     }
   }
 
-  if (context->IsKByKExecutorMode()) {
+  if (common::AnfAlgo::IsBackendMs()) {
     return;
   }
   if (IsDisableGeKernel()) {

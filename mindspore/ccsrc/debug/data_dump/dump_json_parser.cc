@@ -142,9 +142,9 @@ void DumpJsonParser::CheckE2eSetting() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (e2e_dump_enabled()) {
-    if (!context->IsKByKExecutorMode()) {
-      MS_LOG(WARNING) << "e2e_dump_settings does not support Ascend O2 mode. Do not use e2e_dump_settings or use "
-                         "Ascend O0/O1 mode instead";
+    if (common::AnfAlgo::IsBackendGe()) {
+      MS_LOG(WARNING) << "e2e_dump_settings does not support Ascend GE backend. Do not use e2e_dump_settings or use "
+                         "Ascend ms_backend(jit_level=O0/O1) instead";
     }
     CheckStatCalcModeVaild();
   }

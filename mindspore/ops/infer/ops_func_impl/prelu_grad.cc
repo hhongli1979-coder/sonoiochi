@@ -36,7 +36,7 @@ BaseShapePtr PReLUGradFuncImpl::InferShape(const PrimitivePtr &primitive,
     int execution_mode = context->get_param<int>(MS_CTX_EXECUTION_MODE);
     bool is_ascend = context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice;
 
-    if (is_ascend && x_rank <= 1 && execution_mode == kGraphMode && !context->IsKByKExecutorMode()) {
+    if (is_ascend && x_rank <= 1 && execution_mode == kGraphMode && common::AnfAlgo::IsBackendGe()) {
       MS_EXCEPTION(ValueError)
         << "For '" << primitive->name()
         << "', the dimension of 'x' can not be 0-D or 1-D when the platform is \"Ascend\", but got dimension of 'x' is "

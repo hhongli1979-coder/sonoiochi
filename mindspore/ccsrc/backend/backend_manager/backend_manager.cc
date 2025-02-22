@@ -40,7 +40,7 @@ std::string GetBackendNameByType(BackendType backend_type) {
 BackendType GetBackendType() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->IsKByKExecutorMode()) {
+  if (common::AnfAlgo::IsBackendMs()) {
     return kMSBackend;
   } else {
     return kGEBackend;

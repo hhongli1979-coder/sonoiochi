@@ -1177,7 +1177,7 @@ void GraphScheduler::LinkControlArrowByAutoMonad(
     MS_EXCEPTION_IF_NULL(parallel_context);
     auto stages = parallel_context->pipeline_stage_split_num();
     if (stages > 1 && context_ptr->CellReuseLevel() == CellReuseLevel::kLazyInline &&
-        context_ptr->IsKByKExecutorMode()) {
+        AnfAlgo::GetBackend(graph) == kBackendMSBackend) {
       return;
     }
     if (checked_nodes->find(input_cnode) != checked_nodes->end()) {

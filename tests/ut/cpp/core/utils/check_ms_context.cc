@@ -28,7 +28,7 @@ class TestCheckMsContext : public UT::Common {
 };
 
 // Feature: TestCheckMsContext.
-// Description: Check function of IsKByKExecutorMode in ms_context.cc
+// Description: Check function of IsKByKExecutorMode & GetBackend in ms_context.cc
 // Expectation: Get right exec mode.
 TEST_F(TestCheckMsContext, test_kbk_mode) {
   MsContext ms_context_("", "");
@@ -36,26 +36,32 @@ TEST_F(TestCheckMsContext, test_kbk_mode) {
   ms_context_.set_ascend_soc_version("ascend910");
   ms_context_.set_param<int>(MS_CTX_EXECUTION_MODE, 0);
   ASSERT_FALSE(ms_context_.IsKByKExecutorMode());
+  ASSERT_FALSE(ms_context_.GetBackend() == "ms_backend");
 
   ms_context_.set_param<std::string>(MS_CTX_DEVICE_TARGET, "Ascend");
   ms_context_.set_param<int>(MS_CTX_EXECUTION_MODE, 1);
   ASSERT_TRUE(ms_context_.IsKByKExecutorMode());
+  ASSERT_FALSE(ms_context_.GetBackend() == "ms_backend");
 
   ms_context_.set_param<std::string>(MS_CTX_DEVICE_TARGET, "GPU");
   ASSERT_TRUE(ms_context_.IsKByKExecutorMode());
+  ASSERT_FALSE(ms_context_.GetBackend() == "ms_backend");
 
   ms_context_.set_param<std::string>(MS_CTX_DEVICE_TARGET, "Ascend");
   ms_context_.set_param<std::string>(MS_CTX_JIT_LEVEL, "O0");
   ASSERT_TRUE(ms_context_.IsKByKExecutorMode());
+  ASSERT_FALSE(ms_context_.GetBackend() == "ms_backend");
 
   ms_context_.set_param<std::string>(MS_CTX_DEVICE_TARGET, "Ascend");
   ms_context_.set_param<std::string>(MS_CTX_JIT_LEVEL, "O2");
   ms_context_.set_param<int>(MS_CTX_EXECUTION_MODE, 0);
   ASSERT_FALSE(ms_context_.IsKByKExecutorMode());
+  ASSERT_FALSE(ms_context_.GetBackend() == "GE");
 
   ms_context_.set_param<std::string>(MS_CTX_DEVICE_TARGET, "Ascend");
   ms_context_.set_param<std::string>(MS_CTX_JIT_LEVEL, "O2");
   ms_context_.set_param<bool>(MS_CTX_ENABLE_HYBRID_MODE, true);
   ASSERT_TRUE(ms_context_.IsKByKExecutorMode());
+  ASSERT_FALSE(ms_context_.GetBackend() == "ms_backend");
 }
 }  // namespace mindspore

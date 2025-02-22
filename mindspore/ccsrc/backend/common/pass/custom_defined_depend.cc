@@ -168,7 +168,7 @@ bool CustomDefinedDepend::Run(const FuncGraphPtr &graph) {
   string depend_config_path = common::GetEnv("MS_CUSTOM_DEPEND_CONFIG_PATH");
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto is_ge = !ms_context->IsKByKExecutorMode();
+  auto is_ge = AnfAlgo::GetBackend(graph) == kBackendGE;
   if (depend_config_path.empty() || is_ge != is_ge_) {
     return false;
   }

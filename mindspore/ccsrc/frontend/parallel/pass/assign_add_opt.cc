@@ -456,7 +456,7 @@ void EraseTmpMakeTuple(const FuncGraphManagerPtr &manager) {
 void AssignAddOpt(const FuncGraphPtr &graph) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (!IsNeedOptimizeAssignAdd(ms_context->IsKByKExecutorMode())) {
+  if (!IsNeedOptimizeAssignAdd(common::AnfAlgo::IsBackendMs())) {
     return;
   }
   auto manager = graph->manager();
