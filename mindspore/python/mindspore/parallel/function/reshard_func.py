@@ -183,7 +183,7 @@ def _redistribute(tensor, dst_dtensor_info):
         if get_rank() in dst_dtensor_info.layout.to_dict()["rank_list"]:
             comm_tensor_data_func = CommTensorDataForPP(tensor._dtensor_info, dst_dtensor_info)
             if not comm_tensor_data_func._current_rank_has_data:
-                new_tensor_shape = tuple([tensor_data.shape[i] // tensor._dtensor_info.sharding_strategy[i]
+                new_tensor_shape = tuple([tensor_data.shape[i] // tensor._dtensor_info.sharding_strategy[i]se
                                           for i in range(len(tensor.shape))])
                 tensor_data = comm_tensor_data_func.comm_data(ops.zeros(new_tensor_shape, tensor.dtype))
             else:
