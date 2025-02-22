@@ -29,7 +29,6 @@
 #include "debug/debugger/debugger_utils.h"
 #endif
 #include "debug/data_dump/data_dumper.h"
-#include "debug/hooker/hook_debugger.h"
 #include "include/common/debug/common.h"
 #include "utils/file_utils.h"
 #include "include/backend/debug/profiler/profiling.h"
@@ -75,11 +74,10 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
     auto graph = graphs[0];
     is_dataset_sink_ = graph->IsDatasetGraph();
   }
-  auto enable_ge_dump = common::GetEnv("ENABLE_MS_GE_DUMP");
   if (DumpJsonParser::GetInstance().async_dump_enabled() &&
-      ((DumpJsonParser::GetInstance().DumpEnabledForIter() && is_kbyk) || (enable_ge_dump != "1" && !is_kbyk))) {
+      ((DumpJsonParser::GetInstance().DumpEnabledForIter() && is_kbyk) || !is_kbyk)) {
     bool is_init = false;
-    if ((enable_ge_dump != "1") && !(DumpJsonParser::GetInstance().DumpEnabledForIter())) {
+    if (!DumpJsonParser::GetInstance().DumpEnabledForIter()) {
       is_init = true;
     } else {
       std::string dump_path = DumpJsonParser::GetInstance().path();
@@ -244,16 +242,6 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
   auto is_kbyk = context->IsKByKExecutorMode();
   std::string backend = context->backend_policy();
   device_ctx_ = device_contexts[0];
-  auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
-  if ((profiler == nullptr || !profiler->IsInitialized()) &&
-      device_ctx_->GetDeviceType() == device::DeviceType::kAscend) {
-    auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    if (common::GetEnv("ENABLE_MS_GE_DUMP") != "1") {
-      ACLDump(device_id, graphs, is_kbyk);
-    }
-    auto &hookDebugger = hooker::HookDebugger::GetInstance();
-    hookDebugger.HookOnStepBegin(device_id, graphs, step_count_, is_kbyk);
-  }
   if (DumpJsonParser::GetInstance().e2e_dump_enabled() && !graphs.empty()) {
     // First graph is the dataset graph when dataset_sink_mode = True
     auto graph = graphs[0];
@@ -328,8 +316,6 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const, const AID *, int
     }
     dump_flag_ = false;
   }
-  auto &hookDebugger = hooker::HookDebugger::GetInstance();
-  hookDebugger.HookOnStepEnd();
 
   device_ctx_->device_res_manager_->SyncAllStreams();
   std::lock_guard<std::mutex> locker(debug_mutex_);
