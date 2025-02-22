@@ -678,12 +678,61 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
   return py::array(np_dtype, info.shape, info.strides, info.ptr, owner);
 }
 
-void TensorPy::Offload(const Tensor &tensor) {
+void TensorPy::Offload(const Tensor &tensor, bool release) {
+  MS_LOG(WARNING) << "OffloadLoadDebug: Offload for parameter [" << tensor.name() << "] Start.";
   py::gil_scoped_release gil_release;
   tensor.data_sync();
 
-  // Release device address of graph output tensor.
-  const_cast<Tensor &>(tensor).set_device_address(nullptr);
+  if (release) {
+    MS_LOG(WARNING) << "OffloadLoadDebug for parameter [" << tensor.name() << "]: release = True";
+    const auto &device_address = tensor.device_address();
+    if (device_address != nullptr) {
+      MS_LOG(WARNING) << "OffloadLoadDebug for parameter [" << tensor.name() << "]: device_address != nullptr";
+      const auto &device_address_temp = std::dynamic_pointer_cast<device::DeviceAddress>(device_address);
+      if (device_address_temp != nullptr) {
+        MS_LOG(WARNING) << "OffloadLoadDebug for parameter [" << tensor.name() << "]: device_address_temp != nullptr offload:";
+        MS_LOG(WARNING) << "OffloadLoadDebug for parameter [" << tensor.name() << "]: device_address.get() is : " << device_address_temp.get();
+        MS_LOG(WARNING) << "OffloadLoadDebug for parameter [" << tensor.name() << "]: device_address->GetSize() is : " << device_address_temp->GetSize();
+      }
+      device_address->ClearDeviceMemory();
+    }
+  } else {
+    MS_LOG(WARNING) << "OffloadLoadDebug for parameter [" << tensor.name() << "]: release = False";
+    // Release device address of graph output tensor.
+    const_cast<Tensor &>(tensor).set_device_address(nullptr);
+  }
+  MS_LOG(WARNING) << "OffloadLoadDebug: Offload for parameter: [" << tensor.name() << "] End.";
+}
+
+void TensorPy::Load(const Tensor &tensor) {
+  MS_LOG(WARNING) << "OffloadLoadDebug: Load for parameter [" << tensor.name() << "] Start.";
+  py::gil_scoped_release gil_release;
+  const auto &device_sync = tensor.device_address();
+  if (device_sync == nullptr) {
+    MS_LOG(WARNING) << "Tensor has no DeviceSync, can not be loaded.";
+    return;
+  }
+  const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
+  if (device_address == nullptr) {
+    MS_LOG(WARNING) << "Tensor has no DeviceAddress, can not be loaded.";
+    return;
+  }
+  if (tensor.data_c() == nullptr) {
+    MS_LOG(WARNING) << "Tensor has no cpu data, can not be loaded.";
+    return;
+  }
+  const auto device = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {device, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  // make sure op execute end before data copy
+  runtime::Pipeline::Get().WaitForward();
+  MS_LOG(WARNING) << "OffloadLoadDebug for parameter [" << tensor.name() << "]: device_ctx->device_res_manager_->AllocateMemory:";
+  MS_LOG(WARNING) << "OffloadLoadDebug for parameter [" << tensor.name() << "]: device_address.get() is : " << device_address.get();
+  MS_LOG(WARNING) << "OffloadLoadDebug for parameter [" << tensor.name() << "]: device_address->GetSize() is : " << device_address->GetSize();
+  MS_LOG(WARNING) << "OffloadLoadDebug for parameter [" << tensor.name() << "]: tensor.data_c() is : " << tensor.data_c();
+  device_ctx->device_res_manager_->AllocateMemory(device_address.get(), device_address->GetSize());
+  device_address->SyncHostToDevice(device_address->GetSize(), tensor.data_c());
+  MS_LOG(WARNING) << "OffloadLoadDebug: Load for parameter [" << tensor.name() << "] End.";
 }
 
 void TensorPy::SetDeviceAddress(const Tensor &tensor, uintptr_t addr, const ShapeVector &shape,
@@ -1168,7 +1217,8 @@ void RegMetaTensor(const py::module *m) {
     .def("hooks", &pynative::autograd::RegisterHook::GetHooks)
     .def("__str__", &Tensor::ToString)
     .def("__repr__", &Tensor::ToStringRepr)
-    .def("_offload", &TensorPy::Offload)
+    .def("_offload", &TensorPy::Offload, py::arg("release"))
+    .def("_load", &TensorPy::Load)
     .def("set_device_address", &TensorPy::SetDeviceAddress, py::arg("addr"), py::arg("shape"), py::arg("dtype"))
     .def("_data_ptr", &TensorPy::DataPtr)
     .def(py::pickle(
