@@ -52,9 +52,9 @@ const char *GetPrimitiveTypeName(const void *primitive, int schema_version) {
 }
 
 const char *PrimitiveCurVersionTypeName(int type) {
-  if (type >= static_cast<int>(schema::PrimitiveType_MIN) && type < static_cast<int>(schema::PrimitiveType_MAX)) {
+  if (type >= static_cast<int>(schema::PrimitiveType_MIN) && type <= static_cast<int>(schema::PrimitiveType_MAX)) {
     return schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(type));
-  } else if (type >= static_cast<int>(schema::PrimitiveType_MAX)) {
+  } else if (type > static_cast<int>(schema::PrimitiveType_MAX)) {
     if (type >= PrimType_InnerOpMin && type < PrimType_InnerOpMax) {
       return kInnerOpNames[type - PrimType_InnerOpMin];
     }
