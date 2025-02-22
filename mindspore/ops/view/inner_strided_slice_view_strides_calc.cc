@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "view/inner_strided_slice_strides_calc.h"
+#include "view/inner_strided_slice_view_strides_calc.h"
 #include <vector>
 #include <memory>
 #include "mindspore/ccsrc/include/common/utils/utils.h"
@@ -120,7 +120,7 @@ TensorStorageInfoPtrList InnerStridedSliceStridesCalc(const OldTensorInfoPtr old
   return {new_storage_info};
 }
 
-TensorStorageInfoPtrList InnerStridedSliceCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+TensorStorageInfoPtrList InnerStridedSliceViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (CheckInputsNull(inputs)) {
     return {};
   }
@@ -142,5 +142,5 @@ TensorStorageInfoPtrList InnerStridedSliceCalc(const PrimitivePtr &prim, const s
   return InnerStridedSliceStridesCalc(old_tensor_info, size, &shape, &begin, &end, &step);
 }
 
-REG_VIEW_STRIDES_CALC_FUN(InnerStridedSlice, InnerStridedSliceCalc);
+REG_VIEW_STRIDES_CALC_FUN(InnerStridedSliceView, InnerStridedSliceViewCalc);
 }  // namespace mindspore::ops
