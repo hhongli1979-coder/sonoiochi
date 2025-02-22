@@ -412,6 +412,7 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.partial_eliminate_,
     irpass.replace_applicator_,
     irpass.convert_tensor_eliminate_,
+    irpass.compose_consecutive_transpose_,
 
     // Miscellaneous
     irpass.list_to_tuple_eliminator_,
@@ -519,6 +520,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig accelerated_algorithm = opt::OptPassConfig({irpass.less_batch_normalization_});
   opt::OptPassConfig virtual_dataset = opt::OptPassConfig({irpass.virtual_dataset_eliminate_});
   opt::OptPassConfig after_resolve_pass = opt::OptPassConfig({irpass.replace_old_param_});
+  opt::OptPassConfig fuse_conv_bn = opt::OptPassConfig({irpass.fuse_conv_bn_});
   // Disable after_resolve_pass if Pre-Lift is enabled.
   static const bool enable_pre_lift = (common::GetCompileConfig("PRE_LIFT") == "1");
   if (enable_pre_lift) {
@@ -585,6 +587,12 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
      {"auto_monad_eliminator", opt::OptPassConfig(opt::AutoMonadEliminator())},
      {"cse", opt::OptPassConfig(opt::CSEPass(false))},
      {"a_3", a_3}});
+
+  // conv bn fusion
+  const std::string &phase = PhaseManager::GetInstance().phase();
+  if (pipeline::IsPhaseExportOnnx(phase)) {
+    map_a.push_back({"fuse_conv_bn", fuse_conv_bn});
+  }
   AddParallelRenormalize(&map_a);
   return map_a;
 }

@@ -24,6 +24,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/anf_visitor.h"
+#include "utils/phase.h"
 #include "ops/op_def.h"
 
 namespace mindspore {
@@ -193,6 +194,11 @@ class OptimizeIRPassLib {
   SubstitutionPtr opt_reshape_;
   SubstitutionPtr fold_const_symbol_;
   SubstitutionPtr fold_same_value_;
+
+  // transpose
+  SubstitutionPtr compose_consecutive_transpose_;
+  // fusion ops
+  SubstitutionPtr fuse_conv_bn_;
 };
 
 // the collection of irpass for resolve action
