@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,7 +29,9 @@ class InternalKernelInfoApplyRotaryPosEmb : public InternalKernelInfo {
   InternalKernelInfoApplyRotaryPosEmb() : InternalKernelInfo(std::move("ApplyRotaryPosEmb")) {}
   ~InternalKernelInfoApplyRotaryPosEmb() = default;
 
-  void Call(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList input_values) override;
+  void Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &query_tensor,
+            const BaseTensorPtr &key_tensor, const BaseTensorPtr &cos_tensor, const BaseTensorPtr &sin_tensor,
+            const BaseTensorPtr &position_ids_tensor, const int64_t &cos_format);
 
  protected:
   internal::InternalOpPtr CreateKernel(const internal::InputsImmutableInfoList &inputs,

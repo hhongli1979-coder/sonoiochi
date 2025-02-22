@@ -18,12 +18,12 @@
 
 #include <functional>
 #include <utility>
-#include "plugin/device/ascend/acl_ir/op_api_cache.h"
+#include "kernel/ascend/acl_ir/op_api_cache.h"
 
 namespace mindspore {
 namespace kernel {
 void InternalKernelInfo::GetInputAndOutputIndex(const std::shared_ptr<pyboost::OpRunner> &op,
-                                                const ValuePtrList &input_values) {
+                                                const BaseTensorPtrList &input_tensors) {
   if (ms_inputs_idx_map_.find(kernel_name_) != ms_inputs_idx_map_.end()) {
     return;
   }
@@ -34,7 +34,7 @@ void InternalKernelInfo::GetInputAndOutputIndex(const std::shared_ptr<pyboost::O
   bool is_mutable = false;
   auto input_idx_list = InternalKernelModInOutMap::GetInstance()->GetKernelInMap(kernel_name_, &is_mutable);
   if (is_mutable) {
-    for (size_t i = 0; i < input_values.size(); i++) {
+    for (size_t i = 0; i < input_tensors.size(); i++) {
       (void)ms_inputs_idx_list.emplace_back(i);
     }
   } else {
@@ -65,10 +65,11 @@ void InternalKernelInfo::TransInternalShapes(internal::ShapeInfoList &shapelist,
                                              const std::vector<BaseTensorPtr> &tensorlist) {
   for (size_t i = 0; i < tensorlist.size(); i++) {
     if (tensorlist[i] == nullptr) {
+      shapelist[i] = internal::ShapeInfo{0};
       continue;
     }
     auto shape =
-      tensorlist[i]->data_type() != kMetaTypeNone ? TransInternalShape(tensorlist[i]->shape()) : internal::ShapeInfo{};
+      tensorlist[i]->data_type() != kMetaTypeNone ? TransInternalShape(tensorlist[i]->shape()) : internal::ShapeInfo{0};
     shapelist[i] = std::move(shape);
   }
 }
@@ -82,7 +83,7 @@ void InternalKernelInfo::UpdateArgImmutableInfo(internal::ArgImmutableInfo *argi
   arginfo->SetDtype(TransInternalDataType(tensor->data_type()));
   auto device_sync = tensor->device_address();
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
-  arginfo->SetFormat(TransInternalFormat(device_address->GetFormat()));
+  arginfo->SetFormat(TransInternalFormat(GetFormatFromStrToEnum(device_address->format())));
 }
 
 void InternalKernelInfo::UpdateArgImmutableInfo(std::vector<internal::ArgImmutableInfo> &arginfos,
@@ -93,7 +94,7 @@ void InternalKernelInfo::UpdateArgImmutableInfo(std::vector<internal::ArgImmutab
   }
 }
 
-bool InternalKernelInfo::Init(const ValuePtrList &input_values, std::vector<BaseTensorPtr> &inputs,
+bool InternalKernelInfo::Init(const BaseTensorPtrList &input_tensors, std::vector<BaseTensorPtr> &inputs,
                               std::vector<BaseTensorPtr> &outputs, const std::vector<BaseTensorPtr> &op_outputs) {
   uint64_t start_time = 0;
   PROFILER_START(start_time);
@@ -101,12 +102,8 @@ bool InternalKernelInfo::Init(const ValuePtrList &input_values, std::vector<Base
   auto ms_outputs_idx_list = ms_outputs_idx_map_[kernel_name_];
   for (size_t i = 0; i < ms_inputs_idx_list.size(); i++) {
     auto ms_index = ms_inputs_idx_list[i];
-    auto input_value = input_values[ms_index];
-    if (input_value->isa<None>()) {
-      (void)inputs.emplace_back(nullptr);
-    } else {
-      (void)inputs.emplace_back(input_value->cast<BaseTensorPtr>());
-    }
+    auto input_tensor = input_tensors[ms_index];
+    (void)inputs.emplace_back(input_tensor);
   }
   for (size_t i = 0; i < ms_outputs_idx_list.size(); i++) {
     auto ms_index = ms_outputs_idx_list[i];
@@ -122,7 +119,8 @@ bool InternalKernelInfo::Init(const ValuePtrList &input_values, std::vector<Base
   return true;
 }
 
-void InternalKernelInfo::GetOrCreateKernel(const std::vector<BaseTensorPtr> &inputs,
+void InternalKernelInfo::GetOrCreateKernel(const std::shared_ptr<pyboost::OpRunner> &op,
+                                           const std::vector<BaseTensorPtr> &inputs,
                                            const std::vector<BaseTensorPtr> &outputs, uint64_t key) {
   uint64_t start_time = 0;
   PROFILER_START(start_time);
@@ -142,7 +140,7 @@ void InternalKernelInfo::GetOrCreateKernel(const std::vector<BaseTensorPtr> &inp
     }
     hash_map_[key] = internal_op_;
   }
-  tiling_info_ = GetOrGenerateTiling(inputs);
+  tiling_info_ = GetOrGenerateTiling(op, inputs);
   if (tiling_info_ == nullptr) {
     MS_LOG(ERROR) << "Create tiling info failed for internal kernel, kernel_name: " << kernel_name_;
   }
@@ -150,7 +148,13 @@ void InternalKernelInfo::GetOrCreateKernel(const std::vector<BaseTensorPtr> &inp
                "Internal::GetOrCreateKernel", false);
 }
 
-TilingCacheItemPtr InternalKernelInfo::GetOrGenerateTiling(const std::vector<BaseTensorPtr> &inputs) {
+uint64_t InternalKernelInfo::GenerateTilingKey(const std::string &kernel_name,
+                                               const std::vector<BaseTensorPtr> &inputs) {
+  return CalcInternalOpTilingHash(kernel_name, inputs);
+}
+
+TilingCacheItemPtr InternalKernelInfo::GetOrGenerateTiling(const std::shared_ptr<pyboost::OpRunner> &op,
+                                                           const std::vector<BaseTensorPtr> &inputs) {
   auto internal_ret = internal_op_->UpdateShape(internal_inputs_shape_, internal_outputs_shape_);
   if (internal_ret != internal::kInternalOk) {
     MS_LOG(ERROR) << "InternalKernel UpdateShape failed, kernel_name: " << kernel_name_;
@@ -158,9 +162,12 @@ TilingCacheItemPtr InternalKernelInfo::GetOrGenerateTiling(const std::vector<Bas
   }
 
   std::lock_guard<SimpleSpinLock> lock(lock_);
-  auto key = CalcInternalOpTilingHash(kernel_name_, inputs);
+  auto key = GenerateTilingKey(kernel_name_, inputs);
   auto tiling_info_ptr = InternalTilingCache::GetInstance().Bind(key);
   if (tiling_info_ptr == nullptr) {
+    auto device_ctx = op->device_context();
+    device_ctx->device_res_manager_->BindDeviceToCurrentThread(false);
+    MS_LOG(INFO) << "start create tiling info for " << kernel_name_;
     auto tiling_size = internal_op_->GetTilingSize();
     auto host_addr = TilingMemMgr::GetInstance().pool_host_.Malloc(tiling_size);
     internal::HostRunInfoPtr host_run_info_ptr = nullptr;
@@ -169,7 +176,6 @@ TilingCacheItemPtr InternalKernelInfo::GetOrGenerateTiling(const std::vector<Bas
       MS_LOG(EXCEPTION) << "Tiling error for " << kernel_name_ << ", status: " << status
                         << ", host_run_info_ptr: " << host_run_info_ptr;
     }
-
     auto device_addr = TilingMemMgr::GetInstance().pool_device_.Malloc(tiling_size);
     TilingMemMgr::GetInstance().CopyAsync(host_addr, device_addr, tiling_size);
     auto tiling_info = std::make_shared<internal::TilingInfo>(device_addr, nullptr);
@@ -191,6 +197,7 @@ TilingCacheItemPtr InternalKernelInfo::GetOrGenerateTiling(const std::vector<Bas
       MS_LOG(INFO) << "The tiling memory pool is full, comb out not used items: " << erased_items.size();
     }
     (void)InternalTilingCache::GetInstance().Insert(key, tiling_info_ptr);
+    MS_LOG(INFO) << "end create tiling info for " << kernel_name_;
   }
   return tiling_info_ptr;
 }

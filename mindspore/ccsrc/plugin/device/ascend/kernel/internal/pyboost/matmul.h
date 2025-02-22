@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,20 +24,23 @@
 
 namespace mindspore {
 namespace kernel {
-class InternalKernelInfoMatmul : public InternalKernelInfo {
+class InternalKernelInfoMatMul : public InternalKernelInfo {
  public:
-  InternalKernelInfoMatmul() : InternalKernelInfo(std::move("MatMul")) {}
-  ~InternalKernelInfoMatmul() = default;
+  InternalKernelInfoMatMul() : InternalKernelInfo(std::move("MatMul")) {}
+  ~InternalKernelInfoMatMul() = default;
 
-  void Call(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList input_values) override;
+  void Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &input_tensor,
+            const BaseTensorPtr &mat2_tensor, const bool &transpose_a, const bool &transpose_b);
 
  protected:
+  uint64_t GenerateTilingKey(const std::string &kernel_name, const std::vector<BaseTensorPtr> &inputs) override;
   internal::InternalOpPtr CreateKernel(const internal::InputsImmutableInfoList &inputs,
                                        const internal::OutputsImmutableInfoList &outputs) override;
 
  private:
-  bool transpose_a_ = False;
-  bool transpose_b_ = False;
+  bool transpose_a_{false};
+  bool transpose_b_{false};
+  std::string output_format_;
 };
 }  // namespace kernel
 }  // namespace mindspore

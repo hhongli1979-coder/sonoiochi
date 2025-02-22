@@ -25,4 +25,3 @@ reshape_and_cache:
       dtype: tensor
   dispatch:
     enable: True
-    Ascend: ReshapeAndCacheAscend

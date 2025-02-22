@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,7 +17,7 @@
 #include "plugin/device/ascend/kernel/internal/pyboost/gelu.h"
 
 #include <memory>
-#include "kernel/kernel.h"
+#include "common/kernel.h"
 
 namespace mindspore {
 namespace kernel {
@@ -26,13 +26,15 @@ internal::InternalOpPtr InternalKernelInfoGeLU::CreateKernel(const internal::Inp
   return internal::CreateGeLUOp(inputs, outputs, internal::kInternalGeLUOpName);
 }
 
-void InternalKernelInfoGeLU::Call(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList input_values) {
-  GetInputAndOutputIndex(op, input_values);
-  std::vector<BaseTensorPtr> inputs;
-  std::vector<BaseTensorPtr> outputs;
-  Init(input_values, inputs, outputs, op->outputs());
+void InternalKernelInfoGeLU::Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &input_tensor) {
+  std::vector<BaseTensorPtr> inputs = {input_tensor};
+  std::vector<BaseTensorPtr> outputs = op->outputs();
+  internal_inputs_shape_.resize(inputs.size());
+  internal_outputs_shape_.resize(outputs.size());
+  TransInternalShapes(internal_inputs_shape_, inputs);
+  TransInternalShapes(internal_outputs_shape_, outputs);
   auto op_key = CalcInternalOpApiHash(kernel_name_, inputs);
-  GetOrCreateKernel(inputs, outputs, op_key);
+  GetOrCreateKernel(op, inputs, outputs, op_key);
   LAUNCH_INTERNAL(kernel_name_, op, internal_op_, inputs, outputs, tiling_info_);
 }
 MS_INTERNAL_KERNEL_INFO_FACTORY_REG(GeLU, internal::kInternalGeLUOpName, InternalKernelInfoGeLU);

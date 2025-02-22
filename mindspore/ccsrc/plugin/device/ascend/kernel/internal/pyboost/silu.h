@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_INTERNAL_PYBOOST_REALDIV_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_INTERNAL_PYBOOST_REALDIV_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_INTERNAL_PYBOOST_SILU_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_INTERNAL_PYBOOST_SILU_H_
 
 #include <string>
 #include <vector>
@@ -24,12 +24,12 @@
 
 namespace mindspore {
 namespace kernel {
-class InternalKernelInfoRealDiv : public InternalKernelInfo {
+class InternalKernelInfoSiLU : public InternalKernelInfo {
  public:
-  InternalKernelInfoRealDiv() : InternalKernelInfo(std::move("RealDiv")) {}
-  ~InternalKernelInfoRealDiv() = default;
+  InternalKernelInfoSiLU() : InternalKernelInfo(std::move("SiLU")) {}
+  ~InternalKernelInfoSiLU() = default;
 
-  void Call(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList input_values) override;
+  void Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &input);
 
  protected:
   internal::InternalOpPtr CreateKernel(const internal::InputsImmutableInfoList &inputs,
@@ -37,4 +37,4 @@ class InternalKernelInfoRealDiv : public InternalKernelInfo {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_INTERNAL_PYBOOST_REALDIV_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_INTERNAL_PYBOOST_SILU_H_

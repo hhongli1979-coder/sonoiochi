@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,24 +17,33 @@
 #include "plugin/device/ascend/kernel/internal/pyboost/reshape_and_cache.h"
 
 #include <memory>
-#include "kernel/kernel.h"
+#include "common/kernel.h"
 
 namespace mindspore {
 namespace kernel {
-internal::InternalOpPtr InternalKernelInfoReshapeAndCache::CreateKernel(const internal::InputsImmutableInfoList &inputs,
-                                                            const internal::OutputsImmutableInfoList &outputs) {
+internal::InternalOpPtr InternalKernelInfoReshapeAndCache::CreateKernel(
+  const internal::InputsImmutableInfoList &inputs, const internal::OutputsImmutableInfoList &outputs) {
   return internal::CreateReshapeAndCacheOp(inputs, outputs, internal::kInternalReshapeAndCacheOpName);
 }
 
-void InternalKernelInfoReshapeAndCache::Call(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList input_values) {
-  GetInputAndOutputIndex(op, input_values);
-  std::vector<BaseTensorPtr> inputs;
-  std::vector<BaseTensorPtr> outputs = op->outputs();
-  Init(input_values, inputs, outputs, op->outputs());
+void InternalKernelInfoReshapeAndCache::Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &key,
+                                             const std::optional<BaseTensorPtr> &value,
+                                             const std::optional<BaseTensorPtr> &key_cache,
+                                             const std::optional<BaseTensorPtr> &value_cache,
+                                             const std::optional<BaseTensorPtr> &slot_mapping) {
+  std::vector<BaseTensorPtr> inputs = {
+    key, value.has_value() ? value.value() : nullptr, key_cache.has_value() ? key_cache.value() : nullptr,
+    value_cache.has_value() ? value_cache.value() : nullptr, slot_mapping.has_value() ? slot_mapping.value() : nullptr};
+  std::vector<BaseTensorPtr> outputs = {inputs[kIndex2], inputs[kIndex3]};
+  internal_inputs_shape_.resize(inputs.size());
+  internal_outputs_shape_.resize(outputs.size());
+  TransInternalShapes(internal_inputs_shape_, inputs);
+  TransInternalShapes(internal_outputs_shape_, outputs);
   auto op_key = CalcInternalOpApiHash(kernel_name_, inputs);
-  GetOrCreateKernel(inputs, outputs, op_key);
+  GetOrCreateKernel(op, inputs, outputs, op_key);
   LAUNCH_INTERNAL(kernel_name_, op, internal_op_, inputs, outputs, tiling_info_);
 }
-MS_INTERNAL_KERNEL_INFO_FACTORY_REG(ReshapeAndCache, internal::kInternalReshapeAndCacheOpName, InternalKernelInfoReshapeAndCache);
+MS_INTERNAL_KERNEL_INFO_FACTORY_REG(ReshapeAndCache, internal::kInternalReshapeAndCacheOpName,
+                                    InternalKernelInfoReshapeAndCache);
 }  // namespace kernel
 }  // namespace mindspore

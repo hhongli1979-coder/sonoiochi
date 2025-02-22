@@ -1,0 +1,58 @@
+# Copyright 2024 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""
+"""
+
+import os
+
+import common.template as template
+import common.gen_constants as K
+from common.gen_utils import save_file
+from common.base_generator import BaseGenerator
+
+from .pyboost_internal_functions_h_generator import PyboostInternalFunctionsHeaderGenerator
+from .pyboost_op_cpp_code_generator import InternalOpCppCodeGenerator
+
+from .op_template_parser import OpTemplateParser
+
+class PyboostInternalFunctionsCppGenerator(BaseGenerator):
+
+    def __init__(self):
+        self.PYBOOST_INTERNAL_FUNCTION_CPP_TEMPLATE = template.PYBOOST_INTERNAL_FUNCTION_CPP_TEMPLATE
+        self.PYBOOST_INTERNAL_FUNCTION_TEMPLATE = template.PYBOOST_INTERNAL_FUNCTION_TEMPLATE
+        self.header_generator = PyboostInternalFunctionsHeaderGenerator()
+
+    def generate(self, work_path, op_protos):
+        func_list = []
+        for op_proto in op_protos:
+            operator_name = op_proto.op_name
+            op_name = op_proto.op_class.name
+            if op_proto.op_dispatch is None or not op_proto.op_dispatch.enable:
+                continue
+            if op_name not in InternalOpCppCodeGenerator.MS_INTERNAL_KERNEL_LIST:
+                continue
+            op_parser = OpTemplateParser(op_proto)
+            call_args_after_convert, _, _ = op_parser.op_args_converter()
+            call_args_with_type = self.header_generator.get_call_args_with_type(op_proto)
+            func_list.append(template.NEW_LINE + self.PYBOOST_INTERNAL_FUNCTION_TEMPLATE.replace(
+                                                            operator_name=operator_name,
+                                                            op_name=op_name,
+                                                            call_args_with_type=call_args_with_type,
+                                                            call_args_after_convert=call_args_after_convert))
+
+        pyboost_internal_op_functions_str = self.PYBOOST_INTERNAL_FUNCTION_CPP_TEMPLATE.replace(func_list=func_list)
+        save_path = os.path.join(work_path, K.MS_PYBOOST_INTERNAL_FUNCTIONS_AUTO_GEN_PATH)
+        file_name = "functions.cc"
+        save_file(save_path, file_name, pyboost_internal_op_functions_str)

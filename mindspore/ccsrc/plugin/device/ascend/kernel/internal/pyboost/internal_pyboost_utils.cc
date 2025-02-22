@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/kernel/internal/pyboost/internal_pyboost_utils.h"
+
 namespace mindspore::kernel {
 namespace {
 void GatherType(const mindspore::tensor::BaseTensorPtr &tensor) {

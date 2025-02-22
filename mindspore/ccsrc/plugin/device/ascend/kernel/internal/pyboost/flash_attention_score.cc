@@ -18,7 +18,7 @@
 
 #include <memory>
 #include <vector>
-#include "kernel/kernel.h"
+#include "common/kernel.h"
 
 namespace mindspore {
 namespace kernel {
@@ -39,40 +39,45 @@ internal::InternalOpPtr InternalKernelInfoFlashAttentionScore::CreateKernel(
   return internal::CreateFlashAttentionScoreOp(inputs, outputs, param, internal::kInternalFlashAttentionScoreOpName);
 }
 
-void InternalKernelInfoFlashAttentionScore::Call(const std::shared_ptr<pyboost::OpRunner> &op,
-                                                 const ValuePtrList input_values) {
-  auto device_ctx = op->device_context();
-  device_ctx->device_res_manager_->BindDeviceToCurrentThread(false);
-  GetInputAndOutputIndex(op, input_values);
-  std::vector<BaseTensorPtr> inputs;
-  std::vector<BaseTensorPtr> outputs;
-  Init(input_values, inputs, outputs, op->outputs());
+uint64_t InternalKernelInfoFlashAttentionScore::GenerateTilingKey(const std::string &kernel_name,
+                                                                  const std::vector<BaseTensorPtr> &inputs) {
+  return CalcInternalOpTilingHash(kernel_name, inputs, q_seq_len_, kv_seq_len_);
+}
 
-  if (!input_values[kIndex6]->isa<None>()) {
-    auto attn_mask_tensor = input_values[kIndex6]->cast<BaseTensorPtr>();
+void InternalKernelInfoFlashAttentionScore::Call(
+  const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &query, const BaseTensorPtr &key,
+  const BaseTensorPtr &value, const std::optional<BaseTensorPtr> &real_shift,
+  const std::optional<BaseTensorPtr> &drop_mask, const std::optional<BaseTensorPtr> &padding_mask,
+  const std::optional<BaseTensorPtr> &attn_mask, const std::vector<int64_t> &prefix,
+  const std::vector<int64_t> &actual_seq_len, const std::vector<int64_t> &actual_seq_kvlen, const int64_t &head_num,
+  const float &keep_prob, const float &scale_value, const int64_t &pre_tokens, const int64_t &next_tokens,
+  const int64_t &inner_precise, const int64_t &input_layout, const int64_t &sparse_mode) {
+  std::vector<BaseTensorPtr> inputs = {query, key, value, real_shift.has_value() ? real_shift.value() : nullptr,
+                                       attn_mask.has_value() ? attn_mask.value() : nullptr};
+  std::vector<BaseTensorPtr> outputs = {op->outputs()[kIndex3]};
+  internal_inputs_shape_.resize(inputs.size());
+  internal_outputs_shape_.resize(outputs.size());
+  TransInternalShapes(internal_inputs_shape_, inputs);
+  TransInternalShapes(internal_outputs_shape_, outputs);
+  auto attn_mask_tensor = inputs.back();
+  if (attn_mask_tensor != nullptr) {
     mask_dims_ = attn_mask_tensor->shape();
     mask_dtype_ = TransInternalDataType(attn_mask_tensor->data_type());
   }
-  if (!input_values[kIndex8]->isa<None>()) {
-    const auto &actual_seq_qlen_vec = GetValueWithCheck<std::vector<int64_t>>(input_values[kIndex8]);
-    ConvertVectorDtype<int32_t, int64_t>(q_seq_len_, actual_seq_qlen_vec);
-  }
-  if (!input_values[kIndex9]->isa<None>()) {
-    const auto &actual_seq_kvlen_vec = GetValueWithCheck<std::vector<int64_t>>(input_values[kIndex9]);
-    ConvertVectorDtype<int32_t, int64_t>(kv_seq_len_, actual_seq_kvlen_vec);
-  }
+  ConvertVectorDtype<int32_t, int64_t>(q_seq_len_, actual_seq_len);
+  ConvertVectorDtype<int32_t, int64_t>(kv_seq_len_, actual_seq_kvlen);
 
-  head_num_ = static_cast<int32_t>(GetValueWithCheck<int64_t>(input_values[kIndex10]));
-  tor_ = GetValueWithCheck<float>(input_values[kIndex12]);
-  pre_tokens_ = static_cast<int32_t>(GetValueWithCheck<int64_t>(input_values[kIndex13]));
-  next_tokens_ = static_cast<int32_t>(GetValueWithCheck<int64_t>(input_values[kIndex14]));
-  inner_precise_ = static_cast<int32_t>(GetValueWithCheck<int64_t>(input_values[kIndex15]));
-  input_layout_ = static_cast<int32_t>(GetValueWithCheck<int64_t>(input_values[kIndex16]));
-  sparse_mode_ = static_cast<int32_t>(GetValueWithCheck<int64_t>(input_values[kIndex17]));
+  head_num_ = static_cast<int32_t>(head_num);
+  tor_ = scale_value;
+  pre_tokens_ = static_cast<int32_t>(pre_tokens);
+  next_tokens_ = static_cast<int32_t>(next_tokens);
+  inner_precise_ = static_cast<int32_t>(inner_precise);
+  input_layout_ = static_cast<int32_t>(input_layout);
+  sparse_mode_ = static_cast<int32_t>(sparse_mode);
 
   auto op_key = CalcInternalOpApiHash(kernel_name_, inputs, head_num_, tor_, pre_tokens_, next_tokens_, inner_precise_,
                                       input_layout_, sparse_mode_, mask_dims_, q_seq_len_, kv_seq_len_);
-  GetOrCreateKernel(inputs, outputs, op_key);
+  GetOrCreateKernel(op, inputs, outputs, op_key);
   LAUNCH_INTERNAL(kernel_name_, op, internal_op_, inputs, outputs, tiling_info_);
 }
 MS_INTERNAL_KERNEL_INFO_FACTORY_REG(FlashAttentionScore, internal::kInternalFlashAttentionScoreOpName,

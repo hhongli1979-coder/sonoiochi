@@ -27,6 +27,9 @@ from .pyboost_functions_py_generator import PyboostFunctionsPyGenerator
 from .pyboost_functions_h_generator import PyboostFunctionsHeaderGenerator
 from .pyboost_functions_cpp_generator import PyboostFunctionsGenerator
 from .pyboost_grad_function_cpp_generator import PyboostGradFunctionsGenerator
+from .pyboost_internal_functions_h_generator import PyboostInternalFunctionsHeaderGenerator
+from .pyboost_internal_functions_cpp_generator import PyboostInternalFunctionsCppGenerator
+from .pyboost_internal_kernel_info_adapter_generator import PyboostKernelInfoAdapterGenerator
 from .pyboost_native_grad_functions_generator import (
     PyboostGradFunctionsHeaderGenerator,
     PyboostGradFunctionsCppGenerator,
@@ -68,6 +71,9 @@ def gen_pyboost_code(resource_mgr):
     call_pyboost_functions_h_generator(work_path, op_protos)
     call_pyboost_functions_cpp_generator(work_path, op_protos)
     call_pyboost_overload_functions_cpp_generator(work_path, op_protos, mint_func_protos, alias_func_mapping)
+    call_pyboost_internal_functions_h_generator(work_path, op_protos)
+    call_pyboost_internal_functions_cpp_generator(work_path, op_protos)
+    call_pyboost_internal_kernel_info_adapter_generator(work_path, op_protos)
     call_pyboost_grad_functions_cpp_generator(work_path, op_protos)
     call_pyboost_native_grad_functions_generator(work_path, op_protos)
     call_pyboost_op_cpp_code_generator(work_path, op_protos)
@@ -116,6 +122,17 @@ def call_pyboost_functions_h_generator(work_path, op_protos):
     generator = PyboostFunctionsHeaderGenerator()
     generator.generate(work_path, op_protos)
 
+def call_pyboost_internal_functions_h_generator(work_path, op_protos):
+    generator = PyboostInternalFunctionsHeaderGenerator()
+    generator.generate(work_path, op_protos)
+
+def call_pyboost_internal_functions_cpp_generator(work_path, op_protos):
+    generator = PyboostInternalFunctionsCppGenerator()
+    generator.generate(work_path, op_protos)
+
+def call_pyboost_internal_kernel_info_adapter_generator(work_path, op_protos):
+    generator = PyboostKernelInfoAdapterGenerator()
+    generator.generate(work_path, op_protos)
 
 def call_pyboost_functions_cpp_generator(work_path, op_protos):
     generator = PyboostFunctionsGenerator()

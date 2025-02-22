@@ -24,7 +24,6 @@
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
-#include "plugin/device/ascend/kernel/internal/pyboost/internal_kernel_info.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_mod.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -367,23 +366,6 @@ void InternalKernelPlugin::GetValidKernelBuildInfoWithInternalFormat(const AnfNo
   if (IsNeedInsertTransDataForGraphOut(node, *output_formats)) {
     common::AnfAlgo::SetNodeAttr(kAttrAclSpecialFormat, MakeValue(true), node);
   }
-}
-
-void InternalKernelPlugin::InternalKernelCall(const std::shared_ptr<pyboost::OpRunner> &op,
-                                              const ValuePtrList input_values) {
-  std::shared_ptr<InternalKernelInfo> kernel_info = nullptr;
-  const std::string kernelname = op->primitive()->name();
-  if (Factory<InternalKernelInfo>::Instance().IsRegistered(kernelname)) {
-    MS_LOG(INFO) << "Supported by Internal Op: " << kernelname;
-    kernel_info =
-      std::static_pointer_cast<InternalKernelInfo>(Factory<InternalKernelInfo>::Instance().Create(kernelname));
-  }
-  if (kernel_info == nullptr) {
-    MS_LOG(WARNING) << "Internal can't find Op[" << kernelname << "]";
-    return;
-  }
-
-  kernel_info->Call(op, input_values);
 }
 
 MS_KERNEL_PLUGIN_FACTORY_REG(InternalKernelPlugin, InternalKernelPlugin);

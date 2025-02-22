@@ -1,5 +1,5 @@
 /**
- * Copyright 2023-2024 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,20 +19,23 @@
 #include <memory>
 #include <vector>
 #include <string>
+#include <optional>
 
-#include "kernel/kernel.h"
+#include "common/kernel.h"
 #include "ir/value.h"
 #include "include/internal.h"
 #include "plugin/device/ascend/kernel/internal/tiling_mem_mgr.h"
-#include "include/common/factory/ms_factory.h"
-#include "include/common/profiler.h"
+#include "common/ms_factory.h"
+#include "debug/profiler/profiler.h"
 
 #include "plugin/device/ascend/kernel/internal/internal_tiling_cache.h"
 #include "plugin/device/ascend/kernel/internal/internal_spinlock.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "plugin/device/ascend/kernel/internal/internal_helper.h"
+#include "plugin/device/ascend/kernel/internal/internal_kernel_build.h"
+#include "plugin/device/ascend/kernel/utils/kernel_plugin.h"
 #include "plugin/device/ascend/kernel/internal/pyboost/internal_pyboost_utils.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #include "mindspore/ccsrc/pyboost/op_runner.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "runtime/pipeline/pipeline.h"
@@ -41,18 +44,17 @@
 namespace mindspore {
 namespace kernel {
 using BaseTensorPtr = tensor::BaseTensorPtr;
+using BaseTensorPtrList = tensor::BaseTensorPtrList;
 // 线程安全
 class InternalKernelInfo {
  public:
   InternalKernelInfo(std::string &&op_name) : kernel_name_(std::move(op_name)) {}
   virtual ~InternalKernelInfo() = default;
 
-  bool Init(const ValuePtrList &input_values, std::vector<BaseTensorPtr> &inputs, std::vector<BaseTensorPtr> &outputs,
-            const std::vector<BaseTensorPtr> &op_outputs);
-  void GetOrCreateKernel(const std::vector<BaseTensorPtr> &inputs, const std::vector<BaseTensorPtr> &outputs,
-                         uint64_t key);
-  virtual void Call(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList input_values) = 0;
-
+  bool Init(const BaseTensorPtrList &input_tensors, std::vector<BaseTensorPtr> &inputs,
+            std::vector<BaseTensorPtr> &outputs, const std::vector<BaseTensorPtr> &op_outputs);
+  void GetOrCreateKernel(const std::shared_ptr<pyboost::OpRunner> &op, const std::vector<BaseTensorPtr> &inputs,
+                         const std::vector<BaseTensorPtr> &outputs, uint64_t key);
   static void UpdateAddr(std::vector<internal::RawDeviceAddr> &addrlist, const std::vector<BaseTensorPtr> &tensorlist) {
     addrlist.resize(tensorlist.size());
     for (size_t i = 0; i < tensorlist.size(); i++) {
@@ -85,14 +87,13 @@ class InternalKernelInfo {
   }
 
  protected:
-  TilingCacheItemPtr GetOrGenerateTiling(const std::vector<BaseTensorPtr> &inputs);
-
-  void GetInputAndOutputIndex(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList &input_values);
-
+  void GetInputAndOutputIndex(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtrList &input_tensors);
+  TilingCacheItemPtr GetOrGenerateTiling(const std::shared_ptr<pyboost::OpRunner> &op,
+                                         const std::vector<BaseTensorPtr> &inputs);
+  virtual uint64_t GenerateTilingKey(const std::string &kernel_name, const std::vector<BaseTensorPtr> &inputs);
   virtual internal::InternalOpPtr CreateKernel(const internal::InputsImmutableInfoList &inputs,
-                                               const internal::OutputsImmutableInfoList &outputs) {
-    return nullptr;
-  }
+                                               const internal::OutputsImmutableInfoList &outputs) = 0;
+  void TransInternalShapes(internal::ShapeInfoList &shapelist, const std::vector<BaseTensorPtr> &tensorlist);
 
   std::string kernel_name_;
   internal::InternalOpPtr internal_op_{nullptr};
@@ -109,9 +110,9 @@ class InternalKernelInfo {
   void UpdateArgImmutableInfo(internal::ArgImmutableInfo *arginfo, const BaseTensorPtr &tensor);
   void UpdateArgImmutableInfo(std::vector<internal::ArgImmutableInfo> &arginfos,
                               const std::vector<BaseTensorPtr> &tensorlist);
-  void TransInternalShapes(internal::ShapeInfoList &shapelist, const std::vector<BaseTensorPtr> &tensorlist);
   SimpleSpinLock lock_;
 };
+using InternalKernelInfoPtr = std::shared_ptr<InternalKernelInfo>;
 
 #define MS_INTERNAL_KERNEL_INFO_FACTORY_REG(PRIM_NAME_STR, INTERNAL_NAME_VAR, DERIVE) \
   MS_KERNEL_FACTORY_REG(InternalKernelInfo, PRIM_NAME_STR, DERIVE);                   \
@@ -126,6 +127,8 @@ class InternalKernelInfo {
                                            runtime::ProfilerEvent::kPyNativeLaunchTask, "Internal::" + kernel_name, \
                                            false);                                                                  \
         MS_LOG(INFO) << "Launch InternalKernel " << kernel_name << " start";                                        \
+        auto device_ctx = op->device_context();                                                                     \
+        device_ctx->device_res_manager_->BindDeviceToCurrentThread(false);                                          \
         internal_op->SetTilingInfo(tiling_ptr->tiling_info_);                                                       \
         auto stream_ptr = device_context->device_res_manager_->GetStream(op->stream_id());                          \
         internal::WsAddrList internal_wss_addr_ = internal_wss_addr;                                                \
@@ -155,7 +158,11 @@ class InternalKernelInfo {
             pyboost::PyBoostUtils::MallocOpInputs(device_context, input);                                       \
           }                                                                                                     \
         }                                                                                                       \
-        pyboost::PyBoostUtils::MallocOpOutputs(device_context, outputs);                                        \
+        for (auto &output : outputs) {                                                                          \
+          if (output != nullptr) {                                                                              \
+            pyboost::PyBoostUtils::MallocOpOutputs(device_context, {output});                                   \
+          }                                                                                                     \
+        }                                                                                                       \
         internal::InputsAddrList inputs_addr;                                                                   \
         internal::OutputsAddrList outputs_addr;                                                                 \
         InternalKernelInfo::UpdateAddr(inputs_addr, inputs);                                                    \

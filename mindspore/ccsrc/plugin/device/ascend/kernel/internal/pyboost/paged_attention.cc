@@ -18,7 +18,7 @@
 
 #include <memory>
 #include <vector>
-#include "kernel/kernel.h"
+#include "common/kernel.h"
 
 namespace mindspore {
 namespace kernel {
@@ -29,47 +29,59 @@ internal::InternalOpPtr InternalKernelInfoPagedAttention::CreateKernel(
   param.kv_head_num = kv_head_num_;
   param.tor = tor_;
   param.kv_cache_quant_mode = kv_cache_quant_mode_;
-
-  auto enable_lookahead =
-    std::any_of(q_seq_len_.begin(), q_seq_len_.end(), [](int32_t seq_len) { return seq_len > 1; });
-  if (enable_lookahead) {
-    if (has_attn_mask_) {
-      param.mask_type = internal::PagedAttentionParam::MaskType::kMaskTypeLookAhead;
-    }
-  } else {
-    q_seq_len_.clear();
-  }
-
+  param.mask_type = internal::PagedAttentionParam::MaskType::kMaskTypeNone;
   param.q_seq_len = q_seq_len_;
   param.kv_seq_len = kv_seq_len_;
+
+  if (has_alibi_mask_) {
+    param.mask_type = internal::PagedAttentionParam::MaskType::kMaskTypeAlibi;
+  }
 
   return internal::CreatePagedAttentionOp(inputs, outputs, param, internal::kInternalPagedAttentionOpName);
 }
 
-void InternalKernelInfoPagedAttention::Call(const std::shared_ptr<pyboost::OpRunner> &op,
-                                            const ValuePtrList input_values) {
-  auto device_ctx = op->device_context();
-  device_ctx->device_res_manager_->BindDeviceToCurrentThread(false);
-  GetInputAndOutputIndex(op, input_values);
-  std::vector<BaseTensorPtr> inputs;
-  std::vector<BaseTensorPtr> outputs;
-  Init(input_values, inputs, outputs, op->outputs());
+uint64_t InternalKernelInfoPagedAttention::GenerateTilingKey(const std::string &kernel_name,
+                                                             const std::vector<BaseTensorPtr> &inputs) {
+  return CalcInternalOpTilingHash(kernel_name, inputs, q_seq_len_, kv_seq_len_);
+}
 
-  head_num_ = static_cast<int32_t>(GetValueWithCheck<int64_t>(input_values[kIndex9]));
-  tor_ = GetValueWithCheck<float>(input_values[kIndex10]);
-  kv_head_num_ = static_cast<int32_t>(GetValueWithCheck<int64_t>(input_values[kIndex11]));
-  kv_cache_quant_mode_ = static_cast<int32_t>(GetValueWithCheck<int64_t>(input_values[kIndex12]));
+void InternalKernelInfoPagedAttention::Call(
+  const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &query, const BaseTensorPtr &key_cache,
+  const BaseTensorPtr &value_cache, const BaseTensorPtr &block_tabels, const BaseTensorPtr &context_lens,
+  const std::optional<BaseTensorPtr> &antiquant_scale, const std::optional<BaseTensorPtr> &antiquant_offset,
+  const std::optional<BaseTensorPtr> &attn_mask, const std::optional<BaseTensorPtr> &q_seq_lens,
+  const std::optional<BaseTensorPtr> &alibi_mask, const int64_t &head_num, const float &scale_value,
+  const int64_t &kv_head_num, const int64_t &kv_cache_quant_mode, const int64_t &mask_mode, const int64_t &mla_v_dim) {
+  std::vector<BaseTensorPtr> inputs = {query,
+                                       key_cache,
+                                       value_cache,
+                                       block_tabels,
+                                       context_lens,
+                                       antiquant_scale.has_value() ? antiquant_scale.value() : nullptr,
+                                       antiquant_offset.has_value() ? antiquant_offset.value() : nullptr,
+                                       attn_mask.has_value() ? attn_mask.value() : nullptr,
+                                       alibi_mask.has_value() ? alibi_mask.value() : nullptr};
+  std::vector<BaseTensorPtr> outputs = op->outputs();
+  internal_inputs_shape_.resize(inputs.size());
+  internal_outputs_shape_.resize(outputs.size());
+  TransInternalShapes(internal_inputs_shape_, inputs);
+  TransInternalShapes(internal_outputs_shape_, outputs);
 
-  (void)GetSeqLenFromInputTensor(inputs[kIndex4], &kv_seq_len_);
-  if (!input_values[kIndex8]->isa<None>()) {
-    auto q_seq_lens = input_values[kIndex8]->cast<BaseTensorPtr>();
-    (void)GetSeqLenFromInputTensor(q_seq_lens, &q_seq_len_);
+  head_num_ = static_cast<int32_t>(head_num);
+  tor_ = scale_value;
+  kv_head_num_ = static_cast<int32_t>(kv_head_num);
+  kv_cache_quant_mode_ = static_cast<int32_t>(kv_cache_quant_mode);
+
+  (void)GetSeqLenFromInputTensor(context_lens, &kv_seq_len_);
+  if (q_seq_lens.has_value()) {
+    (void)GetSeqLenFromInputTensor(q_seq_lens.value(), &q_seq_len_);
   }
 
-  has_attn_mask_ = inputs.back() != nullptr;
+  has_alibi_mask_ = inputs.back() != nullptr;
 
-  auto op_key = CalcInternalOpApiHash(kernel_name_, inputs, head_num_, tor_, kv_head_num_, kv_cache_quant_mode_);
-  GetOrCreateKernel(inputs, outputs, op_key);
+  auto op_key = CalcInternalOpApiHash(kernel_name_, inputs, head_num_, tor_, kv_head_num_, kv_cache_quant_mode_,
+                                      q_seq_len_, kv_seq_len_);
+  GetOrCreateKernel(op, inputs, outputs, op_key);
   LAUNCH_INTERNAL(kernel_name_, op, internal_op_, inputs, outputs, tiling_info_);
 }
 MS_INTERNAL_KERNEL_INFO_FACTORY_REG(PagedAttention, internal::kInternalPagedAttentionOpName,

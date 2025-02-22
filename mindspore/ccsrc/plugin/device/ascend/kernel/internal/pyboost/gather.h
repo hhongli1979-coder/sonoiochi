@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,7 +29,8 @@ class InternalKernelInfoGather : public InternalKernelInfo {
   InternalKernelInfoGather() : InternalKernelInfo(std::move("Gather")) {}
   ~InternalKernelInfoGather() = default;
 
-  void Call(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList input_values) override;
+  void Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &input_tensor,
+            const BaseTensorPtr &input_indices, const int64_t &axis, const int64_t &batch_dims);
 
  protected:
   internal::InternalOpPtr CreateKernel(const internal::InputsImmutableInfoList &inputs,

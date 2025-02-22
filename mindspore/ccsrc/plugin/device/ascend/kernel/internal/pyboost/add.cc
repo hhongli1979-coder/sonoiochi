@@ -17,7 +17,7 @@
 #include "plugin/device/ascend/kernel/internal/pyboost/add.h"
 
 #include <memory>
-#include "kernel/kernel.h"
+#include "common/kernel.h"
 
 namespace mindspore {
 namespace kernel {
@@ -26,14 +26,16 @@ internal::InternalOpPtr InternalKernelInfoAdd::CreateKernel(const internal::Inpu
   return internal::CreateAddOp(inputs, outputs, internal::kInternalAddOpName);
 }
 
-void InternalKernelInfoAdd::Call(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList input_values) {
-  auto x_tensor = input_values[kIndex0]->cast<BaseTensorPtr>();
-  auto y_tensor = input_values[kIndex1]->cast<BaseTensorPtr>();
-  std::vector<BaseTensorPtr> inputs = {x_tensor, y_tensor};
-  std::vector<BaseTensorPtr> outputs = op->outputs();
-  Init(input_values, inputs, outputs, op->outputs());
+void InternalKernelInfoAdd::Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                 const BaseTensorPtr &other_tensor) {
+  BaseTensorPtrList inputs = {input_tensor, other_tensor};
+  BaseTensorPtrList outputs = op->outputs();
+  internal_inputs_shape_.resize(inputs.size());
+  internal_outputs_shape_.resize(outputs.size());
+  TransInternalShapes(internal_inputs_shape_, inputs);
+  TransInternalShapes(internal_outputs_shape_, outputs);
   auto op_key = CalcInternalOpApiHash(kernel_name_, inputs);
-  GetOrCreateKernel(inputs, outputs, op_key);
+  GetOrCreateKernel(op, inputs, outputs, op_key);
   LAUNCH_INTERNAL(kernel_name_, op, internal_op_, inputs, outputs, tiling_info_);
 }
 MS_INTERNAL_KERNEL_INFO_FACTORY_REG(Add, internal::kInternalAddOpName, InternalKernelInfoAdd);

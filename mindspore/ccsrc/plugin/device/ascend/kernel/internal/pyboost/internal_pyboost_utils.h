@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,9 +20,10 @@
 #include <string>
 #include <vector>
 #include <utility>
-#include "plugin/device/ascend/acl_ir/op_api_cache.h"
+#include <optional>
+#include "kernel/ascend/acl_ir/op_api_cache.h"
 #include "plugin/device/ascend/kernel/internal/internal_helper.h"
-#include "include/common/profiler.h"
+#include "debug/profiler/profiler.h"
 
 namespace mindspore::kernel {
 namespace transform = device::ascend;
@@ -107,6 +108,19 @@ void ConvertVectorDtype(std::vector<D> &dst_vec, const std::vector<S> &src_vec) 
   for (const auto &item : src_vec) {
     dst_vec.emplace_back(static_cast<D>(item));
   }
+}
+
+template <typename T>
+ValuePtr ConvertValue(const std::optional<T> &t) {
+  if (t.has_value()) {
+    return t.value();
+  }
+  return mindspore::kNone;
+}
+
+template <typename T>
+ValuePtr ConvertValue(const T &t) {
+  return t;
 }
 
 }  // namespace mindspore::kernel

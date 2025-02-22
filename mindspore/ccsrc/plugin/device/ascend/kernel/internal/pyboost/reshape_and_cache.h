@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,7 +29,9 @@ class InternalKernelInfoReshapeAndCache : public InternalKernelInfo {
   InternalKernelInfoReshapeAndCache() : InternalKernelInfo(std::move("ReshapeAndCache")) {}
   ~InternalKernelInfoReshapeAndCache() = default;
 
-  void Call(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList input_values) override;
+  void Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &key,
+            const std::optional<BaseTensorPtr> &value, const std::optional<BaseTensorPtr> &key_cache,
+            const std::optional<BaseTensorPtr> &value_cache, const std::optional<BaseTensorPtr> &slot_mapping);
 
  protected:
   internal::InternalOpPtr CreateKernel(const internal::InputsImmutableInfoList &inputs,

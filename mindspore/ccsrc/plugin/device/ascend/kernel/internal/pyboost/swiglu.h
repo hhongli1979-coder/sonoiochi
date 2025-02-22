@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,12 +24,12 @@
 
 namespace mindspore {
 namespace kernel {
-class InternalKernelInfoSwiGLU : public InternalKernelInfo {
+class InternalKernelInfoSwiglu : public InternalKernelInfo {
  public:
-  InternalKernelInfoSwiGLU() : InternalKernelInfo(std::move("SwiGLU")) {}
-  ~InternalKernelInfoSwiGLU() = default;
+  InternalKernelInfoSwiglu() : InternalKernelInfo(std::move("Swiglu")) {}
+  ~InternalKernelInfoSwiglu() = default;
 
-  void Call(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList input_values) override;
+  void Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &input, const int64_t &dim);
 
  protected:
   internal::InternalOpPtr CreateKernel(const internal::InputsImmutableInfoList &inputs,

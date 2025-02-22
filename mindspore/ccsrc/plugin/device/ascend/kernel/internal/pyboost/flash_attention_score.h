@@ -29,9 +29,17 @@ class InternalKernelInfoFlashAttentionScore : public InternalKernelInfo {
   InternalKernelInfoFlashAttentionScore() : InternalKernelInfo(std::move("FlashAttentionScore")) {}
   ~InternalKernelInfoFlashAttentionScore() = default;
 
-  void Call(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList input_values) override;
+  void Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &query, const BaseTensorPtr &key,
+            const BaseTensorPtr &value, const std::optional<BaseTensorPtr> &real_shift,
+            const std::optional<BaseTensorPtr> &drop_mask, const std::optional<BaseTensorPtr> &padding_mask,
+            const std::optional<BaseTensorPtr> &attn_mask, const std::vector<int64_t> &prefix,
+            const std::vector<int64_t> &actual_seq_len, const std::vector<int64_t> &actual_seq_kvlen,
+            const int64_t &head_num, const float &keep_prob, const float &scale_value, const int64_t &pre_tokens,
+            const int64_t &next_tokens, const int64_t &inner_precise, const int64_t &input_layout,
+            const int64_t &sparse_mode);
 
  protected:
+  uint64_t GenerateTilingKey(const std::string &kernel_name, const std::vector<BaseTensorPtr> &inputs) override;
   internal::InternalOpPtr CreateKernel(const internal::InputsImmutableInfoList &inputs,
                                        const internal::OutputsImmutableInfoList &outputs) override;
 

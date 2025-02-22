@@ -29,15 +29,21 @@ class InternalKernelInfoPagedAttention : public InternalKernelInfo {
   InternalKernelInfoPagedAttention() : InternalKernelInfo(std::move("PagedAttention")) {}
   ~InternalKernelInfoPagedAttention() = default;
 
-  void Call(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList input_values) override;
+  void Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &query, const BaseTensorPtr &key_cache,
+            const BaseTensorPtr &value_cache, const BaseTensorPtr &block_tabels, const BaseTensorPtr &context_lens,
+            const std::optional<BaseTensorPtr> &antiquant_scale, const std::optional<BaseTensorPtr> &antiquant_offset,
+            const std::optional<BaseTensorPtr> &attn_mask, const std::optional<BaseTensorPtr> &q_seq_lens,
+            const std::optional<BaseTensorPtr> &alibi_mask, const int64_t &head_num, const float &scale_value,
+            const int64_t &kv_head_num, const int64_t &kv_cache_quant_mode, const int64_t &mask_mode,
+            const int64_t &mla_v_dim);
 
  protected:
+  uint64_t GenerateTilingKey(const std::string &kernel_name, const std::vector<BaseTensorPtr> &inputs) override;
   internal::InternalOpPtr CreateKernel(const internal::InputsImmutableInfoList &inputs,
                                        const internal::OutputsImmutableInfoList &outputs) override;
 
  private:
-  inline bool GetSeqLenFromInputTensor(const mindspore::tensor::BaseTensorPtr &input_tensor,
-                                       std::vector<int32_t> *seq_len) {
+  inline bool GetSeqLenFromInputTensor(const BaseTensorPtr &input_tensor, std::vector<int32_t> *seq_len) {
     if (input_tensor == nullptr) {
       return false;
     }
@@ -56,7 +62,7 @@ class InternalKernelInfoPagedAttention : public InternalKernelInfo {
   std::vector<int32_t> q_seq_len_;
   float tor_;
   int32_t kv_cache_quant_mode_;
-  bool has_attn_mask_{false};
+  bool has_alibi_mask_{false};
 };
 }  // namespace kernel
 }  // namespace mindspore
