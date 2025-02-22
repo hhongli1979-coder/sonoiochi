@@ -430,6 +430,9 @@ from mindspore.ops.function.math_func import var_ext
 # 1029 exp_
 from mindspore.ops.auto_generate.gen_ops_prim import inplace_exp_op
 
+# 1030 log_
+from mindspore.ops.auto_generate.gen_ops_prim import inplace_log_op
+
 from .._checkparam import check_axis_in_range
 from ..ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ..ops.composite.multitype_ops import _compile_utils as compile_utils
@@ -525,7 +528,7 @@ def deprecated_tensor_argmin(input, axis=None, keepdims=False):
 
 
 # 12 argsort
-def tensor_argsort(input, dim=-1, descending=False):
+def tensor_argsort(input, dim=-1, descending=False, stable=False):
     return argsort(input, dim, descending)
 
 
@@ -1788,6 +1791,9 @@ def matmul_reduce_scatter(
     """
     raise NotImplementedError('matmul_reduce_scatter only supports Ascend.')
 
+# 1030
+def tensor_log_(input):
+    return inplace_log_op(input)
 
 # 1029
 def tensor_exp_(input):
