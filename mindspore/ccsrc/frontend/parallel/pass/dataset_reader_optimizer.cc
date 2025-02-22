@@ -37,9 +37,9 @@ bool DatasetReaderOptimizer::Init() {
     return false;
   }
   opt_level_ = ms_context->get_param<int>(MS_CTX_DATASET_BROADCAST_OPT_LEVEL);
-  auto is_kbk = ms_context->IsKByKExecutorMode();
-  if (!is_kbk) {
-    MS_LOG(WARNING) << "Now, Dataset broadcast optimize pass only support O0 and O1 jit level.";
+  auto is_ge = common::AnfAlgo::IsBackendGe();
+  if (is_ge) {
+    MS_LOG(WARNING) << "Now, Dataset broadcast optimize pass only support ms_backend(jit_level=O0/O1).";
     return false;
   }
   if (ParallelInit() != SUCCESS) {

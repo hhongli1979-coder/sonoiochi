@@ -1059,7 +1059,7 @@ bool NeedConvertValueNodeToParameter(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->backend_policy() != "ge" || ms_context->IsKByKExecutorMode()) {
+  if (common::AnfAlgo::IsBackendMs()) {
     return false;
   }
   if (!node->isa<ValueNode>()) {
@@ -1334,7 +1334,7 @@ ParameterPtr KernelGraphMgr::CreateNewParameterFromParameter(const AnfNodePtr &a
   // if parameter's python parameter has been exist a backend parameter, reuse the exist parameter
   if (!is_pynative_bprop_kernel_graph) {
     auto context = MsContext::GetInstance();
-    if (!context->IsKByKExecutorMode() && param_value != nullptr) {
+    if (common::AnfAlgo::IsBackendGe() && param_value != nullptr) {
       new_parameter = param_value->parameter();
     }
     if (new_parameter == nullptr) {
