@@ -378,7 +378,9 @@ bool ReadAclnnEnableEnv(const std::string &op_name) {
                                                      "MatmulReduceScatter",
                                                      "QuantBatchMatmulAllReduce",
                                                      "AlltoAllAllGatherBatchMatMul",
-                                                     "BatchMatMulReduceScatterAlltoAll"};
+                                                     "BatchMatMulReduceScatterAlltoAll",
+                                                     "AllToAllVGroupedMatmul",
+                                                     "AllToAllVAllGatherGroupedMatmul"};
   //  In the current kbk, MatMulAllReduce can also be implemented using LCCL operator.
   bool enable_lccl = device::ascend::EnableLccl();
   if (!enable_lccl) {
@@ -388,7 +390,9 @@ bool ReadAclnnEnableEnv(const std::string &op_name) {
                           "MatmulReduceScatter",
                           "AlltoAllAllGatherBatchMatMul",
                           "BatchMatMulReduceScatterAlltoAll",
-                          "QuantBatchMatmulAllReduce"};
+                          "QuantBatchMatmulAllReduce",
+                          "AllToAllVGroupedMatmul",
+                          "AllToAllVAllGatherGroupedMatmul"};
   }
 
   if (kAscendcKernelList.count(op_name) != 0) {
