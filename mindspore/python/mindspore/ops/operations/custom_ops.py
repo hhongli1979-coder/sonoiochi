@@ -303,7 +303,8 @@ class Custom(ops.PrimitiveWithInfer):
 
                  - Python infer: If the operator's infer function is implemented in Python, that is, the infer shape
                    function is passed through the `out_shape` parameter, and the infer type is passed throuht the
-                   `out_dtype`, then the `func` should be specified as the operator name, for example, `func="CustomName"`.
+                   `out_dtype`, then the `func` should be specified as the operator name, for example,
+                   `func="CustomName"`.
                  - C++ infer: If the operator's infer function is implemented through C++, then pass the path of the
                    infer function implementation file in `func` and separate the operator name with `:`,
                    for example: `func="add_custom_infer.cc:AddCustom"` .
