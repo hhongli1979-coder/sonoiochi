@@ -37,9 +37,8 @@ class ExitByRequest:
         self.equal = P.Equal()
         self.assign = P.Assign()
         self.reduce_all = P.ReduceAll(keep_dims=False)
-        self.is_distributed = _get_parallel_mode() != ParallelMode.STAND_ALONE
-        if self.is_distributed:
-            self.group_size = get_group_size()
+        self.group_size = get_group_size()
+        if self.group_size > 1:
             self.base = Tensor([self.group_size], dtype=mstype.int32)
         self.base1 = Tensor([1], mstype.int32)
         self.true = Tensor(True, mstype.bool_)

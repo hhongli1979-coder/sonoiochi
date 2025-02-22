@@ -41,9 +41,11 @@ from mindspore.ops.operations import Cast
 from mindspore.ops.primitive import Primitive
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.parallel.shard import Shard
+from mindspore.parallel._utils import _init_auto_parallel_context, _clear_auto_parallel_context
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common._decorator import deprecated
 from mindspore.common._register_for_recompute import recompute_registry
+
 
 
 class Cell(Cell_):
@@ -1149,9 +1151,11 @@ class Cell(Cell_):
             args (tuple): Args of the Cell object.
             kwargs (dict): Kwargs of the Cell object.
         """
+        _init_auto_parallel_context(self)
         self._compile_args = self._get_compile_args(args)
         _cell_graph_executor.compile(self, *self._compile_args, phase=self.phase,
                                      jit_config_dict=self._jit_config_dict, **kwargs)
+        _clear_auto_parallel_context(self)
 
     def compile_and_run(self, *args, **kwargs):
         """
@@ -1377,10 +1381,10 @@ class Cell(Cell_):
         """
         replace = dict()
 
-        def _updata(param):
+        def _updata(param, layout=None, set_sliced=None):
             if param in replace:
                 return replace.get(param)
-            new_p = param.init_data(None, set_sliced=param.sliced)
+            new_p = param.init_data(layout=layout, set_sliced=param.sliced)
             replace[param] = new_p
             return new_p
 
@@ -1392,8 +1396,11 @@ class Cell(Cell_):
                 if not auto_parallel_mode:
                     cell._params[param_name] = _updata(param)
                     continue
-                if param.name in self.parallel_parameter_name_list:
-                    cell._params[param_name] = _updata(param)
+                param_info = param.param_info
+                if param_info.parallel_need_init:
+                    layout = (param_info.device_matrix, param_info.tensor_map,
+                                param_info.slice_shape, None, None, param_info.opt_shard_group, None)
+                    cell._params[param_name] = _updata(param, layout=layout, set_sliced=True)
             cell_dict = cell.__dict__
             for key in cell_dict:
                 if isinstance(cell_dict[key], ParameterTuple):
@@ -1403,7 +1410,12 @@ class Cell(Cell_):
                         if not auto_parallel_mode:
                             new_param_tuple.append(_updata(param))
                             continue
-                        if param.name in self.parallel_parameter_name_list:
+                        param_info = param.param_info
+                        if param_info.parallel_need_init:
+                            layout = (param_info.device_matrix, param_info.tensor_map,
+                                      param_info.slice_shape, None, None, param_info.opt_shard_group, None)
+                            new_param_tuple.append(_updata(param, layout=layout, set_sliced=True))
+                        if param.name:
                             new_param_tuple.append(_updata(param))
                         else:
                             new_param_tuple.append(param)
