@@ -470,12 +470,12 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     }
   }
 
-  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>>
-    &send_recv_pairs_for_parallel_op_inputs() const {
+  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>> &
+  send_recv_pairs_for_parallel_op_inputs() const {
     return send_recv_pairs_for_parallel_op_inputs_;
   }
-  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>>
-    &send_recv_pairs_for_parallel_op_outputs() const {
+  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>> &
+  send_recv_pairs_for_parallel_op_outputs() const {
     return send_recv_pairs_for_parallel_op_outputs_;
   }
 
@@ -513,11 +513,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   device::RunMode RunMode() const { return run_mode_; }
   bool is_graph_run_mode() const { return run_mode_ == device::RunMode::kGraphMode; }
   bool is_loop_count_sink() const { return is_loop_count_sink_; }
-  void set_memory_managed_by_ge(bool memory_managed_by_ge) {
-    if (IsEnableRefMode()) {
-      memory_managed_by_ge_ = memory_managed_by_ge;
-    }
-  }
+  void set_memory_managed_by_ge(bool memory_managed_by_ge) { memory_managed_by_ge_ = memory_managed_by_ge; }
   bool memory_managed_by_ge() const { return memory_managed_by_ge_; }
   void set_is_loop_count_sink(bool is_loop_count_sink) { is_loop_count_sink_ = is_loop_count_sink; }
   const mindspore::HashMap<AnfNodePtr, AnfNodePtr> &front_backend_anf_map() const { return front_backend_anf_map_; }
