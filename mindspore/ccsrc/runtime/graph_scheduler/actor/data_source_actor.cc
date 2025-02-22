@@ -370,7 +370,7 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cons
       for (size_t i = 0; i < host_tensors.size(); i++) {
         auto &device_tensor = device_tensors[i];
         auto mem_ptr = device_tensor->MallocHost(size);
-        input_buffers_.push_back(mem_ptr);
+        device_input_buffers_.push_back(mem_ptr);
       }
       MS_LOG(WARNING) << "enable device input buffers, end init input buffers";
     }
