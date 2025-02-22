@@ -32,6 +32,7 @@
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace py = pybind11;
 namespace mindspore {
@@ -367,9 +368,11 @@ void AscendDeviceAddress::BindDevice() const {
 
   // Bind device by device name and device id on the current thread.
   if (!device_name().empty()) {
-    auto ascend_device_context = GetDeviceContext();
-    MS_EXCEPTION_IF_NULL(ascend_device_context);
-    if (!ascend_device_context->device_res_manager_->BindDeviceToCurrentThread(false)) {
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    ResKey res_key{DeviceTargetType::kAscend, device_id};
+    auto ascend_res_manager = HalResManager::GetInstance().GetOrCreateResManager(res_key);
+    MS_EXCEPTION_IF_NULL(ascend_res_manager);
+    if (!ascend_res_manager->BindDeviceToCurrentThread(false)) {
       MS_LOG(WARNING) << "Bind device to current thread failed.";
     }
   } else {
