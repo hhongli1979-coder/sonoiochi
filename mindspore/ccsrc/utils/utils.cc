@@ -304,10 +304,7 @@ bool IsOneOfDynRankNeedPadShape(const std::string &format) {
   return kOpFormats.find(format) != kOpFormats.end();
 }
 
-bool IsEnableRefMode() {
-  static bool ret = !(common::GetEnv("MS_DISABLE_REF_MODE") == "1");
-  return ret;
-}
+bool IsEnableRefMode() { return true; }
 
 bool IsDisableGeKernel() {
   static bool config_enable_ge_kernel = common::IsEnableRuntimeConfig(common::kRuntimeGeKernel);
