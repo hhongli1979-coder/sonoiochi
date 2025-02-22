@@ -13,16 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CORE_OPS_VIEW_UNSTACK_EXT_STRIDES_CALC_H_
-#define MINDSPORE_CORE_OPS_VIEW_UNSTACK_EXT_STRIDES_CALC_H_
+#ifndef MINDSPORE_OPS_INFER_OPS_FUNC_IMPL_INNER_STRIDED_SLICE_VIEW_H_
+#define MINDSPORE_OPS_INFER_OPS_FUNC_IMPL_INNER_STRIDED_SLICE_VIEW_H_
 
 #include <vector>
-#include "view/view_strides_calculator.h"
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-OPS_API TensorStorageInfoPtrList UnstackExtCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs);
+// begin\end\strides info
+class OPS_API InnerStridedSliceViewFuncImpl : public OpFuncImpl {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+};
 
 }  // namespace ops
 }  // namespace mindspore
-#endif  // MINDSPORE_CORE_OPS_VIEW_UNSTACK_EXT_STRIDES_CALC_H_
+#endif  // MINDSPORE_OPS_INFER_OPS_FUNC_IMPL_INNER_STRIDED_SLICE_VIEW_H_
