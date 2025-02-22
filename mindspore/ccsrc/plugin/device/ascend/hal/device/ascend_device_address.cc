@@ -1056,6 +1056,25 @@ bool AscendDeviceAddress::AsyncDeviceToHost(size_t size, void *host_ptr) const {
   return true;
 }
 
+void *AscendDeviceAddress::MallocHost(size_t size) {
+  void *mem_ptr;
+  auto ret = CALL_ASCEND_API(aclrtMallocHost, &mem_ptr, size);
+  if (ret != 0) {
+    MS_LOG(ERROR) << "Call aclrtMallocHost failed, the error num[" << ret << "]";
+    return nullptr;
+  }
+  return mem_ptr;
+}
+
+bool AscendDeviceAddress::FreeHost(void *mem_ptr) {
+  auto ret = CALL_ASCEND_API(aclrtFreeHost, mem_ptr);
+  if (ret != 0) {
+    MS_LOG(ERROR) << "Call aclrtFreeHost failed, the error num[" << ret << "]";
+    return false;
+  }
+  return true;
+}
+
 bool AscendDeviceAddress::AsyncHostToDevice(size_t size, const void *host_ptr) const {
   MS_EXCEPTION_IF_NULL(host_ptr);
   if (GetDevicePtr() == host_ptr) {

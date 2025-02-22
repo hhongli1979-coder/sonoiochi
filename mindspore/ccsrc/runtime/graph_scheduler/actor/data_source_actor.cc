@@ -274,6 +274,10 @@ void HostQueueDataSourceActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const
 }
 
 void HostQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
+  // if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
+  //   MS_LOG(INFO) << "Enable parallel dispatch kernel for cur actor set, need not free output memory.";
+  //   return;
+  // }
   if (device_contexts_.empty()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Empty device contexts in device data source actor.");
   }
@@ -339,10 +343,46 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cons
                                       "The length of host tensors is not equal to the length of device tensors.");
   }
 
+  const static char kEnableSyncCopyInput[] = "MS_ENABLE_SYNC_COPY_INPUT";
+  const static std::string sync_copy_input_env = common::GetEnv(kEnableSyncCopyInput);
+  static bool sync_copy_input = (sync_copy_input_env == "1");
+
+  // const static char kEnableSyncCopyInput[] = "MS_ENABLE_SYNC_COPY_INPUT";
+  // const static std::string sync_copy_input_env = common::GetEnv(kEnableSyncCopyInput);
+  // static bool sync_copy_input = (sync_copy_input_env == "1");
+  if (input_buffers_.empty() && is_increment_phase_) {
+    constexpr size_t MBToByte = 1024 << 10;
+    size_t size = 20 * MBToByte;
+    for (size_t i = 0; i < host_tensors.size(); i++) {
+      input_buffers_.push_back(std::vector<uint8_t>(size, 0));
+    }
+  }
+
+  const static char kEnableDeviceInputBuffer[] = "MS_ENABLE_DEVICE_INPUT_BUFFERS";
+  const static std::string enable_device_input_buffers_env = common::GetEnv(kEnableDeviceInputBuffer);
+  static bool enable_device_input_buffers = (enable_device_input_buffers_env == "1");
+  const static char kEnableDeviceInputBufferProfiling[] = "MS_ENABLE_DEVICE_INPUT_BUFFERS_COPY_PROFILNG";
+  const static std::string enable_device_input_buffers_profiling_env = common::GetEnv(kEnableDeviceInputBufferProfiling);
+  static bool enable_device_input_buffers_copy_profiling = (enable_device_input_buffers_profiling_env == "1");
+
+  if (enable_device_input_buffers) {
+    if (device_input_buffers_.empty() && is_increment_phase_) {
+      MS_LOG(WARNING) << "enable device input buffers, begin init input buffers";
+      constexpr size_t MBToByte = 1024 << 10;
+      size_t size = 20 * MBToByte;
+      for (size_t i = 0; i < host_tensors.size(); i++) {
+        auto &device_tensor = device_tensors[i];
+        auto mem_ptr = device_tensor->MallocHost(size);
+        device_input_buffers_.push_back(mem_ptr);
+      }
+      MS_LOG(WARNING) << "enable device input buffers, end init input buffers";
+    }
+  }
+
   // Copy data from host tensor to device tensor.
   uint64_t start_time = 0;
   PROFILER_START(start_time);
-  auto enable_async_copy = ms_context->IsEnableInferBoost() || is_infer_phase_;
+  auto enable_async_copy = (ms_context->IsEnableInferBoost() || is_infer_phase_) && !sync_copy_input;
   try {
     for (size_t i = 0; i < host_tensors.size(); ++i) {
       auto &host_tensor = host_tensors[i];
@@ -373,9 +413,59 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cons
       if (enable_async_copy) {
         MS_LOG(INFO) << "Index :" << i
                      << ", data_node_with_indexs_[i].first : " << data_node_with_indexs_[i].first->DebugString();
-        if (!device_tensor->AsyncHostToDevice(LongToSize(host_tensor->data().nbytes()), host_tensor->data_type(),
-                                              host_tensor->data_ptr()->data())) {
-          SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
+        if (is_increment_phase_ && !device_input_buffers_.empty()) {
+          if (enable_device_input_buffers_copy_profiling) {
+            uint64_t start_time;
+            PROFILER_START(start_time);
+            size_t copy_size = LongToSize(host_tensor->data().nbytes());
+            static const size_t max_buffer_size = 20 * (1024 << 10);
+            if (copy_size >= max_buffer_size) {
+              MS_LOG(INTERNAL_EXCEPTION) << "the input memory size is larger than " << max_buffer_size << " please disable MS_ENABLE_DEVICE_INPUT_BUFFERS";
+            }
+            auto ret = memcpy_s(device_input_buffers_[i], copy_size, host_tensor->data_ptr()->data(), copy_size);
+            if (ret != EOK) {
+              MS_LOG(INTERNAL_EXCEPTION)
+                << "#dmsg#Runtime error info:#dmsg#Failed to copy tensor data into device buffer, memcpy_s errorno: " << ret;
+            }
+            PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kCopyData, "memcpy_s ", true);
+            PROFILER_START(start_time);
+            if (!device_tensor->AsyncHostToDevice(copy_size, host_tensor->data_type(), device_input_buffers_[i])) {
+              SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
+            }
+            PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kCopyData, "AsyncHostToDevice ", true);
+          } else {
+            size_t copy_size = LongToSize(host_tensor->data().nbytes());
+            static const size_t max_buffer_size = 20 * (1024 << 10);
+            if (copy_size >= max_buffer_size) {
+              MS_LOG(INTERNAL_EXCEPTION) << "the input memory size is larger than " << max_buffer_size << " please disable MS_ENABLE_DEVICE_INPUT_BUFFERS";
+            }
+            auto ret = memcpy_s(device_input_buffers_[i], copy_size, host_tensor->data_ptr()->data(), copy_size);
+            if (ret != EOK) {
+              MS_LOG(INTERNAL_EXCEPTION)
+                << "#dmsg#Runtime error info:#dmsg#Failed to copy tensor data into device buffer, memcpy_s errorno: " << ret;
+            }
+            if (!device_tensor->AsyncHostToDevice(copy_size, host_tensor->data_type(), device_input_buffers_[i])) {
+              SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
+            }
+          }
+        } else if (is_increment_phase_ && !input_buffers_.empty()) {
+          size_t copy_size = LongToSize(host_tensor->data().nbytes());
+          if (copy_size >= input_buffers_[i].size()) {
+            input_buffers_[i].resize(copy_size + 1024);
+          }
+          auto ret = memcpy_s(input_buffers_[i].data(), copy_size, host_tensor->data_ptr()->data(), copy_size);
+          if (ret != EOK) {
+            MS_LOG(INTERNAL_EXCEPTION)
+              << "#dmsg#Runtime error info:#dmsg#Failed to copy tensor data into buffer, memcpy_s errorno: " << ret;
+          }
+          if (!device_tensor->AsyncHostToDevice(copy_size, host_tensor->data_type(), input_buffers_[i].data())) {
+            SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
+          }
+        } else {
+          if (!device_tensor->AsyncHostToDevice(LongToSize(host_tensor->data().nbytes()), host_tensor->data_type(),
+                                                host_tensor->data_ptr()->data())) {
+            SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
+          }
         }
       } else {
         if (!device_tensor->SyncHostToDevice(

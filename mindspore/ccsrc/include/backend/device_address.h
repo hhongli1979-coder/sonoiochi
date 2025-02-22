@@ -194,6 +194,14 @@ class DeviceAddress : public mindspore::DeviceSync {
     return true;
   }
 
+  virtual void *MallocHost(size_t size) {
+    return nullptr;
+  }
+
+  virtual bool FreeHost(void *mem_ptr) {
+    return false;
+  }
+
   virtual bool AsyncHostToDevice(size_t size, const void *host_ptr) const { return true; }
   virtual bool AsyncDeviceToHost(size_t size, void *host_ptr) const { return true; }
 

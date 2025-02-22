@@ -80,6 +80,10 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
 
   bool AsyncDeviceToHost(size_t size, void *host_ptr) const override;
 
+  void *MallocHost(size_t size) override;
+
+  bool FreeHost(void *mem_ptr) override;
+
   bool AsyncDeviceToDevice(const DeviceAddress *src_device_addr) const override;
   bool SyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
                           const std::string &format) const override;
