@@ -270,10 +270,8 @@ void CreateKernelTensor(const VectorRef &args) {
 }
 
 MSBackend::~MSBackend() {
-  if (enable_graph_pipeline_) {
-    GilReleaseWithCheck gil_release;
-    runtime::Pipeline::Get().frontend_stage()->Wait();
-  }
+  GilReleaseWithCheck gil_release;
+  runtime::Pipeline::Get().frontend_stage()->Wait();
 }
 
 runtime::ActorSet *MSBackend::RealCompileGraphBeforeRunActor(BackendGraphId graph_id,
@@ -296,7 +294,7 @@ runtime::ActorSet *MSBackend::RealCompileGraphBeforeRunActor(BackendGraphId grap
       continue;
     }
     auto input_tensors = GetRunGraphInputs(graph_compiler_info, args);
-    if (enable_graph_pipeline_) {
+    if (graph_compiler_info.enable_graph_pipeline_) {
       for (const auto &tensors : input_tensors) {
         for (const auto &tensor : tensors) {
           if (tensor) {
@@ -368,11 +366,10 @@ void MSBackend::RunGraphByActors(BackendGraphId graph_id, const GraphCompilerInf
   auto actor_set = runtime::GraphScheduler::GetInstance().Fetch(graph_id);
   if (actor_set == nullptr) {
     actor_set = RealCompileGraphBeforeRunActor(graph_id, graph_compiler_info, args, no_multi_graph);
-    first_step_ = true;
   }
   MS_EXCEPTION_IF_NULL(actor_set);
 
-  if (enable_graph_pipeline_) {
+  if (graph_compiler_info.enable_graph_pipeline_) {
     // 1. Construct stub output.
     MS_EXCEPTION_IF_NULL(root_graph_);
     const auto output_node = root_graph_->output();
@@ -397,7 +394,7 @@ void MSBackend::RunGraphByActors(BackendGraphId graph_id, const GraphCompilerInf
       runtime::Pipeline::Get().frontend_stage()->Push(run_graph_task);
       return;
     }
-    enable_graph_pipeline_ = false;
+    graph_compiler_info.enable_graph_pipeline_ = false;
     MS_LOG(INFO)
       << "Failed to create Stub output, encountered an unsupported output type for graph: " << graph_id
       << ". Currently, only output types that include: Tensor, Scalar, String, fixed-length Sequence, are "
@@ -410,14 +407,10 @@ void MSBackend::RunGraphByActors(BackendGraphId graph_id, const GraphCompilerInf
 void MSBackend::RunActorSet(BackendGraphId graph_id, runtime::ActorSet *actor_set,
                             const GraphCompilerInfo &graph_compiler_info, const VectorRef &args, bool no_multi_graph,
                             VectorRef *outputs) {
-  if (!first_step_) {
-    WaitTaskFinish();
-    WaitMultiStream(graph_compiler_info);
-    ContiguousArgs(args, graph_compiler_info);
-    WaitTaskFinish();
-  } else {
-    first_step_ = false;
-  }
+  WaitTaskFinish();
+  WaitMultiStream(graph_compiler_info);
+  ContiguousArgs(args, graph_compiler_info);
+  WaitTaskFinish();
 
   auto graphs = graph_compiler_info.graphs_;
   auto &device_contexts = graph_compiler_info.device_contexts_;
@@ -455,7 +448,7 @@ void MSBackend::RunActorSet(BackendGraphId graph_id, runtime::ActorSet *actor_se
     MS_EXCEPTION_IF_NULL(output_node_);
     root_graph_->set_output(output_node_);
   }
-  ConstructOutputs(actor_set, outputs, root_graph_);
+  ConstructOutputs(actor_set, outputs, root_graph_, graph_compiler_info.enable_graph_pipeline_);
   actor_set->output_actor_->FreeSummaryNodeMem();
   runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
   // Close abstract_lock for dynamic_shape
@@ -502,9 +495,11 @@ void MSBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_info,
 
     MS_EXCEPTION_IF_NULL(root_graph_);
     if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
-      graph_compiler_->CalculateForwardOpOutputCount(graph, inputs[graph_index], &forward_op_output_tensor_id_,
+      // Cache forward op output value node tensor ref count of kernels for back propagation graph in PyNative mode.
+      std::map<std::string, size_t> forward_op_output_tensor_id;
+      graph_compiler_->CalculateForwardOpOutputCount(graph, inputs[graph_index], &forward_op_output_tensor_id,
                                                      parameter_index);
-      op_backend_.set_forward_tensor_ref_count(forward_op_output_tensor_id_);
+      op_backend_.set_forward_tensor_ref_count(forward_op_output_tensor_id);
     }
 
     GilReleaseWithCheck gil_release;
@@ -600,16 +595,6 @@ void MSBackend::SyncStream() {
   if (!ret) {
     MS_LOG(EXCEPTION) << "Sync Stream failed";
   }
-}
-
-void MSBackend::ClearResource() {
-  graph_compiler_ = std::make_shared<GraphCompiler>();
-  graph_id_to_device_context_.clear();
-  func_graph_to_kernel_graph_ids_.clear();
-  graph_info_to_device_context_.clear();
-  control_nodes_.clear();
-  actor_to_graph_compiler_info_.clear();
-  cnode_ref_counts_.clear();
 }
 
 KernelGraphPtr MSBackend::GetGraphById(GraphId graph_id) {

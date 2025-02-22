@@ -49,7 +49,6 @@ using KernelWithIndex = session::KernelWithIndex;
 using GraphPartition = compile::GraphPartition;
 using GraphPartitionPtr = compile::GraphPartitionPtr;
 
-// The base class of all supported backend.
 class BACKEND_EXPORT MSBackendBase : public BackendBase {
  public:
   MSBackendBase();
@@ -89,7 +88,8 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
   std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompilerInfo &graph_compiler_info,
                                                                 const VectorRef &args);
 
-  void ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs, const FuncGraphPtr &root_graph);
+  void ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs, const FuncGraphPtr &root_graph,
+                        bool enable_graph_pipeline);
 
   // Restore the outputs tuple by the origin funcGraph output node and output tensors.
   void ConstructOutputs(const AnfNodePtr &output_node, const std::vector<tensor::TensorPtr> &output_tensors,
@@ -133,7 +133,6 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
   // Funcgraph will be cut into multiple kernel graphs, and the map is used to save the correspondence.
   // The kernel graphs which not cut by control flow are placed in the same group.
   std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_;
-  std::map<GraphInfo, DeviceContext *> graph_info_to_device_context_;
   std::vector<AnfNodePtr> control_nodes_;
 
   mindspore::HashMap<BackendGraphId, std::shared_ptr<GraphCompilerInfo>> actor_to_graph_compiler_info_;
@@ -145,18 +144,11 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
   std::shared_ptr<GraphCompiler> graph_compiler_;
   std::string device_name_;
   uint32_t device_id_;
-  int ms_execution_mode_{kGraphMode};
-  bool has_pre_build_comm_{false};
   void CompileSubGraph(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config);
   void ProcessNotSupportCnode(const FuncGraphPtr &func_graph, const device::DeviceType &old_target,
                               const device::DeviceType &new_target) const;
   bool CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, DeviceContext *device_context);
   bool CacheCompileGraphs();
-
-  // Whether this root_graph can enable single op and graph pipeline or not.
-  bool enable_graph_pipeline_{false};
-
-  static uint32_t backend_graph_id_;
 };
 
 using MSBackendBasePtr = std::shared_ptr<MSBackendBase>;

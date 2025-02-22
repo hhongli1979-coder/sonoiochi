@@ -288,6 +288,26 @@ bool IsControlFlowGraph(const FuncGraphPtr &func_graph) {
   return false;
 }
 
+void UnifyIR(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  static const std::map<std::string, std::string> kOpListToTupleNames = {
+    {mindspore::kMakeListNewOpName, mindspore::kMakeTupleOpName},
+    {mindspore::kListGetItemOpName, mindspore::kTupleGetItemOpName},
+    {mindspore::kListSetItemOpName, mindspore::kTupleSetItemOpName}};
+  // List name --> tuple name.
+  auto &&op_name = common::AnfAlgo::GetCNodeName(cnode);
+  auto iter = kOpListToTupleNames.find(op_name);
+  if (iter != kOpListToTupleNames.end()) {
+    common::AnfAlgo::SetNodeAttr(kAttrOpAdaptationProcessed, MakeValue(true), cnode);
+    cnode->set_input(0, mindspore::NewValueNode(std::make_shared<Primitive>(iter->second)));
+    // Reset full scope name.
+    cnode->set_fullname_with_scope("");
+    MS_LOG(INFO) << "Rename op from " << iter->first << " to " << iter->second << " for op "
+                 << cnode->fullname_with_scope() << ", debug name:" << cnode->DebugString();
+    op_name = iter->second;
+  }
+}
+
 }  // namespace
 mindspore::HashSet<const tensor::Tensor *> GEBackend::weights_need_reprepare_ = {};
 BackendGraphId GEBackend::backend_graph_id_ = 0;
@@ -418,7 +438,7 @@ void GEBackend::UnifyMindIR(const FuncGraphPtr &root_graph) const {
 
       const auto &cnode = node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
-      // UnifyIR(cnode);
+      UnifyIR(cnode);
       for (auto &input : cnode->inputs()) {
         MS_EXCEPTION_IF_NULL(input);
         if (input->seen_ == seen || !input->isa<CNode>()) {
@@ -761,6 +781,7 @@ BackendGraphId GEBackend::CompileWholeGraph(const FuncGraphPtr &func_graph,
   ++backend_graph_id_;
   graph_map_[cur_backend_graph_id] = root_graph;
   graph_run_iter_[root_graph] = 0;
+  root_graph_map_[cur_backend_graph_id] = func_graph;
   MS_LOG(INFO) << "Status record: end compile graph. backend_graph_id: " << cur_backend_graph_id
                << ", kernel graph id: " << root_graph->graph_id();
   return cur_backend_graph_id;
@@ -1514,13 +1535,12 @@ void GEBackend::RunWholeGraph(BackendGraphId graph_id, const VectorRef &inputs, 
   // output ->std::vector<tensor::TensorPtr> *outputs
   std::vector<tensor::TensorPtr> output_tensors;
   ConstructOutputs(func_graph, &output_tensors, device_context);
-  if (output_tensors.empty()) {
-    return;
+  if (!output_tensors.empty()) {
+    size_t output_position = 0;
+    std::vector<tensor::TensorPtr> tuple_tensors;
+    // std::vector<tensor::TensorPtr> ->VectorRef *outputs
+    ConstructOutputs(root_graph_map_[graph_id]->output(), output_tensors, &output_position, outputs, &tuple_tensors);
   }
-  size_t output_position = 0;
-  std::vector<tensor::TensorPtr> tuple_tensors;
-  // std::vector<tensor::TensorPtr> ->VectorRef *outputs
-  ConstructOutputs(func_graph->output(), output_tensors, &output_position, outputs, &tuple_tensors);
 
 // for data_dump
 #ifndef ENABLE_SECURITY
