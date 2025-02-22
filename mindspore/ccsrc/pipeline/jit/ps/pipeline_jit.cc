@@ -67,6 +67,9 @@ void Optimize(const ResourcePtr &resource, const std::vector<PassItem> &passes) 
           std::string base_name = GetBaseNameForIR(SizeToLong(counter), pass.first);
           auto func_graph = resource->func_graph();
           MS_EXCEPTION_IF_NULL(func_graph);
+          if (pass.first == last_compile_action) {
+            ResetId(resource);
+          }
           DumpIR(base_name + ".ir", func_graph, true, kWholeStack);
           MS_LOG(DEBUG) << "Dump " << base_name << " func graph.";
         }
@@ -81,7 +84,6 @@ void Optimize(const ResourcePtr &resource, const std::vector<PassItem> &passes) 
       } else if (pass.first == last_compile_action) {
         CheckInterpretNodeLineInfos();
         CacheFuncGraph(resource);
-        ResetId(resource);
       } else if (pass.first == kAutoMonadReorder) {
         resource->set_optimize_graph(resource->func_graph());
       }
