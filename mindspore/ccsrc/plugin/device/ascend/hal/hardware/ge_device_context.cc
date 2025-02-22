@@ -181,7 +181,7 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (common::AnfAlgo::IsDynamicShapeFuncGraph(func_graph)) {
-    if (!context->IsKByKExecutorMode()) {
+    if (AnfAlgo::GetBackend(func_graph) == kBackendGE) {
       MS_LOG(INFO) << "set dynamic shape RunMode::kGraphMode";
       return RunMode::kGraphMode;
     }

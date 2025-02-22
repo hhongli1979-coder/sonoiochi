@@ -549,8 +549,7 @@ std::string MsContext::GetBackend() const {
   }
 
   if (backend.empty()) {
-    auto jit_level = GetJitLevel();
-    backend = jit_level == kAttrJitLevelO2 ? kBackendGE : kBackendMSBackend;
+    backend = IsKByKExecutorMode() ? kBackendMSBackend : kBackendGE;
   }
 
   return backend;
