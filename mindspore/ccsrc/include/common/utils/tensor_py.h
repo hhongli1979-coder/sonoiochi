@@ -38,7 +38,7 @@ using TensorPyPtrList = std::vector<std::shared_ptr<TensorPy>>;
 class COMMON_EXPORT TensorPy {
  public:
   TensorPy() = default;
-
+  explicit TensorPy(const TensorPyPtr &input);
   /// \brief Create tensorpy from another tensorpy, data is shared.
   ///
   /// \param[in] input [TensorPy] The input tensorpy.
@@ -165,6 +165,11 @@ class COMMON_EXPORT TensorPy {
   ///
   /// \return The created C++ Tensor.
   const TensorPtr GetTensor() const;
+
+  /// \brief Get the C++ Tensor without check null.
+  ///
+  /// \return The created C++ Tensor.
+  const TensorPtr GetTensorPtr() const;
 
   /// \brief Get the C++ BaseTensor.
   ///
@@ -410,6 +415,8 @@ class COMMON_EXPORT TensorPy {
   ///
   /// \return True if tensor memory is contiguous, false otherwise.
   bool NeedContiguous() const;
+  PyObject *GetFlattenTensor();
+  void SetFlattenTensor(PyObject *tensor);
 
   /// \brief Used for automatic gradient.
   ///
@@ -488,10 +495,7 @@ class COMMON_EXPORT TensorPy {
   py::object slice_shape_of_persistent_data_;
   std::string device_;
   BaseTensorPtr tensor_{nullptr};
-  TensorPyPtr flatten_tensor_{nullptr};
-
-  const TensorPyPtr GetFlattenTensor();
-  void SetFlattenTensor(const TensorPyPtr tensor);
+  PyObject *flatten_tensor_;
 };
 
 /// \brief Check whether the object is TensorPy.
@@ -506,7 +510,7 @@ COMMON_EXPORT bool IsTensorPy(const py::handle &obj);
 /// \param[in] obj [py::handle] The python object.
 ///
 /// \return A pointer address of TensorPy.
-COMMON_EXPORT const TensorPyPtr ConvertToTensorPy(const py::handle &obj);
+COMMON_EXPORT const py::handle ConvertToTensorPy(const py::handle &obj);
 
 /// \brief Convert the python object to C++ Tensor.
 ///
@@ -514,7 +518,36 @@ COMMON_EXPORT const TensorPyPtr ConvertToTensorPy(const py::handle &obj);
 ///
 /// \return A pointer address of C++ Tensor.
 COMMON_EXPORT const TensorPtr ConvertToTensor(const py::handle &obj);
+template <typename T>
+struct PyType {
+  PyObject_HEAD T value;
+};
+/// \brief Convert the python object to C++ TensorPy.
+///
+/// \param[in] obj [py::handle] The python object.
+///
+/// \return A pointer address of C++ TensorPy.
+COMMON_EXPORT PyType<TensorPy> *ConvertPyObject2TensorPyType(const py::object obj);
+/// \brief get TensorPy Type.
+///
+/// \param[in] none.
+///
+/// \return PyTypeObject of TensorPy Type.
+COMMON_EXPORT PyTypeObject *getTensorPyType();
+/// \brief set TensorPy Type for global use.
+///
+/// \param[in] TensorPyType [PyTypeObject *] The python type.
+///
+/// \return none.
+COMMON_EXPORT void setTensorPyType(PyTypeObject *TensorPyType);
+/// \brief alloc Python Tensor from C++ TensorPy.
+///
+/// \param[in] tensor [TensorPyPtr] C++ TensorPy.
+///
+/// \return A PyObject address of Python Tensor.
+COMMON_EXPORT PyObject *TensorPythonInit(TensorPyPtr tensor);
 
+COMMON_EXPORT PyObject *TensorPythonInitFromTensor(TensorPtr tensor);
 }  // namespace tensor
 }  // namespace mindspore
 
