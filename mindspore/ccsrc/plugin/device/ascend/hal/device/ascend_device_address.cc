@@ -1066,7 +1066,7 @@ void *AscendDeviceAddress::MallocHost(size_t size) {
   return mem_ptr;
 }
 
-bool AscendDeviceAddress::FreeHost(void *CALL_ASCEND_API(aclrtMallocHost, &mem_ptr, size);) {
+bool AscendDeviceAddress::FreeHost(void *mem_ptr) {
   auto ret = CALL_ASCEND_API(aclrtFreeHost, mem_ptr);
   if (ret != 0) {
     MS_LOG(ERROR) << "Call aclrtFreeHost failed, the error num[" << ret << "]";
