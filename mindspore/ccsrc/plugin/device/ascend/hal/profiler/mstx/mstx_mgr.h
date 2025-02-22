@@ -93,14 +93,17 @@ class MstxDeviceTask : public runtime::AsyncTask {
   MstxTaskType type_;
 };
 
-std::string GetMstxHcomMsg(const std::string &opName, uint64_t dataCnt, HcclDataType dataType, HcclComm comm);
+std::string GetMstxHcomMsg(const std::string &opName, uint64_t dataCnt, HcclDataType dataType, HcclComm comm,
+                           size_t streamId);
 
 #define MSTX_START(rangeId, opName, dataType, dataCnt, comm, stream)                                            \
   do {                                                                                                          \
     if (mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) {                                       \
+      size_t streamId = AscendStreamMng::GetInstance.GetStreamId(stream);                                       \
       rangeId = mindspore::profiler::ascend::MstxMgr::GetInstance().GetRangeId();                               \
       mindspore::profiler::ascend::MstxMgr::RangeStartImpl(                                                     \
-        mindspore::profiler::ascend::GetMstxHcomMsg(opName, dataCnt, dataType, comm).c_str(), stream, rangeId); \
+        mindspore::profiler::ascend::GetMstxHcomMsg(opName, dataCnt, dataType, comm).c_str(), stream, rangeId,  \
+        size_t streamId);                                           \
     }                                                                                                           \
   } while (0);
 

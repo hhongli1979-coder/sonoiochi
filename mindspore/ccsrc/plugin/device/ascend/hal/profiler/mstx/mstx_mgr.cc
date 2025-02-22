@@ -301,7 +301,17 @@ bool MstxMgr::IsMsptiEnable() {
 
 bool MstxMgr::IsEnable() { return IsProfEnable() || IsMsptiEnable(); }
 
-std::string GetMstxHcomMsg(const std::string &opName, size_t dataCnt, HcclDataType dataType, HcclComm comm) {
+std::string concatenateMapAsJson(const std::map<std::string, std::string> &m) {
+  return std::accumulate(m.begin(), m.end(), std::string("{"),
+                         [](const std::string &acc, const std::pair<std::string, std::string> &entry) {
+                           return acc == "{" ? acc + entry.first + ":" entry.second
+                                             : acc + ", " + entry.first + ":" entry.second;
+                         }) +
+         "}";
+}
+
+std::string GetMstxHcomMsg(const std::string &opName, size_t dataCnt, HcclDataType dataType, HcclComm comm,
+                           size_t streamId) {
   static const std::map<HcclDataType, std::string> dataTypes = {
     {HCCL_DATA_TYPE_INT8, "int8"},     {HCCL_DATA_TYPE_INT16, "int16"}, {HCCL_DATA_TYPE_INT32, "int32"},
     {HCCL_DATA_TYPE_FP16, "fp16"},     {HCCL_DATA_TYPE_FP32, "fp32"},   {HCCL_DATA_TYPE_INT64, "int64"},
@@ -313,32 +323,28 @@ std::string GetMstxHcomMsg(const std::string &opName, size_t dataCnt, HcclDataTy
   if (!MstxMgr::GetInstance().IsEnable()) {
     return "";
   }
-  std::vector<std::string> opDescVec;
-  opDescVec.push_back(opName);
+  std::map<std::string, std::string> opDescMap;
+  opDescMap["opName"] = opName;
   auto nameIter = commNames.find(comm);
   if (nameIter != commNames.end()) {
-    opDescVec.push_back(nameIter->second);
+    opDescMap["commName"] = nameIter->second;
   } else {
+    opDescMap["commName"] = "na";
     if (HcclGetCommName(comm, commName) != HCCL_SUCCESS) {
-      opDescVec.push_back("na");
-    } else {
       std::string name(commName);
-      opDescVec.push_back(name);
+      opDescMap["commName"] = name;
       commNames.insert({comm, name});
     }
   }
+  opDescMap["dataType"] = "na";
   auto iter = dataTypes.find(dataType);
   if (iter != dataTypes.end()) {
-    opDescVec.push_back(iter->second);
-  } else {
-    opDescVec.push_back("na");
+    opDescMap["dataType"] = iter->second;
   }
-  opDescVec.push_back(std::to_string(dataCnt));
-  std::string opDescMsg =
-    std::accumulate(opDescVec.begin(), opDescVec.end(), std::string(""),
-                    [](const std::string &a, const std::string &b) { return a.empty() ? b : a + "," + b; });
-  std::string hcomMsg = "comm:" + opDescMsg;
-  return hcomMsg;
+  opDescMap["dataType"] = std::to_string(dataCnt);
+  opDescMap["streamId"] = std::to_string(streamId);
+  std::string opDescMsg = concatenateMapAsJson(opDescMap);
+  return opDescMsg;
 }
 }  // namespace ascend
 }  // namespace profiler
