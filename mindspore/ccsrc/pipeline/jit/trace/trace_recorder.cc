@@ -700,9 +700,10 @@ py::object TraceRecorder::InitTraceGraphInputs(const AbstractBasePtr &abs, const
     auto shape_vec = shape_ptr->GetShapeVector();
     auto tensor_ptr = std::make_shared<tensor::Tensor>(type_id, shape_vec);
     auto tensor_py = std::make_shared<tensor::TensorPy>(tensor_ptr);
-    auto py_tensor = py::cast(tensor_py);
-    SetNode(py_tensor, param, param->debug_info());
-    return py_tensor;
+    PyObject *tmp = tensor::TensorPythonInit(tensor_py);
+    py::object tensorpyObject = py::reinterpret_borrow<py::object>(tmp);
+    SetNode(tensorpyObject, param, param->debug_info());
+    return tensorpyObject;
   } else {
     param->set_abstract(abs);
     auto py_data = ValueToPyData(val);
