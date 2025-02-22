@@ -47,6 +47,7 @@ using DeprecatedTensorMethodPtr = std::shared_ptr<DeprecatedTensorMethod>;
 bool IsFunctionalMethod(const TypeId &type_id, const std::string &method_name);
 std::map<size_t, std::pair<ValuePtr, bool>> &GetFunctionalConvertCache();
 std::string BuildArgsTypeString(const TypePtr &arg_abs);
+std::stringstream BuildApiInputInfo(const std::string &function_name, const std::vector<std::string> &arg_info_list);
 std::string BuildFunctionalErrorMsg(const std::string &function_name, const std::vector<std::string> &arg_info_list,
                                     bool is_method);
 AnfNodePtr ConvertFunctionalToPrimitive(const std::string &functional_name, const AnfNodePtrList &inputs_list,

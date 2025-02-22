@@ -21,6 +21,7 @@
 #include <map>
 #include <stack>
 #include <string>
+#include <vector>
 #include <unordered_map>
 
 #include "pybind11/pybind11.h"
@@ -33,6 +34,7 @@ namespace mindspore {
 namespace trace {
 void Capture(const py::args &args, py::object *res);
 void Capture(const py::list &args, py::object *res, std::string class_name);
+void Capture(const std::vector<py::object> &args_vec, py::object *res, std::string class_name);
 py::object CaptureRun(const py::args &args, const py::object &res, const py::object &prim_py);
 bool IsTracing();
 class TraceRecorder {
