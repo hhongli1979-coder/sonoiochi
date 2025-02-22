@@ -1226,8 +1226,8 @@ void GeKernelExecutor::CreateEventForCache(const KernelGraphPtr &kernel_graph) c
   AclStreamAssign::GetInstance().CreateEvent(NOT_NULL(kernel_graph));
 }
 
-bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const vector<KernelTensor *> &inputs,
-                                       const vector<KernelTensor *> &outputs) const {
+bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const std::vector<KernelTensor *> &inputs,
+                                       const std::vector<KernelTensor *> &outputs) const {
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(DEBUG) << "Launch MemoryCopyAsync instead for kernel " << node->fullname_with_scope();
   if (inputs.size() != 1 || outputs.size() != 1) {
@@ -1283,9 +1283,10 @@ void GeKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
   }
 }
 
-bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelTensor *> &inputs,
-                                    const vector<KernelTensor *> &workspace, const vector<KernelTensor *> &outputs,
-                                    KernelMod *kernel_mod, void *stream) const {
+bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
+                                    const std::vector<KernelTensor *> &workspace,
+                                    const std::vector<KernelTensor *> &outputs, KernelMod *kernel_mod,
+                                    void *stream) const {
   // launch kernel
   uint64_t start_time = 0;
   PROFILER_START(start_time);

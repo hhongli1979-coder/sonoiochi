@@ -1865,23 +1865,6 @@ bool ExecuteAction(const ResourcePtr &resource) {
     return true;
   }
 
-  // The graph running of control sink.
-  if (IsCtrlSink() && (backend == kMsConvert || backend == kGeVm)) {
-    auto graph_id = resource->GetResult(kOutput).cast<GraphId>();
-    auto bc_ptr = resource->GetBackend();
-    compile::MsBackend *msbc_ptr = std::dynamic_pointer_cast<compile::MsBackend>(bc_ptr).get();
-    MS_EXCEPTION_IF_NULL(msbc_ptr);
-    compile::VmEvalFuncPtr run =
-      std::make_shared<compile::VmEvalFunc>([msbc_ptr, graph_id](const VectorRef &args) -> BaseRef {
-        MS_LOG(INFO) << "Execute args size " << args.size();
-        auto outs = msbc_ptr->RunGraph(graph_id, args);
-        MS_LOG(DEBUG) << "out size " << outs.size();
-        return outs[0];
-      });
-    resource->SetResult(kOutput, run);
-    return true;
-  }
-
   compile::FinalVMPtr vm = resource->GetResult(kOutput).cast<compile::FinalVMPtr>();
   if (vm == nullptr) {
     MS_LOG(INFO) << "Call GE to Run the func_graph instead of VM";

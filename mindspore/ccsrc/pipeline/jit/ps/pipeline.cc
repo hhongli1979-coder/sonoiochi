@@ -124,6 +124,7 @@
 #include "pybind_api/ir/tensor_register/auto_generate/tensor_func_utils.h"
 #include "include/common/utils/compile_cache_context.h"
 #include "include/common/utils/tensor_py.h"
+#include "backend/common/somas/somas.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition
