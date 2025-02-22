@@ -173,6 +173,7 @@ class HostQueueDataSourceActor : public DataSourceActor {
   bool is_increment_phase_;
 
   std::vector<std::vector<uint8_t>> input_buffers_;
+  std::vector<void *> device_input_buffers_;
 };
 
 using DataSourceActorPtr = std::shared_ptr<DataSourceActor>;
