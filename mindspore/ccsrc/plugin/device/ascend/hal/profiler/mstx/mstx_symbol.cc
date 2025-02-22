@@ -47,6 +47,7 @@ void LoadMstxApiSymbol(const std::string &ascend_path) {
   mstxDomainDestroy_ = DlsymAscendFuncObj(mstxDomainDestroy, handler);
   mstxDomainMarkA_ = DlsymAscendFuncObj(mstxDomainMarkA, handler);
   mstxDomainRangeStartA_ = DlsymAscendFuncObj(mstxDomainRangeStartA, handler);
+  mstxDomainRangeEnd_ = DlsymAscendFuncObj(mstxDomainRangeEnd, handler);
   MS_LOG(INFO) << "Load mstx api success!";
 }
 
