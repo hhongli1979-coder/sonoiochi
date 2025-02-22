@@ -30,8 +30,9 @@ from ._thor_ops import (CusBatchMatMul, CusCholeskyTrsm, CusFusedAbsMax1, CusImg
                         LoadIm2Col, UpdateThorGradient, CholeskyTrsm,
                         DetTriangle, ProdForceSeA)
 from .array_ops import (ArgMaxWithValue, ArgMinWithValue, Argmax, Argmin, BatchToSpace,
-                        BatchToSpaceNDV2, BroadcastTo, Cast, Coalesce, Concat, Cummax, DType, DepthToSpace, Diag,
-                        DiagPart, EditDistance, EmbeddingLookup, ExpandDims, ExtractVolumePatches,
+                        BatchToSpaceNDV2, BroadcastTo, BroadcastToView, Cast, Coalesce, Concat, Cummax, DType,
+                        DepthToSpace, Diag,
+                        DiagPart, EditDistance, EmbeddingLookup, ExpandDims, ExpandDimsView, ExtractVolumePatches,
                         Eye, Fill, Gather, GatherD, GatherNd, Im2Col, InvertPermutation,
                         LowerBound, Lstsq, MaskedFill, MaskedSelect, Meshgrid, Mvlgamma, Ones, OnesLike,
                         Padding, ParallelConcat, PopulationCount, Range, Rank, Reshape, ResizeNearestNeighbor,
@@ -41,7 +42,8 @@ from .array_ops import (ArgMaxWithValue, ArgMinWithValue, Argmax, Argmin, BatchT
                         ScatterUpdate, SearchSorted, Select, Shape, Size, Slice, Sort, SpaceToBatch, SpaceToBatchND,
                         SpaceToDepth, SparseGatherV2, Split, SplitV, Squeeze, Stack, StridedSlice, TensorScatterAdd,
                         TensorScatterDiv, TensorScatterMax, TensorScatterMin, TensorScatterMul, TensorScatterSub,
-                        TensorScatterUpdate, TensorShape, Tile, TopK, TransShape, Transpose, TupleToArray, Unique,
+                        TensorScatterUpdate, TensorShape, Tile, TopK, TransShape, Transpose, TransposeView,
+                        TupleToArray, Unique,
                         UniqueWithPad, UnsortedSegmentMax, UnsortedSegmentMin, UnsortedSegmentProd,
                         UnsortedSegmentSum, Unstack, UpperBound, Zeros, ZerosLike, AffineGrid, Bincount, CheckNumerics,
                         HammingWindow, Identity, IdentityN, IndexFill, LeftShift, ListDiff, LogSpace, MatrixBandPart,
@@ -49,7 +51,7 @@ from .array_ops import (ArgMaxWithValue, ArgMinWithValue, Argmax, Argmin, BatchT
                         FillDiagonal, Fills, ResizeNearestNeighborV2, RightShift, ScatterAddWithAxis,
                         ScatterNdMul, SegmentMean, SegmentProd, SegmentSum, SegmentMax, SegmentMin, Tril, Triu,
                         UniqueConsecutive, UnravelIndex, FillV2, CountNonZero, TensorScatterElements, IndexPut,
-                        MaskedScatter, TypeAs)
+                        MaskedScatter, TypeAs, ChunkView, InnerStridedSliceView)
 from .comm_ops import (AllGather, AllReduce, Reduce, NeighborExchange, NeighborExchangeV2, AlltoAll, _AllSwap,
                        Broadcast, CollectiveGather, CollectiveScatter, Barrier, Send, Receive, BatchISendIRecv,
                        _MirrorOperator, _MirrorMiniStepOperator, _MiniStepAllGather, ReduceOp, _VirtualDataset,
@@ -214,12 +216,14 @@ __all__ = [
     "ApplyKerasMomentum",
     'FusedWeightScaleApplyMomentum',
     'ExpandDims',
+    'ExpandDimsView',
     'Einsum',
     'Renorm',
     'Cast',
     'Reshape',
     'Squeeze',
     'Transpose',
+    'TransposeView',
     'OneHot',
     'GatherV2',
     'Gather',
@@ -487,6 +491,7 @@ __all__ = [
     "Tan",
     "BasicLSTMCell",
     "BroadcastTo",
+    "BroadcastToView",
     "DataFormatDimMap",
     "ApproximateEqual",
     "InplaceUpdate",
@@ -710,6 +715,9 @@ __all__ = [
     "ApplyRotaryPosEmb",
     "RmsNorm",
     "Reshard",
+    "ChunkView",
+    "InnerStridedSliceView",
+    "Narrow",
 ]
 
 __custom__ = [
