@@ -73,6 +73,7 @@ set(COMMON_SUB_COMP
         common/expander
         common/symbol_engine
         common/amp
+        common/runtime_conf
         )
 
 foreach(_comp ${COMMON_SUB_COMP})
@@ -89,7 +90,7 @@ endforeach()
 
 
 add_library(mindspore_common SHARED ${COMMON_SUB_OBJECTS_SRC})
-target_link_libraries(mindspore_common PRIVATE mindspore_core mindspore_ops proto_input)
+target_link_libraries(mindspore_common PRIVATE mindspore_core mindspore_ops proto_input securec)
 set_target_properties(mindspore_common PROPERTIES INSTALL_RPATH $ORIGIN)
 if(CMAKE_SYSTEM_NAME MATCHES "Windows" OR CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore_common PRIVATE mindspore::pybind11_module)
@@ -125,12 +126,14 @@ set(BACKEND_SUB_COMP
         runtime/pynative
         runtime/pipeline
         runtime/data_queue
-        runtime/runtime_conf
         plugin/device/cpu/hal/device
         plugin/device/cpu/hal/hardware
         plugin/device/cpu/hal/profiler
         plugin/device/cpu/optimizer
         plugin/device/cpu/kernel
+        plugin/res_manager/cpu
+        plugin/res_manager/cpu/cpu_device_address
+        plugin/res_manager/cpu/cpu_mem_manager
         )
 
 foreach(_comp ${BACKEND_SUB_COMP})
@@ -253,7 +256,9 @@ else()
 endif()
 
 if(ENABLE_D OR ENABLE_ACL)
-    target_link_libraries(_c_expression PRIVATE -Wl,--no-whole-archive mindspore_ge_backend)
+    target_link_libraries(_c_expression PRIVATE -Wl,--no-whole-archive mindspore_ge_backend
+        mindspore_ascend_res_manager)
+    target_link_libraries(mindspore_backend PRIVATE mindspore_ascend_res_manager)
 endif()
 
 

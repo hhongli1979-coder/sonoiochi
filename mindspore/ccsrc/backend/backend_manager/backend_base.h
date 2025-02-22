@@ -22,6 +22,7 @@
 #include "mindspore/core/include/base/base.h"
 #include "mindspore/core/include/base/base_ref.h"
 #include "backend/backend_manager/visible.h"
+#include "backend/backend_manager/backend_jit_config.h"
 #include "ir/tensor.h"
 
 namespace mindspore {
@@ -42,7 +43,7 @@ enum IRFormat {
 class BACKEND_MANAGER_EXPORT BackendBase {
  public:
   // The backend graph Build interface, the return value is the built graph id.
-  virtual BackendGraphId Build(const FuncGraphPtr &func_graph) = 0;
+  virtual BackendGraphId Build(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config) = 0;
 
   // The backend graph Run interface by the graph_id which are generated through the graph Build interface above.
   virtual RunningStatus Run(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs) = 0;

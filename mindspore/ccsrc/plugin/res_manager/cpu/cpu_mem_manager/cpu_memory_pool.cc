@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/cpu/hal/hardware/cpu_memory_pool.h"
+#include "plugin/res_manager/cpu/cpu_mem_manager/cpu_memory_pool.h"
 #include "utils/log_adapter.h"
 
 #include "include/common/utils/comm_manager.h"
@@ -22,7 +22,7 @@
 #ifdef ENABLE_DEBUGGER
 #include "plugin/device/cpu/hal/profiler/cpu_profiling.h"
 #endif
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "include/common/runtime_conf/runtime_conf.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
 #include "utils/distributed_meta.h"
