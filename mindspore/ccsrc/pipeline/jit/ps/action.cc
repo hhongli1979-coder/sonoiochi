@@ -80,6 +80,7 @@
 #include "include/common/profiler.h"
 #include "availability/silent_check/silent_check.h"
 #include "backend/backend_manager/backend_manager.h"
+#include "backend/backend_manager/backend_jit_config.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -1792,7 +1793,8 @@ bool TaskEmitAction(const ResourcePtr &resource) {
     // is used to convert user data to device ptr in device address.
     compile::set_pydata_converter(
       [](const py::object &obj, ValuePtr *value) { return parse::ConvertData(obj, value); });
-    auto backend_ret = backend::BackendManager::GetInstance().Build(resource->func_graph());
+    const auto &backend_jit_config = backend::BackendJitConfig::ParseBackendJitConfig();
+    auto backend_ret = backend::BackendManager::GetInstance().Build(resource->func_graph(), backend_jit_config);
     resource->SetResult(kBuildBackenkType, backend_ret.first);
     resource->SetResult(kBuildBackenkOutput, backend_ret.second);
     return true;

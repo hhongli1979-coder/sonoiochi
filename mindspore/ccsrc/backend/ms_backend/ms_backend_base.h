@@ -26,9 +26,9 @@
 #include <unordered_set>
 #include "utils/hash_map.h"
 #include "ir/anf.h"
-#include "include/backend/jit_setting.h"
 #include "backend/common/session/session_basic.h"
 #include "backend/backend_manager/backend_manager.h"
+#include "backend/backend_manager/backend_jit_config.h"
 #include "runtime/hardware/device_context.h"
 #include "backend/graph_compiler/segment_runner.h"
 #include "runtime/graph_scheduler/actor/actor_set.h"
@@ -56,7 +56,7 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
   virtual ~MSBackendBase() = default;
 
   // The backend graph Build interface, the return value is the built graph id.
-  BackendGraphId Build(const FuncGraphPtr &func_graph) override;
+  BackendGraphId Build(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config) override;
 
   // The backend graph Run interface by the graph_id which are generated through the graph Build interface above.
   RunningStatus Run(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs) override;
@@ -74,10 +74,10 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
 
   // The parameter func_graph is a graph, it can be either a root graph or a sub graph,
   // The result of graph compiler is stored in graph_id_to_device_context_ and control_nodes_.
-  void CompileGraph(const FuncGraphPtr &func_graph);
+  void CompileGraph(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config);
 
   // Compile the kernel graph by the segment which is from the function graph partition.
-  void CompileGraphFromSegment(const GraphSegmentPtr &segment);
+  void CompileGraphFromSegment(const GraphSegmentPtr &segment, const BackendJitConfig &backend_jit_config);
 
   // Compile the kernel graph which generated directly from front end(PyNative), and no need do graph partition.
   void CompileKernelGraph(const KernelGraphPtr &kernel_graph, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
@@ -102,7 +102,8 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
                                     const std::vector<tensor::TensorPtr> &output_tensors, size_t *output_position,
                                     std::vector<tensor::TensorPtr> *tuple_tensors);
   // Construct the GraphCompilerInfo by the compilation results of graph, used in Graph mode.
-  std::shared_ptr<GraphCompilerInfo> ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph);
+  std::shared_ptr<GraphCompilerInfo> ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph,
+                                                                const BackendJitConfig &backend_jit_config);
 
   void ParseControlNodes(const GraphCompilerInfo &graph_compile_info);
 
@@ -146,7 +147,7 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
   uint32_t device_id_;
   int ms_execution_mode_{kGraphMode};
   bool has_pre_build_comm_{false};
-  void CompileSubGraph(const FuncGraphPtr &func_graph);
+  void CompileSubGraph(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config);
   void ProcessNotSupportCnode(const FuncGraphPtr &func_graph, const device::DeviceType &old_target,
                               const device::DeviceType &new_target) const;
   bool CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, DeviceContext *device_context);
@@ -156,7 +157,6 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
   bool enable_graph_pipeline_{false};
 
   static uint32_t backend_graph_id_;
-  session::JitSetting jit_setting_;
 };
 
 using MSBackendBasePtr = std::shared_ptr<MSBackendBase>;
