@@ -24,5 +24,8 @@
 #include "view/transpose_ext_strides_calc.h"
 
 namespace mindspore::ops {
-REG_VIEW_STRIDES_CALC_FUN(TransposeExtView, TransposeExtCalc);
+TensorStorageInfoPtrList TransposeExtViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+  return TransposeExtCalc(prim, inputs);
+}
+REG_VIEW_STRIDES_CALC_FUN(TransposeExtView, TransposeExtViewCalc);
 }  // namespace mindspore::ops

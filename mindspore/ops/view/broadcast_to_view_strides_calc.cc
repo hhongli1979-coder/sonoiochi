@@ -22,5 +22,8 @@
 #include "mindspore/ops/op_def/array_op_name.h"
 
 namespace mindspore::ops {
-REG_VIEW_STRIDES_CALC_FUN(BroadcastToView, BroadcastToCalc);
+TensorStorageInfoPtrList BroadcastToViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+  return BroadcastToCalc(prim, inputs);
+}
+REG_VIEW_STRIDES_CALC_FUN(BroadcastToView, BroadcastToViewCalc);
 }  // namespace mindspore::ops

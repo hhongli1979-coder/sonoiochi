@@ -21,5 +21,8 @@
 #include "view/split_tensor_strides_calc.h"
 
 namespace mindspore::ops {
-REG_TUPLE_OUT_VIEW_STRIDES_CALC_FUN(SplitTensor, SplitTensorCalc);
+TensorStorageInfoPtrList SplitTensorViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+  return SplitTensorCalc(prim, inputs);
+}
+REG_TUPLE_OUT_VIEW_STRIDES_CALC_FUN(SplitTensorView, SplitTensorViewCalc);
 }  // namespace mindspore::ops

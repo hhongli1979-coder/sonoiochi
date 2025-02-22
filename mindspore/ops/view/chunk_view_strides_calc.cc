@@ -21,5 +21,8 @@
 #include "view/chunk_strides_calc.h"
 
 namespace mindspore::ops {
-REG_TUPLE_OUT_VIEW_STRIDES_CALC_FUN(ChunkView, ChunkCalc);
+TensorStorageInfoPtrList ChunkViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+  return ChunkCalc(prim, inputs);
+}
+REG_TUPLE_OUT_VIEW_STRIDES_CALC_FUN(ChunkView, ChunkViewCalc);
 }  // namespace mindspore::ops

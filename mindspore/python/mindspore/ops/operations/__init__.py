@@ -30,10 +30,9 @@ from ._thor_ops import (CusBatchMatMul, CusCholeskyTrsm, CusFusedAbsMax1, CusImg
                         LoadIm2Col, UpdateThorGradient, CholeskyTrsm,
                         DetTriangle, ProdForceSeA)
 from .array_ops import (ArgMaxWithValue, ArgMinWithValue, Argmax, Argmin, BatchToSpace,
-                        BatchToSpaceNDV2, BroadcastTo, BroadcastToView, Cast, Coalesce, Concat, Cummax, DType,
-                        DepthToSpace, Diag,
-                        DiagPart, EditDistance, EmbeddingLookup, ExpandDims, ExpandDimsView, ExtractVolumePatches,
-                        Eye, Fill, Gather, GatherD, GatherNd, Im2Col, InvertPermutation,
+                        BatchToSpaceNDV2, BroadcastTo, Cast, Coalesce, Concat, Cummax, DType,
+                        DepthToSpace, Diag, DiagPart, EditDistance, EmbeddingLookup, ExpandDims,
+                        ExtractVolumePatches, Eye, Fill, Gather, GatherD, GatherNd, Im2Col, InvertPermutation,
                         LowerBound, Lstsq, MaskedFill, MaskedSelect, Meshgrid, Mvlgamma, Ones, OnesLike,
                         Padding, ParallelConcat, PopulationCount, Range, Rank, Reshape, ResizeNearestNeighbor,
                         ReverseSequence, ReverseV2, Rint, ScalarToTensor, ScatterAdd,
@@ -51,7 +50,7 @@ from .array_ops import (ArgMaxWithValue, ArgMinWithValue, Argmax, Argmin, BatchT
                         FillDiagonal, Fills, ResizeNearestNeighborV2, RightShift, ScatterAddWithAxis,
                         ScatterNdMul, SegmentMean, SegmentProd, SegmentSum, SegmentMax, SegmentMin, Tril, Triu,
                         UniqueConsecutive, UnravelIndex, FillV2, CountNonZero, TensorScatterElements, IndexPut,
-                        MaskedScatter, TypeAs, ChunkView, InnerStridedSliceView)
+                        MaskedScatter, TypeAs)
 from .comm_ops import (AllGather, AllReduce, Reduce, NeighborExchange, NeighborExchangeV2, AlltoAll, _AllSwap,
                        Broadcast, CollectiveGather, CollectiveScatter, Barrier, Send, Receive, BatchISendIRecv,
                        _MirrorOperator, _MirrorMiniStepOperator, _MiniStepAllGather, ReduceOp, _VirtualDataset,
@@ -216,7 +215,6 @@ __all__ = [
     "ApplyKerasMomentum",
     'FusedWeightScaleApplyMomentum',
     'ExpandDims',
-    'ExpandDimsView',
     'Einsum',
     'Renorm',
     'Cast',
@@ -491,7 +489,6 @@ __all__ = [
     "Tan",
     "BasicLSTMCell",
     "BroadcastTo",
-    "BroadcastToView",
     "DataFormatDimMap",
     "ApproximateEqual",
     "InplaceUpdate",
@@ -640,7 +637,6 @@ __all__ = [
     "DeformableOffsets",
     "Dense",
     "ExtractImagePatches",
-    "SelectView",
     "CopyWithSlice",
     "FillDiagonal",
     "Fills",
@@ -715,9 +711,6 @@ __all__ = [
     "ApplyRotaryPosEmb",
     "RmsNorm",
     "Reshard",
-    "ChunkView",
-    "InnerStridedSliceView",
-    "Narrow",
 ]
 
 __custom__ = [

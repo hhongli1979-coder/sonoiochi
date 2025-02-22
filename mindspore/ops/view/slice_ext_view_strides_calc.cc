@@ -22,5 +22,8 @@
 #include "view/slice_ext_view_strides_calc.h"
 
 namespace mindspore::ops {
-REG_VIEW_STRIDES_CALC_FUN(SliceExtView, SliceExtCalc);
+TensorStorageInfoPtrList SliceExtViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+  return SliceExtCalc(prim, inputs);
+}
+REG_VIEW_STRIDES_CALC_FUN(SliceExtView, SliceExtViewCalc);
 }  // namespace mindspore::ops

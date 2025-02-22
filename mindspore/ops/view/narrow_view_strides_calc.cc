@@ -22,5 +22,8 @@
 #include "view/narrow_view_strides_calc.h"
 
 namespace mindspore::ops {
-REG_VIEW_STRIDES_CALC_FUN(Narrow, NarrowCalc);
+TensorStorageInfoPtrList NarrowViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+  return NarrowCalc(prim, inputs);
+}
+REG_VIEW_STRIDES_CALC_FUN(NarrowView, NarrowViewCalc);
 }  // namespace mindspore::ops

@@ -22,5 +22,8 @@
 #include "view/split_with_size_view_strides_calc.h"
 
 namespace mindspore::ops {
-REG_TUPLE_OUT_VIEW_STRIDES_CALC_FUN(SplitWithSizeView, SplitWithSizeCalc);
+TensorStorageInfoPtrList SplitWithSizeViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+  return SplitWithSizeCalc(prim, inputs);
+}
+REG_TUPLE_OUT_VIEW_STRIDES_CALC_FUN(SplitWithSizeView, SplitWithSizeViewCalc);
 }  // namespace mindspore::ops

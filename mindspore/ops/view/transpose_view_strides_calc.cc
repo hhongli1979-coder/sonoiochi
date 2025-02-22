@@ -22,5 +22,8 @@
 #include "ops_utils/op_utils.h"
 
 namespace mindspore::ops {
-REG_VIEW_STRIDES_CALC_FUN(TransposeView, TransposeCalc);
+TensorStorageInfoPtrList TransposeViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+  return TransposeCalc(prim, inputs);
+}
+REG_VIEW_STRIDES_CALC_FUN(TransposeView, TransposeViewCalc);
 }  // namespace mindspore::ops

@@ -23,8 +23,9 @@ namespace mindspore {
 namespace ops {
 
 OPS_API TensorStorageInfoPtrList ChunkViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs);
-OPS_API TensorStorageInfoPtrList ChunkViewStridesCalc(const OldTensorInfoPtr tensor_info, TensorStorageInfoPtr storage_info,
-                                                  const int64_t &chunks, const int64_t &dim);
+OPS_API TensorStorageInfoPtrList ChunkViewStridesCalc(const OldTensorInfoPtr tensor_info,
+                                                      TensorStorageInfoPtr storage_info, const int64_t &chunks,
+                                                      const int64_t &dim);
 
 }  // namespace ops
 }  // namespace mindspore
