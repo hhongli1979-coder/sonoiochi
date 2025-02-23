@@ -97,7 +97,9 @@ struct BACKEND_EXPORT GraphCompilerInfo {
         outputs_num_(outputs_num),
         inputs_num_(inputs_num),
         name_(name),
+        id_(backend_graph_id_++),
         need_erase_(need_erase),
+        enable_graph_pipeline_(false),
         exist_flatten_concat_(false),
         strategy_(strategy),
         compile_func_(std::move(compile_func)),
@@ -116,11 +118,16 @@ struct BACKEND_EXPORT GraphCompilerInfo {
   size_t outputs_num_;
   size_t inputs_num_;
   std::string name_;
+  uint32_t id_;
   bool need_erase_;
+  // Whether this root_graph can enable single op and graph pipeline or not.
+  mutable bool enable_graph_pipeline_;
   mutable bool exist_flatten_concat_;
   mutable GraphExecutionStrategy strategy_;
   CompileFunc compile_func_;
   std::string graph_phase_;
+
+  static uint32_t backend_graph_id_;
 };
 
 class GraphCompiler {

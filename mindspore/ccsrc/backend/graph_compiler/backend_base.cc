@@ -1114,6 +1114,11 @@ std::unordered_set<std::string> MindRTBackendBase::GetInferParameterNames() {
 }
 
 const ActorInfo MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph) {
+  std::string new_backend_env = common::GetEnv("MS_NEW_BACKEND");
+  if (!new_backend_env.empty()) {
+    MS_LOG(EXCEPTION) << "Can not use the discard backend, please use the new backend.";
+  }
+
   WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -1138,10 +1143,7 @@ const ActorInfo MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph)
   (void)distributed::collective::CollectiveManager::instance()->WaitAllCommInitDone();
   PROF_END(WaitAllCommInit);
 
-  bool pynative_with_jit_call_graph = func_graph->has_flag(kFlagPyNativeWithJitCallGraph);
-  if (!pynative_with_jit_call_graph) {
-    UnifyMindIR(root_graph);
-  }
+  UnifyMindIR(root_graph);
   root_graph_ = root_graph;
   // Use kernel graph, which output maybe change by backed pass, so backup output
   if (root_graph_->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
@@ -1478,6 +1480,10 @@ void AddGraphDynamicShapeAttr(const KernelGraphPtr &kernel_graph) {
 void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
   MS_EXCEPTION_IF_NULL(root_graph);
   MS_EXCEPTION_IF_NULL(root_graph->manager());
+  if (root_graph->has_flag(kFlagPyNativeWithJitCallGraph)) {
+    return;
+  }
+
   // When the input is an empty sequence, the number of inputs will be recorded as 0, and the tensor cannot be
   // expressed, so the empty sequence is set to dynamic len.
   for (const auto &parameter : root_graph->parameters()) {

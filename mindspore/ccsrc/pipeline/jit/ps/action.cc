@@ -1789,11 +1789,14 @@ bool TaskEmitAction(const ResourcePtr &resource) {
   // The env MS_NEW_BACKEND and old backend will delete when new backend switch.
   std::string new_backend_env = common::GetEnv("MS_NEW_BACKEND");
   if (!new_backend_env.empty()) {
+    SetRunMode(resource);
+
     // In pyexecute kernel, the input data would be stored in user data which is a python object, this converter
     // is used to convert user data to device ptr in device address.
     compile::set_pydata_converter(
       [](const py::object &obj, ValuePtr *value) { return parse::ConvertData(obj, value); });
     const auto &backend_jit_config = backend::BackendJitConfig::ParseBackendJitConfig();
+    MS_LOG(INFO) << "Use the new backend.";
     auto backend_ret = backend::BackendManager::GetInstance().Build(resource->func_graph(), backend_jit_config);
     resource->SetResult(kBuildBackenkType, backend_ret.first);
     resource->SetResult(kBuildBackenkOutput, backend_ret.second);
