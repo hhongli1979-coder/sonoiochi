@@ -66,7 +66,8 @@ MultiScaleDeformableAttnGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
   }
 
   auto embed_dim = 3;
-  if (value_tensor->shape()[embed_dim] % 8 != 0) {
+  auto chunk_size = 8;
+  if (value_tensor->shape()[embed_dim] % chunk_size != 0) {
     MS_LOG(EXCEPTION) << "For MSDA, the embed_dim must be a multiple of 8";
   }
 
@@ -87,7 +88,7 @@ MultiScaleDeformableAttnGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
 
   auto shape_shape = shape_tensor_cp->shape();
   auto weight_shape = weight_tensor_cp->shape();
-  bool is_equal = (weight_shape[4] == shape_shape[0]);
+  bool is_equal = (weight_shape[kIndex4] == shape_shape[kIndex0]);
 
   // Async
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
@@ -101,16 +102,16 @@ MultiScaleDeformableAttnGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
       // Malloc for output tensors
       PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      LAUNCH_ACLNN(aclnnInplaceZero, device_context, op->stream_id(), outputs[0]);
+      LAUNCH_ACLNN(aclnnInplaceZero, device_context, op->stream_id(), outputs[kIndex0]);
 
       if (!is_equal) {
-        LAUNCH_ACLNN(aclnnInplaceZero, device_context, op->stream_id(), outputs[1]);
-        LAUNCH_ACLNN(aclnnInplaceZero, device_context, op->stream_id(), outputs[2]);
+        LAUNCH_ACLNN(aclnnInplaceZero, device_context, op->stream_id(), outputs[kIndex1]);
+        LAUNCH_ACLNN(aclnnInplaceZero, device_context, op->stream_id(), outputs[kIndex2]);
       }
 
       LAUNCH_ACLNN(aclnnMultiScaleDeformableAttentionGrad, device_context, op->stream_id(), value_tensor_cp,
                    shape_tensor_cp, offset_tensor_cp, locations_trans_tensor_cp, weight_tensor_cp,
-                   grad_output_tensor_cp, outputs[0], outputs[1], outputs[2]);
+                   grad_output_tensor_cp, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
     }));
   op->CreateOutputSimpleInfo();
 
@@ -118,9 +119,9 @@ MultiScaleDeformableAttnGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
   auto res_type2 = (ori_type2 == kFloat32) ? kNumberTypeFloat32 : kNumberTypeFloat16;
   auto res_type3 = (ori_type3 == kFloat32) ? kNumberTypeFloat32 : kNumberTypeFloat16;
 
-  auto output_tensor1 = PyBoostUtils::CastTensor(op->output(0), res_type1, device_name);
-  auto output_tensor2 = PyBoostUtils::CastTensor(op->output(1), res_type2, device_name);
-  auto output_tensor3 = PyBoostUtils::CastTensor(op->output(2), res_type3, device_name);
+  auto output_tensor1 = PyBoostUtils::CastTensor(op->output(kIndex0), res_type1, device_name);
+  auto output_tensor2 = PyBoostUtils::CastTensor(op->output(kIndex1), res_type2, device_name);
+  auto output_tensor3 = PyBoostUtils::CastTensor(op->output(kIndex2), res_type3, device_name);
 
   return std::make_tuple(output_tensor1, output_tensor2, output_tensor3);
 }

@@ -54,10 +54,10 @@ template <typename T>
 bool AdaptiveMaxPool2DKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                               const std::vector<KernelTensor *> &,
                                               const std::vector<KernelTensor *> &outputs) {
-  T *input_addr = GetDeviceAddress<T>(inputs, 0);
-  T *output_addr = GetDeviceAddress<T>(outputs, 0);
+  T *input_addr = GetDeviceAddress<T>(inputs, kIndex0);
+  T *output_addr = GetDeviceAddress<T>(outputs, kIndex0);
   int64_t *indices_addr = nullptr;
-  indices_addr = GetDeviceAddress<int64_t>(outputs, 1);
+  indices_addr = GetDeviceAddress<int64_t>(outputs, kIndex1);
 
   auto status = ApplyAdaptiveMaxPool2D(size_, input_height_, input_width_, output_height_, output_width_, input_addr,
                                        output_addr, indices_addr, reinterpret_cast<cudaStream_t>(stream_ptr_));
@@ -80,15 +80,16 @@ bool AdaptiveMaxPool2DKernelMod::InitSize(const std::vector<KernelTensor *> &inp
     return ret;
   }
 
-  if (inputs.size() != 2) {
+  auto legal_input_size = 2;
+  if (inputs.size() != legal_input_size) {
     MS_LOG(EXCEPTION) << "For primitive[AdaptiveMaxPool2D], the size of input should be 2, but got " << inputs.size();
     return false;
   }
-  MS_EXCEPTION_IF_NULL(inputs[0]);
+  MS_EXCEPTION_IF_NULL(inputs[kIndex0]);
 
-  auto input_shape = inputs[0]->GetShapeVector();
+  auto input_shape = inputs[kIndex0]->GetShapeVector();
   len_ = static_cast<size_t>(input_shape.size());
-  if (len_ == 1 && input_shape[0] == ops::kDynamicRankValue) {
+  if (len_ == 1 && input_shape[kIndex0] == ops::kDynamicRankValue) {
     return true;
   }
 
@@ -102,8 +103,10 @@ bool AdaptiveMaxPool2DKernelMod::InitSize(const std::vector<KernelTensor *> &inp
   auto output_size = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
   if (output_size.size() == ops::kOutputSizeAttrSize) {
     // If the output size is none, the output shapes should be same as the input.
-    output_height_ = (output_size[0] != ops::kPyValueNone ? static_cast<size_t>(output_size[0]) : input_height_);
-    output_width_ = (output_size[1] != ops::kPyValueNone ? static_cast<size_t>(output_size[1]) : input_width_);
+    output_height_ =
+      (output_size[kIndex0] != ops::kPyValueNone ? static_cast<size_t>(output_size[kIndex0]) : input_height_);
+    output_width_ =
+      (output_size[kIndex1] != ops::kPyValueNone ? static_cast<size_t>(output_size[kIndex1]) : input_width_);
   } else {
     MS_LOG(EXCEPTION) << "For primitive[AdaptiveMaxPool2D], the size of attr[output_size] should be 2, but got:"
                       << output_size.size();
@@ -114,7 +117,8 @@ bool AdaptiveMaxPool2DKernelMod::InitSize(const std::vector<KernelTensor *> &inp
 
   input_height_ = static_cast<size_t>(input_shape[len_ - ops::kOutputSizeAttrSize]);
   input_width_ = static_cast<size_t>(input_shape[len_ - ops::kOutputSizeAttrSize + 1]);
-  size_ = static_cast<size_t>(len_ == ops::kFormatCHWShapeSize ? input_shape[0] : input_shape[0] * input_shape[1]);
+  size_ = static_cast<size_t>(len_ == ops::kFormatCHWShapeSize ? input_shape[kIndex0]
+                                                               : input_shape[kIndex0] * input_shape[kIndex1]);
   input_size_ = sizeof(TypeIdToType(inputs[kIndex0]->dtype_id()));
   for (size_t i = 0; i < len_; i++) {
     input_size_ *= input_shape[i];
