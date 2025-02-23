@@ -732,6 +732,7 @@ void TensorPy::Load(const Tensor &tensor, const std::string &name) {
   MS_LOG(WARNING) << "LoadDebug for parameter [" << name << "]: tensor.data_c() is : " << tensor.data_c();
   device_ctx->device_res_manager_->AllocateMemory(device_address.get());
   device_address->SyncHostToDevice(device_address->GetSize(), tensor.data_c());
+  // const_cast<Tensor &>(tensor).set_data(nullptr);
   MS_LOG(WARNING) << "LoadDebug: Load for parameter [" << name << "] End.";
 }
 
