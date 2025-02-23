@@ -142,4 +142,3 @@ def test_graph_view_out_tensormove():
     y2 = x2 * 2
     z = x2 * 3 + y2
     assert np.allclose(out_graph.asnumpy(), z.asnumpy(), rtol=10e-4, atol=10e-4)
-
