@@ -1452,6 +1452,14 @@ ValuePtr FuncGrad::Finish(const tensor::BaseTensorPtrList &weights, const std::v
   CheckSensShapeAndType(sens);
   GilReleaseWithCheck gil_release;
   BuildForwardLastNode(sens);
+  tensor::BaseTensorPtrList root_gradient_tensors;
+  for (auto root_gradient_value : root_gradients_) {
+    if (root_gradient_value->isa<tensor::BaseTensor>()) {
+      root_gradient_tensors.emplace_back(root_gradient_value->cast<tensor::BaseTensorPtr>());
+    }
+  }
+
+  SearchUnusedParameters(root_gradient_tensors, weights);
   PruningGradGraph(weights, grad_attr, grad_position);
   MS_LOG(DEBUG) << "FuncGrad finish" << last_variable_->is_need_grad();
   if (last_variable_->is_need_grad()) {
@@ -1463,4 +1471,52 @@ ValuePtr FuncGrad::Finish(const tensor::BaseTensorPtrList &weights, const std::v
   ClearGrads(weights);
   return gradients;
 }
+
+tensor::BaseTensorPtrList FuncGrad::SearchUnusedParameters(const tensor::BaseTensorPtrList &outputs,
+                                                           const tensor::BaseTensorPtrList &total_params) {
+  std::queue<VariablePtr> variable_queue;
+  for (auto output : outputs) {
+    if (auto auto_grad_meta_data = output->auto_grad_meta_data()) {
+      if (auto variable = auto_grad_meta_data->UnsafeGetVariableImpl()) {
+        variable_queue.push(variable);
+      }
+    }
+  }
+
+  BaseTensorPtrSet used_params_set;
+  BaseTensorPtrSet total_params_set{total_params.begin(), total_params.end()};
+  // BFS
+  while (!variable_queue.empty()) {
+    const auto variable = variable_queue.front();
+    variable_queue.pop();
+    if (variable->is_need_grad()) {
+      if (const auto fn = variable->func_node()) {
+        if (variable->is_leaf()) {
+          if (const auto op_output = fn->op_output(); op_output->isa<tensor::BaseTensor>()) {
+            const auto op_output_tensor = op_output->cast<tensor::BaseTensorPtr>();
+            if (total_params_set.find(op_output_tensor) != total_params_set.end()) {
+              used_params_set.insert(op_output_tensor);
+            }
+          }
+        } else {
+          for (const auto edge : fn->next_edges()) {
+            if (edge.is_defined()) {
+              variable_queue.push(edge.variable);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  tensor::BaseTensorPtrList unused_params;
+  for (const auto param : total_params) {
+    if (used_params_set.find(param) == used_params_set.end()) {
+      unused_params.emplace_back(param);
+      MS_LOG(DEBUG) << "Unused parameter: " << param->ToString();
+    }
+  }
+  return unused_params;
+}
+
 }  // namespace mindspore::pynative::autograd
