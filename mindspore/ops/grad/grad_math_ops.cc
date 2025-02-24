@@ -1212,8 +1212,8 @@ REG_BPROP_BUILDER("InplaceAddExt").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUN
 });
 
 REG_BPROP_BUILDER("InplaceMul")
-  .FreeUselessValues(FreeTensorsOfInplaceMul)
-  .CloneInplaceInput(CloneInplaceInputFuncForInplaceMul)
+  .FreeUselessValues(FreeTensorsOfMul)
+  .CloneInplaceInput(CloneInplaceInputFuncForInplaceDiv)
   .SetBody(BODYFUNC(ib) {
     auto x = ib->GetInput(kIndex0);
     auto y = ib->GetInput(kIndex1);
