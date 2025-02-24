@@ -24,7 +24,7 @@ SET BASE_PATH=%CD%
 SET BUILD_PATH=%BASE_PATH%/build
 SET FFMPEG_DLL_PATH=%BASE_PATH%\build\mindspore\ffmpeg_lib
 
-SET threads=8
+SET threads=6
 SET ENABLE_GITEE=OFF
 SET ENABLE_MSVC=OFF
 set BUILD_TYPE=Release
