@@ -164,6 +164,7 @@ void PreLaunchComm::SpiltBucket(const std::vector<LaunchCommNode> &launch_hccl_n
 
 void PreLaunchComm::PreLaunchCommKernel(runtime::ActorSet *actor_set) {
   MS_EXCEPTION_IF_NULL(actor_set);
+  MS_VLOG(50001) << "Prelaunch comm kernel start.";
   if (UseSimulationApi()) {
     return;
   }
@@ -180,6 +181,7 @@ void PreLaunchComm::PreLaunchCommKernel(runtime::ActorSet *actor_set) {
         std::make_tuple(kernel_actor, kernel, kernel_info, kernel_actor->kernel_launch_info()));
     }
   }
+  MS_VLOG(50001) << "debug111";
   for (const auto &super_kernel_actor : actor_set->super_kernel_actors_) {
     if (super_kernel_actor == nullptr) {
       continue;
@@ -196,10 +198,12 @@ void PreLaunchComm::PreLaunchCommKernel(runtime::ActorSet *actor_set) {
       }
     }
   }
+  MS_VLOG(50001) << "debug222";
   if (pre_build_hccl_kernels.empty()) {
     MS_LOG(INFO) << "No hccl kernel to pre launch";
     return;
   }
+  MS_VLOG(50001) << "debug333";
   // Remove duplicates
   struct TupleHash {
     std::size_t operator()(const LaunchCommNode &t) const {
@@ -225,10 +229,16 @@ void PreLaunchComm::PreLaunchCommKernel(runtime::ActorSet *actor_set) {
   std::vector<LaunchCommNode> hccl_nodes_vec_receive_after_bucket;
   SpiltBucket(launch_hccl_nodes_vec, &hccl_nodes_vec_send_after_bucket, &hccl_nodes_vec_receive_before_bucket,
               &hccl_nodes_vec_send_before_bucket, &hccl_nodes_vec_receive_after_bucket);
+  MS_VLOG(50001) << "debug444";
   Launch(hccl_nodes_vec_send_after_bucket, SORTED_BY_SEND_SEQUENTAIL);
+  MS_VLOG(50001) << "debug555";
   Launch(hccl_nodes_vec_receive_before_bucket, SORTED_BY_RECV_REVERSE);
+  MS_VLOG(50001) << "debug666";
   Launch(hccl_nodes_vec_send_before_bucket, SORTED_BY_SEND_REVERSE);
+  MS_VLOG(50001) << "debug777";
   Launch(hccl_nodes_vec_receive_after_bucket, SORTED_BY_RECV_SEQUENTAIL);
+
+  MS_VLOG(50001) << "Prelaunch comm kernel end.";
 }
 }  // namespace runtime
 }  // namespace mindspore

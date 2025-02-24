@@ -156,6 +156,11 @@ void RecoveryContext::SetIsArf(bool is_arf) {
   UCEException::GetInstance().set_is_arf(is_arf);
 }
 
+void RecoveryContext::SetGroupChanged(bool changed) {
+  MS_LOG(WARNING) << "Set group changed flag: " << changed;
+  UCEException::GetInstance().set_group_changed(changed);
+}
+
 void RecoveryContext::ObtainGlobalLatestCkptInfo() {
   // 1. Obtain the step corresponding to the local latest checkpoint.
   ObtainLocalLatestCkptInfo();

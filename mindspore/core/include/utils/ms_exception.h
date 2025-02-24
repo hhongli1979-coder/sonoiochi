@@ -186,6 +186,8 @@ class MS_CORE_API UCEException {
   }
 
   const char *GetForceStopErrorMsg() const { return "ForceStopError error occurs when execute"; }
+  bool group_changed() { return group_changed_; }
+  void set_group_changed(bool flag) { group_changed_ = flag; }
 
  private:
   UCEException() = default;
@@ -197,6 +199,7 @@ class MS_CORE_API UCEException {
   bool is_arf_{false};
   uint64_t uce_occur_time_{0};
   UCEError uce_error_type_{UCEError::kNoneError};
+  bool group_changed_{false};
 };
 }  // namespace mindspore
 
