@@ -123,12 +123,12 @@ void Capture(const py::args &args, py::object *res) {
   *res = CaptureRun(py::args(py::tuple(args[1])), *res, args[0]);
 }
 
-void Capture(const py::list &args, py::object *res, std::string class_name) {
+void Capture(const py::list &args, const std::string &class_name, py::object *res) {
   if (!IsTracing()) {
     return;
   }
-  std::string ops_module_name = "mindspore.ops";
-  std::string auto_gen_module_name = "mindspore.ops.auto_generate";
+  static std::string ops_module_name = "mindspore.ops";
+  static std::string auto_gen_module_name = "mindspore.ops.auto_generate";
   py::module ops_mod = py::module::import(ops_module_name.c_str());
   py::module auto_gen_mod = py::module::import(auto_gen_module_name.c_str());
   py::object prim_py;
@@ -142,7 +142,7 @@ void Capture(const py::list &args, py::object *res, std::string class_name) {
   *res = CaptureRun(py::args(py::tuple(args)), *res, prim_py);
 }
 
-void Capture(const std::vector<py::object> &args_vec, py::object *res, std::string class_name) {
+void Capture(const std::vector<py::object> &args_vec, const std::string &class_name, py::object *res) {
   if (!IsTracing()) {
     return;
   }
@@ -150,8 +150,8 @@ void Capture(const std::vector<py::object> &args_vec, py::object *res, std::stri
   for (size_t i = 0; i < args_vec.size(); i++) {
     args[i] = args_vec[i];
   }
-  std::string ops_module_name = "mindspore.ops";
-  std::string auto_gen_module_name = "mindspore.ops.auto_generate";
+  static std::string ops_module_name = "mindspore.ops";
+  static std::string auto_gen_module_name = "mindspore.ops.auto_generate";
   py::module ops_mod = py::module::import(ops_module_name.c_str());
   py::module auto_gen_mod = py::module::import(auto_gen_module_name.c_str());
   py::object prim_py;

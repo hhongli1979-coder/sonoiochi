@@ -82,7 +82,7 @@ class TensorFuncRegCppGenerator(BaseGenerator):
             'auto res = ToPython(mindspore::pynative::'
             '${pyboost_function}(mindspore::prim::kPrim${class_name}, parse_args.src_types_, ${convert_args}));\n'
             'parse_args.arg_list_.insert(parse_args.arg_list_.begin() + ${self_index}, self);\n'
-            'trace::Capture(parse_args.arg_list_, &res, "${class_name}");\n'
+            'trace::Capture(parse_args.arg_list_, "${class_name}", &res);\n'
             'return res;\n'
         )
         self.callback_python_template = Template(
