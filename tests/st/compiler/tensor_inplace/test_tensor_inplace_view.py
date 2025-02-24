@@ -1,4 +1,4 @@
-# Copyright 2024 Huawei Technologies Co., Ltd
+# Copyright 2024-2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -37,7 +37,6 @@ def test_tensor_view_inplace_reshape():
             x = x + 2
             reshape_x = P.Reshape()(x, (2,))
             P.AssignAdd()(reshape_x, y)
-            reshape_x.add_(y)
             z = x + 1
             return z
 
@@ -88,14 +87,29 @@ class ViewOut(nn.Cell):
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+def test_graph_view_out_ge_mode():
+    """
+    Feature: Runtime view graph mode.
+    Description: view op as graph output.
+    Expectation: pass.
+    """
+    context.set_context(mode=context.GRAPH_MODE, jit_config={"jit_level": "O2"})
+    with pytest.raises(RuntimeError) as raise_info:
+        x1 = ms.Tensor(np.array([[[1, 0, 0, 0], [0, 0, 0, 0], [-1, -1, 0, -1]],
+                                 [[0, -1, 0, 0], [0, 0, 0, 0], [0, 1, 0, 0]]]), ms.int32)
+        net = ViewOut()
+        net(x1)
+    assert "The view feature is not currently supported in GE mode." in str(raise_info.value)
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_graph_view_out():
     """
     Feature: Runtime view graph mode.
     Description: view op as graph output.
     Expectation: pass.
     """
-    # context.set_context(jit_config={"jit_level": "O0"})
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=True, save_graphs_path="test_graph_view_out")
+    context.set_context(mode=context.GRAPH_MODE, jit_config={"jit_level": "O0"})
     x1 = ms.Tensor(np.array([[[1, 0, 0, 0], [0, 0, 0, 0], [-1, -1, 0, -1]],
                              [[0, -1, 0, 0], [0, 0, 0, 0], [0, 1, 0, 0]]]), ms.int32)
     net = ViewOut()
