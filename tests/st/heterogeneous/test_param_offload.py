@@ -24,7 +24,8 @@ from mindspore.ops import operations as P
 from mindspore import Parameter
 from mindspore.common.initializer import initializer
 from tests.mark_utils import arg_mark
-
+# disable pylint too broad Exception
+# pylint: disable=W0212
 context.set_context(mode=context.GRAPH_MODE,
                     memory_optimize_level='O0')
 
@@ -127,6 +128,14 @@ def test_param_offload_between_nets():
         param._offload()
     after_offload_mem = ms.hal.memory_stats()['total_allocated_memory']
     assert before_offload_mem - after_offload_mem >= offload_nbytes
+
+    before_load_mem = ms.hal.memory_stats()['total_allocated_memory']
+    load_nbytes = 0
+    for _, param in train_network.parameters_and_names():
+        load_nbytes += param.nbytes
+        param._load()
+    after_load_mem = ms.hal.memory_stats()['total_allocated_memory']
+    assert after_load_mem - before_load_mem >= load_nbytes
 
     for _ in range(0, epoch):
         loss = train_network(data, label)
