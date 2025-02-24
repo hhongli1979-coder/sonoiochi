@@ -61,8 +61,8 @@ bool HcomAllReduceKernel::Launch(const std::vector<KernelTensor *> &inputs, cons
     return true;
   } else {
     auto comm_lib = distributed::collective::CollectiveManager::instance()->device_comm_lib();
-    MS_LOG(WARNING) << "inputs[0] device ptr is " << inputs[0]->device_ptr() << ", inputs[0] size is "
-                    << inputs[0]->size() << ", hccl_count_ is " << hccl_count_ << ", group_ is " << group_;
+    // MS_LOG(WARNING) << "inputs[0] device ptr is " << inputs[0]->device_ptr() << ", inputs[0] size is "
+    //                 << inputs[0]->size() << ", hccl_count_ is " << hccl_count_ << ", group_ is " << group_;
     return comm_lib->AllReduce(inputs[0]->device_ptr(), outputs[0]->device_ptr(), hccl_count_, inputs[0]->dtype_id(),
                                collective_reduce_type_, group_, stream_ptr);
   }

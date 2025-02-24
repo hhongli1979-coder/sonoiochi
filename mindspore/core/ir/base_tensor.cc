@@ -251,7 +251,9 @@ void BaseTensor::ExecuteLazyTask() const {
   }
 
   if (contiguous_callback_ != nullptr && storage_info() != nullptr) {
+    MS_LOG(WARNING) << "contiguous_callback_ Start.";
     device_sync_ = contiguous_callback_(device_address());
+    MS_LOG(WARNING) << "contiguous_callback_ End.";
     device_sync_->set_original_ref_count(SIZE_MAX);
     device_sync_->ResetRefCount();
   }
@@ -405,6 +407,7 @@ std::string BaseTensor::ToStringRepr() const {
 }
 
 void BaseTensor::data_sync(bool need_wait) const {
+  MS_LOG(WARNING) << "BaseTensor::data_sync Start.";
   if (need_wait) {
     device_sync_ = device_address();
     ExecuteLazyTask();
@@ -421,13 +424,16 @@ void BaseTensor::data_sync(bool need_wait) const {
   (void)std::transform(shape().begin(), shape().end(), std::back_inserter(shape_tmp), LongToSize);
   auto size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(data_type());
   auto address = device_sync_;
+  MS_LOG(WARNING) << "address->SyncDeviceToHost Start.";
   if (size != 0 && !address->SyncDeviceToHost(shape(), size, data_type(), data_c())) {
     MS_LOG(INTERNAL_EXCEPTION) << "SyncDeviceToHost failed.";
   }
+  MS_LOG(WARNING) << "address->SyncDeviceToHost End.";
   if (!data_->file_path().empty()) {
     device_sync_ = nullptr;
   }
   sync_status_ = kNeedSyncHostToDevice;
+  MS_LOG(WARNING) << "BaseTensor::data_sync End.";
 }
 
 TypeId BaseTensor::set_data_type(TypeId data_type) {

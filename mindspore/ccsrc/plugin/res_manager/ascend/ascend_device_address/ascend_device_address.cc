@@ -933,7 +933,7 @@ void AscendDeviceAddress::ClearDeviceMemory() {
 }
 
 void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
-  MS_LOG(WARNING) << "OffloadDebug AscendDeviceAddress::CopyDeviceToHost start: " << std::endl;
+  MS_LOG(WARNING) << "AscendDeviceAddress::CopyDeviceToHost start: " << std::endl;
   MS_EXCEPTION_IF_NULL(dst);
   const auto hete_info = kernel_tensor_ == nullptr ? nullptr : kernel_tensor_->heterogeneous_info();
   if (hete_info != nullptr) {
@@ -947,17 +947,17 @@ void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
     SyncMemory(dst, hete_info->host_ptr_, size, ACL_MEMCPY_HOST_TO_HOST);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
-    MS_LOG(WARNING) << "OffloadDebug dst/host addr is: " << dst << std::endl;
-    MS_LOG(WARNING) << "OffloadDebug src/device addr is: " << GetDevicePtr() << std::endl;
-    MS_LOG(WARNING) << "OffloadDebug size is: " << size << std::endl;
+    MS_LOG(WARNING) << "dst/host addr is: " << dst << std::endl;
+    MS_LOG(WARNING) << "src/device addr is: " << GetDevicePtr() << std::endl;
+    MS_LOG(WARNING) << "size is: " << size << std::endl;
     SyncMemory(dst, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST);
   }
-  MS_LOG(WARNING) << "OffloadDebug AscendDeviceAddress::CopyDeviceToHost end: " << std::endl;
+  MS_LOG(WARNING) << "AscendDeviceAddress::CopyDeviceToHost end: " << std::endl;
 }
 
 void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
                                            const tensor::TensorDataPtr &tensor_data) const {
-  MS_LOG(WARNING) << "LoadDebug AscendDeviceAddress::CopyHostToDevice start: " << std::endl;
+  MS_LOG(WARNING) << "AscendDeviceAddress::CopyHostToDevice start: " << std::endl;
   MS_EXCEPTION_IF_NULL(src);
   const auto hete_info = kernel_tensor_ == nullptr ? nullptr : kernel_tensor_->heterogeneous_info();
   if (hete_info != nullptr) {
@@ -993,13 +993,13 @@ void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
                     << ", text=" << std::string(static_cast<const char *>(src), head.len)
                     << ", device_addr=" << GetDevicePtr();
     } else {
-      MS_LOG(WARNING) << "LoadDebug dst/device addr is: " << GetDevicePtr() << std::endl;
-      MS_LOG(WARNING) << "LoadDebug src/host addr is: " << src << std::endl;
-      MS_LOG(WARNING) << "LoadDebug size is: " << size << std::endl;
+      MS_LOG(WARNING) << "dst/device addr is: " << GetDevicePtr() << std::endl;
+      MS_LOG(WARNING) << "src/host addr is: " << src << std::endl;
+      MS_LOG(WARNING) << "size is: " << size << std::endl;
       SyncMemory(GetDevicePtr(), src, size, ACL_MEMCPY_HOST_TO_DEVICE, tensor_data);
     }
   }
-  MS_LOG(WARNING) << "LoadDebug AscendDeviceAddress::CopyHostToDevice end: " << std::endl;
+  MS_LOG(WARNING) << "AscendDeviceAddress::CopyHostToDevice end: " << std::endl;
 }
 
 bool AscendDeviceAddress::CopyBetweenHostDevice(void *dst, const void *src, size_t size, bool async, size_t stream_id,

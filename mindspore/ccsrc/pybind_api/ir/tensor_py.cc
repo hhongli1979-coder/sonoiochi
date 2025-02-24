@@ -680,8 +680,21 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
 
 void TensorPy::Offload(const Tensor &tensor, bool release, const std::string &name) {
   MS_LOG(WARNING) << "OffloadDebug: Offload for parameter [" << name << "] Start.";
+  const auto device = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {device, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   py::gil_scoped_release gil_release;
+  MS_LOG(WARNING) << "OffloadDebug: tensor.data_sync() Start.";
+  auto ret = device_ctx->device_res_manager_->SyncAllStreams();
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "OffloadDebug: Sync Stream before tensor.data_sync() failed";
+  }
   tensor.data_sync();
+  ret = device_ctx->device_res_manager_->SyncAllStreams();
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "OffloadDebug: Sync Stream after tensor.data_sync() failed";
+  }
+  MS_LOG(WARNING) << "OffloadDebug: tensor.data_sync() End.";
 
   if (release) {
     MS_LOG(WARNING) << "OffloadDebug for parameter [" << name << "]: release = True";
@@ -731,7 +744,17 @@ void TensorPy::Load(const Tensor &tensor, const std::string &name) {
   MS_LOG(WARNING) << "LoadDebug for parameter [" << name << "]: device_address->GetSize() is : " << device_address->GetSize();
   MS_LOG(WARNING) << "LoadDebug for parameter [" << name << "]: tensor.data_c() is : " << tensor.data_c();
   device_ctx->device_res_manager_->AllocateMemory(device_address.get());
+  MS_LOG(WARNING) << "LoadDebug: device_address->SyncHostToDevice Start.";
+  auto ret = device_ctx->device_res_manager_->SyncAllStreams();
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "LoadDebug: Sync Stream before SyncHostToDevice failed";
+  }
   device_address->SyncHostToDevice(device_address->GetSize(), tensor.data_c());
+  ret = device_ctx->device_res_manager_->SyncAllStreams();
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "LoadDebug: Sync Stream after SyncHostToDevice failed";
+  }
+  MS_LOG(WARNING) << "LoadDebug: device_address->SyncHostToDevice End.";
   // const_cast<Tensor &>(tensor).set_data(nullptr);
   MS_LOG(WARNING) << "LoadDebug: Load for parameter [" << name << "] End.";
 }
