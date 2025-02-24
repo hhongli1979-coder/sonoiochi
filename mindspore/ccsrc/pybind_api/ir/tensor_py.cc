@@ -994,9 +994,14 @@ TensorPyPtr TensorPyImpl::ConvertBytesToTensor(const py::bytes &bytes_obj, const
   return std::make_shared<TensorPy>(tensor);
 }
 
-void TensorPyImpl::SetOffload(const TensorPyPtr &tensorpy) {
+void TensorPyImpl::SetOffload(const TensorPyPtr &tensorpy, bool release, const std::string &name) {
   auto tensor = tensorpy->GetTensor().get();
-  TensorPybind::Offload(*tensor, true, "Tensor");
+  TensorPybind::Offload(*tensor, release, name);
+}
+
+void TensorPyImpl::SetLoad(const TensorPyPtr &tensorpy, const std::string &name) {
+  auto tensor = tensorpy->GetTensor().get();
+  TensorPybind::Load(*tensor, name);
 }
 
 py::bytes TensorPyImpl::GetBytes(const TensorPyPtr &tensorpy) {
@@ -1373,8 +1378,8 @@ void RegTensorPyFunction(py::class_<TensorPy, std::shared_ptr<TensorPy>> *tensor
   tensor_class->def("remove_hook", TensorPyImpl::RemoveTensorBackwardHook);
   tensor_class->def("__str__", &TensorPy::ToString);
   tensor_class->def("__repr__", &TensorPy::ToStringRepr);
-  tensor_class->def("_offload", &TensorPybind::Offload, py::arg("release"), py::arg("name"));
-  tensor_class->def("_load", &TensorPybind::Load, py::arg("name"));
+  tensor_class->def("_offload", TensorPyImpl::SetOffload, py::arg("release"), py::arg("name"));
+  tensor_class->def("_load", TensorPyImpl::SetLoad, py::arg("name"));
   tensor_class->def("set_device_address", TensorPyImpl::SetDeviceAddress, py::arg("addr"), py::arg("shape"),
                     py::arg("type_ptr"));
   tensor_class->def("__getitem__", TensorPybind::TensorGetItem);
