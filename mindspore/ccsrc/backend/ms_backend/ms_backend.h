@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2024 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_VM_BACKEND_H_
-#define MINDSPORE_CCSRC_VM_BACKEND_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_MS_BACKEND_MSBACKEND_H_
+#define MINDSPORE_CCSRC_BACKEND_MS_BACKEND_MSBACKEND_H_
 
 #include <list>
 #include <memory>
@@ -44,10 +44,37 @@
 namespace mindspore {
 namespace backend {
 namespace ms_backend {
+class BACKEND_EXPORT PyBoostAdapter {
+ public:
+  PyBoostAdapter() = default;
+  ~PyBoostAdapter() = default;
+
+  static bool IsPyBoostRegistered(const std::string &device_target, const std::string &op_name) {
+    MS_EXCEPTION_IF_NULL(is_pyboost_registered_func_);
+    return is_pyboost_registered_func_(device_target, op_name);
+  }
+  static void RunPyBoostCall(runtime::OpRunnerInfo *op_runner_info, VectorRef *op_outputs) {
+    MS_EXCEPTION_IF_NULL(run_pyboost_call_func_);
+    run_pyboost_call_func_(op_runner_info, op_outputs);
+  }
+
+  static void SetIsPyBoostRegistered(const IsPyBoostRegisteredFunc &func) { is_pyboost_registered_func_ = func; }
+  static void SetRunPyBoostCallFunc(const RunPyBoostCallFunc &func) { run_pyboost_call_func_ = func; }
+
+ private:
+  inline static IsPyBoostRegisteredFunc is_pyboost_registered_func_;
+  inline static RunPyBoostCallFunc run_pyboost_call_func_;
+};
+
 class BACKEND_EXPORT MSBackend : public MSBackendBase {
  public:
   MSBackend() : MSBackendBase() {}
   ~MSBackend() override;
+
+  void SetPyBoostRegistered(const IsPyBoostRegisteredFunc &func, const RunPyBoostCallFunc &call_func) override {
+    PyBoostAdapter::SetIsPyBoostRegistered(func);
+    PyBoostAdapter::SetRunPyBoostCallFunc(call_func);
+  }
 
   // Execute all tasks in queue when lazy build is enabled in PyNative mode.
   void WaitTaskFinish() const override;
@@ -82,30 +109,6 @@ class BACKEND_EXPORT MSBackend : public MSBackendBase {
 
   mindspore::compile::OpBackend op_backend_;
   pynative::GraphAdapter graph_adapter_;
-};
-class BACKEND_EXPORT PyBoostAdapter {
- public:
-  PyBoostAdapter() = default;
-  ~PyBoostAdapter() = default;
-
-  using IsPyBoostRegisteredFunc = std::function<bool(const std::string &device_target, const std::string &op_name)>;
-  using RunPyBoostCallFunc = std::function<void(runtime::OpRunnerInfo *, VectorRef *)>;
-
-  static bool IsPyBoostRegistered(const std::string &device_target, const std::string &op_name) {
-    MS_EXCEPTION_IF_NULL(is_pyboost_registered_func_);
-    return is_pyboost_registered_func_(device_target, op_name);
-  }
-  static void RunPyBoostCall(runtime::OpRunnerInfo *op_runner_info, VectorRef *op_outputs) {
-    MS_EXCEPTION_IF_NULL(run_pyboost_call_func_);
-    run_pyboost_call_func_(op_runner_info, op_outputs);
-  }
-
-  static void SetIsPyBoostRegistered(const IsPyBoostRegisteredFunc &func) { is_pyboost_registered_func_ = func; }
-  static void SetRunPyBoostCallFunc(const RunPyBoostCallFunc &func) { run_pyboost_call_func_ = func; }
-
- private:
-  inline static IsPyBoostRegisteredFunc is_pyboost_registered_func_;
-  inline static RunPyBoostCallFunc run_pyboost_call_func_;
 };
 
 using MsBackendPtr = std::shared_ptr<MSBackend>;

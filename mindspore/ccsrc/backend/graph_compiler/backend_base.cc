@@ -1114,8 +1114,7 @@ std::unordered_set<std::string> MindRTBackendBase::GetInferParameterNames() {
 }
 
 const ActorInfo MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph) {
-  std::string new_backend_env = common::GetEnv("MS_NEW_BACKEND");
-  if (!new_backend_env.empty()) {
+  if (UseNewBackend()) {
     MS_LOG(EXCEPTION) << "Can not use the discard backend, please use the new backend.";
   }
 
