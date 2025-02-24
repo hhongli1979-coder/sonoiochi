@@ -22,6 +22,7 @@ from mindspore.parallel.shard import Layout, _DistributedTensorInfo
 from mindspore.parallel._auto_parallel_context import _get_all_auto_parallel_context, _recover_auto_parallel_context
 
 
+# pylint: disable=W0212
 def reshard(tensor, layout):
     r"""
     Specify the tensor by the given layout. The given layout must be type mindspore.Layout,
