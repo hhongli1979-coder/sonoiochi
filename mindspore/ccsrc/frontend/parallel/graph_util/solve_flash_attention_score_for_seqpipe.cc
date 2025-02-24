@@ -142,7 +142,7 @@ void SolveFASparseForSeqPipe(const CNodePtrList &call_cnode_list, const size_t s
   }
 
   // (sub_graph, (seq_chunk, call_cnode_list))
-  std::unordered_map<FuncGraphPtr, std::unordered_map<int64_t, CNodePtrList>> func_graph_map;
+  std::unordered_map<FuncGraphPtr, std::unordered_map<int64_t, std::set<CNodePtr>>> func_graph_map;
   for (const auto &call_cnode : call_cnode_list) {
     if (!IsValueNode<FuncGraph>(call_cnode->input(0)) || !call_cnode->HasPrimalAttr(SEQ_CHUNK)) {
       continue;
@@ -150,7 +150,7 @@ void SolveFASparseForSeqPipe(const CNodePtrList &call_cnode_list, const size_t s
     auto func_graph = GetValueNode<FuncGraphPtr>(call_cnode->input(kIndex0));
     MS_EXCEPTION_IF_NULL(func_graph);
     auto seq_chunk = GetValue<int64_t>(call_cnode->GetPrimalAttr(SEQ_CHUNK));
-    func_graph_map[func_graph][seq_chunk].push_back(call_cnode);
+    func_graph_map[func_graph][seq_chunk].insert(call_cnode);
   }
   for (const auto &sub_graph_pair : func_graph_map) {
     auto sub_graph = sub_graph_pair.first;
@@ -168,8 +168,6 @@ void SolveFASparseForSeqPipe(const CNodePtrList &call_cnode_list, const size_t s
         sparse_info->sparse_mode, sparse_info->pre_tokens, sparse_info->next_tokens, seq_chunk, seq_chunk_num,
         sparse_info->q_seq_len, sparse_info->kv_seq_len, &new_sparse_mode, &new_pre_tokens, &new_next_tokens);
       auto call_cnodes = seq_chunk_call_nodes_pair.second;
-      auto func_graph = call_cnodes.front()->func_graph();
-      MS_EXCEPTION_IF_NULL(func_graph);
       auto new_pre_tokens_node = CreateInt32Tensor(new_pre_tokens, true);
       auto new_next_tokens_node = CreateInt32Tensor(new_next_tokens, true);
       auto new_sparse_mode_node = CreateInt32Tensor(new_sparse_mode, true);
