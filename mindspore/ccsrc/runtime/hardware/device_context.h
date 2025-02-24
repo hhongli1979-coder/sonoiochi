@@ -437,7 +437,6 @@ class GraphExecutor {
   virtual void AllocGEInputOutputMemory(const KernelGraphPtr &graph) const { return; }
   virtual void AllocInputMemory(const DeviceAddressPtr &input_address) const { return; }
   virtual void AllocGEFixMemory() const { return; }
-  virtual void RunCheckpointGraph(const KernelGraphPtr &graph) { return; }
   virtual void AllocGERefreshableFeatureMemory(const KernelGraphPtr &graph) { return; }
   virtual void FreeGERefreshableFeatureMemory(const KernelGraphPtr &graph) { return; }
   virtual FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph,

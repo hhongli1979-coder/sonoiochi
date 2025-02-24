@@ -268,17 +268,6 @@ void ExecuteActionForMindRT(const ResourcePtr &resource) {
       }
     });
   resource->SetResult(kOutput, run);
-  if (MsContext::GetInstance()->backend_policy() == "ge") {
-    compile::VmEvalFuncPtr ckpt_run =
-      std::make_shared<compile::VmEvalFunc>([mindrt_bc_ptr, actor_info](const VectorRef &args) -> BaseRef {
-        MS_LOG(DEBUG) << "Execute args size " << args.size();
-        auto ckpt_actor_info = "save." + actor_info;
-        VectorRef outputs;
-        mindrt_bc_ptr->RunGraph(ckpt_actor_info, args, &outputs);
-        return VectorRef();
-      });
-    resource->SetResult(kCkptOutput, ckpt_run);
-  }
 }
 
 FuncGraphPtr ConstructGraphForEval(const ValuePtr &func, const abstract::AbstractBasePtrList &args_abs) {
