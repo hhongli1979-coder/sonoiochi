@@ -1103,8 +1103,14 @@ void MSBackendBase::CompileGraph(const FuncGraphPtr &func_graph, const BackendJi
   if (!func_graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
     uint64_t start_time = profiler::GetClockSyscnt();
     // Split graph to segments.
-    MS_EXCEPTION_IF_NULL(graph_partition_);
-    const auto &segments = graph_partition_->Partition(func_graph);
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto backend_name = ms_context->backend_policy();
+    const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
+    auto &cut_list = pynative_mode ? compile::GetControlOps() : compile::GetMsNonlinearOps();
+    auto graph_partition = std::make_shared<GraphPartition>(cut_list, backend_name);
+    MS_EXCEPTION_IF_NULL(graph_partition);
+    const auto &segments = graph_partition->Partition(func_graph);
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageGraphPartition, start_time,
                                     profiler::GetClockSyscnt(), 1);
     MS_LOG(INFO) << "Compile graph: " << func_graph->ToString() << ", Split segments size: " << segments.size();
@@ -1277,9 +1283,6 @@ bool MSBackendBase::DumpBackendInfo() {
   new_data_json[kKernelGraphToDeviceContext] = kernel_graph_to_device_context_json;
   new_data_json[kFuncGraphToKernelGraphIds] = func_graph_to_kernel_graph_ids_json;
   new_data_json[kControlNodeId] = control_node_json;
-  if (output_node_ != nullptr) {
-    new_data_json[kOutputNodeId] = GetUniqueNodeId(output_node_, true);
-  }
   new_data_json[kDeviceName] = device_name_;
   new_data_json[kDeviceId] = device_id_;
   backinfo_json[kControlNodeCache] = new_data_json;
@@ -1369,9 +1372,6 @@ bool MSBackendBase::LoadBackendInfo() {
         MS_LOG(ERROR) << "Fail to find front control node by control_node_id: " << control_node_id << ".";
       }
       control_nodes_.emplace_back(control_node);
-    }
-    if (!control_node_json[kOutputNodeId].is_null()) {
-      output_node_ = context.FindFrontNodeByFrontName(control_node_json[kOutputNodeId]);
     }
     device_name_ = control_node_json[kDeviceName];
     device_id_ = control_node_json[kDeviceId].get<uint32_t>();
@@ -1965,16 +1965,9 @@ void MSBackendBase::SetDebuggerInit() const {
 #endif
 
 MSBackendBase::MSBackendBase() {
-  root_graph_ = nullptr;
+  graph_compiler_ = std::make_shared<GraphCompiler>();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto backend_name = ms_context->backend_policy();
-  const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
-  auto &cut_list = pynative_mode ? compile::GetControlOps() : compile::GetMsNonlinearOps();
-
-  graph_partition_ = std::make_shared<GraphPartition>(cut_list, backend_name);
-  graph_compiler_ = std::make_shared<GraphCompiler>();
-
   device_name_ = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_context =
@@ -2023,11 +2016,6 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
     UnifyMindIR(root_graph);
   }
   root_graph_ = root_graph;
-  // TODO(pynative)
-  // Use kernel graph, which output maybe change by backed pass, so backup output
-  if (root_graph_->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
-    output_node_ = root_graph_->output();
-  }
 
   // Register a summary callback function, which is called in the final stages of summary.
   graph_compiler_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
@@ -2039,10 +2027,6 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
   func_graph->set_flag(kFlagPyNativeRunInGraph, ms_execution_mode == kPynativeMode);
 
   // Compile root graph.
-  graph_id_to_device_context_.clear();
-  func_graph_to_kernel_graph_ids_.clear();
-  control_nodes_.clear();
-
   bool load_compile_cache = false;
   if (EnableKBKCompileCache(func_graph, device_context->GetDeviceType())) {
     PROF_START(Load_backend_compile_cache);
@@ -2072,7 +2056,10 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph, backend_jit_config);
   MS_LOG(INFO) << "Status record: construct the graph compiler info.";
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
+  graph_compiler_info->root_func_graph_ = root_graph_;
   graph_compiler_info->enable_graph_pipeline_ = CheckEnableGraphPipeline(graph_compiler_info);
+  // Use kernel graph, which output maybe change by backed pass, so backup output
+  graph_compiler_info->output_node_ = root_graph_->output();
 
   // TODO(pynative)
   if ((ms_execution_mode == kGraphMode ||
@@ -2098,6 +2085,12 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
                                   profiler::GetClockSyscnt(), 1);
   MS_LOG(INFO) << "Status record: end compile function graph: " << func_graph->ToString()
                << ", produce actor: " << graph_compiler_info->name_;
+
+  // Clear the temp members.
+  root_graph_ = nullptr;
+  graph_id_to_device_context_.clear();
+  func_graph_to_kernel_graph_ids_.clear();
+  control_nodes_.clear();
   return graph_compiler_info->id_;
 }
 
@@ -2107,8 +2100,17 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   // Main thread bind to core.
   BindCoreForMainThread();
 
-  MS_EXCEPTION_IF_NULL(root_graph_);
-  if (IsGraphOutputValueNodeOrParameter(root_graph_->output(), inputs, outputs)) {
+  // Fetch the graph compiler info.
+  const auto &graph_iter = actor_to_graph_compiler_info_.find(graph_id);
+  if (graph_iter == actor_to_graph_compiler_info_.end()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Can't find the graph compiler info.";
+  }
+  MS_EXCEPTION_IF_NULL(graph_iter->second);
+  const auto &graph_compiler_info = *(graph_iter->second);
+  auto root_graph = graph_compiler_info.root_func_graph_;
+  MS_EXCEPTION_IF_NULL(root_graph);
+
+  if (IsGraphOutputValueNodeOrParameter(root_graph->output(), inputs, outputs)) {
     return kRunningSuccess;
   }
 
@@ -2122,21 +2124,13 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   // Open abstract_lock for dynamic_shape
   AnfUtils::OpenAbstractLock();
 
-  // Fetch the graph compiler info.
-  const auto &graph_iter = actor_to_graph_compiler_info_.find(graph_id);
-  if (graph_iter == actor_to_graph_compiler_info_.end()) {
-    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Can't find the graph compiler info.";
-  }
-  MS_EXCEPTION_IF_NULL(graph_iter->second);
-  const auto &graph_compiler_info = *(graph_iter->second);
-
   // Run in the pynative mode.
   MS_EXCEPTION_IF_NULL(outputs);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   // There will be more than one kernel graph in heterogeneous scenario in a jit of PyNative Mode.
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
-      !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_)) {
+      !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph)) {
     // The tensor needs to be converted to contiguous before being given to the actors.
     // After the view feature is supported in the graph mode, the following code will be deleted.
     RunGraphByCondition(graph_id, graph_compiler_info, inputs, outputs);
@@ -2178,7 +2172,7 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
     PROFILER_START(start_time);
     MS_EXCEPTION_IF_NULL(graph_compiler_);
     graph_compiler_->Summary(graph_compiler_info.graphs_);
-    ConstructOutputs(actor_set, outputs, root_graph_, graph_compiler_info.enable_graph_pipeline_);
+    ConstructOutputs(actor_set, outputs, root_graph, graph_compiler_info.enable_graph_pipeline_);
     actor_set->output_actor_->FreeSummaryNodeMem();
     runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
     if (ms_context->IsEnableInferBoost()) {
@@ -2196,14 +2190,8 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   return kRunningSuccess;
 }
 
-void MSBackendBase::UpdateGraphCompilerInfo(BackendGraphId graph_id) {
-  const auto &graph_iter = actor_to_graph_compiler_info_.find(graph_id);
-  if (graph_iter == actor_to_graph_compiler_info_.end()) {
-    return;
-  }
-  MS_EXCEPTION_IF_NULL(graph_iter->second);
-  MS_EXCEPTION_IF_NULL(root_graph_);
-  graph_iter->second->origin_outputs_order_ = FetchOriginOutputOrder(root_graph_->output());
+void MSBackendBase::UpdateGraphCompilerInfo(const GraphCompilerInfo &graph_compile_info) {
+  graph_compile_info.origin_outputs_order_ = FetchOriginOutputOrder(graph_compile_info.output_node_);
 }
 }  // namespace ms_backend
 }  // namespace backend

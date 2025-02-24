@@ -57,30 +57,6 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
                  IRFormat ir_format) override;
 
  private:
-  // map<graph_info, KernelGraphPtr>
-  mindspore::HashMap<BackendGraphId, KernelGraphPtr> graph_map_;
-  // map<graph_info, FuncGraphPtr>
-  mindspore::HashMap<BackendGraphId, FuncGraphPtr> root_graph_map_;
-  // if param init in device, for refmode
-  mindspore::HashMap<ParameterPtr, bool> is_weight_init_;
-  // if weight value update in python, it records the tensor
-  static mindspore::HashSet<const tensor::Tensor *> weights_need_reprepare_;
-  // graph running step
-  mindspore::HashMap<FuncGraphPtr, uint32_t> graph_run_iter_;
-  // <BackendGraphId, compile_type> : comile&run in whole or sub graph
-  mindspore::HashMap<BackendGraphId, CompileType> graph_compile_type_;
-  BackendJitConfig backend_jit_config_;
-
-  // for subgraph
-  std::shared_ptr<mindspore::ge_backend::runtime::GraphCompiler> graph_compiler_;
-  compile::GraphPartitionPtr graph_partition_;
-  std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_;
-  std::map<GraphId, DeviceContext *> graph_id_to_device_context_;
-  mindspore::HashMap<BackendGraphId, std::shared_ptr<mindspore::ge_backend::runtime::GraphCompilerInfo>>
-    graph_id_to_graph_compiler_info_;
-  std::vector<AnfNodePtr> control_nodes_;
-  static BackendGraphId backend_graph_id_;
-
   // for init
   void Init();
 
@@ -148,6 +124,30 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
   // for profiling
   bool ProfilerOnStepBegin(const KernelGraphPtr &graph, const device::DeviceContext *device_context);
   void ProfilerOnStepEnd(const device::DeviceContext *device_context, bool profile_started);
+
+  // The temp members for backend graph building and will be reset at the end of graph building, can't be used in the
+  // backend graph running. Do not allow adding new temporary members.
+  std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_;
+  std::map<GraphId, DeviceContext *> graph_id_to_device_context_;
+  std::vector<AnfNodePtr> control_nodes_;
+
+  // All the backend graphs shared the members and status in the graph building and running. Need clear the object when
+  // the graph destroy.
+  mindspore::HashMap<BackendGraphId, KernelGraphPtr> graph_map_;
+  mindspore::HashMap<BackendGraphId, FuncGraphPtr> root_graph_map_;
+  // if param init in device, for refmode
+  mindspore::HashMap<ParameterPtr, bool> is_weight_init_;
+  // if weight value update in python, it records the tensor
+  static mindspore::HashSet<const tensor::Tensor *> weights_need_reprepare_;
+  // graph running step
+  mindspore::HashMap<FuncGraphPtr, uint32_t> graph_run_iter_;
+  // <BackendGraphId, compile_type> : comile&run in whole or sub graph
+  mindspore::HashMap<BackendGraphId, CompileType> graph_compile_type_;
+  mindspore::HashMap<BackendGraphId, std::shared_ptr<mindspore::ge_backend::runtime::GraphCompilerInfo>>
+    graph_id_to_graph_compiler_info_;
+
+  std::shared_ptr<mindspore::ge_backend::runtime::GraphCompiler> graph_compiler_;
+  static BackendGraphId backend_graph_id_;
 };
 
 using GEBackendPtr = std::shared_ptr<GEBackend>;

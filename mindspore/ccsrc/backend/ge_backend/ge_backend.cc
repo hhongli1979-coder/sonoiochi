@@ -314,9 +314,6 @@ BackendGraphId GEBackend::backend_graph_id_ = 0;
 
 GEBackend::GEBackend() {
   Init();
-  const std::vector<PrimitivePtr> cut_list = {prim::kPrimReturn,    prim::kPrimPartial,  prim::kPrimSwitch,
-                                              prim::kPrimMakeTuple, prim::kPrimBpropCut, prim::kPrimSwitchLayer};
-  graph_partition_ = std::make_shared<compile::GraphPartition>(cut_list, "ge");
   graph_compiler_ = std::make_shared<mindspore::ge_backend::runtime::GraphCompiler>();
   mindspore::ge_backend::runtime::GraphScheduler::GetInstance().Initialize();
 #ifdef ENABLE_DEBUGGER
@@ -396,6 +393,12 @@ BackendGraphId GEBackend::Build(const FuncGraphPtr &func_graph, const BackendJit
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCompileGraphs, start_time,
                                     profiler::GetClockSyscnt(), 1);
     graph_compile_type_[graph_id] = compile_type;
+
+    // Clear the temp members.
+    graph_id_to_device_context_.clear();
+    func_graph_to_kernel_graph_ids_.clear();
+    control_nodes_.clear();
+
     return graph_id;
   }
   MS_LOG(EXCEPTION)
@@ -1807,8 +1810,11 @@ void GEBackend::CompileGraph(const FuncGraphPtr &func_graph, const BackendJitCon
   MS_EXCEPTION_IF_NULL(func_graph);
   uint64_t start_time = profiler::GetClockSyscnt();
   // Split graph to segments.
-  MS_EXCEPTION_IF_NULL(graph_partition_);
-  const auto &segments = graph_partition_->Partition(func_graph);
+  const std::vector<PrimitivePtr> cut_list = {prim::kPrimReturn,    prim::kPrimPartial,  prim::kPrimSwitch,
+                                              prim::kPrimMakeTuple, prim::kPrimBpropCut, prim::kPrimSwitchLayer};
+  auto graph_partition = std::make_shared<compile::GraphPartition>(cut_list, "ge");
+  MS_EXCEPTION_IF_NULL(graph_partition);
+  const auto &segments = graph_partition->Partition(func_graph);
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph,
                                   mindspore::ge_backend::runtime::kStageGraphPartition, start_time,
                                   profiler::GetClockSyscnt(), 1);
