@@ -36,7 +36,7 @@ class DebugActor : public ActorBase {
 
   // The debug of each node.
   void DebugPreLaunch(const AnfNodePtr &node, const std::vector<DeviceTensor *> &op_input_kernel_tensors,
-                      const std::vector<DeviceTensor *> &op_output_kernel_tensors, const DeviceContext *device_context,
+                      const std::vector<DeviceTensor *> &op_output_kernel_tensors,
                       OpContext<DeviceTensor> *const op_context, const AID *from_aid);
   void DebugPostLaunch(const AnfNodePtr &node, const std::vector<DeviceTensor *> &op_input_kernel_tensors,
                        const std::vector<DeviceTensor *> &op_output_kernel_tensors, const DeviceContext *device_context,

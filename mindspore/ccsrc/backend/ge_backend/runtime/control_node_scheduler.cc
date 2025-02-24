@@ -399,7 +399,6 @@ std::vector<ExitActorPtr> ControlNodeScheduler::BuildExitActor(const GraphCompil
     std::vector<bool> is_need_dynamic_checks;
     std::vector<bool> is_dynamic_shapes;
     std::vector<KernelWithIndex> formal_parameters;
-    std::vector<const DeviceContext *> device_contexts;
 
     for (const auto &node_with_context : kernel_graph_group_info->front_output_nodes_) {
       if (HasAbstractMonad(node_with_context.first.first) || IsCsrNode(node_with_context.first.first)) {
@@ -408,16 +407,15 @@ std::vector<ExitActorPtr> ControlNodeScheduler::BuildExitActor(const GraphCompil
       // Collect inputs of exit actor.
       (void)formal_parameters.emplace_back(node_with_context.first);
       // Get the device contexts of the exit actor's cnode inputs.
-      const AnfNodePtr &backend_node = node_with_context.second.first.first;
+      const AnfNodePtr &backend_node = node_with_context.second.first;
       MS_EXCEPTION_IF_NULL(backend_node);
       (void)is_need_copy_device_tensors.emplace_back(
-        is_need_copy_device_tensor(backend_node, node_with_context.second.first.second));
+        is_need_copy_device_tensor(backend_node, node_with_context.second.second));
       (void)is_need_dynamic_checks.emplace_back(
         common::AnfAlgo::CheckPrimitiveType(backend_node, prim::kPrimConditionGather));
       auto is_dynamic_shape =
         common::AnfAlgo::IsDynamicShape(backend_node) || common::AnfAlgo::IsDynamicSequence(backend_node);
       (void)is_dynamic_shapes.emplace_back(is_dynamic_shape);
-      (void)device_contexts.emplace_back(node_with_context.second.second);
     }
     const auto &actor_name = kernel_graph_group_info->group_name_ + kExitActorNameSuffix;
     const auto &exit_actor = std::make_shared<ExitActor>(actor_name, memory_manager_aid_, formal_parameters, nullptr);
@@ -425,7 +423,6 @@ std::vector<ExitActorPtr> ControlNodeScheduler::BuildExitActor(const GraphCompil
     exit_actor->is_need_copy_device_tensors_.swap(is_need_copy_device_tensors);
     exit_actor->is_need_dynamic_checks_.swap(is_need_dynamic_checks);
     exit_actor->is_dynamic_shapes_.swap(is_dynamic_shapes);
-    exit_actor->device_contexts_.swap(device_contexts);
     for (const auto &graph : kernel_graph_group_info->graphs_) {
       MS_EXCEPTION_IF_NULL(graph);
       std::for_each(graph->GetRefMap().begin(), graph->GetRefMap().end(),
@@ -453,12 +450,11 @@ std::vector<StackActorPtr> ControlNodeScheduler::BuildStackActor(const GraphComp
     }
     const auto &actor_name = kernel_graph_group_info->group_name_ + kStackActorNameSuffix;
     size_t input_parameter_data_num = 0;
-    std::vector<const DeviceContext *> device_contexts;
     std::vector<KernelWithIndex> formal_parameters;
     // Collect inputs of stack actor.
     for (const auto &node_with_context : kernel_graph_group_info->front_input_nodes_) {
       // If the input comes from inside funcgraph, put it at the front of the vector, otherwise put it at the end.
-      const auto &from_node = node_with_context.first.first;
+      const auto &from_node = node_with_context.first;
       MS_EXCEPTION_IF_NULL(from_node);
       auto iter = parser->node_to_level_.find(from_node);
       if (iter == parser->node_to_level_.end()) {
@@ -467,22 +463,19 @@ std::vector<StackActorPtr> ControlNodeScheduler::BuildStackActor(const GraphComp
           << " in graph:" << kernel_graph_group_info->group_name_;
       }
       if (iter->second == kernel_graph_group_info->level_ && (!parser->IsRootGraphPersistentDeviceTensor(from_node))) {
-        (void)formal_parameters.emplace_back(node_with_context.first);
-        (void)device_contexts.emplace_back(node_with_context.second);
+        (void)formal_parameters.emplace_back(node_with_context);
         MS_LOG(DEBUG) << "Add normal parameter for actor:" << actor_name << " node:" << from_node->DebugString()
-                      << " index:" << node_with_context.first.second;
+                      << " index:" << node_with_context.second;
       } else {
-        (void)formal_parameters.insert(formal_parameters.begin(), node_with_context.first);
-        (void)device_contexts.insert(device_contexts.begin(), node_with_context.second);
+        (void)formal_parameters.insert(formal_parameters.begin(), node_with_context);
         MS_LOG(DEBUG) << "Add stack parameter for actor:" << actor_name << " node:" << from_node->DebugString()
-                      << " index:" << node_with_context.first.second;
+                      << " index:" << node_with_context.second;
         input_parameter_data_num++;
       }
     }
     const auto &stack_actor = std::make_shared<StackActor>(actor_name, memory_manager_aid_, formal_parameters);
     MS_EXCEPTION_IF_NULL(stack_actor);
     (void)stack_actors.emplace_back(stack_actor);
-    stack_actor->device_contexts_.swap(device_contexts);
     stack_actor->input_stack_data_num_ = input_parameter_data_num;
     InsertActor(stack_actor.get());
   }

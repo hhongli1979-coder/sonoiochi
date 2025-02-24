@@ -22,7 +22,6 @@
 #include <map>
 #include <set>
 #include <unordered_set>
-#include "runtime/hardware/device_context.h"
 #include "utils/ms_context.h"
 #include "backend/ge_backend/graph_ir/types.h"
 #include "backend/ge_backend/executor/ge_device_res_manager.h"

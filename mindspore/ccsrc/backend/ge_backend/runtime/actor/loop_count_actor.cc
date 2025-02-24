@@ -69,15 +69,13 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
   if ((strategy_ == GraphExecutionStrategy::kPipeline) && is_need_sync_stream_) {
     MS_LOG(INFO) << "Sync stream in the step end.";
     ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kStreamSync, GetAID().Name());
-    std::set<const DeviceContext *> sync_stream_device_contexts;
-    for (auto &device_context : device_contexts_) {
-      MS_EXCEPTION_IF_NULL(device_context);
-      if ((sync_stream_device_contexts.count(device_context) == 0) &&
-          (!device::StreamSynchronizer::GetInstance()->SyncStream(device_context->device_context_key().device_name_))) {
-        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context),
-                                          ("Sync stream failed:" + device_context->device_context_key().ToString()));
-      }
-      (void)sync_stream_device_contexts.insert(device_context);
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    if (!device::StreamSynchronizer::GetInstance()->SyncStream(device_name)) {
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context),
+                                        ("Sync stream failed:" + device_name + "_" + std::to_string(device_id)));
     }
     MS_LOG(INFO) << "Sync stream success.";
   }

@@ -26,6 +26,7 @@
 #include "runtime/device/multi_stream_controller.h"
 #include "kernel/kernel.h"
 #include "mindapi/base/type_traits.h"
+#include "utils/device_type.h"
 
 template <typename T>
 struct is_optional : public std::false_type {};
@@ -44,11 +45,10 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static void CreateKernelTensor(const tensor::TensorPtr &input_tensor);
   static void CopyNoneTensorDataToDevice(const device::DeviceContext *device_context,
                                          const device::DeviceAddressPtr &device_address, const ShapeVector &shape = {});
-  static void CreateParameterDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
-  static device::DeviceAddressPtrList CreateDeviceAddressForTensorValue(const DeviceContext *device_context,
-                                                                        const ValuePtr &node_value, size_t output_idx,
+  static void CreateParameterDeviceAddress(const KernelGraphPtr &graph);
+  static device::DeviceAddressPtrList CreateDeviceAddressForTensorValue(const ValuePtr &node_value, size_t output_idx,
                                                                         const ValueNodePtr &value_node);
-  static void CreateValueNodeDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
+  static void CreateValueNodeDeviceAddress(const KernelGraphPtr &graph);
   static void CreateKernelOutputDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph,
                                               bool is_gradient_out);
 
@@ -56,14 +56,12 @@ class BACKEND_EXPORT DeviceAddressUtils {
     const OpCompilerInfoPtr &op_compiler_info, const abstract::AbstractBasePtr &out_abstract, size_t stream_id);
 
   static void CreateKernelWorkspaceDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
-  static void CreateDeviceAddressByMapTensorNode(const DeviceContext *device_context, const AnfNodePtr &node,
-                                                 size_t index);
+  static void CreateDeviceAddressByMapTensorNode(const AnfNodePtr &node, size_t index);
   static void UpdateDeviceAddressForInplaceNode(const KernelGraphPtr &graph);
   static void UpdateDeviceAddress(const session::AnfWithOutIndex &cur_pair,
                                   const session::AnfWithOutIndex &origin_pair);
   static void UpdateDeviceAddressForRefNode(const KernelGraphPtr &graph);
-  static device::DeviceAddressPtr CloneEmptyDeviceAddress(const device::DeviceAddressPtr &old_device_address,
-                                                          const DeviceContext *device_context);
+  static device::DeviceAddressPtr CloneEmptyDeviceAddress(const device::DeviceAddressPtr &old_device_address);
   static void CreateGraphOutputDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
   static size_t GetTensorDeviceSize(const DeviceContext *device_context, const AnfNodePtr &node,
                                     const ShapeVector &shape, const string &format, TypeId dtype, size_t output_index);
@@ -159,7 +157,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
 
   template <typename... T>
   static void ProcessCrossStreamAddress(const std::string &op_name, const DeviceContext *device_context,
-                                        size_t op_stream_id, const T &... args) {
+                                        size_t op_stream_id, const T &...args) {
     // memory_stream_addresses pair : memory_stream_id, address.
     std::vector<std::pair<uint32_t, void *>> cross_stream_addresses;
     (GetCrossStreamAddressInfo(op_stream_id, &cross_stream_addresses, args), ...);
@@ -178,7 +176,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
 
   template <typename... T>
   static void ProcessCrossStreamAddressWithEvent(const std::string &op_name, const DeviceContext *device_context,
-                                                 size_t op_stream_id, const DeviceEventPtr &event, const T &... args) {
+                                                 size_t op_stream_id, const DeviceEventPtr &event, const T &...args) {
     // memory_stream_addresses pair : memory_stream_id, address.
     std::vector<std::pair<uint32_t, void *>> cross_stream_addresses;
     (GetCrossStreamAddressInfo(op_stream_id, &cross_stream_addresses, args), ...);
@@ -199,7 +197,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
   // Whether device address of anf node is valid and device address type
   // is consistent with device type, for example, device address type
   // DeviceType::kGPU should be used on GPU device
-  static bool NodeDeviceAddressExist(const DeviceContext *device_context, const AnfNodePtr &node, size_t index);
+  static bool NodeDeviceAddressExist(const device::DeviceType &node_device_type, const AnfNodePtr &node, size_t index);
 
   static void GetCrossStreamAddressInfoFromInput(size_t op_stream_id,
                                                  std::vector<std::pair<uint32_t, void *>> *cross_stream_addresses,

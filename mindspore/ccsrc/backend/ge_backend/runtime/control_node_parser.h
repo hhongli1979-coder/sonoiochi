@@ -28,7 +28,7 @@
 #include <algorithm>
 #include <unordered_map>
 #include "utils/hash_map.h"
-#include "runtime/hardware/device_context.h"
+#include "runtime/hardware/device_context_manager.h"
 #include "include/backend/kernel_graph.h"
 
 namespace mindspore {
@@ -108,8 +108,8 @@ struct KernelGraphGroupInfo {
   std::set<KernelGraphPtr> graphs_;
   std::set<AnfNodePtr> monad_inputs_;
   std::set<KernelWithIndex> monad_outputs_;
-  std::map<KernelWithIndex, const DeviceContext *> front_input_nodes_;
-  FrontToBackendKernelWithContext front_output_nodes_;
+  std::set<KernelWithIndex> front_input_nodes_;
+  std::map<KernelWithIndex, KernelWithIndex> front_output_nodes_;
 };
 using KernelGraphGroupInfoPtr = std::shared_ptr<KernelGraphGroupInfo>;
 

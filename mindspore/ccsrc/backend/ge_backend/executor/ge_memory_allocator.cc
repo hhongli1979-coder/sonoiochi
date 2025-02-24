@@ -176,15 +176,13 @@ device::DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_
   return output_device_addr;
 }
 
-void AllocParameterMemory(const KernelGraphPtr &kernel_graph, DeviceContext *device_context,
-                          std::set<KernelGraphPtr> *memo) {
+void AllocParameterMemory(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *memo) {
   // Set Device Type to be same as Host Type, AssignStaticMemoryInput will ignore parameters without DeviceType
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  MS_EXCEPTION_IF_NULL(device_context);
   if (memo == nullptr) {
     MS_LOG(INFO) << "Start AllocParameterMemory, kernel graph: " << kernel_graph->ToString();
     std::set<KernelGraphPtr> memo_set;
-    AllocParameterMemory(kernel_graph, device_context, &memo_set);
+    AllocParameterMemory(kernel_graph, &memo_set);
     MS_LOG(INFO) << "AllocParameterMemory finish.";
     return;
   } else if (memo->find(kernel_graph) != memo->end()) {
@@ -199,7 +197,7 @@ void AllocParameterMemory(const KernelGraphPtr &kernel_graph, DeviceContext *dev
     }
     SetKernelInfo(parameter);
   }
-  runtime::DeviceAddressUtils::CreateParameterDeviceAddress(device_context, kernel_graph);
+  runtime::DeviceAddressUtils::CreateParameterDeviceAddress(kernel_graph);
 }
 
 void AllocOutputMemory(const KernelGraphPtr &kernel_graph, GeDeviceResManagerPtr res_manager) {
@@ -379,9 +377,9 @@ void GEMemoryAllocator::AllocUnuseInput(const KernelGraphPtr &kernel_graph, kern
                 device::tracker::MemType::kOther);
 }
 
-void GEMemoryAllocator::ProcessGraphDeviceAddress(const KernelGraphPtr &kernel_graph, DeviceContext *device_context,
+void GEMemoryAllocator::ProcessGraphDeviceAddress(const KernelGraphPtr &kernel_graph,
                                                   GeDeviceResManagerPtr res_manager) {
-  AllocParameterMemory(kernel_graph, device_context, nullptr);
+  AllocParameterMemory(kernel_graph, nullptr);
   AllocOutputMemory(kernel_graph, res_manager);
   EnableGraphInputZeroCopy(kernel_graph);
   EnableGraphOutputZeroCopy(kernel_graph);

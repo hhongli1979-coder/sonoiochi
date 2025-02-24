@@ -89,21 +89,19 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
   void WaitMultiStream();
   // inputs
   void ConstructInputs(const KernelGraphPtr &func_graph, const VectorRef &args,
-                       std::vector<tensor::TensorPtr> *inputs_tensor, const device::DeviceContext *device_context);
+                       std::vector<tensor::TensorPtr> *inputs_tensor);
   void ConstructInputsRefMode(const KernelGraphPtr &func_graph, const VectorRef &args,
-                              std::vector<tensor::TensorPtr> *inputs_tensor,
-                              const device::DeviceContext *device_context);
+                              std::vector<tensor::TensorPtr> *inputs_tensor);
   void UpdateInputsShapeAndSize(const ParameterPtr &input_node,
                                 const mindspore::device::DeviceAddressPtr &device_tensor,
-                                const tensor::TensorPtr &input_tensor, const device::DeviceContext *device_context);
+                                const tensor::TensorPtr &input_tensor);
   void SetTensorUpdateCallback(const tensor::TensorPtr &update_tensor);
   void SyncTensorData(const tensor::TensorPtr &host_tensor, const std::shared_ptr<device::DeviceAddress> &device_tensor,
                       const AnfNodePtr &node);
   bool Copy(const mindspore::device::DeviceAddress *dst_device_tensor,
             const mindspore::device::DeviceAddress *src_device_tensor);
   // outputs
-  void ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs,
-                        const device::DeviceContext *device_context);
+  void ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs);
   void ConstructOutputs(const AnfNodePtr &output_node, const std::vector<tensor::TensorPtr> &output_tensors,
                         size_t *output_position, VectorRef *outputs, std::vector<tensor::TensorPtr> *tuple_tensors);
   void ConstructOutputs(mindspore::ge_backend::runtime::ActorSet *actor_set, VectorRef *outputs,
@@ -146,6 +144,11 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
 
   std::shared_ptr<mindspore::ge_backend::runtime::GraphCompiler> graph_compiler_;
   static BackendGraphId backend_graph_id_;
+  std::shared_ptr<GeGraphExecutor> graph_executor_;
+  BackendJitConfig backend_jit_config_;
+  compile::GraphPartitionPtr graph_partition_;
+  std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_;
+
 };
 
 using GEBackendPtr = std::shared_ptr<GEBackend>;

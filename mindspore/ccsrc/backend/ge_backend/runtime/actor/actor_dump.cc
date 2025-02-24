@@ -651,7 +651,10 @@ void FetchInputDeviceTensorStore(const AnfNodePtr &key, size_t index, const Abst
                  << " same to:" << std::get<0>((*actor_inputs)[index]);
     return;
   }
-  auto device_tensor = DeviceTensorStore::GetInstance().Fetch(key.get(), actor->device_contexts()[0]->GetDeviceType());
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_type = device::GetDeviceTypeByName(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
+  auto device_tensor = DeviceTensorStore::GetInstance().Fetch(key.get(), device_type);
   (*actor_inputs)[index] = {input_name, device_tensor};
 }
 

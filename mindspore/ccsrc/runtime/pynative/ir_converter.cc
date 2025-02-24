@@ -90,7 +90,7 @@ void ConvertValueNodes(const KernelGraphPtr &graph, const device::DeviceContext 
       MS_LOG(EXCEPTION) << "ValueNode " << value_node->DebugString() << " has no DeviceAddress";
     }
     auto node_address = AnfAlgo::GetMutableOutputAddr(value_node, 0, false);
-    auto cloned_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(node_address, device_context);
+    auto cloned_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(node_address);
     auto edge =
       std::make_shared<Edge>(EdgeType::kValueNodeEdge, node_address, cloned_address, std::make_pair(value_node, 0));
     (*address_to_edge)[node_address.get()] = edge;
@@ -110,7 +110,7 @@ std::vector<EdgePtr> ConvertGraphInputs(const KernelGraphPtr &graph, const devic
     auto node_address = AnfAlgo::GetMutableOutputAddr(input, 0);
     MS_EXCEPTION_IF_NULL(node_address);
 
-    auto cloned_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(node_address, device_context);
+    auto cloned_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(node_address);
     auto edge = std::make_shared<Edge>(EdgeType::kParameterEdge, nullptr, cloned_address, std::make_pair(input, 0));
     (*address_to_edge)[node_address.get()] = edge;
     graph_inputs_edges.push_back(edge);
@@ -170,7 +170,7 @@ std::vector<EdgePtr> ConvertSingleOpOutputEdges(const CNodePtr &node, const devi
       continue;
     }
 
-    auto clone_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(node_address, device_context);
+    auto clone_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(node_address);
     auto edge = std::make_shared<Edge>(EdgeType::kOpOutputEdge, nullptr, clone_address, std::make_pair(node, i));
     output_edges.push_back(edge);
     (*address_to_edge)[node_address.get()] = edge;

@@ -170,7 +170,7 @@ bool BuildFakeGraph(const FuncGraphPtr &anf_graph) {
   return true;
 }
 
-void ClearForwardOutputAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) {
+void ClearForwardOutputAddress(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   if (!graph->has_flag(kFlagPyNativeRunInGraph)) {
     return;
@@ -182,7 +182,7 @@ void ClearForwardOutputAddress(const KernelGraphPtr &graph, const DeviceContext 
     if (parameter != nullptr) {
       if (parameter->has_user_data(kForwardOutput)) {
         auto device_address = AnfAlgo::GetMutableOutputAddr(parameter, 0);
-        auto new_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(device_address, device_context);
+        auto new_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(device_address);
         AnfAlgo::SetOutputAddr(new_address, 0, parameter.get());
         MS_LOG(DEBUG) << "Clear old address " << device_address.get() << " and set new address " << new_address.get()
                       << " to parameter " << parameter->name();
@@ -491,7 +491,7 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
       graph->SetGraphDynamicAttr(true);
     }
   }
-  GEMemoryAllocator::ProcessGraphDeviceAddress(graph, device_context_, ge_res_manager_);
+  GEMemoryAllocator::ProcessGraphDeviceAddress(graph, ge_res_manager_);
 
   graph->set_run_mode(device::RunMode::kGraphMode);
   graph->set_memory_managed_by_ge(true);
@@ -563,7 +563,10 @@ void GeGraphExecutor::AllocInputMemory(const device::DeviceAddressPtr &input_add
   }
 
   if (!ge_res_manager_->AllocateMemory(input_address.get(), kDefaultStreamIndex)) {
-    MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:" << device_context_->device_context_key().device_id_
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:" << device_id
                       << ") memory isn't enough and alloc failed, kernel name: Split tuple outputs, alloc size: "
                       << input_address->GetSize() << "B.";
   }
@@ -596,8 +599,10 @@ void GeGraphExecutor::AllocGEInputOutputMemory(const KernelGraphPtr &graph) cons
       UpdateTracker("AllocInputs", need_update_input[i].first.lock()->fullname_with_scope(), graph->ToString(),
                     mem_type, input_address);
       if (!ge_res_manager_->AllocateMemory(input_address, kDefaultStreamIndex)) {
-        MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:"
-                          << device_context_->device_context_key().device_id_
+        auto ms_context = MsContext::GetInstance();
+        MS_EXCEPTION_IF_NULL(ms_context);
+        auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+        MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:" << device_id
                           << ") memory isn't enough and alloc failed, kernel name: Split tuple outputs, alloc size: "
                           << input_address->GetSize() << "B.";
       }
@@ -639,8 +644,10 @@ void GeGraphExecutor::AllocGEInputOutputMemory(const KernelGraphPtr &graph) cons
       UpdateTracker("AllocOutputs", graph_outputs[i].first.lock()->fullname_with_scope(), graph->ToString(),
                     device::tracker::MemType::kGraphOutput, output_address);
       if (!ge_res_manager_->AllocateMemory(output_address, kDefaultStreamIndex)) {
-        MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:"
-                          << device_context_->device_context_key().device_id_
+        auto ms_context = MsContext::GetInstance();
+        MS_EXCEPTION_IF_NULL(ms_context);
+        auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+        MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:" << device_id
                           << ") memory isn't enough and alloc failed, kernel name: Split tuple outputs, alloc size: "
                           << output_address->GetSize() << "B.";
       }
@@ -979,7 +986,7 @@ bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vect
       MS_LOG(EXCEPTION) << "Sync stream failed";
     }
   }
-  ClearForwardOutputAddress(kg, device_context_);
+  ClearForwardOutputAddress(kg);
   return true;
 }
 

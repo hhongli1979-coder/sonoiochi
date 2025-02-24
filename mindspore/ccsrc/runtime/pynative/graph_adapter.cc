@@ -203,7 +203,7 @@ void GraphAdapter::ClearForwardOutputValueNodeDeviceAddress(const KernelGraphPtr
         continue;
       }
       const auto &device_address = AnfAlgo::GetMutableOutputAddr(value_node, 0);
-      auto new_device_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(device_address, device_context);
+      auto new_device_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(device_address);
       AnfAlgo::SetOutputAddr(new_device_address, 0, value_node.get());
     }
   }

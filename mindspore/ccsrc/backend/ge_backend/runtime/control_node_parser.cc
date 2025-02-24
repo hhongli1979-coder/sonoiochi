@@ -30,6 +30,7 @@
 #include "abstract/abstract_function.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "kernel/framework_utils.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace mindspore {
 namespace ge_backend {
@@ -349,10 +350,8 @@ size_t FetchOutputSizeByNode(const AnfNodePtr &node, size_t index, TypeId type_i
 // Create a device tensor for the front node.
 // Get the output format and select kernel build info from the backend node corresponding to the front node to
 // create the device address.
-void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index, const AnfNodePtr &backend_node,
-                                    const DeviceContext *device_context) {
+void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index, const AnfNodePtr &backend_node) {
   MS_EXCEPTION_IF_NULL(backend_node);
-  MS_EXCEPTION_IF_NULL(device_context);
   const auto &front_node = front_node_with_index.first;
   MS_EXCEPTION_IF_NULL(front_node);
 
@@ -383,11 +382,18 @@ void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index
     // Create device tensor.
     std::string output_format = AnfAlgo::GetOutputFormat(backend_node, 0);
 
+    const auto &ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+    auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+    MS_EXCEPTION_IF_NULL(res_manager);
+
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
-      {backend_node, 0}, nullptr, tensor_size, output_format, output_type_id, ShapeVector(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      {backend_node, 0}, nullptr, tensor_size, output_format, output_type_id, ShapeVector(), device_name, device_id);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(backend_node));
-    address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+    address = res_manager->CreateDeviceAddress(kernel_tensor);
   }
   MS_EXCEPTION_IF_NULL(address);
   MS_LOG(DEBUG) << "Create address for front node:" << front_node->DebugString()
@@ -400,8 +406,7 @@ void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index
 // Create a device tensor for front node.
 // When the condition input of the switch and switchlayer or the output of a subgraph is a parameter or value node,
 // there is no corresponding backend node for this parameter, so a device tensor needs to be created for it.
-void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index, const DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(device_context);
+void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index) {
   const auto &node = front_node_with_index.first;
 
   MS_EXCEPTION_IF_NULL(node);
@@ -457,12 +462,19 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
   const auto &abstract = AnfAlgo::GetNodeAbstractByIndex(front_node_with_index.first, front_node_with_index.second);
   bool is_map_parameter = abstract != nullptr && abstract->isa<abstract::AbstractMapTensor>();
   if (is_map_parameter) {
-    DeviceAddressUtils::CreateDeviceAddressByMapTensorNode(device_context, front_node_with_index.first,
-                                                           front_node_with_index.second);
+    DeviceAddressUtils::CreateDeviceAddressByMapTensorNode(front_node_with_index.first, front_node_with_index.second);
     UpdateRefCount(AnfAlgo::GetMutableOutputAddr(front_node_with_index.first, front_node_with_index.second).get(),
                    true);
     return;
   }
+
+  const auto &ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
 
   // Fetch mem size by shape, the shape is first obtained from the abstract to deal with the scenario where
   // the value node is a multi-level tuple.
@@ -482,18 +494,17 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
       MS_EXCEPTION_IF_NULL(sub_abstract);
       const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
         sub_abstract->BuildShape(), sub_abstract->BuildType(), sub_abstract->BuildValue(), nullptr, size,
-        kOpFormat_DEFAULT, type_id, ShapeVector(), device_context->device_context_key().device_name_,
-        device_context->device_context_key().device_id_);
+        kOpFormat_DEFAULT, type_id, ShapeVector(), device_name, device_id);
       kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(node));
-      address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+      address = res_manager->CreateDeviceAddress(kernel_tensor);
     }
   } else {
     // Create device tensor.
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
-      {node, front_node_with_index.second}, nullptr, size, kOpFormat_DEFAULT, type_id, ShapeVector(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      {node, front_node_with_index.second}, nullptr, size, kOpFormat_DEFAULT, type_id, ShapeVector(), device_name,
+      device_id);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(node));
-    address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+    address = res_manager->CreateDeviceAddress(kernel_tensor);
   }
   MS_EXCEPTION_IF_NULL(address);
   MS_LOG(INFO) << "Create address for node that has no corresponding backend node:"
@@ -1127,20 +1138,20 @@ void PrintGraphGroupInfo(const std::set<KernelGraphGroupInfoPtr> &kernel_graph_g
       MS_EXCEPTION_IF_NULL(graph);
       MS_LOG(WARNING) << "Group:" << group->group_name_ << " graph:" << graph->ToString() << " level:" << group->level_;
       for (const auto &input : group->front_input_nodes_) {
-        MS_EXCEPTION_IF_NULL(input.first.first);
-        MS_LOG(WARNING) << "Input node:" << input.first.first->DebugString()
-                        << " full name:" << input.first.first->fullname_with_scope()
-                        << " node ptr:" << input.first.first << " index:" << input.first.second;
+        MS_EXCEPTION_IF_NULL(input.first);
+        MS_LOG(WARNING) << "Input node:" << input.first->DebugString()
+                        << " full name:" << input.first->fullname_with_scope() << " node ptr:" << input.first
+                        << " index:" << input.second;
       }
       for (const auto &output : group->front_output_nodes_) {
         MS_EXCEPTION_IF_NULL(output.first.first);
-        MS_EXCEPTION_IF_NULL(output.second.first.first);
+        MS_EXCEPTION_IF_NULL(output.second.first);
         MS_LOG(WARNING) << "Output front node:" << output.first.first->DebugString()
                         << " full name:" << output.first.first->fullname_with_scope()
                         << " node ptr:" << output.first.first << " index:" << output.first.second
-                        << " backend node:" << output.second.first.first->DebugString()
-                        << " full name:" << output.second.first.first->fullname_with_scope()
-                        << " node ptr:" << output.second.first.first << " index:" << output.second.first.second;
+                        << " backend node:" << output.second.first->DebugString()
+                        << " full name:" << output.second.first->fullname_with_scope()
+                        << " node ptr:" << output.second.first << " index:" << output.second.second;
       }
     }
   }
@@ -1577,7 +1588,7 @@ bool ControlNodeParser::IsRecursionKernelGraph(const KernelGraphPtr &graph) {
     return false;
   }
   for (const auto &front_input_node : group_info_iter->second->front_input_nodes_) {
-    const auto &node = front_input_node.first.first;
+    const auto &node = front_input_node.first;
     MS_EXCEPTION_IF_NULL(node);
     if (IsRecursionCallNode(node)) {
       return true;
@@ -2037,7 +2048,7 @@ void ControlNodeParser::CreateDeviceTensors(const std::vector<AnfNodePtr> &contr
       for (size_t i = 0; i < input_with_indexs.size(); ++i) {
         MS_EXCEPTION_IF_NULL(input_with_indexs[i].first);
         if (IsFrontValueNode(input_with_indexs[i])) {
-          CreateDeviceTensorForFrontNode(input_with_indexs[i], default_context);
+          CreateDeviceTensorForFrontNode(input_with_indexs[i]);
           (void)front_value_nodes_.emplace(input_with_indexs[i], default_context);
         }
       }
@@ -2067,10 +2078,10 @@ void ControlNodeParser::CreateDeviceTensors(const std::vector<AnfNodePtr> &contr
         const auto &node_with_index_with_context = FetchBackendParameterWithContextByFrontParameter(input_with_index);
         const auto &backend_node = node_with_index_with_context.first.first;
         if (IsValidBackendParameter(backend_node)) {
-          CreateDeviceTensorForValueNode(input_with_index, backend_node, node_with_index_with_context.second);
+          CreateDeviceTensorForValueNode(input_with_index, backend_node);
           (void)front_value_nodes_.emplace(input_with_index, node_with_index_with_context.second);
         } else {
-          CreateDeviceTensorForFrontNode(input_with_index, default_context);
+          CreateDeviceTensorForFrontNode(input_with_index);
           (void)front_value_nodes_.emplace(input_with_index, default_context);
         }
       }
@@ -2093,10 +2104,10 @@ void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr> &contr
       const auto &backend_node = node_with_index_to_context.first.first;
       if (IsValidBackendParameter(backend_node)) {
         (void)front_value_nodes_.emplace(real_parameter_with_index, node_with_index_to_context.second);
-        CreateDeviceTensorForValueNode(real_parameter_with_index, backend_node, node_with_index_to_context.second);
+        CreateDeviceTensorForValueNode(real_parameter_with_index, backend_node);
       } else {
         (void)front_value_nodes_.emplace(real_parameter_with_index, default_context);
-        CreateDeviceTensorForFrontNode(real_parameter_with_index, default_context);
+        CreateDeviceTensorForFrontNode(real_parameter_with_index);
       }
     }
   }
@@ -2665,12 +2676,12 @@ void CollectEffectiveInputByGraph(const KernelGraphPtr &graph, const DeviceConte
                   << " fullname:" << front_node_with_index.first->fullname_with_scope()
                   << " node ptr:" << front_node_with_index.first << " index:" << front_node_with_index.second
                   << " backend node:" << parameter->DebugString() << " index:0";
-    kernel_graph_group_info->front_input_nodes_[front_node_with_index] = device_context;
+    kernel_graph_group_info->front_input_nodes_.insert(front_node_with_index);
   }
 }
 
 void CollectEffectiveOutputByGraph(const KernelGraphPtr &graph, DeviceContext *const device_context,
-                                   FrontToBackendKernelWithContext *const outputs,
+                                   std::map<KernelWithIndex, KernelWithIndex> *const outputs,
                                    std::set<KernelWithIndex> *monad_outputs) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
@@ -2726,7 +2737,7 @@ void CollectEffectiveOutputByGraph(const KernelGraphPtr &graph, DeviceContext *c
                   << " backend node:" << front_to_backend.second.first->DebugString()
                   << " full name:" << front_to_backend.second.first->fullname_with_scope()
                   << " node ptr:" << front_to_backend.second.first << " index:" << front_to_backend.second.second;
-    (*outputs)[front_to_backend.first] = {front_to_backend.second, device_context};
+    (*outputs)[front_to_backend.first] = {front_to_backend.second};
   }
 }
 
@@ -2810,7 +2821,7 @@ size_t ControlNodeParser::ParseControlNodeLevel(const AnfNodePtr &node, std::set
   MS_EXCEPTION_IF_NULL(group_info_iter->second);
   const auto &inputs = group_info_iter->second->front_input_nodes_;
   for (const auto &input : inputs) {
-    const auto &input_node = input.first.first;
+    const auto &input_node = input.first;
     size_t tmp_level = ParseControlNodeLevel(input_node, checked_nodes);
     level = (tmp_level > level ? tmp_level : level);
   }
@@ -2872,22 +2883,22 @@ void ControlNodeParser::ParseNodeLevel(const std::vector<AnfNodePtr> &control_no
     MS_EXCEPTION_IF_NULL(kernel_graph_group_info);
     level = 0;
     for (const auto &front_input_node : kernel_graph_group_info->front_input_nodes_) {
-      const auto &input_node = front_input_node.first.first;
+      const auto &input_node = front_input_node.first;
       auto iter = node_to_level_.find(input_node);
       if (iter != node_to_level_.end() && level < iter->second) {
         level = iter->second;
       }
     }
     for (const auto &front_output_node : kernel_graph_group_info->front_output_nodes_) {
-      MS_EXCEPTION_IF_NULL(front_output_node.second.first.first);
-      if (front_output_node.second.first.first->isa<Parameter>()) {
+      MS_EXCEPTION_IF_NULL(front_output_node.second.first);
+      if (front_output_node.second.first->isa<Parameter>()) {
         continue;
       }
       const auto &output_node = front_output_node.first.first;
       MS_EXCEPTION_IF_NULL(output_node);
       MS_LOG(DEBUG) << "Add level:" << level << " for node:" << output_node->DebugString();
       node_to_level_[output_node] = level;
-      const auto &real_output_node = GetRealOutputNode(front_output_node.first, front_output_node.second.first);
+      const auto &real_output_node = GetRealOutputNode(front_output_node.first, front_output_node.second);
       if (real_output_node != nullptr && node_to_level_.find(real_output_node) == node_to_level_.end()) {
         node_to_level_[real_output_node] = level;
       }
@@ -2899,7 +2910,7 @@ void ControlNodeParser::ParseNodeLevel(const std::vector<AnfNodePtr> &control_no
     MS_EXCEPTION_IF_NULL(kernel_graph_group_info);
     size_t max_level = 0;
     for (const auto &front_input_node : kernel_graph_group_info->front_input_nodes_) {
-      const auto &input_node = front_input_node.first.first;
+      const auto &input_node = front_input_node.first;
       MS_EXCEPTION_IF_NULL(input_node);
       auto iter = node_to_level_.find(input_node);
       if (iter == node_to_level_.end()) {
@@ -2963,7 +2974,7 @@ void ControlNodeParser::CreateDeviceTensorForRootGraphParameter(DeviceContext *c
       KernelWithIndex parameter_with_index(parameter, i);
       if (front_to_backend_parameters_.find(parameter_with_index) == front_to_backend_parameters_.end()) {
         MS_LOG(DEBUG) << "Create device tensor for root graph parameter:" << parameter->DebugString();
-        CreateDeviceTensorForFrontNode(parameter_with_index, default_context);
+        CreateDeviceTensorForFrontNode(parameter_with_index);
         (void)front_to_backend_parameters_[parameter_with_index].emplace(parameter_with_index, default_context);
       }
     }
@@ -2991,7 +3002,7 @@ KernelWithIndex ControlNodeParser::FetchBackendOutputByKernelGraph(const KernelG
   MS_EXCEPTION_IF_NULL(group_info_iter->second);
   const auto &output_iter = group_info_iter->second->front_output_nodes_.find(front_node_with_index);
   if (output_iter != group_info_iter->second->front_output_nodes_.end()) {
-    return output_iter->second.first;
+    return output_iter->second;
   }
   const auto &backend_iter = std::find_if(
     group_info_iter->second->front_output_nodes_.begin(), group_info_iter->second->front_output_nodes_.end(),
@@ -3001,30 +3012,29 @@ KernelWithIndex ControlNodeParser::FetchBackendOutputByKernelGraph(const KernelG
   if (backend_iter == group_info_iter->second->front_output_nodes_.end()) {
     return {nullptr, 0};
   }
-  return common::AnfAlgo::VisitKernelWithReturnType(backend_iter->second.first.first,
-                                                    backend_iter->second.first.second);
+  return common::AnfAlgo::VisitKernelWithReturnType(backend_iter->second.first, backend_iter->second.second);
 }
 
 void ControlNodeParser::PrintParseInfo() {
   for (const auto &group : kernel_graph_group_infos_) {
     MS_EXCEPTION_IF_NULL(group);
     for (const auto &input_pair : group->front_input_nodes_) {
-      if (input_pair.first.first != nullptr) {
+      if (input_pair.first != nullptr) {
         MS_LOG(WARNING) << "Kernel graph group:" << group->group_name_
-                        << " input node:" << input_pair.first.first->fullname_with_scope()
-                        << " debug string:" << input_pair.first.first->DebugString(kDebugStrDepthTwo)
-                        << " index:" << input_pair.first.second;
+                        << " input node:" << input_pair.first->fullname_with_scope()
+                        << " debug string:" << input_pair.first->DebugString(kDebugStrDepthTwo)
+                        << " index:" << input_pair.second;
       }
     }
     for (const auto &output_pair : group->front_output_nodes_) {
-      if (output_pair.first.first != nullptr && output_pair.second.first.first != nullptr) {
+      if (output_pair.first.first != nullptr && output_pair.second.first != nullptr) {
         MS_LOG(WARNING) << "Kernel graph group:" << group->group_name_
                         << " output node:" << output_pair.first.first->fullname_with_scope()
                         << " debug string:" << output_pair.first.first->DebugString(kDebugStrDepthTwo)
                         << " index:" << output_pair.first.second
-                        << " backend node:" << output_pair.second.first.first->fullname_with_scope()
-                        << " debug string:" << output_pair.second.first.first->DebugString(kDebugStrDepthTwo)
-                        << " index:" << output_pair.second.first.second;
+                        << " backend node:" << output_pair.second.first->fullname_with_scope()
+                        << " debug string:" << output_pair.second.first->DebugString(kDebugStrDepthTwo)
+                        << " index:" << output_pair.second.second;
       }
     }
   }

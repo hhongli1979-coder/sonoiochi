@@ -74,8 +74,8 @@ void UpdateRefInfoBeforeCreateKernel(const session::BackendOpRunInfoPtr &op_run_
 
 void CreateDeviceAddressWithoutWorkspace(const KernelGraphPtr &graph, const DeviceContext *device_context,
                                          bool is_gradient_out) {
-  DeviceAddressUtils::CreateParameterDeviceAddress(device_context, graph);
-  DeviceAddressUtils::CreateValueNodeDeviceAddress(device_context, graph);
+  DeviceAddressUtils::CreateParameterDeviceAddress(graph);
+  DeviceAddressUtils::CreateValueNodeDeviceAddress(graph);
   DeviceAddressUtils::CreateKernelOutputDeviceAddress(device_context, graph, is_gradient_out);
   DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
   DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
