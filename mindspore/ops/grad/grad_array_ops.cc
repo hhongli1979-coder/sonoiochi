@@ -507,6 +507,17 @@ NodePtr CalBatchGather(BpropBuilder *ib, const NodePtr &values, const NodePtr &i
   return params_grad;
 }
 
+NodePtr InplacePutGrad(Emitter *ib, const NodePtr &index, const NodePtr &source, bool accumulate, const NodePtr &dout,
+                       const NodePtr &type) {
+  if (accumulate) {
+    return dout;
+  }
+  auto clone_grad = ib->Emit("Clone", {dout});
+  auto grad =
+    ib->Emit("InplacePut", {clone_grad, index, ib->Emit("ZerosLikeExt", {source, type}), ib->Value<bool>(false)});
+  return grad;
+}
+
 bool IsMutable(const NodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   ValuePtr value_ptr = node->BuildValue();
