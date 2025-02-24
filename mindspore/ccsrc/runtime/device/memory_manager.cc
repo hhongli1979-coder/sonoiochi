@@ -61,13 +61,13 @@ uint8_t *MemoryManager::MallocOutputMem(const AnfNodePtr &node, size_t index, Me
     if (context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
       communication_mem = true;
     }
-    if (type == kStaticMem) {
+    if (type == MemType::kStaticMem) {
       ptr = MallocStaticMem(size, communication_mem);
       address->set_from_mem_pool(true);
       if (communication_mem) {
         address->set_communication_ptr(ptr - kMemAlignSize);
       }
-    } else if (type == kSomasReuseDynamicMem) {
+    } else if (type == MemType::kSomasReuseDynamicMem) {
       MS_EXCEPTION_IF_NULL(somas_allocator_ptr_);
       ptr = somas_allocator_ptr_->GetNodeOutputPtr(node, index);
     } else {
@@ -77,12 +77,12 @@ uint8_t *MemoryManager::MallocOutputMem(const AnfNodePtr &node, size_t index, Me
     return ptr;
   }
 
-  if (type == kStaticMem) {
+  if (type == MemType::kStaticMem) {
     ptr = MallocStaticMem(size, false);
     address->set_from_mem_pool(true);
-  } else if (type == kDynamicMem) {
+  } else if (type == MemType::kDynamicMem) {
     ptr = MallocDynamicMem(size, false);
-  } else if (type == kSomasReuseDynamicMem) {
+  } else if (type == MemType::kSomasReuseDynamicMem) {
     MS_EXCEPTION_IF_NULL(somas_allocator_ptr_);
     ptr = somas_allocator_ptr_->GetNodeOutputPtr(node, index);
   }
@@ -91,7 +91,7 @@ uint8_t *MemoryManager::MallocOutputMem(const AnfNodePtr &node, size_t index, Me
 }
 
 uint8_t *MemoryManager::MallocWorkSpaceMem(const AnfNodePtr &node, size_t index, MemType type, size_t size) {
-  if (type == kSomasReuseDynamicMem) {
+  if (type == MemType::kSomasReuseDynamicMem) {
     MS_EXCEPTION_IF_NULL(somas_allocator_ptr_);
     return somas_allocator_ptr_->GetNodeWorkSpacePtr(node, index);
   }
@@ -103,10 +103,10 @@ uint8_t *MemoryManager::MallocWorkSpaceMem(size_t size) { return MallocDynamicMe
 uint8_t *MemoryManager::MallocMem(MemType type, size_t size, const DeviceAddressPtr &address, uint32_t graph_id) {
   MS_EXCEPTION_IF_NULL(address);
   uint8_t *ptr = nullptr;
-  if (type == kStaticMem) {
+  if (type == MemType::kStaticMem) {
     ptr = MallocStaticMem(size, false, graph_id);
     address->set_from_mem_pool(true);
-  } else if (type == kDynamicMem) {
+  } else if (type == MemType::kDynamicMem) {
     ptr = MallocDynamicMem(size, false);
   }
   address->SetDevicePtr(ptr);
