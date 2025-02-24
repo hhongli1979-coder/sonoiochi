@@ -32,13 +32,9 @@
 #include "utils/ms_context.h"
 #endif
 #include "utils/ms_utils.h"
-#ifndef BUILD_LITE
 #include "utils/file_utils.h"
+
 namespace platform = mindspore;
-#else
-#include "mindspore/lite/src/common/file_utils.h"
-namespace platform = mindspore::lite;
-#endif
 
 namespace mindspore {
 namespace dataset {
