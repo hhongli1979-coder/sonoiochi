@@ -107,7 +107,7 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
 
   void ParseControlNodes(const GraphCompilerInfo &graph_compile_info);
 
-  void UpdateGraphCompilerInfo(BackendGraphId graph_id);
+  void UpdateGraphCompilerInfo(const GraphCompilerInfo &graph_compile_info);
 
   void ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &);
 
@@ -126,6 +126,16 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
 
   void TransformGraphToActorDAG(const GraphCompilerInfo &graph_compiler_info);
 
+  void CompileSubGraph(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config);
+  void ProcessNotSupportCnode(const FuncGraphPtr &func_graph, const device::DeviceType &old_target,
+                              const device::DeviceType &new_target) const;
+  bool CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, DeviceContext *device_context);
+  bool CacheCompileGraphs();
+
+  // The temp members for backend graph building and will be reset at the end of graph building, can't be used in the
+  // backend graph running. Do not allow adding new temporary members.
+  FuncGraphPtr root_graph_;
+  std::vector<AnfNodePtr> control_nodes_;
   // When compiling FuncGraph, it is divided according to the control nodes, and obtain the control nodes and several
   // node segments. Node segments will be compiled into kernelGraphs which are expressed as GraphId and bound to
   // the corresponding device_context.
@@ -133,22 +143,13 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
   // Funcgraph will be cut into multiple kernel graphs, and the map is used to save the correspondence.
   // The kernel graphs which not cut by control flow are placed in the same group.
   std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_;
-  std::vector<AnfNodePtr> control_nodes_;
 
+  // All the backend graphs shared the members and status in the graph building and running. Need clear the object when
+  // the graph destroy.
   mindspore::HashMap<BackendGraphId, std::shared_ptr<GraphCompilerInfo>> actor_to_graph_compiler_info_;
-
-  // Save the mapping between cell id and actor info.
-  FuncGraphPtr root_graph_;
-  AnfNodePtr output_node_;
-  GraphPartitionPtr graph_partition_;
   std::shared_ptr<GraphCompiler> graph_compiler_;
   std::string device_name_;
   uint32_t device_id_;
-  void CompileSubGraph(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config);
-  void ProcessNotSupportCnode(const FuncGraphPtr &func_graph, const device::DeviceType &old_target,
-                              const device::DeviceType &new_target) const;
-  bool CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, DeviceContext *device_context);
-  bool CacheCompileGraphs();
 };
 
 using MSBackendBasePtr = std::shared_ptr<MSBackendBase>;
