@@ -86,7 +86,8 @@ struct BACKEND_EXPORT GraphCompilerInfo {
                     const KernelMapPosition &origin_outputs_order, size_t outputs_num, size_t inputs_num,
                     const std::string &name, bool need_erase, GraphExecutionStrategy strategy, CompileFunc compile_func,
                     const std::string &graph_phase)
-      : graphs_(graphs),
+      : root_func_graph_(nullptr),
+        graphs_(graphs),
         device_contexts_(device_contexts),
         tensors_mask_(tensors_mask),
         input_tensors_(input_tensors),
@@ -94,6 +95,7 @@ struct BACKEND_EXPORT GraphCompilerInfo {
         control_node_parser_(parser),
         origin_parameters_order_(origin_parameters_order),
         origin_outputs_order_(origin_outputs_order),
+        output_node_(nullptr),
         outputs_num_(outputs_num),
         inputs_num_(inputs_num),
         name_(name),
@@ -105,6 +107,7 @@ struct BACKEND_EXPORT GraphCompilerInfo {
         compile_func_(std::move(compile_func)),
         graph_phase_(graph_phase) {}
   ~GraphCompilerInfo();
+  FuncGraphPtr root_func_graph_;
   std::vector<KernelGraphPtr> graphs_;
   std::vector<DeviceContext *> device_contexts_;
   std::vector<std::vector<int64_t> *> tensors_mask_;
@@ -114,7 +117,8 @@ struct BACKEND_EXPORT GraphCompilerInfo {
   std::vector<AnfNodePtr> origin_parameters_order_;
   mutable mindspore::HashMap<AnfNodePtr, std::vector<std::pair<KernelWithIndex, KernelWithIndex>>>
     origin_parameters_to_backend_parameters_;
-  KernelMapPosition origin_outputs_order_;
+  mutable KernelMapPosition origin_outputs_order_;
+  AnfNodePtr output_node_;
   size_t outputs_num_;
   size_t inputs_num_;
   std::string name_;

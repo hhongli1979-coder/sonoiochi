@@ -289,7 +289,8 @@ runtime::ActorSet *MSBackend::RealCompileGraphBeforeRunActor(BackendGraphId grap
     const auto &graph = graphs[i];
     MS_EXCEPTION_IF_NULL(graph);
     graph->set_flag(kFlagPyNativeRunInGraph, true);
-    graph->set_flag(kFlagIsPynativeBpropGraph, root_graph_->has_flag(kFlagIsPynativeBpropGraph));
+    graph->set_flag(kFlagIsPynativeBpropGraph,
+                    graph_compiler_info.root_func_graph_->has_flag(kFlagIsPynativeBpropGraph));
     if (graph->is_any_type_input()) {
       continue;
     }
@@ -314,8 +315,8 @@ runtime::ActorSet *MSBackend::RealCompileGraphBeforeRunActor(BackendGraphId grap
     pynative::GraphAdapter::RemoveUnusedValueNodes(graph);
     // PyNative use kernel graph will result in front node and back node is the same; But in pynative task sink, backend
     // still create new kernel graph
-    if (root_graph_->has_flag(kFlagIsPyNativeBpropKernelGraph) &&
-        !pynative::GraphAdapter::PyNativeEnableTaskSink(root_graph_)) {
+    if (graph_compiler_info.root_func_graph_->has_flag(kFlagIsPyNativeBpropKernelGraph) &&
+        !pynative::GraphAdapter::PyNativeEnableTaskSink(graph_compiler_info.root_func_graph_)) {
       graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, {graph->output()});
     } else {
       graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, graph->front_outputs());
@@ -327,13 +328,13 @@ runtime::ActorSet *MSBackend::RealCompileGraphBeforeRunActor(BackendGraphId grap
   }
 
   ParseControlNodes(graph_compiler_info);
-  UpdateGraphCompilerInfo(graph_id);
+  UpdateGraphCompilerInfo(graph_compiler_info);
   auto actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
   MS_EXCEPTION_IF_NULL(actor_set);
   constexpr auto kKernelActorThreshold = 5000;
   // Turning off multithreading may cause stack overflow in control flow scenarios.
   if (no_multi_graph && actor_set->kernel_actors_.size() < kKernelActorThreshold &&
-      root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
+      graph_compiler_info.root_func_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
     // Multithreading can cause spikes in memory usage and performance fluctuations.
     actor_set->is_multi_thread_execution_ = false;
     MS_LOG(INFO) << "Actor Multithreading is turned off!";
@@ -362,7 +363,7 @@ void MSBackend::RunGraphByActors(BackendGraphId graph_id, const GraphCompilerInf
 
   // KernelByKernel: The size of control_nodes is at least 1 since there is return node in the graph.
   // GraphMode: No control nodes.
-  bool no_multi_graph = control_nodes_.size() <= 1 && graphs.size() == 1;
+  bool no_multi_graph = graph_compiler_info.control_nodes_.size() <= 1 && graphs.size() == 1;
   auto actor_set = runtime::GraphScheduler::GetInstance().Fetch(graph_id);
   if (actor_set == nullptr) {
     actor_set = RealCompileGraphBeforeRunActor(graph_id, graph_compiler_info, args, no_multi_graph);
@@ -371,12 +372,10 @@ void MSBackend::RunGraphByActors(BackendGraphId graph_id, const GraphCompilerInf
 
   if (graph_compiler_info.enable_graph_pipeline_) {
     // 1. Construct stub output.
-    MS_EXCEPTION_IF_NULL(root_graph_);
-    const auto output_node = root_graph_->output();
-    MS_EXCEPTION_IF_NULL(output_node);
+    MS_EXCEPTION_IF_NULL(graph_compiler_info.output_node_);
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kOutputProcess,
                                        "MakeStubNode");
-    auto stub_output_pair = stub::MakeStubNode(output_node->abstract());
+    auto stub_output_pair = stub::MakeStubNode(graph_compiler_info.output_node_->abstract());
     if (stub_output_pair.second) {
       MS_LOG(DEBUG) << "Enable pynative graph pipeline for actor set: " << graph_id;
       // 2. Async run graph.
@@ -414,7 +413,7 @@ void MSBackend::RunActorSet(BackendGraphId graph_id, runtime::ActorSet *actor_se
 
   auto graphs = graph_compiler_info.graphs_;
   auto &device_contexts = graph_compiler_info.device_contexts_;
-  if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
+  if (graph_compiler_info.root_func_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
     for (size_t i = 0; i < graphs.size(); ++i) {
       graph_adapter_.UpdateForwardOutputInBpropGraph(graphs[i], device_contexts[i], no_multi_graph);
       pynative::GraphAdapter::UpdateDynamicValueNodeAbstract(graphs[i]);
@@ -442,13 +441,13 @@ void MSBackend::RunActorSet(BackendGraphId graph_id, runtime::ActorSet *actor_se
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   graph_compiler_->Summary(graph_compiler_info.graphs_);
 
-  auto output = root_graph_->output();
-  MS_LOG(DEBUG) << "Current out " << output->DebugString();
-  if (root_graph_->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
-    MS_EXCEPTION_IF_NULL(output_node_);
-    root_graph_->set_output(output_node_);
+  MS_LOG(DEBUG) << "Current out " << graph_compiler_info.output_node_->DebugString();
+  if (graph_compiler_info.root_func_graph_->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
+    MS_EXCEPTION_IF_NULL(graph_compiler_info.output_node_);
+    graph_compiler_info.root_func_graph_->set_output(graph_compiler_info.output_node_);
   }
-  ConstructOutputs(actor_set, outputs, root_graph_, graph_compiler_info.enable_graph_pipeline_);
+  ConstructOutputs(actor_set, outputs, graph_compiler_info.root_func_graph_,
+                   graph_compiler_info.enable_graph_pipeline_);
   actor_set->output_actor_->FreeSummaryNodeMem();
   runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
   // Close abstract_lock for dynamic_shape
@@ -493,8 +492,8 @@ void MSBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_info,
       cnode_ref_count = iter->second;
     }
 
-    MS_EXCEPTION_IF_NULL(root_graph_);
-    if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
+    MS_EXCEPTION_IF_NULL(graph_compiler_info.root_func_graph_);
+    if (graph_compiler_info.root_func_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
       // Cache forward op output value node tensor ref count of kernels for back propagation graph in PyNative mode.
       std::map<std::string, size_t> forward_op_output_tensor_id;
       graph_compiler_->CalculateForwardOpOutputCount(graph, inputs[graph_index], &forward_op_output_tensor_id,
@@ -503,8 +502,8 @@ void MSBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_info,
     }
 
     GilReleaseWithCheck gil_release;
-    auto is_dynamic = root_graph_->has_flag(kFlagPyNativeBpropGraphIsDynamic);
-    bool has_bprop_cut = root_graph_->has_flag(kFlagPyNativeBpropGraphWithBpropCut);
+    auto is_dynamic = graph_compiler_info.root_func_graph_->has_flag(kFlagPyNativeBpropGraphIsDynamic);
+    bool has_bprop_cut = graph_compiler_info.root_func_graph_->has_flag(kFlagPyNativeBpropGraphWithBpropCut);
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     const std::string &device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
