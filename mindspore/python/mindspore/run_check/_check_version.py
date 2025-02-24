@@ -277,6 +277,7 @@ class AscendEnvChecker(EnvChecker):
         self.ascend_opp_path_check = "/op"
         self.ascend_opp_kernel_path_check = "/opp_kernel"
         self.v = ""
+        self.soc_version = ""
 
     @staticmethod
     def _concat_variable(env_name, env_value):
@@ -359,7 +360,8 @@ class AscendEnvChecker(EnvChecker):
         """
             opp kernel install check
         """
-
+        if self.soc_version == "ascend310":
+            return
         opp_kernel_path = self.ascend_opp_path.replace("opp", "opp_kernel")
         if not os.path.exists(opp_kernel_path):
             logger.critical("MindSpore relies on \"Ascend opp_kernel\" folder of the Ascend AI software package ("
@@ -477,6 +479,7 @@ def check_version_and_env_config():
         MSContext.get_instance().register_check_env_callback(check_env)
         MSContext.get_instance().register_set_env_callback(set_env)
         MSContext.get_instance().set_device_target_inner(MSContext.get_instance().get_param(ms_ctx_param.device_target))
+        self.soc_version = MSContext.get_instance().get_ascend_soc_version()
 
 
 def _set_pb_env():
