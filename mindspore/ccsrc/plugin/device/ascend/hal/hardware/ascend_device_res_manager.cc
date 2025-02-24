@@ -269,7 +269,7 @@ bool AscendDeviceResManager::SyncNotDefaultStreams() const { return ascend_res_m
 
 size_t AscendDeviceResManager::DefaultStream() const { return ascend_res_manager_->DefaultStream(); }
 
-std::pair<vector<size_t>, vector<size_t>> AscendDeviceResManager::AllocDeviceMemoryForTensorList(
+std::pair<std::vector<size_t>, std::vector<size_t>> AscendDeviceResManager::AllocDeviceMemoryForTensorList(
   const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
   return ascend_res_manager_->AllocDeviceMemoryForTensorList(tensor_list, enable_mem_align);
 }
