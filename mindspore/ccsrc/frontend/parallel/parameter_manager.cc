@@ -540,6 +540,7 @@ static void SliceCacheParameterObj(const ParameterPtr &parameter, const py::dict
 
   // handle cloned parameter, like accu_grad and optimizer param
   auto cloned_py_obj = GetPyParameterObj(param_info, CLONED_OBJ);
+  auto grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
   if (!py::isinstance<py::none>(cloned_py_obj)) {
     if (!py::isinstance<py::list>(cloned_py_obj)) {
       MS_LOG_WITH_NODE(EXCEPTION, parameter)
@@ -548,6 +549,24 @@ static void SliceCacheParameterObj(const ParameterPtr &parameter, const py::dict
     auto obj_list = py::cast<py::list>(cloned_py_obj);
     for (size_t i = 0; i < obj_list.size(); ++i) {
       py::object each_cloned_obj = obj_list[i];
+      auto cloned_param_slice_shape = layout["slice_shape"];
+      std::string opt_shard_group = py::cast<std::string>(layout["tensor_map"]);
+      if (!opt_shard_group.empty()) {
+        if (!IsAccuGradObj(each_cloned_obj) || grad_accumulation_shard) {
+          cloned_param_slice_shape = layout["after_slice_shape"];
+        }
+        if (IsAccuGradObj(each_cloned_obj) && !grad_accumulation_shard) {
+          opt_shard_group.clear();
+        }
+      }
+      const auto &device_arrangement = layout["device_arrangement"];
+      const auto &tensor_map = layout["tensor_map"];
+      int64_t field_size = py::cast<int64_t>(layout["field_size"]);
+      bool uniform_split = py::cast<bool>(layout["uniform_split"]);
+      auto full_shape = layout["before_full_shape"];
+      py::tuple cloned_param_layout = 
+        py::make_tuple(device_arrangement, tensor_map, cloned_param_slice_shape,
+                       field_size, uniform_split, opt_shard_group, full_shape);
       (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, SLICE_PARAMETER_FN_NAME, each_cloned_obj, py::str(phase),
                                      layout);
     }
