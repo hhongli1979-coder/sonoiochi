@@ -26,7 +26,6 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/scoped_long_running.h"
-#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_debug_conf.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_precision_conf.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_tuning_conf.h"
@@ -39,7 +38,6 @@
 #include "include/common/utils/compile_cache_context.h"
 #include "utils/file_utils.h"
 #include "utils/ms_utils.h"
-#include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
 #include "backend/ge_backend/pass/ge_backend_optimization.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_base_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
@@ -259,7 +257,6 @@ void GeDeviceContext::Initialize() {
                              "GE dynamic KernelExecutor and KernenlExecutor is not Equal.");
   GetKernelExecutor(false)->Initialize();
 
-  InitDump();
   auto op_tuning_conf = OpTuningConf::GetInstance();
   MS_EXCEPTION_IF_NULL(op_tuning_conf);
   if (op_tuning_conf->EnableAoeOnline()) {
@@ -292,7 +289,6 @@ void GeDeviceContext::Destroy() {
   if (op_tuning_conf->EnableAoeOnline()) {
     backend::ge_backend::DestroyAoeUtil();
   }
-  FinalizeDump();
   if (graph_executor_ == nullptr) {
     return;
   }
@@ -312,33 +308,6 @@ void GeDeviceContext::Destroy() {
     (void)deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
   }
   initialized_ = false;
-}
-
-void GeDeviceContext::InitDump() const {
-  auto &dump_parser = DumpJsonParser::GetInstance();
-  dump_parser.Parse();
-  if (!dump_parser.async_dump_enabled()) {
-    return;
-  }
-  if (dump_parser.FileFormatIsNpy()) {
-    if (dump_parser.IsCallbackRegistered()) {
-      MS_LOG(INFO) << "DumpDataCallback already registered, no need to register again.";
-      return;
-    }
-    (void)acldumpRegCallback(mindspore::ascend::DumpDataCallBack, 0);
-    dump_parser.SetCallbackRegistered();
-  }
-}
-
-void GeDeviceContext::FinalizeDump() const {
-  auto &dump_parser = DumpJsonParser::GetInstance();
-  dump_parser.Parse();
-  if (!dump_parser.async_dump_enabled()) {
-    return;
-  }
-  if (dump_parser.FileFormatIsNpy() && dump_parser.IsTensorDump()) {
-    mindspore::ascend::AscendAsyncDumpManager::GetInstance().WaitForWriteFileFinished();
-  }
 }
 
 DeprecatedInterface *GeDeviceContext::GetDeprecatedInterface() {
