@@ -16,16 +16,13 @@
 import glob
 import os
 import tempfile
+import glob
 import numpy as np
 import pandas as pd
 
 import mindspore
 import mindspore.dataset as ds
-<<<<<<< HEAD
-from mindspore.profiler import Profiler, ProfilerLevel, ProfilerActivity
-=======
-from mindspore.profiler import ProfilerLevel, AicoreMetrics
->>>>>>> 6ae22937da4 (Add the profile interface st use case)
+from mindspore.profiler import ProfilerLevel, AicoreMetrics, ExportType, Profiler, ProfilerLevel, ProfilerActivity
 from mindspore import Tensor, context, nn
 from mindspore.profiler.profiler_interface import ProfilerInterface
 
@@ -214,7 +211,8 @@ def test_dynamic_step_single_active_py_native_profiler():
         context.set_context(mode=mindspore.PYNATIVE_MODE, device_target="Ascend")
         # pylint: disable=protected-access
         experimental_config = mindspore.profiler._ExperimentalConfig(profiler_level=ProfilerLevel.Level2,
-                                                                     l2_cache=True)
+                                                                     l2_cache=True,
+                                                                     export_type=[ExportType.Text, ExportType.Db])
         profile = mindspore.profiler.profile(data_process=False,
                                              schedule=schedule,
                                              on_trace_ready=mindspore.profiler.tensorboard_trace_handler(
@@ -371,7 +369,53 @@ def test_dynamic_step_cpu_graph_profiler():
             train_net(net)
             profiler.step()
         _check_cpu_profiler_data(tmpdir)
+        db_path = os.path.join(
+            tmpdir,
+            _sort_directories_by_timestamp(tmpdir)[0],  # The first sorted directory
+            "ASCEND_PROFILER_OUTPUT",
+        )
+        db_files = glob.glob(os.path.join(db_path, 'ascend_mindspore_profiler*.db'))
+        assert len(db_files) == 1
+        FileChecker.check_file_exists(db_files[0])
 
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+def test_dynamic_step_single_active_profiler_db():
+    """
+    Feature: Dynamic Step Profiler
+    Description: This test case verifies that the profiler can correctly profile the db data.
+    Expectation: The profiler should generate the db profiling data.
+    """
+    step_num = 1
+    test_export_types = ["db", [ExportType.Db]]
+    for test_export_type in test_export_types:
+        with tempfile.TemporaryDirectory(suffix="_step_profiler") as tmpdir:
+            schedule = mindspore.profiler.schedule(wait=0, warmup=0, active=1, repeat=0, skip_first=0)
+            net = Net()
+            context.set_context(mode=mindspore.PYNATIVE_MODE, device_target="Ascend")
+            # pylint: disable=protected-access
+            experimental_config = mindspore.profiler._ExperimentalConfig(profiler_level=ProfilerLevel.Level1,
+                                                                         l2_cache=True,
+                                                                         export_type=test_export_type)
+            profile = mindspore.profiler.profile(data_process=False,
+                                                 schedule=schedule,
+                                                 on_trace_ready=mindspore.profiler.tensorboard_trace_handler(
+                                                     dir_name=tmpdir),
+                                                 experimental_config=experimental_config)
+            for _ in range(step_num):
+                train_net(net)
+                profile.step()
+            ProfilerInterface.finalize()
+            ProfilerInterface.clear()
+
+            db_path = os.path.join(
+                tmpdir,
+                _sort_directories_by_timestamp(tmpdir)[0],  # The first sorted directory
+                "ASCEND_PROFILER_OUTPUT",
+            )
+            db_files = glob.glob(os.path.join(db_path, 'ascend_mindspore_profiler*.db'))
+            assert len(db_files) == 1
+            FileChecker.check_file_exists(db_files[0])
+            assert not os.path.exists(os.path.join(db_path, 'kernel_details.csv'))
 
 def _dynamic_step_train_profiler(tmpdir, net, step_num, schedule, context_mode, jit_level=None):
     """ Collect performance data according to step"""
@@ -381,7 +425,8 @@ def _dynamic_step_train_profiler(tmpdir, net, step_num, schedule, context_mode, 
     # pylint: disable=protected-access
     experimental_config = mindspore.profiler._ExperimentalConfig(profiler_level=ProfilerLevel.Level0,
                                                                  aic_metrics=AicoreMetrics.AiCoreNone,
-                                                                 l2_cache=True)
+                                                                 l2_cache=True,
+                                                                 export_type=[ExportType.Text])
     with mindspore.profiler.profile(data_process=False,
                                     schedule=schedule,
                                     on_trace_ready=mindspore.profiler.tensorboard_trace_handler(dir_name=tmpdir),

@@ -64,7 +64,7 @@ class AscendMsprofExporter:
             model_iteration_dict = {self._DEFAULT_MODEL_ID: step_list}
 
         for model_id, iter_list in model_iteration_dict.items():
-            self._msprof_tool.run_ms_py_export_cmd(model_id, iter_list)
+            self._msprof_tool.run_ms_py_export_cmd(model_id, iter_list, self._export_type)
 
     def _all_export(self) -> None:
         """Perform all-export for all data."""

@@ -18,7 +18,11 @@ from collections import defaultdict
 from typing import List, Dict, Any
 
 from mindspore import log as logger
+<<<<<<< HEAD
 from mindspore.profiler.common.constant import FileConstant, EventConstant
+=======
+from mindspore.profiler.common.constant import FileConstant, ExportType
+>>>>>>> a25c96acf23 (export_type问题修复与st补充)
 from mindspore.profiler.common.file_manager import FileManager
 from mindspore.profiler.analysis.viewer.base_viewer import BaseViewer
 from mindspore.profiler.analysis.parser.timeline_event.fwk_event import (
@@ -43,11 +47,14 @@ class MsDatasetViewer(BaseViewer):
             self._DATASET_FILE_NAME
         )
         self._ascend_ms_dir = kwargs.get("ascend_ms_dir")
+        self._export_type = kwargs.get("export_type")
         ProfilerLogger.init(self._ascend_ms_dir)
         self._logger = ProfilerLogger.get_instance()
 
     def save(self, data: Dict[str, Any]) -> None:
         """Process and save dataset profiling data."""
+        if self._export_type == [ExportType.Db.value]:
+            return
         self._logger.info("MsDatasetViewer start")
         try:
             op_range_list = data.get("mindspore_op_list", [])
