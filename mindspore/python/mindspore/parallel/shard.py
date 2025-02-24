@@ -21,7 +21,7 @@ from mindspore import log as logger
 from mindspore._c_expression import Shard_
 
 
-class DistributedTensorInfo:
+class _DistributedTensorInfo:
     """
     Describe the distributed information of a tensor.
 
@@ -32,13 +32,14 @@ class DistributedTensorInfo:
         TypeError: If `distributed_info` is not a Layout type.
 
     Examples:
-        >>> from mindspore import DistributedTensorInfo, Layout
+        >>> from mindspore import _DistributedTensorInfo, Layout
         >>> layout = Layout((2, 2), ("dp", "mp"))
         >>> src_layout = layout("dp", "mp")
-        >>> distributed_info = DistributedTensorInfo(src_layout)
+        >>> distributed_info = _DistributedTensorInfo(src_layout)
         >>> print(distributed_info.sharding_strategy)
         [2, 2]
     """
+
     def __init__(self, distributed_info):
         if isinstance(distributed_info, Layout):
             self._layout = distributed_info

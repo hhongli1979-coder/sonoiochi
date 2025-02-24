@@ -537,7 +537,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         return tensor_operator_registry.get('_tensor_setitem')(self, index, value)
 
     @property
-    def dtensor_info(self):
+    def _dtensor_info(self):
         """
         Return the distributed tensor information. For details,
         please refer to :class:`mindspore.parallel.DistributedTensorInfo`.
@@ -546,15 +546,15 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             >>> from mindspore import Tensor
             >>> import numpy as np
             >>> x = Tensor(np.array([[1, 2], [3, 4]]))
-            >>> print(x.dtensor_info)
+            >>> print(x._dtensor_info)
             None
         """
-        if not hasattr(self, '_dtensor_info'):
-            return None
-        return self._dtensor_info
+        if not hasattr(self, '_dist_tensor_info'):
+            self._dist_tensor_info = None
+        return self._dist_tensor_info
 
-    @dtensor_info.setter
-    def dtensor_info(self, input_dtensor_info):
+    @_dtensor_info.setter
+    def _dtensor_info(self, input_dtensor_info):
         """
         Set the distributed tensor information to current tensor.
 
@@ -562,16 +562,15 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             input_dtensor_info (DistributedTensorInfo): The distributed tensor information.
 
         Examples:
-            >>> from mindspore import Tensor, Layout, DistributedTensorInfo
+            >>> from mindspore import Tensor, Layout, _DistributedTensorInfo
             >>> import numpy as np
             >>> layout = Layout((2, 2), ("dp", "mp"))
             >>> src_layout = layout("dp", "mp")
-            >>> distributed_info = DistributedTensorInfo(src_layout)
+            >>> distributed_info = _DistributedTensorInfo(src_layout)
             >>> x = Tensor(np.array([[1, 2], [3, 4]]))
-            >>> x.dtensor_info = distributed_info
+            >>> x._dtensor_info = distributed_info
         """
-        if not hasattr(self, '_dtensor_info'):
-            self._dtensor_info = input_dtensor_info
+        self._dist_tensor_info = input_dtensor_info
 
     @property
     def shape(self):

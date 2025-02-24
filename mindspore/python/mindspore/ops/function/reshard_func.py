@@ -18,7 +18,7 @@ from mindspore.ops import operations as P
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.common.tensor import Tensor
 from mindspore.communication.management import get_group_size, get_rank
-from mindspore.parallel.shard import Layout, DistributedTensorInfo
+from mindspore.parallel.shard import Layout, _DistributedTensorInfo
 from mindspore.parallel._auto_parallel_context import _get_all_auto_parallel_context, _recover_auto_parallel_context
 
 
@@ -107,7 +107,7 @@ def _redistribute(tensor, dst_dtensor_info):
 
     Args:
         tensor (Tensor): The source tensor.
-        dst_dtensor_info (DistributedTensorInfo): The destination sharding strategy.
+        dst_dtensor_info (_DistributedTensorInfo): The destination sharding strategy.
 
     Returns:
         Tensor, value is same as the source tensor, but the sharding strategy is the destination sharding strategy.
@@ -129,21 +129,21 @@ def _redistribute(tensor, dst_dtensor_info):
 
         >>> import numpy as np
         >>> from mindspore.communication import init
-        >>> from mindspore import Tensor, Layout, DistributedTensorInfo
+        >>> from mindspore import Tensor, Layout, _DistributedTensorInfo
         >>>
         >>> init()
         >>> layout = Layout((2, 1), ("dp", "mp"))
         >>> src_layout = layout("dp", "mp")
-        >>> distributed_info = DistributedTensorInfo(src_layout)
+        >>> distributed_info = _DistributedTensorInfo(src_layout)
         >>> x = Tensor(np.ones([2, 2]).astype(np.float32))
         >>> out = x.redistribute(distributed_info)
         >>> print(out)
         [[1. 1.]]
     """
     from mindspore.parallel._cell_wrapper import RedistributionCell, _insert_virtual_pp_dim
-    if not isinstance(dst_dtensor_info, DistributedTensorInfo):
+    if not isinstance(dst_dtensor_info, _DistributedTensorInfo):
         raise TypeError(
-            "dst_dtensor_info should be DistributedTensorInfo type, but got {}".format(type(dst_dtensor_info)))
+            "dst_dtensor_info should be _DistributedTensorInfo type, but got {}".format(type(dst_dtensor_info)))
     run_mode = context.get_context("mode")
     context.set_context(mode=context.GRAPH_MODE)
     og_auto_parallel_context, pp_config = _get_all_auto_parallel_context()
@@ -158,13 +158,13 @@ def _redistribute(tensor, dst_dtensor_info):
     # rank2 03 13           11
     # rank3 04 14           12
     # if dtensor info is None, return the all 1 strategy as from dtensor info
-    if tensor.dtensor_info is None:
+    if tensor._dtensor_info is None:
         all_dev_num = get_group_size()
         dev_mat = Layout((all_dev_num,), ("replica",))
         tensor_map = ["None"] * len(tensor.shape)
         layout = dev_mat(*tensor_map)
-        tensor.dtensor_info = DistributedTensorInfo(layout)
-    if len(tensor.dtensor_info.layout.to_dict()["rank_list"]) < len(dst_dtensor_info.layout.to_dict()["rank_list"]):
+        tensor._dtensor_info = _DistributedTensorInfo(layout)
+    if len(tensor._dtensor_info.layout.to_dict()["rank_list"]) < len(dst_dtensor_info.layout.to_dict()["rank_list"]):
         # If src_pp_stages is greater than dst_pp_stages, the weights of the corresponding cards need to
         # be communicated via AllReduce to swap. Need to communicate src rank0's 01 to src rank2,
         # so that rank2 holds param0's data. Similarly, communicate rank1's 02 to rank3
@@ -175,21 +175,21 @@ def _redistribute(tensor, dst_dtensor_info):
         # rank3 12           04 14
         from mindspore.parallel._cell_wrapper import CommTensorDataForPP
         if get_rank() in dst_dtensor_info.layout.to_dict()["rank_list"]:
-            comm_tensor_data_func = CommTensorDataForPP(tensor_data, tensor.dtensor_info, dst_dtensor_info)
+            comm_tensor_data_func = CommTensorDataForPP(tensor_data, tensor._dtensor_info, dst_dtensor_info)
             tensor_data = comm_tensor_data_func()
             all_reduce_data = True
-    dataset_strategy = (_insert_virtual_pp_dim(tensor.dtensor_info.layout),)
-    if get_rank() not in tensor.dtensor_info.layout.to_dict()["rank_list"] and not all_reduce_data:
+    dataset_strategy = (_insert_virtual_pp_dim(tensor._dtensor_info.layout),)
+    if get_rank() not in tensor._dtensor_info.layout.to_dict()["rank_list"] and not all_reduce_data:
         dataset_strategy = "full_batch"
     context.set_auto_parallel_context(dataset_strategy=dataset_strategy,
                                       parallel_mode="semi_auto_parallel", device_num=get_group_size())
-    redist_func = RedistributionCell(tensor.dtensor_info.layout, dst_dtensor_info.layout)
+    redist_func = RedistributionCell(tensor._dtensor_info.layout, dst_dtensor_info.layout)
     redist_func.set_train(True)
     redist_tensor_data = redist_func(tensor_data)
     context.reset_auto_parallel_context()
     _recover_auto_parallel_context(og_auto_parallel_context, pp_config)
     context.set_context(mode=run_mode)
-    redist_tensor_data.dtensor_info = dst_dtensor_info
+    redist_tensor_data._dtensor_info = dst_dtensor_info
     return redist_tensor_data
 
 
