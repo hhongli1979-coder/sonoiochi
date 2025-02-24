@@ -731,12 +731,12 @@ AObject *AbstractString::GetItem(AObject *index) {
   if (subscript.empty()) {
     return AObject::MakeAObject(kTypeAnyValue);
   }
-  if ((subscript[0] + subscript[2]) >= SizeToInt(str_.size())) {
+  if ((subscript[0] + subscript[kTwo]) >= SizeToInt(str_.size())) {
     MS_LOG(ERROR) << "The range should be in [0, " << str_.size() << "), but got [" << subscript[0] << ", "
-                  << (subscript[0] + subscript[2]) << ").";
+                  << (subscript[0] + subscript[kTwo]) << ").";
     return AObject::MakeAObject(kTypeAnyValue);
   }
-  return Convert(py::str(str_.substr(subscript[0], subscript[2])).ptr());
+  return Convert(py::str(str_.substr(subscript[0], subscript[kTwo])).ptr());
 }
 
 static AObject::Type BinaryIntOp(AObject::Type l, AObject::Type r) {

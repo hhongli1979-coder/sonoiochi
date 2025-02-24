@@ -447,7 +447,7 @@ std::vector<std::unique_ptr<Instr>> CodeGenerator::CopyAndReplaceInstr(
     instrs.back()->set_name(i->name());
     instrs.back()->set_cnst(i->cnst());
     if (i->extra_jump()) {
-      size_t tar = i->extra_jump()->bci();
+      size_t tar = static_cast<size_t>(i->extra_jump()->bci());
       if (tar > end_bci) {
         edges.push_back({index, tar + bciDelta});
       }
@@ -1126,7 +1126,7 @@ py::object CodeBreakGenerator::MakeDispatchCode() {
 
   if (no_graph_) {
     interpret_.outputs.resize(interpret_.outputs.size() - side_effect_handler_->GetRequiredNodes().size());
-    int stack_count = interpret_.outputs.size() - alive_locals_.size();
+    int stack_count = static_cast<int>(interpret_.outputs.size() - alive_locals_.size());
     int output_index = 0;
     std::vector<std::unique_ptr<Instr>> instrs;
     std::vector<ValueNode *> locals(co_->co_nlocals + stack_count, &ValueNode::kUnboundLocal);

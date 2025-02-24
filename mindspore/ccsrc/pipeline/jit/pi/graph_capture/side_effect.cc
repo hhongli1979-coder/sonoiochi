@@ -288,7 +288,7 @@ void SideEffect::RestoreEntry(CodeGenerator *cg, const Entry &e) const {
     cg->LoadValue(GetSource(GetSelfFromKnownMethod(node)));  // the oldest version
     cg->LoadConst(py::none());
     cg->LoadConst(py::none());
-    cg->NewInstr(BUILD_SLICE, 2);
+    cg->NewInstr(BUILD_SLICE, kTwo);
     cg->NewInstr(STORE_SUBSCR);
     return;
   }
