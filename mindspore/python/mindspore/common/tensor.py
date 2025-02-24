@@ -320,7 +320,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
     """
     delta_seed = 0
 
-
     @classmethod
     def __subclasshook__(cls, sub):
         """
@@ -547,7 +546,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         return tensor_operator_registry.get('_tensor_setitem')(self, index, value)
 
     @property
-    def dtensor_info(self):
+    def _dtensor_info(self):
         """
         Return the distributed tensor information. For details,
         please refer to :class:`mindspore.parallel.DistributedTensorInfo`.
@@ -563,8 +562,8 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             self._dist_tensor_info = None
         return self._dist_tensor_info
 
-    @dtensor_info.setter
-    def dtensor_info(self, input_dtensor_info):
+    @_dtensor_info.setter
+    def _dtensor_info(self, input_dtensor_info):
         """
         Set the distributed tensor information to current tensor.
 

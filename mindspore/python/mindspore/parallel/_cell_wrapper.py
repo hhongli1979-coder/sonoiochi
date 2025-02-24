@@ -234,7 +234,7 @@ class CommTensorDataForPP(Cell):
             self._tensor_shape = tuple([self._tensor_shape[i] // src_dtensor_info.sharding_strategy[i]
                                         for i in range(len(self._tensor_shape))])
 
-    def construct(self):
+    def comm_data(self):
         """communicate data"""
         out_tensor = None
         if self._current_rank_has_data:
