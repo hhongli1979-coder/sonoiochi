@@ -20,7 +20,7 @@
 #include <set>
 #include <utility>
 #include <queue>
-#include "backend/common/optimizer/common_backend_optimization.h"
+#include "backend/ge_backend/pass/ge_backend_optimization.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "ir/manager.h"
 #include "runtime/device/device_address_utils.h"
@@ -38,7 +38,6 @@
 #endif
 #include "debug/summary/summary.h"
 #include "include/common/utils/callbacks.h"
-#include "backend/ge_backend/pass/ge_backend_optimization.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/distributed/collective/collect_hccl_init_info.h"
@@ -750,7 +749,7 @@ BackendGraphId GEBackend::CompileWholeGraph(const FuncGraphPtr &func_graph,
     graph->set_run_mode(device::RunMode::kGraphMode);
     graph->set_is_loop_count_sink(true);
     graph->set_attrs(func_graph->attrs());
-    mindspore::opt::OptimizationWithoutBackend(graph);
+    opt::OptimizationWithoutBackend(graph);
   }
 
   auto context_ptr = MsContext::GetInstance();
