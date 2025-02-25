@@ -13,8 +13,8 @@ mindspore.dataset.text.JiebaTokenizer
     参数：
         - **hmm_path** (str) - 隐式马尔可夫模型分词所使用的词典文件路径。
         - **mp_path** (str) - 最大概率法分词所使用的词典文件路径。
-        - **mode** (:class:`~.text.JiebaMode`，可选) - 想要使用的分词算法。可选值详见 :class:`~.text.JiebaMode` 。
-        - **with_offsets** (bool，可选) - 是否输出各Token在原字符串中的起始和结束偏移量。默认值： ``False`` 。
+        - **mode** (:class:`~.text.JiebaMode`, 可选) - 想要使用的分词算法。可选值详见 :class:`~.text.JiebaMode` 。
+        - **with_offsets** (bool, 可选) - 是否输出各Token在原字符串中的起始和结束偏移量。默认值： ``False`` 。
 
     异常：      
         - **TypeError** - 当 `hmm_path` 不为str类型。
@@ -42,4 +42,4 @@ mindspore.dataset.text.JiebaTokenizer
 
         参数：
             - **word** (str) - 待添加到Vocab中的词。
-            - **freq** (int，可选) - 待添加词的词频。词频越高，单词被分词的机会就越大。默认值： ``None`` ，使用默认词频。
+            - **freq** (int, 可选) - 待添加词的词频。词频越高，单词被分词的机会就越大。默认值： ``None`` ，使用默认词频。
