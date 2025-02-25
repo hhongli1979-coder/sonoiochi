@@ -307,8 +307,10 @@ void AclStreamAssign::ProcessSideEffect(const NotNull<KernelGraphPtr> &kernel_gr
     real_inputs->push_back(real_input);
   }
   auto prim = GetValueNode<PrimitivePtr>(kernel->input(0));
+  MS_LOG(ERROR) << "tmp debug: " << kernel->fullname_with_scope();
   if (prim != nullptr &&
       (GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM) || GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO))) {
+    MS_LOG(ERROR) << "tmp debug hit";
     has_side_effect = true;
   }
 
