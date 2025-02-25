@@ -25,7 +25,7 @@ namespace device {
 
 enum class DeviceTargetType { kUnknown = 0, kCPU = 1, kAscend = 2, kGPU = 3 };
 RES_EXPORT std::string DeviceTypeToString(const DeviceTargetType &target);
-
+RES_EXPORT DeviceTargetType GetDeviceTargetType(const std::string &device_target);
 struct ResKey {
   DeviceTargetType device_name_;
   uint32_t device_id_{0};
