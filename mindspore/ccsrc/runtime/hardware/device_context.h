@@ -215,22 +215,17 @@ class BACKEND_EXPORT DeviceResManager {
   virtual size_t GetMaxUsedMemorySize() const { return 0; }
 
   // Relevant function to manage memory statistics
-  virtual size_t GetTotalMemStatistics() const { return 0; }
-  virtual size_t GetTotalUsedMemStatistics() const { return 0; }
-  virtual size_t GetTotalIdleMemStatistics() const { return 0; }
-  virtual size_t GetTotalEagerFreeMemStatistics() const { return 0; }
-  virtual size_t GetUsedMemPeakStatistics() const { return 0; }
-  virtual size_t GetReservedMemPeakStatistics() const { return 0; }
-  virtual std::unordered_map<std::string, std::size_t> GetBlockCountsStatistics() const { return {}; }
-  virtual std::unordered_map<std::string, std::size_t> GetBlockUnitSizeStatistics() const { return {}; }
-  virtual std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-  GetCommonMemBlocksInfoStatistics() const {
-    return {};
-  }
-  virtual std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-  GetPersistentMemBlocksInfoStatistics() const {
-    return {};
-  }
+  virtual MemStatAPI MemoryStats() const { return {}; }
+  virtual size_t TotalMemStatistics() const { return 0; }
+  virtual size_t TotalUsedMemStatistics() const { return 0; }
+  virtual size_t TotalIdleMemStatistics() const { return 0; }
+  virtual size_t TotalEagerFreeMemStatistics() const { return 0; }
+  virtual size_t UsedMemPeakStatistics() const { return 0; }
+  virtual size_t ReservedMemPeakStatistics() const { return 0; }
+  // virtual std::unordered_map<std::string, std::size_t> GetBlockCountsStatistics() const { return {}; }
+  // virtual std::unordered_map<std::string, std::size_t> GetBlockUnitSizeStatistics() const { return {}; }
+  virtual DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const { return {}; }
+  virtual DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const { return {}; }
   virtual void ResetMaxMemoryReserved() {}
   virtual void ResetMaxMemoryAllocated() {}
 

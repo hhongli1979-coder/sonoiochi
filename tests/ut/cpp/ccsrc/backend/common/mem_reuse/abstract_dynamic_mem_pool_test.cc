@@ -441,10 +441,10 @@ TEST_F(TestAbstractDynamicMemPool, test_memory_stats) {
   EXPECT_EQ(block_unit_size.count(kCommonMemPoolType), 1);
   EXPECT_EQ(block_unit_size[kPersistentMemPoolType], kGBToByte);
 
-  auto &&common_mem_blocks_info = mem_pool->CommonMemBlocksInfoStatistics();
+  auto &&common_mem_blocks_info = mem_pool->CommonMemBlockStatMap();
   EXPECT_EQ(common_mem_blocks_info.size(), 0);
 
-  auto &&persistent_mem_blocks_info = mem_pool->PersistentMemBlocksInfoStatistics();
+  auto &&persistent_mem_blocks_info = mem_pool->PersistentMemBlockStatMap();
   EXPECT_EQ(persistent_mem_blocks_info.size(), 0);
 
   std::vector<size_t> sizes{1 * kDynamicMemAlignSize, 2 * kDynamicMemAlignSize, 3 * kDynamicMemAlignSize,
@@ -460,8 +460,8 @@ TEST_F(TestAbstractDynamicMemPool, test_memory_stats) {
   EXPECT_EQ(cur_block_counts.count(kCommonMemPoolType), 1);
   EXPECT_EQ(cur_block_counts[kCommonMemPoolType], 1);
   // assert block count.
-  EXPECT_EQ(mem_pool->CommonMemBlocksInfoStatistics().size(), 1);
-  EXPECT_EQ(mem_pool->PersistentMemBlocksInfoStatistics().size(), 0);
+  EXPECT_EQ(mem_pool->CommonMemBlockStatMap().size(), 1);
+  EXPECT_EQ(mem_pool->PersistentMemBlockStatMap().size(), 0);
 }
 
 /// Feature: test memory reserved size for abstract dynamic mem pool.
