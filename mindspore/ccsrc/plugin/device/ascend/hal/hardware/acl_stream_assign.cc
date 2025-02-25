@@ -307,8 +307,10 @@ void AclStreamAssign::ProcessSideEffect(const NotNull<KernelGraphPtr> &kernel_gr
     real_inputs->push_back(real_input);
   }
   auto prim = GetValueNode<PrimitivePtr>(kernel->input(0));
+  MS_LOG(ERROR) << "tmp debug: " << kernel->fullname_with_scope();
   if (prim != nullptr &&
       (GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM) || GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO))) {
+    MS_LOG(ERROR) << "tmp debug hit";
     has_side_effect = true;
   }
 
@@ -376,6 +378,10 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
         }
       }
     }
+    if (kernel_graph->enable_multi_stream() && IsPrimitiveCNode(kernel, std::make_shared<Primitive>(kSendOpName))) {
+      AddBoundarySendRecvKernel(kernel_graph, process_stream_id, kDefaultStreamIndex, &new_exec_orders,
+                                &no_event_streams, last_kernel, kernel);
+    }
     std::vector<AnfNodePtr> real_inputs;
     ProcessSideEffect(kernel_graph, kernel, process_stream_id, last_kernel, &real_inputs, &side_effect_map,
                       &no_event_streams, &new_exec_orders);
@@ -387,10 +393,6 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
       if (kv.first != process_stream_id) {
         kv.second.insert(process_stream_id);
       }
-    }
-    if (kernel_graph->enable_multi_stream() && IsPrimitiveCNode(kernel, std::make_shared<Primitive>(kSendOpName))) {
-      AddBoundarySendRecvKernel(kernel_graph, process_stream_id, kDefaultStreamIndex, &new_exec_orders,
-                                &no_event_streams, last_kernel, kernel);
     }
     new_exec_orders.push_back(kernel);
     last_kernel = kernel;
