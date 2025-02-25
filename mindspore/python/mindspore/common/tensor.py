@@ -375,6 +375,8 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             return bool(self._item())
         except RuntimeError:
             raise RuntimeError("Boolean value of Tensor with more than value is ambiguous")
+        except TypeError as e:
+            raise TypeError(str(e))
 
     @staticmethod
     def _convert_scalar_(data, func, message):
