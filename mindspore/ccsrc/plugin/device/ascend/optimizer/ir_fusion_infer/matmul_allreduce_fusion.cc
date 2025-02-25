@@ -34,6 +34,7 @@
 #include "ir/anf.h"
 #include "utils/phase.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "plugin/res_manager/ascend/collective/multi_ascend_collective_comm_lib.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
@@ -268,6 +269,13 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &f
     bool enable_matmul_allreduce =
       (std::find(enable_op_list.begin(), enable_op_list.end(), kMatMulAllReduceOpName) != enable_op_list.end());
     if (!enable_matmul_allreduce) {
+      return nullptr;
+    }
+
+    auto group = matmul_allreduce_prim->AddAttr(kAttrNameGroup);
+    std::unordered_set<std::string> lccl_enabled_groups =
+      MultiAscendCollectiveCommLib::GetInstance().GetLcclEnabledGroups();
+    if (lccl_enabled_groups.find(group_name) = lccl_enabled_groups.end()) {
       return nullptr;
     }
 #endif  // ENABLE_INTERNAL_KERNELS

@@ -33,6 +33,7 @@
 #include "plugin/device/ascend/kernel/host/host_kernel_metadata.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_build.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/multi_ascend_collective_comm_lib.h"
 #include "common/kernel_build_info.h"
 #include "kernel/ascend/acl_ir/acl_helper.h"
 #include "kernel/ascend/acl_ir/op_api_util.h"
@@ -346,9 +347,29 @@ bool SetMatchKernelInfo(const CNodePtr &kernel_node, const std::vector<kernel::K
   return find_valid;
 }
 
+bool isSupportLcoc(const std::string &group_name) {
+#ifdef ENABLE_INTERNAL_KERNELS
+  if (group_name.empty()) {
+    return false;
+  }
+  bool enable_lccl = device::ascend::AscendHalManager::GetInstance().EnableLccl();
+  std::unordered_set<std::string> lccl_enabled_groups =
+    MultiAscendCollectiveCommLib::GetInstance().GetLcclEnabledGroups();
+  if (enable_lccl && lccl_enabled_groups.find(group_name) != lccl_enabled_groups.end()) {
+    MS_LOG(WARNING) << "+++ group: " << group_name << " go LCCL.";
+    return true;
+  } else {
+    MS_LOG(WARNING) << "+++ group: " << group_name << " go HCCL.";
+    return false;
+  }
+#endif
+  return false;
+}
+
 static std::once_flag kAclnnEnableListInit;
 static std::unordered_set<std::string> kAclnnEnableList;
-bool ReadAclnnEnableEnv(const std::string &op_name) {
+bool ReadAclnnEnableEnv(const std::string &op_name, const std::string &group_name) {
+  MS_LOG(WARNING) << "+++ op_name: " << op_name << ", group_name: " << group_name;
   static auto enable_aclnn_env = common::GetEnv("MS_ENABLE_ACLNN");
   if (enable_aclnn_env == "1") {
     return kernel::IsRegisteredAclnnOp(op_name);
@@ -376,9 +397,8 @@ bool ReadAclnnEnableEnv(const std::string &op_name) {
 
   static std::set<std::string> kAscendcKernelList = {
     "AllFinite", "QuantBatchMatmulAllReduce", "AlltoAllAllGatherBatchMatMul", "BatchMatMulReduceScatterAlltoAll"};
-  // In the current kbk, MatMulAllReduce can also be implemented using LCCL operator.
-  bool enable_lccl = device::ascend::AscendHalManager::GetInstance().EnableLccl();
-  if (!enable_lccl) {
+  //  In the current kbk, MatMulAllReduce can also be implemented using LCCL operator.
+  if (!isSupportLcoc(group_name)) {
     kAscendcKernelList = {"AllFinite",
                           "AllGatherMatmul",
                           "MatMulAllReduce",
@@ -709,9 +729,13 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(node);
 
+  std::string group = "";
   if (IsPrimitiveCNode(node, prim::kPrimCustom)) {
     auto primitive = GetCNodePrimitive(node);
     auto op_type = GetValue<std::string>(primitive->GetAttr("reg_op_name"));
+    if (primitive->HasAttr("group")) {
+      group = GetValue<std::string>(primitive->GetAttr("group"));
+    }
     op_type = kernel::AddPrefixForCustomNode(op_type, primitive->GetAttr("custom_aclop") != nullptr);
     auto op_api_func = device::ascend::GetOpApiFunc(op_type.c_str());
     if (op_api_func != nullptr) {
@@ -753,7 +777,7 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
     return true;
   }
 
-  bool ret = ReadAclnnEnableEnv(op_name);
+  bool ret = ReadAclnnEnableEnv(op_name, group);
   kIsEnableAclnnMap.insert({op_name, ret});
   return ret;
 }
