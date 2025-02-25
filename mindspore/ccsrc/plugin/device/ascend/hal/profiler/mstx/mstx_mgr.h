@@ -114,7 +114,8 @@ class MstxDeviceTask : public runtime::AsyncTask {
   MstxTaskType type_;
 };
 
-std::string GetMstxHcomMsg(const std::string &opName, uint64_t dataCnt, HcclDataType dataType, HcclComm comm);
+std::string GetMstxHcomMsg(const std::string &opName, uint64_t dataCnt, HcclDataType dataType, HcclComm comm
+                           size_t streamId);
 mstxDomainHandle_t GetDomainByName(const std::string &domainName);
 
 #define MSTX_START(rangeId, opName, dataType, dataCnt, comm, stream, domainName)                          \
@@ -122,7 +123,7 @@ mstxDomainHandle_t GetDomainByName(const std::string &domainName);
     if (mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) {                                 \
       size_t streamId = AscendStreamMng::GetInstance.GetStreamId(stream);                                 \
       rangeId = mindspore::profiler::ascend::MstxMgr::GetInstance().GetRangeId();                         \
-      auto txMsg = mindspore::profiler::ascend::GetMstxHcomMsg(opName, dataCnt, dataType, comm);          \
+      auto txMsg = mindspore::profiler::ascend::GetMstxHcomMsg(opName, dataCnt, dataType, comm, streamId);\
       auto domainHandle = mindspore::profiler::ascend::GetDomainByName(domainName);                       \
       mindspore::profiler::ascend::MstxMgr::RangeStartImpl(txMsg.c_str(), stream, rangeId, domainHandle); \
     }                                                                                                     \
