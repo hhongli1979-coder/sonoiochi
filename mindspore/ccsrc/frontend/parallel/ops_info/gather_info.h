@@ -4,11 +4,7 @@
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
- *
- * http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
+ *ShardAxisImplBASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
@@ -114,8 +110,6 @@ class GatherUtil {
   bool repeated_num_in_dev_matrix_right_ = true;  // only for shard axis
   Shape out_dev_matrix_shape_;                    // only for shard axis
   bool dynamic_shape_flag_ = False;
-
- private:
   const std::vector<std::string> gather_mode_string_ = {"batch",
                                                         "normal",
                                                         "manual",
@@ -274,7 +268,7 @@ class ShardAxisImpl : public GatherUtil {
  protected:
   // use for split axis
   Status CheckSplitAxisStrategy(const Shape &param_strategy, const Shape &indices_strategy);
-  void SetAttribute(const Shape &param_strategy);
+  virtual void SetAttribute(const Shape &param_strategy);
   Status InferGroup();
   std::string target_ = DEVICE;
   std::string replace_op_name_;
@@ -365,17 +359,7 @@ class GatherInfo : public OperatorInfo {
   virtual void GetBatchDims() noexcept;
   virtual GatherUtilPtr MakeManualUtil();
   int64_t axis_ = 0;
-
- private:
-  int64_t batch_dims_ = 0;
-  Status GetManualSplitAttr();
-  Status GetManualSplitWithoutOffsetAttr();
-  Status ComputeReplaceOp();
-  bool ShardBatchAndAxis(const Shape &param_strategy, const Shape &indices_strategy) const;
-  bool ShardBatchAxisAndSp(const Shape &param_strategy, const Shape &indices_strategy) const;
-
   std::string target_ = DEVICE;
-  int64_t bias_ = 0;
   std::string replace_op_name_ = GATHERV2;
   bool manual_split_ = false;
   bool dynamic_shape_indices_ = false;
@@ -383,6 +367,13 @@ class GatherInfo : public OperatorInfo {
   std::vector<int64_t> index_offsets_;       // manual split
   GatherMode gather_mode_ = INVALID;
   GatherUtilPtr gather_util_;
+  int64_t batch_dims_ = 0;
+  Status GetManualSplitAttr();
+  Status GetManualSplitWithoutOffsetAttr();
+  Status ComputeReplaceOp();
+  bool ShardBatchAndAxis(const Shape &param_strategy, const Shape &indices_strategy) const;
+  bool ShardBatchAxisAndSp(const Shape &param_strategy, const Shape &indices_strategy) const;
+  int64_t bias_ = 0;
 };
 
 class IndexSelectInfo final : public GatherInfo {
