@@ -645,6 +645,9 @@ void GraphScheduler::Clear() {
   // Clear global maps.
   actors_.clear();
   ClearAllActors();
+
+  // Clear all cache memory before process exits.
+  MemoryTraceManager::GetInstance().Clear();
 }
 
 void GraphScheduler::ClearActorData(const ActorSet *actor_set) {
