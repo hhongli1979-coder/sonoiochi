@@ -1058,8 +1058,10 @@ ValuePtr ConvertMutableBool(const py::object &obj) {
 }
 
 ValuePtr ConvertStubTensor(const py::object &obj) { return PyStubNodeCast(obj); }
+ValuePtr ConvertSimpleTensor(const py::object &obj) { return tensor::ConvertToTensor(obj); }
 
 static const std::unordered_map<int32_t, OpDefConvertFunc> kParseConverters = {
+  {parse::CombineTypesForTypeCast(mindspore::ops::DT_BEGIN, mindspore::ops::DT_TENSOR), ConvertSimpleTensor},
   {parse::CombineTypesForTypeCast(mindspore::ops::DT_TENSOR, mindspore::ops::DT_TENSOR), ConvertStubTensor},
   {parse::CombineTypesForTypeCast(mindspore::ops::DT_BOOL, mindspore::ops::DT_BOOL), ConvertMutableBool},
   {parse::CombineTypesForTypeCast(mindspore::ops::DT_BEGIN, mindspore::ops::DT_BOOL), ConvertSimpleBool}};
@@ -1089,10 +1091,16 @@ ValuePtr ParserArgs::ConvertByParseDtype(const py::object &input, const ops::OP_
   return nullptr;
 }
 
-void ParserArgs::InsertInputTensor(size_t index, const py::object &input) {
-  arg_list_.insert(arg_list_.begin() + index, input);
-  src_types_.insert(src_types_.begin() + index, ops::OP_DTYPE::DT_BEGIN);
-  dst_types_.insert(dst_types_.begin() + index, ops::OP_DTYPE::DT_TENSOR);
+ValuePtr UnpackTensor(const py::object &input, const std::string &func_name) {
+  if (IsStubTensor(input)) {
+    return PyStubNodeCast(input);
+  } else if (tensor::IsTensorPy(input)) {
+    return tensor::ConvertToTensor(input);
+  } else {
+    MS_EXCEPTION(TypeError) << "Tensor." << func_name << "() doesn't apply to '"
+                            << PyNativeAlgo::PyParser::BuilidPyInputTypeString((input)) << "' object.";
+  }
+  return nullptr;
 }
 
 void ParserArgs::SetArg(const py::object &arg, const ConvertPair &convert_type, size_t index) {
@@ -1114,13 +1122,8 @@ void ParserArgs::PrintConvertError(size_t index) {
   const auto &obj = arg_list_[index];
   std::stringstream ss;
   size_t param_idx = index;
-  // In tensor api, 'input' is not included in the signature's parameter list
   if (arg_list_.size() > signature_->params_.size()) {
-    if (param_idx == 0) {
-      // should never be hit
-      MS_LOG(EXCEPTION) << "Invalid param idx, please check.";
-    }
-    param_idx -= 1;
+    MS_LOG(EXCEPTION) << "Invalid param idx, please check.";
   }
   ss << signature_->name_ << "():";
   ss << " argument \'" << signature_->params_[param_idx].name_ << "\'(position " << param_idx << ") should be "

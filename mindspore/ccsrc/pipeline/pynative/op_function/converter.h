@@ -22,6 +22,7 @@
 #include <unordered_map>
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/pynative_execute.h"
+#include "include/common/utils/tensor_py.h"
 #include "include/common/pybind_api/api_register.h"
 #include "include/common/utils/primfunc_utils.h"
 #include "ops/op_def.h"
@@ -137,7 +138,6 @@ struct ParserArgs {
     dst_types_.resize(signature->params_.size());
   }
   ValuePtr ConvertByParseDtype(const py::object &input, const ops::OP_DTYPE &src, const ops::OP_DTYPE &dst);
-  void InsertInputTensor(size_t index, const py::object &input);
   void SetArg(const py::object &arg, const ConvertPair &convert_type, size_t index);
   void ClearArgs();
   const int &GetOvertLoadIndex() { return signature_->index_; }
@@ -173,6 +173,7 @@ struct ParserArgs {
   // {src_type , dst_type} for convert
   std::vector<ops::OP_DTYPE> src_types_;
   std::vector<ops::OP_DTYPE> dst_types_;
+  int64_t input_index_ = -1;
 };
 
 // parser util
@@ -203,6 +204,8 @@ inline const ParserArgs PythonArgParser::Parse(const py::list &args, const py::d
   }
   MS_EXCEPTION(TypeError) << PrintParseError(args, kwargs, is_method);
 }
+
+ValuePtr UnpackTensor(const py::object &input, const std::string &func_name);
 
 class Converter {
  public:
