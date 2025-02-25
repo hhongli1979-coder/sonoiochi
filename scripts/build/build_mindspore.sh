@@ -122,6 +122,7 @@ build_mindspore()
     if [[ -n "$VERBOSE" ]]; then
       CMAKE_VERBOSE="--verbose"
     fi
-    cmake --build . --target package ${CMAKE_VERBOSE} -j$THREAD_NUM
+    # cmake --build . --target package ${CMAKE_VERBOSE} -j$THREAD_NUM
+    cmake --build . --target package ${CMAKE_VERBOSE} -j48
     echo "success building mindspore project!"
 }

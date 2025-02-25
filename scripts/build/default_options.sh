@@ -21,7 +21,7 @@ set -e
 init_default_options()
 {
   # Init default values of build options
-  export THREAD_NUM=8
+  export THREAD_NUM=48
   export DEBUG_MODE="off"
   VERBOSE=""
   export ENABLE_SECURITY="off"
