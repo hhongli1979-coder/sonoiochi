@@ -27,6 +27,7 @@
 #include "hccl/hccl_types.h"
 #include "runtime/pipeline/task/task.h"
 #include "plugin/device/ascend/hal/profiler/mstx/mstx_symbol.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 
 const char MSTX_DOMAIN_COMMUNICATION[] = "communication";
 
@@ -113,14 +114,16 @@ class MstxDeviceTask : public runtime::AsyncTask {
   MstxTaskType type_;
 };
 
-std::string GetMstxHcomMsg(const std::string &opName, uint64_t dataCnt, HcclDataType dataType, HcclComm comm);
+std::string GetMstxHcomMsg(const std::string &opName, uint64_t dataCnt, HcclDataType dataType, HcclComm comm
+                           size_t streamId);
 mstxDomainHandle_t GetDomainByName(const std::string &domainName);
 
 #define MSTX_START(rangeId, opName, dataType, dataCnt, comm, stream, domainName)                          \
   do {                                                                                                    \
     if (mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) {                                 \
+      size_t streamId = AscendStreamMng::GetInstance.GetStreamId(stream);                                 \
       rangeId = mindspore::profiler::ascend::MstxMgr::GetInstance().GetRangeId();                         \
-      auto txMsg = mindspore::profiler::ascend::GetMstxHcomMsg(opName, dataCnt, dataType, comm);          \
+      auto txMsg = mindspore::profiler::ascend::GetMstxHcomMsg(opName, dataCnt, dataType, comm, streamId);\
       auto domainHandle = mindspore::profiler::ascend::GetDomainByName(domainName);                       \
       mindspore::profiler::ascend::MstxMgr::RangeStartImpl(txMsg.c_str(), stream, rangeId, domainHandle); \
     }                                                                                                     \
