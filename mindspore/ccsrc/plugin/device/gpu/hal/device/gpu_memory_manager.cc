@@ -44,37 +44,34 @@ size_t GPUMemoryManager::GetAvailableMemSize() {
 }
 
 // Relevant function to manage memory statistics
-size_t GPUMemoryManager::GetTotalMemStatistics() const {
-  return GPUMemoryAllocator::GetInstance().TotalMemStatistics();
-}
-size_t GPUMemoryManager::GetTotalUsedMemStatistics() const {
+MemStatAPI GPUMemoryManager::MemoryStats() const { return GPUMemoryAllocator::GetInstance().MemoryStats(); }
+size_t GPUMemoryManager::TotalMemStatistics() const { return GPUMemoryAllocator::GetInstance().TotalMemStatistics(); }
+size_t GPUMemoryManager::TotalUsedMemStatistics() const {
   return GPUMemoryAllocator::GetInstance().TotalUsedMemStatistics();
 }
-size_t GPUMemoryManager::GetTotalIdleMemStatistics() const {
+size_t GPUMemoryManager::TotalIdleMemStatistics() const {
   return GPUMemoryAllocator::GetInstance().TotalIdleMemStatistics();
 }
-size_t GPUMemoryManager::GetTotalEagerFreeMemStatistics() const {
+size_t GPUMemoryManager::TotalEagerFreeMemStatistics() const {
   return GPUMemoryAllocator::GetInstance().TotalEagerFreeMemStatistics();
 }
-size_t GPUMemoryManager::GetUsedMemPeakStatistics() const {
+size_t GPUMemoryManager::UsedMemPeakStatistics() const {
   return GPUMemoryAllocator::GetInstance().MaxMemAllocatedStatistics();
 }
-size_t GPUMemoryManager::GetReservedMemPeakStatistics() const {
+size_t GPUMemoryManager::ReservedMemPeakStatistics() const {
   return GPUMemoryAllocator::GetInstance().MaxMemReservedStatistics();
 }
-std::unordered_map<std::string, std::size_t> GPUMemoryManager::GetBlockCountsStatistics() const {
-  return GPUMemoryAllocator::GetInstance().BlockCountsStatistics();
+// std::unordered_map<std::string, std::size_t> GPUMemoryManager::GetBlockCountsStatistics() const {
+//   return GPUMemoryAllocator::GetInstance().BlockCountsStatistics();
+// }
+// std::unordered_map<std::string, std::size_t> GPUMemoryManager::GetBlockUnitSizeStatistics() const {
+//   return GPUMemoryAllocator::GetInstance().BlockUnitSizeStatistics();
+// }
+DeviceAddrMapMemBlockStat GPUMemoryManager::CommonMemBlockStatMap() const {
+  return GPUMemoryAllocator::GetInstance().CommonMemBlockStatMap();
 }
-std::unordered_map<std::string, std::size_t> GPUMemoryManager::GetBlockUnitSizeStatistics() const {
-  return GPUMemoryAllocator::GetInstance().BlockUnitSizeStatistics();
-}
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-GPUMemoryManager::GetCommonMemBlocksInfoStatistics() const {
-  return GPUMemoryAllocator::GetInstance().CommonMemBlocksInfoStatistics();
-}
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-GPUMemoryManager::GetPersistentMemBlocksInfoStatistics() const {
-  return GPUMemoryAllocator::GetInstance().PersistentMemBlocksInfoStatistics();
+DeviceAddrMapMemBlockStat GPUMemoryManager::PersistentMemBlockStatMap() const {
+  return GPUMemoryAllocator::GetInstance().PersistentMemBlockStatMap();
 }
 void GPUMemoryManager::ResetMaxMemoryReserved() { GPUMemoryAllocator::GetInstance().ResetMaxMemReserved(); }
 void GPUMemoryManager::ResetMaxMemoryAllocated() { GPUMemoryAllocator::GetInstance().ResetMaxMemAllocated(); }

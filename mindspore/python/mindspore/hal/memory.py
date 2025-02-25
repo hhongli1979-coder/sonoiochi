@@ -14,7 +14,8 @@
 # ============================================================================
 
 """Hardware memory interfaces."""
-from mindspore._c_expression import _memory_stats, _reset_max_mem_reserved, _reset_max_mem_allocated
+from mindspore._c_expression import _memory_stats, _memory_reserved, _memory_allocated, _max_memory_reserved, \
+    _max_memory_allocated, _reset_max_mem_reserved, _reset_max_mem_allocated
 from mindspore import log as logger
 from .device import _check_inputs_validation, is_initialized
 
@@ -104,7 +105,7 @@ def memory_reserved(device_target=None):
             "WARN_DEPRECATED: The usage of mindspore.hal.memory_reserved() is deprecated."
             " Please use mindspore.runtime.memory_reserved()"
         )
-    return _memory_stats(device_target).get("total_reserved_memory", 0)
+    return _memory_reserved(device_target)
 
 
 @_check_inputs_validation
@@ -142,7 +143,7 @@ def max_memory_reserved(device_target=None):
             "WARN_DEPRECATED: The usage of mindspore.hal.max_memory_reserved() is deprecated."
             " Please use mindspore.runtime.max_memory_reserved()"
         )
-    return _memory_stats(device_target).get("max_reserved_memory", 0)
+    return _max_memory_reserved(device_target)
 
 
 @_check_inputs_validation
@@ -302,7 +303,7 @@ def memory_allocated(device_target=None):
             "WARN_DEPRECATED: The usage of mindspore.hal.memory_allocated() is deprecated."
             " Please use mindspore.runtime.memory_allocated()"
         )
-    return _memory_stats(device_target).get("total_allocated_memory", 0)
+    return _memory_allocated(device_target)
 
 
 @_check_inputs_validation
@@ -340,7 +341,7 @@ def max_memory_allocated(device_target=None):
             "WARN_DEPRECATED: The usage of mindspore.hal.max_memory_allocated() is deprecated."
             " Please use mindspore.runtime.max_memory_allocated()"
         )
-    return _memory_stats(device_target).get("max_allocated_memory", 0)
+    return _max_memory_allocated(device_target)
 
 
 @_check_inputs_validation
