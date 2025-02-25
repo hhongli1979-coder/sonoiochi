@@ -26,6 +26,7 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/scoped_long_running.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_debug_conf.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_precision_conf.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_tuning_conf.h"
@@ -257,6 +258,7 @@ void GeDeviceContext::Initialize() {
                              "GE dynamic KernelExecutor and KernenlExecutor is not Equal.");
   GetKernelExecutor(false)->Initialize();
 
+  InitDump();
   auto op_tuning_conf = OpTuningConf::GetInstance();
   MS_EXCEPTION_IF_NULL(op_tuning_conf);
   if (op_tuning_conf->EnableAoeOnline()) {
@@ -308,6 +310,11 @@ void GeDeviceContext::Destroy() {
     (void)deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
   }
   initialized_ = false;
+}
+
+void GeDeviceContext::InitDump() const {
+  auto &dump_parser = DumpJsonParser::GetInstance();
+  dump_parser.Parse();
 }
 
 DeprecatedInterface *GeDeviceContext::GetDeprecatedInterface() {
