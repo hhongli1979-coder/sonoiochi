@@ -71,6 +71,7 @@ class SeqpipeScheduler : public PipelineScheduler {
                       const std::pair<BorderStruct, BorderStruct> &prior_cell);
   void SendRecvControl(const std::pair<BorderStruct, BorderStruct> &send,
                        const std::pair<BorderStruct, BorderStruct> &recv);
+  void ComputeLastStagePrefetchInfo();
   std::pair<Border, Border> SeqpipeBorder(const std::vector<Border> &borders, int64_t seq_chunk, int64_t chunk,
                                           int64_t micro);
   std::unordered_map<std::string, std::vector<Border>> clean_mask_cache_assigns_;
@@ -93,6 +94,8 @@ class SeqpipeScheduler : public PipelineScheduler {
   size_t fp_block_size_ = 0;
   std::vector<size_t> advanced_recv_indexs_;
   int64_t seq_chunk_size_ = 1;
+  int64_t bias_= 1;
+  bool enable_less_mem_vpp_ = false;
 };
 }  // namespace parallel
 }  // namespace mindspore
