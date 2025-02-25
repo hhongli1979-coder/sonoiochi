@@ -149,6 +149,8 @@ class ASCEND_RES_MANAGER_EXPORT DefaultEnhancedAscendMemoryPool : public Default
 
   void DumpDynamicMemPoolDebugInfo() override { instance_->DumpDynamicMemPoolDebugInfo(); }
 
+  MemStatAPI MemoryStats() const override { return instance_->MemoryStats(); }
+
   size_t TotalMemStatistics() const override { return instance_->TotalMemStatistics(); }
 
   size_t TotalUsedMemStatistics() const override { return instance_->TotalUsedMemStatistics(); }
@@ -161,33 +163,23 @@ class ASCEND_RES_MANAGER_EXPORT DefaultEnhancedAscendMemoryPool : public Default
 
   size_t UsedMemPeakStatistics() const override { return instance_->UsedMemPeakStatistics(); }
 
-  size_t MaxMemAllocatedStatistics() const override { return instance_->MaxMemAllocatedStatistics(); }
+  size_t MaxUsedMemStatistics() const override { return instance_->MaxUsedMemStatistics(); }
 
-  size_t MaxMemReservedStatistics() const override { return instance_->MaxMemReservedStatistics(); }
+  size_t MaxAllocatedMemStatistics() const override { return instance_->MaxAllocatedMemStatistics(); }
 
   size_t ActualPeakStatistics() const override { return instance_->ActualPeakStatistics(); }
 
-  std::unordered_map<std::string, std::size_t> BlockCountsStatistics() const override {
-    return std::move(instance_->BlockCountsStatistics());
+  DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const override {
+    return std::move(instance_->CommonMemBlockStatMap());
   }
 
-  std::unordered_map<std::string, std::size_t> BlockUnitSizeStatistics() const override {
-    return std::move(instance_->BlockUnitSizeStatistics());
+  DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const override {
+    return std::move(instance_->PersistentMemBlockStatMap());
   }
 
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics()
-    const override {
-    return std::move(instance_->CommonMemBlocksInfoStatistics());
-  }
+  void ResetMaxUsedMem() override { instance_->ResetMaxUsedMem(); }
 
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
-    const override {
-    return std::move(instance_->PersistentMemBlocksInfoStatistics());
-  }
-
-  void ResetMaxMemReserved() override { instance_->ResetMaxMemReserved(); }
-
-  void ResetMaxMemAllocated() override { instance_->ResetMaxMemAllocated(); }
+  void ResetMaxAllocatedMem() override { instance_->ResetMaxAllocatedMem(); }
 
   const bool IsEnableEagerFree() const override { return instance_->IsEnableEagerFree(); }
 

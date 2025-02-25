@@ -70,10 +70,8 @@ TEST_F(TestHcclWatchDogManager, InitializeWithoutHandle) {
 /// Expectation: None
 TEST_F(TestHcclWatchDogManager, InitializeWithHandle) {
   uint32_t global_rank_id = 0;
-  uint32_t global_rank_size = 8;
   HcclComm hcom_;
-  HcclWatchDogManager::GetInstance().AddHandler(
-    std::make_unique<HcclWatchDogHandler>(global_rank_id, " ", hcom_));
+  HcclWatchDogManager::GetInstance().AddHandler(std::make_unique<HcclWatchDogHandler>(global_rank_id, " ", hcom_));
   EXPECT_EQ(HcclWatchDogManager::GetInstance().InitHandler(0), false);
 }
 
@@ -90,8 +88,7 @@ TEST_F(TestHcclWatchDogManager, DestroyWithoutHandle) {
 TEST_F(TestHcclWatchDogManager, DestroyWithHandle) {
   uint32_t global_rank_id = 0;
   HcclComm hcom_;
-  HcclWatchDogManager::GetInstance().AddHandler(
-    std::make_unique<HcclWatchDogHandler>(global_rank_id, " ", hcom_));
+  HcclWatchDogManager::GetInstance().AddHandler(std::make_unique<HcclWatchDogHandler>(global_rank_id, " ", hcom_));
   EXPECT_NO_THROW(HcclWatchDogManager::GetInstance().DestoryHandler());
 }
 }  // namespace ascend

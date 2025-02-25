@@ -23,10 +23,15 @@
 
 #include "include/common/pybind_api/api_register.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
+#include "include/backend/mem_reuse/dynamic_mem_pool.h"
 
 namespace mindspore {
 namespace hal {
 py::dict MemoryStats(const std::string &device_target);
+size_t MemoryReserved(const std::string &device_target);
+size_t MemoryAllocated(const std::string &device_target);
+size_t MaxMemoryReserved(const std::string &device_target);
+size_t MaxMemoryAllocated(const std::string &device_target);
 void ResetMaxMemoryReserved(const std::string &device_target);
 void ResetMaxMemoryAllocated(const std::string &device_target);
 size_t EmptyCache(const std::string &device_target);

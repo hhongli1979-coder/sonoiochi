@@ -196,32 +196,23 @@ tensor::TensorPtr GPUDeviceResManager::GetSliceByPaddingShapeHandle(const tensor
 }
 
 // Relevant function to manage memory statistics
-size_t GPUDeviceResManager::GetTotalMemStatistics() const { return gpu_res_manager_->GetTotalMemStatistics(); }
-size_t GPUDeviceResManager::GetTotalUsedMemStatistics() const { return gpu_res_manager_->GetTotalUsedMemStatistics(); }
-size_t GPUDeviceResManager::GetTotalIdleMemStatistics() const { return gpu_res_manager_->GetTotalIdleMemStatistics(); }
-size_t GPUDeviceResManager::GetTotalEagerFreeMemStatistics() const {
-  return gpu_res_manager_->GetTotalEagerFreeMemStatistics();
+MemStatAPI GPUDeviceResManager::MemoryStats() const { return gpu_res_manager_->MemoryStats(); }
+size_t GPUDeviceResManager::TotalMemStatistics() const { return gpu_res_manager_->TotalMemStatistics(); }
+size_t GPUDeviceResManager::TotalUsedMemStatistics() const { return gpu_res_manager_->TotalUsedMemStatistics(); }
+size_t GPUDeviceResManager::TotalIdleMemStatistics() const { return gpu_res_manager_->TotalIdleMemStatistics(); }
+size_t GPUDeviceResManager::TotalEagerFreeMemStatistics() const {
+  return gpu_res_manager_->TotalEagerFreeMemStatistics();
 }
-size_t GPUDeviceResManager::GetUsedMemPeakStatistics() const { return gpu_res_manager_->GetUsedMemPeakStatistics(); }
-size_t GPUDeviceResManager::GetReservedMemPeakStatistics() const {
-  return gpu_res_manager_->GetReservedMemPeakStatistics();
+size_t GPUDeviceResManager::MaxUsedMemStatistics() const { return gpu_res_manager_->MaxUsedMemStatistics(); }
+size_t GPUDeviceResManager::MaxAllocatedMemStatistics() const { return gpu_res_manager_->MaxAllocatedMemStatistics(); }
+DeviceAddrMapMemBlockStat GPUDeviceResManager::CommonMemBlockStatMap() const {
+  return gpu_res_manager_->CommonMemBlockStatMap();
 }
-std::unordered_map<std::string, std::size_t> GPUDeviceResManager::GetBlockCountsStatistics() const {
-  return gpu_res_manager_->GetBlockCountsStatistics();
+DeviceAddrMapMemBlockStat GPUDeviceResManager::PersistentMemBlockStatMap() const {
+  return gpu_res_manager_->PersistentMemBlockStatMap();
 }
-std::unordered_map<std::string, std::size_t> GPUDeviceResManager::GetBlockUnitSizeStatistics() const {
-  return gpu_res_manager_->GetBlockUnitSizeStatistics();
-}
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-GPUDeviceResManager::GetCommonMemBlocksInfoStatistics() const {
-  return gpu_res_manager_->GetCommonMemBlocksInfoStatistics();
-}
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-GPUDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
-  return gpu_res_manager_->GetPersistentMemBlocksInfoStatistics();
-}
-void GPUDeviceResManager::ResetMaxMemoryReserved() { gpu_res_manager_->ResetMaxMemoryReserved(); }
-void GPUDeviceResManager::ResetMaxMemoryAllocated() { gpu_res_manager_->ResetMaxMemoryAllocated(); }
+void GPUDeviceResManager::ResetMaxUsedMem() { gpu_res_manager_->ResetMaxUsedMem(); }
+void GPUDeviceResManager::ResetMaxAllocatedMem() { gpu_res_manager_->ResetMaxAllocatedMem(); }
 
 DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress() const { return gpu_res_manager_->CreateDeviceAddress(); }
 

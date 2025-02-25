@@ -54,20 +54,17 @@ class ASCEND_RES_MANAGER_EXPORT AscendMemoryManager : public MemoryManager {
   uint64_t GetMsUsedHbmSize() const;
 
   // Relevant function to manage memory statistics
-  size_t GetTotalMemStatistics() const override;
-  size_t GetTotalUsedMemStatistics() const override;
-  size_t GetTotalIdleMemStatistics() const override;
-  size_t GetTotalEagerFreeMemStatistics() const override;
-  size_t GetUsedMemPeakStatistics() const override;
-  size_t GetReservedMemPeakStatistics() const override;
-  std::unordered_map<std::string, std::size_t> GetBlockCountsStatistics() const override;
-  std::unordered_map<std::string, std::size_t> GetBlockUnitSizeStatistics() const override;
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> GetCommonMemBlocksInfoStatistics()
-    const override;
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-  GetPersistentMemBlocksInfoStatistics() const override;
-  void ResetMaxMemoryReserved() override;
-  void ResetMaxMemoryAllocated() override;
+  MemStatAPI MemoryStats() const override;
+  size_t TotalMemStatistics() const override;
+  size_t TotalUsedMemStatistics() const override;
+  size_t TotalIdleMemStatistics() const override;
+  size_t TotalEagerFreeMemStatistics() const override;
+  size_t MaxUsedMemStatistics() const override;
+  size_t MaxAllocatedMemStatistics() const override;
+  DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const override;
+  DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const override;
+  void ResetMaxUsedMem() override;
+  void ResetMaxAllocatedMem() override;
   size_t EmptyCache() override;
 
   DynamicMemPool *GetMemoryPool() override;

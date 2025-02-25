@@ -1413,16 +1413,20 @@ bool DynamicMemPoolBestFit::SyncAllEventsInner() {
   return true;
 }
 
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-DynamicMemPoolBestFit::ExtractBlocksListInfo(const MemStatusManagerPtr &mem_mng) const {
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> blocks_list_info;
+DeviceAddrMapMemBlockStat ExtractMemBlockStat(const MemStatusManagerPtr &mem_mng) {
+  DeviceAddrMapMemBlockStat blocks_stat_map;
   for (auto iter = mem_mng->mem_block_list_.begin(); iter != mem_mng->mem_block_list_.end(); ++iter) {
-    std::unordered_map<std::string, size_t> block_info;
-    block_info[kBlockMemorySize] = (*iter)->size();
-    block_info[kBlockStreamId] = (*iter)->stream_id_;
-    blocks_list_info[(std::string *)(*iter)->device_addr()] = block_info;
+    blocks_stat_map[(*iter)->device_addr()] = {(*iter)->stream_id_, (*iter)->size()};
   }
-  return blocks_list_info;
+  return blocks_stat_map;
+}
+
+MemPoolBlock ExtractMemPoolBlock(const MemStatusManagerPtr &mem_mng) {
+  MemPoolBlock mem_pool_blocks;
+  mem_pool_blocks.blocks_unit_size = mem_mng->unit_size_;
+  mem_pool_blocks.blocks_count = mem_mng->mem_block_list_.size();
+  mem_pool_blocks.blocks_stat_map = ExtractMemBlockStat(mem_mng);
+  return mem_pool_blocks;
 }
 
 // The statistics information.
@@ -1447,10 +1451,10 @@ size_t DynamicMemPoolBestFit::TotalEagerFreeMemStatistics() const {
 size_t DynamicMemPoolBestFit::UsedMemPeakStatistics() const {
   return common_mem_->mps_.used_mem_peak_size_ + persistent_mem_->mps_.used_mem_peak_size_;
 }
-size_t DynamicMemPoolBestFit::MaxMemAllocatedStatistics() const {
+size_t DynamicMemPoolBestFit::MaxUsedMemStatistics() const {
   return common_mem_->mps_.iter_used_mem_peak_size_ + persistent_mem_->mps_.iter_used_mem_peak_size_;
 }
-size_t DynamicMemPoolBestFit::MaxMemReservedStatistics() const {
+size_t DynamicMemPoolBestFit::MaxAllocatedMemStatistics() const {
   if (IsEnableVmm()) {
     return common_mem_->mps_.iter_total_mem_peak_size_;
   }
@@ -1462,31 +1466,11 @@ size_t DynamicMemPoolBestFit::ActualPeakStatistics() const {
   }
   return common_mem_->CalActualPeak() + persistent_mem_->CalActualPeak();
 }
-std::unordered_map<std::string, std::size_t> DynamicMemPoolBestFit::BlockCountsStatistics() const {
-  size_t common_mem_block_counts = common_mem_->mem_block_list_.size();
-  size_t persistent_mem_block_counts = persistent_mem_->mem_block_list_.size();
-  std::unordered_map<std::string, std::size_t> block_count_stats;
-  block_count_stats[kCommonMemPoolType] = common_mem_block_counts;
-  block_count_stats[kPersistentMemPoolType] = persistent_mem_block_counts;
-  return block_count_stats;
+void DynamicMemPoolBestFit::ResetMaxUsedMem() {
+  common_mem_->mps_.iter_used_mem_peak_size_ = common_mem_->mps_.total_used_mem_size_;
+  persistent_mem_->mps_.iter_used_mem_peak_size_ = persistent_mem_->mps_.total_used_mem_size_;
 }
-std::unordered_map<std::string, std::size_t> DynamicMemPoolBestFit::BlockUnitSizeStatistics() const {
-  size_t common_mem_block_unit_size = common_mem_->unit_size_;
-  size_t persistent_mem_block_unit_size = persistent_mem_->unit_size_;
-  std::unordered_map<std::string, std::size_t> block_unit_size_stats;
-  block_unit_size_stats[kCommonMemPoolType] = common_mem_block_unit_size;
-  block_unit_size_stats[kPersistentMemPoolType] = persistent_mem_block_unit_size;
-  return block_unit_size_stats;
-}
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-DynamicMemPoolBestFit::CommonMemBlocksInfoStatistics() const {
-  return ExtractBlocksListInfo(common_mem_);
-}
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-DynamicMemPoolBestFit::PersistentMemBlocksInfoStatistics() const {
-  return ExtractBlocksListInfo(persistent_mem_);
-}
-void DynamicMemPoolBestFit::ResetMaxMemReserved() {
+void DynamicMemPoolBestFit::ResetMaxAllocatedMem() {
   if (IsEnableVmm()) {
     common_mem_->mps_.iter_total_mem_peak_size_ = GetVmmUsedMemSize();
   } else {
@@ -1494,9 +1478,23 @@ void DynamicMemPoolBestFit::ResetMaxMemReserved() {
     persistent_mem_->mps_.iter_total_mem_peak_size_ = persistent_mem_->mps_.total_mem_size_;
   }
 }
-void DynamicMemPoolBestFit::ResetMaxMemAllocated() {
-  common_mem_->mps_.iter_used_mem_peak_size_ = common_mem_->mps_.total_used_mem_size_;
-  persistent_mem_->mps_.iter_used_mem_peak_size_ = persistent_mem_->mps_.total_used_mem_size_;
+MemStatAPI DynamicMemPoolBestFit::MemoryStats() const {
+  MemStatAPI memory_stats;
+  memory_stats.total_reserved_mem = TotalMemStatistics();
+  memory_stats.total_allocated_mem = TotalUsedMemStatistics();
+  memory_stats.total_idle_mem = TotalIdleMemStatistics();
+  memory_stats.total_eager_free_mem = TotalEagerFreeMemStatistics();
+  memory_stats.max_reserved_mem = MaxAllocatedMemStatistics();
+  memory_stats.max_allocated_mem = MaxUsedMemStatistics();
+  memory_stats.common_blocks = ExtractMemPoolBlock(common_mem_);
+  memory_stats.persistent_blocks = ExtractMemPoolBlock(persistent_mem_);
+  return memory_stats;
+}
+DeviceAddrMapMemBlockStat DynamicMemPoolBestFit::CommonMemBlockStatMap() const {
+  return ExtractMemBlockStat(common_mem_);
+}
+DeviceAddrMapMemBlockStat DynamicMemPoolBestFit::PersistentMemBlockStatMap() const {
+  return ExtractMemBlockStat(persistent_mem_);
 }
 }  // namespace device
 }  // namespace mindspore

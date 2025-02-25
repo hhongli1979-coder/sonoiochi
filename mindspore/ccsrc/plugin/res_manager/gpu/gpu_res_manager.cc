@@ -318,53 +318,49 @@ tensor::TensorPtr GPUResManager::GetSliceByPaddingShapeHandle(const tensor::Tens
 }
 
 // Relevant function to manage memory statistics
-size_t GPUResManager::GetTotalMemStatistics() const {
+MemStatAPI GPUResManager::MemoryStats() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetTotalMemStatistics();
+  return mem_manager_->MemoryStats();
 }
-size_t GPUResManager::GetTotalUsedMemStatistics() const {
+size_t GPUResManager::TotalMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetTotalUsedMemStatistics();
+  return mem_manager_->TotalMemStatistics();
 }
-size_t GPUResManager::GetTotalIdleMemStatistics() const {
+size_t GPUResManager::TotalUsedMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetTotalIdleMemStatistics();
+  return mem_manager_->TotalUsedMemStatistics();
 }
-size_t GPUResManager::GetTotalEagerFreeMemStatistics() const {
+size_t GPUResManager::TotalIdleMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetTotalEagerFreeMemStatistics();
+  return mem_manager_->TotalIdleMemStatistics();
 }
-size_t GPUResManager::GetUsedMemPeakStatistics() const {
+size_t GPUResManager::TotalEagerFreeMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetUsedMemPeakStatistics();
+  return mem_manager_->TotalEagerFreeMemStatistics();
 }
-size_t GPUResManager::GetReservedMemPeakStatistics() const {
+size_t GPUResManager::MaxUsedMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetReservedMemPeakStatistics();
+  return mem_manager_->MaxUsedMemStatistics();
 }
-std::unordered_map<std::string, std::size_t> GPUResManager::GetBlockCountsStatistics() const {
+size_t GPUResManager::MaxAllocatedMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetBlockCountsStatistics();
+  return mem_manager_->MaxAllocatedMemStatistics();
 }
-std::unordered_map<std::string, std::size_t> GPUResManager::GetBlockUnitSizeStatistics() const {
+DeviceAddrMapMemBlockStat GPUResManager::CommonMemBlockStatMap() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetBlockUnitSizeStatistics();
+  return mem_manager_->CommonMemBlockStatMap();
 }
-DeviceMemInfo GPUResManager::GetCommonMemBlocksInfoStatistics() const {
+DeviceAddrMapMemBlockStat GPUResManager::PersistentMemBlockStatMap() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetCommonMemBlocksInfoStatistics();
+  return mem_manager_->PersistentMemBlockStatMap();
 }
-DeviceMemInfo GPUResManager::GetPersistentMemBlocksInfoStatistics() const {
+void GPUResManager::ResetMaxUsedMem() {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetPersistentMemBlocksInfoStatistics();
+  mem_manager_->ResetMaxUsedMem();
 }
-void GPUResManager::ResetMaxMemoryReserved() {
+void GPUResManager::ResetMaxAllocatedMem() {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_manager_->ResetMaxMemoryReserved();
-}
-void GPUResManager::ResetMaxMemoryAllocated() {
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_manager_->ResetMaxMemoryAllocated();
+  mem_manager_->ResetMaxAllocatedMem();
 }
 
 namespace {

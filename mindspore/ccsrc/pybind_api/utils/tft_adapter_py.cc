@@ -17,6 +17,7 @@
 #include <vector>
 #include "include/common/pybind_api/api_register.h"
 #include "include/backend/debug/tft_adapter/tft_wait_sem.h"
+#include "include/backend/mem_reuse/dynamic_mem_pool.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
@@ -28,7 +29,8 @@ namespace mindspore {
 using DeviceContext = mindspore::device::DeviceContext;
 using DeviceContextPtr = std::shared_ptr<DeviceContext>;
 using DeviceTensorStore = mindspore::runtime::DeviceTensorStore;
-using DeviceMemInfo = std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>;
+using DeviceAddrMapMemBlockStat = mindspore::device::DeviceAddrMapMemBlockStat;
+
 namespace {
 DeviceContextPtr GetDeviceCtx() {
   const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
@@ -50,13 +52,14 @@ std::vector<uint64_t> GetOptimizerTimestamps() {
   return device_ctx->device_res_manager_->GetOptimizerTimestamps();
 }
 
-bool GetUceLevelWithMemPoolForKbk(const DeviceMemInfo &persistent_mem_blocks_info,
-                                  const DeviceMemInfo &common_mem_blocks_info,
+bool GetUceLevelWithMemPoolForKbk(const DeviceAddrMapMemBlockStat &persistent_mem_blocks_info,
+                                  const DeviceAddrMapMemBlockStat &common_mem_blocks_info,
                                   const std::vector<std::pair<device::DeviceMemPtr, size_t>> &mem_uce_addr) {
   for (auto iter = persistent_mem_blocks_info.begin(); iter != persistent_mem_blocks_info.end(); ++iter) {
     void *persistent_block_start_addr = iter->first;
-    auto block_info = iter->second.begin();
-    void *persistent_block_end_addr = reinterpret_cast<char *>(persistent_block_start_addr) + block_info->second - 1;
+    auto block_info = iter->second;
+    void *persistent_block_end_addr =
+      reinterpret_cast<char *>(persistent_block_start_addr) + block_info.block_memory_size - 1;
     MS_EXCEPTION_IF_NULL(persistent_block_end_addr);
     for (size_t i = 0; i < mem_uce_addr.size(); ++i) {
       void *mem_uce_start_addr = mem_uce_addr[i].first;
@@ -72,8 +75,8 @@ bool GetUceLevelWithMemPoolForKbk(const DeviceMemInfo &persistent_mem_blocks_inf
 
   for (auto iter = common_mem_blocks_info.begin(); iter != common_mem_blocks_info.end(); ++iter) {
     void *common_block_start_addr = iter->first;
-    auto block_info = iter->second.begin();
-    void *common_block_end_addr = reinterpret_cast<char *>(common_block_start_addr) + block_info->second - 1;
+    auto block_info = iter->second;
+    void *common_block_end_addr = reinterpret_cast<char *>(common_block_start_addr) + block_info.block_memory_size - 1;
     MS_EXCEPTION_IF_NULL(common_block_end_addr);
     for (size_t i = 0; i < mem_uce_addr.size(); ++i) {
       void *mem_uce_start_addr = mem_uce_addr[i].first;
@@ -89,8 +92,8 @@ bool GetUceLevelWithMemPoolForKbk(const DeviceMemInfo &persistent_mem_blocks_inf
   return false;
 }
 
-std::string GetUceProcessStrategyForKbk(const DeviceMemInfo &persistent_mem_blocks_info,
-                                        const DeviceMemInfo &common_mem_blocks_info,
+std::string GetUceProcessStrategyForKbk(const DeviceAddrMapMemBlockStat &persistent_mem_blocks_info,
+                                        const DeviceAddrMapMemBlockStat &common_mem_blocks_info,
                                         const std::vector<std::pair<device::DeviceMemPtr, size_t>> &mem_uce_addr) {
   // Judge whether weights got uce error.
   MS_LOG(INFO) << "Start to get UCE process strategy for kbk.";
@@ -136,8 +139,8 @@ std::string GetUceProcessStrategyForKbk(const DeviceMemInfo &persistent_mem_bloc
 std::string GetUceProcessStrategy() {
   auto device_ctx = GetDeviceCtx();
   MS_EXCEPTION_IF_NULL(device_ctx->device_res_manager_);
-  auto persistent_mem_blocks_info = device_ctx->device_res_manager_->GetPersistentMemBlocksInfoStatistics();
-  auto common_mem_blocks_info = device_ctx->device_res_manager_->GetCommonMemBlocksInfoStatistics();
+  auto persistent_mem_blocks_info = device_ctx->device_res_manager_->PersistentMemBlockStatMap();
+  auto common_mem_blocks_info = device_ctx->device_res_manager_->CommonMemBlockStatMap();
   auto mem_uce_addr = device_ctx->device_res_manager_->GetMemUceAddr();
   return GetUceProcessStrategyForKbk(persistent_mem_blocks_info, common_mem_blocks_info, mem_uce_addr);
 }

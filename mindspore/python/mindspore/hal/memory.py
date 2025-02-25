@@ -14,8 +14,8 @@
 # ============================================================================
 
 """Hardware memory interfaces."""
-from mindspore._c_expression import _memory_stats, _reset_max_mem_reserved, _reset_max_mem_allocated, _empty_cache, \
-    DeviceContextManager
+from mindspore._c_expression import _memory_stats, _memory_reserved, _memory_allocated, _max_memory_reserved, \
+    _max_memory_allocated, _reset_max_mem_reserved, _reset_max_mem_allocated, _empty_cache, DeviceContextManager
 from mindspore import log as logger
 import mindspore as ms
 from .device import _check_inputs_validation, is_initialized
@@ -50,11 +50,11 @@ def memory_stats(device_target=None):
         >>> b = mindspore.tensor(mindspore.ops.ones([1, 2]), mindspore.float32)
         >>> c = mindspore.ops.add(a, b).asnumpy()
         >>> print(mindspore.hal.memory_stats())
-        {'total_reserved_memory': 1073741824, 'total_allocated_memory': 1024, 'total_idle_memory': 1073740800,
-        'total_eager_free_memory': 0, 'max_reserved_memory': 1073741824, 'max_allocated_memory': 1536,
-        'common_mem_pool_stats': {'block_unit_size': 1073741824, 'block_counts': 1, 'blocks_info':
-        {<capsule object NULL at 0x7f7e8c27b030>: {'block_stream_id': 0, 'block_memory_size': 1073741824}}},
-        'persistent_mem_pool_stats': {'block_unit_size': 1073741824, 'block_counts': 0, 'blocks_info': {}}}
+        {'total_reserved_mem': 61010345984, 'total_allocated_mem': 1024, 'total_idle_mem': 61010344960,
+        'total_eager_free_mem': 61010344960, 'max_reserved_mem': 61010345984, 'max_allocated_mem': 1024,
+        'commom_mem_pool_stats': {'blocks_unit_size': 1073741824, 'blocks_count': 1, 'blocks_stat_map':
+        {'0x12c180000000': {'block_stream_id': 0, 'block_memory_size': 61010345984}}},
+        'persistent_mem_pool_stats': {'blocks_unit_size': 1073741824, 'blocks_count': 0, 'blocks_stat_map': {}}}
     """
     if not function_memory_status['memory_stats']:
         function_memory_status['memory_stats'] = True
@@ -98,7 +98,7 @@ def memory_reserved(device_target=None):
             "WARN_DEPRECATED: The usage of mindspore.hal.memory_reserved() is deprecated."
             " Please use mindspore.runtime.memory_reserved()"
         )
-    return _memory_stats(device_target).get("total_reserved_memory", 0)
+    return _memory_reserved(device_target)
 
 
 @_check_inputs_validation
@@ -132,7 +132,7 @@ def max_memory_reserved(device_target=None):
             "WARN_DEPRECATED: The usage of mindspore.hal.max_memory_reserved() is deprecated."
             " Please use mindspore.runtime.max_memory_reserved()"
         )
-    return _memory_stats(device_target).get("max_reserved_memory", 0)
+    return _max_memory_reserved(device_target)
 
 
 def _is_initialized(device_target):
@@ -235,12 +235,12 @@ def memory_summary(device_target=None):
         return f"{sz:6d} {prefix}"
 
     metrics_to_display = [
-        ("total_reserved_memory", "Reserved memory", _format_size),
-        ("total_allocated_memory", "Allocated memory", _format_size),
-        ("total_idle_memory", "Idle memory", _format_size),
-        ("total_eager_free_memory", "Eager free memory", _format_size),
-        ("max_reserved_memory", "Max reserved memory", _format_size),
-        ("max_allocated_memory", "Max allocated memory", _format_size),
+        ("total_reserved_mem", "Reserved memory", _format_size),
+        ("total_allocated_mem", "Allocated memory", _format_size),
+        ("total_idle_mem", "Idle memory", _format_size),
+        ("total_eager_free_mem", "Eager free memory", _format_size),
+        ("max_reserved_mem", "Max reserved memory", _format_size),
+        ("max_allocated_mem", "Max allocated memory", _format_size),
     ]
 
     lines = []
@@ -289,7 +289,7 @@ def memory_allocated(device_target=None):
             "WARN_DEPRECATED: The usage of mindspore.hal.memory_allocated() is deprecated."
             " Please use mindspore.runtime.memory_allocated()"
         )
-    return _memory_stats(device_target).get("total_allocated_memory", 0)
+    return _memory_allocated(device_target)
 
 
 @_check_inputs_validation
@@ -323,7 +323,7 @@ def max_memory_allocated(device_target=None):
             "WARN_DEPRECATED: The usage of mindspore.hal.max_memory_allocated() is deprecated."
             " Please use mindspore.runtime.max_memory_allocated()"
         )
-    return _memory_stats(device_target).get("max_allocated_memory", 0)
+    return _max_memory_allocated(device_target)
 
 
 @_check_inputs_validation

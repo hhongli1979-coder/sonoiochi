@@ -56,29 +56,28 @@ void AscendMemoryManager::FreeMemFromMemPool(void *device_ptr) {
 size_t AscendMemoryManager::GetMaxUsedMemorySize() const { return AscendMemoryPool::GetInstance().GetMaxUsedMemSize(); }
 
 // Relevant function to manage memory statistics
-size_t AscendMemoryManager::GetTotalMemStatistics() const {
-  return AscendMemoryPool::GetInstance().TotalMemStatistics();
-}
-size_t AscendMemoryManager::GetTotalUsedMemStatistics() const {
+MemStatAPI AscendMemoryManager::MemoryStats() const { return AscendMemoryPool::GetInstance().MemoryStats(); }
+size_t AscendMemoryManager::TotalMemStatistics() const { return AscendMemoryPool::GetInstance().TotalMemStatistics(); }
+size_t AscendMemoryManager::TotalUsedMemStatistics() const {
   return AscendMemoryPool::GetInstance().TotalUsedMemStatistics();
 }
-size_t AscendMemoryManager::GetTotalIdleMemStatistics() const {
+size_t AscendMemoryManager::TotalIdleMemStatistics() const {
   return AscendMemoryPool::GetInstance().TotalIdleMemStatistics();
 }
-size_t AscendMemoryManager::GetTotalEagerFreeMemStatistics() const {
+size_t AscendMemoryManager::TotalEagerFreeMemStatistics() const {
   return AscendMemoryPool::GetInstance().TotalEagerFreeMemStatistics();
 }
-size_t AscendMemoryManager::GetUsedMemPeakStatistics() const {
-  return AscendMemoryPool::GetInstance().MaxMemAllocatedStatistics();
+size_t AscendMemoryManager::MaxUsedMemStatistics() const {
+  return AscendMemoryPool::GetInstance().MaxUsedMemStatistics();
 }
-size_t AscendMemoryManager::GetReservedMemPeakStatistics() const {
-  return AscendMemoryPool::GetInstance().MaxMemReservedStatistics();
+size_t AscendMemoryManager::MaxAllocatedMemStatistics() const {
+  return AscendMemoryPool::GetInstance().MaxAllocatedMemStatistics();
 }
-std::unordered_map<std::string, std::size_t> AscendMemoryManager::GetBlockCountsStatistics() const {
-  return AscendMemoryPool::GetInstance().BlockCountsStatistics();
+DeviceAddrMapMemBlockStat AscendMemoryManager::CommonMemBlockStatMap() const {
+  return AscendMemoryPool::GetInstance().CommonMemBlockStatMap();
 }
-std::unordered_map<std::string, std::size_t> AscendMemoryManager::GetBlockUnitSizeStatistics() const {
-  return AscendMemoryPool::GetInstance().BlockUnitSizeStatistics();
+DeviceAddrMapMemBlockStat AscendMemoryManager::PersistentMemBlockStatMap() const {
+  return AscendMemoryPool::GetInstance().PersistentMemBlockStatMap();
 }
 std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
 AscendMemoryManager::GetCommonMemBlocksInfoStatistics() const {
@@ -88,8 +87,8 @@ std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>
 AscendMemoryManager::GetPersistentMemBlocksInfoStatistics() const {
   return AscendMemoryPool::GetInstance().PersistentMemBlocksInfoStatistics();
 }
-void AscendMemoryManager::ResetMaxMemoryReserved() { AscendMemoryPool::GetInstance().ResetMaxMemReserved(); }
-void AscendMemoryManager::ResetMaxMemoryAllocated() { AscendMemoryPool::GetInstance().ResetMaxMemAllocated(); }
+void AscendMemoryManager::ResetMaxUsedMem() { AscendMemoryPool::GetInstance().ResetMaxUsedMem(); }
+void AscendMemoryManager::ResetMaxAllocatedMem() { AscendMemoryPool::GetInstance().ResetMaxAllocatedMem(); }
 size_t AscendMemoryManager::EmptyCache() { return AscendMemoryPool::GetInstance().EmptyCache(); }
 
 uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) {

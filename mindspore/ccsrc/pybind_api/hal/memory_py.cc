@@ -13,6 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+#include <sstream>
+#include <iomanip>
 #include "pybind_api/hal/memory_py.h"
 #include <fstream>
 #include <vector>
@@ -61,48 +64,92 @@ py::dict CreateEmptyMemoryStats() {
 }
 }  // namespace
 
+py::dict ConvertMemBlockStat(const device::MemBlockStat &block_stat) {
+  py::dict mem_block_stat_dict;
+  mem_block_stat_dict["block_stream_id"] = block_stat.block_stream_id;
+  mem_block_stat_dict["block_memory_size"] = block_stat.block_memory_size;
+  return mem_block_stat_dict;
+}
+
+std::string pointer_to_string(void *ptr) {
+  std::ostringstream oss;
+  oss << "0x" << std::hex << reinterpret_cast<uintptr_t>(ptr);
+  return oss.str();
+}
+
+py::dict ConvertMemPoolBlock(const device::MemPoolBlock &pool_block) {
+  py::dict mem_pool_block_dict;
+  mem_pool_block_dict["blocks_unit_size"] = pool_block.blocks_unit_size;
+  mem_pool_block_dict["blocks_count"] = pool_block.blocks_count;
+  py::dict blocks_stat_map;
+  for (const auto &[device_mem_ptr, block_stat] : pool_block.blocks_stat_map) {
+    blocks_stat_map[pointer_to_string(device_mem_ptr).c_str()] = ConvertMemBlockStat(block_stat);
+  }
+  mem_pool_block_dict["blocks_stat_map"] = blocks_stat_map;
+  return mem_pool_block_dict;
+}
+
+py::dict ConvertMemStatAPI(const device::MemStatAPI &stat_api) {
+  py::dict mem_stat_dict;
+  mem_stat_dict["total_reserved_mem"] = stat_api.total_reserved_mem;
+  mem_stat_dict["total_allocated_mem"] = stat_api.total_allocated_mem;
+  mem_stat_dict["total_idle_mem"] = stat_api.total_idle_mem;
+  mem_stat_dict["total_eager_free_mem"] = stat_api.total_eager_free_mem;
+  mem_stat_dict["max_reserved_mem"] = stat_api.max_reserved_mem;
+  mem_stat_dict["max_allocated_mem"] = stat_api.max_allocated_mem;
+  mem_stat_dict["commom_mem_pool_stats"] = ConvertMemPoolBlock(stat_api.common_blocks);
+  mem_stat_dict["persistent_mem_pool_stats"] = ConvertMemPoolBlock(stat_api.persistent_blocks);
+  return mem_stat_dict;
+}
+
 py::dict MemoryStats(const std::string &device_target) {
   runtime::Pipeline::Get().WaitAll();
   auto res_manager = GetResManager();
   if (res_manager == nullptr) {
-    return CreateEmptyMemoryStats();
+    MS_LOG(INFO) << "Device context of device " << device_target << " is not created yet.";
   }
 
-  // Memory statistics result to be returned.
-  py::dict memory_stats;
-  py::dict commom_mem_pool_stats;
-  py::dict persistent_mem_pool_stats;
-  // Peak memory statistics.
-  // py::dict peak_mem_stats;
+  return ConvertMemStatAPI(res_manager->MemoryStats());
+}
 
-  size_t total_mem_size = res_manager->GetTotalMemStatistics();
-  size_t total_used_mem_size = res_manager->GetTotalUsedMemStatistics();
-  size_t total_idle_mem_size = res_manager->GetTotalIdleMemStatistics();
-  size_t total_eager_free_mem_size = res_manager->GetTotalEagerFreeMemStatistics();
-  size_t used_mem_peak_size = res_manager->GetUsedMemPeakStatistics();
-  size_t reserved_mem_peak_size = res_manager->GetReservedMemPeakStatistics();
-  std::unordered_map<std::string, std::size_t> block_counts_stats = res_manager->GetBlockCountsStatistics();
-  std::unordered_map<std::string, std::size_t> block_unit_size_stats = res_manager->GetBlockUnitSizeStatistics();
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> common_mem_blocks_info =
-    res_manager->GetCommonMemBlocksInfoStatistics();
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> persistent_mem_blocks_info =
-    res_manager->GetPersistentMemBlocksInfoStatistics();
+size_t MemoryReserved(const std::string &device_target) {
+  runtime::Pipeline::Get().WaitAll();
+  auto res_manager = GetResManager();
+  if (res_manager == nullptr) {
+    MS_LOG(INFO) << "Device context of device " << device_target << " is not created yet.";
+  }
 
-  memory_stats["total_reserved_memory"] = total_mem_size;
-  memory_stats["total_allocated_memory"] = total_used_mem_size;
-  memory_stats["total_idle_memory"] = total_idle_mem_size;
-  memory_stats["total_eager_free_memory"] = total_eager_free_mem_size;
-  memory_stats["max_reserved_memory"] = reserved_mem_peak_size;
-  memory_stats["max_allocated_memory"] = used_mem_peak_size;
-  commom_mem_pool_stats["block_unit_size"] = block_unit_size_stats["common_mem_pool"];
-  commom_mem_pool_stats["block_counts"] = block_counts_stats["common_mem_pool"];
-  commom_mem_pool_stats["blocks_info"] = common_mem_blocks_info;
-  persistent_mem_pool_stats["block_counts"] = block_counts_stats["persistent_mem_pool"];
-  persistent_mem_pool_stats["block_unit_size"] = block_unit_size_stats["persistent_mem_pool"];
-  persistent_mem_pool_stats["blocks_info"] = persistent_mem_blocks_info;
-  memory_stats["commom_mem_pool_stats"] = commom_mem_pool_stats;
-  memory_stats["persistent_mem_pool_stats"] = persistent_mem_pool_stats;
-  return memory_stats;
+  return res_manager->TotalMemStatistics();
+}
+
+size_t MemoryAllocated(const std::string &device_target) {
+  runtime::Pipeline::Get().WaitAll();
+  auto res_manager = GetResManager();
+  if (res_manager == nullptr) {
+    MS_LOG(INFO) << "Device context of device " << device_target << " is not created yet.";
+  }
+
+  return res_manager->TotalUsedMemStatistics();
+}
+
+size_t MaxMemoryReserved(const std::string &device_target) {
+  runtime::Pipeline::Get().WaitAll();
+  auto res_manager = GetResManager();
+  if (res_manager == nullptr) {
+    MS_LOG(INFO) << "Device context of device " << device_target << " is not created yet.";
+  }
+
+  return res_manager->MaxAllocatedMemStatistics();
+}
+
+size_t MaxMemoryAllocated(const std::string &device_target) {
+  runtime::Pipeline::Get().WaitAll();
+  auto res_manager = GetResManager();
+  if (res_manager == nullptr) {
+    MS_LOG(INFO) << "Device context of device " << device_target << " is not created yet.";
+  }
+
+  return res_manager->MaxUsedMemStatistics();
 }
 
 void ResetMaxMemoryReserved(const std::string &device_target) {
@@ -112,7 +159,7 @@ void ResetMaxMemoryReserved(const std::string &device_target) {
     return;
   }
 
-  res_manager->ResetMaxMemoryReserved();
+  res_manager->ResetMaxAllocatedMem();
 }
 
 void ResetMaxMemoryAllocated(const std::string &device_target) {
@@ -122,7 +169,7 @@ void ResetMaxMemoryAllocated(const std::string &device_target) {
     return;
   }
 
-  res_manager->ResetMaxMemoryAllocated();
+  res_manager->ResetMaxUsedMem();
 }
 
 size_t EmptyCache(const std::string &device_target) {
@@ -271,6 +318,11 @@ void MemoryReplay(const std::string &file_path) {
 
 void RegMemory(py::module *m) {
   (void)m->def("_memory_stats", &mindspore::hal::MemoryStats, "Get memory pool's statistics.");
+  (void)m->def("_memory_reserved", &mindspore::hal::MemoryReserved, "Get the current memory reserved.");
+  (void)m->def("_memory_allocated", &mindspore::hal::MemoryAllocated, "Get the current memory allocated.");
+  (void)m->def("_max_memory_reserved", &mindspore::hal::MaxMemoryReserved, "Get the maximum recorded memory reserved.");
+  (void)m->def("_max_memory_allocated", &mindspore::hal::MaxMemoryAllocated,
+               "Get the maximum recorded memory allocated.");
   (void)m->def("_reset_max_mem_reserved", &mindspore::hal::ResetMaxMemoryReserved,
                "Reset the maximum recorded memory reserved.");
   (void)m->def("_reset_max_mem_allocated", &mindspore::hal::ResetMaxMemoryAllocated,
