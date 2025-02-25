@@ -287,54 +287,49 @@ void AscendResManager::FreePartMemorys(const std::vector<void *> &free_addrs, co
 void AscendResManager::DefragMemory() { AscendMemoryPool::GetInstance().DefragMemory(); }
 
 // Relevant function to manage memory statistics
-size_t AscendResManager::GetTotalMemStatistics() const {
+MemStatAPI AscendResManager::MemoryStats() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetTotalMemStatistics();
+  return mem_manager_->MemoryStats();
 }
 
-size_t AscendResManager::GetTotalUsedMemStatistics() const {
+size_t AscendResManager::TotalMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetTotalUsedMemStatistics();
+  return mem_manager_->TotalMemStatistics();
 }
 
-size_t AscendResManager::GetTotalIdleMemStatistics() const {
+size_t AscendResManager::TotalUsedMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetTotalIdleMemStatistics();
+  return mem_manager_->TotalUsedMemStatistics();
 }
 
-size_t AscendResManager::GetTotalEagerFreeMemStatistics() const {
+size_t AscendResManager::TotalIdleMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetTotalEagerFreeMemStatistics();
+  return mem_manager_->TotalIdleMemStatistics();
 }
 
-size_t AscendResManager::GetUsedMemPeakStatistics() const {
+size_t AscendResManager::TotalEagerFreeMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetUsedMemPeakStatistics();
+  return mem_manager_->TotalEagerFreeMemStatistics();
 }
 
-size_t AscendResManager::GetReservedMemPeakStatistics() const {
+size_t AscendResManager::UsedMemPeakStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetReservedMemPeakStatistics();
+  return mem_manager_->UsedMemPeakStatistics();
 }
 
-std::unordered_map<std::string, std::size_t> AscendResManager::GetBlockCountsStatistics() const {
+size_t AscendResManager::ReservedMemPeakStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetBlockCountsStatistics();
+  return mem_manager_->ReservedMemPeakStatistics();
 }
 
-std::unordered_map<std::string, std::size_t> AscendResManager::GetBlockUnitSizeStatistics() const {
+DeviceAddrMapMemBlockStat AscendResManager::CommonMemBlockStatMap() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetBlockUnitSizeStatistics();
+  return mem_manager_->CommonMemBlockStatMap();
 }
 
-DeviceMemInfo AscendResManager::GetCommonMemBlocksInfoStatistics() const {
+DeviceAddrMapMemBlockStat AscendResManager::PersistentMemBlockStatMap() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetCommonMemBlocksInfoStatistics();
-}
-
-DeviceMemInfo AscendResManager::GetPersistentMemBlocksInfoStatistics() const {
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetPersistentMemBlocksInfoStatistics();
+  return mem_manager_->PersistentMemBlockStatMap();
 }
 
 void AscendResManager::ResetMaxMemoryReserved() {
