@@ -37,9 +37,9 @@ namespace runtime {
 size_t SuperKernelActor::parallel_dispatch_num_ = 2;
 size_t SuperKernelActor::parallel_slice_num_ = 4;
 
-std::vector<std::pair<size_t, void *>> SuperKernelActor::streams_;
-std::vector<DeviceEventPtr> SuperKernelActor::events_;
-std::vector<AsyncRQueuePtr> SuperKernelActor::queues_;
+std::vector<std::pair<size_t, void *>> SuperKernelActor::streams_ = {};
+std::vector<DeviceEventPtr> SuperKernelActor::events_ = {};
+std::vector<AsyncRQueuePtr> SuperKernelActor::queues_ = {};
 
 namespace {
 inline void UpdateShape(const AnfNodePtr &input_node, const DeviceTensorPtr &node_device_tensor,
@@ -168,24 +168,30 @@ SuperKernelActor::~SuperKernelActor() { ClearParallelDispatchResource(); }
 void SuperKernelActor::Finalize() { ClearParallelDispatchResource(); }
 
 void SuperKernelActor::ClearParallelDispatchResource() {
+  MS_LOG(INFO) << "lzylog begin ClearParallelDispatchResource";
   if (!queues_.empty()) {
     for (auto &q : queues_) {
       q->WorkerJoin();
     }
     queues_.clear();
   }
+  MS_LOG(INFO) << "lzylog end ClearParallelDispatchResource 1";
   if (!events_.empty()) {
     events_.clear();
   }
+  MS_LOG(INFO) << "lzylog end ClearParallelDispatchResource 2";
   if (!serial_launch_kernels_to_events_.empty()) {
     serial_launch_kernels_to_events_.clear();
   }
+  MS_LOG(INFO) << "lzylog end ClearParallelDispatchResource 3";
   if (!parallel_launch_kernels_.empty()) {
     parallel_launch_kernels_.clear();
   }
+  MS_LOG(INFO) << "lzylog end ClearParallelDispatchResource 4";
   if (!serial_launch_kernels_.empty()) {
     serial_launch_kernels_.clear();
   }
+  MS_LOG(INFO) << "lzylog end ClearParallelDispatchResource 5";
 }
 
 void SuperKernelActor::Init() {
@@ -310,7 +316,7 @@ void SuperKernelActor::InitParallelDispatchResource() {
 
   const size_t kEventNum = 2;
   for (auto &kernel_actor : serial_launch_kernels_) {
-    serial_launch_kernels_to_events_[kernel_actor.get()] = std::vector<DeviceEventPtr>(kEventNum, nullptr);
+    serial_launch_kernels_to_events_[kernel_actor] = std::vector<DeviceEventPtr>(kEventNum, nullptr);
   }
 
   for (auto &item : serial_launch_kernels_to_events_) {
@@ -548,7 +554,7 @@ void SuperKernelActor::UpdateMemoryTraceMangerStatus(OpContext<DeviceTensor> *co
   }
 }
 
-void SuperKernelActor::SetTraceMemoryForKernel(const KernelActorPtr &kernel_actor, bool safe_update) {
+void SuperKernelActor::SetTraceMemoryForKernel(const KernelActor *kernel_actor, bool safe_update) {
   const auto &kernel = kernel_actor->kernel();
   MS_EXCEPTION_IF_NULL(kernel);
 
@@ -586,7 +592,7 @@ void SuperKernelActor::SetTraceMemoryForKernel(const KernelActorPtr &kernel_acto
   }
 }
 
-void SuperKernelActor::SetInputTraceMemory(const KernelActorPtr &kernel_actor) const {
+void SuperKernelActor::SetInputTraceMemory(const KernelActor *kernel_actor) const {
   const auto &merge_blocks_with_device_context = MemoryTraceManager::GetInstance().GetMergeBlocks();
   MS_EXCEPTION_IF_NULL(merge_blocks_with_device_context);
   const auto &merge_blocks = merge_blocks_with_device_context->at(kernel_actor->device_contexts_[0]);
@@ -875,7 +881,7 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
     // 2. Allocate somas memory or cached memory for this kernel.
     kernel_actor->SetSomasMemory(context);
     if (ActorDispatcher::enable_use_trace_memory()) {
-      SetTraceMemoryForKernel(kernel_actor);
+      SetTraceMemoryForKernel(kernel_actor.get());
     }
 
     // 3. Async Run Infer or Launch
@@ -978,8 +984,8 @@ void SuperKernelActor::DispatchParallelLaunchKernels(size_t index, OpContext<Dev
       if (!FetchMsgInputAndConstValueForKernel(kernel_actor.get(), context)) {
         MS_LOG(EXCEPTION) << "Failed to fetch input and const value for kernel: " << kernel->fullname_with_scope();
       }
-      SetTraceMemoryForKernel(kernel_actor, true);
-      SetInputTraceMemory(kernel_actor);
+      SetTraceMemoryForKernel(kernel_actor.get(), true);
+      SetInputTraceMemory(kernel_actor.get());
       if (!kernel_actor->max_ref_cnt_output_list_.empty()) {
         // Allocate dynamic memory for graph output.
         MemoryManagerActor::GetInstance()->AllocateMemory(&(kernel_actor->max_ref_cnt_output_list_),
@@ -1008,13 +1014,13 @@ void SuperKernelActor::DispatchSerialLaunchKernels(OpContext<DeviceTensor> *cons
   auto *default_stream = device_contexts_[0]->device_res_manager_->GetStream(0);
   for (auto &kernel_actor : serial_launch_kernels_) {
     MS_EXCEPTION_IF_NULL(kernel_actor);
-    auto comm_iter = serial_launch_kernels_to_events_.find(kernel_actor.get());
+    auto comm_iter = serial_launch_kernels_to_events_.find(kernel_actor);
     if (comm_iter == serial_launch_kernels_to_events_.end()) {
       MS_LOG(EXCEPTION) << "Not find kernel actor : " << kernel_actor->kernel()->fullname_with_scope();
     }
 
     const auto &kernel = kernel_actor->kernel_;
-    if (!FetchMsgInputAndConstValueForKernel(kernel_actor.get(), context)) {
+    if (!FetchMsgInputAndConstValueForKernel(kernel_actor, context)) {
       MS_LOG(EXCEPTION) << "Failed to fetch input and const value for kernel: " << kernel->fullname_with_scope();
     }
     SetTraceMemoryForKernel(kernel_actor, true);
@@ -1563,7 +1569,7 @@ void SuperKernelActor::PartitionParallelDispatchKernels() {
     bool need_force_resize = llm_manager.need_force_resize(kernel_name);
     if (need_force_resize || (common::AnfAlgo::IsCommunicationOp(kernel_actor->kernel_) ||
                               kernel_name == "QbmmAllReduceAdd" || kernel_name == "MatmulAllReduceAddRmsNorm")) {
-      serial_launch_kernels_.push_back(kernel_actor);
+      serial_launch_kernels_.push_back(kernel_actor.get());
     } else if (kernel_name.find(kAllReduceOpName) != std::string::npos ||
                kernel_name.find(kAllGatherOpName) != std::string::npos ||
                kernel_name.find(kReduceScatterOpName) != std::string::npos ||

@@ -36,7 +36,8 @@ process_options()
       v)
         build_option_proc_v ;;
       j)
-        export THREAD_NUM=$OPTARG ;;
+        # export THREAD_NUM=$OPTARG ;;
+        export THREAD_NUM=48 ;;
       c)
         build_option_proc_c ;;
       t)

@@ -165,12 +165,12 @@ class SuperKernelActor : public DebugAwareActor {
   void FetchPersistentDeviceTensor();
 
   void UpdateMemoryTraceMangerStatus(OpContext<DeviceTensor> *const context);
-  void SetTraceMemoryForKernel(const KernelActorPtr &kernel_actor, bool safe_update = false);
+  void SetTraceMemoryForKernel(const KernelActor *kernel_actor, bool safe_update = false);
   // Allocate block memory for use trace memory (run by static shape) step.
   void AllocateTraceMemory(OpContext<DeviceTensor> *const context) const;
   // Free block memory for use trace memory (run by static shape) step.
   void FreeTraceMemory() const;
-  void SetInputTraceMemory(const KernelActorPtr &kernel_actor) const;
+  void SetInputTraceMemory(const KernelActor *kernel_actor) const;
 
   // Handle copy output for different device type kernel.
   bool CopyHeterogeneousOutput(OpContext<DeviceTensor> *const context, const KernelActorPtr &kernel_actor) const;
@@ -262,7 +262,7 @@ class SuperKernelActor : public DebugAwareActor {
   // The variables for parallel dispatch kernel.
   bool enable_parallel_dispatch_{false};
   std::vector<std::vector<KernelActorPtr>> parallel_launch_kernels_;
-  std::vector<KernelActorPtr> serial_launch_kernels_;
+  std::vector<KernelActor *> serial_launch_kernels_;
   HashMap<KernelActor *, std::vector<DeviceEventPtr>> serial_launch_kernels_to_events_;
 
   static size_t parallel_dispatch_num_;
