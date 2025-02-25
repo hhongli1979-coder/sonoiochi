@@ -129,13 +129,17 @@ AnfNodePtr GetAccuGrad(const std::vector<AnfNodePtr> &parameters, const std::str
     if (!ParameterIsCloned(param)) {
       continue;
     }
-
     auto param_ptr = param->cast<ParameterPtr>();
+    auto param_info = param->cast<ParameterPtr>()->param_info();
     MS_EXCEPTION_IF_NULL(param_ptr);
+    MS_EXCEPTION_IF_NULL(param_info);
     auto accu_grads_name = std::string(ACCU_GRADS) + "." + weight_name;
     if (param_ptr->name() == accu_grads_name) {
+      bool requires_grad = param_info->requires_grad();
       MS_LOG(INFO) << "Find the accumulation grad node: " << param_ptr->name();
-      return param;
+      if (requires_grad) {
+        return param;
+      }
     }
   }
   return nullptr;
