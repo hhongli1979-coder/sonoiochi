@@ -738,5 +738,8 @@ REGISTER(MaskedFillInfo);
 REGISTER(AddExtInfo);
 REGISTER(SubExtInfo);
 REGISTER(DivModInfo);
+REGISTER(PolarInfo);
+REGISTER(IsCloseInfo);
+REGISTER(RemainderTensorTensorInfo);
 }  // namespace parallel
 }  // namespace mindspore
