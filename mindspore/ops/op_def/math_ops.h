@@ -150,6 +150,7 @@ GVAR_DEF(PrimitivePtr, kPrimAlltoAllAllGatherBatchMatMul,
          std::make_shared<Primitive>(kAlltoAllAllGatherBatchMatMulOpName));
 GVAR_DEF(PrimitivePtr, kPrimBatchMatMulReduceScatterAlltoAll,
          std::make_shared<Primitive>(kBatchMatMulReduceScatterAlltoAllOpName));
+
 }  // namespace prim
 }  // namespace mindspore
 
