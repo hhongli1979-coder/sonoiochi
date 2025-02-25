@@ -39,6 +39,16 @@ constexpr auto kRegOpName = "reg_op_name";
 constexpr auto kDTypeAttr = "dtype";
 constexpr auto kMultiOutput = "multi_output";
 
+#define RUN_INFER_FUNC(kernel_name, ...)                                                                               \
+  do {                                                                                                                 \
+    try {                                                                                                              \
+      ret = infer_func(__VA_ARGS__);                                                                                   \
+    } catch (const std::exception &e) {                                                                                \
+      MS_LOG(EXCEPTION) << "For " << kernel_name << ", operator failed when executing user defined file " << file_path \
+                        << "! Error message is " << e.what();                                                          \
+    }                                                                                                                  \
+  } while (false)
+
 std::vector<AbstractBasePtr> GetInputAbstract(const std::string &op_name,
                                               const std::vector<AbstractBasePtr> &input_args) {
   if (input_args.size() != 1) {
@@ -125,12 +135,7 @@ BaseShapePtr CustomInferShapeByCPP(const PrimitivePtr &primitive, const std::vec
                         << ". Add the cpp version of the infer shape function to support dynamic shape.";
     }
     std::vector<std::vector<int64_t>> ret;
-    try {
-      ret = infer_func(&ndims[0], &input_shapes[0], (&attrs));
-    } catch (const std::exception &e) {
-      MS_LOG(EXCEPTION) << "For " << kernel_name << ", operator failed when executing user defined file " << file_path
-                        << "! Error message is " << e.what();
-    }
+    RUN_INFER_FUNC(kernel_name, &ndims[0], &input_shapes[0], (&attrs));
 
     std::transform(ret.begin(), ret.end(), std::back_inserter(shape_vector),
                    [](const auto &item) { return std::make_shared<abstract::Shape>(item); });
@@ -144,12 +149,7 @@ BaseShapePtr CustomInferShapeByCPP(const PrimitivePtr &primitive, const std::vec
                         << ". Add the cpp version of the infer shape function to support dynamic shape.";
     }
     std::vector<int64_t> ret;
-    try {
-      ret = infer_func(&ndims[0], &input_shapes[0], (&attrs));
-    } catch (const std::exception &e) {
-      MS_LOG(EXCEPTION) << "For " << kernel_name << ", operator failed when executing user defined file " << file_path
-                        << "! Error message is " << e.what();
-    }
+    RUN_INFER_FUNC(kernel_name, &ndims[0], &input_shapes[0], (&attrs));
     res_shape = std::make_shared<abstract::Shape>(ret);
   }
 
@@ -163,7 +163,7 @@ TypePtr CustomInferTypeByCPP(const PrimitivePtr &primitive, const std::vector<Ab
   MS_LOG(DEBUG) << "Start infer type for " << kernel_name;
   MS_VLOG(VL_CUSTOM_OP) << "Start infer type for " << kernel_name;
   std::vector<TypeId> input_types;
-  for (size_t idx = 0; idx < input_args.size(); idx++) {
+  for (size_t idx = 0; idx < input_args.size(); ++idx) {
     auto type = CheckAndConvertUtils::GetTensorInputType(kernel_name, input_args, idx);
     MS_EXCEPTION_IF_NULL(type);
     input_types.push_back(type->type_id());
@@ -191,12 +191,7 @@ TypePtr CustomInferTypeByCPP(const PrimitivePtr &primitive, const std::vector<Ab
                         << " func name:" << func_name << ", Please add infer type function.";
     }
 
-    try {
-      ret = infer_func(input_types, (&attrs));
-    } catch (const std::exception &e) {
-      MS_LOG(EXCEPTION) << "For " << kernel_name << ", operator failed when executing user defined file " << file_path
-                        << "! Error message is " << e.what();
-    }
+    RUN_INFER_FUNC(kernel_name, input_types, (&attrs));
     std::transform(ret.begin(), ret.end(), std::back_inserter(dtype_vector),
                    [](const auto &item) { return TypeIdToType(item); });
     res_type = std::make_shared<Tuple>(dtype_vector);
@@ -208,13 +203,7 @@ TypePtr CustomInferTypeByCPP(const PrimitivePtr &primitive, const std::vector<Ab
       MS_LOG(EXCEPTION) << "Get infer type functions failed. "
                         << " func name:" << func_name << ", Please add infer type function.";
     }
-
-    try {
-      ret = infer_func(input_types, (&attrs));
-    } catch (const std::exception &e) {
-      MS_LOG(EXCEPTION) << "For " << kernel_name << ", operator failed when executing user defined file " << file_path
-                        << "! Error message is " << e.what();
-    }
+    RUN_INFER_FUNC(kernel_name, input_types, (&attrs));
     res_type = TypeIdToType(ret);
   }
 
