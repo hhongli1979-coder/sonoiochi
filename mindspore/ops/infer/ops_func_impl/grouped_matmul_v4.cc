@@ -78,7 +78,6 @@ int32_t GroupedMatmulV4FuncImpl::PrivateCheckValidation(const PrimitivePtr &prim
     return OP_CHECK_RETRY;
   }
 
-  auto expect_sum = group_type == 0 ? x_shape.front() : x_shape.back();
   const auto &group_list = group_list_opt.value().ToVector();
   auto group_list_type = group_list_type_opt.value();
   if (MS_UNLIKELY(group_list_type != 0 && group_list_type != 1)) {
@@ -97,17 +96,11 @@ int32_t GroupedMatmulV4FuncImpl::PrivateCheckValidation(const PrimitivePtr &prim
         }
       }
     }
-    MS_CHECK_VALUE(group_list.back() == expect_sum,
-                   CheckAndConvertUtils::FormatCheckIntegerMsg("group_list's last element ", group_list.back(), kEqual,
-                                                               expect_sum, primitive));
   } else {
     for (auto &e : group_list) {
       MS_CHECK_VALUE(
         e >= 0, CheckAndConvertUtils::FormatCheckIntegerMsg("element of group_list", e, kGreaterEqual, 0, primitive));
     }
-    auto actual_sum = std::accumulate(group_list.begin(), group_list.end(), 0);
-    MS_CHECK_VALUE(actual_sum == expect_sum, CheckAndConvertUtils::FormatCheckIntegerMsg(
-                                               "sum of group_list", actual_sum, kEqual, expect_sum, primitive));
   }
 
   return OP_CHECK_SUCCESS;
