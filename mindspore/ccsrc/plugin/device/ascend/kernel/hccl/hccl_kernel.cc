@@ -101,10 +101,11 @@ HcclKernel::HcclKernel()
       comm_(nullptr),
       use_lccl_{false} {}
 
-bool isSupportLccl(const std::string &group_name, const std::string &kernel_name,
-                   const std::unordered_set<std::string> &lccl_enabled_groups) {
+bool isSupportLccl(const std::string &group_name, const std::string &kernel_name) {
 #ifdef ENABLE_INTERNAL_KERNELS
   bool enable_lccl = device::ascend::EnableLccl();
+  std::unordered_set<std::string> lccl_enabled_groups =
+    MultiAscendCollectiveCommLib::GetInstance().GetLcclEnabledGroups();
   std::set<std::string> support_lccl_op_names = {kAllReduceOpName, kReduceScatterOpName,   kBroadcastOpName,
                                                  kAllGatherOpName, kMatMulAllReduceOpName, kBarrierOpName};
   if (enable_lccl && lccl_enabled_groups.find(group_name) != lccl_enabled_groups.end() &&
@@ -158,9 +159,7 @@ bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vect
     // Before calling each hccl operator, we need to wait for communicator to be initialized.
     distributed::collective::CollectiveManager::instance()->WaitCommInitDone(group_);
 #ifdef ENABLE_INTERNAL_KERNELS
-    std::unordered_set<std::string> lccl_enabled_groups =
-      MultiAscendCollectiveCommLib::GetInstance().GetLcclEnabledGroups();
-    use_lccl_ = isSupportLccl(group_, kernel_name_, lccl_enabled_groups);
+    use_lccl_ = isSupportLccl(group_, kernel_name_);
     if (use_lccl_) {
       LoadLcclLibrary();
     } else {
