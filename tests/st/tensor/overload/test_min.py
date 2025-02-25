@@ -25,8 +25,13 @@ from mindspore.common.api import _pynative_executor
 
 
 class MinPythonNet(nn.Cell):
-    def construct(self, x, axis=None, keepdims=False, *, initial=None, where=True, return_indices=False):
-        return x.min(axis, keepdims, initial=initial, where=where, return_indices=return_indices)
+    def construct(self, x, dim=None, keepdim=False, *, initial=None, where=True, return_indices=True):
+        return x.min(dim, keepdim, initial=initial, where=where, return_indices=return_indices)
+
+
+class MinPyboostNet(nn.Cell):
+    def construct(self, x):
+        return x.min()
 
 
 class MinDimNet(nn.Cell):
@@ -34,9 +39,9 @@ class MinDimNet(nn.Cell):
         return x.min(dim, keepdim)
 
 
-class MinPyboostNet(nn.Cell):
-    def construct(self, x):
-        return x.min()
+class MinimumNet(nn.Cell):
+    def construct(self, x, other):
+        return x.min(other)
 
 
 def generate_random_input(shape, dtype):
@@ -49,8 +54,8 @@ def min_forward_func1(x):
 
 
 @test_utils.run_with_cell
-def min_forward_func2(x, axis=None, keepdims=False, *, initial=None, where=True, return_indices=False):
-    return x.min(axis, keepdims, initial=initial, where=where, return_indices=return_indices)
+def min_forward_func2(x, dim=None, keepdim=False, *, initial=None, where=True, return_indices=True):
+    return x.min(dim, keepdim, initial=initial, where=where, return_indices=return_indices)
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
@@ -84,26 +89,26 @@ def test_method_min_python(mode):
     assert np.allclose(output.asnumpy(), 0.0)
 
     # test 3: using k-v args.
-    output = net(x, axis=0, keepdims=False, initial=9,
+    output = net(x, dim=0, keepdim=False, initial=9,
                  where=ms.Tensor([False, True]), return_indices=False)
     expect_output = np.array([9., 1.], dtype=np.float32)
     assert np.allclose(output.asnumpy(), expect_output)
 
     # test 4: error input.
     with pytest.raises(TypeError) as error_info:
-        net(x, axis=0, keepdims=False, initial=9,
+        net(x, dim=0, keepdim=False, initial=9,
             where=None, return_indices=False)
         _pynative_executor.sync()
     assert "Failed calling min with " in str(error_info.value)
 
     with pytest.raises(TypeError) as error_info:
-        net(x, axis=0, keepdims=False, initial=ms.Tensor([False, True]), where=ms.Tensor([False, True]),
+        net(x, dim=0, keepdim=False, initial=ms.Tensor([False, True]), where=ms.Tensor([False, True]),
             return_indices=False)
         _pynative_executor.sync()
     assert "Failed calling min with " in str(error_info.value)
 
     with pytest.raises(TypeError) as error_info:
-        net(x, axis=0, keepdims=False, initial=9,
+        net(x, dim=0, keepdim=False, initial=9,
             where=ms.Tensor([False, True]), return_indices=1)
         _pynative_executor.sync()
     assert "Failed calling min with " in str(error_info.value)
@@ -151,6 +156,28 @@ def test_method_min_pyboost(mode):
     x = ms.Tensor(np.arange(4).reshape((2, 2)).astype(np.float32))
     output = net(x)
     assert np.allclose(output.asnumpy(), 0.0)
+
+
+@arg_mark(
+    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_ascend910b'],
+    level_mark='level1',
+    card_mark='onecard',
+    essential_mark='unessential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_tensor_minimum(mode):
+    """
+    Feature: Functional
+    Description: Test functional feature with Tensor.min.
+    Expectation: success
+    """
+    ms.set_context(mode=mode, jit_config={"jit_level": "O0"})
+    net = MinimumNet()
+
+    x = ms.Tensor(np.array([1.0, 5.0, 3.0]), ms.float32)
+    other = ms.Tensor(np.array([4.0, 2.0, 6.0]), ms.float32)
+    output_x = net(x, other)
+    expect_x = ms.Tensor(np.array([1, 2, 3]), ms.float32)
+    assert np.allclose(output_x.asnumpy(), expect_x.asnumpy())
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],

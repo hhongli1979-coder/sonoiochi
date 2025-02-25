@@ -18,7 +18,7 @@ max:
     Ascend: pyboost
     CPU: pyboost
     GPU: pyboost
-    interface: function
+    interface: tensor, function
 
   - op_yaml: deprecated/max_method.yaml
     py_method: deprecated_tensor_max

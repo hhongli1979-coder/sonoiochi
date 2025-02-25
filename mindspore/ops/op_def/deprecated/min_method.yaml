@@ -3,11 +3,11 @@ min:
   args:
     input:
       dtype: tensor
-    axis:
+    dim:
       dtype: int
       type_cast: list[int], tuple[int]
       default: None
-    keepdims:
+    keepdim:
       dtype: bool
       default: False
     initial:
@@ -19,7 +19,7 @@ min:
       default: True
     return_indices:
       dtype: bool
-      default: False
+      default: True
   returns:
     value:
       dtype: tensor

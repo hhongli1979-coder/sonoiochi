@@ -35,4 +35,4 @@ mindspore.mint.max
     .. py:function:: mindspore.mint.max(input, other)
         :noindex:
 
-    详情请参考 :func:`mindspore.mint.maximum`。
+    详情请参考 :func:`mindspore.ops.maximum`。
