@@ -366,4 +366,12 @@ void ParallelContext::set_dump_device_local_norm(const bool dump_device_local_no
   dump_device_local_norm_ = dump_device_local_norm;
 }
 
+void ParallelContext::set_init_param_in_compile(const bool init_param_in_compile) {
+  init_param_in_compile_ = init_param_in_compile;
+}
+
+void ParallelContext::set_auto_parallel_new_interface(const bool auto_parallel_new_interface) {
+  auto_parallel_new_interface_ = auto_parallel_new_interface;
+}
+
 }  // namespace mindspore::parallel
