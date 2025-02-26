@@ -52,7 +52,7 @@ void AscendDeviceResManager::Initialize() {
   if (!runtime_instance_->Init()) {
     MS_LOG(EXCEPTION) << "Kernel runtime init error.";
   }
-  ResKey res_key{DeviceTargetType::kAscend, device_id};
+  ResKey res_key{DeviceType::kAscend, device_id};
   ascend_res_manager_ = static_cast<AscendResManager *>(HalResManager::GetInstance().GetOrCreateResManager(res_key));
   ascend_res_manager_->Initialize();
   initialized_ = true;
@@ -330,11 +330,6 @@ DeviceEventPtr AscendDeviceResManager::CreateRuntimeEvent(bool enable_blocking, 
 
 DeviceEventPtr AscendDeviceResManager::CreateEventWithFlag(bool enable_timing, bool blocking) {
   return ascend_res_manager_->CreateEventWithFlag(enable_timing, blocking);
-}
-
-void AscendDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor,
-                                    const std::string &to, bool blocking, bool *return_self) {
-  return ascend_res_manager_->MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
 }
 
 bool AscendDeviceResManager::GetMemUceInfo(int32_t device_id) { return ascend_res_manager_->GetMemUceInfo(device_id); }

@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,26 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "include/backend/device_type.h"
-#include "utils/log_adapter.h"
+#include "plugin/res_manager/gpu/gpu_res_manager.h"
+#include <utility>
+#include <vector>
+#include <string>
+#include <memory>
 
 namespace mindspore {
 namespace device {
-const std::string &GetDeviceNameByType(const DeviceType &type) {
-  auto iter = device_type_to_name_map.find(type);
-  if (iter == device_type_to_name_map.end()) {
-    MS_LOG(EXCEPTION) << "Illegal device type: " << type;
-  }
-  return iter->second;
-}
+namespace gpu {
 
-DeviceType GetDeviceTypeByName(const std::string &name) {
-  auto iter = device_name_to_type_map.find(name);
-  if (iter == device_name_to_type_map.end()) {
-    MS_LOG(EXCEPTION) << "Illegal device name: " << name;
-  }
-  return iter->second;
-}
+MS_REGISTER_HAL_RES_MANAGER(kGPUDevice, DeviceType::kGPU, GPUResManager);
+}  // namespace gpu
 }  // namespace device
 }  // namespace mindspore
