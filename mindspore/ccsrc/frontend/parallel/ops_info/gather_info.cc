@@ -5,7 +5,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * <url id="" type="url" status="" title="" wc="">http://www.apache.org/licenses/LICENSE-2.0</url> 
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -35,7 +35,19 @@
 
 namespace mindspore {
 namespace parallel {
+
+constexpr char kNamePadding_idx[] = "padding_idx";
+constexpr char kNameMax_norm[] = "max_norm";
+constexpr char kNameNorm_type[] = "norm_type";
+constexpr char kNameScale_grad_by_freq[] = "scale_grad_by_freq";
+constexpr int64_t kPadding_idx_Index = 2;
+constexpr int64_t kMax_norm_Index = 3;
+constexpr int64_t kNorm_type_Index = 4;
+constexpr int64_t kScale_grad_by_freq_Index = 5;
+constexpr float kNorm_type = 2.0;
+
 Status GatherInfo::GetManualSplitWithoutOffsetAttr() {
+
   auto manual_split_without_offset_iter = attrs_.find("manual_split");
   if (manual_split_without_offset_iter != attrs_.end()) {
     manual_split_ = true;
@@ -72,6 +84,7 @@ Status GatherInfo::GetManualSplitWithoutOffsetAttr() {
 }
 
 Status GatherInfo::GetManualSplitAttr() {
+
   auto manual_split_with_offset_iter = attrs_.find("manual_split_with_offset");
   if (manual_split_with_offset_iter != attrs_.end()) {
     manual_split_ = true;
@@ -102,7 +115,6 @@ Status GatherInfo::GetManualSplitAttr() {
       param_split_shapes_.push_back(param_split_row);
       index_offsets_.push_back(offset);
     }
-
     if (param_split_shapes_.empty()) {
       MS_LOG(ERROR) << name_ << ": Failed to extract param split with offset's split info";
       return FAILED;
@@ -122,6 +134,7 @@ Status GatherInfo::GetManualSplitAttr() {
 }
 
 void GatherInfo::GetBatchDims() noexcept {
+
   if (name_.find(INDEX_SELECT) != std::string::npos) {
     batch_dims_ = 0;
     return;
@@ -135,18 +148,22 @@ void GatherInfo::GetBatchDims() noexcept {
 }
 
 GatherUtilPtr GatherInfo::MakeManualUtil() {
+
   return std::make_shared<GatherManualImpl>(name_, inputs_shape_clone_, outputs_shape_clone_, axis_);
 }
 
 GatherUtilPtr SparseGatherV2Info::MakeManualUtil() {
+
   return std::make_shared<ManualImpl>(name_, inputs_shape_clone_, outputs_shape_clone_, axis_);
 }
 
 GatherUtilPtr EmbeddingLookupInfo::MakeManualUtil() {
+
   return std::make_shared<ManualImpl>(name_, inputs_shape_clone_, outputs_shape_clone_, axis_);
 }
 
 Status GatherInfo::GetAttrs() {
+
   if (attrs_.find(TARGET) != attrs_.end()) {
     target_ = GetStringAttr(TARGET);
   }
@@ -196,7 +213,6 @@ Status GatherInfo::GetAttrs() {
     MS_LOG(ERROR) << name_ << ": The axis must be 0 if manual split, bug got " << axis_;
     return FAILED;
   }
-
   if (std::find(inputs_shape_[1].begin(), inputs_shape_[1].end(), -1) != inputs_shape_[1].end()) {
     dynamic_shape_indices_ = true;
   }
@@ -211,6 +227,7 @@ Status GatherInfo::GetAttrs() {
 // return true: axis is 0, and split the first dimension of parameter and the first and second dimension of indices
 // otherwise return false
 bool GatherInfo::ShardBatchAxisAndSp(const Shape &param_strategy, const Shape &indices_strategy) const {
+
   if (axis_ != 0) {
     return false;
   }
@@ -218,7 +235,6 @@ bool GatherInfo::ShardBatchAxisAndSp(const Shape &param_strategy, const Shape &i
   if ((param_strategy.size() != 2) || (indices_strategy.size() != 2)) {
     return false;
   }
-
   if ((param_strategy[1] != 1)) {
     return false;
   }
@@ -282,13 +298,14 @@ GatherMode GatherInfo::GetGatherMode(const Shape &param_strategy, const Shape &i
     return SHARD_BATCH_AND_AXIS;
   }
 
-  if (axis_ == 0 && param_strategy[0] != NO_SPLIT_STRATEGY) {
-    if (std::find(inputs_shape_[1].begin(), inputs_shape_[1].end(), -1) != inputs_shape_[1].end()) {
-      return SHARD_AXIS_0_DYNAMIC;
+    if (axis_ == 0 && param_strategy[0] != NO_SPLIT_STRATEGY) {
+    const Shape& shape_to_check = (name_.find(EMBEDDING) != std::string::npos) ? inputs_shape_[0] : inputs_shape_[1];
+    if (std::find(shape_to_check.begin(), shape_to_check.end(), -1) != shape_to_check.end()) {
+        return SHARD_AXIS_0_DYNAMIC;
     } else {
-      return SHARD_AXIS_0_STATIC;
+        return SHARD_AXIS_0_STATIC;
     }
-  }
+    }
 
   if (axis_ == 1 && param_strategy[1] != NO_SPLIT_STRATEGY) {
     return SHARD_AXIS_1;
@@ -300,6 +317,7 @@ GatherMode GatherInfo::GetGatherMode(const Shape &param_strategy, const Shape &i
 // axis can not be split, and the strategies of batch dims must be equal
 // support repeat calculation
 Status BatchImpl::CheckStrategy(const Shape &param_strategy, const Shape &indices_strategy) {
+
   if (param_strategy[LongToSize(axis_)] != NO_SPLIT_STRATEGY) {
     MS_LOG(ERROR) << name_ << ": batch mode, the axis can not be split, but the param strategy is " << param_strategy
                   << ", and the axis is " << axis_;
@@ -329,6 +347,7 @@ Status BatchImpl::CheckStrategy(const Shape &param_strategy, const Shape &indice
 // output's strategy: [a, b, c, f, g, e]
 // dev_matrix: [a, b, f, g, c, 1, e]
 Status BatchImpl::InferDevMatrixShape() {
+
   auto indices_tmp = indices_strategy_;  // [a, b, f, g]
   auto param_tmp = param_strategy_;      // [a, b, c, d, e]  = [a, b, c, 1, e]
   (void)param_tmp.erase(param_tmp.cbegin(), param_tmp.cbegin() + LongToSize(batch_dims_));  // [C, 1, E]
@@ -374,6 +393,7 @@ Status BatchImpl::InferTensorMap() {
 // axis can not be split
 // support repeat calculation
 Status NormalImpl::CheckStrategy(const Shape &param_strategy, const Shape &indices_strategy) {
+
   if (param_strategy[LongToSize(axis_)] != NO_SPLIT_STRATEGY) {
     MS_LOG(ERROR) << name_ << ": normal mode, the axis can not be split, but the param strategy is " << param_strategy
                   << ", and the axis is " << axis_;
@@ -393,12 +413,18 @@ Status NormalImpl::CheckStrategy(const Shape &param_strategy, const Shape &indic
 // output's strategy: [c, f, g, e]
 // dev_matrix: [f, g, c, 1, e]
 Status NormalImpl::InferDevMatrixShape() {
+
   auto indices_tmp = indices_strategy_;  // [f, g]
   auto param_tmp = param_strategy_;      // [c, d, e]  = [c, 1, e]
-
-  Shape tmp = indices_tmp;
+Shape tmp;
+if (name_.find(EMBEDDING) != std::string::npos) {
+  tmp = param_tmp;
+  (void)tmp.insert(tmp.cend(), indices_tmp .cbegin(), indices_tmp .cend());  // [f, g, c, 1, e]
+}
+else {
+  tmp = indices_tmp;
   (void)tmp.insert(tmp.cend(), param_tmp.cbegin(), param_tmp.cend());  // [f, g, c, 1, e]
-
+}
   dev_matrix_shape_ = tmp;
   MS_LOG(INFO) << name_ << ": normal mode, the dev matrix shape is " << dev_matrix_shape_;
   return SUCCESS;
@@ -421,8 +447,14 @@ Status NormalImpl::InferTensorMap() {
   (void)out_map.erase(out_map.cbegin() + LongToSize(axis_));                                             // [c, e]
   (void)out_map.insert(out_map.cbegin() + LongToSize(axis_), indices_map.cbegin(), indices_map.cend());  // [c, f, g, e]
 
+if (name_.find("EMBEDDING") != std::string::npos) {
+  inputs_tensor_map_.push_back(indices_map);  // indices
+  inputs_tensor_map_.push_back(param_map);    // param
+} else {
   inputs_tensor_map_.push_back(param_map);    // param
   inputs_tensor_map_.push_back(indices_map);  // indices
+}
+
   outputs_tensor_map_.push_back(out_map);     // out
   return SUCCESS;
 }
@@ -492,12 +524,14 @@ Status ManualImpl::CheckStrategy(const Shape &param_strategy, const Shape &indic
 }
 
 Status ManualImpl::InferDevMatrixShape() {
+
   dev_matrix_shape_ = param_strategy_;
   MS_LOG(INFO) << name_ << ": manual mode, the dev matrix shape is " << dev_matrix_shape_;
   return SUCCESS;
 }
 
 Status ManualImpl::InferTensorMap() {
+
   Shape param_map;
   size_t size = inputs_shape_[0].size();
   for (size_t i = 0; i < size; ++i) {
@@ -518,9 +552,18 @@ Status ManualImpl::InferTensorMap() {
 }
 
 Status ManualImpl::InferTensorInfo() {
+
   // infer tensor shape
-  Shape input_shape = inputs_shape_.at(0);
-  Shape input_index_shape = inputs_shape_.at(1);
+
+  Shape input_shape ;
+Shape input_index_shape;
+  if (name_.find(EMBEDDING) != std::string::npos) {
+  input_shape = inputs_shape_.at(1);
+  input_index_shape = inputs_shape_.at(0);
+  } else {
+  input_shape = inputs_shape_.at(0);
+  input_index_shape = inputs_shape_.at(1);
+  }
   Shape output_shape = outputs_shape_.at(0);
   int64_t rank = g_device_manager->rank_index_in_stage();
   // infer tensor layout
@@ -559,6 +602,7 @@ Status ManualImpl::InferTensorInfo() {
 }
 
 Status ManualImpl::InferOffset() {
+
   CheckGlobalDeviceManager();
   size_t rank = LongToSize(g_device_manager->rank_index_in_stage());
 
@@ -579,6 +623,7 @@ Status ManualImpl::InferOffset() {
 }
 
 Status ManualImpl::InferReplaceGraph(const CNodePtr &cnode) {
+
   if (target_ == CPU) {  // if target is CPU, no need to replace graph
     return SUCCESS;
   }
@@ -613,6 +658,7 @@ Status ManualImpl::InferReplaceGraph(const CNodePtr &cnode) {
 }
 
 Status GatherManualImpl::InferReplaceGraph(const CNodePtr &cnode) {
+
   if (target_ == CPU) {  // if target is CPU, no need to replace graph
     return SUCCESS;
   }
@@ -648,6 +694,7 @@ Status GatherManualImpl::InferReplaceGraph(const CNodePtr &cnode) {
 }
 
 Status ManualImpl::InferReplaceOps() {
+
   if (target_ != CPU) {  // if target is not CPU, no need to replace ops
     return SUCCESS;
   }
@@ -673,6 +720,7 @@ Status ManualImpl::InferReplaceOps() {
 }
 
 Status ShardBatchAndAxisImpl::InferDevMatrixShape() {
+
   dev_matrix_shape_ = {indices_strategy_[0], param_strategy_[0]};
   MS_LOG(INFO) << name_ << ": Sharding batch and axis, the dev matrix is " << dev_matrix_shape_;
   // if forward use reducescatter, the output's dev matrix is {index_strategy[0] * param_strategy[0]}
@@ -692,6 +740,7 @@ Status ShardBatchAndAxisImpl::InferDevMatrixShape() {
 }
 
 Status ShardBatchAndAxisImpl::InferTensorMap() {
+
   Shape param_tensor_map = {0, MAP_NONE};
   Shape indices_tensor_map = {1, MAP_NONE};
   Shape out_tensor_map;
@@ -708,9 +757,15 @@ Status ShardBatchAndAxisImpl::InferTensorMap() {
 }
 
 Status ShardBatchAndAxisImpl::InferBias() {
+
   CheckGlobalDeviceManager();
   int64_t rank = g_device_manager->rank_index_in_stage();
-  auto input_shape = inputs_shape_.at(0);
+  Shape input_shape ;
+  if (name_.find(EMBEDDING) != std::string::npos) {
+  input_shape = inputs_shape_.at(1);
+  } else {
+  input_shape = inputs_shape_.at(0);
+  }
   MS_EXCEPTION_IF_ZERO("param_strategy_[0]", param_strategy_[0]);
   slice_size_ = input_shape[0] / param_strategy_[0];
   bias_ = rank % param_strategy_[0] * slice_size_;
@@ -720,6 +775,7 @@ Status ShardBatchAndAxisImpl::InferBias() {
 }
 
 Status ShardBatchAxisAndSpImpl::InferDevMatrixShape() {
+
   dev_matrix_shape_ = {indices_strategy_[0], indices_strategy_[1], param_strategy_[0]};
   MS_LOG(INFO) << name_ << ": Sharding batch, axis and sp, the dev matrix is " << dev_matrix_shape_;
   // axis_split_forward_allreduce_ is always true
@@ -739,6 +795,7 @@ Status ShardBatchAxisAndSpImpl::InferDevMatrixShape() {
 }
 
 Status ShardBatchAxisAndSpImpl::InferTensorMap() {
+
   Shape param_tensor_map = {0, MAP_NONE};
   Shape indices_tensor_map = {2, 1};
   Shape out_tensor_map;
@@ -756,8 +813,17 @@ Status ShardBatchAxisAndSpImpl::InferTensorMap() {
 }
 
 void ShardAxisImpl::SetAttribute(const Shape &param_strategy) {
+
   // axis=0, index_shape(0)%param_strategy(0) must be 0
-  Shape index_shape = inputs_shape_.at(1);
+  Shape index_shape ;
+
+  if (name_.find(EMBEDDING) != std::string::npos) {
+  index_shape = inputs_shape_.at(0);
+  } else {
+  index_shape = inputs_shape_.at(1);
+  }
+
+
   MS_EXCEPTION_IF_ZERO("param_strategy.at(0)", param_strategy.at(0));
   if ((axis_ == 0) && (index_shape.at(0) % param_strategy.at(0) != 0) && !dynamic_shape_indices_) {
     MS_LOG(INFO) << name_ << ": index_shape(0) can't be divided by param_strategy(0), use allreduce in forward";
@@ -781,6 +847,7 @@ void ShardAxisImpl::SetAttribute(const Shape &param_strategy) {
 }
 
 Status ShardAxisImpl::CheckSplitAxisStrategy(const Shape &param_strategy, const Shape &indices_strategy) {
+
   // param_strategy(axis) != 1, index can't be split
   auto stage_device_size = g_device_manager->GetDeviceListInThisStage().size();
   std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
@@ -812,17 +879,22 @@ Status ShardAxisImpl::CheckSplitAxisStrategy(const Shape &param_strategy, const 
 }
 
 Status ShardAxisImpl::CheckStrategy(const Shape &param_strategy, const Shape &indices_strategy) {
-  // only support 1-dim and 2-dim param
-  if (inputs_shape_.at(0).size() != 1 && inputs_shape_.at(0).size() != 2) {
-    MS_LOG(ERROR) << name_ << ": Don't support param dim " << inputs_shape_.at(0).size();
-    return FAILED;
-  }
 
-  // don't support scalar index
-  if (inputs_shape_[1].empty()) {
-    MS_LOG(ERROR) << name_ << ": Don't support scalar index.";
-    return FAILED;
-  }
+  // only support 1-dim and 2-dim param
+    const int shape_index = (name_.find(EMBEDDING) != std::string::npos) ? 1 : 0;
+    const int scalar_index = (name_.find(EMBEDDING) != std::string::npos) ? 0 : 1;
+
+    if (inputs_shape_.at(shape_index).size() != 1 && inputs_shape_.at(shape_index).size() != 2) {
+        MS_LOG(ERROR) << name_ << ": Don't support param dim " << inputs_shape_.at(shape_index).size();
+        return FAILED;
+    }
+
+
+    if (inputs_shape_.at(scalar_index).empty()) {
+        MS_LOG(ERROR) << name_ << ": Don't support scalar index.";
+        return FAILED;
+    }
+
 
   // axis != 0, param_shape(0)%(param_strategy(0)*param_strategy(axis)) must be 0
   MS_EXCEPTION_IF_ZERO("param_strategy", param_strategy.at(0) * param_strategy.at(LongToSize(axis_)));
@@ -842,8 +914,8 @@ Status ShardAxisImpl::CheckStrategy(const Shape &param_strategy, const Shape &in
 }
 
 Status ShardAxisImpl::InferDevMatrixShape() {
-  dev_matrix_shape_ = param_strategy_;
 
+  dev_matrix_shape_ = param_strategy_;
   // infer out dev_matrix_shape
   // axis is not 0, split axis
   if (axis_ != 0 && param_strategy_.at(LongToSize(axis_)) != 1) {
@@ -871,15 +943,18 @@ Status ShardAxisImpl::InferDevMatrixShape() {
       (void)out_dev_matrix_shape_.insert(out_dev_matrix_shape_.begin(), repeated_calculation_num_);
     }
   }
-
   return SUCCESS;
 }
 
 Status ShardAxisImpl::InferTensorMap() {
+
   // param_strategy(axis) is not 1
   // infer input tensor map
-  size_t param_size = inputs_shape_.at(0).size();
-  size_t index_size = inputs_shape_.at(1).size();
+
+   const int param_index = (name_.find(EMBEDDING) != std::string::npos) ? 1 : 0;
+   const int index_index = (name_.find(EMBEDDING) != std::string::npos) ? 0 : 1;
+   size_t param_size = inputs_shape_.at(param_index).size();
+   size_t index_size = inputs_shape_.at(index_index).size();
   Shape tensor_map_index;
   Shape tensor_map_params;
 
@@ -887,10 +962,11 @@ Status ShardAxisImpl::InferTensorMap() {
   for (size_t i = 0; i < param_size; ++i) {
     tensor_map_params.push_back(SizeToLong(param_size - i - 1));
   }
+    const auto& first_tensor_map = (name_.find(EMBEDDING) != std::string::npos) ? tensor_map_index : tensor_map_params;
+    const auto& second_tensor_map = (name_.find(EMBEDDING) != std::string::npos) ? tensor_map_params : tensor_map_index;
 
-  (void)inputs_tensor_map_.emplace_back(std::move(tensor_map_params));
-  (void)inputs_tensor_map_.emplace_back(std::move(tensor_map_index));
-
+    inputs_tensor_map_.emplace_back(std::move(first_tensor_map));
+    inputs_tensor_map_.emplace_back(std::move(second_tensor_map));
   // infer output tensor map
   Shape tensor_map_out;
   if (axis_ == 0) {
@@ -917,11 +993,11 @@ Status ShardAxisImpl::InferTensorMap() {
     }
   }
   (void)outputs_tensor_map_.emplace_back(std::move(tensor_map_out));
-
   return SUCCESS;
 }
 
 Status ShardAxisImpl::InferTensorInfo() {
+
   // infer tensor layout
   TensorLayout input_tensor_layout;
   TensorLayout input_index_layout;
@@ -946,6 +1022,7 @@ Status ShardAxisImpl::InferTensorInfo() {
 }
 
 Status ShardAxisImpl::InferGroup() {
+
   size_t dim = LongToSize(axis_);
 
   int64_t rank = g_device_manager->global_rank();
@@ -985,6 +1062,7 @@ Status ShardAxisImpl::InferGroup() {
 }
 
 Status ShardAxisImpl::InferForwardCommunication() {
+
   forward_op_.clear();
   // don't split axis or target is not CPU, no need forward communication
   if (target_ != CPU) {
@@ -1012,15 +1090,22 @@ Status ShardAxisImpl::InferForwardCommunication() {
   OperatorParams params;
   OperatorArgs args = std::make_pair(attrs, params);
   Operator op = std::make_pair(operator_name, args);
-
   forward_op_.push_back(op);
   return SUCCESS;
 }
 
 Status ShardAxisImpl::InferBias() {
+
   CheckGlobalDeviceManager();
   int64_t rank = g_device_manager->rank_index_in_stage();
-  auto input_shape = inputs_shape_.at(0);
+
+  Shape input_shape ;
+
+  if (name_.find(EMBEDDING) != std::string::npos) {
+  input_shape = inputs_shape_.at(1);
+  } else {
+  input_shape = inputs_shape_.at(0);
+  }
   // params_size=1, axis=0
   if ((input_shape.size() == 1) && (axis_ == 0)) {
     MS_EXCEPTION_IF_ZERO("param_strategy_.at(0)", param_strategy_.at(0));
@@ -1072,6 +1157,7 @@ Status ShardAxisImpl::InferBias() {
 }
 
 Status ShardAxisImpl::InferReplaceGraph(const CNodePtr &cnode) {
+  
   if (target_ == CPU) {
     return SUCCESS;
   }
@@ -1091,7 +1177,7 @@ Status ShardAxisImpl::InferReplaceGraph(const CNodePtr &cnode) {
   auto relu = gen_g.PushBack({gen_g.NewOpInst(RELU), sub});
   auto minimum = gen_g.PushBack({gen_g.NewOpInst(MINIMUM), relu, CreateInt32Tensor(slice_size_ - 1)});
   auto equal = gen_g.PushBack({gen_g.NewOpInst(EQUAL), sub, minimum});
-
+  
   AnfNodePtr gather_v2{nullptr};
   auto replace_op_name = GetPrimNameFromInfoName(replace_op_name_);
   if (replace_op_name == INDEX_SELECT) {
@@ -1100,7 +1186,11 @@ Status ShardAxisImpl::InferReplaceGraph(const CNodePtr &cnode) {
   } else if (replace_op_name == GATHERV2) {
     gather_v2 = gen_g.PushBack(
       {gen_g.NewOpInst(replace_op_name_), gen_g.virtual_input_node(), minimum, CreatInt64Imm(axis_), CreatInt64Imm(0)});
-  } else {
+  } else if (replace_op_name == EMBEDDING) {
+  gather_v2 = gen_g.PushBack(
+      {gen_g.NewOpInst(replace_op_name_),  minimum, gen_g.virtual_input_node(),NewValueNode(kNone),NewValueNode(kNone), CreateFP32Imm(2.0), CreateBoolImm(false) });
+  }
+  else {
     gather_v2 =
       gen_g.PushBack({gen_g.NewOpInst(replace_op_name_), gen_g.virtual_input_node(), minimum, CreatInt64Imm(axis_)});
   }
@@ -1109,28 +1199,50 @@ Status ShardAxisImpl::InferReplaceGraph(const CNodePtr &cnode) {
   auto dtype_id =
     gen_g.PushBack({gen_g.NewOpInst(DTYPETOENUM), CreateStringImm("DtypeToEnum"), CreateStringImm("dtype"), dtype});
   auto cast = gen_g.PushBack({gen_g.NewOpInst(CAST), equal, dtype_id});
+  
   auto expand_dims = gen_g.PushBack({gen_g.NewOpInst(EXPAND_DIMS), cast, CreatInt64Imm(axis_ - 1)});
+  
   auto mul = gen_g.PushBack({gen_g.NewOpInst(MUL), gather_v2, expand_dims});
+  
   // don't need expand dim, if param_size = 1
-  if (inputs_shape_.at(0).size() == 1) {
+// 判断是否需要记录警告和执行操作的标志
+    bool IsUseMul = false;
+
+    if (name_.find("EMBEDDING") != std::string::npos) {
+    // 检查第二个维度
+    IsUseMul = inputs_shape_.at(1).size() == 1;
+    } else {
+    // 默认检查第一个维度
+    IsUseMul = inputs_shape_.at(0).size() == 1;
+    }
+// 如果满足条件，则记录日志并执行相应的操作
+    if (IsUseMul) {
+    
     mul = gen_g.PushBack({gen_g.NewOpInst(MUL), gather_v2, cast});
-  }
+    }
   if (InferGroup() != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": Infer Group failed.";
     return FAILED;
   }
+  
   Attr attr_op = std::make_pair(OP, MakeValue(REDUCE_OP_SUM));
+  
   Attr attr_group = std::make_pair(GROUP, MakeValue(group_.name()));
+  
   OperatorAttrs attrs = {attr_op, attr_group};
   AnfNodePtr reduce_op;
+
   if (dynamic_shape_indices_ || axis_split_forward_allreduce_ || is_assigned_parallel_) {
     reduce_op = gen_g.PushBack({gen_g.NewOpInst(ALL_REDUCE, attrs), mul});
   } else {
     reduce_op = gen_g.PushBack({gen_g.NewOpInst(REDUCE_SCATTER, attrs), mul});
   }
+  
   std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {std::make_pair(sub, 2), std::make_pair(gather_v2, 1)};
   if (replace_op_name == INDEX_SELECT) {
     input_nodes = {std::make_pair(sub, 3), std::make_pair(gather_v2, 1)};
+  } else if(replace_op_name == EMBEDDING) {
+  input_nodes = {std::make_pair(sub, 1), std::make_pair(gather_v2, 2)};
   }
   replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
     std::make_pair(input_nodes, reduce_op));
@@ -1139,18 +1251,21 @@ Status ShardAxisImpl::InferReplaceGraph(const CNodePtr &cnode) {
 }
 
 Status ShardAxisImpl::InferReplaceOps() {
+  
   if (target_ != CPU) {  // if target is not CPU, no need to replace ops
     return SUCCESS;
   }
 
   int64_t bias = 0;
-
+  
   if (InferBias() != SUCCESS) {
+    
     MS_LOG(ERROR) << name_ << ": Infer offset failed.";
     return FAILED;
   }
+  
   bias = bias_;
-
+  
   OperatorName op_name = EMBEDDING_LOOKUP;
   OperatorAttrs attrs;
   Attr param_offset = std::make_pair("offset", MakeValue(bias));
@@ -1163,24 +1278,31 @@ Status ShardAxisImpl::InferReplaceOps() {
 }
 
 Status GatherInfo::CheckStrategy(const StrategyPtr &strategy) {
+
   if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
     return FAILED;
   }
   gather_util_ = nullptr;
   gather_mode_ = INVALID;
 
-  // param slice shape preferably 32Byte aligned
-  auto param_shape = inputs_shape_[0];
-  auto input_dim = strategy->GetInputDim();
-  auto param_strategy = input_dim[0];
-  auto indices_strategy = input_dim[1];
-  MS_LOG(INFO) << name_ << ": the indices shape is " << inputs_shape_[1] << ", the strategy is " << input_dim[1];
-  MS_EXCEPTION_IF_ZERO("param_strategy.at(param_strategy.size() - 1)", param_strategy.at(param_strategy.size() - 1));
+    Shape param_shape;
+    Strategies input_dim = strategy->GetInputDim();
+    Dimensions param_strategy;
+    Dimensions indices_strategy;
+
+if (name_.find(EMBEDDING) != std::string::npos) {
+    param_shape = inputs_shape_[1];
+    param_strategy = input_dim[1];
+    indices_strategy = input_dim[0];
+} else {
+    param_shape = inputs_shape_[0];
+    param_strategy = input_dim[0];
+    indices_strategy = input_dim[1];
+}
   auto slice_shape = param_shape.at(param_shape.size() - 1) / param_strategy.at(param_strategy.size() - 1);
   if ((target_ != CPU) && (slice_shape % 8 != 0) && (slice_shape != 1)) {
-    MS_LOG(WARNING) << "Gather: Last dim of param slice shape is not 32Byte aligned.";
+    
   }
-
   // get the gather mode, and choose the the corresponding implementation
   gather_mode_ = GetGatherMode(param_strategy, indices_strategy);
   switch (gather_mode_) {
@@ -1241,12 +1363,13 @@ Status GatherInfo::CheckStrategy(const StrategyPtr &strategy) {
       MS_LOG(ERROR) << name_ << ": invalid gather mode: " << gather_mode_;
       return FAILED;
   }
-
+   
   gather_util_->set_dynamic_shape_flag(dynamic_shape_flag_);
   gather_util_->set_inputs_divisor(inputs_divisor_);
   gather_util_->set_outputs_divisor(outputs_divisor_);
 
   gather_util_->DivisorsReplaceShapes();
+  
   if (gather_util_->CheckStrategy(param_strategy, indices_strategy) != SUCCESS) {
     return FAILED;
   }
@@ -1255,14 +1378,12 @@ Status GatherInfo::CheckStrategy(const StrategyPtr &strategy) {
   gather_util_->set_param_strategy(param_strategy);
   gather_util_->set_indices_strategy(indices_strategy);
   gather_util_->set_gather_mode(gather_mode_);
-  MS_LOG(INFO) << name_ << ": the gather mode is " << gather_util_->GatherModeToString();
-
   repeated_num_in_dev_matrix_right_ = gather_util_->repeated_num_in_dev_matrix_right();  // set the base class member
-
   return SUCCESS;
 }
 
 Status GatherInfo::CheckStrategyForDynamicShape(const StrategyPtr &strategy) {
+
   Strategies strategies = strategy->GetInputDim();
   auto param_strategy = strategies[0];
   if (param_strategy[axis_] != 1 && inputs_shape_[0][axis_] == -1) {
@@ -1275,6 +1396,7 @@ Status GatherInfo::CheckStrategyForDynamicShape(const StrategyPtr &strategy) {
 }
 
 Status GatherInfo::CheckOutputStrategy(const StrategyPtr &out_strategy) {
+
   if (out_strategy == nullptr) {
     MS_LOG(INFO) << name_ << ": The output strategy is null";
     return SUCCESS;
@@ -1333,13 +1455,16 @@ Status GatherInfo::CheckOutputStrategy(const StrategyPtr &out_strategy) {
 }
 
 void GatherInfo::DealWithBatchDimsMirrorOp() noexcept {
+
   OperatorVector op_for_batch_dims;
   mirror_ops_.push_back(op_for_batch_dims);
 }
 
 Status GatherInfo::InferMirrorOps() {
+  
   mirror_ops_.clear();
   Shape input_a_tensor_map = inputs_tensor_map_.at(0);
+  
   std::vector<Group> input_a_group;
   if (CreateGroupByTensorMap(input_a_tensor_map, &input_a_group) != SUCCESS) {
     ReportError(name_ + " : Create group for input a failed.");
@@ -1347,6 +1472,7 @@ Status GatherInfo::InferMirrorOps() {
   }
 
   OperatorVector op_for_input_a, op_for_input_b, op_for_axis;
+
   if (input_a_group.empty()) {
     MS_LOG(INFO) << name_ << " : The mirror group is empty.";
     return SUCCESS;
@@ -1354,7 +1480,6 @@ Status GatherInfo::InferMirrorOps() {
     op_for_input_a = CreateMirrorOps(input_a_group[0].name(), input_a_group[0].GetDevNum());
     MS_LOG(INFO) << name_ << " : Create the mirror ops for input a success, group is " << input_a_group[0].name();
   }
-
   mirror_ops_.push_back(op_for_input_a);
   mirror_ops_.push_back(op_for_input_b);
   mirror_ops_.push_back(op_for_axis);
@@ -1364,6 +1489,7 @@ Status GatherInfo::InferMirrorOps() {
 }
 
 Status GatherInfo::InferDevMatrixShape() {
+
   if (gather_util_->InferDevMatrixShape() != SUCCESS) {
     return FAILED;
   }
@@ -1373,9 +1499,9 @@ Status GatherInfo::InferDevMatrixShape() {
 }
 
 Status GatherInfo::InferTensorMap() {
+
   // the dev matrix shape may be changed if repeat calculation, so need to reset the dev matrix shape for gather_util
   gather_util_->set_dev_matrix_shape(dev_matrix_shape_);
-
   if (gather_util_->InferTensorMap() != SUCCESS) {
     return FAILED;
   }
@@ -1386,6 +1512,7 @@ Status GatherInfo::InferTensorMap() {
 }
 
 Status GatherUtil::InferTensorInfoNoSplitAxis() {
+
   TensorLayout input_tensor_layout;
   TensorLayout input_index_layout;
   TensorLayout output_tensor_layout;
@@ -1409,6 +1536,7 @@ Status GatherUtil::InferTensorInfoNoSplitAxis() {
 }
 
 void GatherUtil::DivisorsReplaceShapes() {
+
   if (!dynamic_shape_flag_) {
     return;
   }
@@ -1545,7 +1673,95 @@ std::shared_ptr<Strategies> GatherInfo::GenerateBatchStrategies() {
   return std::make_shared<Strategies>(strategy_v);
 }
 
+Status EmbeddingInfo::InferMirrorOps() {
+  mirror_ops_.clear();
+  Shape input_a_tensor_map = inputs_tensor_map_.at(0);
+  std::vector<Group> input_a_group;
+  if (CreateGroupByTensorMap(input_a_tensor_map, &input_a_group) != SUCCESS) {
+    ReportError(name_ + " : Create group for input a failed.");
+    return FAILED;
+  }
+
+  OperatorVector op_for_input_a, op_for_input_b;
+
+  if (input_a_group.empty()) {
+    MS_LOG(INFO) << name_ << " : The mirror group is empty.";
+    return SUCCESS;
+  } else {
+    op_for_input_a = CreateMirrorOps(input_a_group[0].name(), input_a_group[0].GetDevNum());
+    MS_LOG(INFO) << name_ << " : Create the mirror ops for input a success, group is " << input_a_group[0].name();
+  }
+  mirror_ops_.push_back(op_for_input_a);
+  mirror_ops_.push_back(op_for_input_b);
+  DealWithBatchDimsMirrorOp();
+
+  return SUCCESS;
+}
+
+Status EmbeddingInfo::GetAttrs() {
+ auto padding_idx_input_ptr = input_value_[kPadding_idx_Index];
+  if (!padding_idx_input_ptr->isa<None>()) {
+    auto padding_idx = GetScalarValueFromInputsWithCheck<int64_t>(input_value_, name_, kNamePadding_idx);
+    MS_LOG(ERROR) << "padding_idx must be none, but get " << padding_idx.value() << std::endl;
+    return FAILED;
+  }
+  auto max_norm_input_ptr = input_value_[kMax_norm_Index];
+  if (!max_norm_input_ptr->isa<None>()) {
+    auto max_norm = GetScalarValueFromInputsWithCheck<float>(input_value_, name_, kNameMax_norm);
+    MS_LOG(ERROR) << "max_norm must be none, but get " << max_norm.value() << std::endl;
+    return FAILED;
+  }
+
+  auto norm_type_input_ptr = input_value_[kNorm_type_Index];
+  if (!norm_type_input_ptr->isa<None>()) {
+    auto norm_type = GetScalarValueFromInputsWithCheck<float>(input_value_, name_, kNameNorm_type);
+    if (norm_type.value() != kNorm_type) {
+      MS_LOG(ERROR) << "norm_type must be 2.0, but get " << norm_type.value() << std::endl;
+      return FAILED;
+    }
+  }
+
+  auto scale_grad_by_freq_input_ptr = input_value_[kScale_grad_by_freq_Index];
+  if (!scale_grad_by_freq_input_ptr->isa<None>()) {
+    auto scale_grad_by_freq = GetScalarValueFromInputsWithCheck<bool>(input_value_, name_, kNameScale_grad_by_freq);
+    if (scale_grad_by_freq.value()) {
+      MS_LOG(ERROR) << "scale_grad_by_freq must be False, but got " << (scale_grad_by_freq.value() ? "true" : "false")
+                    << std::endl;
+      return FAILED;
+    }
+  }
+
+  if (attrs_.find(TARGET) != attrs_.end()) {
+    target_ = GetStringAttr(TARGET);
+  }
+
+
+  // get axis, the third input is the axis, is a ValueNode, embeddinglookup doesn't have axis, and its offset.
+  if (target_ != CPU) {
+    auto params_shape = inputs_shape_.at(1);
+    if (params_shape.empty()) {
+      MS_LOG(ERROR) << name_ << ": weight can not be a scalar!";
+      return FAILED;
+    }
+  }
+
+  if (GetManualSplitAttr() != SUCCESS) {
+    return FAILED;
+  }
+
+  if (std::find(inputs_shape_[0].begin(), inputs_shape_[0].end(), -1) != inputs_shape_[0].end()) {
+    dynamic_shape_indices_ = true;
+  }
+#if defined(__linux__) && defined(WITH_BACKEND)
+  if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
+    dynamic_shape_indices_ = true;
+  }
+#endif
+  return SUCCESS;
+}
+
 REGISTER(GatherInfo);
+REGISTER(EmbeddingInfo);
 REGISTER(IndexSelectInfo);
 REGISTER(SparseGatherV2Info);
 REGISTER(EmbeddingLookupInfo);
