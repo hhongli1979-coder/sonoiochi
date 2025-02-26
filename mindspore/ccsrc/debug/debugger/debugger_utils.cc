@@ -470,6 +470,12 @@ bool ProcessOverflow(const device::DeviceAddressPtr &overflow_result, uint32_t s
 
 void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, const DeviceContext *device_context,
                         uint32_t stream_id, const TensorInfoCommForDump &tensor_info_comm) {
+  for (const auto &tensor_info : tensor_info_list) {
+    MS_LOG(ERROR) << "file_path_prefix: " << tensor_info_comm.file_path_prefix << " io: " << tensor_info.io << " slot: " << tensor_info.io_index;
+    MS_LOG(ERROR) << "format: " << tensor_info.format << " host_type: " << TypeIdToString(tensor_info.host_type);
+    MS_LOG(ERROR) << "host_shape: " << ShapeToString(tensor_info.host_shape) << " device_size: " << tensor_info.device_size;
+  }
+
   bool dump_tensor = DumpJsonParser::GetInstance().IsTensorDump();
   bool overflow_flag = (DumpJsonParser::GetInstance().op_debug_mode() == DumpJsonParser::DUMP_BOTH_OVERFLOW);
   uint32_t set_overflow_num = DumpJsonParser::GetInstance().overflow_number();
@@ -525,6 +531,9 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
       }
       host_size = ModifySize(host_type, host_size);
       size_t device_size = tensor_info.device_size;
+      MS_LOG(ERROR) << "ENTER file_path_prefix: " << tensor_info_comm.file_path_prefix << " io: " << tensor_info.io << " slot: " << tensor_info.io_index;
+      MS_LOG(ERROR) << "ENTER format: " << tensor_info.format << " host_type: " << TypeIdToString(tensor_info.host_type);
+      MS_LOG(ERROR) << "ENTER host_shape: " << ShapeToString(tensor_info.host_shape) << " device_size: " << tensor_info.device_size;
       if (host_size > device_size) {
         MS_LOG(ERROR) << "Dump host size " << host_size << " greater than device size " << device_size;
         continue;
