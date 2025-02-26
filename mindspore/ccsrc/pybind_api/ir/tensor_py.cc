@@ -1087,17 +1087,6 @@ void TensorPyImpl::RemoveTensorBackwardHook(uint64_t handle_id) {
   pynative::autograd::RegisterHook::RemoveTensorBackwardHook(handle_id);
 }
 
-py::object TensorPyImpl::GetPythonTensor() {
-  static PyObject *tensor_module{nullptr};
-  static std::mutex tensor_mutex;
-
-  std::lock_guard<std::mutex> guard(tensor_mutex);
-  if (tensor_module == nullptr) {
-    tensor_module = PyImport_ImportModule("mindspore.common.tensor");
-  }
-  return py::reinterpret_borrow<py::object>(tensor_module);
-}
-
 py::list TensorPyImpl::GetHooks(const TensorPyPtr &tensorpy) {
   auto tensor = tensorpy->GetTensor().get();
   return pynative::autograd::RegisterHook::GetHooks(*tensor);
@@ -1475,7 +1464,7 @@ void RegTensorPy(const py::module *m) {
                                      &args.shape_, &args.init_, &args.internal_, &args.const_arg_, &args.device_)) {
       MS_EXCEPTION(TypeError) << "Not support tensor input parameter type!!!";
     }
-    auto p = TensorPyImpl::GetPythonTensor().attr("_init")(
+    auto p = GetPythonTensor().attr("_init")(
       py::cast<py::object>(py::handle(args.input_data_)), py::cast<py::object>(py::handle(args.dtype_)),
       py::cast<py::object>(py::handle(args.shape_)), py::cast<py::object>(py::handle(args.init_)),
       py::cast<py::object>(py::handle(args.const_arg_)), py::cast<py::object>(py::handle(args.device_)));

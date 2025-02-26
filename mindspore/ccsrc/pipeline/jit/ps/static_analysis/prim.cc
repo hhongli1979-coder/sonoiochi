@@ -41,6 +41,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/primfunc_utils.h"
+#include "include/common/utils/tensor_py.h"
 #include "ir/anf.h"
 #include "ir/cell.h"
 #include "mindspore/ops/op_def/arithmetic_ops.h"
@@ -1161,6 +1162,11 @@ EvalResultPtr StandardPrimEvaluator::RunPyInferValue(const AnalysisEnginePtr &, 
   MS_EXCEPTION_IF_NULL(prim_);
   auto added_attrs = prim_->evaluate_added_attrs();
   for (size_t i = 0; i < py_args.size(); ++i) {
+    if (tensor::IsTensorPy(py_args[i][ATTR_VALUE])) {
+      auto tensorpy = tensor::GetPythonTensor().attr("Tensor")(py_args[i][ATTR_VALUE]);
+      py_vals[i] = tensorpy;
+      continue;
+    }
     py_vals[i] = py_args[i][ATTR_VALUE];
   }
   py::object py_ret = prim_py->RunInferValue(py_vals);

@@ -515,6 +515,11 @@ COMMON_EXPORT const TensorPyPtr ConvertToTensorPy(const py::handle &obj);
 /// \return A pointer address of C++ Tensor.
 COMMON_EXPORT const TensorPtr ConvertToTensor(const py::handle &obj);
 
+/// \brief Get the Python Tensor Object.
+///
+/// \return The python Tensor.
+COMMON_EXPORT py::object GetPythonTensor();
+
 }  // namespace tensor
 }  // namespace mindspore
 

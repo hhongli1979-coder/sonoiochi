@@ -324,11 +324,6 @@ class TensorPyImpl {
   static void RemoveTensorBackwardHook(uint64_t handle_id);
   static py::list GetHooks(const TensorPyPtr &tensorpy);
   static uintptr_t DataPtr(const TensorPyPtr &tensorpy);
-
-  /// \brief Get a python Tensor.
-  ///
-  /// \return A python Tensor.
-  static py::object GetPythonTensor();
 };
 
 }  // namespace tensor
