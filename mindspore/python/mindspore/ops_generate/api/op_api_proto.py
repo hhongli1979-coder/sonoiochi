@@ -142,6 +142,12 @@ class OpApiProtoLoader(ResourceLoader):
                 if 'function' in interface:
                     mint_func_protos[func_name].append(proto)
 
+        # sort protos to fix their order in error messages, which matters for testers
+        for func_name, func_protos in mint_func_protos.items():
+            mint_func_protos[func_name] = sorted(func_protos, key=lambda x: x.op_proto.op_name)
+        for func_name, func_protos in tensor_method_protos.items():
+            tensor_method_protos[func_name] = sorted(func_protos, key=lambda x: x.op_proto.op_name)
+
         return {ResourceType.TENSOR_METHOD_PROTOS: tensor_method_protos,
                 ResourceType.MINT_FUNC_PROTOS: mint_func_protos,
                 ResourceType.ALIAS_API_MAPPING: alias_api_mapping}
