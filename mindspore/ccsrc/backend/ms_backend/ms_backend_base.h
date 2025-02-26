@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_MS_BACKEND_MSBackendBaseBASE_H_
-#define MINDSPORE_CCSRC_BACKEND_MS_BACKEND_MSBackendBaseBASE_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_MS_BACKEND_MSBACKENDBASE_H_
+#define MINDSPORE_CCSRC_BACKEND_MS_BACKEND_MSBACKENDBASE_H_
 
 #include <memory>
 #include <list>
@@ -156,4 +156,4 @@ using MSBackendBasePtr = std::shared_ptr<MSBackendBase>;
 }  // namespace ms_backend
 }  // namespace backend
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_MS_BACKEND_MSBackendBaseBASE_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_MS_BACKEND_MSBACKENDBASE_H_
