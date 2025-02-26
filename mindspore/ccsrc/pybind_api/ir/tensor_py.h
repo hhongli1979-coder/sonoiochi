@@ -158,7 +158,10 @@ class TensorPy {
 
   static void FlushFromCache(const Tensor &tensor);
 
-  static void Offload(const Tensor &tensor);
+  static void Offload(const Tensor &tensor, bool release, const std::string &name);
+
+  static void Load(const Tensor &tensor, const std::string &name);
+
   // move tensor from device to host, or host to device asynchronously
   static TensorPtr MoveTo(const Tensor &self, const std::string &to, bool blocking = True);
 
