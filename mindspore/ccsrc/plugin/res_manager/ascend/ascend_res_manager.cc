@@ -858,7 +858,7 @@ void AscendResManager::StopDevice(int32_t device_id) {
   }
 }
 
-void *AscendDeviceResManager::GetCopyDataStream() const {
+void *AscendResManager::GetCopyDataStream() const {
   auto copy_out_data_stream = AscendStreamMng::GetInstance().GetCopyOutStream();
   if (copy_out_data_stream == nullptr) {
     size_t copy_stream_id;
