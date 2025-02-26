@@ -14,6 +14,7 @@
 # ============================================================================
 """Check jit forbidden api."""
 
+#tmp
 import types
 from functools import wraps
 from mindspore import log as logger
