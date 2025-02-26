@@ -808,6 +808,7 @@ void ProcessPost(const ValuePtrList &flatten_outputs, const BaseTensorPtrSet &di
         if (view_meta) {
           MS_LOG(DEBUG) << "Set creation type kMultiOutput for tensor " << base_tensor->id();
           view_meta->set_creation_type(CreationType::kMultiOutput);
+          view_meta->set_version_attr(base_tensor->version().current_version());
         }
       }
     }
@@ -871,6 +872,7 @@ void FuncGrad::ProcessForwardOutput(const ValuePtrList &flatten_outputs, const B
     if (view_meta && !(is_input && is_dirty)) {
       MS_LOG(DEBUG) << "Set creation type kCustomBprop for tensor " << base_tensor->id();
       view_meta->set_creation_type(CreationType::kCustomBprop);
+      view_meta->set_version_attr(base_tensor->version().current_version());
     }
 
     output_tensors.insert(base_tensor);
