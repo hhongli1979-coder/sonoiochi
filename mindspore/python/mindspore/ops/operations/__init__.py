@@ -49,7 +49,7 @@ from .array_ops import (ArgMaxWithValue, ArgMinWithValue, Argmax, Argmin, BatchT
                         FillDiagonal, Fills, ResizeNearestNeighborV2, RightShift, ScatterAddWithAxis,
                         ScatterNdMul, SegmentMean, SegmentProd, SegmentSum, SegmentMax, SegmentMin, Tril, Triu,
                         UniqueConsecutive, UnravelIndex, FillV2, CountNonZero, TensorScatterElements, IndexPut,
-                        MaskedScatter, TypeAs)
+                        MaskedScatter, TypeAs, TransposeView, ExpandDimsView)
 from .comm_ops import (AllGather, AllReduce, Reduce, NeighborExchange, NeighborExchangeV2, AlltoAll, _AllSwap,
                        Broadcast, CollectiveGather, CollectiveScatter, Barrier, Send, Receive, BatchISendIRecv,
                        _MirrorOperator, _MirrorMiniStepOperator, _MiniStepAllGather, ReduceOp, _VirtualDataset,
@@ -214,12 +214,14 @@ __all__ = [
     "ApplyKerasMomentum",
     'FusedWeightScaleApplyMomentum',
     'ExpandDims',
+    'ExpandDimsView',
     'Einsum',
     'Renorm',
     'Cast',
     'Reshape',
     'Squeeze',
     'Transpose',
+    'TransposeView',
     'OneHot',
     'GatherV2',
     'Gather',
