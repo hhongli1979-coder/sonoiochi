@@ -19,6 +19,7 @@ from mindspore import context, Tensor, Parameter, ops
 from mindspore.nn import Cell
 from mindspore.ops.auto_generate import GroupedMatmul
 from parallel.utils.utils import ParallelValidator, compile_net
+from mindspore.parallel.shard import Layout
 
 # GroupedMatmul has 8 inputs and 1 outputs
 # -----------------Input-----------------
@@ -58,7 +59,8 @@ def split_w(w):
     return w_split
 
 class GroupedMatmulNetSplit0Weight(Cell):
-    def __init__(self, np_w0, np_w1, split_item=3, group_type=0, mul_stra=None, gmm_stra=None, relu_stra=None):
+    def __init__(self, np_w0, np_w1, split_item=3, group_type=0, mul_stra=None, gmm_stra=None, \
+                 gmm_stra_out=None, relu_stra=None):
         super().__init__()
         self.w = [Parameter(ms.Tensor(np_w0), "w0"), Parameter(ms.Tensor(np_w1), "w1")]
         self.b = None
@@ -68,7 +70,11 @@ class GroupedMatmulNetSplit0Weight(Cell):
         self.antiquant_offset = None
 
         self.mul = ops.Mul().shard(mul_stra)
-        self.gmm = GroupedMatmul(split_item, group_type).shard(gmm_stra)
+        if gmm_stra_out is None:
+            self.gmm = GroupedMatmul(split_item, group_type).shard(gmm_stra)
+        else:
+            self.gmm = GroupedMatmul(split_item, group_type).shard(in_strategy=gmm_stra, \
+                                                                   out_strategy=gmm_stra_out)
         self.relu1 = ops.ReLU().shard(relu_stra)
         self.relu2 = ops.ReLU().shard(relu_stra)
 
@@ -444,3 +450,247 @@ def test_grouped_matmul_case5():
     validator = ParallelValidator(gmm_net, phase)
     assert validator.check_parameter_shape('w0', [E0, K0/mp, N0])
     assert validator.check_parameter_shape('b0', [E0, N0])
+
+def test_grouped_matmul_layout_case0():
+    """
+    Feature: Test grouped_matmul layout
+    Description: semi_auto_parallel, column split mp
+    Expectation: shape is as expected.
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=4, global_rank=0)
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+    context.set_context(device_target="Ascend", mode=ms.GRAPH_MODE)
+
+    mp = 4
+    layout = Layout((mp,), ("mp",))
+    mul_stra = (layout("None", "None"), layout("None", "None"))
+    gmm_stra = ((layout("None", "None"),) * 2, (layout("None", "mp"),) * 2, ((),), ((),), ((),), ((),), ((),), ())  # x,w / b 4 quant + grouplist
+    relu_stra = (layout("None", "mp"),)
+
+    M0 = 16
+    K0 = 256
+    N0 = 128
+    np_x0 = np.random.uniform(0.1, 2, size=[M0, K0]).astype(np.float16)
+    np_w0 = np.random.uniform(0.1, 1, size=[K0, N0]).astype(np.float16)
+
+    gmm_net = GroupedMatmulNetSplit0Weight(np_w0, np_w0, split_item=0, group_type=-1,
+                                           mul_stra=mul_stra, gmm_stra=gmm_stra, relu_stra=relu_stra)
+    # ms calculate
+    x0 = ms.Tensor(np_x0)
+    x1 = ms.Tensor(np_x0)
+    group_list = None
+    one0 = ms.Tensor(np.ones_like(np_x0).astype(np.float16))
+    one1 = ms.Tensor(np.ones_like(np_x0).astype(np.float16))
+
+    gmm_net.set_inputs(x0, x1, group_list, one0, one1)
+    phase = compile_net(gmm_net, x0, x1, group_list, one0, one1)
+
+    validator = ParallelValidator(gmm_net, phase)
+    assert validator.check_parameter_shape('w0', [K0, N0/mp])
+    assert validator.check_parameter_shape('w1', [K0, N0/mp])
+
+
+def test_grouped_matmul_layout_case1():
+    """
+    Feature: Test grouped_matmul layout
+    Description: semi_auto_parallel, row split mp, forward AllReduce
+    Expectation: shape is as expected.
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=4, global_rank=0)
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+    context.set_context(device_target="Ascend", mode=ms.GRAPH_MODE)
+
+    mp = 4
+    layout = Layout((mp,), ("mp",))
+    mul_stra = (layout("None", "mp"), layout("None", "mp"))
+    gmm_stra = ((layout("None", "mp"),) * 2, (layout("mp", "None"),) * 2, \
+                ((),), ((),), ((),), ((),), ((),), ())  # x,w / b 4 quant grouplist
+    relu_stra = (layout("None", "None"),)
+
+    M0 = 16
+    K0 = 256
+    N0 = 128
+    np_x0 = np.random.uniform(0.1, 2, size=[M0, K0]).astype(np.float16)
+    np_w0 = np.random.uniform(0.1, 1, size=[K0, N0]).astype(np.float16)
+
+    gmm_net = GroupedMatmulNetSplit0Weight(np_w0, np_w0, split_item=0, group_type=-1,
+                                           mul_stra=mul_stra, gmm_stra=gmm_stra, relu_stra=relu_stra)
+    # ms calculate
+    x0 = ms.Tensor(np_x0)
+    x1 = ms.Tensor(np_x0)
+    group_list = None
+    one0 = ms.Tensor(np.ones_like(np_x0).astype(np.float16))
+    one1 = ms.Tensor(np.ones_like(np_x0).astype(np.float16))
+
+    gmm_net.set_inputs(x0, x1, group_list, one0, one1)
+    phase = compile_net(gmm_net, x0, x1, group_list, one0, one1)
+
+    validator = ParallelValidator(gmm_net, phase)
+    assert validator.check_parameter_shape('w0', [K0/mp, N0])
+    assert validator.check_parameter_shape('w1', [K0/mp, N0])
+
+def test_grouped_matmul_layout_case2():
+    """
+    Feature: Test grouped_matmul layout
+    Description: semi_auto_parallel, column split mp, with bias, split_item=3 (single tensor), group_type=0
+    Expectation: shape is as expected.
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=4, global_rank=0)
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+    context.set_context(device_target="Ascend", mode=ms.GRAPH_MODE)
+
+    mp = 4
+    layout = Layout((mp,), ("mp",))
+    mul_stra = ((1, 1), (1, 1))
+    gmm_stra = ((layout("None", "None"),), (layout("None", "None", "mp"),), (layout("None", "mp"),), \
+                ((),), ((),), ((),), ((),), layout("None",))  # x, w, b, grouplist
+    relu_stra = ((1, mp),)
+
+    M0 = 32
+    K0 = 256
+    N0 = 128
+    E0 = 8
+    group_list_np = [1, 3, 10, 14, 18, 22, 24, M0]
+
+    np_x0 = np.random.uniform(0.1, 2, size=[M0, K0]).astype(np.float16)
+    np_w0 = np.random.uniform(0.1, 1, size=[E0, K0, N0]).astype(np.float16)
+    np_b0 = np.random.uniform(0.1, 1, size=[E0, N0]).astype(np.float16)
+
+    gmm_net = GroupedMatmulNetSplit3WeightBias(np_w0, np_b0, split_item=3, group_type=0,
+                                               mul_stra=mul_stra, gmm_stra=gmm_stra, relu_stra=relu_stra)
+
+    # ms calculate
+    x = ms.Tensor(np_x0)
+    group_list = ms.Tensor(group_list_np)
+    one = ms.Tensor(np.ones_like(np_x0).astype(np.float16))
+
+
+    gmm_net.set_inputs(x, group_list, one)
+    phase = compile_net(gmm_net, x, group_list, one)
+
+    validator = ParallelValidator(gmm_net, phase)
+    assert validator.check_parameter_shape('w0', [E0, K0, N0/mp])
+    assert validator.check_parameter_shape('b0', [E0, N0/mp])
+
+def test_grouped_matmul_layout_case3():
+    """
+    Feature: Test grouped_matmul layout
+    Description: semi_auto_parallel, row split mp, with bias, split_item=3 (single tensor), group_type=0
+    Expectation: shape is as expected.
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=4, global_rank=0)
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+    context.set_context(device_target="Ascend", mode=ms.GRAPH_MODE)
+
+    mp = 4
+    layout = Layout((mp,), ("mp",))
+    mul_stra = ((1, mp), (1, mp))
+    gmm_stra = ((layout("None", "mp"),), (layout("None", "mp", "None"),), (layout("None", "None"),), \
+                ((),), ((),), ((),), ((),), layout("None",))  # x, w, b, grouplist
+    relu_stra = ((1, 1),)
+
+    M0 = 32
+    K0 = 256
+    N0 = 128
+    E0 = 8
+    group_list_np = [1, 3, 10, 14, 18, 22, 24, M0]
+
+    np_x0 = np.random.uniform(0.1, 2, size=[M0, K0]).astype(np.float16)
+    np_w0 = np.random.uniform(0.1, 1, size=[E0, K0, N0]).astype(np.float16)
+    np_b0 = np.random.uniform(0.1, 1, size=[E0, N0]).astype(np.float16)
+
+    gmm_net = GroupedMatmulNetSplit3WeightBias(np_w0, np_b0, split_item=3, group_type=0,
+                                               mul_stra=mul_stra, gmm_stra=gmm_stra, relu_stra=relu_stra)
+
+    x = ms.Tensor(np_x0)
+    group_list = ms.Tensor(group_list_np)
+    one = ms.Tensor(np.ones_like(np_x0).astype(np.float16))
+
+    gmm_net.set_inputs(x, group_list, one)
+    phase = compile_net(gmm_net, x, group_list, one)
+
+    validator = ParallelValidator(gmm_net, phase)
+    assert validator.check_parameter_shape('w0', [E0, K0/mp, N0])
+    assert validator.check_parameter_shape('b0', [E0, N0])
+
+def test_grouped_matmul_layout_case4():
+    """
+    Feature: Test grouped_matmul layout
+    Description: semi_auto_parallel, dp, row split mp, with bias, split_item=3 (single tensor), group_type=0
+    Expectation: shape is as expected.
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+    context.set_context(device_target="Ascend", mode=ms.GRAPH_MODE)
+    dp = 2
+    mp = 4
+    layout = Layout((dp, mp), ("dp", "mp"))
+    mul_stra = (layout("dp", "mp"), layout("dp", "mp"))
+    gmm_stra = ((layout("dp", "mp"),), (layout("None", "mp", "None"),), (layout("None", "None"),), \
+                ((),), ((),), ((),), ((),), (1,))  # x, w, b, grouplist
+    relu_stra = (layout("None", "None"),)
+
+    M0 = 32
+    K0 = 256
+    N0 = 128
+    E0 = 8
+    group_list_np = [1, 3, 10, 14, 18, 22, 24, M0]
+
+    np_x0 = np.random.uniform(0.1, 2, size=[M0, K0]).astype(np.float16)
+    np_w0 = np.random.uniform(0.1, 1, size=[E0, K0, N0]).astype(np.float16)
+    np_b0 = np.random.uniform(0.1, 1, size=[E0, N0]).astype(np.float16)
+
+    gmm_net = GroupedMatmulNetSplit3WeightBias(np_w0, np_b0, split_item=3, group_type=0,
+                                               mul_stra=mul_stra, gmm_stra=gmm_stra, relu_stra=relu_stra)
+
+    x = ms.Tensor(np_x0)
+    group_list = ms.Tensor(group_list_np)
+    one = ms.Tensor(np.ones_like(np_x0).astype(np.float16))
+
+    gmm_net.set_inputs(x, group_list, one)
+    phase = compile_net(gmm_net, x, group_list, one)
+
+    validator = ParallelValidator(gmm_net, phase)
+    assert validator.check_parameter_shape('w0', [E0, K0/mp, N0])
+    assert validator.check_parameter_shape('b0', [E0, N0])
+
+def test_grouped_matmul_layout_case5_rs():
+    """
+    Feature: Test grouped_matmul layout
+    Description: semi_auto_parallel, row split mp, forward AllReduce
+    Expectation: shape is as expected.
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=4, global_rank=0)
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+    context.set_context(device_target="Ascend", mode=ms.GRAPH_MODE)
+
+    mp = 4
+    layout = Layout((mp,), ("mp",))
+    mul_stra = (layout("None", "mp"), layout("None", "mp"))
+    gmm_stra = ((layout("None", "mp"),) * 2, (layout("mp", "None"),) * 2, \
+                ((),), ((),), ((),), ((),), ((),), ())  # x,w / b 4 quant grouplist
+    gmm_stra_out = ((layout("mp", "None"),) * 2,)
+    relu_stra = (layout("mp", "None"),)
+
+    M0 = 16
+    K0 = 256
+    N0 = 128
+    np_x0 = np.random.uniform(0.1, 2, size=[M0, K0]).astype(np.float16)
+    np_w0 = np.random.uniform(0.1, 1, size=[K0, N0]).astype(np.float16)
+
+    gmm_net = GroupedMatmulNetSplit0Weight(np_w0, np_w0, split_item=0, group_type=-1,
+                                           mul_stra=mul_stra, gmm_stra=gmm_stra, \
+                                            gmm_stra_out=gmm_stra_out, relu_stra=relu_stra)
+    # ms calculate
+    x0 = ms.Tensor(np_x0)
+    x1 = ms.Tensor(np_x0)
+    group_list = None
+    one0 = ms.Tensor(np.ones_like(np_x0).astype(np.float16))
+    one1 = ms.Tensor(np.ones_like(np_x0).astype(np.float16))
+
+    gmm_net.set_inputs(x0, x1, group_list, one0, one1)
+    phase = compile_net(gmm_net, x0, x1, group_list, one0, one1)
+
+    validator = ParallelValidator(gmm_net, phase)
+    assert validator.check_parameter_shape('w0', [K0/mp, N0])
+    assert validator.check_parameter_shape('w1', [K0/mp, N0])

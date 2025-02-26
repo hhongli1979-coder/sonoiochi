@@ -1307,6 +1307,44 @@ Status OperatorInfo::CreateGroupByDimWithDevMatrix(DeviceMatrix *dev_matrix, siz
   return SUCCESS;
 }
 
+Status OperatorInfo::CreateGroupByMultiDimWithDevMatrix(DeviceMatrix *dev_matrix, const std::vector<int64_t> &dims,
+                                                        std::vector<Group> *group) {
+  if (group == nullptr) {
+    MS_LOG(ERROR) << name_ << ": The group is null.";
+    return FAILED;
+  }
+  CheckGlobalDeviceManager();
+  RankList group_devices;
+  if (dev_matrix->GetDevicesAlongMultiDim(dims, &group_devices) != SUCCESS) {
+    return FAILED;
+  }
+
+  if (group_devices.size() == 1) {
+    MS_LOG(INFO) << name_ << ": The dev size is 1, no need to create group.";
+    return SUCCESS;
+  }
+  if (is_auto_parallel_) {
+    if (g_device_manager->CheckDeviceList(group_devices) != SUCCESS) {
+      MS_LOG(INFO) << name_ << ": Try to create communication group : " << group_devices
+                   << " failed in auto parallel mode, "
+                   << "this error can be ignored in parallel strategies searching step";
+      return FAILED;
+    }
+    return SUCCESS;
+  }
+  Group g;
+  if (g_device_manager->CreateGroup(group_devices, &g) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": Create communication group by multi dim failed, the rank_list is: " << group_devices
+                  << ", the dev_matrix dims is " << dims
+                  << ", the full_name of node is: " << cnode_->fullname_with_scope();
+    return FAILED;
+  }
+  MS_LOG(INFO) << name_ << ": Create communication group by multi dim " << dims
+               << " success, the rank_list is: " << group_devices;
+  group->push_back(g);
+  return SUCCESS;
+}
+
 Shape GetSliceShape(const Shape &tensor_shape, const Dimensions &strategy) {
   Shape slice_shape;
   if (std::any_of(strategy.begin(), strategy.end(), [](int64_t value) { return value <= 0; })) {
@@ -1617,10 +1655,11 @@ Status OperatorInfo::InitWithTensorLayoutForNewShape(const std::vector<TensorLay
   size_t real_input_index = 0;
   for (const auto &input_layout : in_tensor_layouts) {
     // Insert placeholder TensorInfo for optional input
-    while (real_input_index < input_value_.size() && input_value_[real_input_index] != nullptr &&
-           input_value_[real_input_index]->isa<None>()) {
+    if (real_input_index < input_value_.size() && input_value_[real_input_index] != nullptr &&
+        input_value_[real_input_index]->isa<None>()) {
       (void)inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoValue>(TensorInfo()));
       ++real_input_index;
+      continue;
     }
     if (input_layout->no_shape_layout()) {
       if (input_layout->is_list()) {

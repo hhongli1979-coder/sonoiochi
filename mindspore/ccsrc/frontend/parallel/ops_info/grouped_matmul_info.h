@@ -23,6 +23,7 @@
 #include "utils/hash_map.h"
 #include "ir/value.h"
 #include "frontend/parallel/ops_info/operator_info.h"
+#include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/strategy.h"
 
 namespace mindspore {
@@ -45,6 +46,7 @@ class GroupedMatmulInfo : public OperatorInfo {
                                                MirrorOps *mirror_ops, bool *group_is_empty);
   Status InferOperatorVectorListForShapeList(const TensorInfoBasePtr &tensor_info, const int64_t &input_idx,
                                              std::vector<OperatorVectorBasePtr> *mirror_ops_new, bool *group_is_empty);
+  ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
 
  protected:
   Status GetAttrs() override;
@@ -53,12 +55,34 @@ class GroupedMatmulInfo : public OperatorInfo {
   Status InferForwardCommunication() override;
   Status InferAsLossDivisor();
   void SetOptionalInputTensorMap(const size_t &index, size_t *valid_input_index);
+  Status CheckInputLayout() override;
+  Status CheckOutputLayout() override;
+  Status InferOutputTensorInfo() override;
+  Status InferForwardCommunicationByLayout() override;
+  Status InferAsLossDivisorByLayout() override;
 
  private:
-  size_t split_item_ = 3;
+  TensorLayoutBasePtr InferOutputLayout();
+  Status CheckNDTPInputLayout(const TensorLayout &x_in_layout, const TensorLayout &w_in_layout);
+  AnfNodePtr ComputeForwardReduceScatterGraph(GenerateGraph *gen_g, const AnfNodePtr &matmul,
+                                              const TensorLayout &input_layout, int64_t scatter_tensor_axis);
+  AnfNodePtr ComputePreAllGatherGraph(const CNodePtr &cnode, GenerateGraph *gen_g,
+                                      const std::vector<Group> &device_group_list, int64_t all_gather_tensor_axis,
+                                      const AnfNodePtr &all_gather_node);
+  AnfNodePtr GetInputOutputNodeForNDTP(const CNodePtr &cnode, const AnfNodePtr &matmul_actual_input_node,
+                                       GenerateGraph *gen_g, std::vector<std::pair<AnfNodePtr, int64_t>> *input_nodes);
+  void SetMatMulReplaceCommInputRecompute(AnfNodePtr *replace_comm_input_op, const CNodePtr &cnode);
+  void SetReplaceOpCommRecompute(AnfNodePtr *replace_op, const CNodePtr &cnode);
+  void SetCommOpAttrs(AnfNodePtr *comm_op, const AnfNodePtr &matmul);
+  int64_t split_item_ = 3;
+  int64_t group_type_ = -1;
   size_t mat_x_dimension_ = 0;
   size_t mat_w_dimension_ = 0;
   Shape origin_dev_matrix_shape_;
+  TensorLayoutBasePtr output_infer_tensor_layout_list_;  // the infer layout of output
+  bool enable_nd_tp_ = false;
+  int64_t forward_reduce_scatter_axis_ = -1;
+  int64_t ndtp_w_all_gather_axis_ = -1;
 };
 using GroupedMatmulInfoPtr = std::shared_ptr<GroupedMatmulInfo>;
 }  // namespace parallel

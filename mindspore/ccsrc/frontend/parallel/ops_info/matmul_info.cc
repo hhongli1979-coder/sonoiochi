@@ -512,9 +512,6 @@ Status MatMul::CheckNDTPInputLayout(const TensorLayout &a_in_layout, const Tenso
     }
   }
 
-  // for 2D-WS: x,y       y,x
-  // for 3D: (z,x),y     (z,y),x
-  // In the above case, the last dim are both not divided
   if (b_tensor_map[axis1_0].size() != kSizeOne || b_tensor_map[axis1_1].size() != kSizeOne) {
     // Judge whether  meet these conditions for the 3D.
     return Check3DTPInputLayout(a_in_layout, b_in_layout, axis0_0, axis0_1, axis1_0, axis1_1);
@@ -1243,7 +1240,7 @@ void MatMul::ProcessMatMulLeftInput(const std::vector<Group> &x_group_list, cons
   }
 }
 
-void SetCommOpAttrs(AnfNodePtr *comm_op, const AnfNodePtr &matmul) {
+void MatMul::SetCommOpAttrs(AnfNodePtr *comm_op, const AnfNodePtr &matmul) {
   auto comm_cnode = (*comm_op)->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(comm_cnode);
   comm_cnode->AddPrimalAttr(kPrimalAttrForwardCommNodeUniqueId, MakeValue<std::string>(matmul->UniqueId()));
@@ -1252,7 +1249,7 @@ void SetCommOpAttrs(AnfNodePtr *comm_op, const AnfNodePtr &matmul) {
   comm_prim->set_instance_name(FORWARD_OP + instance_name);
 }
 
-void SetReplaceOpCommRecompute(AnfNodePtr *replace_op, const CNodePtr &cnode) {
+void MatMul::SetReplaceOpCommRecompute(AnfNodePtr *replace_op, const CNodePtr &cnode) {
   // add recompute_comm_op attrs
   auto prim_origin = GetCNodePrimitive(cnode);
   auto replace_op_prim = GetCNodePrimitive(*replace_op);
@@ -1264,7 +1261,7 @@ void SetReplaceOpCommRecompute(AnfNodePtr *replace_op, const CNodePtr &cnode) {
   }
 }
 
-void SetMatMulReplaceCommInputRecompute(AnfNodePtr *replace_comm_input_op, const CNodePtr &cnode) {
+void MatMul::SetMatMulReplaceCommInputRecompute(AnfNodePtr *replace_comm_input_op, const CNodePtr &cnode) {
   // add recompute attrs
   auto prim_origin = GetCNodePrimitive(cnode);
   auto replace_op_prim = GetCNodePrimitive(*replace_comm_input_op);
