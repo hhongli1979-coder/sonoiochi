@@ -748,7 +748,10 @@ void GraphScheduler::Initialize() {
         << "Enabling thread bind core with a dispatch_threads_num value greater than 5 may result in performance "
            "degradation of the Runtime module. Will not enable thread bind core feature to Runtime module.";
     } else {
-      numa_cpus_ = bind_core_manager.get_thread_bind_core_list(kBindCoreModule::kRUNTIME);
+      static auto disable_runtime_bind_env = common::GetEnv("MS_DISABLE_RUNTIME_BIND_CORE");
+      if (disable_runtime_bind_env != "1") {
+        numa_cpus_ = bind_core_manager.get_thread_bind_core_list(kBindCoreModule::kRUNTIME);
+      }
       is_bind_core_ = true;
     }
   }

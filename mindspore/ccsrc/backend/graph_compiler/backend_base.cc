@@ -1821,7 +1821,10 @@ void MindRTBackendBase::BindCoreForMainThread() {
   if (core_list.empty()) {
     MS_LOG(WARNING) << "Failed to bind thread core as no available core assigned to Main thread.";
   } else {
-    bind_core_manager.bind_thread_core(core_list);
+    static auto disable_main_bind_env = common::GetEnv("MS_DISABLE_MAIN_BIND_CORE");
+    if (disable_main_bind_env != "1") {
+      bind_core_manager.bind_thread_core(core_list);
+    }
     is_bind_core_ = true;
   }
 }

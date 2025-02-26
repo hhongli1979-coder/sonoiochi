@@ -50,6 +50,16 @@ void AsyncRQueue::SetThreadName() const {
 }
 
 void AsyncRQueue::BindCoreForThread() {
+  static auto rt_bind_core_stride_env = common::GetEnv("MS_ENABLE_RT_BIND_CORE_STRIDE");
+  size_t stride = 1;
+  if (!rt_bind_core_stride_env.empty()) {
+    stride = std::stoul(rt_bind_core_stride_env);
+  }
+  static auto rt_bind_core_offset_env = common::GetEnv("MS_ENABLE_RT_BIND_CORE_OFFSET");
+  size_t offset = 0;
+  if (!rt_bind_core_offset_env.empty()) {
+    offset = std::stoul(rt_bind_core_offset_env);
+  }
   static std::map<std::string, int> batch_launch_thread_to_core_idx = {
     {"rt_launch_0", 0}, {"rt_launch_1", 1}, {"rt_launch_2", 2}, {"rt_launch_3", 3}};
 
@@ -63,8 +73,15 @@ void AsyncRQueue::BindCoreForThread() {
       if (rt_core_list.empty()) {
         MS_LOG(WARNING) << "Failed to bind thread core as no available core assigned to Pynative threads.";
       } else {
-        bind_core_manager.bind_thread_core({rt_core_list[iter->second]});
-        MS_LOG(WARNING) << "The thread: " << name_ << " bind core : " << rt_core_list[iter->second];
+        MS_LOG(WARNING) << "rt core list: " << rt_core_list;
+        auto bind_code_index = iter->second * stride + offset;
+        std::vector<int> cpu_list = {rt_core_list[bind_code_index]};
+
+        static auto disable_batch_launch_bind_env = common::GetEnv("MS_DISABLE_BATCH_LAUNCH_BIND_CORE");
+        if (disable_batch_launch_bind_env != "1") {
+          bind_core_manager.bind_thread_core(cpu_list);
+          MS_LOG(WARNING) << "The thread: " << name_ << " bind core : " << cpu_list;
+        }
       }
       return;
     }
@@ -74,7 +91,10 @@ void AsyncRQueue::BindCoreForThread() {
       MS_LOG(WARNING) << "Failed to bind thread core as no available core assigned to Pynative threads.";
     } else {
       if (const auto it = thread_to_core_idx.find(name_); it != thread_to_core_idx.end()) {
-        bind_core_manager.bind_thread_core({core_list[it->second]});
+        static auto disable_pynative_bind_env = common::GetEnv("MS_DISABLE_PYNATIVE_BIND_CORE");
+        if (disable_pynative_bind_env != "1") {
+          bind_core_manager.bind_thread_core({core_list[it->second]});
+        }
       }
     }
   }
