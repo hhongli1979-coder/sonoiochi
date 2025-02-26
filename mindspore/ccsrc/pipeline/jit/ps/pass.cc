@@ -569,6 +569,9 @@ OptPassGroupMap GetA1A2(const opt::irpass::OptimizeIRPassLib &irpass) {
   auto opt_a = GetOptPassesA(irpass);
   constexpr auto a1_a2_len = 11;
   OptPassGroupMap a1_a2(opt_a.begin(), opt_a.begin() + a1_a2_len);
+  opt::irpass::OptimizeIRPassLib irpass_inline;
+  opt::OptPassConfig inline_pass = opt::OptPassConfig({irpass_inline.inline_});
+  (void)a1_a2.emplace_back("parallel_inline_passs", inline_pass);
   return a1_a2;
 }
 
