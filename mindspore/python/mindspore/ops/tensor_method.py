@@ -420,6 +420,9 @@ from mindspore.ops.function.math_func import count_nonzero
 # 880
 from mindspore.ops.auto_generate import lerp, lerp_scalar
 
+# 279 addr
+from mindspore.ops.function.math_func import addr
+
 # 790 addmv
 from mindspore.ops.function.math_func import addmv
 
@@ -1554,6 +1557,11 @@ def deprecated_tensor_addmm(input, mat1, mat2, *, beta=1, alpha=1):
 # 543
 def tensor_put_(input, index, source, accumulate=False):
     raise RuntimeError(f"There is no branch to go function tensor_put_!")
+
+
+# 279
+def tensor_addr(x, vec1, vec2, *, beta=1, alpha=1):
+    return addr(x, vec1, vec2, beta=beta, alpha=alpha)
 
 
 # 790
