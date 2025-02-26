@@ -468,11 +468,13 @@ class InsertGradientOf(Primitive):
 
 class Morph(PrimitiveWithInfer):
     """
-    The `Morph` Primitive is used to encapsulate a user-defined function, allowing it to be used as a custom Primitive.
+    The `Morph` Primitive is used to encapsulate a user-defined function `fn`, allowing it to be used as a custom
+    Primitive.
     The primary application scenario of the `Morph` Primitive is in the auto-parallel case after `GRAPH_MODE` mode,
     where collective communication operators are used within the user-defined `fn` to implement custom parallel
     computation logic, especially in scenarios where `fn` involves dynamic shapes.
-    When the `Morph` Primitive is applied to inputs, it is actually the encapsulated `fn` that is applied to the inputs.
+    When the `Morph` Primitive is applied to inputs, it is actually the encapsulated user-defined function `fn` that is
+    applied to the inputs.
     The main difference between the `Morph` Primitive and :func:`mindspore.ops.Custom` is that the former is expanded
     and replaced by the user-defined `fn` before automatic differentiation, so there is no need to implement a backward
     function.
@@ -483,9 +485,9 @@ class Morph(PrimitiveWithInfer):
         - Users do not need to implement a custom backward function.
 
     Args:
-        - **fn** (Function): Mindspore's function, user-defined function.
-        - **infer_shape** (Function): Mindspore's function, user-defined infer_shape function.
-        - **infer_dtype** (Function): Mindspore's function, user-defined infer_dtype function.
+        fn (Function): Mindspore's function, user-defined function.
+        infer_shape (Function): Mindspore's function, user-defined infer_shape function.
+        infer_dtype (Function): Mindspore's function, user-defined infer_dtype function.
 
     Inputs:
         The inputs of user-defined `fn`.
@@ -500,7 +502,6 @@ class Morph(PrimitiveWithInfer):
         >>> import numpy as np
         >>> import mindspore as ms
         >>> from mindspore import context, nn, ops, Tensor, Parameter
-        >>> from mindspore.ops import operations as P
         >>>
         >>> np_weight0 = np.array([1.0, 2.0, 3.0])
         >>> np_weight1 = np.array([4.0, 5.0, 6.0])
@@ -523,7 +524,7 @@ class Morph(PrimitiveWithInfer):
         ...         super(MorphNet, self).__init__()
         ...         self.weight0 = Parameter(Tensor(np_weight0, ms.float32), name="weight0")
         ...         self.weight1 = Parameter(Tensor(np_weight1, ms.float32), name="weight1")
-        ...         self.mul_by_100 = P.PrimToFuncGraph(mul_by(NUMBER_100), infer_shape, infer_dtype)
+        ...         self.mul_by_100 = ops.Morph(mul_by(NUMBER_100), infer_shape, infer_dtype)
         ...     def construct(self, x):
         ...         a = x * self.weight0
         ...         b = self.mul_by_100(a)

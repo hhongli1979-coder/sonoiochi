@@ -51,7 +51,6 @@ AnfNodePtr Morph::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   const size_t fg_param_size = fg->parameters().size();
   for (auto iter = cnode->inputs().cbegin() + 1 + fg_param_size; iter != cnode->inputs().cend(); ++iter) {
     auto param = fg->add_parameter();
-    param->set_abstract((*iter)->abstract());
   }
 
   AnfNodePtrList inputs = {NewValueNode(fn)};

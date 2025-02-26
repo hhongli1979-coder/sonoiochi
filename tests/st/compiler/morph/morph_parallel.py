@@ -18,7 +18,6 @@ import mindspore as ms
 import mindspore.context as context
 import mindspore.nn as nn
 import mindspore.ops as ops
-from mindspore.ops import operations as P
 from mindspore.communication import get_rank, init, get_group_size
 
 def infer_dtype(*args):
@@ -43,8 +42,8 @@ class MorpTestNet(nn.Cell):
         super(MorpTestNet, self).__init__()
         self.rank_id = get_rank()
         self.dp = get_group_size()
-        self.add = P.Add().shard(((self.dp,), (self.dp,)))
-        self.morph = P.Morph(all2allv, infer_shape, infer_dtype)
+        self.add = ops.Add().shard(((self.dp,), (self.dp,)))
+        self.morph = ops.Morph(all2allv, infer_shape, infer_dtype)
 
     def construct(self, x1, x2):
         o1 = self.add(x1, x2)
