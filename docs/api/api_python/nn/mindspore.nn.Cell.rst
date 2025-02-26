@@ -1,11 +1,11 @@
-﻿mindspore.nn.Cell
+mindspore.nn.Cell
 ==================
 
 .. py:class:: mindspore.nn.Cell(auto_prefix=True, flags=None)
 
     MindSpore中神经网络的基本构成单元。模型或神经网络层应当继承该基类。
 
-    `mindspore.nn` 中神经网络层也是Cell的子类，如 :class:`mindspore.nn.Conv2d` 、 :class:`mindspore.nn.ReLU` 等。Cell在GRAPH_MODE(静态图模式)下将编译为一张计算图，在PYNATIVE_MODE(动态图模式)下作为神经网络的基础模块。
+    `mindspore.nn` 中神经网络层也是Cell的子类，如 :class:`mindspore.nn.Conv2d` 、 :class:`mindspore.nn.ReLU` 等。Cell在GRAPH_MODE（静态图模式）下将编译为一张计算图，在PYNATIVE_MODE（动态图模式）下作为神经网络的基础模块。
 
     .. note::
         Cell默认情况下是推理模式。对于继承Cell的类，如果训练和推理具有不同结构，子类会默认执行推理分支。设置训练模式，请参考 `mindspore.nn.Cell.set_train` 。
@@ -24,14 +24,14 @@
         在实例化Cell类时，如果入参flags不为空，会调用此方法。
 
         参数：
-            - **flags** (dict) - Cell的配置信息，目前用于绑定Cell和数据集。用户也通过该参数自定义Cell属性。
+            - **flags** (dict) - Cell的配置信息，目前用于绑定Cell和数据集。用户也可通过该参数自定义Cell属性。
 
     .. py:method:: add_flags_recursive(**flags)
 
-        如果Cell含有多个子Cell，此方法会递归得给所有子Cell添加自定义属性。
+        如果Cell含有多个子Cell，此方法会递归地给所有子Cell添加自定义属性。
 
         参数：
-            - **flags** (dict) - Cell的配置信息，目前用于绑定Cell和数据集。用户也通过该参数自定义Cell属性。
+            - **flags** (dict) - Cell的配置信息，目前用于绑定Cell和数据集。用户也可通过该参数自定义Cell属性。
 
     .. py:method:: apply(fn)
 
@@ -155,7 +155,7 @@
 
         .. note::
             默认情况下，具有相同数据类型的参数会使用同一个连续内存块。但对于某些具有大量参数的模型，
-            将一个大的连续内存块分为多个小一点的内存块有可能提升性能，对于这种情况，
+            将一个大的连续内存块分为多个小一点的内存块，有可能提升性能。对于这种情况，
             可以通过 `fusion_size` 参数来限制最大连续内存块的的大小。
 
         参数：
@@ -181,7 +181,7 @@
             Tuple类型，编译计算图所设置的输入。
 
         .. warning::
-            这是一个实验性API，后续可能修改或删除。
+            这是一个实验性API，后续可能修改或删除，不建议使用。
 
     .. py:method:: get_parameters(expand=True)
 
@@ -207,7 +207,7 @@
         推导Cell中当前 `pipeline_stage` 的参数。
 
         .. note::
-            - 这个接口在2.3版本废弃，并且会在未来版本移除。
+            这个接口在2.3版本废弃，并且会在未来版本移除。
 
         返回：
             属于当前 `pipeline_stage` 的参数。
@@ -220,7 +220,7 @@
         初始化并替换Cell中所有的parameter的值。
 
         .. note::
-            在调用 `init_parameters_data` 后，`trainable_params()` 或其他相似的接口可能返回不同的参数对象，不要保存这些结果。
+            在调用 `init_parameters_data` 后，`trainable_params()` 或其他相似的接口可能返回不同的参数对象，不建议保存这些结果。
 
         参数：
             - **auto_parallel_mode** (bool) - 是否在自动并行模式下执行。默认值： ``False`` 。
@@ -306,7 +306,7 @@
         获取此Cell的parameter字典。
 
         参数：
-            - **recurse** (bool) - 是否递归得包含所有子Cell的parameter。默认值： ``True`` 。
+            - **recurse** (bool) - 是否递归地包含所有子Cell的parameter。默认值： ``True`` 。
 
         返回：
             OrderedDict类型，返回参数字典。
@@ -322,7 +322,7 @@
         每个标签都由进程角色 `role` 和 `rank_id` 组成，因此，通过对不同Cell设置不同标签，这些Cell将在不同进程启动，使用户可以进行分布式训练/推理等任务。
 
         .. note::
-            - 此接口只在成功调用 `mindspore.communication.init()` 完成动态组网后才能生效。
+            此接口只在成功调用 `mindspore.communication.init()` 完成动态组网后才能生效。
 
         参数：
             - **role** (str) - 算子执行所在进程的角色。只支持'MS_WORKER'。
@@ -336,7 +336,7 @@
             - 如果计算涉及到诸如随机化或全局变量之类的操作，那么目前还不能保证等价。
             - 如果该Cell中算子的重计算API也被调用，则该算子的重计算模式以算子的重计算API的设置为准。
             - 该接口仅配置一次，即当父Cell配置了，子Cell不需再配置。
-            - Cell的输出算子默认不做重计算，这一点是基于我们减少内存占用的配置经验。如果一个Cell里面只有一个算子而且想要把这个算子设置为重计算的，那么请使用算子的重计算API。
+            - Cell的输出算子默认不做重计算，这一点是基于我们减少内存占用的配置经验。如果一个Cell里面只有一个算子，而且想要把这个算子设置为重计算的，那么请使用算子的重计算API。
             - 当应用了重计算且内存充足时，可以配置'mp_comm_recompute=False'来提升性能。
             - 当应用了重计算但内存不足时，可以配置'parallel_optimizer_comm_recompute=True'来节省内存。有相同融合group的Cell应该配置相同的parallel_optimizer_comm_recompute。
 
@@ -396,7 +396,7 @@
             - PyNative模式下，如果在Cell对象的 `construct` 函数中调用 `register_forward_hook(hook_fn)` ，那么Cell对象每次运行都将增加一个 `hook_fn` 。
 
         参数：
-            - **hook_fn** (function) - 捕获Cell对象信息和正向输入，输出数据的 `hook_fn` 函数。
+            - **hook_fn** (function) - 捕获Cell对象信息和正向输入、输出数据的 `hook_fn` 函数。
 
         返回：
             返回与 `hook_fn` 函数对应的 `handle` 对象。可通过调用 `handle.remove()` 来删除添加的 `hook_fn` 函数。
@@ -513,7 +513,7 @@
             - **kwargs** (dict) - 增量配置模式的参数。可设置的key值为 `self.construct` 中定义的参数名。
 
         .. warning::
-            这是一个实验性API，后续可能修改或删除。
+            这是一个实验性API，后续可能修改或删除，不建议使用。
 
     .. py:method:: set_jit_config(jit_config)
 
@@ -578,7 +578,7 @@
 
         在Cell和所有子Cell的输入上添加类型转换，以使用特定的浮点类型运行。
 
-        如果 `dst_type` 是 `mindspore.dtype.float16` ，Cell的所有输入(包括作为常量的input， Parameter， Tensor)都会被转换为float16。请参考 :func:`mindspore.amp.build_train_network` 的源代码中的用法。
+        如果 `dst_type` 是 `mindspore.dtype.float16` ，Cell的所有输入（包括作为常量的input、 Parameter、 Tensor）都会被转换为float16。请参考 :func:`mindspore.amp.build_train_network` 的源代码中的用法。
 
         .. note:: 多次调用将产生覆盖。
 
