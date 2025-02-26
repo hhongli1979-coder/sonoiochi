@@ -1229,7 +1229,13 @@ bool IsCreatedByViewOp(const AnfNodePtr &node) {
       return true;
     }
   }
-  // todo check by abstract
+  auto abstract = node->abstract();
+  if (abstract != nullptr && abstract->isa<abstract::AbstractRefTensor>()) {
+    constexpr auto kViewOp = abstract::AbstractRefTensor::DataType::kViewOp;
+    if (abstract->cast_ptr<abstract::AbstractRefTensor>()->data_type() == kViewOp) {
+      return true;
+    }
+  }
   return false;
 }
 
