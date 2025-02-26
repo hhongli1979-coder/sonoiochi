@@ -1265,12 +1265,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         Tensor_._flush_from_cache(self)
 
-    def addcmul(self, tensor1, tensor2, value=1):
-        r"""
-        For details, please refer to :func:`mindspore.ops.addcmul`.
-        """
-        return tensor_operator_registry.get('addcmul')(self, tensor1, tensor2, value)
-
     def add_(self, other, *, alpha=1):
         """
         inplace update self by following compute:

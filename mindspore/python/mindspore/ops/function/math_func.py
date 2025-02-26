@@ -456,7 +456,7 @@ def addcmul_ext(input, tensor1, tensor2, *, value=1):
     Raises:
         TypeError: If dtype of `tensor1`, `tensor2`, `input` is not Tensor.
         ValueError: If `tensor1` could not be broadcast to a tensor with shape of `tensor2`.
-        ValueError: If `input` could not be broadcast to tensors with shapes of `tensor1*tensor2`.
+        ValueError: If `value` could not be broadcast to tensors with shapes of `tensor1*tensor2`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

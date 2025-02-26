@@ -364,7 +364,9 @@ from mindspore.ops.auto_generate import isneginf_ext
 # 155
 from mindspore.ops.function.math_func import median
 
-# 156
+# 156 addcmul
+from mindspore.ops.function.math_func import addcmul
+from mindspore.ops.auto_generate import addcmul_ext_op
 
 # 157
 from mindspore.ops.auto_generate import xlogy_op
@@ -1430,6 +1432,15 @@ def tensor_logaddexp2(input, other):
 
 def deprecated_tensor_logaddexp2(input, other):
     return F.logaddexp2(input, other)
+
+# addcmul
+def tensor_addcmul(input, tensor1, tensor2, *, value=1):
+    return addcmul_ext_op(input, tensor1, tensor2, value=value)
+
+def deprecated_tensor_addcmul(input, tensor1, tensor2, value=1):
+    return addcmul(input, tensor1, tensor2, value=value)
+
+
 # 157
 def deprecated_tensor_logaddexp(input, other):
     return F.logaddexp(input, other)
