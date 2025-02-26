@@ -117,17 +117,19 @@ class ProfilerPathManager:
             elif os.path.isdir(cache_path):
                 PathManager.remove_path_safety(cache_path)
 
-    def move_db_file(self, rankid):
+    def move_db_file(self):
         """
         Copy the db file to the output path.
         """
+        if not self._prof_ctx.msprof_profile_output_path:
+            return
         db_files = glob.glob(os.path.join(os.path.dirname(self._prof_ctx.msprof_profile_output_path), 'msprof*.db'))
         for db_file in db_files:
             if os.path.isfile(db_file):
-                if rankid == "":
+                if self._prof_ctx.rank_id == "":
                     new_file_name = f"ascend_mindspore_profiler.db"
                 else:
-                    new_file_name = f"ascend_mindspore_profiler_{rankid}.db"
+                    new_file_name = f"ascend_mindspore_profiler_{self._prof_ctx.rank_id}.db"
                 new_file_path = os.path.join(self._prof_ctx.ascend_profiler_output_path, new_file_name)
                 shutil.move(db_file, new_file_path)
 
