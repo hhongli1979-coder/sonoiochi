@@ -539,7 +539,12 @@ BorderPair SeqpipeScheduler::GetBorderNode(const std::string &border_type, size_
     return send_node;
   }
   if (border_type == kReceive) {
-    return GetBorderNodeRecv(index);
+    if (recv_nodes_map_.count(index) > 0) {
+      return recv_nodes_map_[index];
+    }
+    auto recv = GetBorderNodeRecv(index);
+    recv_nodes_map_[index] = recv;
+    return recv;
   }
   auto cell_node =
     execute_order_[index].is_bp ? sorted_bwd_cell_[chunk][micro][seq_chunk] : sorted_fwd_cell_[chunk][micro][seq_chunk];
@@ -629,11 +634,50 @@ void SeqsmartvppScheduler::ControlSendRecvOrder(const BorderPair &send, const Bo
   }
 }
 
+void SeqpipeScheduler::Reorder1f1bOverlap() {
+  for (size_t index = 0; index < execute_order_.size() - 1; ++index) {
+    auto prior_cell = GetBorderNode(kCell, index);
+    auto post_recv = GetBorderNode(kReceive, index + 1);
+    auto next_cell = GetBorderNode(kCell, index + 1);
+    auto send = GetBorderNode(kSend, index);
+    bool is_1b1f = execute_order_[index].is_bp && !execute_order_[index + 1].is_bp;
+    if (bp_fp_inline_ && is_1b1f) {
+      if (IsPrimitiveCNode(post_recv.first.border, prim::kPrimReceive)) {
+        auto cell_inputs = prior_cell.second.border->inputs();
+        for (const auto& cell_input : cell_inputs) {
+          if (IsPrimitiveCNode(cell_input, prim::kPrimDepend)) {
+            ControlOrder({cell_input->cast<CNodePtr>(), 0, 0}, post_recv.first, "input_recv_1f1b");
+          }
+        }
+      }
+      if (IsPrimitiveCNode(send.second.border, prim::kPrimSend)) {
+        auto next_users = GetOutputNodesWithFilter(next_cell.first.border, [&](const AnfNodePtr &anode) {
+          return IsPrimitiveCNode(anode, prim::kPrimTupleGetItem);
+        });
+        for (const auto& next_user : next_users) {
+          if (IsPrimitiveCNode(next_user.first, prim::kPrimDepend)) {
+            ControlOrder(send.second, {next_user.first->cast<CNodePtr>(), 0, 0}, "send_out_1f1b");
+          }
+        }
+      }
+      if (index > 0) {
+        auto prior_prior_cell = GetBorderNode(kCell, index - 1);
+        ControlOrder(prior_prior_cell.second, next_cell.first, "call_call_1f1b");
+
+      }
+      if (index < execute_order_.size() - 3) {
+        auto next_next_cell = GetBorderNode(kCell, index + 2);
+        ControlOrder(prior_cell.second, next_next_cell.first, "call_call_1f1b");
+      }
+    }
+  }
+}
+
 void SeqpipeScheduler::Reorder() {
   ExtractDataStruct();
   ControlCleanAssigns();
   ComputePrefetchInfo();
-
+  size_t index_1f1b = 0;
   for (size_t index = 0; index < execute_order_.size() - 1; ++index) {
     auto prior_cell = GetBorderNode(kCell, index);
     auto post_recv = GetBorderNode(kReceive, index + 1);
@@ -642,8 +686,9 @@ void SeqpipeScheduler::Reorder() {
     if (!(bp_fp_inline_ && is_1b1f)) {
       ControlOrder(prior_cell.second, next_cell.first, "call_call");
     } else {
-      prior_cell.second.border->AddAttr(kCNodeAttr1f1bIndexBp, MakeValue<size_t>(index));
-      next_cell.first.border->AddAttr(kCNodeAttr1f1bIndexFp, MakeValue<size_t>(index));
+      prior_cell.second.border->AddAttr(kCNodeAttr1f1bIndexBp, MakeValue<size_t>(index_1f1b));
+      next_cell.first.border->AddAttr(kCNodeAttr1f1bIndexFp, MakeValue<size_t>(index_1f1b));
+      ++index_1f1b;
     }
     if (IsPrimitiveCNode(post_recv.first.border, prim::kPrimReceive)) {
       SchedulerNode receive_node = {"receive", post_recv.first.seq_chunk, post_recv.first.micro, post_recv.first.chunk,
@@ -671,15 +716,8 @@ void SeqpipeScheduler::Reorder() {
     if (IsPrimitiveCNode(send.first.border, prim::kPrimSend) && !(bp_fp_inline_ && is_1b1f)) {
       ControlOrder(prior_cell.second, send.first, "call_send");
     }
-    if (bp_fp_inline_ && is_1b1f && index > 0) {
-      auto prior_prior_cell = GetBorderNode(kCell, index - 1);
-      ControlOrder(prior_prior_cell.second, next_cell.first, "call_call");
-    }
-    if (bp_fp_inline_ && is_1b1f && index < execute_order_.size() - 2) {
-      auto next_next_cell = GetBorderNode(kCell, index + 1);
-      ControlOrder(prior_cell.second, next_next_cell.first, "call_call");
-    }
   }
+  Reorder1f1bOverlap();
   SchedulerOrder();
   OptimizerShardCommReorder();
 }
