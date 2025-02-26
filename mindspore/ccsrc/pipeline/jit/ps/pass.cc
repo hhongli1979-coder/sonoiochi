@@ -47,6 +47,7 @@
 #include "frontend/parallel/pipeline_transformer/pipeline_interleave.h"
 #include "frontend/parallel/pipeline_transformer/gpipe_interleave_scheduler.h"
 #include "frontend/parallel/pass/merge_comm.h"
+#include "frontend/parallel/pass/set_forward_comm_id_for_comm_node.h"
 #include "frontend/parallel/cache_embedding/cache_embedding.h"
 #include "frontend/parallel/cache_embedding/ps_embedding_cache_inserter.h"
 #include "frontend/parallel/allreduce_fusion/step_allreduce_fusion.h"
@@ -399,7 +400,8 @@ bool HasMetaMorphosisCNode(const ResourcePtr &resource) {
 
 void AddMetaMorphosis(opt::OptPassGroupMap *map_a, const ResourcePtr &resource) {
   if (HasMetaMorphosisCNode(resource)) {
-    auto it = find_if(map_a->begin(), map_a->end(), [](const auto &item) { return item.name == "meta_fg_expand"; });
+    auto it = find_if(map_a->begin(), map_a->end(),
+                      [](const auto &item) { return item.name == "set_forward_comm_id_for_comm_node_pass"; });
     if (it != map_a->end()) {
       opt::irpass::OptimizeIRPassLib irpass;
       opt::OptPassGroupMap map_meta_morph(
@@ -607,6 +609,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, cons
      {"cell_reuse_handle_not_recompute_node_pass", cell_reuse_handle_not_recompute_node_pass},
      {"before_grad", before_grad},
      {"inplace_validation", opt::OptPassConfig(InplaceValidationWrapper)},
+     {"set_forward_comm_id_for_comm_node_pass", opt::OptPassConfig(parallel::SetForwardCommIdForCommNode)},
      {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
      {"inplace_validation_after_expand", opt::OptPassConfig(InplaceValidationAfterExpandWrapper)},
      {"flash_sp_send_recv_attached", opt::OptPassConfig(parallel::FlashSPSendRecvNodeAttach)},
