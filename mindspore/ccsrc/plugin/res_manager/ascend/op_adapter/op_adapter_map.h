@@ -121,13 +121,16 @@ constexpr const char kNameApplyPowerSign[] = "ApplyPowerSign";
 constexpr const char kNameApplyPowerSignD[] = "ApplyPowerSignD";
 constexpr const char kNameApplyProximalGradientDescent[] = "ApplyProximalGradientDescent";
 constexpr const char kNameExtractImagePatches[] = "ExtractImagePatches";
+constexpr const char kNameReLU[] = "ReLU";
 constexpr const char kNameReLU6[] = "ReLU6";
 constexpr const char kNameReLU6Grad[] = "ReLU6Grad";
 constexpr const char kNameSwiglu[] = "Swiglu";
 constexpr const char kNameSwigluGrad[] = "SwigluGrad";
 constexpr const char kNameSoftplus[] = "Softplus";
+constexpr const char kNameSoftplusExt[] = "SoftplusExt";
 constexpr const char kNameSoftplusGrad[] = "SoftplusGrad";
 constexpr const char kNameElu[] = "Elu";
+constexpr const char kNameLeakyReluExt[] = "LeakyReLUExt";
 constexpr const char kNameEluExt[] = "EluExt";
 constexpr const char kNameEluGrad[] = "EluGrad";
 constexpr const char kNameEluGradExt[] = "EluGradExt";
@@ -570,6 +573,11 @@ constexpr const char kNameFakeRemoteLookupUniqued[] = "FakeRemoteLookupUniqued";
 constexpr const char kNameNonMaxSuppression[] = "NonMaxSuppression";
 constexpr const char kNameAlltoAllAllGatherBatchMatMul[] = "AlltoAllAllGatherBatchMatMul";
 constexpr const char kNameBatchMatMulReduceScatterAlltoAll[] = "BatchMatMulReduceScatterAlltoAll";
+constexpr const char kNameZeros[] = "Zeros";
+constexpr const char kNameIsClose[] = "IsClose";
+constexpr const char kNameRemainderTensorTensor[] = "RemainderTensorTensor";
+constexpr const char kNameRemainderTensorScalar[] = "RemainderTensorScalar";
+constexpr const char kNameRemainderScalarTensor[] = "RemainderScalarTensor";
 
 class OpAdapterDesc;
 

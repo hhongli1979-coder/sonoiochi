@@ -599,8 +599,11 @@ constexpr char DIVNONAN[] = "DivNoNan";
 constexpr char LOGICALAND[] = "LogicalAnd";
 constexpr char LOGICALOR[] = "LogicalOr";
 constexpr char ELU[] = "Elu";
+constexpr char ELU_EXT[] = "EluExt";
+constexpr char LEAKYRELU_EXT[] = "LeakyReLUExt";
 constexpr char RELU6[] = "ReLU6";
 constexpr char SOFTPLUS[] = "Softplus";
+constexpr char SOFTPLUS_EXT[] = "SoftplusExt";
 constexpr char SOFTSIGN[] = "Softsign";
 constexpr char GREATEREQUAL[] = "GreaterEqual";
 constexpr char LESSEQUAL[] = "LessEqual";
@@ -743,6 +746,12 @@ constexpr char TRACEV2[] = "TraceV2";
 constexpr char LSTSQV2[] = "LstsqV2";
 constexpr char CUSTOM[] = "Custom";
 constexpr char GENERATOR[] = "Generator";
+constexpr char ISCLOSE[] = "IsClose";
+constexpr char POLAR[] = "Polar";
+constexpr char REMAINDER_TENSOR_TENSOR[] = "RemainderTensorTensor";
+constexpr char REMAINDER_TENSOR_SCALAR[] = "RemainderTensorScalar";
+constexpr char REMAINDER_SCALAR_TENSOR[] = "RemainderScalarTensor";
+
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
@@ -825,7 +834,7 @@ constexpr char TUPLE_TO_ARRAY[] = "tuple_to_array";
 constexpr char VIRTUALLOSS[] = "VirtualLoss";
 constexpr char RETURN[] = "Return";
 constexpr char ENVIRONGET[] = "EnvironGet";
-constexpr char IDENTITY[] = "identity";
+constexpr char IDENTITY[] = "Identity";
 constexpr char PARTIAL[] = "partial";
 constexpr char ENVIRONSET[] = "EnvironSet";
 constexpr char ENVIRONADD[] = "EnvironAdd";
@@ -857,6 +866,7 @@ constexpr char ASCEND_QUANTV2[] = "QuantV2";
 constexpr char ASCEND_DEQUANT[] = "Dequant";
 constexpr char ANTI_QUANT[] = "AntiQuant";
 constexpr char MESHGRID[] = "Meshgrid";
+constexpr char NANTONUM[] = "NanToNum";
 
 // Batch parallel black list
 constexpr char TENSOR_SCATTER_UPDATE[] = "TensorScatterUpdate";
