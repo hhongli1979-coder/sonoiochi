@@ -25,6 +25,8 @@
 #include "ops/test_ops.h"
 #include "infer/ops_func_impl/expand_dims.h"
 #include "ops/test_value_utils.h"
+#include "ops/test_ops_cmp_utils.h"
+#include "ops/utils/general_infer_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -62,5 +64,58 @@ INSTANTIATE_TEST_CASE_P(
                   ExpandDimsShapeParams{{-1, -1, -1}, kUInt64, CreateScalar<int64_t>(2), {-1, -1, 1, -1}, kUInt64},
                   ExpandDimsShapeParams{{-1, -1, -1}, kFloat32, CreateScalar(kValueAny), {-1, -1, -1, -1}, kFloat32},
                   ExpandDimsShapeParams{{-2}, kFloat32, CreateScalar<int64_t>(2), {-2}, kFloat32}));
+template <typename T>
+tensor::TensorPtr CreateUnsqueezeTensor(const TypeId &type, const ShapeVector &shape, std::vector<T> value) {
+  void *data_ptr = &value[0];
+  auto tensor = std::make_shared<tensor::Tensor>(type, shape, data_ptr, type);
+  return tensor;
+}
+
+tensor::TensorPtr CreateUnsqueezeOutTensor() {
+    ShapeVector shape = {1, 2};
+    auto tensor = std::make_shared<tensor::Tensor>(kNumberTypeFloat32, shape);
+    float data[] = {2.0f, 2.0f};
+    float *tensor_data = static_cast<float *>(tensor->data_c());
+    for (size_t i = 0; i < sizeof(data) / sizeof(data[0]); ++i) {
+        tensor_data[i] = data[i];
+    }
+    return tensor;
+}
+
+struct ExpandDimsInferValueParams {
+  tensor::TensorPtr input;
+  ValuePtr dim;
+  tensor::TensorPtr out;
+};
+
+class TestExpandDimsInferValue : public TestOps, public testing::WithParamInterface<ExpandDimsInferValueParams> {};
+
+TEST_P(TestExpandDimsInferValue, dyn_shape_infer_value) {
+  auto &param = GetParam();
+  ASSERT_NE(param.input, nullptr);
+  auto input = param.input->ToAbstract();
+  ASSERT_NE(param.dim, nullptr);
+  auto dim = param.dim->ToAbstract();
+  auto input_args = abstract::AbstractBasePtrList{input, dim};
+  auto value_opt = abstract::InferValueByFuncImpl(prim::kPrimExpandDims, input_args);
+  if (!value_opt.has_value()) {
+    MS_LOG(ERROR) << "Log have no infer value implement!";
+    ASSERT_TRUE(false);
+  }
+  auto infer_out = value_opt.value();
+  if (infer_out == nullptr) {
+    MS_LOG(ERROR) << "Log can not infer value with inputs: " << input_args;
+    ASSERT_TRUE(false);
+  }
+  auto infer_tensor = infer_out->cast<tensor::TensorPtr>();
+  ASSERT_NE(infer_tensor, nullptr);
+  ASSERT_TRUE(infer_tensor->ValueEqual(*param.out));
+}
+
+INSTANTIATE_TEST_CASE_P(
+  TestExpandDimsInferValue, TestExpandDimsInferValue,
+  testing::Values(ExpandDimsInferValueParams{CreateUnsqueezeTensor<float>(kNumberTypeFloat32, ShapeVector{2}, std::vector<float>{2, 2}),
+                                        CreateScalar<int64_t>(0),
+                                        CreateUnsqueezeOutTensor()}));
 }  // namespace ops
 }  // namespace mindspore

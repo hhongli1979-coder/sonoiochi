@@ -1658,6 +1658,13 @@ def infer_value_for_ReduceSum(input_x, axis, keep_dims, skip_mode):
     return value
 
 
+def infer_value_for_ExpandDims(input, dim):
+    """Infer value for ExpandDims op."""
+    if input is None or dim is None:
+        return None
+    return Tensor(np.expand_dims(input.asnumpy(), dim))
+
+
 def _infer_value_for_Reduce(input_x, axis, keep_dims, prim_name):
     """Infer value for Common Reduce op."""
     value = None
