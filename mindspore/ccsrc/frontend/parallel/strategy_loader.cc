@@ -39,7 +39,7 @@
 
 namespace mindspore {
 namespace parallel {
-Status StrategyLoader::LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_nodes) {
+/*Status StrategyLoader::LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_nodes) {
   std::string strategy_search_mode = ParallelContext::GetInstance()->strategy_search_mode();
   if (strategy_search_mode != kShardingPropagation) {
     MS_LOG(EXCEPTION) << "Current mode: " << strategy_search_mode << " doesn't support load strategy.";
@@ -53,7 +53,6 @@ Status StrategyLoader::LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_n
   TensorLayoutValueMap out_layout_map;
   TensorLayoutValueMap layoutnewshape_map;
   TensorLayoutValueMap out_layoutnewshape_map;
-  MS_LOG(WARNING) << "wjc!!!!Now load";
   if ((StrategyCheckpoint::GetInstance().LoadAutoOpStrategy(&stra_map, &out_stra_map, &layout_map, &out_layout_map,
                                                             &layoutnewshape_map, &out_layoutnewshape_map) != SUCCESS)) {
     return FAILED;
@@ -84,13 +83,13 @@ Status StrategyLoader::LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_n
     std::vector<TensorLayoutBasePtr> out_tensor_layouts_new;
     if (layoutnewshape_map.find(strategy_key_name) != layoutnewshape_map.end()) {
       auto layout_value_tuple = layoutnewshape_map[strategy_key_name];
-      if (ConvertValueTupleToTensorLayoutVector(layout_value_tuple, operator_info->inputs_shape_new(), &in_tensor_layouts_new) != SUCCESS) {
-        return FAILED;
+      if (ConvertValueTupleToTensorLayoutVector(layout_value_tuple, operator_info->inputs_shape_new(),
+&in_tensor_layouts_new) != SUCCESS) { return FAILED;
       }
       if (out_layoutnewshape_map.find(strategy_key_name) != out_layoutnewshape_map.end()) {
         auto out_layout_value_tuple = out_layoutnewshape_map[strategy_key_name];
-        if (ConvertValueTupleToTensorLayoutVector(out_layout_value_tuple, operator_info->outputs_shape_new(), &out_tensor_layouts_new) != SUCCESS) {
-          return FAILED;
+        if (ConvertValueTupleToTensorLayoutVector(out_layout_value_tuple, operator_info->outputs_shape_new(),
+&out_tensor_layouts_new) != SUCCESS) { return FAILED;
         }
       }
     }
@@ -123,8 +122,8 @@ Status StrategyLoader::LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_n
         }
         in_tensor_layouts.push_back(in_layout);
       }
-    
-    
+
+
       if (out_layout_map.find(strategy_key_name) != out_layout_map.end()) {
         // 获取out_layout
         auto out_layout_value_tuple = out_layout_map[strategy_key_name];
@@ -144,9 +143,9 @@ Status StrategyLoader::LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_n
             return FAILED;
           }
           auto out_layout = std::make_shared<TensorLayout>();
-          if (out_layout->InitFromExtendVector(device_matrix_vector, tensor_map_vector, operator_info->outputs_shape()[i],
-                                              interleaved_parallel) != SUCCESS) {
-              MS_LOG(ERROR) << "The in_layout configured incorrect, device_matrix:" << device_matrix_vector
+          if (out_layout->InitFromExtendVector(device_matrix_vector, tensor_map_vector,
+operator_info->outputs_shape()[i], interleaved_parallel) != SUCCESS) { MS_LOG(ERROR) << "The in_layout configured
+incorrect, device_matrix:" << device_matrix_vector
                           << ", tensor_map:" << tensor_map_vector;
             return FAILED;
           }
@@ -155,7 +154,7 @@ Status StrategyLoader::LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_n
       }
     }
 
-    
+
 
     // stra
     StrategyPtr s_strategy = nullptr;
@@ -187,6 +186,186 @@ Status StrategyLoader::LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_n
     cnode->set_user_data<OperatorInfo>(operator_info);
     cnode->AddAttr(OP_INFO_CREATED, MakeValue(true));
   }
+  MS_LOG(INFO) << "End load strategies from file";
+  return SUCCESS;
+}*/
+// 处理普通layout配置
+Status StrategyLoader::ProcessLayout(const std::string &strategy_key_name, const TensorLayoutValueMap &layout_map,
+                                     OperatorInfoPtr &operator_info,
+                                     std::vector<std::shared_ptr<TensorLayout>> &tensor_layouts) {
+  auto layout_value_tuple = layout_map.at(strategy_key_name);
+  std::vector<ValuePtr> layout_value_vector = layout_value_tuple->value();
+  if (operator_info->inputs_shape().size() != layout_value_vector.size()) {
+    MS_LOG(ERROR) << "The in_layout configured for node is not equal to its input nums";
+    return FAILED;
+  }
+
+  for (size_t i = 0; i < layout_value_vector.size(); ++i) {
+    auto layout_item = layout_value_vector[i];
+    std::vector<std::string> alias_name;
+    std::vector<int64_t> device_matrix_vector;
+    std::vector<std::vector<int64_t>> tensor_map_vector;
+    bool interleaved_parallel;
+    if (GetLayoutFromAttrValue(layout_item, &alias_name, &device_matrix_vector, &tensor_map_vector,
+                               &interleaved_parallel) != SUCCESS) {
+      return FAILED;
+    }
+
+    auto layout = std::make_shared<TensorLayout>();
+    if (layout->InitFromExtendVector(device_matrix_vector, tensor_map_vector, operator_info->inputs_shape()[i],
+                                     interleaved_parallel) != SUCCESS) {
+      MS_LOG(ERROR) << "The in_layout configured incorrect, device_matrix:" << device_matrix_vector
+                    << ", tensor_map:" << tensor_map_vector;
+      return FAILED;
+    }
+    tensor_layouts.push_back(layout);
+  }
+  return SUCCESS;
+}
+
+// 加载普通layout信息
+Status StrategyLoader::LoadLayouts(const std::string &strategy_key_name, const TensorLayoutValueMap &layout_map,
+                                   const TensorLayoutValueMap &out_layout_map, OperatorInfoPtr &operator_info,
+                                   std::vector<std::shared_ptr<TensorLayout>> &in_tensor_layouts,
+                                   std::vector<std::shared_ptr<TensorLayout>> &out_tensor_layouts) {
+  if (layout_map.find(strategy_key_name) != layout_map.end()) {
+    if (ProcessLayout(strategy_key_name, layout_map, operator_info, in_tensor_layouts) != SUCCESS) {
+      return FAILED;
+    }
+
+    if (out_layout_map.find(strategy_key_name) != out_layout_map.end()) {
+      if (ProcessLayout(strategy_key_name, out_layout_map, operator_info, out_tensor_layouts) != SUCCESS) {
+        return FAILED;
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+// 加载newshape layout信息
+Status StrategyLoader::LoadTensorLayouts(const std::string &strategy_key_name,
+                                         const TensorLayoutValueMap &layoutnewshape_map,
+                                         const TensorLayoutValueMap &out_layoutnewshape_map,
+                                         OperatorInfoPtr &operator_info,
+                                         std::vector<TensorLayoutBasePtr> &in_tensor_layouts_new,
+                                         std::vector<TensorLayoutBasePtr> &out_tensor_layouts_new) {
+  if (layoutnewshape_map.find(strategy_key_name) != layoutnewshape_map.end()) {
+    auto layout_value_tuple = layoutnewshape_map.at(strategy_key_name);
+    if (ConvertValueTupleToTensorLayoutVector(layout_value_tuple, operator_info->inputs_shape_new(),
+                                              &in_tensor_layouts_new) != SUCCESS) {
+      return FAILED;
+    }
+
+    if (out_layoutnewshape_map.find(strategy_key_name) != out_layoutnewshape_map.end()) {
+      auto out_layout_value_tuple = out_layoutnewshape_map.at(strategy_key_name);
+      if (ConvertValueTupleToTensorLayoutVector(out_layout_value_tuple, operator_info->outputs_shape_new(),
+                                                &out_tensor_layouts_new) != SUCCESS) {
+        return FAILED;
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+// 设置策略
+Status StrategyLoader::SetStrategies(const std::string &strategy_key_name, const StrategyMap &stra_map,
+                                     const StrategyMap &out_stra_map, OperatorInfoPtr &operator_info) {
+  StrategyPtr s_strategy = nullptr;
+  StrategyPtr o_strategy = nullptr;
+  if (stra_map.find(strategy_key_name) != stra_map.end()) {
+    s_strategy = stra_map.at(strategy_key_name);
+    operator_info->SetSelectedStrategy(s_strategy, 0);
+
+    if (out_stra_map.find(strategy_key_name) != out_stra_map.end()) {
+      o_strategy = out_stra_map.at(strategy_key_name);
+      operator_info->set_out_strategy(o_strategy);
+    }
+  }
+  return SUCCESS;
+}
+
+// 初始化 OperatorInfo
+Status StrategyLoader::InitOperatorInfo(const std::string &strategy_key_name,
+                                        const TensorLayoutValueMap &layoutnewshape_map, OperatorInfoPtr &operator_info,
+                                        const std::vector<TensorLayoutBasePtr> &in_tensor_layouts_new,
+                                        const std::vector<TensorLayoutBasePtr> &out_tensor_layouts_new,
+                                        const std::vector<std::shared_ptr<TensorLayout>> &in_tensor_layouts,
+                                        const std::vector<std::shared_ptr<TensorLayout>> &out_tensor_layouts) {
+  Status initRet = FAILED;
+  if (layoutnewshape_map.find(strategy_key_name) != layoutnewshape_map.end()) {
+    initRet = operator_info->Init(in_tensor_layouts_new, out_tensor_layouts_new);
+  } else {
+    initRet = operator_info->Init(in_tensor_layouts, out_tensor_layouts);
+  }
+
+  if (initRet == SUCCESS) {
+    MS_LOG(INFO) << "Init selected strategy succeeded.";
+  } else {
+    MS_LOG(ERROR) << "Init selected strategy failed.";
+  }
+  return initRet;
+}
+
+Status StrategyLoader::LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_nodes) {
+  std::string strategy_search_mode = ParallelContext::GetInstance()->strategy_search_mode();
+  if (strategy_search_mode != kShardingPropagation) {
+    MS_LOG(EXCEPTION) << "Current mode: " << strategy_search_mode << " doesn't support load strategy.";
+  }
+  if (!StrategyCheckpoint::GetInstance().LoadAutoOpStrategyOn()) {
+    return FAILED;
+  }
+
+  StrategyMap stra_map, out_stra_map;
+  TensorLayoutValueMap layout_map, out_layout_map, layoutnewshape_map, out_layoutnewshape_map;
+  if (StrategyCheckpoint::GetInstance().LoadAutoOpStrategy(&stra_map, &out_stra_map, &layout_map, &out_layout_map,
+                                                           &layoutnewshape_map, &out_layoutnewshape_map) != SUCCESS) {
+    return FAILED;
+  }
+
+  MS_LOG(INFO) << "Load strategies map from json successfully";
+
+  for (auto &node : all_nodes) {
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr || !StrategyUtils::CheckExtractInformation(cnode) || IsPrimitiveCNode(node, prim::kPrimSend)) {
+      continue;
+    }
+
+    OperatorInfoPtr operator_info = CreateOperatorInfo(cnode);
+    MS_EXCEPTION_IF_NULL(operator_info);
+
+    std::string strategy_key_name = cnode->fullname_with_scope();
+    if (stra_map.find(strategy_key_name) == stra_map.end() && layout_map.find(strategy_key_name) == layout_map.end() &&
+        layoutnewshape_map.find(strategy_key_name) == layoutnewshape_map.end()) {
+      MS_LOG_WITH_NODE(WARNING, node) << "Not found strategy for " << strategy_key_name;
+      return FAILED;
+    }
+
+    std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts, out_tensor_layouts;
+    std::vector<TensorLayoutBasePtr> in_tensor_layouts_new, out_tensor_layouts_new;
+
+    if (LoadTensorLayouts(strategy_key_name, layoutnewshape_map, out_layoutnewshape_map, operator_info,
+                          in_tensor_layouts_new, out_tensor_layouts_new) != SUCCESS) {
+      return FAILED;
+    }
+
+    if (LoadLayouts(strategy_key_name, layout_map, out_layout_map, operator_info, in_tensor_layouts,
+                    out_tensor_layouts) != SUCCESS) {
+      return FAILED;
+    }
+
+    if (SetStrategies(strategy_key_name, stra_map, out_stra_map, operator_info) != SUCCESS) {
+      return FAILED;
+    }
+
+    if (InitOperatorInfo(strategy_key_name, layoutnewshape_map, operator_info, in_tensor_layouts_new,
+                         out_tensor_layouts_new, in_tensor_layouts, out_tensor_layouts) != SUCCESS) {
+      return FAILED;
+    }
+
+    cnode->set_user_data<OperatorInfo>(operator_info);
+    cnode->AddAttr(OP_INFO_CREATED, MakeValue(true));
+  }
+
   MS_LOG(INFO) << "End load strategies from file";
   return SUCCESS;
 }

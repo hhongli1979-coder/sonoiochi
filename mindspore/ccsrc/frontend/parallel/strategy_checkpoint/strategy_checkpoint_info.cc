@@ -270,7 +270,6 @@ straspb::ParallelStrategyMap StrategyCheckpointInfo::to_protobuf() const {
 }
 
 void StrategyJsonInfo::StrategyFromJson(const nlohmann::json &stra_json_info_j) {
-  MS_LOG(WARNING) << "wjc!!!!!Now entering strategy from json";
   if (!stra_json_info_j.contains("parallel_strategy_item")) {
     return;
   }
@@ -292,19 +291,13 @@ void StrategyJsonInfo::StrategyFromJson(const nlohmann::json &stra_json_info_j) 
 }
 
 void StrategyJsonInfo::LayoutFromJson(const nlohmann::json &stra_json_info_j) {
-  MS_LOG(WARNING) << "wjc!!!!!Now entering layout from json";
   if (!stra_json_info_j.contains("parallel_layout_value_item")) {
     return;
   }
   for (const auto &layout_j : stra_json_info_j.at("parallel_layout_value_item").items()) {
-    auto node_name = layout_j.key();
-    MS_LOG(WARNING) << "wjc!!!!node name: " << node_name;
-    //auto stage = layout_j.value().at("stage").get<int64_t>();
-    
+    auto node_name = layout_j.key();  
     std::vector<ValuePtr> layout_dict_vector;
     for (auto& json_i : layout_j.value().items()) {
-      //int id = std::stoi(json_i.key());
-      
       const auto& layout_i = json_i.value();
       auto device_matrix = layout_i.at("dev_matrix").get<std::vector<int64_t>>();
       auto interleaved_parallel = layout_i.at("interleaved_parallel").get<bool>();
@@ -319,9 +312,7 @@ void StrategyJsonInfo::LayoutFromJson(const nlohmann::json &stra_json_info_j) {
       layout_dict_vector.emplace_back(layout_dict);
       
     }
-    //auto current_layout = std::make_shared<ValueTuple>(std::vector<ValuePtr>({layout_dict}));
     auto current_layout = std::make_shared<ValueTuple>(layout_dict_vector);
-    MS_LOG(WARNING)<<"wjc!!!!!layout: " << current_layout->ToString(); 
     tensor_layout_map_[node_name] = current_layout;
   }
   if (!stra_json_info_j.contains("parallel_out_layout_value_item")) {
@@ -329,12 +320,8 @@ void StrategyJsonInfo::LayoutFromJson(const nlohmann::json &stra_json_info_j) {
   }
   for (const auto &layout_j : stra_json_info_j.at("parallel_out_layout_value_item").items()) {
     auto node_name = layout_j.key();
-    MS_LOG(WARNING) << "wjc!!!!node name: " << node_name;
-    //auto stage = layout_j.value().at("stage").get<int64_t>();
     std::vector<ValuePtr> layout_dict_vector;
     for (auto& json_i : layout_j.value().items()) {
-      //int id = std::stoi(json_i.key());
-      
       const auto& layout_i = json_i.value();
       auto device_matrix = layout_i.at("dev_matrix").get<std::vector<int64_t>>();
       auto interleaved_parallel = layout_i.at("interleaved_parallel").get<bool>();
@@ -349,27 +336,19 @@ void StrategyJsonInfo::LayoutFromJson(const nlohmann::json &stra_json_info_j) {
       layout_dict_vector.emplace_back(layout_dict);
       
     }
-    //auto current_layout = std::make_shared<ValueTuple>(std::vector<ValuePtr>({layout_dict}));
     auto current_layout = std::make_shared<ValueTuple>(layout_dict_vector);
-    MS_LOG(WARNING)<<"wjc!!!!!layout: " << current_layout->ToString(); 
     out_tensor_layout_map_[node_name] = current_layout;
   }
 }
 
 void StrategyJsonInfo::NewShapeLayoutFromJson(const nlohmann::json &stra_json_info_j) {
-  MS_LOG(WARNING) << "wjc!!!!!Now entering layout from json";
   if (!stra_json_info_j.contains("parallel_newshape_layout_value_item")) {
     return;
   }
   for (const auto &layout_j : stra_json_info_j.at("parallel_newshape_layout_value_item").items()) {
     auto node_name = layout_j.key();
-    MS_LOG(WARNING) << "wjc!!!!node name: " << node_name;
-    //auto stage = layout_j.value().at("stage").get<int64_t>();
-    //std::vector<std::pair<ValuePtr, ValuePtr>> layout_map;
     std::vector<ValuePtr> layout_dict_vector;
     for (auto& json_i : layout_j.value().items()) {
-      //int id = std::stoi(json_i.key());
-      
       const auto& layout_i = json_i.value();
       auto device_matrix = layout_i.at("dev_matrix").get<std::vector<int64_t>>();
       auto interleaved_parallel = layout_i.at("interleaved_parallel").get<bool>();
@@ -384,9 +363,7 @@ void StrategyJsonInfo::NewShapeLayoutFromJson(const nlohmann::json &stra_json_in
       layout_dict_vector.emplace_back(layout_dict);
       
     }
-    //auto current_layout = std::make_shared<ValueTuple>(std::vector<ValuePtr>({layout_dict}));
     auto current_layout = std::make_shared<ValueTuple>(layout_dict_vector);
-    MS_LOG(WARNING)<<"wjc!!!!!layout: " << current_layout->ToString(); 
     tensor_layout_newshape_map_[node_name] = current_layout;
   }
   if (!stra_json_info_j.contains("parallel_out_newshape_layout_value_item")) {
@@ -394,12 +371,8 @@ void StrategyJsonInfo::NewShapeLayoutFromJson(const nlohmann::json &stra_json_in
   }
   for (const auto &layout_j : stra_json_info_j.at("parallel_out_newshape_layout_value_item").items()) {
     auto node_name = layout_j.key();
-    MS_LOG(WARNING) << "wjc!!!!node name: " << node_name;
-    //auto stage = layout_j.value().at("stage").get<int64_t>();
     std::vector<ValuePtr> layout_dict_vector;
     for (auto& json_i : layout_j.value().items()) {
-      //int id = std::stoi(json_i.key());
-      
       const auto& layout_i = json_i.value();
       auto device_matrix = layout_i.at("dev_matrix").get<std::vector<int64_t>>();
       auto interleaved_parallel = layout_i.at("interleaved_parallel").get<bool>();
@@ -414,9 +387,7 @@ void StrategyJsonInfo::NewShapeLayoutFromJson(const nlohmann::json &stra_json_in
       layout_dict_vector.emplace_back(layout_dict);
       
     }
-    //auto current_layout = std::make_shared<ValueTuple>(std::vector<ValuePtr>({layout_dict}));
     auto current_layout = std::make_shared<ValueTuple>(layout_dict_vector);
-    MS_LOG(WARNING)<<"wjc!!!!!layout: " << current_layout->ToString(); 
     out_tensor_layout_newshape_map_[node_name] = current_layout;
   }
 }
