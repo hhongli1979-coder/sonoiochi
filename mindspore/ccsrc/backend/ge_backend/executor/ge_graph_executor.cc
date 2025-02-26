@@ -46,7 +46,6 @@
 #include "utils/singleton.h"
 #include "plugin/res_manager/ascend/op_adapter/op_adapter_map.h"
 #include "backend/ge_backend/pass/ge_backend_optimization.h"
-#include "plugin/device/ascend/hal/hardware/ge_graph_optimization.h"
 
 namespace mindspore {
 namespace backend {
@@ -869,7 +868,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
 
 void GeGraphExecutor::OptimizeBeforeCompileGraph(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  device::ascend::GEGraphOptimization::GetInstance().GEMindIRPass(graph);
+  backend::ge_backend::opt::GEUnifyMindIR(graph);
   std::set<KernelGraphPtr> memo;
   backend::ge_backend::opt::OptimizeGEGraph(graph, &memo);
 }
