@@ -105,6 +105,9 @@ class MatMul : public MatMulBase {
   void CheckPCLMatMul(const Shape &mat_a_strategy, const Shape &mat_b_strategy);
   Status CheckInputStrategy(const Shape &mat_a_strategy, const Shape &mat_b_strategy);
   TensorLayout InferOutputLayout();
+  void SetMatMulReplaceCommInputRecompute(AnfNodePtr *replace_comm_input_op, const CNodePtr &cnode);
+  void SetReplaceOpCommRecompute(AnfNodePtr *replace_op, const CNodePtr &cnode);
+  void SetCommOpAttrs(AnfNodePtr *comm_op, const AnfNodePtr &matmul);
   TensorLayout output_infer_tensor_layout_;
 };
 
