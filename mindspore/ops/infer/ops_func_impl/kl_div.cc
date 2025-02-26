@@ -47,6 +47,9 @@ ShapeArray InferShapeReductionNone(const ShapeVector &input_shape, const ShapeVe
     return {input_shape};
   }
 
+  if (input_shape.size() < target_shape.size()) {
+    return InferBroadcastShape(target_shape, input_shape);
+  }
   return InferBroadcastShape(input_shape, target_shape);
 }
 
@@ -57,7 +60,7 @@ ShapeArray KLDivFuncImpl::InferShape(const PrimitivePtr &primitive, const InferI
   const auto &input_shape = input->GetShape();
   const auto &target_shape = target->GetShape();
 
-  if (!IsBroadcastable(input_shape, target_shape)) {
+  if (!IsBroadcastable(input_shape, target_shape) && !IsBroadcastable(target_shape, input_shape)) {
     MS_EXCEPTION(ValueError) << "For primitive[KLDiv]"
                              << ", the shape of 'target' can not broadcast to the shape of 'input'.";
   }
