@@ -3672,5 +3672,13 @@ void InsertVirtualOutput(const FuncGraphPtr &root, const std::vector<AnfNodePtr>
     new_node->set_abstract(virtual_output_abstract);
   }
 }
+
+bool IsCommunicateNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  static const PrimitiveSet comm_op_type = {prim::kPrimAllReduce, prim::kPrimReduceScatter, prim::kPrimAllGather,
+                                            prim::kPrimBroadcast, prim::kPrimAlltoAll,      prim::kPrimAlltoAllV,
+                                            prim::kPrimSend,      prim::kPrimReceive};
+  return IsOneOfPrimitiveCNode(node, comm_op_type);
+}
 }  // namespace parallel
 }  // namespace mindspore
