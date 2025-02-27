@@ -102,7 +102,7 @@ mindspore.ops.Primitive
 
         参数：
             - **in_strategy** (tuple) - 描述算子输入的切分策略。默认值： ``None``。
-            - **out_strategy** (tuple) - 描述算子输出的切分策略，仅针对某些算子，如MatMul。默认值： ``None`` 。
+            - **out_strategy** (tuple) - 描述算子输出的切分策略，仅针对某些算子，如MatMul。默认值： ``None``。
 
     .. py:method:: update_parameter()
         :property:
