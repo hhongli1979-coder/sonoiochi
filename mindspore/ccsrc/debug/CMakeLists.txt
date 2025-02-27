@@ -6,8 +6,11 @@ add_definitions(-DMSVERSION=\"${MSVERSION}\")
 set(_DEBUG_SRC_LIST)
 
 if(ENABLE_DUMP_IR)
-    file(GLOB_RECURSE _RDR_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "rdr/*.cc")
+    file(GLOB_RECURSE RDR_SRC_LIST ${CMAKE_CURRENT_SOURCE_DIR} "rdr/*.cc")
 endif()
+list(APPEND _DEBUG_COMMON_SRC_LIST "${CMAKE_CURRENT_SOURCE_DIR}/summary/summary.cc")
+list(APPEND _DEBUG_COMMON_SRC_LIST ${RDR_SRC_LIST})
+set(_DEBUG_COMMON_SRC_LIST ${_DEBUG_COMMON_SRC_LIST} PARENT_SCOPE)
 
 if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
     string(REPLACE " -Werror " " " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
@@ -45,7 +48,6 @@ list(APPEND _DEBUG_SRC_LIST
     "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/npy_header.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/utils.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/common/csv_writer.cc"
-    "${CMAKE_CURRENT_SOURCE_DIR}/summary/summary.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/acl_dump_json_writer.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/dump_control.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/tensordump_control.cc"
@@ -62,9 +64,8 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
     file(GLOB_RECURSE _DEVICE_STATISTIC_LIST "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/device_statistic/*.cc")
 endif()
 
-set_property(SOURCE ${_DEBUG_SRC_LIST} ${_RDR_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
+set_property(SOURCE ${_DEBUG_SRC_LIST} ${_DEBUG_COMMON_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
     SUBMODULE_ID=mindspore::SubModuleId::SM_DEBUG)
-list(APPEND _DEBUG_SRC_LIST ${_RDR_SRC_LIST})
 file(GLOB_RECURSE _TFT_SRC_LIST "${CMAKE_CURRENT_SOURCE_DIR}/tft_adapter/*.cc")
 list(APPEND _DEBUG_SRC_LIST ${_TFT_SRC_LIST})
 list(LENGTH _DEBUG_SRC_LIST debug_files_size)

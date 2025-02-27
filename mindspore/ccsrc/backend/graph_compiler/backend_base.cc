@@ -41,7 +41,7 @@
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/device/multi_stream_controller.h"
-#include "runtime/device/pre_launch_comm.h"
+#include "runtime/graph_scheduler/pre_launch_comm.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/graph_adapter.h"
 #include "runtime/pipeline/pipeline.h"

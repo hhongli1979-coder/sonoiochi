@@ -58,8 +58,8 @@ install(
 )
 
 install(
-  TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_pyboost mindspore_backend_manager
-    mindspore_res_manager mindspore_profiler
+  TARGETS mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_backend_common mindspore_pyboost
+    mindspore_res_manager mindspore_backend_manager mindspore_profiler mindspore_runtime_pipeline
   DESTINATION ${INSTALL_LIB_DIR}
   COMPONENT mindspore
 )
@@ -73,8 +73,9 @@ if(MSVC AND DEBUG_MODE)
 
   install(
     FILES  $<TARGET_PDB_FILE:mindspore_core> $<TARGET_PDB_FILE:mindspore_ops>
-    $<TARGET_PDB_FILE:mindspore_common> $<TARGET_PDB_FILE:mindspore_backend> $<TARGET_PDB_FILE:mindspore_pyboost>
-    $<TARGET_PDB_FILE:mindspore_backend_manager>
+    $<TARGET_PDB_FILE:mindspore_common> $<TARGET_PDB_FILE:mindspore_backend_common> $<TARGET_PDB_FILE:mindspore_pyboost>
+    $<TARGET_PDB_FILE:mindspore_backend_manager> $<TARGET_PDB_FILE:mindspore_ms_backend>
+    $<TARGET_PDB_FILE:mindspore_runtime_pipeline>
     $<TARGET_PDB_FILE:mindspore_res_manager>
     $<TARGET_PDB_FILE:mindspore_profiler>
     DESTINATION ${INSTALL_LIB_DIR}
