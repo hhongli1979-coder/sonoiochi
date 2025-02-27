@@ -18,7 +18,7 @@
 #include "pipeline/pynative/pynative_utils.h"
 #include "frontend/operator/ops_front_infer_function.h"
 #include "pybind_api/gil_scoped_long_running.h"
-#include "include/common/profiler.h"
+#include "debug/profiler/profiler.h"
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "ops/ops_frontend_func_impl.h"
 #include "ops/infer_info/infer_info_utils.h"
