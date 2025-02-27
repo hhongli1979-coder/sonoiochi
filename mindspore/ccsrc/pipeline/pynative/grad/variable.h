@@ -26,7 +26,7 @@
 #include "include/common/utils/hook.h"
 #include "include/backend/kernel_graph.h"
 #include "pipeline/pynative/grad/function/func_builder.h"
-#include "include/common/profiler.h"
+#include "debug/profiler/profiler.h"
 
 namespace mindspore::pynative::autograd {
 struct GradAttr {

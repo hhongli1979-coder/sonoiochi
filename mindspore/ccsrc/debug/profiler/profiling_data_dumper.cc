@@ -13,12 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "common/debug/profiler/profiling_data_dumper.h"
+#include "debug/profiler/profiling_data_dumper.h"
 #include <algorithm>
 #include <mutex>
 #include <utility>
-#include "kernel/kernel.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "utils/convert_utils_base.h"
+#include "debug/profiler/profiling.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace profiler {
