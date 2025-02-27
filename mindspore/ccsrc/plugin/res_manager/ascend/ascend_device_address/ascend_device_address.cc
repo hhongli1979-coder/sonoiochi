@@ -790,7 +790,7 @@ bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector & /* shape */, s
   bool ret = MemcpyAsync(GetDevicePtr(), src_ptr, size, static_cast<int32_t>(ACL_MEMCPY_DEVICE_TO_DEVICE),
                          AscendStreamMng::GetInstance().default_stream());
   if (!ret) {
-    MS_LOG(ERROR) << "MemcpyAsync failed!";
+    MS_LOG(ERROR) << "MemcpyAsync failed, dst device address:" << PrintInfo();
     return false;
   }
   return ret;

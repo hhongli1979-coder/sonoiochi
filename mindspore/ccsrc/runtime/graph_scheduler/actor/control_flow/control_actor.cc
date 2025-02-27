@@ -576,6 +576,7 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
       MS_LOG(DEBUG) << "Add device tensor copy store for device address:" << device_tensor
                     << " type:" << device_tensor->GetDeviceType() << " and " << data
                     << " type:" << data->GetDeviceType() << " for copy actor:" << GetAID();
+      DeviceTensorCopyStore::GetInstance().Clear(device_tensor.get());
       DeviceTensorCopyStore::GetInstance().Insert(device_tensor.get(), data);
       output_data->data_ = device_tensor.get();
       continue;
@@ -585,6 +586,7 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
     MS_LOG(DEBUG) << "Add device tensor copy store for device address:" << device_tensor
                   << " type:" << device_tensor->GetDeviceType() << " and " << data << " type:" << data->GetDeviceType()
                   << " for copy actor:" << GetAID();
+    DeviceTensorCopyStore::GetInstance().Clear(device_tensor.get());
     DeviceTensorCopyStore::GetInstance().Insert(device_tensor.get(), data);
     MS_LOG(DEBUG) << "Set the ptr: " << data->GetMutablePtr() << " from device address:" << data
                   << " type:" << data->GetDeviceType() << " to device address:" << device_tensor
