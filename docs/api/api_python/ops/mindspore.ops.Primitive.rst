@@ -18,7 +18,7 @@ mindspore.ops.Primitive
 
     .. py:method:: check_elim(*args)
 
-        检查是否能在编译阶段计算Primitive，如果能，则可以消除。有需要的子类可以重写该方法。
+        检查是否能在编译阶段计算Primitive。如果能，则可以消除。有需要的子类可以重写该方法。
 
         参数：
             - **args** (Primitive args) - 与当前Primitive的参数相同。
@@ -44,7 +44,7 @@ mindspore.ops.Primitive
     .. py:method:: place(role, rank_id)
         
         设置Primitive算子标签。让此算子在对应进程上执行。
-        每个进程的标签都由进程角色 `role` 和 `rank_id` 组成，因此对算子设置标签，代表着算子在哪个进程执行，从而执行分布式训练等任务。
+        每个进程的标签都由进程角色 `role` 和 `rank_id` 组成。因此，对算子设置标签代表着算子在哪个进程执行，从而执行分布式训练等任务。
 
         .. note::
             - 此接口只在成功调用 `mindspore.communication.init()` 完成动态组网后才能生效。
@@ -64,7 +64,7 @@ mindspore.ops.Primitive
             - 在PyNative模式下不支持。
 
         参数：
-            - **mode** (bool) - Primitive是否设置了重计算。默认值： ``True`` 。
+            - **mode** (bool) - Primitive是否设置了重计算。默认值： ``True``。
 
     .. py:method:: set_device(device_target)
 
@@ -101,7 +101,7 @@ mindspore.ops.Primitive
             仅在半自动并行或自动并行模式下有效。在其他并行模式中，将忽略此处设置的策略。
 
         参数：
-            - **in_strategy** (tuple) - 描述算子输入的切分策略。默认值： ``None`` 。
+            - **in_strategy** (tuple) - 描述算子输入的切分策略。默认值： ``None``。
             - **out_strategy** (tuple) - 描述算子输出的切分策略，仅针对某些算子，如MatMul。默认值： ``None`` 。
 
     .. py:method:: update_parameter()
