@@ -47,34 +47,6 @@ mindspore.profiler.profile
         参数：
             - **key** (str) - metadata键值对的key。
             - **value** (str) - metadata键值对的value，格式为json字符串。
-
-    .. py:method:: analyse(offline_path=None, pretty=False, step_list=None, mode="sync")
-
-        收集和分析训练的性能数据，支持在训练中和训练后调用。样例如上所示。
-
-        参数：
-            - **offline_path** (Union[str, None], 可选) - 需要使用离线模式进行分析的数据路径。离线模式用于非正常退出场景。对于在线模式，此参数应设置为 ``None`` 。默认值： ``None`` 。
-            - **pretty** (bool, 可选) - 对json文件进行格式化处理。此参数默认值为 ``False``，即不进行格式化。
-            - **step_list** (list, 可选) - 只解析指定step的性能数据，指定的step必须是连续的整数。此参数默认值为 ``None``，即进行全解析。
-            - **mode** (str, 可选) - 解析模式，同步解析或异步解析，可选参数为["sync", "async"], 默认值为 ``"sync"``。
-
-              - "sync"：同步模式解析性能数据，会阻塞当前进程。
-              - "async"：异步模式，另起一个子进程解析性能数据，不会阻塞当前进程。由于解析进程会额外占用CPU资源，请根据实际资源情况开启该模式。
-
-
-    .. py:method:: op_analyse(op_name, device_id=None)
-
-        获取primitive类型的算子性能数据。
-
-        参数：
-            - **op_name** (str 或 list) - 表示要查询的primitive算子类型。
-            - **device_id** (int, 可选) - 设备卡号，表示指定解析哪张卡的算子性能数据。在网络训练或者推理时使用，该参数可选。基于离线数据解析使用该接口时，默认值： ``None`` 。
-
-        异常：
-            - **TypeError** - `op_name` 参数类型不正确。
-            - **TypeError** - `device_id` 参数类型不正确。
-            - **RuntimeError** - 在Ascend上使用该接口获取性能数据。
-
     .. py:method:: start()
 
         开启profile数据采集。可以按条件开启profile。
@@ -88,7 +60,7 @@ mindspore.profiler.profile
         用于在Ascend设备上，通过schedule和on_trace_ready区分步骤收集和解析性能数据。
 
         异常：
-            - **RuntimeError** - 如果 `start_profile` 参数未设置或Profiler未开启。
+            - **RuntimeError** - 如果 `start_profile` 参数未设置或profile未开启。
             - **RuntimeError** - 如果 `schedule` 参数未设置。
 
     .. py:method:: stop()

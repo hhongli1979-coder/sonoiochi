@@ -1018,7 +1018,6 @@ class Profile:
         >>> import mindspore
         >>> from mindspore import nn, context
         >>> import mindspore.dataset as ds
-        >>> from mindspore.Profiler import _ExperimentalConfig
         >>> from mindspore.profiler import ProfilerLevel, ProfilerActivity, AicoreMetrics, ExportType
         >>>
         >>> class Net(nn.Cell):
@@ -1069,50 +1068,6 @@ class Profile:
         """
         self._profiler.step()
 
-    def analyse(self, offline_path=None, pretty=False, step_list=None, mode="sync") -> None:
-        """
-        Collect and analyze training performance data, support calls during and after training. The example shows above.
-
-        Args:
-            offline_path (Union[str, None], optional): The data path which need to be analyzed with offline mode.
-                Offline mode isused in abnormal exit scenario. This parameter should be set to ``None``
-                for online mode. Default: ``None``.
-            pretty (bool, optional): Whether to pretty json files. Default: ``False``.
-            step_list (list, optional): A list of steps that need to be analyzed, the steps must be
-                consecutive integers. Default: ``None``. By default, all steps will be analyzed.
-            mode (str, optional): Analysis mode, it must be one of ["sync", "async"]. Default: ``sync``.
-
-                - sync: analyse data in current process, it will block the current process.
-                - async: analyse data in subprocess, it will not block the current process. Since the parsing process
-                  will take up extra CPU resources, please enable this mode according to the actual resource situation.
-
-        Examples:
-            >>> from mindspore.train import Callback
-            >>> import mindspore
-            >>> class StopAtStep(Callback):
-            ...     def __init__(self, start_step=1, stop_step=5):
-            ...         super(StopAtStep, self).__init__()
-            ...         self.start_step = start_step
-            ...         self.stop_step = stop_step
-            ...         self.profile = mindspore.profiler.profile(start_profile=False)
-            ...
-            ...     def step_begin(self, run_context):
-            ...         cb_params = run_context.original_args()
-            ...         step_num = cb_params.cur_step_num
-            ...         if step_num == self.start_step:
-            ...             self.profile.start()
-            ...
-            ...     def step_end(self, run_context):
-            ...         cb_params = run_context.original_args()
-            ...         step_num = cb_params.cur_step_num
-            ...         if step_num == self.stop_step:
-            ...             self.profile.stop()
-            ...
-            ...     def end(self, run_context):
-            ...         self.profile.analyse(step_list=[2,3,4], mode="sync")
-        """
-        self._profiler.analyse(offline_path, pretty, step_list, mode)
-
     def add_metadata(self, key: str, value: str):
         """
         Report custom metadata key-value pair data.
@@ -1124,11 +1079,9 @@ class Profile:
         Examples:
             >>> import mindspore
             >>> # Profiler init.
-            >>> profile = mindspore.profiler.profile()
-            >>> # Call Profiler add_metadata
-            >>> profile.add_metadata("test_key", "test_value")
-            >>> # Profiler end
-            >>> profile.analyse()
+            >>> with mindspore.profiler.profile() as prof:
+            >>>     # Call Profiler add_metadata
+            >>>     prof.add_metadata("test_key", "test_value")
         """
 
         self._profiler.add_metadata(key, value)
@@ -1145,55 +1098,11 @@ class Profile:
             >>> import json
             >>> import mindspore
             >>> # Profiler init.
-            >>> profile = mindspore.profiler.profile()
-            >>> # Call Profiler add_metadata_json
-            >>> profile.add_metadata_json("test_key", json.dumps({"key1": 1, "key2": 2}))
-            >>> # Profiler end, metadata will be saved in profiler_metadata.json
-            >>> profile.analyse()
+            >>> with mindspore.profiler.profile() as prof:
+            >>>     # Call Profiler add_metadata_json
+            >>>     prof.add_metadata_json("test_key", json.dumps({"key1": 1, "key2": 2}))
         """
         self._profiler.add_metadata_json(key, value)
-
-    def op_analyse(self, op_name, device_id=None):
-        """
-        Profiler users can use this interface to obtain operator performance data.
-
-        Args:
-            op_name (str or list): The primitive operator name to query.
-            device_id (int, optional): ID of the target device. This parameter is optional during network training or
-                inference, and users can use device_id parameter to specify which card operator performance data to
-                parse. If this interface is used for offline data parsing, the default value is ``None`` .
-
-        Raises:
-            TypeError: If the `op_name` parameter type is incorrect.
-            TypeError: If the `device_id` parameter type is incorrect.
-            RuntimeError: If MindSpore runs on Ascend, this interface cannot be used.
-
-        Supported Platforms:
-            ``GPU`` ``CPU``
-
-        Examples:
-            >>> import mindspore
-            >>> from mindspore import nn
-            >>> from mindspore import Model
-            >>> # Profiler init.
-            >>> profile = mindspore.profiler.profile()
-            >>> # Train Model or eval Model, taking LeNet5 as an example.
-            >>> # Refer to https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
-            >>> net = LeNet5()
-            >>> optimizer = nn.Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
-            >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
-            >>> # Create the dataset taking MNIST as an example.
-            >>> # Refer to https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/mnist.py
-            >>> dataloader = create_dataset()
-            >>> model = Model(net, loss, optimizer)
-            >>> model.train(5, dataloader, dataset_sink_mode=False)
-            >>>
-            >>> # Profiler end
-            >>> profile.analyse()
-            >>>
-            >>> profile.op_analyse(op_name=["BiasAdd", "Conv2D"])
-        """
-        self._profiler.op_analyse(op_name, device_id)
 
 
 def analyse(profiler_path: str, max_process_number: int = os.cpu_count() // 2, pretty=False, step_list=None,
