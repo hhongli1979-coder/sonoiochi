@@ -398,16 +398,16 @@ bool HasMetaMorphosisCNode(const ResourcePtr &resource) {
                      [](const auto &node) { return opt::irpass::IsMetamorphosisCNode(node); });
 }
 
-void AddMetaMorphosis(opt::OptPassGroupMap *map_a, const ResourcePtr &resource) {
+void AddMetaMorphosis(const ResourcePtr &resource, opt::OptPassGroupMap *map_a) {
   if (HasMetaMorphosisCNode(resource)) {
     auto it = find_if(map_a->begin(), map_a->end(),
-                      [](const auto &item) { return item.name == "set_forward_comm_id_for_comm_node_pass"; });
+                      [](const auto &item) { return item.name == kSetForwardCommIdForCommNodePassFlag; });
     if (it != map_a->end()) {
       opt::irpass::OptimizeIRPassLib irpass;
       opt::OptPassGroupMap map_meta_morph(
         {{"meta_morphosis", opt::OptPassConfig({irpass.meta_morphosis_}, true)},
          {"meta_morphosis_renormalize", opt::OptPassConfig::Renormalize(true)},
-         {"meta_morphosis_auto_monad_grad", opt::OptPassConfig(ReAutoMonadWrapper, true), "expand_dump_flag"}});
+         {"meta_morphosis_auto_monad_grad", opt::OptPassConfig(ReAutoMonadWrapper, true), kExpandDumpFlag}});
       (void)map_a->insert(it, map_meta_morph.begin(), map_meta_morph.end());
     }
   }
@@ -420,7 +420,7 @@ void AddParallelRenormalize(OptPassGroupMap *map_a) {
   };
   if (parallel_mode()) {
     auto parallel_end_opt =
-      find_if(map_a->begin(), map_a->end(), [](const auto &opt_pair) { return opt_pair.name == "meta_fg_expand"; });
+      find_if(map_a->begin(), map_a->end(), [](const auto &opt_pair) { return opt_pair.name == kMetaFgExpandFlag; });
     if (parallel_end_opt != map_a->end()) {
       opt::irpass::OptimizeIRPassLib irpass;
       opt::OptPassConfig cast_eliminate_pass = opt::OptPassConfig({irpass.cast_eliminate_});
@@ -609,8 +609,8 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, cons
      {"cell_reuse_handle_not_recompute_node_pass", cell_reuse_handle_not_recompute_node_pass},
      {"before_grad", before_grad},
      {"inplace_validation", opt::OptPassConfig(InplaceValidationWrapper)},
-     {"set_forward_comm_id_for_comm_node_pass", opt::OptPassConfig(parallel::SetForwardCommIdForCommNode)},
-     {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
+     {kSetForwardCommIdForCommNodePassFlag, opt::OptPassConfig(parallel::SetForwardCommIdForCommNode)},
+     {kMetaFgExpandFlag, opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
      {"inplace_validation_after_expand", opt::OptPassConfig(InplaceValidationAfterExpandWrapper)},
      {"flash_sp_send_recv_attached", opt::OptPassConfig(parallel::FlashSPSendRecvNodeAttach)},
      {"receive_attached", opt::OptPassConfig(parallel::IsolatedNodeAttach)},
@@ -622,7 +622,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, cons
      {"auto_monad_eliminator", opt::OptPassConfig(opt::AutoMonadEliminator())},
      {"cse", opt::OptPassConfig(opt::CSEPass(false))},
      {"a_3", a_3}});
-  AddMetaMorphosis(&map_a, resource);
+  AddMetaMorphosis(resource, &map_a);
   AddParallelRenormalize(&map_a);
   return map_a;
 }
@@ -692,7 +692,7 @@ opt::OptPassConfig GetJitOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass)
   });
 }
 
-OptPassGroupMap GetJitOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
+OptPassGroupMap GetJitOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, const ResourcePtr &resource) {
   OptPassGroupMap map_a(
     {{"switch_simplify", opt::OptPassConfig({irpass.switch_simplify_})},
      {"loop_unroll", opt::OptPassConfig({irpass.loop_unroll_before_grad_})},
@@ -712,7 +712,7 @@ OptPassGroupMap GetJitOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
       opt::OptPassConfig({irpass.remove_not_recompute_node_}, false, true)},
      {"j_node_and_user_rematch", opt::OptPassConfig({irpass.j_node_and_user_rematch_})},
      {"inplace_validation", opt::OptPassConfig(InplaceValidationWrapper)},
-     {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
+     {kMetaFgExpandFlag, opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
      {"inplace_validation_after_expand", opt::OptPassConfig(InplaceValidationAfterExpandWrapper)},
      {"replace_old_param", opt::OptPassConfig({irpass.replace_old_param_})},
      {"inline_without_move", opt::OptPassConfig({irpass.inline_without_move_})},
@@ -722,6 +722,7 @@ OptPassGroupMap GetJitOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
      {"auto_monad_eliminator", opt::OptPassConfig(opt::AutoMonadEliminator())},
      {"cse", opt::OptPassConfig(opt::CSEPass(false))},
      {"replace_applicator", opt::OptPassConfig({irpass.replace_applicator_})}});
+  AddMetaMorphosis(resource, &map_a);
   return map_a;
 }
 
@@ -953,7 +954,7 @@ void InitOpt(const ResourcePtr &resource) {
       Optimizer::MakeOptimizer("opt_after_recompute", resource, GetAfterRecomputePass(irpass));
     g_pass_opts["symbol_engine_opt"] =
       Optimizer::MakeOptimizer("symbol_engine_opt", resource, GetSymbolEngineOptPass(irpass), true, true);
-    g_pass_opts["jit_opt_a"] = Optimizer::MakeOptimizer("jit_opt_a", resource, GetJitOptPassesA(irpass));
+    g_pass_opts["jit_opt_a"] = Optimizer::MakeOptimizer("jit_opt_a", resource, GetJitOptPassesA(irpass, resource));
     g_pass_opts["jit_opt_b"] = Optimizer::MakeOptimizer("jit_opt_b", resource, GetJitOptPassesB(irpass));
     g_pass_opts["jit_opt_after_cconv"] =
       Optimizer::MakeOptimizer("jit_opt_after_cconv", resource, GetJitOptPassesAfterCconv(irpass), false, true);

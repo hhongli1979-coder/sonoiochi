@@ -13,15 +13,15 @@
 # limitations under the License.
 # ==============================================================================
 
+import pytest
 import numpy as np
 import mindspore as ms
 from mindspore import context, nn, ops, Tensor, Parameter
-from mindspore.ops import operations as P
 from tests.mark_utils import arg_mark
 
 np_weight0 = np.array([1.0, 2.0, 3.0])
 np_weight1 = np.array([4.0, 5.0, 6.0])
-np_input_x = np.arrgy([7.0, 8.0, 9.0])
+np_input_x = np.array([7.0, 8.0, 9.0])
 
 def infer_dtype(args):
     return args
@@ -41,7 +41,7 @@ class TestMorphNet(nn.Cell):
         super(TestMorphNet, self).__init__()
         self.weight0 = Parameter(Tensor(np_weight0, ms.float32), name="weight0")
         self.weight1 = Parameter(Tensor(np_weight1, ms.float32), name="weight1")
-        self.mul_by_100 = P.Morph(mul_by(NUMBER_100), infer_shape, infer_dtype)
+        self.mul_by_100 = ops.Morph(mul_by(NUMBER_100), infer_shape, infer_dtype)
 
     def construct(self, x):
         a = x * self.weight0
