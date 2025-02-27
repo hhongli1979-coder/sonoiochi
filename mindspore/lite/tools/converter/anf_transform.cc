@@ -155,6 +155,7 @@
 #include "tools/optimizer/graph/add_variable_node_pass.h"
 #include "tools/optimizer/fusion/adjust_col2im_pass.h"
 #include "tools/optimizer/fusion/add_stream_label_pass.h"
+#include "tools/optimizer/fusion/adjust_controlflow_pass.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -847,7 +848,8 @@ bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param)
     {"AdjustMatmulPass", std::make_shared<opt::AdjustMatmulPass>(), false},
     {"AdjustCol2imPass", std::make_shared<opt::AdjustCol2imPass>(), false},
     {"AddStreamLabelPass", std::make_shared<opt::AddStreamLabelPass>(param), false},
-    {"AdjustAscendQunatPass", std::make_shared<opt::AdjustAscendQunatPass>(), false}};
+    {"AdjustAscendQunatPass", std::make_shared<opt::AdjustAscendQunatPass>(), false},
+    {"AdjustControlflowPass", std::make_shared<opt::AdjustControlflowPass>(), false}};
   for (const auto &pass_info : pass_infos) {
     MS_CHECK_TRUE_RET(std::get<1>(pass_info) != nullptr, false);
     PassStorage::StorePass(std::get<0>(pass_info), std::get<1>(pass_info), std::get<opt::kInputIndexTwo>(pass_info));
