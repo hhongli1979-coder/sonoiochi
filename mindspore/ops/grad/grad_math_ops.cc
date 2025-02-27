@@ -960,6 +960,8 @@ REG_BPROP_BUILDER("MatMulExt").SetUnusedInputs({}).SetBody(BODYFUNC(ib) {
   auto y_origin = ib->GetInput(kIndex2);
   auto dout_origin = ib->GetInput(kIndex3);
   auto x_origin_shape = x_origin->shape();
+  auto w_origin_shape = w_origin->shape();
+  auto dout_origin_shape = dout_origin->shape();
   bool is_empty_tensor =
     std::any_of(x_origin_shape.begin(), x_origin_shape.end(), [](const auto &element) { return element == 0; });
   if (is_empty_tensor) {
@@ -997,6 +999,27 @@ REG_BPROP_BUILDER("MatMulExt").SetUnusedInputs({}).SetBody(BODYFUNC(ib) {
       x = ib->ExpandDims(x, 0);
       dout = ib->ExpandDims(dout, -2);
     }
+
+    if (ib->GetRank(x) >= 3 && ib->GetRank(w) == 2) {
+      std::vector<int64_t> x_dst_shape = {-1, x_origin_shape.back()};
+      auto x_shape_node = ib->EmitValue(MakeValue(x_dst_shape));
+      x = ib->Reshape(x, x_shape_node);
+
+      std::vector<int64_t> dout_dst_shape = {-1, dout_origin_shape.back()};
+      auto dout_shape_node = ib->EmitValue(MakeValue(dout_dst_shape));
+      dout = ib->Reshape(dout, dout_shape_node);
+    }
+
+    if (ib->GetRank(x) == 2 && ib->GetRank(w) >= 3) {
+      std::vector<int64_t> w_dst_shape = {-1, w_origin_shape.back()};
+      auto w_shape_node = ib->EmitValue(MakeValue(w_dst_shape));
+      w = ib->Reshape(x, w_dst_shape);
+
+      std::vector<int64_t> dout_dst_shape = {-1, dout_origin_shape.back()};
+      auto dout_shape_node = ib->EmitValue(MakeValue(dout_dst_shape));
+      dout = ib->Reshape(dout, dout_shape_node);
+    }
+
     w = MatrixTransposeExt(ib, w);
     x = MatrixTransposeExt(ib, x);
   }
@@ -1023,7 +1046,24 @@ REG_BPROP_BUILDER("MatMulExt").SetUnusedInputs({}).SetBody(BODYFUNC(ib) {
   }
   dx = ib->MatMulExt(dout, w);
   dw = ib->MatMulExt(x, dout);
-  return MatMulExtBroadCastGrad(ib, x_origin, w_origin, dx, dw, 2);
+
+  if (x_origin_shape.size() >= 3 && w_origin_shape.size() == 2) {
+    dx = ib->Reshape(dx, x_origin_shape);
+  }
+
+  if (x_origin_shape.size() == 2 && w_origin_shape.size() >= 3) {
+    dw = ib->Reshape(dw, w_origin_shape);
+  }
+
+  // auto ret = MatMulExtBroadCastGrad(ib, x_origin, w_origin, dx, dw, 2);
+  if (!x_origin->need_compute_grad_out()) {
+    dx = ib->OutZeros(x_origin);
+  }
+
+  if (!w_origin->need_compute_grad_out()) {
+    dw = ib->OutZeros(w_origin);
+  }
+  return {dx, dw};
 });
 
 REG_BPROP_BUILDER("Mm").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
@@ -3919,22 +3959,25 @@ REG_BPROP_BUILDER("BatchMatMulExt").FreeUselessValues_O({}).SetBody(BODYFUNC(ib)
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  NodePtr dx;
-  NodePtr dw;
-  if (x->need_compute_grad_out()) {
-    ShapeVector perm_w = {0, 2, 1};
-    auto w_t = ib->Transpose(w, perm_w);
-    dx = ib->Emit("BatchMatMulExt", {dout, w_t});
-  } else {
-    dx = ib->OutZeros(x);
-  }
-  if (w->need_compute_grad_out()) {
-    ShapeVector perm_x = {0, 2, 1};
-    auto x_t = ib->Transpose(x, perm_x);
-    dw = ib->Emit("BatchMatMulExt", {x_t, dout});
-  } else {
-    dw = ib->OutZeros(w);
-  }
+  // NodePtr dx;
+  // NodePtr dw;
+  // if (x->need_compute_grad_out()) {
+  //   ShapeVector perm_w = {0, 2, 1};
+  //   auto w_t = ib->Transpose(w, perm_w);
+  //   dx = ib->Emit("BatchMatMulExt", {dout, w_t});
+  // } else {
+  //   dx = ib->OutZeros(x);
+  // }
+  // if (w->need_compute_grad_out()) {
+  //   ShapeVector perm_x = {0, 2, 1};
+  //   auto x_t = ib->Transpose(x, perm_x);
+  //   dw = ib->Emit("BatchMatMulExt", {x_t, dout});
+  // } else {
+  //   dw = ib->OutZeros(w);
+  // }
+  // return {dx, dw};
+  NodePtr dx = x->need_compute_grad_out() ? ib->BatchMatMul(dout, w, false, true) : ib->OutZeros(x);
+  NodePtr dw = w->need_compute_grad_out() ? ib->BatchMatMul(x, dout, true, false) : ib->OutZeros(w);
   return {dx, dw};
 });
 
