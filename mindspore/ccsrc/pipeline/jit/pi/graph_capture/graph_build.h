@@ -303,6 +303,9 @@ class GraphBuilder {
   bool DoPopStack(const Instr &instr);
   bool DoRaiseVarags(const Instr &instr);
   bool DoLoadName(const Instr &instr);
+  bool DoKwNames(const Instr &instr);
+  bool DoBinaryOp(const Instr &instr);
+  bool DoCheckExcMatch(const Instr &instr);
 
   const auto &root() const { return root_; }
   const auto &frame() const { return frame_; }
@@ -347,6 +350,7 @@ class GraphBuilder {
   std::vector<ValueNode *> side_effect_outputs_;
   std::vector<TryBlock> tryBlockStacks_{};
   FrameStates excFrame_;
+  PyObject *cur_ke_names_ = nullptr;
 
   static const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> bytecode_meth_map_;
 
