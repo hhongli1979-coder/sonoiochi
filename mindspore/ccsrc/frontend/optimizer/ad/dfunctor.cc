@@ -163,8 +163,10 @@ bool ShouldBackPropagateFromUpdateState(const CNodePtr &cnode, size_t input_idx)
 }
 }  // namespace
 
-DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBasePtr &resources, bool is_top)
-    : primal_graph_(primal_graph), resources_(resources), need_cut_(false), is_top_(is_top) {
+DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBasePtr &resources, bool is_top,
+                   bool is_view_inplace)
+    : primal_graph_(primal_graph), resources_(resources), need_cut_(false), is_top_(is_top),
+      is_view_inplace_(is_view_inplace) {
   {
     TraceGuard guard(MakeTraceInfo<TraceGradFprop>(primal_graph->debug_info()));
     k_graph_ = std::make_shared<FuncGraph>();
@@ -857,7 +859,7 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
     // Reset defer_inline to enable successive inlining
     primal->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, false);
 
-    auto functor = std::make_shared<DFunctor>(primal, resources_, false);
+    auto functor = std::make_shared<DFunctor>(primal, resources_, false, is_view_inplace_);
     functor->Init();
     functor->k_graph_ = fg;
 
@@ -948,7 +950,7 @@ AnfNodePtr DFunctor::MapFuncGraphToK(const AnfNodePtr &primal) {
     MS_LOG(DEBUG) << "K graph functor user defined bprop " << func_graph->ToString() << ".";
     return NewValueNode(k_user_defined);
   }
-  auto functor = std::make_shared<DFunctor>(func_graph, resources_, false);
+  auto functor = std::make_shared<DFunctor>(func_graph, resources_, false, is_view_inplace_);
   functor->Init();
   functor->MapObject();
   functor->MapMorphism();
