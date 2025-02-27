@@ -18,15 +18,15 @@
 
 namespace mindspore::ops {
 namespace {
-constexpr auto kTransposeExt = "TransposeExt";
+constexpr auto kTransposeExtView = "TransposeExtView";
 }  // namespace
 
-class TransposeExtFrontendFuncImpl : public OpFrontendFuncImpl {
+class TransposeExtViewFrontendFuncImpl : public OpFrontendFuncImpl {
  public:
   ValuePtr InferValue(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) const override {
-    return InferValueCallback::GetInstance().CallPyInferValue(kTransposeExt, input_args);
+    return InferValueCallback::GetInstance().CallPyInferValue(kTransposeExtView, input_args);
   }
 };
 
-REGISTER_PRIMITIVE_FUNCTION_FRONTEND_FUNC_IMPL(kTransposeExt, TransposeExtFrontendFuncImpl);
+REGISTER_PRIMITIVE_FUNCTION_FRONTEND_FUNC_IMPL(kTransposeExtView, TransposeExtViewFrontendFuncImpl);
 }  // namespace mindspore::ops
