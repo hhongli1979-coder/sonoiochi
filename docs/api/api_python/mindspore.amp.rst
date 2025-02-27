@@ -9,7 +9,7 @@ mindspore.amp
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.amp.LossScaler    
+    mindspore.amp.LossScaler
     mindspore.amp.DynamicLossScaler
     mindspore.amp.StaticLossScaler
     mindspore.amp.LossScaleManager
