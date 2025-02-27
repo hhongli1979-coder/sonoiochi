@@ -220,12 +220,7 @@ def _insert_virtual_pp_dim(layout):
 
 class CommTensorDataForPP(Cell):
     """Communicate tensor data for pipeline parallel scenario."""
-<<<<<<< HEAD
     def __init__(self, tensor_data, src_dtensor_info, dst_dtensor_info):
-=======
-
-    def __init__(self, src_dtensor_info, dst_dtensor_info):
->>>>>>> remove_expert_load_master
         super().__init__()
         self.zeros = P.Zeros()
 
@@ -236,8 +231,6 @@ class CommTensorDataForPP(Cell):
         self._diff_rank_id = [
             rank_id for rank_id in dst_dtensor_info.layout.to_dict()["rank_list"] if rank_id not in self._from_rank_id]
         self.all_reduce = P.AllReduce(group=self._create_all_reduce_group())
-
-<<<<<<< HEAD
         self._tensor_data = tensor_data
         self._tensor_shape = tensor_data.shape
         if not self._current_rank_has_data:
@@ -251,11 +244,6 @@ class CommTensorDataForPP(Cell):
             out_tensor = self.all_reduce(self._tensor_data)
         else:
             out_tensor = self.all_reduce(self.zeros(self._tensor_shape, self._tensor_data.dtype))
-=======
-    def comm_data(self, comm_data):
-        """communicate data"""
-        out_tensor = self.all_reduce(comm_data)
->>>>>>> remove_expert_load_master
         return out_tensor
 
     def _create_all_reduce_group(self):
