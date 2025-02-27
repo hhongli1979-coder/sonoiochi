@@ -25,12 +25,70 @@ from mindspore.common.dtype import dtype_to_nptype
 from mindspore.common import dtype as mstype
 from mindspore.communication.management import get_group_size, get_rank
 from mindspore.communication._comm_helper import _is_initialized
-from mindspore.parallel._auto_parallel_context import auto_parallel_context
+from mindspore.parallel._auto_parallel_context import auto_parallel_context, _set_auto_parallel_context, _reset_auto_parallel_context
 from mindspore.common.seed import get_seed
 from mindspore._c_expression import GraphExecutor_, TensorPy as Tensor_
 from mindspore.parallel._tensor import _load_tensor_by_layout, _load_tensor_shape_by_layout
+    
+
 
 SUPPORTED_TUPLE_IN_TUPLE_STRATEGY = ["GroupedMatmul", "FusedInferAttentionScore", "Custom", "Index"]
+
+def _init_auto_parallel_context(net):
+    if net is None or net.__class__.__name__!="AutoParallel":
+        pass
+    else:
+        params = {
+            "device_num" : net._device_num,
+            "global_rank" : net._global_rank, 
+            "parallel_mode" : net._parallel_mode, 
+            "search_mode" : net._search_mode,
+            "comm_fusion" : net._comm_fusion_config,
+            "strategy_ckpt_load_file" : net._load_strategy_file_path,
+            "strategy_ckpt_save_file" : net._save_strategy_file_path,
+            "strategy_ckpt_config" : {
+                "load_file" : net._load_strategy_file_path,
+                "save_file" : net._save_strategy_file_path,
+                "only_trainable_params" : net._only_trainable_params
+            },
+            "dataset_strategy" : net._dataset_strategy_config,
+            "full_batch" : net._full_batch,
+            "force_fp32_communication" : net._force_fp32_communication,
+            "enable_alltoall" : net._enable_alltoall,
+            "parameter_broadcast" : net._parameter_broadcast,
+            "group_ckpt_save_file" : net._group_ckpt_save_file,
+            "dump_local_norm" : net._dump_local_norm,
+            "gradients_mean" : net._gradients_mean,
+            "gradient_fp32_sync" : net._gradient_fp32_sync,
+            "loss_repeated_mean" : net._loss_repeated_mean
+        }
+
+        #hsdp
+        params["enable_parallel_optimizer"] = net._enable_parallel_optimizer
+        if params["enable_parallel_optimizer"]:
+            parallel_optimizer_config = {}
+            parallel_optimizer_config["gradient_accumulation_shard"] = net._gradient_accumulation_shard
+            parallel_optimizer_config["parallel_optimizer_threshold"] = net._parallel_optimizer_threshold
+            if net._optimizer_weight_shard_size != -1:
+                parallel_optimizer_config["optimizer_weight_shard_size"] = net._optimizer_weight_shard_size
+            params['parallel_optimizer_config'] = parallel_optimizer_config
+        
+        #pipeline
+        params["pipeline_stages"] = net._pipeline_stages
+        if params["pipeline_stages"] > 1:
+            params['pipeline_result_broadcast'] = net._pipeline_result_broadcast
+            params['pipeline_config'] = {
+                "pipeline_interleave": net._pipeline_interleave,
+                "pipeline_scheduler": net._pipeline_scheduler
+            }
+        _set_auto_parallel_context(**params)
+
+
+def _clear_auto_parallel_context(net):
+    if net is None or net.__class__.__name__!="AutoParallel":
+        pass
+    else:
+        _reset_auto_parallel_context()
 
 
 def _get_parallel_mode():
@@ -127,6 +185,7 @@ class ParallelParamInitProfCtx:
 
 def _slice_parameter(parameter, phase, layout):
     """Slice python parameter obj according to the layout."""
+    # graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
     if getattr(parameter, "init_param", False):
         if layout is None:
             parameter.sliced = True
@@ -135,9 +194,6 @@ def _slice_parameter(parameter, phase, layout):
             rank = get_rank()
             new_tensor_shape = _load_tensor_shape_by_layout(parameter, layout, rank)
             parameter.shape = new_tensor_shape
-            if hasattr(parameter.init_mode, "shape") and parameter.init_mode.shape != parameter.shape:
-                parameter.init_mode.shape = new_tensor_shape
-            parameter.sliced = True
     else:
         graph_executor = GraphExecutor_.get_instance()
         new_param = parameter.init_data(layout, set_sliced=True)
@@ -477,10 +533,11 @@ def _infer_rank_list(train_map, predict_map=None):
     map value format: [dev_mat, tensor_map, param_split_shape, field_size, opt_shard_stride, opt_shard_size]
     """
     ret = {}
+    global_rank = _get_global_rank()
     if _get_pipeline_stages() > 1:
-        local_rank = int(_get_global_rank() % (_get_device_num() / _get_pipeline_stages()))
+        local_rank = int(global_rank % (_get_device_num() / _get_pipeline_stages()))
     else:
-        local_rank = _get_global_rank()
+        local_rank = global_rank
     for param_name in train_map:
         train_layout = train_map[param_name]
         train_dev_mat = train_layout[0]
