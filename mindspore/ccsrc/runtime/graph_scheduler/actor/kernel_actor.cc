@@ -18,7 +18,8 @@
 
 #include <mutex>
 #include <algorithm>
-
+#include <unordered_map>
+#include <limits>
 #include "runtime/device/multi_stream_controller.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
@@ -53,6 +54,32 @@ void CheckDryRun(const CNodePtr &kernel_) {
       << ", launch kernel is skipped for dry run mode, which leads to fail to GetValue for infer "
          "shape of these value depend or computing depend kernel. You can only simulate compile graph and not do "
          "InferShape and Resize by `export MS_SIMULATION_LEVEL=0` instead.";
+  }
+}
+void TrackInputOutputMemory(const std::vector<DeviceTensor *> &input_device_tensors,
+                            const std::vector<DeviceTensor *> &output_device_tensors, const std::string &actor_name,
+                            const std::vector<bool> &depend_shape_input_list) {
+  for (size_t i = 0, end = input_device_tensors.size(); i < end; i++) {
+    // Skip shape depend inputs.
+    if (i < depend_shape_input_list.size() && depend_shape_input_list[i]) {
+      continue;
+    }
+    auto device_addr = input_device_tensors[i];
+    if (device_addr == nullptr || !device_addr->IsPtrValid()) {
+      continue;
+    }
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsInput, actor_name, device_addr->device_name(),
+                                                   device_addr->GetPtr(), device_addr->type_id(),
+                                                   device_addr->GetShapeVector(), device_addr->GetTensorStorageInfo());
+  }
+  for (size_t i = 0, end = output_device_tensors.size(); i < end; i++) {
+    auto device_addr = output_device_tensors[i];
+    if (device_addr == nullptr || !device_addr->IsPtrValid()) {
+      continue;
+    }
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, actor_name, device_addr->device_name(),
+                                                   device_addr->GetPtr(), device_addr->type_id(),
+                                                   device_addr->GetShapeVector(), device_addr->GetTensorStorageInfo());
   }
 }
 }  // namespace
@@ -407,7 +434,7 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
     MS_EXCEPTION_IF_NULL(kernel_->func_graph());
     if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), kernel_->fullname_with_scope(),
-                                                     kernel_->func_graph()->ToString());
+                                                     kernel_->func_graph()->ToString(), false);
     }
     FetchInputDeviceTensor(context);
     UpdateRefDeviceAddress(context, true);
@@ -1216,34 +1243,6 @@ void KernelActor::ResizeKernelMod() {
     MS_LOG_WITH_NODE(EXCEPTION, kernel_) << "Resize failed for kernel: " << kernel_->fullname_with_scope();
   }
 }
-namespace {
-void TrackInputMemory(const std::vector<DeviceTensor *> &input_device_tensors,
-                      const std::vector<DeviceTensor *> &output_device_tensors, const std::string &actor_name,
-                      const std::vector<bool> &depend_shape_input_list) {
-  for (size_t i = 0, end = input_device_tensors.size(); i < end; i++) {
-    // Skip shape depend inputs.
-    if (i < depend_shape_input_list.size() && depend_shape_input_list[i]) {
-      continue;
-    }
-    auto device_addr = input_device_tensors[i];
-    if (device_addr == nullptr || !device_addr->IsPtrValid()) {
-      continue;
-    }
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsInput, actor_name, device_addr->device_name(),
-                                                   device_addr->GetPtr(), device_addr->type_id(),
-                                                   device_addr->GetShapeVector(), device_addr->GetTensorStorageInfo());
-  }
-  for (size_t i = 0, end = output_device_tensors.size(); i < end; i++) {
-    auto device_addr = output_device_tensors[i];
-    if (device_addr == nullptr || !device_addr->IsPtrValid()) {
-      continue;
-    }
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, actor_name, device_addr->device_name(),
-                                                   device_addr->GetPtr(), device_addr->type_id(),
-                                                   device_addr->GetShapeVector(), device_addr->GetTensorStorageInfo());
-  }
-}
-}  // namespace
 
 void KernelActor::DispatchDebugActor(OpContext<DeviceTensor> *const context) {
   // Debug actor is blocked, must wait debug actor callback message to process continue.
@@ -1253,21 +1252,23 @@ void KernelActor::DispatchDebugActor(OpContext<DeviceTensor> *const context) {
   }
 }
 
-bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context) {
+bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, const bool skip_launch) {
   MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
-  auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
-    kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
+  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+    CALL_GRAPH_TRACKER_WITH_FILE(AddNodeToGraphTracker, kernel_, GetAID().Name());
+    TrackInputOutputMemory(input_device_tensors_, output_device_tensors_, GetAID().Name(), depend_shape_input_list_);
+  }
+  bool ret = true;
+  if (!skip_launch) {
+    ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
+      kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
+  }
   MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
-
   DispatchDebugActor(context);
   return ret;
 }
 
 bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_skip_launch) {
-  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
-    TrackInputMemory(input_device_tensors_, output_device_tensors_, GetAID().Name(), depend_shape_input_list_);
-  }
-
   static KernelCache &cache = KernelCache::GetInstance();
   if (cache.need_add) {
     cache.Add(kernel_);
@@ -1277,13 +1278,13 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
     auto &execute_order_tracker = ExecuteOrderTracker::GetInstance();
     execute_order_tracker.ProcessNode(kernel_);
   }
-
-  if (is_skip_launch) {
-    return true;
-  }
   if (skip_launch_shape_related_op_) {
     MS_LOG(DEBUG) << "Skip launch real make tuple kernel: " << kernel_->fullname_with_scope()
                   << " input kernel tensor: " << input_kernel_tensors_;
+    if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+      CALL_GRAPH_TRACKER_WITH_FILE(AddNodeToGraphTracker, kernel_, GetAID().Name());
+      TrackInputOutputMemory(input_device_tensors_, output_device_tensors_, GetAID().Name(), depend_shape_input_list_);
+    }
     return true;
   }
   // Check the skipped launch condition.
@@ -1295,6 +1296,11 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
     if (input_device_tensors_[0]->GetPtr() == output_device_tensors_[0]->GetPtr()) {
       MS_LOG(DEBUG) << "Skipped launch kernel: " << kernel_->fullname_with_scope();
       DispatchDebugActor(context);
+      if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+        CALL_GRAPH_TRACKER_WITH_FILE(AddNodeToGraphTracker, kernel_, GetAID().Name());
+        TrackInputOutputMemory(input_device_tensors_, output_device_tensors_, GetAID().Name(),
+                               depend_shape_input_list_);
+      }
       return true;
     } else {
       MS_LOG(ERROR) << "Input address:" << input_device_tensors_[0]->GetPtr()
@@ -1306,7 +1312,7 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
 
   // Cpu not support stream lock with LaunchKernel.
   if (!ActorDispatcher::enable_multi_stream() || is_multi_stream_process_skipped_) {
-    auto ret = LaunchKernelWithDebug(context);
+    auto ret = LaunchKernelWithDebug(context, is_skip_launch);
     return ret;
   }
   auto multi_stream_controller = device::MultiStreamController::GetInstance();
@@ -1315,11 +1321,11 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
     std::lock_guard<std::mutex> lock(
       multi_stream_controller->GetStreamMutex(device_contexts_[0], kernel_info_->stream_id()));
     ProcessMultiStreamBeforeKernelLaunch(context);
-    ret = LaunchKernelWithDebug(context);
+    ret = LaunchKernelWithDebug(context, is_skip_launch);
     ProcessMultiStreamAfterKernelLaunch(context);
   } else {
     ProcessMultiStreamBeforeKernelLaunch(context);
-    ret = LaunchKernelWithDebug(context);
+    ret = LaunchKernelWithDebug(context, is_skip_launch);
     ProcessMultiStreamAfterKernelLaunch(context);
   }
   return ret;
